@@ -13,6 +13,7 @@ const WAV = path.join(root, 'tests/fixtures/click-120bpm.wav');
 const SCRATCH = process.env.EDITOR_TEST_OUT || '/private/tmp/claude-501/-Users-appgongyong/13c8360f-78a9-4ccc-8a99-58c5cb389377/scratchpad';
 fs.mkdirSync(SCRATCH, { recursive: true });
 
+const chartMod = await import(pathToFileURL(path.join(root, 'src/chart.js')).href);
 const browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required', '--disable-audio-output'] });
 const page = await browser.newPage({ viewport: DESKTOP, acceptDownloads: true });
 const errors = [];
@@ -70,7 +71,6 @@ const text = fs.readFileSync(await dl.path(), 'utf8');
 const BA = { charts: {} };
 new Function('BA', text)(BA);
 assert.deepEqual(BA.charts['test-chart'], expected);
-const chartMod = await import(pathToFileURL(path.join(root, 'src/chart.js')).href);
 assert.deepEqual((chartMod.default || chartMod).validateChart(BA.charts['test-chart']), []);
 
 // 預覽播放：游標以 AudioContext 時鐘前進
@@ -216,6 +216,15 @@ await g.close();
   assert.ok(out5, '無 meta 譜面應可匯出');
   assert.ok(!('meta' in out5), '兩欄皆空時不應輸出 meta 鍵');
   assert.deepEqual(out5, noMeta);
+
+  // (6) 原本沒有 meta 的譜面，填標題「新曲」與難度 2：匯出補上預設主題，且通過 validateChart
+  await importText(`BA.charts["nometa"] = ${JSON.stringify(noMeta)};`);
+  await pm.fill('#meta-title', '新曲');
+  await pm.selectOption('#meta-difficulty', '2');
+  const out6 = await exportObj();
+  assert.ok(out6, '填完 meta 的無 meta 譜面應可匯出');
+  assert.deepEqual(out6.meta, { title: '新曲', difficulty: 2, theme: { primary: '#ff3d6e', secondary: '#37e8ff', motif: 'pulse' } }, '預設主題應補上');
+  assert.deepEqual((chartMod.default || chartMod).validateChart(out6), [], '匯出的譜面應通過驗證');
 
   assert.deepEqual(em, [], 'meta 測試頁不應有頁面錯誤');
   await pm.close();

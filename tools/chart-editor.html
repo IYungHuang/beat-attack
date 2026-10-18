@@ -327,8 +327,11 @@
     DIFFS.forEach(function (v) { sel.appendChild(opt(v, String(v), d === v)); });
     if (d != null && DIFFS.indexOf(d) < 0) sel.appendChild(opt(String(d), '⚠ ' + String(d), true));
   }
-  $('meta-title').oninput = function (e) { S.meta = S.meta || {}; S.meta.title = e.target.value; validate(); };
-  $('meta-difficulty').onchange = function (e) { S.meta = S.meta || {}; S.meta.difficulty = e.target.value === '' ? undefined : Number(e.target.value); validate(); };
+  // 原本沒有 meta 的譜面，第一次填標題或難度時補上預設主題（validateChart 要求 meta.theme）。
+  var DEFAULT_THEME = { primary: '#ff3d6e', secondary: '#37e8ff', motif: 'pulse' };
+  function ensureMeta() { S.meta = S.meta || {}; if (!S.hadMeta && !S.meta.theme) S.meta.theme = clone(DEFAULT_THEME); }
+  $('meta-title').oninput = function (e) { ensureMeta(); S.meta.title = e.target.value; validate(); };
+  $('meta-difficulty').onchange = function (e) { ensureMeta(); S.meta.difficulty = e.target.value === '' ? undefined : Number(e.target.value); validate(); };
   $('chart-id').oninput = function (e) { S.id = e.target.value; validate(); };
   $('bpm').oninput = function (e) { S.bpm = e.target.value === '' ? NaN : Number(e.target.value); drawWave(); drawGrid(); validate(); };
   $('offset').oninput = function (e) { S.offset = Number(e.target.value) || 0; drawWave(); drawGrid(); };
