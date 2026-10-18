@@ -46,18 +46,18 @@ function checkDensity(rows) {
   }
 }
 
-// Motion words are allowed only in a clause where a cancel word (取消/無/不) precedes them
-// with no keep word (保留/維持/仍) in between.
+// Motion words are allowed only in a clause (split on ；;，,。：:+、) whose head is a cancel
+// word (取消/無/不, but not 不透明), with no keep word (保留/維持/仍) before the motion word.
 const MOTION = /震動|shake|縮放|zoom|scale|飛散|位移/gi;
+const CANCEL_HEAD = /^[（(]?(取消|無|不(?!透明))/;
 function checkReducedMotion(rows) {
   for (const [id, cells] of rows) {
     const rm = cells[COL.rm];
     assert.match(rm, /prefers-reduced-motion/, `${id}: 減弱動態條件 must reference prefers-reduced-motion`);
-    for (const clause of rm.split(/[；;，,。：:+]/)) {
+    for (const raw of rm.split(/[；;，,。：:+、]/)) {
+      const clause = raw.trim();
       for (const m of clause.matchAll(MOTION)) {
-        const before = clause.slice(0, m.index);
-        const cancelAt = Math.max(before.lastIndexOf('取消'), before.lastIndexOf('無'), before.lastIndexOf('不'));
-        const governed = cancelAt >= 0 && !/保留|維持|仍/.test(before.slice(cancelAt));
+        const governed = CANCEL_HEAD.test(clause) && !/保留|維持|仍/.test(clause.slice(0, m.index));
         assert.ok(governed, `${id}: 減弱動態條件 keeps motion "${m[0]}" in clause "${clause}"`);
       }
     }
@@ -141,7 +141,9 @@ test('guards reject mutated cells', () => {
     assert.throws(() => checkDensity(mutated('miss', COL.layer, `抽層：全部歸零；${bad}`)), undefined, bad);
   }
   assert.doesNotThrow(() => checkDensity(mutated('miss', COL.layer, '抽層：全部歸零；不改落牌密度')));
-  for (const bad of ['prefers-reduced-motion：保留震動', 'prefers-reduced-motion：縮放 1.1 倍', 'prefers-reduced-motion：取消縮放但保留震動', 'prefers-reduced-motion：色閃，粒子飛散']) {
+  for (const bad of ['prefers-reduced-motion：保留震動', 'prefers-reduced-motion：縮放 1.1 倍', 'prefers-reduced-motion：取消縮放但保留震動', 'prefers-reduced-motion：色閃，粒子飛散',
+    'prefers-reduced-motion：取消閃色、縮放脈衝', 'prefers-reduced-motion：不透明度淡入、震動',
+    'prefers-reduced-motion：不透明度震動', 'prefers-reduced-motion：本來就無位移']) {
     assert.throws(() => checkReducedMotion(mutated('wrong', COL.rm, bad)), undefined, bad);
   }
   assert.doesNotThrow(() => checkReducedMotion(mutated('wrong', COL.rm, 'prefers-reduced-motion：取消震動；改為色閃')));
