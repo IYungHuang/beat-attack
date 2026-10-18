@@ -951,6 +951,7 @@ kbd {
 
 <script src="src/config.js"></script>
 <script src="src/judge.js"></script>
+<script src="src/layers.js"></script>
 <script>
 (() => {
 'use strict';
@@ -1319,6 +1320,7 @@ function hit(t, label, base, en, grade) {
     burst(t, '#4dffb0');
   }
   sfx(t ? 'hit' : 'harmony');
+  syncLayers();
   updateHud();
 }
 function mistake(t, label, penalty, isTrap) {
@@ -1339,12 +1341,14 @@ function mistake(t, label, penalty, isTrap) {
   if (t) { t.pileEl.classList.remove('bad'); void t.pileEl.offsetWidth; t.pileEl.classList.add('bad'); }
   viewport.classList.remove('shake'); void viewport.offsetWidth; viewport.classList.add('shake');
   sfx('bad');
+  syncLayers();
   updateHud();
 }
 function miss(t) {
   state.misses++;
   if (state.combo > 0) popAt(t, '漏拍', 'miss');
   state.combo = 0;
+  syncLayers();
   updateHud();
 }
 
@@ -1472,6 +1476,7 @@ function castOnPlayer(id) {
   popAt(null, `NOVA 對你施放【${a.name}】`, 'bad');
   rivalFeed(`NOVA 施放【${a.name}】`, 'bad');
   sfx('bad');
+  syncLayers();
   updateHud();
 }
 
@@ -1674,6 +1679,7 @@ function onBar(bar) {
     ln.hidden = false;
   }
   rivalMaybeCast(sec);
+  syncLayers();
 }
 function showBanner(t, s) {
   const b = $('#banner');
@@ -1685,7 +1691,7 @@ function showBanner(t, s) {
 // ======================================================================
 // 音訊（Web Audio 即時合成 + 前瞻排程）
 // ======================================================================
-const audio = { ctx: null, master: null, noise: null };
+const audio = { ctx: null, master: null, noise: null, layerGains: [], layerOn: [false, false, false, false, false] };
 let songStart = 0, nextT = 0, stepIdx = 0, endQueued = false;
 let events = [];
 
@@ -1700,7 +1706,9 @@ function initAudio() {
   const buf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
   const d = buf.getChannelData(0);
   for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-  Object.assign(audio, { ctx, master, noise: buf });
+  // 五個疊層各一條 GainNode → master；層聲每步照常排程，可聽與否只看這裡的增益（同真實分軌介面）。
+  const layerGains = LAYER_DEFS.map(() => { const g = ctx.createGain(); g.gain.value = 0; g.connect(master); return g; });
+  Object.assign(audio, { ctx, master, noise: buf, layerGains });
 }
 const mtof = (m) => 440 * Math.pow(2, (m - 69) / 12);
 const CHORDS = [[57, 60, 64], [53, 57, 60], [60, 64, 67], [55, 59, 62]];
@@ -1712,13 +1720,13 @@ function env(g, t, a, peak, d) {
   g.gain.exponentialRampToValueAtTime(peak, t + a);
   g.gain.exponentialRampToValueAtTime(0.0001, t + a + d);
 }
-function tone(type, f, t, dur, peak, a = 0.004, filt = null) {
-  const { ctx, master } = audio;
+function tone(type, f, t, dur, peak, a = 0.004, filt = null, dest = audio.master) {
+  const { ctx } = audio;
   const o = ctx.createOscillator(), g = ctx.createGain();
   o.type = type; o.frequency.setValueAtTime(f, t);
   let node = o;
   if (filt) { const fl = ctx.createBiquadFilter(); fl.type = filt.type; fl.frequency.value = filt.f; fl.Q.value = filt.q || 1; o.connect(fl); node = fl; }
-  node.connect(g); g.connect(master);
+  node.connect(g); g.connect(dest);
   env(g, t, a, peak, dur);
   o.start(t); o.stop(t + a + dur + 0.05);
   return o;
@@ -1814,6 +1822,68 @@ function drums(sec, bi, s, t, bar) {
     case 'outro': if (s === 0) kick(t); break;
   }
 }
+// ---------------------------------------------------------------------
+// 分層音樂引擎：五個合成疊層（由下往上 shimmer/counter/strings/choir/sparkle）。
+// 與軌道樂器分開；每步都排程（像一直在播的分軌），只由 audio.layerGains[i] 決定可聽。
+// 音高全取自 CHORDS（Am F C G），音量壓低以免蓋過軌道樂器。
+// ---------------------------------------------------------------------
+const LAYER_DEFS = BA.LAYER_DEFS;
+const LAYER_ON = 1;          // 層開啟時的增益（單位增益；各層音量由合成器本身決定）
+const LAYER_UP_FADE = 0.25;  // 升層淡入（秒），量化到下一拍
+const LAYER_DOWN_FADE = 0.2; // 降層每層淡出（秒），層間錯開 1/5 拍
+function playLayers(step, t) {
+  const g = audio.layerGains;
+  if (!g || g.length !== 5) return;
+  const bar = step >> 4, s = step & 15;
+  const ch = CHORDS[bar % 4];
+  const BAR = STEP * 16;
+  // 1 shimmer：高兩個八度的和弦泛音墊，整小節
+  if (s === 0) ch.forEach((m) => tone('sine', mtof(m + 24), t, BAR - 0.35, 0.018, 0.3, null, g[0]));
+  // 2 counter：每拍反拍一個和弦音的對位旋律（固定走向，非隨機）
+  if (s % 4 === 2) tone('triangle', mtof(ch[((s >> 2) + bar) % 3] + 12), t, 0.22, 0.05, 0.01, { type: 'lowpass', f: 2200 }, g[1]);
+  // 3 strings：低通鋸齒弦樂墊（比 pad 高一個八度），整小節
+  if (s === 0) ch.forEach((m, i) => tone('sawtooth', mtof(m) * (1 + (i - 1) * 0.002), t, BAR - 0.45, 0.016, 0.4, { type: 'lowpass', f: 1600 }, g[2]));
+  // 4 choir：帶通「啊」聲和聲，每半小節
+  if (s === 0 || s === 8) ch.forEach((m) => tone('triangle', mtof(m + 12), t, BAR / 2 - 0.2, 0.022, 0.15, { type: 'bandpass', f: 900, q: 1.5 }, g[3]));
+  // 5 sparkle：高頻和弦琶音，8 分音符
+  if (s % 2 === 0) tone('sine', mtof(ch[(s >> 1) % 3] + 36), t, 0.09, 0.03, 0.003, null, g[4]);
+}
+// 依 state.combo 對齊疊層增益：升層量化到下一拍淡入；降層（失誤）立即由上往下錯開淡出。
+// ctx 為 null／暫停（suspend）／未在遊玩時都不可丟錯。
+// 從「目前值」保持到 at 再線性漸變到 to（不跳值：例如升層尚未到拍就失誤，仍停在 0 而不會閃一下）。
+function setLayerGain(g, now, at, to, dur) {
+  const p = g.gain;
+  const v = p.value;
+  if (p.cancelAndHoldAtTime) p.cancelAndHoldAtTime(now); else { p.cancelScheduledValues(now); p.setValueAtTime(v, now); }
+  p.setValueAtTime(v, at);
+  p.linearRampToValueAtTime(to, at + dur);
+}
+function syncLayers() {
+  const ctx = audio.ctx, g = audio.layerGains;
+  if (!ctx || !g || g.length !== 5) return;
+  const level = BA.layerLevel(state.combo, BA.CONFIG.layers.thresholds);
+  const now = ctx.currentTime, beat = STEP * 4;
+  const on = audio.layerOn;
+  const down = BA.layerDownPlan(on.map((x, i) => x && i >= level), beat);
+  down.forEach(({ i, delay }) => {
+    setLayerGain(g[i], now, now + delay, 0, LAYER_DOWN_FADE);
+    on[i] = false;
+  });
+  let at = -1;
+  for (let i = 0; i < level; i++) {
+    if (on[i]) continue;
+    if (at < 0) at = Math.max(now, BA.nextBeatTime(now, songStart, beat));
+    setLayerGain(g[i], now, at, LAYER_ON, LAYER_UP_FADE);
+    on[i] = true;
+  }
+}
+function resetLayers() {
+  const ctx = audio.ctx;
+  audio.layerOn = [false, false, false, false, false];
+  if (!ctx) return;
+  audio.layerGains.forEach((g) => { g.gain.cancelScheduledValues(0); g.gain.setValueAtTime(0, ctx.currentTime); g.gain.value = 0; });
+}
+
 function sfx(type) {
   const ctx = audio.ctx;
   if (!ctx) return;
@@ -1837,6 +1907,7 @@ function scheduleStep(step, t) {
   }
   if (s % 4 === 0) events.push({ t, type: 'beat', down: s === 0 });
   drums(sec, bi, s, t, bar);
+  playLayers(step, t);
   for (const tr of tracks) {
     if (!sec.tracks.includes(tr.id)) continue;
     const pats = sec.deal[tr.id];
@@ -2111,6 +2182,7 @@ function stopAll() {
   $('#coach').hidden = true;
   if (audio.ctx && audio.ctx.state === 'suspended') audio.ctx.resume();
   events = [];
+  resetLayers();
   rival.on = false;
   $('#rival').hidden = true;
 }
@@ -2223,6 +2295,7 @@ function startSong(def, opts) {
   applyLayout('SPREAD');
   songStart = audio.ctx.currentTime + 0.35;
   nextT = songStart; stepIdx = 0; endQueued = false;
+  resetLayers();
   state.running = true; state.playing = true;
   updateHud();
 }
@@ -2235,6 +2308,7 @@ function startMatch() {
 let rewardQueue = [];
 function finish() {
   state.running = false; state.playing = false;
+  resetLayers();
   const kind = state.kind;
   const total = state.hits + state.misses + state.wrongs + state.traps;
   const acc = total ? state.hits / total : 0;
