@@ -2045,6 +2045,16 @@ function frame() {
   const ctx = audio.ctx;
   let linked = false;
   if (ctx && (state.running || state.mode === 'tut')) {
+    // link edge first, so a hold armed at a link-start step also covers that step's deals
+    const st = curStep();
+    linked = isLinked();
+    if (linked !== state.linkedVis) {
+      state.linkedVis = linked;
+      state.harmonyClaimed = false;
+      tracks.forEach((t) => t.el.classList.toggle('linked', linked && t.active));
+      $('#btnHarmony').classList.toggle('live', linked);
+      if (linked) { sfx('whoosh'); if (state.running && st >= 0) state.holdUntil = st + BA.CONFIG.linkHoldSteps; }
+    }
     if (state.running) {
       while (events.length && events[0].t <= ctx.currentTime) {
         const e = events.shift();
@@ -2058,15 +2068,7 @@ function frame() {
       rivalTick();
       if (ctx.currentTime - lastRivalRender > 0.25) { lastRivalRender = ctx.currentTime; renderRival(); }
     }
-    const st = curStep();
     linked = isLinked();
-    if (linked !== state.linkedVis) {
-      state.linkedVis = linked;
-      state.harmonyClaimed = false;
-      tracks.forEach((t) => t.el.classList.toggle('linked', linked && t.active));
-      $('#btnHarmony').classList.toggle('live', linked);
-      if (linked) { sfx('whoosh'); if (state.running && st >= 0) state.holdUntil = st + BA.CONFIG.linkHoldSteps; }
-    }
     camera.classList.toggle('frozen', st < state.stopUntil);
     camera.classList.toggle('fogged', st < state.fogUntil);
     tracks.forEach((t) => t.el.classList.toggle('locked', !!state.lock && state.lock.id === t.id && st < state.lock.until));

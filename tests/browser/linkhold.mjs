@@ -74,6 +74,33 @@ try {
   // P-DROP is a link:true section (so the real rising edge is the same code path)
   assert.equal(await page.evaluate(() => PRACTICE_SONG.find((s) => s.key === 'P-DROP').link), true, 'P-DROP link:true');
 
+  // --- real frame() ordering: a deal due on the SAME frame as the link rising edge must be held,
+  // and a deal after the hold expires must run. Events are queued in-page and consumed by the real frame().
+  const order = await page.evaluate(async () => {
+    const raf = () => new Promise((r) => requestAnimationFrame(r));
+    state.linkUntil = 0; state.holdUntil = 0;
+    await raf(); await raf(); await raf();
+    if (state.linkedVis) return { skip: 'still linked' };
+    const tr = tracks.find((t) => t.active);
+    events.length = 0;
+    const before = tr.top;
+    // same task: flip link on and make a deal due now -> next frame sees edge + due deal together
+    state.linkUntil = curStep() + 64;
+    events.push({ t: audio.ctx.currentTime - 0.001, type: 'deal', tr });
+    await raf(); await raf();
+    const startHeld = tr.top === before;
+    const hold = state.holdUntil, stAt = curStep();
+    while (curStep() < hold) await new Promise((r) => setTimeout(r, 5));
+    const before2 = tr.top;
+    events.length = 0;
+    events.push({ t: audio.ctx.currentTime - 0.001, type: 'deal', tr });
+    await raf(); await raf();
+    return { startHeld, hold, stAt, afterRan: tr.top !== before2 };
+  });
+  assert.ok(!order.skip, 'precondition: ' + order.skip);
+  assert.equal(order.startHeld, true, 'link-start-step deal held by real frame() ordering');
+  assert.equal(order.afterRan, true, 'deal after hold expiry runs');
+
   // staying linked does not re-arm the hold
   const again = await page.evaluate(async () => {
     const raf = () => new Promise((r) => requestAnimationFrame(r));
