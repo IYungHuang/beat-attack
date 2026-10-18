@@ -1,0 +1,120 @@
+// 編譜工具測試：載入音檔 → 編輯 → 匯出 → 反讀驗證；BPM 非法時擋下匯出；格線對齊；
+// 最後把匯出的 practice 覆蓋進遊戲（route override）確認 deal 生效。
+import { chromium } from 'playwright';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import path from 'node:path';
+import fs from 'node:fs';
+import assert from 'node:assert/strict';
+import { launchGame, DESKTOP } from './helpers.mjs';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+const EDITOR_URL = pathToFileURL(path.join(root, 'tools/chart-editor.html')).href;
+const WAV = path.join(root, 'tests/fixtures/click-120bpm.wav');
+const SCRATCH = process.env.EDITOR_TEST_OUT || '/private/tmp/claude-501/-Users-appgongyong/13c8360f-78a9-4ccc-8a99-58c5cb389377/scratchpad';
+fs.mkdirSync(SCRATCH, { recursive: true });
+
+const browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required', '--disable-audio-output'] });
+const page = await browser.newPage({ viewport: DESKTOP, acceptDownloads: true });
+const errors = [];
+page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
+page.on('console', (m) => { if (m.type() === 'error') errors.push('console.error: ' + m.text()); });
+await page.goto(EDITOR_URL);
+
+// 無音檔也能用：波形空白
+assert.equal(await page.evaluate(() => window.editor.waveInkPixels()), 0, '未載音檔時波形應為空');
+
+// 載入音檔
+await page.setInputFiles('#audio-file', WAV);
+await page.waitForFunction(() => window.editor.hasAudio(), null, { timeout: 5000 });
+const ink = await page.evaluate(() => window.editor.waveInkPixels());
+assert.ok(ink > 200, '載入 wav 後波形不應為空白（ink=' + ink + '）');
+
+// BPM / 偏移 → 格線 x 對應
+await page.fill('#bpm', '120');
+await page.fill('#offset', '0.5');
+const pps = await page.evaluate(() => window.editor.pps());
+const xs = await page.evaluate(() => [0, 1, 4, 16].map((s) => window.editor.stepToX(s)));
+assert.deepEqual(xs, [0, 1, 4, 16].map((s) => (0.5 + s * 60 / 120 / 4) * pps));
+assert.equal(await page.evaluate(() => window.editor.stepToX(4, { bpm: 60, offset: 0 })), 1 * pps, 'bpm 60 一拍 1 秒');
+// 畫布上該 x 確實有格線像素（小節線 step 0 / 16、拍線 step 4）
+for (const s of [0, 4, 16]) {
+  const a = await page.evaluate((st) => window.editor.gridAlphaAt(st), s);
+  assert.ok(a > 0, 'step ' + s + ' 位置應有格線像素');
+}
+const aOff = await page.evaluate(() => window.editor.gridAlphaAtX(Math.floor(window.editor.stepToX(0)) + 2));
+assert.equal(aOff, 0, '兩步之間不應有格線');
+await page.fill('#offset', '0');
+
+// 編輯：新增段落 bars 2，A 軌 0、8
+await page.fill('#chart-id', 'test-chart');
+await page.click('#add-section');
+await page.fill('.section[data-i="0"] .sec-bars', '2');
+await page.click('.section[data-i="0"] .cell[data-lane="A"][data-pat="0"][data-step="0"]');
+await page.click('.section[data-i="0"] .cell[data-lane="A"][data-pat="0"][data-step="8"]');
+await page.screenshot({ path: path.join(SCRATCH, 'editor-task11.png'), fullPage: true });
+
+const expected = {
+  id: 'test-chart', bpm: 120,
+  sections: [{ key: 'SEC1', label: '段落1', sub: '', bars: 2, layout: 'SPREAD', law: null, tracks: 'ASD', drums: 'verse', deal: { A: [[0, 8]], S: [[]], D: [[]] } }],
+};
+
+async function tryExport() {
+  const dl = page.waitForEvent('download', { timeout: 1500 }).catch(() => null);
+  await page.click('#export');
+  return dl;
+}
+const dl = await tryExport();
+assert.ok(dl, '合法譜面應觸發下載');
+assert.equal(dl.suggestedFilename(), 'test-chart.js');
+const text = fs.readFileSync(await dl.path(), 'utf8');
+const BA = { charts: {} };
+new Function('BA', text)(BA);
+assert.deepEqual(BA.charts['test-chart'], expected);
+const chartMod = await import(pathToFileURL(path.join(root, 'src/chart.js')).href);
+assert.deepEqual((chartMod.default || chartMod).validateChart(BA.charts['test-chart']), []);
+
+// 預覽播放：游標以 AudioContext 時鐘前進
+await page.click('#play');
+await page.waitForFunction(() => window.editor.playheadTime() > 0.3, null, { timeout: 4000 });
+const clicks = await page.evaluate(() => window.editor.clicksScheduled());
+assert.ok(clicks >= 1, '應已排程節拍點');
+await page.click('#stop');
+assert.equal(await page.evaluate(() => window.editor.isPlaying()), false);
+
+// BPM 30 → 擋下
+await page.fill('#bpm', '30');
+const dl2 = await tryExport();
+assert.equal(dl2, null, 'BPM 30 不應下載');
+const errText = await page.locator('#errors').innerText();
+assert.match(errText, /bpm/);
+assert.ok(await page.locator('#errors').isVisible());
+assert.match(await page.locator('#export-msg').innerText(), /擋下|未通過/);
+await page.fill('#bpm', '120');
+assert.ok(!/bpm/.test(await page.locator('#errors').innerText()), '修正後錯誤應消失');
+
+// 匯入 charts/practice.js → 改一格 → 匯出 → 覆蓋進遊戲
+await page.click('summary');
+await page.fill('#import-text', fs.readFileSync(path.join(root, 'charts/practice.js'), 'utf8'));
+await page.click('#import-btn');
+assert.equal(await page.inputValue('#chart-id'), 'practice');
+await page.screenshot({ path: path.join(SCRATCH, 'editor-task11-practice.png'), fullPage: true });
+await page.click('.section[data-i="0"] .cell[data-lane="A"][data-pat="0"][data-step="5"]');
+const dl3 = await tryExport();
+assert.ok(dl3, '匯入的 practice 修改後應可匯出');
+const out = path.join(SCRATCH, 'practice.js');
+await dl3.saveAs(out);
+const edited = fs.readFileSync(out, 'utf8');
+
+const g = await launchGame(DESKTOP, {
+  beforeGoto: (p) => p.route('**/charts/practice.js', (r) => r.fulfill({ status: 200, contentType: 'application/javascript', body: edited })),
+});
+await g.page.waitForFunction(() => window.BA && BA.charts && BA.charts.practice);
+const deal = await g.page.evaluate(() => BA.charts.practice.sections[0].deal);
+assert.deepEqual(deal.A, [[0, 5]], '遊戲載入的 practice 應反映編輯（A 軌 0、5）');
+assert.deepEqual(await g.page.evaluate(() => BA.validateChart(BA.charts.practice)), []);
+assert.deepEqual(g.errors, []);
+await g.close();
+
+assert.deepEqual(errors, [], '編輯器不應有頁面錯誤');
+await browser.close();
+console.log('editor: ok');

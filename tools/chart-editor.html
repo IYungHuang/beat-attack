@@ -1,0 +1,370 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Beat Attack 編譜工具</title>
+<style>
+  :root { --bg:#14161d; --panel:#1e212b; --line:#333848; --fg:#e6e8ef; --dim:#8b91a5; --acc:#5ec8ff; --on:#ffb84d; --err:#ff6b6b; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:14px/1.4 system-ui,-apple-system,"PingFang TC",sans-serif; }
+  header, section.panel { padding:10px 16px; }
+  h1 { font-size:16px; margin:0 0 8px; }
+  .row { display:flex; flex-wrap:wrap; gap:10px 16px; align-items:center; }
+  label { color:var(--dim); font-size:12px; display:inline-flex; gap:4px; align-items:center; }
+  input, select, textarea, button { background:var(--panel); color:var(--fg); border:1px solid var(--line); border-radius:4px; padding:4px 6px; font:inherit; }
+  input[type=number] { width:80px; } input[type=text] { width:120px; }
+  button { cursor:pointer; } button:hover { border-color:var(--acc); }
+  #timeline { overflow-x:auto; background:#0d0f14; border-top:1px solid var(--line); border-bottom:1px solid var(--line); }
+  #tl-inner { position:relative; height:170px; }
+  #tl-inner canvas { position:absolute; left:0; top:0; }
+  #errors { margin:0; padding:8px 16px 8px 32px; color:var(--err); min-height:1.4em; }
+  #errors.ok { color:#6bd48b; list-style:none; padding-left:16px; }
+  #export-msg { color:var(--err); }
+  .section { background:var(--panel); border:1px solid var(--line); border-radius:6px; margin:8px 16px; padding:8px 10px; }
+  .section h3 { margin:0 0 6px; font-size:13px; display:flex; gap:8px; align-items:center; }
+  .lane { display:flex; flex-wrap:wrap; gap:6px 12px; align-items:center; margin:4px 0; }
+  .lane b { width:16px; color:var(--acc); }
+  .pat { display:inline-flex; gap:1px; align-items:center; padding:2px; background:#161922; border-radius:4px; }
+  .cell { width:16px; height:22px; padding:0; border:1px solid var(--line); border-radius:2px; background:#222634; }
+  .cell:nth-child(4n+2) { margin-left:5px; }
+  .cell.on { background:var(--on); border-color:var(--on); }
+  .pat .rm { width:20px; padding:0; margin-left:4px; }
+  textarea { width:100%; height:70px; font:12px monospace; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Beat Attack 編譜工具</h1>
+  <div class="row">
+    <label>音檔 <input type="file" id="audio-file" accept="audio/*"></label>
+    <label>id <input type="text" id="chart-id" value="my-chart"></label>
+    <label>BPM <input type="number" id="bpm" value="120" step="any"></label>
+    <label>第一拍偏移(秒) <input type="number" id="offset" value="0" step="0.001"></label>
+    <button id="play">▶ 預覽</button><button id="stop">■ 停止</button>
+    <label><input type="checkbox" id="metro" checked> 節拍點</label>
+    <button id="export">匯出 &lt;id&gt;.js</button><span id="export-msg"></span>
+  </div>
+</header>
+<div id="timeline"><div id="tl-inner"><canvas id="wave"></canvas><canvas id="grid"></canvas></div></div>
+<ul id="errors"></ul>
+<section class="panel">
+  <div class="row"><button id="add-section">＋ 新增段落</button></div>
+</section>
+<div id="sections"></div>
+<section class="panel">
+  <details><summary>匯入既有譜面（貼上或選擇 charts/*.js）</summary>
+    <div class="row" style="margin:6px 0"><input type="file" id="import-file" accept=".js,text/javascript"><button id="import-btn">匯入</button><span id="import-msg" style="color:var(--err)"></span></div>
+    <textarea id="import-text" placeholder='BA.charts["practice"] = {...};'></textarea>
+  </details>
+</section>
+
+<script src="../src/chart.js"></script>
+<script>
+(function () {
+  'use strict';
+  // 以下清單取自 index.html（不 import，需手動同步）：LAYOUTS（~1156）、LAWS（~1081）、drums 值（charts/*.js 與 drums()，~1914）。
+  var LAYOUTS = ['SPREAD', 'STAGGER', 'CONVERGE', 'DRIFT', 'FOUR'];
+  var LAWS = ['SEVEN', 'STAR', 'PAIR10', 'THREE'];
+  var DRUMS = ['intro', 'verse', 'build', 'drop', 'outro', 'none'];
+  var LANES = 'ASDF', FLAGS = ['pad', 'riser', 'link', 'specials', 'hex'];
+  var PPS = 80, H = 170;
+
+  var S = { id: 'my-chart', bpm: 120, offset: 0, sections: [], buf: null };
+  var $ = function (id) { return document.getElementById(id); };
+  var el = function (tag, props, kids) {
+    var e = document.createElement(tag);
+    Object.keys(props || {}).forEach(function (k) { if (k === 'text') e.textContent = props[k]; else if (k === 'cls') e.className = props[k]; else e.setAttribute(k, props[k]); });
+    (kids || []).forEach(function (c) { e.appendChild(c); });
+    return e;
+  };
+
+  // ---------- 時間軸數學 ----------
+  function stepSec(bpm) { return 60 / bpm / 4; }
+  // step（16 分音符序號，0 = 第一拍）→ 畫布 x（px）。bpm / offset 可覆寫，預設取目前狀態。
+  function stepToX(step, o) {
+    o = o || {};
+    var bpm = o.bpm != null ? o.bpm : S.bpm, off = o.offset != null ? o.offset : S.offset;
+    return (off + step * stepSec(bpm)) * PPS;
+  }
+  function totalBars() { return S.sections.reduce(function (n, s) { return n + (s.bars > 0 ? s.bars : 0); }, 0); }
+  function duration() {
+    var bpmOk = S.bpm > 0 && isFinite(S.bpm);
+    var chartEnd = bpmOk ? S.offset + totalBars() * 16 * stepSec(S.bpm) : 0;
+    return Math.max(S.buf ? S.buf.duration : 0, chartEnd, 8);
+  }
+
+  // ---------- 繪圖 ----------
+  var wave = $('wave'), grid = $('grid');
+  function sizeCanvases() {
+    var w = Math.min(Math.ceil(duration() * PPS) + 2, 16000);
+    [wave, grid].forEach(function (c) { if (c.width !== w) c.width = w; if (c.height !== H) c.height = H; c.style.width = w + 'px'; });
+    $('tl-inner').style.width = w + 'px';
+  }
+  function drawWave() {
+    sizeCanvases();
+    var ctx = wave.getContext('2d');
+    ctx.clearRect(0, 0, wave.width, H);
+    if (!S.buf) return;
+    var d = S.buf.getChannelData(0), spp = S.buf.sampleRate / PPS, mid = H / 2;
+    ctx.fillStyle = '#4aa3d9';
+    for (var x = 0; x < wave.width; x++) {
+      var a = Math.floor(x * spp), b = Math.min(d.length, Math.floor((x + 1) * spp));
+      if (a >= d.length) break;
+      var mn = 0, mx = 0;
+      for (var i = a; i < b; i++) { var v = d[i]; if (v < mn) mn = v; if (v > mx) mx = v; }
+      ctx.fillRect(x, mid - mx * (mid - 4), 1, Math.max(1, (mx - mn) * (mid - 4)));
+    }
+  }
+  function drawGrid() {
+    sizeCanvases();
+    var ctx = grid.getContext('2d');
+    ctx.clearRect(0, 0, grid.width, H);
+    if (!(S.bpm > 0) || !isFinite(S.bpm)) return;
+    var maxStep = Math.ceil((grid.width / PPS - S.offset) / stepSec(S.bpm)) + 1;
+    for (var k = 0; k <= maxStep && k < 20000; k++) {
+      var x = Math.floor(stepToX(k)), bar = k % 16 === 0, beat = k % 4 === 0;
+      ctx.fillStyle = bar ? 'rgba(255,255,255,.75)' : beat ? 'rgba(255,255,255,.4)' : 'rgba(255,255,255,.14)';
+      ctx.fillRect(x, bar ? 0 : 18, 1, bar ? H : H - 18);
+    }
+    // 段落邊界與名稱
+    var bar0 = 0;
+    S.sections.forEach(function (s, i) {
+      if (!(s.bars > 0)) return;
+      var x = Math.floor(stepToX(bar0 * 16));
+      ctx.fillStyle = 'rgba(94,200,255,.18)'; ctx.fillRect(x, 0, Math.max(1, Math.floor(stepToX((bar0 + s.bars) * 16)) - x), 16);
+      ctx.fillStyle = '#5ec8ff'; ctx.font = '11px sans-serif'; ctx.fillText((i + 1) + ' ' + (s.label || s.key), x + 3, 12);
+      bar0 += s.bars;
+    });
+  }
+  function drawPlayhead() {
+    var ph = $('playhead');
+    if (!ph) { ph = el('div', { id: 'playhead' }); ph.style.cssText = 'position:absolute;top:0;width:2px;height:' + H + 'px;background:#ff5e7e;display:none;pointer-events:none'; $('tl-inner').appendChild(ph); }
+    return ph;
+  }
+
+  // ---------- 資料 ----------
+  function chart() {
+    return { id: S.id, bpm: S.bpm, sections: S.sections.map(cleanSection) };
+  }
+  function cleanSection(s) {
+    var o = { key: s.key, label: s.label, sub: s.sub, bars: s.bars, layout: s.layout, law: s.law || null, tracks: s.tracks, drums: s.drums };
+    FLAGS.forEach(function (f) { if (s[f]) o[f] = true; });
+    if (s.type) o.type = s.type;
+    if (s.dropAt != null && s.dropAt !== '') o.dropAt = s.dropAt;
+    o.deal = {};
+    s.tracks.split('').forEach(function (l) { o.deal[l] = (s.deal[l] || [[]]).map(function (p) { return p.slice().sort(function (a, b) { return a - b; }); }); });
+    return o;
+  }
+  function newSection() {
+    var n = S.sections.length + 1;
+    return { key: 'SEC' + n, label: '段落' + n, sub: '', bars: 1, layout: 'SPREAD', law: null, tracks: 'ASD', drums: 'verse', deal: { A: [[]], S: [[]], D: [[]] } };
+  }
+
+  // ---------- 驗證 ----------
+  function validate() {
+    var errs = BA.validateChart(chart());
+    var ul = $('errors');
+    ul.innerHTML = ''; ul.className = errs.length ? '' : 'ok';
+    if (!errs.length) ul.appendChild(el('li', { text: '✓ 驗證通過' }));
+    errs.forEach(function (e) { ul.appendChild(el('li', { text: e })); });
+    if (!errs.length) $('export-msg').textContent = '';
+    return errs;
+  }
+  function refresh(structural) { drawWave(); drawGrid(); validate(); if (structural) renderSections(); }
+
+  // ---------- 段落 UI ----------
+  function opt(v, label, sel) { var o = el('option', { value: v == null ? '' : v, text: label != null ? label : String(v) }); if (sel) o.selected = true; return o; }
+  function renderSections() {
+    var box = $('sections'); box.innerHTML = '';
+    S.sections.forEach(function (s, i) {
+      var card = el('div', { cls: 'section', 'data-i': i });
+      var rm = el('button', { text: '刪除段落' });
+      rm.onclick = function () { S.sections.splice(i, 1); refresh(true); };
+      card.appendChild(el('h3', {}, [el('span', { text: '段落 ' + (i + 1) }), rm]));
+
+      var r1 = el('div', { cls: 'row' });
+      function txt(field, label, cls) {
+        var inp = el('input', { type: 'text', cls: cls }); inp.value = s[field];
+        inp.oninput = inp.onchange = function () { s[field] = inp.value; drawGrid(); validate(); };
+        r1.appendChild(el('label', { text: label }, [inp]));
+      }
+      txt('key', 'key', 'sec-key'); txt('label', '名稱', 'sec-label'); txt('sub', '副標', 'sec-sub');
+      var bars = el('input', { type: 'number', cls: 'sec-bars', min: 1 }); bars.value = s.bars;
+      bars.oninput = bars.onchange = function () { s.bars = bars.value === '' ? NaN : Number(bars.value); drawWave(); drawGrid(); validate(); };
+      r1.appendChild(el('label', { text: 'bars' }, [bars]));
+      var lay = el('select', { cls: 'sec-layout' }); LAYOUTS.forEach(function (v) { lay.appendChild(opt(v, v, s.layout === v)); });
+      lay.onchange = function () { s.layout = lay.value; validate(); };
+      r1.appendChild(el('label', { text: 'layout' }, [lay]));
+      var law = el('select', { cls: 'sec-law' }); law.appendChild(opt('', '(無)', !s.law)); LAWS.forEach(function (v) { law.appendChild(opt(v, v, s.law === v)); });
+      law.onchange = function () { s.law = law.value || null; validate(); };
+      r1.appendChild(el('label', { text: 'law' }, [law]));
+      var dr = el('select', { cls: 'sec-drums' }); DRUMS.forEach(function (v) { dr.appendChild(opt(v, v, s.drums === v)); });
+      dr.onchange = function () { s.drums = dr.value; validate(); };
+      r1.appendChild(el('label', { text: 'drums' }, [dr]));
+      var ty = el('select', { cls: 'sec-type' }); ['', 'build', 'drop'].forEach(function (v) { ty.appendChild(opt(v, v || '(無)', (s.type || '') === v)); });
+      ty.onchange = function () { s.type = ty.value; validate(); };
+      r1.appendChild(el('label', { text: 'type' }, [ty]));
+      var da = el('input', { type: 'number', cls: 'sec-dropat', min: 0 }); da.value = s.dropAt == null ? '' : s.dropAt;
+      da.oninput = da.onchange = function () { s.dropAt = da.value === '' ? undefined : Number(da.value); validate(); };
+      r1.appendChild(el('label', { text: 'dropAt' }, [da]));
+      card.appendChild(r1);
+
+      var r2 = el('div', { cls: 'row', style: 'margin-top:6px' });
+      r2.appendChild(el('label', { text: 'tracks:' }));
+      LANES.split('').forEach(function (l) {
+        var cb = el('input', { type: 'checkbox', cls: 'sec-track', 'data-lane': l }); cb.checked = s.tracks.indexOf(l) >= 0;
+        cb.onchange = function () {
+          var set = LANES.split('').filter(function (x) { return x === l ? cb.checked : s.tracks.indexOf(x) >= 0; });
+          s.tracks = set.join('');
+          if (cb.checked && !s.deal[l]) s.deal[l] = [[]];
+          refresh(true);
+        };
+        r2.appendChild(el('label', { text: l }, [cb]));
+      });
+      FLAGS.forEach(function (f) {
+        var cb = el('input', { type: 'checkbox', cls: 'sec-flag', 'data-flag': f }); cb.checked = !!s[f];
+        cb.onchange = function () { s[f] = cb.checked; validate(); };
+        r2.appendChild(el('label', { text: f }, [cb]));
+      });
+      card.appendChild(r2);
+
+      s.tracks.split('').forEach(function (l) {
+        var pats = s.deal[l] || (s.deal[l] = [[]]);
+        var lane = el('div', { cls: 'lane' }, [el('b', { text: l })]);
+        pats.forEach(function (p, pi) {
+          var pe = el('span', { cls: 'pat' });
+          for (var st = 0; st < 16; st++) {
+            (function (st) {
+              var c = el('button', { cls: 'cell' + (p.indexOf(st) >= 0 ? ' on' : ''), 'data-lane': l, 'data-pat': pi, 'data-step': st, title: '小節型 ' + (pi + 1) + ' · 第 ' + st + ' 格' });
+              c.onclick = function () {
+                var at = p.indexOf(st);
+                if (at >= 0) p.splice(at, 1); else p.push(st);
+                c.classList.toggle('on', at < 0); validate();
+              };
+              pe.appendChild(c);
+            })(st);
+          }
+          var del = el('button', { cls: 'rm', text: '−', title: '移除此小節型' });
+          del.onclick = function () { if (pats.length > 1) { pats.splice(pi, 1); refresh(true); } };
+          pe.appendChild(del); lane.appendChild(pe);
+        });
+        var add = el('button', { text: '＋ 小節型', cls: 'add-pat', 'data-lane': l });
+        add.onclick = function () { pats.push([]); refresh(true); };
+        lane.appendChild(add);
+        card.appendChild(lane);
+      });
+      box.appendChild(card);
+    });
+  }
+
+  // ---------- 匯入 / 匯出 ----------
+  function doImport(text) {
+    var msg = $('import-msg'); msg.textContent = '';
+    try {
+      var fake = { charts: {} };
+      new Function('BA', text)(fake);
+      var id = Object.keys(fake.charts)[0];
+      if (!id) throw new Error('找不到 BA.charts[...] 賦值');
+      var c = JSON.parse(JSON.stringify(fake.charts[id]));
+      S.id = c.id || id; S.bpm = c.bpm; S.sections = (c.sections || []).map(function (s) {
+        s.deal = s.deal || {}; (s.tracks || '').split('').forEach(function (l) { if (!s.deal[l]) s.deal[l] = [[]]; });
+        s.law = s.law || null; s.sub = s.sub || ''; s.label = s.label || ''; return s;
+      });
+      $('chart-id').value = S.id; $('bpm').value = S.bpm;
+      refresh(true);
+    } catch (e) { msg.textContent = '匯入失敗：' + e.message; }
+  }
+  $('import-btn').onclick = function () { doImport($('import-text').value); };
+  $('import-file').onchange = function (ev) {
+    var f = ev.target.files[0]; if (!f) return;
+    f.text().then(function (t) { $('import-text').value = t; doImport(t); });
+  };
+  $('export').onclick = function () {
+    var errs = validate(), msg = $('export-msg');
+    if (errs.length) { msg.textContent = '匯出被擋下：驗證未通過（' + errs.length + ' 項錯誤）'; return; }
+    msg.textContent = '';
+    var c = chart(), blob = new Blob([BA.chartToJs(c)], { type: 'application/javascript' });
+    var a = el('a', { href: URL.createObjectURL(blob), download: c.id + '.js' });
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 5000);
+  };
+
+  // ---------- 輸入 ----------
+  $('chart-id').oninput = function (e) { S.id = e.target.value; validate(); };
+  $('bpm').oninput = function (e) { S.bpm = e.target.value === '' ? NaN : Number(e.target.value); drawWave(); drawGrid(); validate(); };
+  $('offset').oninput = function (e) { S.offset = Number(e.target.value) || 0; drawWave(); drawGrid(); };
+  $('add-section').onclick = function () { S.sections.push(newSection()); refresh(true); };
+  var ac = null;
+  function audioCtx() { return ac || (ac = new (window.AudioContext || window.webkitAudioContext)()); }
+  $('audio-file').onchange = function (ev) {
+    var f = ev.target.files[0]; if (!f) return;
+    f.arrayBuffer().then(function (ab) { return audioCtx().decodeAudioData(ab); }).then(function (buf) { S.buf = buf; refresh(false); })
+      .catch(function (e) { $('export-msg').textContent = '音檔解碼失敗：' + e.message; });
+  };
+
+  // ---------- 預覽播放（AudioContext 時鐘排程）----------
+  var P = { playing: false, t0: 0, timer: 0, raf: 0, src: null, nextBeat: 0, clicks: 0 };
+  function click(t, accent) {
+    var o = ac.createOscillator(), g = ac.createGain();
+    o.frequency.value = accent ? 1600 : 1000;
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.4, t + 0.002); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.05);
+    o.connect(g); g.connect(ac.destination); o.start(t); o.stop(t + 0.06); P.clicks++;
+  }
+  function pump() {
+    // lookahead 排程：只用 ac.currentTime，setInterval 只負責「醒來補排」，不決定發聲時間。
+    var beatSec = 60 / S.bpm, horizon = ac.currentTime + 0.25, end = duration();
+    while (true) {
+      var T = S.offset + P.nextBeat * beatSec;
+      if (T > end) { stop(); return; }
+      if (P.t0 + T > horizon) break;
+      if ($('metro').checked && T >= 0) click(P.t0 + T, P.nextBeat % 4 === 0);
+      P.nextBeat++;
+    }
+  }
+  function frame() {
+    if (!P.playing) return;
+    var ph = drawPlayhead(), x = playheadTime() * PPS;
+    ph.style.display = 'block'; ph.style.left = x + 'px';
+    var box = $('timeline'); if (x > box.scrollLeft + box.clientWidth - 40 || x < box.scrollLeft) box.scrollLeft = Math.max(0, x - 40);
+    P.raf = requestAnimationFrame(frame);
+  }
+  function playheadTime() { return P.playing ? ac.currentTime - P.t0 : 0; }
+  function play() {
+    if (P.playing) stop();
+    if (!(S.bpm > 0) || !isFinite(S.bpm)) return;
+    audioCtx(); ac.resume();
+    P.t0 = ac.currentTime + 0.1; P.clicks = 0;
+    P.nextBeat = Math.max(0, Math.ceil(-S.offset / (60 / S.bpm)));
+    if (S.buf) { P.src = ac.createBufferSource(); P.src.buffer = S.buf; P.src.connect(ac.destination); P.src.start(P.t0); }
+    P.playing = true; pump();
+    P.timer = setInterval(pump, 40); frame();
+  }
+  function stop() {
+    P.playing = false; clearInterval(P.timer); cancelAnimationFrame(P.raf);
+    if (P.src) { try { P.src.stop(); } catch (e) {} P.src = null; }
+    drawPlayhead().style.display = 'none';
+  }
+  $('play').onclick = play; $('stop').onclick = stop;
+
+  // ---------- 測試用介面 ----------
+  function inkOf(c) {
+    var d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data, n = 0;
+    for (var i = 3; i < d.length; i += 4) if (d[i] > 0) n++;
+    return n;
+  }
+  function alphaAtX(x) { return grid.getContext('2d').getImageData(x, 40, 1, 1).data[3]; }
+  window.editor = {
+    stepToX: stepToX, pps: function () { return PPS; }, chart: chart,
+    hasAudio: function () { return !!S.buf; },
+    waveInkPixels: function () { return inkOf(wave); },
+    gridAlphaAtX: alphaAtX,
+    gridAlphaAt: function (step) { return alphaAtX(Math.floor(stepToX(step))); },
+    playheadTime: playheadTime, isPlaying: function () { return P.playing; }, clicksScheduled: function () { return P.clicks; },
+  };
+
+  refresh(true);
+})();
+</script>
+</body>
+</html>
