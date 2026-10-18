@@ -1,7 +1,7 @@
 # Beat Attack! 接手文件（Handoff）
 
 > 寫給接手的人（或下一個 AI 工作階段）。目標：讀完這一份就能跑起來、改得動、知道哪些坑與哪些事還沒決定。
-> 最後更新：2026-10-18 · 狀態基準：本機 `main` @ `f5c78ec`
+> 最後更新：2026-10-18 · 狀態基準：`main`（已推送）
 
 ## 1. 這是什麼
 
@@ -13,7 +13,7 @@
 | --- | --- |
 | 已完成 | v0.4（搶拍判定、疊樂器層、共鳴停牌、色弱紋路、NOVA 三級、編譜工具、構築演化「設計文件」）＋選曲畫面與兩首新曲 |
 | 試玩 | Yung 試玩過一次：能進行對戰；**難度偏高**（普通幾乎等於困難）。尚無其他真人試玩，所有數值仍是估計 |
-| Git | 本機 `main` 在 `f5c78ec`，包含全部工作；**GitHub 的 `main` 還停在 `17182ef`，落後約 46 個 commit，尚未推送**。GitHub 上已有 `v0.4`（`f76047f`）與 `spike/backing-track` 兩個分支。Remote：`https://github.com/IYungHuang/beat-attack`（私有） |
+| Git | `main` 已推送到 GitHub，包含 v0.4、選曲與新曲、backlog 與本文件；GitHub 上另有 `v0.4`（`f76047f`）與 `spike/backing-track`（背景曲實驗，不採用）兩個分支；本機另有 `feature/song-select`（已併入 `main`，未推送）。Remote：`https://github.com/IYungHuang/beat-attack`（私有） |
 | 下一步 | 見 `docs/backlog.md`：B1 示範影片、B2 難度改 4 級、B3 選曲試聽、B4 真實卡片與圖像 |
 | 另有紀錄 | `docs/design/v0.4-backlog.md`（延後項與裁決）、`docs/progress-report.md`（版本進度與 P2／P3） |
 
@@ -90,7 +90,6 @@ docs/               HANDOFF.md、backlog.md、progress-report.md、design/、sup
 3. 低階 Android 的 CSS 3D 效能沒測過；手機直向牌桌版面（牌小、面板遮牌）是 P3 項目。
 4. 進度只存在瀏覽器；伺服器存檔、帳號、真人連線、遊玩數據紀錄、5–8 人內部試玩都未做（進度報告的 P2／P3）。
 5. 構築演化只有設計文件（`docs/design/evolution.md`），沒有程式；其中數值護欄需要「會用能力卡的玩家」模擬才能驗證，現行模擬器的玩家不用能力卡。
-6. `main` 尚未推送（見第 2 節）。
 
 ## 9. 這個專案怎麼被做出來的（流程備忘）
 
