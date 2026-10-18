@@ -1,0 +1,56 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+
+const require = createRequire(import.meta.url);
+const BA = require('../src/config.js');
+const { CONFIG, novaProfile } = BA;
+const LEVELS = ['easy', 'normal', 'hard'];
+
+test('layer thresholds: length 5, strictly increasing, positive', () => {
+  const th = CONFIG.layers.thresholds;
+  assert.equal(th.length, 5);
+  assert.ok(th[0] > 0);
+  for (let i = 1; i < th.length; i++) assert.ok(th[i] > th[i - 1], `thresholds[${i}] must exceed thresholds[${i - 1}]`);
+});
+
+test('judge windows: perfectMs < goodMs, perfectMult >= goodMult', () => {
+  const j = CONFIG.judge;
+  assert.ok(j.perfectMs > 0 && j.perfectMs < j.goodMs);
+  assert.ok(j.perfectMult >= j.goodMult && j.goodMult > 0);
+});
+
+test('nova: skill and castChance increase easy<normal<hard, delayMax decreases', () => {
+  const [e, n, h] = LEVELS.map((l) => CONFIG.nova[l]);
+  assert.ok(e.skill < n.skill && n.skill < h.skill, 'skill must increase');
+  assert.ok(e.castChance < n.castChance && n.castChance < h.castChance, 'castChance must increase');
+  assert.ok(e.delayMax > n.delayMax && n.delayMax > h.delayMax, 'delayMax must decrease');
+  for (const p of [e, n, h]) {
+    assert.ok(p.delayMin > 0 && p.delayMin < p.delayMax);
+    assert.ok(p.skill > 0 && p.skill <= 1 && p.castChance >= 0 && p.castChance <= 1);
+  }
+});
+
+test('novaProfile returns the level profile and falls back to normal', () => {
+  for (const l of LEVELS) assert.deepEqual(novaProfile(l), CONFIG.nova[l]);
+  assert.deepEqual(novaProfile('bogus'), CONFIG.nova.normal);
+  assert.deepEqual(novaProfile(undefined), CONFIG.nova.normal);
+  assert.deepEqual(novaProfile('constructor'), CONFIG.nova.normal);
+});
+
+test('novaProfile returns a copy (callers cannot mutate config)', () => {
+  const p = novaProfile('hard');
+  p.skill = 0;
+  assert.notEqual(CONFIG.nova.hard.skill, 0);
+});
+
+test('goal, linkHoldSteps and dupCoins present', () => {
+  assert.deepEqual(CONFIG.goal, { score: 6000, harmonies: 3 });
+  assert.equal(CONFIG.linkHoldSteps, 4);
+  assert.deepEqual(CONFIG.dupCoins, { C: 30, R: 60, L: 120 });
+});
+
+test('UMD: attaches to globalThis.BA', () => {
+  assert.equal(globalThis.BA && globalThis.BA.CONFIG, CONFIG);
+  assert.equal(globalThis.BA.novaProfile, novaProfile);
+});

@@ -1,0 +1,37 @@
+// Beat Attack v0.4 — 可調數值集中表（BA.CONFIG）。
+// UMD：瀏覽器掛到 globalThis.BA；Node 以 module.exports 匯出同一物件。
+// 數值依據與模擬結果：docs/design/balance-v0.4.md（tools/sim-nova.mjs 可重現）。
+(function (root) {
+  'use strict';
+  var BA = root.BA = root.BA || {};
+
+  BA.CONFIG = {
+    // 反應時間（牌出現 → 拍下）判定；超過 goodMs 為 late＝漏拍（連擊歸零）。
+    judge: { perfectMs: 300, goodMs: 600, perfectMult: 1.5, goodMult: 1.0 },
+    // 樂器疊層：連擊達門檻加一層（共 5 層）。
+    layers: { thresholds: [4, 8, 14, 22, 32] },
+    // 共鳴停牌：連線上升緣後不落新牌的步數（16 分音符；4 步 = 1 拍）。
+    linkHoldSteps: 4,
+    // NOVA 三級：skill＝對目標牌出手機率；castChance＝每小節施法機率；
+    // delayMin/delayMax＝拍牌反應延遲（秒，均勻分佈）。
+    // normal/hard 已依模擬上調（brief 起始值 0.78/0.35、0.92/0.5）；easy 維持起始值。理由見 balance-v0.4.md。
+    nova: {
+      easy:   { skill: 0.55, castChance: 0.2,  delayMin: 0.5,  delayMax: 1.0 },
+      normal: { skill: 0.92, castChance: 0.5,  delayMin: 0.25, delayMax: 0.65 },
+      hard:   { skill: 0.97, castChance: 0.65, delayMin: 0.15, delayMax: 0.4 },
+    },
+    // 對戰目標門檻（沿用 v0.3）。
+    goal: { score: 6000, harmonies: 3 },
+    // 重複卡分解金幣（依稀有度）。
+    dupCoins: { C: 30, R: 60, L: 120 },
+  };
+
+  BA.novaProfile = function (level) {
+    var nova = BA.CONFIG.nova;
+    var key = Object.prototype.hasOwnProperty.call(nova, level) ? level : 'normal';
+    var p = nova[key];
+    return { skill: p.skill, castChance: p.castChance, delayMin: p.delayMin, delayMax: p.delayMax };
+  };
+
+  if (typeof module !== 'undefined' && module.exports) module.exports = BA;
+})(typeof globalThis !== 'undefined' ? globalThis : this);
