@@ -1,0 +1,19 @@
+{
+  "name": "beat-attack",
+  "version": "1.0.0",
+  "description": "單檔 HTML 音樂節奏 × 心臟病搶拍原型（目前 v0.3）。",
+  "directories": {
+    "doc": "docs"
+  },
+  "scripts": {
+    "test": "node --test \"tests/*.test.mjs\"",
+    "test:browser": "node tests/browser/smoke.mjs"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "devDependencies": {
+    "playwright": "^1.64.1"
+  },
+  "private": true
+}
