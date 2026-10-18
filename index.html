@@ -1030,7 +1030,7 @@ body.cb .card.col-GOLD .face {
     <div class="vs" id="rVs"></div>
     <div class="cta" style="gap:24px">
       <div class="grade" id="rGrade">A</div>
-      <div><div class="title" style="font-size:26px" id="rTitle">曲終</div><div class="hint" id="rLoadout"></div></div>
+      <div><div class="title" style="font-size:26px" id="rTitle">曲終</div><div class="hint" id="rLoadout"></div><div class="hint" id="rRecord" hidden style="color:var(--gold,#ffd34d);font-weight:700">新紀錄</div></div>
     </div>
     <div class="results">
       <div class="rs"><span class="lbl">Score</span><b id="rScore">0</b></div>
@@ -1060,8 +1060,11 @@ body.cb .card.col-GOLD .face {
 <script src="src/feedback.js"></script>
 <script src="src/chart.js"></script>
 <script src="src/music.js"></script>
-<script src="charts/full.js"></script>
-<script src="charts/practice.js"></script>
+<script src="charts/manifest.js"></script>
+<script>
+// 同步載入譜面（document.write 維持同步，file:// 也能用）；缺檔只在 console 報錯並略過。
+(BA.manifest || []).forEach(function (f) { document.write('<script src="charts/' + f + '"><\/script>'); });
+</script>
 <script>
 (() => {
 'use strict';
@@ -1133,9 +1136,16 @@ Object.keys(BA.charts).forEach((id) => {
   if (errs.length) errs.forEach((m) => console.error('譜面驗證失敗：' + m)); else CHART_OK[id] = BA.charts[id];
 });
 const pickChart = (id, other) => CHART_OK[id] || CHART_OK[other] || null;
-const FULL_CHART = pickChart('full', 'practice');
+const chartById = (id) => CHART_OK[id] || null;
+// 歌單：通過驗證、有 meta、非 practice 的譜，依 manifest 順序。
+function songList() {
+  return (BA.manifest || []).map((f) => f.replace(/\.js$/, '')).filter((id, i, a) => a.indexOf(id) === i)
+    .map(chartById).filter((c) => c && c.id !== 'practice' && c.meta);
+}
+const goalFor = (chart) => (chart && chart.meta && chart.meta.goal) || BA.CONFIG.goal;
+const FULL_CHART = chartById('full');
 const PRACTICE_CHART = pickChart('practice', 'full');
-if (!FULL_CHART) console.error('沒有可用的內建譜面');
+if (!songList().length && !PRACTICE_CHART) console.error('沒有可用的內建譜面');
 // 防禦：直接傳進 startSong/startTutorial 的譜也要驗證，壞譜不啟動。
 function chartUsable(chart) {
   const errs = chart ? BA.validateChart(chart) : ['沒有可用的譜面'];
@@ -1177,7 +1187,7 @@ const CAMS = {
 // 存檔（只存在這台裝置的瀏覽器裡）
 // ======================================================================
 const SAVE_KEY = 'beat-attack-proto-v03';
-const freshProfile = () => ({ coins: 0, owned: {}, loadout: [], starter: false, tut1: false, tut2: false, cbSafe: false, novaLevel: 'normal' });
+const freshProfile = () => ({ coins: 0, owned: {}, loadout: [], starter: false, tut1: false, tut2: false, cbSafe: false, novaLevel: 'normal', bestScores: {}, lastSong: null });
 let profile = freshProfile();
 try { const raw = localStorage.getItem(SAVE_KEY); if (raw) profile = Object.assign(freshProfile(), JSON.parse(raw)); } catch (e) { /* 無法讀取時用新存檔 */ }
 function setColorblind(on) {
@@ -1192,6 +1202,15 @@ function setNovaLevel(l) {
   profile.novaLevel = ['easy', 'normal', 'hard'].includes(l) ? l : 'normal';
   document.querySelectorAll('#mNova [data-level]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.level === profile.novaLevel)));
   save();
+}
+function recordBest(chartId, score) {
+  if (!profile.bestScores || typeof profile.bestScores !== 'object') profile.bestScores = {};
+  const prev = profile.bestScores[chartId];
+  if (typeof prev === 'number' && score <= prev) return false;
+  if (typeof prev !== 'number' && !(score > 0)) return false;
+  profile.bestScores[chartId] = score;
+  save();
+  return true;
 }
 function save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(profile)); } catch (e) { /* 無痕或封鎖時略過 */ } }
 const ownedIds = () => Object.keys(ABIL).filter((id) => profile.owned[id] > 0);
@@ -1234,7 +1253,7 @@ const state = {
   loadout: [],
   score: 0, combo: 0, maxCombo: 0, energy: 40,
   hits: 0, misses: 0, wrongs: 0, traps: 0, harmonies: 0, perfects: 0, goods: 0, lates: 0,
-  sec: FULL_CHART ? FULL_CHART.sections[0] : null, law: null, layout: 'SPREAD',
+  sec: (songList()[0] || PRACTICE_CHART) ? (songList()[0] || PRACTICE_CHART).sections[0] : null, chartId: null, law: null, layout: 'SPREAD',
   linkUntil: 0, holdUntil: 0, stopUntil: 0, overUntil: 0, foreUntil: 0, shiftUntil: 0, shiftDir: 1,
   fogUntil: 0, lock: null, fakeLeft: 0,
   shield: false, mirror: false, harmonyClaimed: false, linkedVis: false, tutLink: false,
@@ -2467,7 +2486,7 @@ function renderMenu() {
   ['#mMatch', '#mBuild', '#mShop'].forEach((s) => { $(s).disabled = !unlocked; });
   $('#lockNote').hidden = unlocked;
   $('#lockNote').textContent = !profile.tut1 ? '先完成教學 1，再完成教學 2，對戰、構築與商城才會開放。' : '完成教學 2 後，對戰、構築與商城才會開放。';
-  if (!FULL_CHART) {
+  if (!songList().length || !PRACTICE_CHART) {
     $('#chartNote').hidden = false;
     ['#mTut1', '#mTut2', '#mMatch'].forEach((q) => { $(q).disabled = true; });
   }
@@ -2515,7 +2534,7 @@ function renderBuild() {
     });
     wrap.appendChild(b);
   });
-  $('#btnStart').disabled = profile.loadout.length === 0 || !FULL_CHART;
+  $('#btnStart').disabled = profile.loadout.length === 0 || !songList().length;
   if (!profile.loadout.length) $('#buildHint').textContent = '至少選 1 張能力卡';
 }
 function openBuild() {
@@ -2591,6 +2610,7 @@ function startSong(def, opts) {
   audio.ctx.resume();
   hideScreens();
   state.kind = opts.kind;
+  state.chartId = def.id;
   state.mode = 'song';
   state.loadout = opts.loadout.slice(0, 3);
   resetRun();
@@ -2608,21 +2628,29 @@ function startSong(def, opts) {
   state.running = true; state.playing = true;
   updateHud();
 }
-function startMatch() {
+function startMatch(chartId) {
   if (!profile.loadout.length) return;
+  const songs = songList();
+  if (!songs.length) return;
+  const id = typeof chartId === 'string' ? chartId : profile.lastSong;
+  const chart = songs.find((c) => c.id === id) || songs[0];
+  profile.lastSong = chart.id;
+  save();
   $('#coach').hidden = true;
   const np = BA.novaProfile(profile.novaLevel);
-  startSong(FULL_CHART, { kind: 'match', loadout: profile.loadout, rival: true, skill: np.skill, castChance: np.castChance, delayMin: np.delayMin, delayMax: np.delayMax });
+  startSong(chart, { kind: 'match', loadout: profile.loadout, rival: true, skill: np.skill, castChance: np.castChance, delayMin: np.delayMin, delayMax: np.delayMax });
 }
 
 let rewardQueue = [];
-function goalLabels() {
-  const g = BA.CONFIG.goal;
+// 目前要顯示目標的曲子：對戰中／結算用 state.chartId，構築畫面用上次選的歌或第一首。
+const goalChart = (id) => chartById(id) || chartById(profile.lastSong) || songList()[0] || null;
+function goalLabels(chart) {
+  const g = goalFor(chart);
   return [`分數達 ${g.score.toLocaleString('en-US')}`, `跨軌共鳴 ${g.harmonies} 次`];
 }
 function renderGoalList() {
   const ul = document.querySelector('#goalList');
-  if (ul) { const [a, b] = goalLabels(); ul.innerHTML = `<li>${a}</li><li>${b}</li><li>勝過 NOVA</li>`; }
+  if (ul) { const [a, b] = goalLabels(goalChart()); ul.innerHTML = `<li>${a}</li><li>${b}</li><li>勝過 NOVA</li>`; }
 }
 renderGoalList();
 function finish() {
@@ -2661,8 +2689,9 @@ function finish() {
   let coins = 0;
   rewardQueue = [];
   if (kind === 'match') {
-    goals.push([goalLabels()[0], state.score >= BA.CONFIG.goal.score]);
-    goals.push([goalLabels()[1], state.harmonies >= BA.CONFIG.goal.harmonies]);
+    const gc = goalChart(state.chartId), g = goalFor(gc), gl = goalLabels(gc);
+    goals.push([gl[0], state.score >= g.score]);
+    goals.push([gl[1], state.harmonies >= g.harmonies]);
     goals.push(['勝過 NOVA', verdict === 'win']);
     goals.forEach(([, ok]) => { if (ok) rewardQueue.push('goal'); });
     coins = Math.floor(state.score / 25) + (verdict === 'win' ? 60 : 0);
@@ -2671,7 +2700,9 @@ function finish() {
     rewardQueue.push('goal');
   }
   profile.coins += coins;
+  const newRecord = kind === 'match' && state.chartId ? recordBest(state.chartId, state.score) : false;
   save();
+  $('#rRecord').hidden = !newRecord;
   $('#rRewards').hidden = kind === 'tut1';
   $('#rGoals').innerHTML = goals.map(([g, ok]) => `<li class="${ok ? 'ok' : ''}">${g}</li>`).join('');
   $('#rLoot').textContent = [coins ? `金幣 +${coins}` : '', drops ? `局內掉落：${drops}` : (kind !== 'tut1' ? '這局沒拍到能力卡' : '')].filter(Boolean).join(' · ');
@@ -2698,7 +2729,7 @@ function finish() {
     if (rewardQueue.length) {
       const b = btn(`領取目標獎勵 ×${rewardQueue.length}`, 'btn-main', () => claimNext(b));
     }
-    btn('再戰一次', rewardQueue.length ? 'btn-ghost' : 'btn-main', startMatch);
+    btn('再戰一次', rewardQueue.length ? 'btn-ghost' : 'btn-main', () => startMatch());
     btn('卡庫與構築', 'btn-ghost', openBuild);
     btn('回主選單', 'btn-ghost', toMenu);
   }
@@ -2928,7 +2959,7 @@ $('#mReset').addEventListener('click', () => {
   $('#mReset').textContent = '重置原型進度';
   renderMenu();
 });
-$('#btnStart').addEventListener('click', startMatch);
+$('#btnStart').addEventListener('click', () => startMatch());
 $('#bBack').addEventListener('click', toMenu);
 $('#sBack').addEventListener('click', toMenu);
 $('#buyBasic').addEventListener('click', () => buyPack('basic'));
@@ -2959,7 +2990,7 @@ window.addEventListener('keydown', (e) => {
 document.addEventListener('visibilitychange', () => { if (document.hidden && state.running) pauseGame(); });
 
 // ---------- 開場示範畫面 ----------
-if (FULL_CHART) setSong(FULL_CHART);
+{ const demo = songList()[0] || PRACTICE_CHART; if (demo) setSong(demo); }
 renderDockAbilities();
 updateHud();
 tracks.slice(0, 3).forEach((t, i) => {

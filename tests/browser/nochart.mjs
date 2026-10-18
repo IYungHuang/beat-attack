@@ -6,20 +6,20 @@ import { launchGame, DESKTOP, MOBILE } from './helpers.mjs';
 // and the start/tutorial/match buttons are disabled; startSong refuses a bad chart directly.
 const bad = (file) => (page) => page.route('**/charts/' + file, (route) => route.fulfill({
   status: 200, contentType: 'text/javascript',
-  body: fs.readFileSync(new URL('../../charts/' + file, import.meta.url), 'utf8').replace('"bpm": 120', '"bpm": 30'),
+  body: fs.readFileSync(new URL('../../charts/' + file, import.meta.url), 'utf8').replace(/"bpm": \d+/, '"bpm": 30'),
 }));
 for (const vp of [DESKTOP, MOBILE]) {
-  const g = await launchGame(vp, { beforeGoto: async (p) => { await bad('full.js')(p); await bad('practice.js')(p); } });
+  const g = await launchGame(vp, { beforeGoto: async (p) => { for (const f of ['full.js', 'night.js', 'overclock.js', 'practice.js']) await bad(f)(p); } });
   const { page, errors } = g;
   try {
     await page.evaluate(() => { renderMenu(); toMenu(); });
     const r = await page.evaluate(() => ({
-      chart: [FULL_CHART, PRACTICE_CHART],
+      chart: [FULL_CHART, PRACTICE_CHART, songList().length],
       noteHidden: $('#chartNote').hidden,
       dis: ['#mTut1', '#mTut2', '#mMatch'].map((q) => $(q).disabled),
       menuShown: getComputedStyle($('#menu')).display !== 'none',
     }));
-    assert.deepEqual(r.chart, [null, null]);
+    assert.deepEqual(r.chart, [null, null, 0]);
     assert.equal(r.noteHidden, false, 'message visible');
     assert.deepEqual(r.dis, [true, true, true]);
     assert.ok(r.menuShown, 'menu renders');
@@ -38,19 +38,20 @@ for (const vp of [DESKTOP, MOBILE]) {
   } finally { await g.close(); }
 }
 
-// one valid, one invalid: falls back, still works
+// full invalid, practice + new songs valid: FULL_CHART is null, songs still playable, tutorials unaffected
 {
   const g = await launchGame(DESKTOP, { beforeGoto: bad('full.js') });
   try {
-    const r = await g.page.evaluate(() => ({ f: FULL_CHART.id, p: PRACTICE_CHART.id, note: $('#chartNote').hidden }));
-    assert.deepEqual(r, { f: 'practice', p: 'practice', note: true });
+    const r = await g.page.evaluate(() => ({ f: FULL_CHART, p: PRACTICE_CHART.id, songs: songList().map((c) => c.id), note: $('#chartNote').hidden }));
+    assert.deepEqual(r, { f: null, p: 'practice', songs: ['night', 'overclock'], note: true });
     // startSong refuses an invalid chart passed directly
     const ref = await g.page.evaluate(() => {
+      const before = BPM;
       const c = { ...BA.charts.practice, bpm: 30 };
       startSong(c, { kind: 'practice', loadout: [] });
-      return { running: state.running, bpm: BPM };
+      return { running: state.running, same: BPM === before };
     });
-    assert.deepEqual(ref, { running: false, bpm: 120 });
+    assert.deepEqual(ref, { running: false, same: true });
     assert.equal(g.errors.filter((e) => e.startsWith('pageerror')).length, 0);
     console.log('PASS fallback + startSong refuses bad chart');
   } finally { await g.close(); }
