@@ -629,6 +629,28 @@ kbd {
 }
 .fx-ABL .badge { background: var(--rare-l); }
 .card.fx-ABL .face { border-style: double; border-width: 4px; }
+/* v0.4 色弱紋路：疊在牌面底圖最上層（仍在文字之下），低對比 */
+body.cb .card.col-RED .face {
+  background:
+    repeating-linear-gradient(45deg, rgba(255,61,110,.22) 0 5px, transparent 5px 11px),
+    radial-gradient(circle at 50% 42%, var(--cg), transparent 62%),
+    linear-gradient(160deg, #1b1740 0%, #0b0a1a 100%);
+}
+body.cb .card.col-CYAN .face {
+  background:
+    radial-gradient(circle, rgba(55,232,255,.26) 0 2px, transparent 2.5px) 0 0 / 12px 12px,
+    radial-gradient(circle at 50% 42%, var(--cg), transparent 62%),
+    linear-gradient(160deg, #1b1740 0%, #0b0a1a 100%);
+}
+body.cb .card.col-GOLD .face {
+  background:
+    repeating-linear-gradient(0deg, rgba(255,201,74,.2) 0 2px, transparent 2px 12px),
+    repeating-linear-gradient(90deg, rgba(255,201,74,.2) 0 2px, transparent 2px 12px),
+    radial-gradient(circle at 50% 42%, var(--cg), transparent 62%),
+    linear-gradient(160deg, #1b1740 0%, #0b0a1a 100%);
+}
+.mbtn.toggle { padding: 8px 14px; }
+.mbtn.toggle b { font-size: 13px; font-weight: 700; }
 .pill.warn { color: var(--bad); animation: blink .35s steps(2) infinite; }
 .pill.fog { color: #b9c2ff; }
 .pill.lock { color: var(--bad); }
@@ -854,6 +876,7 @@ kbd {
       <button class="mbtn" id="mBuild"><b>卡庫與構築</b><span>查看你的能力卡，選出上場的 3 張。</span></button>
       <button class="mbtn" id="mShop"><b>商城</b><span>用金幣買卡牌包：基本包 3 選 1、進階包 5 選 1。</span></button>
     </div>
+    <button class="mbtn toggle" id="mColorblind" aria-pressed="false"><b>色弱紋路輔助（牌面加斜線／圓點／方格區分顏色）</b><span>關</span></button>
     <button class="linkbtn" id="mReset">重置原型進度</button>
   </div>
 </section>
@@ -1079,9 +1102,17 @@ const CAMS = {
 // 存檔（只存在這台裝置的瀏覽器裡）
 // ======================================================================
 const SAVE_KEY = 'beat-attack-proto-v03';
-const freshProfile = () => ({ coins: 0, owned: {}, loadout: [], starter: false, tut1: false, tut2: false });
+const freshProfile = () => ({ coins: 0, owned: {}, loadout: [], starter: false, tut1: false, tut2: false, cbSafe: false });
 let profile = freshProfile();
 try { const raw = localStorage.getItem(SAVE_KEY); if (raw) profile = Object.assign(freshProfile(), JSON.parse(raw)); } catch (e) { /* 無法讀取時用新存檔 */ }
+function setColorblind(on) {
+  on = !!on;
+  profile.cbSafe = on;
+  document.body.classList.toggle('cb', on);
+  const b = document.querySelector('#mColorblind');
+  if (b) { b.setAttribute('aria-pressed', String(on)); b.querySelector('span').textContent = on ? '開' : '關'; }
+  save();
+}
 function save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(profile)); } catch (e) { /* 無痕或封鎖時略過 */ } }
 const ownedIds = () => Object.keys(ABIL).filter((id) => profile.owned[id] > 0);
 const ownedCount = () => Object.values(profile.owned).reduce((a, b) => a + b, 0);
@@ -2606,6 +2637,8 @@ $('#mTut2').addEventListener('click', () => startTutorial(2));
 $('#mMatch').addEventListener('click', openBuild);
 $('#mBuild').addEventListener('click', openBuild);
 $('#mShop').addEventListener('click', () => openShop(''));
+$('#mColorblind').addEventListener('click', () => setColorblind(!profile.cbSafe));
+setColorblind(profile.cbSafe);
 let resetArmed = false;
 $('#mReset').addEventListener('click', () => {
   if (!resetArmed) { resetArmed = true; $('#mReset').textContent = '再按一次確認重置（金幣、卡庫、教學進度都會清空）'; return; }
