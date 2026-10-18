@@ -18,9 +18,9 @@
     // delayMin/delayMax＝拍牌反應延遲（秒，均勻分佈）。
     // normal/hard 已依模擬上調（brief 起始值 0.78/0.35、0.92/0.5）；easy 維持起始值。理由見 balance-v0.4.md。
     nova: {
-      easy:   { skill: 0.55, castChance: 0.2,  delayMin: 0.5,  delayMax: 1.0 },
-      normal: { skill: 0.92, castChance: 0.5,  delayMin: 0.25, delayMax: 0.65 },
-      hard:   { skill: 0.97, castChance: 0.65, delayMin: 0.15, delayMax: 0.4 },
+      easy:   { skill: 0.93, castChance: 0.45, delayMin: 0.3,  delayMax: 0.75 },
+      normal: { skill: 0.96, castChance: 0.55, delayMin: 0.15, delayMax: 0.45 },
+      hard:   { skill: 0.97, castChance: 0.95, delayMin: 0.05, delayMax: 0.18 },
     },
     // 對戰目標門檻（沿用 v0.3）。
     goal: { score: 6000, harmonies: 3 },

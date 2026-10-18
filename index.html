@@ -723,6 +723,11 @@ body.cb .card.col-GOLD .face {
 }
 .mbtn.toggle { padding: 8px 14px; }
 .mbtn.toggle b { font-size: 13px; font-weight: 700; }
+.nova-sel { cursor: default; }
+.nova-sel:hover { border-color: inherit; }
+.nova-sel .seg { display: flex; gap: 6px; }
+.nova-sel .seg button { flex: 1; font: inherit; font-size: 13px; font-weight: 700; color: var(--dim); background: transparent; border: 1px solid var(--dim); border-radius: 8px; padding: 6px 0; cursor: pointer; }
+.nova-sel .seg button[aria-pressed="true"] { color: var(--cyan); border-color: var(--cyan); }
 .pill.warn { color: var(--bad); animation: blink .35s steps(2) infinite; }
 .pill.fog { color: #b9c2ff; }
 .pill.lock { color: var(--bad); }
@@ -951,6 +956,7 @@ body.cb .card.col-GOLD .face {
       <button class="mbtn" id="mBuild"><b>卡庫與構築</b><span>查看你的能力卡，選出上場的 3 張。</span></button>
       <button class="mbtn" id="mShop"><b>商城</b><span>用金幣買卡牌包：基本包 3 選 1、進階包 5 選 1。</span></button>
     </div>
+    <div class="mbtn toggle nova-sel" id="mNova" role="group" aria-label="NOVA 難度"><b>NOVA 難度（只影響對戰）</b><span class="seg"><button type="button" data-level="easy" aria-pressed="false">簡單</button><button type="button" data-level="normal" aria-pressed="true">普通</button><button type="button" data-level="hard" aria-pressed="false">困難</button></span></div>
     <button class="mbtn toggle" id="mColorblind" aria-pressed="false"><b>色弱紋路輔助（牌面加斜線／圓點／方格區分顏色）</b><span>關</span></button>
     <button class="linkbtn" id="mReset">重置原型進度</button>
   </div>
@@ -1178,7 +1184,7 @@ const CAMS = {
 // 存檔（只存在這台裝置的瀏覽器裡）
 // ======================================================================
 const SAVE_KEY = 'beat-attack-proto-v03';
-const freshProfile = () => ({ coins: 0, owned: {}, loadout: [], starter: false, tut1: false, tut2: false, cbSafe: false });
+const freshProfile = () => ({ coins: 0, owned: {}, loadout: [], starter: false, tut1: false, tut2: false, cbSafe: false, novaLevel: 'normal' });
 let profile = freshProfile();
 try { const raw = localStorage.getItem(SAVE_KEY); if (raw) profile = Object.assign(freshProfile(), JSON.parse(raw)); } catch (e) { /* 無法讀取時用新存檔 */ }
 function setColorblind(on) {
@@ -1187,6 +1193,11 @@ function setColorblind(on) {
   document.body.classList.toggle('cb', on);
   const b = document.querySelector('#mColorblind');
   if (b) { b.setAttribute('aria-pressed', String(on)); b.querySelector('span').textContent = on ? '開' : '關'; }
+  save();
+}
+function setNovaLevel(l) {
+  profile.novaLevel = ['easy', 'normal', 'hard'].includes(l) ? l : 'normal';
+  document.querySelectorAll('#mNova [data-level]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.level === profile.novaLevel)));
   save();
 }
 function save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(profile)); } catch (e) { /* 無痕或封鎖時略過 */ } }
@@ -1239,7 +1250,7 @@ const state = {
 const has = (id) => state.loadout.includes(id);
 
 const rival = {
-  on: false, score: 0, combo: 0, energy: 40, hits: 0, skill: 0.78, castChance: 0.35,
+  on: false, score: 0, combo: 0, energy: 40, hits: 0, skill: 0.78, castChance: 0.35, delayMin: 0.25, delayMax: 0.65,
   tops: {}, prevs: {}, fogUntil: 0, lockTrack: null, lockUntil: 0, fakeLeft: 0, pending: [], cast: null,
 };
 
@@ -1660,7 +1671,7 @@ function rivalDeal(id) {
     else if (!target && !c.trap && Math.random() < 0.04) act = 'wrong';
   }
   const now = audio.ctx.currentTime;
-  if (act) rival.pending.push({ t: now + 0.25 + Math.random() * 0.4, id, card: c, act });
+  if (act) rival.pending.push({ t: now + rival.delayMin + Math.random() * (rival.delayMax - rival.delayMin), id, card: c, act });
   if (isLinked()) {
     const ids = activeTracks().map((t) => t.id);
     const tops = ids.map((k) => rival.tops[k]);
@@ -2089,7 +2100,6 @@ function scheduleStep(step, t) {
     const pats = sec.deal[tr.id];
     if (!pats) continue;
     const base = pats[bi % pats.length];
-    if (rival.on && base.includes(s)) events.push({ t, type: 'rdeal', id: tr.id });
     if (step < state.stopUntil) continue;
     const set = new Set(base);
     if (tr.restBar === bar) set.clear();
@@ -2099,6 +2109,7 @@ function scheduleStep(step, t) {
     if (set.has(s)) {
       playInst(tr.inst, t, bar);
       events.push({ t, type: 'deal', tr });
+      if (rival.on) events.push({ t, type: 'rdeal', id: tr.id });
     }
   }
 }
@@ -2530,6 +2541,8 @@ function startSong(def, opts) {
   rival.on = !!opts.rival;
   resetRival(opts.skill);
   rival.castChance = opts.castChance || 0.35;
+  rival.delayMin = opts.delayMin != null ? opts.delayMin : 0.25;
+  rival.delayMax = opts.delayMax != null ? opts.delayMax : 0.65;
   applyLayout('SPREAD');
   songStart = audio.ctx.currentTime + 0.35;
   nextT = songStart; stepIdx = 0; endQueued = false;
@@ -2540,7 +2553,8 @@ function startSong(def, opts) {
 function startMatch() {
   if (!profile.loadout.length) return;
   $('#coach').hidden = true;
-  startSong(FULL_SONG, { kind: 'match', loadout: profile.loadout, rival: true });
+  const np = BA.novaProfile(profile.novaLevel);
+  startSong(FULL_SONG, { kind: 'match', loadout: profile.loadout, rival: true, skill: np.skill, castChance: np.castChance, delayMin: np.delayMin, delayMax: np.delayMax });
 }
 
 let rewardQueue = [];
@@ -2835,6 +2849,8 @@ $('#mBuild').addEventListener('click', openBuild);
 $('#mShop').addEventListener('click', () => openShop(''));
 $('#mColorblind').addEventListener('click', () => setColorblind(!profile.cbSafe));
 setColorblind(profile.cbSafe);
+document.querySelectorAll('#mNova [data-level]').forEach((b) => b.addEventListener('click', () => setNovaLevel(b.dataset.level)));
+setNovaLevel(profile.novaLevel);
 let resetArmed = false;
 $('#mReset').addEventListener('click', () => {
   if (!resetArmed) { resetArmed = true; $('#mReset').textContent = '再按一次確認重置（金幣、卡庫、教學進度都會清空）'; return; }

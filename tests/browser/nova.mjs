@@ -1,0 +1,108 @@
+import assert from 'node:assert/strict';
+import { launchGame, DESKTOP } from './helpers.mjs';
+
+const g = await launchGame(DESKTOP);
+const page = g.page;
+try {
+  // ---- difficulty levels -> rival params ----
+  const lv = await page.evaluate(() => {
+    const out = {};
+    profile.loadout = ['FOG'];
+    for (const l of ['easy', 'normal', 'hard', 'bogus', undefined]) {
+      profile.novaLevel = l;
+      startMatch();
+      out[String(l)] = { skill: rival.skill, castChance: rival.castChance, on: rival.on };
+      state.running = false;
+    }
+    return out;
+  });
+  const exp = await page.evaluate(() => ({ easy: BA.novaProfile('easy'), normal: BA.novaProfile('normal'), hard: BA.novaProfile('hard') }));
+  for (const [k, e] of [['easy', 'easy'], ['normal', 'normal'], ['hard', 'hard'], ['bogus', 'normal'], ['undefined', 'normal']]) {
+    assert.equal(lv[k].skill, exp[e].skill, `${k} skill`);
+    assert.equal(lv[k].castChance, exp[e].castChance, `${k} castChance`);
+    assert.equal(lv[k].on, true);
+  }
+  assert.ok(exp.easy.skill < exp.normal.skill && exp.normal.skill < exp.hard.skill);
+
+  // ---- pending-hit delay within [delayMin, delayMax] ----
+  const dl = await page.evaluate(() => {
+    const res = {};
+    for (const l of ['easy', 'hard']) {
+      profile.novaLevel = l; profile.loadout = ['FOG']; startMatch(); state.running = false;
+      rival.skill = 1; // always attempt
+      const P = BA.novaProfile(l);
+      let min = 9, max = 0, n = 0;
+      for (let i = 0; i < 300; i++) {
+        rival.pending.length = 0;
+        const now = audio.ctx.currentTime;
+        rivalDeal('A');
+        for (const p of rival.pending) if (p.act) { const d = p.t - now; if (p.id) { min = Math.min(min, d); max = Math.max(max, d); n++; } }
+      }
+      res[l] = { min, max, n, P };
+    }
+    return res;
+  });
+  for (const l of ['easy', 'hard']) {
+    const r = dl[l];
+    assert.ok(r.n > 20, l + ' samples');
+    assert.ok(r.min >= r.P.delayMin - 0.05 && r.max <= r.P.delayMax + 0.05, `${l} delay in range ${r.min}..${r.max}`);
+  }
+
+  // ---- old save without novaLevel loads as normal; selector persists ----
+  await page.evaluate(() => localStorage.setItem(SAVE_KEY, JSON.stringify({ coins: 7, owned: {}, loadout: [], starter: false, tut1: true, tut2: false })));
+  await page.reload();
+  assert.equal(await page.evaluate(() => profile.novaLevel === 'normal' && profile.coins === 7), true, 'old save => normal');
+  assert.equal(await page.evaluate(() => document.querySelector('#mNova [data-level="normal"]').getAttribute('aria-pressed')), 'true');
+  await page.click('#mNova [data-level="hard"]');
+  assert.equal(await page.evaluate(() => profile.novaLevel + JSON.parse(localStorage.getItem(SAVE_KEY)).novaLevel), 'hardhard', 'click persists');
+  await page.reload();
+  assert.equal(await page.evaluate(() => document.querySelector('#mNova [data-level="hard"]').getAttribute('aria-pressed')), 'true', 'restored');
+
+  // ---- rdeal follows the player's per-lane step set ----
+  const sched = await page.evaluate(() => {
+    profile.loadout = ['FOG']; profile.novaLevel = 'normal'; startMatch();
+    state.running = false;
+    // find a bar where lane A deals something
+    let bar = -1, base = null;
+    for (let b = 0; b < 46; b++) {
+      const sec = secOfBar(b);
+      if (!sec.tracks.includes('A') || !sec.deal.A) continue;
+      const pat = sec.deal.A[(b - sec.start) % sec.deal.A.length];
+      if (pat.length >= 1 && pat.length <= 2 && Math.max(...pat) + 4 < 16) { bar = b; base = pat; break; }
+    }
+    const run = (setup) => {
+      for (const t of tracks) { t.restBar = -1; t.doubleBar = -1; }
+      state.stopUntil = 0; state.overUntil = 0;
+      setup(bar);
+      events.length = 0;
+      const t0 = audio.ctx.currentTime;
+      for (let s = 0; s < 16; s++) scheduleStep(bar * 16 + s, t0 + s * 0.01);
+      const pick = (type) => events.filter((e) => e.type === type && (e.id || e.tr.id) === 'A').map((e) => Math.round((e.t - t0) / 0.01));
+      return { deal: pick('deal'), rdeal: pick('rdeal') };
+    };
+    const A = () => trackById('A');
+    return {
+      base, bar,
+      plain: run(() => {}),
+      stop: run((b) => { state.stopUntil = b * 16 + 16; }),
+      rest: run((b) => { A().restBar = b; }),
+      dbl: run((b) => { A().doubleBar = b; }),
+      over: run((b) => { state.overUntil = b * 16 + 16; }),
+      overEarly: run((b) => { state.overUntil = b * 16 + 1; }),
+    };
+  });
+  const eq = (c, m) => assert.deepEqual(sched[c].rdeal, sched[c].deal, `${m}: rdeal steps == deal steps`);
+  assert.deepEqual(sched.plain.deal, sched.base, 'plain deal = base pattern');
+  eq('plain', 'plain');
+  assert.deepEqual(sched.stop.deal, [], 'stop: no player deal');
+  assert.deepEqual(sched.stop.rdeal, [], 'stop: NOVA gets no deal either');
+  assert.deepEqual(sched.rest.deal, [], 'rest: no player deal');
+  assert.deepEqual(sched.rest.rdeal, [], 'rest: NOVA none');
+  assert.ok(sched.dbl.deal.length > sched.base.length, 'double adds deals');
+  eq('dbl', 'double');
+  assert.ok(sched.over.deal.length > sched.base.length, 'overdrive adds deals');
+  eq('over', 'overdrive');
+  eq('overEarly', 'overdrive partial');
+  assert.equal(g.errors.length, 0, g.errors.join('\n'));
+  console.log('nova ok');
+} finally { await g.close(); }
