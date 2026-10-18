@@ -17,7 +17,8 @@ try {
       return t;
     };
   });
-  await g.page.waitForTimeout(400);
+  // wait for the first section to activate tracks (songStart = now + 0.35 s; fixed 400 ms raced the audio clock)
+  await g.page.waitForFunction(() => tracks.some((x) => x.active), null, { timeout: 5000 });
 
   const r = await g.page.evaluate(() => {
     const out = {};
