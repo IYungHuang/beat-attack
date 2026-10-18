@@ -6,7 +6,23 @@
 
 直接雙擊 `index.html`（用 Chrome 或 Safari 開啟）。需要允許瀏覽器播放聲音；進度存在該瀏覽器的 localStorage。
 
-流程：教學 1 → 教學 2 → 構築 → 對戰 AI（NOVA）→ 結算取卡 → 商城。
+流程：教學 1 → 教學 2 → 主選單「對戰 NOVA」→ 選曲 → 構築 → 開始對戰 → 結算取卡 → 商城。主選單「卡庫與構築」直接開構築畫面，曲目用上次選的（沒選過則用第一首）。
+
+### 選曲畫面
+
+主選單的「對戰 NOVA」先進選曲畫面，三張卡片各一首曲（卡片上有封面、標題、星數難度、長度、最高分；背景跟著選中的曲子換色）。
+
+| 操作 | 作用 |
+| --- | --- |
+| ← → 鍵 | 切換上一首／下一首 |
+| 點卡片、或左右箭頭按鈕 | 選取該首（點非選中的卡片會切過去） |
+| 手機上左右滑動舞台 | 切換上一首／下一首 |
+| Enter | 選這首，進入構築畫面 |
+| Esc | 回主選單 |
+
+選定後進構築畫面，標題會顯示「曲目：…」，目標也是該曲的目標；按「開始對戰 NOVA」才會開打。上次選的曲目會被記住。
+
+**最高分**：每首曲目的最高分存在該瀏覽器的 localStorage（鍵名 `beat-attack-proto-v03`，存在 profile 的 `bestScores` 裡，以曲目 id 為鍵）。它只對當下瀏覽器有效，換裝置或清除網站資料就會消失。
 
 ### 設定
 
@@ -20,7 +36,7 @@
 ```
 npm test                 # 單元測試（node --test，tests/*.test.mjs）
 npm run test:browser     # 瀏覽器測試（Playwright，執行 tests/browser/*.mjs，除 helpers.mjs）
-node tests/browser/full-flow.mjs   # 只跑完整流程；桌機與手機各約 3 分鐘（真實時間打完一場）
+node tests/browser/full-flow.mjs   # 只跑完整流程；桌機與手機各約 3 分鐘（真實時間打完一場，另外兩首各試跑 20 秒）
 ```
 
 瀏覽器測試用無頭 Chromium 與頁內 bot；整組約 10 分鐘，其中 `full-flow.mjs` 佔大半。
@@ -33,9 +49,50 @@ node tests/browser/full-flow.mjs   # 只跑完整流程；桌機與手機各約 
 2. 選音檔、填 id、BPM 與第一拍偏移（秒）；時間軸會顯示波形與拍線，可按「預覽」搭配節拍點試聽。
 3. 新增段落，設定小節數、版型、法則、鼓型與旗標，在各軌格子點出落牌步數（16 分音符）。
 4. 畫面上方的錯誤清單要清空才能匯出；按「匯出」會下載 `<id>.js`。
-5. 遊戲目前只使用 id `full`（對戰，`FULL_CHART`）與 `practice`（練習，`PRACTICE_CHART`）：匯出時 id 填 `full`（或 `practice`），再用下載的檔案取代 `charts/full.js`（或 `charts/practice.js`）即可遊玩。其他 id 的譜面能載入並通過驗證，但 v0.4 沒有選曲畫面，無法被選到；多首曲目需要先做選曲功能（不在 v0.4）。既有譜面可從工具的「匯入既有譜面」載入修改。
+5. 匯出的檔名是 `<id>.js`。要換掉既有曲目時，把檔案覆蓋到 `charts/` 下同名檔案即可；要新增曲目請見下一節。既有譜面可從工具的「匯入既有譜面」載入修改。
 
-目前內建兩份：`charts/full.js`（約 92 秒完整曲）與 `charts/practice.js`（約 25 秒練習曲）。
+工具的「標題」與「難度」欄位在譜面原本沒有 `meta` 時，第一次填入會自動補上預設主題（主色 `#ff3d6e`、副色 `#37e8ff`、紋樣 `pulse`），之後可手改 `charts/<id>.js` 的 `meta.theme`。
+
+目前內建五份：`charts/full.js`（霓虹心跳，完整曲）、`charts/night.js`（夜行）、`charts/overclock.js`（超頻）三首可在選曲畫面選到；`charts/practice.js`（練習曲）沒有 `meta`，不進選曲畫面，只在教學與練習中使用。
+
+## 新增一首曲子
+
+1. **寫譜面。** 用 `tools/chart-editor.html` 編，或照既有譜面手寫。
+2. **存檔。** 存成 `charts/<id>.js`（`id` 與檔名一致，英文小寫，例如 `charts/sunrise.js`）。內容格式是 `BA.charts["<id>"] = { ... };`。
+3. **登錄。** 在 `charts/manifest.js` 的 `BA.manifest` 陣列加上檔名，例如 `'sunrise.js'`。清單的順序就是選曲畫面的順序。
+4. **補 `meta`**（沒有 `meta` 的譜面不會進選曲畫面）：
+
+   | 欄位 | 必填 | 說明 |
+   | --- | --- | --- |
+   | `title` | 是 | 曲名，顯示在卡片與構築畫面 |
+   | `difficulty` | 是 | 整數 1–5，卡片上以星數顯示 |
+   | `theme.primary`、`theme.secondary` | 是 | 十六進位色碼，例如 `#6b5bff`，用於背景與卡片 |
+   | `theme.motif` | 是 | 紋樣，只能是 `pulse`、`night`、`bolt` 之一 |
+   | `goal.score` | 否 | 對戰目標分數（正整數）；沒有則用全域預設（`src/config.js` 的 `goal`） |
+   | `goal.harmonies` | 否 | 跨軌共鳴次數目標（0 以上整數）；同上，沒有則用全域預設 |
+
+   ```js
+   BA.charts["sunrise"] = {
+     id: "sunrise", bpm: 110,
+     meta: { title: "日出", difficulty: 2,
+             theme: { primary: "#ffb347", secondary: "#ff3d6e", motif: "bolt" },
+             goal: { score: 5000, harmonies: 2 } },
+     music: { chords: [[53, 57, 60], [55, 59, 62], [57, 60, 64], [52, 55, 59]],
+              roots: [41, 43, 45, 40], scale: [0, 2, 3, 5, 7, 9, 10], kit: "straight" },
+     sections: [ /* 同既有譜面 */ ],
+   };
+   ```
+
+5. **`music`（選填）**：決定這首曲子的合成伴奏，沒有就用預設值。
+   - `chords`：4 個和弦，每個是 MIDI 音高陣列。
+   - `roots`：4 個根音（MIDI 音高）。
+   - `scale`：音階，至少 5 個 0–127 的整數（音高）。
+   - `kit`：鼓組，`straight`、`syncopated`、`fourfloor` 之一。
+   - `motif`（選填）：旋律動機，非空陣列，每個值是音階度數（0 到 `scale` 長度減 1 之間的整數）。
+
+封面不需要寫：卡片上的 SVG 封面由 `meta.theme` 與曲名自動產生（`src/cover.js`）。
+
+檢查：`node --test "tests/*.test.mjs"` 會跑譜面驗證（`validateChart`）；`node tests/browser/manifest.mjs` 會確認清單中的每首都能載入並出現在選曲畫面。壞譜不會被選到，console 會報錯。
 
 ## 專案結構
 
