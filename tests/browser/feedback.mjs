@@ -129,6 +129,29 @@ async function run(name, viewport) {
     assert.ok(pips.afterglow >= 1, `${name}: pips leave an afterglow on layerDown`);
     assert.equal(pips.down, 1, `${name}: exactly one layerDown stinger per failure`);
 
+    // --- a missed target at combo 0 still gives the miss feedback (pop + ring), but no comboDown
+    const m0 = await page.evaluate(() => {
+      const t = tracks.find((x) => x.active) || tracks[0];
+      document.querySelectorAll('.pop').forEach((e) => e.remove());
+      t.ringEl && (t.ringEl.className = 'ring');
+      const calls = [];
+      const orig = fireFeedback;
+      fireFeedback = (id, ...rest) => { calls.push(id); return orig(id, ...rest); };
+      state.combo = 0;
+      miss(t);
+      const noCombo = { calls: calls.slice(), pop: !!document.querySelector('.pop.miss'), ring: !!t.pileEl.querySelector('.ring.go') };
+      calls.length = 0;
+      state.combo = 5;
+      miss(t);
+      const withCombo = { calls: calls.slice() };
+      fireFeedback = orig;
+      return { noCombo, withCombo };
+    });
+    assert.deepEqual(m0.noCombo.calls, ['miss'], `${name}: combo 0 miss fires miss only`);
+    assert.equal(m0.noCombo.pop, true, `${name}: .pop.miss at combo 0`);
+    assert.equal(m0.noCombo.ring, true, `${name}: miss ring at combo 0`);
+    assert.deepEqual(m0.withCombo.calls, ['miss', 'comboDown'], `${name}: combo>0 miss fires miss + comboDown`);
+
     assert.equal(g.errors.length, 0, `${name}: page errors:\n${g.errors.join('\n')}`);
     console.log(`PASS feedback ${name} ${viewport.width}x${viewport.height}`);
   } finally {

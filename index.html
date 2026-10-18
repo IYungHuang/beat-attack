@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<title>Beat Attack! 節拍心臟病 v0.3</title>
+<title>Beat Attack! 節拍心臟病 v0.4</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700&family=Noto+Sans+TC:wght@400;700;900&display=swap">
@@ -946,7 +946,7 @@ body.cb .card.col-GOLD .face {
 <!-- 主選單 -->
 <section class="screen" id="menu">
   <div class="wrap">
-    <div class="title">BEAT ATTACK!<br>節拍心臟病<small>CYBER-PULSE · 原型 v0.3</small></div>
+    <div class="title">BEAT ATTACK!<br>節拍心臟病<small>CYBER-PULSE · 原型 v0.4</small></div>
     <div class="wallet"><span>金幣</span><b id="mCoins">0</b><span>卡庫</span><b id="mCards">0</b></div>
     <p class="tutnote" id="chartNote" role="alert" hidden>譜面載入失敗，無法開始遊戲（詳見 console）。</p>
     <p class="tutnote" id="lockNote" hidden></p>
@@ -971,7 +971,7 @@ body.cb .card.col-GOLD .face {
     <div class="tiles" id="ownedTiles"></div>
     <div class="box">
       <h3>本局目標（每達成一項，曲終 3 選 1 拿一張新卡）</h3>
-      <ul class="goals"><li>分數達 6,000</li><li>跨軌共鳴 3 次</li><li>勝過 NOVA</li></ul>
+      <ul class="goals" id="goalList"><li>分數達 6,000</li><li>跨軌共鳴 3 次</li><li>勝過 NOVA</li></ul>
     </div>
     <div class="cta">
       <button class="btn-main" id="btnStart">開始對戰 NOVA</button>
@@ -1194,7 +1194,7 @@ function save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(profile));
 const ownedIds = () => Object.keys(ABIL).filter((id) => profile.owned[id] > 0);
 const ownedCount = () => Object.values(profile.owned).reduce((a, b) => a + b, 0);
 // 重複的卡直接分解成金幣（金幣只能從遊玩取得，不開放儲值）
-const DUP_COINS = { C: 30, R: 60, L: 120 };
+const DUP_COINS = BA.CONFIG.dupCoins;
 function grant(id) {
   if (profile.owned[id] > 0) {
     const c = DUP_COINS[ABIL[id].rar];
@@ -1455,7 +1455,7 @@ function mistake(t, label, penalty, isTrap) {
 function miss(t, id = 'miss') {
   state.misses++;
   const hadCombo = state.combo > 0;
-  if (hadCombo || id === 'late') fireFeedback(id, t, state.mode === 'tut' && id === 'miss' ? { text: '漏拍' } : undefined);
+  fireFeedback(id, t, state.mode === 'tut' && id === 'miss' ? { text: '漏拍' } : undefined);
   state.combo = 0;
   if (hadCombo) fireFeedback('comboDown');
   syncLayers();
@@ -2457,6 +2457,7 @@ function renderBuild() {
   if (!profile.loadout.length) $('#buildHint').textContent = '至少選 1 張能力卡';
 }
 function openBuild() {
+  renderGoalList();
   stopAll();
   if (!profile.starter) {
     show('#build');
@@ -2553,6 +2554,15 @@ function startMatch() {
 }
 
 let rewardQueue = [];
+function goalLabels() {
+  const g = BA.CONFIG.goal;
+  return [`分數達 ${g.score.toLocaleString('en-US')}`, `跨軌共鳴 ${g.harmonies} 次`];
+}
+function renderGoalList() {
+  const ul = document.querySelector('#goalList');
+  if (ul) { const [a, b] = goalLabels(); ul.innerHTML = `<li>${a}</li><li>${b}</li><li>勝過 NOVA</li>`; }
+}
+renderGoalList();
 function finish() {
   state.running = false; state.playing = false;
   resetLayers();
@@ -2589,8 +2599,8 @@ function finish() {
   let coins = 0;
   rewardQueue = [];
   if (kind === 'match') {
-    goals.push(['分數達 6,000', state.score >= 6000]);
-    goals.push(['跨軌共鳴 3 次', state.harmonies >= 3]);
+    goals.push([goalLabels()[0], state.score >= BA.CONFIG.goal.score]);
+    goals.push([goalLabels()[1], state.harmonies >= BA.CONFIG.goal.harmonies]);
     goals.push(['勝過 NOVA', verdict === 'win']);
     goals.forEach(([, ok]) => { if (ok) rewardQueue.push('goal'); });
     coins = Math.floor(state.score / 25) + (verdict === 'win' ? 60 : 0);
@@ -2852,6 +2862,7 @@ $('#mReset').addEventListener('click', () => {
   if (!resetArmed) { resetArmed = true; $('#mReset').textContent = '再按一次確認重置（金幣、卡庫、教學進度都會清空）'; return; }
   resetArmed = false;
   profile = freshProfile(); save();
+  setColorblind(profile.cbSafe); setNovaLevel(profile.novaLevel);
   $('#mReset').textContent = '重置原型進度';
   renderMenu();
 });

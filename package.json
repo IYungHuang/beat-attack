@@ -1,7 +1,7 @@
 {
   "name": "beat-attack",
   "version": "1.0.0",
-  "description": "單檔 HTML 音樂節奏 × 心臟病搶拍原型（目前 v0.3）。",
+  "description": "單檔 HTML 音樂節奏 × 心臟病搶拍原型（目前 v0.4）。",
   "directories": {
     "doc": "docs"
   },

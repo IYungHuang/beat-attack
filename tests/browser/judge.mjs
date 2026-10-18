@@ -92,6 +92,29 @@ try {
     return typeof t.top.t0 === 'number' && Number.isFinite(t.top.t0);
   });
   assert.equal(dealt, true, 'deal() sets c.t0');
+  // CONFIG.goal / CONFIG.dupCoins are the single source for the match goals and dup-card coins
+  const cfg = await g.page.evaluate(() => {
+    BA.CONFIG.goal.score = 100; BA.CONFIG.goal.harmonies = 1; BA.CONFIG.dupCoins.C = 7;
+    const labels = goalLabels();
+    renderGoalList();
+    const menuGoals = document.querySelector('#goalList').textContent;
+    startSong(BA.charts.practice, { kind: 'match', loadout: [], rival: true });
+    state.running = false; state.playing = false;
+    state.score = 150; state.harmonies = 0;
+    finish();
+    const r1 = [...document.querySelectorAll('#rGoals li')].map((l) => [l.textContent, l.classList.contains('ok')]);
+    state.score = 50; state.harmonies = 1;
+    finish();
+    const r2 = [...document.querySelectorAll('#rGoals li')].map((l) => [l.textContent, l.classList.contains('ok')]);
+    const id = Object.keys(ABIL).find((k) => ABIL[k].rar === 'C');
+    profile.owned[id] = 1; const c0 = profile.coins; const gr = grant(id);
+    return { labels, menuGoals, r1, r2, dup: gr, coinDelta: profile.coins - c0 };
+  });
+  assert.deepEqual(cfg.labels, ['分數達 100', '跨軌共鳴 1 次']);
+  assert.ok(cfg.menuGoals.includes('分數達 100') && cfg.menuGoals.includes('跨軌共鳴 1 次'));
+  assert.deepEqual(cfg.r1.slice(0, 2), [['分數達 100', true], ['跨軌共鳴 1 次', false]]);
+  assert.deepEqual(cfg.r2.slice(0, 2), [['分數達 100', false], ['跨軌共鳴 1 次', true]]);
+  assert.equal(cfg.dup.coins, 7); assert.equal(cfg.coinDelta, 7);
   assert.equal(g.errors.length, 0, 'page errors:\n' + g.errors.join('\n'));
   console.log('PASS judge');
 } finally {

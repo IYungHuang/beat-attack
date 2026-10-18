@@ -103,6 +103,23 @@ try {
   assert.ok(sched.over.deal.length > sched.base.length, 'overdrive adds deals');
   eq('over', 'overdrive');
   eq('overEarly', 'overdrive partial');
+  // ---- reset progress re-syncs colour-blind + NOVA settings with the fresh profile
+  const rs = await page.evaluate(() => {
+    document.querySelector('#mColorblind').click();
+    document.querySelector('#mNova [data-level="hard"]').click();
+    const before = { cb: document.body.classList.contains('cb'), btn: document.querySelector('#mColorblind span').textContent, lvl: profile.novaLevel };
+    document.querySelector('#mReset').click(); document.querySelector('#mReset').click();
+    const sel = [...document.querySelectorAll('#mNova [data-level]')].filter((b) => b.getAttribute('aria-pressed') === 'true').map((b) => b.dataset.level);
+    profile.loadout = ['FOG']; startMatch(); const skill = rival.skill; state.running = false;
+    return { before, cb: document.body.classList.contains('cb'), btn: document.querySelector('#mColorblind span').textContent,
+      pressed: document.querySelector('#mColorblind').getAttribute('aria-pressed'), sel, skill, lvl: profile.novaLevel };
+  });
+  assert.deepEqual(rs.before, { cb: true, btn: '開', lvl: 'hard' });
+  assert.equal(rs.cb, false, 'body.cb removed on reset');
+  assert.equal(rs.btn, '關'); assert.equal(rs.pressed, 'false');
+  assert.deepEqual(rs.sel, ['normal']);
+  assert.equal(rs.skill, exp.normal.skill, 'next match uses normal skill');
+
   assert.equal(g.errors.length, 0, g.errors.join('\n'));
   console.log('nova ok');
 } finally { await g.close(); }
