@@ -81,3 +81,21 @@ test('section structure of the new songs differs from full', () => {
 test('full.js sections are untouched (equal to golden fixture)', () => {
   assert.deepEqual(full.sections, JSON.parse(read('tests/fixtures/full-song.json')));
 });
+
+test('meta.goal values are valid and match docs/design/balance-v0.4.md', () => {
+  const doc = read('docs/design/balance-v0.4.md');
+  const goalCell = (name) => {
+    const row = doc.split('\n').find((l) => l.startsWith('| ' + name));
+    assert.ok(row, 'doc row for ' + name);
+    return row.split('|').map((c) => c.trim())[6];
+  };
+  for (const [c, name] of [[night, 'night'], [overclock, 'overclock']]) {
+    const g = c.meta.goal;
+    assert.ok(Number.isInteger(g.score) && g.score > 0);
+    assert.ok(Number.isInteger(g.harmonies) && g.harmonies >= 1 && g.harmonies <= 3);
+    assert.equal(goalCell(name), `${g.score}／${g.harmonies}`, name + ' doc goal');
+  }
+  assert.match(goalCell('full'), /6000／3/);
+  assert.deepEqual(night.meta.goal, { score: 4000, harmonies: 3 });
+  assert.deepEqual(overclock.meta.goal, { score: 8000, harmonies: 3 });
+});

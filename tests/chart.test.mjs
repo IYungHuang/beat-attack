@@ -121,7 +121,7 @@ test('formatDuration: m:ss rounded to whole seconds', () => {
   assert.equal(BA.formatDuration(0), '0:00');
 });
 
-test('full.js and practice.js still validate clean (no meta/music)', () => {
+test('full.js and practice.js validate clean (full has meta, no music)', () => {
   const c = { ...load('charts/full.js'), ...load('charts/practice.js') };
   assert.deepEqual(BA.validateChart(c.full), []);
   assert.deepEqual(BA.validateChart(c.practice), []);
