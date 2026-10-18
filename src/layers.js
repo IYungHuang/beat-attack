@@ -23,11 +23,12 @@
     return songStart + k * beat;
   };
 
-  // 降層（失誤）：開著的層由上往下錯開淡出，每層間隔 1/5 拍。回傳 [{ i, delay }]。
-  BA.layerDownPlan = function (on, beat) {
+  // 降層（失誤）：開著的層由上往下錯開淡出，每層間隔 staggerBeats 拍（BA.CONFIG.layers.staggerBeats）。
+  // 回傳 [{ i, delay }]（delay 為秒）。
+  BA.layerDownPlan = function (on, beat, staggerBeats) {
     var plan = [];
     for (var i = on.length - 1; i >= 0; i--) {
-      if (on[i]) plan.push({ i: i, delay: plan.length * beat / 5 });
+      if (on[i]) plan.push({ i: i, delay: plan.length * beat * staggerBeats });
     }
     return plan;
   };

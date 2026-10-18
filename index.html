@@ -1708,6 +1708,10 @@ function initAudio() {
   for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
   // 五個疊層各一條 GainNode → master；層聲每步照常排程，可聽與否只看這裡的增益（同真實分軌介面）。
   const layerGains = LAYER_DEFS.map(() => { const g = ctx.createGain(); g.gain.value = 0; g.connect(master); return g; });
+  // 靜音常駐輸入（offset 0）：讓每條層匯流排持續被處理，增益自動化（與 .value）連續前進，
+  // 稀疏的層（如 counter）在兩音之間也不會被瀏覽器停用；行為等同一直在播的分軌。
+  const keepAlive = ctx.createConstantSource(); keepAlive.offset.value = 0;
+  layerGains.forEach((g) => keepAlive.connect(g)); keepAlive.start();
   Object.assign(audio, { ctx, master, noise: buf, layerGains });
 }
 const mtof = (m) => 440 * Math.pow(2, (m - 69) / 12);
@@ -1828,9 +1832,6 @@ function drums(sec, bi, s, t, bar) {
 // 音高全取自 CHORDS（Am F C G），音量壓低以免蓋過軌道樂器。
 // ---------------------------------------------------------------------
 const LAYER_DEFS = BA.LAYER_DEFS;
-const LAYER_ON = 1;          // 層開啟時的增益（單位增益；各層音量由合成器本身決定）
-const LAYER_UP_FADE = 0.25;  // 升層淡入（秒），量化到下一拍
-const LAYER_DOWN_FADE = 0.2; // 降層每層淡出（秒），層間錯開 1/5 拍
 function playLayers(step, t) {
   const g = audio.layerGains;
   if (!g || g.length !== 5) return;
@@ -1861,19 +1862,20 @@ function setLayerGain(g, now, at, to, dur) {
 function syncLayers() {
   const ctx = audio.ctx, g = audio.layerGains;
   if (!ctx || !g || g.length !== 5) return;
-  const level = BA.layerLevel(state.combo, BA.CONFIG.layers.thresholds);
+  const L = BA.CONFIG.layers; // thresholds / upFade / downFade / staggerBeats / onGain
+  const level = BA.layerLevel(state.combo, L.thresholds);
   const now = ctx.currentTime, beat = STEP * 4;
   const on = audio.layerOn;
-  const down = BA.layerDownPlan(on.map((x, i) => x && i >= level), beat);
+  const down = BA.layerDownPlan(on.map((x, i) => x && i >= level), beat, L.staggerBeats);
   down.forEach(({ i, delay }) => {
-    setLayerGain(g[i], now, now + delay, 0, LAYER_DOWN_FADE);
+    setLayerGain(g[i], now, now + delay, 0, L.downFade);
     on[i] = false;
   });
   let at = -1;
   for (let i = 0; i < level; i++) {
     if (on[i]) continue;
     if (at < 0) at = Math.max(now, BA.nextBeatTime(now, songStart, beat));
-    setLayerGain(g[i], now, at, LAYER_ON, LAYER_UP_FADE);
+    setLayerGain(g[i], now, at, L.onGain, L.upFade);
     on[i] = true;
   }
 }

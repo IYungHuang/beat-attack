@@ -54,3 +54,11 @@ test('UMD: attaches to globalThis.BA', () => {
   assert.equal(globalThis.BA && globalThis.BA.CONFIG, CONFIG);
   assert.equal(globalThis.BA.novaProfile, novaProfile);
 });
+
+test('layer engine tunables live in CONFIG.layers', () => {
+  const L = CONFIG.layers;
+  assert.equal(L.upFade, 0.25);
+  assert.equal(L.downFade, 0.2);
+  assert.equal(L.staggerBeats, 0.2);
+  assert.equal(L.onGain, 1);
+});

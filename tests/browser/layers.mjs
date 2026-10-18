@@ -3,13 +3,36 @@ import { launchGame, DESKTOP } from './helpers.mjs';
 
 const g = await launchGame(DESKTOP);
 const page = g.page;
-// wait (in page) until the audio clock reaches t
-const untilAudio = (t) => page.waitForFunction((tt) => audio.ctx.currentTime >= tt, t, { polling: 10, timeout: 5000 });
-const gains = () => page.evaluate(() => audio.layerGains.map((n) => n.gain.value));
+// All gain readings are taken INSIDE the page, in the same task that reads audio.ctx.currentTime,
+// so every sample carries the exact audio-clock time it was taken at. Expectations are computed
+// from that captured time (not from wall-clock waits), so Playwright round-trip latency can't
+// shift a reading into the wrong ramp phase.
+const sampleAt = (t) => page.evaluate((tt) => __sampleAt(tt), t);
+const fmt = (s) => `now=${s.now.toFixed(3)} gains=[${s.g.map((v) => v.toFixed(3)).join(', ')}]`;
+const TOL = 0.15; // gain tolerance (~30 ms at the steepest ramp slope) for render-quantum lag
 
 try {
-  await page.evaluate(() => startSong(PRACTICE_SONG, { kind: 'practice', loadout: [] }));
-  await page.waitForTimeout(500);
+  await page.evaluate(() => {
+    window.__sampleAt = async (t) => {
+      while (audio.ctx.currentTime < t) await new Promise((r) => setTimeout(r, 3));
+      return { now: audio.ctx.currentTime, g: audio.layerGains.map((n) => n.gain.value) };
+    };
+    // wait in-page until early in a beat (phase 0.1–0.3), then run fn in the same task
+    window.__earlyInBeat = async (fn) => {
+      for (;;) {
+        const ph = ((audio.ctx.currentTime - songStart) / (STEP * 4)) % 1;
+        if (audio.ctx.currentTime > songStart && ph > 0.1 && ph < 0.3) return fn();
+        await new Promise((r) => setTimeout(r, 3));
+      }
+    };
+    startSong(PRACTICE_SONG, { kind: 'practice', loadout: [] });
+    // Isolate layer timing from live gameplay: an unslapped target card would otherwise call miss()
+    // at a random moment and reset combo mid-check. Music/scheduler/onBar keep running.
+    deal = () => {};
+  });
+  const cfg = await page.evaluate(() => ({ ...BA.CONFIG.layers, beat: STEP * 4, songStart }));
+  const BEAT = cfg.beat;
+  await sampleAt(cfg.songStart + 0.1);
 
   // interface
   const iface = await page.evaluate(() => ({
@@ -21,75 +44,87 @@ try {
   assert.deepEqual(iface.defs, ['shimmer', 'counter', 'strings', 'choir', 'sparkle']);
   assert.equal(iface.allZero, true, 'layers silent at song start');
 
+  // expected gain models (from captured audio time)
+  const upExp = (dt) => (dt <= 0 ? 0 : dt >= cfg.upFade ? cfg.onGain : cfg.onGain * dt / cfg.upFade);
+  const downExp = (rank, dt) => {
+    const d = rank * BEAT * cfg.staggerBeats;
+    if (dt <= d) return cfg.onGain;
+    if (dt >= d + cfg.downFade) return 0;
+    return cfg.onGain * (1 - (dt - d) / cfg.downFade);
+  };
+  const near = (s, exp, what) => {
+    s.g.forEach((v, i) => assert.ok(Math.abs(v - exp[i]) <= TOL,
+      `${what}: layer ${i} gain ${v.toFixed(3)} expected ${exp[i].toFixed(3)} (±${TOL}); ${fmt(s)}`));
+  };
+
   // --- layer up is quantized to the next beat ---
-  const BEAT = await page.evaluate(() => STEP * 4);
-  // move to early in a beat (phase 0.1–0.3) so the next beat is clearly in the future
-  await page.waitForFunction(() => {
-    const ph = ((audio.ctx.currentTime - songStart) / (STEP * 4)) % 1;
-    return ph > 0.1 && ph < 0.3;
-  }, null, { polling: 5, timeout: 5000 });
-  const up = await page.evaluate(() => {
+  const up = await page.evaluate(() => __earlyInBeat(() => {
     state.combo = 14;
     syncLayers();
     const now = audio.ctx.currentTime;
     return { now, nextBeat: BA.nextBeatTime(now, songStart, STEP * 4) };
-  });
-  assert.ok(up.nextBeat - up.now > 0.15, 'next beat is in the future');
-  await untilAudio(up.now + 0.08);
-  let gv = await gains();
-  assert.ok(gv.every((v) => v < 0.01), `before next beat layers must still be silent: ${gv}`);
+  }));
+  assert.ok(up.nextBeat - up.now > 0.15, `next beat must be in the future: now=${up.now} nextBeat=${up.nextBeat}`);
+  let s = await sampleAt(up.now + 0.1);
+  assert.ok(s.now < up.nextBeat - 0.02, `pre-beat sample landed too late to be meaningful: ${fmt(s)} nextBeat=${up.nextBeat}`);
+  assert.ok(s.g.every((v) => v < 0.01), `before next beat layers must still be silent: ${fmt(s)} nextBeat=${up.nextBeat}`);
+  // mid-ramp sample: tracks the model at the captured time (proves ramp starts at the beat)
+  s = await sampleAt(up.nextBeat + cfg.upFade / 2);
+  near(s, [0, 1, 2, 3, 4].map((i) => (i < 3 ? upExp(s.now - up.nextBeat) : 0)), 'layer-up ramp');
   // after next beat + fade the first 3 layers are up, the top 2 stay silent
-  await untilAudio(up.nextBeat + 0.4);
-  gv = await gains();
-  assert.ok(gv[0] > 0.05 && gv[1] > 0.05 && gv[2] > 0.05, `first 3 layers up: ${gv}`);
-  assert.ok(gv[3] < 0.01 && gv[4] < 0.01, `top 2 layers silent: ${gv}`);
+  s = await sampleAt(up.nextBeat + cfg.upFade + 0.1);
+  assert.ok(s.g[0] > 0.05 && s.g[1] > 0.05 && s.g[2] > 0.05, `first 3 layers up: ${fmt(s)}`);
+  assert.ok(s.g[3] < 0.01 && s.g[4] < 0.01, `top 2 layers silent: ${fmt(s)}`);
 
   // --- shield-absorbed mistake keeps combo -> keeps layers ---
-  await page.evaluate(() => { state.shield = true; mistake(null, 'x', 100, false); });
-  await page.waitForTimeout(400);
-  gv = await gains();
-  assert.equal(await page.evaluate(() => state.combo), 14);
-  assert.ok(gv[0] > 0.05 && gv[2] > 0.05, `ABSORB keeps layers: ${gv}`);
+  const tA = await page.evaluate(() => { state.shield = true; mistake(null, 'x', 100, false); return audio.ctx.currentTime; });
+  s = await sampleAt(tA + 0.4);
+  assert.equal(await page.evaluate(() => state.combo), 14, 'ABSORB keeps combo');
+  assert.ok(s.g[0] > 0.05 && s.g[2] > 0.05, `ABSORB keeps layers: ${fmt(s)}`);
 
   // --- failure: all layers fade out immediately, top layer first ---
-  await page.evaluate(() => { state.combo = 40; syncLayers(); });
-  await page.waitForTimeout(BEAT * 1000 + 400);
-  gv = await gains();
-  assert.ok(gv.every((v) => v > 0.05), `all 5 layers up at combo 40: ${gv}`);
+  const up5 = await page.evaluate(() => {
+    state.combo = 40; syncLayers();
+    const now = audio.ctx.currentTime;
+    return { now, nextBeat: BA.nextBeatTime(now, songStart, STEP * 4) };
+  });
+  s = await sampleAt(up5.nextBeat + cfg.upFade + 0.1);
+  assert.ok(s.g.every((v) => v > 0.05), `all 5 layers up at combo 40: ${fmt(s)}`);
   const t0 = await page.evaluate(() => { miss(null); return audio.ctx.currentTime; });
-  // stagger = beat/5 = 0.1 s, fade 0.2 s: sparkle done at 0.2, shimmer starts at 0.4
-  await untilAudio(t0 + 0.27);
-  gv = await gains();
-  assert.ok(gv[4] < 0.01, `sparkle (top) already out: ${gv}`);
-  assert.ok(gv[0] > 0.5, `shimmer (bottom) not yet fading: ${gv}`);
-  await untilAudio(t0 + BEAT + 0.2);
-  gv = await gains();
-  assert.ok(gv.every((v) => v < 0.01), `all layers out about one beat after failure: ${gv}`);
+  // rank 0 = sparkle (top) starts at t0, each lower layer staggerBeats later; model checked at captured time
+  const rankOf = (i) => 4 - i;
+  s = await sampleAt(t0 + BEAT * cfg.staggerBeats * 3); // mid-stagger: top layers gone, bottom still up
+  near(s, [0, 1, 2, 3, 4].map((i) => downExp(rankOf(i), s.now - t0)), 'staggered layer-down');
+  if (s.now - t0 < BEAT * cfg.staggerBeats * 4) {
+    assert.ok(s.g[0] > s.g[4] + 0.5, `bottom (shimmer) must outlast top (sparkle): ${fmt(s)}`);
+  }
+  s = await sampleAt(t0 + BEAT * cfg.staggerBeats * 4 + cfg.downFade + 0.05);
+  assert.ok(s.g.every((v) => v < 0.01), `all layers out about one beat after failure: ${fmt(s)} t0=${t0.toFixed(3)}`);
 
   // --- combo 14 -> 0 via state + syncLayers (brief Step 3) ---
-  await page.evaluate(() => { state.combo = 14; syncLayers(); });
-  await page.waitForTimeout(BEAT * 1000 + 400);
-  await page.evaluate(() => { state.combo = 0; syncLayers(); });
-  await page.waitForTimeout(500);
-  gv = await gains();
-  assert.ok(gv.every((v) => v < 0.01), `combo 0 -> all silent: ${gv}`);
+  const up3 = await page.evaluate(() => {
+    state.combo = 14; syncLayers();
+    const now = audio.ctx.currentTime;
+    return { now, nextBeat: BA.nextBeatTime(now, songStart, STEP * 4) };
+  });
+  s = await sampleAt(up3.nextBeat + cfg.upFade + 0.1);
+  assert.ok(s.g[0] > 0.05 && s.g[2] > 0.05, `combo 14 -> 3 layers up: ${fmt(s)}`);
+  const t1 = await page.evaluate(() => { state.combo = 0; syncLayers(); return audio.ctx.currentTime; });
+  s = await sampleAt(t1 + 0.5);
+  assert.ok(s.g.every((v) => v < 0.01), `combo 0 -> all silent: ${fmt(s)}`);
 
   // --- layer scheduled up then failure before the beat: no blip ---
-  await page.waitForFunction(() => {
-    const ph = ((audio.ctx.currentTime - songStart) / (STEP * 4)) % 1;
-    return ph > 0.1 && ph < 0.3;
-  }, null, { polling: 5, timeout: 5000 });
-  const peak = await page.evaluate(async () => {
+  const peak = await page.evaluate(() => __earlyInBeat(async () => {
     state.combo = 22; syncLayers();      // 4 layers pending for next beat
-    miss(null);                          // fail before the beat arrives
+    miss(null);                          // fail before the beat arrives (same task)
     const end = audio.ctx.currentTime + STEP * 4 * 2;
     let max = 0;
     while (audio.ctx.currentTime < end) {
       audio.layerGains.forEach((n) => { max = Math.max(max, n.gain.value); });
-      await new Promise((r) => setTimeout(r, 15));
+      await new Promise((r) => setTimeout(r, 10));
     }
     return max;
-  });
+  }));
   assert.ok(peak < 0.01, `pending layer-up cancelled by failure must stay silent, peak=${peak}`);
 
   // --- robustness: ctx null / suspended / not playing must not throw ---
@@ -155,12 +190,16 @@ try {
   assert.deepEqual(density.high, density.low, 'deal pattern independent of combo');
 
   // --- stop resets gains ---
-  await page.evaluate(() => { state.combo = 14; syncLayers(); });
-  await page.waitForTimeout(BEAT * 1000 + 400);
-  await page.evaluate(() => stopAll());
-  await page.waitForTimeout(100);
-  gv = await gains();
-  assert.ok(gv.every((v) => v < 0.01), `stopAll resets layer gains: ${gv}`);
+  const up4 = await page.evaluate(() => {
+    state.combo = 14; syncLayers();
+    const now = audio.ctx.currentTime;
+    return { now, nextBeat: BA.nextBeatTime(now, songStart, STEP * 4) };
+  });
+  s = await sampleAt(up4.nextBeat + cfg.upFade + 0.1);
+  assert.ok(s.g[0] > 0.05, `layers up before stop: ${fmt(s)}`);
+  const tS = await page.evaluate(() => { stopAll(); return audio.ctx.currentTime; });
+  s = await sampleAt(tS + 0.05);
+  assert.ok(s.g.every((v) => v < 0.01), `stopAll resets layer gains: ${fmt(s)}`);
 
   assert.equal(g.errors.length, 0, 'page errors:\n' + g.errors.join('\n'));
   console.log(`PASS layers deals/10s=${density.high.length}`);

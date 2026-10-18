@@ -9,7 +9,9 @@
     // 反應時間（牌出現 → 拍下）判定；超過 goodMs 為 late＝漏拍（連擊歸零）。
     judge: { perfectMs: 300, goodMs: 600, perfectMult: 1.5, goodMult: 1.0 },
     // 樂器疊層：連擊達門檻加一層（共 5 層）。
-    layers: { thresholds: [4, 8, 14, 22, 32] },
+    // upFade＝升層淡入秒數（量化到下一拍後開始）；downFade＝降層每層淡出秒數；
+    // staggerBeats＝失誤抽層時層與層的間隔（拍）；onGain＝層開啟時的 GainNode 增益。
+    layers: { thresholds: [4, 8, 14, 22, 32], upFade: 0.25, downFade: 0.2, staggerBeats: 0.2, onGain: 1 },
     // 共鳴停牌：連線上升緣後不落新牌的步數（16 分音符；4 步 = 1 拍）。
     linkHoldSteps: 4,
     // NOVA 三級：skill＝對目標牌出手機率；castChance＝每小節施法機率；

@@ -35,11 +35,14 @@ test('nextBeatTime quantizes up to the next beat', () => {
 
 test('layerDownOrder: top layer first, ~1/5 beat stagger', () => {
   // on = [shimmer, counter, strings] -> strings, counter, shimmer
-  const plan = BA.layerDownPlan([true, true, true, false, false], 0.5);
+  const plan = BA.layerDownPlan([true, true, true, false, false], 0.5, 0.2);
   assert.deepEqual(plan.map((p) => p.i), [2, 1, 0]);
   assert.deepEqual(plan.map((p) => +p.delay.toFixed(3)), [0, 0.1, 0.2]);
-  const full = BA.layerDownPlan([true, true, true, true, true], 0.5);
+  const full = BA.layerDownPlan([true, true, true, true, true], 0.5, 0.2);
   assert.deepEqual(full.map((p) => p.i), [4, 3, 2, 1, 0]);
   assert.equal(+full[4].delay.toFixed(3), 0.4);
-  assert.deepEqual(BA.layerDownPlan([false, false, false, false, false], 0.5), []);
+  assert.deepEqual(BA.layerDownPlan([false, false, false, false, false], 0.5, 0.2), []);
+  // stagger is a parameter (fraction of a beat), not hard-coded
+  const wide = BA.layerDownPlan([true, true, true, false, false], 0.5, 0.5);
+  assert.deepEqual(wide.map((p) => +p.delay.toFixed(3)), [0, 0.25, 0.5]);
 });
