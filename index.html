@@ -1124,7 +1124,7 @@ const state = {
   score: 0, combo: 0, maxCombo: 0, energy: 40,
   hits: 0, misses: 0, wrongs: 0, traps: 0, harmonies: 0, perfects: 0, goods: 0, lates: 0,
   sec: FULL_SONG[0], law: null, layout: 'SPREAD',
-  linkUntil: 0, stopUntil: 0, overUntil: 0, foreUntil: 0, shiftUntil: 0, shiftDir: 1,
+  linkUntil: 0, holdUntil: 0, stopUntil: 0, overUntil: 0, foreUntil: 0, shiftUntil: 0, shiftDir: 1,
   fogUntil: 0, lock: null, fakeLeft: 0,
   shield: false, mirror: false, harmonyClaimed: false, linkedVis: false, tutLink: false,
   dropPending: false, runDrops: [], seenFx: {},
@@ -2029,6 +2029,17 @@ function updatePills(st, linked) {
 }
 
 let lastRivalRender = 0;
+// Event dispatch. 共鳴停牌: while curStep() < state.holdUntil, card dealing (player 'deal' and NOVA
+// 'rdeal') is skipped; the top card stays (no replacement => no miss). Music is untouched.
+function handleEvent(e) {
+  const held = curStep() < state.holdUntil;
+  if (e.type === 'deal') { if (!held) deal(e.tr); }
+  else if (e.type === 'rdeal') { if (!held) rivalDeal(e.id); }
+  else if (e.type === 'section') enterSection(e.sec);
+  else if (e.type === 'bar') onBar(e.bar);
+  else if (e.type === 'beat') pulse = e.down ? 1 : 0.55;
+  else if (e.type === 'end') finish();
+}
 function frame() {
   requestAnimationFrame(frame);
   const ctx = audio.ctx;
@@ -2037,12 +2048,8 @@ function frame() {
     if (state.running) {
       while (events.length && events[0].t <= ctx.currentTime) {
         const e = events.shift();
-        if (e.type === 'deal') deal(e.tr);
-        else if (e.type === 'rdeal') rivalDeal(e.id);
-        else if (e.type === 'section') enterSection(e.sec);
-        else if (e.type === 'bar') onBar(e.bar);
-        else if (e.type === 'beat') pulse = e.down ? 1 : 0.55;
-        else if (e.type === 'end') { finish(); break; }
+        handleEvent(e);
+        if (e.type === 'end') break;
       }
       const prog = Math.max(0, Math.min(1, (ctx.currentTime - songStart) / (TOTAL_STEPS * STEP)));
       $('#head').style.left = `${prog * 100}%`;
@@ -2058,7 +2065,7 @@ function frame() {
       state.harmonyClaimed = false;
       tracks.forEach((t) => t.el.classList.toggle('linked', linked && t.active));
       $('#btnHarmony').classList.toggle('live', linked);
-      if (linked) sfx('whoosh');
+      if (linked) { sfx('whoosh'); if (state.running && st >= 0) state.holdUntil = st + BA.CONFIG.linkHoldSteps; }
     }
     camera.classList.toggle('frozen', st < state.stopUntil);
     camera.classList.toggle('fogged', st < state.fogUntil);
@@ -2264,7 +2271,7 @@ function buyPack(kind) {
 function resetRun() {
   Object.assign(state, {
     score: 0, combo: 0, maxCombo: 0, energy: 40, hits: 0, misses: 0, wrongs: 0, traps: 0, harmonies: 0, perfects: 0, goods: 0, lates: 0,
-    law: null, linkUntil: 0, stopUntil: 0, overUntil: 0, foreUntil: 0, shiftUntil: 0,
+    law: null, linkUntil: 0, holdUntil: 0, stopUntil: 0, overUntil: 0, foreUntil: 0, shiftUntil: 0,
     fogUntil: 0, lock: null, fakeLeft: 0,
     shield: false, mirror: false, harmonyClaimed: false, linkedVis: false, tutLink: false,
     dropPending: false, runDrops: [], seenFx: {},

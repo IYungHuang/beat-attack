@@ -1,0 +1,98 @@
+import assert from 'node:assert/strict';
+import { launchGame, DESKTOP } from './helpers.mjs';
+
+const g = await launchGame(DESKTOP);
+const page = g.page;
+try {
+  await page.evaluate(() => {
+    startSong(PRACTICE_SONG, { kind: 'practice', loadout: [] });
+  });
+  // wait (in page, audio clock) until the song is running and tracks are active
+  await page.evaluate(async () => {
+    while (!(audio.ctx.currentTime > songStart + 0.1 && tracks.some((t) => t.active))) await new Promise((r) => setTimeout(r, 5));
+  });
+
+  // state field exists, starts at 0
+  assert.equal(await page.evaluate(() => state.holdUntil), 0, 'holdUntil starts at 0');
+
+  // player deal is skipped during hold, performed otherwise (same task => no scheduler race)
+  const r = await page.evaluate(() => {
+    const tr = tracks.find((t) => t.active);
+    state.holdUntil = curStep() + 4;
+    const before = tr.top;
+    handleEvent({ type: 'deal', tr });
+    const heldSame = tr.top === before;
+    state.holdUntil = 0;
+    handleEvent({ type: 'deal', tr });
+    return { heldSame, changed: tr.top !== before };
+  });
+  assert.equal(r.heldSame, true, 'deal skipped while holdUntil > curStep()');
+  assert.equal(r.changed, true, 'deal runs when holdUntil = 0');
+
+  // hold expiry: holdUntil <= curStep() deals again
+  const r2 = await page.evaluate(() => {
+    const tr = tracks.find((t) => t.active);
+    state.holdUntil = curStep();
+    const before = tr.top;
+    handleEvent({ type: 'deal', tr });
+    return tr.top !== before;
+  });
+  assert.equal(r2, true, 'deal runs once holdUntil <= curStep()');
+
+  // NOVA rdeal is skipped during hold too
+  const r3 = await page.evaluate(() => {
+    rival.on = true;
+    const id = tracks.find((t) => t.active).id;
+    handleEvent({ type: 'rdeal', id });
+    const before = rival.tops[id];
+    state.holdUntil = curStep() + 4;
+    handleEvent({ type: 'rdeal', id });
+    const heldSame = rival.tops[id] === before;
+    state.holdUntil = 0;
+    handleEvent({ type: 'rdeal', id });
+    const changed = rival.tops[id] !== before;
+    rival.on = false;
+    return { heldSame, changed };
+  });
+  assert.equal(r3.heldSame, true, 'rdeal skipped during hold');
+  assert.equal(r3.changed, true, 'rdeal runs when not held');
+
+  // rising edge of link sets holdUntil = curStep() + linkHoldSteps (forced link, as P-DROP would)
+  const edge = await page.evaluate(async () => {
+    const raf = () => new Promise((r) => requestAnimationFrame(r));
+    state.holdUntil = 0;
+    state.linkedVis = false;
+    state.linkUntil = curStep() + 32;
+    const s0 = curStep();
+    await raf(); await raf();
+    return { s0, s1: curStep(), hold: state.holdUntil, n: BA.CONFIG.linkHoldSteps, linked: state.linkedVis };
+  });
+  assert.equal(edge.linked, true, 'link became visible');
+  assert.ok(edge.hold > edge.s1, `holdUntil (${edge.hold}) > curStep (${edge.s1}) after rising edge`);
+  assert.ok(edge.hold >= edge.s0 + edge.n && edge.hold <= edge.s1 + edge.n, `holdUntil within [s0+n, s1+n]: ${JSON.stringify(edge)}`);
+
+  // P-DROP is a link:true section (so the real rising edge is the same code path)
+  assert.equal(await page.evaluate(() => PRACTICE_SONG.find((s) => s.key === 'P-DROP').link), true, 'P-DROP link:true');
+
+  // staying linked does not re-arm the hold
+  const again = await page.evaluate(async () => {
+    const raf = () => new Promise((r) => requestAnimationFrame(r));
+    state.holdUntil = 0;
+    await raf(); await raf();
+    return state.holdUntil;
+  });
+  assert.equal(again, 0, 'no re-arm while link stays on');
+
+  // no leak across songs
+  const leak = await page.evaluate(() => {
+    state.holdUntil = 99999;
+    startSong(PRACTICE_SONG, { kind: 'practice', loadout: [] });
+    return state.holdUntil;
+  });
+  assert.equal(leak, 0, 'holdUntil reset on new song');
+
+  assert.equal(g.errors.length, 0, 'page errors:\n' + g.errors.join('\n'));
+  console.log('PASS linkhold');
+} finally {
+  await g.close();
+}
