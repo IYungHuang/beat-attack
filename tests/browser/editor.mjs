@@ -147,6 +147,80 @@ await g.close();
   await p2.close();
 }
 
+// meta／music／未知欄位：匯入 → 匯出 round-trip；meta.title／meta.difficulty 編輯；meta 兩欄皆空不輸出
+{
+  const pm = await browser.newPage({ viewport: DESKTOP, acceptDownloads: true });
+  const em = [];
+  pm.on('pageerror', (e) => em.push('pageerror: ' + e.message));
+  pm.setDefaultTimeout(5000);
+  await pm.goto(EDITOR_URL);
+  await pm.click('summary');
+  const importText = async (t) => { await pm.fill('#import-text', t); await pm.click('#import-btn'); };
+  const exportObj = async () => {
+    const d = pm.waitForEvent('download', { timeout: 1500 }).catch(() => null);
+    await pm.click('#export');
+    const dd = await d;
+    if (!dd) return null;
+    const B = { charts: {} };
+    new Function('BA', fs.readFileSync(await dd.path(), 'utf8'))(B);
+    return B.charts[Object.keys(B.charts)[0]];
+  };
+  const nightText = fs.readFileSync(path.join(root, 'charts/night.js'), 'utf8');
+  const NB = { charts: {} };
+  new Function('BA', nightText)(NB);
+  const night = NB.charts.night;
+
+  // (1) 匯入 night 不改動直接匯出：meta／music／sections 與原檔深度相等
+  await importText(nightText);
+  const out1 = await exportObj();
+  assert.ok(out1, 'night 匯入後應可匯出');
+  assert.deepEqual(out1.meta, night.meta, 'meta 應保留');
+  assert.deepEqual(out1.music, night.music, 'music（含 motif）應保留');
+  assert.deepEqual(out1.sections, night.sections, 'sections 應保留');
+  assert.deepEqual(out1, night, '整份譜面應深度相等');
+
+  // (2) 未知譜面層級欄位 x 應保留
+  const xChart = { ...night, x: 1 };
+  await importText(`BA.charts["night"] = ${JSON.stringify(xChart)};`);
+  const out2 = await exportObj();
+  assert.ok(out2, '帶 x 的譜面應可匯出');
+  assert.equal(out2.x, 1, '未知欄位 x 應保留');
+  assert.deepEqual(out2, xChart);
+
+  // (3) 改 difficulty 為 4、title 為「測試」：匯出讀回 4 與「測試」，其餘 meta 欄位不變
+  await importText(nightText);
+  await pm.selectOption('#meta-difficulty', '4');
+  await pm.fill('#meta-title', '測試');
+  const out3 = await exportObj();
+  assert.ok(out3, '編輯 meta 後應可匯出');
+  assert.equal(out3.meta.difficulty, 4);
+  assert.equal(out3.meta.title, '測試');
+  assert.deepEqual(out3.meta.theme, night.meta.theme, 'theme 不變');
+  assert.deepEqual(out3.meta.goal, night.meta.goal, 'goal 不變');
+  assert.deepEqual(Object.keys(out3.meta).sort(), Object.keys(night.meta).sort(), 'meta 鍵集合不變');
+
+  // (4) difficulty 0（手改匯入）：匯出被擋，錯誤清單可見
+  await importText(`BA.charts["night"] = ${JSON.stringify({ ...night, meta: { ...night.meta, difficulty: 0 } })};`);
+  assert.equal(await pm.inputValue('#meta-difficulty'), '0', '無效難度應在選單中顯示');
+  assert.match(await pm.locator('#errors').innerText(), /meta\.difficulty/, '錯誤清單應列出 meta.difficulty');
+  assert.equal(await exportObj(), null, 'difficulty 0 不應下載');
+  assert.match(await pm.locator('#export-msg').innerText(), /擋下/);
+  assert.ok(await pm.locator('#errors').isVisible());
+
+  // (5) 無 meta 的譜面、meta 兩欄皆空：匯出物沒有 meta 鍵
+  const noMeta = { id: 'nometa', bpm: 100, sections: night.sections.slice(0, 1) };
+  await importText(`BA.charts["nometa"] = ${JSON.stringify(noMeta)};`);
+  assert.equal(await pm.inputValue('#meta-title'), '');
+  assert.equal(await pm.inputValue('#meta-difficulty'), '');
+  const out5 = await exportObj();
+  assert.ok(out5, '無 meta 譜面應可匯出');
+  assert.ok(!('meta' in out5), '兩欄皆空時不應輸出 meta 鍵');
+  assert.deepEqual(out5, noMeta);
+
+  assert.deepEqual(em, [], 'meta 測試頁不應有頁面錯誤');
+  await pm.close();
+}
+
 assert.deepEqual(errors, [], '編輯器不應有頁面錯誤');
 await browser.close();
 console.log('editor: ok');

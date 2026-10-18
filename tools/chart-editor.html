@@ -39,6 +39,8 @@
   <div class="row">
     <label>音檔 <input type="file" id="audio-file" accept="audio/*"></label>
     <label>id <input type="text" id="chart-id" value="my-chart"></label>
+    <label>標題 <input type="text" id="meta-title"></label>
+    <label>難度 <select id="meta-difficulty"></select></label>
     <label>BPM <input type="number" id="bpm" value="120" step="any"></label>
     <label>第一拍偏移(秒) <input type="number" id="offset" value="0" step="0.001"></label>
     <button id="play">▶ 預覽</button><button id="stop">■ 停止</button>
@@ -70,7 +72,9 @@
   var LANES = 'ASDF', FLAGS = ['pad', 'riser', 'link', 'specials', 'hex'];
   var PPS = 80, H = 170, MAX_PPS = 80, MAX_W = 16000; // PPS 隨總長縮小，使整段不超過 MAX_W（瀏覽器畫布上限 ~32767px）
 
-  var S = { id: 'my-chart', bpm: 120, offset: 0, sections: [], buf: null };
+  // meta：null 表示譜面沒有 meta；hadMeta 記錄匯入時是否有 meta（有則即使兩欄皆空也照樣輸出）。
+  // extra：譜面層級的其他欄位（music、audio、未知欄位），匯入時原樣保存、匯出時原樣帶回。
+  var S = { id: 'my-chart', bpm: 120, offset: 0, sections: [], buf: null, meta: null, hadMeta: false, extra: {} };
   var $ = function (id) { return document.getElementById(id); };
   var el = function (tag, props, kids) {
     var e = document.createElement(tag);
@@ -147,18 +151,33 @@
   }
 
   // ---------- 資料 ----------
+  function clone(v) { return v === undefined ? undefined : JSON.parse(JSON.stringify(v)); }
   function chart() {
-    return { id: S.id, bpm: S.bpm, sections: S.sections.map(cleanSection) };
+    var c = {};
+    Object.keys(S.extra).forEach(function (k) { c[k] = clone(S.extra[k]); });
+    c.id = S.id; c.bpm = S.bpm;
+    var m = S.meta;
+    // 沒有 meta 的譜面：標題與難度皆空則不輸出 meta 鍵；否則照實輸出（空值交由 validateChart 擋下）。
+    if (S.hadMeta || (m && (m.title || m.difficulty != null))) c.meta = clone(m === undefined ? null : m);
+    c.sections = S.sections.map(cleanSection);
+    return c;
   }
   function cleanSection(s) {
-    var o = { key: s.key, label: s.label, sub: s.sub, bars: s.bars, layout: s.layout, law: s.law || null, tracks: s.tracks, drums: s.drums };
-    FLAGS.forEach(function (f) { if (s[f]) o[f] = true; });
-    if (s.type) o.type = s.type;
-    if (s.dropAt != null && s.dropAt !== '') o.dropAt = s.dropAt;
+    // 以匯入時的原始段落為底，只覆寫編輯器管理的欄位，其餘欄位（含未知欄位）原樣保留。
+    var o = clone(s.raw || {});
+    o.key = s.key; o.label = s.label; o.sub = s.sub; o.bars = s.bars; o.layout = s.layout; o.law = s.law || null; o.tracks = s.tracks; o.drums = s.drums;
+    FLAGS.forEach(function (f) { if (s[f]) o[f] = true; else if (o[f] === true) delete o[f]; });
+    if (s.type) o.type = s.type; else delete o.type;
+    if (s.dropAt != null && s.dropAt !== '') o.dropAt = s.dropAt; else delete o.dropAt;
     o.deal = {};
-    s.tracks.split('').forEach(function (l) { o.deal[l] = (s.deal[l] || [[]]).map(function (p) { return p.slice().sort(function (a, b) { return a - b; }); }); });
+    s.tracks.split('').forEach(function (l) {
+      if (!s.deal[l]) return; // 尚未編輯過的軌道不寫入，維持原檔的 deal 結構
+      o.deal[l] = s.deal[l].map(function (p) { return p.slice().sort(function (a, b) { return a - b; }); });
+    });
     return o;
   }
+  // 取得軌道的小節型陣列；編輯時才真正建立（避免匯入後無意間新增 deal 鍵）。
+  function lanePats(s, l) { return s.deal[l] || (s.deal[l] = [[]]); }
   function newSection() {
     var n = S.sections.length + 1;
     return { key: 'SEC' + n, label: '段落' + n, sub: '', bars: 1, layout: 'SPREAD', law: null, tracks: 'ASD', drums: 'verse', deal: { A: [[]], S: [[]], D: [[]] } };
@@ -188,8 +207,9 @@
 
       var r1 = el('div', { cls: 'row' });
       function txt(field, label, cls) {
-        var inp = el('input', { type: 'text', cls: cls }); inp.value = s[field];
+        var inp = el('input', { type: 'text', cls: cls });
         inp.oninput = inp.onchange = function () { s[field] = inp.value; drawGrid(); validate(); };
+        inp.value = s[field] == null ? '' : s[field];
         r1.appendChild(el('label', { text: label }, [inp]));
       }
       txt('key', 'key', 'sec-key'); txt('label', '名稱', 'sec-label'); txt('sub', '副標', 'sec-sub');
@@ -233,7 +253,7 @@
       card.appendChild(r2);
 
       s.tracks.split('').forEach(function (l) {
-        var pats = s.deal[l] || (s.deal[l] = [[]]);
+        var pats = s.deal[l] || [[]];
         var lane = el('div', { cls: 'lane' }, [el('b', { text: l })]);
         pats.forEach(function (p, pi) {
           var pe = el('span', { cls: 'pat' });
@@ -241,19 +261,19 @@
             (function (st) {
               var c = el('button', { cls: 'cell' + (p.indexOf(st) >= 0 ? ' on' : ''), 'data-lane': l, 'data-pat': pi, 'data-step': st, title: '小節型 ' + (pi + 1) + ' · 第 ' + st + ' 格' });
               c.onclick = function () {
-                var at = p.indexOf(st);
-                if (at >= 0) p.splice(at, 1); else p.push(st);
+                var q = lanePats(s, l)[pi], at = q.indexOf(st);
+                if (at >= 0) q.splice(at, 1); else q.push(st);
                 c.classList.toggle('on', at < 0); validate();
               };
               pe.appendChild(c);
             })(st);
           }
           var del = el('button', { cls: 'rm', text: '−', title: '移除此小節型' });
-          del.onclick = function () { if (pats.length > 1) { pats.splice(pi, 1); refresh(true); } };
+          del.onclick = function () { var all = lanePats(s, l); if (all.length > 1) { all.splice(pi, 1); refresh(true); } };
           pe.appendChild(del); lane.appendChild(pe);
         });
         var add = el('button', { text: '＋ 小節型', cls: 'add-pat', 'data-lane': l });
-        add.onclick = function () { pats.push([]); refresh(true); };
+        add.onclick = function () { lanePats(s, l).push([]); refresh(true); };
         lane.appendChild(add);
         card.appendChild(lane);
       });
@@ -270,11 +290,15 @@
       var id = Object.keys(fake.charts)[0];
       if (!id) throw new Error('找不到 BA.charts[...] 賦值');
       var c = JSON.parse(JSON.stringify(fake.charts[id]));
-      S.id = c.id || id; S.bpm = c.bpm; S.sections = (c.sections || []).map(function (s) {
-        s.deal = s.deal || {}; (s.tracks || '').split('').forEach(function (l) { if (!s.deal[l]) s.deal[l] = [[]]; });
-        s.law = s.law || null; s.sub = s.sub || ''; s.label = s.label || ''; return s;
+      var extra = {};
+      Object.keys(c).forEach(function (k) { if (k !== 'id' && k !== 'bpm' && k !== 'sections' && k !== 'meta') extra[k] = c[k]; });
+      S.id = c.id || id; S.bpm = c.bpm; S.extra = extra;
+      S.hadMeta = c.meta !== undefined; S.meta = S.hadMeta ? c.meta : null;
+      S.sections = (c.sections || []).map(function (s) {
+        s.raw = clone(s); s.deal = s.deal || {}; s.law = s.law || null; return s;
       });
       $('chart-id').value = S.id; $('bpm').value = S.bpm;
+      syncMetaInputs();
       refresh(true);
     } catch (e) { msg.textContent = '匯入失敗：' + e.message; }
   }
@@ -294,6 +318,17 @@
   };
 
   // ---------- 輸入 ----------
+  // meta 欄位：標題（文字）、難度（1–5 選單，另含空白；匯入的無效值會以額外選項顯示，讓驗證擋下）
+  function syncMetaInputs() {
+    var m = S.meta || {}, d = m.difficulty, DIFFS = [1, 2, 3, 4, 5];
+    $('meta-title').value = typeof m.title === 'string' ? m.title : '';
+    var sel = $('meta-difficulty'); sel.innerHTML = '';
+    sel.appendChild(opt('', '（無）', d == null));
+    DIFFS.forEach(function (v) { sel.appendChild(opt(v, String(v), d === v)); });
+    if (d != null && DIFFS.indexOf(d) < 0) sel.appendChild(opt(String(d), '⚠ ' + String(d), true));
+  }
+  $('meta-title').oninput = function (e) { S.meta = S.meta || {}; S.meta.title = e.target.value; validate(); };
+  $('meta-difficulty').onchange = function (e) { S.meta = S.meta || {}; S.meta.difficulty = e.target.value === '' ? undefined : Number(e.target.value); validate(); };
   $('chart-id').oninput = function (e) { S.id = e.target.value; validate(); };
   $('bpm').oninput = function (e) { S.bpm = e.target.value === '' ? NaN : Number(e.target.value); drawWave(); drawGrid(); validate(); };
   $('offset').oninput = function (e) { S.offset = Number(e.target.value) || 0; drawWave(); drawGrid(); };
@@ -367,6 +402,7 @@
     playheadTime: playheadTime, isPlaying: function () { return P.playing; }, clicksScheduled: function () { return P.clicks; },
   };
 
+  syncMetaInputs();
   refresh(true);
 })();
 </script>
