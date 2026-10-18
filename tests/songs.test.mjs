@@ -1,0 +1,83 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+import fs from 'node:fs';
+const require = createRequire(import.meta.url);
+const read = (p) => fs.readFileSync(new URL('../' + p, import.meta.url), 'utf8');
+const BA = require('../src/chart.js');
+require('../src/music.js');
+const charts = {};
+for (const id of ['full', 'night', 'overclock']) {
+  const b = { ...BA, charts: {} };
+  new Function('BA', read(`charts/${id}.js`))(b);
+  charts[id] = b.charts[id];
+}
+const { full, night, overclock } = charts;
+const ids = ['full', 'night', 'overclock'];
+
+test('all three charts exist, ids match, and validate clean', () => {
+  for (const id of ids) {
+    assert.ok(charts[id], id);
+    assert.equal(charts[id].id, id);
+    assert.deepEqual(BA.validateChart(charts[id]), [], id);
+  }
+});
+
+test('BPM, duration, difficulty, theme motif per song', () => {
+  assert.equal(full.bpm, 120);
+  assert.equal(night.bpm, 100);
+  assert.equal(overclock.bpm, 140);
+  assert.ok(Math.abs(BA.chartDuration(night) - 100) <= 5, String(BA.chartDuration(night)));
+  assert.ok(Math.abs(BA.chartDuration(overclock) - 80) <= 5, String(BA.chartDuration(overclock)));
+  assert.deepEqual([full, night, overclock].map((c) => c.meta.difficulty), [2, 1, 3]);
+  assert.deepEqual([full, night, overclock].map((c) => c.meta.theme.motif), ['pulse', 'night', 'bolt']);
+});
+
+test('full meta values are as specified; titles all distinct', () => {
+  assert.deepEqual(full.meta, { title: '霓虹心跳', difficulty: 2, theme: { primary: '#ff3d6e', secondary: '#37e8ff', motif: 'pulse' } });
+  assert.equal(night.meta.title, '夜行');
+  assert.equal(overclock.meta.title, '超頻');
+  assert.equal(new Set(ids.map((i) => charts[i].meta.title)).size, 3);
+});
+
+test('new songs set meta.goal; full does not', () => {
+  assert.equal(full.meta.goal, undefined);
+  for (const c of [night, overclock]) {
+    assert.ok(c.meta.goal.score > 0 && Number.isInteger(c.meta.goal.score));
+    assert.ok(c.meta.goal.harmonies >= 0);
+  }
+});
+
+test('chart density strictly increases with difficulty: night < full < overclock', () => {
+  const d = (c) => BA.chartDensity(c);
+  assert.ok(d(night) < d(full), `${d(night)} < ${d(full)}`);
+  assert.ok(d(full) < d(overclock), `${d(full)} < ${d(overclock)}`);
+});
+
+test('kit, chord progression and BPM differ pairwise (full uses musicOf defaults)', () => {
+  const m = Object.fromEntries(ids.map((i) => [i, BA.musicOf(charts[i])]));
+  assert.equal(full.music, undefined);
+  for (const [a, b] of [['full', 'night'], ['full', 'overclock'], ['night', 'overclock']]) {
+    assert.notEqual(m[a].kit, m[b].kit, `kit ${a}/${b}`);
+    assert.notDeepEqual(m[a].chords, m[b].chords, `chords ${a}/${b}`);
+    assert.notDeepEqual(m[a].roots, m[b].roots, `roots ${a}/${b}`);
+    assert.notEqual(charts[a].bpm, charts[b].bpm, `bpm ${a}/${b}`);
+  }
+  assert.equal(m.night.kit, 'syncopated');
+  assert.equal(m.overclock.kit, 'fourfloor');
+  for (const id of ['night', 'overclock']) {
+    assert.ok(m[id].motif && m[id].motif.length > 0, id + ' motif');
+    assert.ok(m[id].motif.every((i) => i < m[id].scale.length), id + ' motif in scale');
+  }
+});
+
+test('section structure of the new songs differs from full', () => {
+  const sig = (c) => c.sections.map((s) => s.key + s.bars).join(',');
+  assert.notEqual(sig(night), sig(full));
+  assert.notEqual(sig(overclock), sig(full));
+  assert.notEqual(sig(night), sig(overclock));
+});
+
+test('full.js sections are untouched (equal to golden fixture)', () => {
+  assert.deepEqual(full.sections, JSON.parse(read('tests/fixtures/full-song.json')));
+});

@@ -2,6 +2,15 @@
 BA.charts["full"] = {
   "id": "full",
   "bpm": 120,
+  "meta": {
+    "title": "霓虹心跳",
+    "difficulty": 2,
+    "theme": {
+      "primary": "#ff3d6e",
+      "secondary": "#37e8ff",
+      "motif": "pulse"
+    }
+  },
   "sections": [
     {
       "key": "INTRO",

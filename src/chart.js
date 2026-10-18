@@ -50,7 +50,7 @@
     if (KITS.indexOf(music.kit) < 0) e.push(p + 'music.kit 必須是 straight／syncopated／fourfloor（目前 ' + music.kit + '）');
     if (music.motif !== undefined) {
       var n = Array.isArray(music.scale) ? music.scale.length : 0;
-      if (!Array.isArray(music.motif) || !music.motif.every(function (d) { return isInt(d, 0, n - 1); })) e.push(p + 'music.motif 必須是整數陣列，每個值在 0–' + (n - 1) + ' 之間（音階度數）');
+      if (!Array.isArray(music.motif) || music.motif.length === 0 || !music.motif.every(function (d) { return isInt(d, 0, n - 1); })) e.push(p + 'music.motif 必須是非空整數陣列，每個值在 0–' + (n - 1) + ' 之間（音階度數）');
     }
   }
 
@@ -91,6 +91,20 @@
   BA.chartDuration = function (chart) {
     var bars = (chart.sections || []).reduce(function (n, s) { return n + s.bars; }, 0);
     return bars * 4 * 60 / chart.bpm;
+  };
+  // 每小節平均落牌數：各段 deal 的小節型依小節循環展開後的落牌總數 ÷ 總小節數。
+  BA.chartDensity = function (chart) {
+    var bars = 0, deals = 0;
+    (chart.sections || []).forEach(function (s) {
+      bars += s.bars;
+      var deal = s.deal || {};
+      Object.keys(deal).forEach(function (tr) {
+        var pats = deal[tr];
+        if (!Array.isArray(pats) || pats.length === 0) return;
+        for (var b = 0; b < s.bars; b++) deals += (pats[b % pats.length] || []).length;
+      });
+    });
+    return bars ? deals / bars : 0;
   };
   // m:ss，四捨五入到整秒。
   BA.formatDuration = function (sec) {

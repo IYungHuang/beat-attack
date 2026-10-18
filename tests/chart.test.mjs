@@ -18,7 +18,9 @@ test('fixtures as charts validate clean', () => {
 
 test('charts/full.js and charts/practice.js equal fixtures and validate', () => {
   const c = { ...load('charts/full.js'), ...load('charts/practice.js') };
-  assert.deepEqual(c.full, { id: 'full', bpm: 120, sections: full });
+  const { meta, ...fullNoMeta } = c.full;
+  assert.ok(meta, 'full has meta');
+  assert.deepEqual(fullNoMeta, { id: 'full', bpm: 120, sections: full });
   assert.deepEqual(c.practice, { id: 'practice', bpm: 120, sections: practice });
   for (const k of ['full', 'practice']) assert.deepEqual(BA.validateChart(c[k]), []);
 });
@@ -123,4 +125,19 @@ test('full.js and practice.js still validate clean (no meta/music)', () => {
   const c = { ...load('charts/full.js'), ...load('charts/practice.js') };
   assert.deepEqual(BA.validateChart(c.full), []);
   assert.deepEqual(BA.validateChart(c.practice), []);
+});
+
+test('empty music.motif is rejected by validateChart', () => {
+  const music = { chords: [[57, 60, 64], [53, 57, 60], [60, 64, 67], [55, 59, 62]], roots: [33, 29, 36, 31], scale: [69, 72, 74, 76, 79], kit: 'straight' };
+  assert.deepEqual(BA.validateChart({ ...mk([sec()]), music: { ...music, motif: [0, 1] } }), []);
+  const errs = BA.validateChart({ ...mk([sec()]), music: { ...music, motif: [] } });
+  assert.ok(errs.some((m) => m.includes('music.motif')), errs.join('|'));
+});
+
+test('chartDensity = total deals per bar, bar patterns cycled over the section', () => {
+  // 4 bars, A cycles [[0,8],[0]] -> 2+1+2+1 = 6; S [[4]] -> 4; 8 bars total in 2 sections
+  const c = mk([sec({ bars: 4, deal: { A: [[0, 8], [0]], S: [[4]] } }), sec({ bars: 4, deal: {} })]);
+  assert.equal(BA.chartDensity(c), 10 / 8);
+  assert.equal(BA.chartDensity(mk([sec({ bars: 2, deal: { A: [[0, 1, 2]] } })])), 3);
+  assert.equal(BA.chartDensity(mk([sec({ bars: 2, deal: { A: [] } })])), 0);
 });

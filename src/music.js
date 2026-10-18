@@ -22,7 +22,7 @@
       roots: (m.roots || d.roots).slice(),
       scale: (m.scale || d.scale).slice(),
       kit: m.kit || d.kit,
-      motif: m.motif ? m.motif.slice() : null
+      motif: Array.isArray(m.motif) && m.motif.length ? m.motif.slice() : null
     };
   };
 

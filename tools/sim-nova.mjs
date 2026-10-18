@@ -1,6 +1,8 @@
 #!/usr/bin/env node
 // NOVA 對戰蒙地卡羅模擬（v0.4 數值校正用）。
-//   node tools/sim-nova.mjs                       # 預設：3 種玩家命中率 × 3 級 NOVA × 2000 場
+//   node tools/sim-nova.mjs                       # 預設：3 種玩家命中率 × 3 級 NOVA × 2000 場（譜面 full）
+//   node tools/sim-nova.mjs night                 # 第一個非旗標參數＝譜面 id（charts/<id>.js：full｜night｜overclock…）
+//   node tools/sim-nova.mjs overclock --goal 4000,2   # 覆寫目標（分數,共鳴）；預設取譜面 meta.goal，否則 BA.CONFIG.goal
 //   node tools/sim-nova.mjs --runs 500 --seed 7   # 改場數／種子
 //   node tools/sim-nova.mjs --set hard.skill=0.95 --set hard.castChance=0.6   # 試算覆寫（不改 config）
 //   node tools/sim-nova.mjs --nova-judge          # 假設：NOVA 拍牌也吃 Perfect 倍率（建議槓桿的試算）
@@ -20,6 +22,15 @@ const CFG = BA.CONFIG;
 
 // ---------------------------------------------------------------- 參數
 const args = process.argv.slice(2);
+// 譜面 id：第一個不是旗標、也不是旗標值的參數（旗標一律帶一個值，--nova-judge 例外）。
+const CHART_ID = (() => {
+  for (let i = 0; i < args.length; i++) {
+    if (args[i] === '--nova-judge') continue;
+    if (args[i].startsWith('--')) { i++; continue; }
+    return args[i];
+  }
+  return 'full';
+})();
 const argVal = (k, d) => { const i = args.indexOf(k); return i >= 0 ? args[i + 1] : d; };
 const RUNS = Number(argVal('--runs', 2000));
 const SEED = Number(argVal('--seed', 20261018));
@@ -66,7 +77,6 @@ function truncNormal(mu, sd, lo, hi) {
 }
 
 // ---------------------------------------------------------------- 資料（index.html@fc15ff9）
-const BPM = 120, STEP = 60 / BPM / 4;
 const COLORS = ['RED', 'CYAN', 'GOLD'];
 const SYMS = ['★', '◆', '●', '▲', '✚'];
 const LAWS = {
@@ -77,19 +87,24 @@ const LAWS = {
 };
 const CAST_COST = { FOG: 25, FAKE: 30, LOCK: 35, STEAL: 40 };
 const BUILD_PATS = { A: [[0, 8], [0, 8], [0, 4, 8, 12], [0, 4, 8, 12]], S: [[3, 11], [3, 11], [3, 6, 11, 14], [3, 6, 11, 14]], D: [[], [14], [7, 14], [2, 7, 10, 14]] };
-const FULL_SONG = [
-  { key: 'INTRO', bars: 2, law: null, tracks: 'ASD', deal: { A: [[0], []], S: [[8], []], D: [[], [0]] } },
-  { key: 'VERSE1', bars: 8, law: 'SEVEN', tracks: 'ASD', hex: true, deal: { A: [[0, 8]], S: [[], [10], [], [6, 14]], D: [[], [], [12], []] } },
-  { key: 'BUILD1', bars: 4, law: 'SEVEN', tracks: 'ASD', specials: true, hex: true, deal: BUILD_PATS },
-  { key: 'DROP1', bars: 8, law: 'STAR', tracks: 'ASD', link: true, specials: true, dropAt: 3, hex: true,
-    deal: { A: [[0, 8]], S: [[0, 8], [4, 12]], D: [[0], [0, 8]] } },
-  { key: 'BREAK', bars: 2, law: 'STAR', tracks: 'ASD', deal: {} },
-  { key: 'VERSE2', bars: 8, law: 'PAIR10', tracks: 'ASD', specials: true, hex: true, deal: { A: [[0, 8]], S: [[6, 14], [10]], D: [[12], [4, 12]] } },
-  { key: 'BUILD2', bars: 4, law: 'PAIR10', tracks: 'ASD', specials: true, hex: true, deal: BUILD_PATS },
-  { key: 'DROP2', bars: 8, law: 'THREE', tracks: 'ASDF', link: true, specials: true, hex: true,
-    deal: { A: [[0, 8]], S: [[0, 8], [4, 12]], D: [[0], [0, 8]], F: [[6], [6, 14]] } },
-  { key: 'OUTRO', bars: 2, law: 'THREE', tracks: 'ASDF', deal: {} },
-];
+// 譜面取自 charts/<id>.js（與遊戲同一份資料）；模擬只用各段的 bars/law/tracks/hex/specials/link/dropAt/deal。
+require('../src/chart.js');
+require('../src/music.js');
+const CHART = (() => {
+  require(`../charts/${CHART_ID}.js`);
+  const c = BA.charts[CHART_ID];
+  if (!c) throw new Error(`charts/${CHART_ID}.js 沒有定義 BA.charts[${JSON.stringify(CHART_ID)}]`);
+  const errs = BA.validateChart(c);
+  if (errs.length) throw new Error(errs.join('\n'));
+  return c;
+})();
+const BPM = CHART.bpm, STEP = 60 / BPM / 4;
+const GOAL = (() => {
+  const g = argVal('--goal', null);
+  if (g) { const [score, harmonies] = g.split(',').map(Number); return { score, harmonies }; }
+  return (CHART.meta && CHART.meta.goal) || CFG.goal;
+})();
+const FULL_SONG = CHART.sections.map((s) => ({ key: s.key, bars: s.bars, law: s.law, tracks: s.tracks, hex: !!s.hex, specials: !!s.specials, link: !!s.link, dropAt: s.dropAt, deal: s.deal || {} }));
 { let b = 0; FULL_SONG.forEach((s) => { s.start = b; b += s.bars; }); }
 const TOTAL_STEPS = FULL_SONG.reduce((n, s) => n + s.bars, 0) * 16;
 const secOfBar = (bar) => { for (let i = FULL_SONG.length - 1; i >= 0; i--) if (bar >= FULL_SONG[i].start) return FULL_SONG[i]; return FULL_SONG[0]; };
@@ -348,7 +363,7 @@ function runCell(player, level, seed) {
   for (let i = 0; i < RUNS; i++) {
     const { S, V } = simMatch(player, nova);
     if (S.score > V.score) win++; else if (S.score === V.score) draw++;
-    const okS = S.score >= CFG.goal.score, okH = S.harmonies >= CFG.goal.harmonies;
+    const okS = S.score >= GOAL.score, okH = S.harmonies >= GOAL.harmonies;
     if (okS) goalScore++; if (okH) goalHarm++; if (okS && okH) goal++;
     ps.push(S.score); vs.push(V.score);
     acc.pHit += S.hits - S.harmonies; acc.pTgt += S.targets; acc.perf += S.perfects;
@@ -366,7 +381,7 @@ PLAYERS.forEach((pl, pi) => LEVELS.forEach((lv, li) => {
 }));
 
 const out = [];
-out.push(`seed=${SEED} runs=${RUNS} song=FULL_SONG ${TOTAL_STEPS / 16} bars @ ${BPM} BPM (${(TOTAL_STEPS * STEP).toFixed(0)} s)`);
+out.push(`seed=${SEED} runs=${RUNS} song=${CHART_ID} ${TOTAL_STEPS / 16} bars @ ${BPM} BPM (${(TOTAL_STEPS * STEP).toFixed(0)} s)`);
 out.push(`player harmony extra delay=${HARM_EXTRA}s`);
 out.push(`NOVA${NOVA_JUDGE ? ' (--nova-judge)' : ''}: ${LEVELS.map((l) => `${l} skill=${NOVA[l].skill} cast=${NOVA[l].castChance} delay=${NOVA[l].delayMin}-${NOVA[l].delayMax}`).join(' | ')}`);
 out.push('');
@@ -388,7 +403,7 @@ results.forEach(({ pl, lv, r }) => {
   out.push(`| ${pl.p} | ${lv} | ${d(r.ps)} | ${d(r.vs)} | ${r.pTgtPer.toFixed(1)} : ${r.vTgtPer.toFixed(1)} | ${pct(r.pReal)} | ${pct(r.perfShare)} | ${r.opps.toFixed(2)} / ${r.pHarm.toFixed(2)} | ${pct(r.vReal)} | ${r.vHarm.toFixed(2)} | ${r.casts.toFixed(2)} |`);
 });
 out.push('');
-out.push(`### 達成目標比例（分數 ≥ ${CFG.goal.score} 且共鳴 ≥ ${CFG.goal.harmonies}）`);
+out.push(`### 達成目標比例（分數 ≥ ${GOAL.score} 且共鳴 ≥ ${GOAL.harmonies}）`);
 out.push('');
 out.push('| p | NOVA | 兩者皆達成 | 分數達標 | 共鳴達標 |');
 out.push('| --- | --- | --- | --- | --- |');

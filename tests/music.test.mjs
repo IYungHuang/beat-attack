@@ -34,3 +34,6 @@ test('mutating the result never touches DEFAULT_MUSIC', () => {
   assert.equal(BA.DEFAULT_MUSIC.kit, 'straight');
 });
 test('KITS', () => assert.deepEqual(BA.KITS, ['straight', 'syncopated', 'fourfloor']));
+test('empty motif is treated as null', () => {
+  assert.equal(BA.musicOf({ music: { motif: [] } }).motif, null);
+});
