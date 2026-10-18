@@ -584,10 +584,82 @@ kbd {
 @keyframes blink { 50% { opacity: .45; } }
 @keyframes shake { 25% { transform: translate(6px, -3px); } 50% { transform: translate(-5px, 3px); } 75% { transform: translate(3px, 1px); } }
 
+
+/* ---- 回饋（feedback-matrix）：全部 pointer-events:none，只畫在牌框外緣/標頭上方/邊緣暈影，不蓋牌面 ---- */
+.pop.perfect { color: #ffd75e; font-size: 20px; }
+.pop.late { color: #9aa0ad; font-size: 14px; text-shadow: none; }
+.pop.wrong { color: #c2314f; font-size: 15px; }
+.pop.trap { color: #b684ff; font-size: 15px; }
+.pop.still { animation: popFade .9s ease-out forwards; transform: translate(-50%, -50%); }
+@keyframes popFade { 0% { opacity: 0; } 15% { opacity: 1; } 75% { opacity: 1; } 100% { opacity: 0; } }
+/* 牌框外緣描邊：獨立的空心框（inset 負值＝牌面外），不縮放、不蓋牌面 */
+.pile .ring {
+  position: absolute; inset: -6px;
+  border-radius: 16px;
+  border: 3px solid var(--rc, #ffd75e);
+  box-shadow: 0 0 20px var(--rc, #ffd75e);
+  pointer-events: none;
+  opacity: 0;
+  transform: translateZ(2px);
+}
+.pile .ring.go { animation: ringFlash .4s ease-out forwards; }
+.pile .ring.go.twice { animation: ringFlash .16s ease-out 2 forwards; }
+.pile .ring.go.still { animation: ringFlashStill .15s linear forwards; box-shadow: none; }
+@keyframes ringFlash { 0% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes ringFlashStill { 0%, 80% { opacity: 1; } 100% { opacity: 0; } }
+.ring-gold { --rc: #ffd75e; } .ring-teal { --rc: #3fe0c5; } .ring-gray { --rc: #9aa0ad; }
+.ring-maroon, .ring-maroon2 { --rc: #a3243c; } .ring-purple { --rc: #9b5cff; }
+.track.hdr-red .tlabel .key { color: #a3243c; border-color: #a3243c; }
+.track.hdr-orange .tlabel .key { color: #ff9a3d; border-color: #ff9a3d; box-shadow: 0 0 10px #ff9a3d; }
+/* 邊緣暈影：只動邊緣，中心保持透明；--lv＝開著的層數 */
+#edge {
+  position: absolute; inset: 0; pointer-events: none;
+  --lv: 0;
+  box-shadow: inset 0 0 calc(36px + var(--lv) * 6px) calc(var(--lv) * 1.5px) rgba(255, 215, 94, calc(var(--lv) * .07));
+  transition: box-shadow .3s;
+}
+#edge.trap { animation: edgeTrap .2s ease-out; }
+#edge.trap.still { animation: edgeTrapStill .2s steps(1); }
+@keyframes edgeTrap { 0% { box-shadow: inset 0 0 70px 6px rgba(155, 92, 255, .6); } 100% { box-shadow: inset 0 0 70px 6px rgba(155, 92, 255, 0); } }
+@keyframes edgeTrapStill { 0% { box-shadow: inset 0 0 70px 6px rgba(155, 92, 255, .6); } 100% { box-shadow: none; } }
+/* HUD 層燈（樂器層 pips）：在牌軌之外的 HUD 內 */
+#pips { display: flex; gap: 4px; align-items: center; pointer-events: none; }
+.pip {
+  width: 9px; height: 9px; border-radius: 50%;
+  background: rgba(255,255,255,.12);
+  border: 1px solid rgba(255,255,255,.18);
+  transition: background .25s, box-shadow .3s, border-color .25s;
+}
+.pip.on { background: var(--link); border-color: var(--link); }
+.pip.on.glow { box-shadow: 0 0 10px var(--link); }
+.pip.afterglow { background: rgba(150,155,170,.5); border-color: rgba(150,155,170,.6); }
+#pips.still .pip { transition: none; }
+/* HUD 連擊 */
+#combo { transition: color .2s; transform-origin: left center; }
+#combo.rainbow { background: linear-gradient(90deg, #ff5e7e, #ffd75e, #4dffb0, #5aa9ff, #c58bff); -webkit-background-clip: text; background-clip: text; color: transparent !important; text-shadow: none; }
+#combo.bump { animation: comboBump .1s ease-out; }
+#combo.dropped { outline: 2px solid #a3243c; outline-offset: 2px; border-radius: 4px; }
+@keyframes comboBump { 50% { transform: scale(1.15); } }
+#dock.blocked { outline: 2px solid var(--good); outline-offset: -2px; }
+/* NOVA 受擊 */
+#rival.hurt { animation: rivalHurt .45s ease-out; border-color: #ff3d6e; box-shadow: 0 0 26px rgba(255,61,110,.8), inset 0 0 18px rgba(255,61,110,.45); }
+#rival.hurt.calm { animation: none; }
+@keyframes rivalHurt { 0%, 100% { transform: none; } 16% { transform: translateX(-6px) rotate(-1.2deg); } 33% { transform: translateX(6px); } 50% { transform: translateX(-6px); } 66% { transform: translateX(6px); } 83% { transform: translateX(-3px); } }
+.rv-stamp { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; opacity: 0; font-family: var(--f-display); font-weight: 900; font-size: 30px; letter-spacing: .12em; color: #ff3d6e; text-shadow: 0 0 14px rgba(255,61,110,.9); transform: rotate(-8deg); }
+.rv-stamp.show { animation: stampIn .8s ease-out; }
+@keyframes stampIn { 0% { opacity: 0; } 12% { opacity: 1; } 80% { opacity: 1; } 100% { opacity: 0; } }
+
 @media (prefers-reduced-motion: reduce) {
   .floor { animation: none; }
   .card.enter .face { animation-duration: .01s; }
   #viewport.shake { animation: none; }
+  .card.hit .face { animation: none; }
+  .pile.bump, .pile.bad { animation: none; }
+  .pop { animation: popFade .9s ease-out forwards; transform: translate(-50%, -50%); }
+  #rival.hurt { animation: none; }
+  #combo.bump { animation: none; }
+  .rv-stamp { transform: none; }
+  .pip, #edge { transition: none; }
 }
 
 @media (max-width: 760px) {
@@ -823,6 +895,7 @@ body.cb .card.col-GOLD .face {
       <div id="lawNext" hidden></div>
     </div>
     <div class="hud-r">
+      <div id="pips" aria-hidden="true" title="樂器層"><i class="pip"></i><i class="pip"></i><i class="pip"></i><i class="pip"></i><i class="pip"></i></div>
       <div class="energy">
         <div class="lbl"><span>Groove</span><b id="enNum">40</b></div>
         <div class="ebar"><i id="enFill"></i></div>
@@ -837,6 +910,7 @@ body.cb .card.col-GOLD .face {
     <div id="scaler"><div id="camera"><div class="floor" id="floor"></div></div></div>
     <canvas id="fx"></canvas>
     <div id="pops"></div>
+    <div id="edge"></div>
     <div id="pills"></div>
     <div id="rival" hidden>
       <div class="rv-head"><b>NOVA</b><span class="lbl">AI 對手</span></div>
@@ -845,6 +919,7 @@ body.cb .card.col-GOLD .face {
       <div class="rv-tops" id="rvTops"></div>
       <div class="rv-tags" id="rvTags"></div>
       <div class="rv-feed" id="rvFeed"></div>
+      <div class="rv-stamp" id="rvStamp"></div>
     </div>
     <div id="banner"><b id="bannerT"></b><span id="bannerS"></span></div>
     <div id="coach" hidden>
@@ -975,13 +1050,14 @@ body.cb .card.col-GOLD .face {
 <script src="src/config.js"></script>
 <script src="src/judge.js"></script>
 <script src="src/layers.js"></script>
+<script src="src/feedback.js"></script>
 <script>
 (() => {
 'use strict';
 const $ = (s) => document.querySelector(s);
 const ri = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
-const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
+let REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 // ======================================================================
 // 資料
@@ -1344,13 +1420,15 @@ function hit(t, label, base, en, grade) {
   const pts = Math.round((base + Math.min(state.combo, 25) * 10) * mult() * gm);
   state.score += pts;
   addEnergy(en);
-  popAt(t, `${label} +${pts}`, t ? 'good' : 'gold');
+  const custom = state.mode === 'tut' || /^獲得/.test(label); // 教學／能力卡掉落：維持原文字
+  if (t) fireFeedback(grade === 'perfect' ? 'perfect' : 'good', t, { text: custom ? `${label} +${pts}` : `${grade === 'perfect' ? 'PERFECT' : 'GOOD'} +${pts}` });
+  else fireFeedback('harmony', null, { text: `${label} +${pts}` });
+  fireFeedback('comboUp');
   if (t) {
     t.topEl.classList.add('hit');
     t.pileEl.classList.remove('bump'); void t.pileEl.offsetWidth; t.pileEl.classList.add('bump');
     burst(t, '#4dffb0');
   }
-  sfx(t ? 'hit' : 'harmony');
   syncLayers();
   updateHud();
 }
@@ -1358,27 +1436,27 @@ function mistake(t, label, penalty, isTrap) {
   if (state.shield) {
     state.shield = false;
     addEnergy(15);
-    popAt(t, '干擾吸收 +15', 'good');
-    sfx('shield');
+    fireFeedback('castBlocked', t, { text: '干擾吸收 +15' });
     updateHud();
     return;
   }
+  const hadCombo = state.combo > 0;
   state.combo = 0;
   if (state.mode !== 'tut') {
     if (isTrap) state.traps++; else state.wrongs++;
     state.score = Math.max(0, state.score - penalty);
   }
-  popAt(t, state.mode === 'tut' ? label : `${label} −${penalty}`, 'bad');
-  if (t) { t.pileEl.classList.remove('bad'); void t.pileEl.offsetWidth; t.pileEl.classList.add('bad'); }
-  viewport.classList.remove('shake'); void viewport.offsetWidth; viewport.classList.add('shake');
-  sfx('bad');
+  fireFeedback(isTrap ? 'trap' : 'wrong', t, { text: state.mode === 'tut' ? label : `${label} −${penalty}` });
+  if (hadCombo) fireFeedback('comboDown');
   syncLayers();
   updateHud();
 }
-function miss(t) {
+function miss(t, id = 'miss') {
   state.misses++;
-  if (state.combo > 0) popAt(t, '漏拍', 'miss');
+  const hadCombo = state.combo > 0;
+  if (hadCombo || id === 'late') fireFeedback(id, t, state.mode === 'tut' && id === 'miss' ? { text: '漏拍' } : undefined);
   state.combo = 0;
+  if (hadCombo) fireFeedback('comboDown');
   syncLayers();
   updateHud();
 }
@@ -1402,7 +1480,7 @@ function slap(t) {
     const grade = BA.judgeReaction(ms);
     if (grade === 'late') {
       state.lates++;
-      miss(t);
+      miss(t, 'late');
       res = 'late';
     } else {
       if (grade === 'perfect') state.perfects++; else state.goods++;
@@ -1477,7 +1555,7 @@ function castOnRival(id, reflected) {
   else if (id === 'FAKE') rival.fakeLeft = 3;
   else if (id === 'LOCK') { rival.lockTrack = pick(activeTracks().map((t) => t.id)); rival.lockUntil = st + 16; }
   else if (id === 'STEAL') { const s = Math.min(25, rival.energy); rival.energy -= s; rival.combo = 0; addEnergy(s); }
-  popAt(null, `${reflected ? '反射！' : ''}對 NOVA 施放【${a.name}】`, 'gold');
+  fireFeedback('castHit', null, { text: `${reflected ? '反射！' : ''}對 NOVA 施放【${a.name}】`, id });
   rivalFeed(`NOVA 中了【${a.name}】`, 'good');
   renderRival();
 }
@@ -1486,27 +1564,27 @@ function castOnPlayer(id) {
   if (state.shield) {
     state.shield = false;
     addEnergy(15);
-    popAt(null, `擋下 NOVA 的【${a.name}】+15`, 'good');
+    fireFeedback('castBlocked', null, { text: `擋下 NOVA 的【${a.name}】+15` });
     rivalFeed(`你擋下了【${a.name}】`, 'good');
-    sfx('shield');
     updateHud();
     return;
   }
   if (state.mirror) {
     state.mirror = false;
+    fireFeedback('castBlocked', null, { text: 'REFLECT' });
     castOnRival(id, true);
-    sfx('shield');
     updateHud();
     return;
   }
   const st = curStep();
+  const hadCombo = state.combo > 0;
   if (id === 'FOG') state.fogUntil = st + 16;
   else if (id === 'FAKE') state.fakeLeft = 3;
   else if (id === 'LOCK') { state.lock = { id: pick(activeTracks()).id, until: st + 16 }; }
   else if (id === 'STEAL') { state.energy = Math.max(0, state.energy - 25); state.combo = 0; rival.energy = Math.min(100, rival.energy + 25); }
-  popAt(null, `NOVA 對你施放【${a.name}】`, 'bad');
+  fireFeedback('castReceived', null, { text: `NOVA 對你施放【${a.name}】`, id });
+  if (id === 'STEAL' && hadCombo) fireFeedback('comboDown'); // STEAL 歸零連擊（v0.3）；其餘卡不抽層
   rivalFeed(`NOVA 施放【${a.name}】`, 'bad');
-  sfx('bad');
   syncLayers();
   updateHud();
 }
@@ -1909,19 +1987,84 @@ function syncLayers() {
     setLayerGain(g[i], now, at, L.onGain, L.upFade);
     on[i] = true;
   }
+  renderPips(level);
+  if (down.length) fireFeedback('layerDown'); // 只在真的有層被抽掉時（0 層不發聲）
+  if (at >= 0) fireFeedback('layerUp');
+}
+// HUD 層燈：亮 = 開著的層；抽層時由上往下依序熄滅，各留 300ms 灰色殘影（REDUCED：直接熄滅無殘影）。
+function renderPips(level, instant) {
+  const pips = [...document.querySelectorAll('#pips .pip')];
+  const tm = BA.pipTiming(STEP * 4);
+  const bar = $('#pips');
+  if (bar) bar.classList.toggle('still', !!REDUCED);
+  const offs = pips.filter((p, i) => i >= level && p.classList.contains('on'));
+  pips.forEach((p, i) => {
+    const wasOn = p.classList.contains('on');
+    if (i < level && !wasOn) {
+      p.classList.remove('afterglow'); p.classList.add('on');
+    } else if (i >= level && wasOn) {
+      p.classList.remove('on', 'glow');
+      if (instant || REDUCED) { p.classList.remove('afterglow'); return; }
+      const rank = offs.filter((q) => pips.indexOf(q) > i).length;
+      const delay = rank * tm.staggerMs; // 由上往下：transition-delay 讓各燈錯開熄滅
+      p.style.transitionDelay = `${delay}ms`;
+      p.classList.add('afterglow');
+      setTimeout(() => {
+        p.style.transitionDelay = '';
+        p.classList.remove('afterglow');
+      }, delay + 300);
+    } else if (i >= level && instant) p.classList.remove('afterglow');
+  });
+  const edge = $('#edge');
+  if (edge) edge.style.setProperty('--lv', String(level));
 }
 function resetLayers() {
   const ctx = audio.ctx;
   audio.layerOn = [false, false, false, false, false];
+  renderPips(0, true);
   if (!ctx) return;
   audio.layerGains.forEach((g) => { g.gain.cancelScheduledValues(0); g.gain.setValueAtTime(0, ctx.currentTime); g.gain.value = 0; });
 }
 
-function sfx(type) {
+function sfx(type, arg) {
   const ctx = audio.ctx;
   if (!ctx) return;
   const t = ctx.currentTime;
-  if (type === 'hit') { tone('sine', 880, t, 0.08, 0.2); tone('sine', 1320, t + 0.04, 0.1, 0.16); }
+  const bar = Math.max(0, Math.floor((t - songStart) / (STEP * 16))) || 0;
+  const root = mtof(ROOTS[bar % 4] + 36); // 當下和弦根音（高三個八度）
+  if (type === 'none') return;
+  else if (type === 'perfect') { tone('triangle', root, t, 0.08, 0.22); noiseHit(t, 0.03, 0.1, 'highpass', 5000); }
+  else if (type === 'good') tone('square', root / 2, t, 0.07, 0.11, 0.004, { type: 'lowpass', f: 2400 });
+  else if (type === 'late') tone('square', 247, t, 0.06, 0.07, 0.004, { type: 'lowpass', f: 600 });
+  else if (type === 'miss') { // 軌道分軌上一個 200ms 低通下掃，不加錯誤音
+    const s = ctx.createBufferSource(); s.buffer = audio.noise;
+    const fl = ctx.createBiquadFilter(); fl.type = 'lowpass'; fl.Q.value = 2;
+    fl.frequency.setValueAtTime(3000, t); fl.frequency.exponentialRampToValueAtTime(250, t + 0.2);
+    const g = ctx.createGain(); s.connect(fl); fl.connect(g); g.connect(audio.master);
+    env(g, t, 0.01, 0.07, 0.19); s.start(t, Math.random() * 1.5); s.stop(t + 0.25);
+  }
+  else if (type === 'wrong') tone('square', 120, t, 0.06, 0.12, 0.004, { type: 'lowpass', f: 300 });
+  else if (type === 'trap') { const o = tone('square', 400, t, 0.15, 0.14); o.frequency.exponentialRampToValueAtTime(150, t + 0.15); }
+  else if (type === 'tick') {
+    noiseHit(t, 0.025, 0.06, 'highpass', 7000);
+    if (state.combo > 0 && state.combo % 10 === 0) { tone('sine', 880, t + 0.03, 0.08, 0.12); tone('sine', 1320, t + 0.09, 0.1, 0.12); }
+  }
+  else if (type === 'layerUp') [0, 4, 7].forEach((n, i) => tone('sine', mtof(ROOTS[bar % 4] + 36 + n), t + i * 0.05, 0.12, 0.1));
+  else if (type === 'layerDown') { const d = STEP * 4 * 0.8; tone('sine', 660, t + d, 0.1, 0.08); tone('sine', 495, t + d + 0.08, 0.14, 0.08); }
+  else if (type === 'castHit') {
+    kick(t); noiseHit(t, 0.15, 0.2, 'bandpass', 3000, 2);
+    if (arg === 'FOG') noiseHit(t + 0.1, 0.3, 0.1, 'highpass', 4000);
+    else if (arg === 'FAKE') [0, 0.06, 0.12].forEach((d) => noiseHit(t + 0.1 + d, 0.05, 0.1, 'bandpass', 1500 + d * 8000, 3));
+    else if (arg === 'LOCK') { tone('square', 300, t + 0.12, 0.04, 0.12); tone('square', 200, t + 0.2, 0.06, 0.12); }
+    else if (arg === 'STEAL') { const o = tone('sine', 300, t + 0.1, 0.25, 0.15); o.frequency.exponentialRampToValueAtTime(1200, t + 0.35); }
+  }
+  else if (type === 'castReceived') {
+    tone('sine', 659, t, 0.1, 0.14); tone('sine', 554, t + 0.1, 0.12, 0.14);
+    if (arg === 'FOG') noiseHit(t + 0.2, 0.3, 0.08, 'highpass', 4000);
+    else if (arg === 'LOCK') tone('square', 250, t + 0.22, 0.05, 0.1);
+    else if (arg === 'STEAL') { const o = tone('sine', 300, t + 0.2, 0.25, 0.12); o.frequency.exponentialRampToValueAtTime(1200, t + 0.45); }
+  }
+  else if (type === 'hit') { tone('sine', 880, t, 0.08, 0.2); tone('sine', 1320, t + 0.04, 0.1, 0.16); }
   else if (type === 'harmony') { [659, 880, 1109, 1319].forEach((f, i) => tone('triangle', f, t + i * 0.05, 0.3, 0.16)); }
   else if (type === 'bad') { const o = tone('sawtooth', 160, t, 0.22, 0.2); o.frequency.exponentialRampToValueAtTime(60, t + 0.22); }
   else if (type === 'skill') { const o = tone('triangle', 500, t, 0.28, 0.2); o.frequency.exponentialRampToValueAtTime(1500, t + 0.25); }
@@ -1990,12 +2133,63 @@ function centerOf(t) {
 function popAt(t, text, cls) {
   const p = centerOf(t);
   const el = document.createElement('div');
-  el.className = `pop ${cls}`;
+  el.className = `pop ${cls}${REDUCED ? ' still' : ''}`;
   el.textContent = text;
+  // 有軌：牌框上緣外；無軌（施法/共鳴/提示）：移到所有牌面上方，不蓋牌面
+  let y = t ? p.y - (p.h || 100) * 0.5 - 30 : p.y; // 牌框上緣再往上 30px：飄字動畫起始框（translate -30%）也不入牌面
+  if (!t) {
+    const vr = viewport.getBoundingClientRect();
+    const tops = activeTracks().filter((x) => x.topEl).map((x) => x.topEl.getBoundingClientRect().top - vr.top);
+    if (tops.length) y = Math.max(24, Math.min(...tops) - 70);
+  }
   el.style.left = `${p.x}px`;
-  el.style.top = `${t ? p.y - (p.h || 100) * 0.62 : p.y}px`;
+  el.style.top = `${y}px`;
   $('#pops').appendChild(el);
   setTimeout(() => el.remove(), 900);
+}
+// 回饋總入口：資料來自 BA.FEEDBACK（docs/design/feedback-matrix.md）。
+// t 可省略；audio.ctx 為 null、state.playing 為 false 都不丟錯。REDUCED 時不加 shake、無縮放/位移。
+// info：{ text } 覆寫飄字、{ id } 干擾卡別（castHit/castReceived 尾音與印章）。
+function restartClass(el, cls, ms) {
+  el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls);
+  if (ms) setTimeout(() => el.classList.remove(cls), ms);
+}
+function fireFeedback(id, t, info) {
+  const e = BA.FEEDBACK[id];
+  if (!e) return;
+  info = info || {};
+  sfx(e.sfx, info.id);
+  const text = info.text !== undefined ? info.text : e.text;
+  if (text) popAt(t || null, text, e.cls);
+  if (t && e.ring && t.pileEl) {
+    let ring = t.ringEl;
+    if (!ring) { ring = t.ringEl = document.createElement('i'); ring.className = 'ring'; t.pileEl.appendChild(ring); }
+    ring.className = `ring ring-${e.ring}`;
+    void ring.offsetWidth;
+    ring.className = `ring ring-${e.ring} go${id === 'wrong' ? ' twice' : ''}${REDUCED ? ' still' : ''}`;
+  }
+  if (t && t.el && id === 'miss') restartClass(t.el, 'hdr-red', 300);
+  if (e.shake && !REDUCED) restartClass(viewport, 'shake');
+  if (e.flash) {
+    const edge = $('#edge');
+    edge.classList.toggle('still', !!REDUCED);
+    restartClass(edge, e.flash, 220);
+  }
+  if (id === 'comboUp' && !REDUCED) restartClass($('#combo'), 'bump', 120);
+  else if (id === 'comboDown') restartClass($('#combo'), 'dropped', 200);
+  else if (id === 'layerUp' && !REDUCED) {
+    const on = document.querySelectorAll('#pips .pip.on');
+    const top = on[on.length - 1];
+    if (top) restartClass(top, 'glow', 300);
+  }
+  else if (id === 'castHit') {
+    const rv = $('#rival');
+    rv.classList.toggle('calm', !!REDUCED);
+    restartClass(rv, 'hurt', REDUCED ? 300 : 800);
+    if (info.id) { const st = $('#rvStamp'); st.textContent = info.id; restartClass(st, 'show', 800); }
+  }
+  else if (id === 'castReceived') activeTracks().forEach((tr) => restartClass(tr.el, 'hdr-orange', 300));
+  else if (id === 'castBlocked') restartClass($('#dock'), 'blocked', 400);
 }
 function burst(t, color) {
   if (REDUCED) return;
@@ -2124,6 +2318,8 @@ function frame() {
 function updateHud() {
   $('#score').textContent = state.score;
   $('#combo').textContent = state.combo;
+  $('#combo').style.color = BA.comboColor(state.combo);
+  $('#combo').classList.toggle('rainbow', BA.layerLevel(state.combo, BA.CONFIG.layers.thresholds) >= 5);
   $('#enNum').textContent = state.energy;
   $('#enFill').style.width = `${state.energy}%`;
   [0, 1, 2].forEach((i) => {

@@ -29,11 +29,23 @@
 | `layerDown` | 開著的層錯開淡出（每層間隔約 1/5 拍、各 200ms，非瞬斷），總長約一拍；最後一層淡出時加一聲下行雙音（音量 40%）；僅在失誤時觸發，每次失誤一次 | HUD 層燈由右（上層）往左依序熄滅，各留 300ms 灰色殘影；畫面外框亮度隨每層熄滅降一階，最終回到 0 層亮度 | 抽掉全部層：由上往下依序淡出 sparkle→choir→strings→counter→shimmer（只淡出開著的層），結束後只剩軌道分軌；不改密度 | prefers-reduced-motion：層燈依序直接熄滅無殘影漸變；外框亮度直接切換 |
 | `harmony` | 共鳴連線開始：一聲和弦 swell（目前所有開著的層 +3dB，持續一小節）+ 鐘聲 stinger；停牌那一拍不落新牌，但音樂不停 | 參與共鳴的軌道之間在溝槽畫一條發光連線（穿過溝槽，不穿過牌面）；連線兩端的牌框外緣同色描邊；HUD 共鳴計數 +1 並放大 1.2 倍 | 不永久增減層；連線那一小節所有已開層 +3dB 齊奏，結束後回原音量；若 0 層，臨時借 shimmer 一小節後淡出 | prefers-reduced-motion：連線改為靜態顯示（無流光動畫）；共鳴計數不放大，只換色 |
 | `castHit` | 我方干擾命中 NOVA：重擊聲（低頻 kick + 金屬碰撞噪音，150ms）+ 依卡別的尾音（FOG 霧化嘶聲、FAKE 洗牌聲、LOCK 鎖扣聲、STEAL 吸取上滑音） | NOVA 頭像受擊後仰並左右震動 6px × 3 次、頭像框閃紅 200ms；NOVA 面板上蓋卡別印章（FOG/FAKE/LOCK/STEAL 圖示）0.8 秒；NOVA 分數旁飄紅色「-分數」或狀態字（如「LOCKED」）；我方出卡位往 NOVA 面板射出一道光軌（走畫面上方，不穿過牌軌） | 我方疊層不變（施法不影響連擊）；只在混音上加一次 stinger，不算一層 | prefers-reduced-motion：取消後仰與震動、光軌改為不移動的瞬間連線；改為 NOVA 頭像框紅色色閃 300ms + 卡別印章淡入淡出 + 靜態「-分數」 |
-| `castReceived` | NOVA 干擾打到我方：警示雙音（下行小三度，100ms）+ 依卡別尾音（同 castHit 四種）；音樂整體 400ms 低通悶住後恢復 | 受影響軌道標頭閃 NOVA 代表色（橘）+ 標示卡別圖示；FOG 只覆蓋牌軌背景與溝槽並以半透明霧呈現（牌面維持可讀對比）；LOCK 在被鎖軌道標頭顯示鎖頭圖示與倒數；STEAL 在我方分數旁飄橘色「-分數」 | 不抽層（被干擾不是失誤，不懲罰）；疊層與連擊維持；之後若因干擾拍錯，才由 miss/wrong/trap 抽層 | prefers-reduced-motion：取消霧的流動動畫（靜態半透明）、取消飄字位移；改為軌道標頭橘色色閃 + 靜態卡別圖示 |
+| `castReceived` | NOVA 干擾打到我方：警示雙音（下行小三度，100ms）+ 依卡別尾音（同 castHit 四種）；音樂整體 400ms 低通悶住後恢復 | 受影響軌道標頭閃 NOVA 代表色（橘）+ 標示卡別圖示；FOG 只覆蓋牌軌背景與溝槽並以半透明霧呈現（牌面維持可讀對比）；LOCK 在被鎖軌道標頭顯示鎖頭圖示與倒數；STEAL 在我方分數旁飄橘色「-分數」 | 不抽層（被干擾不是失誤，不懲罰）；FOG/FAKE/LOCK 時疊層與連擊維持；例外：STEAL 命中會把連擊歸零（v0.3 規則），該次疊層隨連擊歸零一併抽掉；之後若因干擾拍錯，才由 miss/wrong/trap 抽層 | prefers-reduced-motion：取消霧的流動動畫（靜態半透明）、取消飄字位移；改為軌道標頭橘色色閃 + 靜態卡別圖示 |
 | `castBlocked` | ABSORB 擋下：玻璃盾「叮」聲 + 低頻吸收聲；MIRROR 反射：「叮」聲後接一聲反向上滑音，並接著播 castHit 的命中聲 | ABSORB：我方面板前展開半透明六角盾 400ms，干擾圖示撞上後碎裂消失；MIRROR：干擾圖示在盾面反彈飛回 NOVA，抵達時觸發 NOVA 的 castHit 受擊反應；兩者都在我方面板上顯示「BLOCKED」/「REFLECT」 | 不增減層；疊層與連擊維持（擋下是正向，但不額外加層，避免繞過連擊門檻） | prefers-reduced-motion：盾改為直接出現/消失的描邊框（無展開與碎裂）、反彈改為瞬間切換；保留「BLOCKED」/「REFLECT」靜態文字與盾色閃 |
 
 ## 2. 給後續任務的備註
 
 - **Task 8 / C：** 層淡入淡出要量化到拍點（淡入）或立即開始（淡出 300ms），五層與軌道分軌共用同一個 `AudioContext` 時鐘。
 - **Task 8 / D：** 所有震動/縮放都包在同一個 `reducedMotion` 判斷後面；替代效果只用顏色與不透明度。
-- **Task B / 4 / 5：** 已依 Controller 裁定：late 歸入失分（等同 miss）；任何失誤連擊歸零，疊層數 = `layerLevel(state.combo)`，故失誤時全部疊層依序淡出（約一拍、由上往下）。castReceived、castBlocked（ABSORB/MIRROR）維持疊層。
+- **Task B / 4 / 5：** 已依 Controller 裁定：late 歸入失分（等同 miss）；任何失誤連擊歸零，疊層數 = `layerLevel(state.combo)`，故失誤時全部疊層依序淡出（約一拍、由上往下）。castBlocked（ABSORB/MIRROR）維持疊層；castReceived 除 STEAL（歸零連擊，層隨之抽掉）外維持疊層。
+
+## 3. Task 8 實作裁定（資料見 `src/feedback.js`）
+
+- **harmony「停牌那一拍不落新牌」** 是規格的共鳴停牌（linkHold，`BA.CONFIG.linkHoldSteps`），不是回饋造成的落牌密度變化；回饋層本身不改密度。
+- **comboUp 顏色**：矩陣 5 段對 6 種層數狀態，明定 0 層白 `#ffffff`、1 藍 `#5aa9ff`、2 綠 `#4dffb0`、3 金 `#ffd75e`、4 橘 `#ff9a5e`、5 粉紅 `#ff7ad9` 並加彩虹漸層字（`BA.COMBO_COLORS`）。
+- **淡入淡出時間** 取自 `BA.CONFIG.layers`（upFade 0.25s、downFade 0.2s、staggerBeats 0.2）；層燈用同一組數值（`BA.pipTiming`）。
+- **layerDown** 在 0 層（沒有層被抽掉）時不發聲也不做視覺；每次失誤只觸發一次。
+- **perfect 的 1.08 倍縮放不做**：3D 牌堆縮放會擠進溝槽並動到牌面；改用牌框外緣金色描邊 + 外光（描邊是空心框，畫在牌面外 6px）。REDUCED 時描邊只做 150ms 色閃。
+- **wrong 的「震動」** 只震 `#viewport` 容器（整個畫面），不單獨移動牌面文字；REDUCED 時不加 `shake` 類別。
+- **castBlocked 的盾** 不蓋牌軌：以飄字 BLOCKED/REFLECT + 底部能力列外框閃一次呈現，不畫六角盾。
+- **comboDown** 的 200ms 數字倒數不做（直接切 0 + 暗紅外框閃）；矩陣本身已寫「不另發聲」，資料表用 `sfx: 'none'` 明示靜音。
+- **未做（延後）**：castReceived 的「音樂整體 400ms 低通悶住」、harmony 的「+3dB 一小節 swell」、castHit 的光軌與 FAKE 軌道圖示；其餘事件皆已實作。
