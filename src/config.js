@@ -25,6 +25,7 @@
     // 對戰目標門檻（沿用 v0.3）。
     goal: { score: 6000, harmonies: 3 },
     // 重複卡分解金幣（依稀有度）。
+    backing: { gain: 0.8 }, // SPIKE (not for merge): backing-track GainNode gain
     dupCoins: { C: 30, R: 60, L: 120 },
   };
 

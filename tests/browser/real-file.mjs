@@ -1,14 +1,14 @@
 // Loads the REAL index.html (IIFE intact, no stripped copy) with an old-format save, and drives it through real UI clicks.
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
-import { GAME_URL } from './helpers.mjs';
+import { GAME_URL, isOptionalSpikeAudioMiss } from './helpers.mjs';
 
 const browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required', '--disable-audio-output'] });
 const errors = [];
 try {
   const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
   page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
-  page.on('console', (m) => { if (m.type() === 'error') errors.push('console.error: ' + m.text()); });
+  page.on('console', (m) => { if (m.type() === 'error' && !isOptionalSpikeAudioMiss(m)) errors.push('console.error: ' + m.text()); });
   // old-format save: no cbSafe / novaLevel
   await page.addInitScript(() => {
     try {

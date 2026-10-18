@@ -954,6 +954,7 @@ body.cb .card.col-GOLD .face {
       <button class="mbtn" id="mTut1"><b>教學 1 · 操作玩法</b><span>雙生、法則、陷阱、能量牌、跨軌共鳴，最後跟著音樂練習。約 3 分鐘。</span></button>
       <button class="mbtn" id="mTut2"><b>教學 2 · 構築與陷害</b><span>拿到第一張能力卡，學會干擾 AI 對手 NOVA、擋下她的干擾，走一遍四種取卡方式。</span></button>
       <button class="mbtn" id="mMatch"><b>對戰 NOVA</b><span>完整曲目約 90 秒，帶 3 張能力卡上場。達成目標可 3 選 1 拿新卡。</span></button>
+      <button class="mbtn" id="mSpike"><b>實驗：背景曲 (spike)</b><span>THROWAWAY SPIKE：真實音樂當背景，合成音只標示落牌。</span></button>
       <button class="mbtn" id="mBuild"><b>卡庫與構築</b><span>查看你的能力卡，選出上場的 3 張。</span></button>
       <button class="mbtn" id="mShop"><b>商城</b><span>用金幣買卡牌包：基本包 3 選 1、進階包 5 選 1。</span></button>
     </div>
@@ -1061,6 +1062,8 @@ body.cb .card.col-GOLD .face {
 <script src="src/chart.js"></script>
 <script src="charts/full.js"></script>
 <script src="charts/practice.js"></script>
+<script src="spike-audio/brisk.js"></script><!-- SPIKE: optional, gitignored -->
+<script src="charts/spike-brisk.js"></script><!-- SPIKE -->
 <script>
 (() => {
 'use strict';
@@ -1891,7 +1894,53 @@ function riser(t, len) {
   s.connect(fl); fl.connect(g); g.connect(master);
   s.start(t); s.stop(t + len + 0.02);
 }
+// SPIKE: tone modes for the synthetic lane voices. orig = game CHORDS/PENTA; blip = unpitched noise/click per lane;
+// key = same voices but notes from the diatonic scale of the track's detected key (chart.audio.key).
+function toneMode() {
+  const m = /[#&]tone=(orig|blip|key)\b/.exec(location.hash || '');
+  if (m) return m[1];
+  return curChartHasAudio ? 'blip' : 'orig';
+}
+let curChartHasAudio = false;
+const MAJOR_IV = [0, 2, 4, 5, 7, 9, 11], MINOR_IV = [0, 2, 3, 5, 7, 8, 10];
+function scaleMidi(k, deg, oct) { // degree (may exceed 6 / be negative) -> midi, tonic placed at octave `oct` (C4 = 60)
+  const iv = k.mode === 'minor' ? MINOR_IV : MAJOR_IV;
+  const o = Math.floor(deg / 7), d = ((deg % 7) + 7) % 7;
+  return 12 * (oct + 1) + k.tonic + iv[d] + 12 * o;
+}
+function playInstBlip(inst, t) {
+  if (inst === 'bass') { noiseHit(t, 0.09, 0.55, 'lowpass', 180, 0.7); noiseHit(t, 0.012, 0.25, 'lowpass', 900); }
+  else if (inst === 'lead') { noiseHit(t, 0.05, 0.3, 'bandpass', 2600, 5); noiseHit(t, 0.008, 0.2, 'highpass', 3000); }
+  else if (inst === 'arp') { noiseHit(t, 0.025, 0.28, 'highpass', 6500, 0.7); }
+  else if (inst === 'vox') { noiseHit(t, 0.1, 0.32, 'bandpass', 1100, 2.5); }
+}
+const KEY_PROG = [0, 4, 5, 3]; // I V vi IV by scale degree, per bar % 4
+function playInstKey(inst, t, bar) {
+  const k = (CUR_AUDIO && CUR_AUDIO.key) || { tonic: 9, mode: 'minor' };
+  const r = KEY_PROG[bar % 4];
+  const chord = [r, r + 2, r + 4];
+  if (inst === 'bass') {
+    tone('sawtooth', mtof(scaleMidi(k, r, 3)), t, 0.24, 0.32, 0.005, { type: 'lowpass', f: 700, q: 5 });
+    tone('sine', mtof(scaleMidi(k, r, 2)), t, 0.26, 0.3);
+  } else if (inst === 'lead') {
+    const n = Math.random() < 0.5 ? scaleMidi(k, pick(chord), 5) : scaleMidi(k, ri(0, 6), 5);
+    tone('square', mtof(n), t, 0.18, 0.09, 0.005, { type: 'lowpass', f: 2600 });
+    tone('square', mtof(n) * 1.006, t, 0.18, 0.06, 0.005, { type: 'lowpass', f: 2600 });
+  } else if (inst === 'arp') {
+    tone('triangle', mtof(scaleMidi(k, pick(chord), 6)), t, 0.12, 0.13);
+  } else if (inst === 'vox') {
+    const { ctx } = audio;
+    const o = tone('sine', mtof(scaleMidi(k, pick(chord), 5)), t, 0.42, 0.16, 0.03, { type: 'bandpass', f: 1100, q: 2 });
+    const lfo = ctx.createOscillator(), lg = ctx.createGain();
+    lfo.frequency.value = 6; lg.gain.value = 7;
+    lfo.connect(lg); lg.connect(o.frequency);
+    lfo.start(t); lfo.stop(t + 0.5);
+  }
+}
 function playInst(inst, t, bar) {
+  const mode = toneMode();
+  if (mode === 'blip') return playInstBlip(inst, t);
+  if (mode === 'key') return playInstKey(inst, t, bar);
   const ch = CHORDS[bar % 4];
   if (inst === 'bass') {
     tone('sawtooth', mtof(ROOTS[bar % 4] + 12), t, 0.24, 0.32, 0.005, { type: 'lowpass', f: 700, q: 5 });
@@ -2079,11 +2128,11 @@ function scheduleStep(step, t) {
   if (s === 0) {
     events.push({ t, type: 'bar', bar });
     if (bi === 0) events.push({ t, type: 'section', sec });
-    if (sec.pad) pad(t, bar, STEP * 16);
-    if (sec.riser && bi === 0) riser(t, STEP * 16 * sec.bars);
+    if (sec.pad && !backing.on) pad(t, bar, STEP * 16);
+    if (sec.riser && bi === 0 && !backing.on) riser(t, STEP * 16 * sec.bars);
   }
   if (s % 4 === 0) events.push({ t, type: 'beat', down: s === 0 });
-  drums(sec, bi, s, t, bar);
+  if (!backing.on) drums(sec, bi, s, t, bar); // SPIKE: the real track carries the drums
   playLayers(step, t);
   for (const tr of tracks) {
     if (!sec.tracks.includes(tr.id)) continue;
@@ -2412,6 +2461,7 @@ function renderMenu() {
   $('#mTut1').classList.toggle('primary', !profile.tut1);
   $('#mTut2').classList.toggle('primary', profile.tut1 && !profile.tut2);
   $('#mMatch').classList.toggle('primary', profile.tut1 && profile.tut2);
+  spikeLabel();
 }
 function toMenu() {
   stopAll();
@@ -2419,6 +2469,7 @@ function toMenu() {
   show('#menu');
 }
 function stopAll() {
+  startToken++; stopBacking();
   state.running = false; state.playing = false; state.mode = 'menu';
   clearTimeout(tut.timer);
   tut.active = false;
@@ -2523,10 +2574,57 @@ function resetRun() {
   renderDockAbilities();
   updateHud();
 }
+// ---- SPIKE: backing track (real music file) ------------------------------------------------
+// chart.audio = { id, offset }: file time `offset` (first downbeat) lands exactly on chart step 0 (songStart).
+const backing = { on: false, src: null, gain: null, cache: {}, info: null };
+let CUR_AUDIO = null, startToken = 0;
+function backingAvailable(def) { return !!(def && def.audio && BA.audio && BA.audio[def.audio.id]); }
+function decodeBacking(id) { // decode the data URI once; cache the AudioBuffer (cache the promise so concurrent calls share it)
+  if (!backing.cache[id]) {
+    backing.cache[id] = (async () => {
+      const t0 = performance.now();
+      const bytes = await (await fetch(BA.audio[id])).arrayBuffer(); // data: URI (not a file/network fetch)
+      const t1 = performance.now();
+      const buf = await audio.ctx.decodeAudioData(bytes);
+      backing.decodeMs = { base64ToBytes: +(t1 - t0).toFixed(1), decode: +(performance.now() - t1).toFixed(1), sampleRate: buf.sampleRate, channels: buf.numberOfChannels, duration: buf.duration };
+      return buf;
+    })().catch((e) => { delete backing.cache[id]; throw e; });
+  }
+  return backing.cache[id];
+}
+function startBacking(def, buf) { // songStart must already be set (> ctx.currentTime)
+  const { ctx } = audio, off = def.audio.offset;
+  stopBacking();
+  const src = ctx.createBufferSource(); src.buffer = buf;
+  const g = ctx.createGain(); g.gain.value = BA.CONFIG.backing.gain;
+  src.connect(g); g.connect(ctx.destination); // synthetic master chain (and its compressor) untouched
+  // want: file time `off` plays at songStart. Natural start = songStart - off (file t=0). If that is already
+  // in the past (long pre-roll / big offset) start now at the matching file position instead.
+  let when = songStart - off, fileOff = 0;
+  const floor = ctx.currentTime + 0.02;
+  if (when < floor) { fileOff = floor - when; when = floor; }
+  src.start(when, fileOff);
+  backing.info = { when, fileOff, songStart, offset: off, duration: buf.duration, ctxNowAtStart: ctx.currentTime, endedAt: null };
+  src.onended = () => { if (backing.src === src) backing.info.endedAt = ctx.currentTime; };
+  Object.assign(backing, { on: true, src, gain: g });
+}
+function stopBacking() {
+  if (backing.src) { try { backing.src.onended = null; backing.src.stop(); } catch (e) { /* not started / already ended */ } try { backing.src.disconnect(); backing.gain.disconnect(); } catch (e) { /* ignore */ } }
+  backing.src = null; backing.gain = null; backing.on = false;
+}
 function startSong(def, opts) {
   if (!chartUsable(def)) return;
   initAudio();
   audio.ctx.resume();
+  CUR_AUDIO = def.audio || null; curChartHasAudio = !!CUR_AUDIO;
+  if (!backingAvailable(def)) { backing.on = false; return startSongNow(def, opts, null); }
+  // decode BEFORE computing songStart so the start is never late
+  const tok = ++startToken;
+  hideScreens();
+  return decodeBacking(def.audio.id).then((buf) => { if (tok === startToken) startSongNow(def, opts, buf); })
+    .catch((e) => { console.error('背景曲解碼失敗：' + e.message); if (tok === startToken) startSongNow(def, opts, null); });
+}
+function startSongNow(def, opts, buf) {
   hideScreens();
   state.kind = opts.kind;
   state.mode = 'song';
@@ -2542,9 +2640,22 @@ function startSong(def, opts) {
   applyLayout('SPREAD');
   songStart = audio.ctx.currentTime + 0.35;
   nextT = songStart; stepIdx = 0; endQueued = false;
+  if (buf) startBacking(def, buf); else { stopBacking(); }
   resetLayers();
   state.running = true; state.playing = true;
   updateHud();
+}
+function spikeLabel() {
+  const ch = CHART_OK.spike, ok = backingAvailable(ch);
+  const m = /[#&]tone=(orig|blip|key)\b/.exec(location.hash || '');
+  const b = $('#mSpike');
+  b.disabled = !ch || !ok;
+  b.querySelector('b').textContent = `實驗：背景曲 (spike) · tone: ${m ? m[1] : 'blip'}`;
+  b.querySelector('span').textContent = !ch ? 'THROWAWAY SPIKE：charts/spike-brisk.js 未載入。' : !ok ? 'THROWAWAY SPIKE：找不到 spike-audio/brisk.js（node tools/spike/make-audio-js.mjs 產生）。' : 'THROWAWAY SPIKE：真實音樂當背景，合成音只標示落牌。網址 #tone=orig|blip|key 切換合成音色。';
+}
+function startSpike() {
+  if (!CHART_OK.spike) return;
+  startSong(CHART_OK.spike, { kind: 'spike', loadout: profile.loadout.filter((id) => profile.owned[id] > 0).slice(0, 3), rival: false });
 }
 function startMatch() {
   if (!profile.loadout.length) return;
@@ -2564,6 +2675,7 @@ function renderGoalList() {
 }
 renderGoalList();
 function finish() {
+  stopBacking();
   state.running = false; state.playing = false;
   resetLayers();
   const kind = state.kind;
@@ -2585,7 +2697,7 @@ function finish() {
   $('#rLoadout').textContent = state.loadout.length ? '本局能力：' + state.loadout.map((id) => ABIL[id].name).join('、') : '';
 
   const vs = $('#rVs');
-  const hasRival = kind !== 'tut1';
+  const hasRival = kind !== 'tut1' && kind !== 'spike';
   const verdict = state.score > rival.score ? 'win' : state.score < rival.score ? 'lose' : 'draw';
   vs.innerHTML = hasRival ? `<div class="side you"><span class="lbl">你</span><b>${state.score}</b></div>
     <div class="verdict ${verdict}">${{ win: '勝利', lose: '落敗', draw: '平手' }[verdict]}</div>
@@ -2610,7 +2722,7 @@ function finish() {
   }
   profile.coins += coins;
   save();
-  $('#rRewards').hidden = kind === 'tut1';
+  $('#rRewards').hidden = kind === 'tut1' || kind === 'spike';
   $('#rGoals').innerHTML = goals.map(([g, ok]) => `<li class="${ok ? 'ok' : ''}">${g}</li>`).join('');
   $('#rLoot').textContent = [coins ? `金幣 +${coins}` : '', drops ? `局內掉落：${drops}` : (kind !== 'tut1' ? '這局沒拍到能力卡' : '')].filter(Boolean).join(' · ');
 
@@ -2631,6 +2743,10 @@ function finish() {
         openShop('來源 3：商城卡牌包。教學送你 150 金幣，買一包基本包，從 3 張裡選 1 張。');
       });
     });
+  } else if (kind === 'spike') {
+    $('#rTitle').textContent = '背景曲實驗結束（spike）';
+    btn('再聽一次', 'btn-main', startSpike);
+    btn('回主選單', 'btn-ghost', toMenu);
   } else {
     $('#rTitle').textContent = '對戰結束';
     if (rewardQueue.length) {
@@ -2851,6 +2967,9 @@ function coachSay(html) {
 $('#mTut1').addEventListener('click', () => startTutorial(1));
 $('#mTut2').addEventListener('click', () => startTutorial(2));
 $('#mMatch').addEventListener('click', openBuild);
+$('#mSpike').addEventListener('click', startSpike);
+window.addEventListener('hashchange', spikeLabel);
+spikeLabel();
 $('#mBuild').addEventListener('click', openBuild);
 $('#mShop').addEventListener('click', () => openShop(''));
 $('#mColorblind').addEventListener('click', () => setColorblind(!profile.cbSafe));

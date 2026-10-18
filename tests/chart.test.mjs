@@ -47,3 +47,11 @@ test('chartToJs round-trips', () => {
     assert.deepEqual(b.charts[c.id], c);
   }
 });
+
+test('SPIKE: optional audio field {id, offset}', () => {
+  const ok = (audio) => BA.validateChart({ ...mk([sec()]), audio });
+  assert.deepEqual(BA.validateChart(mk([sec()])), []);
+  assert.deepEqual(ok({ id: 'brisk', offset: 0.55 }), []);
+  assert.deepEqual(ok({ id: 'brisk', offset: -0.2 }), []);
+  for (const bad of [{ id: '', offset: 0 }, { id: 'x' }, { id: 'x', offset: NaN }, { id: 'x', offset: Infinity }, { id: 'x', offset: '1' }, null, 'x']) assert.ok(ok(bad).length >= 1, JSON.stringify(bad));
+});

@@ -8,6 +8,11 @@ export const GAME_URL = pathToFileURL(path.join(root, 'index.html')).href;
 export const DESKTOP = { width: 1280, height: 800 };
 export const MOBILE = { width: 390, height: 780 };
 
+// SPIKE: spike-audio/brisk.js is gitignored/optional. Tolerate ONLY its load failure (that exact resource), nothing broader.
+export function isOptionalSpikeAudioMiss(m) {
+  return m.type() === 'error' && /^Failed to load resource/.test(m.text()) && /\/spike-audio\/brisk\.js$/.test(m.location().url || '');
+}
+
 export async function launchGame(viewport = DESKTOP, { beforeGoto } = {}) {
   // --disable-audio-output: Chromium uses a fake output stream, so the AudioContext clock advances
   // even when the host audio device is busy/stuck (observed: ctx.currentTime frozen while 'running').
@@ -15,7 +20,7 @@ export async function launchGame(viewport = DESKTOP, { beforeGoto } = {}) {
   const page = await browser.newPage({ viewport });
   const errors = [];
   page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
-  page.on('console', (m) => { if (m.type() === 'error') errors.push('console.error: ' + m.text()); });
+  page.on('console', (m) => { if (m.type() === 'error' && !isOptionalSpikeAudioMiss(m)) errors.push('console.error: ' + m.text()); });
   // index.html wraps its script in an IIFE, so state/tracks/slap/... are not reachable from
   // page.evaluate. Serve a copy with the wrapper removed (top-level const/let become reachable
   // by bare name). index.html on disk is untouched; no-ops if the wrapper is ever removed.

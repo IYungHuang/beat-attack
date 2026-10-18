@@ -12,6 +12,10 @@
     if (typeof id !== 'string' || !id) e.push('id 必須是非空字串');
     var p = '譜面 ' + id + '：';
     if (typeof chart.bpm !== 'number' || !(chart.bpm >= 60 && chart.bpm <= 200)) e.push(p + 'bpm 必須在 60–200（目前 ' + chart.bpm + '）');
+    if (chart.audio !== undefined) { // SPIKE: optional backing track { id, offset(sec, file time of chart step 0) }
+      var a = chart.audio;
+      if (!a || typeof a !== 'object' || typeof a.id !== 'string' || !a.id || typeof a.offset !== 'number' || !isFinite(a.offset)) e.push(p + 'audio 必須是 { id: 非空字串, offset: 有限數字 }');
+    }
     if (!Array.isArray(chart.sections) || chart.sections.length === 0) { e.push(p + 'sections 不可為空'); return e; }
     chart.sections.forEach(function (s, i) {
       var q = p + '段落 ' + i + '（' + (s && s.key) + '）：';
