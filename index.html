@@ -1,0 +1,2561 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Beat Attack! 節拍心臟病 v0.3</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700&family=Noto+Sans+TC:wght@400;700;900&display=swap">
+<style>
+/* 版面概念：上方 HUD（法則與樂曲結構）＋中央 3D 空間舞台（軌道會隨段落移動、交錯、分岔）＋下方能力與共鳴操作列 */
+:root {
+  --bg: #07060f;
+  --bg-2: #0e0b1f;
+  --panel: rgba(18, 14, 40, 0.86);
+  --ink: #e7e9ff;
+  --dim: #8e92bd;
+  --faint: rgba(160, 150, 255, 0.16);
+  --red: #ff3d6e;
+  --cyan: #37e8ff;
+  --gold: #ffc94a;
+  --link: #ffd75e;
+  --good: #4dffb0;
+  --bad: #ff4d6d;
+  --f-display: 'Chakra Petch', 'Noto Sans TC', 'PingFang TC', system-ui, sans-serif;
+  --f-body: 'Noto Sans TC', 'PingFang TC', 'Microsoft JhengHei', system-ui, sans-serif;
+  color-scheme: dark;
+  background: var(--bg);
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--f-body);
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+button { font: inherit; color: inherit; }
+button:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
+kbd {
+  font-family: var(--f-display);
+  font-size: 10px;
+  padding: 1px 5px;
+  border: 1px solid rgba(255,255,255,.25);
+  border-radius: 4px;
+  color: var(--dim);
+}
+.lbl { font-family: var(--f-display); font-size: 10px; letter-spacing: .14em; color: var(--dim); text-transform: uppercase; }
+
+#app { height: 100%; display: flex; flex-direction: column; }
+
+/* ---------- HUD ---------- */
+#hud {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 16px;
+  padding-block: 10px 8px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  background: linear-gradient(180deg, rgba(7,6,15,.98), rgba(7,6,15,.6));
+  z-index: 5;
+}
+.hud-l { display: flex; gap: 22px; }
+.stat b {
+  display: block;
+  font-family: var(--f-display);
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1.05;
+  font-variant-numeric: tabular-nums;
+  color: var(--cyan);
+  text-shadow: 0 0 12px rgba(55,232,255,.45);
+}
+.stat.combo b { color: var(--gold); text-shadow: 0 0 12px rgba(255,201,74,.4); }
+#lawBox {
+  min-width: 300px;
+  text-align: center;
+  padding: 6px 18px 7px;
+  border: 1px solid rgba(55,232,255,.45);
+  border-radius: 8px;
+  background: var(--panel);
+  box-shadow: 0 0 18px rgba(55,232,255,.15), inset 0 0 14px rgba(55,232,255,.08);
+  transition: border-color .3s, box-shadow .3s;
+}
+#lawBox.changed { border-color: var(--link); box-shadow: 0 0 26px rgba(255,215,94,.4); }
+#secName { color: var(--link); }
+#lawText { font-size: 18px; font-weight: 900; letter-spacing: .04em; margin-top: 1px; }
+#lawSub { font-size: 11px; color: var(--dim); margin-top: 1px; }
+#lawNext {
+  font-size: 11px;
+  color: var(--link);
+  margin-top: 3px;
+  animation: blink .5s steps(2) infinite;
+}
+.hud-r { display: flex; justify-content: flex-end; align-items: center; gap: 14px; }
+.energy { width: 210px; }
+.energy .lbl { display: flex; justify-content: space-between; }
+.energy .lbl b { color: var(--good); font-variant-numeric: tabular-nums; }
+.ebar { height: 10px; margin-top: 5px; border-radius: 6px; background: rgba(255,255,255,.08); overflow: hidden; border: 1px solid rgba(77,255,176,.35); }
+.ebar i { display: block; height: 100%; width: 40%; background: linear-gradient(90deg, var(--cyan), var(--good)); box-shadow: 0 0 10px var(--good); transition: width .2s; }
+#btnPause {
+  width: 38px; height: 38px;
+  border-radius: 50%;
+  border: 1px solid rgba(255,255,255,.25);
+  background: rgba(255,255,255,.04);
+  cursor: pointer;
+  font-family: var(--f-display);
+  font-weight: 700;
+}
+
+/* ---------- 樂曲結構條 ---------- */
+#prog {
+  position: relative;
+  display: flex;
+  gap: 2px;
+  margin-left: max(16px, env(safe-area-inset-left, 0px));
+  margin-right: max(16px, env(safe-area-inset-right, 0px));
+  height: 18px;
+  z-index: 5;
+}
+.seg {
+  min-width: 0;
+  border-radius: 3px;
+  background: rgba(255,255,255,.05);
+  font-size: 10px;
+  line-height: 18px;
+  text-align: center;
+  color: var(--dim);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: clip;
+  transition: background .3s, color .3s;
+}
+.seg.drop { background: rgba(255,61,110,.10); }
+.seg.build { background: rgba(255,201,74,.07); }
+.seg.now { background: rgba(55,232,255,.22); color: var(--ink); }
+.seg.drop.now { background: rgba(255,61,110,.32); }
+#head {
+  position: absolute;
+  top: -3px; bottom: -3px;
+  width: 2px;
+  left: 0;
+  background: #fff;
+  box-shadow: 0 0 8px #fff;
+  pointer-events: none;
+}
+
+/* ---------- 3D 舞台 ---------- */
+#viewport {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  perspective: 1100px;
+  perspective-origin: 50% 36%;
+  background:
+    radial-gradient(ellipse 60% 45% at 50% 36%, rgba(120, 70, 255, .22), transparent 70%),
+    radial-gradient(ellipse 90% 30% at 50% 100%, rgba(255, 61, 110, .10), transparent 70%),
+    linear-gradient(180deg, #0a0819 0%, #07060f 100%);
+}
+#viewport.shake { animation: shake .28s; }
+.horizon {
+  position: absolute;
+  left: 0; right: 0;
+  top: 36%;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(180,140,255,.55), transparent);
+  box-shadow: 0 0 22px 2px rgba(150,100,255,.35);
+  pointer-events: none;
+}
+#scaler {
+  position: absolute;
+  left: 50%;
+  top: 54%;
+  width: 0; height: 0;
+  transform-style: preserve-3d;
+}
+#camera { position: absolute; transform-style: preserve-3d; }
+.floor {
+  position: absolute;
+  width: 3400px; height: 3400px;
+  left: -1700px; top: -1700px;
+  transform: translateY(210px) rotateX(90deg);
+  background-image:
+    linear-gradient(rgba(170, 120, 255, .30) 2px, transparent 2px),
+    linear-gradient(90deg, rgba(55, 232, 255, .22) 2px, transparent 2px);
+  background-size: 90px 90px;
+  -webkit-mask-image: radial-gradient(circle at center, #000 0, #000 18%, transparent 55%);
+  mask-image: radial-gradient(circle at center, #000 0, #000 18%, transparent 55%);
+  animation: floorScroll var(--floor-dur, 1s) linear infinite;
+  pointer-events: none;
+}
+
+.track {
+  position: absolute;
+  left: 0; top: 0;
+  transform-style: preserve-3d;
+  transition: transform 1s cubic-bezier(.2, .85, .2, 1);
+  cursor: pointer;
+}
+.track.off { pointer-events: none; }
+.track.off > * { opacity: 0; transition: opacity .6s; }
+.track > * { transition: opacity .6s; }
+.tshadow {
+  position: absolute;
+  width: 260px; height: 150px;
+  left: -130px; top: -75px;
+  transform: translateY(var(--fy, 210px)) rotateX(90deg);
+  background: radial-gradient(closest-side, var(--sc, rgba(55,232,255,.4)), transparent);
+  pointer-events: none;
+}
+.pile {
+  position: absolute;
+  left: -66px; top: -92px;
+  width: 132px; height: 184px;
+  transform-style: preserve-3d;
+}
+.pile.bump { animation: pileBump .3s; }
+.pile.bad { animation: pileBad .32s; }
+.plate {
+  position: absolute; inset: 0;
+  border-radius: 12px;
+  background: #110e26;
+  border: 1px solid rgba(160,150,255,.18);
+}
+.plate.p1 { transform: translateZ(-8px); }
+.plate.p2 { transform: translateZ(-16px); opacity: .7; }
+.plate.p3 { transform: translateZ(-24px); opacity: .45; }
+
+.card {
+  position: absolute; inset: 0;
+  transform-style: preserve-3d;
+  transition: transform .4s cubic-bezier(.2,.8,.2,1);
+  --c: var(--cyan);
+  --cg: rgba(55,232,255,.42);
+}
+.card.col-RED { --c: var(--red); --cg: rgba(255,61,110,.45); }
+.card.col-GOLD { --c: var(--gold); --cg: rgba(255,201,74,.42); }
+.card.prev { transform: translate3d(26px, -30px, -64px); }
+.card.prev .face { filter: saturate(.4) brightness(.5); }
+.card.prev .badge, .card.prev .trapmark { display: none; }
+.face {
+  position: absolute; inset: 0;
+  border-radius: 12px;
+  border: 2px solid var(--c);
+  color: var(--c);
+  background:
+    radial-gradient(circle at 50% 42%, var(--cg), transparent 62%),
+    linear-gradient(160deg, #1b1740 0%, #0b0a1a 100%);
+  box-shadow: 0 0 22px var(--cg), inset 0 0 16px var(--cg);
+  overflow: hidden;
+}
+.card.enter .face { animation: dropIn .34s cubic-bezier(.15,.9,.3,1.12); }
+.card.hit .face { animation: hitPop .4s; }
+.card.slapped:not(.hit) .face { filter: brightness(.75); }
+.corner {
+  position: absolute;
+  display: flex; flex-direction: column; align-items: center;
+  font-family: var(--f-display);
+  line-height: 1;
+}
+.corner b { font-size: 20px; font-weight: 700; }
+.corner i { font-style: normal; font-size: 15px; margin-top: 2px; }
+.corner.tl { left: 9px; top: 8px; }
+.corner.br { right: 9px; bottom: 8px; transform: rotate(180deg); }
+.big {
+  position: absolute; left: 0; right: 0; top: 40px;
+  text-align: center;
+  font-family: var(--f-display);
+  font-size: 72px; font-weight: 700;
+  line-height: 1;
+  text-shadow: 0 0 18px var(--c);
+  font-variant-numeric: tabular-nums;
+}
+.sym {
+  position: absolute; left: 0; right: 0; top: 116px;
+  text-align: center;
+  font-size: 24px;
+  line-height: 1;
+}
+.badge {
+  position: absolute; left: 0; right: 0; bottom: 0;
+  padding: 3px 0 4px;
+  text-align: center;
+  font-size: 12px; font-weight: 900;
+  letter-spacing: .06em;
+  color: #0a0818;
+  background: var(--ink);
+}
+.fx-RES .badge { background: var(--good); }
+.fx-SWAP .badge, .fx-LINK .badge, .fx-SHIFT .badge { background: #c9a6ff; }
+.fx-DOUBLE .badge, .fx-REST .badge { background: var(--gold); }
+/* 陷阱：偽裝成可拍的牌，只留下細微故障閃爍 */
+.card.trap .big, .card.trap .sym { animation: glitch 1.1s steps(1) infinite; }
+.trapmark {
+  display: none;
+  position: absolute; left: -10px; right: -10px; top: 92px;
+  padding: 2px 0;
+  text-align: center;
+  font-size: 12px; font-weight: 900; letter-spacing: .2em;
+  color: #fff;
+  background: rgba(255, 45, 90, .9);
+  transform: rotate(-9deg);
+}
+.sight .card.top.trap .trapmark { display: block; }
+.ghost {
+  position: absolute;
+  left: -38px; top: -238px;
+  width: 76px; height: 104px;
+  border: 1.5px dashed var(--c, var(--cyan));
+  border-radius: 9px;
+  color: var(--c, var(--cyan));
+  background: rgba(14, 11, 31, .7);
+  transform: translateZ(-40px);
+  display: none;
+  flex-direction: column; align-items: center; justify-content: center;
+  font-family: var(--f-display);
+}
+.ghost.on { display: flex; }
+.ghost small { font-size: 9px; letter-spacing: .2em; color: var(--dim); }
+.ghost b { font-size: 34px; line-height: 1; }
+.ghost span { font-size: 15px; }
+.ghost.col-RED { --c: var(--red); }
+.ghost.col-GOLD { --c: var(--gold); }
+.ghost.col-CYAN { --c: var(--cyan); }
+.tlabel {
+  position: absolute;
+  left: -90px; width: 180px; top: 104px;
+  display: flex; justify-content: center; align-items: center; gap: 8px;
+  font-family: var(--f-display);
+  font-size: 12px; letter-spacing: .16em;
+  color: var(--dim);
+  pointer-events: none;
+}
+.tlabel .key {
+  display: inline-grid; place-items: center;
+  width: 24px; height: 24px;
+  border-radius: 6px;
+  border: 1px solid rgba(255,255,255,.35);
+  color: var(--ink);
+  font-weight: 700;
+  letter-spacing: 0;
+  background: rgba(255,255,255,.06);
+}
+.track.linked .face { border-color: var(--link); box-shadow: 0 0 26px rgba(255,215,94,.45), inset 0 0 18px var(--cg); }
+.track.linked .tlabel .key { border-color: var(--link); color: var(--link); }
+.frozen .card.top .face::after {
+  content: "";
+  position: absolute; inset: 0;
+  background: linear-gradient(135deg, rgba(160,230,255,.32), rgba(160,230,255,.05) 50%, rgba(160,230,255,.28));
+  box-shadow: inset 0 0 24px rgba(180,240,255,.6);
+}
+
+#fx { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+#pops { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.pop {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  font-family: var(--f-display);
+  font-weight: 700;
+  font-size: 18px;
+  white-space: nowrap;
+  animation: popUp .85s ease-out forwards;
+  text-shadow: 0 0 12px currentColor;
+}
+.pop.good { color: var(--good); }
+.pop.bad { color: var(--bad); }
+.pop.miss { color: var(--dim); }
+.pop.gold { color: var(--link); font-size: 24px; }
+.pop.info { color: #c9a6ff; font-size: 15px; }
+
+#banner {
+  position: absolute;
+  left: 50%; top: 9%;
+  transform: translateX(-50%);
+  text-align: center;
+  pointer-events: none;
+  opacity: 0;
+}
+#banner.show { animation: bannerIn 2.2s ease-out forwards; }
+#banner b {
+  display: block;
+  font-family: var(--f-display);
+  font-size: 34px; font-weight: 900;
+  letter-spacing: .08em;
+  color: #fff;
+  text-shadow: 0 0 20px rgba(150,110,255,.9), 3px 2px 0 rgba(255,61,110,.7);
+  white-space: nowrap;
+}
+#banner span { font-size: 13px; color: var(--dim); white-space: nowrap; }
+
+#pills {
+  position: absolute;
+  left: max(16px, env(safe-area-inset-left, 0px));
+  top: 12px;
+  display: flex; flex-direction: column; gap: 6px;
+  pointer-events: none;
+}
+.pill {
+  font-size: 12px; font-weight: 700;
+  padding: 3px 10px;
+  border-radius: 20px;
+  border: 1px solid currentColor;
+  background: rgba(7,6,15,.7);
+  width: max-content;
+}
+.pill.link { color: var(--link); animation: blink .5s steps(2) infinite; }
+.pill.stop { color: #a8eaff; }
+.pill.over { color: var(--red); }
+.pill.shield { color: var(--good); }
+.pill.fore { color: #c9a6ff; }
+
+/* ---------- 操作列 ---------- */
+#dock {
+  display: flex;
+  gap: 10px;
+  align-items: stretch;
+  padding-block: 10px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  background: linear-gradient(0deg, rgba(7,6,15,.98), rgba(7,6,15,.7));
+  border-top: 1px solid var(--faint);
+  z-index: 5;
+}
+.abil {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  padding: 8px 12px;
+  border-radius: 9px;
+  border: 1px solid rgba(55,232,255,.4);
+  background: rgba(20, 16, 44, .9);
+  cursor: pointer;
+  display: flex; flex-direction: column; gap: 2px;
+  transition: border-color .15s, box-shadow .15s, opacity .15s;
+}
+.abil .row { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+.abil .nm { font-weight: 900; font-size: 14px; color: var(--cyan); }
+.abil .tp { font-size: 11px; color: var(--dim); }
+.abil .cost { font-family: var(--f-display); font-size: 12px; color: var(--good); }
+.abil.passive { border-style: dashed; cursor: default; }
+.abil.passive .nm { color: #c9a6ff; }
+.abil.dim { opacity: .42; }
+.abil.on { border-color: var(--good); box-shadow: 0 0 16px rgba(77,255,176,.35); }
+#btnHarmony {
+  flex: 1.4;
+  min-width: 0;
+  border-radius: 12px;
+  border: 2px solid rgba(255,215,94,.5);
+  background: linear-gradient(90deg, rgba(255,201,74,.10), rgba(255,61,110,.16), rgba(255,201,74,.10));
+  cursor: pointer;
+  font-weight: 900;
+  font-size: 16px;
+  letter-spacing: .06em;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  transition: box-shadow .2s, border-color .2s, transform .1s;
+}
+#btnHarmony small { font-size: 11px; font-weight: 400; color: var(--dim); letter-spacing: 0; }
+#btnHarmony.live { border-color: var(--link); box-shadow: 0 0 26px rgba(255,215,94,.5); }
+#btnHarmony:active, .abil:active { transform: scale(.97); }
+
+/* ---------- 覆蓋畫面 ---------- */
+.screen {
+  position: fixed; inset: 0;
+  z-index: 20;
+  overflow-y: auto;
+  background: rgba(7,6,15,.95);
+  padding-block: max(28px, env(safe-area-inset-top, 0px)) max(28px, env(safe-area-inset-bottom, 0px));
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.wrap { max-width: 980px; margin: 0 auto; display: flex; flex-direction: column; gap: 22px; }
+.title {
+  font-family: var(--f-display);
+  font-size: 44px; font-weight: 900;
+  letter-spacing: .05em;
+  line-height: 1.05;
+  color: #fff;
+  text-shadow: 0 0 22px rgba(130,90,255,.8), 3px 3px 0 rgba(255,61,110,.75);
+  text-wrap: balance;
+}
+.title small { display: block; font-size: 15px; letter-spacing: .3em; color: var(--cyan); text-shadow: none; margin-top: 8px; }
+.lead { color: var(--dim); font-size: 14px; line-height: 1.7; max-width: 66ch; }
+.cols { display: grid; grid-template-columns: 1fr 1.25fr; gap: 22px; align-items: start; }
+.box { border: 1px solid var(--faint); border-radius: 12px; padding: 16px 18px; background: rgba(16,12,36,.7); min-width: 0; }
+.box h3 { margin: 0 0 10px; font-size: 15px; color: var(--link); letter-spacing: .06em; }
+.rules { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 10px; font-size: 13px; line-height: 1.6; color: #c6c9ec; }
+.rules b { color: var(--ink); }
+.rules .k { color: var(--cyan); font-family: var(--f-display); }
+.legend { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 6px 14px; font-size: 12px; color: #c6c9ec; margin-top: 12px; }
+.legend span b { color: var(--ink); margin-right: 4px; }
+.picks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.pick {
+  text-align: left;
+  border: 1px solid rgba(255,255,255,.14);
+  border-radius: 10px;
+  padding: 10px 12px;
+  background: rgba(255,255,255,.03);
+  cursor: pointer;
+  display: flex; flex-direction: column; gap: 4px;
+  position: relative;
+  transition: border-color .15s, background .15s;
+}
+.pick .row { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+.pick .nm { font-weight: 900; font-size: 15px; }
+.pick .tp { font-size: 11px; color: var(--dim); border: 1px solid rgba(255,255,255,.18); border-radius: 10px; padding: 0 7px; white-space: nowrap; }
+.pick .ds { font-size: 12px; color: #b6b9dd; line-height: 1.5; }
+.pick .cs { font-family: var(--f-display); font-size: 12px; color: var(--good); }
+.pick.sel { border-color: var(--good); background: rgba(77,255,176,.07); }
+.pick .slot {
+  position: absolute; right: -8px; top: -8px;
+  width: 24px; height: 24px; border-radius: 50%;
+  display: none; place-items: center;
+  background: var(--good); color: #062014;
+  font-family: var(--f-display); font-weight: 700; font-size: 12px;
+}
+.pick.sel .slot { display: grid; }
+.cta { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.btn-main {
+  border: none;
+  border-radius: 40px;
+  padding: 14px 40px;
+  font-size: 18px; font-weight: 900; letter-spacing: .08em;
+  color: #fff;
+  background: linear-gradient(90deg, #5b3dff, var(--red));
+  box-shadow: 0 0 28px rgba(120,80,255,.55);
+  cursor: pointer;
+}
+.btn-main:disabled { opacity: .4; cursor: not-allowed; }
+.btn-ghost {
+  border: 1px solid rgba(255,255,255,.3);
+  border-radius: 40px;
+  padding: 12px 26px;
+  background: transparent;
+  cursor: pointer;
+  font-weight: 700;
+}
+.hint { font-size: 12px; color: var(--dim); }
+.results { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 10px; }
+.rs { border: 1px solid var(--faint); border-radius: 10px; padding: 12px; background: rgba(16,12,36,.7); }
+.rs b { display: block; font-family: var(--f-display); font-size: 26px; font-variant-numeric: tabular-nums; }
+.grade {
+  font-family: var(--f-display);
+  font-size: 96px; font-weight: 700; line-height: 1;
+  color: var(--link);
+  text-shadow: 0 0 30px rgba(255,215,94,.6);
+}
+[hidden] { display: none !important; }
+
+@keyframes floorScroll { to { background-position: 0 90px, 0 0; } }
+@keyframes dropIn {
+  0% { transform: translate3d(0, -80px, -560px) rotateX(-60deg); opacity: 0; }
+  70% { opacity: 1; }
+  100% { transform: none; opacity: 1; }
+}
+@keyframes hitPop {
+  0% { transform: scale(1); }
+  35% { transform: scale(1.1); box-shadow: 0 0 46px var(--good), inset 0 0 26px var(--good); border-color: var(--good); }
+  100% { transform: scale(1); }
+}
+@keyframes pileBump { 50% { transform: translateZ(26px); } }
+@keyframes pileBad { 20% { transform: translateX(-10px); } 40% { transform: translateX(9px); } 60% { transform: translateX(-6px); } 80% { transform: translateX(4px); } }
+@keyframes glitch {
+  0%, 72%, 100% { text-shadow: 0 0 18px var(--c); transform: none; }
+  74% { text-shadow: -3px 0 rgba(255,45,90,.9), 3px 0 rgba(55,232,255,.9); transform: translateX(2px); }
+  78% { text-shadow: 3px 0 rgba(255,45,90,.9), -3px 0 rgba(55,232,255,.9); transform: translateX(-2px); }
+}
+@keyframes popUp {
+  0% { opacity: 0; transform: translate(-50%, -30%) scale(.8); }
+  15% { opacity: 1; transform: translate(-50%, -60%) scale(1.08); }
+  100% { opacity: 0; transform: translate(-50%, -150%) scale(1); }
+}
+@keyframes bannerIn {
+  0% { opacity: 0; transform: translateX(-50%) translateY(-10px) scale(.96); }
+  12% { opacity: 1; transform: translateX(-50%) translateY(0) scale(1); }
+  75% { opacity: 1; }
+  100% { opacity: 0; }
+}
+@keyframes blink { 50% { opacity: .45; } }
+@keyframes shake { 25% { transform: translate(6px, -3px); } 50% { transform: translate(-5px, 3px); } 75% { transform: translate(3px, 1px); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .floor { animation: none; }
+  .card.enter .face { animation-duration: .01s; }
+  #viewport.shake { animation: none; }
+}
+
+@media (max-width: 760px) {
+  #hud { grid-template-columns: 1fr auto; grid-template-areas: "l r" "c c"; gap: 8px 10px; padding-block: 8px 6px; }
+  .hud-l { grid-area: l; gap: 16px; }
+  .hud-r { grid-area: r; gap: 10px; }
+  #lawBox { grid-area: c; min-width: 0; padding: 5px 10px; }
+  #lawText { font-size: 15px; }
+  .stat b { font-size: 20px; }
+  .energy { width: 120px; }
+  #btnPause { width: 34px; height: 34px; }
+  .seg { font-size: 9px; }
+  #banner b { font-size: 24px; }
+  #dock { flex-wrap: wrap; gap: 8px; padding-block: 8px; }
+  #btnHarmony { flex: 1 1 100%; order: -1; padding: 10px 0; font-size: 15px; }
+  .abil { padding: 7px 8px; }
+  .abil .nm { font-size: 13px; }
+  .abil .tp { display: none; }
+  .title { font-size: 30px; }
+  .cols { grid-template-columns: 1fr; }
+  .picks { grid-template-columns: 1fr; }
+  .results { grid-template-columns: repeat(2, minmax(0,1fr)); }
+  .btn-main { padding: 13px 28px; font-size: 16px; }
+}
+
+/* ---------- v0.3：對手、教學、卡庫、商城 ---------- */
+:root { --rare-c: #a3aadd; --rare-r: #37e8ff; --rare-l: #ffc94a; }
+.fogged .card .big, .fogged .card .sym, .fogged .card .corner { filter: blur(7px); }
+.track.locked .pile::after {
+  content: "鎖";
+  position: absolute; inset: 0;
+  display: grid; place-items: center;
+  font-size: 54px; font-weight: 900;
+  color: #fff;
+  border-radius: 12px;
+  background: repeating-linear-gradient(45deg, rgba(255,77,109,.35) 0 10px, rgba(7,6,15,.55) 10px 20px);
+  border: 2px solid var(--bad);
+  transform: translateZ(4px);
+}
+.fx-ABL .badge { background: var(--rare-l); }
+.card.fx-ABL .face { border-style: double; border-width: 4px; }
+.pill.warn { color: var(--bad); animation: blink .35s steps(2) infinite; }
+.pill.fog { color: #b9c2ff; }
+.pill.lock { color: var(--bad); }
+.pill.fake { color: var(--red); }
+.pill.mirror { color: #c9a6ff; }
+
+#rival {
+  position: absolute;
+  right: max(16px, env(safe-area-inset-right, 0px));
+  top: 12px;
+  width: 210px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(255,61,110,.45);
+  background: rgba(14, 9, 28, .86);
+  box-shadow: 0 0 22px rgba(255,61,110,.18);
+  display: flex; flex-direction: column; gap: 6px;
+  pointer-events: none;
+}
+.rv-head { display: flex; justify-content: space-between; align-items: baseline; }
+.rv-head b { font-family: var(--f-display); font-size: 16px; letter-spacing: .12em; color: var(--red); }
+.rv-score { display: flex; justify-content: space-between; align-items: baseline; }
+.rv-score b { font-family: var(--f-display); font-size: 22px; font-variant-numeric: tabular-nums; }
+.rv-score span { font-size: 12px; color: var(--gold); font-variant-numeric: tabular-nums; }
+.ebar.small { height: 6px; margin-top: 0; }
+.ebar.small i { background: linear-gradient(90deg, var(--red), var(--gold)); box-shadow: none; }
+.rv-tops { display: flex; gap: 6px; }
+.chip {
+  position: relative;
+  flex: 1;
+  height: 46px;
+  border-radius: 6px;
+  border: 1.5px solid var(--c, var(--cyan));
+  color: var(--c, var(--cyan));
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  font-family: var(--f-display);
+  line-height: 1;
+  background: rgba(255,255,255,.03);
+}
+.chip b { font-size: 18px; }
+.chip i { font-style: normal; font-size: 11px; margin-top: 2px; }
+.chip.col-RED { --c: var(--red); } .chip.col-GOLD { --c: var(--gold); } .chip.col-CYAN { --c: var(--cyan); }
+.chip.hit { box-shadow: 0 0 14px var(--good); border-color: var(--good); }
+.chip.lockd::after { content: "鎖"; position: absolute; inset: 0; display: grid; place-items: center; color: #fff; font-family: var(--f-body); font-weight: 900; background: rgba(255,77,109,.55); border-radius: 5px; }
+#rival.fog .chip b, #rival.fog .chip i { filter: blur(4px); }
+.rv-tags { display: flex; flex-wrap: wrap; gap: 4px; min-height: 0; }
+.rv-tags span { font-size: 10.5px; padding: 1px 7px; border-radius: 10px; border: 1px solid currentColor; }
+.rv-feed { font-size: 12px; min-height: 16px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rv-feed.good { color: var(--good); } .rv-feed.bad { color: var(--bad); } .rv-feed.warn { color: var(--link); }
+
+#coach {
+  position: absolute;
+  left: 50%; bottom: 14px;
+  transform: translateX(-50%);
+  width: min(600px, calc(100% - 32px));
+  padding: 12px 16px;
+  border-radius: 12px;
+  border: 1px solid rgba(255,215,94,.55);
+  background: rgba(12, 10, 28, .94);
+  box-shadow: 0 0 26px rgba(255,215,94,.2);
+  display: flex; flex-direction: column; gap: 8px;
+  z-index: 4;
+}
+#coach .ctop { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+#coach .cstep { font-family: var(--f-display); font-size: 11px; letter-spacing: .14em; color: var(--link); }
+#coach .ctext { font-size: 15px; line-height: 1.6; }
+#coach .ctext b { color: var(--link); }
+#coach .chint { font-size: 13px; color: var(--bad); min-height: 0; }
+#coach .chint:empty { display: none; }
+#coach.ok { border-color: var(--good); box-shadow: 0 0 26px rgba(77,255,176,.3); }
+#coach button { align-self: flex-end; border: 1px solid var(--link); color: var(--link); background: transparent; border-radius: 20px; padding: 6px 18px; font-weight: 700; cursor: pointer; }
+#coach .cskip { border: none; padding: 0; color: var(--dim); font-size: 12px; font-weight: 400; align-self: auto; }
+
+.menu-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; max-width: 720px; }
+.mbtn {
+  position: relative;
+  text-align: left;
+  padding: 16px 18px;
+  border-radius: 12px;
+  border: 1px solid rgba(255,255,255,.16);
+  background: rgba(20, 16, 44, .85);
+  cursor: pointer;
+  display: flex; flex-direction: column; gap: 4px;
+  transition: border-color .15s, box-shadow .15s;
+}
+.mbtn:hover { border-color: var(--cyan); }
+.mbtn b { font-size: 18px; font-weight: 900; }
+.mbtn span { font-size: 12.5px; color: var(--dim); line-height: 1.5; }
+.mbtn.primary { border-color: var(--link); box-shadow: 0 0 22px rgba(255,215,94,.18); }
+.mbtn em { position: absolute; right: 12px; top: 12px; font-style: normal; font-size: 11px; font-weight: 700; padding: 1px 8px; border-radius: 10px; border: 1px solid currentColor; }
+.mbtn em.rec { color: var(--link); } .mbtn em.done { color: var(--good); }
+.wallet { display: flex; gap: 18px; align-items: baseline; font-family: var(--f-display); }
+.wallet b { font-size: 22px; color: var(--gold); font-variant-numeric: tabular-nums; }
+.wallet span { font-size: 12px; color: var(--dim); }
+
+.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
+.tile {
+  position: relative;
+  text-align: left;
+  border-radius: 10px;
+  border: 1px solid rgba(255,255,255,.16);
+  border-top: 3px solid var(--rc, var(--rare-c));
+  padding: 10px 12px 12px;
+  background: rgba(255,255,255,.035);
+  display: flex; flex-direction: column; gap: 4px;
+  cursor: pointer;
+  transition: border-color .15s, background .15s, transform .1s;
+}
+.tile.r-R { --rc: var(--rare-r); } .tile.r-L { --rc: var(--rare-l); }
+.tile .row { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; }
+.tile .nm { font-weight: 900; font-size: 15px; }
+.tile .rar { font-size: 11px; color: var(--rc, var(--rare-c)); white-space: nowrap; }
+.tile .tp { font-size: 11px; color: var(--dim); }
+.tile .ds { font-size: 12px; color: #b6b9dd; line-height: 1.5; }
+.tile .cs { font-family: var(--f-display); font-size: 12px; color: var(--good); }
+.tile .cnt { position: absolute; right: 10px; bottom: 10px; font-family: var(--f-display); font-size: 12px; color: var(--dim); }
+.tile.sel { border-color: var(--good); background: rgba(77,255,176,.08); }
+.tile .slot { position: absolute; right: -8px; top: -10px; width: 24px; height: 24px; border-radius: 50%; display: none; place-items: center; background: var(--good); color: #062014; font-family: var(--f-display); font-weight: 700; font-size: 12px; }
+.tile.sel .slot { display: grid; }
+.tile.pickable:hover { border-color: var(--link); transform: translateY(-2px); }
+.tile.new::before { content: "NEW"; position: absolute; left: 10px; top: -10px; font-family: var(--f-display); font-size: 10px; padding: 1px 6px; border-radius: 6px; background: var(--link); color: #1a1200; }
+.goals { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: #c6c9ec; }
+.goals li::before { content: "○ "; color: var(--dim); }
+.goals li.ok { color: var(--good); }
+.goals li.ok::before { content: "● "; color: var(--good); }
+.packs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; max-width: 720px; }
+.pack { border-radius: 14px; border: 1px solid var(--faint); padding: 18px; background: rgba(16,12,36,.8); display: flex; flex-direction: column; gap: 8px; }
+.pack h4 { margin: 0; font-size: 18px; }
+.pack p { margin: 0; font-size: 12.5px; color: var(--dim); line-height: 1.6; }
+.pack .price { font-family: var(--f-display); font-size: 20px; color: var(--gold); }
+.pack.adv { border-color: rgba(255,201,74,.45); }
+.vs { display: flex; gap: 22px; align-items: center; flex-wrap: wrap; }
+.vs .side { display: flex; flex-direction: column; }
+.vs .side b { font-family: var(--f-display); font-size: 30px; font-variant-numeric: tabular-nums; }
+.vs .side.you b { color: var(--cyan); } .vs .side.nova b { color: var(--red); }
+.vs .verdict { font-size: 30px; font-weight: 900; letter-spacing: .1em; }
+.verdict.win { color: var(--good); } .verdict.lose { color: var(--bad); } .verdict.draw { color: var(--link); }
+.linkbtn { background: none; border: none; color: var(--dim); font-size: 12px; text-decoration: underline; cursor: pointer; padding: 0; align-self: flex-start; }
+#pickModal { z-index: 30; }
+.tutnote { font-size: 13px; color: var(--link); }
+
+@media (max-width: 760px) {
+  #rival { width: 150px; padding: 8px 10px; gap: 4px; }
+  .rv-score b { font-size: 17px; }
+  .chip { height: 36px; }
+  .chip b { font-size: 14px; }
+  #coach { bottom: 8px; padding: 10px 12px; }
+  #coach .ctext { font-size: 13.5px; }
+  .menu-list, .packs { grid-template-columns: 1fr; }
+  .tiles { grid-template-columns: 1fr 1fr; }
+  .vs .side b { font-size: 22px; }
+}
+
+.mbtn:disabled { opacity: .38; cursor: not-allowed; }
+.mbtn:disabled:hover { border-color: rgba(255,255,255,.16); }
+</style>
+
+</head>
+<body>
+<div id="app">
+  <header id="hud">
+    <div class="hud-l">
+      <div class="stat"><span class="lbl">Score</span><b id="score">0</b></div>
+      <div class="stat combo"><span class="lbl">Combo</span><b id="combo">0</b></div>
+    </div>
+    <div id="lawBox">
+      <div class="lbl">當前法則 · <span id="secName">待命</span></div>
+      <div id="lawText">雙生即拍</div>
+      <div id="lawSub">雙生（新牌與殘影 同數字或同圖騰）任何時候都成立</div>
+      <div id="lawNext" hidden></div>
+    </div>
+    <div class="hud-r">
+      <div class="energy">
+        <div class="lbl"><span>Groove</span><b id="enNum">40</b></div>
+        <div class="ebar"><i id="enFill"></i></div>
+      </div>
+      <button id="btnPause" aria-label="暫停">Ⅱ</button>
+    </div>
+  </header>
+  <div id="prog"><i id="head"></i></div>
+
+  <main id="viewport">
+    <div class="horizon"></div>
+    <div id="scaler"><div id="camera"><div class="floor" id="floor"></div></div></div>
+    <canvas id="fx"></canvas>
+    <div id="pops"></div>
+    <div id="pills"></div>
+    <div id="rival" hidden>
+      <div class="rv-head"><b>NOVA</b><span class="lbl">AI 對手</span></div>
+      <div class="rv-score"><b id="rvScore">0</b><span id="rvCombo">0 連擊</span></div>
+      <div class="ebar small"><i id="rvEn"></i></div>
+      <div class="rv-tops" id="rvTops"></div>
+      <div class="rv-tags" id="rvTags"></div>
+      <div class="rv-feed" id="rvFeed"></div>
+    </div>
+    <div id="banner"><b id="bannerT"></b><span id="bannerS"></span></div>
+    <div id="coach" hidden>
+      <div class="ctop"><span class="cstep" id="cStep">教學</span><button class="cskip" id="cExit">離開教學</button></div>
+      <div class="ctext" id="cText"></div>
+      <div class="chint" id="cHint"></div>
+      <button id="cNext" hidden>下一步</button>
+    </div>
+  </main>
+
+  <footer id="dock">
+    <button class="abil" data-i="0" id="ab0"></button>
+    <button class="abil" data-i="1" id="ab1"></button>
+    <button id="btnHarmony">⚡ 跨軌共鳴 <small>電弧連線時：Σ = 10 或全同色 · <kbd>Space</kbd></small></button>
+    <button class="abil" data-i="2" id="ab2"></button>
+  </footer>
+</div>
+
+<!-- 主選單 -->
+<section class="screen" id="menu">
+  <div class="wrap">
+    <div class="title">BEAT ATTACK!<br>節拍心臟病<small>CYBER-PULSE · 原型 v0.3</small></div>
+    <div class="wallet"><span>金幣</span><b id="mCoins">0</b><span>卡庫</span><b id="mCards">0</b></div>
+    <p class="tutnote" id="lockNote" hidden></p>
+    <div class="menu-list">
+      <button class="mbtn" id="mTut1"><b>教學 1 · 操作玩法</b><span>雙生、法則、陷阱、能量牌、跨軌共鳴，最後跟著音樂練習。約 3 分鐘。</span></button>
+      <button class="mbtn" id="mTut2"><b>教學 2 · 構築與陷害</b><span>拿到第一張能力卡，學會干擾 AI 對手 NOVA、擋下她的干擾，走一遍四種取卡方式。</span></button>
+      <button class="mbtn" id="mMatch"><b>對戰 NOVA</b><span>完整曲目約 90 秒，帶 3 張能力卡上場。達成目標可 3 選 1 拿新卡。</span></button>
+      <button class="mbtn" id="mBuild"><b>卡庫與構築</b><span>查看你的能力卡，選出上場的 3 張。</span></button>
+      <button class="mbtn" id="mShop"><b>商城</b><span>用金幣買卡牌包：基本包 3 選 1、進階包 5 選 1。</span></button>
+    </div>
+    <button class="linkbtn" id="mReset">重置原型進度</button>
+  </div>
+</section>
+
+<!-- 卡庫與構築 -->
+<section class="screen" id="build" hidden>
+  <div class="wrap">
+    <div class="title" style="font-size:32px">卡庫與構築</div>
+    <p class="lead">點卡片選出最多 3 張上場，依序對應 Q / W / E。干擾卡只對對手有效，最多帶 2 張。</p>
+    <div class="tiles" id="ownedTiles"></div>
+    <div class="box">
+      <h3>本局目標（每達成一項，曲終 3 選 1 拿一張新卡）</h3>
+      <ul class="goals"><li>分數達 6,000</li><li>跨軌共鳴 3 次</li><li>勝過 NOVA</li></ul>
+    </div>
+    <div class="cta">
+      <button class="btn-main" id="btnStart">開始對戰 NOVA</button>
+      <button class="btn-ghost" id="bBack">回主選單</button>
+      <span class="hint" id="buildHint"></span>
+    </div>
+  </div>
+</section>
+
+<!-- 商城 -->
+<section class="screen" id="shop" hidden>
+  <div class="wrap">
+    <div class="title" style="font-size:32px">商城</div>
+    <div class="wallet"><span>金幣</span><b id="sCoins">0</b></div>
+    <p class="tutnote" id="shopNote" hidden></p>
+    <p class="hint">金幣只能從遊玩取得：對戰結算依分數發放，抽到已擁有的卡會自動分解成金幣。</p>
+    <div class="packs">
+      <div class="pack">
+        <h4>基本包</h4>
+        <p>開出 3 張，選 1 張收進卡庫。以普通卡為主，稀有 22%、傳說 3%。</p>
+        <div class="price">100 金幣</div>
+        <button class="btn-main" id="buyBasic">購買並開啟</button>
+      </div>
+      <div class="pack adv">
+        <h4>進階包</h4>
+        <p>開出 5 張，選 1 張收進卡庫。稀有 45%、傳說 15%。</p>
+        <div class="price">250 金幣</div>
+        <button class="btn-main" id="buyAdv">購買並開啟</button>
+      </div>
+    </div>
+    <div class="cta"><button class="btn-ghost" id="sBack">回主選單</button><span class="hint" id="shopHint"></span></div>
+  </div>
+</section>
+
+<!-- 三選一 / n 選一 -->
+<section class="screen" id="pickModal" hidden>
+  <div class="wrap">
+    <div class="title" style="font-size:30px" id="pkTitle">選一張</div>
+    <p class="lead" id="pkSub"></p>
+    <div class="tiles" id="pkTiles"></div>
+  </div>
+</section>
+
+<section class="screen" id="pause" hidden>
+  <div class="wrap" style="align-items:flex-start">
+    <div class="title">暫停</div>
+    <div class="cta">
+      <button class="btn-main" id="btnResume">繼續</button>
+      <button class="btn-ghost" id="btnQuit">回主選單</button>
+    </div>
+  </div>
+</section>
+
+<section class="screen" id="results" hidden>
+  <div class="wrap">
+    <div class="vs" id="rVs"></div>
+    <div class="cta" style="gap:24px">
+      <div class="grade" id="rGrade">A</div>
+      <div><div class="title" style="font-size:26px" id="rTitle">曲終</div><div class="hint" id="rLoadout"></div></div>
+    </div>
+    <div class="results">
+      <div class="rs"><span class="lbl">Score</span><b id="rScore">0</b></div>
+      <div class="rs"><span class="lbl">最高連擊</span><b id="rCombo">0</b></div>
+      <div class="rs"><span class="lbl">準確率</span><b id="rAcc">0%</b></div>
+      <div class="rs"><span class="lbl">跨軌共鳴</span><b id="rHarm">0</b></div>
+      <div class="rs"><span class="lbl">命中</span><b id="rHits">0</b></div>
+      <div class="rs"><span class="lbl">漏拍</span><b id="rMiss">0</b></div>
+      <div class="rs"><span class="lbl">拍錯</span><b id="rWrong">0</b></div>
+      <div class="rs"><span class="lbl">踩陷阱</span><b id="rTrap">0</b></div>
+    </div>
+    <div class="box" id="rRewards">
+      <h3>獎勵</h3>
+      <ul class="goals" id="rGoals"></ul>
+      <p class="hint" id="rLoot" style="margin:10px 0 0"></p>
+    </div>
+    <div class="cta" id="rCta"></div>
+  </div>
+</section>
+
+<script>
+(() => {
+'use strict';
+const $ = (s) => document.querySelector(s);
+const ri = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
+const pick = (a) => a[Math.floor(Math.random() * a.length)];
+const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// ======================================================================
+// 資料
+// ======================================================================
+const BPM = 120;
+const STEP = 60 / BPM / 4; // 16 分音符
+const COLORS = ['RED', 'CYAN', 'GOLD'];
+const COLOR_GLOW = { RED: 'rgba(255,61,110,.45)', CYAN: 'rgba(55,232,255,.42)', GOLD: 'rgba(255,201,74,.42)' };
+const SYMS = ['★', '◆', '●', '▲', '✚'];
+
+const LAWS = {
+  SEVEN:  { text: '見【7】即拍', test: (c) => c.num === 7, make: (c) => { c.num = 7; } },
+  STAR:   { text: '見【★】即拍', test: (c) => c.sym === '★', make: (c) => { c.sym = '★'; } },
+  PAIR10: { text: '與殘影相加 = 10 即拍', test: (c, p) => !!p && c.num + p.num === 10, make: (c, p) => { if (p) c.num = 10 - p.num; } },
+  THREE:  { text: '見【3】即拍', test: (c) => c.num === 3, make: (c) => { c.num = 3; } },
+};
+
+const FX = {
+  RES:    { icon: '◈', label: '能量', tip: '◈ 能量牌永遠可以拍，拍到補 Groove 能量' },
+  ABL:    { icon: '★', label: '能力卡', tip: '★ 能力卡：拍到就收進卡庫' },
+  SWAP:   { icon: '⇄', label: '換位', tip: '⇄ 換位：兩條軌道交換位置，按鍵跟著軌道走' },
+  LINK:   { icon: '≈', label: '連線', tip: '≈ 連線：電弧連結所有軌道，可以發動共鳴' },
+  SHIFT:  { icon: '↻', label: '視角', tip: '↻ 視角：鏡頭偏轉兩小節' },
+  DOUBLE: { icon: '×2', label: '倍速', tip: '×2 倍速：這條軌道下一小節落牌加倍' },
+  REST:   { icon: '∥', label: '休止', tip: '∥ 休止：這條軌道下一小節停牌' },
+};
+
+const RARITY = { C: '普通', R: '稀有', L: '傳說' };
+const ABIL = {
+  FORESIGHT:   { name: '預知視界', type: '預知', rar: 'C', cost: 25, desc: '4 拍內，每條軌道上方顯示下一張將落下的牌。' },
+  FORCELINK:   { name: '強制電弧', type: '操控', rar: 'C', cost: 30, desc: '立刻連結所有軌道 2 小節，隨時可發動跨軌共鳴。' },
+  TIMESTOP:    { name: '時停', type: '操控', rar: 'R', cost: 35, desc: '所有軌道停止落牌 1 小節，音樂照常。' },
+  ABSORB:      { name: '干擾吸收', type: '反制', rar: 'C', cost: 20, desc: '擋下下一次拍錯、踩陷阱或對手干擾，改為 +15 能量。' },
+  MIRROR:      { name: '反射鏡', type: '反制', rar: 'R', cost: 30, desc: '下一次對手的干擾反彈回對手身上。' },
+  GLITCHSIGHT: { name: '故障視覺', type: '反制', rar: 'R', passive: true, desc: '常駐：陷阱牌直接標示出來。' },
+  FLOW:        { name: '心流', type: '連擊', rar: 'R', passive: true, desc: '常駐：連擊 8 以上時，得分與能量獲取 ×1.5。' },
+  OVERDRIVE:   { name: '超頻', type: '冒險', rar: 'C', cost: 20, desc: '2 小節內落牌加倍，得分 ×2。' },
+  FOG:         { name: '霧化', type: '干擾', rar: 'C', cost: 25, hex: true, desc: '對手 1 小節內牌面模糊，容易漏拍、誤踩陷阱。' },
+  FAKE:        { name: '偽訊號', type: '干擾', rar: 'C', cost: 30, hex: true, desc: '對手接下來 3 張牌混入偽裝陷阱。' },
+  LOCK:        { name: '鎖軌', type: '干擾', rar: 'R', cost: 35, hex: true, desc: '鎖住對手一條軌道 1 小節，期間無法拍。' },
+  STEAL:       { name: '竊取律動', type: '干擾', rar: 'L', cost: 40, hex: true, desc: '偷走對手 25 能量，對手連擊歸零。' },
+};
+const STARTERS = ['FORESIGHT', 'ABSORB', 'FOG'];
+const WEIGHTS = {
+  drop:  { C: 70, R: 25, L: 5 },
+  goal:  { C: 55, R: 35, L: 10 },
+  basic: { C: 75, R: 22, L: 3 },
+  adv:   { C: 40, R: 45, L: 15 },
+};
+
+const TRACK_DEFS = [
+  { id: 'A', key: 'a', name: 'BASS', inst: 'bass' },
+  { id: 'S', key: 's', name: 'LEAD', inst: 'lead' },
+  { id: 'D', key: 'd', name: 'ARP',  inst: 'arp' },
+  { id: 'F', key: 'f', name: 'VOX',  inst: 'vox' },
+];
+
+const BUILD_PATS = { A: [[0, 8], [0, 8], [0, 4, 8, 12], [0, 4, 8, 12]], S: [[3, 11], [3, 11], [3, 6, 11, 14], [3, 6, 11, 14]], D: [[], [14], [7, 14], [2, 7, 10, 14]] };
+const FULL_SONG = [
+  { key: 'INTRO', label: '前奏', sub: '三條樂器軌依序入場', bars: 2, layout: 'SPREAD', law: null, tracks: 'ASD', drums: 'intro', pad: true,
+    deal: { A: [[0], []], S: [[8], []], D: [[], [0]] } },
+  { key: 'VERSE1', label: '主歌 1', sub: '落牌稀疏 · 一次看一軌', bars: 8, layout: 'SPREAD', law: 'SEVEN', tracks: 'ASD', drums: 'verse', pad: true, hex: true,
+    deal: { A: [[0, 8]], S: [[], [10], [], [6, 14]], D: [[], [], [12], []] } },
+  { key: 'BUILD1', label: '漸強', sub: '密度上升 · 切分落點', bars: 4, layout: 'STAGGER', law: 'SEVEN', tracks: 'ASD', drums: 'build', riser: true, specials: true, type: 'build', hex: true,
+    deal: BUILD_PATS },
+  { key: 'DROP1', label: '副歌 1', sub: '三軌同時落牌 · 樂句後半電弧連線', bars: 8, layout: 'CONVERGE', law: 'STAR', tracks: 'ASD', drums: 'drop', link: true, specials: true, type: 'drop', dropAt: 3, hex: true,
+    deal: { A: [[0, 8]], S: [[0, 8], [4, 12]], D: [[0], [0, 8]] } },
+  { key: 'BREAK', label: '留白', sub: '停牌觀察 · 下一段換法則', bars: 2, layout: 'DRIFT', law: 'STAR', tracks: 'ASD', drums: 'none', pad: true,
+    deal: {} },
+  { key: 'VERSE2', label: '主歌 2', sub: '新法則：與殘影相加 = 10', bars: 8, layout: 'SPREAD', law: 'PAIR10', tracks: 'ASD', drums: 'verse', pad: true, specials: true, hex: true,
+    deal: { A: [[0, 8]], S: [[6, 14], [10]], D: [[12], [4, 12]] } },
+  { key: 'BUILD2', label: '漸強', sub: '深處有東西在靠近', bars: 4, layout: 'STAGGER', law: 'PAIR10', tracks: 'ASD', drums: 'build', riser: true, specials: true, type: 'build', hex: true,
+    deal: BUILD_PATS },
+  { key: 'DROP2', label: '副歌 2 · 分岔', sub: '第四軌 VOX 浮現 · 四軌共鳴', bars: 8, layout: 'FOUR', law: 'THREE', tracks: 'ASDF', drums: 'drop', link: true, specials: true, type: 'drop', hex: true,
+    deal: { A: [[0, 8]], S: [[0, 8], [4, 12]], D: [[0], [0, 8]], F: [[6], [6, 14]] } },
+  { key: 'OUTRO', label: '尾奏', sub: '', bars: 2, layout: 'DRIFT', law: 'THREE', tracks: 'ASDF', drums: 'outro', pad: true,
+    deal: {} },
+];
+const PRACTICE_SONG = [
+  { key: 'P-INTRO', label: '前奏', sub: '樂器依序入場', bars: 1, layout: 'SPREAD', law: null, tracks: 'ASD', drums: 'intro', pad: true,
+    deal: { A: [[0]], S: [[6]], D: [[12]] } },
+  { key: 'P-VERSE', label: '主歌', sub: '法則：見【7】即拍', bars: 4, layout: 'SPREAD', law: 'SEVEN', tracks: 'ASD', drums: 'verse', pad: true, hex: true,
+    deal: { A: [[0, 8]], S: [[10], [6, 14]], D: [[], [12]] } },
+  { key: 'P-BUILD', label: '漸強', sub: '密度上升', bars: 2, layout: 'STAGGER', law: 'SEVEN', tracks: 'ASD', drums: 'build', riser: true, specials: true, type: 'build', hex: true,
+    deal: { A: [[0, 4, 8, 12]], S: [[3, 11], [3, 6, 11, 14]], D: [[7, 14], [2, 7, 10, 14]] } },
+  { key: 'P-DROP', label: '副歌', sub: '三軌同時落牌 · 電弧連線', bars: 4, layout: 'CONVERGE', law: 'STAR', tracks: 'ASD', drums: 'drop', link: true, specials: true, type: 'drop', dropAt: 1, hex: true,
+    deal: { A: [[0, 8]], S: [[0, 8], [4, 12]], D: [[0], [0, 8]] } },
+  { key: 'P-OUTRO', label: '尾奏', sub: '', bars: 1, layout: 'DRIFT', law: 'STAR', tracks: 'ASD', drums: 'outro', pad: true, deal: {} },
+];
+let song = FULL_SONG, TOTAL_STEPS = 0;
+function setSong(def) {
+  song = def;
+  let b = 0;
+  song.forEach((s) => { s.start = b; b += s.bars; });
+  TOTAL_STEPS = b * 16;
+  buildProgress();
+}
+const secOfBar = (bar) => { for (let i = song.length - 1; i >= 0; i--) if (bar >= song[i].start) return song[i]; return song[0]; };
+
+const LAYOUTS = {
+  SPREAD:   { 3: [[-330, 0, -60, 20], [0, -14, 70, 0], [330, 0, -60, -20]],
+              4: [[-400, 10, -60, 22], [-135, -26, 70, 6], [135, -26, 70, -6], [400, 10, -60, -22]] },
+  STAGGER:  { 3: [[-300, -56, -300, 14], [0, 28, 70, 0], [300, -56, -300, -14]] },
+  CONVERGE: { 3: [[-235, 16, 20, 9], [0, -40, -170, 0], [235, 16, 20, -9]] },
+  DRIFT:    { 3: [[-400, -70, -440, 28], [0, -96, -580, 0], [400, -70, -440, -28]],
+              4: [[-480, -70, -440, 30], [-160, -96, -580, 8], [160, -96, -580, -8], [480, -70, -440, -30]] },
+  FOUR:     { 4: [[-400, 10, -60, 22], [-135, -26, 70, 6], [135, -26, 70, -6], [400, 10, -60, -22]] },
+};
+const CAMS = {
+  SPREAD:   { tilt: 9,  zoom: 0,    sway: 0, floor: 1 },
+  STAGGER:  { tilt: 16, zoom: -50,  sway: 4, floor: .7 },
+  CONVERGE: { tilt: 5,  zoom: 50,   sway: 7, floor: .5 },
+  DRIFT:    { tilt: 19, zoom: -110, sway: 2, floor: 3 },
+  FOUR:     { tilt: 8,  zoom: -20,  sway: 5, floor: .5 },
+};
+
+// ======================================================================
+// 存檔（只存在這台裝置的瀏覽器裡）
+// ======================================================================
+const SAVE_KEY = 'beat-attack-proto-v03';
+const freshProfile = () => ({ coins: 0, owned: {}, loadout: [], starter: false, tut1: false, tut2: false });
+let profile = freshProfile();
+try { const raw = localStorage.getItem(SAVE_KEY); if (raw) profile = Object.assign(freshProfile(), JSON.parse(raw)); } catch (e) { /* 無法讀取時用新存檔 */ }
+function save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(profile)); } catch (e) { /* 無痕或封鎖時略過 */ } }
+const ownedIds = () => Object.keys(ABIL).filter((id) => profile.owned[id] > 0);
+const ownedCount = () => Object.values(profile.owned).reduce((a, b) => a + b, 0);
+// 重複的卡直接分解成金幣（金幣只能從遊玩取得，不開放儲值）
+const DUP_COINS = { C: 30, R: 60, L: 120 };
+function grant(id) {
+  if (profile.owned[id] > 0) {
+    const c = DUP_COINS[ABIL[id].rar];
+    profile.coins += c;
+    save();
+    return { dup: true, coins: c };
+  }
+  profile.owned[id] = 1;
+  if (profile.loadout.length < 3 && (!ABIL[id].hex || hexCount(profile.loadout) < MAX_HEX)) profile.loadout.push(id);
+  save();
+  return { dup: false, coins: 0 };
+}
+const MAX_HEX = 2;
+const hexCount = (list) => list.filter((x) => ABIL[x] && ABIL[x].hex).length;
+const grantText = (id, g) => g.dup ? `【${ABIL[id].name}】已擁有，分解成 ${g.coins} 金幣` : `【${ABIL[id].name}】收進卡庫`;
+function drawOptions(n, weights, exclude = []) {
+  const pool = Object.keys(ABIL).filter((id) => !exclude.includes(id));
+  const out = [];
+  while (out.length < n && pool.length) {
+    const tot = pool.reduce((s, id) => s + weights[ABIL[id].rar], 0);
+    let r = Math.random() * tot;
+    let idx = 0;
+    for (; idx < pool.length; idx++) { r -= weights[ABIL[pool[idx]].rar]; if (r <= 0) break; }
+    out.push(pool.splice(Math.min(idx, pool.length - 1), 1)[0]);
+  }
+  return out;
+}
+
+// ======================================================================
+// 狀態
+// ======================================================================
+const state = {
+  mode: 'menu', kind: null, playing: false, running: false,
+  loadout: [],
+  score: 0, combo: 0, maxCombo: 0, energy: 40,
+  hits: 0, misses: 0, wrongs: 0, traps: 0, harmonies: 0,
+  sec: FULL_SONG[0], law: null, layout: 'SPREAD',
+  linkUntil: 0, stopUntil: 0, overUntil: 0, foreUntil: 0, shiftUntil: 0, shiftDir: 1,
+  fogUntil: 0, lock: null, fakeLeft: 0,
+  shield: false, mirror: false, harmonyClaimed: false, linkedVis: false, tutLink: false,
+  dropPending: false, runDrops: [], seenFx: {},
+};
+const has = (id) => state.loadout.includes(id);
+
+const rival = {
+  on: false, score: 0, combo: 0, energy: 40, hits: 0, skill: 0.78, castChance: 0.35,
+  tops: {}, prevs: {}, fogUntil: 0, lockTrack: null, lockUntil: 0, fakeLeft: 0, pending: [], cast: null,
+};
+
+// ======================================================================
+// 3D 舞台
+// ======================================================================
+const camera = $('#camera');
+const scaler = $('#scaler');
+const viewport = $('#viewport');
+const fx = $('#fx').getContext('2d');
+const tracks = TRACK_DEFS.map((d, i) => {
+  const el = document.createElement('div');
+  el.className = 'track off';
+  el.innerHTML = `
+    <div class="tshadow"></div>
+    <div class="pile"><div class="plate p3"></div><div class="plate p2"></div><div class="plate p1"></div></div>
+    <div class="ghost"><small>NEXT</small><b></b><span></span></div>
+    <div class="tlabel"><span class="key">${d.id}</span>${d.name}</div>`;
+  camera.appendChild(el);
+  const tr = { ...d, el, slot: i, active: false, top: null, prev: null, next: null, topEl: null, restBar: -1, doubleBar: -1,
+    pileEl: el.querySelector('.pile'), shadowEl: el.querySelector('.tshadow'), ghostEl: el.querySelector('.ghost') };
+  el.addEventListener('pointerdown', (e) => { e.preventDefault(); slap(tr); });
+  return tr;
+});
+const trackById = (id) => tracks.find((t) => t.id === id);
+const activeTracks = () => tracks.filter((t) => t.active);
+
+let xf = 1, baseScale = 1;
+function resize() {
+  const r = viewport.getBoundingClientRect();
+  xf = r.width < 640 ? 0.6 : 1;
+  const needW = 2 * (400 * xf + 100);
+  baseScale = Math.max(0.3, Math.min(r.width / needW, r.height / 560, 1.15));
+  const cv = $('#fx');
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr);
+  fx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  applyLayout();
+}
+window.addEventListener('resize', resize);
+
+function applyLayout(name) {
+  if (name) state.layout = name;
+  const n = activeTracks().length || 3;
+  const L = (LAYOUTS[state.layout] && LAYOUTS[state.layout][n]) || LAYOUTS.FOUR[n] || LAYOUTS.SPREAD[n] || LAYOUTS.SPREAD[3];
+  for (const t of tracks) {
+    if (!t.active) {
+      t.el.style.transform = 'translate3d(0px, -60px, -1700px)';
+      t.el.classList.add('off');
+      continue;
+    }
+    const [x, y, z, ry] = L[Math.min(t.slot, L.length - 1)];
+    t.el.classList.remove('off');
+    t.el.style.transform = `translate3d(${x * xf}px, ${y}px, ${z}px) rotateY(${ry}deg)`;
+    t.shadowEl.style.setProperty('--fy', `${210 - y}px`);
+  }
+}
+
+// ======================================================================
+// 牌
+// ======================================================================
+const isTwin = (c, p) => !!p && (c.num === p.num || c.sym === p.sym);
+const lawMatch = (c, p) => !!state.law && LAWS[state.law].test(c, p);
+const cardIsTarget = (c, p) => !!c && !c.trap && (c.fx === 'RES' || c.fx === 'ABL' || isTwin(c, p) || lawMatch(c, p));
+const isTarget = (t) => cardIsTarget(t.top, t.prev);
+
+function biasHarmony(c, tr) {
+  const others = activeTracks().filter((t) => t !== tr).map((t) => t.top);
+  if (others.length < 1 || others.some((o) => !o)) return false;
+  const need = 10 - others.reduce((s, o) => s + o.num, 0);
+  const sameCol = others.every((o) => o.color === others[0].color);
+  if (need >= 1 && need <= 9 && (Math.random() < 0.6 || !sameCol)) { c.num = need; return true; }
+  if (sameCol) { c.color = others[0].color; return true; }
+  return false;
+}
+function disguise(c, p) {
+  c.trap = true;
+  const law = state.law ? LAWS[state.law] : null;
+  if (law && Math.random() < 0.35) law.make(c, p);
+  else if (p && Math.random() < 0.5) c.num = p.num;
+  else if (p) c.sym = p.sym;
+  else if (law) law.make(c, p);
+}
+function maybeSpecial(c, sec) {
+  const r = Math.random();
+  if (r < 0.06) c.fx = 'RES';
+  else if (sec.specials && r < 0.115) c.fx = pick(['SWAP', 'LINK', 'SHIFT']);
+  else if (sec.specials && r < 0.15) c.fx = pick(['DOUBLE', 'REST']);
+}
+
+function genCard(tr, p, opts = {}) {
+  const c = { num: ri(1, 9), color: pick(COLORS), sym: pick(SYMS), trap: false, fx: null, slapped: false };
+  const law = state.law ? LAWS[state.law] : null;
+  if (opts.rival) {
+    if (rival.fakeLeft > 0) { rival.fakeLeft--; disguise(c, p); return c; }
+  } else {
+    if (state.fakeLeft > 0) { state.fakeLeft--; disguise(c, p); return c; }
+    if (state.dropPending || (state.kind === 'match' && Math.random() < 0.015)) {
+      state.dropPending = false;
+      c.fx = 'ABL';
+      c.abl = drawOptions(1, WEIGHTS.drop)[0];
+      return c;
+    }
+    if (tr && isLinked() && Math.random() < 0.34 && biasHarmony(c, tr)) { maybeSpecial(c, state.sec); return c; }
+  }
+  const r = Math.random();
+  if (p && r < 0.16) {
+    if (Math.random() < 0.5) c.num = p.num; else c.sym = p.sym;
+  } else if (law && r < 0.27) {
+    law.make(c, p);
+  } else if (p && r < 0.35) {
+    disguise(c, p);
+  } else {
+    for (let i = 0; i < 40 && (isTwin(c, p) || lawMatch(c, p)); i++) { c.num = ri(1, 9); c.sym = pick(SYMS); }
+  }
+  if (!c.trap && !opts.rival) maybeSpecial(c, state.sec);
+  return c;
+}
+
+function cardEl(c) {
+  const el = document.createElement('div');
+  el.className = `card col-${c.color}${c.trap ? ' trap' : ''}${c.fx ? ' fx-' + c.fx : ''}`;
+  const badge = c.fx === 'ABL' ? `★ ${ABIL[c.abl].name}` : c.fx ? `${FX[c.fx].icon} ${FX[c.fx].label}` : '';
+  el.innerHTML = `<div class="face">
+    <div class="corner tl"><b>${c.num}</b><i>${c.sym}</i></div>
+    <div class="big">${c.num}</div><div class="sym">${c.sym}</div>
+    <div class="corner br"><b>${c.num}</b><i>${c.sym}</i></div>
+    ${badge ? `<div class="badge">${badge}</div>` : ''}
+    ${c.trap ? '<div class="trapmark">⚠ 陷阱</div>' : ''}
+  </div>`;
+  return el;
+}
+function renderDeal(t) {
+  t.pileEl.querySelectorAll('.card.prev').forEach((e) => e.remove());
+  const old = t.pileEl.querySelector('.card.top');
+  if (old) { old.classList.remove('top', 'enter', 'hit'); old.classList.add('prev'); }
+  const el = cardEl(t.top);
+  el.classList.add('top', 'enter');
+  t.pileEl.appendChild(el);
+  t.topEl = el;
+  t.shadowEl.style.setProperty('--sc', COLOR_GLOW[t.top.color]);
+}
+function renderGhost(t) {
+  const g = t.ghostEl;
+  if (!t.next || curStep() >= state.foreUntil) { g.classList.remove('on'); return; }
+  g.className = `ghost on col-${t.next.color}`;
+  g.querySelector('b').textContent = t.next.num;
+  g.querySelector('span').textContent = t.next.sym + (t.next.trap ? ' ⚠' : '');
+}
+
+// ======================================================================
+// 判定與計分
+// ======================================================================
+function curStep() { return audio.ctx ? Math.floor((audio.ctx.currentTime - songStart) / STEP) : 0; }
+function isLinked() {
+  if (state.mode === 'tut') return state.tutLink;
+  const st = curStep();
+  if (st < state.linkUntil) return true;
+  const bar = Math.floor(st / 16);
+  const sec = secOfBar(bar);
+  return !!sec.link && (bar - sec.start) % 2 === 1;
+}
+function mult() {
+  let m = 1;
+  if (curStep() < state.overUntil) m *= 2;
+  if (has('FLOW') && state.combo >= 8) m *= 1.5;
+  return m;
+}
+function addEnergy(n) {
+  if (has('FLOW') && state.combo >= 8) n *= 1.5;
+  state.energy = Math.max(0, Math.min(100, state.energy + Math.round(n)));
+}
+
+function hit(t, label, base, en) {
+  state.combo++; state.hits++;
+  state.maxCombo = Math.max(state.maxCombo, state.combo);
+  const pts = Math.round((base + Math.min(state.combo, 25) * 10) * mult());
+  state.score += pts;
+  addEnergy(en);
+  popAt(t, `${label} +${pts}`, t ? 'good' : 'gold');
+  if (t) {
+    t.topEl.classList.add('hit');
+    t.pileEl.classList.remove('bump'); void t.pileEl.offsetWidth; t.pileEl.classList.add('bump');
+    burst(t, '#4dffb0');
+  }
+  sfx(t ? 'hit' : 'harmony');
+  updateHud();
+}
+function mistake(t, label, penalty, isTrap) {
+  if (state.shield) {
+    state.shield = false;
+    addEnergy(15);
+    popAt(t, '干擾吸收 +15', 'good');
+    sfx('shield');
+    updateHud();
+    return;
+  }
+  state.combo = 0;
+  if (state.mode !== 'tut') {
+    if (isTrap) state.traps++; else state.wrongs++;
+    state.score = Math.max(0, state.score - penalty);
+  }
+  popAt(t, state.mode === 'tut' ? label : `${label} −${penalty}`, 'bad');
+  if (t) { t.pileEl.classList.remove('bad'); void t.pileEl.offsetWidth; t.pileEl.classList.add('bad'); }
+  viewport.classList.remove('shake'); void viewport.offsetWidth; viewport.classList.add('shake');
+  sfx('bad');
+  updateHud();
+}
+function miss(t) {
+  state.misses++;
+  if (state.combo > 0) popAt(t, '漏拍', 'miss');
+  state.combo = 0;
+  updateHud();
+}
+
+function slap(t) {
+  if (!state.playing || !t.active) return;
+  const c = t.top;
+  if (!c || c.slapped) return;
+  if (state.lock && state.lock.id === t.id && curStep() < state.lock.until) { popAt(t, '鎖軌中', 'miss'); return; }
+  c.slapped = true;
+  t.topEl.classList.add('slapped');
+  let res;
+  if (c.trap) {
+    const tm = t.topEl.querySelector('.trapmark');
+    if (tm) tm.style.display = 'block';
+    mistake(t, '陷阱', 200, true);
+    res = 'trap';
+  } else if (isTarget(t)) {
+    if (c.fx === 'ABL') {
+      state.runDrops.push(c.abl);
+      hit(t, `獲得【${ABIL[c.abl].name}】`, 100, 8);
+      sfx('harmony');
+    } else {
+      const label = c.fx === 'RES' ? '◈ 能量' : isTwin(c, t.prev) ? '雙生' : '法則';
+      hit(t, label, 100, c.fx === 'RES' ? 20 : 8);
+    }
+    res = 'hit';
+  } else {
+    mistake(t, '拍錯', 100);
+    res = 'wrong';
+  }
+  tutEvent({ type: 'slap', id: t.id, res });
+}
+
+function harmony() {
+  if (!state.playing) return;
+  if (!isLinked()) { mistake(null, '未連線', 50); tutEvent({ type: 'harmony', ok: false }); return; }
+  if (state.harmonyClaimed) return;
+  const act = activeTracks();
+  const tops = act.map((t) => t.top);
+  if (tops.some((c) => !c)) return;
+  state.harmonyClaimed = true;
+  if (tops.some((c) => c.trap)) { mistake(null, '連線中有陷阱', 250, true); tutEvent({ type: 'harmony', ok: false }); return; }
+  const sum = tops.reduce((s, c) => s + c.num, 0);
+  const same = tops.every((c) => c.color === tops[0].color);
+  if (sum === 10 || same) {
+    state.harmonies++;
+    act.forEach((t) => burst(t, '#ffd75e'));
+    hit(null, sum === 10 ? '跨軌共鳴 Σ10' : '跨軌共鳴 同色', 500, 18);
+    tutEvent({ type: 'harmony', ok: true });
+  } else {
+    mistake(null, `不和諧 Σ${sum}`, 150);
+    tutEvent({ type: 'harmony', ok: false });
+  }
+}
+
+// ---------- 能力 ----------
+function useAbility(i) {
+  const id = state.loadout[i];
+  const a = ABIL[id];
+  if (!state.playing || !a) return;
+  if (a.passive) { popAt(null, `${a.name}：常駐生效中`, 'info'); return; }
+  if (a.hex && !rival.on) { popAt(null, '沒有對手，干擾卡無效', 'miss'); return; }
+  if (state.energy < a.cost) { popAt(null, `能量不足（需要 ${a.cost}）`, 'miss'); return; }
+  state.energy -= a.cost;
+  const st = curStep();
+  if (id === 'FORESIGHT') {
+    state.foreUntil = st + 16;
+    activeTracks().forEach((t) => { t.next = genCard(t, t.top); renderGhost(t); });
+  } else if (id === 'TIMESTOP') state.stopUntil = st + 16;
+  else if (id === 'FORCELINK') state.linkUntil = Math.max(state.linkUntil, st + 32);
+  else if (id === 'ABSORB') state.shield = true;
+  else if (id === 'MIRROR') state.mirror = true;
+  else if (id === 'OVERDRIVE') state.overUntil = st + 32;
+  else if (a.hex) castOnRival(id);
+  if (!a.hex) popAt(null, a.name, 'info');
+  sfx('skill');
+  updateHud();
+  tutEvent({ type: 'ability', id });
+}
+
+function castOnRival(id, reflected) {
+  const st = curStep();
+  const a = ABIL[id];
+  if (id === 'FOG') rival.fogUntil = st + 16;
+  else if (id === 'FAKE') rival.fakeLeft = 3;
+  else if (id === 'LOCK') { rival.lockTrack = pick(activeTracks().map((t) => t.id)); rival.lockUntil = st + 16; }
+  else if (id === 'STEAL') { const s = Math.min(25, rival.energy); rival.energy -= s; rival.combo = 0; addEnergy(s); }
+  popAt(null, `${reflected ? '反射！' : ''}對 NOVA 施放【${a.name}】`, 'gold');
+  rivalFeed(`NOVA 中了【${a.name}】`, 'good');
+  renderRival();
+}
+function castOnPlayer(id) {
+  const a = ABIL[id];
+  if (state.shield) {
+    state.shield = false;
+    addEnergy(15);
+    popAt(null, `擋下 NOVA 的【${a.name}】+15`, 'good');
+    rivalFeed(`你擋下了【${a.name}】`, 'good');
+    sfx('shield');
+    updateHud();
+    return;
+  }
+  if (state.mirror) {
+    state.mirror = false;
+    castOnRival(id, true);
+    sfx('shield');
+    updateHud();
+    return;
+  }
+  const st = curStep();
+  if (id === 'FOG') state.fogUntil = st + 16;
+  else if (id === 'FAKE') state.fakeLeft = 3;
+  else if (id === 'LOCK') { state.lock = { id: pick(activeTracks()).id, until: st + 16 }; }
+  else if (id === 'STEAL') { state.energy = Math.max(0, state.energy - 25); state.combo = 0; rival.energy = Math.min(100, rival.energy + 25); }
+  popAt(null, `NOVA 對你施放【${a.name}】`, 'bad');
+  rivalFeed(`NOVA 施放【${a.name}】`, 'bad');
+  sfx('bad');
+  updateHud();
+}
+
+function applyFx(t, c) {
+  const st = curStep();
+  if (state.kind === 'tut1' && !state.seenFx[c.fx]) { state.seenFx[c.fx] = true; coachSay(FX[c.fx].tip); }
+  if (c.fx === 'SWAP') {
+    const others = activeTracks().filter((o) => o !== t);
+    if (!others.length) return;
+    const o = pick(others);
+    [t.slot, o.slot] = [o.slot, t.slot];
+    applyLayout();
+    popAt(t, `⇄ ${t.id} ↔ ${o.id} 換位`, 'info');
+    sfx('whoosh');
+  } else if (c.fx === 'LINK') {
+    state.linkUntil = Math.max(state.linkUntil, (Math.floor(st / 16) + 2) * 16);
+    popAt(t, '≈ 電弧連線', 'info');
+  } else if (c.fx === 'SHIFT') {
+    state.shiftUntil = st + 32;
+    state.shiftDir = Math.random() < 0.5 ? -1 : 1;
+    popAt(t, '↻ 視角偏轉', 'info');
+    sfx('whoosh');
+  } else if (c.fx === 'DOUBLE') {
+    t.doubleBar = Math.floor(st / 16) + 1;
+    popAt(t, '×2 下一小節倍速', 'info');
+  } else if (c.fx === 'REST') {
+    t.restBar = Math.floor(st / 16) + 1;
+    popAt(t, '∥ 下一小節休止', 'info');
+  }
+}
+
+function deal(t) {
+  if (!t.active) return;
+  if (t.top && !t.top.slapped && isTarget(t)) miss(t);
+  const c = t.next || genCard(t, t.top);
+  t.next = null;
+  t.prev = t.top;
+  t.top = c;
+  renderDeal(t);
+  if (isLinked()) state.harmonyClaimed = false;
+  if (c.fx === 'ABL' || c.fx === 'RES') { if (state.kind === 'tut1' && !state.seenFx[c.fx]) { state.seenFx[c.fx] = true; coachSay(FX[c.fx].tip); } }
+  else if (c.fx) applyFx(t, c);
+  if (curStep() < state.foreUntil) t.next = genCard(t, t.top);
+  renderGhost(t);
+}
+
+// ======================================================================
+// AI 對手 NOVA
+// ======================================================================
+function resetRival(skill) {
+  Object.assign(rival, { score: 0, combo: 0, energy: 40, hits: 0, skill: skill || 0.78, tops: {}, prevs: {},
+    fogUntil: 0, lockTrack: null, lockUntil: 0, fakeLeft: 0, pending: [], cast: null });
+  $('#rival').hidden = !rival.on;
+  rivalFeed('');
+  renderRival();
+}
+function rivalDeal(id) {
+  const prev = rival.tops[id] || null;
+  const c = genCard(null, prev, { rival: true });
+  if (prev && !prev.slapped && cardIsTarget(prev, rival.prevs[id])) rival.combo = 0;
+  rival.prevs[id] = prev;
+  rival.tops[id] = c;
+  const st = curStep();
+  const fog = st < rival.fogUntil;
+  const locked = st < rival.lockUntil && rival.lockTrack === id;
+  const target = cardIsTarget(c, prev);
+  let act = null;
+  if (!locked) {
+    if (target && Math.random() < (fog ? 0.35 : rival.skill)) act = 'hit';
+    else if (c.trap && Math.random() < (fog ? 0.5 : 0.18)) act = 'trap';
+    else if (!target && !c.trap && Math.random() < 0.04) act = 'wrong';
+  }
+  const now = audio.ctx.currentTime;
+  if (act) rival.pending.push({ t: now + 0.25 + Math.random() * 0.4, id, card: c, act });
+  if (isLinked()) {
+    const ids = activeTracks().map((t) => t.id);
+    const tops = ids.map((k) => rival.tops[k]);
+    if (tops.every(Boolean) && !tops.some((x) => x.trap)) {
+      const sum = tops.reduce((s, x) => s + x.num, 0);
+      const same = tops.every((x) => x.color === tops[0].color);
+      if ((sum === 10 || same) && Math.random() < (fog ? 0.2 : 0.5)) rival.pending.push({ t: now + 0.4 + Math.random() * 0.4, act: 'harm', snap: tops });
+    }
+  }
+  renderRival();
+}
+function rivalTick() {
+  const now = audio.ctx.currentTime;
+  for (let i = rival.pending.length - 1; i >= 0; i--) {
+    const p = rival.pending[i];
+    if (p.t > now) continue;
+    rival.pending.splice(i, 1);
+    if (p.act === 'harm') {
+      const ids = activeTracks().map((t) => t.id);
+      if (!ids.every((k, j) => rival.tops[k] === p.snap[j])) continue;
+      rival.combo += 2;
+      rival.score += 500 + Math.min(rival.combo, 25) * 20;
+      rival.energy = Math.min(100, rival.energy + 18);
+      rivalFeed('NOVA 跨軌共鳴！', 'bad');
+      continue;
+    }
+    if (rival.tops[p.id] !== p.card || p.card.slapped) continue;
+    p.card.slapped = true;
+    if (p.act === 'hit') {
+      rival.combo++; rival.hits++;
+      rival.score += 100 + Math.min(rival.combo, 25) * 10;
+      rival.energy = Math.min(100, rival.energy + 8);
+      p.card.flash = true;
+      rivalFeed(`NOVA 拍中 ${p.id} 軌`, '');
+    } else if (p.act === 'trap') {
+      rival.combo = 0; rival.score = Math.max(0, rival.score - 200);
+      rivalFeed('NOVA 踩到陷阱 −200', 'good');
+    } else {
+      rival.combo = 0; rival.score = Math.max(0, rival.score - 100);
+      rivalFeed('NOVA 拍錯 −100', 'good');
+    }
+    renderRival();
+  }
+  if (rival.cast && rival.cast.t <= now) {
+    const id = rival.cast.id;
+    rival.cast = null;
+    castOnPlayer(id);
+  }
+}
+function rivalMaybeCast(sec) {
+  if (!rival.on || state.mode !== 'song' || !sec.hex || rival.cast) return;
+  if (rival.energy < 40 || Math.random() > rival.castChance) return;
+  const id = rival.energy >= 70 && Math.random() < 0.2 ? 'STEAL' : pick(['FOG', 'FAKE', 'LOCK']);
+  rival.energy -= ABIL[id].cost;
+  rival.cast = { id, t: audio.ctx.currentTime + 0.5 };
+  rivalFeed(`NOVA 準備施放【${ABIL[id].name}】`, 'warn');
+  renderRival();
+}
+let feedTimer = null;
+function rivalFeed(text, cls) {
+  const f = $('#rvFeed');
+  f.textContent = text;
+  f.className = `rv-feed ${cls || ''}`;
+  clearTimeout(feedTimer);
+  if (text) feedTimer = setTimeout(() => { f.textContent = ''; }, 2200);
+}
+function renderRival() {
+  if (!rival.on) return;
+  const st = curStep();
+  $('#rvScore').textContent = rival.score;
+  $('#rvCombo').textContent = `${rival.combo} 連擊`;
+  $('#rvEn').style.width = `${rival.energy}%`;
+  $('#rival').classList.toggle('fog', st < rival.fogUntil);
+  const ids = activeTracks().map((t) => t.id);
+  $('#rvTops').innerHTML = ids.map((id) => {
+    const c = rival.tops[id];
+    const lk = st < rival.lockUntil && rival.lockTrack === id ? ' lockd' : '';
+    if (!c) return `<div class="chip${lk}"><b>–</b><i>${id}</i></div>`;
+    return `<div class="chip col-${c.color}${c.flash ? ' hit' : ''}${lk}"><b>${c.num}</b><i>${c.sym}</i></div>`;
+  }).join('');
+  const tags = [];
+  if (st < rival.fogUntil) tags.push('<span style="color:#b9c2ff">霧化中</span>');
+  if (rival.fakeLeft > 0) tags.push(`<span style="color:var(--red)">偽訊號 ×${rival.fakeLeft}</span>`);
+  if (st < rival.lockUntil) tags.push(`<span style="color:var(--bad)">${rival.lockTrack} 軌鎖住</span>`);
+  $('#rvTags').innerHTML = tags.join('');
+}
+
+// ======================================================================
+// 段落
+// ======================================================================
+function setLaw(key) {
+  state.law = key;
+  $('#lawText').textContent = key ? LAWS[key].text : '雙生即拍';
+}
+function enterSection(sec) {
+  state.sec = sec;
+  const lawChanged = state.law !== sec.law;
+  setLaw(sec.law);
+  for (const t of tracks) {
+    const on = sec.tracks.includes(t.id);
+    if (on && !t.active) { t.active = true; if (t.id === 'F') popAt(t, '第四軌浮現', 'gold'); }
+    if (!on && t.active) t.active = false;
+  }
+  applyLayout(sec.layout);
+  const cam = CAMS[sec.layout] || CAMS.SPREAD;
+  camTarget.tilt = cam.tilt; camTarget.zoom = cam.zoom; camTarget.sway = cam.sway;
+  $('#floor').style.setProperty('--floor-dur', `${cam.floor}s`);
+  $('#secName').textContent = sec.label;
+  $('#lawNext').hidden = true;
+  if (lawChanged && sec.law) {
+    const box = $('#lawBox');
+    box.classList.add('changed');
+    setTimeout(() => box.classList.remove('changed'), 1600);
+  }
+  showBanner(sec.label, sec.sub);
+  document.querySelectorAll('.seg').forEach((s) => s.classList.toggle('now', s.dataset.key === sec.key));
+}
+function onBar(bar) {
+  const sec = secOfBar(bar);
+  if (sec.dropAt !== undefined && bar - sec.start === sec.dropAt) state.dropPending = true;
+  const next = secOfBar(bar + 1);
+  const ln = $('#lawNext');
+  if (next.start === bar + 1 && next.law && next.law !== state.law) {
+    ln.textContent = `下一段法則：${LAWS[next.law].text}`;
+    ln.hidden = false;
+  }
+  rivalMaybeCast(sec);
+}
+function showBanner(t, s) {
+  const b = $('#banner');
+  $('#bannerT').textContent = t;
+  $('#bannerS').textContent = s || '';
+  b.classList.remove('show'); void b.offsetWidth; b.classList.add('show');
+}
+
+// ======================================================================
+// 音訊（Web Audio 即時合成 + 前瞻排程）
+// ======================================================================
+const audio = { ctx: null, master: null, noise: null };
+let songStart = 0, nextT = 0, stepIdx = 0, endQueued = false;
+let events = [];
+
+function initAudio() {
+  if (audio.ctx) return;
+  const ctx = new (window.AudioContext || window.webkitAudioContext)();
+  const comp = ctx.createDynamicsCompressor();
+  comp.threshold.value = -16; comp.ratio.value = 4;
+  const master = ctx.createGain();
+  master.gain.value = 0.8;
+  master.connect(comp); comp.connect(ctx.destination);
+  const buf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
+  const d = buf.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  Object.assign(audio, { ctx, master, noise: buf });
+}
+const mtof = (m) => 440 * Math.pow(2, (m - 69) / 12);
+const CHORDS = [[57, 60, 64], [53, 57, 60], [60, 64, 67], [55, 59, 62]];
+const ROOTS = [33, 29, 36, 31];
+const PENTA = [69, 72, 74, 76, 79, 81, 84];
+
+function env(g, t, a, peak, d) {
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(peak, t + a);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + a + d);
+}
+function tone(type, f, t, dur, peak, a = 0.004, filt = null) {
+  const { ctx, master } = audio;
+  const o = ctx.createOscillator(), g = ctx.createGain();
+  o.type = type; o.frequency.setValueAtTime(f, t);
+  let node = o;
+  if (filt) { const fl = ctx.createBiquadFilter(); fl.type = filt.type; fl.frequency.value = filt.f; fl.Q.value = filt.q || 1; o.connect(fl); node = fl; }
+  node.connect(g); g.connect(master);
+  env(g, t, a, peak, dur);
+  o.start(t); o.stop(t + a + dur + 0.05);
+  return o;
+}
+function noiseHit(t, dur, peak, type, f, q = 1) {
+  const { ctx, master } = audio;
+  const s = ctx.createBufferSource(); s.buffer = audio.noise;
+  const fl = ctx.createBiquadFilter(); fl.type = type; fl.frequency.value = f; fl.Q.value = q;
+  const g = ctx.createGain();
+  s.connect(fl); fl.connect(g); g.connect(master);
+  env(g, t, 0.002, peak, dur);
+  s.start(t, Math.random() * 1.5); s.stop(t + dur + 0.05);
+}
+function kick(t) {
+  const { ctx, master } = audio;
+  const o = ctx.createOscillator(), g = ctx.createGain();
+  o.frequency.setValueAtTime(150, t);
+  o.frequency.exponentialRampToValueAtTime(42, t + 0.12);
+  o.connect(g); g.connect(master);
+  env(g, t, 0.003, 0.95, 0.22);
+  o.start(t); o.stop(t + 0.3);
+}
+const snare = (t, v = 0.32) => { noiseHit(t, 0.14, v, 'highpass', 1300); tone('triangle', 190, t, 0.07, v * 0.7); };
+const hat = (t, open) => noiseHit(t, open ? 0.13 : 0.035, open ? 0.1 : 0.08, 'highpass', 8000);
+const clap = (t) => { for (let i = 0; i < 3; i++) noiseHit(t + i * 0.012, i === 2 ? 0.16 : 0.03, 0.26, 'bandpass', 1600, 1.4); };
+function pad(t, bar, len) {
+  const ch = CHORDS[bar % 4];
+  const { ctx, master } = audio;
+  ch.forEach((m) => {
+    const o = ctx.createOscillator(), fl = ctx.createBiquadFilter(), g = ctx.createGain();
+    o.type = 'sawtooth'; o.frequency.value = mtof(m - 12); o.detune.value = ri(-8, 8);
+    fl.type = 'lowpass'; fl.frequency.value = 850;
+    o.connect(fl); fl.connect(g); g.connect(master);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.045, t + 0.35);
+    g.gain.setValueAtTime(0.045, t + len - 0.3);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+    o.start(t); o.stop(t + len + 0.05);
+  });
+}
+function riser(t, len) {
+  const { ctx, master } = audio;
+  const s = ctx.createBufferSource(); s.buffer = audio.noise; s.loop = true;
+  const fl = ctx.createBiquadFilter(); fl.type = 'bandpass'; fl.Q.value = 6;
+  fl.frequency.setValueAtTime(300, t); fl.frequency.exponentialRampToValueAtTime(6000, t + len);
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.16, t + len);
+  s.connect(fl); fl.connect(g); g.connect(master);
+  s.start(t); s.stop(t + len + 0.02);
+}
+function playInst(inst, t, bar) {
+  const ch = CHORDS[bar % 4];
+  if (inst === 'bass') {
+    tone('sawtooth', mtof(ROOTS[bar % 4] + 12), t, 0.24, 0.32, 0.005, { type: 'lowpass', f: 700, q: 5 });
+    tone('sine', mtof(ROOTS[bar % 4]), t, 0.26, 0.3);
+  } else if (inst === 'lead') {
+    const n = Math.random() < 0.5 ? pick(ch) + 12 : pick(PENTA);
+    tone('square', mtof(n), t, 0.18, 0.09, 0.005, { type: 'lowpass', f: 2600 });
+    tone('square', mtof(n) * 1.006, t, 0.18, 0.06, 0.005, { type: 'lowpass', f: 2600 });
+  } else if (inst === 'arp') {
+    tone('triangle', mtof(pick(ch) + 24), t, 0.12, 0.13);
+  } else if (inst === 'vox') {
+    const { ctx } = audio;
+    const o = tone('sine', mtof(pick(ch) + 12), t, 0.42, 0.16, 0.03, { type: 'bandpass', f: 1100, q: 2 });
+    const lfo = ctx.createOscillator(), lg = ctx.createGain();
+    lfo.frequency.value = 6; lg.gain.value = 7;
+    lfo.connect(lg); lg.connect(o.frequency);
+    lfo.start(t); lfo.stop(t + 0.5);
+  }
+}
+function drums(sec, bi, s, t, bar) {
+  switch (sec.drums) {
+    case 'intro': if (s % 8 === 0) kick(t); if (s % 4 === 2) hat(t); break;
+    case 'verse':
+      if (s === 0 || s === 6 || s === 8) kick(t);
+      if (s === 4 || s === 12) snare(t);
+      if (s % 2 === 0) hat(t);
+      break;
+    case 'build': {
+      const prog = bi / Math.max(1, sec.bars - 1);
+      if (s % 4 === 0) kick(t);
+      if (prog < 0.5) { if (s === 4 || s === 12) snare(t); }
+      else if (prog < 1) { if (s % 2 === 0) snare(t, 0.22); }
+      else snare(t, 0.12 + s * 0.015);
+      hat(t);
+      break;
+    }
+    case 'drop':
+      if (s % 4 === 0) kick(t);
+      if (s === 4 || s === 12) clap(t);
+      if (s % 4 === 2) { hat(t, true); tone('sine', mtof(ROOTS[bar % 4] + 12), t, 0.16, 0.26); }
+      break;
+    case 'outro': if (s === 0) kick(t); break;
+  }
+}
+function sfx(type) {
+  const ctx = audio.ctx;
+  if (!ctx) return;
+  const t = ctx.currentTime;
+  if (type === 'hit') { tone('sine', 880, t, 0.08, 0.2); tone('sine', 1320, t + 0.04, 0.1, 0.16); }
+  else if (type === 'harmony') { [659, 880, 1109, 1319].forEach((f, i) => tone('triangle', f, t + i * 0.05, 0.3, 0.16)); }
+  else if (type === 'bad') { const o = tone('sawtooth', 160, t, 0.22, 0.2); o.frequency.exponentialRampToValueAtTime(60, t + 0.22); }
+  else if (type === 'skill') { const o = tone('triangle', 500, t, 0.28, 0.2); o.frequency.exponentialRampToValueAtTime(1500, t + 0.25); }
+  else if (type === 'shield') { tone('sine', 660, t, 0.15, 0.18); tone('sine', 990, t + 0.06, 0.2, 0.15); }
+  else if (type === 'whoosh') { noiseHit(t, 0.4, 0.12, 'bandpass', 900, 0.8); }
+}
+
+function scheduleStep(step, t) {
+  const bar = step >> 4, s = step & 15;
+  const sec = secOfBar(bar), bi = bar - sec.start;
+  if (s === 0) {
+    events.push({ t, type: 'bar', bar });
+    if (bi === 0) events.push({ t, type: 'section', sec });
+    if (sec.pad) pad(t, bar, STEP * 16);
+    if (sec.riser && bi === 0) riser(t, STEP * 16 * sec.bars);
+  }
+  if (s % 4 === 0) events.push({ t, type: 'beat', down: s === 0 });
+  drums(sec, bi, s, t, bar);
+  for (const tr of tracks) {
+    if (!sec.tracks.includes(tr.id)) continue;
+    const pats = sec.deal[tr.id];
+    if (!pats) continue;
+    const base = pats[bi % pats.length];
+    if (rival.on && base.includes(s)) events.push({ t, type: 'rdeal', id: tr.id });
+    if (step < state.stopUntil) continue;
+    const set = new Set(base);
+    if (tr.restBar === bar) set.clear();
+    const arr = [...set];
+    if (tr.doubleBar === bar) arr.forEach((x) => { if (x + 2 < 16) set.add(x + 2); });
+    if (step < state.overUntil) arr.forEach((x) => { if (x + 4 < 16) set.add(x + 4); });
+    if (set.has(s)) {
+      playInst(tr.inst, t, bar);
+      events.push({ t, type: 'deal', tr });
+    }
+  }
+}
+function scheduler() {
+  if (!state.running || !audio.ctx || audio.ctx.state !== 'running') return;
+  while (nextT < audio.ctx.currentTime + 0.12 && stepIdx < TOTAL_STEPS) {
+    scheduleStep(stepIdx, nextT);
+    stepIdx++;
+    nextT += STEP;
+  }
+  if (stepIdx >= TOTAL_STEPS && !endQueued) {
+    endQueued = true;
+    events.push({ t: nextT + 0.8, type: 'end' });
+  }
+}
+setInterval(scheduler, 25);
+
+// ======================================================================
+// 畫面迴圈
+// ======================================================================
+const cam = { tilt: 9, zoom: 0, yaw: 0 };
+const camTarget = { tilt: 9, zoom: 0, sway: 0 };
+let pulse = 0;
+const particles = [];
+
+function centerOf(t) {
+  const vr = viewport.getBoundingClientRect();
+  if (!t) return { x: vr.width / 2, y: vr.height * 0.4 };
+  const r = (t.topEl || t.pileEl).getBoundingClientRect();
+  return { x: r.left + r.width / 2 - vr.left, y: r.top + r.height / 2 - vr.top, h: r.height };
+}
+function popAt(t, text, cls) {
+  const p = centerOf(t);
+  const el = document.createElement('div');
+  el.className = `pop ${cls}`;
+  el.textContent = text;
+  el.style.left = `${p.x}px`;
+  el.style.top = `${t ? p.y - (p.h || 100) * 0.62 : p.y}px`;
+  $('#pops').appendChild(el);
+  setTimeout(() => el.remove(), 900);
+}
+function burst(t, color) {
+  if (REDUCED) return;
+  const p = centerOf(t);
+  for (let i = 0; i < 18; i++) {
+    const a = Math.random() * Math.PI * 2, v = 2 + Math.random() * 4;
+    particles.push({ x: p.x, y: p.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 1, life: 1, color });
+  }
+}
+function drawFx(linked) {
+  const vr = viewport.getBoundingClientRect();
+  fx.clearRect(0, 0, vr.width, vr.height);
+  if (linked) {
+    const pts = activeTracks().filter((t) => t.topEl).map(centerOf).sort((a, b) => a.x - b.x);
+    fx.save();
+    fx.shadowColor = '#ffd75e'; fx.shadowBlur = 16;
+    for (let k = 0; k < 2; k++) {
+      fx.strokeStyle = k ? 'rgba(255,255,255,.9)' : 'rgba(255,215,94,.85)';
+      fx.lineWidth = k ? 1.2 : 3.2;
+      fx.beginPath();
+      for (let i = 0; i < pts.length - 1; i++) {
+        const a = pts[i], b = pts[i + 1];
+        fx.moveTo(a.x, a.y);
+        for (let j = 1; j <= 9; j++) {
+          const f = j / 9;
+          const jit = j === 9 ? 0 : (Math.random() - 0.5) * 22;
+          fx.lineTo(a.x + (b.x - a.x) * f, a.y + (b.y - a.y) * f + jit);
+        }
+      }
+      fx.stroke();
+    }
+    fx.restore();
+  }
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const p = particles[i];
+    p.x += p.vx; p.y += p.vy; p.vy += 0.12; p.life -= 0.03;
+    if (p.life <= 0) { particles.splice(i, 1); continue; }
+    fx.globalAlpha = p.life;
+    fx.fillStyle = p.color;
+    fx.fillRect(p.x - 2, p.y - 2, 4, 4);
+  }
+  fx.globalAlpha = 1;
+}
+
+let lastPills = '';
+function updatePills(st, linked) {
+  const list = [];
+  if (rival.cast) list.push(['warn', `NOVA 準備施放【${ABIL[rival.cast.id].name}】`]);
+  if (linked) list.push(['link', '⚡ 電弧連線中']);
+  if (st < state.fogUntil) list.push(['fog', '你被霧化']);
+  if (state.lock && st < state.lock.until) list.push(['lock', `${state.lock.id} 軌被鎖住`]);
+  if (state.fakeLeft > 0) list.push(['fake', `偽訊號 ×${state.fakeLeft}`]);
+  if (st < state.stopUntil) list.push(['stop', '❄ 時停']);
+  if (st < state.overUntil) list.push(['over', '超頻 ×2']);
+  if (st < state.foreUntil) list.push(['fore', '預知']);
+  if (state.shield) list.push(['shield', '干擾吸收待命']);
+  if (state.mirror) list.push(['mirror', '反射鏡待命']);
+  const key = list.map((l) => l[1]).join('|');
+  if (key === lastPills) return;
+  lastPills = key;
+  $('#pills').innerHTML = list.map(([c, t]) => `<span class="pill ${c}">${t}</span>`).join('');
+}
+
+let lastRivalRender = 0;
+function frame() {
+  requestAnimationFrame(frame);
+  const ctx = audio.ctx;
+  let linked = false;
+  if (ctx && (state.running || state.mode === 'tut')) {
+    if (state.running) {
+      while (events.length && events[0].t <= ctx.currentTime) {
+        const e = events.shift();
+        if (e.type === 'deal') deal(e.tr);
+        else if (e.type === 'rdeal') rivalDeal(e.id);
+        else if (e.type === 'section') enterSection(e.sec);
+        else if (e.type === 'bar') onBar(e.bar);
+        else if (e.type === 'beat') pulse = e.down ? 1 : 0.55;
+        else if (e.type === 'end') { finish(); break; }
+      }
+      const prog = Math.max(0, Math.min(1, (ctx.currentTime - songStart) / (TOTAL_STEPS * STEP)));
+      $('#head').style.left = `${prog * 100}%`;
+    }
+    if (rival.on) {
+      rivalTick();
+      if (ctx.currentTime - lastRivalRender > 0.25) { lastRivalRender = ctx.currentTime; renderRival(); }
+    }
+    const st = curStep();
+    linked = isLinked();
+    if (linked !== state.linkedVis) {
+      state.linkedVis = linked;
+      state.harmonyClaimed = false;
+      tracks.forEach((t) => t.el.classList.toggle('linked', linked && t.active));
+      $('#btnHarmony').classList.toggle('live', linked);
+      if (linked) sfx('whoosh');
+    }
+    camera.classList.toggle('frozen', st < state.stopUntil);
+    camera.classList.toggle('fogged', st < state.fogUntil);
+    tracks.forEach((t) => t.el.classList.toggle('locked', !!state.lock && state.lock.id === t.id && st < state.lock.until));
+    if (st >= state.foreUntil) tracks.forEach((t) => { if (t.ghostEl.classList.contains('on')) t.ghostEl.classList.remove('on'); });
+    updatePills(st, linked);
+  }
+  const t = ctx ? ctx.currentTime : performance.now() / 1000;
+  const sway = REDUCED ? 0 : Math.sin(t * Math.PI / 4) * camTarget.sway;
+  const shift = ctx && curStep() < state.shiftUntil ? state.shiftDir * 26 : 0;
+  cam.tilt += (camTarget.tilt - cam.tilt) * 0.05;
+  cam.zoom += (camTarget.zoom - cam.zoom) * 0.05;
+  cam.yaw += (sway + shift - cam.yaw) * 0.05;
+  camera.style.transform = `translateZ(${cam.zoom.toFixed(1)}px) rotateX(${(-cam.tilt).toFixed(2)}deg) rotateY(${cam.yaw.toFixed(2)}deg)`;
+  pulse *= 0.88;
+  scaler.style.transform = `scale(${(baseScale * (1 + (REDUCED ? 0 : pulse * 0.022))).toFixed(4)})`;
+  drawFx(linked);
+}
+
+// ======================================================================
+// HUD
+// ======================================================================
+function updateHud() {
+  $('#score').textContent = state.score;
+  $('#combo').textContent = state.combo;
+  $('#enNum').textContent = state.energy;
+  $('#enFill').style.width = `${state.energy}%`;
+  [0, 1, 2].forEach((i) => {
+    const a = ABIL[state.loadout[i]];
+    $(`#ab${i}`).classList.toggle('dim', !a || (!a.passive && state.energy < a.cost));
+  });
+}
+function renderDockAbilities() {
+  ['Q', 'W', 'E'].forEach((k, i) => {
+    const a = ABIL[state.loadout[i]];
+    const b = $(`#ab${i}`);
+    if (!a) {
+      b.className = 'abil passive dim';
+      b.innerHTML = `<span class="row"><span class="nm" style="color:var(--dim)">空欄位</span><kbd>${k}</kbd></span><span class="row"><span class="tp">卡庫裡還沒有卡</span></span>`;
+      return;
+    }
+    b.className = `abil${a.passive ? ' passive' : ''}`;
+    b.innerHTML = `<span class="row"><span class="nm">${a.name}</span><kbd>${k}</kbd></span>
+      <span class="row"><span class="tp">${a.type}</span><span class="cost">${a.passive ? '常駐' : a.cost + ' ⚡'}</span></span>`;
+  });
+  document.body.classList.toggle('sight', has('GLITCHSIGHT'));
+}
+function buildProgress() {
+  const p = $('#prog');
+  p.querySelectorAll('.seg').forEach((s) => s.remove());
+  song.forEach((s) => {
+    const d = document.createElement('div');
+    d.className = `seg ${s.type || ''}`;
+    d.dataset.key = s.key;
+    d.style.flex = `${s.bars} 1 0`;
+    d.textContent = s.label;
+    p.insertBefore(d, $('#head'));
+  });
+  $('#head').style.left = '0%';
+}
+
+// ======================================================================
+// 畫面切換
+// ======================================================================
+const SCREENS = ['#menu', '#build', '#shop', '#pickModal', '#pause', '#results'];
+function show(sel) { SCREENS.forEach((s) => { $(s).hidden = s !== sel; }); }
+function hideScreens() { SCREENS.forEach((s) => { $(s).hidden = true; }); }
+
+function tileHTML(id, extra = '') {
+  const a = ABIL[id];
+  return `${extra}<span class="row"><span class="nm">${a.name}</span><span class="rar">${RARITY[a.rar]}</span></span>
+    <span class="tp">${a.type}${a.hex ? ' · 只對對手有效' : ''}</span>
+    <span class="ds">${a.desc}</span>
+    <span class="cs">${a.passive ? '常駐被動' : `消耗 ${a.cost} 能量`}</span>`;
+}
+function openPick(title, sub, ids, onPick) {
+  $('#pkTitle').textContent = title;
+  $('#pkSub').textContent = sub;
+  const wrap = $('#pkTiles');
+  wrap.innerHTML = '';
+  ids.forEach((id) => {
+    const b = document.createElement('button');
+    const owned = profile.owned[id] > 0;
+    b.className = `tile pickable r-${ABIL[id].rar}${owned ? '' : ' new'}`;
+    b.innerHTML = tileHTML(id) + (owned ? `<span class="cnt">已擁有 · 分解 +${DUP_COINS[ABIL[id].rar]} 金幣</span>` : '');
+    b.addEventListener('click', () => { const g = grant(id); $('#pickModal').hidden = true; onPick(id, g); });
+    wrap.appendChild(b);
+  });
+  $('#pickModal').hidden = false;
+}
+
+function renderMenu() {
+  $('#mCoins').textContent = profile.coins;
+  $('#mCards').textContent = ownedCount();
+  const tag = (el, done, rec) => {
+    el.querySelector('em')?.remove();
+    const em = document.createElement('em');
+    if (done) { em.className = 'done'; em.textContent = '完成'; }
+    else if (rec) { em.className = 'rec'; em.textContent = '先玩這個'; }
+    else return;
+    el.appendChild(em);
+  };
+  tag($('#mTut1'), profile.tut1, !profile.tut1);
+  tag($('#mTut2'), profile.tut2, profile.tut1 && !profile.tut2);
+  const unlocked = profile.tut1 && profile.tut2;
+  $('#mTut2').disabled = !profile.tut1;
+  ['#mMatch', '#mBuild', '#mShop'].forEach((s) => { $(s).disabled = !unlocked; });
+  $('#lockNote').hidden = unlocked;
+  $('#lockNote').textContent = !profile.tut1 ? '先完成教學 1，再完成教學 2，對戰、構築與商城才會開放。' : '完成教學 2 後，對戰、構築與商城才會開放。';
+  $('#mTut1').classList.toggle('primary', !profile.tut1);
+  $('#mTut2').classList.toggle('primary', profile.tut1 && !profile.tut2);
+  $('#mMatch').classList.toggle('primary', profile.tut1 && profile.tut2);
+}
+function toMenu() {
+  stopAll();
+  renderMenu();
+  show('#menu');
+}
+function stopAll() {
+  state.running = false; state.playing = false; state.mode = 'menu';
+  clearTimeout(tut.timer);
+  tut.active = false;
+  $('#coach').hidden = true;
+  if (audio.ctx && audio.ctx.state === 'suspended') audio.ctx.resume();
+  events = [];
+  rival.on = false;
+  $('#rival').hidden = true;
+}
+
+function renderBuild() {
+  const wrap = $('#ownedTiles');
+  wrap.innerHTML = '';
+  profile.loadout = profile.loadout.filter((id) => profile.owned[id] > 0);
+  const ids = ownedIds();
+  if (!ids.length) wrap.innerHTML = '<p class="hint">卡庫是空的。</p>';
+  ids.forEach((id) => {
+    const idx = profile.loadout.indexOf(id);
+    const b = document.createElement('button');
+    b.className = `tile r-${ABIL[id].rar}${idx >= 0 ? ' sel' : ''}`;
+    b.innerHTML = tileHTML(id, `<span class="slot">${idx >= 0 ? 'QWE'[idx] : ''}</span>`) + `<span class="cnt">×${profile.owned[id]}</span>`;
+    b.addEventListener('click', () => {
+      const i = profile.loadout.indexOf(id);
+      if (i >= 0) profile.loadout.splice(i, 1);
+      else if (profile.loadout.length >= 3) { $('#buildHint').textContent = '已選滿 3 張，先取消一張再換'; return; }
+      else if (ABIL[id].hex && hexCount(profile.loadout) >= MAX_HEX) { $('#buildHint').textContent = `干擾卡最多帶 ${MAX_HEX} 張`; return; }
+      else profile.loadout.push(id);
+      $('#buildHint').textContent = '';
+      save();
+      renderBuild();
+    });
+    wrap.appendChild(b);
+  });
+  $('#btnStart').disabled = profile.loadout.length === 0;
+  if (!profile.loadout.length) $('#buildHint').textContent = '至少選 1 張能力卡';
+}
+function openBuild() {
+  stopAll();
+  if (!profile.starter) {
+    show('#build');
+    starterPick(() => { renderBuild(); show('#build'); });
+    return;
+  }
+  renderBuild();
+  show('#build');
+}
+function starterPick(done) {
+  openPick('第一張能力卡 · 3 選 1', '來源 0：初始能力。選一張收進卡庫，之後還能從局內掉落、目標獎勵、商城卡包取得更多。', STARTERS, () => {
+    profile.starter = true; save(); done();
+  });
+}
+
+function openShop(note) {
+  stopAll();
+  $('#sCoins').textContent = profile.coins;
+  $('#buyBasic').disabled = profile.coins < 100;
+  $('#buyAdv').disabled = profile.coins < 250;
+  $('#shopNote').hidden = !note;
+  $('#shopNote').textContent = note || '';
+  $('#shopHint').textContent = profile.coins < 100 ? '金幣不足：對戰結算會依分數發金幣' : '';
+  show('#shop');
+}
+function buyPack(kind) {
+  const price = kind === 'basic' ? 100 : 250;
+  if (profile.coins < price) return;
+  profile.coins -= price;
+  save();
+  const n = kind === 'basic' ? 3 : 5;
+  openPick(kind === 'basic' ? '基本包 · 3 選 1' : '進階包 · 5 選 1', '來源 3：商城卡牌包。選一張收進卡庫；已擁有的卡會分解成金幣。', drawOptions(n, WEIGHTS[kind]), (id, g) => {
+    if (shopTutorial) {
+      shopTutorial = false;
+      profile.tut2 = true; save();
+      openShop(`教學 2 完成！${grantText(id, g)}。四種取卡方式都走過了，對戰、構築、商城已開放。`);
+      return;
+    }
+    openShop(grantText(id, g));
+  });
+}
+
+// ======================================================================
+// 曲目流程
+// ======================================================================
+function resetRun() {
+  Object.assign(state, {
+    score: 0, combo: 0, maxCombo: 0, energy: 40, hits: 0, misses: 0, wrongs: 0, traps: 0, harmonies: 0,
+    law: null, linkUntil: 0, stopUntil: 0, overUntil: 0, foreUntil: 0, shiftUntil: 0,
+    fogUntil: 0, lock: null, fakeLeft: 0,
+    shield: false, mirror: false, harmonyClaimed: false, linkedVis: false, tutLink: false,
+    dropPending: false, runDrops: [], seenFx: {},
+  });
+  tracks.forEach((t, i) => {
+    t.slot = i; t.active = false; t.top = t.prev = t.next = t.topEl = null; t.restBar = t.doubleBar = -1;
+    t.pileEl.querySelectorAll('.card').forEach((e) => e.remove());
+    t.ghostEl.classList.remove('on');
+    t.el.classList.remove('linked', 'locked');
+  });
+  events = []; particles.length = 0; lastPills = '';
+  $('#pills').innerHTML = '';
+  $('#btnHarmony').classList.remove('live');
+  renderDockAbilities();
+  updateHud();
+}
+function startSong(def, opts) {
+  initAudio();
+  audio.ctx.resume();
+  hideScreens();
+  state.kind = opts.kind;
+  state.mode = 'song';
+  state.loadout = opts.loadout.slice(0, 3);
+  resetRun();
+  if (opts.energy) state.energy = opts.energy;
+  setSong(def);
+  rival.on = !!opts.rival;
+  resetRival(opts.skill);
+  rival.castChance = opts.castChance || 0.35;
+  applyLayout('SPREAD');
+  songStart = audio.ctx.currentTime + 0.35;
+  nextT = songStart; stepIdx = 0; endQueued = false;
+  state.running = true; state.playing = true;
+  updateHud();
+}
+function startMatch() {
+  if (!profile.loadout.length) return;
+  $('#coach').hidden = true;
+  startSong(FULL_SONG, { kind: 'match', loadout: profile.loadout, rival: true });
+}
+
+let rewardQueue = [];
+function finish() {
+  state.running = false; state.playing = false;
+  const kind = state.kind;
+  const total = state.hits + state.misses + state.wrongs + state.traps;
+  const acc = total ? state.hits / total : 0;
+  const grade = acc >= 0.9 ? 'S' : acc >= 0.75 ? 'A' : acc >= 0.55 ? 'B' : 'C';
+  $('#rGrade').textContent = grade;
+  $('#rScore').textContent = state.score;
+  $('#rCombo').textContent = state.maxCombo;
+  $('#rAcc').textContent = `${Math.round(acc * 100)}%`;
+  $('#rHarm').textContent = state.harmonies;
+  $('#rHits').textContent = state.hits;
+  $('#rMiss').textContent = state.misses;
+  $('#rWrong').textContent = state.wrongs;
+  $('#rTrap').textContent = state.traps;
+  $('#rLoadout').textContent = state.loadout.length ? '本局能力：' + state.loadout.map((id) => ABIL[id].name).join('、') : '';
+
+  const vs = $('#rVs');
+  const hasRival = kind !== 'tut1';
+  const verdict = state.score > rival.score ? 'win' : state.score < rival.score ? 'lose' : 'draw';
+  vs.innerHTML = hasRival ? `<div class="side you"><span class="lbl">你</span><b>${state.score}</b></div>
+    <div class="verdict ${verdict}">${{ win: '勝利', lose: '落敗', draw: '平手' }[verdict]}</div>
+    <div class="side nova"><span class="lbl">NOVA</span><b>${rival.score}</b></div>` : '';
+  vs.hidden = !hasRival;
+
+  // 掉落的卡（來源 1）直接入庫
+  const drops = state.runDrops.map((id) => grantText(id, grant(id))).join('、');
+
+  const goals = [];
+  let coins = 0;
+  rewardQueue = [];
+  if (kind === 'match') {
+    goals.push(['分數達 6,000', state.score >= 6000]);
+    goals.push(['跨軌共鳴 3 次', state.harmonies >= 3]);
+    goals.push(['勝過 NOVA', verdict === 'win']);
+    goals.forEach(([, ok]) => { if (ok) rewardQueue.push('goal'); });
+    coins = Math.floor(state.score / 25) + (verdict === 'win' ? 60 : 0);
+  } else if (kind === 'tut2') {
+    goals.push(['完成教學實戰（教學目標）', true]);
+    rewardQueue.push('goal');
+  }
+  profile.coins += coins;
+  save();
+  $('#rRewards').hidden = kind === 'tut1';
+  $('#rGoals').innerHTML = goals.map(([g, ok]) => `<li class="${ok ? 'ok' : ''}">${g}</li>`).join('');
+  $('#rLoot').textContent = [coins ? `金幣 +${coins}` : '', drops ? `局內掉落：${drops}` : (kind !== 'tut1' ? '這局沒拍到能力卡' : '')].filter(Boolean).join(' · ');
+
+  const cta = $('#rCta');
+  cta.innerHTML = '';
+  const btn = (txt, cls, fn) => { const b = document.createElement('button'); b.className = cls; b.textContent = txt; b.addEventListener('click', fn); cta.appendChild(b); return b; };
+  if (kind === 'tut1') {
+    profile.tut1 = true; save();
+    $('#rTitle').textContent = '教學 1 完成';
+    btn('前往教學 2', 'btn-main', () => startTutorial(2));
+    btn('回主選單', 'btn-ghost', toMenu);
+  } else if (kind === 'tut2') {
+    $('#rTitle').textContent = '教學實戰結束';
+    btn('領取目標獎勵 · 3 選 1', 'btn-main', () => {
+      openPick('教學目標達成 · 3 選 1', '來源 2：分數或目標達成後 3 選 1。對戰中每達成一個目標就有一次。', drawOptions(3, WEIGHTS.goal), () => {
+        profile.coins += 150; save();
+        shopTutorial = true;
+        openShop('來源 3：商城卡牌包。教學送你 150 金幣，買一包基本包，從 3 張裡選 1 張。');
+      });
+    });
+  } else {
+    $('#rTitle').textContent = '對戰結束';
+    if (rewardQueue.length) {
+      const b = btn(`領取目標獎勵 ×${rewardQueue.length}`, 'btn-main', () => claimNext(b));
+    }
+    btn('再戰一次', rewardQueue.length ? 'btn-ghost' : 'btn-main', startMatch);
+    btn('卡庫與構築', 'btn-ghost', openBuild);
+    btn('回主選單', 'btn-ghost', toMenu);
+  }
+  $('#coach').hidden = true;
+  show('#results');
+}
+function claimNext(b) {
+  if (!rewardQueue.length) return;
+  rewardQueue.shift();
+  openPick('目標達成 · 3 選 1', '來源 2：每達成一個目標，從 3 張裡選 1 張。', drawOptions(3, WEIGHTS.goal), () => {
+    if (rewardQueue.length) b.textContent = `領取目標獎勵 ×${rewardQueue.length}`;
+    else b.remove();
+    show('#results');
+  });
+}
+let shopTutorial = false;
+
+function pauseGame() {
+  if (state.mode === 'menu' || !state.playing) return;
+  state.playing = false;
+  if (state.running) audio.ctx.suspend();
+  clearTimeout(tut.timer);
+  show('#pause');
+}
+function resumeGame() {
+  $('#pause').hidden = true;
+  if (state.mode === 'tut') { state.playing = true; goStep(tut.i); return; }
+  audio.ctx.resume().then(() => { state.playing = true; });
+}
+
+// ======================================================================
+// 教學
+// ======================================================================
+const K = (num, color, sym, extra = {}) => ({ num, color, sym, trap: false, fx: null, slapped: false, ...extra });
+function place(id, prev, top) {
+  const t = trackById(id);
+  t.top = { ...prev, slapped: false };
+  renderDeal(t);
+  t.prev = t.top;
+  t.top = { ...top, slapped: false };
+  renderDeal(t);
+}
+function setSlots(map) { Object.entries(map).forEach(([id, slot]) => { trackById(id).slot = slot; }); applyLayout(); }
+function setLink(on) { state.tutLink = on; state.harmonyClaimed = false; }
+const slapIs = (id) => (e) => (e.type === 'slap' ? (e.id === id && e.res === 'hit') : e.type === 'harmony' ? false : undefined);
+const harmonyOk = (e) => (e.type === 'harmony' ? e.ok : e.type === 'slap' ? false : undefined);
+const abilityIs = (id) => (e) => (e.type === 'ability' ? e.id === id : e.type === 'slap' ? false : undefined);
+function baseBoard() {
+  place('A', K(3, 'CYAN', '●'), K(8, 'RED', '◆'));
+  place('S', K(5, 'GOLD', '▲'), K(1, 'CYAN', '✚'));
+  place('D', K(9, 'RED', '★'), K(4, 'GOLD', '●'));
+}
+function rivalBoard(sTop) {
+  rival.prevs = { A: K(2, 'GOLD', '◆'), S: K(5, 'RED', '●'), D: K(8, 'CYAN', '▲') };
+  rival.tops = { A: K(6, 'CYAN', '✚'), S: sTop || K(1, 'GOLD', '★'), D: K(3, 'RED', '◆') };
+  renderRival();
+}
+
+const TUT1 = [
+  { text: '三條軌道各有一疊牌。亮的是<b>新牌</b>，後面暗的是<b>殘影</b>（上一張）。心臟病的核心就是比較新牌和殘影。', button: '下一步',
+    setup() { setLaw(null); setLink(false); baseBoard(); } },
+  { text: '左軌新牌 <b>4</b> 和殘影 <b>4</b> 同數字，這叫<b>雙生</b>。按 <b>A</b> 或直接點左邊的牌堆。', hint: '要拍的是左軌：按 A',
+    setup() { place('A', K(4, 'CYAN', '●'), K(4, 'RED', '★')); }, expect: slapIs('A') },
+  { text: '雙生也可以是<b>同圖騰</b>：中軌 6▲ 和 2▲。按 <b>S</b>。', hint: '要拍的是中軌：按 S',
+    setup() { place('S', K(6, 'GOLD', '▲'), K(2, 'CYAN', '▲')); }, expect: slapIs('S') },
+  { text: '右軌 5◆ 和 8● 沒有任何關係，<b>不要拍</b>。等 3 秒。', hint: '沒關係的牌拍下去會扣分，再來一次', wait: 3000,
+    setup() { place('D', K(5, 'RED', '◆'), K(8, 'GOLD', '●')); } },
+  { text: '每段樂曲有一條<b>法則</b>，寫在上方。現在是「見【7】即拍」：右軌落下 7，按 <b>D</b>。', hint: '右軌的 7 符合法則：按 D',
+    setup() { setLaw('SEVEN'); $('#lawBox').classList.add('changed'); setTimeout(() => $('#lawBox').classList.remove('changed'), 1600); place('D', K(2, 'CYAN', '✚'), K(7, 'GOLD', '◆')); }, expect: slapIs('D') },
+  { text: '左軌看起來是雙生（3 和 3），但數字在<b>故障閃爍</b>：這是<b>陷阱牌</b>。別拍，等 4 秒。', hint: '那是陷阱，仔細看數字的閃爍', wait: 4000,
+    setup() { place('A', K(3, 'CYAN', '★'), K(3, 'RED', '●', { trap: true })); } },
+  { text: '帶 <b>◈ 能量</b> 標記的牌永遠可以拍，拍到會補右上角的 Groove 能量。按 <b>S</b>。', hint: '中軌是能量牌：按 S',
+    setup() { place('S', K(2, 'CYAN', '▲'), K(9, 'RED', '●', { fx: 'RES' })); }, expect: slapIs('S') },
+  { text: '軌道之間出現<b>金色電弧</b>時，可以發動<b>跨軌共鳴</b>。三張新牌 2 + 3 + 5 = 10，按 <b>Space</b> 或下方的共鳴鈕。', hint: '用共鳴：按 Space，不是拍單軌',
+    setup() { setLink(true); place('A', K(7, 'GOLD', '●'), K(2, 'CYAN', '★')); place('S', K(1, 'RED', '◆'), K(3, 'GOLD', '▲')); place('D', K(9, 'CYAN', '✚'), K(5, 'RED', '●')); }, expect: harmonyOk },
+  { text: '三張<b>同色</b>也能共鳴，不用管數字。現在三張都是紅色，按 <b>Space</b>。', hint: '三張都是紅色：按 Space',
+    setup() { setLink(true); place('A', K(2, 'CYAN', '●'), K(6, 'RED', '◆')); place('S', K(4, 'GOLD', '✚'), K(8, 'RED', '●')); place('D', K(3, 'CYAN', '▲'), K(1, 'RED', '★')); }, expect: harmonyOk },
+  { text: '⇄ <b>換位牌</b>會讓兩條軌道交換空間位置。看中軌：它落下換位牌後，和右軌對調了。<b>按鍵跟著軌道走</b>，看牌堆下方的字母，不是看左中右。', button: '下一步',
+    setup() { setLink(false); setSlots({ A: 0, S: 1, D: 2 }); place('S', K(4, 'GOLD', '●'), K(9, 'CYAN', '◆', { fx: 'SWAP' })); setTimeout(() => { if (tut.active && state.mode === 'tut') { setSlots({ A: 0, S: 2, D: 1 }); popAt(trackById('S'), '⇄ S ↔ D 換位', 'info'); sfx('whoosh'); } }, 700); } },
+  { text: 'S 軌現在在右邊，而且出現了雙生（9 和 9）。按 <b>S</b> 或點 S 軌的牌堆。', hint: 'S 軌已經移到右邊：看牌堆下的字母，按 S',
+    setup() { setSlots({ A: 0, S: 2, D: 1 }); place('S', K(9, 'CYAN', '◆'), K(9, 'RED', '▲')); }, expect: slapIs('S'),
+    cleanup() { setSlots({ A: 0, S: 1, D: 2 }); } },
+  { text: '最後跟著音樂練習約 25 秒。<b>牌只在樂器發聲時落下</b>：主歌稀疏、漸強變密、副歌三軌同時落牌。換位、倍速這類特殊牌第一次出現時，這裡會告訴你它的作用。', button: '開始練習',
+    setup() { setLink(false); }, live: 'tut1' },
+];
+
+const TUT2 = [
+  { text: '能力卡分成預知、操控、反制、連擊、冒險、干擾六類。先拿你的<b>第一張卡</b>：從 3 張裡選 1 張。', button: '選第一張卡',
+    setup() { setLaw(null); baseBoard(); }, onButton() { if (profile.starter) { stepDone(); return; } starterPick(() => stepDone()); } },
+  { text: '上場最多帶 3 張，對應 Q / W / E。這一關先借你<b>教學卡組</b>：霧化、偽訊號、干擾吸收，能量也補滿了。右上角是 AI 對手 <b>NOVA</b>，她跟你打同一首歌，但有自己的牌堆。', button: '下一步',
+    setup() { tutLoadout(); rival.on = true; resetRival(); rivalBoard(); } },
+  { text: 'NOVA 的中軌剛出現雙生（5 和 5）。按 <b>Q</b> 對她施放<b>霧化</b>：她 1 小節內看不清牌。', hint: '按 Q，或點下方第一張能力卡',
+    setup() { state.energy = 100; updateHud(); rivalBoard(K(5, 'CYAN', '▲')); }, expect: abilityIs('FOG'), delay: 1700,
+    after() { setTimeout(() => rivalFeed('NOVA 看不清牌面，漏拍了', 'good'), 500); } },
+  { text: '再按 <b>W</b> 施放<b>偽訊號</b>：她接下來的牌會混入偽裝陷阱。', hint: '按 W，或點下方第二張能力卡',
+    setup() { state.energy = 100; updateHud(); }, expect: abilityIs('FAKE'), delay: 1900,
+    after() {
+      setTimeout(() => {
+        rival.prevs.D = rival.tops.D; rival.tops.D = K(3, 'GOLD', '●', { trap: true }); rival.fakeLeft = Math.max(0, rival.fakeLeft - 1);
+        rival.score = Math.max(0, rival.score - 200); rival.combo = 0;
+        renderRival(); rivalFeed('NOVA 踩到陷阱 −200', 'good');
+      }, 500);
+    } },
+  { text: '注意！NOVA 準備對你施放<b>偽訊號</b>。先按 <b>E</b> 開啟<b>干擾吸收</b>，把它擋下來。', hint: '按 E，或點最右邊的能力卡',
+    setup() { state.energy = 100; updateHud(); rival.cast = { id: 'FAKE', t: Infinity }; rivalFeed('NOVA 準備施放【偽訊號】', 'warn'); },
+    expect: abilityIs('ABSORB'), delay: 1900,
+    after() { rival.cast = null; setTimeout(() => castOnPlayer('FAKE'), 400); } },
+  { text: '沒擋住會怎樣？NOVA 這次成功了：你中軌的新牌看起來是雙生，其實是她塞進來的<b>陷阱</b>。別拍，等 4 秒。', hint: '那是 NOVA 塞的陷阱，別拍', wait: 4000,
+    setup() { state.shield = false; rivalFeed('NOVA 施放【偽訊號】', 'bad'); place('S', K(6, 'CYAN', '◆'), K(6, 'GOLD', '▲', { trap: true })); } },
+  { text: '被<b>霧化</b>時你的牌面會模糊，只能看顏色和輪廓。<b>鎖軌</b>會讓一條軌道暫時拍不了（右軌），<b>竊取律動</b>會偷走你的能量。反制卡可以擋下這些。', button: '下一步',
+    setup() { state.fogUntil = curStep() + 400; state.lock = { id: 'D', until: curStep() + 400 }; },
+    cleanup() { state.fogUntil = 0; state.lock = null; } },
+  { text: '實戰：和 NOVA 打一首約 25 秒的短曲。副歌會落下一張<b>★ 能力卡</b>，拍到就收進你的卡庫（來源 1：局內掉落）。NOVA 也會出手，記得留能量防守。', button: '開始對戰',
+    live: 'tut2' },
+];
+function tutLoadout() { state.loadout = ['FOG', 'FAKE', 'ABSORB']; renderDockAbilities(); updateHud(); }
+
+const tut = { active: false, id: 0, steps: [], i: 0, timer: null, busy: false };
+function startTutorial(id) {
+  stopAll();
+  initAudio();
+  audio.ctx.resume();
+  hideScreens();
+  state.mode = 'tut';
+  state.kind = id === 1 ? 'tut1' : 'tut2';
+  state.loadout = [];
+  setSong(PRACTICE_SONG);
+  resetRun();
+  rival.on = false; resetRival();
+  songStart = audio.ctx.currentTime;
+  ['A', 'S', 'D'].forEach((k) => { trackById(k).active = true; });
+  applyLayout('SPREAD');
+  const cam0 = CAMS.SPREAD;
+  camTarget.tilt = cam0.tilt; camTarget.zoom = cam0.zoom; camTarget.sway = 0;
+  $('#secName').textContent = id === 1 ? '教學 1' : '教學 2';
+  state.playing = true;
+  tut.active = true; tut.id = id; tut.steps = id === 1 ? TUT1 : TUT2;
+  $('#coach').hidden = false;
+  goStep(0);
+}
+function goStep(i) {
+  clearTimeout(tut.timer);
+  const prev = tut.steps[tut.i];
+  if (prev && prev.cleanup && i !== tut.i) prev.cleanup();
+  tut.i = i; tut.busy = false;
+  const s = tut.steps[i];
+  $('#coach').classList.remove('ok');
+  $('#cStep').textContent = `教學 ${tut.id} · ${i + 1} / ${tut.steps.length}`;
+  $('#cText').innerHTML = s.text;
+  $('#cHint').textContent = '';
+  const nb = $('#cNext');
+  nb.hidden = !s.button;
+  nb.textContent = s.button || '';
+  if (s.setup) s.setup();
+  if (s.wait) tut.timer = setTimeout(stepDone, s.wait);
+}
+function stepDone() {
+  if (tut.busy || !tut.active) return;
+  tut.busy = true;
+  clearTimeout(tut.timer);
+  const s = tut.steps[tut.i];
+  $('#coach').classList.add('ok');
+  if (s.after) s.after();
+  setTimeout(() => {
+    if (!tut.active) return;
+    if (tut.i + 1 < tut.steps.length) goStep(tut.i + 1);
+  }, s.delay || 900);
+}
+function stepFail() {
+  if (tut.busy) return;
+  tut.busy = true;
+  clearTimeout(tut.timer);
+  $('#cHint').textContent = tut.steps[tut.i].hint || '再試一次';
+  setTimeout(() => { if (tut.active) { const keep = $('#cHint').textContent; goStep(tut.i); $('#cHint').textContent = keep; } }, 1500);
+}
+function tutEvent(e) {
+  if (!tut.active || tut.busy || state.mode !== 'tut') return;
+  const s = tut.steps[tut.i];
+  if (s.wait) { if (e.type === 'slap' || e.type === 'harmony') stepFail(); return; }
+  if (!s.expect) return;
+  const r = s.expect(e);
+  if (r === true) stepDone();
+  else if (r === false) stepFail();
+}
+function coachNext() {
+  const s = tut.steps[tut.i];
+  if (!s) return;
+  if (s.live) { runLiveTutorial(s.live); return; }
+  if (s.onButton) { s.onButton(); return; }
+  stepDone();
+}
+function runLiveTutorial(kind) {
+  $('#cNext').hidden = true;
+  $('#cStep').textContent = kind === 'tut1' ? '教學 1 · 實戰練習' : '教學 2 · 對戰 NOVA';
+  $('#cText').innerHTML = kind === 'tut1' ? '跟著音樂拍。特殊牌第一次出現時，這裡會說明。' : '拍到 <b>★ 能力卡</b> 就收進卡庫。NOVA 施放干擾前，左上角會先警告。';
+  $('#coach').classList.remove('ok');
+  if (kind === 'tut1') startSong(PRACTICE_SONG, { kind: 'tut1', loadout: [] });
+  else startSong(PRACTICE_SONG, { kind: 'tut2', loadout: ['FOG', 'FAKE', 'ABSORB'], rival: true, skill: 0.65, castChance: 0.5, energy: 70 });
+  $('#coach').hidden = false;
+}
+function coachSay(html) {
+  if ($('#coach').hidden) return;
+  $('#cText').innerHTML = html;
+  $('#coach').classList.add('ok');
+  setTimeout(() => $('#coach').classList.remove('ok'), 600);
+}
+
+// ======================================================================
+// 綁定
+// ======================================================================
+$('#mTut1').addEventListener('click', () => startTutorial(1));
+$('#mTut2').addEventListener('click', () => startTutorial(2));
+$('#mMatch').addEventListener('click', openBuild);
+$('#mBuild').addEventListener('click', openBuild);
+$('#mShop').addEventListener('click', () => openShop(''));
+let resetArmed = false;
+$('#mReset').addEventListener('click', () => {
+  if (!resetArmed) { resetArmed = true; $('#mReset').textContent = '再按一次確認重置（金幣、卡庫、教學進度都會清空）'; return; }
+  resetArmed = false;
+  profile = freshProfile(); save();
+  $('#mReset').textContent = '重置原型進度';
+  renderMenu();
+});
+$('#btnStart').addEventListener('click', startMatch);
+$('#bBack').addEventListener('click', toMenu);
+$('#sBack').addEventListener('click', toMenu);
+$('#buyBasic').addEventListener('click', () => buyPack('basic'));
+$('#buyAdv').addEventListener('click', () => buyPack('adv'));
+$('#btnResume').addEventListener('click', resumeGame);
+$('#btnQuit').addEventListener('click', toMenu);
+$('#btnPause').addEventListener('click', pauseGame);
+$('#cNext').addEventListener('click', coachNext);
+$('#cExit').addEventListener('click', toMenu);
+$('#btnHarmony').addEventListener('pointerdown', (e) => { e.preventDefault(); harmony(); });
+[0, 1, 2].forEach((i) => $(`#ab${i}`).addEventListener('pointerdown', (e) => { e.preventDefault(); useAbility(i); }));
+
+window.addEventListener('keydown', (e) => {
+  if (e.repeat) return;
+  const k = e.key.toLowerCase();
+  if (k === 'escape' || k === 'p') {
+    if (!$('#pause').hidden) resumeGame(); else pauseGame();
+    return;
+  }
+  if (!state.playing) return;
+  const t = tracks.find((x) => x.key === k);
+  if (t) { slap(t); return; }
+  if (e.code === 'Space') { e.preventDefault(); harmony(); return; }
+  if (k === 'enter' && !$('#cNext').hidden && state.mode === 'tut') { e.preventDefault(); coachNext(); return; }
+  const ai = ['q', 'w', 'e'].indexOf(k);
+  if (ai >= 0) useAbility(ai);
+});
+document.addEventListener('visibilitychange', () => { if (document.hidden && state.running) pauseGame(); });
+
+// ---------- 開場示範畫面 ----------
+setSong(FULL_SONG);
+renderDockAbilities();
+updateHud();
+tracks.slice(0, 3).forEach((t, i) => {
+  t.active = true;
+  t.top = K([4, 3, 2][i], 'CYAN', ['●', '▲', '✚'][i]);
+  renderDeal(t);
+  t.prev = t.top;
+  t.top = [K(7, 'RED', '★'), K(3, 'CYAN', '◆'), K(7, 'GOLD', '★', { fx: 'RES' })][i];
+  renderDeal(t);
+});
+resize();
+renderMenu();
+show('#menu');
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
