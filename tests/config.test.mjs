@@ -62,3 +62,7 @@ test('layer engine tunables live in CONFIG.layers', () => {
   assert.equal(L.staggerBeats, 0.2);
   assert.equal(L.onGain, 1);
 });
+
+test('song.maxDifficulty is 5', () => {
+  assert.equal(CONFIG.song.maxDifficulty, 5);
+});

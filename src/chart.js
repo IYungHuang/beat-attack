@@ -5,6 +5,55 @@
   var BA = root.BA = root.BA || {};
   BA.charts = BA.charts || {};
 
+  // ---- meta／music（歌曲選擇用；兩者皆可缺省）----
+  var HEX_RE = /^#[0-9a-fA-F]{6}$/;
+  var MOTIFS = ['pulse', 'night', 'bolt'];
+  var KITS = ['straight', 'syncopated', 'fourfloor'];
+  function isInt(v, min, max) { return Number.isInteger(v) && v >= min && v <= max; }
+  function isPitch(v) { return isInt(v, 0, 127); }
+  function maxDifficulty() {
+    if (!BA.CONFIG && typeof require === 'function') { try { require('./config.js'); } catch (err) { /* 瀏覽器已先載入 config.js */ } }
+    return BA.CONFIG ? BA.CONFIG.song.maxDifficulty : 5;
+  }
+  function isObj(v) { return !!v && typeof v === 'object' && !Array.isArray(v); }
+
+  function checkMeta(meta, e, p) {
+    if (!isObj(meta)) { e.push(p + 'meta 必須是物件'); return; }
+    if (typeof meta.title !== 'string' || !meta.title.trim()) e.push(p + 'meta.title 必須是非空字串');
+    var max = maxDifficulty();
+    if (!isInt(meta.difficulty, 1, max)) e.push(p + 'meta.difficulty 必須是 1–' + max + ' 的整數（目前 ' + meta.difficulty + '）');
+    var th = meta.theme;
+    if (!isObj(th)) { e.push(p + 'meta.theme 必須是物件'); }
+    else {
+      if (typeof th.primary !== 'string' || !HEX_RE.test(th.primary)) e.push(p + 'meta.theme.primary 必須是 #rrggbb（目前 ' + th.primary + '）');
+      if (typeof th.secondary !== 'string' || !HEX_RE.test(th.secondary)) e.push(p + 'meta.theme.secondary 必須是 #rrggbb（目前 ' + th.secondary + '）');
+      if (MOTIFS.indexOf(th.motif) < 0) e.push(p + 'meta.theme.motif 必須是 pulse／night／bolt（目前 ' + th.motif + '）');
+    }
+    if (meta.cover !== undefined && typeof meta.cover !== 'string') e.push(p + 'meta.cover 必須是字串');
+    if (meta.goal !== undefined) {
+      if (!isObj(meta.goal)) { e.push(p + 'meta.goal 必須是物件'); }
+      else {
+        if (!isInt(meta.goal.score, 1, Infinity)) e.push(p + 'meta.goal.score 必須是 >0 的整數');
+        if (!isInt(meta.goal.harmonies, 0, Infinity)) e.push(p + 'meta.goal.harmonies 必須是 ≥0 的整數');
+      }
+    }
+  }
+
+  function checkMusic(music, e, p) {
+    if (!isObj(music)) { e.push(p + 'music 必須是物件'); return; }
+    if (!Array.isArray(music.chords) || music.chords.length !== 4) e.push(p + 'music.chords 必須正好 4 組');
+    else music.chords.forEach(function (c, i) {
+      if (!Array.isArray(c) || c.length < 3 || !c.every(isPitch)) e.push(p + 'music.chords[' + i + '] 必須是 ≥3 個 0–127 整數');
+    });
+    if (!Array.isArray(music.roots) || music.roots.length !== 4 || !music.roots.every(isPitch)) e.push(p + 'music.roots 必須是 4 個 0–127 整數');
+    if (!Array.isArray(music.scale) || music.scale.length < 5 || !music.scale.every(isPitch)) e.push(p + 'music.scale 必須是 ≥5 個 0–127 整數');
+    if (KITS.indexOf(music.kit) < 0) e.push(p + 'music.kit 必須是 straight／syncopated／fourfloor（目前 ' + music.kit + '）');
+    if (music.motif !== undefined) {
+      var n = Array.isArray(music.scale) ? music.scale.length : 0;
+      if (!Array.isArray(music.motif) || !music.motif.every(function (d) { return isInt(d, 0, n - 1); })) e.push(p + 'music.motif 必須是整數陣列，每個值在 0–' + (n - 1) + ' 之間（音階度數）');
+    }
+  }
+
   BA.validateChart = function (chart) {
     var e = [];
     if (!chart || typeof chart !== 'object') return ['chart 必須是物件'];
@@ -12,6 +61,8 @@
     if (typeof id !== 'string' || !id) e.push('id 必須是非空字串');
     var p = '譜面 ' + id + '：';
     if (typeof chart.bpm !== 'number' || !(chart.bpm >= 60 && chart.bpm <= 200)) e.push(p + 'bpm 必須在 60–200（目前 ' + chart.bpm + '）');
+    if (chart.meta !== undefined) checkMeta(chart.meta, e, p);
+    if (chart.music !== undefined) checkMusic(chart.music, e, p);
     if (!Array.isArray(chart.sections) || chart.sections.length === 0) { e.push(p + 'sections 不可為空'); return e; }
     chart.sections.forEach(function (s, i) {
       var q = p + '段落 ' + i + '（' + (s && s.key) + '）：';
@@ -34,6 +85,17 @@
       }
     });
     return e;
+  };
+
+  // 總秒數：sum(bars) × 4 拍 × 60 ÷ bpm。
+  BA.chartDuration = function (chart) {
+    var bars = (chart.sections || []).reduce(function (n, s) { return n + s.bars; }, 0);
+    return bars * 4 * 60 / chart.bpm;
+  };
+  // m:ss，四捨五入到整秒。
+  BA.formatDuration = function (sec) {
+    var t = Math.round(sec), m = Math.floor(t / 60), r = t % 60;
+    return m + ':' + (r < 10 ? '0' : '') + r;
   };
 
   BA.chartToJs = function (chart) {

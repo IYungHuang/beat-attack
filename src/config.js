@@ -24,6 +24,8 @@
     },
     // 對戰目標門檻（沿用 v0.3）。
     goal: { score: 6000, harmonies: 3 },
+    // 歌曲選擇：meta.difficulty 上限（1..maxDifficulty）。
+    song: { maxDifficulty: 5 },
     // 重複卡分解金幣（依稀有度）。
     dupCoins: { C: 30, R: 60, L: 120 },
   };

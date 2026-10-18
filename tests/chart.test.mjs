@@ -47,3 +47,80 @@ test('chartToJs round-trips', () => {
     assert.deepEqual(b.charts[c.id], c);
   }
 });
+
+// ---- meta / music（v0.4 歌曲選擇）----
+const okMeta = () => ({ title: 'Nova Run', difficulty: 3, theme: { primary: '#aabbcc', secondary: '#112233', motif: 'pulse' } });
+const okMusic = () => ({
+  chords: [[60, 64, 67], [62, 65, 69], [64, 67, 71], [65, 69, 72]],
+  roots: [48, 50, 52, 53],
+  scale: [60, 62, 64, 65, 67],
+  kit: 'straight',
+});
+const withMM = (meta, music) => {
+  const c = mk([sec()]);
+  if (meta !== undefined) c.meta = meta;
+  if (music !== undefined) c.music = music;
+  return c;
+};
+
+test('legal meta and music validate clean (motif optional, cover optional)', () => {
+  assert.deepEqual(BA.validateChart(withMM(okMeta(), okMusic())), []);
+  const m = okMeta(); m.cover = 'cover.png'; m.goal = { score: 5000, harmonies: 0 };
+  const mu = okMusic(); mu.motif = [0, 4, 2];
+  assert.deepEqual(BA.validateChart(withMM(m, mu)), []);
+});
+
+test('charts without meta or music stay valid (practice, full)', () => {
+  assert.deepEqual(BA.validateChart(withMM(undefined, undefined)), []);
+  assert.deepEqual(BA.validateChart(withMM(okMeta(), undefined)), []);
+  assert.deepEqual(BA.validateChart(withMM(undefined, okMusic())), []);
+});
+
+test('invalid meta fields yield errors', () => {
+  const cases = {
+    titleEmpty: { ...okMeta(), title: '' },
+    diff0: { ...okMeta(), difficulty: 0 },
+    diff6: { ...okMeta(), difficulty: 6 },
+    diffFrac: { ...okMeta(), difficulty: 1.5 },
+    primaryName: { ...okMeta(), theme: { ...okMeta().theme, primary: 'red' } },
+    primaryShort: { ...okMeta(), theme: { ...okMeta().theme, primary: '#abc' } },
+    secondaryBad: { ...okMeta(), theme: { ...okMeta().theme, secondary: '#GGGGGG' } },
+    motifUnknown: { ...okMeta(), theme: { ...okMeta().theme, motif: 'x' } },
+    goalScore0: { ...okMeta(), goal: { score: 0, harmonies: 1 } },
+    goalHarmFrac: { ...okMeta(), goal: { score: 100, harmonies: 1.5 } },
+    coverNotString: { ...okMeta(), cover: 5 },
+  };
+  for (const [k, m] of Object.entries(cases)) assert.ok(BA.validateChart(withMM(m, undefined)).length >= 1, k);
+});
+
+test('invalid music fields yield errors', () => {
+  const cases = {
+    chordsLen3: { ...okMusic(), chords: okMusic().chords.slice(0, 3) },
+    chordTwoNotes: { ...okMusic(), chords: [[60, 64], [62, 65, 69], [64, 67, 71], [65, 69, 72]] },
+    pitch128: { ...okMusic(), chords: [[60, 64, 128], [62, 65, 69], [64, 67, 71], [65, 69, 72]] },
+    pitchNeg: { ...okMusic(), roots: [-1, 50, 52, 53] },
+    rootsLen3: { ...okMusic(), roots: [48, 50, 52] },
+    scaleLen4: { ...okMusic(), scale: [60, 62, 64, 65] },
+    kitX: { ...okMusic(), kit: 'x' },
+    motifOutOfScale: { ...okMusic(), motif: [0, 5] },
+    motifNegative: { ...okMusic(), motif: [-1] },
+  };
+  for (const [k, mu] of Object.entries(cases)) assert.ok(BA.validateChart(withMM(okMeta(), mu)).length >= 1, k);
+});
+
+test('chartDuration: sum(bars) * 4 * 60 / bpm', () => {
+  assert.equal(BA.chartDuration({ id: 't', bpm: 120, sections: [sec({ bars: 8 })] }), 16);
+  assert.equal(BA.chartDuration(mk([sec({ bars: 3 }), sec({ bars: 5 })], 120)), 16);
+});
+
+test('formatDuration: m:ss rounded to whole seconds', () => {
+  assert.equal(BA.formatDuration(92), '1:32');
+  assert.equal(BA.formatDuration(59.6), '1:00');
+  assert.equal(BA.formatDuration(0), '0:00');
+});
+
+test('full.js and practice.js still validate clean (no meta/music)', () => {
+  const c = { ...load('charts/full.js'), ...load('charts/practice.js') };
+  assert.deepEqual(BA.validateChart(c.full), []);
+  assert.deepEqual(BA.validateChart(c.practice), []);
+});
