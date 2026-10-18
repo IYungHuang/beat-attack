@@ -59,7 +59,7 @@ node tests/browser/full-flow.mjs   # 只跑完整流程；桌機與手機各約 
 
 1. **寫譜面。** 用 `tools/chart-editor.html` 編，或照既有譜面手寫。
 2. **存檔。** 存成 `charts/<id>.js`（`id` 與檔名一致，英文小寫，例如 `charts/sunrise.js`）。內容格式是 `BA.charts["<id>"] = { ... };`。
-3. **登錄。** 在 `charts/manifest.js` 的 `BA.manifest` 陣列加上檔名，例如 `'sunrise.js'`。清單的順序就是選曲畫面的順序。
+3. **登錄。** 在 `charts/manifest.js` 的 `BA.manifest` 陣列加上檔名，例如 `'sunrise.js'`。清單的順序就是選曲畫面的順序。清單裡的 `practice.js` 沒有 `meta`，不會出現在選曲畫面，只供教學與練習使用。
 4. **補 `meta`**（沒有 `meta` 的譜面不會進選曲畫面）：
 
    | 欄位 | 必填 | 說明 |
@@ -78,7 +78,7 @@ node tests/browser/full-flow.mjs   # 只跑完整流程；桌機與手機各約 
              theme: { primary: "#ffb347", secondary: "#ff3d6e", motif: "bolt" },
              goal: { score: 5000, harmonies: 2 } },
      music: { chords: [[53, 57, 60], [55, 59, 62], [57, 60, 64], [52, 55, 59]],
-              roots: [41, 43, 45, 40], scale: [0, 2, 3, 5, 7, 9, 10], kit: "straight" },
+              roots: [41, 43, 45, 40], scale: [65, 67, 68, 70, 72, 74, 75], kit: "straight" },
      sections: [ /* 同既有譜面 */ ],
    };
    ```
@@ -88,9 +88,10 @@ node tests/browser/full-flow.mjs   # 只跑完整流程；桌機與手機各約 
    - `roots`：4 個根音（MIDI 音高）。
    - `scale`：音階，至少 5 個 0–127 的整數（音高）。
    - `kit`：鼓組，`straight`、`syncopated`、`fourfloor` 之一。
-   - `motif`（選填）：旋律動機，非空陣列，每個值是音階度數（0 到 `scale` 長度減 1 之間的整數）。
+   - 注意：`scale`、`chords`、`roots` 裡的數字都是 MIDI 音高（例如 60 是中央 C），不是音階度數；`motif` 才是「索引」，指向 `scale` 的第幾個音。
+   - `motif`（選填）：旋律動機，非空陣列，每個值是 `scale` 的索引（0 到 `scale` 長度減 1 之間的整數）。
 
-封面不需要寫：卡片上的 SVG 封面由 `meta.theme` 與曲名自動產生（`src/cover.js`）。
+封面不需要寫：卡片上的 SVG 封面由 `meta.theme` 與曲名自動產生（`src/cover.js`）。若要用自己的圖，在 `meta.cover` 填圖片網址（或 data URI），載入失敗會退回自動封面。
 
 檢查：`node --test "tests/*.test.mjs"` 會跑譜面驗證（`validateChart`）；`node tests/browser/manifest.mjs` 會確認清單中的每首都能載入並出現在選曲畫面。壞譜不會被選到，console 會報錯。
 
