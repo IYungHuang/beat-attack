@@ -115,6 +115,38 @@ assert.deepEqual(await g.page.evaluate(() => BA.validateChart(BA.charts.practice
 assert.deepEqual(g.errors, []);
 await g.close();
 
+// 長音檔（> 200 秒）：畫布不得截斷，格線 / 波形 / 游標同一比例
+{
+  const SR = 8000, DUR = 300, n = SR * DUR;
+  const pcm = Buffer.alloc(n * 2);
+  for (let b = 0; b < DUR * 2; b++) { // 120 BPM 每拍一聲
+    const st = b * SR / 2;
+    for (let i = 0; i < 80; i++) pcm.writeInt16LE(Math.round(Math.sin(i / 3) * 20000 * (1 - i / 80)), (st + i) * 2);
+  }
+  const h = Buffer.alloc(44);
+  h.write('RIFF', 0); h.writeUInt32LE(36 + n * 2, 4); h.write('WAVEfmt ', 8); h.writeUInt32LE(16, 16); h.writeUInt16LE(1, 20); h.writeUInt16LE(1, 22);
+  h.writeUInt32LE(SR, 24); h.writeUInt32LE(SR * 2, 28); h.writeUInt16LE(2, 32); h.writeUInt16LE(16, 34); h.write('data', 36); h.writeUInt32LE(n * 2, 40);
+  const p2 = await browser.newPage({ viewport: DESKTOP });
+  const e2 = [];
+  p2.on('pageerror', (e) => e2.push(e.message));
+  await p2.goto(EDITOR_URL);
+  await p2.setInputFiles('#audio-file', { name: 'long.wav', mimeType: 'audio/wav', buffer: Buffer.concat([h, pcm]) });
+  await p2.waitForFunction(() => window.editor.hasAudio(), null, { timeout: 15000 });
+  await p2.fill('#bpm', '120');
+  const r = await p2.evaluate((dur) => {
+    const E = window.editor, ss = E.stepSec();
+    const k = Math.floor((dur - 0.2) / ss), x = E.stepToX(k);
+    return { w: E.canvasWidth(), x, tx: E.timeToX(k * ss), a: E.gridAlphaAtX(Math.floor(x)), ink: E.waveInkPixels(), pps: E.pps() };
+  }, DUR);
+  assert.ok(r.x < r.w, 'last beat x=' + r.x + ' 應在畫布寬 ' + r.w + ' 內');
+  assert.ok(r.a > 0, '最後一格位置應有格線像素');
+  assert.ok(Math.abs(r.x - r.tx) < 1e-6, '游標與格線同一比例');
+  assert.ok(r.w <= 16002 && r.pps < 80);
+  assert.ok(r.ink > 1000, '長音檔波形應畫到');
+  assert.deepEqual(e2, []);
+  await p2.close();
+}
+
 assert.deepEqual(errors, [], '編輯器不應有頁面錯誤');
 await browser.close();
 console.log('editor: ok');

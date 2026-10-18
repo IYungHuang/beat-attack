@@ -68,7 +68,7 @@
   var LAWS = ['SEVEN', 'STAR', 'PAIR10', 'THREE'];
   var DRUMS = ['intro', 'verse', 'build', 'drop', 'outro', 'none'];
   var LANES = 'ASDF', FLAGS = ['pad', 'riser', 'link', 'specials', 'hex'];
-  var PPS = 80, H = 170;
+  var PPS = 80, H = 170, MAX_PPS = 80, MAX_W = 16000; // PPS 隨總長縮小，使整段不超過 MAX_W（瀏覽器畫布上限 ~32767px）
 
   var S = { id: 'my-chart', bpm: 120, offset: 0, sections: [], buf: null };
   var $ = function (id) { return document.getElementById(id); };
@@ -87,6 +87,7 @@
     var bpm = o.bpm != null ? o.bpm : S.bpm, off = o.offset != null ? o.offset : S.offset;
     return (off + step * stepSec(bpm)) * PPS;
   }
+  function timeToX(t) { return t * PPS; }
   function totalBars() { return S.sections.reduce(function (n, s) { return n + (s.bars > 0 ? s.bars : 0); }, 0); }
   function duration() {
     var bpmOk = S.bpm > 0 && isFinite(S.bpm);
@@ -97,7 +98,9 @@
   // ---------- 繪圖 ----------
   var wave = $('wave'), grid = $('grid');
   function sizeCanvases() {
-    var w = Math.min(Math.ceil(duration() * PPS) + 2, 16000);
+    var d = duration();
+    PPS = Math.min(MAX_PPS, (MAX_W - 2) / d);
+    var w = Math.ceil(d * PPS) + 2;
     [wave, grid].forEach(function (c) { if (c.width !== w) c.width = w; if (c.height !== H) c.height = H; c.style.width = w + 'px'; });
     $('tl-inner').style.width = w + 'px';
   }
@@ -324,7 +327,7 @@
   }
   function frame() {
     if (!P.playing) return;
-    var ph = drawPlayhead(), x = playheadTime() * PPS;
+    var ph = drawPlayhead(), x = timeToX(playheadTime());
     ph.style.display = 'block'; ph.style.left = x + 'px';
     var box = $('timeline'); if (x > box.scrollLeft + box.clientWidth - 40 || x < box.scrollLeft) box.scrollLeft = Math.max(0, x - 40);
     P.raf = requestAnimationFrame(frame);
@@ -355,7 +358,8 @@
   }
   function alphaAtX(x) { return grid.getContext('2d').getImageData(x, 40, 1, 1).data[3]; }
   window.editor = {
-    stepToX: stepToX, pps: function () { return PPS; }, chart: chart,
+    stepToX: stepToX, timeToX: timeToX, canvasWidth: function () { return grid.width; }, stepSec: function () { return stepSec(S.bpm); },
+    playheadLeft: function () { return parseFloat(drawPlayhead().style.left); }, pps: function () { return PPS; }, chart: chart,
     hasAudio: function () { return !!S.buf; },
     waveInkPixels: function () { return inkOf(wave); },
     gridAlphaAtX: alphaAtX,
