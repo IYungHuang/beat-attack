@@ -11,7 +11,7 @@ BA.charts["night"] = {
       "motif": "night"
     },
     "goal": {
-      "score": 6300,
+      "score": 4000,
       "harmonies": 3
     }
   },

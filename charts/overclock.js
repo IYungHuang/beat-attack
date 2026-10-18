@@ -11,8 +11,8 @@ BA.charts["overclock"] = {
       "motif": "bolt"
     },
     "goal": {
-      "score": 10500,
-      "harmonies": 2
+      "score": 8000,
+      "harmonies": 3
     }
   },
   "music": {
