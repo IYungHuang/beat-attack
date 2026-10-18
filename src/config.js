@@ -26,6 +26,8 @@
     goal: { score: 6000, harmonies: 3 },
     // 歌曲選擇：meta.difficulty 上限（1..maxDifficulty）。
     song: { maxDifficulty: 5 },
+    // 選曲畫面動畫：slideMs＝卡片切換時間；tiltDeg＝鄰近卡片內傾角；selectedScale＝選中卡片放大倍率；glow＝選中卡片光暈。
+    songSelect: { slideMs: 420, tiltDeg: 38, selectedScale: 1.18, glow: true },
     // 重複卡分解金幣（依稀有度）。
     dupCoins: { C: 30, R: 60, L: 120 },
   };

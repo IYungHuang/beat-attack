@@ -32,8 +32,9 @@ try {
   assert.equal(await page.evaluate(() => document.body.classList.contains('cb')), false);
   await page.click('#mNova [data-level="easy"]');
 
-  // start a match through the real UI: menu -> match -> build screen -> start
+  // start a match through the real UI: menu -> match -> song select -> build screen -> start
   await page.click('#mMatch');
+  await page.click('#ssConfirm');
   const start = page.locator('#btnStart');
   if (await start.isVisible()) {
     if (await start.isDisabled()) throw new Error('btnStart disabled (loadout/chart missing)');

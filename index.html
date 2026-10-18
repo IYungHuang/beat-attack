@@ -550,6 +550,58 @@ kbd {
   color: var(--link);
   text-shadow: 0 0 30px rgba(255,215,94,.6);
 }
+/* ---------- 選曲畫面（3D 卡片輪播） ---------- */
+#songSelect { background: #07060f; --ss-a: #7c4dff; --ss-b: #00e5ff; --ss-ms: 420ms; --ss-tilt: 38deg; --ss-scale: 1.18; --ss-step: clamp(150px, 22vw, 290px); overflow-x: hidden; }
+#songSelect .ss-bgs, #songSelect .ss-bgs i { position: absolute; inset: 0; pointer-events: none; }
+#songSelect .ss-bgs i { opacity: 0; transition: opacity var(--ss-ms) ease; }
+#songSelect .ss-bgs i.on { opacity: 1; }
+#songSelect .ss-bgs::after { content: ""; position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 45%, rgba(7,6,15,.1), rgba(7,6,15,.72)); }
+#songSelect .wrap { position: relative; min-height: 100%; max-width: none; gap: 14px; align-items: center; text-align: center; }
+#songSelect .title { font-size: 34px; }
+#ssRow { position: relative; width: 100%; max-width: 1100px; display: flex; align-items: center; gap: 8px; }
+#ssStage { position: relative; flex: 1; min-width: 0; height: clamp(500px, 68vh, 580px); overflow: hidden; touch-action: pan-y; outline: none; user-select: none; }
+#ssList { position: absolute; inset: 0; perspective: 1100px; outline: none; }
+.song-card {
+  position: absolute; left: 50%; top: 50%; width: 250px; margin: -190px 0 0 -125px; height: 380px;
+  --o: 0; --abs: 0;
+  transform: translateX(calc(var(--o) * var(--ss-step))) translateZ(calc(-70px * var(--abs))) rotateY(calc(var(--tilt-sign, 0) * var(--ss-tilt)));
+  transition: transform var(--ss-ms) cubic-bezier(.2,.8,.2,1), opacity var(--ss-ms) ease, visibility 0s linear var(--ss-ms);
+  opacity: calc(1 - var(--abs) * .22); visibility: visible;
+  border: 1px solid rgba(255,255,255,.22); border-radius: 16px; background: rgba(14,11,32,.88); color: var(--ink);
+  padding: 12px; display: flex; flex-direction: column; gap: 8px; cursor: pointer; text-align: left;
+  backface-visibility: hidden; will-change: transform, opacity;
+}
+.song-card[aria-selected="true"] { transform: translateX(0) translateZ(90px) scale(var(--ss-scale)); opacity: 1; border-color: rgba(255,255,255,.7); z-index: 5; }
+.song-card.far { opacity: 0; visibility: hidden; pointer-events: none; }
+.song-card .glow { position: absolute; inset: -6px; border-radius: 22px; pointer-events: none; opacity: 0; transition: opacity var(--ss-ms) ease; box-shadow: 0 0 34px 8px var(--ss-a), 0 0 80px 18px var(--ss-b); z-index: -1; }
+.song-card[aria-selected="true"] .glow { opacity: .55; }
+.song-card.noglow .glow { display: none; }
+.sc-cover { border-radius: 10px; overflow: hidden; line-height: 0; aspect-ratio: 240 / 150; background: #000; }
+.sc-cover svg { width: 100%; height: 100%; display: block; }
+.sc-title { font-family: var(--f-display); font-size: 20px; font-weight: 800; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; min-height: 2.5em; }
+.sc-stars { color: var(--link); font-size: 20px; letter-spacing: .12em; }
+.sc-meta { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; color: #c6c9ec; margin-top: auto; }
+.sc-meta i { font-style: normal; color: var(--dim); margin-right: 4px; }
+.sc-meta b { color: #fff; font-variant-numeric: tabular-nums; }
+.ss-arrow { flex: none; width: 48px; height: 64px; border-radius: 12px; border: 1px solid rgba(255,255,255,.25); background: rgba(16,12,36,.7); color: #fff; font-size: 26px; cursor: pointer; z-index: 6; }
+.ss-arrow:disabled { opacity: .3; cursor: not-allowed; }
+#ssEmpty { padding: 80px 0; font-size: 18px; color: var(--dim); }
+@media (max-width: 519px) {
+  #songSelect .title { font-size: 28px; }
+  #ssStage { height: 510px; }
+  #ssRow { gap: 0; }
+  .ss-arrow { position: absolute; top: 50%; margin-top: -32px; width: 36px; background: rgba(16,12,36,.55); }
+  #ssPrev { left: 0; } #ssNext { right: 0; }
+  .song-card { width: 220px; margin-left: -110px; height: 370px; margin-top: -185px; }
+  .song-card:not([aria-selected="true"]) { opacity: 0; visibility: hidden; pointer-events: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .song-card, .song-card[aria-selected="true"] { transition: opacity var(--ss-ms) ease; transform: translateX(calc(var(--o) * var(--ss-step))); }
+  .song-card[aria-selected="true"] { transform: none; }
+  .song-card:not([aria-selected="true"]) { opacity: .55; }
+  .song-card.far { opacity: 0; }
+  .song-card .glow { transition: opacity var(--ss-ms) ease; }
+}
 [hidden] { display: none !important; }
 
 @keyframes floorScroll { to { background-position: 0 90px, 0 0; } }
@@ -963,10 +1015,31 @@ body.cb .card.col-GOLD .face {
   </div>
 </section>
 
+<!-- 選曲 -->
+<section class="screen" id="songSelect" hidden>
+  <div class="ss-bgs" id="ssBgs" aria-hidden="true"></div>
+  <div class="wrap">
+    <div class="title">選曲<small>SELECT SONG</small></div>
+    <div id="ssRow">
+      <button class="ss-arrow" id="ssPrev" aria-label="上一首">‹</button>
+      <div id="ssStage">
+        <div id="ssList" role="listbox" tabindex="0" aria-label="曲目"></div>
+        <p id="ssEmpty" hidden>沒有可玩的曲目</p>
+      </div>
+      <button class="ss-arrow" id="ssNext" aria-label="下一首">›</button>
+    </div>
+    <div class="cta" style="justify-content:center">
+      <button class="btn-main" id="ssConfirm">選這首</button>
+      <button class="btn-ghost" id="ssBack">回主選單</button>
+    </div>
+    <span class="hint">← → 切換　Enter 確認　Esc 返回</span>
+  </div>
+</section>
+
 <!-- 卡庫與構築 -->
 <section class="screen" id="build" hidden>
   <div class="wrap">
-    <div class="title" style="font-size:32px">卡庫與構築</div>
+    <div class="title" style="font-size:32px">卡庫與構築<small id="buildSong"></small></div>
     <p class="lead">點卡片選出最多 3 張上場，依序對應 Q / W / E。干擾卡只對對手有效，最多帶 2 張。</p>
     <div class="tiles" id="ownedTiles"></div>
     <div class="box">
@@ -2442,7 +2515,7 @@ function buildProgress() {
 // ======================================================================
 // 畫面切換
 // ======================================================================
-const SCREENS = ['#menu', '#build', '#shop', '#pickModal', '#pause', '#results'];
+const SCREENS = ['#menu', '#songSelect', '#build', '#shop', '#pickModal', '#pause', '#results'];
 function show(sel) { SCREENS.forEach((s) => { $(s).hidden = s !== sel; }); }
 function hideScreens() { SCREENS.forEach((s) => { $(s).hidden = true; }); }
 
@@ -2540,6 +2613,7 @@ function renderBuild() {
 }
 function openBuild() {
   renderGoalList();
+  { const c = goalChart(); $('#buildSong').textContent = c && c.meta ? '曲目：' + c.meta.title : ''; }
   stopAll();
   if (!profile.starter) {
     show('#build');
@@ -2640,6 +2714,106 @@ function startMatch(chartId) {
   $('#coach').hidden = true;
   const np = BA.novaProfile(profile.novaLevel);
   startSong(chart, { kind: 'match', loadout: profile.loadout, rival: true, skill: np.skill, castChance: np.castChance, delayMin: np.delayMin, delayMax: np.delayMax });
+}
+
+// ======================================================================
+// 選曲畫面
+// ======================================================================
+let ssIdx = 0, ssSwiped = false;
+const ssCards = () => [...document.querySelectorAll('#ssList .song-card')];
+function ssPaint(animate) {
+  const cards = ssCards(), n = cards.length, SS = BA.CONFIG.songSelect;
+  const root = $('#songSelect');
+  root.style.setProperty('--ss-ms', (animate === false ? 0 : SS.slideMs) + 'ms');
+  root.style.setProperty('--ss-tilt', SS.tiltDeg + 'deg');
+  root.style.setProperty('--ss-scale', SS.selectedScale);
+  const list = songList(), cur = list[ssIdx];
+  cards.forEach((c, i) => {
+    const o = i - ssIdx, abs = Math.abs(o);
+    c.style.setProperty('--o', o); c.style.setProperty('--abs', abs);
+    c.style.setProperty('--tilt-sign', o === 0 ? 0 : (o < 0 ? 1 : -1));
+    c.setAttribute('aria-selected', String(o === 0));
+    c.classList.toggle('far', abs > 2);
+    c.style.zIndex = String(10 - abs);
+  });
+  document.querySelectorAll('#ssBgs i').forEach((b, i) => b.classList.toggle('on', i === ssIdx));
+  if (cur) {
+    const th = cur.meta.theme || {};
+    root.style.setProperty('--ss-a', th.primary || '#7c4dff');
+    root.style.setProperty('--ss-b', th.secondary || '#00e5ff');
+    $('#ssList').setAttribute('aria-activedescendant', 'sc-' + cur.id);
+  }
+  $('#ssPrev').disabled = ssIdx <= 0;
+  $('#ssNext').disabled = ssIdx >= n - 1;
+}
+function ssMove(d) {
+  const n = songList().length;
+  const to = Math.max(0, Math.min(n - 1, ssIdx + d));
+  if (to === ssIdx) return;
+  ssIdx = to; ssPaint();
+}
+function ssRender() {
+  const list = songList(), box = $('#ssList'), bgs = $('#ssBgs');
+  box.innerHTML = ''; bgs.innerHTML = '';
+  const maxD = BA.CONFIG.song.maxDifficulty;
+  list.forEach((c, i) => {
+    const th = c.meta.theme || {};
+    const bg = document.createElement('i');
+    bg.style.background = `linear-gradient(135deg, ${th.primary || '#7c4dff'}, ${th.secondary || '#00e5ff'})`;
+    bgs.appendChild(bg);
+    const card = document.createElement('div');
+    card.className = 'song-card' + (BA.CONFIG.songSelect.glow ? '' : ' noglow');
+    card.id = 'sc-' + c.id; card.dataset.id = c.id;
+    card.setAttribute('role', 'option');
+    const best = profile.bestScores && profile.bestScores[c.id];
+    const d = Math.max(0, Math.min(maxD, c.meta.difficulty | 0));
+    const glow = document.createElement('span'); glow.className = 'glow';
+    const cover = document.createElement('div'); cover.className = 'sc-cover';
+    const title = document.createElement('div'); title.className = 'sc-title'; title.textContent = c.meta.title;
+    const stars = document.createElement('div'); stars.className = 'sc-stars'; stars.textContent = '★'.repeat(d) + '☆'.repeat(maxD - d);
+    stars.setAttribute('aria-label', `難度 ${d} / ${maxD}`);
+    const meta = document.createElement('div'); meta.className = 'sc-meta';
+    const dur = document.createElement('span'); dur.className = 'sc-dur';
+    dur.innerHTML = '<i>長度</i><b></b>'; dur.querySelector('b').textContent = BA.formatDuration(BA.chartDuration(c));
+    const bs = document.createElement('span'); bs.className = 'sc-best';
+    bs.innerHTML = '<i>最高分</i><b></b>'; bs.querySelector('b').textContent = best ? Number(best).toLocaleString('en-US') : '—';
+    meta.append(dur, bs);
+    card.append(glow, cover, title, stars, meta);
+    card.addEventListener('click', () => { if (ssSwiped) return; if (ssIdx !== i) { ssIdx = i; ssPaint(); } });
+    box.appendChild(card);
+  });
+}
+function ssCovers() { // 只在畫面可見時繪製（display:none 容器內漸層 id 會失效）
+  const list = songList();
+  ssCards().forEach((card, i) => { card.querySelector('.sc-cover').innerHTML = BA.coverSvg(list[i].meta, { width: 240, height: 150 }); });
+}
+function openSongSelect() {
+  stopAll();
+  const list = songList(), empty = !list.length;
+  ssRender();
+  $('#ssEmpty').hidden = !empty; $('#ssList').hidden = empty;
+  $('#ssConfirm').disabled = empty;
+  const at = list.findIndex((c) => c.id === profile.lastSong);
+  ssIdx = Math.max(0, at);
+  show('#songSelect');
+  ssCovers();
+  ssPaint(false);
+  $('#ssList').focus({ preventScroll: true });
+}
+function ssConfirm() {
+  const list = songList(), c = list[ssIdx];
+  if (!c) return;
+  profile.lastSong = c.id; save();
+  openBuild();
+}
+function ssKey(e) { // 回傳 true＝已處理
+  if ($('#songSelect').hidden) return false;
+  const k = e.key;
+  if (k === 'Escape') { e.preventDefault(); toMenu(); return true; }
+  if (k === 'ArrowLeft') { e.preventDefault(); ssMove(-1); return true; }
+  if (k === 'ArrowRight') { e.preventDefault(); ssMove(1); return true; }
+  if (k === 'Enter' && !(e.target && e.target.tagName === 'BUTTON')) { e.preventDefault(); if (!$('#ssConfirm').disabled) ssConfirm(); return true; }
+  return e.key.toLowerCase() === 'p'; // 選曲時不要觸發暫停
 }
 
 let rewardQueue = [];
@@ -2944,7 +3118,23 @@ function coachSay(html) {
 // ======================================================================
 $('#mTut1').addEventListener('click', () => startTutorial(1));
 $('#mTut2').addEventListener('click', () => startTutorial(2));
-$('#mMatch').addEventListener('click', openBuild);
+$('#mMatch').addEventListener('click', openSongSelect);
+$('#ssConfirm').addEventListener('click', ssConfirm);
+$('#ssBack').addEventListener('click', toMenu);
+$('#ssPrev').addEventListener('click', () => ssMove(-1));
+$('#ssNext').addEventListener('click', () => ssMove(1));
+{
+  let sx = null;
+  const stage = $('#ssStage');
+  stage.addEventListener('pointerdown', (e) => { sx = e.clientX; ssSwiped = false; });
+  const end = (e) => {
+    if (sx == null) return;
+    const dx = e.clientX - sx; sx = null;
+    if (Math.abs(dx) > 40) { ssSwiped = true; setTimeout(() => { ssSwiped = false; }, 50); ssMove(dx < 0 ? 1 : -1); }
+  };
+  stage.addEventListener('pointerup', end);
+  stage.addEventListener('pointercancel', () => { sx = null; });
+}
 $('#mBuild').addEventListener('click', openBuild);
 $('#mShop').addEventListener('click', () => openShop(''));
 $('#mColorblind').addEventListener('click', () => setColorblind(!profile.cbSafe));
@@ -2960,7 +3150,7 @@ $('#mReset').addEventListener('click', () => {
   $('#mReset').textContent = '重置原型進度';
   renderMenu();
 });
-$('#btnStart').addEventListener('click', () => startMatch());
+$('#btnStart').addEventListener('click', () => startMatch(profile.lastSong));
 $('#bBack').addEventListener('click', toMenu);
 $('#sBack').addEventListener('click', toMenu);
 $('#buyBasic').addEventListener('click', () => buyPack('basic'));
@@ -2974,6 +3164,7 @@ $('#btnHarmony').addEventListener('pointerdown', (e) => { e.preventDefault(); ha
 [0, 1, 2].forEach((i) => $(`#ab${i}`).addEventListener('pointerdown', (e) => { e.preventDefault(); useAbility(i); }));
 
 window.addEventListener('keydown', (e) => {
+  if (ssKey(e)) return;
   if (e.repeat) return;
   const k = e.key.toLowerCase();
   if (k === 'escape' || k === 'p') {
