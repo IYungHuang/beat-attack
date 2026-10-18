@@ -934,6 +934,9 @@ kbd {
       <div class="rs"><span class="lbl">跨軌共鳴</span><b id="rHarm">0</b></div>
       <div class="rs"><span class="lbl">命中</span><b id="rHits">0</b></div>
       <div class="rs"><span class="lbl">漏拍</span><b id="rMiss">0</b></div>
+      <div class="rs"><span class="lbl">Perfect</span><b id="rPerfect">0</b></div>
+      <div class="rs"><span class="lbl">Good</span><b id="rGood">0</b></div>
+      <div class="rs"><span class="lbl">Late</span><b id="rLate">0</b></div>
       <div class="rs"><span class="lbl">拍錯</span><b id="rWrong">0</b></div>
       <div class="rs"><span class="lbl">踩陷阱</span><b id="rTrap">0</b></div>
     </div>
@@ -947,6 +950,7 @@ kbd {
 </section>
 
 <script src="src/config.js"></script>
+<script src="src/judge.js"></script>
 <script>
 (() => {
 'use strict';
@@ -1117,7 +1121,7 @@ const state = {
   mode: 'menu', kind: null, playing: false, running: false,
   loadout: [],
   score: 0, combo: 0, maxCombo: 0, energy: 40,
-  hits: 0, misses: 0, wrongs: 0, traps: 0, harmonies: 0,
+  hits: 0, misses: 0, wrongs: 0, traps: 0, harmonies: 0, perfects: 0, goods: 0, lates: 0,
   sec: FULL_SONG[0], law: null, layout: 'SPREAD',
   linkUntil: 0, stopUntil: 0, overUntil: 0, foreUntil: 0, shiftUntil: 0, shiftDir: 1,
   fogUntil: 0, lock: null, fakeLeft: 0,
@@ -1301,10 +1305,11 @@ function addEnergy(n) {
   state.energy = Math.max(0, Math.min(100, state.energy + Math.round(n)));
 }
 
-function hit(t, label, base, en) {
+function hit(t, label, base, en, grade) {
   state.combo++; state.hits++;
   state.maxCombo = Math.max(state.maxCombo, state.combo);
-  const pts = Math.round((base + Math.min(state.combo, 25) * 10) * mult());
+  const gm = grade === 'perfect' ? BA.CONFIG.judge.perfectMult : grade === 'good' ? BA.CONFIG.judge.goodMult : 1;
+  const pts = Math.round((base + Math.min(state.combo, 25) * 10) * mult() * gm);
   state.score += pts;
   addEnergy(en);
   popAt(t, `${label} +${pts}`, t ? 'good' : 'gold');
@@ -1357,15 +1362,25 @@ function slap(t) {
     mistake(t, '陷阱', 200, true);
     res = 'trap';
   } else if (isTarget(t)) {
-    if (c.fx === 'ABL') {
-      state.runDrops.push(c.abl);
-      hit(t, `獲得【${ABIL[c.abl].name}】`, 100, 8);
-      sfx('harmony');
+    // 反應時間（音訊時鐘；暫停用 ctx.suspend，已排除暫停時間）。教學卡無 t0 → NaN → good。
+    const ms = state.mode === 'tut' ? NaN : (audio.ctx.currentTime - c.t0) * 1000;
+    const grade = BA.judgeReaction(ms);
+    if (grade === 'late') {
+      state.lates++;
+      miss(t);
+      res = 'late';
     } else {
-      const label = c.fx === 'RES' ? '◈ 能量' : isTwin(c, t.prev) ? '雙生' : '法則';
-      hit(t, label, 100, c.fx === 'RES' ? 20 : 8);
+      if (grade === 'perfect') state.perfects++; else state.goods++;
+      if (c.fx === 'ABL') {
+        state.runDrops.push(c.abl);
+        hit(t, `獲得【${ABIL[c.abl].name}】`, 100, 8, grade);
+        sfx('harmony');
+      } else {
+        const label = c.fx === 'RES' ? '◈ 能量' : isTwin(c, t.prev) ? '雙生' : '法則';
+        hit(t, label, 100, c.fx === 'RES' ? 20 : 8, grade);
+      }
+      res = 'hit';
     }
-    res = 'hit';
   } else {
     mistake(t, '拍錯', 100);
     res = 'wrong';
@@ -1495,6 +1510,7 @@ function deal(t) {
   t.next = null;
   t.prev = t.top;
   t.top = c;
+  c.t0 = audio.ctx.currentTime;
   renderDeal(t);
   if (isLinked()) state.harmonyClaimed = false;
   if (c.fx === 'ABL' || c.fx === 'RES') { if (state.kind === 'tut1' && !state.seenFx[c.fx]) { state.seenFx[c.fx] = true; coachSay(FX[c.fx].tip); } }
@@ -2173,7 +2189,7 @@ function buyPack(kind) {
 // ======================================================================
 function resetRun() {
   Object.assign(state, {
-    score: 0, combo: 0, maxCombo: 0, energy: 40, hits: 0, misses: 0, wrongs: 0, traps: 0, harmonies: 0,
+    score: 0, combo: 0, maxCombo: 0, energy: 40, hits: 0, misses: 0, wrongs: 0, traps: 0, harmonies: 0, perfects: 0, goods: 0, lates: 0,
     law: null, linkUntil: 0, stopUntil: 0, overUntil: 0, foreUntil: 0, shiftUntil: 0,
     fogUntil: 0, lock: null, fakeLeft: 0,
     shield: false, mirror: false, harmonyClaimed: false, linkedVis: false, tutLink: false,
@@ -2230,6 +2246,9 @@ function finish() {
   $('#rHarm').textContent = state.harmonies;
   $('#rHits').textContent = state.hits;
   $('#rMiss').textContent = state.misses;
+  $('#rPerfect').textContent = state.perfects;
+  $('#rGood').textContent = state.goods;
+  $('#rLate').textContent = state.lates;
   $('#rWrong').textContent = state.wrongs;
   $('#rTrap').textContent = state.traps;
   $('#rLoadout').textContent = state.loadout.length ? '本局能力：' + state.loadout.map((id) => ABIL[id].name).join('、') : '';
