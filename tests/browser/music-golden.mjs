@@ -66,6 +66,46 @@ function firstDiff(a, b, p = '$') {
   return a === b ? null : `${p}: expected ${JSON.stringify(a)} but got ${JSON.stringify(b)}`;
 }
 
+// Non-default music behaviour (runs in compare mode only; does not affect the golden recording).
+async function behaviours(page) {
+  const r = await page.evaluate(() => {
+    initAudio();
+    const out = {};
+    const kicks = (kit, drumsName) => {
+      MUSIC = BA.musicOf({ music: { kit } });
+      const hits = []; const ok = kick; kick = (t) => hits.push(t); // eslint-disable-line no-global-assign
+      try { for (let s = 0; s < 16; s++) drums({ drums: drumsName, bars: 8 }, 2, s, s, 0); } finally { kick = ok; } // eslint-disable-line no-global-assign
+      return hits;
+    };
+    out.straightDrop = kicks('straight', 'drop');
+    out.fourDrop = kicks('fourfloor', 'drop');
+    out.syncDrop = kicks('syncopated', 'drop');
+    // every kit defines every sec.drums name and runs without throwing
+    out.kitsOk = BA.KITS.every((kit) => ['intro', 'verse', 'build', 'drop', 'outro', 'none'].every((n) => {
+      MUSIC = BA.musicOf({ music: { kit } });
+      for (let s = 0; s < 16; s++) drums({ drums: n, bars: 4 }, 1, s, s, 1);
+      return typeof DRUM_KITS[kit][n] === 'function';
+    }));
+    // motif: deterministic lead pitches
+    const leadFreqs = (bar) => {
+      const f = []; const ot = tone; tone = (type, hz, ...r) => { f.push(Math.round(hz * 1000) / 1000); return ot(type, hz, ...r); }; // eslint-disable-line no-global-assign
+      try { for (let s = 0; s < 16; s += 2) playInst('lead', 0, bar, s); } finally { tone = ot; } // eslint-disable-line no-global-assign
+      return f;
+    };
+    MUSIC = BA.musicOf({ music: { motif: [0, 2, 4] } });
+    out.leadA = leadFreqs(5); out.leadB = leadFreqs(5);
+    out.expected = [];
+    for (let s = 0; s < 16; s += 2) { const n = MUSIC.scale[MUSIC.motif[(5 * 8 + (s >> 1)) % 3]]; const hz = Math.round(mtof(n) * 1000) / 1000; out.expected.push(hz, Math.round(mtof(n) * 1.006 * 1000) / 1000); }
+    return out;
+  });
+  assert.notDeepEqual(r.fourDrop, r.straightDrop, 'fourfloor drop kick steps must differ from straight');
+  assert.notDeepEqual(r.syncDrop, r.straightDrop, 'syncopated drop kick steps must differ from straight');
+  assert.ok(r.kitsOk, 'every kit must define every sec.drums name');
+  assert.deepEqual(r.leadA, r.leadB, 'motif lead pitches must be identical across schedulings');
+  assert.deepEqual(r.leadA, r.expected, 'motif lead pitches must be scale[motif[idx]]');
+  console.log('behaviours OK: fourfloor/syncopated kicks differ, all kits complete, motif lead deterministic');
+}
+
 async function main() {
   const capture = process.argv.includes('--capture');
   const g = await launchGame(DESKTOP, {
@@ -76,6 +116,7 @@ async function main() {
   });
   try {
     const got = await recordFull(g.page);
+    if (!capture) await behaviours(g.page);
     assert.deepEqual(g.errors, [], 'page errors: ' + g.errors.join('\n'));
     const calls = got.steps.reduce((n, s) => n + s.length, 0);
     assert.ok(calls > 1000, 'suspiciously few recorded audio calls: ' + calls);
