@@ -1,4 +1,5 @@
-// Full flow: tutorial 1 -> tutorial 2 -> build -> match vs NOVA normal -> results -> shop.
+// Full flow: tutorial 1 -> tutorial 2 -> build -> song select -> match (night, full run) ->
+// results -> shop; then full and overclock each start from the picker and run ~20 s.
 // Real flow end to end (no flags set programmatically). An in-page bot slaps targets and drives
 // the scripted tutorial steps (it probes each step's pure `expect` fn to find the required input).
 import assert from 'node:assert/strict';
@@ -59,6 +60,27 @@ async function waitFor(page, fn, what, timeout = 180000) {
 }
 const resultsUp = (kind) => `(() => { const r = document.querySelector('#results'); return r && !r.hidden && state.kind === '${kind}'; })()`;
 
+// Song select: open from the main menu, move with ← / → until the wanted card is selected, confirm.
+// Returns the title shown on the build screen. The starting index is the last song picked (or the first).
+const SONG_ORDER = ['full', 'night', 'overclock'];
+const SONG_TITLE = { full: '霓虹心跳', night: '夜行', overclock: '超頻' };
+async function pickSong(page, id) {
+  await page.click('#mMatch');
+  await page.waitForSelector('#songSelect:not([hidden])');
+  await page.waitForFunction(() => document.querySelectorAll('#songSelect .song-card').length === 3);
+  const selId = () => page.evaluate(() => document.querySelector('#songSelect .song-card[aria-selected="true"]').dataset.id);
+  for (let i = 0; i < 4 && (await selId()) !== id; i++) {
+    const d = SONG_ORDER.indexOf(id) > SONG_ORDER.indexOf(await selId()) ? 'ArrowRight' : 'ArrowLeft';
+    await page.keyboard.press(d);
+  }
+  assert.equal(await selId(), id, 'song-select card selected: ' + id);
+  await page.click('#ssConfirm');
+  await page.waitForSelector('#build:not([hidden])');
+  const title = await page.textContent('#buildSong');
+  assert.ok(title.includes(SONG_TITLE[id]), 'build title shows ' + SONG_TITLE[id] + ': ' + title);
+  return title;
+}
+
 async function run(name, viewport) {
   const g = await launchGame(viewport);
   const page = g.page;
@@ -87,11 +109,22 @@ async function run(name, viewport) {
     await page.click('#ownedTiles .tile');
     assert.ok(await page.evaluate(() => profile.loadout.length >= 1), 'loadout chosen');
     assert.equal(await page.evaluate(() => profile.novaLevel), 'normal');
+    await page.evaluate(() => toMenu());
 
-    // ---- match vs NOVA normal ----
+    // ---- song select -> build (night, the second card) -> match vs NOVA normal ----
+    await page.click('#mMatch');
+    await page.waitForSelector('#songSelect:not([hidden])');
+    assert.equal(await page.locator('#songSelect .song-card').count(), 3, 'three song cards');
+    assert.equal(await page.evaluate(() => document.querySelector('#songSelect .song-card[aria-selected="true"]').dataset.id), 'full', 'first card selected by default');
+    await page.keyboard.press('ArrowRight');                     // second card = night
+    assert.equal(await page.evaluate(() => document.querySelector('#songSelect .song-card[aria-selected="true"]').dataset.id), 'night');
+    await page.click('#ssConfirm');
+    await page.waitForSelector('#build:not([hidden])');
+    assert.ok((await page.textContent('#buildSong')).includes('夜行'), 'build title shows 夜行');
     await page.click('#btnStart');
-    const rs = await page.evaluate(() => ({ kind: state.kind, skill: rival.skill, exp: BA.novaProfile('normal').skill, on: rival.on }));
+    const rs = await page.evaluate(() => ({ kind: state.kind, skill: rival.skill, exp: BA.novaProfile('normal').skill, on: rival.on, chartId: state.chartId }));
     assert.equal(rs.kind, 'match');
+    assert.equal(rs.chartId, 'night', 'state.chartId is the selected song');
     assert.equal(rs.on, true);
     assert.equal(rs.skill, rs.exp, 'NOVA normal honoured');
     await waitFor(page, resultsUp('match'), 'match results', 240000);
@@ -99,7 +132,7 @@ async function run(name, viewport) {
     const out = await page.evaluate(() => ({
       p: state.perfects, g: state.goods, l: state.lates, bot: window.__bot,
       rP: document.querySelector('#rPerfect').textContent, rG: document.querySelector('#rGood').textContent, rL: document.querySelector('#rLate').textContent,
-      maxCombo: state.maxCombo, score: state.score,
+      maxCombo: state.maxCombo, score: state.score, best: profile.bestScores && profile.bestScores.night,
     }));
     assert.ok(out.p + out.g + out.l > 0, 'judged hits');
     assert.ok(out.bot.maxCombo >= 4, 'bot combo reached ' + out.bot.maxCombo);
@@ -108,6 +141,7 @@ async function run(name, viewport) {
     for (const v of [out.rP, out.rG, out.rL]) assert.ok(v !== '' && /^\d+$/.test(v), 'result count shown: ' + v);
     assert.equal(+out.rP, out.p); assert.equal(+out.rG, out.g); assert.equal(+out.rL, out.l);
     assert.ok(out.bot.frameAvg != null, 'frame interval measured');
+    assert.equal(typeof out.best, 'number', 'profile.bestScores.night is a number');
 
     // ---- results -> claim goals (pick modal handled by bot) -> menu -> shop ----
     const claim = await page.$('#rCta .btn-main');
@@ -118,9 +152,22 @@ async function run(name, viewport) {
     await page.evaluate(() => toMenu());
     await page.click('#mShop');
     assert.equal(await page.evaluate(() => !document.querySelector('#shop').hidden), true, 'shop open');
+    await page.click('#sBack');
+
+    // ---- full and overclock: picker -> build -> start -> ~20 s of play, then stop ----
+    for (const id of ['full', 'overclock']) {
+      await pickSong(page, id);
+      await page.click('#btnStart');
+      await waitFor(page, () => state.kind === 'match' && state.running && state.playing, 'match running for ' + id, 15000);
+      assert.equal(await page.evaluate(() => state.chartId), id, 'state.chartId equals the selection (' + id + ')');
+      await page.waitForTimeout(20000);
+      assert.equal(await page.evaluate(() => state.chartId), id);
+      assert.deepEqual(g.errors, [], 'page errors during ' + id);
+      await page.evaluate(() => toMenu());
+    }
 
     assert.deepEqual(g.errors, [], 'page errors');
-    console.log(`ok full-flow ${name}: P/G/L=${out.p}/${out.g}/${out.l} maxCombo=${out.maxCombo} (bot ${out.bot.maxCombo}) maxLayerGain=${out.bot.maxGain.toFixed(3)} score=${out.score}`);
+    console.log(`ok full-flow ${name}: P/G/L=${out.p}/${out.g}/${out.l} maxCombo=${out.maxCombo} (bot ${out.bot.maxCombo}) maxLayerGain=${out.bot.maxGain.toFixed(3)} score=${out.score} night-best=${out.best}`);
     console.log(`resumes after auto-pause: ${out.bot.resumes}`);
     console.log(`PERF ${name} ${viewport.width}x${viewport.height}: avg rAF interval ${out.bot.frameAvg.toFixed(2)} ms over ${out.bot.frames.length} frames (10 s)`);
   } finally { await g.close(); }
@@ -128,5 +175,5 @@ async function run(name, viewport) {
 
 // sequential: the rAF measurement is meaningless if two browsers compete for CPU
 await run('desktop', DESKTOP);
-await run('mobile', MOBILE);
+if (process.env.FULL_FLOW_MOBILE !== '0') await run('mobile', MOBILE);
 console.log('ok full-flow');
