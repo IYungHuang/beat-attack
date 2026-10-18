@@ -8,7 +8,7 @@ export const GAME_URL = pathToFileURL(path.join(root, 'index.html')).href;
 export const DESKTOP = { width: 1280, height: 800 };
 export const MOBILE = { width: 390, height: 780 };
 
-export async function launchGame(viewport = DESKTOP) {
+export async function launchGame(viewport = DESKTOP, { beforeGoto } = {}) {
   // --disable-audio-output: Chromium uses a fake output stream, so the AudioContext clock advances
   // even when the host audio device is busy/stuck (observed: ctx.currentTime frozen while 'running').
   const browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required', '--disable-audio-output'] });
@@ -25,6 +25,7 @@ export async function launchGame(viewport = DESKTOP) {
     html = html.replace('\n})();\n</script>', '\n</script>');
     route.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: html });
   });
+  if (beforeGoto) await beforeGoto(page);
   await page.goto(GAME_URL);
   return { page, errors, close: () => browser.close() };
 }

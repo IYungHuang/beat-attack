@@ -948,6 +948,7 @@ body.cb .card.col-GOLD .face {
   <div class="wrap">
     <div class="title">BEAT ATTACK!<br>節拍心臟病<small>CYBER-PULSE · 原型 v0.3</small></div>
     <div class="wallet"><span>金幣</span><b id="mCoins">0</b><span>卡庫</span><b id="mCards">0</b></div>
+    <p class="tutnote" id="chartNote" role="alert" hidden>譜面載入失敗，無法開始遊戲（詳見 console）。</p>
     <p class="tutnote" id="lockNote" hidden></p>
     <div class="menu-list">
       <button class="mbtn" id="mTut1"><b>教學 1 · 操作玩法</b><span>雙生、法則、陷阱、能量牌、跨軌共鳴，最後跟著音樂練習。約 3 分鐘。</span></button>
@@ -1134,6 +1135,12 @@ const pickChart = (id, other) => CHART_OK[id] || CHART_OK[other] || null;
 const FULL_CHART = pickChart('full', 'practice');
 const PRACTICE_CHART = pickChart('practice', 'full');
 if (!FULL_CHART) console.error('沒有可用的內建譜面');
+// 防禦：直接傳進 startSong/startTutorial 的譜也要驗證，壞譜不啟動。
+function chartUsable(chart) {
+  const errs = chart ? BA.validateChart(chart) : ['沒有可用的譜面'];
+  errs.forEach((m) => console.error('譜面驗證失敗：' + m));
+  return errs.length === 0;
+}
 let song = [], TOTAL_STEPS = 0;
 function setSong(chart) {
   BPM = chart.bpm;
@@ -1224,7 +1231,7 @@ const state = {
   loadout: [],
   score: 0, combo: 0, maxCombo: 0, energy: 40,
   hits: 0, misses: 0, wrongs: 0, traps: 0, harmonies: 0, perfects: 0, goods: 0, lates: 0,
-  sec: FULL_CHART.sections[0], law: null, layout: 'SPREAD',
+  sec: FULL_CHART ? FULL_CHART.sections[0] : null, law: null, layout: 'SPREAD',
   linkUntil: 0, holdUntil: 0, stopUntil: 0, overUntil: 0, foreUntil: 0, shiftUntil: 0, shiftDir: 1,
   fogUntil: 0, lock: null, fakeLeft: 0,
   shield: false, mirror: false, harmonyClaimed: false, linkedVis: false, tutLink: false,
@@ -2398,6 +2405,10 @@ function renderMenu() {
   ['#mMatch', '#mBuild', '#mShop'].forEach((s) => { $(s).disabled = !unlocked; });
   $('#lockNote').hidden = unlocked;
   $('#lockNote').textContent = !profile.tut1 ? '先完成教學 1，再完成教學 2，對戰、構築與商城才會開放。' : '完成教學 2 後，對戰、構築與商城才會開放。';
+  if (!FULL_CHART) {
+    $('#chartNote').hidden = false;
+    ['#mTut1', '#mTut2', '#mMatch'].forEach((q) => { $(q).disabled = true; });
+  }
   $('#mTut1').classList.toggle('primary', !profile.tut1);
   $('#mTut2').classList.toggle('primary', profile.tut1 && !profile.tut2);
   $('#mMatch').classList.toggle('primary', profile.tut1 && profile.tut2);
@@ -2442,7 +2453,7 @@ function renderBuild() {
     });
     wrap.appendChild(b);
   });
-  $('#btnStart').disabled = profile.loadout.length === 0;
+  $('#btnStart').disabled = profile.loadout.length === 0 || !FULL_CHART;
   if (!profile.loadout.length) $('#buildHint').textContent = '至少選 1 張能力卡';
 }
 function openBuild() {
@@ -2512,6 +2523,7 @@ function resetRun() {
   updateHud();
 }
 function startSong(def, opts) {
+  if (!chartUsable(def)) return;
   initAudio();
   audio.ctx.resume();
   hideScreens();
@@ -2734,6 +2746,7 @@ function tutLoadout() { state.loadout = ['FOG', 'FAKE', 'ABSORB']; renderDockAbi
 
 const tut = { active: false, id: 0, steps: [], i: 0, timer: null, busy: false };
 function startTutorial(id) {
+  if (!chartUsable(PRACTICE_CHART)) return;
   stopAll();
   initAudio();
   audio.ctx.resume();
@@ -2873,7 +2886,7 @@ window.addEventListener('keydown', (e) => {
 document.addEventListener('visibilitychange', () => { if (document.hidden && state.running) pauseGame(); });
 
 // ---------- 開場示範畫面 ----------
-setSong(FULL_CHART);
+if (FULL_CHART) setSong(FULL_CHART);
 renderDockAbilities();
 updateHud();
 tracks.slice(0, 3).forEach((t, i) => {
