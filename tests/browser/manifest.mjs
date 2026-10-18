@@ -34,6 +34,16 @@ await run('invalid chart skipped + console.error', { beforeGoto: async (p) => { 
   assert.deepEqual(pageErrors(g), []);
 });
 
+await run('chart.id differs from file name logs error', { beforeGoto: async (p) => {
+  await manifestWith(['full.js', 'mism.js', 'practice.js'])(p);
+  await p.route('**/charts/mism.js', (r) => js(r, fs.readFileSync(chartsUrl('night.js'), 'utf8').replace('BA.charts["night"]', 'BA.charts["mism"]')));
+} }, async (g) => {
+  assert.deepEqual(await ids(g.page), ['full', 'night']); // behaviour unchanged: listed by chart.id
+  const mism = g.errors.filter((e) => e.startsWith('console.error') && e.includes('mism.js') && e.includes('night'));
+  assert.ok(mism.length >= 1, 'mismatch error names file and chart id: ' + g.errors.join(' / '));
+  assert.deepEqual(g.errors.filter((e) => !mism.includes(e)), []);
+});
+
 await run('practice not listed', {}, async (g) => {
   assert.ok(await g.page.evaluate(() => !!chartById('practice')));
   assert.ok(!(await ids(g.page)).includes('practice'));

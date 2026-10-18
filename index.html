@@ -578,6 +578,7 @@ kbd {
 .song-card.noglow .glow { display: none; }
 .sc-cover { border-radius: 10px; overflow: hidden; line-height: 0; aspect-ratio: 240 / 150; background: #000; }
 .sc-cover svg { width: 100%; height: 100%; display: block; }
+.sc-cover img { width: 100%; height: 100%; display: block; object-fit: cover; }
 .sc-title { font-family: var(--f-display); font-size: 20px; font-weight: 800; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; min-height: 2.5em; }
 .sc-stars { color: var(--link); font-size: 20px; letter-spacing: .12em; }
 .sc-meta { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; color: #c6c9ec; margin-top: auto; }
@@ -1005,7 +1006,7 @@ body.cb .card.col-GOLD .face {
     <div class="menu-list">
       <button class="mbtn" id="mTut1"><b>教學 1 · 操作玩法</b><span>雙生、法則、陷阱、能量牌、跨軌共鳴，最後跟著音樂練習。約 3 分鐘。</span></button>
       <button class="mbtn" id="mTut2"><b>教學 2 · 構築與陷害</b><span>拿到第一張能力卡，學會干擾 AI 對手 NOVA、擋下她的干擾，走一遍四種取卡方式。</span></button>
-      <button class="mbtn" id="mMatch"><b>對戰 NOVA</b><span>完整曲目約 90 秒，帶 3 張能力卡上場。達成目標可 3 選 1 拿新卡。</span></button>
+      <button class="mbtn" id="mMatch"><b>對戰 NOVA</b><span>選一首曲目（約 1.5–2 分鐘），帶 3 張能力卡上場。達成目標可 3 選 1 拿新卡。</span></button>
       <button class="mbtn" id="mBuild"><b>卡庫與構築</b><span>查看你的能力卡，選出上場的 3 張。</span></button>
       <button class="mbtn" id="mShop"><b>商城</b><span>用金幣買卡牌包：基本包 3 選 1、進階包 5 選 1。</span></button>
     </div>
@@ -1214,8 +1215,10 @@ const chartById = (id) => CHART_OK[id] || null;
 // 歌單：通過驗證、有 meta、非 practice 的譜，依 manifest 順序。
 function songList() {
   return (BA.manifest || []).map((f) => f.replace(/\.js$/, '')).filter((id, i, a) => a.indexOf(id) === i)
-    .map(chartById).filter((c) => c && c.id !== 'practice' && c.meta);
+    .map((id) => { const c = chartById(id); if (c && c.id !== id && !ID_MISMATCH_SEEN.has(id)) { ID_MISMATCH_SEEN.add(id); console.error('譜面 id 與檔名不符：檔案 ' + id + '.js 的 chart.id 是 ' + c.id); } return c; })
+    .filter((c) => c && c.id !== 'practice' && c.meta);
 }
+const ID_MISMATCH_SEEN = new Set();
 const goalFor = (chart) => (chart && chart.meta && chart.meta.goal) || BA.CONFIG.goal;
 const FULL_CHART = chartById('full');
 const PRACTICE_CHART = pickChart('practice', 'full');
@@ -2785,7 +2788,17 @@ function ssRender() {
 }
 function ssCovers() { // 只在畫面可見時繪製（display:none 容器內漸層 id 會失效）
   const list = songList();
-  ssCards().forEach((card, i) => { card.querySelector('.sc-cover').innerHTML = BA.coverSvg(list[i].meta, { width: 240, height: 150 }); });
+  ssCards().forEach((card, i) => {
+    const box = card.querySelector('.sc-cover'), meta = list[i].meta;
+    const gen = () => { box.innerHTML = BA.coverSvg(meta, { width: 240, height: 150 }); };
+    if (typeof meta.cover === 'string' && meta.cover) {
+      const img = document.createElement('img');
+      img.alt = meta.title;
+      img.addEventListener('error', gen);
+      img.setAttribute('src', meta.cover);
+      box.textContent = ''; box.appendChild(img);
+    } else gen();
+  });
 }
 function openSongSelect() {
   stopAll();
