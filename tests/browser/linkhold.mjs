@@ -5,7 +5,7 @@ const g = await launchGame(DESKTOP);
 const page = g.page;
 try {
   await page.evaluate(() => {
-    startSong(PRACTICE_SONG, { kind: 'practice', loadout: [] });
+    startSong(BA.charts.practice, { kind: 'practice', loadout: [] });
   });
   // wait (in page, audio clock) until the song is running and tracks are active
   await page.evaluate(async () => {
@@ -72,7 +72,7 @@ try {
   assert.ok(edge.hold >= edge.s0 + edge.n && edge.hold <= edge.s1 + edge.n, `holdUntil within [s0+n, s1+n]: ${JSON.stringify(edge)}`);
 
   // P-DROP is a link:true section (so the real rising edge is the same code path)
-  assert.equal(await page.evaluate(() => PRACTICE_SONG.find((s) => s.key === 'P-DROP').link), true, 'P-DROP link:true');
+  assert.equal(await page.evaluate(() => BA.charts.practice.sections.find((s) => s.key === 'P-DROP').link), true, 'P-DROP link:true');
 
   // --- real frame() ordering: a deal due on the SAME frame as the link rising edge must be held,
   // and a deal after the hold expires must run. Events are queued in-page and consumed by the real frame().
@@ -113,7 +113,7 @@ try {
   // no leak across songs
   const leak = await page.evaluate(() => {
     state.holdUntil = 99999;
-    startSong(PRACTICE_SONG, { kind: 'practice', loadout: [] });
+    startSong(BA.charts.practice, { kind: 'practice', loadout: [] });
     return state.holdUntil;
   });
   assert.equal(leak, 0, 'holdUntil reset on new song');

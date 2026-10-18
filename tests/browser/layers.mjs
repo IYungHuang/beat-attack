@@ -25,7 +25,7 @@ try {
         await new Promise((r) => setTimeout(r, 3));
       }
     };
-    startSong(PRACTICE_SONG, { kind: 'practice', loadout: [] });
+    startSong(BA.charts.practice, { kind: 'practice', loadout: [] });
     // Isolate layer timing from live gameplay: an unslapped target card would otherwise call miss()
     // at a random moment and reset combo mid-check. Music/scheduler/onBar keep running.
     deal = () => {};

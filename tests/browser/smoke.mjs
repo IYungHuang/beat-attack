@@ -5,7 +5,7 @@ async function run(name, viewport) {
   const g = await launchGame(viewport);
   try {
     await g.page.evaluate(() => {
-      startSong(PRACTICE_SONG, { kind: 'practice', loadout: [] });
+      startSong(BA.charts.practice, { kind: 'practice', loadout: [] });
       window.__slapper = setInterval(() => {
         for (const t of tracks) if (isTarget(t)) slap(t);
       }, 100);

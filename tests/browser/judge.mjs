@@ -4,7 +4,7 @@ import { launchGame, DESKTOP } from './helpers.mjs';
 const g = await launchGame(DESKTOP);
 try {
   await g.page.evaluate(() => {
-    startSong(PRACTICE_SONG, { kind: 'practice', loadout: [] });
+    startSong(BA.charts.practice, { kind: 'practice', loadout: [] });
     // helper: put a fresh target card (twin of prev) on the first active track with t0 = now - ageSec
     window.__mk = (ageSec, withT0 = true) => {
       const t = tracks.find((x) => x.active);

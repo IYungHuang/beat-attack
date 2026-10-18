@@ -9,7 +9,7 @@ async function run(name, viewport) {
   const page = g.page;
   try {
     await page.evaluate(() => {
-      startSong(PRACTICE_SONG, { kind: 'practice', loadout: [] });
+      startSong(BA.charts.practice, { kind: 'practice', loadout: [] });
       deal = () => {}; // no live gameplay events: only what the test fires
     });
     await page.waitForFunction(() => audio.ctx && audio.ctx.currentTime > songStart + 0.2, null, { timeout: 10000 });

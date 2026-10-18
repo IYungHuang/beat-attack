@@ -1057,6 +1057,9 @@ body.cb .card.col-GOLD .face {
 <script src="src/judge.js"></script>
 <script src="src/layers.js"></script>
 <script src="src/feedback.js"></script>
+<script src="src/chart.js"></script>
+<script src="charts/full.js"></script>
+<script src="charts/practice.js"></script>
 <script>
 (() => {
 'use strict';
@@ -1068,8 +1071,8 @@ let REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
 // ======================================================================
 // 資料
 // ======================================================================
-const BPM = 120;
-const STEP = 60 / BPM / 4; // 16 分音符
+let BPM = 120;
+let STEP = 60 / BPM / 4; // 16 分音符（每首曲子由 setSong(chart) 依 chart.bpm 重設）
 const COLORS = ['RED', 'CYAN', 'GOLD'];
 const COLOR_GLOW = { RED: 'rgba(255,61,110,.45)', CYAN: 'rgba(55,232,255,.42)', GOLD: 'rgba(255,201,74,.42)' };
 const SYMS = ['★', '◆', '●', '▲', '✚'];
@@ -1121,41 +1124,21 @@ const TRACK_DEFS = [
   { id: 'F', key: 'f', name: 'VOX',  inst: 'vox' },
 ];
 
-const BUILD_PATS = { A: [[0, 8], [0, 8], [0, 4, 8, 12], [0, 4, 8, 12]], S: [[3, 11], [3, 11], [3, 6, 11, 14], [3, 6, 11, 14]], D: [[], [14], [7, 14], [2, 7, 10, 14]] };
-const FULL_SONG = [
-  { key: 'INTRO', label: '前奏', sub: '三條樂器軌依序入場', bars: 2, layout: 'SPREAD', law: null, tracks: 'ASD', drums: 'intro', pad: true,
-    deal: { A: [[0], []], S: [[8], []], D: [[], [0]] } },
-  { key: 'VERSE1', label: '主歌 1', sub: '落牌稀疏 · 一次看一軌', bars: 8, layout: 'SPREAD', law: 'SEVEN', tracks: 'ASD', drums: 'verse', pad: true, hex: true,
-    deal: { A: [[0, 8]], S: [[], [10], [], [6, 14]], D: [[], [], [12], []] } },
-  { key: 'BUILD1', label: '漸強', sub: '密度上升 · 切分落點', bars: 4, layout: 'STAGGER', law: 'SEVEN', tracks: 'ASD', drums: 'build', riser: true, specials: true, type: 'build', hex: true,
-    deal: BUILD_PATS },
-  { key: 'DROP1', label: '副歌 1', sub: '三軌同時落牌 · 樂句後半電弧連線', bars: 8, layout: 'CONVERGE', law: 'STAR', tracks: 'ASD', drums: 'drop', link: true, specials: true, type: 'drop', dropAt: 3, hex: true,
-    deal: { A: [[0, 8]], S: [[0, 8], [4, 12]], D: [[0], [0, 8]] } },
-  { key: 'BREAK', label: '留白', sub: '停牌觀察 · 下一段換法則', bars: 2, layout: 'DRIFT', law: 'STAR', tracks: 'ASD', drums: 'none', pad: true,
-    deal: {} },
-  { key: 'VERSE2', label: '主歌 2', sub: '新法則：與殘影相加 = 10', bars: 8, layout: 'SPREAD', law: 'PAIR10', tracks: 'ASD', drums: 'verse', pad: true, specials: true, hex: true,
-    deal: { A: [[0, 8]], S: [[6, 14], [10]], D: [[12], [4, 12]] } },
-  { key: 'BUILD2', label: '漸強', sub: '深處有東西在靠近', bars: 4, layout: 'STAGGER', law: 'PAIR10', tracks: 'ASD', drums: 'build', riser: true, specials: true, type: 'build', hex: true,
-    deal: BUILD_PATS },
-  { key: 'DROP2', label: '副歌 2 · 分岔', sub: '第四軌 VOX 浮現 · 四軌共鳴', bars: 8, layout: 'FOUR', law: 'THREE', tracks: 'ASDF', drums: 'drop', link: true, specials: true, type: 'drop', hex: true,
-    deal: { A: [[0, 8]], S: [[0, 8], [4, 12]], D: [[0], [0, 8]], F: [[6], [6, 14]] } },
-  { key: 'OUTRO', label: '尾奏', sub: '', bars: 2, layout: 'DRIFT', law: 'THREE', tracks: 'ASDF', drums: 'outro', pad: true,
-    deal: {} },
-];
-const PRACTICE_SONG = [
-  { key: 'P-INTRO', label: '前奏', sub: '樂器依序入場', bars: 1, layout: 'SPREAD', law: null, tracks: 'ASD', drums: 'intro', pad: true,
-    deal: { A: [[0]], S: [[6]], D: [[12]] } },
-  { key: 'P-VERSE', label: '主歌', sub: '法則：見【7】即拍', bars: 4, layout: 'SPREAD', law: 'SEVEN', tracks: 'ASD', drums: 'verse', pad: true, hex: true,
-    deal: { A: [[0, 8]], S: [[10], [6, 14]], D: [[], [12]] } },
-  { key: 'P-BUILD', label: '漸強', sub: '密度上升', bars: 2, layout: 'STAGGER', law: 'SEVEN', tracks: 'ASD', drums: 'build', riser: true, specials: true, type: 'build', hex: true,
-    deal: { A: [[0, 4, 8, 12]], S: [[3, 11], [3, 6, 11, 14]], D: [[7, 14], [2, 7, 10, 14]] } },
-  { key: 'P-DROP', label: '副歌', sub: '三軌同時落牌 · 電弧連線', bars: 4, layout: 'CONVERGE', law: 'STAR', tracks: 'ASD', drums: 'drop', link: true, specials: true, type: 'drop', dropAt: 1, hex: true,
-    deal: { A: [[0, 8]], S: [[0, 8], [4, 12]], D: [[0], [0, 8]] } },
-  { key: 'P-OUTRO', label: '尾奏', sub: '', bars: 1, layout: 'DRIFT', law: 'STAR', tracks: 'ASD', drums: 'outro', pad: true, deal: {} },
-];
-let song = FULL_SONG, TOTAL_STEPS = 0;
-function setSong(def) {
-  song = def;
+// 譜面載入：BA.charts（charts/*.js）逐份驗證，壞譜只 console.error 並退回另一份內建譜，不會被使用。
+const CHART_OK = {};
+Object.keys(BA.charts).forEach((id) => {
+  const errs = BA.validateChart(BA.charts[id]);
+  if (errs.length) errs.forEach((m) => console.error('譜面驗證失敗：' + m)); else CHART_OK[id] = BA.charts[id];
+});
+const pickChart = (id, other) => CHART_OK[id] || CHART_OK[other] || null;
+const FULL_CHART = pickChart('full', 'practice');
+const PRACTICE_CHART = pickChart('practice', 'full');
+if (!FULL_CHART) console.error('沒有可用的內建譜面');
+let song = [], TOTAL_STEPS = 0;
+function setSong(chart) {
+  BPM = chart.bpm;
+  STEP = 60 / BPM / 4;
+  song = chart.sections.map((s) => ({ ...s })); // 複本：start 不寫回 BA.charts
   let b = 0;
   song.forEach((s) => { s.start = b; b += s.bars; });
   TOTAL_STEPS = b * 16;
@@ -1241,7 +1224,7 @@ const state = {
   loadout: [],
   score: 0, combo: 0, maxCombo: 0, energy: 40,
   hits: 0, misses: 0, wrongs: 0, traps: 0, harmonies: 0, perfects: 0, goods: 0, lates: 0,
-  sec: FULL_SONG[0], law: null, layout: 'SPREAD',
+  sec: FULL_CHART.sections[0], law: null, layout: 'SPREAD',
   linkUntil: 0, holdUntil: 0, stopUntil: 0, overUntil: 0, foreUntil: 0, shiftUntil: 0, shiftDir: 1,
   fogUntil: 0, lock: null, fakeLeft: 0,
   shield: false, mirror: false, harmonyClaimed: false, linkedVis: false, tutLink: false,
@@ -2554,7 +2537,7 @@ function startMatch() {
   if (!profile.loadout.length) return;
   $('#coach').hidden = true;
   const np = BA.novaProfile(profile.novaLevel);
-  startSong(FULL_SONG, { kind: 'match', loadout: profile.loadout, rival: true, skill: np.skill, castChance: np.castChance, delayMin: np.delayMin, delayMax: np.delayMax });
+  startSong(FULL_CHART, { kind: 'match', loadout: profile.loadout, rival: true, skill: np.skill, castChance: np.castChance, delayMin: np.delayMin, delayMax: np.delayMax });
 }
 
 let rewardQueue = [];
@@ -2758,7 +2741,7 @@ function startTutorial(id) {
   state.mode = 'tut';
   state.kind = id === 1 ? 'tut1' : 'tut2';
   state.loadout = [];
-  setSong(PRACTICE_SONG);
+  setSong(PRACTICE_CHART);
   resetRun();
   rival.on = false; resetRival();
   songStart = audio.ctx.currentTime;
@@ -2828,8 +2811,8 @@ function runLiveTutorial(kind) {
   $('#cStep').textContent = kind === 'tut1' ? '教學 1 · 實戰練習' : '教學 2 · 對戰 NOVA';
   $('#cText').innerHTML = kind === 'tut1' ? '跟著音樂拍。特殊牌第一次出現時，這裡會說明。' : '拍到 <b>★ 能力卡</b> 就收進卡庫。NOVA 施放干擾前，左上角會先警告。';
   $('#coach').classList.remove('ok');
-  if (kind === 'tut1') startSong(PRACTICE_SONG, { kind: 'tut1', loadout: [] });
-  else startSong(PRACTICE_SONG, { kind: 'tut2', loadout: ['FOG', 'FAKE', 'ABSORB'], rival: true, skill: 0.65, castChance: 0.5, energy: 70 });
+  if (kind === 'tut1') startSong(PRACTICE_CHART, { kind: 'tut1', loadout: [] });
+  else startSong(PRACTICE_CHART, { kind: 'tut2', loadout: ['FOG', 'FAKE', 'ABSORB'], rival: true, skill: 0.65, castChance: 0.5, energy: 70 });
   $('#coach').hidden = false;
 }
 function coachSay(html) {
@@ -2890,7 +2873,7 @@ window.addEventListener('keydown', (e) => {
 document.addEventListener('visibilitychange', () => { if (document.hidden && state.running) pauseGame(); });
 
 // ---------- 開場示範畫面 ----------
-setSong(FULL_SONG);
+setSong(FULL_CHART);
 renderDockAbilities();
 updateHud();
 tracks.slice(0, 3).forEach((t, i) => {
