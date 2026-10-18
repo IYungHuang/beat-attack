@@ -6,9 +6,9 @@
 ## 0. 共用前提
 
 - **事件 ID（後續任務共用，拼字不得更動）：** `perfect, good, late, miss, wrong, trap, comboUp, comboDown, layerUp, layerDown, harmony, castHit, castReceived, castBlocked`
-- **判定：** perfect = 反應 ≤300ms；good = ≤600ms；late = 拍對目標牌但 >600ms（等級算漏拍，0 分）。ms 值以 B 的設定物件為準，本表只引用名稱。
+- **判定：** perfect = 反應 ≤300ms；good = ≤600ms；late = 拍對目標牌但 >600ms，算漏拍（等同 miss：0 分、連擊歸零、漏拍數 +1；spec §4、plan Task 4）。ms 值以 B 的設定物件為準，本表只引用名稱。
 - **五個疊層（由下往上）與開層門檻：** shimmer@連擊 4、counter@8、strings@14、choir@22、sparkle@32。軌道分軌（驅動落牌的底層）永遠播放，不在本表增減範圍。
-- **一次失誤只抽一層：** 失分事件（miss / wrong / trap）會連鎖觸發 comboDown → layerDown，但整條連鎖只抽「目前最上層」一層，不重複扣。抽層後連擊數設為「剩下層數對應的門檻值」（例：原有 3 層、連擊 17 → 剩 2 層、連擊設為 8），所以玩家只退一級，不歸零；0 層時連擊設為 0。【我的決定，B 可推翻】
+- **失誤 = 連擊歸零 = 全部疊層依序淡出：** 失分事件（late / miss / wrong / trap）一律把連擊歸零（沿用 v0.3 `miss()`/`mistake()`；疊層數純由 `layerLevel(state.combo)` 算出，plan Task 4/5）。連鎖觸發 comboDown → layerDown，整條連鎖只執行一次「全部抽層」：目前開著的層由上往下（sparkle→choir→strings→counter→shimmer）錯開淡出，每層間隔約 1/5 拍、每層淡出 200ms，總長約一拍，讓玩家聽得出「樂器一層層離開」。只抽層，絕不改落牌密度；之後從連擊 4 重新開 shimmer。【Controller 裁定】
 - **反目標（每格都已遵守）：** 任何事件都不改落牌密度、不改 BPM；特效不蓋住牌面；失分只用「抽層」表達，不加刺耳懲罰音。
 - **牌面保護區：** 四條牌軌 A/S/D/F 最上面那張牌的牌面矩形是禁區。分數飄字、光暈、粒子只能出現在牌框外緣（描邊/外光）、軌道標頭（按鍵字母列）上方、或軌道間的溝槽；全螢幕效果只能是邊緣暈影（vignette），中心 70% 透明。
 - **減弱動態：** `prefers-reduced-motion: reduce` 時一律關閉震動（shake）、縮放（zoom/scale 脈衝）、粒子飛散、位移飄字；改用表中寫明的替代（色閃、描邊變色、靜態文字淡入淡出 ≤150ms）。音效與樂器層變化不受影響。
@@ -19,14 +19,14 @@
 | --- | --- | --- | --- | --- |
 | `perfect` | 「亮拍」：高音三角波 + 短噪音擊響，音高對齊當下和弦根音高八度，約 80ms，音量 100% | 被拍牌框外緣金色描邊爆光 + 牌框 1.08 倍縮放脈衝 120ms；軌道標頭上方飄出金色「PERFECT +分數」向上 24px 淡出；兩側溝槽撒 6 顆金色粒子 | 不直接增減層；連擊 +1，若跨過門檻則觸發 `layerUp` | prefers-reduced-motion：取消縮放脈衝、粒子與飄移；改為牌框金色描邊色閃 150ms + 標頭上方靜態「PERFECT +分數」淡入淡出 |
 | `good` | 「穩拍」：中音方波短擊，約 70ms，音量 75%，與 perfect 同音色家族但低一個八度、無噪音層 | 被拍牌框外緣藍綠色描邊亮起 100ms（不縮放）；標頭上方飄出藍綠色「GOOD +分數」向上 16px 淡出 | 不直接增減層；連擊 +1，若跨過門檻則觸發 `layerUp` | prefers-reduced-motion：取消飄移；改為牌框藍綠色描邊色閃 150ms + 靜態「GOOD +分數」淡入淡出 |
-| `late` | 「悶拍」：低通濾過的短木魚聲，約 60ms，音量 50%（告知「拍對了但太慢」，不是失敗音） | 被拍牌框外緣灰色描邊亮 100ms；標頭上方灰色「LATE」小字原地淡出；不加分 | 不抽層、不加層；連擊不增加也不中斷（拍對牌不算失誤）【我的決定，B 可推翻】 | prefers-reduced-motion：本來就無位移；維持灰色描邊色閃 + 靜態「LATE」淡入淡出 |
-| `miss` | 無「錯誤音」；被抽掉的那層以 300ms 淡出本身就是失分聲；另在軌道分軌上加一個 200ms 低通下掃（filter sweep） | 被換掉的目標牌在離開前牌框外緣閃一次暗紅描邊；該軌標頭字母變暗紅 300ms；標頭上方「MISS」暗紅小字 | 抽層：抽掉目前最上層（例：開到 strings 則抽 strings），連鎖觸發 `comboDown`、`layerDown`；不改密度 | prefers-reduced-motion：無震動；維持暗紅描邊色閃 + 標頭字母變色 + 靜態「MISS」 |
-| `wrong` | 「空拍」：短促低音悶擊（低通方波 120Hz，60ms，音量 60%）+ 被抽層淡出 | 被拍的非目標牌牌框外緣暗紅描邊閃兩下（各 80ms）；該軌輕微左右震動 4px × 2 次（只震牌框，不移動牌面文字）；標頭上方「WRONG」暗紅小字 | 抽層：抽掉目前最上層（例：開到 counter 則抽 counter），連鎖觸發 `comboDown`、`layerDown`；不改密度 | prefers-reduced-motion：取消震動；改為暗紅描邊色閃兩下 + 靜態「WRONG」 |
-| `trap` | 「上當」：下滑音（方波 400→150Hz，150ms）+ 被抽層淡出 | 陷阱牌（含 NOVA 施放的 FAKE 假牌）牌框翻成紫色並露出陷阱紋樣（只在牌框外緣，不蓋牌面）；畫面邊緣紫色暈影 200ms；標頭上方「TRAP」紫字 | 抽層：抽掉目前最上層（例：開到 choir 則抽 choir），連鎖觸發 `comboDown`、`layerDown`；不改密度 | prefers-reduced-motion：暈影改為不透明度直接切換無漸變擴散；保留紫色牌框色閃 + 靜態「TRAP」 |
+| `late` | 「悶拍」：低通濾過的短木魚聲，約 60ms，音量 50%（讓玩家知道「拍對了但太慢」）+ 全部疊層依序淡出；不加刺耳錯誤音 | 被拍牌框外緣灰色描邊亮 100ms；標頭上方灰色「LATE」小字原地淡出（與 MISS 區分：灰而非暗紅）；不加分 | 抽層：等同漏拍，連擊歸零，全部疊層由最上層開始依序淡出（約一拍），連鎖觸發 `comboDown`、`layerDown`；不改密度 | prefers-reduced-motion：本來就無位移；維持灰色描邊色閃 + 靜態「LATE」淡入淡出 |
+| `miss` | 無「錯誤音」；全部疊層依序淡出本身就是失分聲；另在軌道分軌上加一個 200ms 低通下掃（filter sweep） | 被換掉的目標牌在離開前牌框外緣閃一次暗紅描邊；該軌標頭字母變暗紅 300ms；標頭上方「MISS」暗紅小字 | 抽層：連擊歸零，全部疊層由最上層開始依序淡出（例：開到 strings 則 strings→counter→shimmer，約一拍），連鎖觸發 `comboDown`、`layerDown`；不改密度 | prefers-reduced-motion：無震動；維持暗紅描邊色閃 + 標頭字母變色 + 靜態「MISS」 |
+| `wrong` | 「空拍」：短促低音悶擊（低通方波 120Hz，60ms，音量 60%）+ 全部疊層依序淡出 | 被拍的非目標牌牌框外緣暗紅描邊閃兩下（各 80ms）；該軌輕微左右震動 4px × 2 次（只震牌框，不移動牌面文字）；標頭上方「WRONG」暗紅小字 | 抽層：連擊歸零，全部疊層由最上層開始依序淡出（例：開到 counter 則 counter→shimmer），連鎖觸發 `comboDown`、`layerDown`；不改密度 | prefers-reduced-motion：取消震動；改為暗紅描邊色閃兩下 + 靜態「WRONG」 |
+| `trap` | 「上當」：下滑音（方波 400→150Hz，150ms）+ 全部疊層依序淡出 | 陷阱牌（含 NOVA 施放的 FAKE 假牌）牌框翻成紫色並露出陷阱紋樣（只在牌框外緣，不蓋牌面）；畫面邊緣紫色暈影 200ms；標頭上方「TRAP」紫字 | 抽層：連擊歸零，全部疊層由最上層開始依序淡出（例：開到 choir 則 choir→strings→counter→shimmer），連鎖觸發 `comboDown`、`layerDown`；不改密度 | prefers-reduced-motion：暈影改為不透明度直接切換無漸變擴散；保留紫色牌框色閃 + 靜態「TRAP」 |
 | `comboUp` | 連擊每 +1 在 perfect/good 音上疊一個極短 hi-hat tick（音量 30%）；每逢 10 的倍數多一聲上行雙音 | HUD 連擊數字跳一格並放大 1.15 倍 100ms；數字顏色依目前層數由白→藍→綠→金→彩虹漸進 | 不直接增減層；跨過門檻 4/8/14/22/32 時觸發 `layerUp` | prefers-reduced-motion：取消數字放大；只換數字與顏色 |
-| `comboDown` | 不另發聲（避免懲罰感疊加）；由觸發它的 miss/wrong/trap 與 `layerDown` 負責聲音 | HUD 連擊數字以 200ms 倒數到新值（剩餘層門檻），數字顏色退回對應層數色；數字外框閃暗紅一次 | 抽層：與觸發它的失分事件共用同一次抽層（抽最上層，如 sparkle→choir 只剩四層），不額外再抽；不改密度 | prefers-reduced-motion：取消倒數動畫，直接切換到新值 + 外框暗紅色閃 |
+| `comboDown` | 不另發聲（避免懲罰感疊加）；由觸發它的 late/miss/wrong/trap 與 `layerDown` 負責聲音 | HUD 連擊數字以 200ms 倒數到 0，數字顏色退回白色；數字外框閃暗紅一次 | 抽層：連擊歸零，與觸發它的失分事件共用同一次「全部疊層依序淡出」（由最上層開始），不額外再抽；不改密度 | prefers-reduced-motion：取消倒數動畫，直接切換到 0 + 外框暗紅色閃 |
 | `layerUp` | 新層在下一拍淡入 250ms（量化到拍點）：4→shimmer 高音泛音墊、8→counter 對位旋律、14→strings 弦樂墊、22→choir 人聲和聲、32→sparkle 高頻琶音；淡入同時一聲上行琶音 stinger | HUD 右側五格「樂器層燈」點亮對應格並發光 300ms；畫面四邊外框亮度隨層數提升一階（只動外框，中心不變） | 加入一層：依門檻依序加入 shimmer→counter→strings→choir→sparkle；已滿五層不再觸發 | prefers-reduced-motion：層燈直接亮起無發光擴散；外框亮度直接切換無漸變 |
-| `layerDown` | 被抽的那層 300ms 淡出（非瞬斷），淡出尾端加一聲下行雙音（音量 40%） | HUD 對應層燈熄滅並在原位留一個 500ms 灰色殘影；畫面外框亮度降一階 | 抽掉一層：由上往下抽（sparkle→choir→strings→counter→shimmer），0 層時只剩軌道分軌；不改密度 | prefers-reduced-motion：層燈直接熄滅無殘影漸變；外框亮度直接切換 |
+| `layerDown` | 開著的層錯開淡出（每層間隔約 1/5 拍、各 200ms，非瞬斷），總長約一拍；最後一層淡出時加一聲下行雙音（音量 40%）；僅在失誤時觸發，每次失誤一次 | HUD 層燈由右（上層）往左依序熄滅，各留 300ms 灰色殘影；畫面外框亮度隨每層熄滅降一階，最終回到 0 層亮度 | 抽掉全部層：由上往下依序淡出 sparkle→choir→strings→counter→shimmer（只淡出開著的層），結束後只剩軌道分軌；不改密度 | prefers-reduced-motion：層燈依序直接熄滅無殘影漸變；外框亮度直接切換 |
 | `harmony` | 共鳴連線開始：一聲和弦 swell（目前所有開著的層 +3dB，持續一小節）+ 鐘聲 stinger；停牌那一拍不落新牌，但音樂不停 | 參與共鳴的軌道之間在溝槽畫一條發光連線（穿過溝槽，不穿過牌面）；連線兩端的牌框外緣同色描邊；HUD 共鳴計數 +1 並放大 1.2 倍 | 不永久增減層；連線那一小節所有已開層 +3dB 齊奏，結束後回原音量；若 0 層，臨時借 shimmer 一小節後淡出 | prefers-reduced-motion：連線改為靜態顯示（無流光動畫）；共鳴計數不放大，只換色 |
 | `castHit` | 我方干擾命中 NOVA：重擊聲（低頻 kick + 金屬碰撞噪音，150ms）+ 依卡別的尾音（FOG 霧化嘶聲、FAKE 洗牌聲、LOCK 鎖扣聲、STEAL 吸取上滑音） | NOVA 頭像受擊後仰並左右震動 6px × 3 次、頭像框閃紅 200ms；NOVA 面板上蓋卡別印章（FOG/FAKE/LOCK/STEAL 圖示）0.8 秒；NOVA 分數旁飄紅色「-分數」或狀態字（如「LOCKED」）；我方出卡位往 NOVA 面板射出一道光軌（走畫面上方，不穿過牌軌） | 我方疊層不變（施法不影響連擊）；只在混音上加一次 stinger，不算一層 | prefers-reduced-motion：取消後仰與震動、光軌改為不移動的瞬間連線；改為 NOVA 頭像框紅色色閃 300ms + 卡別印章淡入淡出 + 靜態「-分數」 |
 | `castReceived` | NOVA 干擾打到我方：警示雙音（下行小三度，100ms）+ 依卡別尾音（同 castHit 四種）；音樂整體 400ms 低通悶住後恢復 | 受影響軌道標頭閃 NOVA 代表色（橘）+ 標示卡別圖示；FOG 只覆蓋牌軌背景與溝槽並以半透明霧呈現（牌面維持可讀對比）；LOCK 在被鎖軌道標頭顯示鎖頭圖示與倒數；STEAL 在我方分數旁飄橘色「-分數」 | 不抽層（被干擾不是失誤，不懲罰）；疊層與連擊維持；之後若因干擾拍錯，才由 miss/wrong/trap 抽層 | prefers-reduced-motion：取消霧的流動動畫（靜態半透明）、取消飄字位移；改為軌道標頭橘色色閃 + 靜態卡別圖示 |
@@ -36,4 +36,4 @@
 
 - **Task 8 / C：** 層淡入淡出要量化到拍點（淡入）或立即開始（淡出 300ms），五層與軌道分軌共用同一個 `AudioContext` 時鐘。
 - **Task 8 / D：** 所有震動/縮放都包在同一個 `reducedMotion` 判斷後面；替代效果只用顏色與不透明度。
-- **Task B：** 本表兩個【我的決定】需確認：(1) late 不斷連擊、不抽層；(2) 失誤後連擊設為剩餘層門檻值而非歸零。若 B 改成歸零，抽層規則仍是「只抽一層」，但下一次 `layerUp` 要從剩餘層數的下一個門檻重新計算。
+- **Task B / 4 / 5：** 已依 Controller 裁定：late 歸入失分（等同 miss）；任何失誤連擊歸零，疊層數 = `layerLevel(state.combo)`，故失誤時全部疊層依序淡出（約一拍、由上往下）。castReceived、castBlocked（ABSORB/MIRROR）維持疊層。
