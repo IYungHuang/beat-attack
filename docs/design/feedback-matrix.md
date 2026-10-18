@@ -34,7 +34,7 @@
 
 ## 2. 給後續任務的備註
 
-- **Task 8 / C：** 層淡入淡出要量化到拍點（淡入）或立即開始（淡出 300ms），五層與軌道分軌共用同一個 `AudioContext` 時鐘。
+- **Task 8 / C：** 層淡入淡出要量化到拍點（淡入）或立即開始（淡出 0.2 s），五層與軌道分軌共用同一個 `AudioContext` 時鐘。
 - **Task 8 / D：** 所有震動/縮放都包在同一個 `reducedMotion` 判斷後面；替代效果只用顏色與不透明度。
 - **Task B / 4 / 5：** 已依 Controller 裁定：late 歸入失分（等同 miss）；任何失誤連擊歸零，疊層數 = `layerLevel(state.combo)`，故失誤時全部疊層依序淡出（約一拍、由上往下）。castBlocked（ABSORB/MIRROR）維持疊層；castReceived 除 STEAL（歸零連擊，層隨之抽掉）外維持疊層。
 

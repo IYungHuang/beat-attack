@@ -33,7 +33,7 @@ node tests/browser/full-flow.mjs   # 只跑完整流程；桌機與手機各約 
 2. 選音檔、填 id、BPM 與第一拍偏移（秒）；時間軸會顯示波形與拍線，可按「預覽」搭配節拍點試聽。
 3. 新增段落，設定小節數、版型、法則、鼓型與旗標，在各軌格子點出落牌步數（16 分音符）。
 4. 畫面上方的錯誤清單要清空才能匯出；按「匯出」會下載 `<id>.js`。
-5. 把檔案放進 `charts/`，並在 `index.html` 加一行 `<script src="charts/<id>.js"></script>`。既有譜面可從工具的「匯入既有譜面」載入修改。
+5. 遊戲目前只使用 id `full`（對戰，`FULL_CHART`）與 `practice`（練習，`PRACTICE_CHART`）：匯出時 id 填 `full`（或 `practice`），再用下載的檔案取代 `charts/full.js`（或 `charts/practice.js`）即可遊玩。其他 id 的譜面能載入並通過驗證，但 v0.4 沒有選曲畫面，無法被選到；多首曲目需要先做選曲功能（不在 v0.4）。既有譜面可從工具的「匯入既有譜面」載入修改。
 
 目前內建兩份：`charts/full.js`（約 92 秒完整曲）與 `charts/practice.js`（約 25 秒練習曲）。
 
