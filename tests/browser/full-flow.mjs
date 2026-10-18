@@ -6,7 +6,7 @@ import { launchGame, DESKTOP, MOBILE } from './helpers.mjs';
 
 const BOT = () => {
   window.__bot = { acted: '', actedAt: 0, maxGain: 0, maxCombo: 0, samples: 0, ctxMin: Infinity, ctxMax: 0,
-    frames: null, frameAvg: null, matchT0: null, pickClicks: 0 };
+    frames: null, frameAvg: null, matchT0: null, pickClicks: 0, resumes: 0 };
   const B = window.__bot;
   const q = (s) => document.querySelector(s);
   const visible = (s) => { const e = q(s); return e && !e.hidden; };
@@ -14,6 +14,8 @@ const BOT = () => {
   setInterval(() => {
     // pick modal (starter / goal / pack): take the first tile
     if (visible('#pickModal')) { const b = q('#pkTiles button'); if (b) { B.pickClicks++; b.click(); } return; }
+    // headless Chromium can report document.hidden, which makes the game auto-pause (visibilitychange); resume and count it
+    if (visible('#pause')) { B.resumes++; q('#btnResume').click(); return; }
     // live song bot (tutorial live practice and the match)
     if (state.mode === 'song' && state.running && state.playing) {
       for (const t of tracks) if (t.active && t.top && !t.top.slapped && isTarget(t)) slap(t);
@@ -53,7 +55,7 @@ const BOT = () => {
 
 async function waitFor(page, fn, what, timeout = 180000) {
   try { await page.waitForFunction(fn, null, { timeout, polling: 200 }); }
-  catch (e) { const st = await page.evaluate(() => ({ mode: state.mode, kind: state.kind, running: state.running, step: tut.i, tutId: tut.id, bot: window.__bot })); throw new Error(`timeout waiting for ${what}: ${JSON.stringify(st)}`); }
+  catch (e) { const st = await page.evaluate(() => ({ mode: state.mode, kind: state.kind, running: state.running, playing: state.playing, paused: !document.querySelector('#pause').hidden, hidden: document.hidden, ctx: audio.ctx && [audio.ctx.state, audio.ctx.currentTime], step: tut.i, tutId: tut.id, bot: window.__bot })); throw new Error(`timeout waiting for ${what}: ${JSON.stringify(st)}`); }
 }
 const resultsUp = (kind) => `(() => { const r = document.querySelector('#results'); return r && !r.hidden && state.kind === '${kind}'; })()`;
 
@@ -119,6 +121,7 @@ async function run(name, viewport) {
 
     assert.deepEqual(g.errors, [], 'page errors');
     console.log(`ok full-flow ${name}: P/G/L=${out.p}/${out.g}/${out.l} maxCombo=${out.maxCombo} (bot ${out.bot.maxCombo}) maxLayerGain=${out.bot.maxGain.toFixed(3)} score=${out.score}`);
+    console.log(`resumes after auto-pause: ${out.bot.resumes}`);
     console.log(`PERF ${name} ${viewport.width}x${viewport.height}: avg rAF interval ${out.bot.frameAvg.toFixed(2)} ms over ${out.bot.frames.length} frames (10 s)`);
   } finally { await g.close(); }
 }
