@@ -10,6 +10,9 @@
 //   node tools/sim-nova.mjs --lat 0.10            # 玩家輸入＋顯示延遲（秒，預設 0.05＝桌機；手機約 0.10）
 //   node tools/sim-nova.mjs --judge 300,600 --no-nova-late   # 試算覆寫判定窗口／關閉 NOVA late 規則（重現 v0.4 規則用）
 //   node tools/sim-nova.mjs --legacy-player       # 舊版樂觀玩家模型（v0.4：反應時間截斷於 Good 窗口內、無延遲）
+//   node tools/sim-nova.mjs --mirror              # v0.6 遊戲行為：src/deal.js 公平發牌＋雙方鏡像牌堆（同種子同一副牌）
+//   node tools/sim-nova.mjs --fair                # 對照：公平發牌但雙方各自一副牌（拆解「保底」與「鏡像」各自的影響）
+//   （不加 --mirror／--fair＝v0.5 舊發牌：genCard 各自隨機、NOVA 沒有能量牌／特效牌，用來重現 §10 的表）
 //
 // v0.5 寫實玩家模型（預設）：反應時間不截斷；拍下時反應時間（含 --lat）> judge.goodMs ＝ late＝漏拍（連擊歸零）；
 // 換牌前沒拍到也是漏拍。NOVA 同樣套用 judge.goodMs 的 late 規則（與 index.html rivalTick 一致）。
@@ -31,7 +34,7 @@ const args = process.argv.slice(2);
 // 譜面 id：第一個不是旗標、也不是旗標值的參數（旗標一律帶一個值，--nova-judge 例外）。
 const CHART_ID = (() => {
   for (let i = 0; i < args.length; i++) {
-    if (args[i] === '--nova-judge' || args[i] === '--legacy-player' || args[i] === '--no-nova-late') continue;
+    if (['--nova-judge', '--legacy-player', '--no-nova-late', '--mirror', '--fair'].includes(args[i])) continue;
     if (args[i].startsWith('--')) { i++; continue; }
     return args[i];
   }
@@ -45,6 +48,8 @@ const NOVA = JSON.parse(JSON.stringify(CFG.nova));
 const NOVA_JUDGE = args.includes('--nova-judge');
 const LEGACY = args.includes('--legacy-player');
 const NOVA_LATE = !args.includes('--no-nova-late');
+// 發牌模式：legacy（v0.5 genCard，雙方各自）｜mirror（v0.6，src/deal.js 共用一副）｜fair（src/deal.js，雙方各一副）
+const DEAL_MODE = args.includes('--mirror') ? 'mirror' : args.includes('--fair') ? 'fair' : 'legacy';
 if (argVal('--judge', null)) { const [pm, gm] = argVal('--judge').split(',').map(Number); CFG.judge.perfectMs = pm; CFG.judge.goodMs = gm; }
 const LAT = LEGACY ? 0 : Number(argVal('--lat', 0.05));
 args.forEach((a, i) => {
@@ -106,6 +111,7 @@ const CAST_COST = { FOG: 25, FAKE: 30, LOCK: 35, STEAL: 40 };
 const BUILD_PATS = { A: [[0, 8], [0, 8], [0, 4, 8, 12], [0, 4, 8, 12]], S: [[3, 11], [3, 11], [3, 6, 11, 14], [3, 6, 11, 14]], D: [[], [14], [7, 14], [2, 7, 10, 14]] };
 // 譜面取自 charts/<id>.js（與遊戲同一份資料）；模擬只用各段的 bars/law/tracks/hex/specials/link/dropAt/deal。
 require('../src/chart.js');
+require('../src/deal.js');
 require('../src/music.js');
 const CHART = (() => {
   require(`../charts/${CHART_ID}.js`);
@@ -138,6 +144,24 @@ function simMatch(player, nova) {
   TRACK_IDS.forEach((id) => { T[id] = { id, active: false, top: null, prev: null, restBar: -1, doubleBar: -1 }; });
   const active = () => TRACK_IDS.map((id) => T[id]).filter((t) => t.active);
   const actions = []; // {t, fn}
+  // v0.6 發牌器：mirror＝雙方共用一個 dealer；fair＝各自一個（不同種子）。種子取自模擬 RNG，可重現。
+  const DL = DEAL_MODE === 'legacy' ? null : (() => {
+    const mk = () => BA.createDealer({ seed: Math.floor(R() * 4294967296) });
+    const you = mk();
+    return { you, nova: DEAL_MODE === 'mirror' ? you : mk(), idx: { you: {}, nova: {} } };
+  })();
+  function dealerCard(side, id, prevView, step) {
+    const d = DL[side], idx = DL.idx[side], k = idx[id] || 0;
+    const fresh = d.count(id) <= k;
+    const ctx = { step, linked: isLinked(step), activeIds: active().map((t) => t.id), specials: !!S.sec.specials,
+      drop: S.dropPending, dropChance: 0.015, fakeActive: S.fakeLeft > 0 };
+    const base = d.card(id, k, ctx);
+    if (fresh && ctx.drop && base.fx === 'ABL') S.dropPending = false;
+    idx[id] = k + 1;
+    let fake = false;
+    if (side === 'you' && S.fakeLeft > 0 && base.fx !== 'ABL') { S.fakeLeft--; fake = true; }
+    return d.view(base, prevView, side, id, k, fake);
+  }
   const at = (t, fn) => actions.push({ t, fn });
 
   const isTwin = (c, p) => !!p && (c.num === p.num || c.sym === p.sym);
@@ -265,7 +289,7 @@ function simMatch(player, nova) {
   }
   function deal(tr, step, now) {
     if (tr.top && !tr.top.slapped && cardIsTarget(tr.top, tr.prev)) { S.misses++; S.combo = 0; }
-    const c = genCard(tr, tr.top, false, step);
+    const c = DL ? dealerCard('you', tr.id, tr.top, step) : genCard(tr, tr.top, false, step);
     tr.prev = tr.top; tr.top = c;
     const linked = isLinked(step);
     if (linked) S.harmonyClaimed = false;
@@ -279,7 +303,7 @@ function simMatch(player, nova) {
   // ---- NOVA
   function rivalDeal(id, step, now) {
     const prev = V.tops[id] || null;
-    const c = genCard(null, prev, true, step);
+    const c = DL ? dealerCard('nova', id, prev, step) : genCard(null, prev, true, step);
     if (prev && !prev.slapped && cardIsTarget(prev, V.prevs[id])) V.combo = 0;
     V.prevs[id] = prev; V.tops[id] = c;
     const target = cardIsTarget(c, prev);
@@ -296,7 +320,7 @@ function simMatch(player, nova) {
         c.slapped = true;
         // NOVA late 規則（index.html rivalTick）：反應 > judge.goodMs 不得分、連擊歸零
         if (NOVA_LATE && act === 'hit' && delay * 1000 > CFG.judge.goodMs) { V.combo = 0; V.lates++; return; }
-        if (act === 'hit') { V.combo++; V.hits++; V.score += Math.round((100 + Math.min(V.combo, 25) * 10) * vm); V.energy = Math.min(100, V.energy + 8); }
+        if (act === 'hit') { V.combo++; V.hits++; V.score += Math.round((100 + Math.min(V.combo, 25) * 10) * vm); V.energy = Math.min(100, V.energy + (c.fx === 'RES' ? 20 : 8)); }
         else if (act === 'trap') { V.combo = 0; V.score = Math.max(0, V.score - 200); }
         else { V.combo = 0; V.score = Math.max(0, V.score - 100); }
       });
@@ -354,6 +378,7 @@ function simMatch(player, nova) {
       rivalMaybeCast(sec, now);
       if (bi === 0) {
         S.sec = sec; S.law = sec.law;
+        if (DL) { DL.you.setRule(sec.law, step); if (DL.nova !== DL.you) DL.nova.setRule(sec.law, step); }
         for (const id of TRACK_IDS) T[id].active = sec.tracks.includes(id);
       }
     }
@@ -405,6 +430,7 @@ PLAYERS.forEach((pl, pi) => LEVELS.forEach((lv, li) => {
 
 const out = [];
 out.push(`seed=${SEED} runs=${RUNS} song=${CHART_ID} ${TOTAL_STEPS / 16} bars @ ${BPM} BPM (${(TOTAL_STEPS * STEP).toFixed(0)} s)`);
+out.push(`deal=${DEAL_MODE === 'mirror' ? 'mirror (v0.6 fair dealing, shared seeded deck)' : DEAL_MODE === 'fair' ? 'fair (v0.6 fair dealing, separate decks)' : 'legacy (v0.5 genCard, separate decks)'}`);
 out.push(`player model=${LEGACY ? 'legacy (v0.4, RT capped at Good window)' : 'realistic (v0.5, no RT cap, late > goodMs = miss)'} input latency=${LAT}s harmony extra delay=${HARM_EXTRA}s judge=${CFG.judge.perfectMs}/${CFG.judge.goodMs}ms nova-late=${NOVA_LATE ? 'on' : 'off'}`);
 out.push(`NOVA${NOVA_JUDGE ? ' (--nova-judge)' : ''}: ${LEVELS.map((l) => `${l} skill=${NOVA[l].skill} cast=${NOVA[l].castChance} delay=${NOVA[l].delayMin}-${NOVA[l].delayMax}`).join(' | ')}`);
 out.push('');
