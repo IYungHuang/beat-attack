@@ -1466,7 +1466,9 @@
     let lastTime = performance.now();
     let gridOffset = 0;
     let animId = null;
-    let cameraParallax = { x: 0, y: 0 };
+    // cameraParallax：平滑後實際值；parTarget：updateParallax 傳入並夾限 (±60) 的目標
+    const cameraParallax = { x: 0, y: 0 };
+    const parTarget = { x: 0, y: 0 };
     let curPulse = 0;
 
     function renderFrame(now) {
@@ -1627,31 +1629,27 @@
         });
       }
 
-      // 6.75 遠景 4 層多平面繪景視差跟隨 (Multiplane Parallax)
-      // 深度 −900 / −700 / −520 / −380，視差倍率 0.05 / 0.15 / 0.30 / 0.50
-      layer1Mesh.position.x = cameraParallax.x * 0.05;
-      layer1Mesh.position.y = 175 + cameraParallax.y * 0.05;
-
-      layer2Mesh.position.x = cameraParallax.x * 0.15;
-      layer2Mesh.position.y = 145 + cameraParallax.y * 0.15;
-
-      layer3Mesh.position.x = cameraParallax.x * 0.30;
-      layer3Mesh.position.y = 115 + cameraParallax.y * 0.30;
-
-      layer4Mesh.position.x = cameraParallax.x * 0.50;
-      layer4Mesh.position.y = 85 + cameraParallax.y * 0.50;
-
-      // 實戰對局打牌時：只保留最遠純淨夜空天際線 (Layer 1，調暗至 0.42 透明度)，卡牌視覺極致乾淨
+      // 6.75 繪景層不再手動位移（舊做法讓最近層位移最多、方向與街景相反）。
+      // 改由相機真實平移產生透視視差：越遠移動越少。
+      // 實戰對局時只保留最遠層（調暗）；低畫質真的少一層，不再被每幀覆寫。
       layer1Mesh.visible = true;
       layer1Mesh.material.opacity = inGame ? 0.42 : 1.0;
       layer2Mesh.visible = !inGame;
       layer3Mesh.visible = !inGame;
-      layer4Mesh.visible = !inGame;
+      layer4Mesh.visible = !inGame && quality !== 'low';
 
-      // 6.8 攝影機視差平滑跟隨 (相機不吃完整位移量，避免抵消背景視差)
-      camera.position.x += (cameraParallax.x * 0.35 - camera.position.x) * 0.08;
-      camera.position.y += ((15 + cameraParallax.y * 0.6) - camera.position.y) * 0.08;
-      camera.lookAt(0, 15, -450);
+      // 對局時保留 CSS #floor，關閉 three.js 地格與地平線，避免雙重網格閃爍
+      floorMesh.visible = !inGame;
+      horizonLine.visible = !inGame;
+      groundSheenMat.opacity = inGame ? 0.15 : 0.45;
+
+      // 6.8 攝影機視差：平滑跟隨（lerp）＋夾限，相機與注視點一起平移
+      const kPar = 1 - Math.exp(-dt * 2.5);
+      cameraParallax.x += (parTarget.x - cameraParallax.x) * kPar;
+      cameraParallax.y += (parTarget.y - cameraParallax.y) * kPar;
+      camera.position.x = cameraParallax.x;
+      camera.position.y = 15 + cameraParallax.y * 0.6;
+      camera.lookAt(cameraParallax.x * 0.85, 15 + cameraParallax.y * 0.3, -450);
 
       // 依主題決定是否啟用 Bloom (霓虹主題全開光學輝光；反烏托邦嚴格遵守平塗無發光規範)
       const useBloom = curTheme === 'neon' && quality !== 'low';
@@ -1769,8 +1767,9 @@
         }
       },
       updateParallax: function (sway, tilt) {
-        cameraParallax.x = (sway || 0) * 35;
-        cameraParallax.y = ((tilt || 15) - 15) * 1.2;
+        // sway 為 CSS 鏡頭擺動（度）；對局 shift 可達 ±26，舊版 ×35 會暴衝到 ±910 → 改 ×14 並夾限 ±60
+        parTarget.x = Math.max(-60, Math.min(60, (sway || 0) * 14));
+        parTarget.y = Math.max(-30, Math.min(30, ((typeof tilt === 'number' ? tilt : 15) - 15) * 1.2));
       },
       pulse: function (val) {
         curPulse = Math.max(curPulse, typeof val === 'number' ? Math.max(0, Math.min(1, val)) : 1.0);
