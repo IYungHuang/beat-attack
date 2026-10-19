@@ -48,6 +48,32 @@ try {
     assert.ok(r.min >= r.P.delayMin - 0.05 && r.max <= r.P.delayMax + 0.05, `${l} delay in range ${r.min}..${r.max}`);
   }
 
+  // ---- NOVA late rule: reaction > judge.goodMs scores nothing and resets combo (same window as the player) ----
+  const lt = await page.evaluate(() => {
+    profile.novaLevel = 'normal'; profile.loadout = ['FOG']; startMatch(); state.running = false;
+    const G = BA.CONFIG.judge.goodMs / 1000;
+    const mk = (id) => { const c = { num: 1, color: COLORS[0], sym: SYMS[0], trap: false, fx: null, slapped: false }; rival.tops[id] = c; return c; };
+    const now = audio.ctx.currentTime;
+    const out = {};
+    // late: scheduled reaction just past the Good window
+    rival.pending.length = 0; rival.score = 0; rival.combo = 5; rival.hits = 0; rival.lates = 0;
+    let c = mk('A');
+    rival.pending.push({ t: now - 0.001, t0: now - 0.001 - (G + 0.05), id: 'A', card: c, act: 'hit' });
+    rivalTick();
+    out.late = { score: rival.score, combo: rival.combo, hits: rival.hits, lates: rival.lates, slapped: c.slapped };
+    // in-window: same path still scores
+    rival.pending.length = 0; rival.score = 0; rival.combo = 0;
+    c = mk('A');
+    rival.pending.push({ t: now - 0.001, t0: now - 0.001 - (G - 0.05), id: 'A', card: c, act: 'hit' });
+    rivalTick();
+    out.ok = { score: rival.score, combo: rival.combo, hits: rival.hits };
+    return out;
+  });
+  assert.deepEqual(lt.late, { score: 0, combo: 0, hits: 0, lates: 1, slapped: true }, 'NOVA late slap: no score, combo reset');
+  assert.equal(lt.ok.hits, 1, 'NOVA in-window slap scores');
+  assert.equal(lt.ok.combo, 1);
+  assert.equal(lt.ok.score, 110);
+
   // ---- old save without novaLevel loads as normal; selector persists ----
   await page.evaluate(() => localStorage.setItem(SAVE_KEY, JSON.stringify({ coins: 7, owned: {}, loadout: [], starter: false, tut1: true, tut2: false })));
   await page.reload();

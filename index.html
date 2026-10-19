@@ -1683,15 +1683,15 @@ try { var __p = JSON.parse(localStorage.getItem('beat-attack-proto-v03') || '{}'
           </div>
           <div class="mbtn toggle nova-sel" id="mNova" role="group" aria-label="NOVA 難度">
             <span class="seg">
-              <button type="button" data-level="easy" aria-pressed="false"><b>簡單</b><small>延遲 0.40~0.90s</small></button>
-              <button type="button" data-level="normal" aria-pressed="true"><b>普通</b><small>延遲 0.25~0.60s</small></button>
-              <button type="button" data-level="hard" aria-pressed="false"><b>困難</b><small>延遲 0.12~0.35s</small></button>
-              <button type="button" data-level="hell" aria-pressed="false"><b>地獄</b><small>延遲 0.05~0.18s</small></button>
+              <button type="button" data-level="easy" aria-pressed="false"><b>簡單</b><small>延遲 0.45~0.85s</small></button>
+              <button type="button" data-level="normal" aria-pressed="true"><b>普通</b><small>延遲 0.35~0.70s</small></button>
+              <button type="button" data-level="hard" aria-pressed="false"><b>困難</b><small>延遲 0.25~0.50s</small></button>
+              <button type="button" data-level="hell" aria-pressed="false"><b>地獄</b><small>延遲 0.12~0.30s</small></button>
             </span>
           </div>
           <div class="box telemetry-box" id="novaTelemInfo">
             <span class="lbl">ENEMY BEHAVIOR PROFILE</span>
-            <div id="novaDescText">普通難度：NOVA 出手命中率 85%、每小節施法機率 45%、反應延遲 0.25~0.60s。</div>
+            <div id="novaDescText">普通難度：NOVA 出手命中率 75%、每小節施法機率 30%、反應延遲 0.35~0.70s。</div>
           </div>
         </div>
 
@@ -2204,7 +2204,7 @@ const state = {
 const has = (id) => state.loadout.includes(id);
 
 const rival = {
-  on: false, score: 0, combo: 0, energy: 40, hits: 0, skill: 0.78, castChance: 0.35, delayMin: 0.25, delayMax: 0.65,
+  on: false, score: 0, combo: 0, energy: 40, hits: 0, lates: 0, skill: 0.78, castChance: 0.35, delayMin: 0.25, delayMax: 0.65,
   tops: {}, prevs: {}, fogUntil: 0, lockTrack: null, lockUntil: 0, fakeLeft: 0, pending: [], cast: null,
 };
 
@@ -2609,7 +2609,7 @@ function deal(t) {
 // AI 對手 NOVA
 // ======================================================================
 function resetRival(skill) {
-  Object.assign(rival, { score: 0, combo: 0, energy: 40, hits: 0, skill: skill || 0.78, tops: {}, prevs: {},
+  Object.assign(rival, { score: 0, combo: 0, energy: 40, hits: 0, lates: 0, skill: skill || 0.78, tops: {}, prevs: {},
     fogUntil: 0, lockTrack: null, lockUntil: 0, fakeLeft: 0, pending: [], cast: null });
   $('#rival').hidden = !rival.on;
   rivalFeed('');
@@ -2632,7 +2632,8 @@ function rivalDeal(id) {
     else if (!target && !c.trap && Math.random() < 0.04) act = 'wrong';
   }
   const now = audio.ctx.currentTime;
-  if (act) rival.pending.push({ t: now + rival.delayMin + Math.random() * (rival.delayMax - rival.delayMin), id, card: c, act });
+  // t0＝NOVA 看到這張牌的時刻；rivalTick 以 (t − t0) 套用與玩家相同的 judge.goodMs late 規則。
+  if (act) rival.pending.push({ t: now + rival.delayMin + Math.random() * (rival.delayMax - rival.delayMin), t0: now, id, card: c, act });
   if (isLinked()) {
     const ids = activeTracks().map((t) => t.id);
     const tops = ids.map((k) => rival.tops[k]);
@@ -2661,6 +2662,14 @@ function rivalTick() {
     }
     if (rival.tops[p.id] !== p.card || p.card.slapped) continue;
     p.card.slapped = true;
+    // 公平規則：NOVA 拍中目標牌但反應超過 Good 窗口（BA.CONFIG.judge.goodMs）＝late，與玩家相同：不得分、連擊歸零。
+    // 以排程時刻 p.t（NOVA 的反應時間）判定，不受畫面幀延遲影響。
+    if (p.act === 'hit' && BA.judgeReaction((p.t - p.t0) * 1000) === 'late') {
+      rival.combo = 0; rival.lates++;
+      rivalFeed(`NOVA 慢了一拍（${p.id} 軌）`, 'good');
+      renderRival();
+      continue;
+    }
     if (p.act === 'hit') {
       rival.combo++; rival.hits++;
       rival.score += 100 + Math.min(rival.combo, 25) * 10;
