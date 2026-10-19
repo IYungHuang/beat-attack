@@ -301,56 +301,92 @@
       opacity: curTheme === 'dystopia' ? 0.35 : 0.5,
     });
 
+    const buildings = [];
     const buildingGroup = new THREE.Group();
     scene.add(buildingGroup);
 
-    // 左側大樓群（避開中間 x: -110 ~ 110，留出打牌視野）
-    function addTower(x, z, w, h, d, opts) {
-      opts = opts || {};
-      const geo = opts.pyramid ? new THREE.CylinderGeometry(w * 0.35, w, h, 4) : new THREE.BoxGeometry(w, h, d);
+    // 5.3 兩側 3D 幾何巨構大樓群 (Megastructures - Z-Axis Endless Stream)
+    function createBuilding(side, initialZ, typeIdx) {
+      const root = new THREE.Group();
+      let geo, w, h, d, hasAntenna = false;
+
+      // 5 種賽博龐克建築類型交錯
+      if (typeIdx === 0) {
+        // Tyrell 階梯金字塔巨構
+        w = 90 + Math.random() * 25;
+        h = 160 + Math.random() * 40;
+        d = 80 + Math.random() * 25;
+        geo = new THREE.CylinderGeometry(w * 0.35, w, h, 4);
+      } else if (typeIdx === 1) {
+        // 摩天通訊針塔
+        w = 42 + Math.random() * 18;
+        h = 220 + Math.random() * 50;
+        d = 42 + Math.random() * 18;
+        geo = new THREE.BoxGeometry(w, h, d);
+        hasAntenna = true;
+      } else if (typeIdx === 2) {
+        // 企業數據總部要塞
+        w = 68 + Math.random() * 20;
+        h = 175 + Math.random() * 35;
+        d = 68 + Math.random() * 20;
+        geo = new THREE.BoxGeometry(w, h, d);
+      } else if (typeIdx === 3) {
+        // 工業重工機庫 / 倉庫
+        w = 85 + Math.random() * 25;
+        h = 105 + Math.random() * 25;
+        d = 90 + Math.random() * 25;
+        geo = new THREE.BoxGeometry(w, h, d);
+      } else {
+        // 階梯複合雙子巨廈
+        w = 55 + Math.random() * 20;
+        h = 150 + Math.random() * 45;
+        d = 55 + Math.random() * 20;
+        geo = new THREE.BoxGeometry(w, h, d);
+        hasAntenna = true;
+      }
+
       const mesh = new THREE.Mesh(geo, buildingMat);
-      mesh.position.set(x, -60 + h / 2, z);
+      mesh.position.y = -60 + h / 2;
+      root.add(mesh);
 
       // 線框輪廓
       const edgeGeo = new THREE.EdgesGeometry(geo);
       const edgeLine = new THREE.LineSegments(edgeGeo, edgeMat);
       mesh.add(edgeLine);
 
-      buildingGroup.add(mesh);
-
-      // 屋頂天線／避雷信號針
-      if (opts.antenna) {
-        const antGeo = new THREE.CylinderGeometry(0.5, 1, 30, 6);
+      let bMesh = null;
+      if (hasAntenna) {
+        const antGeo = new THREE.CylinderGeometry(0.5, 1, 35, 6);
         const antMat = new THREE.MeshBasicMaterial({ color: 0x888888 });
         const antMesh = new THREE.Mesh(antGeo, antMat);
-        antMesh.position.set(x, -60 + h + 15, z);
-        buildingGroup.add(antMesh);
+        antMesh.position.set(0, -60 + h + 17, 0);
+        root.add(antMesh);
 
-        // 閃爍信號燈 (Beacon)
         const bGeo = new THREE.SphereGeometry(2.5, 8, 8);
         const bMat = new THREE.MeshBasicMaterial({ color: curTheme === 'dystopia' ? 0xff4a24 : 0xff0055 });
-        const bMesh = new THREE.Mesh(bGeo, bMat);
-        bMesh.position.set(x, -60 + h + 30, z);
+        bMesh = new THREE.Mesh(bGeo, bMat);
+        bMesh.position.set(0, -60 + h + 35, 0);
         bMesh.userData.isBeacon = true;
         bMesh.userData.mat = bMat;
-        buildingGroup.add(bMesh);
+        root.add(bMesh);
       }
-      return mesh;
+
+      // X 軸位置：嚴格維持在中央走廊外側 (|x| >= 145)
+      const isLeft = side === 'left';
+      const x = isLeft ? -150 - Math.random() * 150 : 150 + Math.random() * 150;
+      root.position.set(x, 0, initialZ);
+
+      buildingGroup.add(root);
+      buildings.push({ root, side, w, h, d, bMesh });
     }
 
-    // 左側巨構：Tyrell 金字塔大樓、新港塔、深層高樓
-    addTower(-220, -420, 110, 170, 90, { pyramid: true });
-    addTower(-150, -340, 50, 220, 50, { antenna: true });
-    addTower(-310, -480, 80, 150, 70, {});
-    addTower(-180, -280, 45, 130, 45, {});
+    // 左側 7 座、右側 7 座，交錯分佈於 Z: -580 ~ +90
+    const leftZ = [-560, -460, -360, -260, -160, -60, +40];
+    const rightZ = [-510, -410, -310, -210, -110, -10, +90];
+    leftZ.forEach((z, i) => createBuilding('left', z, i % 5));
+    rightZ.forEach((z, i) => createBuilding('right', z, (i + 2) % 5));
 
-    // 右側巨構：企業總部大廈、雙子塔與高架塔
-    addTower(160, -350, 60, 240, 55, { antenna: true });
-    addTower(240, -440, 75, 180, 75, {});
-    addTower(320, -500, 90, 160, 80, { antenna: true });
-    addTower(190, -290, 40, 120, 40, {});
-
-    // 5.4 浮空 AR 全息藝伎看板（位於左側大樓牆面）
+    // 5.4 浮空 AR 全息藝伎看板（沿左側隨城市推進奔流）
     let geishaTex = new THREE.CanvasTexture(generateGeishaCanvas(curTheme));
     const geishaGeo = new THREE.PlaneGeometry(42, 63);
     const geishaMat = new THREE.MeshBasicMaterial({
@@ -361,46 +397,48 @@
       side: THREE.DoubleSide,
     });
     const geishaMesh = new THREE.Mesh(geishaGeo, geishaMat);
-    geishaMesh.position.set(-122, 55, -338);
-    geishaMesh.rotation.y = 0.25;
+    geishaMesh.position.set(-135, 60, -300);
+    geishaMesh.rotation.y = 0.3;
     scene.add(geishaMesh);
 
-    // 5.5 穿梭飛車 (Spinners) 與動態光軌
+    // 5.5 3D 穿梭飛車 (Spinners) 與立體光軌
     const spinners = [];
-    function createSpinner(y, z, dir, speed, type) {
+    function createSpinner(laneX, y, z, relSpeed, type) {
       const g = new THREE.Group();
       const colorHex = curTheme === 'dystopia'
         ? (type === 'primary' ? 0xf2b824 : 0xff4a24)
         : (type === 'primary' ? 0x00f0ff : 0xff00aa);
 
-      // 飛車本體
-      const bodyGeo = new THREE.BoxGeometry(10, 3, 5);
+      // 飛車本體 (沿 Z 軸長條流線造型)
+      const bodyGeo = new THREE.BoxGeometry(6, 2.8, 14);
       const bodyMat = new THREE.MeshBasicMaterial({ color: colorHex });
       const body = new THREE.Mesh(bodyGeo, bodyMat);
       g.add(body);
 
-      // 車尾光軌 (Trail)
+      // 飛車車尾立體光軌 (Trail)
+      const trailZ = relSpeed >= 0 ? -70 : 60;
       const trailGeo = new THREE.BufferGeometry().setFromPoints([
         new THREE.Vector3(0, 0, 0),
-        new THREE.Vector3(-dir * 45, 0, 0),
+        new THREE.Vector3(0, 0, trailZ),
       ]);
       const trailMat = new THREE.LineBasicMaterial({
         color: colorHex,
         transparent: true,
-        opacity: 0.8,
+        opacity: 0.85,
         linewidth: 2,
       });
       const trail = new THREE.Line(trailGeo, trailMat);
       g.add(trail);
 
-      g.position.set(dir > 0 ? -450 : 450, y, z);
+      g.position.set(laneX, y, z);
       scene.add(g);
-      spinners.push({ group: g, dir, speed, z, y, type, bodyMat, trailMat });
+      spinners.push({ group: g, laneX, baseY: y, relSpeed, type, bodyMat, trailMat, seed: Math.random() * 10 });
     }
-    createSpinner(35, -280, 1, 95, 'primary');
-    createSpinner(75, -390, -1, 110, 'secondary');
+    createSpinner(-140, 48, -420, 110, 'primary');
+    createSpinner(150, 68, -250, 65, 'secondary');
+    createSpinner(-165, 82, -80, -205, 'primary');
 
-    // 5.6 巡邏無人機與體積探照燈 (Searchlight Cone)
+    // 5.6 巡邏無人機與立體掃描探照燈 (Searchlight Cone)
     const drones = [];
     function createDrone(baseX, baseY, baseZ, type) {
       const g = new THREE.Group();
@@ -424,11 +462,11 @@
 
       // 體積探照燈錐體 (Cone)
       const coneGeo = new THREE.ConeGeometry(38, 120, 16, 1, true);
-      coneGeo.translate(0, -60, 0); // 將原點移至圓錐頂點
+      coneGeo.translate(0, -60, 0); // 原點移至圓錐頂點
       const coneMat = new THREE.MeshBasicMaterial({
         color: colorHex,
         transparent: true,
-        opacity: 0.28,
+        opacity: 0.32,
         blending: THREE.AdditiveBlending,
         side: THREE.DoubleSide,
         depthWrite: false,
@@ -438,10 +476,10 @@
 
       g.position.set(baseX, baseY, baseZ);
       scene.add(g);
-      drones.push({ group: g, cone: coneMesh, baseX, baseY, baseZ, phase: Math.random() * Math.PI * 2, type, rotMat, coneMat });
+      drones.push({ group: g, cone: coneMesh, baseX, baseY, baseZ, type, rotMat, coneMat, phase: Math.random() * Math.PI * 2 });
     }
-    createDrone(-90, 65, -260, 'primary');
-    createDrone(95, 80, -360, 'secondary');
+    createDrone(-120, 58, -320, 'primary');
+    createDrone(125, 72, -180, 'secondary');
 
     // 6. 動態渲染與更新循環
     let lastTime = performance.now();
@@ -456,39 +494,60 @@
       const dt = Math.min(0.1, (now - lastTime) / 1000);
       lastTime = now;
 
-      // 6.1 地板流動動畫
-      gridOffset += dt * 0.45;
+      // 6.1 地板流動與物理推進同調 (Zero Foot-Sliding)
+      const V_Z = 135; // units/sec 物理推進流速
+      const tileLen = 1600 / 28; // ~57.14 物理方格邊長
+      gridOffset += (V_Z * dt) / tileLen;
       gridTex.offset.y = gridOffset % 1;
 
-      // 6.2 飛車移動巡航
+      // 6.2 兩側巨構建築迎面呼嘯奔流 (Z 軸前進與池化循環)
+      buildings.forEach((b) => {
+        b.root.position.z += V_Z * dt;
+        if (b.root.position.z > 160) {
+          b.root.position.z -= 740; // 瞬間置入 -580 遠方濃霧區
+          b.root.position.x = b.side === 'left' ? -150 - Math.random() * 150 : 150 + Math.random() * 150;
+        }
+      });
+
+      // 6.3 AR 全息看板隨大樓一同推進
+      geishaMesh.position.z += V_Z * dt;
+      if (geishaMesh.position.z > 160) {
+        geishaMesh.position.z -= 740;
+      }
+      geishaMesh.material.opacity = 0.75 + Math.sin(now * 0.005) * 0.2;
+
+      // 6.4 3D 穿梭飛車 (Spinners) 相對速度立體巡航
       spinners.forEach((s) => {
-        s.group.position.x += s.dir * s.speed * dt;
-        if (s.dir > 0 && s.group.position.x > 450) s.group.position.x = -450;
-        if (s.dir < 0 && s.group.position.x < -450) s.group.position.x = 450;
-        // 輕微起伏
-        s.group.position.y = s.y + Math.sin(now * 0.003 + s.z) * 3;
+        s.group.position.z += (V_Z + s.relSpeed) * dt;
+        s.group.position.y = s.baseY + Math.sin(now * 0.003 + s.seed) * 3;
+        if (s.relSpeed >= 0 && s.group.position.z > 180) {
+          s.group.position.z = -580;
+        } else if (s.relSpeed < 0 && s.group.position.z < -600) {
+          s.group.position.z = 160;
+        }
       });
 
-      // 6.3 無人機懸停與探照燈掃描
+      // 6.5 巡邏無人機隊列前進與立體掃描探照燈
       drones.forEach((d) => {
-        d.phase += dt * 1.2;
-        d.group.position.y = d.baseY + Math.sin(d.phase) * 4;
-        d.group.position.x = d.baseX + Math.cos(d.phase * 0.7) * 8;
-        // 探照燈向地面掃動
-        d.cone.rotation.z = Math.sin(d.phase * 1.5) * 0.22;
-        d.cone.rotation.x = Math.cos(d.phase) * 0.18;
+        d.group.position.z += V_Z * dt;
+        if (d.group.position.z > 160) {
+          d.group.position.z -= 740;
+        }
+        d.phase += dt * 1.3;
+        d.group.position.x = d.baseX + Math.sin(d.phase * 0.9) * 14;
+        d.group.position.y = d.baseY + Math.cos(d.phase * 1.5) * 6;
+        // 探照燈向地面格網來回掃蕩
+        d.cone.rotation.z = Math.sin(d.phase * 1.3) * 0.28;
+        d.cone.rotation.x = 0.2 + Math.cos(d.phase * 0.8) * 0.22;
       });
 
-      // 6.4 避雷針紅燈閃爍
+      // 6.6 避雷針紅燈閃爍
       const beaconBlink = Math.sin(now * 0.006) > 0;
       buildingGroup.traverse((child) => {
         if (child.userData && child.userData.isBeacon) {
           child.visible = beaconBlink;
         }
       });
-
-      // 6.5 全息廣告呼吸脈衝
-      geishaMesh.material.opacity = 0.75 + Math.sin(now * 0.005) * 0.2;
 
       // 6.6 攝影機視差平滑跟隨 (Parallax)
       camera.position.x += (cameraParallax.x - camera.position.x) * 0.08;
