@@ -3062,8 +3062,8 @@ function updateSsMuteBtn() {
 // ======================================================================
 let ssIdx = 0, ssSwiped = false;
 const ssCards = () => [...document.querySelectorAll('#ssList .song-card')];
-// 物理動量引擎：ssPos（浮點數位置）、ssVel（初速/動量 卡片/秒）、ssCoasting（自由滑翔狀態）
-let ssPos = 0, ssVel = 0, ssDrag = null, ssCoasting = false, ssRaf = 0, ssLastT = 0, ssPrevTimer = 0;
+// 物理動量引擎：ssPos（浮點數位置）、ssVel（初速/動量 卡片/秒）、ssCoasting（自由滑翔狀態）、ssBounceTarget（邊界回彈目標）
+let ssPos = 0, ssVel = 0, ssDrag = null, ssCoasting = false, ssBounceTarget = null, ssRaf = 0, ssLastT = 0, ssPrevTimer = 0;
 const ssStepPx = () => Math.min(250, Math.max(130, innerWidth * 0.18));
 function ssMaxOffset() { return Math.max(0, Math.floor((innerWidth / 2 - 135) / ssStepPx())); }
 function ssLayout() {
@@ -3103,18 +3103,21 @@ function ssTick(t) {
   const n = ssCards().length;
 
   if (!ssDrag) {
-    // 1. 邊界外：橡皮筋彈簧回彈（Bounce back）
-    if (ssPos < 0 || ssPos > n - 1) {
-      ssCoasting = false;
-      const bound = ssPos < 0 ? 0 : n - 1;
-      const diff = bound - ssPos;
-      const force = diff * 120 - ssVel * 16;
+    // 1. 邊界回彈狀態：欠阻尼彈簧震盪（Underdamped Spring），產生肉眼可見的真實彈性反衝（15~20px 反彈回震）
+    if (ssBounceTarget !== null || ssPos < 0 || ssPos > n - 1) {
+      if (ssBounceTarget === null) {
+        ssBounceTarget = ssPos < 0 ? 0 : n - 1;
+        ssCoasting = false;
+      }
+      const diff = ssBounceTarget - ssPos;
+      const force = diff * 76 - ssVel * 9.5;
       ssVel += force * dt;
       ssPos += ssVel * dt;
-      if (Math.abs(diff) < 0.004 && Math.abs(ssVel) < 0.04) {
-        ssPos = bound;
+      if (Math.abs(diff) < 0.008 && Math.abs(ssVel) < 0.06) {
+        ssPos = ssBounceTarget;
         ssVel = 0;
-        ssSetIdx(bound);
+        ssSetIdx(ssBounceTarget);
+        ssBounceTarget = null;
       }
     }
     // 2. 邊界內：自由慣性動量滑行（自然空氣/軌道摩擦力衰減）
@@ -3143,12 +3146,12 @@ function ssTick(t) {
   }
 
   ssLayout();
-  ssRaf = (ssDrag || ssVel !== 0 || ssPos !== ssIdx) ? requestAnimationFrame(ssTick) : 0;
+  ssRaf = (ssDrag || ssVel !== 0 || ssPos !== ssIdx || ssBounceTarget !== null) ? requestAnimationFrame(ssTick) : 0;
 }
 function ssKick() { if (!ssRaf) { ssLastT = performance.now(); ssRaf = requestAnimationFrame(ssTick); } }
 function ssPaint(animate) {
   ssMeta();
-  if (animate === false || REDUCED) { ssPos = ssIdx; ssVel = 0; ssCoasting = false; ssLayout(); }
+  if (animate === false || REDUCED) { ssPos = ssIdx; ssVel = 0; ssCoasting = false; ssBounceTarget = null; ssLayout(); }
   else ssKick();
 }
 function ssSetIdx(i, debouncePreview) { // 拖曳／滾輪改變選取：延遲試聽以免快速滑動時反覆重啟
@@ -3164,7 +3167,7 @@ function ssMove(d) {
   const to = Math.max(0, Math.min(n - 1, ssIdx + d));
   if (to === ssIdx) return;
   clearTimeout(ssPrevTimer);
-  ssIdx = to; ssVel = 0; ssCoasting = false; ssPaint();
+  ssIdx = to; ssVel = 0; ssCoasting = false; ssBounceTarget = null; ssPaint();
   if (list[ssIdx]) startPreview(list[ssIdx]);
 }
 function ssRender() {
@@ -3572,9 +3575,14 @@ $('#ssMute').addEventListener('click', () => setPreviewMute(!profile.previewMute
 setPreviewMute(profile.previewMute);
 {
   const stage = $('#ssStage');
-  const rubber = (p, n) => (p < 0 ? p * 0.35 : p > n - 1 ? (n - 1) + (p - (n - 1)) * 0.35 : p);
+  const rubber = (p, n) => {
+    if (p < 0) { const over = -p; return -((over * 0.6) / (1 + over * 0.45)); }
+    if (p > n - 1) { const over = p - (n - 1); return (n - 1) + ((over * 0.6) / (1 + over * 0.45)); }
+    return p;
+  };
   stage.addEventListener('pointerdown', (e) => {
     if (e.button != null && e.button > 0) return;
+    ssBounceTarget = null;
     ssDrag = { x0: e.clientX, pos0: ssPos, idx0: ssIdx, moved: false, samples: [[performance.now(), e.clientX]], id: e.pointerId };
     ssSwiped = false;
   });
