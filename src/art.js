@@ -3,20 +3,61 @@
   'use strict';
   var BA = root.BA = root.BA || {};
 
+  // 風格規範（docs/design/art-direction.md）：賽博龐克 × 圖形復古未來主義 × 圖形寫實 × 反烏托邦
+  // 限色印刷風：柏油黑、泛黃紙、訊號紅、CRT 青、鈉燈金、煙霾灰。平塗＋網點＋條紋，不用發光漸層。
+  var P = {
+    INK: '#111210',
+    PAPER: '#e6dcc3',
+    RED: '#ff4a24',
+    TEAL: '#33d1c0',
+    GOLD: '#f2b824',
+    SMOG: '#7c7f78',
+    RUST: '#d9792b',
+  };
+
   var COLOR_MAP = {
-    RED: '#ff3d6e',
-    CYAN: '#37e8ff',
-    GOLD: '#ffd34d',
-    WHITE: '#ffffff',
-    DIM: '#8a8db5',
-    DARK: '#0d0a1c',
+    RED: P.RED,
+    CYAN: P.TEAL,
+    GOLD: P.GOLD,
+    WHITE: P.PAPER,
+    DIM: P.SMOG,
+    DARK: P.INK,
   };
 
   var RARITY_COLOR = {
-    C: '#37e8ff',
-    R: '#c084fc',
-    L: '#ffd34d',
+    C: P.SMOG,
+    R: P.TEAL,
+    L: P.GOLD,
   };
+
+  // 舊霓虹色 → 新限色；讓既有向量圖自動套用統一色票
+  var REMAP = {
+    '#37e8ff': P.TEAL, '#00f0ff': P.TEAL, '#38bdf8': P.TEAL, '#4dffb0': P.TEAL,
+    '#ff3d6e': P.RED, '#ef4444': P.RED,
+    '#ffd34d': P.GOLD, '#f59e0b': P.RUST,
+    '#c084fc': P.PAPER, '#818cf8': P.SMOG, '#ffffff': P.PAPER, '#fff': P.PAPER,
+    '#94a3b8': P.SMOG, '#64748b': '#62655f', '#475569': '#4b4e49', '#334155': '#33352f',
+    '#0d0a1c': P.INK, '#13102b': P.INK, '#1b1436': P.INK, '#1e1035': P.INK, '#170c22': P.INK,
+    '#1e1022': P.INK, '#09281a': P.INK, '#130e2e': P.INK, '#241b4d': P.INK, '#0a0818': P.INK,
+  };
+  function remap(svg) {
+    return svg.replace(/#[0-9a-fA-F]{3,6}\b/g, function (h) {
+      return REMAP[h.toLowerCase()] || h;
+    });
+  }
+
+  // 網點與警示條紋圖樣（以顏色命名 id，避免多個 inline SVG 衝突）
+  function htDef(col) {
+    var id = 'ht' + col.replace('#', '');
+    return {
+      id: id,
+      def: '<pattern id="' + id + '" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(30)">' +
+        '<circle cx="2" cy="2" r="1.1" fill="' + col + '"/></pattern>',
+    };
+  }
+  var HAZARD_DEF =
+    '<pattern id="hzd" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">' +
+    '<rect width="4" height="8" fill="#f2b824"/><rect x="4" width="4" height="8" fill="#111210"/></pattern>';
 
   function escapeXml(str) {
     return String(str).replace(/[&<>"']/g, function (m) {
@@ -36,55 +77,58 @@
   }
 
   /**
-   * 繪製 5 種核心牌面圖騰向量 SVG（★ ◆ ● ▲ ✚）
+   * 5 種核心牌面圖騰（★ ◆ ● ▲ ✚）：平塗幾何＋復古太陽條紋＋網點底紋，形狀本身即可辨識（色弱友善）
    */
   function symbolSvg(sym, color, opts) {
     opts = opts || {};
     var size = opts.size || 32;
     var col = resolveColor(color);
+    var ink = P.INK;
+    var ht = htDef(col);
     var inner = '';
+    var bg = '<circle cx="24" cy="24" r="23" fill="url(#' + ht.id + ')" opacity="0.55"/>';
 
     switch (sym) {
       case '★':
         inner =
-          '<polygon points="24,2 29,15 42,12 34,23 44,32 30,34 32,46 24,37 16,46 18,34 4,32 14,23 6,12 19,15" fill="' + col + '" fill-opacity="0.25" stroke="' + col + '" stroke-width="2" stroke-linejoin="round"/>' +
-          '<polygon points="24,8 27,18 36,17 30,24 37,30 28,31 29,40 24,34 19,40 20,31 11,30 18,24 12,17 21,18" fill="' + col + '"/>' +
-          '<circle cx="24" cy="24" r="3" fill="#fff"/>';
+          '<polygon points="24,3 30,18 46,18 33,28 38,44 24,34 10,44 15,28 2,18 18,18" fill="' + col + '" stroke="' + ink + '" stroke-width="2" stroke-linejoin="miter"/>' +
+          '<polygon points="24,14 27,22 35,22 29,27 31,35 24,30 17,35 19,27 13,22 21,22" fill="' + ink + '"/>';
         break;
       case '◆':
         inner =
-          '<polygon points="24,4 42,24 24,44 6,24" fill="' + col + '" fill-opacity="0.22" stroke="' + col + '" stroke-width="2.2" stroke-linejoin="round"/>' +
-          '<polygon points="24,10 36,24 24,38 12,24" fill="' + col + '" fill-opacity="0.85"/>' +
-          '<line x1="24" y1="4" x2="24" y2="44" stroke="#fff" stroke-width="1.2" opacity="0.75"/>' +
-          '<line x1="6" y1="24" x2="42" y2="24" stroke="#fff" stroke-width="1.2" opacity="0.75"/>' +
-          '<circle cx="24" cy="24" r="2.5" fill="#fff"/>';
+          '<polygon points="24,3 45,24 24,45 3,24" fill="' + col + '" stroke="' + ink + '" stroke-width="2"/>' +
+          '<rect x="8" y="21" width="32" height="2.2" fill="' + ink + '"/>' +
+          '<rect x="8" y="26" width="32" height="3.2" fill="' + ink + '"/>' +
+          '<rect x="8" y="32" width="32" height="4.4" fill="' + ink + '"/>' +
+          '<polygon points="24,3 45,24 24,45 3,24" fill="none" stroke="' + ink + '" stroke-width="2"/>';
         break;
       case '●':
         inner =
-          '<circle cx="24" cy="24" r="19" fill="' + col + '" fill-opacity="0.18" stroke="' + col + '" stroke-width="2.2"/>' +
-          '<circle cx="24" cy="24" r="12" fill="' + col + '" fill-opacity="0.8"/>' +
-          '<circle cx="24" cy="24" r="5" fill="#fff"/>' +
-          '<line x1="24" y1="2" x2="24" y2="7" stroke="' + col + '" stroke-width="2.5" stroke-linecap="round"/>' +
-          '<line x1="24" y1="41" x2="24" y2="46" stroke="' + col + '" stroke-width="2.5" stroke-linecap="round"/>' +
-          '<line x1="2" y1="24" x2="7" y2="24" stroke="' + col + '" stroke-width="2.5" stroke-linecap="round"/>' +
-          '<line x1="41" y1="24" x2="46" y2="24" stroke="' + col + '" stroke-width="2.5" stroke-linecap="round"/>';
+          '<circle cx="24" cy="24" r="20" fill="' + col + '" stroke="' + ink + '" stroke-width="2"/>' +
+          '<rect x="4" y="24" width="40" height="2.4" fill="' + ink + '"/>' +
+          '<rect x="4" y="29" width="40" height="3.4" fill="' + ink + '"/>' +
+          '<rect x="4" y="35" width="40" height="4.6" fill="' + ink + '"/>' +
+          '<circle cx="24" cy="24" r="20" fill="none" stroke="' + ink + '" stroke-width="2"/>' +
+          '<circle cx="24" cy="15" r="4" fill="' + ink + '"/>';
         break;
       case '▲':
         inner =
-          '<polygon points="24,5 44,41 4,41" fill="' + col + '" fill-opacity="0.22" stroke="' + col + '" stroke-width="2.2" stroke-linejoin="round"/>' +
-          '<polygon points="24,14 38,38 10,38" fill="' + col + '" fill-opacity="0.85"/>' +
-          '<polygon points="24,22 30,34 18,34" fill="#fff"/>';
+          '<polygon points="24,3 46,43 2,43" fill="' + col + '" stroke="' + ink + '" stroke-width="2" stroke-linejoin="miter"/>' +
+          '<polygon points="24,15 37,38 11,38" fill="none" stroke="' + ink + '" stroke-width="2.4"/>' +
+          '<rect x="22.4" y="21" width="3.2" height="8" fill="' + ink + '"/>' +
+          '<rect x="22.4" y="31" width="3.2" height="3.2" fill="' + ink + '"/>';
         break;
       case '✚':
         inner =
-          '<path d="M20,4 L28,4 L28,20 L44,20 L44,28 L28,28 L28,44 L20,44 L20,28 L4,28 L4,20 L20,20 Z" fill="' + col + '" fill-opacity="0.88" stroke="' + col + '" stroke-width="1.8" stroke-linejoin="bevel"/>' +
-          '<rect x="21" y="21" width="6" height="6" fill="#fff"/>';
+          '<path d="M18,3 H30 V18 H45 V30 H30 V45 H18 V30 H3 V18 H18 Z" fill="' + col + '" stroke="' + ink + '" stroke-width="2" stroke-linejoin="miter"/>' +
+          '<rect x="19" y="19" width="10" height="10" fill="' + ink + '"/>' +
+          '<rect x="22" y="22" width="4" height="4" fill="' + col + '"/>';
         break;
       default:
         inner = '<text x="24" y="32" font-size="28" font-family="sans-serif" font-weight="bold" fill="' + col + '" text-anchor="middle">' + escapeXml(sym) + '</text>';
     }
 
-    return '<svg viewBox="0 0 48 48" width="' + size + '" height="' + size + '" class="art-sym">' + inner + '</svg>';
+    return '<svg viewBox="0 0 48 48" width="' + size + '" height="' + size + '" class="art-sym"><defs>' + ht.def + '</defs>' + bg + inner + '</svg>';
   }
 
   /**
@@ -153,7 +197,7 @@
         inner = '<circle cx="16" cy="16" r="12" fill="' + col + '"/>';
     }
 
-    return '<svg viewBox="0 0 32 32" width="' + size + '" height="' + size + '" class="art-fx">' + inner + '</svg>';
+    return '<svg viewBox="0 0 32 32" width="' + size + '" height="' + size + '" class="art-fx">' + remap(inner) + '</svg>';
   }
 
   /**
@@ -300,36 +344,42 @@
         inner = '<circle cx="40" cy="40" r="26" fill="#37e8ff"/>';
     }
 
-    return '<svg viewBox="0 0 80 80" width="' + size + '" height="' + size + '" class="art-ability">' + inner + '</svg>';
+    // 海報化底框：網點圓盤＋底部警示條紋＋編號，統一所有能力卡的視覺語言
+    var ht = htDef(P.SMOG);
+    var frame =
+      '<defs>' + ht.def + HAZARD_DEF + '</defs>' +
+      '<circle cx="40" cy="38" r="35" fill="url(#' + ht.id + ')" opacity="0.5"/>' +
+      '<rect x="6" y="73" width="68" height="4" fill="url(#hzd)"/>';
+    return '<svg viewBox="0 0 80 80" width="' + size + '" height="' + size + '" class="art-ability">' + frame + remap(inner) + '</svg>';
   }
 
   /**
-   * 繪製高質感 Cyber 科技幾何牌背 SVG
+   * 反烏托邦卡背：監控之眼＋警示條紋＋條碼與編號（柏油黑底、泛黃紙印刷）
    */
   function cardBackSvg(opts) {
     opts = opts || {};
     var w = opts.width || 120;
     var h = opts.height || 170;
+    var ht = htDef(P.SMOG);
+    var bars = '';
+    var xs = [0, 2, 3, 6, 8, 9, 12, 14, 15, 18, 20, 23, 24, 27, 29];
+    for (var i = 0; i < xs.length; i++) {
+      bars += '<rect x="' + (30 + xs[i]) + '" y="146" width="' + (i % 3 === 0 ? 2 : 1) + '" height="10" fill="' + P.PAPER + '"/>';
+    }
     return (
       '<svg viewBox="0 0 120 170" width="' + w + '" height="' + h + '" class="art-back">' +
-      '  <defs>' +
-      '    <linearGradient id="cb-grad" x1="0" y1="0" x2="1" y2="1">' +
-      '      <stop offset="0%" stop-color="#241b4d"/>' +
-      '      <stop offset="100%" stop-color="#0a0818"/>' +
-      '    </linearGradient>' +
-      '    <pattern id="cb-grid" width="10" height="10" patternUnits="userSpaceOnUse">' +
-      '      <path d="M 10 0 L 0 0 0 10" fill="none" stroke="#37e8ff" stroke-width="0.5" stroke-opacity="0.15"/>' +
-      '    </pattern>' +
-      '  </defs>' +
-      '  <rect x="2" y="2" width="116" height="166" rx="10" fill="url(#cb-grad)" stroke="#37e8ff" stroke-width="1.8"/>' +
-      '  <rect x="6" y="6" width="108" height="158" rx="8" fill="url(#cb-grid)"/>' +
-      '  <rect x="12" y="12" width="96" height="146" rx="6" fill="none" stroke="#818cf8" stroke-width="1" stroke-dasharray="8,4" opacity="0.6"/>' +
-      '  <polygon points="60,55 85,85 60,115 35,85" fill="#130e2e" stroke="#ffd34d" stroke-width="2"/>' +
-      '  <polygon points="60,65 77,85 60,105 43,85" fill="#ffd34d" fill-opacity="0.25"/>' +
-      '  <circle cx="60" cy="85" r="8" fill="#37e8ff"/>' +
-      '  <circle cx="60" cy="85" r="3" fill="#fff"/>' +
-      '  <path d="M60,25 L68,37 L52,37 Z" fill="#37e8ff" opacity="0.7"/>' +
-      '  <path d="M60,145 L68,133 L52,133 Z" fill="#37e8ff" opacity="0.7"/>' +
+      '<defs>' + ht.def + HAZARD_DEF + '</defs>' +
+      '<rect x="2" y="2" width="116" height="166" rx="3" fill="' + P.INK + '" stroke="' + P.PAPER + '" stroke-width="1.5"/>' +
+      '<rect x="6" y="6" width="108" height="8" fill="url(#hzd)"/>' +
+      '<rect x="6" y="156" width="108" height="8" fill="url(#hzd)"/>' +
+      '<circle cx="60" cy="82" r="44" fill="url(#' + ht.id + ')" opacity="0.7"/>' +
+      '<polygon points="60,36 100,108 20,108" fill="' + P.INK + '" stroke="' + P.RED + '" stroke-width="3" stroke-linejoin="miter"/>' +
+      '<path d="M34,86 Q60,62 86,86 Q60,110 34,86 Z" fill="' + P.PAPER + '" stroke="' + P.INK + '" stroke-width="2"/>' +
+      '<circle cx="60" cy="86" r="11" fill="' + P.RED + '" stroke="' + P.INK + '" stroke-width="2"/>' +
+      '<circle cx="60" cy="86" r="4" fill="' + P.INK + '"/>' +
+      bars +
+      '<text x="12" y="30" font-family="monospace" font-size="6" fill="' + P.PAPER + '" letter-spacing="1">BA/SECT-04</text>' +
+      '<text x="108" y="30" font-family="monospace" font-size="6" fill="' + P.GOLD + '" text-anchor="end">WATCHED</text>' +
       '</svg>'
     );
   }
@@ -339,6 +389,7 @@
     fxSvg: fxSvg,
     abilitySvg: abilitySvg,
     cardBackSvg: cardBackSvg,
+    PALETTE: P,
     COLOR_MAP: COLOR_MAP,
     RARITY_COLOR: RARITY_COLOR,
   };

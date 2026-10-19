@@ -1,0 +1,218 @@
+/* Beat Attack 視覺主題層：賽博龐克 × 圖形復古未來主義 × 圖形寫實 × 反烏托邦
+ * 規範見 docs/design/art-direction.md
+ * 原則：限色印刷、平塗、硬陰影、顆粒、網點、警示條紋；禁用發光（glow）與紫粉漸層。
+ * 載入於 index.html 內嵌 <style> 之後，以覆蓋方式套用，可整份移除還原舊風格。
+ */
+:root {
+  --ink-0: #0b0b0a;      /* 柏油黑 */
+  --ink-1: #151613;
+  --ink-2: #1e201b;
+  --paper: #e6dcc3;      /* 泛黃紙 */
+  --paper-dim: #a79f8a;
+  --smog: #7c7f78;
+
+  --bg: var(--ink-0);
+  --bg-2: var(--ink-1);
+  --panel: rgba(21, 22, 19, .94);
+  --ink: var(--paper);
+  --dim: var(--paper-dim);
+  --faint: rgba(230, 220, 195, .22);
+  --red: #ff4a24;        /* 訊號紅 */
+  --cyan: #33d1c0;       /* CRT 青 */
+  --gold: #f2b824;       /* 鈉燈金 */
+  --link: #f2b824;
+  --good: #33d1c0;
+  --bad: #ff4a24;
+  --rare-c: #7c7f78; --rare-r: #33d1c0; --rare-l: #f2b824;
+  --f-display: 'Space Mono', 'Chakra Petch', 'Noto Sans TC', ui-monospace, monospace;
+  --f-body: 'Noto Sans TC', 'PingFang TC', 'Microsoft JhengHei', system-ui, sans-serif;
+  --hard: 3px 3px 0 #000;
+}
+
+html, body { background: var(--ink-0); }
+
+/* ---- 全域質感：顆粒＋掃描線＋暗角（純 CSS／內嵌 SVG，零外部圖檔） ---- */
+body::before {
+  content: ""; position: fixed; inset: 0; z-index: 9998; pointer-events: none;
+  opacity: .16; mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .9 0'/></filter><rect width='160' height='160' filter='url(%23n)'/></svg>");
+}
+body::after {
+  content: ""; position: fixed; inset: 0; z-index: 9999; pointer-events: none;
+  background:
+    repeating-linear-gradient(180deg, rgba(0,0,0,.09) 0 1px, transparent 1px 3px),
+    radial-gradient(ellipse at 50% 50%, transparent 55%, rgba(0,0,0,.4) 100%);
+}
+
+/* ---- 文字：去光暈，改硬陰影／錯位印刷 ---- */
+.stat b { color: var(--cyan); text-shadow: 2px 2px 0 #000; }
+.stat.combo b { color: var(--gold); text-shadow: 2px 2px 0 #000; }
+.title {
+  color: var(--paper);
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  text-shadow: 3px 3px 0 var(--red), 6px 6px 0 #000;
+}
+.title small {
+  color: var(--gold);
+  font-family: var(--f-display);
+  letter-spacing: .28em;
+  text-shadow: none;
+}
+.title small::before { content: "▌"; color: var(--red); margin-right: .5em; }
+.lbl { letter-spacing: .18em; }
+.grade { color: var(--gold); text-shadow: 4px 4px 0 var(--red), 8px 8px 0 #000; }
+#combo.rainbow { background: none; -webkit-background-clip: initial; background-clip: initial; color: var(--gold) !important; text-shadow: 3px 3px 0 var(--red); }
+
+/* ---- 面板：直角、紙色細框、硬陰影 ---- */
+#hud { background: linear-gradient(180deg, #000, rgba(11,11,10,.7)); border-bottom: 2px solid var(--paper); }
+#lawBox {
+  border: 2px solid var(--paper);
+  border-radius: 0;
+  background: var(--ink-1);
+  box-shadow: var(--hard);
+}
+#lawBox.changed { border-color: var(--gold); box-shadow: 3px 3px 0 var(--red); }
+.box, .rs {
+  border: 1.5px solid var(--paper);
+  border-radius: 0;
+  background: var(--ink-1);
+  box-shadow: var(--hard);
+}
+.box h3 { font-family: var(--f-display); text-transform: uppercase; letter-spacing: .14em; }
+.box h3::before { content: "// "; color: var(--red); }
+.screen { background: rgba(11,11,10,.97); }
+
+.ebar { border-radius: 0; border: 1.5px solid var(--paper); background: var(--ink-0); }
+.ebar i { background: repeating-linear-gradient(90deg, var(--cyan) 0 8px, transparent 8px 10px); box-shadow: none; }
+.seg { border-radius: 0; background: rgba(230,220,195,.08); }
+
+/* ---- 按鈕 ---- */
+.mbtn, .pick, .tile {
+  border-radius: 0;
+  border: 1.5px solid var(--paper);
+  background: var(--ink-1);
+  box-shadow: var(--hard);
+  transition: transform .08s, box-shadow .08s, background .12s;
+}
+.mbtn b { font-family: var(--f-display); text-transform: uppercase; letter-spacing: .06em; }
+.mbtn:hover, .tile.pickable:hover, .pick:hover {
+  border-color: var(--gold);
+  background: var(--ink-2);
+  transform: translate(-1px, -1px);
+  box-shadow: 5px 5px 0 var(--gold);
+}
+.mbtn:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 #000; }
+.mbtn.primary { border-color: var(--gold); box-shadow: 3px 3px 0 var(--gold); }
+.mbtn em { border-radius: 0; text-transform: uppercase; letter-spacing: .1em; }
+.mbtn.demo-card { background: var(--ink-1); border-color: var(--cyan); box-shadow: 3px 3px 0 var(--cyan); }
+.mbtn.demo-card:hover { box-shadow: 5px 5px 0 var(--gold); }
+.mbtn:disabled { opacity: .4; box-shadow: none; }
+
+.btn-main {
+  border-radius: 0;
+  background: var(--red);
+  color: #000;
+  border: 2px solid #000;
+  font-family: var(--f-display);
+  text-transform: uppercase;
+  box-shadow: 4px 4px 0 var(--paper);
+  transition: transform .08s, box-shadow .08s;
+  clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 14px 100%, 0 calc(100% - 14px));
+}
+.btn-main:hover:not(:disabled) { transform: translate(-1px, -1px); box-shadow: 6px 6px 0 var(--gold); }
+.btn-main:active:not(:disabled) { transform: translate(3px, 3px); box-shadow: 1px 1px 0 var(--paper); }
+.btn-ghost { border-radius: 0; border: 1.5px solid var(--paper); text-transform: uppercase; letter-spacing: .08em; }
+#btnPause { border-radius: 0; border: 1.5px solid var(--paper); background: var(--ink-1); }
+
+/* ---- 牌桌：牌面＝印刷卡片（紙色外框＋平塗底＋硬陰影） ---- */
+.plate {
+  border-radius: 4px;
+  background: var(--ink-2);
+  border: 1px solid rgba(230,220,195,.25);
+}
+.face {
+  border-radius: 4px;
+  border: 3px solid var(--paper);
+  color: var(--c);
+  background:
+    radial-gradient(circle at 1px 1px, rgba(230,220,195,.10) 1px, transparent 1.4px) 0 0 / 6px 6px,
+    var(--ink-1);
+  box-shadow: 5px 5px 0 #000, 5px 5px 0 1px var(--c);
+}
+.card.prev .face { filter: grayscale(.8) brightness(.55); }
+.card.col-RED { --cg: rgba(255,74,36,0); }
+.card.col-GOLD { --cg: rgba(242,184,36,0); }
+.card { --cg: rgba(51,209,192,0); }
+.card-frame { border-radius: 2px; border: 1px dashed var(--c); opacity: .55; }
+.big { text-shadow: 3px 3px 0 #000; }
+.sym svg, .corner i svg { filter: drop-shadow(2px 2px 0 #000); }
+.card.hit .face { animation: hitPop .4s; }
+
+/* ---- 能力卡／圖片區：去漸層光暈，改網點底與硬陰影 ---- */
+.tile { border-top: 4px solid var(--rc, var(--rare-c)); }
+.tile.sel { border-color: var(--cyan); background: var(--ink-2); box-shadow: 4px 4px 0 var(--cyan); }
+.pick.sel { border-color: var(--cyan); background: var(--ink-2); }
+.tile-art, .tile-art.r-R, .tile-art.r-L {
+  border-radius: 0;
+  border: 1.5px solid var(--paper-dim);
+  background: var(--ink-0);
+}
+.tile-art.r-R { border-color: var(--cyan); }
+.tile-art.r-L { border-color: var(--gold); }
+.tile-art svg, .tile-art.r-R svg, .tile-art.r-L svg { filter: drop-shadow(2px 2px 0 #000); }
+.tile .slot, .pick .slot { border-radius: 0; background: var(--cyan); color: #000; }
+.tile.new::before { border-radius: 0; background: var(--red); color: #000; }
+.tile .cs, .pick .cs { color: var(--cyan); }
+
+/* ---- 警示條紋：在標題底部與關鍵面板上使用 ---- */
+.wrap > .title::after {
+  content: ""; display: block; height: 8px; margin-top: 14px; max-width: 360px;
+  background: repeating-linear-gradient(45deg, var(--gold) 0 8px, #000 8px 16px);
+}
+#songSelect .wrap > .title::after { margin-inline: auto; }
+#songSelect { background: var(--ink-0); }
+#songSelect .ss-bgs::after { background: radial-gradient(ellipse at 50% 45%, rgba(11,11,10,.35), rgba(11,11,10,.88)); }
+kbd { border-radius: 0; border-color: var(--paper-dim); }
+
+/* ---- 舞台：煙霾天空＋復古條紋落日＋工業格網地面（取代紫藍合成波） ---- */
+#viewport {
+  background:
+    radial-gradient(ellipse 80% 40% at 50% 36%, rgba(217,121,43,.20), transparent 70%),
+    linear-gradient(180deg, #1a1612 0%, #0b0b0a 62%);
+}
+#viewport::before {
+  content: ""; position: absolute; z-index: 0; pointer-events: none;
+  left: 50%; top: 36%; width: 260px; height: 260px;
+  transform: translate(-50%, -100%);
+  border-radius: 50%;
+  background: linear-gradient(180deg, var(--gold) 0%, var(--red) 100%);
+  opacity: .5;
+  -webkit-mask-image: linear-gradient(180deg, #000 0 45%, transparent 45% 50%, #000 50% 58%, transparent 58% 62%, #000 62% 68%, transparent 68% 73%, #000 73% 77%, transparent 77% 82%, #000 82% 85%, transparent 85% 100%);
+  mask-image: linear-gradient(180deg, #000 0 45%, transparent 45% 50%, #000 50% 58%, transparent 58% 62%, #000 62% 68%, transparent 68% 73%, #000 73% 77%, transparent 77% 82%, #000 82% 85%, transparent 85% 100%);
+}
+.horizon { height: 2px; background: var(--red); box-shadow: none; opacity: .8; }
+.floor {
+  background-image:
+    linear-gradient(rgba(230,220,195,.20) 2px, transparent 2px),
+    linear-gradient(90deg, rgba(255,74,36,.22) 2px, transparent 2px);
+}
+.tshadow { opacity: .45; }
+
+/* ---- 底部 Dock：能力卡＝配給票券、共鳴鍵＝警示按鈕 ---- */
+#dock { background: #000; border-top: 2px solid var(--paper); }
+.abil {
+  border-radius: 0; border: 1.5px solid var(--paper);
+  background: var(--ink-1); box-shadow: 3px 3px 0 #000;
+}
+.abil .ico-nm svg { filter: drop-shadow(1px 1px 0 #000); }
+.abil.passive .nm { color: var(--paper); }
+.abil.on { border-color: var(--cyan); box-shadow: 3px 3px 0 var(--cyan); }
+#btnHarmony {
+  border-radius: 0; border: 2px solid var(--gold);
+  background: repeating-linear-gradient(45deg, rgba(242,184,36,.14) 0 10px, rgba(0,0,0,.35) 10px 20px), var(--ink-1);
+  box-shadow: 4px 4px 0 #000;
+  font-family: var(--f-display); text-transform: uppercase;
+}
+#btnHarmony.live { border-color: var(--gold); box-shadow: 4px 4px 0 var(--red); background: var(--gold); color: #000; }
+#btnHarmony.live small { color: #000; }
