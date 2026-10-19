@@ -48,6 +48,31 @@ try {
     assert.ok(r.min >= r.P.delayMin - 0.05 && r.max <= r.P.delayMax + 0.05, `${l} delay in range ${r.min}..${r.max}`);
   }
 
+  // ---- v0.6: NOVA behaviour comes from the seeded behave stream (same seed => same decisions); no Math.random in the deal path ----
+  const beh = await page.evaluate(() => {
+    const run = (seed) => {
+      profile.novaLevel = 'normal'; profile.loadout = ['FOG']; startMatch(); state.running = false;
+      newDealer(seed); rival.skill = 0.75;
+      const out = [];
+      const real = Math.random;
+      Math.random = () => { calls++; return real(); };
+      try { for (let i = 0; i < 200; i++) {
+        rival.pending.length = 0;
+        rivalDeal('A', i * 4);
+        const c = rival.tops.A;
+        out.push([c.num, c.sym, c.trap, ...rival.pending.map((p) => p.act + ':' + (p.t0 !== undefined ? (p.t - p.t0).toFixed(6) : ''))].join('|'));
+      } } finally { Math.random = real; }
+      rival.pending.length = 0;
+      return out;
+    };
+    let calls = 0;
+    const a = run(99), b = run(99), c = run(100);
+    return { same: JSON.stringify(a) === JSON.stringify(b), diff: JSON.stringify(a) !== JSON.stringify(c), calls };
+  });
+  assert.equal(beh.same, true, 'same seed => identical NOVA cards and decisions');
+  assert.equal(beh.diff, true, 'different seed => different NOVA run');
+  assert.equal(beh.calls, 0, `rivalDeal path made ${beh.calls} Math.random calls`);
+
   // ---- NOVA late rule: reaction > judge.goodMs scores nothing and resets combo (same window as the player) ----
   const lt = await page.evaluate(() => {
     profile.novaLevel = 'normal'; profile.loadout = ['FOG']; startMatch(); state.running = false;

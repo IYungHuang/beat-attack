@@ -19,13 +19,28 @@
     // NOVA 四級（簡單／普通／困難／地獄）：skill＝對目標牌出手機率；castChance＝每小節施法機率；
     // delayMin/delayMax＝拍牌反應延遲（秒，均勻分佈）。
     // NOVA 拍牌也套用 judge.goodMs：延遲超過 Good 窗口不得分、連擊歸零（與玩家 late 規則一致）。
-    // 校正依據：docs/design/balance-v0.4.md §10（v0.5 公平性調整，寫實玩家模型的模擬估計）。
+    // 校正依據：docs/design/balance-v0.4.md §11（v0.6 鏡像牌堆；目標＝參考玩家 0.8 命中／0.55 s、full、桌機時玩家勝率
+    //   easy 80%／normal 60%／hard 40%／hell 20%，±3；皆為寫實玩家模型的模擬估計）。§10 為 v0.5。延遲皆 < judge.goodMs（900 ms）。
     nova: {
-      easy:   { skill: 0.60, castChance: 0.15, delayMin: 0.45, delayMax: 0.85 },
-      normal: { skill: 0.75, castChance: 0.30, delayMin: 0.35, delayMax: 0.70 },
-      hard:   { skill: 0.88, castChance: 0.50, delayMin: 0.25, delayMax: 0.50 },
-      hell:   { skill: 0.95, castChance: 0.80, delayMin: 0.12, delayMax: 0.30 },
+      easy:   { skill: 0.66, castChance: 0.12, delayMin: 0.35, delayMax: 0.80 },
+      normal: { skill: 0.68, castChance: 0.25, delayMin: 0.35, delayMax: 0.70 },
+      hard:   { skill: 0.69, castChance: 0.29, delayMin: 0.25, delayMax: 0.50 },
+      hell:   { skill: 0.70, castChance: 0.40, delayMin: 0.12, delayMax: 0.30 },
     },
+    // v0.6 公平發牌（src/deal.js）。機率皆為「每張牌」：
+    //   twinRate＝與殘影雙生；ruleRate＝直接做成法則目標（v0.5 為 0.11，改由保底補足）；trapRate＝陷阱；
+    //   lookalikeShare＝陷阱偽裝成法則的比例（v0.5 為 0.35）；pityDeals＝跨軌連續幾張沒有法則目標後強制下一張為目標；
+    //   openDeals＝法則切換後第幾張內必出第一張目標；floorSteps＝距上一張目標的步數上限（24 步＝1.5 小節）；
+    //   trapGap＝每 trapGap 張最多 1 張陷阱（偽訊號覆蓋不受限但計入）；linkBias＝連線時偏向湊共鳴的機率；
+    //   resRate／fxRate／fx2Rate＝能量牌、換位/連線/視角、倍速/休止的機率。
+    // 依據：docs/design/balance-v0.4.md §11（模擬估計）。
+    deal: {
+      twinRate: 0.16, ruleRate: 0.06, trapRate: 0.08, lookalikeShare: 0.20,
+      pityDeals: 7, openDeals: 4, floorSteps: 24, trapGap: 5,
+      linkBias: 0.34, resRate: 0.06, fxRate: 0.055, fx2Rate: 0.035,
+    },
+    // 局內能力卡隨機掉落（每張牌，只在對戰；雙方同一張，只有玩家能收集）。
+    dropChance: 0.015,
     // 對戰目標門檻（沿用 v0.3）。
     goal: { score: 6000, harmonies: 3 },
     // 歌曲選擇：meta.difficulty 上限（1..maxDifficulty）。
