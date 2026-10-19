@@ -1,6 +1,7 @@
 // Beat Attack v0.5 — WebGL 3D 賽博龐克夜城背景渲染引擎 (Three.js)
-// 包含地平線橫紋落日、3D 流動透視方格網、兩側巨構天際線、穿梭飛車、無人機探照燈與 AR 藝伎全像。
-// 永遠坐落於背景深處 (Z: -300 ~ -700)，絕不干擾前景 3D 牌桌與卡牌。
+// 包含地平線橫紋落日、3D 流動透視方格網、高密度摩天巨構、巨幅外牆 LED 藝伎屏、
+// 柱狀塔環形滾動跑馬燈、VALHALLA 懸臂招牌、立體斜切雨絲粒子、濕滑地面倒影、穿梭飛車與無人機探照燈。
+// 永遠坐落於背景深處 (Z: -300 ~ -700)，兩側分佈 (|x| >= 140)，絕不干擾前景 3D 牌桌與卡牌。
 (function (root) {
   'use strict';
   var BA = root.BA = root.BA || {};
@@ -28,31 +29,34 @@
 
     // 2. 場景與相機
     const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(48, width / height, 1, 2000);
+    const camera = new THREE.PerspectiveCamera(48, width / height, 1, 2200);
     camera.position.set(0, 15, 120);
     camera.lookAt(0, 15, -450);
 
     // 3. 環境與霧氣
     let curTheme = opts.theme || 'neon';
-    const fogNeon = new THREE.FogExp2(0x080614, 0.0016);
-    const fogDystopia = new THREE.FogExp2(0x12100d, 0.0022);
+    const fogNeon = new THREE.FogExp2(0x060512, 0.0016);
+    const fogDystopia = new THREE.FogExp2(0x0f0e0c, 0.0022);
     scene.fog = curTheme === 'dystopia' ? fogDystopia : fogNeon;
 
-    const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
+    const ambientLight = new THREE.AmbientLight(0xffffff, 0.65);
     scene.add(ambientLight);
 
-    const dirLight = new THREE.DirectionalLight(0xffeedd, 0.8);
-    dirLight.position.set(50, 120, -100);
+    const dirLight = new THREE.DirectionalLight(0xffeedd, 0.85);
+    dirLight.position.set(60, 140, -100);
     scene.add(dirLight);
 
-    // 4. 輔助程序式貼圖生成器
+    // ======================================================================
+    // 4. 程序式次世代材質貼圖生成器 (Offscreen Canvas Textures, Zero-Asset)
+    // ======================================================================
+
+    // 4.1 合成波橫紋落日 (Synthwave Sun)
     function generateSunCanvas(theme) {
       const cv = document.createElement('canvas');
       cv.width = 512; cv.height = 512;
       const ctx = cv.getContext('2d');
       const cx = 256, cy = 256, r = 240;
 
-      // 漸層填充 (經典賽博龐克合成波日落)
       const grad = ctx.createLinearGradient(0, cy - r, 0, cy + r);
       if (theme === 'dystopia') {
         grad.addColorStop(0, '#fff4b8'); // 亮白金
@@ -73,35 +77,35 @@
       ctx.fillStyle = grad;
       ctx.fill();
 
-      // 切割經典復古百葉窗橫紋（越接近底部越粗，透明切條）
+      // 經典復古百葉窗橫紋（底部漸進加粗，透明切穿）
       ctx.globalCompositeOperation = 'destination-out';
       ctx.fillStyle = '#000000';
       const numStripes = 11;
       for (let i = 0; i < numStripes; i++) {
-        const t = i / (numStripes - 1); // 0 ~ 1
+        const t = i / (numStripes - 1);
         const progress = 0.44 + Math.pow(t, 1.25) * 0.52;
         const y = (cy - r) + progress * (2 * r);
         const h = 4.5 + Math.pow(t, 1.6) * 16;
         ctx.fillRect(0, y, 512, h);
       }
       ctx.restore();
-
       return cv;
     }
 
+    // 4.2 落日光暈 (Halo Sprite)
     function generateHaloCanvas(theme) {
       const cv = document.createElement('canvas');
       cv.width = 512; cv.height = 512;
       const ctx = cv.getContext('2d');
       const hgrad = ctx.createRadialGradient(256, 256, 12, 256, 256, 256);
       if (theme === 'dystopia') {
-        hgrad.addColorStop(0, 'rgba(242, 184, 36, 0.6)');
-        hgrad.addColorStop(0.32, 'rgba(224, 120, 24, 0.3)');
+        hgrad.addColorStop(0, 'rgba(242, 184, 36, 0.65)');
+        hgrad.addColorStop(0.32, 'rgba(224, 120, 24, 0.35)');
         hgrad.addColorStop(0.68, 'rgba(158, 26, 6, 0.12)');
         hgrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
       } else {
-        hgrad.addColorStop(0, 'rgba(255, 60, 160, 0.6)');
-        hgrad.addColorStop(0.28, 'rgba(255, 30, 90, 0.35)');
+        hgrad.addColorStop(0, 'rgba(255, 60, 160, 0.65)');
+        hgrad.addColorStop(0.28, 'rgba(255, 30, 90, 0.38)');
         hgrad.addColorStop(0.65, 'rgba(110, 0, 220, 0.18)');
         hgrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
       }
@@ -110,19 +114,22 @@
       return cv;
     }
 
+    // 4.3 3D 透視地表方格網 (Flowing Perspective Grid)
     function generateGridCanvas(theme) {
       const cv = document.createElement('canvas');
       cv.width = 512; cv.height = 512;
       const ctx = cv.getContext('2d');
       ctx.clearRect(0, 0, 512, 512);
 
-      const mainColor = theme === 'dystopia' ? 'rgba(242,184,36,0.65)' : 'rgba(0,240,255,0.7)';
-      const subColor = theme === 'dystopia' ? 'rgba(230,220,195,0.22)' : 'rgba(200,90,255,0.3)';
+      const mainColor = theme === 'dystopia' ? 'rgba(242,184,36,0.7)' : 'rgba(0,240,255,0.75)';
+      const subColor = theme === 'dystopia' ? 'rgba(230,220,195,0.22)' : 'rgba(210,100,255,0.32)';
 
+      // 外邊框
       ctx.strokeStyle = mainColor;
       ctx.lineWidth = 4;
       ctx.strokeRect(0, 0, 512, 512);
 
+      // 細部網格
       ctx.strokeStyle = subColor;
       ctx.lineWidth = 2;
       const step = 64;
@@ -135,96 +142,320 @@
       return cv;
     }
 
-    function generateFacadeCanvas(theme) {
+    // 4.4 高密度微型窗格矩陣貼圖 (Dense Window Matrix)
+    // 32 列 x 96 行 = 3072 個細膩辦公室窗格，多色溫、帶結構設備層
+    function generateDenseWindowCanvas(theme) {
+      const cv = document.createElement('canvas');
+      cv.width = 512; cv.height = 1024;
+      const ctx = cv.getContext('2d');
+      ctx.fillStyle = theme === 'dystopia' ? '#0d0d0c' : '#080714';
+      ctx.fillRect(0, 0, 512, 1024);
+
+      const cols = 32, rows = 96;
+      const dx = 512 / cols, dy = 1024 / rows;
+
+      for (let r = 0; r < rows; r++) {
+        // 每 16 層為設備層（無窗格，帶紅色/橘色警示細線）
+        if (r % 16 === 0) {
+          ctx.fillStyle = theme === 'dystopia' ? '#222' : '#141026';
+          ctx.fillRect(0, r * dy, 512, dy);
+          ctx.fillStyle = theme === 'dystopia' ? '#ff4a24' : '#ff0055';
+          ctx.fillRect(0, r * dy + dy * 0.45, 512, 2.5);
+          continue;
+        }
+
+        for (let c = 0; c < cols; c++) {
+          if (Math.random() < 0.28) continue; // 隨機熄滅
+
+          if (theme === 'dystopia') {
+            const rnd = Math.random();
+            if (rnd < 0.65) ctx.fillStyle = '#f2b824'; // 鈉黃
+            else if (rnd < 0.85) ctx.fillStyle = '#e6dcc3'; // 紙白
+            else ctx.fillStyle = '#ff4a24'; // 警示紅
+          } else {
+            const rnd = Math.random();
+            if (rnd < 0.45) ctx.fillStyle = '#ffe066'; // 溫暖亮金
+            else if (rnd < 0.82) ctx.fillStyle = '#00f0ff'; // 冰川青
+            else if (rnd < 0.94) ctx.fillStyle = '#ff00aa'; // 賽博洋紅
+            else ctx.fillStyle = '#ffffff'; // 冷白
+          }
+          ctx.fillRect(c * dx + 2.5, r * dy + 1.8, dx - 5, dy - 3.6);
+        }
+      }
+
+      // 建築垂直霓虹導光凹槽裝飾線
+      ctx.strokeStyle = theme === 'dystopia' ? 'rgba(242,184,36,0.45)' : 'rgba(0,240,255,0.55)';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(8, 0); ctx.lineTo(8, 1024);
+      ctx.moveTo(504, 0); ctx.lineTo(504, 1024);
+      ctx.stroke();
+
+      return cv;
+    }
+
+    // 4.5 巨幅外牆 LED 藝伎屏與蜂巢光網 (Hero LED Facade, 參考圖 1 核心)
+    function generateGeishaMegaCanvas(theme) {
+      const cv = document.createElement('canvas');
+      cv.width = 512; cv.height = 1024;
+      const ctx = cv.getContext('2d');
+      ctx.fillStyle = theme === 'dystopia' ? '#09080b' : '#060411';
+      ctx.fillRect(0, 0, 512, 1024);
+
+      const color = theme === 'dystopia' ? '#f2b824' : '#00f0ff';
+      const accent = theme === 'dystopia' ? '#ff4a24' : '#ff00aa';
+
+      // A. 頂部六角蜂巢幾何電網 (Hexagonal Mesh, y: 0 ~ 260)
+      ctx.strokeStyle = accent;
+      ctx.lineWidth = 1.8;
+      const hexR = 24;
+      const hexH = hexR * Math.sqrt(3);
+      for (let y = 16; y < 250; y += hexH) {
+        for (let x = 16; x < 512; x += hexR * 3) {
+          drawHex(ctx, x, y, hexR);
+          drawHex(ctx, x + hexR * 1.5, y + hexH / 2, hexR);
+        }
+      }
+      function drawHex(c, hx, hy, hr) {
+        c.beginPath();
+        for (let i = 0; i < 6; i++) {
+          const a = (Math.PI / 3) * i;
+          const px = hx + hr * Math.cos(a);
+          const py = hy + hr * Math.sin(a);
+          if (i === 0) c.moveTo(px, py); else c.lineTo(px, py);
+        }
+        c.closePath();
+        c.stroke();
+      }
+
+      // 六角光網發光節點
+      ctx.fillStyle = color;
+      for (let i = 0; i < 28; i++) {
+        const nx = 30 + Math.random() * 450;
+        const ny = 20 + Math.random() * 220;
+        ctx.beginPath();
+        ctx.arc(nx, ny, 2.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // B. 全息廣告橫幅
+      ctx.fillStyle = theme === 'dystopia' ? '#1c1810' : '#140828';
+      ctx.fillRect(24, 255, 464, 46);
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 2;
+      ctx.strokeRect(24, 255, 464, 46);
+      ctx.fillStyle = color;
+      ctx.font = 'bold 20px monospace';
+      ctx.fillText('KIROSHI OPTICAL // CHOOSE A BETTER YOU', 38, 286);
+
+      // C. 中央巨型藝伎面部投影 (y: 310 ~ 860)
+      ctx.save();
+      // 外框發光線
+      ctx.strokeStyle = accent;
+      ctx.lineWidth = 3;
+      ctx.strokeRect(32, 310, 448, 540);
+
+      // 藝伎臉廓剪影 (高反差純白/粉白粉面)
+      ctx.fillStyle = theme === 'dystopia' ? '#e6dcc3' : '#f0f3ff';
+      ctx.beginPath();
+      ctx.moveTo(256, 360);
+      ctx.quadraticCurveTo(360, 420, 340, 580);
+      ctx.quadraticCurveTo(330, 680, 256, 740);
+      ctx.quadraticCurveTo(182, 680, 172, 580);
+      ctx.quadraticCurveTo(152, 420, 256, 360);
+      ctx.fill();
+
+      // 島田髷髮型 (黑色厚重髮髻)
+      ctx.fillStyle = '#0a0a0f';
+      ctx.beginPath();
+      ctx.ellipse(256, 360, 115, 60, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(256, 330, 75, 0, Math.PI, true);
+      ctx.fill();
+
+      // 金色髮簪
+      ctx.strokeStyle = '#ffe066';
+      ctx.lineWidth = 7;
+      ctx.beginPath();
+      ctx.moveTo(140, 330); ctx.lineTo(370, 345);
+      ctx.stroke();
+
+      // 額前紅色旭日紅印
+      ctx.fillStyle = '#ff2a44';
+      ctx.beginPath();
+      ctx.arc(256, 450, 26, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 丹鳳眼線
+      ctx.strokeStyle = '#111';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(205, 520); ctx.quadraticCurveTo(225, 510, 240, 525);
+      ctx.moveTo(307, 520); ctx.quadraticCurveTo(287, 510, 272, 525);
+      ctx.stroke();
+
+      // 硃砂紅唇
+      ctx.fillStyle = '#ff1a3c';
+      ctx.beginPath();
+      ctx.moveTo(256, 620);
+      ctx.lineTo(270, 634); ctx.lineTo(256, 642); ctx.lineTo(242, 634);
+      ctx.closePath();
+      ctx.fill();
+
+      // 領口和服斜紋
+      ctx.strokeStyle = accent;
+      ctx.lineWidth = 6;
+      ctx.beginPath();
+      ctx.moveTo(180, 720); ctx.lineTo(256, 790); ctx.lineTo(332, 720);
+      ctx.moveTo(170, 750); ctx.lineTo(256, 820); ctx.lineTo(342, 750);
+      ctx.stroke();
+
+      // D. 物理光柵掃描線 (Scanline Raster, 完整還原巨型 LED 晶片立面)
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.42)';
+      for (let y = 310; y < 850; y += 4) {
+        ctx.fillRect(32, y, 448, 2);
+      }
+      ctx.restore();
+
+      // E. 底部標語
+      ctx.fillStyle = color;
+      ctx.font = 'bold 22px sans-serif';
+      ctx.fillText('新港市・AR // GHOST PROTOCOL', 40, 895);
+      ctx.fillStyle = accent;
+      ctx.font = 'bold 16px monospace';
+      ctx.fillText('SECTOR-09 ARCHITECTURE INTERFACE', 40, 925);
+
+      return cv;
+    }
+
+    // 4.6 柱狀摩天塔環形滾動跑馬燈貼圖 (Cylindrical Marquee, 參考圖 1 核心)
+    function generateMarqueeCanvas(theme) {
+      const cv = document.createElement('canvas');
+      cv.width = 1024; cv.height = 256;
+      const ctx = cv.getContext('2d');
+      ctx.fillStyle = '#06060c';
+      ctx.fillRect(0, 0, 1024, 256);
+
+      const isDystopia = theme === 'dystopia';
+      const bgTop = isDystopia ? '#ff4a24' : '#ff0077';
+      const bgMid = isDystopia ? '#1a1814' : '#08142a';
+
+      // 跑馬燈帶 1: 粗體文字循環帶 (y: 0 ~ 85)
+      ctx.fillStyle = bgTop;
+      ctx.fillRect(0, 4, 1024, 76);
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '900 38px monospace';
+      const text1 = isDystopia
+        ? '■ PLUG IN NOW ■ COMPLIANCE ■ SECTOR-09 ■ PLUG IN NOW ■ COMPLIANCE ■ '
+        : '★ PLUG IN NOW ★ NETWORK ACCESS ★ BEAT DYNAMICS ★ PLUG IN NOW ★ ';
+      ctx.fillText(text1, 10, 56);
+
+      // 跑馬燈帶 2: 生化光學瞳孔與雷達儀表 HUD (y: 85 ~ 180)
+      ctx.fillStyle = bgMid;
+      ctx.fillRect(0, 85, 1024, 95);
+      ctx.strokeStyle = isDystopia ? '#f2b824' : '#00f0ff';
+      ctx.lineWidth = 2.5;
+
+      // 循環繪製多組光學儀表
+      for (let ox = 80; ox < 1024; ox += 256) {
+        // 同心圓瞄準環
+        ctx.beginPath();
+        ctx.arc(ox, 132, 34, 0, Math.PI * 2);
+        ctx.arc(ox, 132, 18, 0, Math.PI * 2);
+        ctx.stroke();
+        // 十字光標
+        ctx.beginPath();
+        ctx.moveTo(ox - 44, 132); ctx.lineTo(ox + 44, 132);
+        ctx.moveTo(ox, 132 - 44); ctx.lineTo(ox, 132 + 44);
+        ctx.stroke();
+        // 波形頻譜
+        ctx.strokeRect(ox + 55, 114, 75, 36);
+        ctx.beginPath();
+        ctx.moveTo(ox + 60, 132);
+        ctx.lineTo(ox + 75, 120);
+        ctx.lineTo(ox + 90, 144);
+        ctx.lineTo(ox + 105, 124);
+        ctx.lineTo(ox + 120, 132);
+        ctx.stroke();
+      }
+
+      // 跑馬燈帶 3: 企業圖騰標誌帶 (y: 180 ~ 256)
+      ctx.fillStyle = isDystopia ? '#f2b824' : '#00f0ff';
+      ctx.fillRect(0, 185, 1024, 65);
+      ctx.fillStyle = '#0a0a0f';
+      ctx.font = 'bold 28px sans-serif';
+      ctx.fillText('BEAT ATTACK // 音撃要塞 // ADVANCED CYBERNETICS // BEAT ATTACK // 音撃要塞 // ', 10, 228);
+
+      return cv;
+    }
+
+    // 4.7 懸臂立體霓虹招牌「VALHALLA」與日式燈箱貼圖 (參考圖 2 核心)
+    function generateValhallaSignCanvas(theme) {
+      const cv = document.createElement('canvas');
+      cv.width = 512; cv.height = 128;
+      const ctx = cv.getContext('2d');
+      ctx.fillStyle = '#0a0a0e';
+      ctx.fillRect(0, 0, 512, 128);
+
+      const color = theme === 'dystopia' ? '#ff4a24' : '#ff0055';
+      const sub = theme === 'dystopia' ? '#f2b824' : '#00f0ff';
+
+      // 招牌邊框
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 5;
+      ctx.strokeRect(6, 6, 500, 116);
+
+      // 發光英文字「VALHALLA」
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '900 62px sans-serif';
+      ctx.fillText('VALHALLA', 26, 88);
+
+      // 霓虹副標籤
+      ctx.fillStyle = sub;
+      ctx.font = 'bold 20px monospace';
+      ctx.fillText('BAR & CYBER // 24H', 355, 46);
+      ctx.fillText('ホテル雷門', 380, 84);
+
+      return cv;
+    }
+
+    // 4.8 濕滑地表倒影長光帶貼圖 (Wet Asphalt Reflection Streak)
+    function generateGroundReflectionCanvas(theme) {
       const cv = document.createElement('canvas');
       cv.width = 256; cv.height = 512;
       const ctx = cv.getContext('2d');
-      ctx.fillStyle = theme === 'dystopia' ? '#111210' : '#0c0a1a';
-      ctx.fillRect(0, 0, 256, 512);
+      ctx.clearRect(0, 0, 256, 512);
 
-      // 矩陣窗光點陣
-      const cols = 8, rows = 24;
-      const dx = 256 / cols, dy = 512 / rows;
-      for (let r = 0; r < rows; r++) {
-        for (let c = 0; c < cols; c++) {
-          if (Math.random() < 0.35) continue; // 部分隨機熄滅
-          if (theme === 'dystopia') {
-            ctx.fillStyle = Math.random() < 0.2 ? '#ff4a24' : '#f2b824';
-          } else {
-            ctx.fillStyle = Math.random() < 0.25 ? '#ff00aa' : (Math.random() < 0.7 ? '#00f0ff' : '#ffe066');
-          }
-          ctx.fillRect(c * dx + 6, r * dy + 4, dx - 12, dy - 8);
-        }
-      }
-      return cv;
-    }
+      const col1 = theme === 'dystopia' ? 'rgba(255,74,36,0.65)' : 'rgba(255,0,170,0.65)';
+      const col2 = theme === 'dystopia' ? 'rgba(242,184,36,0.5)' : 'rgba(0,240,255,0.55)';
 
-    function generateGeishaCanvas(theme) {
-      const cv = document.createElement('canvas');
-      cv.width = 256; cv.height = 384;
-      const ctx = cv.getContext('2d');
-      ctx.clearRect(0, 0, 256, 384);
+      // 垂直定向拉伸水漬漸層
+      const g1 = ctx.createLinearGradient(0, 0, 0, 512);
+      g1.addColorStop(0, col1);
+      g1.addColorStop(0.3, col2);
+      g1.addColorStop(0.7, 'rgba(0,240,255,0.18)');
+      g1.addColorStop(1, 'rgba(0,0,0,0)');
 
-      const color = theme === 'dystopia' ? '#33d1c0' : '#00f0ff';
-      const accent = theme === 'dystopia' ? '#f2b824' : '#ff00aa';
+      ctx.fillStyle = g1;
+      ctx.fillRect(30, 0, 90, 512);
 
-      // 邊框
-      ctx.strokeStyle = color;
-      ctx.lineWidth = 2;
-      ctx.strokeRect(6, 6, 244, 372);
+      const g2 = ctx.createLinearGradient(0, 0, 0, 512);
+      g2.addColorStop(0, col2);
+      g2.addColorStop(0.4, col1);
+      g2.addColorStop(1, 'rgba(0,0,0,0)');
 
-      // 幾何髮髻與側面剪影線條
-      ctx.strokeStyle = color;
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      // 島田髷
-      ctx.ellipse(128, 120, 70, 50, 0, 0, Math.PI * 2);
-      ctx.stroke();
-
-      // 金屬髮簪
-      ctx.strokeStyle = accent;
-      ctx.lineWidth = 4;
-      ctx.beginPath();
-      ctx.moveTo(70, 70); ctx.lineTo(190, 80);
-      ctx.stroke();
-
-      // 側臉與頸部輪廓
-      ctx.strokeStyle = color;
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.moveTo(110, 140);
-      ctx.quadraticCurveTo(145, 170, 140, 210);
-      ctx.quadraticCurveTo(155, 230, 135, 270);
-      ctx.lineTo(165, 330);
-      ctx.stroke();
-
-      // 和服領
-      ctx.strokeStyle = accent;
-      ctx.beginPath();
-      ctx.moveTo(90, 280); ctx.lineTo(170, 340);
-      ctx.moveTo(80, 310); ctx.lineTo(180, 360);
-      ctx.stroke();
-
-      // 掃描線
-      ctx.fillStyle = 'rgba(0,0,0,0.35)';
-      for (let y = 0; y < 384; y += 4) {
-        ctx.fillRect(0, y, 256, 2);
-      }
-
-      // 標題字
-      ctx.fillStyle = color;
-      ctx.font = 'bold 16px monospace';
-      ctx.fillText('// GHOST PROTOCOL', 20, 40);
-      ctx.fillStyle = accent;
-      ctx.font = 'bold 20px sans-serif';
-      ctx.fillText('新港市 · AR', 20, 355);
+      ctx.fillStyle = g2;
+      ctx.fillRect(140, 0, 85, 512);
 
       return cv;
     }
 
-    // 5. 創建 3D 物件
+    // ======================================================================
+    // 5. 創建 3D 物件群
+    // ======================================================================
+
     // 5.1 橫紋落日 (Synthwave Striped Sun)
-    // 放置於地平線上方 (y: 95, z: -500)，不受霧氣遮蔽 (fog: false)，經典醒目
     let sunTex = new THREE.CanvasTexture(generateSunCanvas(curTheme));
     const sunGeo = new THREE.PlaneGeometry(220, 220);
     const sunMat = new THREE.MeshBasicMaterial({
@@ -269,6 +500,23 @@
     floorMesh.position.set(0, -60, -350);
     scene.add(floorMesh);
 
+    // 濕滑地表倒影層 (Wet Surface Specular Reflections)
+    let groundStreakTex = new THREE.CanvasTexture(generateGroundReflectionCanvas(curTheme));
+    groundStreakTex.wrapS = THREE.RepeatWrapping;
+    groundStreakTex.wrapT = THREE.RepeatWrapping;
+    const groundSheenGeo = new THREE.PlaneGeometry(1600, 1200);
+    const groundSheenMat = new THREE.MeshBasicMaterial({
+      map: groundStreakTex,
+      transparent: true,
+      opacity: 0.45,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    const groundSheen = new THREE.Mesh(groundSheenGeo, groundSheenMat);
+    groundSheen.rotation.x = -Math.PI / 2;
+    groundSheen.position.set(0, -59.5, -300);
+    scene.add(groundSheen);
+
     // 地平線發光線
     const horizonGeo = new THREE.BufferGeometry().setFromPoints([
       new THREE.Vector3(-1000, -59, -500),
@@ -283,18 +531,26 @@
     const horizonLine = new THREE.Line(horizonGeo, horizonMat);
     scene.add(horizonLine);
 
-    // 5.3 兩側 3D 幾何巨構大樓群 (Megastructures)
-    let facadeTex = new THREE.CanvasTexture(generateFacadeCanvas(curTheme));
-    facadeTex.wrapS = THREE.RepeatWrapping;
-    facadeTex.wrapT = THREE.RepeatWrapping;
-    const buildingMat = new THREE.MeshStandardMaterial({
-      color: curTheme === 'dystopia' ? 0x161512 : 0x121024,
-      roughness: 0.8,
-      metalness: 0.2,
-      map: facadeTex,
+    // 5.3 兩側 3D 複合夜城巨構建築群 (Megastructure Corridor)
+    // 共享材質
+    let windowTex = new THREE.CanvasTexture(generateDenseWindowCanvas(curTheme));
+    windowTex.wrapS = THREE.RepeatWrapping;
+    windowTex.wrapT = THREE.RepeatWrapping;
+
+    let geishaMegaTex = new THREE.CanvasTexture(generateGeishaMegaCanvas(curTheme));
+    let marqueeTex = new THREE.CanvasTexture(generateMarqueeCanvas(curTheme));
+    marqueeTex.wrapS = THREE.RepeatWrapping;
+    marqueeTex.wrapT = THREE.ClampToEdgeWrapping;
+
+    let valhallaTex = new THREE.CanvasTexture(generateValhallaSignCanvas(curTheme));
+
+    const windowMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      roughness: 0.65,
+      metalness: 0.25,
+      map: windowTex,
     });
 
-    // 賽博龐克高樓霓虹外框線 (Luminous Wireframe Trim)
     const edgeMat = new THREE.LineBasicMaterial({
       color: curTheme === 'dystopia' ? 0xf2b824 : 0x00f0ff,
       transparent: true,
@@ -305,101 +561,180 @@
     const buildingGroup = new THREE.Group();
     scene.add(buildingGroup);
 
-    // 5.3 兩側 3D 幾何巨構大樓群 (Megastructures - Z-Axis Endless Stream)
-    function createBuilding(side, initialZ, typeIdx) {
+    function createMegastructure(side, initialZ, typeIdx) {
       const root = new THREE.Group();
-      let geo, w, h, d, hasAntenna = false;
-
-      // 5 種賽博龐克建築類型交錯
-      if (typeIdx === 0) {
-        // Tyrell 階梯金字塔巨構
-        w = 90 + Math.random() * 25;
-        h = 160 + Math.random() * 40;
-        d = 80 + Math.random() * 25;
-        geo = new THREE.CylinderGeometry(w * 0.35, w, h, 4);
-      } else if (typeIdx === 1) {
-        // 摩天通訊針塔
-        w = 42 + Math.random() * 18;
-        h = 220 + Math.random() * 50;
-        d = 42 + Math.random() * 18;
-        geo = new THREE.BoxGeometry(w, h, d);
-        hasAntenna = true;
-      } else if (typeIdx === 2) {
-        // 企業數據總部要塞
-        w = 68 + Math.random() * 20;
-        h = 175 + Math.random() * 35;
-        d = 68 + Math.random() * 20;
-        geo = new THREE.BoxGeometry(w, h, d);
-      } else if (typeIdx === 3) {
-        // 工業重工機庫 / 倉庫
-        w = 85 + Math.random() * 25;
-        h = 105 + Math.random() * 25;
-        d = 90 + Math.random() * 25;
-        geo = new THREE.BoxGeometry(w, h, d);
-      } else {
-        // 階梯複合雙子巨廈
-        w = 55 + Math.random() * 20;
-        h = 150 + Math.random() * 45;
-        d = 55 + Math.random() * 20;
-        geo = new THREE.BoxGeometry(w, h, d);
-        hasAntenna = true;
-      }
-
-      const mesh = new THREE.Mesh(geo, buildingMat);
-      mesh.position.y = -60 + h / 2;
-      root.add(mesh);
-
-      // 線框輪廓
-      const edgeGeo = new THREE.EdgesGeometry(geo);
-      const edgeLine = new THREE.LineSegments(edgeGeo, edgeMat);
-      mesh.add(edgeLine);
-
+      const isLeft = side === 'left';
       let bMesh = null;
-      if (hasAntenna) {
-        const antGeo = new THREE.CylinderGeometry(0.5, 1, 35, 6);
-        const antMat = new THREE.MeshBasicMaterial({ color: 0x888888 });
-        const antMesh = new THREE.Mesh(antGeo, antMat);
-        antMesh.position.set(0, -60 + h + 17, 0);
-        root.add(antMesh);
+      let w = 80, h = 170, d = 80;
 
-        const bGeo = new THREE.SphereGeometry(2.5, 8, 8);
+      if (typeIdx === 0) {
+        // [巨構 A: 泰瑞爾階梯巨塔 + 外牆巨幅 LED 藝伎屏 + 蜂巢頂 Crown]
+        w = 95; h = 190; d = 85;
+        // 主樓體
+        const bodyGeo = new THREE.BoxGeometry(w, h, d);
+        const bodyMesh = new THREE.Mesh(bodyGeo, windowMat);
+        bodyMesh.position.y = -60 + h / 2;
+        root.add(bodyMesh);
+
+        // 巨幅外牆 LED 藝伎屏 (朝向中央走廊內側)
+        const screenGeo = new THREE.PlaneGeometry(w * 0.9, h * 0.78);
+        const screenMat = new THREE.MeshBasicMaterial({
+          map: geishaMegaTex,
+          side: THREE.DoubleSide,
+        });
+        const screenMesh = new THREE.Mesh(screenGeo, screenMat);
+        screenMesh.position.set(isLeft ? (w / 2 + 1) : -(w / 2 + 1), -60 + h * 0.52, 0);
+        screenMesh.rotation.y = isLeft ? Math.PI / 2 : -Math.PI / 2;
+        root.add(screenMesh);
+
+        // 頂部 Spire 避雷針天線
+        const antGeo = new THREE.CylinderGeometry(0.8, 1.8, 45, 6);
+        const antMat = new THREE.MeshBasicMaterial({ color: 0x777777 });
+        const ant = new THREE.Mesh(antGeo, antMat);
+        ant.position.set(0, -60 + h + 22.5, 0);
+        root.add(ant);
+
+        // 紅色航空警示燈
+        const bGeo = new THREE.SphereGeometry(3, 8, 8);
         const bMat = new THREE.MeshBasicMaterial({ color: curTheme === 'dystopia' ? 0xff4a24 : 0xff0055 });
         bMesh = new THREE.Mesh(bGeo, bMat);
-        bMesh.position.set(0, -60 + h + 35, 0);
+        bMesh.position.set(0, -60 + h + 45, 0);
         bMesh.userData.isBeacon = true;
         bMesh.userData.mat = bMat;
         root.add(bMesh);
+
+      } else if (typeIdx === 1) {
+        // [巨構 B: 圓柱摩天塔 + 3 層環繞滾動跑馬燈] (參考圖 1 核心)
+        w = 70; h = 210; d = 70;
+        const cylGeo = new THREE.CylinderGeometry(w / 2, w / 2, h, 28);
+        const cylMesh = new THREE.Mesh(cylGeo, windowMat);
+        cylMesh.position.y = -60 + h / 2;
+        root.add(cylMesh);
+
+        // 環繞跑馬燈圓柱套層
+        const ringGeo = new THREE.CylinderGeometry(w / 2 + 1.2, w / 2 + 1.2, h * 0.42, 28, 1, true);
+        const ringMat = new THREE.MeshBasicMaterial({
+          map: marqueeTex,
+          side: THREE.DoubleSide,
+        });
+        const ringMesh = new THREE.Mesh(ringGeo, ringMat);
+        ringMesh.position.y = -60 + h * 0.55;
+        root.add(ringMesh);
+
+        // 頂部圓錐發光穹頂
+        const domeGeo = new THREE.ConeGeometry(w / 2, 35, 24);
+        const domeMat = new THREE.MeshBasicMaterial({
+          color: curTheme === 'dystopia' ? 0xf2b824 : 0x00f0ff,
+          wireframe: true,
+        });
+        const dome = new THREE.Mesh(domeGeo, domeMat);
+        dome.position.set(0, -60 + h + 17.5, 0);
+        root.add(dome);
+
+      } else if (typeIdx === 2) {
+        // [巨構 C: 弧形要塞 + 懸臂「VALHALLA」立體霓虹招牌] (參考圖 2 核心)
+        w = 80; h = 160; d = 75;
+        const boxGeo = new THREE.BoxGeometry(w, h, d);
+        const boxMesh = new THREE.Mesh(boxGeo, windowMat);
+        boxMesh.position.y = -60 + h / 2;
+        root.add(boxMesh);
+
+        // 懸臂「VALHALLA」招牌燈箱（向街心凸出）
+        const signGeo = new THREE.BoxGeometry(isLeft ? 38 : 38, 14, 4);
+        const signMat = new THREE.MeshBasicMaterial({ map: valhallaTex });
+        const signMesh = new THREE.Mesh(signGeo, signMat);
+        signMesh.position.set(isLeft ? (w / 2 + 16) : -(w / 2 + 16), -60 + 55, 12);
+        signMesh.rotation.y = isLeft ? 0.35 : -0.35;
+        root.add(signMesh);
+
+        // 建築側邊發光電路導軌
+        const wireLine = new THREE.LineSegments(new THREE.EdgesGeometry(boxGeo), edgeMat);
+        boxMesh.add(wireLine);
+
+      } else if (typeIdx === 3) {
+        // [巨構 D: 數據要塞雙子巨廈 + 浮空連廊天橋 (Skybridge)]
+        w = 90; h = 180; d = 60;
+        const t1 = new THREE.Mesh(new THREE.BoxGeometry(38, h, d), windowMat);
+        t1.position.set(-25, -60 + h / 2, 0);
+        root.add(t1);
+
+        const t2 = new THREE.Mesh(new THREE.BoxGeometry(38, h * 0.85, d), windowMat);
+        t2.position.set(25, -60 + (h * 0.85) / 2, 0);
+        root.add(t2);
+
+        // 天橋 (Skybridge)
+        const bridge = new THREE.Mesh(
+          new THREE.BoxGeometry(32, 12, 28),
+          new THREE.MeshBasicMaterial({ color: curTheme === 'dystopia' ? 0x242018 : 0x161834 })
+        );
+        bridge.position.set(0, -60 + h * 0.62, 0);
+        root.add(bridge);
+
+        const bLine = new THREE.LineSegments(new THREE.EdgesGeometry(bridge.geometry), edgeMat);
+        bridge.add(bLine);
+
+      } else {
+        // [巨構 E: 重工業機械堡壘 + 垂直通訊陣列塔]
+        w = 85; h = 145; d = 85;
+        const base = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), windowMat);
+        base.position.y = -60 + h / 2;
+        root.add(base);
+
+        const topTower = new THREE.Mesh(
+          new THREE.BoxGeometry(w * 0.45, 60, d * 0.45),
+          windowMat
+        );
+        topTower.position.set(0, -60 + h + 30, 0);
+        root.add(topTower);
+
+        const bLine = new THREE.LineSegments(new THREE.EdgesGeometry(base.geometry), edgeMat);
+        base.add(bLine);
       }
 
-      // X 軸位置：嚴格維持在中央走廊外側 (|x| >= 145)
-      const isLeft = side === 'left';
-      const x = isLeft ? -150 - Math.random() * 150 : 150 + Math.random() * 150;
+      // 橫向位置限制：絕不進入中央打牌通道 (|x| >= 170)
+      const x = isLeft ? -175 - Math.random() * 125 : 175 + Math.random() * 125;
       root.position.set(x, 0, initialZ);
 
       buildingGroup.add(root);
-      buildings.push({ root, side, w, h, d, bMesh });
+      buildings.push({ root, side, w, h, d, bMesh, typeIdx });
     }
 
-    // 左側 7 座、右側 7 座，交錯分佈於 Z: -580 ~ +90
+    // 左右各 7 座巨構，均勻梯次分佈於 Z: -580 ~ +90
     const leftZ = [-560, -460, -360, -260, -160, -60, +40];
     const rightZ = [-510, -410, -310, -210, -110, -10, +90];
-    leftZ.forEach((z, i) => createBuilding('left', z, i % 5));
-    rightZ.forEach((z, i) => createBuilding('right', z, (i + 2) % 5));
+    leftZ.forEach((z, i) => createMegastructure('left', z, i % 5));
+    rightZ.forEach((z, i) => createMegastructure('right', z, (i + 2) % 5));
 
-    // 5.4 浮空 AR 全息藝伎看板（沿左側隨城市推進奔流）
-    let geishaTex = new THREE.CanvasTexture(generateGeishaCanvas(curTheme));
-    const geishaGeo = new THREE.PlaneGeometry(42, 63);
-    const geishaMat = new THREE.MeshBasicMaterial({
-      map: geishaTex,
+    // 5.4 斜切動態立體雨絲粒子系統 (Volumetric Angular Rain, 參考圖 2 核心)
+    const rainCount = 700;
+    const rainGeo = new THREE.BufferGeometry();
+    const rainPositions = new Float32Array(rainCount * 6); // 每條雨線 2 個頂點 (x1,y1,z1, x2,y2,z2)
+
+    for (let i = 0; i < rainCount; i++) {
+      const rx = (Math.random() - 0.5) * 600;
+      const ry = -60 + Math.random() * 220;
+      const rz = -480 + Math.random() * 600;
+
+      // 起點
+      rainPositions[i * 6 + 0] = rx;
+      rainPositions[i * 6 + 1] = ry;
+      rainPositions[i * 6 + 2] = rz;
+
+      // 終點 (沿陡峭斜角朝向下與迎風後方拉伸 18 單位)
+      rainPositions[i * 6 + 3] = rx;
+      rainPositions[i * 6 + 4] = ry - 18;
+      rainPositions[i * 6 + 5] = rz + 3;
+    }
+
+    rainGeo.setAttribute('position', new THREE.BufferAttribute(rainPositions, 3));
+    const rainMat = new THREE.LineBasicMaterial({
+      color: curTheme === 'dystopia' ? 0xe6dcc3 : 0xc8f0ff,
       transparent: true,
-      opacity: 0.9,
+      opacity: curTheme === 'dystopia' ? 0.18 : 0.25,
       blending: THREE.AdditiveBlending,
-      side: THREE.DoubleSide,
     });
-    const geishaMesh = new THREE.Mesh(geishaGeo, geishaMat);
-    geishaMesh.position.set(-135, 60, -300);
-    geishaMesh.rotation.y = 0.3;
-    scene.add(geishaMesh);
+    const rainSystem = new THREE.LineSegments(rainGeo, rainMat);
+    scene.add(rainSystem);
 
     // 5.5 3D 穿梭飛車 (Spinners) 與立體光軌
     const spinners = [];
@@ -409,14 +744,14 @@
         ? (type === 'primary' ? 0xf2b824 : 0xff4a24)
         : (type === 'primary' ? 0x00f0ff : 0xff00aa);
 
-      // 飛車本體 (沿 Z 軸長條流線造型)
-      const bodyGeo = new THREE.BoxGeometry(6, 2.8, 14);
+      // 飛車長條流線造型
+      const bodyGeo = new THREE.BoxGeometry(6, 2.6, 15);
       const bodyMat = new THREE.MeshBasicMaterial({ color: colorHex });
       const body = new THREE.Mesh(bodyGeo, bodyMat);
       g.add(body);
 
-      // 飛車車尾立體光軌 (Trail)
-      const trailZ = relSpeed >= 0 ? -70 : 60;
+      // 車尾立體光軌 (Trail)
+      const trailZ = relSpeed >= 0 ? -75 : 65;
       const trailGeo = new THREE.BufferGeometry().setFromPoints([
         new THREE.Vector3(0, 0, 0),
         new THREE.Vector3(0, 0, trailZ),
@@ -434,9 +769,9 @@
       scene.add(g);
       spinners.push({ group: g, laneX, baseY: y, relSpeed, type, bodyMat, trailMat, seed: Math.random() * 10 });
     }
-    createSpinner(-140, 48, -420, 110, 'primary');
-    createSpinner(150, 68, -250, 65, 'secondary');
-    createSpinner(-165, 82, -80, -205, 'primary');
+    createSpinner(-145, 52, -420, 115, 'primary');
+    createSpinner(155, 70, -250, 70, 'secondary');
+    createSpinner(-168, 86, -80, -210, 'primary');
 
     // 5.6 巡邏無人機與立體掃描探照燈 (Searchlight Cone)
     const drones = [];
@@ -446,13 +781,11 @@
         ? (type === 'primary' ? 0xf2b824 : 0xff4a24)
         : (type === 'primary' ? 0x00f0ff : 0xff00aa);
 
-      // 無人機體
       const dGeo = new THREE.BoxGeometry(8, 2.5, 8);
       const dMat = new THREE.MeshBasicMaterial({ color: 0x333333 });
       const dMesh = new THREE.Mesh(dGeo, dMat);
       g.add(dMesh);
 
-      // 4 個旋翼發光點
       const rotMat = new THREE.MeshBasicMaterial({ color: colorHex });
       [[-4, -4], [4, -4], [-4, 4], [4, 4]].forEach(([rx, rz]) => {
         const rMesh = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.5, 0.5, 6), rotMat);
@@ -460,13 +793,13 @@
         g.add(rMesh);
       });
 
-      // 體積探照燈錐體 (Cone)
-      const coneGeo = new THREE.ConeGeometry(38, 120, 16, 1, true);
-      coneGeo.translate(0, -60, 0); // 原點移至圓錐頂點
+      // 體積探照燈錐體
+      const coneGeo = new THREE.ConeGeometry(40, 125, 18, 1, true);
+      coneGeo.translate(0, -62.5, 0);
       const coneMat = new THREE.MeshBasicMaterial({
         color: colorHex,
         transparent: true,
-        opacity: 0.32,
+        opacity: 0.35,
         blending: THREE.AdditiveBlending,
         side: THREE.DoubleSide,
         depthWrite: false,
@@ -478,10 +811,12 @@
       scene.add(g);
       drones.push({ group: g, cone: coneMesh, baseX, baseY, baseZ, type, rotMat, coneMat, phase: Math.random() * Math.PI * 2 });
     }
-    createDrone(-120, 58, -320, 'primary');
-    createDrone(125, 72, -180, 'secondary');
+    createDrone(-130, 60, -320, 'primary');
+    createDrone(135, 75, -180, 'secondary');
 
+    // ======================================================================
     // 6. 動態渲染與更新循環
+    // ======================================================================
     let lastTime = performance.now();
     let gridOffset = 0;
     let animId = null;
@@ -489,34 +824,55 @@
 
     function renderFrame(now) {
       animId = requestAnimationFrame(renderFrame);
-      if (document.hidden) return; // 背景分頁節流
+      if (document.hidden) return;
 
       const dt = Math.min(0.1, (now - lastTime) / 1000);
       lastTime = now;
 
       // 6.1 地板流動與物理推進同調 (Zero Foot-Sliding)
       const V_Z = 135; // units/sec 物理推進流速
-      const tileLen = 1600 / 28; // ~57.14 物理方格邊長
+      const tileLen = 1600 / 28; // ~57.14
       gridOffset += (V_Z * dt) / tileLen;
       gridTex.offset.y = gridOffset % 1;
+      groundStreakTex.offset.y = (gridOffset * 0.7) % 1;
 
-      // 6.2 兩側巨構建築迎面呼嘯奔流 (Z 軸前進與池化循環)
+      // 6.2 柱狀塔環形跑馬燈持續自轉滾動 (Continuous Marquee Rotation)
+      marqueeTex.offset.x = (marqueeTex.offset.x + dt * 0.14) % 1;
+
+      // 6.3 兩側夜城巨構建築迎面呼嘯奔流 (Z 軸前進與池化循環)
       buildings.forEach((b) => {
         b.root.position.z += V_Z * dt;
         if (b.root.position.z > 160) {
           b.root.position.z -= 740; // 瞬間置入 -580 遠方濃霧區
-          b.root.position.x = b.side === 'left' ? -150 - Math.random() * 150 : 150 + Math.random() * 150;
+          b.root.position.x = b.side === 'left' ? -175 - Math.random() * 125 : 175 + Math.random() * 125;
         }
       });
 
-      // 6.3 AR 全息看板隨大樓一同推進
-      geishaMesh.position.z += V_Z * dt;
-      if (geishaMesh.position.z > 160) {
-        geishaMesh.position.z -= 740;
+      // 6.4 斜切動態立體雨絲更新循環 (雙端點同調平移與乾淨重置)
+      const pos = rainGeo.attributes.position.array;
+      const dy = 440 * dt;
+      const dz = (V_Z * 0.3) * dt;
+      for (let i = 0; i < rainCount; i++) {
+        const idx = i * 6;
+        pos[idx + 1] -= dy;
+        pos[idx + 4] -= dy;
+        pos[idx + 2] += dz;
+        pos[idx + 5] += dz;
+        if (pos[idx + 1] < -60) {
+          const rx = (Math.random() - 0.5) * 600;
+          const ry = 140 + Math.random() * 60;
+          const rz = -460 + Math.random() * 560;
+          pos[idx + 0] = rx;
+          pos[idx + 1] = ry;
+          pos[idx + 2] = rz;
+          pos[idx + 3] = rx;
+          pos[idx + 4] = ry - 18;
+          pos[idx + 5] = rz + 3;
+        }
       }
-      geishaMesh.material.opacity = 0.75 + Math.sin(now * 0.005) * 0.2;
+      rainGeo.attributes.position.needsUpdate = true;
 
-      // 6.4 3D 穿梭飛車 (Spinners) 相對速度立體巡航
+      // 6.5 3D 穿梭飛車 (Spinners) 相對速度立體巡航
       spinners.forEach((s) => {
         s.group.position.z += (V_Z + s.relSpeed) * dt;
         s.group.position.y = s.baseY + Math.sin(now * 0.003 + s.seed) * 3;
@@ -527,7 +883,7 @@
         }
       });
 
-      // 6.5 巡邏無人機隊列前進與立體掃描探照燈
+      // 6.6 巡邏無人機隊列前進與立體掃描探照燈
       drones.forEach((d) => {
         d.group.position.z += V_Z * dt;
         if (d.group.position.z > 160) {
@@ -541,7 +897,7 @@
         d.cone.rotation.x = 0.2 + Math.cos(d.phase * 0.8) * 0.22;
       });
 
-      // 6.6 避雷針紅燈閃爍
+      // 6.7 避雷針紅燈閃爍
       const beaconBlink = Math.sin(now * 0.006) > 0;
       buildingGroup.traverse((child) => {
         if (child.userData && child.userData.isBeacon) {
@@ -549,7 +905,7 @@
         }
       });
 
-      // 6.6 攝影機視差平滑跟隨 (Parallax)
+      // 6.8 攝影機視差平滑跟隨 (Parallax)
       camera.position.x += (cameraParallax.x - camera.position.x) * 0.08;
       camera.position.y += ((15 + cameraParallax.y) - camera.position.y) * 0.08;
       camera.lookAt(0, 15, -450);
@@ -559,7 +915,9 @@
 
     animId = requestAnimationFrame(renderFrame);
 
+    // ======================================================================
     // 7. API 介面
+    // ======================================================================
     return {
       setTheme: function (theme) {
         curTheme = theme;
@@ -575,16 +933,26 @@
         gridTex.image = generateGridCanvas(theme);
         gridTex.needsUpdate = true;
 
-        facadeTex.image = generateFacadeCanvas(theme);
-        facadeTex.needsUpdate = true;
+        groundStreakTex.image = generateGroundReflectionCanvas(theme);
+        groundStreakTex.needsUpdate = true;
 
-        geishaTex.image = generateGeishaCanvas(theme);
-        geishaTex.needsUpdate = true;
+        windowTex.image = generateDenseWindowCanvas(theme);
+        windowTex.needsUpdate = true;
+
+        geishaMegaTex.image = generateGeishaMegaCanvas(theme);
+        geishaMegaTex.needsUpdate = true;
+
+        marqueeTex.image = generateMarqueeCanvas(theme);
+        marqueeTex.needsUpdate = true;
+
+        valhallaTex.image = generateValhallaSignCanvas(theme);
+        valhallaTex.needsUpdate = true;
 
         horizonMat.color.setHex(theme === 'dystopia' ? 0xf2b824 : 0x00f0ff);
-        buildingMat.color.setHex(theme === 'dystopia' ? 0x161512 : 0x121024);
         edgeMat.color.setHex(theme === 'dystopia' ? 0xf2b824 : 0x00f0ff);
         edgeMat.opacity = theme === 'dystopia' ? 0.35 : 0.5;
+        rainMat.color.setHex(theme === 'dystopia' ? 0xe6dcc3 : 0xc8f0ff);
+        rainMat.opacity = theme === 'dystopia' ? 0.28 : 0.4;
 
         // 更新飛車與光軌顏色
         spinners.forEach((s) => {
@@ -612,7 +980,6 @@
         });
       },
       updateParallax: function (sway, tilt) {
-        // sway: -1 ~ 1, tilt: 5 ~ 30
         cameraParallax.x = (sway || 0) * 35;
         cameraParallax.y = ((tilt || 15) - 15) * 1.2;
       },
