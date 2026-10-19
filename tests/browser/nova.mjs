@@ -52,11 +52,15 @@ try {
   await page.evaluate(() => localStorage.setItem(SAVE_KEY, JSON.stringify({ coins: 7, owned: {}, loadout: [], starter: false, tut1: true, tut2: false })));
   await page.reload();
   assert.equal(await page.evaluate(() => profile.novaLevel === 'normal' && profile.coins === 7), true, 'old save => normal');
+  await page.click('#btnOpenSettings');
   assert.equal(await page.evaluate(() => document.querySelector('#mNova [data-level="normal"]').getAttribute('aria-pressed')), 'true');
   await page.click('#mNova [data-level="hell"]');
   assert.equal(await page.evaluate(() => profile.novaLevel + JSON.parse(localStorage.getItem(SAVE_KEY)).novaLevel), 'hellhell', 'click persists');
+  await page.click('#stgClose');
   await page.reload();
+  await page.click('#btnOpenSettings');
   assert.equal(await page.evaluate(() => document.querySelector('#mNova [data-level="hell"]').getAttribute('aria-pressed')), 'true', 'restored');
+  await page.click('#stgClose');
 
   // ---- rdeal follows the player's per-lane step set ----
   const sched = await page.evaluate(() => {

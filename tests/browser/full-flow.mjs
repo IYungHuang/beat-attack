@@ -90,6 +90,7 @@ async function run(name, viewport) {
     await page.evaluate(BOT);
 
     // ---- tutorial 1 (scripted steps + live practice) ----
+    await page.click('#mTrain');
     await page.click('#mTut1');
     await waitFor(page, resultsUp('tut1'), 'tutorial 1 results');
     assert.equal(await page.evaluate(() => profile.tut1), true, 'tut1 flag set by real flow');

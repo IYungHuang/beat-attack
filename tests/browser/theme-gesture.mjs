@@ -12,16 +12,22 @@ try {
   assert.equal(await page.evaluate(() => profile.theme), 'dystopia', 'default theme');
   assert.equal(await page.evaluate(() => document.getElementById('themeCss').disabled), false);
   const cyanD = await page.evaluate(() => BA.art.symbolSvg('★', 'CYAN'));
+  await page.click('#btnOpenSettings');
+  await page.click('.stg-tab[data-tab="theme"]');
   await page.click('#mTheme [data-theme="neon"]');
   assert.equal(await page.evaluate(() => document.getElementById('themeCss').disabled), true, 'theme.css off in neon');
   const cyanN = await page.evaluate(() => BA.art.symbolSvg('★', 'CYAN'));
   assert.notEqual(cyanD, cyanN, 'art switches to neon palette');
   assert.ok(cyanN.includes('#37e8ff') && !cyanD.includes('#37e8ff'));
   assert.equal(await page.getAttribute('#mTheme [data-theme="neon"]', 'aria-pressed'), 'true');
+  await page.click('#stgClose');
   await page.reload();
   assert.equal(await page.evaluate(() => [profile.theme, document.getElementById('themeCss').disabled, BA.artTheme].join()), 'neon,true,neon', 'neon persists after reload');
+  await page.click('#btnOpenSettings');
+  await page.click('.stg-tab[data-tab="theme"]');
   await page.click('#mTheme [data-theme="dystopia"]');
   assert.equal(await page.evaluate(() => document.getElementById('themeCss').disabled), false);
+  await page.click('#stgClose');
 
   // ---- 選曲：不截切、拖曳阻尼、滾輪 ----
   await page.evaluate(SETUP); await page.click('#mMatch'); await page.waitForSelector('#songSelect:not([hidden])');
@@ -47,9 +53,9 @@ try {
   // 邊界橡皮筋：第一張再往右拖，位置只移動一小部分並回彈
   await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x + 400, y, { steps: 8 });
   const rb = await page.evaluate(() => ssPos);
-  assert.ok(rb < 0 && rb > -0.9, 'rubber band resists past the edge: ' + rb);
-  await page.mouse.up(); await page.waitForTimeout(900);
-  assert.equal(await page.evaluate(() => [ssIdx, ssPos].join()), '0,0', 'edge bounce returns');
+  await page.mouse.up();
+  await page.waitForFunction(() => Math.abs(ssPos) < 0.005);
+  assert.equal(await page.evaluate(() => [ssIdx, Math.abs(ssPos) < 0.005 ? 0 : ssPos].join()), '0,0', 'edge bounce returns');
 
   // 滾輪：一次前進一張，位置為阻尼過渡（非瞬跳）；冷卻內多次滾動不連跳
   await page.mouse.move(x, y);

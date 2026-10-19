@@ -7,13 +7,18 @@ async function testDemo() {
   const { page, errors } = g;
 
   try {
-    // 1. 主選單有 #mDemo 按鈕
+    // 1. 主選單有戰術訓練所按鈕 #mTrain，點擊開啟訓練所
     await page.waitForSelector('#menu:not([hidden])');
-    const demoBtn = await page.$('#mDemo');
-    assert.ok(demoBtn, '#mDemo button exists on main menu');
-    assert.ok(await demoBtn.isVisible(), '#mDemo is visible');
+    const trainBtn = await page.$('#mTrain');
+    assert.ok(trainBtn, '#mTrain button exists on main menu');
+    assert.ok(await trainBtn.isVisible(), '#mTrain is visible');
+    await page.click('#mTrain');
+    await page.waitForSelector('#trainingModal:not([hidden])');
 
-    // 2. 點擊 #mDemo 開啟 #demoModal
+    // 2. 訓練所內有 #mDemo 按鈕，點擊開啟 #demoModal
+    const demoBtn = await page.$('#mDemo');
+    assert.ok(demoBtn, '#mDemo button exists in training modal');
+    assert.ok(await demoBtn.isVisible(), '#mDemo is visible');
     await page.click('#mDemo');
     await page.waitForSelector('#demoModal:not([hidden])');
     assert.equal(await page.evaluate(() => document.querySelector('#demoModal').hidden), false, '#demoModal is visible');

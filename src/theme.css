@@ -268,3 +268,174 @@ kbd { border-radius: 0; border-color: var(--paper-dim); }
 /* ---- 分段按鈕（難度、介面風格） ---- */
 .nova-sel .seg button { border-radius: 0; border: 1.5px solid var(--paper-dim); font-family: var(--f-display); }
 .nova-sel .seg button[aria-pressed="true"] { color: #000; background: var(--gold); border-color: var(--gold); }
+
+/* ---- 3D 舞台背景覆蓋：當 3D WebGL 運行時，隱藏 2D CSS 漸層太陽 ---- */
+#viewport.has-bg3d::before {
+  display: none !important;
+}
+
+/* ---- 首頁 Title Screen 穿透覆蓋 (清晰、零模糊) ---- */
+.screen#menu {
+  background: radial-gradient(ellipse 110% 90% at 50% 50%, rgba(14, 12, 9, 0.25) 0%, rgba(14, 12, 9, 0.78) 100%) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+.menu-top-hud {
+  background: var(--ink-0);
+  border-bottom: 2px solid var(--paper);
+}
+.hud-pilot b { color: var(--gold); font-family: var(--f-display); }
+.hud-law {
+  border: 1.5px solid var(--paper);
+  background: var(--ink-1);
+  border-radius: 0;
+  box-shadow: 2px 2px 0 #000;
+}
+.hud-law b { color: var(--paper); }
+.btn-hud-gear {
+  border-radius: 0;
+  border: 1.5px solid var(--paper);
+  background: var(--ink-1);
+  box-shadow: 2px 2px 0 #000;
+}
+.btn-hud-gear:hover {
+  border-color: var(--gold);
+  background: var(--ink-2);
+  box-shadow: 3px 3px 0 var(--gold);
+}
+
+.btn-hero-match {
+  border-radius: 0;
+  border: 2px solid #000;
+  background: var(--red);
+  color: #000;
+  box-shadow: 4px 4px 0 var(--paper);
+  clip-path: polygon(0 0, calc(100% - 16px) 0, 100% 16px, 100% 100%, 16px 100%, 0 calc(100% - 16px));
+}
+.btn-hero-match .hero-lbl { color: #000; font-weight: 700; }
+.btn-hero-match .hero-title { color: #000; }
+.btn-hero-match .hero-sub { color: #222; font-weight: 700; }
+.btn-hero-match:hover {
+  transform: translate(-1px, -1px);
+  box-shadow: 6px 6px 0 var(--gold);
+}
+.btn-hero-match .tag-live {
+  background: #000; color: var(--paper);
+  box-shadow: none; border: 1px solid var(--paper); border-radius: 0;
+}
+.hero-stripes {
+  background: repeating-linear-gradient(45deg, #000 0 6px, transparent 6px 12px);
+  opacity: .5;
+  border-radius: 0;
+}
+
+.sub-btn {
+  border-radius: 0;
+  border: 1.5px solid var(--paper);
+  background: var(--ink-1);
+  box-shadow: var(--hard);
+}
+.sub-btn:hover {
+  border-color: var(--gold);
+  background: var(--ink-2);
+  box-shadow: 4px 4px 0 var(--gold);
+}
+.loadout-dots .slot { border-radius: 0; border: 1px solid var(--paper-dim); }
+.loadout-dots .slot.on { background: var(--cyan); box-shadow: none; border-color: var(--paper); }
+.loadout-dots .slot.on.r-R { background: var(--paper); }
+.loadout-dots .slot.on.r-L { background: var(--gold); }
+.sub-badge { border-radius: 0; background: var(--gold); color: #000; border: 1px solid #000; }
+
+.menu-bot-hud {
+  background: var(--ink-0);
+  border-top: 2px solid var(--paper);
+}
+
+/* ---- 專屬設定中心彈窗覆蓋 (#settingsModal) ---- */
+.settings-dialog {
+  border-radius: 0;
+  border: 2px solid var(--paper);
+  background: var(--ink-1);
+  box-shadow: 8px 8px 0 #000;
+}
+.dialog-header {
+  border-bottom: 2px solid var(--paper);
+  background: var(--ink-0);
+}
+.btn-dialog-close {
+  border-radius: 0;
+  border: 1.5px solid var(--paper);
+  background: var(--ink-1);
+  box-shadow: 2px 2px 0 #000;
+}
+.settings-nav {
+  border-right: 1.5px solid var(--paper);
+  background: var(--ink-0);
+}
+.stg-tab {
+  border-radius: 0;
+  border-bottom: 1px solid rgba(230,220,195,.15);
+}
+.stg-tab.on {
+  color: #000;
+  background: var(--cyan);
+  box-shadow: inset -4px 0 0 var(--gold);
+}
+.theme-preview-box {
+  border-radius: 0;
+  border: 1.5px dashed var(--paper-dim);
+  background: var(--ink-0);
+}
+.danger-zone {
+  border-radius: 0;
+  border: 1.5px solid var(--red);
+  background: var(--ink-0);
+  box-shadow: 3px 3px 0 #000;
+}
+
+/* ---- 戰術訓練所彈窗覆蓋 (#trainingModal) ---- */
+.training-dialog {
+  border-radius: 0;
+  border: 2px solid var(--paper);
+  background: var(--ink-1);
+  box-shadow: 8px 8px 0 #000;
+}
+.training-card {
+  border-radius: 0;
+  border: 1.5px solid var(--paper-dim);
+  background: var(--ink-0);
+  box-shadow: 4px 4px 0 #000;
+}
+.training-card:hover {
+  border-color: var(--cyan);
+  background: var(--ink-2);
+}
+.training-hint-box {
+  border-radius: 0;
+  border: 1.5px dashed var(--gold);
+  background: var(--ink-0);
+  color: var(--paper-dim);
+}
+.tr-badge {
+  border-radius: 0;
+}
+.tr-badge.rec {
+  background: var(--gold);
+  color: #000;
+}
+.tr-badge.done {
+  background: var(--green);
+  color: #000;
+}
+.tr-badge.locked {
+  background: rgba(255,255,255,.08);
+  color: var(--paper-dim);
+}
+.tr-badge.demo-badge {
+  background: var(--cyan);
+  color: #000;
+}
+#mTrainBadge {
+  border-radius: 0;
+  box-shadow: 2px 2px 0 #000;
+}

@@ -44,9 +44,12 @@ for (const [name, vp] of [['desktop', DESKTOP], ['mobile', MOBILE]]) {
     await page.evaluate(() => { setColorblind(true); });
     await page.reload();
     assert.equal(await page.evaluate(() => document.body.classList.contains('cb')), true, 'startup applies cbSafe');
+    await page.click('#btnOpenSettings');
+    await page.click('.stg-tab[data-tab="a11y"]');
     assert.equal(await page.evaluate(() => document.querySelector('#mColorblind').getAttribute('aria-pressed')), 'true');
     await page.click('#mColorblind');
     assert.equal(await page.evaluate(() => profile.cbSafe), false, 'menu toggle turns off');
+    await page.click('#stgClose');
     assert.equal(g.errors.length, 0, g.errors.join('\n'));
     console.log(`colorblind ${name} ok`);
   } finally { await g.close(); }
