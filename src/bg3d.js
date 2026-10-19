@@ -51,8 +51,8 @@
         bloomPass = new THREE.UnrealBloomPass(
           new THREE.Vector2(width, height),
           opts.theme === 'neon' ? 0.85 : 0.0,
-          0.32,
-          0.85
+          0.55,
+          0.6
         );
         composer.addPass(bloomPass);
         composer.addPass(new THREE.OutputPass());
@@ -69,29 +69,38 @@
     // 每個主題只用少量色：天空 / 霧霾 / 地平線光暈 / 窗光雙色 / 招牌強調色
     const PAL = {
       neon: {
-        skyTop: '#03020a', skyMid: '#0d0920', skyHorizon: '#33204f', haze: '#3f2c5e', glow: '#ff4f9a', glow2: '#5b3fd0',
-        sil: '#040309', winA: '#ffc98a', winB: '#7fe6ff', accent: '#ff2e88', accent2: '#27e3ff', warm: '#ffe3c0',
-        signs: ['#ff3b7a', '#3ef0ff', '#ffd59a', '#ff7a3d'], fog: 0x2a1d44, rain: 0xbfdcff, beam: 0x7fe6ff,
+        skyTop: '#03020a', skyMid: '#0d0920', skyHorizon: '#33204f', haze: '#46406f', glow: '#ff4f9a', glow2: '#5b3fd0',
+        sil: '#040309', winA: '#ffc98a', winB: '#7fe6ff', mist: '#3fa9c8',
+        // gavin 原版窗光配色與比例：青 45% / 暖黃 33% / 洋紅 22%
+        win: [['#00f0ff', 0.45], ['#ffe066', 0.33], ['#ff00aa', 0.22]], accent: '#ff2e88', accent2: '#27e3ff', warm: '#ffe3c0',
+        signs: ['#ff3b7a', '#3ef0ff', '#ffd59a', '#ff7a3d'], fog: 0x33355c, rain: 0xbfdcff, beam: 0x7fe6ff,
       },
       dystopia: {
-        skyTop: '#040302', skyMid: '#120d08', skyHorizon: '#3f2d16', haze: '#4b3a24', glow: '#ff9638', glow2: '#a8471a',
-        sil: '#060504', winA: '#f2b824', winB: '#e6dcc3', accent: '#ff4a24', accent2: '#f2b824', warm: '#fff0c8',
-        signs: ['#ff4a24', '#f2b824', '#e6dcc3', '#ff7a2a'], fog: 0x2b2216, rain: 0xe6dcc3, beam: 0xf2b824,
+        skyTop: '#040302', skyMid: '#120d08', skyHorizon: '#3f2d16', haze: '#574630', glow: '#ff9638', glow2: '#a8471a',
+        sil: '#060504', winA: '#f2b824', winB: '#e6dcc3', mist: '#b88a4a',
+        // gavin 原版：琥珀 65% / 橘紅 23% / 米白 12%
+        win: [['#f2b824', 0.65], ['#ff4a24', 0.23], ['#e6dcc3', 0.12]], accent: '#ff4a24', accent2: '#f2b824', warm: '#fff0c8',
+        signs: ['#ff4a24', '#f2b824', '#e6dcc3', '#ff7a2a'], fog: 0x3a3020, rain: 0xe6dcc3, beam: 0xf2b824,
       },
     };
     function pal(theme) { return PAL[theme === 'dystopia' ? 'dystopia' : 'neon']; }
+    function pickWin(P, r) {
+      let acc = 0;
+      for (let i = 0; i < P.win.length; i++) { acc += P.win[i][1]; if (r < acc) return P.win[i][0]; }
+      return P.win[P.win.length - 1][0];
+    }
 
     const CJK_FONT = "'Noto Sans CJK TC','Noto Sans TC','PingFang TC','Microsoft JhengHei',sans-serif";
 
     // 霧氣只作用於 3D 物件（大樓/飛車），顏色與遠景霧霾一致 → 越遠越融入霧中
-    const fogNeon = new THREE.FogExp2(PAL.neon.fog, 0.0016);
-    const fogDystopia = new THREE.FogExp2(PAL.dystopia.fog, 0.0018);
+    const fogNeon = new THREE.FogExp2(PAL.neon.fog, 0.0019);
+    const fogDystopia = new THREE.FogExp2(PAL.dystopia.fog, 0.0021);
     scene.fog = curTheme === 'dystopia' ? fogDystopia : fogNeon;
 
     // 環境光壓低：近景大樓應接近純黑剪影，只靠窗光與招牌點亮
-    const ambientLight = new THREE.AmbientLight(0xffffff, 0.22);
+    const ambientLight = new THREE.AmbientLight(0xffffff, 0.5);
     scene.add(ambientLight);
-    const dirLight = new THREE.DirectionalLight(0xffeedd, 0.35);
+    const dirLight = new THREE.DirectionalLight(0xffeedd, 0.7);
     dirLight.position.set(60, 140, -100);
     scene.add(dirLight);
 
@@ -253,8 +262,8 @@
           while (cc < cols) {
             const grp = 2 + Math.floor(rng() * 3);
             const occupied = rng() < W.occ;
-            const p = floorLit ? 0.85 : (occupied ? 0.62 : 0.03);
-            const col = rng() < 0.74 ? P.winA : P.winB;
+            const p = floorLit ? 0.85 : (occupied ? 0.72 : 0.06);
+            const col = pickWin(P, rng());
             for (let r2 = rr; r2 < Math.min(rows, rr + band); r2++) {
               for (let c2 = cc; c2 < Math.min(cols, cc + grp); c2++) {
                 if (rng() < p) {
@@ -311,25 +320,25 @@
     // 4.2 四層繪景剪影：L1 最遠 → L4 最近。中央保留街道峽谷，讓主視覺看板可見
     const LAYER_DEFS = [
       { z: -900, y: 175, pw: 2000, ph: 700, W: 2048, H: 768, groundY: 640, seed: 11, minW: 14, maxW: 44, fs: 0.75, antRate: 0.34,
-        win: { cw: 4, ch: 5, gap: 2, pad: 2, occ: 0.24 },
+        win: { cw: 4, ch: 5, gap: 2, pad: 2, occ: 0.26 },
         heightAt: (u) => { const k = 0.5 + 0.5 * Math.sin(u * 9.0 + 1.3) * Math.sin(u * 3.1); return [50 + 60 * k, 150 + 120 * k]; },
         extra: [{ x: 540, w: 52, h: 392 }, { x: 1590, w: 40, h: 300 }, { x: 1180, w: 34, h: 262 }],
-        haze: 0.74, bottom: 0.22, gain: 0.55, desat: 0.55 },
+        haze: 0.8, bottom: 0.2, gain: 0.55, desat: 0.55 },
       { z: -700, y: 145, pw: 1600, ph: 580, W: 2048, H: 768, groundY: 660, seed: 23, minW: 44, maxW: 118, fs: 1.1, antRate: 0.3,
-        win: { cw: 7, ch: 8, gap: 3, pad: 4, occ: 0.22 },
+        win: { cw: 7, ch: 8, gap: 3, pad: 4, occ: 0.42 },
         heightAt: (u) => (u < 0.47 ? [190, 430] : (u < 0.62 ? [120, 260] : [140, 340])),
         extra: [{ x: 1000, w: 232, h: 384, crown: true }],
-        haze: 0.5, bottom: 0.3, gain: 0.8, desat: 0.35 },
+        haze: 0.58, bottom: 0.3, gain: 0.95, desat: 0.3 },
       { z: -520, y: 115, pw: 1300, ph: 480, W: 2048, H: 512, groundY: 443, seed: 37, minW: 60, maxW: 150, fs: 1.5, antRate: 0.25,
-        win: { cw: 9, ch: 11, gap: 4, pad: 5, occ: 0.2 },
+        win: { cw: 9, ch: 11, gap: 4, pad: 5, occ: 0.46 },
         heightAt: (u) => (u > 0.44 && u < 0.65 ? [22, 62] : (u <= 0.44 ? [190, 395] : [130, 300])),
         signs: { words: SIGN_WORDS_V, px: 15, rate: 0.38 },
-        haze: 0.24, bottom: 0.32, gain: 1.0, desat: 0.15 },
+        haze: 0.34, bottom: 0.34, gain: 1.15, desat: 0.12 },
       { z: -380, y: 85, pw: 1100, ph: 400, W: 2048, H: 512, groundY: 441, seed: 53, minW: 80, maxW: 190, fs: 2.0, antRate: 0.2,
-        win: { cw: 12, ch: 14, gap: 5, pad: 6, occ: 0.16 },
+        win: { cw: 12, ch: 14, gap: 5, pad: 6, occ: 0.44 },
         heightAt: (u) => (u > 0.38 && u < 0.69 ? [6, 26] : (u <= 0.38 ? [260, 430] : [170, 330])),
         signs: { words: SIGN_WORDS_V, px: 24, rate: 0.45 },
-        haze: 0.07, bottom: 0.26, gain: 1.15, desat: 0.0 },
+        haze: 0.14, bottom: 0.3, gain: 1.25, desat: 0.0 },
     ];
 
     function generateLayerCanvas(idx, theme) {
@@ -777,7 +786,7 @@
       const mask = document.createElement('canvas');
       base.width = mask.width = 256; base.height = mask.height = 512;
       const b = base.getContext('2d'), m = mask.getContext('2d');
-      b.fillStyle = '#17171c';
+      b.fillStyle = '#1a1c27';
       b.fillRect(0, 0, 256, 512);
       m.fillStyle = '#000';
       m.fillRect(0, 0, 256, 512);
@@ -795,13 +804,13 @@
       let r = 0;
       while (r < WIN_ROWS) {
         const band = 2 + Math.floor(rng() * 4);
-        const floorLit = rng() < 0.03;
+        const floorLit = rng() < 0.08;
         let c = 0;
         while (c < WIN_COLS) {
           const grp = 3 + Math.floor(rng() * 2);
-          const occupied = rng() < 0.24;
-          const p = floorLit ? 0.75 : (occupied ? 0.55 : 0.025);
-          const col = rng() < 0.75 ? P.winA : P.winB;
+          const occupied = rng() < 0.5;
+          const p = floorLit ? 0.85 : (occupied ? 0.78 : 0.1);
+          const col = pickWin(P, rng());
           for (let r2 = r; r2 < Math.min(WIN_ROWS, r + band); r2++) {
             for (let c2 = c; c2 < Math.min(WIN_COLS, c + grp); c2++) {
               const x = c2 * w + 3, y = r2 * h + 3;
@@ -809,10 +818,10 @@
               b.fillRect(x, y, w - 6, h - 5);
               if (rng() < p) {
                 lit++;
-                m.fillStyle = hexA(col, (0.5 + rng() * 0.5).toFixed(2));
+                m.fillStyle = hexA(col, (0.8 + rng() * 0.2).toFixed(2));
                 m.fillRect(x, y, w - 6, h - 5);
                 // 半拉窗簾
-                if (rng() < 0.3) { m.fillStyle = 'rgba(0,0,0,0.6)'; m.fillRect(x, y, w - 6, (h - 5) * (0.3 + rng() * 0.5)); }
+                if (rng() < 0.1) { m.fillStyle = 'rgba(0,0,0,0.6)'; m.fillRect(x, y, w - 6, (h - 5) * (0.3 + rng() * 0.5)); }
               }
             }
           }
@@ -834,7 +843,7 @@
       ctx.strokeStyle = color;
       ctx.lineWidth = 3;
       ctx.strokeRect(0, 0, 256, 256);
-      ctx.fillStyle = theme === 'dystopia' ? 'rgba(242,184,36,0.06)' : 'rgba(0,240,255,0.06)';
+      ctx.fillStyle = theme === 'dystopia' ? 'rgba(242,184,36,0.1)' : 'rgba(0,240,255,0.1)';
       ctx.fillRect(0, 0, 256, 256);
       return cv;
     }
@@ -848,14 +857,16 @@
       const col1 = theme === 'dystopia' ? 'rgba(255,74,36,0.65)' : 'rgba(255,0,170,0.65)';
       const col2 = theme === 'dystopia' ? 'rgba(242,184,36,0.5)' : 'rgba(0,240,255,0.55)';
       const g1 = ctx.createLinearGradient(0, 0, 0, 512);
-      g1.addColorStop(0, col1);
+      g1.addColorStop(0, 'rgba(0,0,0,0)');
+      g1.addColorStop(0.12, col1);
       g1.addColorStop(0.3, col2);
       g1.addColorStop(0.7, theme === 'dystopia' ? 'rgba(242,184,36,0.14)' : 'rgba(0,240,255,0.18)');
       g1.addColorStop(1, 'rgba(0,0,0,0)');
       ctx.fillStyle = g1;
       ctx.fillRect(30, 0, 90, 512);
       const g2 = ctx.createLinearGradient(0, 0, 0, 512);
-      g2.addColorStop(0, col2);
+      g2.addColorStop(0, 'rgba(0,0,0,0)');
+      g2.addColorStop(0.14, col2);
       g2.addColorStop(0.4, col1);
       g2.addColorStop(1, 'rgba(0,0,0,0)');
       ctx.fillStyle = g2;
@@ -1063,9 +1074,9 @@
 
     // 5.1c 層間緩慢飄移的霧霾平面（噪聲 Shader，低畫質/行動裝置關閉）
     const HAZE_DEFS = [
-      { z: -800, w: 2400, h: 300, y: 10, density: 0.55, speed: 0.006, sx: 5.0, sy: 1.6, seed: 3.1, order: -8 },
-      { z: -610, w: 1900, h: 260, y: 0, density: 0.42, speed: -0.008, sx: 4.5, sy: 1.5, seed: 7.7, order: -6 },
-      { z: -450, w: 1500, h: 220, y: -10, density: 0.3, speed: 0.011, sx: 4.0, sy: 1.4, seed: 12.4, order: -4 },
+      { z: -800, w: 2400, h: 420, y: 40, density: 0.6, speed: 0.006, sx: 5.0, sy: 1.6, seed: 3.1, order: -8 },
+      { z: -610, w: 1900, h: 380, y: 30, density: 0.46, speed: -0.008, sx: 4.5, sy: 1.5, seed: 7.7, order: -6 },
+      { z: -450, w: 1500, h: 320, y: 15, density: 0.34, speed: 0.011, sx: 4.0, sy: 1.4, seed: 12.4, order: -4 },
     ];
     const hazeMeshes = HAZE_DEFS.map((H) => {
       const mat = new THREE.ShaderMaterial({
@@ -1099,6 +1110,46 @@
       const m = new THREE.Mesh(new THREE.PlaneGeometry(H.w, H.h), mat);
       m.position.set(0, H.y, H.z);
       m.renderOrder = H.order;
+      scene.add(m);
+      return m;
+    });
+
+    // 5.1c-2 街面發光薄霧（還原 gavin 版的霧感）：貼地、偏青色、緩慢流動，
+    // 由近到遠逐片變濃 → 保留「遠亮近暗」的層次；對局時隱藏。
+    const MIST_DEFS = [
+      { z: -140, w: 900, h: 110, y: -7, density: 0.26, speed: 0.012, sx: 3.5, sy: 1.2, seed: 2.2, order: 2 },
+      { z: -300, w: 1150, h: 125, y: 0, density: 0.28, speed: -0.009, sx: 4.0, sy: 1.3, seed: 5.5, order: 1 },
+      { z: -480, w: 1450, h: 145, y: 10, density: 0.3, speed: 0.007, sx: 4.5, sy: 1.4, seed: 9.1, order: -3 },
+    ];
+    const mistMeshes = MIST_DEFS.map((M) => {
+      const mat = new THREE.ShaderMaterial({
+        uniforms: {
+          uColor: { value: new THREE.Color() }, uDensity: { value: M.density }, uSpeed: { value: M.speed },
+          uScale: { value: new THREE.Vector2(M.sx, M.sy) }, uSeed: { value: M.seed }, uTime: { value: 0 },
+        },
+        vertexShader: UV_VERT,
+        fragmentShader: [
+          'uniform vec3 uColor; uniform float uDensity; uniform float uSpeed; uniform vec2 uScale; uniform float uSeed; uniform float uTime;',
+          'varying vec2 vUv; varying vec3 vWorld;',
+          NOISE_GLSL,
+          'void main() {',
+          '  vec2 p = vUv * uScale + vec2(uTime * uSpeed * 10.0, uSeed);',
+          '  float n = fbm(p + vec2(fbm(p * 0.5 + uSeed) * 0.8, uTime * 0.03));',
+          '  n = smoothstep(0.25, 0.8, n);',
+          '  float vm = smoothstep(0.0, 0.35, vUv.y) * smoothstep(1.0, 0.3, vUv.y);',
+          '  float hm = smoothstep(0.0, 0.15, vUv.x) * smoothstep(1.0, 0.85, vUv.x);',
+          '  float a = uDensity * (0.3 + 0.7 * n) * vm * hm;',
+          '  gl_FragColor = vec4(uColor * (0.8 + 0.5 * n), a);',
+          OUT_GLSL,
+          '}',
+        ].join('\n'),
+        transparent: true,
+        depthWrite: false,
+        fog: false,
+      });
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(M.w, M.h), mat);
+      m.position.set(0, M.y, M.z);
+      m.renderOrder = M.order;
       scene.add(m);
       return m;
     });
@@ -1192,7 +1243,7 @@
     gridTex.wrapS = THREE.RepeatWrapping;
     gridTex.wrapT = THREE.RepeatWrapping;
     gridTex.repeat.set(28, 28);
-    const floorMat = new THREE.MeshBasicMaterial({ map: gridTex, transparent: true, opacity: 0.5, depthWrite: false, blending: THREE.AdditiveBlending });
+    const floorMat = new THREE.MeshBasicMaterial({ map: gridTex, transparent: true, opacity: 0.8, depthWrite: false, blending: THREE.AdditiveBlending });
     const floorMesh = new THREE.Mesh(new THREE.PlaneGeometry(1600, 1600), floorMat);
     floorMesh.rotation.x = -Math.PI / 2;
     floorMesh.position.set(0, -60, -350);
@@ -1241,10 +1292,10 @@
       const f = generateFacade(curTheme, seed);
       const baseTex = mkTex(f.base);
       const maskTex = mkTex(f.mask);
-      [baseTex, maskTex].forEach((t) => { t.wrapS = THREE.RepeatWrapping; t.wrapT = THREE.RepeatWrapping; t.repeat.set(2, 2); });
+      [baseTex, maskTex].forEach((t) => { t.wrapS = THREE.RepeatWrapping; t.wrapT = THREE.RepeatWrapping; });
       const mat = new THREE.MeshStandardMaterial({
         color: 0xffffff, roughness: 0.8, metalness: 0.2, map: baseTex,
-        emissive: 0xffffff, emissiveMap: maskTex, emissiveIntensity: 1.3,
+        emissive: 0xffffff, emissiveMap: maskTex, emissiveIntensity: 1.9,
       });
       mat.onBeforeCompile = (shader) => {
         shader.uniforms.uWinTime = winUniforms.uWinTime;
@@ -1732,6 +1783,7 @@
         m.material.uniforms.uHaze.value.set(P.haze);
       });
       glowMat.uniforms.uGlow.value.set(P.glow);
+      mistMeshes.forEach((m) => { m.material.uniforms.uColor.value.set(P.mist); });
       hazeMeshes.forEach((m) => {
         m.material.uniforms.uColor.value.set(P.haze);
         m.material.uniforms.uGlow.value.set(P.glow);
@@ -1745,7 +1797,7 @@
       trafficMat.color.set(P.winA);
       rainMat.uniforms.uColor.value.setHex(P.rain);
       rainMat.uniforms.uOpacity.value = theme === 'dystopia' ? 0.16 : 0.22;
-      winSets.forEach((s) => { s.mat.emissiveIntensity = theme === 'dystopia' ? 1.0 : 1.3; });
+      winSets.forEach((s) => { s.mat.emissiveIntensity = theme === 'dystopia' ? 1.4 : 1.9; });
       spinners.forEach((s) => {
         const col = s.type === 'primary' ? P.accent2 : P.accent;
         s.bodyMat.color.set(col);
@@ -1795,14 +1847,16 @@
       setVis(layer3Mesh, !inGame);
       setVis(layer4Mesh, !inGame && !low);
       hazeMeshes.forEach((m, i) => setVis(m, !inGame && !low && (!isMobile || i === 0)));
+      // 街面薄霧：低畫質 / 行動裝置只留中間一片
+      mistMeshes.forEach((m, i) => setVis(m, !inGame && ((!low && !isMobile) || i === 1)));
       glowMat.uniforms.uStrength.value = inGame ? 0.14 : 0.32;
       skyMat.uniforms.uDim.value = inGame ? 0.7 : 1.0;
       skyMat.uniforms.uClouds.value = low ? 0 : 1;
       // 對局時保留 CSS #floor，關閉 three.js 地格與地平線，避免雙重網格閃爍
       setVis(floorMesh, !inGame);
       setVis(horizonLine, !inGame);
-      groundSheenMat.opacity = inGame ? 0.15 : 0.24;
-      vignetteMat.uniforms.uStrength.value = inGame ? 0.55 : 1.0;
+      groundSheenMat.opacity = inGame ? 0.15 : 0.45;
+      vignetteMat.uniforms.uStrength.value = inGame ? 0.5 : 0.7;
       const fl = flickerAllowed() ? 1 : 0;
       winUniforms.uWinFlicker.value = fl;
       layerMeshes.forEach((m) => { m.material.uniforms.uFlicker.value = fl; });
@@ -1836,6 +1890,7 @@
       skyMat.uniforms.uTime.value = tSec;
       layerMeshes.forEach((m) => { m.material.uniforms.uTime.value = tSec; });
       hazeMeshes.forEach((m) => { m.material.uniforms.uTime.value = tSec; });
+      mistMeshes.forEach((m) => { m.material.uniforms.uTime.value = tSec; });
       heroMat.uniforms.uTime.value = tSec;
       heroMat.uniforms.uPulse.value = curPulse;
       winUniforms.uWinTime.value = tSec;
@@ -1859,7 +1914,7 @@
           }
           if (b.screenMesh) b.screenMesh.material.color.setScalar(0.55 + curPulse * 0.15);
         });
-        const wBase = curTheme === 'dystopia' ? 1.0 : 1.3;
+        const wBase = curTheme === 'dystopia' ? 1.4 : 1.9;
         winSets.forEach((s) => { s.mat.emissiveIntensity = wBase * (1.0 + curPulse * 0.25); });
 
         // 店招：正常 / 故障閃爍 / 電流嗡嗡 / 熄燈
