@@ -6,8 +6,10 @@
   var BA = root.BA = root.BA || {};
 
   BA.CONFIG = {
-    // 反應時間（牌出現 → 拍下）判定；超過 goodMs 為 late＝漏拍（連擊歸零）。
-    judge: { perfectMs: 300, goodMs: 600, perfectMult: 1.5, goodMult: 1.0 },
+    // 反應時間（牌出現 → 拍下）判定；超過 goodMs 為 late＝漏拍（連擊歸零）。玩家與 NOVA 共用同一個 goodMs。
+    // v0.5 公平性調整：由 300 / 600 放寬為 450 / 900（「比對牌面＋判斷法則＋輸入延遲」的人類反應約 0.45–0.65 s）。
+    // 依據：docs/design/balance-v0.4.md §10（模擬估計）。
+    judge: { perfectMs: 450, goodMs: 900, perfectMult: 1.5, goodMult: 1.0 },
     // 樂器疊層：連擊達門檻加一層（共 5 層）。
     // upFade＝升層淡入秒數（量化到下一拍後開始）；downFade＝降層每層淡出秒數；
     // staggerBeats＝失誤抽層時層與層的間隔（拍）；onGain＝層開啟時的 GainNode 增益。
@@ -16,12 +18,13 @@
     linkHoldSteps: 4,
     // NOVA 四級（簡單／普通／困難／地獄）：skill＝對目標牌出手機率；castChance＝每小節施法機率；
     // delayMin/delayMax＝拍牌反應延遲（秒，均勻分佈）。
-    // 校正依據：docs/design/balance-v0.4.md（B2 難度調整）。
+    // NOVA 拍牌也套用 judge.goodMs：延遲超過 Good 窗口不得分、連擊歸零（與玩家 late 規則一致）。
+    // 校正依據：docs/design/balance-v0.4.md §10（v0.5 公平性調整，寫實玩家模型的模擬估計）。
     nova: {
-      easy:   { skill: 0.70, castChance: 0.30, delayMin: 0.40, delayMax: 0.90 },
-      normal: { skill: 0.85, castChance: 0.45, delayMin: 0.25, delayMax: 0.60 },
-      hard:   { skill: 0.95, castChance: 0.65, delayMin: 0.12, delayMax: 0.35 },
-      hell:   { skill: 0.97, castChance: 0.95, delayMin: 0.05, delayMax: 0.18 },
+      easy:   { skill: 0.60, castChance: 0.15, delayMin: 0.45, delayMax: 0.85 },
+      normal: { skill: 0.75, castChance: 0.30, delayMin: 0.35, delayMax: 0.70 },
+      hard:   { skill: 0.88, castChance: 0.50, delayMin: 0.25, delayMax: 0.50 },
+      hell:   { skill: 0.95, castChance: 0.80, delayMin: 0.12, delayMax: 0.30 },
     },
     // 對戰目標門檻（沿用 v0.3）。
     goal: { score: 6000, harmonies: 3 },

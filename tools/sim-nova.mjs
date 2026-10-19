@@ -7,6 +7,12 @@
 //   node tools/sim-nova.mjs --set hard.skill=0.95 --set hard.castChance=0.6   # 試算覆寫（不改 config）
 //   node tools/sim-nova.mjs --nova-judge          # 假設：NOVA 拍牌也吃 Perfect 倍率（建議槓桿的試算）
 //   node tools/sim-nova.mjs --harm-extra 0        # 共鳴反應額外延遲（預設 0.25 s）敏感度
+//   node tools/sim-nova.mjs --lat 0.10            # 玩家輸入＋顯示延遲（秒，預設 0.05＝桌機；手機約 0.10）
+//   node tools/sim-nova.mjs --judge 300,600 --no-nova-late   # 試算覆寫判定窗口／關閉 NOVA late 規則（重現 v0.4 規則用）
+//   node tools/sim-nova.mjs --legacy-player       # 舊版樂觀玩家模型（v0.4：反應時間截斷於 Good 窗口內、無延遲）
+//
+// v0.5 寫實玩家模型（預設）：反應時間不截斷；拍下時反應時間（含 --lat）> judge.goodMs ＝ late＝漏拍（連擊歸零）；
+// 換牌前沒拍到也是漏拍。NOVA 同樣套用 judge.goodMs 的 late 規則（與 index.html rivalTick 一致）。
 //
 // 牌局機制複製自 index.html@fc15ff9（v0.3）：FULL_SONG、LAWS、genCard、rivalDeal、rivalTick、
 // rivalMaybeCast、castOnPlayer、hit/miss/mistake 計分；並加入 v0.4 已定案的改動：
@@ -25,7 +31,7 @@ const args = process.argv.slice(2);
 // 譜面 id：第一個不是旗標、也不是旗標值的參數（旗標一律帶一個值，--nova-judge 例外）。
 const CHART_ID = (() => {
   for (let i = 0; i < args.length; i++) {
-    if (args[i] === '--nova-judge') continue;
+    if (args[i] === '--nova-judge' || args[i] === '--legacy-player' || args[i] === '--no-nova-late') continue;
     if (args[i].startsWith('--')) { i++; continue; }
     return args[i];
   }
@@ -37,6 +43,10 @@ const SEED = Number(argVal('--seed', 20261018));
 const NOVA = JSON.parse(JSON.stringify(CFG.nova));
 // --nova-judge：假設性槓桿——NOVA 的拍牌也套用 Perfect 倍率（延遲 ≤ perfectMs 時 ×perfectMult）。預設關閉＝v0.4 計畫行為。
 const NOVA_JUDGE = args.includes('--nova-judge');
+const LEGACY = args.includes('--legacy-player');
+const NOVA_LATE = !args.includes('--no-nova-late');
+if (argVal('--judge', null)) { const [pm, gm] = argVal('--judge').split(',').map(Number); CFG.judge.perfectMs = pm; CFG.judge.goodMs = gm; }
+const LAT = LEGACY ? 0 : Number(argVal('--lat', 0.05));
 args.forEach((a, i) => {
   if (a !== '--set') return;
   const [path, v] = args[i + 1].split('=');
@@ -44,13 +54,20 @@ args.forEach((a, i) => {
   NOVA[lvl][key] = Number(v);
 });
 
-// 玩家模型（見 balance-v0.4.md §2）
-const PLAYERS = [
-  { p: 0.6, rtMu: 0.42 },
-  { p: 0.8, rtMu: 0.34 },
-  { p: 0.95, rtMu: 0.28 },
+// 玩家模型（見 balance-v0.4.md §2、§10）。p＝注意到「拍得到」的目標牌並出手的機率；rtMu/rtSd＝反應時間常態分佈（秒）。
+// 寫實模型（預設）：rtMu 0.40–0.55 s 是「比對殘影＋判斷法則＋避開陷阱」這類選擇反應的估計值（非量測）。
+const PLAYERS = LEGACY ? [
+  { p: 0.6, rtMu: 0.42, rtSd: 0.10 },
+  { p: 0.8, rtMu: 0.34, rtSd: 0.10 },
+  { p: 0.95, rtMu: 0.28, rtSd: 0.10 },
+] : [
+  { p: 0.7, rtMu: 0.50, rtSd: 0.12 },
+  { p: 0.8, rtMu: 0.45, rtSd: 0.12 },
+  { p: 0.8, rtMu: 0.55, rtSd: 0.12 },
+  { p: 0.9, rtMu: 0.40, rtSd: 0.12 },
 ];
-const RT_SD = 0.10, RT_MIN = 0.15;      // 反應時間：常態，截斷於 [0.15 s, min(換牌前, goodMs)]
+const plLabel = (pl) => (LEGACY ? `${pl.p}` : `${pl.p} / ${pl.rtMu.toFixed(2)}s`);
+const RT_MIN = 0.15;                    // 反應時間下限 0.15 s；舊模型另截斷於 min(換牌前, goodMs)
 const HARM_EXTRA = Number(argVal('--harm-extra', 0.25)); // 共鳴需掃視多軌，多 0.25 s（可用 --harm-extra 調整做敏感度）
 const FOG_MULT = 0.75;                   // 被霧化時命中率 ×0.75、誤踩陷阱率 ×1.5
 const trapRate = (p) => 0.05 + 0.5 * (1 - p);  // 對陷阱牌出手機率
@@ -113,10 +130,10 @@ const TRACK_IDS = ['A', 'S', 'D', 'F'];
 // ---------------------------------------------------------------- 一場對戰
 function simMatch(player, nova) {
   const J = CFG.judge;
-  const S = { score: 0, combo: 0, hits: 0, misses: 0, wrongs: 0, traps: 0, harmonies: 0, perfects: 0, goods: 0, targets: 0, harmOpps: 0,
+  const S = { score: 0, combo: 0, hits: 0, misses: 0, lates: 0, wrongs: 0, traps: 0, harmonies: 0, perfects: 0, goods: 0, targets: 0, harmOpps: 0,
     law: null, sec: FULL_SONG[0], linkUntil: 0, holdUntil: 0, wasLinked: false, harmonyClaimed: false,
     fakeLeft: 0, dropPending: false, fogUntil: 0, lock: null };
-  const V = { score: 0, combo: 0, energy: 40, hits: 0, targets: 0, harms: 0, casts: 0, tops: {}, prevs: {}, cast: null };
+  const V = { score: 0, combo: 0, energy: 40, hits: 0, lates: 0, targets: 0, harms: 0, casts: 0, tops: {}, prevs: {}, cast: null };
   const T = {};
   TRACK_IDS.forEach((id) => { T[id] = { id, active: false, top: null, prev: null, restBar: -1, doubleBar: -1 }; });
   const active = () => TRACK_IDS.map((id) => T[id]).filter((t) => t.active);
@@ -205,10 +222,14 @@ function simMatch(player, nova) {
       if (locked(tr, st)) return; // 鎖軌：拍不到，換牌時算漏拍
       if (R() >= player.p * (fog ? FOG_MULT : 1)) return; // 漏拍（換牌時記 miss）
       const gap = timeToNextDeal(tr, step);
-      const rt = truncNormal(player.rtMu, RT_SD, RT_MIN, Math.min(gap - 0.01, J.goodMs / 1000));
+      const rt = LEGACY
+        ? truncNormal(player.rtMu, player.rtSd, RT_MIN, Math.min(gap - 0.01, J.goodMs / 1000))
+        : truncNormal(player.rtMu, player.rtSd, RT_MIN, 3) + LAT;
       at(now + rt, (tnow) => {
         if (tr.top !== c || c.slapped || locked(tr, Math.floor(tnow / STEP))) return;
         c.slapped = true;
+        // 寫實模型：超過 Good 窗口＝late＝漏拍（連擊歸零），與 index.html slap() 相同
+        if (rt * 1000 > J.goodMs) { S.misses++; S.lates++; S.combo = 0; return; }
         const grade = rt * 1000 <= J.perfectMs ? 'perfect' : 'good';
         if (grade === 'perfect') S.perfects++; else S.goods++;
         hit(100, grade);
@@ -216,7 +237,7 @@ function simMatch(player, nova) {
     } else {
       const pr = c.trap ? trapRate(player.p) * (fog ? 1.5 : 1) : wrongRate(player.p);
       if (R() >= pr) return;
-      const rt = truncNormal(player.rtMu, RT_SD, RT_MIN, 0.6);
+      const rt = truncNormal(player.rtMu, player.rtSd, RT_MIN, LEGACY ? 0.6 : 3) + LAT;
       at(now + rt, (tnow) => {
         if (tr.top !== c || c.slapped || locked(tr, Math.floor(tnow / STEP))) return;
         c.slapped = true;
@@ -232,7 +253,7 @@ function simMatch(player, nova) {
     if (!(sum === 10 || tops.every((c) => c.color === tops[0].color))) return;
     S.harmOpps++;
     if (R() >= harmRate(player.p)) return;
-    const rt = truncNormal(player.rtMu + HARM_EXTRA, RT_SD, RT_MIN, 2);
+    const rt = truncNormal(player.rtMu + HARM_EXTRA, player.rtSd, RT_MIN, LEGACY ? 2 : 3) + LAT;
     at(now + rt, (tnow) => {
       const st = Math.floor(tnow / STEP);
       if (S.harmonyClaimed || !isLinked(st)) return;
@@ -273,6 +294,8 @@ function simMatch(player, nova) {
       at(now + delay, () => {
         if (V.tops[id] !== c || c.slapped) return;
         c.slapped = true;
+        // NOVA late 規則（index.html rivalTick）：反應 > judge.goodMs 不得分、連擊歸零
+        if (NOVA_LATE && act === 'hit' && delay * 1000 > CFG.judge.goodMs) { V.combo = 0; V.lates++; return; }
         if (act === 'hit') { V.combo++; V.hits++; V.score += Math.round((100 + Math.min(V.combo, 25) * 10) * vm); V.energy = Math.min(100, V.energy + 8); }
         else if (act === 'trap') { V.combo = 0; V.score = Math.max(0, V.score - 200); }
         else { V.combo = 0; V.score = Math.max(0, V.score - 100); }
@@ -382,16 +405,16 @@ PLAYERS.forEach((pl, pi) => LEVELS.forEach((lv, li) => {
 
 const out = [];
 out.push(`seed=${SEED} runs=${RUNS} song=${CHART_ID} ${TOTAL_STEPS / 16} bars @ ${BPM} BPM (${(TOTAL_STEPS * STEP).toFixed(0)} s)`);
-out.push(`player harmony extra delay=${HARM_EXTRA}s`);
+out.push(`player model=${LEGACY ? 'legacy (v0.4, RT capped at Good window)' : 'realistic (v0.5, no RT cap, late > goodMs = miss)'} input latency=${LAT}s harmony extra delay=${HARM_EXTRA}s judge=${CFG.judge.perfectMs}/${CFG.judge.goodMs}ms nova-late=${NOVA_LATE ? 'on' : 'off'}`);
 out.push(`NOVA${NOVA_JUDGE ? ' (--nova-judge)' : ''}: ${LEVELS.map((l) => `${l} skill=${NOVA[l].skill} cast=${NOVA[l].castChance} delay=${NOVA[l].delayMin}-${NOVA[l].delayMax}`).join(' | ')}`);
 out.push('');
 out.push('### 勝率（玩家 vs NOVA；平手另計）');
 out.push('');
-out.push(`| 玩家命中率 p | ${LEVELS.map((l) => `vs ${l}`).join(' | ')} |`);
+out.push(`| 玩家 p${LEGACY ? '' : ' / 反應中位數'} | ${LEVELS.map((l) => `vs ${l}`).join(' | ')} |`);
 out.push(`| --- | ${LEVELS.map(() => '---').join(' | ')} |`);
 PLAYERS.forEach((pl) => {
   const row = LEVELS.map((lv) => { const r = results.find((x) => x.pl === pl && x.lv === lv).r; return `${pct(r.win)}${r.draw ? ` (平 ${pct(r.draw)})` : ''}`; });
-  out.push(`| ${pl.p} | ${row.join(' | ')} |`);
+  out.push(`| ${plLabel(pl)} | ${row.join(' | ')} |`);
 });
 out.push('');
 out.push('### 分數分佈（P10 / 中位數 / P90）與實際命中');
@@ -400,12 +423,12 @@ out.push('| p | NOVA | 玩家分數 | NOVA 分數 | 目標牌/場 玩家:NOVA | 
 out.push('| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |');
 results.forEach(({ pl, lv, r }) => {
   const d = (a) => `${quant(a, 0.1)} / ${quant(a, 0.5)} / ${quant(a, 0.9)}`;
-  out.push(`| ${pl.p} | ${lv} | ${d(r.ps)} | ${d(r.vs)} | ${r.pTgtPer.toFixed(1)} : ${r.vTgtPer.toFixed(1)} | ${pct(r.pReal)} | ${pct(r.perfShare)} | ${r.opps.toFixed(2)} / ${r.pHarm.toFixed(2)} | ${pct(r.vReal)} | ${r.vHarm.toFixed(2)} | ${r.casts.toFixed(2)} |`);
+  out.push(`| ${plLabel(pl)} | ${lv} | ${d(r.ps)} | ${d(r.vs)} | ${r.pTgtPer.toFixed(1)} : ${r.vTgtPer.toFixed(1)} | ${pct(r.pReal)} | ${pct(r.perfShare)} | ${r.opps.toFixed(2)} / ${r.pHarm.toFixed(2)} | ${pct(r.vReal)} | ${r.vHarm.toFixed(2)} | ${r.casts.toFixed(2)} |`);
 });
 out.push('');
 out.push(`### 達成目標比例（分數 ≥ ${GOAL.score} 且共鳴 ≥ ${GOAL.harmonies}）`);
 out.push('');
 out.push('| p | NOVA | 兩者皆達成 | 分數達標 | 共鳴達標 |');
 out.push('| --- | --- | --- | --- | --- |');
-results.forEach(({ pl, lv, r }) => out.push(`| ${pl.p} | ${lv} | ${pct(r.goal)} | ${pct(r.goalScore)} | ${pct(r.goalHarm)} |`));
+results.forEach(({ pl, lv, r }) => out.push(`| ${plLabel(pl)} | ${lv} | ${pct(r.goal)} | ${pct(r.goalScore)} | ${pct(r.goalHarm)} |`));
 console.log(out.join('\n'));
