@@ -1,9 +1,10 @@
 // Beat Attack v0.5 — WebGL 3D 賽博龐克夜城背景渲染引擎 (Three.js)
-// 包含 4 層遠景多平面繪景 (Multiplane Matte Layers)、3D 流動透視方格網、高密度摩天巨構群、
-// 多款動態廣告看板池 (8 種原創設計)、柱狀塔環形跑馬燈、NEO-EDEN 懸臂立體霓虹招牌、
-// 懸浮 3D 全息 AR 看板 (createHologram)、客製次表面散射探照燈無人機 (含地面動態光斑)、
-// 斜切動態立體雨絲粒子、濕滑地面倒影、穿梭飛車光軌與遠景車流光點。
-// 實戰對局 (in-game) 狀態下自動隱藏大樓建築與干擾物件，保障前景打牌 100% 視覺清晰度。
+// 美術方向：雨夜高密度城市、強烈大氣透視（近黑剪影 → 遠景霧化淡色）、單一主視覺巨幅看板。
+// 組成：天空漸層＋地平線城市光暈、4 層實心剪影天際線（逐層大氣染色）、層間飄移霧霾、
+// 主視覺看板 (ShaderMaterial：掃描線/RGB 分離/偶發故障)、兩側巨構（暗底＋群聚亮窗遮罩）、
+// 中日文直式／橫式店招（含故障閃爍與熄燈）、全息投影 (菲涅耳邊光 Shader)、探照燈無人機、
+// 光束內增亮雨絲、前景電纜與逃生梯剪影、暗角與髒污。
+// 實戰對局 (in-game) 狀態下隱藏大樓與干擾物件，並關閉 three.js 地格（保留 CSS #floor），避免雙重網格。
 (function (root) {
   'use strict';
   var BA = root.BA = root.BA || {};
@@ -18,8 +19,10 @@
 
     let width = canvas.clientWidth || window.innerWidth || 1280;
     let height = canvas.clientHeight || window.innerHeight || 800;
+    // 行動裝置 / 小螢幕：即使是 high 畫質也只保留 1 片霧霾平面並關閉逐窗閃爍
+    const isMobile = (width < 700) || !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
 
-    // 1. 渲染器 (高動態範圍電影級色彩管線)
+    // 1. 渲染器
     const renderer = new THREE.WebGLRenderer({
       canvas: canvas,
       alpha: true,
@@ -36,17 +39,15 @@
     const camera = new THREE.PerspectiveCamera(48, width / height, 1, 2500);
     camera.position.set(0, 15, 120);
     camera.lookAt(0, 15, -450);
+    scene.add(camera); // 相機子物件（暗角/髒污層）需要相機在場景中
 
-    // 2.1 後處理管線 (UnrealBloomPass + OutputPass)
-    // 依據美術規範：Bloom 只在 neon (霓虹) 主題啟用；dystopia (反烏托邦) 維持平塗硬邊限色風格
+    // 2.1 後處理管線 (UnrealBloomPass + OutputPass)；Bloom 只在 neon 主題啟用
     let composer = null;
     let bloomPass = null;
     if (THREE.EffectComposer && THREE.RenderPass && THREE.UnrealBloomPass && THREE.OutputPass) {
       try {
         composer = new THREE.EffectComposer(renderer);
-        const renderPass = new THREE.RenderPass(scene, camera);
-        composer.addPass(renderPass);
-
+        composer.addPass(new THREE.RenderPass(scene, camera));
         bloomPass = new THREE.UnrealBloomPass(
           new THREE.Vector2(width, height),
           opts.theme === 'neon' ? 0.85 : 0.0,
@@ -54,388 +55,385 @@
           0.85
         );
         composer.addPass(bloomPass);
-
-        const outputPass = new THREE.OutputPass();
-        composer.addPass(outputPass);
+        composer.addPass(new THREE.OutputPass());
       } catch (err) {
         console.warn('[BG3D] Postprocessing setup failed, fallback to renderer:', err);
         composer = null;
       }
     }
 
-    // 3. 環境、畫質與霧氣
-    let curTheme = opts.theme || 'neon';
-    let quality = opts.quality || 'high';
-    const fogNeon = new THREE.FogExp2(0x060512, 0.0015);
-    const fogDystopia = new THREE.FogExp2(0x0f0e0c, 0.0020);
+    // 3. 主題色票、畫質與霧氣
+    let curTheme = opts.theme === 'dystopia' ? 'dystopia' : (opts.theme || 'neon');
+    let quality = opts.quality === 'low' ? 'low' : 'high';
+
+    // 每個主題只用少量色：天空 / 霧霾 / 地平線光暈 / 窗光雙色 / 招牌強調色
+    const PAL = {
+      neon: {
+        skyTop: '#03020a', skyMid: '#0d0920', skyHorizon: '#33204f', haze: '#3f2c5e', glow: '#ff4f9a', glow2: '#5b3fd0',
+        sil: '#040309', winA: '#ffc98a', winB: '#7fe6ff', accent: '#ff2e88', accent2: '#27e3ff', warm: '#ffe3c0',
+        signs: ['#ff3b7a', '#3ef0ff', '#ffd59a', '#ff7a3d'], fog: 0x2a1d44, rain: 0xbfdcff, beam: 0x7fe6ff,
+      },
+      dystopia: {
+        skyTop: '#040302', skyMid: '#120d08', skyHorizon: '#3f2d16', haze: '#4b3a24', glow: '#ff9638', glow2: '#a8471a',
+        sil: '#060504', winA: '#f2b824', winB: '#e6dcc3', accent: '#ff4a24', accent2: '#f2b824', warm: '#fff0c8',
+        signs: ['#ff4a24', '#f2b824', '#e6dcc3', '#ff7a2a'], fog: 0x2b2216, rain: 0xe6dcc3, beam: 0xf2b824,
+      },
+    };
+    function pal(theme) { return PAL[theme === 'dystopia' ? 'dystopia' : 'neon']; }
+
+    const CJK_FONT = "'Noto Sans CJK TC','Noto Sans TC','PingFang TC','Microsoft JhengHei',sans-serif";
+
+    // 霧氣只作用於 3D 物件（大樓/飛車），顏色與遠景霧霾一致 → 越遠越融入霧中
+    const fogNeon = new THREE.FogExp2(PAL.neon.fog, 0.0016);
+    const fogDystopia = new THREE.FogExp2(PAL.dystopia.fog, 0.0018);
     scene.fog = curTheme === 'dystopia' ? fogDystopia : fogNeon;
 
-    const ambientLight = new THREE.AmbientLight(0xffffff, 0.65);
+    // 環境光壓低：近景大樓應接近純黑剪影，只靠窗光與招牌點亮
+    const ambientLight = new THREE.AmbientLight(0xffffff, 0.22);
     scene.add(ambientLight);
-
-    const dirLight = new THREE.DirectionalLight(0xffeedd, 0.85);
+    const dirLight = new THREE.DirectionalLight(0xffeedd, 0.35);
     dirLight.position.set(60, 140, -100);
     scene.add(dirLight);
 
-    // ======================================================================
-    // 4. 程序式次世代材質貼圖生成器 (Offscreen Canvas Textures, Zero-Asset)
-    // ======================================================================
-
-    // 4.1 遠景繪景層 1: 最遠天際線剪影與深邃夜空 (Layer 1: z = -900, 2048x768)
-    function generateFarSkylineCanvas(theme) {
-      const cv = document.createElement('canvas');
-      cv.width = 2048; cv.height = 768;
-      const ctx = cv.getContext('2d');
-
-      const skyGrad = ctx.createLinearGradient(0, 0, 0, 768);
-      if (theme === 'dystopia') {
-        skyGrad.addColorStop(0, '#040404');
-        skyGrad.addColorStop(0.45, '#0b0907');
-        skyGrad.addColorStop(0.85, '#1e160a');
-        skyGrad.addColorStop(1, '#33230c');
-      } else {
-        skyGrad.addColorStop(0, '#030208');
-        skyGrad.addColorStop(0.45, '#08051a');
-        skyGrad.addColorStop(0.82, '#180a32');
-        skyGrad.addColorStop(1, '#2c0c4a');
-      }
-      ctx.fillStyle = skyGrad;
-      ctx.fillRect(0, 0, 2048, 768);
-
-      // 高空微光星芒 / 大氣浮塵
-      ctx.fillStyle = theme === 'dystopia' ? 'rgba(242,184,36,0.35)' : 'rgba(160,200,255,0.45)';
-      for (let i = 0; i < 90; i++) {
-        const sx = (i * 97) % 2048;
-        const sy = ((i * 53) % 380) + 15;
-        const sr = (i % 3 === 0) ? 1.5 : 0.8;
-        ctx.fillRect(sx, sy, sr, sr);
-      }
-
-      // 無窮遠高密度天際線剪影 (54 座摩天樓群)
-      const silColor = theme === 'dystopia' ? '#070605' : '#05030e';
-      ctx.fillStyle = silColor;
-      const groundY = 620;
-
-      for (let i = 0; i < 54; i++) {
-        const x = i * 38 - 10;
-        const w = 24 + ((i * 17) % 32);
-        const h = 180 + ((i * 67) % 360);
-        const topY = groundY - h;
-
-        ctx.fillRect(x, topY, w, h + 150);
-
-        if (i % 2 === 0) {
-          const stepW = w * 0.6;
-          const stepH = 25 + (i % 30);
-          ctx.fillRect(x + (w - stepW) / 2, topY - stepH, stepW, stepH);
-        }
-        if (i % 3 === 0) {
-          const antH = 35 + ((i * 13) % 45);
-          ctx.fillRect(x + w / 2 - 1, topY - antH - (i % 2 === 0 ? 25 : 0), 2, antH);
-          ctx.fillStyle = theme === 'dystopia' ? '#ff4a24' : '#ff0055';
-          ctx.fillRect(x + w / 2 - 1.5, topY - antH - (i % 2 === 0 ? 25 : 0) - 2, 3, 3);
-          ctx.fillStyle = silColor;
-        }
-      }
-
-      // 天際線星芒微型窗格 (Micro Windows)
-      for (let i = 0; i < 400; i++) {
-        const wx = (i * 37 + 15) % 2040;
-        const wy = groundY - 50 - ((i * 43) % 320);
-        const rnd = (i * 13) % 10;
-        if (rnd < 4) {
-          ctx.fillStyle = theme === 'dystopia' ? 'rgba(242,184,36,0.7)' : 'rgba(0,240,255,0.7)';
-        } else if (rnd < 7) {
-          ctx.fillStyle = theme === 'dystopia' ? 'rgba(230,220,195,0.6)' : 'rgba(255,224,102,0.65)';
-        } else {
-          ctx.fillStyle = theme === 'dystopia' ? 'rgba(255,74,36,0.65)' : 'rgba(255,0,170,0.65)';
-        }
-        ctx.fillRect(wx, wy, 2, 2.5);
-      }
-
-      // 地平線低空煙塵大氣 (Horizon Smog)
-      const hazeGrad = ctx.createLinearGradient(0, groundY - 120, 0, 768);
-      hazeGrad.addColorStop(0, 'rgba(0,0,0,0)');
-      hazeGrad.addColorStop(0.65, theme === 'dystopia' ? 'rgba(26,20,10,0.75)' : 'rgba(20,8,38,0.85)');
-      hazeGrad.addColorStop(1, theme === 'dystopia' ? '#0d0b08' : '#070512');
-      ctx.fillStyle = hazeGrad;
-      ctx.fillRect(0, groundY - 120, 2048, 768 - (groundY - 120));
-
-      return cv;
+    // 可重現的偽亂數 (mulberry32)：版面不規則但每次載入一致
+    function mkRng(seed) {
+      let a = seed >>> 0;
+      return function () {
+        a = (a + 0x6D2B79F5) >>> 0;
+        let t = a;
+        t = Math.imul(t ^ (t >>> 15), t | 1);
+        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
     }
 
-    // 4.2 遠景繪景層 2: 泰瑞爾級中遠巨構與天橋 (Layer 2: z = -700, 2048x768)
-    function generateMidFarMegastructuresCanvas(theme) {
-      const cv = document.createElement('canvas');
-      cv.width = 2048; cv.height = 768;
-      const ctx = cv.getContext('2d');
-      ctx.clearRect(0, 0, 2048, 768);
+    function mkTex(cv) {
+      const t = new THREE.CanvasTexture(cv);
+      t.colorSpace = THREE.SRGBColorSpace;
+      t.anisotropy = 4;
+      return t;
+    }
+    function setTexImage(tex, cv) {
+      tex.image = cv;
+      tex.needsUpdate = true;
+    }
+    function hexA(hex, a) {
+      const n = parseInt(hex.slice(1), 16);
+      return 'rgba(' + ((n >> 16) & 255) + ',' + ((n >> 8) & 255) + ',' + (n & 255) + ',' + a + ')';
+    }
+    function mixHex(h1, h2, t) {
+      const a = parseInt(h1.slice(1), 16), b = parseInt(h2.slice(1), 16);
+      const r = Math.round(((a >> 16) & 255) * (1 - t) + ((b >> 16) & 255) * t);
+      const g = Math.round(((a >> 8) & 255) * (1 - t) + ((b >> 8) & 255) * t);
+      const bl = Math.round((a & 255) * (1 - t) + (b & 255) * t);
+      return '#' + ((1 << 24) | (r << 16) | (g << 8) | bl).toString(16).slice(1);
+    }
 
-      const colorAccent = theme === 'dystopia' ? '#f2b824' : '#00f0ff';
-      const colorWarn = theme === 'dystopia' ? '#ff4a24' : '#ff0077';
-      const groundY = 660;
+    // 共用 GLSL 雜訊函式 (value noise / fbm)
+    const NOISE_GLSL = [
+      'float hash12(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }',
+      'float vnoise(vec2 p) { vec2 i = floor(p); vec2 f = fract(p); vec2 u = f * f * (3.0 - 2.0 * f);',
+      '  return mix(mix(hash12(i), hash12(i + vec2(1.0, 0.0)), u.x), mix(hash12(i + vec2(0.0, 1.0)), hash12(i + vec2(1.0, 1.0)), u.x), u.y); }',
+      'float fbm(vec2 p) { float v = 0.0; float a = 0.5; for (int i = 0; i < 4; i++) { v += a * vnoise(p); p = p * 2.03 + vec2(17.1, 9.3); a *= 0.5; } return v; }',
+      'float hash13(vec3 p3) { p3 = fract(p3 * 0.1031); p3 += dot(p3, p3.zyx + 31.32); return fract((p3.x + p3.y) * p3.z); }',
+      'float vnoise3(vec3 p) { vec3 i = floor(p); vec3 f = fract(p); vec3 u = f * f * (3.0 - 2.0 * f);',
+      '  float a = mix(mix(hash13(i), hash13(i + vec3(1,0,0)), u.x), mix(hash13(i + vec3(0,1,0)), hash13(i + vec3(1,1,0)), u.x), u.y);',
+      '  float b = mix(mix(hash13(i + vec3(0,0,1)), hash13(i + vec3(1,0,1)), u.x), mix(hash13(i + vec3(0,1,1)), hash13(i + vec3(1,1,1)), u.x), u.y);',
+      '  return mix(a, b, u.z); }',
+    ].join('\n');
+    const OUT_GLSL = '#include <tonemapping_fragment>\n#include <colorspace_fragment>\n';
+    const UV_VERT = [
+      'varying vec2 vUv;',
+      'varying vec3 vWorld;',
+      'void main() {',
+      '  vUv = uv;',
+      '  vec4 wp = modelMatrix * vec4(position, 1.0);',
+      '  vWorld = wp.xyz;',
+      '  gl_Position = projectionMatrix * viewMatrix * wp;',
+      '}',
+    ].join('\n');
 
-      const megas = [
-        { x: 40, w: 160, h: 420 },
-        { x: 230, w: 130, h: 360 },
-        { x: 390, w: 180, h: 480 },
-        { x: 600, w: 140, h: 390 },
-        { x: 770, w: 210, h: 540 },
-        { x: 1020, w: 170, h: 430 },
-        { x: 1220, w: 150, h: 380 },
-        { x: 1400, w: 200, h: 510 },
-        { x: 1640, w: 140, h: 400 },
-        { x: 1820, w: 190, h: 460 },
-      ];
+    // ======================================================================
+    // 4. 程序式貼圖 (Offscreen Canvas, Zero-Asset)
+    // ======================================================================
 
-      megas.forEach((b, idx) => {
-        const topY = groundY - b.h;
-        ctx.fillStyle = theme === 'dystopia' ? '#0b0908' : '#080614';
-        ctx.fillRect(b.x, topY, b.w, b.h + 100);
+    // 4.0 中日文招牌字串（原創店名；不使用任何真實品牌）
+    const SIGN_WORDS_V = ['拉麵', '質屋', '二十四小時營業', '診所', '當舖', '居酒屋', '網咖', '按摩', '藥局', '麻雀', '旅館', 'カラオケ', '喫茶', '牙科', '理髮', '酒場'];
+    const SIGN_WORDS_H = ['拉麵 龍吉', '居酒屋 鳥吉', '網咖 24H', '當舖', 'カラオケ 夜歌', '診所', '質屋 金丸', '二十四小時營業'];
 
-        ctx.strokeStyle = colorAccent;
-        ctx.lineWidth = 1.5;
-        ctx.strokeRect(b.x, topY, b.w, b.h + 100);
+    // 4.1 實心剪影天際線繪製器：不規則寬高/間距、退縮樓頂、水塔、天線、斜屋頂，
+    //     黑色剪影（由層 Shader 依深度染上大氣色）＋只畫「亮」的窗（群聚、15–25% 點亮）。
+    function drawSkyline(ctx, o) {
+      const rng = mkRng(o.seed);
+      const s = o.fs;
+      const P = o.palette;
+      const blds = [];
+      let x = -30;
+      while (x < o.W + 30) {
+        const w = o.minW + rng() * (o.maxW - o.minW);
+        const hr = o.heightAt((x + w / 2) / o.W);
+        const h = hr[0] + Math.pow(rng(), 1.4) * (hr[1] - hr[0]);
+        blds.push({ x: Math.round(x), w: Math.round(w), h: h, top: Math.round(o.groundY - h) });
+        x += w * (0.7 + rng() * 0.5) + (rng() < 0.22 ? rng() * o.maxW * 0.35 : 0);
+      }
+      (o.extra || []).forEach((b) => blds.push(Object.assign({ top: Math.round(o.groundY - b.h) }, b)));
+      const leds = [];
 
-        // 垂直電路光柵
-        ctx.beginPath();
-        ctx.moveTo(b.x + b.w * 0.3, topY + 40);
-        ctx.lineTo(b.x + b.w * 0.3, topY + b.h * 0.6);
-        ctx.lineTo(b.x + b.w * 0.7, topY + b.h * 0.7);
-        ctx.lineTo(b.x + b.w * 0.7, topY + b.h);
-        ctx.stroke();
-
-        // 樓頂多層退縮機組 (Setback Crown)
-        ctx.fillStyle = '#05040a';
-        ctx.fillRect(b.x + 15, topY - 28, b.w - 30, 28);
-        ctx.fillRect(b.x + 35, topY - 50, b.w - 70, 22);
-
-        // 避雷針天線
-        ctx.strokeStyle = '#555';
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.moveTo(b.x + b.w / 2, topY - 50);
-        ctx.lineTo(b.x + b.w / 2, topY - 95);
-        ctx.stroke();
-
-        ctx.fillStyle = colorWarn;
-        ctx.fillRect(b.x + b.w / 2 - 2, topY - 98, 4, 4);
-
-        // 辦公窗格陣列
-        ctx.fillStyle = colorAccent;
-        const winCols = 6, winRows = 16;
-        const wdx = (b.w - 20) / winCols;
-        const wdy = (b.h * 0.5) / winRows;
-        for (let r = 0; r < winRows; r++) {
-          if (r % 4 === 0) continue;
-          for (let c = 0; c < winCols; c++) {
-            if ((r + c + idx) % 3 === 0) continue;
-            ctx.fillRect(b.x + 10 + c * wdx + 2, topY + 80 + r * wdy + 1, wdx - 4, wdy - 2.5);
+      blds.forEach((b) => {
+        ctx.fillStyle = '#000';
+        ctx.fillRect(b.x, b.top, b.w, o.H - b.top);
+        let roofY = b.top, roofX = b.x, roofW = b.w;
+        const r = rng();
+        if (b.crown) {
+          // 主視覺塔：兩段退縮冠頂
+          ctx.fillRect(b.x + b.w * 0.12, b.top - 18 * s, b.w * 0.76, 18 * s + 1);
+          ctx.fillRect(b.x + b.w * 0.3, b.top - 34 * s, b.w * 0.4, 16 * s + 1);
+          roofY = b.top - 34 * s; roofX = b.x + b.w * 0.3; roofW = b.w * 0.4;
+        } else if (r < 0.34 && b.w > 18 * s) {
+          const sw = b.w * (0.45 + rng() * 0.35), sh = (6 + rng() * 26) * s, sx = b.x + (b.w - sw) * rng();
+          ctx.fillRect(sx, b.top - sh, sw, sh + 1);
+          roofY = b.top - sh; roofX = sx; roofW = sw;
+          if (rng() < 0.4) {
+            const sw2 = sw * (0.35 + rng() * 0.35), sh2 = (5 + rng() * 18) * s, sx2 = sx + (sw - sw2) * rng();
+            ctx.fillRect(sx2, roofY - sh2, sw2, sh2 + 1);
+            roofY -= sh2; roofX = sx2; roofW = sw2;
           }
+        } else if (r < 0.44) {
+          const leftHigh = rng() < 0.5;
+          ctx.beginPath();
+          ctx.moveTo(b.x, b.top + 1);
+          ctx.lineTo(b.x + b.w, b.top + 1);
+          ctx.lineTo(leftHigh ? b.x : b.x + b.w, b.top - b.w * (0.15 + rng() * 0.25));
+          ctx.closePath();
+          ctx.fill();
+        } else if (r < 0.48 && b.h > o.groundY * 0.4) {
+          ctx.beginPath();
+          ctx.moveTo(b.x + b.w * 0.3, b.top + 1);
+          ctx.lineTo(b.x + b.w * 0.7, b.top + 1);
+          ctx.lineTo(b.x + b.w * 0.5, b.top - b.w * 1.1);
+          ctx.closePath();
+          ctx.fill();
+        }
+        // 水塔（木桶＋支腳＋錐頂）
+        if (rng() < 0.24 && roofW > 14 * s) {
+          const tw = (5 + rng() * 5) * s, th = tw * 1.15, tx = roofX + 2 * s + rng() * Math.max(0, roofW - tw - 4 * s), legH = 4 * s;
+          ctx.fillRect(tx + 0.8 * s, roofY - legH, Math.max(1, 1.1 * s), legH + 1);
+          ctx.fillRect(tx + tw - 1.9 * s, roofY - legH, Math.max(1, 1.1 * s), legH + 1);
+          ctx.fillRect(tx, roofY - legH - th, tw, th);
+          ctx.beginPath();
+          ctx.moveTo(tx - 0.6 * s, roofY - legH - th + 0.5);
+          ctx.lineTo(tx + tw / 2, roofY - legH - th - tw * 0.45);
+          ctx.lineTo(tx + tw + 0.6 * s, roofY - legH - th + 0.5);
+          ctx.closePath();
+          ctx.fill();
+        }
+        // 樓頂機房 / 冷氣箱
+        const nb = Math.floor(rng() * 3);
+        for (let k = 0; k < nb; k++) {
+          const bw = (3 + rng() * 8) * s, bh = (2 + rng() * 6) * s;
+          ctx.fillRect(roofX + rng() * Math.max(0, roofW - bw), roofY - bh, bw, bh + 1);
+        }
+        // 天線（部分加橫桿；頂端掛航空警示燈）
+        if (rng() < o.antRate) {
+          const ah = (10 + rng() * 42) * s, ax = roofX + roofW * (0.15 + rng() * 0.7);
+          ctx.fillRect(ax, roofY - ah, Math.max(1, 0.9 * s), ah + 1);
+          if (rng() < 0.45) ctx.fillRect(ax - 3 * s, roofY - ah * 0.62, 6 * s + 1, Math.max(1, 0.7 * s));
+          if (rng() < 0.7) leds.push([ax, roofY - ah]);
+        }
+
+        // 亮窗：以「樓層帶 × 欄群」為單位決定是否有人，群聚而非均勻雜湊
+        const W = o.win;
+        const cols = Math.floor((b.w - W.pad * 2) / W.cw);
+        const rows = Math.floor((Math.min(b.h, o.groundY) - W.pad - W.ch) / W.ch);
+        let rr = 0;
+        while (rr < rows) {
+          const band = 2 + Math.floor(rng() * 4);
+          const floorLit = rng() < 0.05;
+          let cc = 0;
+          while (cc < cols) {
+            const grp = 2 + Math.floor(rng() * 3);
+            const occupied = rng() < W.occ;
+            const p = floorLit ? 0.85 : (occupied ? 0.62 : 0.03);
+            const col = rng() < 0.74 ? P.winA : P.winB;
+            for (let r2 = rr; r2 < Math.min(rows, rr + band); r2++) {
+              for (let c2 = cc; c2 < Math.min(cols, cc + grp); c2++) {
+                if (rng() < p) {
+                  ctx.fillStyle = hexA(col, (0.45 + rng() * 0.55).toFixed(2));
+                  ctx.fillRect(b.x + W.pad + c2 * W.cw, b.top + W.pad + r2 * W.ch, W.cw - W.gap, W.ch - W.gap);
+                }
+              }
+            }
+            cc += grp;
+          }
+          rr += band;
+        }
+
+        // 畫在牆面上的直式店招
+        if (o.signs && b.h > o.signs.px * 4 && rng() < o.signs.rate) {
+          const word = o.signs.words[Math.floor(rng() * o.signs.words.length)];
+          const chars = Array.from(word);
+          const fpx = o.signs.px;
+          const sw = fpx * 1.35, sh = chars.length * fpx * 1.08 + fpx * 0.5;
+          const sx = b.x + (rng() < 0.5 ? 2 : b.w - sw - 2);
+          const sy = b.top + Math.min(b.h * 0.5, 6 + rng() * b.h * 0.35);
+          const sc = P.signs[Math.floor(rng() * P.signs.length)];
+          const dead = rng() < 0.18;
+          ctx.fillStyle = '#000';
+          ctx.fillRect(sx - 1, sy - 1, sw + 2, sh + 2);
+          ctx.strokeStyle = hexA(sc, dead ? 0.15 : 0.75);
+          ctx.lineWidth = Math.max(1, fpx * 0.08);
+          ctx.strokeRect(sx + 1.5, sy + 1.5, sw - 3, sh - 3);
+          ctx.font = '900 ' + fpx + 'px ' + CJK_FONT;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.save();
+          if (!dead) { ctx.shadowColor = sc; ctx.shadowBlur = fpx * 0.6; }
+          chars.forEach((ch, ci) => {
+            const off = dead || (rng() < 0.08);
+            ctx.fillStyle = off ? hexA(sc, 0.16) : mixHex(sc, '#ffffff', 0.35);
+            ctx.fillText(ch, sx + sw / 2, sy + fpx * 0.78 + ci * fpx * 1.08);
+          });
+          ctx.restore();
+          ctx.textAlign = 'start';
+          ctx.textBaseline = 'alphabetic';
         }
       });
 
-      // 跨樓立體天橋連廊 (Skybridges)
-      const bridges = [
-        { x1: 200, x2: 230, y: groundY - 260 },
-        { x1: 570, x2: 600, y: groundY - 290 },
-        { x1: 740, x2: 770, y: groundY - 380 },
-        { x1: 980, x2: 1020, y: groundY - 310 },
-        { x1: 1370, x2: 1400, y: groundY - 270 },
-        { x1: 1600, x2: 1640, y: groundY - 330 },
-      ];
-      bridges.forEach((br) => {
-        ctx.fillStyle = '#06050e';
-        ctx.fillRect(br.x1, br.y, br.x2 - br.x1, 16);
-        ctx.strokeStyle = colorAccent;
-        ctx.lineWidth = 1;
-        ctx.strokeRect(br.x1, br.y, br.x2 - br.x1, 16);
-        ctx.fillStyle = colorAccent;
-        for (let bx = br.x1 + 3; bx < br.x2 - 3; bx += 8) {
-          ctx.fillRect(bx, br.y + 4, 5, 8);
-        }
-      });
-
-      return cv;
+      // 遠景航空警示燈（純紅像素，層 Shader 會偵測並緩慢閃爍）
+      ctx.fillStyle = P.ledHex || '#ff2010';
+      leds.forEach((l) => ctx.fillRect(Math.round(l[0] - 1), Math.round(l[1] - 2), Math.max(2, Math.round(s * 1.6)), Math.max(2, Math.round(s * 1.6))));
+      return blds;
     }
 
-    // 4.3 遠景繪景層 3: 高科技巨型通訊企業塔 (Layer 3: z = -520, 2048x512)
-    function generateTechMonolithsCanvas(theme) {
+    // 主視覺看板座標（世界座標）。位於消失點附近略偏右，構圖不對稱
+    const HERO = { x: 72, y: 96, z: -688, w: 128, h: 176 };
+
+    // 4.2 四層繪景剪影：L1 最遠 → L4 最近。中央保留街道峽谷，讓主視覺看板可見
+    const LAYER_DEFS = [
+      { z: -900, y: 175, pw: 2000, ph: 700, W: 2048, H: 768, groundY: 640, seed: 11, minW: 14, maxW: 44, fs: 0.75, antRate: 0.34,
+        win: { cw: 4, ch: 5, gap: 2, pad: 2, occ: 0.24 },
+        heightAt: (u) => { const k = 0.5 + 0.5 * Math.sin(u * 9.0 + 1.3) * Math.sin(u * 3.1); return [50 + 60 * k, 150 + 120 * k]; },
+        extra: [{ x: 540, w: 52, h: 392 }, { x: 1590, w: 40, h: 300 }, { x: 1180, w: 34, h: 262 }],
+        haze: 0.74, bottom: 0.22, gain: 0.55, desat: 0.55 },
+      { z: -700, y: 145, pw: 1600, ph: 580, W: 2048, H: 768, groundY: 660, seed: 23, minW: 44, maxW: 118, fs: 1.1, antRate: 0.3,
+        win: { cw: 7, ch: 8, gap: 3, pad: 4, occ: 0.22 },
+        heightAt: (u) => (u < 0.47 ? [190, 430] : (u < 0.62 ? [120, 260] : [140, 340])),
+        extra: [{ x: 1000, w: 232, h: 384, crown: true }],
+        haze: 0.5, bottom: 0.3, gain: 0.8, desat: 0.35 },
+      { z: -520, y: 115, pw: 1300, ph: 480, W: 2048, H: 512, groundY: 443, seed: 37, minW: 60, maxW: 150, fs: 1.5, antRate: 0.25,
+        win: { cw: 9, ch: 11, gap: 4, pad: 5, occ: 0.2 },
+        heightAt: (u) => (u > 0.44 && u < 0.65 ? [22, 62] : (u <= 0.44 ? [190, 395] : [130, 300])),
+        signs: { words: SIGN_WORDS_V, px: 15, rate: 0.38 },
+        haze: 0.24, bottom: 0.32, gain: 1.0, desat: 0.15 },
+      { z: -380, y: 85, pw: 1100, ph: 400, W: 2048, H: 512, groundY: 441, seed: 53, minW: 80, maxW: 190, fs: 2.0, antRate: 0.2,
+        win: { cw: 12, ch: 14, gap: 5, pad: 6, occ: 0.16 },
+        heightAt: (u) => (u > 0.38 && u < 0.69 ? [6, 26] : (u <= 0.38 ? [260, 430] : [170, 330])),
+        signs: { words: SIGN_WORDS_V, px: 24, rate: 0.45 },
+        haze: 0.07, bottom: 0.26, gain: 1.15, desat: 0.0 },
+    ];
+
+    function generateLayerCanvas(idx, theme) {
+      const L = LAYER_DEFS[idx];
       const cv = document.createElement('canvas');
-      cv.width = 2048; cv.height = 512;
+      cv.width = L.W; cv.height = L.H;
       const ctx = cv.getContext('2d');
-      ctx.clearRect(0, 0, 2048, 512);
-
-      const cPrimary = theme === 'dystopia' ? '#f2b824' : '#00f0ff';
-      const cSecondary = theme === 'dystopia' ? '#ff4a24' : '#ff00aa';
-
-      const towers = [
-        { x: 90, w: 140, h: 320, name: 'S-09 DATA' },
-        { x: 380, w: 180, h: 370, name: 'ARGUS CORP' },
-        { x: 750, w: 160, h: 420, name: 'CYBER-CORE' },
-        { x: 1120, w: 150, h: 340, name: 'SYNAPSE' },
-        { x: 1480, w: 190, h: 390, name: 'BEAT DYNAMICS' },
-        { x: 1820, w: 140, h: 330, name: 'NEO NETWORK' },
-      ];
-
-      towers.forEach((t, i) => {
-        const topY = 512 - t.h;
-        ctx.fillStyle = theme === 'dystopia' ? 'rgba(15,13,10,0.85)' : 'rgba(10,8,22,0.85)';
-        ctx.fillRect(t.x, topY, t.w, t.h);
-
-        ctx.strokeStyle = (i % 2 === 0) ? cPrimary : cSecondary;
-        ctx.lineWidth = 2;
-        ctx.strokeRect(t.x, topY, t.w, t.h);
-
-        // 發光企業 Logo 標牌
-        ctx.fillStyle = (i % 2 === 0) ? cPrimary : cSecondary;
-        ctx.font = 'bold 16px monospace';
-        ctx.fillText(t.name, t.x + 14, topY + 45);
-
-        // 垂直走線
-        ctx.beginPath();
-        ctx.moveTo(t.x + t.w / 2, topY + 60);
-        ctx.lineTo(t.x + t.w / 2, topY + t.h - 20);
-        ctx.stroke();
-
-        // 頂部高聳 Spire
-        ctx.strokeStyle = '#666';
-        ctx.beginPath();
-        ctx.moveTo(t.x + t.w / 2, topY);
-        ctx.lineTo(t.x + t.w / 2, topY - 45);
-        ctx.stroke();
-
-        ctx.fillStyle = theme === 'dystopia' ? '#ff4a24' : '#ff0055';
-        ctx.fillRect(t.x + t.w / 2 - 2, topY - 47, 4, 4);
+      ctx.clearRect(0, 0, L.W, L.H);
+      const P = Object.assign({}, pal(theme));
+      drawSkyline(ctx, {
+        W: L.W, H: L.H, groundY: L.groundY, seed: L.seed + (theme === 'dystopia' ? 0 : 0),
+        minW: L.minW, maxW: L.maxW, fs: L.fs, antRate: L.antRate, win: L.win, heightAt: L.heightAt,
+        extra: L.extra, signs: L.signs, palette: P,
       });
-
       return cv;
     }
 
-    // 4.4 遠景繪景層 4: 巨型 AR 全息廣告橫幅 (Layer 4: z = -380, 2048x512)
-    function generateFarHologramsCanvas(theme) {
+    // 4.3 主視覺巨幅看板（唯一的高亮焦點，直式海報）
+    function generateHeroCanvas(theme) {
+      const P = pal(theme);
       const cv = document.createElement('canvas');
-      cv.width = 2048; cv.height = 512;
+      cv.width = 512; cv.height = 704;
       const ctx = cv.getContext('2d');
-      ctx.clearRect(0, 0, 2048, 512);
-
-      const cCyan = theme === 'dystopia' ? '#f2b824' : '#00f0ff';
-      const cPink = theme === 'dystopia' ? '#ff4a24' : '#ff00aa';
-      const cWhite = theme === 'dystopia' ? '#fff4b8' : '#ffffff';
-
-      // 1. 左側巨大漢字全息燈牌「新東京 // AR-ZONE」
-      ctx.save();
-      ctx.strokeStyle = cCyan;
-      ctx.lineWidth = 2.5;
-      ctx.strokeRect(100, 60, 260, 140);
-      ctx.fillStyle = theme === 'dystopia' ? 'rgba(242,184,36,0.14)' : 'rgba(0,240,255,0.14)';
-      ctx.fillRect(100, 60, 260, 140);
-
-      ctx.fillStyle = cCyan;
-      ctx.font = 'bold 38px monospace';
-      ctx.fillText('新東京', 130, 125);
-      ctx.font = '14px monospace';
-      ctx.fillStyle = cWhite;
-      ctx.fillText('SEC-09 // CYBER CORP', 125, 165);
-      ctx.restore();
-
-      // 2. 左中六角全息防護網 (Hex Grid Shield)
-      ctx.strokeStyle = cPink;
-      ctx.lineWidth = 2;
-      for (let r = 0; r < 3; r++) {
-        for (let c = 0; c < 5; c++) {
-          const hx = 480 + c * 34 + (r % 2) * 17;
-          const hy = 80 + r * 30;
-          drawHex(ctx, hx, hy, 16);
-        }
+      const bg = ctx.createLinearGradient(0, 0, 0, 704);
+      if (theme === 'dystopia') {
+        bg.addColorStop(0, '#2a1606'); bg.addColorStop(0.55, '#6b2f0c'); bg.addColorStop(1, '#170b04');
+      } else {
+        bg.addColorStop(0, '#12062e'); bg.addColorStop(0.55, '#5a0f5e'); bg.addColorStop(1, '#0a0420');
       }
-
-      // 3. 中央偏右全息神經義體眼 HUD (ARGUS OPTICS, 原創替換)
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, 512, 704);
+      // 巨大光環（落日 / 瞳孔）
+      const ring = ctx.createRadialGradient(270, 300, 40, 270, 300, 230);
+      ring.addColorStop(0, hexA(P.warm, 0.95));
+      ring.addColorStop(0.45, hexA(P.accent, 0.85));
+      ring.addColorStop(0.75, hexA(P.accent, 0.18));
+      ring.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = ring;
+      ctx.fillRect(0, 40, 512, 520);
+      // 水平切割條紋（像老式霓虹海報）
+      ctx.fillStyle = theme === 'dystopia' ? '#2a1606' : '#12062e';
+      for (let i = 0; i < 6; i++) ctx.fillRect(0, 360 + i * 22, 512, 4 + i * 2);
+      // 女性側臉剪影 + 邊緣光
       ctx.save();
-      ctx.strokeStyle = cCyan;
-      ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.arc(1050, 120, 52, 0, Math.PI * 2);
-      ctx.stroke();
-
-      ctx.beginPath();
-      ctx.arc(1050, 120, 36, 0.4, 2.8);
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.arc(1050, 120, 36, 3.5, 5.9);
-      ctx.stroke();
-
-      ctx.strokeStyle = cPink;
+      ctx.moveTo(120, 704);
+      ctx.lineTo(132, 500);
+      ctx.bezierCurveTo(70, 430, 92, 250, 200, 205);
+      ctx.bezierCurveTo(272, 176, 330, 214, 342, 268);
+      ctx.lineTo(346, 300);
+      ctx.lineTo(372, 342);
+      ctx.lineTo(352, 354);
+      ctx.lineTo(358, 372);
+      ctx.lineTo(348, 382);
+      ctx.lineTo(356, 396);
+      ctx.lineTo(340, 412);
+      ctx.bezierCurveTo(338, 440, 320, 462, 290, 470);
+      ctx.lineTo(300, 704);
+      ctx.closePath();
+      ctx.fillStyle = '#07030a';
+      ctx.fill();
+      ctx.shadowColor = P.accent2;
+      ctx.shadowBlur = 18;
+      ctx.strokeStyle = mixHex(P.accent2, '#ffffff', 0.3);
       ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.moveTo(1050 - 64, 120); ctx.lineTo(1050 - 44, 120);
-      ctx.moveTo(1050 + 44, 120); ctx.lineTo(1050 + 64, 120);
-      ctx.moveTo(1050, 120 - 64); ctx.lineTo(1050, 120 - 44);
-      ctx.moveTo(1050, 120 + 44); ctx.lineTo(1050, 120 + 64);
       ctx.stroke();
-
-      ctx.font = 'bold 12px monospace';
-      ctx.fillStyle = cCyan;
-      ctx.fillText('ARGUS OPTICS // TARGET: ACQUIRED', 940, 200);
       ctx.restore();
-
-      // 4. 右側「NEO-EDEN // BAR」發光全息橫幅 (原創替換)
+      // 直書標題
       ctx.save();
-      ctx.strokeStyle = cPink;
-      ctx.lineWidth = 3;
-      ctx.strokeRect(1440, 60, 280, 100);
-      ctx.fillStyle = theme === 'dystopia' ? 'rgba(255,74,36,0.16)' : 'rgba(255,0,170,0.16)';
-      ctx.fillRect(1440, 60, 280, 100);
-
-      ctx.fillStyle = cPink;
-      ctx.font = 'bold 36px monospace';
-      ctx.fillText('NEO-EDEN', 1475, 115);
-      ctx.font = '12px monospace';
-      ctx.fillStyle = cWhite;
-      ctx.fillText('GLITCH & BEAT PROTOCOL', 1485, 142);
+      ctx.font = '900 62px ' + CJK_FONT;
+      ctx.textAlign = 'center';
+      ctx.shadowColor = P.accent;
+      ctx.shadowBlur = 16;
+      ctx.fillStyle = '#ffffff';
+      Array.from('夢見る機械').forEach((ch, i) => ctx.fillText(ch, 448, 112 + i * 74));
       ctx.restore();
-
-      // 5. 右端音樂聲波頻譜 HUD (Waveform Visualizer)
-      ctx.fillStyle = cCyan;
-      for (let i = 0; i < 20; i++) {
-        const vh = 10 + Math.abs(Math.sin(i * 0.45) * 45);
-        ctx.fillRect(1820 + i * 9, 130 - vh / 2, 6, vh);
-      }
-
-      function drawHex(c, x, y, r) {
-        c.beginPath();
-        for (let a = 0; a < 6; a++) {
-          const angle = (a * Math.PI) / 3;
-          const px = x + r * Math.cos(angle);
-          const py = y + r * Math.sin(angle);
-          if (a === 0) c.moveTo(px, py); else c.lineTo(px, py);
-        }
-        c.closePath();
-        c.stroke();
-      }
-
+      ctx.fillStyle = hexA(P.warm, 0.92);
+      ctx.font = 'bold 26px ' + CJK_FONT;
+      ctx.fillText('新港第九頻道・今夜首播', 34, 600);
+      ctx.fillStyle = hexA(P.accent2, 0.85);
+      ctx.font = 'bold 18px monospace';
+      ctx.fillText('DREAM MACHINE  //  CH.9', 34, 640);
+      ctx.strokeStyle = hexA(P.warm, 0.5);
+      ctx.lineWidth = 6;
+      ctx.strokeRect(6, 6, 500, 692);
       return cv;
     }
 
-    // 4.5 廣告看板池 (Billboard Pool, 8 種多元原創設計)
+    // 4.4 側面廣告看板池（8 款；左側只用 0–3，右側只用 4–7 → 左右同時間絕不重複）
     function generateBillboardCanvas(theme, designIdx) {
+      const P = pal(theme);
       const cv = document.createElement('canvas');
       cv.width = 512; cv.height = 512;
       const ctx = cv.getContext('2d');
       ctx.fillStyle = '#06060c';
       ctx.fillRect(0, 0, 512, 512);
-
-      const color = theme === 'dystopia' ? '#f2b824' : '#00f0ff';
-      const accent = theme === 'dystopia' ? '#ff4a24' : '#ff00aa';
-      const white = theme === 'dystopia' ? '#fff4b8' : '#ffffff';
-
-      // 外框與發光底飾
-      ctx.strokeStyle = color;
+      const color = P.accent2, accent = P.accent, white = P.warm;
+      const F = (w, px) => w + ' ' + px + 'px ' + CJK_FONT;
+      ctx.strokeStyle = hexA(color, 0.6);
       ctx.lineWidth = 3;
       ctx.strokeRect(10, 10, 492, 492);
 
       switch (designIdx % 8) {
-        case 0: { // [0: 賽博藝伎 / 動漫神經頭像]
+        case 0: { // 新港市 AR 頻道（藝伎頭像）
           ctx.fillStyle = theme === 'dystopia' ? '#e6dcc3' : '#f0f3ff';
           ctx.beginPath();
           ctx.moveTo(256, 120);
@@ -444,45 +442,34 @@
           ctx.quadraticCurveTo(202, 370, 192, 290);
           ctx.quadraticCurveTo(172, 160, 256, 120);
           ctx.fill();
-
           ctx.fillStyle = '#0a0a0f';
           ctx.beginPath();
           ctx.ellipse(256, 120, 95, 50, 0, 0, Math.PI * 2);
           ctx.fill();
-
           ctx.fillStyle = '#ff2a44';
           ctx.beginPath();
           ctx.arc(256, 200, 20, 0, Math.PI * 2);
           ctx.fill();
-
           ctx.strokeStyle = '#111';
           ctx.lineWidth = 4;
           ctx.beginPath();
           ctx.moveTo(215, 260); ctx.quadraticCurveTo(230, 250, 245, 265);
           ctx.moveTo(295, 260); ctx.quadraticCurveTo(280, 250, 265, 265);
           ctx.stroke();
-
           ctx.fillStyle = '#ff1a3c';
           ctx.beginPath();
           ctx.moveTo(256, 330); ctx.lineTo(266, 342); ctx.lineTo(256, 348); ctx.lineTo(246, 342);
           ctx.closePath();
           ctx.fill();
-
           ctx.fillStyle = color;
-          ctx.font = 'bold 22px sans-serif';
-          ctx.fillText('新港市・AR // GHOST PROTOCOL', 70, 465);
+          ctx.font = F('900', 34);
+          ctx.fillText('新港市・AR 頻道', 120, 468);
           break;
         }
-
-        case 1: { // [1: 夜光拉麵 / Noodle Bar]
+        case 1: { // 夜光拉麵
           ctx.fillStyle = accent;
-          ctx.font = '900 42px monospace';
-          ctx.fillText('夜光拉麵', 160, 90);
-          ctx.font = '16px monospace';
-          ctx.fillStyle = white;
-          ctx.fillText('CYBER NOODLE // 24H SYNTHETIC', 110, 125);
-
-          // 碗與筷子
+          ctx.font = F('900', 64);
+          ctx.fillText('夜光拉麵', 128, 100);
           ctx.strokeStyle = color;
           ctx.lineWidth = 4;
           ctx.beginPath();
@@ -490,16 +477,12 @@
           ctx.stroke();
           ctx.fillStyle = theme === 'dystopia' ? '#2a1a08' : '#220833';
           ctx.fill();
-
-          // 筷子
           ctx.strokeStyle = white;
           ctx.lineWidth = 5;
           ctx.beginPath();
           ctx.moveTo(170, 190); ctx.lineTo(360, 160);
           ctx.moveTo(170, 205); ctx.lineTo(360, 185);
           ctx.stroke();
-
-          // 蒸氣波浪
           ctx.strokeStyle = color;
           ctx.lineWidth = 2.5;
           for (let s = 0; s < 3; s++) {
@@ -507,55 +490,43 @@
             const sx = 210 + s * 45;
             ctx.moveTo(sx, 240);
             ctx.quadraticCurveTo(sx - 15, 200, sx, 170);
-            ctx.quadraticCurveTo(sx + 15, 140, sx, 110);
+            ctx.quadraticCurveTo(sx + 15, 140, sx, 120);
             ctx.stroke();
           }
-
-          ctx.fillStyle = accent;
-          ctx.font = 'bold 20px monospace';
-          ctx.fillText('EXTREME TONKOTSU // SEC-09', 110, 455);
+          ctx.fillStyle = white;
+          ctx.font = F('bold', 30);
+          ctx.fillText('濃厚豚骨・深夜營業', 118, 455);
           break;
         }
-
-        case 2: { // [2: 霓虹碳酸飲料 / NEO-COLA]
+        case 2: { // 霓虹汽水
           ctx.fillStyle = accent;
-          ctx.fillRect(80, 50, 352, 70);
+          ctx.fillRect(80, 50, 352, 80);
           ctx.fillStyle = '#ffffff';
-          ctx.font = '900 48px sans-serif';
-          ctx.fillText('NEO-COLA', 130, 102);
-
-          // 汽水罐剪影
+          ctx.font = F('900', 56);
+          ctx.fillText('霓虹汽水', 144, 110);
           ctx.strokeStyle = color;
           ctx.lineWidth = 4;
           ctx.strokeRect(185, 160, 142, 230);
           ctx.fillStyle = theme === 'dystopia' ? '#331c0a' : '#140828';
           ctx.fillRect(185, 160, 142, 230);
-
-          // 罐身波紋
           ctx.fillStyle = accent;
           ctx.beginPath();
           ctx.moveTo(185, 230);
           ctx.bezierCurveTo(230, 250, 280, 210, 327, 230);
           ctx.lineTo(327, 390); ctx.lineTo(185, 390);
           ctx.fill();
-
-          // 氣泡
           ctx.fillStyle = color;
           for (let b = 0; b < 12; b++) {
-            const bx = 205 + ((b * 37) % 100);
-            const by = 180 + ((b * 47) % 180);
             ctx.beginPath();
-            ctx.arc(bx, by, 3 + (b % 4), 0, Math.PI * 2);
+            ctx.arc(205 + ((b * 37) % 100), 180 + ((b * 47) % 180), 3 + (b % 4), 0, Math.PI * 2);
             ctx.fill();
           }
-
           ctx.fillStyle = color;
-          ctx.font = 'bold 18px monospace';
-          ctx.fillText('HYPER CAFFEINE // 100% BOOST', 105, 455);
+          ctx.font = F('bold', 28);
+          ctx.fillText('冰鎮一口・醒到天亮', 125, 455);
           break;
         }
-
-        case 3: { // [3: 音撃要塞遊戲標誌 / BEAT ATTACK Official]
+        case 3: { // 音撃要塞（本作）
           ctx.save();
           ctx.translate(256, 210);
           ctx.strokeStyle = color;
@@ -566,69 +537,60 @@
           ctx.rotate(Math.PI / 4);
           ctx.strokeRect(-80, -80, 160, 160);
           ctx.restore();
-
           ctx.fillStyle = white;
-          ctx.font = '900 44px sans-serif';
-          ctx.fillText('音撃要塞', 170, 225);
-
+          ctx.font = F('900', 48);
+          ctx.fillText('音撃要塞', 160, 228);
           ctx.fillStyle = color;
-          ctx.font = 'bold 24px monospace';
-          ctx.fillText('BEAT ATTACK', 165, 360);
-          ctx.font = '14px monospace';
+          ctx.font = F('bold', 30);
+          ctx.fillText('節拍心臟病', 180, 370);
           ctx.fillStyle = accent;
-          ctx.fillText('ADVANCED RHYTHM PROTOCOL v0.5', 125, 400);
-          ctx.fillText('ARCADE // CYBER MATRIX', 150, 440);
+          ctx.font = F('bold', 22);
+          ctx.fillText('街機版・全國連線對戰', 150, 420);
           break;
         }
-
-        case 4: { // [4: 漢字巨幅霓虹 / 超絶電脳]
+        case 4: { // 超絶電脳（義體診所）
           ctx.fillStyle = color;
-          ctx.font = '900 68px sans-serif';
-          ctx.fillText('超', 110, 140);
-          ctx.fillText('絶', 110, 240);
-          ctx.fillText('電', 110, 340);
-          ctx.fillText('脳', 110, 440);
-
+          ctx.font = F('900', 68);
+          ['超', '絶', '電', '脳'].forEach((c, i) => ctx.fillText(c, 100, 140 + i * 100));
           ctx.strokeStyle = accent;
           ctx.lineWidth = 3;
           ctx.strokeRect(220, 70, 240, 370);
-          ctx.fillStyle = theme === 'dystopia' ? 'rgba(255,74,36,0.15)' : 'rgba(255,0,170,0.15)';
+          ctx.fillStyle = hexA(accent, 0.15);
           ctx.fillRect(220, 70, 240, 370);
-
           ctx.fillStyle = accent;
-          ctx.font = 'bold 22px monospace';
-          ctx.fillText('CYBERNETIC', 245, 140);
-          ctx.fillText('OVERDRIVE', 245, 180);
-          ctx.font = '14px monospace';
+          ctx.font = F('900', 34);
+          ctx.fillText('義體保養', 270, 150);
           ctx.fillStyle = white;
-          ctx.fillText('SYNC RATE: 99.8%', 245, 240);
-          ctx.fillText('NEURAL INTERFACE', 245, 275);
-          ctx.fillText('STATUS: LOCKED', 245, 310);
+          ctx.font = F('bold', 24);
+          ctx.fillText('神經同步檢查', 268, 230);
+          ctx.fillText('健保特約', 290, 290);
+          ctx.fillText('二樓診所', 290, 350);
           break;
         }
-
-        case 5: { // [5: 數據矩陣與故障碼 / Glitch Data Stream]
-          ctx.fillStyle = color;
-          ctx.font = 'bold 15px monospace';
-          for (let row = 0; row < 15; row++) {
-            const hex = '0x' + ((row * 1337 + 0xbeef) & 0xffff).toString(16).toUpperCase();
-            const bin = (row * 31 % 256).toString(2).padStart(8, '0');
-            ctx.fillText(`${hex}  ::  ${bin}  ::  SYNAPSE`, 45, 75 + row * 24);
-          }
+        case 5: { // 居酒屋 鳥吉（清酒）
+          ctx.fillStyle = theme === 'dystopia' ? '#2a1206' : '#1c0618';
+          ctx.fillRect(14, 14, 484, 484);
           ctx.fillStyle = accent;
-          ctx.font = '900 28px monospace';
-          ctx.fillText('ERR_SYNAPSE_404', 115, 455);
+          ctx.beginPath();
+          ctx.arc(256, 190, 110, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#ffffff';
+          ctx.font = F('900', 96);
+          ctx.fillText('鳥吉', 160, 225);
+          ctx.fillStyle = white;
+          ctx.font = F('900', 46);
+          ctx.fillText('居酒屋', 186, 380);
+          ctx.fillStyle = color;
+          ctx.font = F('bold', 26);
+          ctx.fillText('串燒・清酒・營業至凌晨', 104, 445);
           break;
         }
-
-        case 6: { // [6: 虛擬黑膠唱片 / Synthwave Album]
+        case 6: { // 夜行唱片行
           ctx.strokeStyle = color;
           ctx.lineWidth = 3;
           ctx.beginPath();
           ctx.arc(256, 210, 130, 0, Math.PI * 2);
           ctx.stroke();
-
-          // 唱片同心圓細紋
           ctx.strokeStyle = theme === 'dystopia' ? '#44351a' : '#2a1a44';
           ctx.lineWidth = 1.5;
           for (let r = 50; r < 125; r += 14) {
@@ -636,233 +598,272 @@
             ctx.arc(256, 210, r, 0, Math.PI * 2);
             ctx.stroke();
           }
-
           ctx.fillStyle = accent;
           ctx.beginPath();
           ctx.arc(256, 210, 40, 0, Math.PI * 2);
           ctx.fill();
-
           ctx.fillStyle = white;
-          ctx.font = 'bold 26px monospace';
-          ctx.fillText('NIGHT RUNNER // 2099', 105, 385);
-          ctx.font = '16px monospace';
+          ctx.font = F('900', 40);
+          ctx.fillText('夜行唱片行', 156, 395);
           ctx.fillStyle = color;
-          ctx.fillText('SOUND HORIZON RECORDS', 135, 425);
+          ctx.font = 'bold 18px monospace';
+          ctx.fillText('NIGHTLINE RECORDS', 162, 435);
           break;
         }
-
-        default: { // [7: 生化光學視界 / ARGUS OPTICS]
-          ctx.save();
+        default: { // 視界義眼
           ctx.strokeStyle = color;
           ctx.lineWidth = 3;
           ctx.beginPath();
           ctx.arc(256, 200, 110, 0, Math.PI * 2);
           ctx.stroke();
-
           ctx.strokeStyle = accent;
           ctx.lineWidth = 2;
           ctx.beginPath();
-          ctx.moveTo(256 - 130, 200); ctx.lineTo(256 + 130, 200);
-          ctx.moveTo(256, 200 - 130); ctx.lineTo(256, 200 + 130);
+          ctx.moveTo(126, 200); ctx.lineTo(386, 200);
+          ctx.moveTo(256, 70); ctx.lineTo(256, 330);
           ctx.stroke();
-
           ctx.fillStyle = accent;
           ctx.beginPath();
           ctx.arc(256, 200, 35, 0, Math.PI * 2);
           ctx.fill();
-          ctx.restore();
-
           ctx.fillStyle = white;
-          ctx.font = '900 32px monospace';
-          ctx.fillText('ARGUS OPTICS', 135, 365);
-          ctx.font = '16px monospace';
+          ctx.font = F('900', 44);
+          ctx.fillText('視界義眼', 168, 385);
           ctx.fillStyle = color;
-          ctx.fillText('CHOOSE A BETTER YOU', 150, 405);
-          ctx.fillText('BIOMETRIC VISION // SEC-09', 125, 440);
+          ctx.font = F('bold', 24);
+          ctx.fillText('看見更清晰的明天', 160, 435);
           break;
         }
       }
-
-      // 物理光柵掃描線 (Scanline Raster)
       ctx.fillStyle = 'rgba(0, 0, 0, 0.38)';
-      for (let y = 10; y < 500; y += 4) {
-        ctx.fillRect(10, y, 492, 2);
-      }
-
+      for (let y = 10; y < 500; y += 4) ctx.fillRect(10, y, 492, 2);
       return cv;
     }
 
-    // 4.6 柱狀摩天塔環形滾動跑馬燈貼圖 (Cylindrical Marquee)
+    // 4.5 全息投影專用圖樣（灰階線稿，由 Shader 上色；與看板圖樣完全不同）
+    function generateHoloCanvas(idx) {
+      const cv = document.createElement('canvas');
+      cv.width = 256; cv.height = 256;
+      const ctx = cv.getContext('2d');
+      ctx.fillStyle = '#000';
+      ctx.fillRect(0, 0, 256, 256);
+      ctx.strokeStyle = '#ffffff';
+      ctx.fillStyle = '#ffffff';
+      ctx.lineWidth = 3;
+      if (idx % 3 === 0) { // 錦鯉
+        ctx.beginPath();
+        ctx.ellipse(118, 128, 70, 30, -0.15, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(186, 116); ctx.lineTo(236, 84); ctx.lineTo(222, 128); ctx.lineTo(238, 170); ctx.closePath();
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(110, 100); ctx.quadraticCurveTo(128, 64, 150, 96);
+        ctx.moveTo(100, 156); ctx.quadraticCurveTo(110, 186, 134, 160);
+        ctx.stroke();
+        ctx.lineWidth = 1.5;
+        for (let i = 0; i < 6; i++) { ctx.beginPath(); ctx.arc(88 + i * 16, 128, 9, -1.2, 1.2); ctx.stroke(); }
+        ctx.beginPath(); ctx.arc(66, 120, 4, 0, Math.PI * 2); ctx.fill();
+        ctx.font = '900 30px ' + CJK_FONT;
+        ctx.fillText('錦鯉', 92, 232);
+      } else if (idx % 3 === 1) { // 夢字環
+        ctx.beginPath(); ctx.arc(128, 120, 92, 0, Math.PI * 2); ctx.stroke();
+        ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.arc(128, 120, 76, 0, Math.PI * 2); ctx.stroke();
+        for (let i = 0; i < 36; i++) {
+          const a = (i / 36) * Math.PI * 2, r1 = 92, r2 = i % 3 === 0 ? 104 : 98;
+          ctx.beginPath(); ctx.moveTo(128 + Math.cos(a) * r1, 120 + Math.sin(a) * r1); ctx.lineTo(128 + Math.cos(a) * r2, 120 + Math.sin(a) * r2); ctx.stroke();
+        }
+        ctx.font = '900 92px ' + CJK_FONT;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('夢', 128, 124);
+        ctx.font = 'bold 16px monospace';
+        ctx.fillText('YUME-NET', 128, 238);
+      } else { // 安眠膠囊
+        ctx.save();
+        ctx.translate(128, 112);
+        ctx.rotate(-0.5);
+        ctx.beginPath();
+        ctx.moveTo(-60, -26); ctx.lineTo(60, -26); ctx.arc(60, 0, 26, -Math.PI / 2, Math.PI / 2); ctx.lineTo(-60, 26); ctx.arc(-60, 0, 26, Math.PI / 2, Math.PI * 1.5);
+        ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(0, -26); ctx.lineTo(0, 26); ctx.stroke();
+        ctx.globalAlpha = 0.35;
+        ctx.fillRect(-60, -26, 60, 52);
+        ctx.restore();
+        ctx.font = '900 44px ' + CJK_FONT;
+        ctx.textAlign = 'center';
+        ctx.fillText('安眠', 128, 214);
+        ctx.font = 'bold 14px ' + CJK_FONT;
+        ctx.fillText('一夜好眠・藥局有售', 128, 242);
+      }
+      return cv;
+    }
+
+    // 4.6 中日文店招（直式 / 橫式；部分字燈管故障熄滅）
+    function generateSignCanvas(word, vertical, colorHex, deadIdx) {
+      const chars = Array.from(word);
+      const cv = document.createElement('canvas');
+      const fpx = 64;
+      if (vertical) { cv.width = 96; cv.height = 36 + chars.length * 72; }
+      else {
+        const m = document.createElement('canvas').getContext('2d');
+        m.font = '900 ' + fpx + 'px ' + CJK_FONT;
+        cv.width = Math.ceil(m.measureText(word).width + 64); cv.height = 104;
+      }
+      const ctx = cv.getContext('2d');
+      ctx.fillStyle = '#0b090d';
+      ctx.fillRect(0, 0, cv.width, cv.height);
+      ctx.save();
+      ctx.shadowColor = colorHex;
+      ctx.shadowBlur = 10;
+      ctx.strokeStyle = colorHex;
+      ctx.lineWidth = 4;
+      ctx.strokeRect(7, 7, cv.width - 14, cv.height - 14);
+      ctx.restore();
+      ctx.font = '900 ' + fpx + 'px ' + CJK_FONT;
+      ctx.textBaseline = 'middle';
+      ctx.textAlign = 'center';
+      const core = mixHex(colorHex, '#ffffff', 0.45);
+      const drawCh = (ch, x, y, off) => {
+        ctx.save();
+        if (off) { ctx.fillStyle = hexA(colorHex, 0.14); }
+        else { ctx.shadowColor = colorHex; ctx.shadowBlur = 18; ctx.fillStyle = core; }
+        ctx.fillText(ch, x, y);
+        ctx.restore();
+      };
+      if (vertical) chars.forEach((ch, i) => drawCh(ch, 48, 54 + i * 72, i === deadIdx));
+      else if (deadIdx >= 0) {
+        // 橫式：逐字排版，單字熄滅
+        let x = 32;
+        ctx.textAlign = 'left';
+        chars.forEach((ch, i) => { drawCh(ch, x, 54, i === deadIdx); x += ctx.measureText(ch).width; });
+      } else drawCh(word, cv.width / 2, 54, false);
+      return cv;
+    }
+    const SIGN_SPECS_V = SIGN_WORDS_V.map((w, i) => ({ word: w, vertical: true, col: i % 4, dead: (i % 5 === 3) ? Math.min(1, Array.from(w).length - 1) : -1 }));
+    const SIGN_SPECS_H = SIGN_WORDS_H.map((w, i) => ({ word: w, vertical: false, col: (i + 1) % 4, dead: (i % 4 === 2) ? 0 : -1 }));
+
+    // 4.7 圓柱塔環形跑馬燈（中文為主，降低科技英文填充字）
     function generateMarqueeCanvas(theme) {
+      const P = pal(theme);
       const cv = document.createElement('canvas');
       cv.width = 1024; cv.height = 256;
       const ctx = cv.getContext('2d');
-      ctx.fillStyle = '#06060c';
-      ctx.fillRect(0, 0, 1024, 256);
-
-      const isDystopia = theme === 'dystopia';
-      const bgTop = isDystopia ? '#ff4a24' : '#ff0077';
-      const bgMid = isDystopia ? '#1a1814' : '#08142a';
-
-      // 跑馬燈帶 1: 粗體文字循環帶
-      ctx.fillStyle = bgTop;
-      ctx.fillRect(0, 4, 1024, 76);
-      ctx.fillStyle = '#ffffff';
-      ctx.font = '900 38px monospace';
-      const text1 = isDystopia
-        ? '■ PLUG IN NOW ■ COMPLIANCE ■ SECTOR-09 ■ PLUG IN NOW ■ COMPLIANCE ■ '
-        : '★ PLUG IN NOW ★ NETWORK ACCESS ★ BEAT DYNAMICS ★ PLUG IN NOW ★ ';
-      ctx.fillText(text1, 10, 56);
-
-      // 跑馬燈帶 2: 生化光學瞳孔與雷達儀表 HUD
-      ctx.fillStyle = bgMid;
-      ctx.fillRect(0, 85, 1024, 95);
-      ctx.strokeStyle = isDystopia ? '#f2b824' : '#00f0ff';
-      ctx.lineWidth = 2.5;
-
-      for (let ox = 80; ox < 1024; ox += 256) {
-        ctx.beginPath();
-        ctx.arc(ox, 132, 34, 0, Math.PI * 2);
-        ctx.arc(ox, 132, 18, 0, Math.PI * 2);
-        ctx.stroke();
-
-        ctx.beginPath();
-        ctx.moveTo(ox - 44, 132); ctx.lineTo(ox + 44, 132);
-        ctx.moveTo(ox, 132 - 44); ctx.lineTo(ox, 132 + 44);
-        ctx.stroke();
-
-        ctx.strokeRect(ox + 55, 114, 75, 36);
-        ctx.beginPath();
-        ctx.moveTo(ox + 60, 132);
-        ctx.lineTo(ox + 75, 120);
-        ctx.lineTo(ox + 90, 144);
-        ctx.lineTo(ox + 105, 124);
-        ctx.lineTo(ox + 120, 132);
-        ctx.stroke();
-      }
-
-      // 跑馬燈帶 3: 企業圖騰標誌帶
-      ctx.fillStyle = isDystopia ? '#f2b824' : '#00f0ff';
-      ctx.fillRect(0, 185, 1024, 65);
-      ctx.fillStyle = '#0a0a0f';
-      ctx.font = 'bold 28px sans-serif';
-      ctx.fillText('BEAT ATTACK // 音撃要塞 // ADVANCED CYBERNETICS // BEAT ATTACK // 音撃要塞 // ', 10, 228);
-
-      return cv;
-    }
-
-    // 4.7 懸臂立體霓虹招牌「NEO-EDEN」貼圖 (原創替換)
-    function generateNeoEdenSignCanvas(theme) {
-      const cv = document.createElement('canvas');
-      cv.width = 512; cv.height = 128;
-      const ctx = cv.getContext('2d');
-      ctx.fillStyle = '#0a0a0e';
-      ctx.fillRect(0, 0, 512, 128);
-
-      const color = theme === 'dystopia' ? '#ff4a24' : '#ff0055';
-      const sub = theme === 'dystopia' ? '#f2b824' : '#00f0ff';
-
-      ctx.strokeStyle = color;
-      ctx.lineWidth = 5;
-      ctx.strokeRect(6, 6, 500, 116);
-
-      ctx.fillStyle = '#ffffff';
-      ctx.font = '900 60px sans-serif';
-      ctx.fillText('NEO-EDEN', 24, 88);
-
-      ctx.fillStyle = sub;
-      ctx.font = 'bold 20px monospace';
-      ctx.fillText('BAR & CYBER // 24H', 345, 46);
-      ctx.fillText('ホテル雷門', 370, 84);
-
-      return cv;
-    }
-
-    // 4.8 辦公大樓高密度發光窗格貼圖 (Dense Emissive Windows)
-    function generateDenseWindowCanvas(theme) {
-      const cv = document.createElement('canvas');
-      cv.width = 256; cv.height = 512;
-      const ctx = cv.getContext('2d');
       ctx.fillStyle = '#06060a';
-      ctx.fillRect(0, 0, 256, 512);
-
-      const isDystopia = theme === 'dystopia';
-      const cols = 12;
-      const rows = 36;
-      const w = 256 / cols;
-      const h = 512 / rows;
-
-      for (let r = 0; r < rows; r++) {
-        for (let c = 0; c < cols; c++) {
-          const rand = Math.sin(r * 45.2 + c * 89.1) * 10000;
-          const lit = (rand - Math.floor(rand)) > 0.42;
-
-          if (lit) {
-            const colorRnd = (rand * 10) % 1;
-            if (isDystopia) {
-              if (colorRnd < 0.65) ctx.fillStyle = '#f2b824';
-              else if (colorRnd < 0.88) ctx.fillStyle = '#ff4a24';
-              else ctx.fillStyle = '#e6dcc3';
-            } else {
-              if (colorRnd < 0.45) ctx.fillStyle = '#00f0ff';
-              else if (colorRnd < 0.78) ctx.fillStyle = '#ffe066';
-              else ctx.fillStyle = '#ff00aa';
-            }
-            ctx.fillRect(c * w + 3, r * h + 3, w - 6, h - 5);
-          }
-        }
-      }
+      ctx.fillRect(0, 0, 1024, 256);
+      ctx.fillStyle = mixHex(P.accent, '#000000', 0.35);
+      ctx.fillRect(0, 8, 1024, 70);
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '900 44px ' + CJK_FONT;
+      ctx.fillText('新港電器 ◆ 二十四小時營業 ◆ 夜市美食街 ◆ 網咖 ◆', 12, 60);
+      ctx.fillStyle = hexA(P.warm, 0.75);
+      ctx.font = 'bold 34px ' + CJK_FONT;
+      ctx.fillText('本日特價　當舖收購　居酒屋二樓　診所三樓　旅館休息', 16, 140);
+      ctx.fillStyle = mixHex(P.accent2, '#000000', 0.4);
+      ctx.fillRect(0, 182, 1024, 64);
+      ctx.fillStyle = '#0a0a0f';
+      ctx.font = '900 36px ' + CJK_FONT;
+      ctx.fillText('音撃要塞 ◆ 節拍心臟病 ◆ 新港市 ◆ 音撃要塞 ◆', 12, 228);
       return cv;
     }
 
-    // 4.9 3D 透視地表方格網貼圖 (Flowing Perspective Grid)
+    // 4.8 大樓立面：暗色底圖 + 只含亮窗的自發光遮罩（群聚、約 20% 點亮、雙色）
+    const WIN_COLS = 12, WIN_ROWS = 36;
+    function generateFacade(theme, seed) {
+      const P = pal(theme);
+      const rng = mkRng(seed);
+      const base = document.createElement('canvas');
+      const mask = document.createElement('canvas');
+      base.width = mask.width = 256; base.height = mask.height = 512;
+      const b = base.getContext('2d'), m = mask.getContext('2d');
+      b.fillStyle = '#17171c';
+      b.fillRect(0, 0, 256, 512);
+      m.fillStyle = '#000';
+      m.fillRect(0, 0, 256, 512);
+      const w = 256 / WIN_COLS, h = 512 / WIN_ROWS;
+      // 樓板線與雨痕污漬
+      for (let r = 0; r < WIN_ROWS; r++) { b.fillStyle = '#202027'; b.fillRect(0, r * h, 256, 1.5); }
+      for (let i = 0; i < 26; i++) {
+        const x = rng() * 256, len = 40 + rng() * 260;
+        const g = b.createLinearGradient(0, 0, 0, len);
+        g.addColorStop(0, 'rgba(0,0,0,0.35)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+        b.fillStyle = g;
+        b.fillRect(x, rng() * 200, 2 + rng() * 6, len);
+      }
+      let lit = 0;
+      let r = 0;
+      while (r < WIN_ROWS) {
+        const band = 2 + Math.floor(rng() * 4);
+        const floorLit = rng() < 0.03;
+        let c = 0;
+        while (c < WIN_COLS) {
+          const grp = 3 + Math.floor(rng() * 2);
+          const occupied = rng() < 0.24;
+          const p = floorLit ? 0.75 : (occupied ? 0.55 : 0.025);
+          const col = rng() < 0.75 ? P.winA : P.winB;
+          for (let r2 = r; r2 < Math.min(WIN_ROWS, r + band); r2++) {
+            for (let c2 = c; c2 < Math.min(WIN_COLS, c + grp); c2++) {
+              const x = c2 * w + 3, y = r2 * h + 3;
+              b.fillStyle = '#0c0d11';
+              b.fillRect(x, y, w - 6, h - 5);
+              if (rng() < p) {
+                lit++;
+                m.fillStyle = hexA(col, (0.5 + rng() * 0.5).toFixed(2));
+                m.fillRect(x, y, w - 6, h - 5);
+                // 半拉窗簾
+                if (rng() < 0.3) { m.fillStyle = 'rgba(0,0,0,0.6)'; m.fillRect(x, y, w - 6, (h - 5) * (0.3 + rng() * 0.5)); }
+              }
+            }
+          }
+          c += grp;
+        }
+        r += band;
+      }
+      return { base: base, mask: mask, litRatio: lit / (WIN_COLS * WIN_ROWS) };
+    }
+
+    // 4.9 3D 透視地表方格網（僅主選單使用）
     function generateGridCanvas(theme) {
       const cv = document.createElement('canvas');
       cv.width = 256; cv.height = 256;
       const ctx = cv.getContext('2d');
       ctx.fillStyle = '#05030a';
       ctx.fillRect(0, 0, 256, 256);
-
       const color = theme === 'dystopia' ? '#f2b824' : '#00f0ff';
       ctx.strokeStyle = color;
       ctx.lineWidth = 3;
       ctx.strokeRect(0, 0, 256, 256);
-
       ctx.fillStyle = theme === 'dystopia' ? 'rgba(242,184,36,0.06)' : 'rgba(0,240,255,0.06)';
       ctx.fillRect(0, 0, 256, 256);
-
       return cv;
     }
 
-    // 4.10 濕滑地表倒影長光帶貼圖 (Wet Asphalt Reflection Streak)
+    // 4.10 濕滑地表倒影長光帶
     function generateGroundReflectionCanvas(theme) {
       const cv = document.createElement('canvas');
       cv.width = 256; cv.height = 512;
       const ctx = cv.getContext('2d');
       ctx.clearRect(0, 0, 256, 512);
-
       const col1 = theme === 'dystopia' ? 'rgba(255,74,36,0.65)' : 'rgba(255,0,170,0.65)';
       const col2 = theme === 'dystopia' ? 'rgba(242,184,36,0.5)' : 'rgba(0,240,255,0.55)';
-
       const g1 = ctx.createLinearGradient(0, 0, 0, 512);
       g1.addColorStop(0, col1);
       g1.addColorStop(0.3, col2);
-      g1.addColorStop(0.7, 'rgba(0,240,255,0.18)');
+      g1.addColorStop(0.7, theme === 'dystopia' ? 'rgba(242,184,36,0.14)' : 'rgba(0,240,255,0.18)');
       g1.addColorStop(1, 'rgba(0,0,0,0)');
       ctx.fillStyle = g1;
       ctx.fillRect(30, 0, 90, 512);
-
       const g2 = ctx.createLinearGradient(0, 0, 0, 512);
       g2.addColorStop(0, col2);
       g2.addColorStop(0.4, col1);
       g2.addColorStop(1, 'rgba(0,0,0,0)');
       ctx.fillStyle = g2;
       ctx.fillRect(140, 0, 85, 512);
-
       return cv;
     }
 
-    // 4.11 無人機地面探照燈光斑貼圖 (Ground Projected Spotlight Decal)
+    // 4.11 無人機地面探照燈光斑
     function generateSpotlightDecalCanvas(theme) {
       const cv = document.createElement('canvas');
       cv.width = 256; cv.height = 256;
@@ -878,68 +879,300 @@
       return cv;
     }
 
+    // 4.12 前景剪影：垂墜電纜 + 右側逃生梯（不對稱構圖，近景最暗）
+    function generateForegroundCanvas(theme) {
+      const P = pal(theme);
+      const cv = document.createElement('canvas');
+      cv.width = 2048; cv.height = 868;
+      const ctx = cv.getContext('2d');
+      ctx.clearRect(0, 0, 2048, 868);
+      const ink = '#020203';
+      const rim = hexA(P.glow, 0.18);
+      const cable = (x0, y0, x1, y1, sag, lw) => {
+        ctx.beginPath();
+        ctx.moveTo(x0, y0);
+        ctx.quadraticCurveTo((x0 + x1) / 2, Math.max(y0, y1) + sag, x1, y1);
+        ctx.strokeStyle = ink; ctx.lineWidth = lw; ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(x0, y0 + lw * 0.45);
+        ctx.quadraticCurveTo((x0 + x1) / 2, Math.max(y0, y1) + sag + lw * 0.45, x1, y1 + lw * 0.45);
+        ctx.strokeStyle = rim; ctx.lineWidth = 1; ctx.stroke();
+      };
+      cable(-40, 70, 1640, 40, 190, 6);
+      cable(-40, 120, 1640, 96, 150, 4);
+      cable(-40, 30, 1100, -20, 260, 3);
+      cable(300, -10, 1640, 150, 120, 3.5);
+      cable(-40, 190, 820, -30, 120, 2.5);
+      // 垂下的斷線與小燈籠
+      ctx.strokeStyle = ink; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.moveTo(700, 215); ctx.bezierCurveTo(710, 270, 690, 310, 705, 340); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(560, 226); ctx.lineTo(560, 262); ctx.stroke();
+      ctx.fillStyle = ink;
+      ctx.fillRect(546, 262, 28, 40);
+      ctx.fillStyle = hexA(P.accent, 0.35);
+      ctx.fillRect(550, 268, 20, 28);
+      // 逃生梯（世界 x ≈ 60–76）＋右側牆面
+      ctx.fillStyle = ink;
+      const L = 1590, R = 1700;
+      ctx.fillRect(L, -10, 6, 640);
+      ctx.fillRect(R, -10, 6, 640);
+      ctx.fillRect(1760, -10, 400, 900);
+      for (let k = 0; k < 4; k++) {
+        const py = 60 + k * 150;
+        ctx.fillRect(L - 10, py, R - L + 70, 7);           // 平台
+        ctx.fillRect(L - 10, py - 34, R - L + 70, 3);      // 欄杆扶手
+        for (let bx = L - 10; bx < R + 60; bx += 14) ctx.fillRect(bx, py - 34, 2, 34);
+        // 樓梯斜段
+        ctx.save();
+        ctx.translate(k % 2 ? L + 6 : R, py + 7);
+        ctx.rotate(k % 2 ? 1.0 : Math.PI - 1.0);
+        ctx.fillRect(0, -3, 150, 5);
+        for (let st = 16; st < 150; st += 16) ctx.fillRect(st, -10, 3, 10);
+        ctx.restore();
+      }
+      // 冷氣室外機
+      ctx.fillRect(1712, 300, 46, 34);
+      ctx.fillRect(1706, 520, 52, 36);
+      return cv;
+    }
+
     // ======================================================================
     // 5. 創建 3D 物件群
     // ======================================================================
+    const flickerAllowed = () => quality !== 'low' && !isMobile;
 
-    // 5.1 遠景多平面繪景分層 (4-Layer Far-Field Multiplane Layers, 方案 C)
-    // 深度配置: -900 / -700 / -520 / -380，配合視差倍率 0.05 / 0.15 / 0.30 / 0.50
-    let layer1Tex = new THREE.CanvasTexture(generateFarSkylineCanvas(curTheme));
-    const layer1Geo = new THREE.PlaneGeometry(2000, 700);
-    const layer1Mat = new THREE.MeshBasicMaterial({
-      map: layer1Tex,
-      transparent: true,
+    // 5.0 天空：漸層 + 地平線城市光害 + 被城市燈光從下方照亮的低雲
+    const skyMat = new THREE.ShaderMaterial({
+      uniforms: {
+        uTop: { value: new THREE.Color() }, uMid: { value: new THREE.Color() }, uHorizon: { value: new THREE.Color() },
+        uGlow: { value: new THREE.Color() }, uGlow2: { value: new THREE.Color() }, uTime: { value: 0 }, uClouds: { value: 1 },
+        uDim: { value: 1 },
+      },
+      vertexShader: UV_VERT,
+      fragmentShader: [
+        'uniform vec3 uTop; uniform vec3 uMid; uniform vec3 uHorizon; uniform vec3 uGlow; uniform vec3 uGlow2;',
+        'uniform float uTime; uniform float uClouds; uniform float uDim;',
+        'varying vec2 vUv; varying vec3 vWorld;',
+        NOISE_GLSL,
+        'void main() {',
+        '  float h = (vWorld.y + 60.0) / 900.0;',
+        '  vec3 col = mix(uHorizon, uMid, smoothstep(0.0, 0.32, h));',
+        '  col = mix(col, uTop, smoothstep(0.28, 0.95, h));',
+        '  float gx = 0.7 + 0.3 * vnoise(vec2(vWorld.x * 0.003, 1.0));',
+        '  col += uGlow * exp(-max(h, 0.0) * 9.0) * 0.42 * gx;',
+        '  col += uGlow2 * exp(-max(h, 0.0) * 3.0) * 0.16;',
+        '  if (uClouds > 0.5) {',
+        '    float c = fbm(vec2(vWorld.x * 0.0016 + uTime * 0.006, vWorld.y * 0.0045));',
+        '    c = smoothstep(0.42, 0.85, c);',
+        '    col = mix(col, col * 1.7 + uGlow2 * 0.04, c * smoothstep(0.9, 0.12, h) * 0.65);',
+        '  }',
+        '  gl_FragColor = vec4(col * uDim, 1.0);',
+        OUT_GLSL,
+        '}',
+      ].join('\n'),
       depthWrite: false,
       fog: false,
     });
-    const layer1Mesh = new THREE.Mesh(layer1Geo, layer1Mat);
-    layer1Mesh.position.set(0, 175, -900);
-    scene.add(layer1Mesh);
+    const skyMesh = new THREE.Mesh(new THREE.PlaneGeometry(5200, 2600), skyMat);
+    skyMesh.position.set(0, 560, -1150);
+    skyMesh.renderOrder = -10;
+    scene.add(skyMesh);
 
-    let layer2Tex = new THREE.CanvasTexture(generateMidFarMegastructuresCanvas(curTheme));
-    const layer2Geo = new THREE.PlaneGeometry(1600, 580);
-    const layer2Mat = new THREE.MeshBasicMaterial({
-      map: layer2Tex,
+    // 5.1 四層實心剪影繪景：逐層大氣染色（遠：偏霧色、低對比、去飽和；近：近黑剪影）
+    function makeLayerMat(L, tex) {
+      return new THREE.ShaderMaterial({
+        uniforms: {
+          map: { value: tex }, uSil: { value: new THREE.Color() }, uHaze: { value: new THREE.Color() },
+          uHazeAmt: { value: L.haze }, uBottom: { value: L.bottom }, uGroundV: { value: 1 - L.groundY / L.H },
+          uGain: { value: L.gain }, uDesat: { value: L.desat }, uOpacity: { value: 1 }, uTime: { value: 0 }, uFlicker: { value: 1 },
+        },
+        vertexShader: UV_VERT,
+        fragmentShader: [
+          'uniform sampler2D map; uniform vec3 uSil; uniform vec3 uHaze;',
+          'uniform float uHazeAmt; uniform float uBottom; uniform float uGroundV; uniform float uGain; uniform float uDesat;',
+          'uniform float uOpacity; uniform float uTime; uniform float uFlicker;',
+          'varying vec2 vUv; varying vec3 vWorld;',
+          NOISE_GLSL,
+          'void main() {',
+          '  vec4 t = texture2D(map, vUv);',
+          '  if (t.a < 0.004) discard;',
+          '  vec3 light = t.rgb;',
+          '  float lum = dot(light, vec3(0.299, 0.587, 0.114));',
+          '  light = mix(light, vec3(lum), uDesat);',
+          // 航空警示燈：純紅像素緩慢閃爍
+          '  float led = step(0.5, t.r) * step(t.g, 0.08) * step(t.b, 0.08);',
+          '  float ch = hash12(floor(vUv * vec2(256.0, 96.0)));',
+          '  float blink = mix(1.0, 0.15 + 0.85 * step(0.55, fract(uTime * (0.3 + ch * 0.3) + ch)), led);',
+          // 少數窗格隨機閃爍
+          '  float fl = 1.0;',
+          '  if (uFlicker > 0.0 && lum > 0.02) {',
+          '    float wh = hash12(floor(vUv * vec2(640.0, 200.0)));',
+          '    if (wh > 0.988) fl = 1.0 - step(0.55, vnoise(vec2(uTime * 2.2, wh * 97.0)));',
+          '  }',
+          '  float bottom = smoothstep(uGroundV + 0.24, uGroundV - 0.02, vUv.y);',
+          '  float haze = clamp(uHazeAmt + bottom * uBottom, 0.0, 0.96);',
+          '  vec3 base = mix(uSil, uHaze, haze);',
+          '  vec3 col = base + light * uGain * (1.0 - haze * 0.55) * fl * blink;',
+          '  gl_FragColor = vec4(col, t.a * uOpacity);',
+          OUT_GLSL,
+          '}',
+        ].join('\n'),
+        transparent: true,
+        depthWrite: false,
+        fog: false,
+      });
+    }
+    const layerTex = LAYER_DEFS.map((L, i) => mkTex(generateLayerCanvas(i, curTheme)));
+    const layerMeshes = LAYER_DEFS.map((L, i) => {
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(L.pw, L.ph), makeLayerMat(L, layerTex[i]));
+      m.position.set(0, L.y, L.z);
+      m.renderOrder = -9 + i * 2;
+      scene.add(m);
+      return m;
+    });
+    const layer1Mesh = layerMeshes[0];
+    const layer2Mesh = layerMeshes[1];
+    const layer3Mesh = layerMeshes[2];
+    const layer4Mesh = layerMeshes[3];
+
+    // 5.1b 地平線城市光暈（加法混合，緊貼最遠天際線底部）
+    const glowMat = new THREE.ShaderMaterial({
+      uniforms: { uGlow: { value: new THREE.Color() }, uStrength: { value: 0.32 } },
+      vertexShader: UV_VERT,
+      fragmentShader: [
+        'uniform vec3 uGlow; uniform float uStrength;',
+        'varying vec2 vUv; varying vec3 vWorld;',
+        NOISE_GLSL,
+        'void main() {',
+        '  float g = exp(-pow((vWorld.y + 38.0) / 75.0, 2.0));',
+        '  float n = 0.55 + 0.65 * vnoise(vec2(vWorld.x * 0.006, 3.0));',
+        '  float e = smoothstep(0.0, 0.2, vUv.x) * smoothstep(1.0, 0.8, vUv.x);',
+        '  gl_FragColor = vec4(uGlow * g * n * e * uStrength, 1.0);',
+        OUT_GLSL,
+        '}',
+      ].join('\n'),
       transparent: true,
+      blending: THREE.AdditiveBlending,
       depthWrite: false,
       fog: false,
     });
-    const layer2Mesh = new THREE.Mesh(layer2Geo, layer2Mat);
-    layer2Mesh.position.set(0, 145, -700);
-    scene.add(layer2Mesh);
+    const glowMesh = new THREE.Mesh(new THREE.PlaneGeometry(2600, 320), glowMat);
+    glowMesh.position.set(0, -10, -860);
+    glowMesh.renderOrder = -8;
+    scene.add(glowMesh);
 
-    let layer3Tex = new THREE.CanvasTexture(generateTechMonolithsCanvas(curTheme));
-    const layer3Geo = new THREE.PlaneGeometry(1300, 480);
-    const layer3Mat = new THREE.MeshBasicMaterial({
-      map: layer3Tex,
+    // 5.1c 層間緩慢飄移的霧霾平面（噪聲 Shader，低畫質/行動裝置關閉）
+    const HAZE_DEFS = [
+      { z: -800, w: 2400, h: 300, y: 10, density: 0.55, speed: 0.006, sx: 5.0, sy: 1.6, seed: 3.1, order: -8 },
+      { z: -610, w: 1900, h: 260, y: 0, density: 0.42, speed: -0.008, sx: 4.5, sy: 1.5, seed: 7.7, order: -6 },
+      { z: -450, w: 1500, h: 220, y: -10, density: 0.3, speed: 0.011, sx: 4.0, sy: 1.4, seed: 12.4, order: -4 },
+    ];
+    const hazeMeshes = HAZE_DEFS.map((H) => {
+      const mat = new THREE.ShaderMaterial({
+        uniforms: {
+          uColor: { value: new THREE.Color() }, uGlow: { value: new THREE.Color() }, uDensity: { value: H.density },
+          uSpeed: { value: H.speed }, uScale: { value: new THREE.Vector2(H.sx, H.sy) }, uSeed: { value: H.seed }, uTime: { value: 0 },
+        },
+        vertexShader: UV_VERT,
+        fragmentShader: [
+          'uniform vec3 uColor; uniform vec3 uGlow; uniform float uDensity; uniform float uSpeed; uniform vec2 uScale;',
+          'uniform float uSeed; uniform float uTime;',
+          'varying vec2 vUv; varying vec3 vWorld;',
+          NOISE_GLSL,
+          'void main() {',
+          '  vec2 p = vUv * uScale + vec2(uTime * uSpeed * 10.0, uSeed);',
+          '  float w = fbm(p * 0.6 + vec2(uSeed, uTime * 0.02));',
+          '  float n = fbm(p + vec2(w * 0.9, 0.0));',
+          '  n = smoothstep(0.28, 0.8, n);',
+          '  float vm = smoothstep(0.0, 0.2, vUv.y) * smoothstep(1.0, 0.42, vUv.y);',
+          '  float hm = smoothstep(0.0, 0.12, vUv.x) * smoothstep(1.0, 0.88, vUv.x);',
+          '  float a = uDensity * (0.22 + 0.78 * n) * vm * hm;',
+          '  vec3 col = uColor * (0.85 + 0.35 * n) + uGlow * 0.1 * (1.0 - vUv.y);',
+          '  gl_FragColor = vec4(col, a);',
+          OUT_GLSL,
+          '}',
+        ].join('\n'),
+        transparent: true,
+        depthWrite: false,
+        fog: false,
+      });
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(H.w, H.h), mat);
+      m.position.set(0, H.y, H.z);
+      m.renderOrder = H.order;
+      scene.add(m);
+      return m;
+    });
+
+    // 5.1d 主視覺巨幅看板（消失點附近唯一高亮焦點）
+    const heroGroup = new THREE.Group();
+    scene.add(heroGroup);
+    let heroTex = mkTex(generateHeroCanvas(curTheme));
+    const heroMat = new THREE.ShaderMaterial({
+      uniforms: { map: { value: heroTex }, uTime: { value: 0 }, uGlitch: { value: 1 }, uIntensity: { value: 1.8 }, uPulse: { value: 0 } },
+      vertexShader: UV_VERT,
+      fragmentShader: [
+        'uniform sampler2D map; uniform float uTime; uniform float uGlitch; uniform float uIntensity; uniform float uPulse;',
+        'varying vec2 vUv; varying vec3 vWorld;',
+        NOISE_GLSL,
+        'void main() {',
+        '  vec2 uv = vUv;',
+        '  float gt = floor(uTime * 12.0);',
+        '  float gOn = step(0.955, hash12(vec2(gt, 1.7))) * uGlitch;',
+        '  float row = floor(uv.y * 22.0);',
+        '  float band = step(0.55, hash12(vec2(row, gt)));',
+        '  uv.x += gOn * band * (hash12(vec2(gt, row + 3.0)) - 0.5) * 0.09;',
+        '  float split = 0.0022 + gOn * 0.014;',
+        '  vec3 c;',
+        '  c.r = texture2D(map, uv + vec2(split, 0.0)).r;',
+        '  c.g = texture2D(map, uv).g;',
+        '  c.b = texture2D(map, uv - vec2(split, 0.0)).b;',
+        '  float scan = 0.8 + 0.2 * sin(vUv.y * 704.0 * 3.14159);',
+        '  float roll = 1.0 + 0.14 * exp(-pow((fract(vUv.y - uTime * 0.12) - 0.5) * 12.0, 2.0));',
+        '  float edge = smoothstep(0.0, 0.02, vUv.x) * smoothstep(1.0, 0.98, vUv.x) * smoothstep(0.0, 0.015, vUv.y) * smoothstep(1.0, 0.985, vUv.y);',
+        '  float dim = 1.0 - gOn * 0.35 * hash12(vec2(gt, 9.0));',
+        '  vec3 col = c * scan * roll * edge * dim * uIntensity * (1.0 + uPulse * 0.3);',
+        '  gl_FragColor = vec4(col, 1.0);',
+        OUT_GLSL,
+        '}',
+      ].join('\n'),
+      fog: false,
+    });
+    const heroMesh = new THREE.Mesh(new THREE.PlaneGeometry(HERO.w, HERO.h), heroMat);
+    heroMesh.position.set(HERO.x, HERO.y, HERO.z);
+    heroGroup.add(heroMesh);
+    const heroBezel = new THREE.Mesh(new THREE.BoxGeometry(HERO.w + 8, HERO.h + 8, 3), new THREE.MeshBasicMaterial({ color: 0x050506, fog: false }));
+    heroBezel.position.set(HERO.x, HERO.y, HERO.z - 2);
+    heroGroup.add(heroBezel);
+    // 光暈溢散到霧中（暗主題沒有 Bloom 時也能感覺到發光）
+    const heroSpillMat = new THREE.ShaderMaterial({
+      uniforms: { uColor: { value: new THREE.Color() }, uStrength: { value: 0.5 } },
+      vertexShader: UV_VERT,
+      fragmentShader: [
+        'uniform vec3 uColor; uniform float uStrength;',
+        'varying vec2 vUv; varying vec3 vWorld;',
+        'void main() {',
+        '  vec2 q = (vUv - 0.5) * vec2(1.0, 1.25);',
+        '  float g = exp(-dot(q, q) * 9.0);',
+        '  gl_FragColor = vec4(uColor * g * uStrength, 1.0);',
+        OUT_GLSL,
+        '}',
+      ].join('\n'),
       transparent: true,
+      blending: THREE.AdditiveBlending,
       depthWrite: false,
       fog: false,
     });
-    const layer3Mesh = new THREE.Mesh(layer3Geo, layer3Mat);
-    layer3Mesh.position.set(0, 115, -520);
-    scene.add(layer3Mesh);
+    const heroSpill = new THREE.Mesh(new THREE.PlaneGeometry(HERO.w * 2.8, HERO.h * 2.4), heroSpillMat);
+    heroSpill.position.set(HERO.x, HERO.y - 8, HERO.z - 4);
+    heroGroup.add(heroSpill);
 
-    let layer4Tex = new THREE.CanvasTexture(generateFarHologramsCanvas(curTheme));
-    const layer4Geo = new THREE.PlaneGeometry(1100, 400);
-    const layer4Mat = new THREE.MeshBasicMaterial({
-      map: layer4Tex,
-      transparent: true,
-      depthWrite: false,
-      fog: false,
-    });
-    const layer4Mesh = new THREE.Mesh(layer4Geo, layer4Mat);
-    layer4Mesh.position.set(0, 85, -380);
-    scene.add(layer4Mesh);
-
-    // 5.15 遠景層間車流光點 (Far Transit Skycar Streams at z = -620)
+    // 5.15 遠景層間車流光點
     const trafficGroup = new THREE.Group();
     scene.add(trafficGroup);
     const trafficCount = 28;
     const trafficGeo = new THREE.BufferGeometry();
     const trafficPositions = new Float32Array(trafficCount * 6);
     const trafficSpeeds = new Float32Array(trafficCount);
-
     for (let i = 0; i < trafficCount; i++) {
       const isUpper = i % 2 === 0;
       const tx = (Math.random() - 0.5) * 1200;
@@ -947,518 +1180,587 @@
       const tz = -620 + (Math.random() - 0.5) * 40;
       const len = 14 + Math.random() * 12;
       const dir = isUpper ? -1 : 1;
-
-      trafficPositions[i * 6 + 0] = tx;
-      trafficPositions[i * 6 + 1] = ty;
-      trafficPositions[i * 6 + 2] = tz;
-      trafficPositions[i * 6 + 3] = tx + len * dir;
-      trafficPositions[i * 6 + 4] = ty;
-      trafficPositions[i * 6 + 5] = tz;
-
+      trafficPositions.set([tx, ty, tz, tx + len * dir, ty, tz], i * 6);
       trafficSpeeds[i] = (isUpper ? -95 : 105) * (0.8 + Math.random() * 0.4);
     }
     trafficGeo.setAttribute('position', new THREE.BufferAttribute(trafficPositions, 3));
-    const trafficMat = new THREE.LineBasicMaterial({
-      color: curTheme === 'dystopia' ? 0xf2b824 : 0x00f0ff,
-      transparent: true,
-      opacity: 0.65,
-      blending: THREE.AdditiveBlending,
-    });
-    const trafficLines = new THREE.LineSegments(trafficGeo, trafficMat);
-    trafficGroup.add(trafficLines);
+    const trafficMat = new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.4, blending: THREE.AdditiveBlending });
+    trafficGroup.add(new THREE.LineSegments(trafficGeo, trafficMat));
 
-    // 5.2 3D 透視地表方格網 (Flowing Perspective Grid)
-    let gridTex = new THREE.CanvasTexture(generateGridCanvas(curTheme));
+    // 5.2 3D 透視地表方格網（主選單用；對局中隱藏，交給 CSS #floor）
+    let gridTex = mkTex(generateGridCanvas(curTheme));
     gridTex.wrapS = THREE.RepeatWrapping;
     gridTex.wrapT = THREE.RepeatWrapping;
     gridTex.repeat.set(28, 28);
-
-    const floorGeo = new THREE.PlaneGeometry(1600, 1600);
-    const floorMat = new THREE.MeshBasicMaterial({
-      map: gridTex,
-      transparent: true,
-      opacity: 0.9,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending,
-    });
-    const floorMesh = new THREE.Mesh(floorGeo, floorMat);
+    const floorMat = new THREE.MeshBasicMaterial({ map: gridTex, transparent: true, opacity: 0.5, depthWrite: false, blending: THREE.AdditiveBlending });
+    const floorMesh = new THREE.Mesh(new THREE.PlaneGeometry(1600, 1600), floorMat);
     floorMesh.rotation.x = -Math.PI / 2;
     floorMesh.position.set(0, -60, -350);
     scene.add(floorMesh);
 
-    // 濕滑地表倒影層 (Wet Surface Specular Reflections)
-    let groundStreakTex = new THREE.CanvasTexture(generateGroundReflectionCanvas(curTheme));
+    // 不透明濕柏油地面：遮住繪景層地平線以下的部分，並隨霧氣在遠處融入霧霾色
+    const groundMat = new THREE.MeshBasicMaterial({ color: 0x000000 });
+    const groundMesh = new THREE.Mesh(new THREE.PlaneGeometry(4000, 1800), groundMat);
+    groundMesh.rotation.x = -Math.PI / 2;
+    groundMesh.position.set(0, -60.6, -250);
+    groundMesh.renderOrder = -7;
+    scene.add(groundMesh);
+
+    let groundStreakTex = mkTex(generateGroundReflectionCanvas(curTheme));
     groundStreakTex.wrapS = THREE.RepeatWrapping;
     groundStreakTex.wrapT = THREE.RepeatWrapping;
-    const groundSheenGeo = new THREE.PlaneGeometry(1600, 1200);
-    const groundSheenMat = new THREE.MeshBasicMaterial({
-      map: groundStreakTex,
-      transparent: true,
-      opacity: 0.45,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-    });
-    const groundSheen = new THREE.Mesh(groundSheenGeo, groundSheenMat);
+    const groundSheenMat = new THREE.MeshBasicMaterial({ map: groundStreakTex, transparent: true, opacity: 0.45, blending: THREE.AdditiveBlending, depthWrite: false });
+    const groundSheen = new THREE.Mesh(new THREE.PlaneGeometry(1600, 1200), groundSheenMat);
     groundSheen.rotation.x = -Math.PI / 2;
     groundSheen.position.set(0, -59.5, -300);
     scene.add(groundSheen);
 
-    // 地平線發光線
-    const horizonGeo = new THREE.BufferGeometry().setFromPoints([
-      new THREE.Vector3(-1000, -59, -500),
-      new THREE.Vector3(1000, -59, -500),
-    ]);
-    const horizonMat = new THREE.LineBasicMaterial({
-      color: curTheme === 'dystopia' ? 0xf2b824 : 0x00f0ff,
-      linewidth: 2,
-      transparent: true,
-      opacity: 0.85,
-    });
-    const horizonLine = new THREE.Line(horizonGeo, horizonMat);
+    const horizonMat = new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.6 });
+    const horizonLine = new THREE.Line(new THREE.BufferGeometry().setFromPoints([
+      new THREE.Vector3(-1000, -59, -500), new THREE.Vector3(1000, -59, -500),
+    ]), horizonMat);
     scene.add(horizonLine);
 
-    // 5.3 廣告看板池 (Billboard Texture Pool, 8 種設計)
+    // 5.3 看板 / 跑馬燈 / 店招 / 立面貼圖池
     const billboardTexPool = [];
-    for (let i = 0; i < 8; i++) {
-      const tex = new THREE.CanvasTexture(generateBillboardCanvas(curTheme, i));
-      billboardTexPool.push(tex);
-    }
+    for (let i = 0; i < 8; i++) billboardTexPool.push(mkTex(generateBillboardCanvas(curTheme, i)));
+    const LEFT_SET = [0, 1, 2, 3];
+    const RIGHT_SET = [4, 5, 6, 7];
 
-    let marqueeTex = new THREE.CanvasTexture(generateMarqueeCanvas(curTheme));
+    let marqueeTex = mkTex(generateMarqueeCanvas(curTheme));
     marqueeTex.wrapS = THREE.RepeatWrapping;
     marqueeTex.wrapT = THREE.ClampToEdgeWrapping;
 
-    let neoEdenTex = new THREE.CanvasTexture(generateNeoEdenSignCanvas(curTheme));
+    const signTexV = SIGN_SPECS_V.map((sp) => mkTex(generateSignCanvas(sp.word, true, pal(curTheme).signs[sp.col], sp.dead)));
+    const signTexH = SIGN_SPECS_H.map((sp) => mkTex(generateSignCanvas(sp.word, false, pal(curTheme).signs[sp.col], sp.dead)));
+    const signSideMat = new THREE.MeshStandardMaterial({ color: 0x1a1a20, roughness: 0.7, metalness: 0.4 });
 
-    let windowTex = new THREE.CanvasTexture(generateDenseWindowCanvas(curTheme));
-    windowTex.wrapS = THREE.RepeatWrapping;
-    windowTex.wrapT = THREE.RepeatWrapping;
-
-    const windowMat = new THREE.MeshStandardMaterial({
-      color: 0x222228,
-      roughness: 0.55,
-      metalness: 0.35,
-      map: windowTex,
-      emissive: 0xffffff,
-      emissiveMap: windowTex,
-      emissiveIntensity: curTheme === 'dystopia' ? 1.05 : 1.45,
+    const winUniforms = { uWinTime: { value: 0 }, uWinFlicker: { value: 1 } };
+    const FACADE_SEEDS = [101, 202];
+    const winSets = FACADE_SEEDS.map((seed) => {
+      const f = generateFacade(curTheme, seed);
+      const baseTex = mkTex(f.base);
+      const maskTex = mkTex(f.mask);
+      [baseTex, maskTex].forEach((t) => { t.wrapS = THREE.RepeatWrapping; t.wrapT = THREE.RepeatWrapping; t.repeat.set(2, 2); });
+      const mat = new THREE.MeshStandardMaterial({
+        color: 0xffffff, roughness: 0.8, metalness: 0.2, map: baseTex,
+        emissive: 0xffffff, emissiveMap: maskTex, emissiveIntensity: 1.3,
+      });
+      mat.onBeforeCompile = (shader) => {
+        shader.uniforms.uWinTime = winUniforms.uWinTime;
+        shader.uniforms.uWinFlicker = winUniforms.uWinFlicker;
+        shader.fragmentShader = 'uniform float uWinTime;\nuniform float uWinFlicker;\n' + shader.fragmentShader.replace(
+          '#include <emissivemap_fragment>',
+          [
+            '#ifdef USE_EMISSIVEMAP',
+            '  vec4 emissiveColor = texture2D( emissiveMap, vEmissiveMapUv );',
+            '  vec2 wcell = floor(vEmissiveMapUv * vec2(' + WIN_COLS + '.0, ' + WIN_ROWS + '.0));',
+            '  float wh = fract(sin(dot(wcell, vec2(12.9898, 78.233))) * 43758.5453);',
+            '  float wf = 1.0;',
+            '  if (wh > 0.965) {',
+            '    float ph = floor(uWinTime * (0.8 + wh * 4.0) + wh * 91.0);',
+            '    wf = mix(1.0, 0.2 + 0.8 * step(0.4, fract(sin(ph * 1.37 + wh) * 4375.85)), uWinFlicker);',
+            '  }',
+            '  totalEmissiveRadiance *= emissiveColor.rgb * wf;',
+            '#endif',
+          ].join('\n')
+        );
+      };
+      mat.customProgramCacheKey = () => 'ba-window-flicker';
+      return { mat, baseTex, maskTex, seed, litRatio: f.litRatio };
     });
 
-    const edgeMat = new THREE.LineBasicMaterial({
-      color: curTheme === 'dystopia' ? 0xf2b824 : 0x00f0ff,
-      transparent: true,
-      opacity: curTheme === 'dystopia' ? 0.35 : 0.5,
-    });
-
+    const darkMat = new THREE.MeshStandardMaterial({ color: 0x101014, roughness: 0.85, metalness: 0.3 });
     const buildings = [];
+    const signs = [];
     const buildingGroup = new THREE.Group();
     scene.add(buildingGroup);
+    const bRng = mkRng(777);
 
-    function createMegastructure(side, initialZ, typeIdx, billboardIdx) {
+    function addSigns(root, isLeft, w, h, d) {
+      const inner = isLeft ? 1 : -1;
+      const nV = 1 + (bRng() < 0.55 ? 1 : 0);
+      const used = {};
+      for (let k = 0; k < nV; k++) {
+        let idx = Math.floor(bRng() * signTexV.length);
+        if (used[idx]) idx = (idx + 3) % signTexV.length;
+        used[idx] = true;
+        const tex = signTexV[idx];
+        const sw = 6.5;
+        const sh = sw * (tex.image.height / tex.image.width);
+        const front = new THREE.MeshBasicMaterial({ map: tex, color: 0xffffff });
+        const mesh = new THREE.Mesh(new THREE.BoxGeometry(sw, sh, 1.2), [signSideMat, signSideMat, signSideMat, signSideMat, front, front]);
+        const y = -60 + 14 + bRng() * Math.max(4, h * 0.7 - sh) + sh / 2;
+        mesh.position.set(inner * (w / 2 + sw / 2 + 0.6), y, d / 2 - 5 - k * (d * 0.35) - bRng() * 8);
+        root.add(mesh);
+        const r = bRng();
+        const sg = { mat: front, mode: r < 0.12 ? 'dead' : (r < 0.34 ? 'flicker' : (r < 0.44 ? 'buzz' : 'ok')), base: 0.7 + bRng() * 0.35, seed: bRng() * 100 };
+        front.color.setScalar(sg.mode === 'dead' ? 0.09 : sg.base);
+        signs.push(sg);
+      }
+      if (bRng() < 0.75) {
+        const idx = Math.floor(bRng() * signTexH.length);
+        const tex = signTexH[idx];
+        const hw = Math.min(w * 0.6, 26);
+        const hh = hw * (tex.image.height / tex.image.width);
+        const front = new THREE.MeshBasicMaterial({ map: tex, color: 0xffffff });
+        const mesh = new THREE.Mesh(new THREE.PlaneGeometry(hw, hh), front);
+        mesh.position.set(inner * (w / 2 - hw / 2 - 3), -60 + 9 + bRng() * 16 + hh / 2, d / 2 + 0.6);
+        root.add(mesh);
+        const r = bRng();
+        const sg = { mat: front, mode: r < 0.1 ? 'dead' : (r < 0.3 ? 'flicker' : 'ok'), base: 0.75 + bRng() * 0.3, seed: bRng() * 100 };
+        front.color.setScalar(sg.mode === 'dead' ? 0.09 : sg.base);
+        signs.push(sg);
+      }
+    }
+
+    function createMegastructure(side, initialZ, typeIdx, billboardIdx, k) {
       const root = new THREE.Group();
       const isLeft = side === 'left';
+      const winMat = winSets[(k + (isLeft ? 0 : 1)) % 2].mat;
       let bMesh = null;
       let screenMesh = null;
       let w = 80, h = 170, d = 80;
 
       if (typeIdx === 0) {
-        // [巨構 A: 泰瑞爾階梯巨塔 + 外牆巨幅 LED 屏 + 蜂巢頂 Crown]
         w = 95; h = 190; d = 85;
-        const bodyGeo = new THREE.BoxGeometry(w, h, d);
-        const bodyMesh = new THREE.Mesh(bodyGeo, windowMat);
+        const bodyMesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), winMat);
         bodyMesh.position.y = -60 + h / 2;
         root.add(bodyMesh);
-
-        // 巨幅外牆 LED 屏 (朝向中央走廊內側，掛載看板池廣告)
-        const screenGeo = new THREE.PlaneGeometry(w * 0.9, h * 0.78);
-        const screenMat = new THREE.MeshBasicMaterial({
-          map: billboardTexPool[billboardIdx % 8],
-          side: THREE.DoubleSide,
-        });
-        screenMesh = new THREE.Mesh(screenGeo, screenMat);
-        screenMesh.position.set(isLeft ? (w / 2 + 1) : -(w / 2 + 1), -60 + h * 0.52, 0);
+        // 側面廣告屏：縮小、調暗，主視覺留給中央巨幅看板
+        const screenMat = new THREE.MeshBasicMaterial({ map: billboardTexPool[billboardIdx], side: THREE.DoubleSide });
+        screenMat.color.setScalar(0.55);
+        screenMesh = new THREE.Mesh(new THREE.PlaneGeometry(w * 0.6, h * 0.34), screenMat);
+        screenMesh.position.set(isLeft ? (w / 2 + 1) : -(w / 2 + 1), -60 + h * 0.62, d * 0.12);
         screenMesh.rotation.y = isLeft ? Math.PI / 2 : -Math.PI / 2;
         root.add(screenMesh);
-
-        // 頂部 Spire 避雷針天線
-        const antGeo = new THREE.CylinderGeometry(0.8, 1.8, 45, 6);
-        const antMat = new THREE.MeshBasicMaterial({ color: 0x777777 });
-        const ant = new THREE.Mesh(antGeo, antMat);
-        ant.position.set(0, -60 + h + 22.5, 0);
+        const ant = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 1.8, 45, 6), darkMat);
+        ant.position.set(w * 0.2, -60 + h + 22.5, 0);
         root.add(ant);
-
-        const bGeo = new THREE.SphereGeometry(3, 8, 8);
-        const bMat = new THREE.MeshBasicMaterial({ color: curTheme === 'dystopia' ? 0xff4a24 : 0xff0055 });
-        bMesh = new THREE.Mesh(bGeo, bMat);
-        bMesh.position.set(0, -60 + h + 45, 0);
+        const bMat = new THREE.MeshBasicMaterial({ color: 0xff2a1a });
+        bMesh = new THREE.Mesh(new THREE.SphereGeometry(2, 8, 8), bMat);
+        bMesh.position.set(w * 0.2, -60 + h + 45, 0);
         bMesh.userData.isBeacon = true;
-        bMesh.userData.mat = bMat;
         root.add(bMesh);
-
       } else if (typeIdx === 1) {
-        // [巨構 B: 圓柱摩天塔 + 3 層環繞滾動跑馬燈]
         w = 70; h = 210; d = 70;
-        const cylGeo = new THREE.CylinderGeometry(w / 2, w / 2, h, 28);
-        const cylMesh = new THREE.Mesh(cylGeo, windowMat);
+        const cylMesh = new THREE.Mesh(new THREE.CylinderGeometry(w / 2, w / 2, h, 28), winMat);
         cylMesh.position.y = -60 + h / 2;
         root.add(cylMesh);
-
-        const ringGeo = new THREE.CylinderGeometry(w / 2 + 1.2, w / 2 + 1.2, h * 0.42, 28, 1, true);
-        const ringMat = new THREE.MeshBasicMaterial({
-          map: marqueeTex,
-          side: THREE.DoubleSide,
-        });
-        const ringMesh = new THREE.Mesh(ringGeo, ringMat);
-        ringMesh.position.y = -60 + h * 0.55;
+        const ringMat = new THREE.MeshBasicMaterial({ map: marqueeTex, side: THREE.DoubleSide });
+        ringMat.color.setScalar(0.4);
+        const ringMesh = new THREE.Mesh(new THREE.CylinderGeometry(w / 2 + 1.2, w / 2 + 1.2, h * 0.2, 28, 1, true), ringMat);
+        ringMesh.position.y = -60 + h * 0.36;
         root.add(ringMesh);
-
-        const domeGeo = new THREE.ConeGeometry(w / 2, 35, 24);
-        const domeMat = new THREE.MeshBasicMaterial({
-          color: curTheme === 'dystopia' ? 0xf2b824 : 0x00f0ff,
-          wireframe: true,
-        });
-        const dome = new THREE.Mesh(domeGeo, domeMat);
+        // 實心暗色圓頂（取代線框）
+        const dome = new THREE.Mesh(new THREE.ConeGeometry(w / 2, 35, 24), darkMat);
         dome.position.set(0, -60 + h + 17.5, 0);
         root.add(dome);
-
       } else if (typeIdx === 2) {
-        // [巨構 C: 弧形要塞 + 懸臂「NEO-EDEN」立體霓虹招牌]
         w = 80; h = 160; d = 75;
-        const boxGeo = new THREE.BoxGeometry(w, h, d);
-        const boxMesh = new THREE.Mesh(boxGeo, windowMat);
+        const boxMesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), winMat);
         boxMesh.position.y = -60 + h / 2;
         root.add(boxMesh);
-
-        const signGeo = new THREE.BoxGeometry(isLeft ? 38 : 38, 14, 4);
-        const signMat = new THREE.MeshBasicMaterial({ map: neoEdenTex });
-        const signMesh = new THREE.Mesh(signGeo, signMat);
-        signMesh.position.set(isLeft ? (w / 2 + 16) : -(w / 2 + 16), -60 + 55, 12);
-        signMesh.rotation.y = isLeft ? 0.35 : -0.35;
-        root.add(signMesh);
-
-        const wireLine = new THREE.LineSegments(new THREE.EdgesGeometry(boxGeo), edgeMat);
-        boxMesh.add(wireLine);
-
+        // 退縮樓頂
+        const set1 = new THREE.Mesh(new THREE.BoxGeometry(w * 0.6, 26, d * 0.7), winMat);
+        set1.position.set(isLeft ? -w * 0.12 : w * 0.12, -60 + h + 13, -d * 0.1);
+        root.add(set1);
       } else if (typeIdx === 3) {
-        // [巨構 D: 數據要塞雙子巨廈 + 浮空連廊天橋 (Skybridge)]
         w = 90; h = 180; d = 60;
-        const t1 = new THREE.Mesh(new THREE.BoxGeometry(38, h, d), windowMat);
+        const t1 = new THREE.Mesh(new THREE.BoxGeometry(38, h, d), winMat);
         t1.position.set(-25, -60 + h / 2, 0);
         root.add(t1);
-
-        const t2 = new THREE.Mesh(new THREE.BoxGeometry(38, h * 0.85, d), windowMat);
+        const t2 = new THREE.Mesh(new THREE.BoxGeometry(38, h * 0.85, d), winMat);
         t2.position.set(25, -60 + (h * 0.85) / 2, 0);
         root.add(t2);
-
-        const bridge = new THREE.Mesh(
-          new THREE.BoxGeometry(32, 12, 28),
-          new THREE.MeshBasicMaterial({ color: curTheme === 'dystopia' ? 0x242018 : 0x161834 })
-        );
+        const bridge = new THREE.Mesh(new THREE.BoxGeometry(32, 12, 28), darkMat);
         bridge.position.set(0, -60 + h * 0.62, 0);
         root.add(bridge);
-
-        const bLine = new THREE.LineSegments(new THREE.EdgesGeometry(bridge.geometry), edgeMat);
-        bridge.add(bLine);
-
       } else {
-        // [巨構 E: 重工業機械堡壘 + 垂直通訊陣列塔]
         w = 85; h = 145; d = 85;
-        const base = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), windowMat);
+        const base = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), winMat);
         base.position.y = -60 + h / 2;
         root.add(base);
-
-        const topTower = new THREE.Mesh(
-          new THREE.BoxGeometry(w * 0.45, 60, d * 0.45),
-          windowMat
-        );
-        topTower.position.set(0, -60 + h + 30, 0);
+        const topTower = new THREE.Mesh(new THREE.BoxGeometry(w * 0.45, 60, d * 0.45), winMat);
+        topTower.position.set(isLeft ? -w * 0.15 : w * 0.15, -60 + h + 30, 0);
         root.add(topTower);
-
-        const bLine = new THREE.LineSegments(new THREE.EdgesGeometry(base.geometry), edgeMat);
-        base.add(bLine);
       }
 
-      // 共通頂樓機組與天線陣列 (Rooftop Mechanical Units)
+      // 共通頂樓機組：冷氣箱、水塔、天線、警示燈（位置不對稱）
       if (typeIdx !== 1) {
-        const hvacGeo = new THREE.BoxGeometry(w * 0.35, 12, d * 0.35);
-        const hvacMat = new THREE.MeshStandardMaterial({ color: 0x16161f, roughness: 0.8, metalness: 0.4 });
-        const hvac = new THREE.Mesh(hvacGeo, hvacMat);
-        hvac.position.set(w * 0.18, -60 + h + 6, d * 0.18);
+        const hvac = new THREE.Mesh(new THREE.BoxGeometry(w * 0.35, 12, d * 0.35), darkMat);
+        hvac.position.set(w * (bRng() * 0.4 - 0.2), -60 + h + 6, d * 0.18);
         root.add(hvac);
-
-        const tankGeo = new THREE.CylinderGeometry(5, 5, 12, 12);
-        const tankMat = new THREE.MeshStandardMaterial({ color: 0x202028, roughness: 0.7 });
-        const tank = new THREE.Mesh(tankGeo, tankMat);
-        tank.position.set(-w * 0.22, -60 + h + 6, -d * 0.2);
-        root.add(tank);
-
-        const mastGeo = new THREE.CylinderGeometry(0.5, 1.2, 32, 6);
-        const mastMat = new THREE.MeshBasicMaterial({ color: 0x555555 });
-        const mast = new THREE.Mesh(mastGeo, mastMat);
-        mast.position.set(0, -60 + h + 16, 0);
+        if (bRng() < 0.7) {
+          const tank = new THREE.Mesh(new THREE.CylinderGeometry(5, 5, 12, 12), darkMat);
+          tank.position.set(-w * 0.22, -60 + h + 10, -d * 0.2);
+          root.add(tank);
+          const roofCone = new THREE.Mesh(new THREE.ConeGeometry(5.6, 5, 12), darkMat);
+          roofCone.position.set(-w * 0.22, -60 + h + 18.5, -d * 0.2);
+          root.add(roofCone);
+        }
+        const mastH = 18 + bRng() * 26;
+        const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 1.2, mastH, 6), darkMat);
+        mast.position.set(w * 0.1, -60 + h + mastH / 2, 0);
         root.add(mast);
-
-        const beaconGeo = new THREE.SphereGeometry(2.5, 8, 8);
-        const beaconMat = new THREE.MeshBasicMaterial({ color: curTheme === 'dystopia' ? 0xff4a24 : 0xff0055 });
-        const beacon = new THREE.Mesh(beaconGeo, beaconMat);
-        beacon.position.set(0, -60 + h + 32, 0);
+        const beaconMat = new THREE.MeshBasicMaterial({ color: 0xff2a1a });
+        const beacon = new THREE.Mesh(new THREE.SphereGeometry(1.8, 8, 8), beaconMat);
+        beacon.position.set(w * 0.1, -60 + h + mastH, 0);
         beacon.userData.isBeacon = true;
-        beacon.userData.mat = beaconMat;
         root.add(beacon);
       }
 
-      // 橫向位置限制：絕不進入中央打牌通道 (|x| >= 175)
-      const x = isLeft ? -175 - Math.random() * 125 : 175 + Math.random() * 125;
-      root.position.set(x, 0, initialZ);
+      addSigns(root, isLeft, w, h, d);
 
+      // 橫向位置限制：絕不進入中央打牌通道 (|x| >= 175)；左側較密較近（不對稱）
+      const x = isLeft ? -175 - Math.random() * 95 : 185 + Math.random() * 130;
+      root.position.set(x, 0, initialZ);
       buildingGroup.add(root);
       buildings.push({ root, side, w, h, d, bMesh, screenMesh, typeIdx, billboardIdx });
     }
 
-    // 左右各 7 座巨構，均勻梯次分佈於 Z: -580 ~ +90，配置看板編號
     const leftZ = [-560, -460, -360, -260, -160, -60, +40];
     const rightZ = [-510, -410, -310, -210, -110, -10, +90];
-    leftZ.forEach((z, i) => createMegastructure('left', z, i % 5, i % 8));
-    rightZ.forEach((z, i) => createMegastructure('right', z, (i + 2) % 5, (i + 4) % 8));
+    leftZ.forEach((z, i) => createMegastructure('left', z, i % 5, LEFT_SET[i % 4], i));
+    rightZ.forEach((z, i) => createMegastructure('right', z, (i + 2) % 5, RIGHT_SET[i % 4], i));
 
-    // 5.4 懸浮 3D 全息廣告 (Floating 3D Holograms, createHologram)
+    // 5.4 懸浮全息投影：弧面 + 菲涅耳邊光 + 掃描線 + 閃爍，使用獨立圖樣
     const holograms = [];
     const hologramGroup = new THREE.Group();
     scene.add(hologramGroup);
+    const holoTexPool = [0, 1, 2].map((i) => mkTex(generateHoloCanvas(i)));
+    const holoVert = [
+      'varying vec2 vUv; varying vec3 vN; varying vec3 vV;',
+      'void main() {',
+      '  vUv = uv;',
+      '  vN = normalize(normalMatrix * normal);',
+      '  vec4 mv = modelViewMatrix * vec4(position, 1.0);',
+      '  vV = -mv.xyz;',
+      '  gl_Position = projectionMatrix * mv;',
+      '}',
+    ].join('\n');
+    const holoFrag = [
+      'uniform sampler2D map; uniform vec3 uColor; uniform float uTime; uniform float uSeed; uniform float uOpacity;',
+      'varying vec2 vUv; varying vec3 vN; varying vec3 vV;',
+      NOISE_GLSL,
+      'void main() {',
+      '  vec4 tex = texture2D(map, vUv);',
+      '  float lum = max(tex.r, max(tex.g, tex.b));',
+      '  float fres = pow(1.0 - abs(dot(normalize(vN), normalize(vV))), 2.2);',
+      '  float scan = 0.55 + 0.45 * sin(vUv.y * 240.0 - uTime * 7.0);',
+      '  float sweep = exp(-pow((vUv.y - fract(uTime * 0.33 + uSeed)) * 30.0, 2.0));',
+      '  float fl = 0.8 + 0.2 * vnoise(vec2(uTime * 9.0, uSeed * 13.0));',
+      '  fl *= 1.0 - 0.65 * step(0.95, hash12(vec2(floor(uTime * 7.0), uSeed)));',
+      '  float edge = smoothstep(0.05, 0.0, vUv.x) + smoothstep(0.95, 1.0, vUv.x) + (smoothstep(0.03, 0.0, vUv.y) + smoothstep(0.97, 1.0, vUv.y)) * 0.6;',
+      '  float body = 0.05 + lum * scan * 1.15;',
+      '  vec3 col = uColor * (body + fres * 0.8 + edge * 0.45 + sweep * 0.35);',
+      '  gl_FragColor = vec4(col * fl * uOpacity, 1.0);',
+      OUT_GLSL,
+      '}',
+    ].join('\n');
 
-    function createHologram(x, y, z, w, h, designIdx) {
-      const geo = new THREE.PlaneGeometry(w, h);
-      const tex = billboardTexPool[designIdx % 8];
-      const colorHex = curTheme === 'dystopia' ? 0xf2b824 : 0x00f0ff;
-
-      const mat = new THREE.MeshBasicMaterial({
-        map: tex,
+    function createHologram(x, y, z, w, h, designIdx, colorKey) {
+      const R = w * 0.9;
+      const theta = w / R;
+      const geo = new THREE.CylinderGeometry(R, R, h, 20, 1, true, -theta / 2, theta);
+      geo.translate(0, 0, -R);
+      const mat = new THREE.ShaderMaterial({
+        uniforms: { map: { value: holoTexPool[designIdx % 3] }, uColor: { value: new THREE.Color() }, uTime: { value: 0 }, uSeed: { value: Math.random() * 10 }, uOpacity: { value: 0.8 } },
+        vertexShader: holoVert,
+        fragmentShader: holoFrag,
         transparent: true,
-        opacity: 0.85,
         blending: THREE.AdditiveBlending,
         side: THREE.DoubleSide,
         depthWrite: false,
+        fog: false,
       });
-
       const mesh = new THREE.Mesh(geo, mat);
       mesh.position.set(x, y, z);
-
-      // 外緣發光科技邊框線
-      const frameGeo = new THREE.EdgesGeometry(geo);
-      const frameMat = new THREE.LineBasicMaterial({
-        color: colorHex,
-        transparent: true,
-        opacity: 0.75,
-      });
-      const frame = new THREE.LineSegments(frameGeo, frameMat);
-      mesh.add(frame);
-
       hologramGroup.add(mesh);
-      holograms.push({
-        mesh,
-        mat,
-        frameMat,
-        baseX: x,
-        baseY: y,
-        baseZ: z,
-        baseRotY: (x < 0 ? 0.25 : -0.25),
-        seed: Math.random() * 10,
-      });
+      holograms.push({ mesh, mat, colorKey, baseY: y, baseRotY: (x < 0 ? 0.35 : -0.35), seed: Math.random() * 10 });
     }
+    createHologram(-96, 90, -150, 40, 34, 0, 'accent2');
+    createHologram(100, 66, -270, 28, 28, 1, 'accent');
+    createHologram(-114, 130, -390, 34, 30, 2, 'accent2');
 
-    // 在大樓空隙安全外側 (|x| >= 85) 配置 5 面懸浮全息廣告
-    createHologram(-90, 85, -140, 42, 34, 4);  // 左側：超絶電脳
-    createHologram(92, 95, -230, 40, 32, 1);   // 右側：夜光拉麵
-    createHologram(-98, 125, -330, 36, 30, 2); // 左高空：NEO-COLA
-    createHologram(94, 78, -80, 35, 35, 3);    // 右近景：音撃要塞
-    createHologram(-110, 105, -430, 44, 36, 7);// 左遠景：ARGUS OPTICS
-
-    // 5.5 斜切動態立體雨絲粒子系統 (Volumetric Angular Rain)
+    // 5.5 斜切雨絲（Shader：進入探照燈光錐時增亮）
     const rainCount = 700;
     const rainGeo = new THREE.BufferGeometry();
     const rainPositions = new Float32Array(rainCount * 6);
-
     for (let i = 0; i < rainCount; i++) {
       const rx = (Math.random() - 0.5) * 600;
       const ry = -60 + Math.random() * 220;
       const rz = -480 + Math.random() * 600;
-
-      rainPositions[i * 6 + 0] = rx;
-      rainPositions[i * 6 + 1] = ry;
-      rainPositions[i * 6 + 2] = rz;
-      rainPositions[i * 6 + 3] = rx;
-      rainPositions[i * 6 + 4] = ry - 18;
-      rainPositions[i * 6 + 5] = rz + 3;
+      rainPositions.set([rx, ry, rz, rx, ry - 18, rz + 3], i * 6);
     }
-
     rainGeo.setAttribute('position', new THREE.BufferAttribute(rainPositions, 3));
-    const rainMat = new THREE.LineBasicMaterial({
-      color: curTheme === 'dystopia' ? 0xe6dcc3 : 0xc8f0ff,
+    const rainMat = new THREE.ShaderMaterial({
+      uniforms: {
+        uColor: { value: new THREE.Color() }, uBeamColor: { value: [new THREE.Color(), new THREE.Color()] },
+        uOpacity: { value: 0.22 },
+        uBeamPos: { value: [new THREE.Vector3(), new THREE.Vector3()] },
+        uBeamDir: { value: [new THREE.Vector3(0, -1, 0), new THREE.Vector3(0, -1, 0)] },
+        uBeamOn: { value: [0, 0] }, uBeamCos: { value: Math.cos(Math.atan(38 / 125)) }, uBeamLen: { value: 190 },
+      },
+      vertexShader: [
+        'uniform vec3 uBeamPos[2]; uniform vec3 uBeamDir[2]; uniform float uBeamOn[2]; uniform float uBeamCos; uniform float uBeamLen;',
+        'varying float vBoost; varying float vFade; varying float vWhich;',
+        'void main() {',
+        '  vec4 wp = modelMatrix * vec4(position, 1.0);',
+        '  float b0 = 0.0; float b1 = 0.0;',
+        '  for (int i = 0; i < 2; i++) {',
+        '    vec3 v = wp.xyz - uBeamPos[i];',
+        '    float along = dot(v, uBeamDir[i]);',
+        '    float c = along / max(length(v), 0.001);',
+        '    float inside = step(0.0, along) * step(along, uBeamLen) * smoothstep(uBeamCos - 0.03, uBeamCos + 0.01, c) * (1.0 - along / uBeamLen);',
+        '    if (i == 0) b0 = inside * uBeamOn[0]; else b1 = inside * uBeamOn[1];',
+        '  }',
+        '  vBoost = b0 + b1;',
+        '  vWhich = b1 / max(vBoost, 0.0001);',
+        '  vec4 mv = viewMatrix * wp;',
+        '  vFade = clamp(1.0 - (-mv.z - 60.0) / 700.0, 0.12, 1.0);',
+        '  gl_Position = projectionMatrix * mv;',
+        '}',
+      ].join('\n'),
+      fragmentShader: [
+        'uniform vec3 uColor; uniform vec3 uBeamColor[2]; uniform float uOpacity;',
+        'varying float vBoost; varying float vFade; varying float vWhich;',
+        'void main() {',
+        '  vec3 bc = mix(uBeamColor[0], uBeamColor[1], vWhich);',
+        '  vec3 col = uColor * (1.0 + vBoost * 1.5) + bc * vBoost * 2.5;',
+        '  gl_FragColor = vec4(col, clamp(uOpacity * vFade * (1.0 + vBoost * 3.5), 0.0, 1.0));',
+        OUT_GLSL,
+        '}',
+      ].join('\n'),
       transparent: true,
-      opacity: curTheme === 'dystopia' ? 0.18 : 0.25,
       blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      fog: false,
     });
     const rainSystem = new THREE.LineSegments(rainGeo, rainMat);
+    rainSystem.frustumCulled = false;
     scene.add(rainSystem);
 
-    // 5.6 3D 穿梭飛車 (Spinners) 與立體光軌
+    // 5.6 3D 穿梭飛車與光軌
     const spinners = [];
     function createSpinner(laneX, y, z, relSpeed, type) {
       const g = new THREE.Group();
-      const colorHex = curTheme === 'dystopia'
-        ? (type === 'primary' ? 0xf2b824 : 0xff4a24)
-        : (type === 'primary' ? 0x00f0ff : 0xff00aa);
-
-      const bodyGeo = new THREE.BoxGeometry(6, 2.6, 15);
-      const bodyMat = new THREE.MeshBasicMaterial({ color: colorHex });
-      const body = new THREE.Mesh(bodyGeo, bodyMat);
-      g.add(body);
-
-      const trailZ = relSpeed >= 0 ? -75 : 65;
-      const trailGeo = new THREE.BufferGeometry().setFromPoints([
-        new THREE.Vector3(0, 0, 0),
-        new THREE.Vector3(0, 0, trailZ),
-      ]);
-      const trailMat = new THREE.LineBasicMaterial({
-        color: colorHex,
-        transparent: true,
-        opacity: 0.85,
-        linewidth: 2,
-      });
-      const trail = new THREE.Line(trailGeo, trailMat);
-      g.add(trail);
-
+      const bodyMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+      g.add(new THREE.Mesh(new THREE.BoxGeometry(6, 2.6, 15), bodyMat));
+      const trailMat = new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.7 });
+      g.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([
+        new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 0, relSpeed >= 0 ? -75 : 65),
+      ]), trailMat));
       g.position.set(laneX, y, z);
       scene.add(g);
       spinners.push({ group: g, laneX, baseY: y, relSpeed, type, bodyMat, trailMat, seed: Math.random() * 10 });
     }
-    // 飛行車道 1 & 2：街區峽谷立體空域 (|x|: 108, y: 55 ~ 65)
     createSpinner(-108, 55, -420, 110, 'primary');
     createSpinner(108, 65, -250, 70, 'secondary');
-    // 飛行車道 3 & 4：超高空巡航道 (y: 230 ~ 245)
     createSpinner(-180, 230, -100, -195, 'primary');
     createSpinner(175, 245, -320, 120, 'secondary');
 
-    // 5.7 巡邏無人機與客製次表面散射探照燈 (Custom Shader Searchlight Beam & Ground Decal)
+    // 5.7 巡邏無人機與探照燈（光錐浮塵改用 3D 噪聲；地面光斑依實際光線方向與地面求交）
     const drones = [];
-    let spotlightDecalTex = new THREE.CanvasTexture(generateSpotlightDecalCanvas(curTheme));
-
-    // 自訂光束著色器 (沿光束長度漸淡，中心亮邊緣柔，雜訊浮塵，單面正面渲染)
+    let spotlightDecalTex = mkTex(generateSpotlightDecalCanvas(curTheme));
     const searchlightVertexShader = [
       'varying vec3 vNormal;',
       'varying vec3 vViewPosition;',
+      'varying vec3 vWorld;',
       'varying float vHeight;',
       'void main() {',
       '  vNormal = normalize(normalMatrix * normal);',
       '  vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);',
       '  vViewPosition = -mvPosition.xyz;',
+      '  vWorld = (modelMatrix * vec4(position, 1.0)).xyz;',
       '  vHeight = position.y;',
       '  gl_Position = projectionMatrix * mvPosition;',
       '}',
     ].join('\n');
-
     const searchlightFragmentShader = [
       'uniform vec3 uColor;',
       'uniform float uTime;',
       'varying vec3 vNormal;',
       'varying vec3 vViewPosition;',
+      'varying vec3 vWorld;',
       'varying float vHeight;',
+      NOISE_GLSL,
       'void main() {',
       '  float lenFade = clamp(-vHeight / 125.0, 0.0, 1.0);',
       '  float beam = pow(1.0 - lenFade, 1.25);',
-      '  vec3 normal = normalize(vNormal);',
-      '  vec3 viewDir = normalize(vViewPosition);',
-      '  float rim = pow(abs(dot(viewDir, normal)), 0.75);',
-      '  float dust = 0.92 + 0.08 * sin(vHeight * 0.4 - uTime * 3.5);',
-      '  float alpha = beam * rim * dust * 0.48;',
+      '  float rim = pow(abs(dot(normalize(vViewPosition), normalize(vNormal))), 0.75);',
+      '  float n = vnoise3(vWorld * 0.06 + vec3(0.0, uTime * 0.9, uTime * 0.3)) * 0.6 + vnoise3(vWorld * 0.19 + vec3(uTime * 0.35, uTime * 1.3, 0.0)) * 0.4;',
+      '  float dust = 0.55 + 0.9 * n;',
+      '  float alpha = beam * rim * dust * 0.42;',
       '  gl_FragColor = vec4(uColor, alpha);',
+      OUT_GLSL,
       '}',
     ].join('\n');
 
     function createDrone(baseX, baseY, baseZ, type) {
       const g = new THREE.Group();
-      const colorHex = curTheme === 'dystopia'
-        ? (type === 'primary' ? 0xf2b824 : 0xff4a24)
-        : (type === 'primary' ? 0x00f0ff : 0xff00aa);
-
-      const dGeo = new THREE.BoxGeometry(8, 2.5, 8);
-      const dMat = new THREE.MeshBasicMaterial({ color: 0x333333 });
-      const dMesh = new THREE.Mesh(dGeo, dMat);
-      g.add(dMesh);
-
-      const rotMat = new THREE.MeshBasicMaterial({ color: colorHex });
+      g.add(new THREE.Mesh(new THREE.BoxGeometry(8, 2.5, 8), new THREE.MeshBasicMaterial({ color: 0x18181c })));
+      const rotMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
       [[-4, -4], [4, -4], [-4, 4], [4, 4]].forEach(([rx, rz]) => {
         const rMesh = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.5, 0.5, 6), rotMat);
         rMesh.position.set(rx, 1, rz);
         g.add(rMesh);
       });
-
-      // 體積探照燈開口圓錐
       const coneGeo = new THREE.ConeGeometry(38, 125, 24, 1, true);
       coneGeo.translate(0, -62.5, 0);
-
       const coneMat = new THREE.ShaderMaterial({
         vertexShader: searchlightVertexShader,
         fragmentShader: searchlightFragmentShader,
-        uniforms: {
-          uColor: { value: new THREE.Color(colorHex) },
-          uTime: { value: 0 },
-        },
+        uniforms: { uColor: { value: new THREE.Color() }, uTime: { value: 0 } },
         transparent: true,
         blending: THREE.AdditiveBlending,
-        side: THREE.FrontSide, // 單面正面渲染，杜絕內外雙重疊加過曝
+        side: THREE.FrontSide,
         depthWrite: false,
       });
       const coneMesh = new THREE.Mesh(coneGeo, coneMat);
       g.add(coneMesh);
-
-      // 光源發光光暈 (Bloom Halo Sprite)
-      const haloGeo = new THREE.PlaneGeometry(16, 16);
-      const haloMat = new THREE.MeshBasicMaterial({
-        color: colorHex,
-        transparent: true,
-        opacity: 0.85,
-        blending: THREE.AdditiveBlending,
-        depthWrite: false,
-      });
-      const haloMesh = new THREE.Mesh(haloGeo, haloMat);
+      const haloMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false });
+      const haloMesh = new THREE.Mesh(new THREE.PlaneGeometry(16, 16), haloMat);
       haloMesh.position.set(0, -2, 0);
       g.add(haloMesh);
-
-      // 地面跟隨橢圓光斑 Decal
-      const spotGeo = new THREE.PlaneGeometry(45, 60);
-      const spotMat = new THREE.MeshBasicMaterial({
-        map: spotlightDecalTex,
-        transparent: true,
-        opacity: 0.75,
-        blending: THREE.AdditiveBlending,
-        depthWrite: false,
-      });
-      const spotMesh = new THREE.Mesh(spotGeo, spotMat);
+      const spotMat = new THREE.MeshBasicMaterial({ map: spotlightDecalTex, transparent: true, opacity: 0.75, blending: THREE.AdditiveBlending, depthWrite: false });
+      const spotMesh = new THREE.Mesh(new THREE.PlaneGeometry(45, 45), spotMat);
       spotMesh.rotation.x = -Math.PI / 2;
       spotMesh.position.set(baseX, -59.4, baseZ);
       scene.add(spotMesh);
-
       g.position.set(baseX, baseY, baseZ);
       scene.add(g);
-      drones.push({
-        group: g,
-        cone: coneMesh,
-        coneMat,
-        spotMesh,
-        spotMat,
-        rotMat,
-        haloMat,
-        baseX,
-        baseY,
-        baseZ,
-        type,
-        phase: Math.random() * Math.PI * 2,
-      });
+      drones.push({ group: g, cone: coneMesh, coneMat, spotMesh, spotMat, rotMat, haloMat, baseX, baseY, baseZ, type, phase: Math.random() * Math.PI * 2 });
     }
-
     createDrone(-105, 48, -310, 'primary');
     createDrone(105, 54, -180, 'secondary');
+
+    // 5.8 前景電纜 / 逃生梯剪影（最近層，視差最大）
+    let fgTex = mkTex(generateForegroundCanvas(curTheme));
+    const fgMat = new THREE.MeshBasicMaterial({ map: fgTex, transparent: true, depthWrite: false, depthTest: false, fog: false });
+    // 只用兩塊幾何覆蓋有內容的區域（上方電纜帶 + 右側逃生梯），避免整片全螢幕透明面的填充成本
+    function fgPiece(u0, v0, u1, v1) {
+      const W = 260, H = 110;
+      const g = new THREE.PlaneGeometry(W * (u1 - u0), H * (v1 - v0));
+      g.translate(W * ((u0 + u1) / 2 - 0.5), H * ((v0 + v1) / 2 - 0.5), 0);
+      const uv = g.attributes.uv;
+      for (let i = 0; i < uv.count; i++) uv.setXY(i, u0 + uv.getX(i) * (u1 - u0), v0 + uv.getY(i) * (v1 - v0));
+      return g;
+    }
+    const fgMesh = new THREE.Group();
+    [[0, 1 - 360 / 868, 1, 1], [1580 / 2048, 0, 1, 1 - 360 / 868]].forEach((r) => {
+      const m = new THREE.Mesh(fgPiece(r[0], r[1], r[2], r[3]), fgMat);
+      m.renderOrder = 900;
+      fgMesh.add(m);
+    });
+    fgMesh.position.set(0, 15, 10);
+    scene.add(fgMesh);
+
+    // 5.9 暗角 + 髒污 + 底片顆粒（貼在相機前；髒污預先烘焙成貼圖，每幀只做取樣）
+    function generateGrimeCanvas() {
+      const cv = document.createElement('canvas');
+      cv.width = 512; cv.height = 320;
+      const ctx = cv.getContext('2d');
+      const rng = mkRng(4242);
+      for (let i = 0; i < 70; i++) {
+        const top = rng() < 0.6;
+        const x = rng() < 0.5 ? rng() * 140 : (top ? rng() * 512 : 372 + rng() * 140);
+        const y = top ? rng() * 90 : rng() * 320;
+        const r = 10 + rng() * 46;
+        const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+        g.addColorStop(0, 'rgba(0,0,0,' + (0.05 + rng() * 0.12).toFixed(3) + ')');
+        g.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = g;
+        ctx.fillRect(x - r, y - r, r * 2, r * 2);
+      }
+      for (let i = 0; i < 40; i++) {
+        const x = rng() * 512, len = 20 + rng() * 120;
+        const g = ctx.createLinearGradient(0, 0, 0, len);
+        g.addColorStop(0, 'rgba(0,0,0,0.14)');
+        g.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = g;
+        ctx.fillRect(x, 0, 1 + rng() * 2.5, len);
+      }
+      return cv;
+    }
+    const grimeTex = new THREE.CanvasTexture(generateGrimeCanvas());
+    const vignetteMat = new THREE.ShaderMaterial({
+      uniforms: { uTime: { value: 0 }, uAspect: { value: width / height }, uStrength: { value: 1 }, uGrain: { value: 0.07 }, uGrime: { value: grimeTex } },
+      vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: [
+        'uniform float uTime; uniform float uAspect; uniform float uStrength; uniform float uGrain; uniform sampler2D uGrime;',
+        'varying vec2 vUv;',
+        'float hash12(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }',
+        'void main() {',
+        '  vec2 q = vUv - 0.5; q.x *= uAspect;',
+        '  float vig = smoothstep(0.35, 1.05, length(q * vec2(0.82, 1.2)));',
+        '  float grime = texture2D(uGrime, vec2(vUv.x, 1.0 - vUv.y)).a;',
+        '  float grain = uGrain > 0.0 ? (hash12(vUv * vec2(1280.0, 800.0) + fract(uTime * 13.0) * 100.0) - 0.5) * uGrain : 0.0;',
+        '  float a = clamp(vig * 0.7 + grime + 0.04 + grain, 0.0, 0.92) * uStrength;',
+        '  gl_FragColor = vec4(0.0, 0.0, 0.0, a);',
+        '}',
+      ].join('\n'),
+      transparent: true,
+      depthTest: false,
+      depthWrite: false,
+      fog: false,
+    });
+    const vignetteMesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), vignetteMat);
+    vignetteMesh.position.set(0, 0, -1.2);
+    vignetteMesh.renderOrder = 1000;
+    vignetteMesh.frustumCulled = false;
+    camera.add(vignetteMesh);
+    function fitVignette() {
+      const hh = 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * 1.2 * 1.04;
+      vignetteMesh.scale.set(hh * camera.aspect, hh, 1);
+      vignetteMat.uniforms.uAspect.value = camera.aspect;
+    }
+    fitVignette();
+
+    // ======================================================================
+    // 5.10 主題色套用（初始化與切換主題共用）
+    // ======================================================================
+    function applyThemeUniforms(theme) {
+      const P = pal(theme);
+      skyMat.uniforms.uTop.value.set(P.skyTop);
+      skyMat.uniforms.uMid.value.set(P.skyMid);
+      skyMat.uniforms.uHorizon.value.set(P.skyHorizon);
+      skyMat.uniforms.uGlow.value.set(P.glow);
+      skyMat.uniforms.uGlow2.value.set(P.glow2);
+      layerMeshes.forEach((m) => {
+        m.material.uniforms.uSil.value.set(P.sil);
+        m.material.uniforms.uHaze.value.set(P.haze);
+      });
+      glowMat.uniforms.uGlow.value.set(P.glow);
+      hazeMeshes.forEach((m) => {
+        m.material.uniforms.uColor.value.set(P.haze);
+        m.material.uniforms.uGlow.value.set(P.glow);
+      });
+      heroSpillMat.uniforms.uColor.value.set(P.accent);
+      heroSpillMat.uniforms.uStrength.value = theme === 'dystopia' ? 0.2 : 0.32;
+      groundMat.color.set(theme === 'dystopia' ? '#070604' : '#06040b');
+      heroMat.uniforms.uIntensity.value = theme === 'dystopia' ? 1.45 : 1.6;
+      const accentHex = theme === 'dystopia' ? 0xf2b824 : 0x00f0ff;
+      horizonMat.color.setHex(accentHex);
+      trafficMat.color.set(P.winA);
+      rainMat.uniforms.uColor.value.setHex(P.rain);
+      rainMat.uniforms.uOpacity.value = theme === 'dystopia' ? 0.16 : 0.22;
+      winSets.forEach((s) => { s.mat.emissiveIntensity = theme === 'dystopia' ? 1.0 : 1.3; });
+      spinners.forEach((s) => {
+        const col = s.type === 'primary' ? P.accent2 : P.accent;
+        s.bodyMat.color.set(col);
+        s.trailMat.color.set(col);
+      });
+      drones.forEach((d, i) => {
+        const col = d.type === 'primary' ? P.accent2 : P.accent;
+        d.rotMat.color.set(col);
+        d.haloMat.color.set(col);
+        d.coneMat.uniforms.uColor.value.set(col);
+        rainMat.uniforms.uBeamColor.value[i].set(col);
+      });
+      holograms.forEach((h) => h.mat.uniforms.uColor.value.set(P[h.colorKey]));
+    }
+    applyThemeUniforms(curTheme);
 
     // ======================================================================
     // 6. 動態渲染與更新循環
@@ -1466,10 +1768,46 @@
     let lastTime = performance.now();
     let gridOffset = 0;
     let animId = null;
-    // cameraParallax：平滑後實際值；parTarget：updateParallax 傳入並夾限 (±60) 的目標
+    // cameraParallax：平滑後的實際值；parTarget：updateParallax 傳入的目標（已夾限）
     const cameraParallax = { x: 0, y: 0 };
     const parTarget = { x: 0, y: 0 };
+    const PAR_MAX_X = 60;
     let curPulse = 0;
+    const tmpV = new THREE.Vector3();
+    const tmpDir = new THREE.Vector3();
+
+    function setVis(o, v) { if (o.visible !== v) o.visible = v; }
+
+    function syncVisibility(inGame) {
+      const low = quality === 'low';
+      setVis(buildingGroup, !inGame);
+      spinners.forEach((s) => setVis(s.group, !inGame));
+      drones.forEach((d) => { setVis(d.group, !inGame); setVis(d.spotMesh, !inGame && !low); });
+      setVis(hologramGroup, !inGame && !low);
+      setVis(trafficGroup, !inGame && !low);
+      setVis(heroGroup, !inGame);
+      setVis(heroSpill, !low);
+      setVis(fgMesh, !inGame);
+      // 繪景層：對局時只留最遠層（調暗）；低畫質真的少一層（不再被每幀覆寫）
+      setVis(layer1Mesh, true);
+      layer1Mesh.material.uniforms.uOpacity.value = inGame ? 0.42 : 1.0;
+      setVis(layer2Mesh, !inGame);
+      setVis(layer3Mesh, !inGame);
+      setVis(layer4Mesh, !inGame && !low);
+      hazeMeshes.forEach((m, i) => setVis(m, !inGame && !low && (!isMobile || i === 0)));
+      glowMat.uniforms.uStrength.value = inGame ? 0.14 : 0.32;
+      skyMat.uniforms.uDim.value = inGame ? 0.7 : 1.0;
+      skyMat.uniforms.uClouds.value = low ? 0 : 1;
+      // 對局時保留 CSS #floor，關閉 three.js 地格與地平線，避免雙重網格閃爍
+      setVis(floorMesh, !inGame);
+      setVis(horizonLine, !inGame);
+      groundSheenMat.opacity = inGame ? 0.15 : 0.24;
+      vignetteMat.uniforms.uStrength.value = inGame ? 0.55 : 1.0;
+      const fl = flickerAllowed() ? 1 : 0;
+      winUniforms.uWinFlicker.value = fl;
+      layerMeshes.forEach((m) => { m.material.uniforms.uFlicker.value = fl; });
+      heroMat.uniforms.uGlitch.value = low ? 0.3 : 1.0;
+    }
 
     function renderFrame(now) {
       animId = requestAnimationFrame(renderFrame);
@@ -1477,94 +1815,86 @@
 
       const dt = Math.min(0.1, (now - lastTime) / 1000);
       lastTime = now;
+      const tSec = now * 0.001;
 
-      // 6.0 音樂節拍脈衝衰減 (Beat Pulse Decay)
-      if (curPulse > 0.005) {
-        curPulse *= 0.88;
-      } else {
-        curPulse = 0;
-      }
+      if (curPulse > 0.005) curPulse *= 0.88;
+      else curPulse = 0;
 
-      // 6.1 地板流動與物理推進同調
+      // 6.1 地板流動
       const V_Z = 135;
       const tileLen = 1600 / 28;
       gridOffset += (V_Z * dt) / tileLen;
       gridTex.offset.y = gridOffset % 1;
       groundStreakTex.offset.y = (gridOffset * 0.7) % 1;
+      marqueeTex.offset.x = (marqueeTex.offset.x + dt * 0.1) % 1;
 
-      // 6.2 柱狀塔環形跑馬燈持續自轉滾動
-      marqueeTex.offset.x = (marqueeTex.offset.x + dt * 0.14) % 1;
-
-      // 判斷是否處於遊戲對局實戰狀態 (in-game)
       const inGame = typeof document !== 'undefined' && document.body && document.body.classList.contains('in-game');
+      syncVisibility(inGame);
+      const flickerOn = flickerAllowed();
 
-      // 對局時隱藏城市大樓群與飛行物件，確保打牌 100% 乾淨零干擾
-      if (buildingGroup.visible !== !inGame) {
-        buildingGroup.visible = !inGame;
-      }
-      spinners.forEach((s) => {
-        if (s.group.visible !== !inGame) s.group.visible = !inGame;
-      });
-      drones.forEach((d) => {
-        if (d.group.visible !== !inGame) d.group.visible = !inGame;
-        if (d.spotMesh.visible !== (!inGame && quality !== 'low')) {
-          d.spotMesh.visible = !inGame && quality !== 'low';
-        }
-      });
-      if (hologramGroup.visible !== (!inGame && quality !== 'low')) {
-        hologramGroup.visible = !inGame && quality !== 'low';
-      }
-      if (trafficGroup.visible !== (!inGame && quality !== 'low')) {
-        trafficGroup.visible = !inGame && quality !== 'low';
-      }
+      // Shader 時間
+      skyMat.uniforms.uTime.value = tSec;
+      layerMeshes.forEach((m) => { m.material.uniforms.uTime.value = tSec; });
+      hazeMeshes.forEach((m) => { m.material.uniforms.uTime.value = tSec; });
+      heroMat.uniforms.uTime.value = tSec;
+      heroMat.uniforms.uPulse.value = curPulse;
+      winUniforms.uWinTime.value = tSec;
+      vignetteMat.uniforms.uTime.value = tSec;
+      vignetteMat.uniforms.uGrain.value = flickerOn ? 0.07 : 0.0;
 
-      // 6.3 兩側夜城巨構建築迎面呼嘯奔流 (非打牌中才計算移動)
+      // 6.3 兩側巨構迎面奔流
       if (!inGame) {
         buildings.forEach((b) => {
           b.root.position.z += V_Z * dt;
           if (b.root.position.z > 160) {
             b.root.position.z -= 740;
-            b.root.position.x = b.side === 'left' ? -175 - Math.random() * 125 : 175 + Math.random() * 125;
-            // 關鍵修改：大樓繞回遠方時輪替看板貼圖，永遠保持視覺豐富多樣！
+            b.root.position.x = b.side === 'left' ? -175 - Math.random() * 95 : 185 + Math.random() * 130;
+            // 繞回時只在自己那一側的圖組內輪替 → 左右絕不同時出現同一款設計
             if (b.screenMesh) {
-              b.billboardIdx = (b.billboardIdx + 1) % 8;
+              const set = b.side === 'left' ? LEFT_SET : RIGHT_SET;
+              b.billboardIdx = set[(set.indexOf(b.billboardIdx) + 1) % set.length];
               b.screenMesh.material.map = billboardTexPool[b.billboardIdx];
               b.screenMesh.material.needsUpdate = true;
             }
           }
-          if (b.screenMesh) {
-            b.screenMesh.material.color.setScalar(1.0 + curPulse * 0.25);
-          }
+          if (b.screenMesh) b.screenMesh.material.color.setScalar(0.55 + curPulse * 0.15);
         });
-        windowMat.emissiveIntensity = (curTheme === 'dystopia' ? 1.05 : 1.45) * (1.0 + Math.sin(now * 0.003) * 0.06 + curPulse * 0.35);
+        const wBase = curTheme === 'dystopia' ? 1.0 : 1.3;
+        winSets.forEach((s) => { s.mat.emissiveIntensity = wBase * (1.0 + curPulse * 0.25); });
 
-        // 6.35 懸浮 3D 全息看板上下微浮動與微旋轉
+        // 店招：正常 / 故障閃爍 / 電流嗡嗡 / 熄燈
+        if (flickerOn) {
+          signs.forEach((sg) => {
+            if (sg.mode === 'flicker') {
+              const ph = (tSec + sg.seed) % (4 + (sg.seed % 3));
+              const burst = ph < 0.7;
+              sg.mat.color.setScalar(burst ? (Math.random() < 0.45 ? 0.08 : sg.base) : sg.base);
+            } else if (sg.mode === 'buzz') {
+              sg.mat.color.setScalar(sg.base * (0.86 + 0.14 * Math.sin(tSec * 50 + sg.seed)));
+            }
+          });
+        }
+
         holograms.forEach((h) => {
-          h.mesh.position.y = h.baseY + Math.sin(now * 0.002 + h.seed) * 5;
-          h.mesh.rotation.y = h.baseRotY + Math.sin(now * 0.0015 + h.seed) * 0.12;
-          const pulseScale = 1.0 + curPulse * 0.08;
-          h.mesh.scale.set(pulseScale, pulseScale, 1.0);
+          h.mesh.position.y = h.baseY + Math.sin(tSec * 1.6 + h.seed) * 3;
+          h.mesh.rotation.y = h.baseRotY + Math.sin(tSec * 1.1 + h.seed) * 0.18;
+          h.mat.uniforms.uTime.value = tSec;
+          h.mat.uniforms.uOpacity.value = 0.8 * (1.0 + curPulse * 0.2);
         });
 
-        // 6.36 遠景天橋車流光軌更新
         const tPos = trafficGeo.attributes.position.array;
         for (let i = 0; i < trafficCount; i++) {
           const idx = i * 6;
           const spd = trafficSpeeds[i] * dt;
           tPos[idx + 0] += spd;
           tPos[idx + 3] += spd;
-          if (spd > 0 && tPos[idx + 0] > 600) {
-            tPos[idx + 0] = -600;
-            tPos[idx + 3] = -585;
-          } else if (spd < 0 && tPos[idx + 0] < -600) {
-            tPos[idx + 0] = 600;
-            tPos[idx + 3] = 585;
-          }
+          if (spd > 0 && tPos[idx + 0] > 600) { tPos[idx + 0] = -600; tPos[idx + 3] = -585; }
+          else if (spd < 0 && tPos[idx + 0] < -600) { tPos[idx + 0] = 600; tPos[idx + 3] = 585; }
         }
         trafficGeo.attributes.position.needsUpdate = true;
       }
 
-      // 6.4 斜切動態立體雨絲更新循環
+      // 6.4 雨絲
       const pos = rainGeo.attributes.position.array;
       const dy = 440 * dt;
       const dz = (V_Z * 0.3) * dt;
@@ -1578,85 +1908,69 @@
           const rx = (Math.random() - 0.5) * 600;
           const ry = 140 + Math.random() * 60;
           const rz = -460 + Math.random() * 560;
-          pos[idx + 0] = rx;
-          pos[idx + 1] = ry;
-          pos[idx + 2] = rz;
-          pos[idx + 3] = rx;
-          pos[idx + 4] = ry - 18;
-          pos[idx + 5] = rz + 3;
+          pos[idx + 0] = rx; pos[idx + 1] = ry; pos[idx + 2] = rz;
+          pos[idx + 3] = rx; pos[idx + 4] = ry - 18; pos[idx + 5] = rz + 3;
         }
       }
       rainGeo.attributes.position.needsUpdate = true;
 
-      // 6.5 3D 穿梭飛車巡航
+      // 6.5 飛車 / 無人機
       if (!inGame) {
         spinners.forEach((s) => {
           s.group.position.z += (V_Z + s.relSpeed) * dt;
           s.group.position.y = s.baseY + Math.sin(now * 0.003 + s.seed) * 3;
-          if (s.relSpeed >= 0 && s.group.position.z > 180) {
-            s.group.position.z = -580;
-          } else if (s.relSpeed < 0 && s.group.position.z < -600) {
-            s.group.position.z = 160;
-          }
+          if (s.relSpeed >= 0 && s.group.position.z > 180) s.group.position.z = -580;
+          else if (s.relSpeed < 0 && s.group.position.z < -600) s.group.position.z = 160;
         });
 
-        // 6.6 巡邏無人機隊列前進與次表面散射探照燈
-        drones.forEach((d) => {
+        drones.forEach((d, i) => {
           d.group.position.z += V_Z * dt;
-          if (d.group.position.z > 160) {
-            d.group.position.z -= 740;
-          }
+          if (d.group.position.z > 160) d.group.position.z -= 740;
           d.phase += dt * 0.85;
           d.group.position.x = d.baseX + Math.sin(d.phase * 0.7) * 6;
           d.group.position.y = d.baseY + Math.cos(d.phase * 1.2) * 4;
-
-          // 較慢、範圍較廣的柔和掃動，且探照燈絕不越過中央打牌區 (|x| >= 60)
+          // 柔和掃動，探照燈絕不越過中央打牌區
           d.cone.rotation.z = Math.sin(d.phase * 0.8) * 0.28;
           d.cone.rotation.x = 0.22 + Math.cos(d.phase * 0.6) * 0.22;
-          d.coneMat.uniforms.uTime.value = now * 0.001;
-
-          // 地面橢圓光斑隨探照燈方向跟動
-          d.spotMesh.position.x = d.group.position.x + Math.sin(d.cone.rotation.z) * 105;
-          d.spotMesh.position.z = d.group.position.z + Math.sin(d.cone.rotation.x) * 105;
+          d.coneMat.uniforms.uTime.value = tSec;
+          // 光錐實際方向（本地 -Y 經旋轉）→ 與地面 y=-59.4 求交，修正先前 z 方向相反的問題
+          d.group.updateMatrixWorld(true);
+          tmpDir.set(0, -1, 0).transformDirection(d.cone.matrixWorld);
+          d.group.getWorldPosition(tmpV);
+          const down = Math.max(0.2, -tmpDir.y);
+          const tHit = (tmpV.y + 59.4) / down;
+          d.spotMesh.position.x = tmpV.x + tmpDir.x * tHit;
+          d.spotMesh.position.z = tmpV.z + tmpDir.z * tHit;
+          // 斜射時光斑沿射向拉長
+          d.spotMesh.scale.set(1, 1 / down, 1);
+          d.spotMesh.rotation.z = -Math.atan2(tmpDir.x, -tmpDir.z);
+          d.spotMat.opacity = 0.75 * Math.min(1, 125 / tHit);
+          rainMat.uniforms.uBeamPos.value[i].copy(tmpV);
+          rainMat.uniforms.uBeamDir.value[i].copy(tmpDir);
+          rainMat.uniforms.uBeamOn.value[i] = 1;
         });
 
-        // 6.7 避雷針紅燈閃爍 (1 Hz 週期)
         const beaconBlink = Math.sin(now * 0.006) > 0;
         buildingGroup.traverse((child) => {
-          if (child.userData && child.userData.isBeacon) {
-            child.visible = beaconBlink;
-          }
+          if (child.userData && child.userData.isBeacon) child.visible = beaconBlink;
         });
+      } else {
+        rainMat.uniforms.uBeamOn.value[0] = 0;
+        rainMat.uniforms.uBeamOn.value[1] = 0;
       }
 
-      // 6.75 繪景層不再手動位移（舊做法讓最近層位移最多、方向與街景相反）。
-      // 改由相機真實平移產生透視視差：越遠移動越少。
-      // 實戰對局時只保留最遠層（調暗）；低畫質真的少一層，不再被每幀覆寫。
-      layer1Mesh.visible = true;
-      layer1Mesh.material.opacity = inGame ? 0.42 : 1.0;
-      layer2Mesh.visible = !inGame;
-      layer3Mesh.visible = !inGame;
-      layer4Mesh.visible = !inGame && quality !== 'low';
-
-      // 對局時保留 CSS #floor，關閉 three.js 地格與地平線，避免雙重網格閃爍
-      floorMesh.visible = !inGame;
-      horizonLine.visible = !inGame;
-      groundSheenMat.opacity = inGame ? 0.15 : 0.45;
-
-      // 6.8 攝影機視差：平滑跟隨（lerp）＋夾限，相機與注視點一起平移
-      const kPar = 1 - Math.exp(-dt * 2.5);
-      cameraParallax.x += (parTarget.x - cameraParallax.x) * kPar;
-      cameraParallax.y += (parTarget.y - cameraParallax.y) * kPar;
+      // 6.8 攝影機視差：平滑跟隨（lerp）＋ 夾限 ±60。相機真的平移（注視點跟著平移 85%），
+      // 繪景層不再手動位移 → 由真實透視產生正確視差：越遠移動越少、越近移動越多。
+      const k = 1 - Math.exp(-dt * 2.5);
+      cameraParallax.x += (parTarget.x - cameraParallax.x) * k;
+      cameraParallax.y += (parTarget.y - cameraParallax.y) * k;
       camera.position.x = cameraParallax.x;
       camera.position.y = 15 + cameraParallax.y * 0.6;
       camera.lookAt(cameraParallax.x * 0.85, 15 + cameraParallax.y * 0.3, -450);
 
-      // 依主題決定是否啟用 Bloom (霓虹主題全開光學輝光；反烏托邦嚴格遵守平塗無發光規範)
       const useBloom = curTheme === 'neon' && quality !== 'low';
       if (composer && useBloom) {
-        if (bloomPass) {
-          bloomPass.strength = 0.85 * (1.0 + curPulse * 0.3);
-        }
+        if (bloomPass) bloomPass.strength = 0.85 * (1.0 + curPulse * 0.3);
         composer.render();
       } else {
         renderer.render(scene, camera);
@@ -1670,106 +1984,37 @@
     // ======================================================================
     return {
       setTheme: function (theme) {
-        curTheme = theme;
+        curTheme = theme === 'dystopia' ? 'dystopia' : 'neon';
         scene.fog = curTheme === 'dystopia' ? fogDystopia : fogNeon;
-
-        // 重新生成遠景 4 層繪景大圖
-        layer1Tex.image = generateFarSkylineCanvas(theme);
-        layer1Tex.needsUpdate = true;
-
-        layer2Tex.image = generateMidFarMegastructuresCanvas(theme);
-        layer2Tex.needsUpdate = true;
-
-        layer3Tex.image = generateTechMonolithsCanvas(theme);
-        layer3Tex.needsUpdate = true;
-
-        layer4Tex.image = generateFarHologramsCanvas(theme);
-        layer4Tex.needsUpdate = true;
-
-        // 重新生成 8 種看板池
-        for (let i = 0; i < 8; i++) {
-          billboardTexPool[i].image = generateBillboardCanvas(theme, i);
-          billboardTexPool[i].needsUpdate = true;
-        }
-
-        gridTex.image = generateGridCanvas(theme);
-        gridTex.needsUpdate = true;
-
-        groundStreakTex.image = generateGroundReflectionCanvas(theme);
-        groundStreakTex.needsUpdate = true;
-
-        spotlightDecalTex.image = generateSpotlightDecalCanvas(theme);
-        spotlightDecalTex.needsUpdate = true;
-
-        windowTex.image = generateDenseWindowCanvas(theme);
-        windowTex.needsUpdate = true;
-
-        marqueeTex.image = generateMarqueeCanvas(theme);
-        marqueeTex.needsUpdate = true;
-
-        neoEdenTex.image = generateNeoEdenSignCanvas(theme);
-        neoEdenTex.needsUpdate = true;
-
-        horizonMat.color.setHex(theme === 'dystopia' ? 0xf2b824 : 0x00f0ff);
-        edgeMat.color.setHex(theme === 'dystopia' ? 0xf2b824 : 0x00f0ff);
-        edgeMat.opacity = theme === 'dystopia' ? 0.35 : 0.5;
-        rainMat.color.setHex(theme === 'dystopia' ? 0xe6dcc3 : 0xc8f0ff);
-        rainMat.opacity = theme === 'dystopia' ? 0.18 : 0.25;
-
-        // 更新飛車與光軌顏色
-        spinners.forEach((s) => {
-          const col = theme === 'dystopia'
-            ? (s.type === 'primary' ? 0xf2b824 : 0xff4a24)
-            : (s.type === 'primary' ? 0x00f0ff : 0xff00aa);
-          s.bodyMat.color.setHex(col);
-          s.trailMat.color.setHex(col);
+        layerTex.forEach((t, i) => setTexImage(t, generateLayerCanvas(i, curTheme)));
+        setTexImage(heroTex, generateHeroCanvas(curTheme));
+        for (let i = 0; i < 8; i++) setTexImage(billboardTexPool[i], generateBillboardCanvas(curTheme, i));
+        SIGN_SPECS_V.forEach((sp, i) => setTexImage(signTexV[i], generateSignCanvas(sp.word, true, pal(curTheme).signs[sp.col], sp.dead)));
+        SIGN_SPECS_H.forEach((sp, i) => setTexImage(signTexH[i], generateSignCanvas(sp.word, false, pal(curTheme).signs[sp.col], sp.dead)));
+        winSets.forEach((s) => {
+          const f = generateFacade(curTheme, s.seed);
+          setTexImage(s.baseTex, f.base);
+          setTexImage(s.maskTex, f.mask);
         });
-
-        // 更新無人機顏色與探照燈著色器顏色
-        drones.forEach((d) => {
-          const col = theme === 'dystopia'
-            ? (d.type === 'primary' ? 0xf2b824 : 0xff4a24)
-            : (d.type === 'primary' ? 0x00f0ff : 0xff00aa);
-          d.rotMat.color.setHex(col);
-          d.haloMat.color.setHex(col);
-          d.coneMat.uniforms.uColor.value.setHex(col);
-        });
-
-        // 更新避雷針信號燈
-        buildingGroup.traverse((child) => {
-          if (child.userData && child.userData.isBeacon && child.userData.mat) {
-            child.userData.mat.color.setHex(theme === 'dystopia' ? 0xff4a24 : 0xff0055);
-          }
-        });
-
-        // 更新全息看板邊框
-        holograms.forEach((h) => {
-          h.frameMat.color.setHex(theme === 'dystopia' ? 0xf2b824 : 0x00f0ff);
-        });
-
-        trafficMat.color.setHex(theme === 'dystopia' ? 0xf2b824 : 0x00f0ff);
-        windowMat.emissiveIntensity = theme === 'dystopia' ? 1.05 : 1.45;
+        setTexImage(gridTex, generateGridCanvas(curTheme));
+        setTexImage(groundStreakTex, generateGroundReflectionCanvas(curTheme));
+        setTexImage(spotlightDecalTex, generateSpotlightDecalCanvas(curTheme));
+        setTexImage(marqueeTex, generateMarqueeCanvas(curTheme));
+        setTexImage(fgTex, generateForegroundCanvas(curTheme));
+        applyThemeUniforms(curTheme);
       },
       setQuality: function (q) {
         quality = q === 'low' ? 'low' : 'high';
-        if (quality === 'low') {
-          renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
-          layer4Mesh.visible = false;
-          trafficGroup.visible = false;
-          hologramGroup.visible = false;
-          drones.forEach((d) => { d.spotMesh.visible = false; });
-        } else {
-          renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-          layer4Mesh.visible = true;
-          trafficGroup.visible = true;
-          hologramGroup.visible = true;
-          drones.forEach((d) => { d.spotMesh.visible = true; });
-        }
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, quality === 'low' ? 1.5 : 2));
+        const inGame = document.body && document.body.classList.contains('in-game');
+        syncVisibility(!!inGame);
       },
       updateParallax: function (sway, tilt) {
-        // sway 為 CSS 鏡頭擺動（度）；對局 shift 可達 ±26，舊版 ×35 會暴衝到 ±910 → 改 ×14 並夾限 ±60
-        parTarget.x = Math.max(-60, Math.min(60, (sway || 0) * 14));
-        parTarget.y = Math.max(-30, Math.min(30, ((typeof tilt === 'number' ? tilt : 15) - 15) * 1.2));
+        // sway 為 CSS 鏡頭擺動（度），選單待機約 ±2.2，對局 shift 可達 ±26 → 夾限避免 ±910 的暴衝
+        const tx = (sway || 0) * 14;
+        parTarget.x = Math.max(-PAR_MAX_X, Math.min(PAR_MAX_X, tx));
+        const ty = ((typeof tilt === 'number' ? tilt : 15) - 15) * 1.2;
+        parTarget.y = Math.max(-30, Math.min(30, ty));
       },
       pulse: function (val) {
         curPulse = Math.max(curPulse, typeof val === 'number' ? Math.max(0, Math.min(1, val)) : 1.0);
@@ -1780,15 +2025,12 @@
         camera.aspect = width / height;
         camera.updateProjectionMatrix();
         renderer.setSize(width, height, false);
-        if (composer) {
-          composer.setSize(width, height);
-        }
+        if (composer) composer.setSize(width, height);
+        fitVignette();
       },
       destroy: function () {
         if (animId) cancelAnimationFrame(animId);
-        if (composer) {
-          composer.dispose();
-        }
+        if (composer) composer.dispose();
         renderer.dispose();
       },
     };
