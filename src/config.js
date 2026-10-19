@@ -19,12 +19,12 @@
     // NOVA 四級（簡單／普通／困難／地獄）：skill＝對目標牌出手機率；castChance＝每小節施法機率；
     // delayMin/delayMax＝拍牌反應延遲（秒，均勻分佈）。
     // NOVA 拍牌也套用 judge.goodMs：延遲超過 Good 窗口不得分、連擊歸零（與玩家 late 規則一致）。
-    // 校正依據：docs/design/balance-v0.4.md §10（v0.5 公平性調整，寫實玩家模型的模擬估計）。
+    // 校正依據：docs/design/balance-v0.4.md §11（v0.6 鏡像牌堆下重新校正；§10 為 v0.5；皆為寫實玩家模型的模擬估計）。
     nova: {
-      easy:   { skill: 0.60, castChance: 0.15, delayMin: 0.45, delayMax: 0.85 },
-      normal: { skill: 0.75, castChance: 0.30, delayMin: 0.35, delayMax: 0.70 },
-      hard:   { skill: 0.88, castChance: 0.50, delayMin: 0.25, delayMax: 0.50 },
-      hell:   { skill: 0.95, castChance: 0.80, delayMin: 0.12, delayMax: 0.30 },
+      easy:   { skill: 0.50, castChance: 0.10, delayMin: 0.45, delayMax: 0.85 },
+      normal: { skill: 0.62, castChance: 0.20, delayMin: 0.35, delayMax: 0.70 },
+      hard:   { skill: 0.66, castChance: 0.70, delayMin: 0.25, delayMax: 0.50 },
+      hell:   { skill: 0.75, castChance: 0.95, delayMin: 0.12, delayMax: 0.30 },
     },
     // v0.6 公平發牌（src/deal.js）。機率皆為「每張牌」：
     //   twinRate＝與殘影雙生；ruleRate＝直接做成法則目標（v0.5 為 0.11，改由保底補足）；trapRate＝陷阱；
