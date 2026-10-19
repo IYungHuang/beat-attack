@@ -627,7 +627,7 @@ body:not(.in-game) #viewport {
 #songSelect .ss-bgs i.on { opacity: 1; }
 #songSelect .ss-bgs::after { content: ""; position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 45%, rgba(7,6,15,.1), rgba(7,6,15,.72)); }
 #songSelect .wrap { position: relative; min-height: 100%; max-width: none; gap: 14px; align-items: center; text-align: center; }
-#songSelect .title { font-size: 34px; }
+#songSelect .title { font-size: 34px; margin-bottom: 2px; }
 #ssRow { position: relative; width: 100%; max-width: none; display: flex; align-items: center; gap: 8px; }
 #ssStage { position: relative; flex: 1; min-width: 0; height: clamp(500px, 68vh, 580px); overflow: visible; touch-action: pan-y; cursor: grab; outline: none; user-select: none; }
 #ssList { position: absolute; inset: 0; perspective: 1100px; outline: none; }
@@ -1774,6 +1774,7 @@ try { var __p = JSON.parse(localStorage.getItem('beat-attack-proto-v03') || '{}'
           <div class="data-actions">
             <button class="btn-ghost" id="btnExportSave" type="button">導出存檔字串 (JSON)</button>
             <button class="btn-ghost" id="btnImportSave" type="button">匯入存檔代碼</button>
+            <button class="btn-ghost" id="btnQuickUnlockStg" type="button" style="color:var(--cyan);border-color:var(--cyan);">⚡ 一鍵解鎖全部模式與初始卡庫</button>
           </div>
           <div class="danger-zone">
             <h4>危險區域</h4>
@@ -1861,7 +1862,7 @@ try { var __p = JSON.parse(localStorage.getItem('beat-attack-proto-v03') || '{}'
       <button class="btn-ghost" id="ssBack">回主選單</button>
       <button class="btn-ghost" id="ssMute" type="button" aria-pressed="false" aria-label="試聽聲音開關"><span class="icon">🔊</span> <span class="lbl">試聽開</span></button>
     </div>
-    <span class="hint">← → 切換　Enter 確認　M 靜音　Esc 返回</span>
+    <span class="hint">← → 切換　T 難度　Enter 確認　M 靜音　Esc 返回</span>
   </div>
 </section>
 
@@ -2791,7 +2792,32 @@ function showBanner(t, s) {
 // ======================================================================
 // 音訊（Web Audio 即時合成 + 前瞻排程）
 // ======================================================================
-const audio = { ctx: null, master: null, noise: null, dest: null, layerGains: [], layerOn: [false, false, false, false, false] };
+const audio = { ctx: null, master: null, noise: null, dest: null, layerGains: [], layerOn: [false, false, false, false, false], currentAudioEl: null, trackPlaying: false };
+function playTrackAudio(url, startTime, offset = 0) {
+  stopTrackAudio();
+  if (!url) return;
+  const a = new Audio(url);
+  a.volume = 0.85;
+  audio.currentAudioEl = a;
+  audio.trackPlaying = true;
+  const delayMs = Math.max(0, (startTime - (audio.ctx ? audio.ctx.currentTime : 0)) * 1000);
+  setTimeout(() => {
+    if (!state.playing || audio.currentAudioEl !== a) return;
+    try { if (offset > 0) a.currentTime = offset; } catch (e) {}
+    a.play().catch(() => {});
+  }, delayMs);
+}
+function stopTrackAudio() {
+  if (audio.currentAudioEl) {
+    try {
+      audio.currentAudioEl.pause();
+      audio.currentAudioEl.currentTime = 0;
+      audio.currentAudioEl.src = '';
+    } catch (e) {}
+    audio.currentAudioEl = null;
+  }
+  audio.trackPlaying = false;
+}
 let songStart = 0, nextT = 0, stepIdx = 0, endQueued = false;
 let events = [];
 
@@ -3128,11 +3154,13 @@ function scheduleStep(step, t) {
   if (s === 0) {
     events.push({ t, type: 'bar', bar });
     if (bi === 0) events.push({ t, type: 'section', sec });
-    if (sec.pad) pad(t, bar, STEP * 16);
-    if (sec.riser && bi === 0) riser(t, STEP * 16 * sec.bars);
+    if (!audio.trackPlaying) {
+      if (sec.pad) pad(t, bar, STEP * 16);
+      if (sec.riser && bi === 0) riser(t, STEP * 16 * sec.bars);
+    }
   }
   if (s % 4 === 0) events.push({ t, type: 'beat', down: s === 0 });
-  drums(sec, bi, s, t, bar);
+  if (!audio.trackPlaying) drums(sec, bi, s, t, bar);
   playLayers(step, t);
   for (const tr of tracks) {
     if (!sec.tracks.includes(tr.id)) continue;
@@ -3146,7 +3174,7 @@ function scheduleStep(step, t) {
     if (tr.doubleBar === bar) arr.forEach((x) => { if (x + 2 < 16) set.add(x + 2); });
     if (step < state.overUntil) arr.forEach((x) => { if (x + 4 < 16) set.add(x + 4); });
     if (set.has(s)) {
-      playInst(tr.inst, t, bar, s);
+      if (!audio.trackPlaying) playInst(tr.inst, t, bar, s);
       // 同軌最短間隔（NOVA 難度的 laneGapMs）：在排程時決定，玩家 deal 與 NOVA rdeal 同進同出（鏡像牌堆保持一致）；
       // 倍速小節該軌間隔減半（仍有上限）；超頻追加的落點照一般間隔。樂器照常發聲，只是不落牌。
       const gap = tr.doubleBar === bar ? Math.ceil(state.laneGapSteps / 2) : state.laneGapSteps;
@@ -3596,19 +3624,22 @@ function renderMenu() {
   renderTrainingUI();
 
   $('#mTut2').disabled = !profile.tut1;
-  ['#mMatch', '#mBuild', '#mShop'].forEach((s) => { const el = $(s); if (el) el.disabled = !unlocked; });
+  // 對戰 (mMatch) 隨時開放，讓玩家隨時可直接選曲出擊
+  $('#mMatch').disabled = false;
+  ['#mBuild', '#mShop'].forEach((s) => { const el = $(s); if (el) el.disabled = !unlocked; });
   $('#lockNote').hidden = unlocked;
   $('#lockNote').innerHTML = !profile.tut1
-    ? '⚔️ 請先至 <a href="#" id="linkToTrain1" style="color:var(--cyan);text-decoration:underline;">【戰術訓練所】</a> 完成教學 1 & 2，對戰、構築與商城才會開放。'
-    : '⚔️ 請先至 <a href="#" id="linkToTrain2" style="color:var(--cyan);text-decoration:underline;">【戰術訓練所】</a> 完成教學 2，對戰、構築與商城才會開放。';
+    ? '⚔️ 推薦先至 <a href="#" id="linkToTrain1" style="color:var(--cyan);text-decoration:underline;">【戰術訓練所】</a> 熟悉特訓，或直接點上方【對戰 NOVA】出擊！ <button id="btnSkipTut" class="mbtn secondary compact" style="margin-left:8px;padding:2px 8px;font-size:12px;cursor:pointer;">⚡ 一鍵解鎖全部模式</button>'
+    : '⚔️ 推薦先至 <a href="#" id="linkToTrain2" style="color:var(--cyan);text-decoration:underline;">【戰術訓練所】</a> 完成教學 2，或直接點上方【對戰 NOVA】出擊！ <button id="btnSkipTut" class="mbtn secondary compact" style="margin-left:8px;padding:2px 8px;font-size:12px;cursor:pointer;">⚡ 一鍵解鎖全部模式</button>';
   const l1 = $('#linkToTrain1'); if (l1) l1.onclick = (e) => { e.preventDefault(); openTraining(); };
   const l2 = $('#linkToTrain2'); if (l2) l2.onclick = (e) => { e.preventDefault(); openTraining(); };
+  const bSkip = $('#btnSkipTut'); if (bSkip) bSkip.onclick = (e) => { e.preventDefault(); quickUnlockAll(); };
 
   if (!songList().length || !PRACTICE_CHART) {
     $('#chartNote').hidden = false;
     ['#mTut1', '#mTut2', '#mMatch'].forEach((q) => { const el = $(q); if (el) el.disabled = true; });
   }
-  $('#mMatch').classList.toggle('primary', unlocked);
+  $('#mMatch').classList.toggle('primary', true);
 
   const songs = songList();
   if (songs.length) {
@@ -3635,6 +3666,16 @@ function renderMenu() {
     }).join('');
   }
 }
+function quickUnlockAll() {
+  profile.tut1 = true;
+  profile.tut2 = true;
+  profile.starter = true;
+  if (!profile.loadout || !profile.loadout.length) {
+    ['FOG', 'PULSE', 'SHIELD'].forEach((k) => { if (ABIL[k]) grant(k); });
+  }
+  save();
+  renderMenu();
+}
 function toMenu() {
   stopAll();
   resetRun();
@@ -3647,6 +3688,7 @@ function stopAll() {
   tut.active = false;
   $('#coach').hidden = true;
   stopPreview();
+  stopTrackAudio();
   if (audio.ctx && audio.ctx.state === 'suspended') audio.ctx.resume();
   events = [];
   resetLayers();
@@ -3752,6 +3794,7 @@ function resetRun() {
 function startSong(def, opts) {
   if (!chartUsable(def)) return;
   stopPreview();
+  stopTrackAudio();
   initAudio();
   audio.ctx.resume();
   hideScreens();
@@ -3777,6 +3820,12 @@ function startSong(def, opts) {
   resetLayers();
   state.running = true; state.playing = true;
   updateHud();
+
+  const audioUrl = def.audio || (def.meta && def.meta.audio);
+  if (audioUrl) {
+    const offset = (def.offset != null ? def.offset : (def.meta && def.meta.offset) || 0);
+    playTrackAudio(audioUrl, songStart, offset);
+  }
 }
 function startMatch(chartId) {
   if (!profile.loadout.length) return;
@@ -3834,6 +3883,32 @@ function getPreviewRange(chart) {
   return { secs, startBar, bars, totalBars: b };
 }
 
+function playPreviewTrack(url, startSec, loopDur) {
+  stopPreviewTrack();
+  if (!url) return;
+  const a = new Audio(url);
+  a.volume = profile.previewMute ? 0 : 0.4;
+  try { if (startSec > 0) a.currentTime = startSec; } catch (e) {}
+  a.ontimeupdate = () => {
+    if (a.currentTime >= startSec + loopDur || a.currentTime < startSec - 0.5) {
+      try { a.currentTime = startSec; } catch (e) {}
+    }
+  };
+  a.play().catch(() => {});
+  preview.audioEl = a;
+}
+
+function stopPreviewTrack() {
+  if (preview.audioEl) {
+    try {
+      preview.audioEl.pause();
+      preview.audioEl.ontimeupdate = null;
+      preview.audioEl.src = '';
+    } catch (e) {}
+    preview.audioEl = null;
+  }
+}
+
 function startPreview(chart) {
   if (!chart || !chart.sections || !chart.sections.length) {
     stopPreview();
@@ -3844,6 +3919,7 @@ function startPreview(chart) {
   if (audio.ctx.state === 'suspended') audio.ctx.resume();
 
   if (preview.running && preview.chartId === chart.id) return;
+  stopPreviewTrack();
 
   const now = audio.ctx.currentTime;
   if (preview.gainNode) {
@@ -3876,6 +3952,13 @@ function startPreview(chart) {
   preview.music = BA.musicOf(chart);
   preview.nextT = now + 0.05;
 
+  const audioUrl = chart.audio || (chart.meta && chart.meta.audio);
+  if (audioUrl) {
+    const startSec = startBar * 16 * preview.stepTime + ((chart.offset != null ? chart.offset : (chart.meta && chart.meta.offset)) || 0);
+    const loopDur = bars * 16 * preview.stepTime;
+    playPreviewTrack(audioUrl, startSec, loopDur);
+  }
+
   if (preview.timer) clearInterval(preview.timer);
   preview.timer = setInterval(previewTick, 25);
   previewTick();
@@ -3898,15 +3981,17 @@ function previewTick() {
       const bi = bar - sec.start;
       const t = preview.nextT;
 
-      if (s === 0 && sec.pad) {
-        pad(t, bar, preview.stepTime * 16);
+      if (!preview.audioEl) {
+        if (s === 0 && sec.pad) {
+          pad(t, bar, preview.stepTime * 16);
+        }
+        drums(sec, bi, s, t, bar);
       }
-      drums(sec, bi, s, t, bar);
       if (s % 4 === 0 && typeof bg3d !== 'undefined' && bg3d && bg3d.pulse) {
         bg3d.pulse(s === 0 ? 0.8 : 0.4);
       }
 
-      if (sec.deal) {
+      if (sec.deal && !preview.audioEl) {
         for (const tr of tracks) {
           if (sec.tracks && !sec.tracks.includes(tr.id)) continue;
           const pats = sec.deal[tr.id];
@@ -3930,6 +4015,7 @@ function previewTick() {
 }
 
 function stopPreview(fadeMs = 150) {
+  stopPreviewTrack();
   if (preview.timer) {
     clearInterval(preview.timer);
     preview.timer = null;
@@ -3953,6 +4039,7 @@ function setPreviewMute(on) {
   profile.previewMute = !!on;
   save();
   updateSsMuteBtn();
+  if (preview.audioEl) preview.audioEl.volume = on ? 0 : 0.4;
   if (preview.gainNode && audio.ctx) {
     const now = audio.ctx.currentTime;
     try {
@@ -4278,14 +4365,19 @@ let shopTutorial = false;
 function pauseGame() {
   if (state.mode === 'menu' || !state.playing) return;
   state.playing = false;
-  if (state.running) audio.ctx.suspend();
+  if (state.running) {
+    if (audio.ctx) audio.ctx.suspend();
+    if (audio.currentAudioEl) audio.currentAudioEl.pause();
+  }
   clearTimeout(tut.timer);
   show('#pause');
 }
 function resumeGame() {
   $('#pause').hidden = true;
   if (state.mode === 'tut') { state.playing = true; goStep(tut.i); return; }
-  audio.ctx.resume().then(() => { state.playing = true; });
+  if (audio.currentAudioEl) audio.currentAudioEl.play().catch(() => {});
+  if (audio.ctx) audio.ctx.resume().then(() => { state.playing = true; });
+  else state.playing = true;
 }
 
 // ======================================================================
@@ -4608,6 +4700,12 @@ $('#btnImportSave').addEventListener('click', () => {
       alert('存檔匯入成功！');
     } else { alert('存檔格式不正確。'); }
   } catch (e) { alert('JSON 解析失敗，請檢查格式。'); }
+});
+const bStgUnlock = $('#btnQuickUnlockStg');
+if (bStgUnlock) bStgUnlock.addEventListener('click', () => {
+  quickUnlockAll();
+  alert('已成功解鎖所有模式（對戰、機庫、商城）與初始能力卡庫！');
+  closeSettings();
 });
 
 $('#mColorblind').addEventListener('click', () => setColorblind(!profile.cbSafe));

@@ -62,14 +62,14 @@ const resultsUp = (kind) => `(() => { const r = document.querySelector('#results
 
 // Song select: open from the main menu, move with ← / → until the wanted card is selected, confirm.
 // Returns the title shown on the build screen. The starting index is the last song picked (or the first).
-const SONG_ORDER = ['full', 'night', 'overclock'];
-const SONG_TITLE = { full: '霓虹心跳', night: '夜行', overclock: '超頻' };
+const SONG_ORDER = ['full', 'night', 'overclock', 'redline', 'echo', 'goal', 'tempest', 'shells', 'equator', 'abyssal', 'neural'];
+const SONG_TITLE = { full: '霓虹心跳', night: '夜行', overclock: '超頻', redline: '紅線脈衝', echo: '君の残響', goal: 'キミとゴールイン！', tempest: '暴風堡壘', shells: '貝殻ポケット', equator: '赤道脈動', abyssal: '深淵虛空', neural: '神經虛空' };
 async function pickSong(page, id) {
   await page.click('#mMatch');
   await page.waitForSelector('#songSelect:not([hidden])');
-  await page.waitForFunction(() => document.querySelectorAll('#songSelect .song-card').length === 3);
+  await page.waitForFunction(() => document.querySelectorAll('#songSelect .song-card').length === 11);
   const selId = () => page.evaluate(() => document.querySelector('#songSelect .song-card[aria-selected="true"]').dataset.id);
-  for (let i = 0; i < 4 && (await selId()) !== id; i++) {
+  for (let i = 0; i < 11 && (await selId()) !== id; i++) {
     const d = SONG_ORDER.indexOf(id) > SONG_ORDER.indexOf(await selId()) ? 'ArrowRight' : 'ArrowLeft';
     await page.keyboard.press(d);
   }
@@ -115,7 +115,7 @@ async function run(name, viewport) {
     // ---- song select -> build (night, the second card) -> match vs NOVA normal ----
     await page.click('#mMatch');
     await page.waitForSelector('#songSelect:not([hidden])');
-    assert.equal(await page.locator('#songSelect .song-card').count(), 3, 'three song cards');
+    assert.equal(await page.locator('#songSelect .song-card').count(), 11, 'eleven song cards');
     assert.equal(await page.evaluate(() => document.querySelector('#songSelect .song-card[aria-selected="true"]').dataset.id), 'full', 'first card selected by default');
     await page.keyboard.press('ArrowRight');                     // second card = night
     assert.equal(await page.evaluate(() => document.querySelector('#songSelect .song-card[aria-selected="true"]').dataset.id), 'night');
