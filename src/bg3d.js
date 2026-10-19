@@ -17,7 +17,7 @@
     let width = canvas.clientWidth || window.innerWidth || 1280;
     let height = canvas.clientHeight || window.innerHeight || 800;
 
-    // 1. 渲染器
+    // 1. 渲染器 (高動態範圍電影級色彩管線)
     const renderer = new THREE.WebGLRenderer({
       canvas: canvas,
       alpha: true,
@@ -26,6 +26,8 @@
     });
     renderer.setSize(width, height, false);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.05;
 
     // 2. 場景與相機
     const scene = new THREE.Scene();
@@ -33,8 +35,34 @@
     camera.position.set(0, 15, 120);
     camera.lookAt(0, 15, -450);
 
-    // 3. 環境與霧氣
+    // 2.1 後處理管線 (UnrealBloomPass + OutputPass: 賦予霓虹與窗格光學漫射輝光)
+    let composer = null;
+    let bloomPass = null;
+    if (THREE.EffectComposer && THREE.RenderPass && THREE.UnrealBloomPass && THREE.OutputPass) {
+      try {
+        composer = new THREE.EffectComposer(renderer);
+        const renderPass = new THREE.RenderPass(scene, camera);
+        composer.addPass(renderPass);
+
+        bloomPass = new THREE.UnrealBloomPass(
+          new THREE.Vector2(width, height),
+          opts.theme === 'dystopia' ? 0.6 : 0.85,
+          0.32,
+          0.85
+        );
+        composer.addPass(bloomPass);
+
+        const outputPass = new THREE.OutputPass();
+        composer.addPass(outputPass);
+      } catch (err) {
+        console.warn('[BG3D] Postprocessing setup failed, fallback to renderer:', err);
+        composer = null;
+      }
+    }
+
+    // 3. 環境、畫質與霧氣
     let curTheme = opts.theme || 'neon';
+    let quality = opts.quality || 'high';
     const fogNeon = new THREE.FogExp2(0x060512, 0.0016);
     const fogDystopia = new THREE.FogExp2(0x0f0e0c, 0.0022);
     scene.fog = curTheme === 'dystopia' ? fogDystopia : fogNeon;
@@ -59,16 +87,15 @@
 
       const grad = ctx.createLinearGradient(0, cy - r, 0, cy + r);
       if (theme === 'dystopia') {
-        grad.addColorStop(0, '#fff4b8'); // 亮白金
-        grad.addColorStop(0.22, '#f2b824'); // 鈉黃
-        grad.addColorStop(0.58, '#e07818'); // 焦橘
-        grad.addColorStop(1, '#9e1a06'); // 警示赤紅
+        grad.addColorStop(0, '#f2b824'); // 鈉黃
+        grad.addColorStop(0.35, '#d06010'); // 焦橘
+        grad.addColorStop(0.75, '#9e1a06'); // 赤紅
+        grad.addColorStop(1, '#500b02'); // 暗血紅
       } else {
-        grad.addColorStop(0, '#ffffdd'); // 白光頂
-        grad.addColorStop(0.2, '#ffe066'); // 亮金
-        grad.addColorStop(0.48, '#ff3b30'); // 霓紅
-        grad.addColorStop(0.72, '#ff0077'); // 洋紅
-        grad.addColorStop(1, '#6600cc'); // 賽博深紫
+        grad.addColorStop(0, '#ff9900'); // 琥珀亮金
+        grad.addColorStop(0.28, '#ff2d55'); // 霓虹桃紅
+        grad.addColorStop(0.65, '#b000cc'); // 洋紫
+        grad.addColorStop(1, '#440088'); // 深邃夜紫
       }
 
       ctx.save();
@@ -473,11 +500,12 @@
     const haloMat = new THREE.SpriteMaterial({
       map: haloTex,
       transparent: true,
+      opacity: 0.22,
       blending: THREE.AdditiveBlending,
       fog: false,
     });
     const haloSprite = new THREE.Sprite(haloMat);
-    haloSprite.scale.set(460, 460, 1);
+    haloSprite.scale.set(280, 280, 1);
     haloSprite.position.set(0, 95, -505);
     scene.add(haloSprite);
 
@@ -545,10 +573,13 @@
     let valhallaTex = new THREE.CanvasTexture(generateValhallaSignCanvas(curTheme));
 
     const windowMat = new THREE.MeshStandardMaterial({
-      color: 0xffffff,
-      roughness: 0.65,
-      metalness: 0.25,
+      color: 0x222228,
+      roughness: 0.55,
+      metalness: 0.35,
       map: windowTex,
+      emissive: 0xffffff,
+      emissiveMap: windowTex,
+      emissiveIntensity: curTheme === 'dystopia' ? 1.05 : 1.45,
     });
 
     const edgeMat = new THREE.LineBasicMaterial({
@@ -843,14 +874,30 @@
       // 6.2 柱狀塔環形跑馬燈持續自轉滾動 (Continuous Marquee Rotation)
       marqueeTex.offset.x = (marqueeTex.offset.x + dt * 0.14) % 1;
 
-      // 6.3 兩側夜城巨構建築迎面呼嘯奔流 (Z 軸前進與池化循環)
-      buildings.forEach((b) => {
-        b.root.position.z += V_Z * dt;
-        if (b.root.position.z > 160) {
-          b.root.position.z -= 740; // 瞬間置入 -580 遠方濃霧區
-          b.root.position.x = b.side === 'left' ? -175 - Math.random() * 125 : 175 + Math.random() * 125;
-        }
+      // 依據需求：當實際進行遊戲打牌時 (in-game 狀態)，隱藏城市大樓與飛行載具，
+      // 保證前景卡牌判讀與節奏焦點極致清晰、零干擾；在選單、設定與訓練結算時完整呈現賽博龐克夜城。
+      const inGame = typeof document !== 'undefined' && document.body && document.body.classList.contains('in-game');
+      if (buildingGroup.visible !== !inGame) {
+        buildingGroup.visible = !inGame;
+      }
+      spinners.forEach((s) => {
+        if (s.group.visible !== !inGame) s.group.visible = !inGame;
       });
+      drones.forEach((d) => {
+        if (d.group.visible !== !inGame) d.group.visible = !inGame;
+      });
+
+      // 6.3 兩側夜城巨構建築迎面呼嘯奔流 (非打牌中才計算移動)
+      if (!inGame) {
+        buildings.forEach((b) => {
+          b.root.position.z += V_Z * dt;
+          if (b.root.position.z > 160) {
+            b.root.position.z -= 740; // 瞬間置入 -580 遠方濃霧區
+            b.root.position.x = b.side === 'left' ? -175 - Math.random() * 125 : 175 + Math.random() * 125;
+          }
+        });
+        windowMat.emissiveIntensity = (curTheme === 'dystopia' ? 1.05 : 1.45) * (1.0 + Math.sin(now * 0.003) * 0.06);
+      }
 
       // 6.4 斜切動態立體雨絲更新循環 (雙端點同調平移與乾淨重置)
       const pos = rainGeo.attributes.position.array;
@@ -877,44 +924,55 @@
       rainGeo.attributes.position.needsUpdate = true;
 
       // 6.5 3D 穿梭飛車 (Spinners) 相對速度立體巡航
-      spinners.forEach((s) => {
-        s.group.position.z += (V_Z + s.relSpeed) * dt;
-        s.group.position.y = s.baseY + Math.sin(now * 0.003 + s.seed) * 3;
-        if (s.relSpeed >= 0 && s.group.position.z > 180) {
-          s.group.position.z = -580;
-        } else if (s.relSpeed < 0 && s.group.position.z < -600) {
-          s.group.position.z = 160;
-        }
-      });
+      if (!inGame) {
+        spinners.forEach((s) => {
+          s.group.position.z += (V_Z + s.relSpeed) * dt;
+          s.group.position.y = s.baseY + Math.sin(now * 0.003 + s.seed) * 3;
+          if (s.relSpeed >= 0 && s.group.position.z > 180) {
+            s.group.position.z = -580;
+          } else if (s.relSpeed < 0 && s.group.position.z < -600) {
+            s.group.position.z = 160;
+          }
+        });
 
-      // 6.6 巡邏無人機隊列前進與立體掃描探照燈
-      drones.forEach((d) => {
-        d.group.position.z += V_Z * dt;
-        if (d.group.position.z > 160) {
-          d.group.position.z -= 740;
-        }
-        d.phase += dt * 1.3;
-        d.group.position.x = d.baseX + Math.sin(d.phase * 0.9) * 5;
-        d.group.position.y = d.baseY + Math.cos(d.phase * 1.5) * 5;
-        // 探照燈向地面格網來回掃蕩
-        d.cone.rotation.z = Math.sin(d.phase * 1.3) * 0.28;
-        d.cone.rotation.x = 0.2 + Math.cos(d.phase * 0.8) * 0.22;
-      });
+        // 6.6 巡邏無人機隊列前進與立體掃描探照燈
+        drones.forEach((d) => {
+          d.group.position.z += V_Z * dt;
+          if (d.group.position.z > 160) {
+            d.group.position.z -= 740;
+          }
+          d.phase += dt * 1.3;
+          d.group.position.x = d.baseX + Math.sin(d.phase * 0.9) * 5;
+          d.group.position.y = d.baseY + Math.cos(d.phase * 1.5) * 5;
+          // 探照燈向地面格網來回掃蕩
+          d.cone.rotation.z = Math.sin(d.phase * 1.3) * 0.28;
+          d.cone.rotation.x = 0.2 + Math.cos(d.phase * 0.8) * 0.22;
+        });
 
-      // 6.7 避雷針紅燈閃爍
-      const beaconBlink = Math.sin(now * 0.006) > 0;
-      buildingGroup.traverse((child) => {
-        if (child.userData && child.userData.isBeacon) {
-          child.visible = beaconBlink;
-        }
-      });
+        // 6.7 避雷針紅燈閃爍
+        const beaconBlink = Math.sin(now * 0.006) > 0;
+        buildingGroup.traverse((child) => {
+          if (child.userData && child.userData.isBeacon) {
+            child.visible = beaconBlink;
+          }
+        });
+      }
+
+      // 6.75 卡牌後方淨空：實戰打牌時落日沉入低地平線 (y = 48)，讓卡牌在深黑夜空襯托下獲得極致對比；選單時升起 (y = 95)
+      const targetSunY = inGame ? 48 : 95;
+      sunMesh.position.y += (targetSunY - sunMesh.position.y) * 0.1;
+      haloSprite.position.y = sunMesh.position.y;
 
       // 6.8 攝影機視差平滑跟隨 (Parallax)
       camera.position.x += (cameraParallax.x - camera.position.x) * 0.08;
       camera.position.y += ((15 + cameraParallax.y) - camera.position.y) * 0.08;
       camera.lookAt(0, 15, -450);
 
-      renderer.render(scene, camera);
+      if (composer && quality !== 'low') {
+        composer.render();
+      } else {
+        renderer.render(scene, camera);
+      }
     }
 
     animId = requestAnimationFrame(renderFrame);
@@ -982,6 +1040,21 @@
             child.userData.mat.color.setHex(theme === 'dystopia' ? 0xff4a24 : 0xff0055);
           }
         });
+
+        // 更新後處理光暈與發光強度
+        if (bloomPass) {
+          bloomPass.strength = theme === 'dystopia' ? 0.6 : 0.85;
+          bloomPass.threshold = 0.85;
+        }
+        windowMat.emissiveIntensity = theme === 'dystopia' ? 1.05 : 1.45;
+      },
+      setQuality: function (q) {
+        quality = q === 'low' ? 'low' : 'high';
+        if (quality === 'low') {
+          renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+        } else {
+          renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        }
       },
       updateParallax: function (sway, tilt) {
         cameraParallax.x = (sway || 0) * 35;
@@ -993,9 +1066,15 @@
         camera.aspect = width / height;
         camera.updateProjectionMatrix();
         renderer.setSize(width, height, false);
+        if (composer) {
+          composer.setSize(width, height);
+        }
       },
       destroy: function () {
         if (animId) cancelAnimationFrame(animId);
+        if (composer) {
+          composer.dispose();
+        }
         renderer.dispose();
       },
     };

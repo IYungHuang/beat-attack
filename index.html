@@ -1719,6 +1719,22 @@ try { var __p = JSON.parse(localStorage.getItem('beat-attack-proto-v03') || '{}'
               <div class="preview-text">即時套用色調、陰影與天際線大氣粒子</div>
             </div>
           </div>
+          <div class="pane-head" style="margin-top: 18px;">
+            <h3>3D 渲染畫質</h3>
+            <p>調校次世代 WebGL 光影與 Bloom 後處理，低配裝置或手機建議選擇流暢。</p>
+          </div>
+          <div class="mbtn toggle nova-sel" id="mQuality" role="group" aria-label="3D 渲染畫質">
+            <span class="seg">
+              <button type="button" data-quality="high" aria-pressed="true">
+                <b>高畫質 (High)</b>
+                <small>UnrealBloom 光暈·全量雨絲·全特效</small>
+              </button>
+              <button type="button" data-quality="low" aria-pressed="false">
+                <b>流暢 (Performance)</b>
+                <small>關閉光暈·省電抗延遲·手機優先</small>
+              </button>
+            </span>
+          </div>
         </div>
 
         <!-- 分頁 3: 輔助無障礙 -->
@@ -1964,6 +1980,7 @@ try { var __p = JSON.parse(localStorage.getItem('beat-attack-proto-v03') || '{}'
 <script src="src/art-neon.js"></script>
 <script src="src/art.js"></script>
 <script src="vendor/three.min.js"></script>
+<script src="vendor/three-postprocessing.min.js"></script>
 <script src="src/bg3d.js"></script>
 <script src="charts/manifest.js"></script>
 <script>
@@ -2095,7 +2112,7 @@ const CAMS = {
 // 存檔（只存在這台裝置的瀏覽器裡）
 // ======================================================================
 const SAVE_KEY = 'beat-attack-proto-v03';
-const freshProfile = () => ({ coins: 0, owned: {}, loadout: [], starter: false, tut1: false, tut2: false, cbSafe: false, theme: 'dystopia', novaLevel: 'normal', bestScores: {}, lastSong: null, previewMute: false });
+const freshProfile = () => ({ coins: 0, owned: {}, loadout: [], starter: false, tut1: false, tut2: false, cbSafe: false, theme: 'dystopia', novaLevel: 'normal', bestScores: {}, lastSong: null, previewMute: false, graphicsQuality: 'high' });
 let profile = freshProfile();
 try { const raw = localStorage.getItem(SAVE_KEY); if (raw) profile = Object.assign(freshProfile(), JSON.parse(raw)); } catch (e) { /* 無法讀取時用新存檔 */ }
 function setColorblind(on) {
@@ -2114,6 +2131,13 @@ function setTheme(t) {
   const css = document.getElementById('themeCss'); if (css) css.disabled = (t === 'neon');
   if (bg3d) bg3d.setTheme(t);
   document.querySelectorAll('#mTheme [data-theme]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.theme === t)));
+  save();
+}
+function setGraphicsQuality(q) {
+  q = q === 'low' ? 'low' : 'high';
+  profile.graphicsQuality = q;
+  if (bg3d) bg3d.setQuality(q);
+  document.querySelectorAll('#mQuality [data-quality]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.quality === q)));
   save();
 }
 function setNovaLevel(l) {
@@ -3470,6 +3494,7 @@ function updateSettingsUI() {
     descEl.textContent = msgs[profile.novaLevel] || msgs.normal;
   }
   document.querySelectorAll('#mTheme [data-theme]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.theme === profile.theme)));
+  document.querySelectorAll('#mQuality [data-quality]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.quality === (profile.graphicsQuality || 'high'))));
   const cbBtn = $('#mColorblind');
   if (cbBtn) {
     cbBtn.setAttribute('aria-pressed', String(profile.cbSafe));
@@ -4560,13 +4585,15 @@ document.querySelectorAll('#mNova [data-level]').forEach((b) => b.addEventListen
 setNovaLevel(profile.novaLevel);
 document.querySelectorAll('#mTheme [data-theme]').forEach((b) => b.addEventListener('click', () => { setTheme(b.dataset.theme); renderMenu(); }));
 setTheme(profile.theme);
+document.querySelectorAll('#mQuality [data-quality]').forEach((b) => b.addEventListener('click', () => { setGraphicsQuality(b.dataset.quality); }));
+setGraphicsQuality(profile.graphicsQuality || 'high');
 if (profile.reducedMotion) document.body.classList.add('reduced-motion');
 let resetArmed = false;
 $('#mReset').addEventListener('click', () => {
   if (!resetArmed) { resetArmed = true; $('#mReset').textContent = '再按一次確認重置（金幣、卡庫、教學進度都會清空）'; return; }
   resetArmed = false;
   profile = freshProfile(); save();
-  setColorblind(profile.cbSafe); setNovaLevel(profile.novaLevel); setPreviewMute(profile.previewMute); setTheme(profile.theme);
+  setColorblind(profile.cbSafe); setNovaLevel(profile.novaLevel); setPreviewMute(profile.previewMute); setTheme(profile.theme); setGraphicsQuality(profile.graphicsQuality);
   $('#mReset').textContent = '重置原型進度';
   renderMenu();
 });
@@ -4623,7 +4650,7 @@ document.body.classList.remove('in-game');
 const bgCv = $('#bg3d');
 if (bgCv && window.BA && BA.createBg3D) {
   try {
-    bg3d = BA.createBg3D(bgCv, { theme: profile.theme });
+    bg3d = BA.createBg3D(bgCv, { theme: profile.theme, quality: profile.graphicsQuality || 'high' });
     $('#viewport').classList.add('has-bg3d');
   } catch (err) {
     console.error('[BG3D] Initialization failed:', err);
