@@ -20,16 +20,17 @@
     linkHoldSteps: 4,
     // NOVA 四級（簡單／普通／困難／地獄）：skill＝對目標牌出手機率；castChance＝每小節施法機率；
     // delayMin/delayMax＝拍牌反應延遲（秒，均勻分佈）；laneGapMs＝同一軌兩張牌的最短間隔（毫秒，所有段落；
-    //   套用在雙方共用的鏡像牌堆上，玩家與 NOVA 拿到完全相同的稀疏化牌序；倍速／超頻追加的牌同樣受此限制）。
+    //   套用在雙方共用的鏡像牌堆上，玩家與 NOVA 拿到完全相同的稀疏化牌序；倍速／超頻追加的牌同樣受此限制）；
+    // maxEmptyMs＝原本有落牌的段落內「所有軌都沒有新牌」的最長時間保證（v0.7.1，BA.planDeals）。
     // NOVA 拍牌也套用 judge.goodMs：延遲超過 Good 窗口不得分、連擊歸零（與玩家 late 規則一致）。
     // 校正依據：docs/design/balance-v0.4.md §12（v0.7 分散注意力玩家模型：單軌反應中位數 0.6 s、每多一條活躍軌 +0.1 s、
     //   1 s 內他軌換牌使出手率 ×0.8、法則切換後 4 s 內 +0.3 s、換軌掃視 +0.1 s；目標＝full、桌機時玩家勝率
     //   easy 80%／normal 60%／hard 40%／hell 20%，皆為模擬估計）。各曲軌道數不變，無追趕機制。
     nova: {
-      easy:   { skill: 0.45, castChance: 0.12, delayMin: 0.35, delayMax: 0.80, laneGapMs: 1500 },
-      normal: { skill: 0.51, castChance: 0.25, delayMin: 0.35, delayMax: 0.70, laneGapMs: 1250 },
-      hard:   { skill: 0.59, castChance: 0.29, delayMin: 0.25, delayMax: 0.50, laneGapMs: 1250 },
-      hell:   { skill: 0.66, castChance: 0.40, delayMin: 0.12, delayMax: 0.30, laneGapMs: 1250 },
+      easy:   { skill: 0.44, castChance: 0.12, delayMin: 0.35, delayMax: 0.80, laneGapMs: 1500, maxEmptyMs: 2000 },
+      normal: { skill: 0.49, castChance: 0.25, delayMin: 0.35, delayMax: 0.70, laneGapMs: 1250, maxEmptyMs: 1750 },
+      hard:   { skill: 0.56, castChance: 0.29, delayMin: 0.25, delayMax: 0.50, laneGapMs: 1250, maxEmptyMs: 1750 },
+      hell:   { skill: 0.635, castChance: 0.40, delayMin: 0.12, delayMax: 0.30, laneGapMs: 1250, maxEmptyMs: 1750 },
     },
     // v0.6 公平發牌（src/deal.js）。機率皆為「每張牌」：
     //   twinRate＝與殘影雙生；ruleRate＝直接做成法則目標（v0.5 為 0.11，改由保底補足）；trapRate＝陷阱；
@@ -60,7 +61,7 @@
     var nova = BA.CONFIG.nova;
     var key = Object.prototype.hasOwnProperty.call(nova, level) ? level : 'normal';
     var p = nova[key];
-    return { skill: p.skill, castChance: p.castChance, delayMin: p.delayMin, delayMax: p.delayMax, laneGapMs: p.laneGapMs };
+    return { skill: p.skill, castChance: p.castChance, delayMin: p.delayMin, delayMax: p.delayMax, laneGapMs: p.laneGapMs, maxEmptyMs: p.maxEmptyMs };
   };
 
   // NOVA 難度的顯示文字：設定頁按鈕標籤與 ENEMY BEHAVIOR PROFILE 一律由 BA.CONFIG.nova 產生，數字不會與實際參數不一致。

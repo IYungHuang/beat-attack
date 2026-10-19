@@ -15,6 +15,8 @@
     if (!BA.CONFIG && typeof require === 'function') { try { require('./config.js'); } catch (err) { /* 瀏覽器已先載入 config.js */ } }
     return BA.CONFIG ? BA.CONFIG.song.maxDifficulty : 5;
   }
+  // 法則鍵：以 src/deal.js 的 BA.LAWS 為準（未載入時用固定清單）。null＝只有「雙生即拍」。
+  function KNOWN_LAWS() { return BA.LAWS ? Object.keys(BA.LAWS) : ['SEVEN', 'STAR', 'PAIR10', 'THREE']; }
   function isObj(v) { return !!v && typeof v === 'object' && !Array.isArray(v); }
 
   function checkMeta(meta, e, p) {
@@ -86,12 +88,87 @@
           });
         });
       });
+      if (s.law != null && KNOWN_LAWS().indexOf(s.law) < 0) e.push(q + 'law 必須是 null（雙生即拍）或 ' + KNOWN_LAWS().join('／') + '（目前 ' + s.law + '）');
       if (s.link === true) {
         if (!(s.bars >= 2)) e.push(q + 'link:true 需要 bars ≥ 2');
         if (s.drums === 'none') e.push(q + 'link:true 不可搭配 drums:\'none\'');
       }
     });
     return e;
+  };
+
+  // v0.7.1 落牌計畫（同軌最短間隔＋空窗保證），雙方鏡像牌堆共用同一份計畫。
+  // opts：gapMs＝同軌兩張牌最短間隔；maxEmptyMs＝原本有落牌的段落內，全部軌道都沒有新牌的最長時間；
+  //       holdSteps＝共鳴停牌步數（link 段的奇數小節開頭，靜態可預知），被停牌吃掉的落點不佔用該軌間隔。
+  // 演算法：1) 依時間順序貪婪保留「距該軌上一張『保留』的牌 ≥ gap」的落點（停牌中的落點跳過、不計時）；
+  //         2) 對超過 maxEmpty 的空窗，從被跳過的落點中挑最靠近空窗中點、且對該軌間隔影響最小的一張補回，重複到沒有空窗或無牌可補。
+  // 回傳 { keep: Set("A:123")（全曲步數）, list, nextAfter(step, skip), steps, stepSec, gapSteps, maxEmptySteps }。樂譜本身不改。
+  BA.planDeals = function (chart, opts) {
+    opts = opts || {};
+    var STEP = 60 / chart.bpm / 4;
+    var G = opts.gapMs > 0 ? Math.ceil(opts.gapMs / 1000 / STEP - 1e-9) : 0;
+    var E = opts.maxEmptyMs > 0 ? Math.floor(opts.maxEmptyMs / 1000 / STEP + 1e-9) : 0;
+    var H = opts.holdSteps || 0;
+    var secs = [], start = 0, cands = [];
+    (chart.sections || []).forEach(function (s) {
+      var a = start, b = start + s.bars * 16, deal = s.deal || {}, has = false;
+      for (var bi = 0; bi < s.bars; bi++) for (var x = 0; x < 16; x++) for (var k = 0; k < 4; k++) {
+        var id = 'ASDF'[k];
+        if (s.tracks.indexOf(id) < 0 || !deal[id] || !deal[id].length) continue;
+        if ((deal[id][bi % deal[id].length] || []).indexOf(x) < 0) continue;
+        has = true;
+        var held = H > 0 && !!s.link && bi % 2 === 1 && x < H;
+        cands.push({ id: id, step: a + bi * 16 + x, held: held, keep: false });
+      }
+      secs.push({ a: a, b: b, has: has });
+      start = b;
+    });
+    var last = {};
+    cands.forEach(function (c) {
+      if (c.held) return;
+      if (G && last[c.id] !== undefined && c.step - last[c.id] < G) return;
+      c.keep = true; last[c.id] = c.step;
+    });
+    if (G && E) {
+      var byLane = function (id) { return cands.filter(function (c) { return c.keep && c.id === id; }).map(function (c) { return c.step; }); };
+      for (var guard = 0; guard < 2000; guard++) {
+        var kept = cands.filter(function (c) { return c.keep; }).map(function (c) { return c.step; });
+        var worst = null;
+        secs.forEach(function (sc) {
+          if (!sc.has) return;
+          var prev = sc.a;
+          var pts = kept.filter(function (t) { return t >= sc.a && t < sc.b; }).concat([sc.b]);
+          // 段落開頭：從前一張（若在 E 內）算起
+          var before = kept.filter(function (t) { return t < sc.a; });
+          if (before.length) prev = Math.max(prev, before[before.length - 1]);
+          pts.forEach(function (t) {
+            var lo = Math.max(prev, sc.a);
+            if (t - lo > E) {
+              var opts2 = cands.filter(function (c) { return !c.keep && !c.held && c.step > lo && c.step < t; });
+              if (opts2.length && (!worst || t - lo > worst.len)) worst = { lo: lo, hi: t, len: t - lo, opts: opts2 };
+            }
+            prev = t;
+          });
+        });
+        if (!worst) break;
+        var mid = (worst.lo + worst.hi) / 2, best = null, bestScore = -1e9;
+        worst.opts.forEach(function (c) {
+          var lane = byLane(c.id), d = 1e9;
+          lane.forEach(function (t) { d = Math.min(d, Math.abs(t - c.step)); });
+          var score = Math.min(d, G) * 4 - Math.abs(c.step - mid);
+          if (score > bestScore) { bestScore = score; best = c; }
+        });
+        best.keep = true;
+      }
+    }
+    var keep = new Set(), list = [];
+    cands.forEach(function (c) { if (c.keep) { keep.add(c.id + ':' + c.step); list.push({ id: c.id, step: c.step }); } });
+    // 下一張計畫中的牌（排除 skip 中的軌）：執行時判斷「休止」會不會造成超過 maxEmpty 的空窗
+    var nextAfter = function (step, skip) {
+      for (var i = 0; i < list.length; i++) if (list[i].step > step && !(skip && skip(list[i]))) return list[i].step;
+      return Infinity;
+    };
+    return { keep: keep, list: list, nextAfter: nextAfter, steps: start, stepSec: STEP, gapSteps: G, maxEmptySteps: E };
   };
 
   // 總秒數：sum(bars) × 4 拍 × 60 ÷ bpm。
