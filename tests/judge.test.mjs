@@ -14,9 +14,9 @@ test('judgeReaction boundaries follow BA.CONFIG.judge', () => {
   assert.equal(BA.judgeReaction(goodMs + 1), 'late');
 });
 
-test('judge windows are the v0.5 fairness values (450 / 900 ms)', () => {
-  assert.equal(BA.CONFIG.judge.perfectMs, 450);
-  assert.equal(BA.CONFIG.judge.goodMs, 900);
+test('judge windows are the v0.7 human-reaction values (960 / 1920 ms)', () => {
+  assert.equal(BA.CONFIG.judge.perfectMs, 960);
+  assert.equal(BA.CONFIG.judge.goodMs, 1920);
 });
 
 test('judgeReaction non-finite input is good', () => {

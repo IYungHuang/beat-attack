@@ -47,7 +47,7 @@ test('novaProfile returns a copy (callers cannot mutate config)', () => {
 });
 
 test('goal, linkHoldSteps and dupCoins present', () => {
-  assert.deepEqual(CONFIG.goal, { score: 6000, harmonies: 3 });
+  assert.deepEqual(CONFIG.goal, { score: 2600, harmonies: 1 });
   assert.equal(CONFIG.linkHoldSteps, 4);
   assert.deepEqual(CONFIG.dupCoins, { C: 30, R: 60, L: 120 });
 });
@@ -84,4 +84,13 @@ test('nova UI text derives from CONFIG.nova (labels never drift from real params
   assert.equal(BA.novaDelayLabel('easy'), '延遲 0.35~0.80s');
   assert.equal(BA.novaDescribe('bogus'), BA.novaDescribe('normal'));
   assert.equal(BA.novaLevelKey('constructor'), 'normal');
+});
+
+test('v0.7: laneGapMs per level (easy widest), NOVA delays inside the Good window, goals lowered', () => {
+  const g = LEVELS.map((l) => CONFIG.nova[l].laneGapMs);
+  assert.deepEqual(g, [1500, 1250, 1250, 1250]);
+  for (const l of LEVELS) assert.ok(CONFIG.nova[l].delayMax * 1000 < CONFIG.judge.goodMs, l + ' delay < goodMs');
+  assert.equal(novaProfile('easy').laneGapMs, 1500);
+  assert.ok(BA.novaDescribe('easy').includes('同軌落牌間隔至少 1.50s'));
+  assert.ok(BA.novaDescribe('hell').includes('同軌落牌間隔至少 1.25s'));
 });

@@ -12,6 +12,11 @@
 //   node tools/sim-nova.mjs --legacy-player       # 舊版樂觀玩家模型（v0.4：反應時間截斷於 Good 窗口內、無延遲）
 //   node tools/sim-nova.mjs --mirror              # v0.6 遊戲行為：src/deal.js 公平發牌＋雙方鏡像牌堆（同種子同一副牌）
 //   node tools/sim-nova.mjs --fair                # 對照：公平發牌但雙方各自一副牌（拆解「保底」與「鏡像」各自的影響）
+//   node tools/sim-nova.mjs --mirror --human      # v0.7 分散注意力玩家模型（§12；預設參數＝校正值，可用下列旗標個別覆寫）
+//     --players "p:median:sigma,..."                 # 對數常態反應時間的玩家（median 秒、sigma＝ln 標準差）；--human 預設 0.7:0.6:0.3 等四種
+//     --att-lane 0.1 --att-recent 1:0.2 --rule-cost 0.3:4 --scan 0.1   # 每多一條活躍軌 +s｜W 秒內他軌換牌每條使出手率 ×(1-K)｜法則切換後 DUR 秒內 +COST｜換軌掃視 +s
+//     --wrong-mult 2                                 # 誤拍／踩陷阱機率倍率（敏感度）
+//   node tools/sim-nova.mjs --no-lane-gap         # 關閉 CONFIG.nova[*].laneGapMs（同軌最短間隔；預設套用，與遊戲相同）
 //   （不加 --mirror／--fair＝v0.5 舊發牌：genCard 各自隨機、NOVA 沒有能量牌／特效牌，用來重現 §10 的表）
 //
 // v0.5 寫實玩家模型（預設）：反應時間不截斷；拍下時反應時間（含 --lat）> judge.goodMs ＝ late＝漏拍（連擊歸零）；
@@ -34,7 +39,7 @@ const args = process.argv.slice(2);
 // 譜面 id：第一個不是旗標、也不是旗標值的參數（旗標一律帶一個值，--nova-judge 例外）。
 const CHART_ID = (() => {
   for (let i = 0; i < args.length; i++) {
-    if (['--nova-judge', '--legacy-player', '--no-nova-late', '--mirror', '--fair'].includes(args[i])) continue;
+    if (['--nova-judge', '--legacy-player', '--no-nova-late', '--mirror', '--fair', '--human', '--no-lane-gap'].includes(args[i])) continue;
     if (args[i].startsWith('--')) { i++; continue; }
     return args[i];
   }
@@ -71,12 +76,26 @@ const PLAYERS = LEGACY ? [
   { p: 0.8, rtMu: 0.55, rtSd: 0.12 },
   { p: 0.9, rtMu: 0.40, rtSd: 0.12 },
 ];
-const plLabel = (pl) => (LEGACY ? `${pl.p}` : `${pl.p} / ${pl.rtMu.toFixed(2)}s`);
+// v0.7 分散注意力模型（--human，§12）：玩家一次只能專注一軌。反應時間＝對數常態（median, sigma）＋輸入延遲＋注意力成本。
+const HUMAN = args.includes('--human');
+const PL_ARG = argVal('--players', HUMAN ? '0.7:0.6:0.3,0.7:0.5:0.3,0.7:0.7:0.3,0.8:0.45:0.3' : null);
+if (PL_ARG) { PLAYERS.length = 0; for (const t of PL_ARG.split(',')) { const [p, med, sig] = t.split(':').map(Number); PLAYERS.push({ p, rtMu: med, rtSd: sig, logn: true }); } }
+const ATT_LANE = Number(argVal('--att-lane', HUMAN ? 0.1 : 0));
+const [ATT_W, ATT_K] = argVal('--att-recent', HUMAN ? '1:0.2' : '1:0').split(':').map(Number);
+const [RULE_COST, RULE_DUR] = argVal('--rule-cost', HUMAN ? '0.3:4' : '0:0').split(':').map(Number);
+const SCAN = Number(argVal('--scan', HUMAN ? 0.1 : 0));
+const WRONG_MULT = Number(argVal('--wrong-mult', 1));
+const LANE_GAP = !args.includes('--no-lane-gap');
+const plLabel = (pl) => (LEGACY ? `${pl.p}` : `${pl.p} / ${pl.rtMu.toFixed(2)}s${pl.logn ? ` ln${pl.rtSd}` : ''}`);
+function rtDraw(pl, extra = 0) {
+  if (!pl.logn) return truncNormal(pl.rtMu + extra, pl.rtSd, RT_MIN, 3);
+  return Math.max(RT_MIN, Math.min(4, pl.rtMu * Math.exp(pl.rtSd * gauss()) + extra));
+}
 const RT_MIN = 0.15;                    // 反應時間下限 0.15 s；舊模型另截斷於 min(換牌前, goodMs)
 const HARM_EXTRA = Number(argVal('--harm-extra', 0.25)); // 共鳴需掃視多軌，多 0.25 s（可用 --harm-extra 調整做敏感度）
 const FOG_MULT = 0.75;                   // 被霧化時命中率 ×0.75、誤踩陷阱率 ×1.5
-const trapRate = (p) => 0.05 + 0.5 * (1 - p);  // 對陷阱牌出手機率
-const wrongRate = (p) => 0.1 * (1 - p);        // 對一般非目標牌誤拍機率
+const trapRate = (p) => Math.min(1, (0.05 + 0.5 * (1 - p)) * WRONG_MULT);  // 對陷阱牌出手機率
+const wrongRate = (p) => Math.min(1, 0.1 * (1 - p) * WRONG_MULT);        // 對一般非目標牌誤拍機率
 const harmRate = (p) => 0.75 * p;              // 看出有效共鳴並按下的機率
 
 // ---------------------------------------------------------------- RNG
@@ -136,7 +155,7 @@ const TRACK_IDS = ['A', 'S', 'D', 'F'];
 // ---------------------------------------------------------------- 一場對戰
 function simMatch(player, nova) {
   const J = CFG.judge;
-  const S = { score: 0, combo: 0, hits: 0, misses: 0, lates: 0, wrongs: 0, traps: 0, harmonies: 0, perfects: 0, goods: 0, targets: 0, harmOpps: 0,
+  const S = { lastDeal: {}, score: 0, combo: 0, hits: 0, misses: 0, lates: 0, wrongs: 0, traps: 0, harmonies: 0, perfects: 0, goods: 0, targets: 0, harmOpps: 0,
     law: null, sec: FULL_SONG[0], linkUntil: 0, holdUntil: 0, wasLinked: false, harmonyClaimed: false,
     fakeLeft: 0, dropPending: false, fogUntil: 0, lock: null };
   const V = { score: 0, combo: 0, energy: 40, hits: 0, lates: 0, targets: 0, harms: 0, casts: 0, tops: {}, prevs: {}, cast: null };
@@ -238,20 +257,34 @@ function simMatch(player, nova) {
     for (let k = step + 1; k < Math.min(TOTAL_STEPS, step + 64); k++) if (dealsAt(tr, k)) return (k - step) * STEP;
     return 8;
   }
+  // 注意力成本（--human）：活躍軌數、法則剛切換、換軌掃視 → 反應變慢；1 s 內他軌也換牌 → 較可能沒注意到
+  function attExtra(tr, now) {
+    let x = ATT_LANE * Math.max(0, active().length - 1);
+    if (RULE_COST && S.ruleT !== undefined && now - S.ruleT < RULE_DUR) x += RULE_COST;
+    if (SCAN && S.lastLane && S.lastLane !== tr.id) x += SCAN;
+    return x;
+  }
+  function attMiss(tr, now) {
+    if (!ATT_K) return 1;
+    let n = 0; for (const id of TRACK_IDS) if (id !== tr.id && S.lastDeal[id] !== undefined && now - S.lastDeal[id] < ATT_W) n++;
+    return Math.pow(1 - ATT_K, n);
+  }
   function playerSees(tr, c, step, now) {
     const st = step, fog = st < S.fogUntil;
     const target = cardIsTarget(c, tr.prev);
+    const AX = attExtra(tr, now), AM = attMiss(tr, now);
+    S.lastDeal[tr.id] = now;
     if (target) {
       S.targets++;
       if (locked(tr, st)) return; // 鎖軌：拍不到，換牌時算漏拍
-      if (R() >= player.p * (fog ? FOG_MULT : 1)) return; // 漏拍（換牌時記 miss）
+      if (R() >= player.p * AM * (fog ? FOG_MULT : 1)) return; // 漏拍（換牌時記 miss）
       const gap = timeToNextDeal(tr, step);
       const rt = LEGACY
         ? truncNormal(player.rtMu, player.rtSd, RT_MIN, Math.min(gap - 0.01, J.goodMs / 1000))
-        : truncNormal(player.rtMu, player.rtSd, RT_MIN, 3) + LAT;
+        : rtDraw(player) + LAT + AX;
       at(now + rt, (tnow) => {
         if (tr.top !== c || c.slapped || locked(tr, Math.floor(tnow / STEP))) return;
-        c.slapped = true;
+        c.slapped = true; S.lastLane = tr.id;
         // 寫實模型：超過 Good 窗口＝late＝漏拍（連擊歸零），與 index.html slap() 相同
         if (rt * 1000 > J.goodMs) { S.misses++; S.lates++; S.combo = 0; return; }
         const grade = rt * 1000 <= J.perfectMs ? 'perfect' : 'good';
@@ -261,7 +294,7 @@ function simMatch(player, nova) {
     } else {
       const pr = c.trap ? trapRate(player.p) * (fog ? 1.5 : 1) : wrongRate(player.p);
       if (R() >= pr) return;
-      const rt = truncNormal(player.rtMu, player.rtSd, RT_MIN, LEGACY ? 0.6 : 3) + LAT;
+      const rt = (LEGACY ? truncNormal(player.rtMu, player.rtSd, RT_MIN, 0.6) : rtDraw(player)) + LAT + AX;
       at(now + rt, (tnow) => {
         if (tr.top !== c || c.slapped || locked(tr, Math.floor(tnow / STEP))) return;
         c.slapped = true;
@@ -277,7 +310,7 @@ function simMatch(player, nova) {
     if (!(sum === 10 || tops.every((c) => c.color === tops[0].color))) return;
     S.harmOpps++;
     if (R() >= harmRate(player.p)) return;
-    const rt = truncNormal(player.rtMu + HARM_EXTRA, player.rtSd, RT_MIN, LEGACY ? 2 : 3) + LAT;
+    const rt = (LEGACY ? truncNormal(player.rtMu + HARM_EXTRA, player.rtSd, RT_MIN, 2) : rtDraw(player, HARM_EXTRA)) + LAT + ATT_LANE * Math.max(0, act.length - 1);
     at(now + rt, (tnow) => {
       const st = Math.floor(tnow / STEP);
       if (S.harmonyClaimed || !isLinked(st)) return;
@@ -369,6 +402,7 @@ function simMatch(player, nova) {
   }
 
   // ---- 主迴圈（每 16 分音符一步）
+  const gapSteps = LANE_GAP && nova.laneGapMs > 0 ? Math.ceil(nova.laneGapMs / 1000 / STEP - 1e-9) : 0;
   for (let step = 0; step < TOTAL_STEPS; step++) {
     const now = step * STEP;
     runActionsUntil(now);
@@ -380,15 +414,23 @@ function simMatch(player, nova) {
         S.sec = sec; S.law = sec.law;
         if (DL) { DL.you.setRule(sec.law, step); if (DL.nova !== DL.you) DL.nova.setRule(sec.law, step); }
         for (const id of TRACK_IDS) T[id].active = sec.tracks.includes(id);
+        if (S.lawPrev !== sec.law) { S.ruleT = now; S.lawPrev = sec.law; }
       }
     }
     const linked = isLinked(step);
     if (linked && !S.wasLinked) { S.holdUntil = step + CFG.linkHoldSteps; playerHarmonyCheck(now); }
     S.wasLinked = linked;
-    if (step < S.holdUntil) continue;
+    const held = step < S.holdUntil;
     for (const id of TRACK_IDS) {
       const tr = T[id];
       if (!tr.active || !dealsAt(tr, step)) continue;
+      // 同軌最短間隔（index.html scheduleStep）：排程時判定、雙方同一副牌；倍速小節間隔減半；被共鳴停牌吃掉的落點仍計時
+      if (gapSteps) {
+        const g = tr.doubleBar === bar ? Math.ceil(gapSteps / 2) : gapSteps;
+        if (tr.lastDealStep !== undefined && step - tr.lastDealStep < g) continue;
+        tr.lastDealStep = step;
+      }
+      if (held) continue;
       rivalDeal(id, step, now);
       deal(tr, step, now);
     }
@@ -432,6 +474,8 @@ const out = [];
 out.push(`seed=${SEED} runs=${RUNS} song=${CHART_ID} ${TOTAL_STEPS / 16} bars @ ${BPM} BPM (${(TOTAL_STEPS * STEP).toFixed(0)} s)`);
 out.push(`deal=${DEAL_MODE === 'mirror' ? 'mirror (v0.6 fair dealing, shared seeded deck)' : DEAL_MODE === 'fair' ? 'fair (v0.6 fair dealing, separate decks)' : 'legacy (v0.5 genCard, separate decks)'}`);
 out.push(`player model=${LEGACY ? 'legacy (v0.4, RT capped at Good window)' : 'realistic (v0.5, no RT cap, late > goodMs = miss)'} input latency=${LAT}s harmony extra delay=${HARM_EXTRA}s judge=${CFG.judge.perfectMs}/${CFG.judge.goodMs}ms nova-late=${NOVA_LATE ? 'on' : 'off'}`);
+if (HUMAN || PL_ARG) out.push(`human model: lognormal RT; att-lane=${ATT_LANE}s att-recent=${ATT_W}s×${ATT_K} rule-cost=${RULE_COST}s/${RULE_DUR}s scan=${SCAN}s wrong-mult=${WRONG_MULT}`);
+out.push(`lane gap: ${LANE_GAP ? LEVELS.map((l) => `${l}=${NOVA[l].laneGapMs || 0}ms`).join(' ') : 'off'}`);
 out.push(`NOVA${NOVA_JUDGE ? ' (--nova-judge)' : ''}: ${LEVELS.map((l) => `${l} skill=${NOVA[l].skill} cast=${NOVA[l].castChance} delay=${NOVA[l].delayMin}-${NOVA[l].delayMax}`).join(' | ')}`);
 out.push('');
 out.push('### 勝率（玩家 vs NOVA；平手另計）');

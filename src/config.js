@@ -9,7 +9,9 @@
     // 反應時間（牌出現 → 拍下）判定；超過 goodMs 為 late＝漏拍（連擊歸零）。玩家與 NOVA 共用同一個 goodMs。
     // v0.5 公平性調整：由 300 / 600 放寬為 450 / 900（「比對牌面＋判斷法則＋輸入延遲」的人類反應約 0.45–0.65 s）。
     // 依據：docs/design/balance-v0.4.md §10（模擬估計）。
-    judge: { perfectMs: 450, goodMs: 900, perfectMult: 1.5, goodMult: 1.0 },
+    // v0.7 人類反應調整：再放寬為 960 / 1920（每張牌都要「比對殘影＋判斷法則＋分散注意多軌」，選擇反應中位數約 0.8–1.2 s、長尾）。
+    // 依據：docs/design/balance-v0.4.md §12（分散注意力玩家模型的模擬估計）。
+    judge: { perfectMs: 960, goodMs: 1920, perfectMult: 1.5, goodMult: 1.0 },
     // 樂器疊層：連擊達門檻加一層（共 5 層）。
     // upFade＝升層淡入秒數（量化到下一拍後開始）；downFade＝降層每層淡出秒數；
     // staggerBeats＝失誤抽層時層與層的間隔（拍）；onGain＝層開啟時的 GainNode 增益。
@@ -17,15 +19,17 @@
     // 共鳴停牌：連線上升緣後不落新牌的步數（16 分音符；4 步 = 1 拍）。
     linkHoldSteps: 4,
     // NOVA 四級（簡單／普通／困難／地獄）：skill＝對目標牌出手機率；castChance＝每小節施法機率；
-    // delayMin/delayMax＝拍牌反應延遲（秒，均勻分佈）。
+    // delayMin/delayMax＝拍牌反應延遲（秒，均勻分佈）；laneGapMs＝同一軌兩張牌的最短間隔（毫秒，所有段落；
+    //   套用在雙方共用的鏡像牌堆上，玩家與 NOVA 拿到完全相同的稀疏化牌序；倍速／超頻追加的牌同樣受此限制）。
     // NOVA 拍牌也套用 judge.goodMs：延遲超過 Good 窗口不得分、連擊歸零（與玩家 late 規則一致）。
-    // 校正依據：docs/design/balance-v0.4.md §11（v0.6 鏡像牌堆；目標＝參考玩家 0.8 命中／0.55 s、full、桌機時玩家勝率
-    //   easy 80%／normal 60%／hard 40%／hell 20%，±3；皆為寫實玩家模型的模擬估計）。§10 為 v0.5。延遲皆 < judge.goodMs（900 ms）。
+    // 校正依據：docs/design/balance-v0.4.md §12（v0.7 分散注意力玩家模型：單軌反應中位數 0.6 s、每多一條活躍軌 +0.1 s、
+    //   1 s 內他軌換牌使出手率 ×0.8、法則切換後 4 s 內 +0.3 s、換軌掃視 +0.1 s；目標＝full、桌機時玩家勝率
+    //   easy 80%／normal 60%／hard 40%／hell 20%，皆為模擬估計）。各曲軌道數不變，無追趕機制。
     nova: {
-      easy:   { skill: 0.66, castChance: 0.12, delayMin: 0.35, delayMax: 0.80 },
-      normal: { skill: 0.68, castChance: 0.25, delayMin: 0.35, delayMax: 0.70 },
-      hard:   { skill: 0.69, castChance: 0.29, delayMin: 0.25, delayMax: 0.50 },
-      hell:   { skill: 0.70, castChance: 0.40, delayMin: 0.12, delayMax: 0.30 },
+      easy:   { skill: 0.45, castChance: 0.12, delayMin: 0.35, delayMax: 0.80, laneGapMs: 1500 },
+      normal: { skill: 0.51, castChance: 0.25, delayMin: 0.35, delayMax: 0.70, laneGapMs: 1250 },
+      hard:   { skill: 0.59, castChance: 0.29, delayMin: 0.25, delayMax: 0.50, laneGapMs: 1250 },
+      hell:   { skill: 0.66, castChance: 0.40, delayMin: 0.12, delayMax: 0.30, laneGapMs: 1250 },
     },
     // v0.6 公平發牌（src/deal.js）。機率皆為「每張牌」：
     //   twinRate＝與殘影雙生；ruleRate＝直接做成法則目標（v0.5 為 0.11，改由保底補足）；trapRate＝陷阱；
@@ -42,7 +46,8 @@
     // 局內能力卡隨機掉落（每張牌，只在對戰；雙方同一張，只有玩家能收集）。
     dropChance: 0.015,
     // 對戰目標門檻（沿用 v0.3）。
-    goal: { score: 6000, harmonies: 3 },
+    // v0.7：依分散注意力玩家模型重訂（normal 時分數單獨達成約 75%；共鳴 1 次約 20–28%）。依據 balance-v0.4.md §12。
+    goal: { score: 2600, harmonies: 1 },
     // 歌曲選擇：meta.difficulty 上限（1..maxDifficulty）。
     song: { maxDifficulty: 5 },
     // 選曲畫面動畫：slideMs＝卡片切換時間；tiltDeg＝鄰近卡片內傾角；selectedScale＝選中卡片放大倍率；glow＝選中卡片光暈。
@@ -55,7 +60,7 @@
     var nova = BA.CONFIG.nova;
     var key = Object.prototype.hasOwnProperty.call(nova, level) ? level : 'normal';
     var p = nova[key];
-    return { skill: p.skill, castChance: p.castChance, delayMin: p.delayMin, delayMax: p.delayMax };
+    return { skill: p.skill, castChance: p.castChance, delayMin: p.delayMin, delayMax: p.delayMax, laneGapMs: p.laneGapMs };
   };
 
   // NOVA 難度的顯示文字：設定頁按鈕標籤與 ENEMY BEHAVIOR PROFILE 一律由 BA.CONFIG.nova 產生，數字不會與實際參數不一致。
@@ -80,7 +85,7 @@
     var p = BA.novaProfile(key);
     var m = BA.novaLevelMeta[key];
     return m.name + '難度：NOVA 出手命中率 ' + pct(p.skill) + '、每小節施法機率 ' + pct(p.castChance) +
-      '、反應延遲 ' + sec(p.delayMin) + '~' + sec(p.delayMax) + 's。' + m.blurb;
+      '、反應延遲 ' + sec(p.delayMin) + '~' + sec(p.delayMax) + 's；同軌落牌間隔至少 ' + sec(p.laneGapMs / 1000) + 's（你和 NOVA 相同）。' + m.blurb;
   };
 
   if (typeof module !== 'undefined' && module.exports) module.exports = BA;

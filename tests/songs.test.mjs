@@ -95,7 +95,7 @@ test('meta.goal values are valid and match docs/design/balance-v0.4.md', () => {
     assert.ok(Number.isInteger(g.harmonies) && g.harmonies >= 1 && g.harmonies <= 3);
     assert.equal(goalCell(name), `${g.score}／${g.harmonies}`, name + ' doc goal');
   }
-  assert.match(goalCell('full'), /6000／3/);
-  assert.deepEqual(night.meta.goal, { score: 4000, harmonies: 3 });
-  assert.deepEqual(overclock.meta.goal, { score: 8000, harmonies: 3 });
+  assert.match(goalCell('full'), /2600／1/);
+  assert.deepEqual(night.meta.goal, { score: 2200, harmonies: 1 });
+  assert.deepEqual(overclock.meta.goal, { score: 2600, harmonies: 1 });
 });

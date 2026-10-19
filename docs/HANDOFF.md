@@ -56,7 +56,7 @@ docs/               HANDOFF.md、backlog.md、progress-report.md、design/、sup
 - **載入譜面：** `charts/manifest.js` 列檔名，一段同步內嵌腳本用 `document.write` 載入（`file://` 下不能 fetch）。**chart.id 必須等於檔名（不含 .js）**，否則該曲被略過並 console.error。選曲清單只收有 `meta` 的有效譜，排除 `practice`。
 - **存檔：** `localStorage` 鍵 `beat-attack-proto-v03`（沿用舊名以相容舊存檔）。欄位：`coins, owned, loadout, starter, tut1, tut2, cbSafe, novaLevel, bestScores{id:分數}, lastSong`。載入用 `Object.assign(freshProfile(), …)`，新增欄位要給預設值以相容舊存檔。最高分只存在該瀏覽器。
 - **對戰流程：** 主選單 `#mMatch` → 選曲（`#songSelect`，3D 卡片）→ 構築（選 3 張能力卡）→ `#btnStart` → `startMatch(chartId)` → 結算（`finish()` 以該曲目標判定、更新最高分）。
-- **判定：** 以牌出現到拍下的反應時間（音訊時鐘）分級：≤450 ms Perfect（×1.5）、≤900 ms Good、更慢＝漏拍（連擊歸零、疊層淡出）。NOVA 的拍擊同樣受 `judge.goodMs` 限制（v0.5，見 `docs/design/balance-v0.4.md` §10）。
+- **判定：** 以牌出現到拍下的反應時間（音訊時鐘）分級：≤960 ms Perfect（×1.5）、≤1920 ms Good、更慢＝漏拍（連擊歸零、疊層淡出）。NOVA 的拍擊同樣受 `judge.goodMs` 限制。對戰另有依 NOVA 難度的同軌最短間隔 `laneGapMs`（v0.7，見 `docs/design/balance-v0.4.md` §12）。
 - **共鳴停牌：** 連線開始時該拍不落新牌（`state.holdUntil`），音樂與時間軸不停。
 - **NOVA：** 命中率／施法機率／反應延遲四級（easy／normal／hard／hell）在 `BA.CONFIG.nova`；NOVA 與玩家共用同一組落牌步數，因此受玩家時停／休止／倍速／超頻影響。
 - **發牌（v0.6）：** `src/deal.js` 的 `BA.createDealer`：每局一個種子（結算畫面顯示、`?seed=` 可固定），玩家與 NOVA 拿同一副牌（同牌、同軌、同時機）；法則保底（7 張內／切換後 4 張內／1.5 小節內必出目標）與陷阱上限，數值在 `BA.CONFIG.deal`。偽訊號只是單邊覆蓋。見 `docs/design/balance-v0.4.md` §11。
