@@ -3062,8 +3062,8 @@ function updateSsMuteBtn() {
 // ======================================================================
 let ssIdx = 0, ssSwiped = false;
 const ssCards = () => [...document.querySelectorAll('#ssList .song-card')];
-// 連續位置 ssPos（可為小數）由彈簧阻尼追向整數目標 ssIdx；拖曳時直接跟手，邊界有橡皮筋阻力。
-let ssPos = 0, ssDrag = null, ssRaf = 0, ssLastT = 0, ssPrevTimer = 0, ssLastIdx = -1;
+// 物理動量引擎：ssPos（浮點數位置）、ssVel（初速/動量 卡片/秒）、ssCoasting（自由滑翔狀態）
+let ssPos = 0, ssVel = 0, ssDrag = null, ssCoasting = false, ssRaf = 0, ssLastT = 0, ssPrevTimer = 0;
 const ssStepPx = () => Math.min(250, Math.max(130, innerWidth * 0.18));
 function ssMaxOffset() { return Math.max(0, Math.floor((innerWidth / 2 - 135) / ssStepPx())); }
 function ssLayout() {
@@ -3098,18 +3098,57 @@ function ssMeta() { // 與位置無關的狀態：選取、背景、主題色、
   $('#ssNext').disabled = ssIdx >= n - 1;
 }
 function ssTick(t) {
-  const dt = Math.min(0.05, Math.max(0, (t - ssLastT) / 1000)); ssLastT = t;
+  const dt = Math.min(0.04, Math.max(0.001, (t - ssLastT) / 1000));
+  ssLastT = t;
+  const n = ssCards().length;
+
   if (!ssDrag) {
-    const d = ssIdx - ssPos;
-    ssPos = Math.abs(d) < 0.005 ? ssIdx : ssPos + d * (1 - Math.exp(-dt * 12)); // 指數阻尼
+    // 1. 邊界外：橡皮筋彈簧回彈（Bounce back）
+    if (ssPos < 0 || ssPos > n - 1) {
+      ssCoasting = false;
+      const bound = ssPos < 0 ? 0 : n - 1;
+      const diff = bound - ssPos;
+      const force = diff * 120 - ssVel * 16;
+      ssVel += force * dt;
+      ssPos += ssVel * dt;
+      if (Math.abs(diff) < 0.004 && Math.abs(ssVel) < 0.04) {
+        ssPos = bound;
+        ssVel = 0;
+        ssSetIdx(bound);
+      }
+    }
+    // 2. 邊界內：自由慣性動量滑行（自然空氣/軌道摩擦力衰減）
+    else if (ssCoasting && Math.abs(ssVel) > 0.35) {
+      ssVel *= Math.exp(-3.6 * dt);
+      ssPos += ssVel * dt;
+      const curIdx = Math.max(0, Math.min(n - 1, Math.round(ssPos)));
+      if (curIdx !== ssIdx) ssSetIdx(curIdx);
+    }
+    // 3. 邊界內：速度已衰減或指令導向，磁吸對齊目標卡片（Snap-to-center）
+    else {
+      if (ssCoasting) {
+        ssCoasting = false;
+        ssSetIdx(Math.max(0, Math.min(n - 1, Math.round(ssPos))));
+      }
+      const target = ssIdx;
+      const diff = target - ssPos;
+      const force = diff * 75 - ssVel * 15;
+      ssVel += force * dt;
+      ssPos += ssVel * dt;
+      if (Math.abs(diff) < 0.004 && Math.abs(ssVel) < 0.04) {
+        ssPos = target;
+        ssVel = 0;
+      }
+    }
   }
+
   ssLayout();
-  ssRaf = (ssDrag || ssPos !== ssIdx) ? requestAnimationFrame(ssTick) : 0;
+  ssRaf = (ssDrag || ssVel !== 0 || ssPos !== ssIdx) ? requestAnimationFrame(ssTick) : 0;
 }
 function ssKick() { if (!ssRaf) { ssLastT = performance.now(); ssRaf = requestAnimationFrame(ssTick); } }
 function ssPaint(animate) {
   ssMeta();
-  if (animate === false || REDUCED) { ssPos = ssIdx; ssLayout(); }
+  if (animate === false || REDUCED) { ssPos = ssIdx; ssVel = 0; ssCoasting = false; ssLayout(); }
   else ssKick();
 }
 function ssSetIdx(i, debouncePreview) { // 拖曳／滾輪改變選取：延遲試聽以免快速滑動時反覆重啟
@@ -3125,7 +3164,7 @@ function ssMove(d) {
   const to = Math.max(0, Math.min(n - 1, ssIdx + d));
   if (to === ssIdx) return;
   clearTimeout(ssPrevTimer);
-  ssIdx = to; ssPaint();
+  ssIdx = to; ssVel = 0; ssCoasting = false; ssPaint();
   if (list[ssIdx]) startPreview(list[ssIdx]);
 }
 function ssRender() {
@@ -3555,16 +3594,36 @@ setPreviewMute(profile.previewMute);
     const d = ssDrag; if (!d || (e && e.pointerId !== d.id)) return;
     ssDrag = null; stage.style.cursor = '';
     try { stage.releasePointerCapture(d.id); } catch (_) {}
-    if (cancel || !d.moved) { if (!cancel) return; ssPaint(); return; }
+    if (cancel || !d.moved) { if (!cancel) return; ssVel = 0; ssPaint(); return; }
     const dx = e.clientX - d.x0, n = ssCards().length;
     ssSwiped = true; setTimeout(() => { ssSwiped = false; }, 50);
     const a = d.samples[0], b = d.samples[d.samples.length - 1];
-    let vel = b[0] > a[0] ? ((a[1] - b[1]) / ssStepPx()) / ((b[0] - a[0]) / 1000) : 0; // 卡片／秒
-    if (performance.now() - b[0] > 80) vel = 0; // 放開前已停住：沒有慣性
-    let target = Math.max(0, Math.min(n - 1, Math.round(ssPos + vel * 0.18)));
-    if (REDUCED ? Math.abs(dx) > 40 : (target === d.idx0 && Math.abs(vel) > 0.6 && Math.abs(dx) > 20)) target = Math.max(0, Math.min(n - 1, d.idx0 + (dx < 0 ? 1 : -1)));
-    if (ssSetIdx(target)) { /* 已延遲試聽 */ }
-    ssPaint();
+    let vel = 0;
+    const dt = (b[0] - a[0]) / 1000;
+    if (dt > 0.01) {
+      vel = ((a[1] - b[1]) / ssStepPx()) / dt; // 卡片／秒
+    }
+    if (performance.now() - b[0] > 75) vel = 0; // 放開前已停住：沒有甩動慣性
+    vel = Math.max(-10, Math.min(10, vel)); // 速度上限保護
+
+    if (REDUCED) {
+      let target = d.idx0;
+      if (Math.abs(dx) > 40) target = Math.max(0, Math.min(n - 1, d.idx0 + (dx < 0 ? 1 : -1)));
+      ssSetIdx(target);
+      ssPos = target;
+      ssVel = 0;
+    } else {
+      if (Math.abs(vel) > 0.4) {
+        ssVel = vel;
+        ssCoasting = true;
+      } else {
+        ssVel = 0;
+        ssCoasting = false;
+        const target = Math.max(0, Math.min(n - 1, Math.round(ssPos)));
+        ssSetIdx(target);
+      }
+    }
+    ssKick();
   };
   stage.addEventListener('pointerup', (e) => end(e, false));
   stage.addEventListener('pointercancel', (e) => end(e, true));
@@ -3578,7 +3637,7 @@ setPreviewMute(profile.previewMute);
     const now = performance.now();
     if (Math.abs(wacc) >= 60 && now - wlast > 260) {
       wlast = now; const dir = wacc > 0 ? 1 : -1; wacc = 0;
-      if (ssSetIdx(ssIdx + dir)) ssPaint();
+      ssMove(dir);
     }
   }, { passive: false });
 }
