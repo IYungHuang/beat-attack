@@ -264,3 +264,7 @@ kbd { border-radius: 0; border-color: var(--paper-dim); }
 #coach button { border-radius: 0; }
 #songSelect .ss-bgs { z-index: 0; }
 #songSelect .wrap { z-index: 1; }
+
+/* ---- 分段按鈕（難度、介面風格） ---- */
+.nova-sel .seg button { border-radius: 0; border: 1.5px solid var(--paper-dim); font-family: var(--f-display); }
+.nova-sel .seg button[aria-pressed="true"] { color: #000; background: var(--gold); border-color: var(--gold); }

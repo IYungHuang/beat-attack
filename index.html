@@ -589,27 +589,28 @@ kbd {
   text-shadow: 0 0 30px rgba(255,215,94,.6);
 }
 /* ---------- 選曲畫面（3D 卡片輪播） ---------- */
-#songSelect { background: #07060f; --ss-a: #7c4dff; --ss-b: #00e5ff; --ss-ms: 420ms; --ss-tilt: 38deg; --ss-scale: 1.18; --ss-step: clamp(150px, 22vw, 290px); overflow-x: hidden; }
+#songSelect { background: #07060f; --ss-a: #7c4dff; --ss-b: #00e5ff; --ss-ms: 420ms; --ss-tilt: 38deg; --ss-scale: 1.18; --ss-step: clamp(130px, 18vw, 250px); overflow-x: hidden; }
 #songSelect .ss-bgs, #songSelect .ss-bgs i { position: absolute; inset: 0; pointer-events: none; }
 #songSelect .ss-bgs i { opacity: 0; transition: opacity var(--ss-ms) ease; }
 #songSelect .ss-bgs i.on { opacity: 1; }
 #songSelect .ss-bgs::after { content: ""; position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 45%, rgba(7,6,15,.1), rgba(7,6,15,.72)); }
 #songSelect .wrap { position: relative; min-height: 100%; max-width: none; gap: 14px; align-items: center; text-align: center; }
 #songSelect .title { font-size: 34px; }
-#ssRow { position: relative; width: 100%; max-width: 1100px; display: flex; align-items: center; gap: 8px; }
-#ssStage { position: relative; flex: 1; min-width: 0; height: clamp(500px, 68vh, 580px); overflow: hidden; touch-action: pan-y; outline: none; user-select: none; }
+#ssRow { position: relative; width: 100%; max-width: none; display: flex; align-items: center; gap: 8px; }
+#ssStage { position: relative; flex: 1; min-width: 0; height: clamp(500px, 68vh, 580px); overflow: visible; touch-action: pan-y; cursor: grab; outline: none; user-select: none; }
 #ssList { position: absolute; inset: 0; perspective: 1100px; outline: none; }
 .song-card {
   position: absolute; left: 50%; top: 50%; width: 250px; margin: -190px 0 0 -125px; height: 380px;
-  --o: 0; --abs: 0;
-  transform: translateX(calc(var(--o) * var(--ss-step))) translateZ(calc(-70px * var(--abs))) rotateY(calc(var(--tilt-sign, 0) * var(--ss-tilt)));
-  transition: transform var(--ss-ms) cubic-bezier(.2,.8,.2,1), opacity var(--ss-ms) ease, visibility 0s linear var(--ss-ms);
-  opacity: calc(1 - var(--abs) * .22); visibility: visible;
+  --o: 0; --abs: 0; --sel: 0; --op: 1;
+  /* 位置由 JS 以彈簧阻尼逐幀驅動（支援拖曳／滾輪／慣性），故不使用 CSS transform transition */
+  transform: translateX(calc(var(--o) * var(--ss-step))) translateZ(calc(-70px * var(--abs) + 90px * var(--sel))) scale(calc(1 + (var(--ss-scale) - 1) * var(--sel))) rotateY(calc(var(--tilt-sign, 0) * var(--ss-tilt)));
+  transition: opacity .15s ease;
+  opacity: var(--op); visibility: visible;
   border: 1px solid rgba(255,255,255,.22); border-radius: 16px; background: rgba(14,11,32,.88); color: var(--ink);
   padding: 12px; display: flex; flex-direction: column; gap: 8px; cursor: pointer; text-align: left;
   backface-visibility: hidden; will-change: transform, opacity;
 }
-.song-card[aria-selected="true"] { transform: translateX(0) translateZ(90px) scale(var(--ss-scale)); opacity: 1; border-color: rgba(255,255,255,.7); z-index: 5; }
+.song-card[aria-selected="true"] { border-color: rgba(255,255,255,.7); }
 .song-card.far { opacity: 0; visibility: hidden; pointer-events: none; }
 .song-card .glow { position: absolute; inset: -6px; border-radius: 22px; pointer-events: none; opacity: 0; transition: opacity var(--ss-ms) ease; box-shadow: 0 0 34px 8px var(--ss-a), 0 0 80px 18px var(--ss-b); z-index: -1; }
 .song-card[aria-selected="true"] .glow { opacity: .55; }
@@ -632,7 +633,6 @@ kbd {
   .ss-arrow { position: absolute; top: 50%; margin-top: -32px; width: 36px; background: rgba(16,12,36,.55); }
   #ssPrev { left: 0; } #ssNext { right: 0; }
   .song-card { width: 220px; margin-left: -110px; height: 370px; margin-top: -185px; }
-  .song-card:not([aria-selected="true"]) { opacity: 0; visibility: hidden; pointer-events: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   .song-card, .song-card[aria-selected="true"] { transition: opacity var(--ss-ms) ease; transform: translateX(calc(var(--o) * var(--ss-step))); }
@@ -1042,7 +1042,11 @@ body.cb .card.col-GOLD .face {
 .mbtn:disabled { opacity: .38; cursor: not-allowed; }
 .mbtn:disabled:hover { border-color: rgba(255,255,255,.16); }
 </style>
-<link rel="stylesheet" href="src/theme.css">
+<link rel="stylesheet" href="src/theme.css" id="themeCss">
+<script>
+/* 介面主題：在畫面繪製前套用，避免閃爍。neon＝霓虹（原版）、dystopia＝反烏托邦印刷風（預設） */
+try { var __p = JSON.parse(localStorage.getItem('beat-attack-proto-v03') || '{}'); window.__theme = __p.theme === 'neon' ? 'neon' : 'dystopia'; document.getElementById('themeCss').disabled = window.__theme === 'neon'; } catch (e) { window.__theme = 'dystopia'; }
+</script>
 
 </head>
 <body>
@@ -1118,6 +1122,7 @@ body.cb .card.col-GOLD .face {
       <button class="mbtn" id="mShop"><b>商城</b><span>用金幣買卡牌包：基本包 3 選 1、進階包 5 選 1。</span></button>
     </div>
     <div class="mbtn toggle nova-sel" id="mNova" role="group" aria-label="NOVA 難度"><b>NOVA 難度（只影響對戰）</b><span class="seg"><button type="button" data-level="easy" aria-pressed="false">簡單</button><button type="button" data-level="normal" aria-pressed="true">普通</button><button type="button" data-level="hard" aria-pressed="false">困難</button><button type="button" data-level="hell" aria-pressed="false">地獄</button></span></div>
+    <div class="mbtn toggle nova-sel" id="mTheme" role="group" aria-label="介面風格"><b>介面風格</b><span class="seg"><button type="button" data-theme="dystopia" aria-pressed="true">反烏托邦印刷</button><button type="button" data-theme="neon" aria-pressed="false">霓虹（原版）</button></span></div>
     <button class="mbtn toggle" id="mColorblind" aria-pressed="false"><b>色弱紋路輔助（牌面加斜線／圓點／方格區分顏色）</b><span>關</span></button>
     <button class="linkbtn" id="mReset">重置原型進度</button>
   </div>
@@ -1257,6 +1262,7 @@ body.cb .card.col-GOLD .face {
 <script src="src/chart.js"></script>
 <script src="src/music.js"></script>
 <script src="src/cover.js"></script>
+<script src="src/art-neon.js"></script>
 <script src="src/art.js"></script>
 <script src="charts/manifest.js"></script>
 <script>
@@ -1387,7 +1393,7 @@ const CAMS = {
 // 存檔（只存在這台裝置的瀏覽器裡）
 // ======================================================================
 const SAVE_KEY = 'beat-attack-proto-v03';
-const freshProfile = () => ({ coins: 0, owned: {}, loadout: [], starter: false, tut1: false, tut2: false, cbSafe: false, novaLevel: 'normal', bestScores: {}, lastSong: null, previewMute: false });
+const freshProfile = () => ({ coins: 0, owned: {}, loadout: [], starter: false, tut1: false, tut2: false, cbSafe: false, theme: 'dystopia', novaLevel: 'normal', bestScores: {}, lastSong: null, previewMute: false });
 let profile = freshProfile();
 try { const raw = localStorage.getItem(SAVE_KEY); if (raw) profile = Object.assign(freshProfile(), JSON.parse(raw)); } catch (e) { /* 無法讀取時用新存檔 */ }
 function setColorblind(on) {
@@ -1396,6 +1402,15 @@ function setColorblind(on) {
   document.body.classList.toggle('cb', on);
   const b = document.querySelector('#mColorblind');
   if (b) { b.setAttribute('aria-pressed', String(on)); b.querySelector('span').textContent = on ? '開' : '關'; }
+  save();
+}
+function setTheme(t) {
+  t = t === 'neon' ? 'neon' : 'dystopia';
+  profile.theme = t;
+  BA.artTheme = t;
+  document.documentElement.dataset.theme = t;
+  const css = document.getElementById('themeCss'); if (css) css.disabled = (t === 'neon');
+  document.querySelectorAll('#mTheme [data-theme]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.theme === t)));
   save();
 }
 function setNovaLevel(l) {
@@ -3047,21 +3062,31 @@ function updateSsMuteBtn() {
 // ======================================================================
 let ssIdx = 0, ssSwiped = false;
 const ssCards = () => [...document.querySelectorAll('#ssList .song-card')];
-function ssPaint(animate) {
+// 連續位置 ssPos（可為小數）由彈簧阻尼追向整數目標 ssIdx；拖曳時直接跟手，邊界有橡皮筋阻力。
+let ssPos = 0, ssDrag = null, ssRaf = 0, ssLastT = 0, ssPrevTimer = 0, ssLastIdx = -1;
+const ssStepPx = () => Math.min(250, Math.max(130, innerWidth * 0.18));
+function ssMaxOffset() { return Math.max(0, Math.floor((innerWidth / 2 - 135) / ssStepPx())); }
+function ssLayout() {
+  const cards = ssCards(), SS = BA.CONFIG.songSelect, maxO = ssMaxOffset();
+  cards.forEach((c, i) => {
+    const o = i - ssPos, abs = Math.abs(o);
+    c.style.setProperty('--o', o.toFixed(4)); c.style.setProperty('--abs', abs.toFixed(4));
+    c.style.setProperty('--sel', Math.max(0, 1 - abs).toFixed(4));
+    c.style.setProperty('--tilt-sign', (-Math.max(-1, Math.min(1, o))).toFixed(4));
+    const op = abs <= maxO ? 1 - abs * .22 : Math.max(0, maxO + 1 - abs) * (1 - maxO * .22);
+    c.style.setProperty('--op', Math.max(0, op).toFixed(3));
+    c.classList.toggle('far', op <= 0.01);
+    c.style.zIndex = String(10 - Math.round(abs));
+  });
+}
+function ssMeta() { // 與位置無關的狀態：選取、背景、主題色、箭頭
   const cards = ssCards(), n = cards.length, SS = BA.CONFIG.songSelect;
   const root = $('#songSelect');
-  root.style.setProperty('--ss-ms', (animate === false ? 0 : SS.slideMs) + 'ms');
+  root.style.setProperty('--ss-ms', SS.slideMs + 'ms');
   root.style.setProperty('--ss-tilt', SS.tiltDeg + 'deg');
   root.style.setProperty('--ss-scale', SS.selectedScale);
   const list = songList(), cur = list[ssIdx];
-  cards.forEach((c, i) => {
-    const o = i - ssIdx, abs = Math.abs(o);
-    c.style.setProperty('--o', o); c.style.setProperty('--abs', abs);
-    c.style.setProperty('--tilt-sign', o === 0 ? 0 : (o < 0 ? 1 : -1));
-    c.setAttribute('aria-selected', String(o === 0));
-    c.classList.toggle('far', abs > 2);
-    c.style.zIndex = String(10 - abs);
-  });
+  cards.forEach((c, i) => c.setAttribute('aria-selected', String(i === ssIdx)));
   document.querySelectorAll('#ssBgs i').forEach((b, i) => b.classList.toggle('on', i === ssIdx));
   if (cur) {
     const th = cur.meta.theme || {};
@@ -3072,10 +3097,34 @@ function ssPaint(animate) {
   $('#ssPrev').disabled = ssIdx <= 0;
   $('#ssNext').disabled = ssIdx >= n - 1;
 }
+function ssTick(t) {
+  const dt = Math.min(0.05, Math.max(0, (t - ssLastT) / 1000)); ssLastT = t;
+  if (!ssDrag) {
+    const d = ssIdx - ssPos;
+    ssPos = Math.abs(d) < 0.005 ? ssIdx : ssPos + d * (1 - Math.exp(-dt * 12)); // 指數阻尼
+  }
+  ssLayout();
+  ssRaf = (ssDrag || ssPos !== ssIdx) ? requestAnimationFrame(ssTick) : 0;
+}
+function ssKick() { if (!ssRaf) { ssLastT = performance.now(); ssRaf = requestAnimationFrame(ssTick); } }
+function ssPaint(animate) {
+  ssMeta();
+  if (animate === false || REDUCED) { ssPos = ssIdx; ssLayout(); }
+  else ssKick();
+}
+function ssSetIdx(i, debouncePreview) { // 拖曳／滾輪改變選取：延遲試聽以免快速滑動時反覆重啟
+  const n = ssCards().length; i = Math.max(0, Math.min(n - 1, i));
+  if (i === ssIdx) return false;
+  ssIdx = i; ssMeta();
+  clearTimeout(ssPrevTimer);
+  ssPrevTimer = setTimeout(() => { const cur = songList()[ssIdx]; if (cur) startPreview(cur); }, 180);
+  return true;
+}
 function ssMove(d) {
   const list = songList(), n = list.length;
   const to = Math.max(0, Math.min(n - 1, ssIdx + d));
   if (to === ssIdx) return;
+  clearTimeout(ssPrevTimer);
   ssIdx = to; ssPaint();
   if (list[ssIdx]) startPreview(list[ssIdx]);
 }
@@ -3483,16 +3532,55 @@ $('#ssNext').addEventListener('click', () => ssMove(1));
 $('#ssMute').addEventListener('click', () => setPreviewMute(!profile.previewMute));
 setPreviewMute(profile.previewMute);
 {
-  let sx = null;
   const stage = $('#ssStage');
-  stage.addEventListener('pointerdown', (e) => { sx = e.clientX; ssSwiped = false; });
-  const end = (e) => {
-    if (sx == null) return;
-    const dx = e.clientX - sx; sx = null;
-    if (Math.abs(dx) > 40) { ssSwiped = true; setTimeout(() => { ssSwiped = false; }, 50); ssMove(dx < 0 ? 1 : -1); }
+  const rubber = (p, n) => (p < 0 ? p * 0.35 : p > n - 1 ? (n - 1) + (p - (n - 1)) * 0.35 : p);
+  stage.addEventListener('pointerdown', (e) => {
+    if (e.button != null && e.button > 0) return;
+    ssDrag = { x0: e.clientX, pos0: ssPos, idx0: ssIdx, moved: false, samples: [[performance.now(), e.clientX]], id: e.pointerId };
+    ssSwiped = false;
+  });
+  stage.addEventListener('pointermove', (e) => {
+    const d = ssDrag; if (!d || e.pointerId !== d.id) return;
+    const dx = e.clientX - d.x0;
+    if (!d.moved && Math.abs(dx) > 6) { d.moved = true; try { stage.setPointerCapture(e.pointerId); } catch (_) {} stage.style.cursor = 'grabbing'; }
+    if (!d.moved) return;
+    const now = performance.now();
+    d.samples.push([now, e.clientX]); while (d.samples.length > 2 && now - d.samples[0][0] > 120) d.samples.shift();
+    if (REDUCED) return;
+    ssPos = rubber(d.pos0 - dx / ssStepPx(), ssCards().length);
+    ssSetIdx(Math.round(ssPos));
+    ssKick();
+  });
+  const end = (e, cancel) => {
+    const d = ssDrag; if (!d || (e && e.pointerId !== d.id)) return;
+    ssDrag = null; stage.style.cursor = '';
+    try { stage.releasePointerCapture(d.id); } catch (_) {}
+    if (cancel || !d.moved) { if (!cancel) return; ssPaint(); return; }
+    const dx = e.clientX - d.x0, n = ssCards().length;
+    ssSwiped = true; setTimeout(() => { ssSwiped = false; }, 50);
+    const a = d.samples[0], b = d.samples[d.samples.length - 1];
+    let vel = b[0] > a[0] ? ((a[1] - b[1]) / ssStepPx()) / ((b[0] - a[0]) / 1000) : 0; // 卡片／秒
+    if (performance.now() - b[0] > 80) vel = 0; // 放開前已停住：沒有慣性
+    let target = Math.max(0, Math.min(n - 1, Math.round(ssPos + vel * 0.18)));
+    if (REDUCED ? Math.abs(dx) > 40 : (target === d.idx0 && Math.abs(vel) > 0.6 && Math.abs(dx) > 20)) target = Math.max(0, Math.min(n - 1, d.idx0 + (dx < 0 ? 1 : -1)));
+    if (ssSetIdx(target)) { /* 已延遲試聽 */ }
+    ssPaint();
   };
-  stage.addEventListener('pointerup', end);
-  stage.addEventListener('pointercancel', () => { sx = null; });
+  stage.addEventListener('pointerup', (e) => end(e, false));
+  stage.addEventListener('pointercancel', (e) => end(e, true));
+  // 滾輪／觸控板：累積位移超過門檻才前進一張，並有冷卻時間；位置由彈簧阻尼過渡，不會瞬跳
+  let wacc = 0, wlast = 0, wreset = 0;
+  $('#songSelect').addEventListener('wheel', (e) => {
+    if (!$('#songSelect') || $('#songSelect').hidden) return;
+    e.preventDefault();
+    const d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+    wacc += d; clearTimeout(wreset); wreset = setTimeout(() => { wacc = 0; }, 160);
+    const now = performance.now();
+    if (Math.abs(wacc) >= 60 && now - wlast > 260) {
+      wlast = now; const dir = wacc > 0 ? 1 : -1; wacc = 0;
+      if (ssSetIdx(ssIdx + dir)) ssPaint();
+    }
+  }, { passive: false });
 }
 $('#mBuild').addEventListener('click', openBuild);
 $('#mShop').addEventListener('click', () => openShop(''));
@@ -3500,12 +3588,14 @@ $('#mColorblind').addEventListener('click', () => setColorblind(!profile.cbSafe)
 setColorblind(profile.cbSafe);
 document.querySelectorAll('#mNova [data-level]').forEach((b) => b.addEventListener('click', () => setNovaLevel(b.dataset.level)));
 setNovaLevel(profile.novaLevel);
+document.querySelectorAll('#mTheme [data-theme]').forEach((b) => b.addEventListener('click', () => { setTheme(b.dataset.theme); renderMenu(); }));
+setTheme(profile.theme);
 let resetArmed = false;
 $('#mReset').addEventListener('click', () => {
   if (!resetArmed) { resetArmed = true; $('#mReset').textContent = '再按一次確認重置（金幣、卡庫、教學進度都會清空）'; return; }
   resetArmed = false;
   profile = freshProfile(); save();
-  setColorblind(profile.cbSafe); setNovaLevel(profile.novaLevel); setPreviewMute(profile.previewMute);
+  setColorblind(profile.cbSafe); setNovaLevel(profile.novaLevel); setPreviewMute(profile.previewMute); setTheme(profile.theme);
   $('#mReset').textContent = '重置原型進度';
   renderMenu();
 });

@@ -376,11 +376,19 @@
     );
   }
 
+  // 主題轉派：BA.artTheme === 'neon' 且已載入 art-neon.js 時，使用原霓虹風格；預設為反烏托邦印刷風。
+  function pick(name, local) {
+    return function () {
+      var n = BA.artTheme === 'neon' && BA.artNeon && BA.artNeon[name];
+      return (n || local).apply(null, arguments);
+    };
+  }
+
   BA.art = {
-    symbolSvg: symbolSvg,
-    fxSvg: fxSvg,
-    abilitySvg: abilitySvg,
-    cardBackSvg: cardBackSvg,
+    symbolSvg: pick('symbolSvg', symbolSvg),
+    fxSvg: pick('fxSvg', fxSvg),
+    abilitySvg: pick('abilitySvg', abilitySvg),
+    cardBackSvg: pick('cardBackSvg', cardBackSvg),
     PALETTE: P,
     COLOR_MAP: COLOR_MAP,
     RARITY_COLOR: RARITY_COLOR,
