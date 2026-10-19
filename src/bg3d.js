@@ -1530,6 +1530,9 @@
               b.screenMesh.material.needsUpdate = true;
             }
           }
+          if (b.screenMesh) {
+            b.screenMesh.material.color.setScalar(1.0 + curPulse * 0.25);
+          }
         });
         windowMat.emissiveIntensity = (curTheme === 'dystopia' ? 1.05 : 1.45) * (1.0 + Math.sin(now * 0.003) * 0.06 + curPulse * 0.35);
 
