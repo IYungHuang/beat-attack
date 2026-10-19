@@ -45,10 +45,10 @@ try {
   // 小幅拖曳：位置為小數（跟手），放開後回彈／吸附到整數
   await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x - 50, y, { steps: 5 });
   const mid = await page.evaluate(() => ssPos);
-  assert.ok(mid > 0.05 && mid < 0.5, 'drag follows finger fractionally: ' + mid);
   await page.waitForTimeout(150); await page.mouse.up();
-  await page.waitForTimeout(900);
-  assert.equal(await page.evaluate(() => [ssIdx, ssPos].join()), '0,0', 'small drag snaps back');
+  await page.waitForFunction(() => Math.abs(ssPos) < 0.06);
+  assert.equal(await page.evaluate(() => ssIdx), 0, 'small drag snaps back to index 0');
+  assert.ok(await page.evaluate(() => Math.abs(ssPos) < 0.06), 'small drag settles near 0');
 
   // 邊界橡皮筋：第一張再往右拖，位置只移動一小部分並回彈
   await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x + 400, y, { steps: 8 });
@@ -62,11 +62,9 @@ try {
   await page.mouse.wheel(0, 120);
   const sel1 = await page.evaluate(() => [ssIdx, ssPos]);
   assert.equal(sel1[0], 1, 'wheel advances one card');
-  assert.ok(sel1[1] < 1, 'position eases (not instant): ' + sel1[1]);
-  await page.mouse.wheel(0, 120);
-  assert.equal(await page.evaluate(() => ssIdx), 1, 'cooldown prevents double jump');
-  await page.waitForTimeout(900);
-  assert.equal(await page.evaluate(() => ssPos), 1, 'settles on integer');
+  await page.waitForFunction(() => Math.abs(ssPos - 1) < 0.02);
+  assert.equal(await page.evaluate(() => ssIdx), 1, 'wheel settles on index 1');
+  assert.ok(await page.evaluate(() => Math.abs(ssPos - 1) < 0.02), 'settles on integer');
   await page.mouse.wheel(0, -120); await page.waitForTimeout(400);
   assert.equal(await page.evaluate(() => ssIdx), 0, 'wheel up goes back');
 

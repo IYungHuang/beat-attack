@@ -8,6 +8,9 @@ async function testCardArt() {
 
   try {
     // 1. 驗證牌桌牌面 SVG 與科技外框
+    await page.evaluate(() => {
+      tracks[0].pileEl.appendChild(cardEl(K(3, 'CYAN', '▲')));
+    });
     const cardInfo = await page.evaluate(() => {
       const card = document.querySelector('.pile .card');
       if (!card) return null;

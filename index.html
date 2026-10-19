@@ -3341,7 +3341,10 @@ function frame() {
     updatePills(st, linked);
   }
   const t = ctx ? ctx.currentTime : performance.now() / 1000;
-  const sway = REDUCED ? 0 : Math.sin(t * Math.PI / 4) * camTarget.sway;
+  const inGame = (state.running || state.mode === 'tut');
+  // 選單待機時加入柔和緩慢的視差漂移（減少動態模式下關閉）
+  const standbySway = (REDUCED || inGame) ? 0 : Math.sin(t * 0.65) * 2.2;
+  const sway = REDUCED ? 0 : (Math.sin(t * Math.PI / 4) * camTarget.sway + standbySway);
   const shift = ctx && curStep() < state.shiftUntil ? state.shiftDir * 26 : 0;
   cam.tilt += (camTarget.tilt - cam.tilt) * 0.05;
   cam.zoom += (camTarget.zoom - cam.zoom) * 0.05;
@@ -3351,7 +3354,7 @@ function frame() {
   scaler.style.transform = `scale(${(baseScale * (1 + (REDUCED ? 0 : pulse * 0.022))).toFixed(4)})`;
   drawFx(linked);
   if (bg3d) {
-    bg3d.updateParallax(camTarget.sway, camTarget.tilt);
+    bg3d.updateParallax(sway + shift, cam.tilt);
     if (bg3d.pulse) bg3d.pulse(pulse);
   }
 }
@@ -4038,7 +4041,7 @@ function ssTick(t) {
       const force = diff * 75 - ssVel * 15;
       ssVel += force * dt;
       ssPos += ssVel * dt;
-      if (Math.abs(diff) < 0.004 && Math.abs(ssVel) < 0.04) {
+      if (Math.abs(diff) < 0.015 && Math.abs(ssVel) < 0.08) {
         ssPos = target;
         ssVel = 0;
       }
@@ -4543,7 +4546,7 @@ setPreviewMute(profile.previewMute);
     const d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
     wacc += d; clearTimeout(wreset); wreset = setTimeout(() => { wacc = 0; }, 160);
     const now = performance.now();
-    if (Math.abs(wacc) >= 60 && now - wlast > 260) {
+    if (Math.abs(wacc) >= 60 && now - wlast > 350) {
       wlast = now; const dir = wacc > 0 ? 1 : -1; wacc = 0;
       ssMove(dir);
     }

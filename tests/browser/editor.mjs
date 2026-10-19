@@ -4,13 +4,14 @@ import { chromium } from 'playwright';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import path from 'node:path';
 import fs from 'node:fs';
+import os from 'node:os';
 import assert from 'node:assert/strict';
 import { launchGame, DESKTOP } from './helpers.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const EDITOR_URL = pathToFileURL(path.join(root, 'tools/chart-editor.html')).href;
 const WAV = path.join(root, 'tests/fixtures/click-120bpm.wav');
-const SCRATCH = process.env.EDITOR_TEST_OUT || '/private/tmp/claude-501/-Users-appgongyong/13c8360f-78a9-4ccc-8a99-58c5cb389377/scratchpad';
+const SCRATCH = process.env.EDITOR_TEST_OUT || path.join(os.tmpdir(), 'beat-attack-editor');
 fs.mkdirSync(SCRATCH, { recursive: true });
 
 const chartMod = await import(pathToFileURL(path.join(root, 'src/chart.js')).href);
