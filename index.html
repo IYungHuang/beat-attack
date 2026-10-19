@@ -51,7 +51,28 @@ kbd {
 }
 .lbl { font-family: var(--f-display); font-size: 10px; letter-spacing: .14em; color: var(--dim); text-transform: uppercase; }
 
-#app { height: 100%; display: flex; flex-direction: column; }
+#app { height: 100%; display: flex; flex-direction: column; position: relative; }
+
+/* ---------- 實戰遊戲介面與主選單分離控制 ---------- */
+/* 當不在遊戲實戰中 (非 in-game 狀態，如主選單、商城、機庫、選曲) 時，隱藏局內實戰打牌相關元件，確保只有純淨 3D 背景，杜絕疊影 */
+body:not(.in-game) #hud,
+body:not(.in-game) #prog,
+body:not(.in-game) #dock,
+body:not(.in-game) #scaler,
+body:not(.in-game) #pops,
+body:not(.in-game) #edge,
+body:not(.in-game) #pills,
+body:not(.in-game) #rival,
+body:not(.in-game) #banner,
+body:not(.in-game) #coach,
+body:not(.in-game) .horizon {
+  display: none !important;
+}
+
+body:not(.in-game) #viewport {
+  height: 100% !important;
+  min-height: 100vh !important;
+}
 
 /* ---------- HUD ---------- */
 #hud {
@@ -3371,8 +3392,24 @@ function buildProgress() {
 // 畫面切換
 // ======================================================================
 const SCREENS = ['#menu', '#songSelect', '#build', '#shop', '#pickModal', '#pause', '#results', '#demoModal'];
-function show(sel) { closeDemo(); closeSettings(); closeTraining(); SCREENS.forEach((s) => { $(s).hidden = s !== sel; }); }
-function hideScreens() { closeDemo(); closeSettings(); closeTraining(); SCREENS.forEach((s) => { $(s).hidden = true; }); }
+function show(sel) {
+  closeDemo();
+  closeSettings();
+  closeTraining();
+  SCREENS.forEach((s) => { $(s).hidden = s !== sel; });
+  if (sel !== '#pause') {
+    document.body.classList.remove('in-game');
+  }
+  resize();
+}
+function hideScreens() {
+  closeDemo();
+  closeSettings();
+  closeTraining();
+  SCREENS.forEach((s) => { $(s).hidden = true; });
+  document.body.classList.add('in-game');
+  resize();
+}
 
 function openSettings(tab = 'difficulty') {
   closeTraining();
@@ -3579,6 +3616,7 @@ function renderMenu() {
 }
 function toMenu() {
   stopAll();
+  resetRun();
   renderMenu();
   show('#menu');
 }
@@ -4598,18 +4636,11 @@ window.addEventListener('keydown', (e) => {
 });
 document.addEventListener('visibilitychange', () => { if (document.hidden && state.running) pauseGame(); });
 
-// ---------- 開場示範畫面 ----------
+// ---------- 開場初始化 ----------
 { const demo = songList()[0] || PRACTICE_CHART; if (demo) setSong(demo); }
 renderDockAbilities();
 updateHud();
-tracks.slice(0, 3).forEach((t, i) => {
-  t.active = true;
-  t.top = K([4, 3, 2][i], 'CYAN', ['●', '▲', '✚'][i]);
-  renderDeal(t);
-  t.prev = t.top;
-  t.top = [K(7, 'RED', '★'), K(3, 'CYAN', '◆'), K(7, 'GOLD', '★', { fx: 'RES' })][i];
-  renderDeal(t);
-});
+document.body.classList.remove('in-game');
 
 // ---------- 初始化 WebGL 3D 賽博龐克夜城背景 ----------
 const bgCv = $('#bg3d');
