@@ -193,6 +193,7 @@ body:not(.in-game) #viewport {
   z-index: 0;
   pointer-events: none;
   display: block;
+  filter: contrast(1.15) saturate(1.2) brightness(1.05);
 }
 .horizon {
   position: absolute;
@@ -1964,6 +1965,7 @@ try { var __p = JSON.parse(localStorage.getItem('beat-attack-proto-v03') || '{}'
 <script src="src/art-neon.js"></script>
 <script src="src/art.js"></script>
 <script src="vendor/three.min.js"></script>
+<script src="src/bg-textures.js"></script>
 <script src="src/bg3d.js"></script>
 <script src="charts/manifest.js"></script>
 <script>
