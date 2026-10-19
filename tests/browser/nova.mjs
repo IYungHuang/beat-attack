@@ -209,6 +209,10 @@ try {
       profile.loadout = ['FOG']; profile.novaLevel = lvl; startMatch('full'); state.running = false;
       const P = BA.novaProfile(lvl);
       const gs = state.laneGapSteps, want = Math.ceil(P.laneGapMs / 1000 / STEP - 1e-9);
+      // v0.7.1：實際計畫另有空窗補牌（maxEmptyMs，可能短於 gap，見 tests/browser/gaps.mjs）；這裡只驗間隔規則本身
+      const fullPlan = state.dealPlan;
+      state.dealPlan = BA.planDeals(BA.charts.full, { gapMs: P.laneGapMs, holdSteps: BA.CONFIG.linkHoldSteps });
+      const repaired = fullPlan.list.length - state.dealPlan.list.length;
       for (const t of tracks) { t.lastDealStep = -1; t.restBar = -1; t.doubleBar = -1; }
       events.length = 0;
       const dblBar = 20; trackById('A').doubleBar = dblBar; // one 倍速 bar on lane A
@@ -229,7 +233,7 @@ try {
           if ((a[i] >> 4) === dblBar && id === 'A') minGapDbl = Math.min(minGapDbl, g); else minGap = Math.min(minGap, g);
         }
       }
-      out[lvl] = { gs, want, minGap, minGapDbl, n, same: JSON.stringify(deals) === JSON.stringify(rdeals) };
+      out[lvl] = { gs, want, minGap, minGapDbl, n, repaired, same: JSON.stringify(deals) === JSON.stringify(rdeals) };
     }
     return out;
   });
@@ -239,6 +243,7 @@ try {
     assert.ok(r.minGap >= r.gs, `${lvl}: same-lane gap ${r.minGap} >= ${r.gs} steps`);
     assert.ok(r.minGapDbl >= Math.ceil(r.gs / 2), `${lvl}: 倍速 bar gap ${r.minGapDbl} >= half`);
     assert.ok(r.n > 60, `${lvl}: still deals cards (${r.n})`);
+    assert.ok(r.repaired >= 0, `${lvl}: empty-window repair only adds cards (${r.repaired})`);
     assert.equal(r.same, true, `${lvl}: NOVA gets exactly the same deal steps`);
   }
   assert.ok(gapRes.easy.n <= gapRes.hell.n, 'easy deals no more cards than hell');

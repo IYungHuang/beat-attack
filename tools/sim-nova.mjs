@@ -403,6 +403,11 @@ function simMatch(player, nova) {
 
   // ---- 主迴圈（每 16 分音符一步）
   const gapSteps = LANE_GAP && nova.laneGapMs > 0 ? Math.ceil(nova.laneGapMs / 1000 / STEP - 1e-9) : 0;
+  // v0.7.1：與 index.html 相同，譜面落點改由 BA.planDeals 預先排定（從「實際保留」的牌起算間隔、
+  // 被共鳴停牌吃掉的落點不佔位、空窗上限 maxEmptyMs 補牌）；倍速／休止等執行期效果另行處理
+  const plan = gapSteps ? BA.planDeals(CHART, { gapMs: nova.laneGapMs, maxEmptyMs: nova.maxEmptyMs, holdSteps: CFG.linkHoldSteps }) : null;
+  const inBase = (tr, step) => { const bar = step >> 4, sec = secOfBar(bar), q = sec.deal[tr.id]; return !!q && q[(bar - sec.start) % q.length].includes(step & 15); };
+  let lastAny = 0, lastDealt = 0, heldDeal = null;
   for (let step = 0; step < TOTAL_STEPS; step++) {
     const now = step * STEP;
     runActionsUntil(now);
@@ -421,18 +426,29 @@ function simMatch(player, nova) {
     if (linked && !S.wasLinked) { S.holdUntil = step + CFG.linkHoldSteps; playerHarmonyCheck(now); }
     S.wasLinked = linked;
     const held = step < S.holdUntil;
+    // 停牌結束後補發被吃掉的牌（index.html releaseHeldDeal）
+    if (!held && heldDeal && plan) {
+      const h = heldDeal; heldDeal = null; const nx = plan.nextAfter(step - 1);
+      if (plan.maxEmptySteps && isFinite(nx) && nx - lastDealt > plan.maxEmptySteps) { rivalDeal(h.id, step, now); deal(h, step, now); lastDealt = step; }
+    }
     for (const id of TRACK_IDS) {
       const tr = T[id];
-      if (!tr.active || !dealsAt(tr, step)) continue;
-      // 同軌最短間隔（index.html scheduleStep）：排程時判定、雙方同一副牌；倍速小節間隔減半；被共鳴停牌吃掉的落點仍計時
-      if (gapSteps) {
+      if (!tr.active) continue;
+      let ok = dealsAt(tr, step);
+      const base = inBase(tr, step);
+      // 休止：若跳過會造成超過上限的空窗，仍照計畫發牌（index.html scheduleStep）
+      if (!ok && plan && base && tr.restBar === bar && plan.keep.has(id + ':' + step) && plan.maxEmptySteps
+        && plan.nextAfter(step, (c) => T[c.id].restBar === (c.step >> 4)) - lastAny > plan.maxEmptySteps) ok = true;
+      if (!ok) continue;
+      if (plan && base) { if (!plan.keep.has(id + ':' + step)) continue; }
+      else if (gapSteps) {
         const g = tr.doubleBar === bar ? Math.ceil(gapSteps / 2) : gapSteps;
         if (tr.lastDealStep !== undefined && step - tr.lastDealStep < g) continue;
-        tr.lastDealStep = step;
       }
-      if (held) continue;
+      tr.lastDealStep = step; lastAny = step;
+      if (held) { if (plan) heldDeal = tr; continue; }
       rivalDeal(id, step, now);
-      deal(tr, step, now);
+      deal(tr, step, now); lastDealt = step; heldDeal = null;
     }
   }
   runActionsUntil(TOTAL_STEPS * STEP + 0.8);
