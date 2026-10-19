@@ -58,5 +58,30 @@
     return { skill: p.skill, castChance: p.castChance, delayMin: p.delayMin, delayMax: p.delayMax };
   };
 
+  // NOVA 難度的顯示文字：設定頁按鈕標籤與 ENEMY BEHAVIOR PROFILE 一律由 BA.CONFIG.nova 產生，數字不會與實際參數不一致。
+  BA.novaLevels = ['easy', 'normal', 'hard', 'hell'];
+  BA.novaLevelMeta = {
+    easy:   { name: '簡單', blurb: '放慢節奏，適合新手。' },
+    normal: { name: '普通', blurb: '平衡天梯對戰。' },
+    hard:   { name: '困難', blurb: '極高侵略性施法與搶拍。' },
+    hell:   { name: '地獄', blurb: '神經反應極限，極難勝過。' },
+  };
+  BA.novaLevelKey = function (level) {
+    return BA.novaLevels.indexOf(level) >= 0 ? level : 'normal';
+  };
+  function sec(x) { return Number(x).toFixed(2); }
+  function pct(x) { return Math.round(x * 100) + '%'; }
+  BA.novaDelayLabel = function (level) {
+    var p = BA.novaProfile(level);
+    return '延遲 ' + sec(p.delayMin) + '~' + sec(p.delayMax) + 's';
+  };
+  BA.novaDescribe = function (level) {
+    var key = BA.novaLevelKey(level);
+    var p = BA.novaProfile(key);
+    var m = BA.novaLevelMeta[key];
+    return m.name + '難度：NOVA 出手命中率 ' + pct(p.skill) + '、每小節施法機率 ' + pct(p.castChance) +
+      '、反應延遲 ' + sec(p.delayMin) + '~' + sec(p.delayMax) + 's。' + m.blurb;
+  };
+
   if (typeof module !== 'undefined' && module.exports) module.exports = BA;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

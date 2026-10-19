@@ -113,6 +113,49 @@ try {
   assert.equal(await page.evaluate(() => document.querySelector('#mNova [data-level="hell"]').getAttribute('aria-pressed')), 'true', 'restored');
   await page.click('#stgClose');
 
+  // ---- Settings UI: each difficulty click updates highlight + profile text + button labels, and the next match uses it ----
+  for (const saved of ['easy', 'hard']) {
+    // stale saved level: opening Settings must reflect it (not the HTML default)
+    await page.evaluate((l) => { const p = JSON.parse(localStorage.getItem(SAVE_KEY)); p.novaLevel = l; localStorage.setItem(SAVE_KEY, JSON.stringify(p)); }, saved);
+    await page.reload();
+    await page.click('#btnOpenSettings');
+    const open = await page.evaluate(() => ({ desc: $('#novaDescText').textContent,
+      sel: [...document.querySelectorAll('#mNova [data-level]')].filter((b) => b.getAttribute('aria-pressed') === 'true').map((b) => b.dataset.level) }));
+    assert.deepEqual(open.sel, [saved], `open with saved ${saved}: highlight`);
+    assert.equal(open.desc, await page.evaluate((l) => BA.novaDescribe(l), saved), `open with saved ${saved}: profile text`);
+    for (const l of ['easy', 'normal', 'hard', 'hell']) {
+      await page.click(`#mNova [data-level="${l}"]`);
+      const ui = await page.evaluate((lvl) => {
+        const P = BA.novaProfile(lvl);
+        const btns = [...document.querySelectorAll('#mNova [data-level]')];
+        const r = {
+          desc: $('#novaDescText').textContent,
+          sel: btns.filter((b) => b.getAttribute('aria-pressed') === 'true').map((b) => b.dataset.level),
+          bg: getComputedStyle(document.querySelector(`#mNova [data-level="${lvl}"]`)).backgroundColor,
+          bgOff: btns.filter((b) => b.dataset.level !== lvl).map((b) => getComputedStyle(b).backgroundColor),
+          labels: btns.map((b) => [b.dataset.level, b.querySelector('small').textContent]),
+          saved: JSON.parse(localStorage.getItem(SAVE_KEY)).novaLevel, P,
+        };
+        // next match must use the selection
+        profile.loadout = ['FOG']; closeSettings(); startMatch();
+        r.used = { skill: rival.skill, castChance: rival.castChance, delayMin: rival.delayMin, delayMax: rival.delayMax, lvl: state.novaLevel };
+        state.running = false; toMenu(); openSettings('difficulty');
+        return r;
+      }, l);
+      assert.deepEqual(ui.sel, [l], `${l}: exactly one highlighted`);
+      assert.ok(!ui.bgOff.includes(ui.bg), `${l}: highlighted button looks different (${ui.bg})`);
+      const pct = (x) => Math.round(x * 100) + '%';
+      const d = `${ui.P.delayMin.toFixed(2)}~${ui.P.delayMax.toFixed(2)}s`;
+      assert.ok(ui.desc.includes(`命中率 ${pct(ui.P.skill)}`) && ui.desc.includes(`施法機率 ${pct(ui.P.castChance)}`) && ui.desc.includes(`反應延遲 ${d}`), `${l}: profile text ${ui.desc}`);
+      assert.ok(ui.desc.startsWith({ easy: '簡單', normal: '普通', hard: '困難', hell: '地獄' }[l] + '難度'), `${l}: profile name ${ui.desc}`);
+      for (const [k, txt] of ui.labels) assert.equal(txt, await page.evaluate((x) => BA.novaDelayLabel(x), k), `${k} button label`);
+      assert.equal(ui.saved, l, `${l}: persisted`);
+      assert.deepEqual(ui.used, { skill: ui.P.skill, castChance: ui.P.castChance, delayMin: ui.P.delayMin, delayMax: ui.P.delayMax, lvl: l }, `${l}: next match params`);
+    }
+    await page.click('#stgClose');
+  }
+  assert.equal(await page.evaluate(() => document.querySelector('#mNova [data-level="easy"] small').textContent), '延遲 0.35~0.80s');
+
   // ---- rdeal follows the player's per-lane step set ----
   const sched = await page.evaluate(() => {
     profile.loadout = ['FOG']; profile.novaLevel = 'normal'; startMatch();

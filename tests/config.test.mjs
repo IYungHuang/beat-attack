@@ -68,3 +68,20 @@ test('layer engine tunables live in CONFIG.layers', () => {
 test('song.maxDifficulty is 5', () => {
   assert.equal(CONFIG.song.maxDifficulty, 5);
 });
+
+test('nova UI text derives from CONFIG.nova (labels never drift from real params)', () => {
+  assert.deepEqual(BA.novaLevels, LEVELS);
+  for (const l of LEVELS) {
+    const p = CONFIG.nova[l];
+    const d = `${p.delayMin.toFixed(2)}~${p.delayMax.toFixed(2)}s`;
+    assert.equal(BA.novaDelayLabel(l), `延遲 ${d}`);
+    const txt = BA.novaDescribe(l);
+    assert.ok(txt.startsWith(BA.novaLevelMeta[l].name + '難度：'), txt);
+    assert.ok(txt.includes(`命中率 ${Math.round(p.skill * 100)}%`), txt);
+    assert.ok(txt.includes(`施法機率 ${Math.round(p.castChance * 100)}%`), txt);
+    assert.ok(txt.includes(`反應延遲 ${d}`), txt);
+  }
+  assert.equal(BA.novaDelayLabel('easy'), '延遲 0.35~0.80s');
+  assert.equal(BA.novaDescribe('bogus'), BA.novaDescribe('normal'));
+  assert.equal(BA.novaLevelKey('constructor'), 'normal');
+});

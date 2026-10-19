@@ -1683,7 +1683,7 @@ try { var __p = JSON.parse(localStorage.getItem('beat-attack-proto-v03') || '{}'
           </div>
           <div class="mbtn toggle nova-sel" id="mNova" role="group" aria-label="NOVA 難度">
             <span class="seg">
-              <button type="button" data-level="easy" aria-pressed="false"><b>簡單</b><small>延遲 0.45~0.85s</small></button>
+              <button type="button" data-level="easy" aria-pressed="false"><b>簡單</b><small>延遲 0.35~0.80s</small></button>
               <button type="button" data-level="normal" aria-pressed="true"><b>普通</b><small>延遲 0.35~0.70s</small></button>
               <button type="button" data-level="hard" aria-pressed="false"><b>困難</b><small>延遲 0.25~0.50s</small></button>
               <button type="button" data-level="hell" aria-pressed="false"><b>地獄</b><small>延遲 0.12~0.30s</small></button>
@@ -1691,7 +1691,7 @@ try { var __p = JSON.parse(localStorage.getItem('beat-attack-proto-v03') || '{}'
           </div>
           <div class="box telemetry-box" id="novaTelemInfo">
             <span class="lbl">ENEMY BEHAVIOR PROFILE</span>
-            <div id="novaDescText">普通難度：NOVA 出手命中率 68%、每小節施法機率 25%、反應延遲 0.35~0.70s。</div>
+            <div id="novaDescText" aria-live="polite">普通難度：NOVA 出手命中率 68%、每小節施法機率 25%、反應延遲 0.35~0.70s。平衡天梯對戰。</div>
           </div>
         </div>
 
@@ -2138,9 +2138,20 @@ function setGraphicsQuality(q) {
   document.querySelectorAll('#mQuality [data-quality]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.quality === q)));
   save();
 }
+// NOVA 難度選擇器：按鈕高亮、按鈕延遲標籤、ENEMY BEHAVIOR PROFILE 文字全部由 BA.CONFIG.nova（BA.novaDelayLabel／BA.novaDescribe）產生。
+function renderNovaSel() {
+  const cur = BA.novaLevelKey(profile.novaLevel);
+  document.querySelectorAll('#mNova [data-level]').forEach((b) => {
+    b.setAttribute('aria-pressed', String(b.dataset.level === cur));
+    const sm = b.querySelector('small');
+    if (sm) sm.textContent = BA.novaDelayLabel(b.dataset.level);
+  });
+  const descEl = document.querySelector('#novaDescText');
+  if (descEl) { descEl.textContent = BA.novaDescribe(cur); descEl.dataset.level = cur; }
+}
 function setNovaLevel(l) {
-  profile.novaLevel = ['easy', 'normal', 'hard', 'hell'].includes(l) ? l : 'normal';
-  document.querySelectorAll('#mNova [data-level]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.level === profile.novaLevel)));
+  profile.novaLevel = BA.novaLevelKey(l);
+  renderNovaSel();
   save();
 }
 function recordBest(chartId, score) {
@@ -3495,18 +3506,7 @@ function switchSettingsTab(tabName) {
   });
 }
 function updateSettingsUI() {
-  document.querySelectorAll('#mNova [data-level]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.level === profile.novaLevel)));
-  const descEl = $('#novaDescText');
-  if (descEl) {
-    const p = BA.novaProfile(profile.novaLevel);
-    const msgs = {
-      easy: `簡單難度：NOVA 出手命中率 ${(p.skill*100).toFixed(0)}%、施法機率 ${(p.castChance*100).toFixed(0)}%、反應延遲 ${p.delayMin}~${p.delayMax}s。放慢節奏，適合新手。`,
-      normal: `普通難度：NOVA 出手命中率 ${(p.skill*100).toFixed(0)}%、施法機率 ${(p.castChance*100).toFixed(0)}%、反應延遲 ${p.delayMin}~${p.delayMax}s。平衡天梯對戰。`,
-      hard: `困難難度：NOVA 出手命中率 ${(p.skill*100).toFixed(0)}%、施法機率 ${(p.castChance*100).toFixed(0)}%、反應延遲 ${p.delayMin}~${p.delayMax}s。極高侵略性施法與搶拍。`,
-      hell: `地獄難度：NOVA 出手命中率 ${(p.skill*100).toFixed(0)}%、施法機率 ${(p.castChance*100).toFixed(0)}%、反應延遲 ${p.delayMin}~${p.delayMax}s。神經反應極限，極難勝過。`
-    };
-    descEl.textContent = msgs[profile.novaLevel] || msgs.normal;
-  }
+  renderNovaSel();
   document.querySelectorAll('#mTheme [data-theme]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.theme === profile.theme)));
   document.querySelectorAll('#mQuality [data-quality]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.quality === (profile.graphicsQuality || 'high'))));
   const cbBtn = $('#mColorblind');
@@ -3759,6 +3759,7 @@ function startSong(def, opts) {
   newDealer(opts.seed); // 每局新種子（或 ?seed=／opts.seed）
   setSong(def);
   rival.on = !!opts.rival;
+  state.novaLevel = opts.novaLevel || null; // 本局套用的 NOVA 難度（結算畫面顯示）
   resetRival(opts.skill);
   rival.castChance = opts.castChance || 0.35;
   rival.delayMin = opts.delayMin != null ? opts.delayMin : 0.25;
@@ -3779,8 +3780,9 @@ function startMatch(chartId) {
   profile.lastSong = chart.id;
   save();
   $('#coach').hidden = true;
-  const np = BA.novaProfile(profile.novaLevel);
-  startSong(chart, { kind: 'match', loadout: profile.loadout, rival: true, skill: np.skill, castChance: np.castChance, delayMin: np.delayMin, delayMax: np.delayMax });
+  const lvl = BA.novaLevelKey(profile.novaLevel);
+  const np = BA.novaProfile(lvl);
+  startSong(chart, { kind: 'match', loadout: profile.loadout, rival: true, novaLevel: lvl, skill: np.skill, castChance: np.castChance, delayMin: np.delayMin, delayMax: np.delayMax });
 }
 
 // ======================================================================
@@ -4198,7 +4200,7 @@ function finish() {
   const verdict = state.score > rival.score ? 'win' : state.score < rival.score ? 'lose' : 'draw';
   vs.innerHTML = hasRival ? `<div class="side you"><span class="lbl">你</span><b>${state.score}</b></div>
     <div class="verdict ${verdict}">${{ win: '勝利', lose: '落敗', draw: '平手' }[verdict]}</div>
-    <div class="side nova"><span class="lbl">NOVA</span><b>${rival.score}</b></div>` : '';
+    <div class="side nova"><span class="lbl">NOVA${kind === 'match' ? ' · ' + BA.novaLevelMeta[state.novaLevel || 'normal'].name : ''}</span><b>${rival.score}</b></div>` : '';
   vs.hidden = !hasRival;
 
   // 掉落的卡（來源 1）直接入庫
