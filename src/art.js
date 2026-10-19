@@ -200,157 +200,149 @@
     return '<svg viewBox="0 0 32 32" width="' + size + '" height="' + size + '" class="art-fx">' + remap(inner) + '</svg>';
   }
 
+  // ---- 能力卡插畫共用繪圖工具：粗黑描邊＋偏移實心陰影（絲網印刷感） ----
+  var OFF = 2.6;
+  function shadowed(tag, attrs, fill, strokeW) {
+    var sw = strokeW == null ? 2.4 : strokeW;
+    return '<' + tag + ' ' + attrs + ' transform="translate(' + OFF + ',' + OFF + ')" fill="#000" stroke="#000" stroke-width="' + sw + '" stroke-linejoin="miter"/>' +
+      '<' + tag + ' ' + attrs + ' fill="' + fill + '" stroke="' + P.INK + '" stroke-width="' + sw + '" stroke-linejoin="miter"/>';
+  }
+  function poly(pts, fill) { return shadowed('polygon', 'points="' + pts + '"', fill); }
+  function circ(cx, cy, r, fill) { return shadowed('circle', 'cx="' + cx + '" cy="' + cy + '" r="' + r + '"', fill); }
+  function rect(x, y, w, h, fill) { return shadowed('rect', 'x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '"', fill); }
+  function path(d, fill) { return shadowed('path', 'd="' + d + '"', fill); }
+  function line(x1, y1, x2, y2, col, w) {
+    return '<line x1="' + x1 + '" y1="' + y1 + '" x2="' + x2 + '" y2="' + y2 + '" stroke="' + col + '" stroke-width="' + (w || 3) + '"/>';
+  }
+
   /**
-   * 繪製 12 款能力卡專屬插畫向量圖（Ability Tile Illustration）
+   * 12 款能力卡插畫：統一為「海報圖示」語言（平塗、粗黑邊、偏移陰影、限色）
    */
   function abilitySvg(id, opts) {
     opts = opts || {};
     var size = opts.size || 64;
     var inner = '';
+    var I = P.INK, W = P.PAPER, R = P.RED, T = P.TEAL, G = P.GOLD, S = P.SMOG;
 
     switch (id) {
-      case 'FORESIGHT': // 預知視界：全像全知之眼
+      case 'FORESIGHT': // 預知視界：監控之眼
         inner =
-          '<defs>' +
-          '  <linearGradient id="fore-glow" x1="0" y1="0" x2="1" y2="1">' +
-          '    <stop offset="0%" stop-color="#37e8ff" stop-opacity="0.8"/>' +
-          '    <stop offset="100%" stop-color="#818cf8" stop-opacity="0.2"/>' +
-          '  </linearGradient>' +
-          '</defs>' +
-          '<path d="M8,40 Q40,12 72,40 Q40,68 8,40 Z" fill="url(#fore-glow)" stroke="#37e8ff" stroke-width="2.5"/>' +
-          '<circle cx="40" cy="40" r="14" fill="#0d0a1c" stroke="#37e8ff" stroke-width="2"/>' +
-          '<circle cx="40" cy="40" r="8" fill="#37e8ff"/>' +
-          '<circle cx="40" cy="40" r="3" fill="#fff"/>' +
-          '<line x1="40" y1="18" x2="40" y2="10" stroke="#37e8ff" stroke-width="2" stroke-linecap="round"/>' +
-          '<line x1="40" y1="62" x2="40" y2="70" stroke="#37e8ff" stroke-width="2" stroke-linecap="round"/>' +
-          '<line x1="16" y1="24" x2="10" y2="18" stroke="#37e8ff" stroke-width="2" stroke-linecap="round"/>' +
-          '<line x1="64" y1="24" x2="70" y2="18" stroke="#37e8ff" stroke-width="2" stroke-linecap="round"/>';
+          path('M6,38 Q40,8 74,38 Q40,68 6,38 Z', W) +
+          circ(40, 38, 15, T) +
+          circ(40, 38, 7, I) +
+          '<circle cx="36" cy="34" r="2.4" fill="' + W + '"/>' +
+          line(40, 6, 40, 14, G, 3) + line(18, 12, 23, 18, G, 3) + line(62, 12, 57, 18, G, 3) +
+          line(40, 62, 40, 70, R, 3);
         break;
 
-      case 'FORCELINK': // 強制電弧：特斯拉雙極電弧
+      case 'FORCELINK': // 強制電弧：兩座電塔之間的閃電
         inner =
-          '<circle cx="20" cy="20" r="7" fill="#38bdf8" stroke="#fff" stroke-width="1.5"/>' +
-          '<circle cx="60" cy="60" r="7" fill="#38bdf8" stroke="#fff" stroke-width="1.5"/>' +
-          '<path d="M20,20 L32,28 L28,38 L44,42 L40,52 L60,60" fill="none" stroke="#ffd34d" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>' +
-          '<path d="M20,20 L36,18 L38,32 L52,36 L48,50 L60,60" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>' +
-          '<circle cx="40" cy="40" r="18" fill="none" stroke="#38bdf8" stroke-width="1.5" stroke-dasharray="4,4"/>';
+          rect(8, 44, 14, 26, S) + rect(58, 10, 14, 26, S) +
+          line(10, 52, 20, 52, I, 2) + line(10, 60, 20, 60, I, 2) +
+          line(60, 18, 70, 18, I, 2) + line(60, 26, 70, 26, I, 2) +
+          poly('46,10 26,44 38,44 32,70 56,34 43,34', G) +
+          circ(15, 44, 4, R) + circ(65, 36, 4, R);
         break;
 
-      case 'TIMESTOP': // 時停：量子碎裂凍結鐘錶
+      case 'TIMESTOP': // 時停：停格的時鐘＋紅色暫停章
         inner =
-          '<circle cx="40" cy="40" r="28" fill="#1b1436" stroke="#c084fc" stroke-width="3"/>' +
-          '<circle cx="40" cy="40" r="22" fill="none" stroke="#c084fc" stroke-width="1" stroke-dasharray="3,3"/>' +
-          '<line x1="40" y1="40" x2="40" y2="22" stroke="#fff" stroke-width="3.2" stroke-linecap="round"/>' +
-          '<line x1="40" y1="40" x2="56" y2="40" stroke="#ffd34d" stroke-width="3.2" stroke-linecap="round"/>' +
-          '<circle cx="40" cy="40" r="4" fill="#fff"/>' +
-          '<line x1="22" y1="18" x2="32" y2="28" stroke="#c084fc" stroke-width="1.5"/>' +
-          '<line x1="48" y1="50" x2="62" y2="58" stroke="#c084fc" stroke-width="1.5"/>' +
-          '<polygon points="58,18 64,28 54,26" fill="#c084fc" opacity="0.6"/>';
+          circ(38, 40, 26, W) +
+          line(38, 40, 38, 22, I, 4) + line(38, 40, 52, 40, I, 4) +
+          '<circle cx="38" cy="40" r="3.4" fill="' + I + '"/>' +
+          line(38, 17, 38, 21, I, 2) + line(38, 59, 38, 63, I, 2) + line(15, 40, 19, 40, I, 2) + line(57, 40, 61, 40, I, 2) +
+          rect(54, 46, 7, 22, R) + rect(65, 46, 7, 22, R);
         break;
 
-      case 'ABSORB': // 干擾吸收：六角動態防護力場
+      case 'ABSORB': // 干擾吸收：六角護盾＋內縮箭頭
         inner =
-          '<polygon points="40,10 66,25 66,55 40,70 14,55 14,25" fill="#09281a" stroke="#4dffb0" stroke-width="3" stroke-linejoin="round"/>' +
-          '<polygon points="40,20 58,30 58,50 40,60 22,50 22,30" fill="none" stroke="#4dffb0" stroke-width="1.5" stroke-linejoin="round"/>' +
-          '<circle cx="40" cy="40" r="8" fill="#4dffb0"/>' +
-          '<circle cx="40" cy="40" r="4" fill="#fff"/>' +
-          '<line x1="40" y1="10" x2="40" y2="20" stroke="#4dffb0" stroke-width="2"/>' +
-          '<line x1="66" y1="25" x2="58" y2="30" stroke="#4dffb0" stroke-width="2"/>' +
-          '<line x1="66" y1="55" x2="58" y2="50" stroke="#4dffb0" stroke-width="2"/>' +
-          '<line x1="40" y1="70" x2="40" y2="60" stroke="#4dffb0" stroke-width="2"/>' +
-          '<line x1="14" y1="55" x2="22" y2="50" stroke="#4dffb0" stroke-width="2"/>' +
-          '<line x1="14" y1="25" x2="22" y2="30" stroke="#4dffb0" stroke-width="2"/>';
+          poly('40,6 68,22 68,54 40,72 12,54 12,22', T) +
+          poly('40,20 56,29 56,49 40,59 24,49 24,29', I) +
+          poly('40,30 47,34 47,44 40,48 33,44 33,34', G) +
+          poly('40,2 46,10 34,10', R) + poly('72,38 64,32 64,44', R) + poly('8,38 16,32 16,44', R);
         break;
 
-      case 'MIRROR': // 反射鏡：光學偏振菱形反射鏡
+      case 'MIRROR': // 反射鏡：對半菱鏡＋反彈箭頭
         inner =
-          '<polygon points="40,8 70,40 40,72 10,40" fill="#1e1035" stroke="#c084fc" stroke-width="2.8"/>' +
-          '<line x1="40" y1="16" x2="40" y2="64" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/>' +
-          '<path d="M16,24 L40,40 L16,56" fill="none" stroke="#ffd34d" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>' +
-          '<circle cx="40" cy="40" r="5" fill="#fff"/>' +
-          '<circle cx="16" cy="24" r="3" fill="#ffd34d"/>' +
-          '<circle cx="16" cy="56" r="3" fill="#ffd34d"/>';
+          poly('40,6 70,38 40,70 10,38', W) +
+          poly('40,6 70,38 40,70', T) +
+          line(40, 6, 40, 70, I, 2.4) +
+          '<polyline points="8,68 30,44 16,28" fill="none" stroke="' + G + '" stroke-width="5" stroke-linejoin="miter"/>' +
+          poly('10,18 24,22 12,34', G);
         break;
 
-      case 'GLITCHSIGHT': // 故障視覺：全頻透視分析晶片
+      case 'GLITCHSIGHT': // 故障視覺：錯位掃描的螢幕
         inner =
-          '<rect x="18" y="18" width="44" height="44" rx="8" fill="#13102b" stroke="#c084fc" stroke-width="2.6"/>' +
-          '<line x1="28" y1="18" x2="28" y2="10" stroke="#c084fc" stroke-width="2"/>' +
-          '<line x1="40" y1="18" x2="40" y2="10" stroke="#c084fc" stroke-width="2"/>' +
-          '<line x1="52" y1="18" x2="52" y2="10" stroke="#c084fc" stroke-width="2"/>' +
-          '<line x1="28" y1="62" x2="28" y2="70" stroke="#c084fc" stroke-width="2"/>' +
-          '<line x1="40" y1="62" x2="40" y2="70" stroke="#c084fc" stroke-width="2"/>' +
-          '<line x1="52" y1="62" x2="52" y2="70" stroke="#c084fc" stroke-width="2"/>' +
-          '<circle cx="40" cy="40" r="12" fill="none" stroke="#37e8ff" stroke-width="1.8"/>' +
-          '<polygon points="40,30 48,46 32,46" fill="#ff3d6e"/>' +
-          '<line x1="24" y1="34" x2="56" y2="34" stroke="#fff" stroke-width="1.2" stroke-dasharray="2,2"/>';
+          rect(10, 14, 60, 44, I) +
+          '<rect x="14" y="18" width="52" height="36" fill="' + T + '"/>' +
+          '<rect x="14" y="26" width="30" height="6" fill="' + R + '" transform="translate(6,0)"/>' +
+          '<rect x="14" y="40" width="34" height="5" fill="' + W + '" transform="translate(-3,0)"/>' +
+          '<circle cx="36" cy="36" r="8" fill="none" stroke="' + I + '" stroke-width="3"/>' +
+          '<circle cx="36" cy="36" r="2.6" fill="' + I + '"/>' +
+          rect(30, 62, 20, 6, S) + rect(22, 68, 36, 4, S);
         break;
 
-      case 'FLOW': // 心流：莫比烏斯音波雙環
+      case 'FLOW': // 心流：均衡器音柱
         inner =
-          '<path d="M26,40 C14,24 14,56 26,40 C38,24 50,56 62,40 C74,24 74,56 62,40 C50,24 38,56 26,40 Z" fill="none" stroke="#c084fc" stroke-width="4" stroke-linecap="round"/>' +
-          '<path d="M26,40 C14,24 14,56 26,40 C38,24 50,56 62,40 C50,24 38,56 26,40 Z" fill="none" stroke="#fff" stroke-width="1.5" stroke-linecap="round"/>' +
-          '<circle cx="26" cy="40" r="3" fill="#ffd34d"/>' +
-          '<circle cx="62" cy="40" r="3" fill="#ffd34d"/>';
+          rect(8, 36, 9, 30, T) + rect(21, 20, 9, 46, G) + rect(34, 8, 9, 58, R) +
+          rect(47, 26, 9, 40, G) + rect(60, 42, 9, 24, T) +
+          line(6, 70, 74, 70, W, 3);
         break;
 
-      case 'OVERDRIVE': // 超頻：極限引擎增壓儀表
+      case 'OVERDRIVE': // 超頻：轉速錶（紅區）
         inner =
-          '<path d="M16,56 A28,28 0 1,1 64,56" fill="none" stroke="#334155" stroke-width="6" stroke-linecap="round"/>' +
-          '<path d="M16,56 A28,28 0 0,1 56,22" fill="none" stroke="#f59e0b" stroke-width="6" stroke-linecap="round"/>' +
-          '<path d="M56,22 A28,28 0 0,1 64,56" fill="none" stroke="#ff3d6e" stroke-width="6" stroke-linecap="round"/>' +
-          '<circle cx="40" cy="50" r="6" fill="#fff"/>' +
-          '<line x1="40" y1="50" x2="60" y2="24" stroke="#ff3d6e" stroke-width="3.5" stroke-linecap="round"/>' +
-          '<polygon points="56,18 64,26 62,16" fill="#ff3d6e"/>';
+          path('M8,60 A32,32 0 0,1 72,60 Z', W) +
+          path('M56,32 A32,32 0 0,1 72,60 L58,60 A18,18 0 0,0 52,46 Z', R) +
+          line(40, 60, 58, 34, I, 4.5) +
+          circ(40, 60, 6, G) +
+          line(14, 56, 20, 54, I, 2.5) + line(24, 38, 29, 42, I, 2.5) + line(40, 30, 40, 36, I, 2.5);
         break;
 
-      case 'FOG': // 霧化：粒子迷霧干擾雲
+      case 'FOG': // 霧化：疊層煙霧
         inner =
-          '<circle cx="28" cy="36" r="14" fill="#475569" fill-opacity="0.5"/>' +
-          '<circle cx="48" cy="34" r="18" fill="#64748b" fill-opacity="0.5"/>' +
-          '<circle cx="38" cy="48" r="16" fill="#94a3b8" fill-opacity="0.4"/>' +
-          '<line x1="12" y1="30" x2="44" y2="30" stroke="#37e8ff" stroke-width="2.5" stroke-linecap="round"/>' +
-          '<line x1="36" y1="42" x2="68" y2="42" stroke="#37e8ff" stroke-width="2.5" stroke-linecap="round"/>' +
-          '<line x1="20" y1="54" x2="52" y2="54" stroke="#fff" stroke-width="2" stroke-linecap="round"/>';
+          path('M10,48 Q10,34 24,34 Q28,20 44,24 Q60,20 62,36 Q74,38 72,50 Q72,58 64,58 L18,58 Q10,58 10,48 Z', S) +
+          path('M16,60 Q16,50 26,50 Q30,40 42,44 Q54,42 56,52 Q66,54 64,62 L24,66 Q16,66 16,60 Z', W) +
+          line(12, 72, 68, 72, T, 3) + line(22, 8, 58, 8, T, 3) + line(30, 14, 50, 14, T, 3);
         break;
 
-      case 'FAKE': // 偽訊號：錯位色差數位雙面具
+      case 'FAKE': // 偽訊號：套色錯位的面具
         inner =
-          '<polygon points="36,14 56,24 50,56 36,66 22,56 16,24" fill="none" stroke="#ff3d6e" stroke-width="2.5" opacity="0.8"/>' +
-          '<polygon points="44,18 64,28 58,60 44,70 30,60 24,28" fill="#170c22" stroke="#37e8ff" stroke-width="2.5"/>' +
-          '<circle cx="34" cy="40" r="3" fill="#37e8ff"/>' +
-          '<circle cx="52" cy="40" r="3" fill="#ff3d6e"/>' +
-          '<line x1="38" y1="52" x2="48" y2="52" stroke="#fff" stroke-width="2"/>';
+          poly('30,10 56,18 52,52 34,68 16,52 12,18', R) +
+          poly('40,12 66,20 62,54 44,70 26,54 22,20', W) +
+          poly('32,34 42,36 38,42 28,40', I) + poly('50,36 60,34 58,40 48,42', I) +
+          line(38, 56, 52, 54, I, 3);
         break;
 
-      case 'LOCK': // 鎖軌：高壓磁力軌道拘束鎖
+      case 'LOCK': // 鎖軌：掛鎖＋警示條
         inner =
-          '<path d="M28,34 L28,24 A12,12 0 0,1 52,24 L52,34" fill="none" stroke="#ef4444" stroke-width="4.5" stroke-linecap="round"/>' +
-          '<rect x="20" y="34" width="40" height="32" rx="6" fill="#1e1022" stroke="#ef4444" stroke-width="3"/>' +
-          '<circle cx="40" cy="48" r="4" fill="#ffd34d"/>' +
-          '<line x1="40" y1="52" x2="40" y2="58" stroke="#ffd34d" stroke-width="3" stroke-linecap="round"/>';
+          '<path d="M26,36 V24 A14,14 0 0,1 54,24 V36" fill="none" stroke="#000" stroke-width="9" transform="translate(' + OFF + ',' + OFF + ')"/>' +
+          '<path d="M26,36 V24 A14,14 0 0,1 54,24 V36" fill="none" stroke="' + I + '" stroke-width="9"/>' +
+          '<path d="M26,36 V24 A14,14 0 0,1 54,24 V36" fill="none" stroke="' + S + '" stroke-width="4.4"/>' +
+          rect(16, 34, 48, 34, G) +
+          '<circle cx="40" cy="48" r="5" fill="' + I + '"/>' +
+          '<rect x="38" y="50" width="4" height="12" fill="' + I + '"/>' +
+          rect(10, 70, 60, 4, R);
         break;
 
-      case 'STEAL': // 竊取律動：能量吸收逆流利爪
+      case 'STEAL': // 竊取律動：利爪抓取能量菱晶
         inner =
-          '<path d="M22,14 Q26,36 34,48 Q42,60 52,66" fill="none" stroke="#ffd34d" stroke-width="4.2" stroke-linecap="round"/>' +
-          '<path d="M38,12 Q40,32 46,46 Q52,58 64,62" fill="none" stroke="#f59e0b" stroke-width="4.2" stroke-linecap="round"/>' +
-          '<path d="M54,16 Q52,34 56,46 Q60,56 72,58" fill="none" stroke="#ff3d6e" stroke-width="4.2" stroke-linecap="round"/>' +
-          '<circle cx="28" cy="56" r="10" fill="none" stroke="#37e8ff" stroke-width="2" stroke-dasharray="3,3"/>' +
-          '<circle cx="28" cy="56" r="4" fill="#fff"/>';
+          poly('40,6 58,26 40,46 22,26', G) +
+          '<polygon points="40,14 50,26 40,38 30,26" fill="' + W + '"/>' +
+          path('M14,40 Q18,60 30,64 L30,72 L22,72 Q8,66 6,42 Z', W) +
+          path('M30,44 Q32,58 40,62 L40,72 L34,72 Q22,66 22,48 Z', W) +
+          path('M48,44 Q48,58 40,62 L46,72 L54,72 Q64,64 62,46 Z', W) +
+          path('M62,40 Q72,52 68,66 L62,72 L58,60 Z', R);
         break;
 
       default:
-        inner = '<circle cx="40" cy="40" r="26" fill="#37e8ff"/>';
+        inner = circ(40, 40, 26, T);
     }
 
-    // 海報化底框：網點圓盤＋底部警示條紋＋編號，統一所有能力卡的視覺語言
+    // 海報化底框：網點圓盤＋底部警示條紋，統一所有能力卡的視覺語言
     var ht = htDef(P.SMOG);
     var frame =
       '<defs>' + ht.def + HAZARD_DEF + '</defs>' +
-      '<circle cx="40" cy="38" r="35" fill="url(#' + ht.id + ')" opacity="0.5"/>' +
-      '<rect x="6" y="73" width="68" height="4" fill="url(#hzd)"/>';
-    return '<svg viewBox="0 0 80 80" width="' + size + '" height="' + size + '" class="art-ability">' + frame + remap(inner) + '</svg>';
+      '<circle cx="40" cy="38" r="35" fill="url(#' + ht.id + ')" opacity="0.5"/>';
+    return '<svg viewBox="0 0 80 80" width="' + size + '" height="' + size + '" class="art-ability">' + frame + inner + '</svg>';
   }
 
   /**

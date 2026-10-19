@@ -34,7 +34,7 @@ html, body { background: var(--ink-0); }
 /* ---- 全域質感：顆粒＋掃描線＋暗角（純 CSS／內嵌 SVG，零外部圖檔） ---- */
 body::before {
   content: ""; position: fixed; inset: 0; z-index: 9998; pointer-events: none;
-  opacity: .16; mix-blend-mode: overlay;
+  opacity: .09; mix-blend-mode: overlay;
   background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .9 0'/></filter><rect width='160' height='160' filter='url(%23n)'/></svg>");
 }
 body::after {
@@ -51,7 +51,7 @@ body::after {
   color: var(--paper);
   letter-spacing: .04em;
   text-transform: uppercase;
-  text-shadow: 3px 3px 0 var(--red), 6px 6px 0 #000;
+  text-shadow: 2px 2px 0 var(--red), 4px 4px 0 #000;
 }
 .title small {
   color: var(--gold);
@@ -216,3 +216,51 @@ kbd { border-radius: 0; border-color: var(--paper-dim); }
 }
 #btnHarmony.live { border-color: var(--gold); box-shadow: 4px 4px 0 var(--red); background: var(--gold); color: #000; }
 #btnHarmony.live small { color: #000; }
+
+/* ---- 選曲畫面：單色印刷底、檔案卡片、取消發光 ---- */
+#songSelect .ss-bgs i { filter: grayscale(1) sepia(.7) brightness(.38) contrast(1.1); mix-blend-mode: normal; }
+#songSelect .ss-bgs::before {
+  content: ""; position: absolute; inset: 0; z-index: 1;
+  background: radial-gradient(circle at 1px 1px, rgba(0,0,0,.22) 1px, transparent 1.4px) 0 0 / 6px 6px;
+}
+#songSelect .ss-bgs::after { z-index: 2; }
+.song-card {
+  border-radius: 0;
+  border: 2px solid var(--paper-dim);
+  background: var(--ink-1);
+  box-shadow: 5px 5px 0 #000;
+}
+.song-card[aria-selected="true"] { border-color: var(--gold); box-shadow: 7px 7px 0 var(--red); }
+.song-card .glow { display: none !important; }
+.sc-cover { border-radius: 0; border: 1.5px solid var(--paper-dim); background: var(--ink-0); position: relative; }
+.sc-cover svg, .sc-cover img { filter: grayscale(.9) sepia(.6) contrast(1.15) brightness(.9); transition: filter .3s; }
+.song-card[aria-selected="true"] .sc-cover svg,
+.song-card[aria-selected="true"] .sc-cover img { filter: sepia(.35) saturate(1.1) contrast(1.1); }
+.sc-cover::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: radial-gradient(circle at 1px 1px, rgba(0,0,0,.35) 1px, transparent 1.4px) 0 0 / 4px 4px;
+}
+.sc-title { text-transform: uppercase; letter-spacing: .03em; }
+.sc-stars { color: var(--gold); }
+.sc-meta { color: var(--paper-dim); }
+.sc-meta b { color: var(--paper); font-family: var(--f-display); }
+.ss-arrow { border-radius: 0; border: 1.5px solid var(--paper); background: var(--ink-1); color: var(--paper); box-shadow: 3px 3px 0 #000; }
+.ss-arrow:hover:not(:disabled) { border-color: var(--gold); color: var(--gold); }
+#ssMute[aria-pressed="true"] { border-color: var(--red); color: var(--red); }
+
+/* ---- 結算畫面 ---- */
+.vs .side b { text-shadow: 2px 2px 0 #000; }
+.vs .verdict { font-family: var(--f-display); text-transform: uppercase; text-shadow: 3px 3px 0 var(--red); }
+.rs b { color: var(--paper); text-shadow: 2px 2px 0 #000; }
+#rScore, #rCombo { color: var(--gold); }
+#rRecord { color: #000 !important; background: var(--gold); display: inline-block; padding: 1px 10px; font-family: var(--f-display); letter-spacing: .12em; text-transform: uppercase; transform: rotate(-2deg); }
+.goals { color: var(--paper-dim); }
+.goals li.ok, .goals li.ok::before { color: var(--cyan); }
+#results .grade { border: 4px solid var(--gold); padding: 6px 22px; transform: rotate(-4deg); box-shadow: 5px 5px 0 #000; background: var(--ink-0); }
+.hint { color: var(--paper-dim); }
+.lead { color: var(--paper-dim); }
+.rules, .legend { color: var(--paper); }
+#coach { border-radius: 0; border: 2px solid var(--gold); background: var(--ink-1); box-shadow: 4px 4px 0 #000; }
+#coach button { border-radius: 0; }
+#songSelect .ss-bgs { z-index: 0; }
+#songSelect .wrap { z-index: 1; }
