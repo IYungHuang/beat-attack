@@ -8,7 +8,7 @@ try {
   const lv = await page.evaluate(() => {
     const out = {};
     profile.loadout = ['FOG'];
-    for (const l of ['easy', 'normal', 'hard', 'bogus', undefined]) {
+    for (const l of ['easy', 'normal', 'hard', 'hell', 'bogus', undefined]) {
       profile.novaLevel = l;
       startMatch();
       out[String(l)] = { skill: rival.skill, castChance: rival.castChance, on: rival.on };
@@ -16,18 +16,18 @@ try {
     }
     return out;
   });
-  const exp = await page.evaluate(() => ({ easy: BA.novaProfile('easy'), normal: BA.novaProfile('normal'), hard: BA.novaProfile('hard') }));
-  for (const [k, e] of [['easy', 'easy'], ['normal', 'normal'], ['hard', 'hard'], ['bogus', 'normal'], ['undefined', 'normal']]) {
+  const exp = await page.evaluate(() => ({ easy: BA.novaProfile('easy'), normal: BA.novaProfile('normal'), hard: BA.novaProfile('hard'), hell: BA.novaProfile('hell') }));
+  for (const [k, e] of [['easy', 'easy'], ['normal', 'normal'], ['hard', 'hard'], ['hell', 'hell'], ['bogus', 'normal'], ['undefined', 'normal']]) {
     assert.equal(lv[k].skill, exp[e].skill, `${k} skill`);
     assert.equal(lv[k].castChance, exp[e].castChance, `${k} castChance`);
     assert.equal(lv[k].on, true);
   }
-  assert.ok(exp.easy.skill < exp.normal.skill && exp.normal.skill < exp.hard.skill);
+  assert.ok(exp.easy.skill < exp.normal.skill && exp.normal.skill < exp.hard.skill && exp.hard.skill < exp.hell.skill);
 
   // ---- pending-hit delay within [delayMin, delayMax] ----
   const dl = await page.evaluate(() => {
     const res = {};
-    for (const l of ['easy', 'hard']) {
+    for (const l of ['easy', 'hell']) {
       profile.novaLevel = l; profile.loadout = ['FOG']; startMatch(); state.running = false;
       rival.skill = 1; // always attempt
       const P = BA.novaProfile(l);
@@ -42,7 +42,7 @@ try {
     }
     return res;
   });
-  for (const l of ['easy', 'hard']) {
+  for (const l of ['easy', 'hell']) {
     const r = dl[l];
     assert.ok(r.n > 20, l + ' samples');
     assert.ok(r.min >= r.P.delayMin - 0.05 && r.max <= r.P.delayMax + 0.05, `${l} delay in range ${r.min}..${r.max}`);
@@ -53,10 +53,10 @@ try {
   await page.reload();
   assert.equal(await page.evaluate(() => profile.novaLevel === 'normal' && profile.coins === 7), true, 'old save => normal');
   assert.equal(await page.evaluate(() => document.querySelector('#mNova [data-level="normal"]').getAttribute('aria-pressed')), 'true');
-  await page.click('#mNova [data-level="hard"]');
-  assert.equal(await page.evaluate(() => profile.novaLevel + JSON.parse(localStorage.getItem(SAVE_KEY)).novaLevel), 'hardhard', 'click persists');
+  await page.click('#mNova [data-level="hell"]');
+  assert.equal(await page.evaluate(() => profile.novaLevel + JSON.parse(localStorage.getItem(SAVE_KEY)).novaLevel), 'hellhell', 'click persists');
   await page.reload();
-  assert.equal(await page.evaluate(() => document.querySelector('#mNova [data-level="hard"]').getAttribute('aria-pressed')), 'true', 'restored');
+  assert.equal(await page.evaluate(() => document.querySelector('#mNova [data-level="hell"]').getAttribute('aria-pressed')), 'true', 'restored');
 
   // ---- rdeal follows the player's per-lane step set ----
   const sched = await page.evaluate(() => {

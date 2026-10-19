@@ -278,25 +278,60 @@ kbd {
   font-variant-numeric: tabular-nums;
 }
 .sym {
-  position: absolute; left: 0; right: 0; top: 116px;
+  position: absolute; left: 0; right: 0; top: 112px;
   text-align: center;
   font-size: 24px;
   line-height: 1;
 }
+.sym svg {
+  filter: drop-shadow(0 0 8px var(--c));
+  display: inline-block;
+  vertical-align: middle;
+}
+.corner i svg { display: block; }
+.card-frame {
+  position: absolute; inset: 4px;
+  border: 1px solid var(--c);
+  border-radius: 8px;
+  opacity: 0.35;
+  pointer-events: none;
+}
+.card-frame::before, .card-frame::after {
+  content: ""; position: absolute; width: 6px; height: 6px;
+  border-color: #fff; border-style: solid; opacity: 0.8;
+}
+.card-frame::before { left: -1px; top: -1px; border-width: 1.5px 0 0 1.5px; }
+.card-frame::after { right: -1px; bottom: -1px; border-width: 0 1.5px 1.5px 0; }
+
 .badge {
   position: absolute; left: 0; right: 0; bottom: 0;
-  padding: 3px 0 4px;
-  text-align: center;
-  font-size: 12px; font-weight: 900;
+  padding: 3px 6px;
+  display: flex; align-items: center; justify-content: center; gap: 4px;
+  font-size: 11px; font-weight: 900;
   letter-spacing: .06em;
   color: #0a0818;
   background: var(--ink);
 }
+.badge svg { display: inline-block; flex-shrink: 0; }
 .fx-RES .badge { background: var(--good); }
 .fx-SWAP .badge, .fx-LINK .badge, .fx-SHIFT .badge { background: #c9a6ff; }
 .fx-DOUBLE .badge, .fx-REST .badge { background: var(--gold); }
-/* 陷阱：偽裝成可拍的牌，只留下細微故障閃爍 */
+/* 陷阱：偽裝成可拍的牌，只留下細微故障閃爍與掃描條紋 */
 .card.trap .big, .card.trap .sym { animation: glitch 1.1s steps(1) infinite; }
+.glitch-layer { display: none; }
+.card.trap .glitch-layer {
+  display: block;
+  position: absolute; inset: 0;
+  background: repeating-linear-gradient(0deg, rgba(255,61,110,.18) 0 2px, transparent 2px 6px);
+  opacity: 0.75;
+  animation: glitchLines 0.35s steps(2) infinite;
+  pointer-events: none;
+}
+@keyframes glitchLines {
+  0% { transform: translateY(0); }
+  50% { transform: translateY(2px); }
+  100% { transform: translateY(0); }
+}
 .trapmark {
   display: none;
   position: absolute; left: -10px; right: -10px; top: 92px;
@@ -440,7 +475,9 @@ kbd {
   transition: border-color .15s, box-shadow .15s, opacity .15s;
 }
 .abil .row { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
-.abil .nm { font-weight: 900; font-size: 14px; color: var(--cyan); }
+.abil .ico-nm { display: inline-flex; align-items: center; gap: 5px; min-width: 0; }
+.abil .ico-nm svg { flex-shrink: 0; display: inline-block; vertical-align: middle; filter: drop-shadow(0 0 4px var(--cyan)); }
+.abil .nm { font-weight: 900; font-size: 14px; color: var(--cyan); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .abil .tp { font-size: 11px; color: var(--dim); }
 .abil .cost { font-family: var(--f-display); font-size: 12px; color: var(--good); }
 .abil.passive { border-style: dashed; cursor: default; }
@@ -540,6 +577,7 @@ kbd {
   cursor: pointer;
   font-weight: 700;
 }
+#ssMute[aria-pressed="true"] { border-color: rgba(255,100,100,.5); color: #ff8b8b; }
 .hint { font-size: 12px; color: var(--dim); }
 .results { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 10px; }
 .rs { border: 1px solid var(--faint); border-radius: 10px; padding: 12px; background: rgba(16,12,36,.7); }
@@ -890,6 +928,34 @@ body.cb .card.col-GOLD .face {
   transition: border-color .15s, background .15s, transform .1s;
 }
 .tile.r-R { --rc: var(--rare-r); } .tile.r-L { --rc: var(--rare-l); }
+.tile-art {
+  width: 100%;
+  height: 58px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle at 50% 50%, rgba(55,232,255,.12) 0%, rgba(10,8,25,.8) 85%);
+  border-radius: 6px;
+  margin-bottom: 4px;
+  border: 1px solid rgba(255,255,255,.08);
+  overflow: hidden;
+  position: relative;
+}
+.tile-art.r-R {
+  background: radial-gradient(circle at 50% 50%, rgba(192,132,252,.18) 0%, rgba(16,10,36,.85) 85%);
+  border-color: rgba(192,132,252,.35);
+}
+.tile-art.r-L {
+  background: radial-gradient(circle at 50% 50%, rgba(255,211,77,.22) 0%, rgba(26,18,8,.85) 85%);
+  border-color: rgba(255,211,77,.45);
+}
+.tile-art svg {
+  filter: drop-shadow(0 0 8px rgba(55,232,255,.45));
+  transition: transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.tile-art.r-R svg { filter: drop-shadow(0 0 10px rgba(192,132,252,.55)); }
+.tile-art.r-L svg { filter: drop-shadow(0 0 12px rgba(255,211,77,.65)); }
+.tile:hover .tile-art svg { transform: scale(1.1); }
 .tile .row { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; }
 .tile .nm { font-weight: 900; font-size: 15px; }
 .tile .rar { font-size: 11px; color: var(--rc, var(--rare-c)); white-space: nowrap; }
@@ -920,6 +986,45 @@ body.cb .card.col-GOLD .face {
 .verdict.win { color: var(--good); } .verdict.lose { color: var(--bad); } .verdict.draw { color: var(--link); }
 .linkbtn { background: none; border: none; color: var(--dim); font-size: 12px; text-decoration: underline; cursor: pointer; padding: 0; align-self: flex-start; }
 #pickModal { z-index: 30; }
+#demoModal { z-index: 35; display: flex; align-items: center; justify-content: center; }
+#demoModal[hidden] { display: none; }
+.demo-wrap {
+  width: min(94vw, 860px);
+  background: rgba(13, 10, 28, 0.96);
+  border: 1px solid rgba(55, 232, 255, 0.4);
+  border-radius: 16px;
+  padding: 22px;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.8), 0 0 35px rgba(55, 232, 255, 0.25);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  position: relative;
+}
+.demo-wrap .title { font-size: 28px; }
+.demo-video-box {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  background: #000;
+  border-radius: 10px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+}
+.demo-video-box video {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+.mbtn.demo-card {
+  grid-column: 1 / -1;
+  border-color: rgba(55, 232, 255, 0.5);
+  background: linear-gradient(135deg, rgba(55, 232, 255, 0.12) 0%, rgba(130, 90, 255, 0.12) 100%), rgba(16, 12, 36, 0.85);
+}
+.mbtn.demo-card:hover {
+  border-color: var(--cyan);
+  box-shadow: 0 0 18px rgba(55, 232, 255, 0.4);
+}
 .tutnote { font-size: 13px; color: var(--link); }
 
 @media (max-width: 760px) {
@@ -1004,13 +1109,14 @@ body.cb .card.col-GOLD .face {
     <p class="tutnote" id="chartNote" role="alert" hidden>譜面載入失敗，無法開始遊戲（詳見 console）。</p>
     <p class="tutnote" id="lockNote" hidden></p>
     <div class="menu-list">
+      <button class="mbtn demo-card" id="mDemo"><b>🎬 核心玩法示範（30 秒速覽）</b><span>免讀文字！快速看懂雙生、法則、搶拍、疊樂器層、跨軌共鳴與失誤懲罰。</span></button>
       <button class="mbtn" id="mTut1"><b>教學 1 · 操作玩法</b><span>雙生、法則、陷阱、能量牌、跨軌共鳴，最後跟著音樂練習。約 3 分鐘。</span></button>
       <button class="mbtn" id="mTut2"><b>教學 2 · 構築與陷害</b><span>拿到第一張能力卡，學會干擾 AI 對手 NOVA、擋下她的干擾，走一遍四種取卡方式。</span></button>
       <button class="mbtn" id="mMatch"><b>對戰 NOVA</b><span>選一首曲目（約 1.5–2 分鐘），帶 3 張能力卡上場。達成目標可 3 選 1 拿新卡。</span></button>
       <button class="mbtn" id="mBuild"><b>卡庫與構築</b><span>查看你的能力卡，選出上場的 3 張。</span></button>
       <button class="mbtn" id="mShop"><b>商城</b><span>用金幣買卡牌包：基本包 3 選 1、進階包 5 選 1。</span></button>
     </div>
-    <div class="mbtn toggle nova-sel" id="mNova" role="group" aria-label="NOVA 難度"><b>NOVA 難度（只影響對戰）</b><span class="seg"><button type="button" data-level="easy" aria-pressed="false">簡單</button><button type="button" data-level="normal" aria-pressed="true">普通</button><button type="button" data-level="hard" aria-pressed="false">困難</button></span></div>
+    <div class="mbtn toggle nova-sel" id="mNova" role="group" aria-label="NOVA 難度"><b>NOVA 難度（只影響對戰）</b><span class="seg"><button type="button" data-level="easy" aria-pressed="false">簡單</button><button type="button" data-level="normal" aria-pressed="true">普通</button><button type="button" data-level="hard" aria-pressed="false">困難</button><button type="button" data-level="hell" aria-pressed="false">地獄</button></span></div>
     <button class="mbtn toggle" id="mColorblind" aria-pressed="false"><b>色弱紋路輔助（牌面加斜線／圓點／方格區分顏色）</b><span>關</span></button>
     <button class="linkbtn" id="mReset">重置原型進度</button>
   </div>
@@ -1032,8 +1138,9 @@ body.cb .card.col-GOLD .face {
     <div class="cta" style="justify-content:center">
       <button class="btn-main" id="ssConfirm">選這首</button>
       <button class="btn-ghost" id="ssBack">回主選單</button>
+      <button class="btn-ghost" id="ssMute" type="button" aria-pressed="false" aria-label="試聽聲音開關"><span class="icon">🔊</span> <span class="lbl">試聽開</span></button>
     </div>
-    <span class="hint">← → 切換　Enter 確認　Esc 返回</span>
+    <span class="hint">← → 切換　Enter 確認　M 靜音　Esc 返回</span>
   </div>
 </section>
 
@@ -1089,6 +1196,20 @@ body.cb .card.col-GOLD .face {
   </div>
 </section>
 
+<!-- 示範影片彈窗 -->
+<section class="screen" id="demoModal" hidden>
+  <div class="demo-wrap">
+    <div class="title">核心玩法示範<small>30 秒速覽 · 雙生 / 法則 / 搶拍 / 疊層 / 共鳴 / 避坑</small></div>
+    <div class="demo-video-box">
+      <video id="demoVideo" src="assets/demo.webm" controls playsinline loop preload="metadata"></video>
+    </div>
+    <div class="cta" style="justify-content:space-between;align-items:center">
+      <button class="btn-main" id="btnDemoClose">關閉示範</button>
+      <span class="hint">按 Esc 或點擊彈窗外關閉</span>
+    </div>
+  </div>
+</section>
+
 <section class="screen" id="pause" hidden>
   <div class="wrap" style="align-items:flex-start">
     <div class="title">暫停</div>
@@ -1135,6 +1256,7 @@ body.cb .card.col-GOLD .face {
 <script src="src/chart.js"></script>
 <script src="src/music.js"></script>
 <script src="src/cover.js"></script>
+<script src="src/art.js"></script>
 <script src="charts/manifest.js"></script>
 <script>
 // 同步載入譜面（document.write 維持同步，file:// 也能用）；缺檔只在 console 報錯並略過。
@@ -1264,7 +1386,7 @@ const CAMS = {
 // 存檔（只存在這台裝置的瀏覽器裡）
 // ======================================================================
 const SAVE_KEY = 'beat-attack-proto-v03';
-const freshProfile = () => ({ coins: 0, owned: {}, loadout: [], starter: false, tut1: false, tut2: false, cbSafe: false, novaLevel: 'normal', bestScores: {}, lastSong: null });
+const freshProfile = () => ({ coins: 0, owned: {}, loadout: [], starter: false, tut1: false, tut2: false, cbSafe: false, novaLevel: 'normal', bestScores: {}, lastSong: null, previewMute: false });
 let profile = freshProfile();
 try { const raw = localStorage.getItem(SAVE_KEY); if (raw) profile = Object.assign(freshProfile(), JSON.parse(raw)); } catch (e) { /* 無法讀取時用新存檔 */ }
 function setColorblind(on) {
@@ -1276,7 +1398,7 @@ function setColorblind(on) {
   save();
 }
 function setNovaLevel(l) {
-  profile.novaLevel = ['easy', 'normal', 'hard'].includes(l) ? l : 'normal';
+  profile.novaLevel = ['easy', 'normal', 'hard', 'hell'].includes(l) ? l : 'normal';
   document.querySelectorAll('#mNova [data-level]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.level === profile.novaLevel)));
   save();
 }
@@ -1462,13 +1584,19 @@ function genCard(tr, p, opts = {}) {
 function cardEl(c) {
   const el = document.createElement('div');
   el.className = `card col-${c.color}${c.trap ? ' trap' : ''}${c.fx ? ' fx-' + c.fx : ''}`;
-  const badge = c.fx === 'ABL' ? `★ ${ABIL[c.abl].name}` : c.fx ? `${FX[c.fx].icon} ${FX[c.fx].label}` : '';
+  const badgeIco = c.fx ? (window.BA && BA.art ? BA.art.fxSvg(c.fx, { size: 14 }) : (FX[c.fx] ? FX[c.fx].icon : '')) : '';
+  const badgeTxt = c.fx === 'ABL' ? (ABIL[c.abl] ? ABIL[c.abl].name : '能力卡') : (c.fx && FX[c.fx] ? FX[c.fx].label : '');
+  const symIcoCorner = window.BA && BA.art ? BA.art.symbolSvg(c.sym, c.color, { size: 14 }) : c.sym;
+  const symIcoBig = window.BA && BA.art ? BA.art.symbolSvg(c.sym, c.color, { size: 40 }) : c.sym;
+
   el.innerHTML = `<div class="face">
-    <div class="corner tl"><b>${c.num}</b><i>${c.sym}</i></div>
-    <div class="big">${c.num}</div><div class="sym">${c.sym}</div>
-    <div class="corner br"><b>${c.num}</b><i>${c.sym}</i></div>
-    ${badge ? `<div class="badge">${badge}</div>` : ''}
+    <div class="card-frame" aria-hidden="true"></div>
+    <div class="corner tl"><b>${c.num}</b><i>${symIcoCorner}</i></div>
+    <div class="big">${c.num}</div><div class="sym">${symIcoBig}</div>
+    <div class="corner br"><b>${c.num}</b><i>${symIcoCorner}</i></div>
+    ${c.fx ? `<div class="badge">${badgeIco}<span>${badgeTxt}</span></div>` : ''}
     ${c.trap ? '<div class="trapmark">⚠ 陷阱</div>' : ''}
+    <div class="glitch-layer" aria-hidden="true"></div>
   </div>`;
   return el;
 }
@@ -1900,7 +2028,7 @@ function showBanner(t, s) {
 // ======================================================================
 // 音訊（Web Audio 即時合成 + 前瞻排程）
 // ======================================================================
-const audio = { ctx: null, master: null, noise: null, layerGains: [], layerOn: [false, false, false, false, false] };
+const audio = { ctx: null, master: null, noise: null, dest: null, layerGains: [], layerOn: [false, false, false, false, false] };
 let songStart = 0, nextT = 0, stepIdx = 0, endQueued = false;
 let events = [];
 
@@ -1930,7 +2058,7 @@ function env(g, t, a, peak, d) {
   g.gain.exponentialRampToValueAtTime(peak, t + a);
   g.gain.exponentialRampToValueAtTime(0.0001, t + a + d);
 }
-function tone(type, f, t, dur, peak, a = 0.004, filt = null, dest = audio.master) {
+function tone(type, f, t, dur, peak, a = 0.004, filt = null, dest = (audio.dest || audio.master)) {
   const { ctx } = audio;
   const o = ctx.createOscillator(), g = ctx.createGain();
   o.type = type; o.frequency.setValueAtTime(f, t);
@@ -1941,35 +2069,35 @@ function tone(type, f, t, dur, peak, a = 0.004, filt = null, dest = audio.master
   o.start(t); o.stop(t + a + dur + 0.05);
   return o;
 }
-function noiseHit(t, dur, peak, type, f, q = 1) {
-  const { ctx, master } = audio;
+function noiseHit(t, dur, peak, type, f, q = 1, dest = (audio.dest || audio.master)) {
+  const { ctx } = audio;
   const s = ctx.createBufferSource(); s.buffer = audio.noise;
   const fl = ctx.createBiquadFilter(); fl.type = type; fl.frequency.value = f; fl.Q.value = q;
   const g = ctx.createGain();
-  s.connect(fl); fl.connect(g); g.connect(master);
+  s.connect(fl); fl.connect(g); g.connect(dest);
   env(g, t, 0.002, peak, dur);
   s.start(t, Math.random() * 1.5); s.stop(t + dur + 0.05);
 }
-function kick(t) {
-  const { ctx, master } = audio;
+function kick(t, dest = (audio.dest || audio.master)) {
+  const { ctx } = audio;
   const o = ctx.createOscillator(), g = ctx.createGain();
   o.frequency.setValueAtTime(150, t);
   o.frequency.exponentialRampToValueAtTime(42, t + 0.12);
-  o.connect(g); g.connect(master);
+  o.connect(g); g.connect(dest);
   env(g, t, 0.003, 0.95, 0.22);
   o.start(t); o.stop(t + 0.3);
 }
 const snare = (t, v = 0.32) => { noiseHit(t, 0.14, v, 'highpass', 1300); tone('triangle', 190, t, 0.07, v * 0.7); };
 const hat = (t, open) => noiseHit(t, open ? 0.13 : 0.035, open ? 0.1 : 0.08, 'highpass', 8000);
 const clap = (t) => { for (let i = 0; i < 3; i++) noiseHit(t + i * 0.012, i === 2 ? 0.16 : 0.03, 0.26, 'bandpass', 1600, 1.4); };
-function pad(t, bar, len) {
+function pad(t, bar, len, dest = (audio.dest || audio.master)) {
   const ch = MUSIC.chords[bar % 4];
-  const { ctx, master } = audio;
+  const { ctx } = audio;
   ch.forEach((m) => {
     const o = ctx.createOscillator(), fl = ctx.createBiquadFilter(), g = ctx.createGain();
     o.type = 'sawtooth'; o.frequency.value = mtof(m - 12); o.detune.value = ri(-8, 8);
     fl.type = 'lowpass'; fl.frequency.value = 850;
-    o.connect(fl); fl.connect(g); g.connect(master);
+    o.connect(fl); fl.connect(g); g.connect(dest);
     g.gain.setValueAtTime(0.0001, t);
     g.gain.exponentialRampToValueAtTime(0.045, t + 0.35);
     g.gain.setValueAtTime(0.045, t + len - 0.3);
@@ -1977,14 +2105,14 @@ function pad(t, bar, len) {
     o.start(t); o.stop(t + len + 0.05);
   });
 }
-function riser(t, len) {
-  const { ctx, master } = audio;
+function riser(t, len, dest = (audio.dest || audio.master)) {
+  const { ctx } = audio;
   const s = ctx.createBufferSource(); s.buffer = audio.noise; s.loop = true;
   const fl = ctx.createBiquadFilter(); fl.type = 'bandpass'; fl.Q.value = 6;
   fl.frequency.setValueAtTime(300, t); fl.frequency.exponentialRampToValueAtTime(6000, t + len);
   const g = ctx.createGain();
   g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.16, t + len);
-  s.connect(fl); fl.connect(g); g.connect(master);
+  s.connect(fl); fl.connect(g); g.connect(dest);
   s.start(t); s.stop(t + len + 0.02);
 }
 function playInst(inst, t, bar, s = 0) {
@@ -2495,8 +2623,9 @@ function renderDockAbilities() {
       b.innerHTML = `<span class="row"><span class="nm" style="color:var(--dim)">空欄位</span><kbd>${k}</kbd></span><span class="row"><span class="tp">卡庫裡還沒有卡</span></span>`;
       return;
     }
+    const ico = window.BA && BA.art ? BA.art.abilitySvg(state.loadout[i], { size: 18 }) : '';
     b.className = `abil${a.passive ? ' passive' : ''}`;
-    b.innerHTML = `<span class="row"><span class="nm">${a.name}</span><kbd>${k}</kbd></span>
+    b.innerHTML = `<span class="row"><span class="ico-nm">${ico}<span class="nm">${a.name}</span></span><kbd>${k}</kbd></span>
       <span class="row"><span class="tp">${a.type}</span><span class="cost">${a.passive ? '常駐' : a.cost + ' ⚡'}</span></span>`;
   });
   document.body.classList.toggle('sight', has('GLITCHSIGHT'));
@@ -2518,13 +2647,29 @@ function buildProgress() {
 // ======================================================================
 // 畫面切換
 // ======================================================================
-const SCREENS = ['#menu', '#songSelect', '#build', '#shop', '#pickModal', '#pause', '#results'];
-function show(sel) { SCREENS.forEach((s) => { $(s).hidden = s !== sel; }); }
-function hideScreens() { SCREENS.forEach((s) => { $(s).hidden = true; }); }
+const SCREENS = ['#menu', '#songSelect', '#build', '#shop', '#pickModal', '#pause', '#results', '#demoModal'];
+function show(sel) { closeDemo(); SCREENS.forEach((s) => { $(s).hidden = s !== sel; }); }
+function hideScreens() { closeDemo(); SCREENS.forEach((s) => { $(s).hidden = true; }); }
+
+function openDemo() {
+  stopPreview();
+  $('#demoModal').hidden = false;
+  const v = $('#demoVideo');
+  if (v) {
+    v.currentTime = 0;
+    v.play().catch(() => {});
+  }
+}
+function closeDemo() {
+  const v = $('#demoVideo');
+  if (v) v.pause();
+  $('#demoModal').hidden = true;
+}
 
 function tileHTML(id, extra = '') {
   const a = ABIL[id];
-  return `${extra}<span class="row"><span class="nm">${a.name}</span><span class="rar">${RARITY[a.rar]}</span></span>
+  const artSvg = window.BA && BA.art ? BA.art.abilitySvg(id, { size: 52 }) : '';
+  return `${extra}<div class="tile-art r-${a.rar}">${artSvg}</div><span class="row"><span class="nm">${a.name}</span><span class="rar">${RARITY[a.rar]}</span></span>
     <span class="tp">${a.type}${a.hex ? ' · 只對對手有效' : ''}</span>
     <span class="ds">${a.desc}</span>
     <span class="cs">${a.passive ? '常駐被動' : `消耗 ${a.cost} 能量`}</span>`;
@@ -2581,6 +2726,7 @@ function stopAll() {
   clearTimeout(tut.timer);
   tut.active = false;
   $('#coach').hidden = true;
+  stopPreview();
   if (audio.ctx && audio.ctx.state === 'suspended') audio.ctx.resume();
   events = [];
   resetLayers();
@@ -2684,6 +2830,7 @@ function resetRun() {
 }
 function startSong(def, opts) {
   if (!chartUsable(def)) return;
+  stopPreview();
   initAudio();
   audio.ctx.resume();
   hideScreens();
@@ -2720,6 +2867,181 @@ function startMatch(chartId) {
 }
 
 // ======================================================================
+// 選曲試聽引擎（Preview）
+// ======================================================================
+const preview = {
+  running: false,
+  timer: null,
+  gainNode: null,
+  chartId: null,
+  sections: [],
+  startStep: 0,
+  totalSteps: 0,
+  stepIdx: 0,
+  nextT: 0,
+  stepTime: 0,
+  bpm: 120,
+  music: null,
+};
+
+function getPreviewRange(chart) {
+  let b = 0;
+  const secs = (chart.sections || []).map((s) => {
+    const sec = { ...s, start: b };
+    b += s.bars;
+    return sec;
+  });
+  let startBar = 0, bars = 8;
+  if (chart.meta && chart.meta.preview && Number.isInteger(chart.meta.preview.startBar)) {
+    startBar = Math.max(0, chart.meta.preview.startBar);
+    bars = Math.max(1, chart.meta.preview.bars || 8);
+  } else {
+    const dropSec = secs.find((s) => s.drums === 'drop' || s.type === 'drop' || (s.key && s.key.includes('DROP')));
+    if (dropSec) {
+      startBar = dropSec.start;
+      bars = Math.min(dropSec.bars, 8);
+    } else {
+      startBar = 0;
+      bars = Math.min(b, 8);
+    }
+  }
+  return { secs, startBar, bars, totalBars: b };
+}
+
+function startPreview(chart) {
+  if (!chart || !chart.sections || !chart.sections.length) {
+    stopPreview();
+    return;
+  }
+  initAudio();
+  if (!audio.ctx) return;
+  if (audio.ctx.state === 'suspended') audio.ctx.resume();
+
+  if (preview.running && preview.chartId === chart.id) return;
+
+  const now = audio.ctx.currentTime;
+  if (preview.gainNode) {
+    const oldG = preview.gainNode;
+    try {
+      oldG.gain.cancelScheduledValues(now);
+      oldG.gain.setValueAtTime(oldG.gain.value, now);
+      oldG.gain.linearRampToValueAtTime(0.0001, now + 0.15);
+      setTimeout(() => { try { oldG.disconnect(); } catch (e) {} }, 200);
+    } catch (e) {}
+    preview.gainNode = null;
+  }
+
+  const { secs, startBar, bars } = getPreviewRange(chart);
+  const targetGain = profile.previewMute ? 0.0001 : 0.38;
+  const g = audio.ctx.createGain();
+  g.gain.setValueAtTime(0.0001, now);
+  g.gain.linearRampToValueAtTime(targetGain, now + 0.2);
+  g.connect(audio.master);
+
+  preview.running = true;
+  preview.gainNode = g;
+  preview.chartId = chart.id;
+  preview.sections = secs;
+  preview.startStep = startBar * 16;
+  preview.totalSteps = bars * 16;
+  preview.stepIdx = 0;
+  preview.bpm = chart.bpm;
+  preview.stepTime = 60 / chart.bpm / 4;
+  preview.music = BA.musicOf(chart);
+  preview.nextT = now + 0.05;
+
+  if (preview.timer) clearInterval(preview.timer);
+  preview.timer = setInterval(previewTick, 25);
+  previewTick();
+}
+
+function previewTick() {
+  if (!preview.running || !audio.ctx || !preview.gainNode) return;
+  const prevMusic = MUSIC, prevStep = STEP, prevBpm = BPM, prevDest = audio.dest;
+  try {
+    MUSIC = preview.music;
+    STEP = preview.stepTime;
+    BPM = preview.bpm;
+    audio.dest = preview.gainNode;
+
+    const horizon = audio.ctx.currentTime + 0.15;
+    while (preview.running && preview.nextT < horizon) {
+      const absStep = preview.startStep + preview.stepIdx;
+      const bar = absStep >> 4, s = absStep & 15;
+      const sec = preview.sections.find((x) => bar >= x.start && bar < x.start + x.bars) || preview.sections[0];
+      const bi = bar - sec.start;
+      const t = preview.nextT;
+
+      if (s === 0 && sec.pad) {
+        pad(t, bar, preview.stepTime * 16);
+      }
+      drums(sec, bi, s, t, bar);
+
+      if (sec.deal) {
+        for (const tr of tracks) {
+          if (sec.tracks && !sec.tracks.includes(tr.id)) continue;
+          const pats = sec.deal[tr.id];
+          if (!pats || !pats.length) continue;
+          const pat = pats[bi % pats.length];
+          if (pat && pat.includes(s)) {
+            playInst(tr.inst, t, bar, s);
+          }
+        }
+      }
+
+      preview.stepIdx = (preview.stepIdx + 1) % preview.totalSteps;
+      preview.nextT += preview.stepTime;
+    }
+  } finally {
+    MUSIC = prevMusic;
+    STEP = prevStep;
+    BPM = prevBpm;
+    audio.dest = prevDest;
+  }
+}
+
+function stopPreview(fadeMs = 150) {
+  if (preview.timer) {
+    clearInterval(preview.timer);
+    preview.timer = null;
+  }
+  preview.running = false;
+  preview.chartId = null;
+  if (preview.gainNode && audio.ctx) {
+    const g = preview.gainNode;
+    preview.gainNode = null;
+    try {
+      const now = audio.ctx.currentTime;
+      g.gain.cancelScheduledValues(now);
+      g.gain.setValueAtTime(g.gain.value, now);
+      g.gain.linearRampToValueAtTime(0.0001, now + (fadeMs / 1000));
+      setTimeout(() => { try { g.disconnect(); } catch (e) {} }, fadeMs + 50);
+    } catch (e) {}
+  }
+}
+
+function setPreviewMute(on) {
+  profile.previewMute = !!on;
+  save();
+  updateSsMuteBtn();
+  if (preview.gainNode && audio.ctx) {
+    const now = audio.ctx.currentTime;
+    try {
+      preview.gainNode.gain.cancelScheduledValues(now);
+      preview.gainNode.gain.setValueAtTime(preview.gainNode.gain.value, now);
+      preview.gainNode.gain.linearRampToValueAtTime(profile.previewMute ? 0.0001 : 0.38, now + 0.1);
+    } catch (e) {}
+  }
+}
+function updateSsMuteBtn() {
+  const b = $('#ssMute');
+  if (!b) return;
+  const muted = !!profile.previewMute;
+  b.setAttribute('aria-pressed', String(muted));
+  b.innerHTML = `<span class="icon">${muted ? '🔇' : '🔊'}</span> <span class="lbl">${muted ? '試聽關' : '試聽開'}</span>`;
+}
+
+// ======================================================================
 // 選曲畫面
 // ======================================================================
 let ssIdx = 0, ssSwiped = false;
@@ -2750,10 +3072,11 @@ function ssPaint(animate) {
   $('#ssNext').disabled = ssIdx >= n - 1;
 }
 function ssMove(d) {
-  const n = songList().length;
+  const list = songList(), n = list.length;
   const to = Math.max(0, Math.min(n - 1, ssIdx + d));
   if (to === ssIdx) return;
   ssIdx = to; ssPaint();
+  if (list[ssIdx]) startPreview(list[ssIdx]);
 }
 function ssRender() {
   const list = songList(), box = $('#ssList'), bgs = $('#ssBgs');
@@ -2782,7 +3105,14 @@ function ssRender() {
     bs.innerHTML = '<i>最高分</i><b></b>'; bs.querySelector('b').textContent = best ? Number(best).toLocaleString('en-US') : '—';
     meta.append(dur, bs);
     card.append(glow, cover, title, stars, meta);
-    card.addEventListener('click', () => { if (ssSwiped) return; if (ssIdx !== i) { ssIdx = i; ssPaint(); } });
+    card.addEventListener('click', () => {
+      if (ssSwiped) return;
+      if (ssIdx !== i) {
+        ssIdx = i; ssPaint();
+        const curList = songList();
+        if (curList[ssIdx]) startPreview(curList[ssIdx]);
+      }
+    });
     box.appendChild(card);
   });
 }
@@ -2811,11 +3141,14 @@ function openSongSelect() {
   show('#songSelect');
   ssCovers();
   ssPaint(false);
+  updateSsMuteBtn();
+  if (list[ssIdx]) startPreview(list[ssIdx]);
   $('#ssList').focus({ preventScroll: true });
 }
 function ssConfirm() {
   const list = songList(), c = list[ssIdx];
   if (!c) return;
+  stopPreview();
   profile.lastSong = c.id; save();
   openBuild();
 }
@@ -2826,6 +3159,7 @@ function ssKey(e) { // 回傳 true＝已處理
   if (k === 'ArrowLeft') { e.preventDefault(); ssMove(-1); return true; }
   if (k === 'ArrowRight') { e.preventDefault(); ssMove(1); return true; }
   if (k === 'Enter' && !(e.target && e.target.tagName === 'BUTTON')) { e.preventDefault(); if (!$('#ssConfirm').disabled) ssConfirm(); return true; }
+  if (k === 'm' || k === 'M') { e.preventDefault(); setPreviewMute(!profile.previewMute); return true; }
   return e.key.toLowerCase() === 'p'; // 選曲時不要觸發暫停
 }
 
@@ -2977,7 +3311,7 @@ function rivalBoard(sTop) {
 }
 
 const TUT1 = [
-  { text: '三條軌道各有一疊牌。亮的是<b>新牌</b>，後面暗的是<b>殘影</b>（上一張）。心臟病的核心就是比較新牌和殘影。', button: '下一步',
+  { text: '三條軌道各有一疊牌。亮的是<b>新牌</b>，後面暗的是<b>殘影</b>（上一張）。心臟病的核心就是比較新牌和殘影。<br><a href="#" id="tutDemoLink" style="display:inline-block;margin-top:6px;color:var(--cyan);font-weight:700">🎬 觀看 30 秒示範影片</a>', button: '下一步',
     setup() { setLaw(null); setLink(false); baseBoard(); } },
   { text: '左軌新牌 <b>4</b> 和殘影 <b>4</b> 同數字，這叫<b>雙生</b>。按 <b>A</b> 或直接點左邊的牌堆。', hint: '要拍的是左軌：按 A',
     setup() { place('A', K(4, 'CYAN', '●'), K(4, 'RED', '★')); }, expect: slapIs('A') },
@@ -3129,6 +3463,15 @@ function coachSay(html) {
 // ======================================================================
 // 綁定
 // ======================================================================
+$('#mDemo').addEventListener('click', openDemo);
+$('#btnDemoClose').addEventListener('click', closeDemo);
+$('#demoModal').addEventListener('click', (e) => { if (e.target === $('#demoModal')) closeDemo(); });
+$('#cText').addEventListener('click', (e) => {
+  if (e.target && e.target.id === 'tutDemoLink') {
+    e.preventDefault();
+    openDemo();
+  }
+});
 $('#mTut1').addEventListener('click', () => startTutorial(1));
 $('#mTut2').addEventListener('click', () => startTutorial(2));
 $('#mMatch').addEventListener('click', openSongSelect);
@@ -3136,6 +3479,8 @@ $('#ssConfirm').addEventListener('click', ssConfirm);
 $('#ssBack').addEventListener('click', toMenu);
 $('#ssPrev').addEventListener('click', () => ssMove(-1));
 $('#ssNext').addEventListener('click', () => ssMove(1));
+$('#ssMute').addEventListener('click', () => setPreviewMute(!profile.previewMute));
+setPreviewMute(profile.previewMute);
 {
   let sx = null;
   const stage = $('#ssStage');
@@ -3159,7 +3504,7 @@ $('#mReset').addEventListener('click', () => {
   if (!resetArmed) { resetArmed = true; $('#mReset').textContent = '再按一次確認重置（金幣、卡庫、教學進度都會清空）'; return; }
   resetArmed = false;
   profile = freshProfile(); save();
-  setColorblind(profile.cbSafe); setNovaLevel(profile.novaLevel);
+  setColorblind(profile.cbSafe); setNovaLevel(profile.novaLevel); setPreviewMute(profile.previewMute);
   $('#mReset').textContent = '重置原型進度';
   renderMenu();
 });
@@ -3181,6 +3526,7 @@ window.addEventListener('keydown', (e) => {
   if (e.repeat) return;
   const k = e.key.toLowerCase();
   if (k === 'escape' || k === 'p') {
+    if (!$('#demoModal').hidden) { closeDemo(); return; }
     if (!$('#pause').hidden) resumeGame(); else pauseGame();
     return;
   }

@@ -37,6 +37,13 @@
         if (!isInt(meta.goal.harmonies, 0, Infinity)) e.push(p + 'meta.goal.harmonies 必須是 ≥0 的整數');
       }
     }
+    if (meta.preview !== undefined) {
+      if (!isObj(meta.preview)) { e.push(p + 'meta.preview 必須是物件'); }
+      else {
+        if (!isInt(meta.preview.startBar, 0, Infinity)) e.push(p + 'meta.preview.startBar 必須是 ≥0 的整數');
+        if (!isInt(meta.preview.bars, 1, Infinity)) e.push(p + 'meta.preview.bars 必須是 ≥1 的整數');
+      }
+    }
   }
 
   function checkMusic(music, e, p) {

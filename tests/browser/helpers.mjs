@@ -8,11 +8,12 @@ export const GAME_URL = pathToFileURL(path.join(root, 'index.html')).href;
 export const DESKTOP = { width: 1280, height: 800 };
 export const MOBILE = { width: 390, height: 780 };
 
-export async function launchGame(viewport = DESKTOP, { beforeGoto } = {}) {
+export async function launchGame(viewport = DESKTOP, { beforeGoto, contextOptions } = {}) {
   // --disable-audio-output: Chromium uses a fake output stream, so the AudioContext clock advances
   // even when the host audio device is busy/stuck (observed: ctx.currentTime frozen while 'running').
   const browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required', '--disable-audio-output'] });
-  const page = await browser.newPage({ viewport });
+  const context = await browser.newContext({ viewport, ...contextOptions });
+  const page = await context.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
   page.on('console', (m) => { if (m.type() === 'error') errors.push('console.error: ' + m.text()); });
@@ -27,5 +28,5 @@ export async function launchGame(viewport = DESKTOP, { beforeGoto } = {}) {
   });
   if (beforeGoto) await beforeGoto(page);
   await page.goto(GAME_URL);
-  return { page, errors, close: () => browser.close() };
+  return { page, context, browser, errors, close: async () => { await context.close(); await browser.close(); } };
 }

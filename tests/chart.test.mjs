@@ -68,6 +68,7 @@ const withMM = (meta, music) => {
 test('legal meta and music validate clean (motif optional, cover optional)', () => {
   assert.deepEqual(BA.validateChart(withMM(okMeta(), okMusic())), []);
   const m = okMeta(); m.cover = 'cover.png'; m.goal = { score: 5000, harmonies: 0 };
+  m.preview = { startBar: 10, bars: 8 };
   const mu = okMusic(); mu.motif = [0, 4, 2];
   assert.deepEqual(BA.validateChart(withMM(m, mu)), []);
 });
@@ -91,6 +92,9 @@ test('invalid meta fields yield errors', () => {
     goalScore0: { ...okMeta(), goal: { score: 0, harmonies: 1 } },
     goalHarmFrac: { ...okMeta(), goal: { score: 100, harmonies: 1.5 } },
     coverNotString: { ...okMeta(), cover: 5 },
+    previewNotObj: { ...okMeta(), preview: 'bad' },
+    previewStartNeg: { ...okMeta(), preview: { startBar: -1, bars: 8 } },
+    previewBars0: { ...okMeta(), preview: { startBar: 0, bars: 0 } },
   };
   for (const [k, m] of Object.entries(cases)) assert.ok(BA.validateChart(withMM(m, undefined)).length >= 1, k);
 });

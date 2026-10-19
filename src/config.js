@@ -14,13 +14,14 @@
     layers: { thresholds: [4, 8, 14, 22, 32], upFade: 0.25, downFade: 0.2, staggerBeats: 0.2, onGain: 1 },
     // 共鳴停牌：連線上升緣後不落新牌的步數（16 分音符；4 步 = 1 拍）。
     linkHoldSteps: 4,
-    // NOVA 三級：skill＝對目標牌出手機率；castChance＝每小節施法機率；
+    // NOVA 四級（簡單／普通／困難／地獄）：skill＝對目標牌出手機率；castChance＝每小節施法機率；
     // delayMin/delayMax＝拍牌反應延遲（秒，均勻分佈）。
-    // 三級皆為最終值（Task 9 校正）：normal/hard 依模擬上調；easy 為新手級，保底 p=0.6 玩家勝率 ≥ 50%。理由與模擬見 balance-v0.4.md §8。
+    // 校正依據：docs/design/balance-v0.4.md（B2 難度調整）。
     nova: {
-      easy:   { skill: 0.7,  castChance: 0.3,  delayMin: 0.4,  delayMax: 0.9 },
-      normal: { skill: 0.96, castChance: 0.55, delayMin: 0.15, delayMax: 0.45 },
-      hard:   { skill: 0.97, castChance: 0.95, delayMin: 0.05, delayMax: 0.18 },
+      easy:   { skill: 0.70, castChance: 0.30, delayMin: 0.40, delayMax: 0.90 },
+      normal: { skill: 0.85, castChance: 0.45, delayMin: 0.25, delayMax: 0.60 },
+      hard:   { skill: 0.95, castChance: 0.65, delayMin: 0.12, delayMax: 0.35 },
+      hell:   { skill: 0.97, castChance: 0.95, delayMin: 0.05, delayMax: 0.18 },
     },
     // 對戰目標門檻（沿用 v0.3）。
     goal: { score: 6000, harmonies: 3 },

@@ -352,7 +352,7 @@ function simMatch(player, nova) {
 // ---------------------------------------------------------------- 統計與輸出
 const pct = (x) => `${(x * 100).toFixed(1)}%`;
 const quant = (arr, q) => arr[Math.min(arr.length - 1, Math.floor(q * arr.length))];
-const LEVELS = ['easy', 'normal', 'hard'];
+const LEVELS = Object.keys(NOVA);
 
 function runCell(player, level, seed) {
   R = mulberry32(seed);
@@ -387,8 +387,8 @@ out.push(`NOVA${NOVA_JUDGE ? ' (--nova-judge)' : ''}: ${LEVELS.map((l) => `${l} 
 out.push('');
 out.push('### 勝率（玩家 vs NOVA；平手另計）');
 out.push('');
-out.push('| 玩家命中率 p | vs easy | vs normal | vs hard |');
-out.push('| --- | --- | --- | --- |');
+out.push(`| 玩家命中率 p | ${LEVELS.map((l) => `vs ${l}`).join(' | ')} |`);
+out.push(`| --- | ${LEVELS.map(() => '---').join(' | ')} |`);
 PLAYERS.forEach((pl) => {
   const row = LEVELS.map((lv) => { const r = results.find((x) => x.pl === pl && x.lv === lv).r; return `${pct(r.win)}${r.draw ? ` (平 ${pct(r.draw)})` : ''}`; });
   out.push(`| ${pl.p} | ${row.join(' | ')} |`);

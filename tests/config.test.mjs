@@ -5,7 +5,7 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const BA = require('../src/config.js');
 const { CONFIG, novaProfile } = BA;
-const LEVELS = ['easy', 'normal', 'hard'];
+const LEVELS = ['easy', 'normal', 'hard', 'hell'];
 
 test('layer thresholds: length 5, strictly increasing, positive', () => {
   const th = CONFIG.layers.thresholds;
@@ -20,12 +20,14 @@ test('judge windows: perfectMs < goodMs, perfectMult >= goodMult', () => {
   assert.ok(j.perfectMult >= j.goodMult && j.goodMult > 0);
 });
 
-test('nova: skill and castChance increase easy<normal<hard, delayMax decreases', () => {
-  const [e, n, h] = LEVELS.map((l) => CONFIG.nova[l]);
-  assert.ok(e.skill < n.skill && n.skill < h.skill, 'skill must increase');
-  assert.ok(e.castChance < n.castChance && n.castChance < h.castChance, 'castChance must increase');
-  assert.ok(e.delayMax > n.delayMax && n.delayMax > h.delayMax, 'delayMax must decrease');
-  for (const p of [e, n, h]) {
+test('nova: skill and castChance increase easy<normal<hard<hell, delayMax decreases', () => {
+  const profiles = LEVELS.map((l) => CONFIG.nova[l]);
+  for (let i = 1; i < profiles.length; i++) {
+    assert.ok(profiles[i].skill > profiles[i - 1].skill, `skill must increase for ${LEVELS[i]}`);
+    assert.ok(profiles[i].castChance > profiles[i - 1].castChance, `castChance must increase for ${LEVELS[i]}`);
+    assert.ok(profiles[i].delayMax < profiles[i - 1].delayMax, `delayMax must decrease for ${LEVELS[i]}`);
+  }
+  for (const p of profiles) {
     assert.ok(p.delayMin > 0 && p.delayMin < p.delayMax);
     assert.ok(p.skill > 0 && p.skill <= 1 && p.castChance >= 0 && p.castChance <= 1);
   }

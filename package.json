@@ -7,7 +7,8 @@
   },
   "scripts": {
     "test": "node --test \"tests/*.test.mjs\"",
-    "test:browser": "for f in tests/browser/*.mjs; do [ \"$(basename $f)\" = helpers.mjs ] || node $f || exit 1; done"
+    "test:browser": "for f in tests/browser/*.mjs; do [ \"$(basename $f)\" = helpers.mjs ] || node $f || exit 1; done",
+    "record:demo": "node tools/record-demo.mjs"
   },
   "keywords": [],
   "author": "",
