@@ -1122,6 +1122,7 @@
     let gridOffset = 0;
     let animId = null;
     let cameraParallax = { x: 0, y: 0 };
+    let curPulse = 0;
 
     function renderFrame(now) {
       animId = requestAnimationFrame(renderFrame);
@@ -1129,6 +1130,13 @@
 
       const dt = Math.min(0.1, (now - lastTime) / 1000);
       lastTime = now;
+
+      // 6.0 音樂節拍脈衝衰減 (Beat Pulse Decay)
+      if (curPulse > 0.005) {
+        curPulse *= 0.88;
+      } else {
+        curPulse = 0;
+      }
 
       // 6.1 地板流動與物理推進同調 (Zero Foot-Sliding)
       const V_Z = 135; // units/sec 物理推進流速
@@ -1162,7 +1170,7 @@
             b.root.position.x = b.side === 'left' ? -175 - Math.random() * 125 : 175 + Math.random() * 125;
           }
         });
-        windowMat.emissiveIntensity = (curTheme === 'dystopia' ? 1.05 : 1.45) * (1.0 + Math.sin(now * 0.003) * 0.06);
+        windowMat.emissiveIntensity = (curTheme === 'dystopia' ? 1.05 : 1.45) * (1.0 + Math.sin(now * 0.003) * 0.06 + curPulse * 0.35);
       }
 
       // 6.4 斜切動態立體雨絲更新循環 (雙端點同調平移與乾淨重置)
@@ -1245,6 +1253,10 @@
       camera.lookAt(0, 15, -450);
 
       if (composer && quality !== 'low') {
+        if (bloomPass) {
+          const baseBloom = curTheme === 'dystopia' ? 0.6 : 0.85;
+          bloomPass.strength = baseBloom * (1.0 + curPulse * 0.3);
+        }
         composer.render();
       } else {
         renderer.render(scene, camera);
@@ -1338,6 +1350,9 @@
       updateParallax: function (sway, tilt) {
         cameraParallax.x = (sway || 0) * 35;
         cameraParallax.y = ((tilt || 15) - 15) * 1.2;
+      },
+      pulse: function (val) {
+        curPulse = Math.max(curPulse, typeof val === 'number' ? Math.max(0, Math.min(1, val)) : 1.0);
       },
       resize: function (w, h) {
         width = w || canvas.clientWidth || window.innerWidth;
