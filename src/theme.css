@@ -281,17 +281,9 @@ kbd { border-radius: 0; border-color: var(--paper-dim); }
   -webkit-backdrop-filter: none !important;
 }
 .menu-top-hud {
-  background: var(--ink-0);
-  border-bottom: 2px solid var(--paper);
+  background: transparent;
+  border-bottom: none;
 }
-.hud-pilot b { color: var(--gold); font-family: var(--f-display); }
-.hud-law {
-  border: 1.5px solid var(--paper);
-  background: var(--ink-1);
-  border-radius: 0;
-  box-shadow: 2px 2px 0 #000;
-}
-.hud-law b { color: var(--paper); }
 .btn-hud-gear {
   border-radius: 0;
   border: 1.5px solid var(--paper);

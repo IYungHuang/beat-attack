@@ -1089,24 +1089,12 @@ body.cb .card.col-GOLD .face {
 .menu-top-hud {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 12px max(24px, env(safe-area-inset-left, 0px));
-  background: linear-gradient(180deg, rgba(7,6,15,.95) 0%, rgba(7,6,15,.4) 100%);
-  border-bottom: 1px solid rgba(160, 150, 255, .15);
+  justify-content: flex-end;
+  padding: 16px max(24px, env(safe-area-inset-right, 0px));
+  background: transparent;
+  border-bottom: none;
   z-index: 10;
 }
-.hud-pilot b { color: var(--cyan); font-family: var(--f-display); letter-spacing: .08em; font-size: 13px; margin-top: 2px; display: block; }
-.hud-law {
-  padding: 4px 14px;
-  background: rgba(18, 14, 40, .75);
-  border: 1px solid rgba(55, 232, 255, .35);
-  border-radius: 6px;
-  text-align: center;
-}
-.hud-law b { color: var(--link); font-size: 13px; font-weight: 700; letter-spacing: .06em; margin-top: 2px; display: block; }
-.hud-right { display: flex; align-items: center; gap: 14px; }
-.hud-right .wallet { margin: 0; padding: 4px 12px; }
 .btn-hud-gear {
   background: rgba(255,255,255,.05);
   border: 1px solid rgba(255,255,255,.2);
@@ -1592,20 +1580,9 @@ try { var __p = JSON.parse(localStorage.getItem('beat-attack-proto-v03') || '{}'
 <section class="screen" id="menu">
   <!-- 頂部 HUD (全域常駐駕駛員資訊與系統設定快捷) -->
   <header class="menu-top-hud">
-    <div class="hud-pilot">
-      <span class="lbl">PILOT CLEARANCE</span>
-      <b>SPECTRE // 駕駛員</b>
-    </div>
-    <div class="hud-law" id="mTopLawBadge">
-      <span class="lbl">ACTIVE PROTOCOL</span>
-      <b id="mTopLawText">見【7】即拍</b>
-    </div>
-    <div class="hud-right">
-      <div class="wallet"><span>金幣</span><b id="mCoins">0</b><span>卡庫</span><b id="mCards">0</b></div>
-      <button class="btn-hud-gear" id="btnOpenSettings" type="button" aria-label="系統設定" title="設定 (ESC / O)">
-        <span>⚙️ 設定</span> <kbd>ESC</kbd>
-      </button>
-    </div>
+    <button class="btn-hud-gear" id="btnOpenSettings" type="button" aria-label="系統設定" title="設定 (ESC / O)">
+      <span>⚙️ 設定</span> <kbd>ESC</kbd>
+    </button>
   </header>
 
   <!-- 首頁主舞台 (左側操作矩陣 + 通透景深) -->
@@ -3551,8 +3528,8 @@ function openPick(title, sub, ids, onPick) {
 }
 
 function renderMenu() {
-  $('#mCoins').textContent = profile.coins;
-  $('#mCards').textContent = ownedCount();
+  if ($('#mCoins')) $('#mCoins').textContent = profile.coins;
+  if ($('#mCards')) $('#mCards').textContent = ownedCount();
   const unlocked = profile.tut1 && profile.tut2;
   const trBadge = $('#mTrainBadge');
   const trSub = $('#mTrainSub');
