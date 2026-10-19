@@ -50,7 +50,7 @@ try {
   // ---- 1. 固定種子：每一張牌雙方相同（同一個基礎牌物件）；同種子重跑結果相同 ----
   const a = await page.evaluate(() => __RUN(4242));
   assert.equal(a.seed, 4242);
-  assert.ok(a.rows.length > 150, `deals ${a.rows.length}`);
+  assert.ok(a.rows.length > 100, `deals ${a.rows.length}`); // v0.7：normal 同軌最短間隔 1.25s 後約 120 張（原 229）
   a.rows.forEach((r, i) => {
     assert.ok(r.sameBase, `deal ${i} (${r.id}) shares one base card`);
     assert.deepEqual(r.you, r.nova, `deal ${i} (${r.id}) player top == NOVA top`);
@@ -63,7 +63,7 @@ try {
   assert.notDeepEqual(b.rows.map((r) => r.you), a.rows.map((r) => r.you), 'different seed => different deck');
 
   // ---- 2. 偽訊號只改被干擾的一邊 ----
-  const f = await page.evaluate(() => __RUN(4242, { 40: 'rival:FAKE', 120: 'player:FAKE' }));
+  const f = await page.evaluate(() => __RUN(4242, { 40: 'rival:FAKE', 80: 'player:FAKE' }));
   f.rows.forEach((r, i) => assert.ok(r.sameBase, `FAKE run deal ${i}: still one shared base`));
   const novaOv = f.rows.filter((r) => r.novaOv === 'FAKE'), youOv = f.rows.filter((r) => r.youOv === 'FAKE');
   assert.equal(novaOv.length, 3, 'NOVA got 3 overlaid cards');
@@ -74,7 +74,7 @@ try {
   for (let i = 0; i < 40; i++) assert.deepEqual(f.rows[i].base, a.rows[i].base, `deal ${i} identical before FAKE`);
 
   // ---- 3. 鎖軌／霧化不改牌堆 ----
-  const l = await page.evaluate(() => __RUN(4242, { 30: 'rival:LOCK', 60: 'rival:FOG', 90: 'player:LOCK', 130: 'player:FOG' }));
+  const l = await page.evaluate(() => __RUN(4242, { 30: 'rival:LOCK', 55: 'rival:FOG', 75: 'player:LOCK', 95: 'player:FOG' }));
   assert.deepEqual(l.rows.map((r) => r.base), a.rows.map((r) => r.base), 'LOCK/FOG leave the shared deck unchanged');
   l.rows.forEach((r, i) => assert.deepEqual(r.you, r.nova, `LOCK/FOG run deal ${i}: both sides identical`));
 

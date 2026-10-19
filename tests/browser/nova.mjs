@@ -160,6 +160,7 @@ try {
   const sched = await page.evaluate(() => {
     profile.loadout = ['FOG']; profile.novaLevel = 'normal'; startMatch();
     state.running = false;
+    state.laneGapSteps = 0; // raw pattern behaviour; the v0.7 lane-gap cap is tested separately below
     // find a bar where lane A deals something
     let bar = -1, base = null;
     for (let b = 0; b < 46; b++) {
@@ -169,7 +170,7 @@ try {
       if (pat.length >= 1 && pat.length <= 2 && Math.max(...pat) + 4 < 16) { bar = b; base = pat; break; }
     }
     const run = (setup) => {
-      for (const t of tracks) { t.restBar = -1; t.doubleBar = -1; }
+      for (const t of tracks) { t.restBar = -1; t.doubleBar = -1; t.lastDealStep = -1; }
       state.stopUntil = 0; state.overUntil = 0;
       setup(bar);
       events.length = 0;
@@ -201,6 +202,47 @@ try {
   assert.ok(sched.over.deal.length > sched.base.length, 'overdrive adds deals');
   eq('over', 'overdrive');
   eq('overEarly', 'overdrive partial');
+  // ---- v0.7 same-lane min gap: per difficulty, applied at schedule time to both deal and rdeal (mirrored deck) ----
+  const gapRes = await page.evaluate(() => {
+    const out = {};
+    for (const lvl of ['easy', 'hell']) {
+      profile.loadout = ['FOG']; profile.novaLevel = lvl; startMatch('full'); state.running = false;
+      const P = BA.novaProfile(lvl);
+      const gs = state.laneGapSteps, want = Math.ceil(P.laneGapMs / 1000 / STEP - 1e-9);
+      for (const t of tracks) { t.lastDealStep = -1; t.restBar = -1; t.doubleBar = -1; }
+      events.length = 0;
+      const dblBar = 20; trackById('A').doubleBar = dblBar; // one 倍速 bar on lane A
+      const t0 = audio.ctx.currentTime + 1000;
+      const raw = {}; let rawN = 0;
+      for (let st = 0; st < TOTAL_STEPS; st++) scheduleStep(st, t0 + st * 0.0001);
+      const deals = {}, rdeals = {};
+      for (const e of events) {
+        if (e.type === 'deal') (deals[e.tr.id] = deals[e.tr.id] || []).push(e.step);
+        if (e.type === 'rdeal') (rdeals[e.id] = rdeals[e.id] || []).push(e.step);
+      }
+      events.length = 0;
+      let minGap = 1e9, minGapDbl = 1e9, n = 0;
+      for (const id in deals) {
+        const a = deals[id]; n += a.length;
+        for (let i = 1; i < a.length; i++) {
+          const g = a[i] - a[i - 1];
+          if ((a[i] >> 4) === dblBar && id === 'A') minGapDbl = Math.min(minGapDbl, g); else minGap = Math.min(minGap, g);
+        }
+      }
+      out[lvl] = { gs, want, minGap, minGapDbl, n, same: JSON.stringify(deals) === JSON.stringify(rdeals) };
+    }
+    return out;
+  });
+  for (const lvl of ['easy', 'hell']) {
+    const r = gapRes[lvl];
+    assert.equal(r.gs, r.want, `${lvl}: laneGapSteps from CONFIG`);
+    assert.ok(r.minGap >= r.gs, `${lvl}: same-lane gap ${r.minGap} >= ${r.gs} steps`);
+    assert.ok(r.minGapDbl >= Math.ceil(r.gs / 2), `${lvl}: 倍速 bar gap ${r.minGapDbl} >= half`);
+    assert.ok(r.n > 60, `${lvl}: still deals cards (${r.n})`);
+    assert.equal(r.same, true, `${lvl}: NOVA gets exactly the same deal steps`);
+  }
+  assert.ok(gapRes.easy.n <= gapRes.hell.n, 'easy deals no more cards than hell');
+
   // ---- reset progress re-syncs colour-blind + NOVA settings with the fresh profile
   const rs = await page.evaluate(() => {
     document.querySelector('#mColorblind').click();

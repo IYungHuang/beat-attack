@@ -1691,7 +1691,7 @@ try { var __p = JSON.parse(localStorage.getItem('beat-attack-proto-v03') || '{}'
           </div>
           <div class="box telemetry-box" id="novaTelemInfo">
             <span class="lbl">ENEMY BEHAVIOR PROFILE</span>
-            <div id="novaDescText" aria-live="polite">普通難度：NOVA 出手命中率 68%、每小節施法機率 25%、反應延遲 0.35~0.70s。平衡天梯對戰。</div>
+            <div id="novaDescText" aria-live="polite">普通難度：NOVA 出手命中率 51%、每小節施法機率 25%、反應延遲 0.35~0.70s；同軌落牌間隔至少 1.25s（你和 NOVA 相同）。平衡天梯對戰。</div>
           </div>
         </div>
 
@@ -1873,7 +1873,7 @@ try { var __p = JSON.parse(localStorage.getItem('beat-attack-proto-v03') || '{}'
     <div class="tiles" id="ownedTiles"></div>
     <div class="box">
       <h3>本局目標（每達成一項，曲終 3 選 1 拿一張新卡）</h3>
-      <ul class="goals" id="goalList"><li>分數達 6,000</li><li>跨軌共鳴 3 次</li><li>勝過 NOVA</li></ul>
+      <ul class="goals" id="goalList"><li>分數達 2,600</li><li>跨軌共鳴 1 次</li><li>勝過 NOVA</li></ul>
     </div>
     <div class="cta">
       <button class="btn-main" id="btnStart">開始對戰 NOVA</button>
@@ -2016,7 +2016,7 @@ const FX = {
   SWAP:   { icon: '⇄', label: '換位', tip: '⇄ 換位：兩條軌道交換位置，按鍵跟著軌道走' },
   LINK:   { icon: '≈', label: '連線', tip: '≈ 連線：電弧連結所有軌道，可以發動共鳴' },
   SHIFT:  { icon: '↻', label: '視角', tip: '↻ 視角：鏡頭偏轉兩小節' },
-  DOUBLE: { icon: '×2', label: '倍速', tip: '×2 倍速：這條軌道下一小節落牌加倍' },
+  DOUBLE: { icon: '×2', label: '倍速', tip: '×2 倍速：這條軌道下一小節落牌加倍（對戰中同軌間隔減半）' },
   REST:   { icon: '∥', label: '休止', tip: '∥ 休止：這條軌道下一小節停牌' },
 };
 
@@ -3147,6 +3147,11 @@ function scheduleStep(step, t) {
     if (step < state.overUntil) arr.forEach((x) => { if (x + 4 < 16) set.add(x + 4); });
     if (set.has(s)) {
       playInst(tr.inst, t, bar, s);
+      // 同軌最短間隔（NOVA 難度的 laneGapMs）：在排程時決定，玩家 deal 與 NOVA rdeal 同進同出（鏡像牌堆保持一致）；
+      // 倍速小節該軌間隔減半（仍有上限）；超頻追加的落點照一般間隔。樂器照常發聲，只是不落牌。
+      const gap = tr.doubleBar === bar ? Math.ceil(state.laneGapSteps / 2) : state.laneGapSteps;
+      if (gap && tr.lastDealStep >= 0 && step - tr.lastDealStep < gap) continue;
+      tr.lastDealStep = step;
       events.push({ t, type: 'deal', tr, step });
       if (rival.on) events.push({ t, type: 'rdeal', id: tr.id, step });
     }
@@ -3729,10 +3734,10 @@ function resetRun() {
     law: null, linkUntil: 0, holdUntil: 0, stopUntil: 0, overUntil: 0, foreUntil: 0, shiftUntil: 0,
     fogUntil: 0, lock: null, fakeLeft: 0,
     shield: false, mirror: false, harmonyClaimed: false, linkedVis: false, tutLink: false,
-    dropPending: false, runDrops: [], seenFx: {},
+    dropPending: false, runDrops: [], seenFx: {}, laneGapSteps: 0,
   });
   tracks.forEach((t, i) => {
-    t.slot = i; t.active = false; t.top = t.prev = t.next = t.topEl = null; t.restBar = t.doubleBar = -1;
+    t.slot = i; t.active = false; t.top = t.prev = t.next = t.topEl = null; t.restBar = t.doubleBar = t.lastDealStep = -1;
     t.pileEl.querySelectorAll('.card').forEach((e) => e.remove());
     t.ghostEl.classList.remove('on');
     t.el.classList.remove('linked', 'locked');
@@ -3758,6 +3763,8 @@ function startSong(def, opts) {
   if (opts.energy) state.energy = opts.energy;
   newDealer(opts.seed); // 每局新種子（或 ?seed=／opts.seed）
   setSong(def);
+  // 同軌最短間隔（只在對戰，依 NOVA 難度）：毫秒 → 16 分音符步數（向上取整）
+  state.laneGapSteps = opts.laneGapMs > 0 ? Math.ceil(opts.laneGapMs / 1000 / STEP - 1e-9) : 0;
   rival.on = !!opts.rival;
   state.novaLevel = opts.novaLevel || null; // 本局套用的 NOVA 難度（結算畫面顯示）
   resetRival(opts.skill);
@@ -3782,7 +3789,7 @@ function startMatch(chartId) {
   $('#coach').hidden = true;
   const lvl = BA.novaLevelKey(profile.novaLevel);
   const np = BA.novaProfile(lvl);
-  startSong(chart, { kind: 'match', loadout: profile.loadout, rival: true, novaLevel: lvl, skill: np.skill, castChance: np.castChance, delayMin: np.delayMin, delayMax: np.delayMax });
+  startSong(chart, { kind: 'match', loadout: profile.loadout, rival: true, novaLevel: lvl, skill: np.skill, castChance: np.castChance, delayMin: np.delayMin, delayMax: np.delayMax, laneGapMs: np.laneGapMs });
 }
 
 // ======================================================================
