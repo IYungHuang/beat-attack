@@ -1534,6 +1534,10 @@
     createHologram(100, 66, -270, 28, 28, 1, 'accent');
     createHologram(-114, 130, -390, 34, 30, 2, 'accent2');
 
+    // 5.4b 巨型全息廣告（src/holoAd.js；只在 neon 主題＋主選單＋非行動裝置）
+    const holoAd = BA.createHoloAd && !isMobile ? BA.createHoloAd(THREE, scene, { renderer }) : null;
+    const reducedMotion = () => !!((document.body && document.body.classList.contains('reduced-motion')) || (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches));
+
     // 5.5 斜切雨絲（Shader：進入探照燈光錐時增亮）
     const rainCount = 700;
     const rainGeo = new THREE.BufferGeometry();
@@ -2015,6 +2019,8 @@
         rainMat.uniforms.uBeamOn.value[1] = 0;
       }
 
+      if (holoAd) holoAd.update(dt, tSec, { active: curTheme === 'neon' && !inGame, low: quality === 'low', reduced: reducedMotion(), pulse: curPulse, fog: scene.fog, camera });
+
       // 6.8 攝影機視差：平滑跟隨（lerp）＋ 夾限 ±60。相機真的平移（注視點跟著平移 85%），
       // 繪景層不再手動位移 → 由真實透視產生正確視差：越遠移動越少、越近移動越多。
       const k = 1 - Math.exp(-dt * 2.5);
@@ -2063,6 +2069,7 @@
         applyThemeUniforms(curTheme);
       },
       setPaused: function (on) { paused = !!on; canvas.style.display = paused ? 'none' : ''; },
+      _holo: holoAd,
       // 主題切換轉場用：立即重畫一幀並讀回像素（不需 preserveDrawingBuffer；同一呼叫內讀取）
       snapshot: function () { return BA.readbackFrame ? BA.readbackFrame(renderer, drawNow) : null; },
       setQuality: function (q) {
@@ -2092,6 +2099,7 @@
       },
       destroy: function () {
         if (animId) cancelAnimationFrame(animId);
+        if (holoAd) holoAd.dispose();
         if (composer) composer.dispose();
         renderer.dispose();
       },
