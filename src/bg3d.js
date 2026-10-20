@@ -1863,9 +1863,10 @@
       heroMat.uniforms.uGlitch.value = low ? 0.3 : 1.0;
     }
 
+    let paused = false; // 極白主題啟用時暫停城市場景（不渲染、不耗 GPU）
     function renderFrame(now) {
       animId = requestAnimationFrame(renderFrame);
-      if (document.hidden) return;
+      if (document.hidden || paused) return;
 
       const dt = Math.min(0.1, (now - lastTime) / 1000);
       lastTime = now;
@@ -2058,6 +2059,7 @@
         setTexImage(fgTex, generateForegroundCanvas(curTheme));
         applyThemeUniforms(curTheme);
       },
+      setPaused: function (on) { paused = !!on; canvas.style.display = paused ? 'none' : ''; },
       setQuality: function (q) {
         quality = q === 'low' ? 'low' : 'high';
         renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, quality === 'low' ? 1.5 : 2));
