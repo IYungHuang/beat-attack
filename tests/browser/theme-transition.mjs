@@ -27,9 +27,17 @@ try {
   for (const [from, to] of pairs) {
     expect(await state(), from);
     const runs0 = (await state()).fx.runs;
-    await page.evaluate((t) => switchTheme(t), to);
+    // 主題屬性改變的「當下」覆蓋層必須已顯示、已鋪滿舊畫面（溶解進度 0）→ 新場景不會先閃出來
+    const atFlip = await page.evaluate((t) => new Promise((res) => {
+      const mo = new MutationObserver(() => { mo.disconnect(); res({ fx: themeFx._stats(), shown: getComputedStyle(document.getElementById('themeFx')).display }); });
+      mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+      switchTheme(t);
+    }), to);
+    assert.ok(atFlip.fx.active && atFlip.fx.p === 0 && atFlip.shown !== 'none', `${from}→${to} old frame covers screen before new theme: ` + JSON.stringify(atFlip));
     const mid = await state();
-    assert.ok(mid.fx.active && mid.fx.runs === runs0 + 1 && mid.fx.n >= 20000, `${from}→${to} particle transition started: ` + JSON.stringify(mid.fx));
+    assert.ok(mid.fx.active && mid.fx.runs === runs0 + 1 && mid.fx.n >= 60000, `${from}→${to} fine particle transition started: ` + JSON.stringify(mid.fx));
+    assert.ok(mid.fx.size <= 4.5 && mid.fx.size >= 2, 'small DPR-aware soft points: ' + mid.fx.size);
+    assert.ok(mid.fx.texW >= 1200, 'old frame captured at full resolution (no mosaic): ' + mid.fx.texW);
     assert.notEqual(mid.fxShown, 'none');
     expect(mid, to); // 主題狀態立即生效（轉場只是覆蓋層）
     await page.waitForFunction(() => !themeFx.active(), null, { timeout: 15000 });
@@ -37,6 +45,12 @@ try {
     expect(end, to); assert.equal(end.fxShown, 'none', 'overlay hidden after transition');
     console.log(`  ${from}→${to} ok`);
   }
+  // 溶解進度：開頭停留全覆蓋 → 單調推進 → 結束
+  await page.evaluate(() => { themeFx._manual(true); switchTheme('dystopia'); });
+  const prog = await page.evaluate(() => { const o = []; for (let i = 0; i < 12; i++) { themeFx._advance(1 / 60, 10); o.push(themeFx._stats().p); } return o; });
+  assert.ok(prog.every((v, i) => i === 0 || v >= prog[i - 1]) && prog[prog.length - 1] > 1, 'dissolve progresses monotonically: ' + prog);
+  await page.evaluate(() => { themeFx._advance(1 / 60, 30); themeFx._manual(false); });
+  await page.waitForFunction(() => !themeFx.active(), null, { timeout: 15000 });
   // 連續快速切換：最後一個生效，轉場正常結束
   await page.evaluate(() => { switchTheme('neon'); switchTheme('dystopia'); switchTheme('white'); switchTheme('neon'); });
   await page.waitForFunction(() => !themeFx.active(), null, { timeout: 15000 });

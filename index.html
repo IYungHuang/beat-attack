@@ -3091,13 +3091,14 @@ function switchTheme(t) {
   let snap = null;
   if (window.BA && BA.createThemeFx && !themeFx) { try { themeFx = BA.createThemeFx($('#themeFx')); } catch (e) { themeFx = null; } }
   if (themeFx) { themeFx.cancel(); snap = bgSnapshot(); } // 連續快速切換：直接結束上一段，從目前畫面重新開始
+  // 先以全解析度舊畫面鋪滿覆蓋層（run 內同步畫出第一幀），之後才切換主題 → 新場景不會在粒子之前先露出來
+  if (themeFx && snap) {
+    const low = profile.graphicsQuality === 'low' || (window.matchMedia && matchMedia('(pointer: coarse)').matches) || innerWidth < 700;
+    themeFx.run(snap, null, { reduced, cell: low ? 6 : 3.2, count: low ? 30000 : 120000, dur: 2.0 });
+  }
   document.body.classList.add('theme-xfade');
   clearTimeout(themeXfadeT); themeXfadeT = setTimeout(() => document.body.classList.remove('theme-xfade'), 2600);
   setTheme(t);
-  if (themeFx && snap) {
-    const low = profile.graphicsQuality === 'low' || (window.matchMedia && matchMedia('(pointer: coarse)').matches) || innerWidth < 700;
-    themeFx.run(snap, bgSnapshot, { reduced, count: low ? 14000 : 42000, dur: 2.0 });
-  }
 }
 function setGraphicsQuality(q) {
   q = q === 'low' ? 'low' : 'high';
