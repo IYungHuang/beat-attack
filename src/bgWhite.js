@@ -520,29 +520,38 @@
       #include <colorspace_fragment>
     }`;
 
-  // 髮絲細線（第 4 輪：與霓虹全息共用 growStrands 長出更長、更密、受重力下垂的髮絲；仍為 1px 細線、白／墨色）
-  // 每條髮絲 SM 點，三姿態各有一組靜止形狀（position／aPB／aPC）；aMask＝各姿態髮根的頭頸遮罩（整條隨頭剛性轉動）
+  // 髮絲（第 4 輪起與霓虹全息共用 growStrands；第 5 輪：螢幕空間寬線（DPR 感知、髮尾略粗）＋明顯擺動）
+  // 每點 2 頂點（aSide ±1）；三姿態各有本點／下一點的靜止形狀，頂點著色器對兩點各算一次擺動 → 螢幕方向
+  // 擺動：fmSway（大波沿髮絲傳遞＋順風漂移＋偶發陣風掀起＋細碎飄動）；轉頭時髮尾跟隨落後的彈簧角（uHTL）→ 拖曳感
   const STRAND_VS = /* glsl */`
-    uniform float uTime, uSAmp; uniform vec3 uPoseW, uWind, uInertia, uHeadP; uniform vec2 uHT;
-    attribute vec3 aPB; attribute vec3 aPC; attribute vec3 aMask; attribute vec2 aT;
-    varying float vT;
+    uniform float uTime, uSAmp, uGust, uHTL, uSW; uniform vec3 uPoseW, uWind, uSInert, uHeadP; uniform vec2 uHT, uRes;
+    attribute vec3 aPB, aPC, aNA, aNB, aNC, aMask; attribute vec3 aT; attribute float aSide;
+    varying float vT, vEdge, vW;
     ${HT_GLSL}
+    ${FM.SWAY_GLSL}
+    vec3 hairAt(vec3 r, float t, float m){
+      float tw = pow(t, 1.5), sd = fract(aT.y), len = floor(aT.y) * 0.01;
+      vec2 a = vec2(mix(uHT.x, uHTL, min(1.0, tw * 0.9)), uHT.y);
+      return fmTurnM(r, uHeadP, a, m) + fmSway(t, sd, len, uTime, uWind, uGust, uSAmp) + uSInert * tw;
+    }
     void main(){
-      vec3 r = position * uPoseW.x + aPB * uPoseW.y + aPC * uPoseW.z;
-      r = fmTurnM(r, uHeadP, uHT, dot(aMask, uPoseW));
-      float t = aT.x, s = fract(aT.y), len = floor(aT.y) * 0.01, tt = uTime, t2 = t * t;
-      // 風：世界方向的整體吹拂（髮尾最大，陣風起伏）＋沿髮絲傳遞的波動＋細碎飄動；鏡頭慣性反向帶動
-      float gust = 0.7 + 0.3 * sin(tt * 0.33 + s * 4.0) * sin(tt * 0.17 + 1.3);
-      vec3 w = normalize(uWind + vec3(0.0, -0.25, 0.0)) * len * 0.5 * pow(t, 1.4) * gust;
-      w += vec3(sin(tt * 0.9 - t * 4.0 + s * 20.0), sin(tt * 0.6 + s * 13.0) * 0.35, cos(tt * 0.8 - t * 3.5 + s * 17.0)) * 0.03 * t2;
-      w += vec3(sin(tt * 2.1 + s * 31.0 + t * 7.0), 0.0, cos(tt * 1.9 + s * 23.0 + t * 6.0)) * 0.006 * t2;
-      w = w * uSAmp + uInertia * t * 1.5;
-      vT = t;
-      gl_Position = projectionMatrix * modelViewMatrix * vec4(r + w, 1.0);
+      float m = dot(aMask, uPoseW);
+      vec3 pa = hairAt(position * uPoseW.x + aPB * uPoseW.y + aPC * uPoseW.z, aT.x, m);
+      vec3 pb = hairAt(aNA * uPoseW.x + aNB * uPoseW.y + aNC * uPoseW.z, aT.z, m);
+      vec4 ca = projectionMatrix * modelViewMatrix * vec4(pa, 1.0), cb = projectionMatrix * modelViewMatrix * vec4(pb, 1.0);
+      vec2 dir = (cb.xy / cb.w - ca.xy / ca.w) * uRes; float dl = length(dir); dir = dl > 1e-5 ? dir / dl : vec2(1.0, 0.0);
+      float w = uSW * (0.8 + 1.0 * aT.x) + 1.0; // 髮根細、髮尾略粗；外加約 1px 柔邊
+      ca.xy += vec2(-dir.y, dir.x) * aSide * w / uRes * ca.w;
+      gl_Position = ca;
+      vT = aT.x; vEdge = aSide; vW = w;
     }`;
   const STRAND_FS = /* glsl */`
-    uniform float uAlpha; uniform vec3 uInk; varying float vT;
-    void main(){ gl_FragColor = vec4(mix(vec3(1.05), uInk * 1.4, vT * 0.6), uAlpha * (1.0 - vT) * (0.4 + 0.6 * smoothstep(0.0, 0.15, vT)));
+    uniform float uAlpha; uniform vec3 uInk; varying float vT, vEdge, vW;
+    void main(){
+      float e = abs(vEdge), soft = 1.0 - smoothstep(1.0 - 1.6 / vW, 1.0, e);
+      float a = uAlpha * soft * (0.45 + 0.55 * smoothstep(0.0, 0.2, vT)) * (1.0 - 0.85 * smoothstep(0.82, 1.0, vT));
+      if (a < 0.003) discard;
+      gl_FragColor = vec4(mix(vec3(1.05), uInk * 1.4, vT * 0.6), a);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
     }`;
@@ -849,28 +858,46 @@
       ready = true;
     }
 
-    // 飄動髮絲（共用 growStrands）：每姿態從髮絲線取髮根，長出受重力下垂、輕微捲曲的長髮絲；SM 點的 1px 細線
-    // 桌機 480 條（低畫質畫 40%）、手機 180 條；長度約為舊版 1.6 倍
-    const STRAND_N = mobile ? 180 : 480, STRAND_M = 14;
-    const SU = { uTime: pU.uTime, uPoseW: pU.uPoseW, uWind: pU.uWind, uInertia: pU.uInertia, uHeadP: pU.uHeadP, uHT: pU.uHT, uSAmp: { value: 1 }, uAlpha: { value: 0 }, uInk: { value: INK } };
+    // 飄動髮絲（共用 growStrands）：每姿態從髮絲線取髮根；桌機 480 條（其中 1/4 為長髮絲 ×2.6 長度）、低畫質 40%、手機 180
+    const STRAND_N = mobile ? 180 : 480, STRAND_M = 14, STRAND_LONG = 0.25;
+    const SU = { uTime: pU.uTime, uPoseW: pU.uPoseW, uWind: pU.uWind, uSInert: { value: V(0, 0, 0) }, uHeadP: pU.uHeadP, uHT: pU.uHT, uHTL: { value: 0 }, uGust: { value: 0 },
+      uSAmp: { value: 1 }, uSW: { value: 1.2 }, uRes: { value: new THREE.Vector2(1, 1) }, uAlpha: { value: 0 }, uInk: { value: INK } };
     function buildStrands(LS, r) {
-      const SN = STRAND_N, SM = STRAND_M;
-      const P3 = [0, 1, 2].map(() => new Float32Array(SN * SM * 3)), mask = new Float32Array(SN * SM * 3), at = new Float32Array(SN * SM * 2);
+      const SN = STRAND_N, SM = STRAND_M, NL = Math.round(SN * STRAND_LONG), NV = SN * SM * 2;
+      const P3 = [0, 1, 2].map(() => new Float32Array(NV * 3)), N3 = [0, 1, 2].map(() => new Float32Array(NV * 3));
+      const mask = new Float32Array(NV * 3), at = new Float32Array(NV * 3), side = new Float32Array(NV);
+      const lens = new Float32Array(SN);
       LS.forEach((L, q) => {
-        const st = FM.growStrands(L.pos, L.len, L.kind, L.head, SN, mulberry(4242 + q), { m: SM, lenMul: 1.6, spread: 0.55 });
-        st.forEach((pts, k) => { const m0 = FM.headMask(pts[0][0], pts[0][1], pts[0][2], L.head); pts.forEach((pt, j) => { const v = k * SM + j; P3[q].set([pt[0], pt[1], pt[2]], v * 3); mask[v * 3 + q] = m0; }); });
+        const st = FM.growStrands(L.pos, L.len, L.kind, L.head, SN - NL, mulberry(4242 + q), { m: SM, lenMul: 1.6, spread: 0.55 })
+          .concat(FM.growStrands(L.pos, L.len, L.kind, L.head, NL, mulberry(5353 + q), { m: SM, lenMul: 2.6, spread: 0.7 }));
+        st.forEach((pts, k) => {
+          const m0 = FM.headMask(pts[0][0], pts[0][1], pts[0][2], L.head);
+          let ln = 0; for (let j = 1; j < SM; j++) ln += Math.hypot(pts[j][0] - pts[j - 1][0], pts[j][1] - pts[j - 1][1], pts[j][2] - pts[j - 1][2]);
+          lens[k] = Math.max(lens[k], ln);
+          pts.forEach((pt, j) => {
+            const nx = j < SM - 1 ? pts[j + 1] : [2 * pt[0] - pts[j - 1][0], 2 * pt[1] - pts[j - 1][1], 2 * pt[2] - pts[j - 1][2]];
+            for (let sd = 0; sd < 2; sd++) { const v = (k * SM + j) * 2 + sd; P3[q].set([pt[0], pt[1], pt[2]], v * 3); N3[q].set([nx[0], nx[1], nx[2]], v * 3); mask[v * 3 + q] = m0; }
+          });
+        });
       });
       // 舊版髮絲每條消耗主亂數 5 次：照樣推進，讓緞帶等後續佈局與先前完全相同
       for (let i = 0; i < (mobile ? 90 : 220) * 5; i++) r();
       const sr2 = mulberry(9090), idx = [];
       for (let k = 0; k < SN; k++) {
-        const seed = sr2(), len = 0.2 + sr2() * 0.22;
-        for (let j = 0; j < SM; j++) { const v = k * SM + j; at.set([j / (SM - 1), seed + Math.round(len * 100)], v * 2); if (j) idx.push(v - 1, v); }
+        const seed = sr2() * 0.999;
+        for (let j = 0; j < SM; j++) {
+          const t = j / (SM - 1), tn = Math.min(1, (j + 1) / (SM - 1)) + (j === SM - 1 ? 1 / (SM - 1) : 0);
+          for (let sd = 0; sd < 2; sd++) { const v = (k * SM + j) * 2 + sd; at.set([t, seed + Math.round(lens[k] * 100), tn], v * 3); side[v] = sd ? 1 : -1; }
+          if (j < SM - 1) { const v = (k * SM + j) * 2; idx.push(v, v + 1, v + 2, v + 1, v + 3, v + 2); }
+        }
       }
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.BufferAttribute(P3[0], 3)); g.setAttribute('aPB', new THREE.BufferAttribute(P3[1], 3)); g.setAttribute('aPC', new THREE.BufferAttribute(P3[2], 3));
-      g.setAttribute('aMask', new THREE.BufferAttribute(mask, 3)); g.setAttribute('aT', new THREE.BufferAttribute(at, 2)); g.setIndex(idx);
-      strands = new THREE.LineSegments(g, new THREE.ShaderMaterial({ vertexShader: STRAND_VS, fragmentShader: STRAND_FS, uniforms: SU, transparent: true, depthWrite: false }));
+      g.setAttribute('aNA', new THREE.BufferAttribute(N3[0], 3)); g.setAttribute('aNB', new THREE.BufferAttribute(N3[1], 3)); g.setAttribute('aNC', new THREE.BufferAttribute(N3[2], 3));
+      g.setAttribute('aMask', new THREE.BufferAttribute(mask, 3)); g.setAttribute('aT', new THREE.BufferAttribute(at, 3)); g.setAttribute('aSide', new THREE.BufferAttribute(side, 1));
+      g.setIndex(idx);
+      // 長髮絲在索引後段 → 低畫質 drawRange 取前段時仍保留少量長髮絲（見 applyQuality）
+      strands = new THREE.Mesh(g, new THREE.ShaderMaterial({ vertexShader: STRAND_VS, fragmentShader: STRAND_FS, uniforms: SU, transparent: true, depthWrite: false, side: THREE.DoubleSide }));
       strands.frustumCulled = false; strands.renderOrder = 2; figure.add(strands);
     }
 
@@ -920,7 +947,8 @@
       bokeh.geometry.setDrawRange(0, ig ? 0 : (low ? 60 : bokeh.geometry.attributes.position.count));
       pts.geometry.setDrawRange(0, n);
       dust.geometry.setDrawRange(0, ig ? 0 : (low ? 500 : dust.geometry.attributes.position.count));
-      const sc = strands.geometry.index.count, per = (STRAND_M - 1) * 2; strands.geometry.setDrawRange(0, ig ? 0 : (low ? Math.round(sc * 0.4 / per) * per : sc));
+      const sc = strands.geometry.index.count, per = (STRAND_M - 1) * 6; strands.geometry.setDrawRange(0, ig ? 0 : (low ? Math.round(sc * 0.4 / per) * per : sc));
+      SU.uRes.value.set(width * dpr, height * dpr); SU.uSW.value = (low ? 0.9 : 1.15) * Math.max(1, dpr * 0.85);
       pU.uSize.value = low ? (mobile ? 0.016 : 0.0135) : (mobile ? 0.0135 : 0.0105);
       pU.uAlpha.value = alphaFor();
       ribbons.forEach((r, i) => { r.visible = ig ? i % 3 === 0 : (low ? i % 2 === 0 : true); });
@@ -1068,6 +1096,8 @@
     // ---- 轉頭：每個 HOLD 期間緩慢轉向鏡頭（臨界阻尼彈簧）；HOLD 結束前 2.5 秒開始轉回，拆解時頭部已回正 ----
     // 臉部特寫：彈簧更慢、跟隨特寫鏡頭的推移／環繞（臉部座標系不跟著轉，避免鏡頭追臉、臉追鏡頭的回授）
     // 姿態 B 手扶在頭側 → 角度上限較小；鏡頭在身後（夾角 > 1.7）不硬轉；減少動態幅度 0.35、更慢
+    let gustT = 4, gustLen = 4, gustAge = 99, gustFix = null; const gustRnd = mulberry(777); // 陣風用獨立亂數（不影響鏡位／模式序列）
+    const HTL = { x: 0, v: 0 }; // 髮尾跟隨的落後轉頭角（較慢的彈簧）
     const HT_MAX = [0.55, 0.32, 0.6], HT = { yaw: { x: 0, v: 0 }, pitch: { x: 0, v: 0 }, override: null, target: [0, 0] };
     function headTurnStep(dt, rm, ig) {
       let ty = 0, tp = 0;
@@ -1090,6 +1120,7 @@
       const w0 = back ? (rm ? 1.1 : 1.5) : (rm ? 0.75 : 1.1) * (faceK > 0.5 ? 0.85 : 1);
       FM.spring(HT.yaw, ty, w0, dt); FM.spring(HT.pitch, tp, w0, dt);
       pU.uHT.value.set(HT.yaw.x, HT.pitch.x);
+      FM.spring(HTL, HT.yaw.x, rm ? 0.6 : 0.55, dt); SU.uHTL.value = HTL.x;
     }
     function step(dt) {
       clock += dt;
@@ -1137,8 +1168,16 @@
       shells.forEach((s, i) => { const o = asm * asm * asm * poseW.getComponent(i) * (ig ? 0.4 : 1); s.material.uniforms.uOpacity.value = o; s.visible = o > 0.01; });
       ribbons.forEach((r) => { r.material.uniforms.uAlpha.value = (ig ? 0.35 : 0.85) * (0.5 + 0.5 * asm); });
       // 頭髮：臉部特寫時風動更明顯（線稿頭髮與飄動髮絲）；減少動態時幅度很小
-      pU.uHairAmp.value = rm ? 0.015 : 0.045 * (1 + 0.7 * faceK);
-      SU.uSAmp.value = rm ? 0.3 : 1 + 0.75 * faceK;
+      pU.uHairAmp.value = rm ? 0.02 : 0.065 * (1 + 0.6 * faceK) * (1 + 0.6 * SU.uGust.value);
+      SU.uSAmp.value = rm ? 0.3 : 1 + 0.45 * faceK;
+      // 鏡頭慣性：髮尾反向拖曳（上限 9cm）
+      SU.uSInert.value.copy(camVel).multiplyScalar(rm ? -0.01 : -0.035).clampLength(0, rm ? 0.03 : 0.09);
+      // 偶發強陣風：每 6–12 秒一次，1.2 秒升起、約 2.5 秒消退；減少動態不吹
+      gustT -= dt;
+      if (gustT <= 0) { gustT = 6 + gustRnd() * 6; gustLen = 3.5 + gustRnd() * 1.5; gustAge = 0; }
+      gustAge += dt;
+      const gx = gustAge / gustLen, ge = gx < 1 ? sstep(gx / 0.32) * (1 - sstep((gx - 0.32) / 0.68)) : 0;
+      SU.uGust.value = gustFix != null ? gustFix : rm ? 0 : ge * (0.85 + 0.15 * Math.sin(clock * 1.7));
       SU.uAlpha.value = rm ? 0.25 : Math.pow(asm, 4) * (0.5 + 0.12 * faceK);
       headTurnStep(dt, rm, ig);
       hazes.forEach((h, i) => {
@@ -1214,7 +1253,7 @@
       },
       isReady: function () { return ready; },
       snapshot: function () { return ready && BA.readbackFrame ? BA.readbackFrame(renderer, render) : null; },
-      _stats: function () { return { ready, n: pts ? pts.geometry.drawRange.count : 0, max: MAX_N, mobile, mode: MODE_NAMES[seq.mode], phase: seq.phase, pose: POSE_KEYS[seq.pose], portrait: seq.portrait, seed: seq.seed, grow: +seq.grow.toFixed(3), heart: +pU.uHeart.value.toFixed(3), lines: lineMeshes.filter((m) => m.visible).length, linePts: lineMeshes.reduce((t, m) => t + m.geometry.attributes.position.count / 2, 0), rip: +pU.uRip.value.toFixed(3), headYaw: +HT.yaw.x.toFixed(4), headPitch: +HT.pitch.x.toFixed(4), headTarget: HT.target.map((v) => +v.toFixed(4)), strands: strands ? strands.geometry.drawRange.count === Infinity ? STRAND_N : Math.round(Math.min(strands.geometry.drawRange.count, strands.geometry.index.count) / ((STRAND_M - 1) * 2)) : 0, hairAmp: +pU.uHairAmp.value.toFixed(4), strandAmp: +SU.uSAmp.value.toFixed(3), shot: cam.cur && cam.cur.name, cat: cam.cur && SHOT_LIB[cam.cur.name].cat, prog: +pU.uProg.value.toFixed(3), bar: barCount, barSec, clock: +clock.toFixed(2), phaseDur: seq.dur }; },
+      _stats: function () { return { ready, n: pts ? pts.geometry.drawRange.count : 0, max: MAX_N, mobile, mode: MODE_NAMES[seq.mode], phase: seq.phase, pose: POSE_KEYS[seq.pose], portrait: seq.portrait, seed: seq.seed, grow: +seq.grow.toFixed(3), heart: +pU.uHeart.value.toFixed(3), lines: lineMeshes.filter((m) => m.visible).length, linePts: lineMeshes.reduce((t, m) => t + m.geometry.attributes.position.count / 2, 0), rip: +pU.uRip.value.toFixed(3), headYaw: +HT.yaw.x.toFixed(4), headPitch: +HT.pitch.x.toFixed(4), headTarget: HT.target.map((v) => +v.toFixed(4)), strands: strands ? strands.geometry.drawRange.count === Infinity ? STRAND_N : Math.round(Math.min(strands.geometry.drawRange.count, strands.geometry.index.count) / ((STRAND_M - 1) * 6)) : 0, gust: +SU.uGust.value.toFixed(3), headLag: +(HT.yaw.x - HTL.x).toFixed(4), hairAmp: +pU.uHairAmp.value.toFixed(4), strandAmp: +SU.uSAmp.value.toFixed(3), shot: cam.cur && cam.cur.name, cat: cam.cur && SHOT_LIB[cam.cur.name].cat, prog: +pU.uProg.value.toFixed(3), bar: barCount, barSec, clock: +clock.toFixed(2), phaseDur: seq.dur }; },
       _manual: function (on) { manual = !!on; },
       _advance: function (dt, n) { for (let i = 0; i < (n || 1); i++) tick(dt); },
       _simulate: function (dt, n) { for (let i = 0; i < (n || 1); i++) step(dt); }, // 不渲染（測試用）
@@ -1230,7 +1269,8 @@
         if (o.bgLegacy != null) bgLegacy = !!o.bgLegacy;
         if (o.fuse != null) pU.uFuse.value = o.fuse;
         if (o.headTurn !== undefined) HT.override = o.headTurn; // [yaw, pitch] 或 null（測試／截圖用）
-        if (o.headSnap) { HT.yaw.x = o.headSnap[0]; HT.pitch.x = o.headSnap[1]; HT.yaw.v = HT.pitch.v = 0; pU.uHT.value.set(o.headSnap[0], o.headSnap[1]); }
+        if (o.gust !== undefined) gustFix = o.gust; // null＝恢復自動 // 測試／截圖：固定陣風
+        if (o.headSnap) { HTL.x = o.headSnap[0]; HTL.v = 0; HT.yaw.x = o.headSnap[0]; HT.pitch.x = o.headSnap[1]; HT.yaw.v = HT.pitch.v = 0; pU.uHT.value.set(o.headSnap[0], o.headSnap[1]); }
       },
       _headTurnJS: function (p, q) { return FM.headTurn(p, ctx.heads[q == null ? seq.pose : q], [HT.yaw.x, HT.pitch.x]); },
       _modes: MODE_NAMES, _shots: SHOT_NAMES, _faceShots: FACE_SHOTS,

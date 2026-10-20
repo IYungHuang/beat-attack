@@ -106,5 +106,37 @@
     'vec3 fmTurnDir(vec3 n, vec3 p, vec3 H, vec2 a) { vec3 pv = vec3(H.x, H.y - ' + NECK.toFixed(3) + ', H.z); return fmTurnM(pv + n, H, a, fmHeadMask(p, H)) - pv; }',
   ].join('\n');
 
-  BA.figMotion = { hairOf, hairRoots, growStrands, spring, headMask, headTurn, HEADTURN_GLSL, NECK };
+
+  // ---- 髮絲擺動（第 5 輪；GLSL 與 JS 逐行對應）：t＝沿髮絲 0（髮根）→1（髮尾），sd＝每條亂數，len＝長度（m）
+  // 權重 t^1.5 → 髮根位移恆為 0（不撕裂），越往髮尾越大。組成：
+  //  ① 沿髮絲往下傳的慢速大波（側向 9cm＋順風 5cm＋上下 2.5cm）② 順風漂移（長度×0.3）
+  //  ③ 偶發強陣風 gust（0..1）：往側面＋上方掀起 ④ 細碎飄動（t² 權重）；amp 整體倍率
+  function sway(t, sd, len, time, wind, gust, amp) {
+    let wx = wind[0], wz = wind[2]; const wl = Math.hypot(wx, wz) || 1; wx /= wl; wz /= wl;
+    const px = -wz, pz = wx, tw = Math.pow(t, 1.5);
+    const w1 = Math.sin(time * 0.85 - t * 3.2 + sd * 6.283), w2 = Math.sin(time * 0.55 - t * 2.1 + sd * 3.1 + 1.0);
+    const dr = len * 0.3 * (0.8 + 0.2 * Math.sin(time * 0.31 + sd * 4.0)), gs = 0.1 + 0.05 * Math.sin(sd * 20.0);
+    let x = px * 0.09 * w1 + wx * (0.05 * w2 + dr + 0.06 * gust) + px * gs * gust;
+    let y = 0.025 * w2 + 0.09 * gust;
+    let z = pz * 0.09 * w1 + wz * (0.05 * w2 + dr + 0.06 * gust) + pz * gs * gust;
+    const f = 0.012 * t * t;
+    x = (x * tw + Math.sin(time * 2.3 - t * 7.0 + sd * 31.0) * f) * amp;
+    y = (y * tw + 0.4 * Math.sin(time * 1.9 + sd * 17.0) * f) * amp;
+    z = (z * tw + Math.cos(time * 2.1 - t * 6.0 + sd * 23.0) * f) * amp;
+    return [x, y, z];
+  }
+  const SWAY_GLSL = [
+    'vec3 fmSway(float t, float sd, float len, float time, vec3 wind, float gust, float amp) {',
+    '  vec2 wd = normalize(wind.xz + vec2(1e-4, 0.0)); vec2 pp = vec2(-wd.y, wd.x); float tw = pow(t, 1.5);',
+    '  float w1 = sin(time * 0.85 - t * 3.2 + sd * 6.283), w2 = sin(time * 0.55 - t * 2.1 + sd * 3.1 + 1.0);',
+    '  float dr = len * 0.3 * (0.8 + 0.2 * sin(time * 0.31 + sd * 4.0)), gs = 0.1 + 0.05 * sin(sd * 20.0);',
+    '  vec2 h = pp * (0.09 * w1 + gs * gust) + wd * (0.05 * w2 + dr + 0.06 * gust);',
+    '  vec3 d = vec3(h.x, 0.025 * w2 + 0.09 * gust, h.y) * tw;',
+    '  float f = 0.012 * t * t;',
+    '  d += vec3(sin(time * 2.3 - t * 7.0 + sd * 31.0), 0.4 * sin(time * 1.9 + sd * 17.0), cos(time * 2.1 - t * 6.0 + sd * 23.0)) * f;',
+    '  return d * amp;',
+    '}',
+  ].join('\n');
+
+  BA.figMotion = { sway, SWAY_GLSL, hairOf, hairRoots, growStrands, spring, headMask, headTurn, HEADTURN_GLSL, NECK };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

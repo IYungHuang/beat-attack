@@ -79,3 +79,32 @@ test('growStrands without options matches the PR #12 holo behaviour (same rng co
   const st = FM.growStrands(P, len, kind, L.head, 20, r);
   assert.ok(st.every((pts) => pts.length >= 8 && pts.length <= 14));
 });
+
+// 第 5 輪：髮絲擺動 fmSway（JS 鏡像）
+const W = [0.7, 0.1, -0.4];
+function swayStats(len, amp, gust) {
+  let mx = 0, lo = [9, 9, 9], hi = [-9, -9, -9];
+  for (let s = 0; s < 1; s += 0.13) for (let t = 0; t < 40; t += 0.1) {
+    const d = FM.sway(1, s, len, t, W, gust, amp); mx = Math.max(mx, Math.hypot(...d));
+    for (let k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], d[k]); hi[k] = Math.max(hi[k], d[k]); }
+  }
+  return { mx, range: Math.hypot(hi[0] - lo[0], hi[2] - lo[2]) };
+}
+test('sway: roots never move (no tearing), displacement grows strongly toward tips', () => {
+  for (let t = 0; t < 30; t += 0.37) for (const g of [0, 1]) assert.deepEqual(FM.sway(0, 0.3, 0.4, t, W, g, 1.5).map((v) => +v.toFixed(12) + 0), [0, 0, 0]);
+  const at = (u) => { let m = 0; for (let t = 0; t < 40; t += 0.1) m = Math.max(m, Math.hypot(...FM.sway(u, 0.4, 0.38, t, W, 0, 1))); return m; };
+  assert.ok(at(0.25) < at(0.5) * 0.5 && at(0.5) < at(1) * 0.5, `t^1.5 growth: ${at(0.25).toFixed(3)} ${at(0.5).toFixed(3)} ${at(1).toFixed(3)}`);
+});
+test('sway: tips drift well away from rest (10–20 cm+), gusts lift sideways/up, reduced motion subtle', () => {
+  const n = swayStats(0.38, 1, 0), l = swayStats(0.62, 1, 0), g = swayStats(0.38, 1, 1), r = swayStats(0.38, 0.3, 0);
+  assert.ok(n.mx > 0.12 && n.range > 0.15, 'normal strand tip: ' + JSON.stringify(n));
+  assert.ok(l.mx > n.mx, 'long strands drift further: ' + l.mx);
+  assert.ok(g.mx > n.mx + 0.08, 'gust adds >8 cm: ' + g.mx);
+  const up = FM.sway(1, 0.2, 0.38, 3, W, 1, 1)[1] - FM.sway(1, 0.2, 0.38, 3, W, 0, 1)[1];
+  assert.ok(up > 0.08, 'gust lifts tips upward: ' + up);
+  assert.ok(r.mx < n.mx * 0.35, 'reduced motion amp 0.3: ' + r.mx);
+  console.log('# sway amplitude (m)', JSON.stringify({ normal: n, long: l, gust: g, reduced: r }, (k, v) => typeof v === 'number' ? +v.toFixed(3) : v));
+});
+test('sway GLSL mirrors JS constants', () => {
+  for (const c of ['0.85', '3.2', '6.283', '0.55', '2.1', '0.09', '0.025', '0.012', 'pow(t, 1.5)']) assert.ok(FM.SWAY_GLSL.includes(c), c);
+});

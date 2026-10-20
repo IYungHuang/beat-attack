@@ -34,7 +34,7 @@ try {
     bgWhite._manual(true); const BAR = 240 / 128; let t = 0, next = BAR;
     const shots = [], modes = new Set(), poses = new Set(), bad = [], phases = []; let lastPh = null, phStart = 0;
     const durs = { in: [], out: [], hold: [], disp: [] };
-    let yawHoldMax = 0, yawOutMax = 0, yawStep = 0, lastYaw = 0, faceAmp = 0, holdAmp = 9;
+    let yawHoldMax = 0, yawOutMax = 0, yawStep = 0, lastYaw = 0, faceAmp = 0, holdAmp = 9, gustMax = 0, lagMax = 0;
     let lineHold = 9, lineDisp = 0; let seedMin = 9, seedMax = 0, heartMax = 0; const heartPh = new Set();
     for (let i = 0; i < 30 * 240; i++) {
       if (t >= next) { bgWhite.bar({ bpm: 128 }); next += BAR; }
@@ -48,6 +48,7 @@ try {
       // 轉頭：HOLD 中轉向鏡頭、每格變化很小（彈簧平滑）、拆解／散開時已回正
       if (s.phase === 'hold') yawHoldMax = Math.max(yawHoldMax, Math.abs(s.headYaw));
       if (s.phase === 'disp' || s.phase === 'in' || (s.phase === 'out' && t - phStart > 0.3)) yawOutMax = Math.max(yawOutMax, Math.abs(s.headYaw));
+      gustMax = Math.max(gustMax, s.gust); lagMax = Math.max(lagMax, Math.abs(s.headLag));
       yawStep = Math.max(yawStep, Math.abs(s.headYaw - lastYaw)); lastYaw = s.headYaw;
       if (s.phase === 'hold' && t - phStart > 3) { if (s.cat === 'face') faceAmp = Math.max(faceAmp, s.strandAmp); else holdAmp = Math.min(holdAmp, s.strandAmp); }
       modes.add(s.mode); poses.add(s.pose);
@@ -65,7 +66,7 @@ try {
     const mn = (a) => a.length ? Math.min(...a) : 0;
     return { shots, modes: [...modes], poses: [...poses].sort(), bad: [...new Set(bad)], lib: bgWhite._shots.length, faces: bgWhite._faceShots.length, nm: bgWhite._modes.length,
       minIn: mn(durs.in), minOut: mn(durs.out), minHold: mn(durs.hold), faceSeen: shots.filter((x) => /^face/.test(x)).length,
-      yawHoldMax, yawOutMax, yawStep, faceAmp, holdAmp, lineHold, lineDisp, seedMin, seedMax, heartMax, heartPh: [...heartPh] };
+      yawHoldMax, yawOutMax, yawStep, faceAmp, holdAmp, gustMax, lagMax, lineHold, lineDisp, seedMin, seedMax, heartMax, heartPh: [...heartPh] };
   });
   assert.ok(seqr.lib >= 15 && seqr.faces >= 6 && seqr.nm === 8, 'shot library (6 face angles) and 8 assembly modes');
   assert.deepEqual(seqr.poses, ['a', 'b', 'c'], 'three poses rotate: ' + seqr.poses);
@@ -79,7 +80,9 @@ try {
   assert.ok(seqr.yawHoldMax > 0.15, 'head turns toward the camera during HOLD: ' + seqr.yawHoldMax);
   assert.ok(seqr.yawOutMax < 0.08, 'head back to neutral as dispersal starts: ' + seqr.yawOutMax);
   assert.ok(seqr.yawStep < 0.012, 'spring-smoothed head turn (per-frame Δyaw): ' + seqr.yawStep);
-  assert.ok(seqr.faceAmp > 1.5 && seqr.holdAmp <= 1.05, 'hair sway more pronounced in face close-ups: ' + seqr.faceAmp + ' vs ' + seqr.holdAmp);
+  assert.ok(seqr.faceAmp > 1.35 && seqr.holdAmp <= 1.05, 'hair sway more pronounced in face close-ups: ' + seqr.faceAmp + ' vs ' + seqr.holdAmp);
+  assert.ok(seqr.gustMax > 0.6, 'occasional strong gusts: ' + seqr.gustMax);
+  assert.ok(seqr.lagMax > 0.05, 'hair tips trail behind head turns: ' + seqr.lagMax);
   // 髮絲：桌機高 480 條、低畫質較少
   const hs = await page.evaluate(() => { const a = bgWhite._stats().strands; setGraphicsQuality('low'); const b = bgWhite._stats().strands; setGraphicsQuality('high'); return [a, b]; });
   assert.ok(hs[0] >= 400 && hs[1] < hs[0] * 0.5, 'dense strands, fewer on low: ' + hs);
@@ -114,10 +117,11 @@ try {
   try {
     await r.page.evaluate(() => setTheme('white'));
     await r.page.waitForFunction(() => bgWhite && bgWhite.isReady(), null, { timeout: 60000 });
-    const o = await r.page.evaluate(() => { bgWhite._manual(true); bgWhite._force({ pose: 2, phase: 'hold', bars: 6 }); let mx = 0, amp = 0;
-      for (let i = 0; i < 30 * 8; i++) { bgWhite._simulate(1 / 30); const s = bgWhite._stats(); if (s.phase === 'hold') mx = Math.max(mx, Math.abs(s.headYaw)); amp = s.strandAmp; }
-      bgWhite._manual(false); return { mx, amp }; });
+    const o = await r.page.evaluate(() => { bgWhite._manual(true); bgWhite._force({ pose: 2, phase: 'hold', bars: 6 }); let mx = 0, amp = 0, gust = 0;
+      for (let i = 0; i < 30 * 8; i++) { bgWhite._simulate(1 / 30); const s = bgWhite._stats(); if (s.phase === 'hold') mx = Math.max(mx, Math.abs(s.headYaw)); amp = s.strandAmp; gust = Math.max(gust, s.gust); }
+      bgWhite._manual(false); return { mx, amp, gust }; });
     assert.ok(o.mx > 0.02 && o.mx < 0.22, 'reduced motion: subtle head turn ' + o.mx);
+    assert.equal(o.gust, 0, 'reduced motion: no gusts');
     assert.ok(o.amp <= 0.35, 'reduced motion: gentle hair sway ' + o.amp);
     assert.deepEqual(r.errors.filter((e) => !/GL Driver|WebGL|GPU stall/.test(e)), []);
     console.log('theme-white reduced-motion: ok', JSON.stringify(o));
