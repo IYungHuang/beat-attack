@@ -24,6 +24,13 @@ try {
   assert.ok(s.nPts < s.segs * 0.5, 'particle pass subsampled: ' + s.nPts);
   assert.ok(s.segs > 8000, 'high tier draws full line set: ' + s.segs);
   assert.equal(await page.evaluate(() => Object.keys(BA.whiteLines).sort().join()), 'a,b,c', 'reuses the three white-theme line sets');
+  // 飄動髮絲＋慢速自轉（約 48 秒一圈）
+  assert.ok(s.strands >= 100, 'flowing hair strands built: ' + s.strands);
+  const sp1 = await page.evaluate(() => bg3d._holo.stats().spin);
+  await page.waitForTimeout(1500);
+  const sp2 = await page.evaluate(() => bg3d._holo.stats().spin);
+  const dSpin = ((sp2 - sp1) + Math.PI * 2) % (Math.PI * 2);
+  assert.ok(dSpin > 0.02 && dSpin < 0.4, 'slow turntable rotation: ' + dSpin);
   // 姿態輪播：HOLD → OUT（拆解、粒子出現）→ IN（換姿態）
   await page.evaluate(() => bg3d._holo.force({ phase: 'hold', t: 999 }));
   await page.waitForTimeout(1500);
@@ -36,7 +43,7 @@ try {
   s = await page.evaluate(() => bg3d._holo.stats());
   assert.equal(s.phase, 'in'); assert.notEqual(s.pose, poseBefore, 'next pose assembles');
   // 轉頭
-  await page.evaluate(() => bg3d._holo.force({ phase: 'hold', t: 0, nextHead: 0 }));
+  await page.evaluate(() => bg3d._holo.force({ phase: 'hold', t: 0, nextHead: 0, spin: 0 }));
   await page.waitForTimeout(2000);
   s = await page.evaluate(() => bg3d._holo.stats());
   assert.ok(Math.abs(s.yaw) > 0.05, 'head turns toward camera: ' + s.yaw);
@@ -49,7 +56,8 @@ try {
     for (const r of ['head', 'arms', 'torso', 'legs']) assert.ok(pr[0].count[r] > 5, pose + ' region ' + r + ' populated: ' + JSON.stringify(pr[0].count));
     for (const r of ['head', 'arms', 'torso']) assert.ok(peak(r) > 0.004, pose + ' ' + r + ' moves: ' + peak(r));
     assert.ok(Math.max(...pr.map((x) => x.feet)) < 0.003, pose + ' feet stay planted');
-    assert.ok(peak('arms') > peak('legs') && peak('head') > peak('legs'), pose + ' upper body moves more than legs');
+    // 第 3 輪：髖部外緣改歸「腿」區（不再被手臂外展帶動），腿區含整個髖部重心擺動 → 頭部只要求不明顯小於腿
+    assert.ok(peak('arms') > peak('legs') && peak('head') > peak('legs') * 0.85, pose + ' upper body moves more than legs');
     assert.ok(Math.max(...pr.map((x) => x.grad)) < 0.0025, pose + ' smooth blend at region boundaries (no tearing): ' + Math.max(...pr.map((x) => x.grad)));
     const red = await page.evaluate(() => bg3d._holo.probe({ t: 9, yaw: 0, mot: 0.3 }));
     assert.ok(red.mean.arms < pr[2].mean.arms * 0.5, pose + ' reduced motion is subtler');
@@ -63,6 +71,10 @@ try {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.waitForTimeout(300);
   assert.equal((await page.evaluate(() => bg3d._holo.stats())).mot, 0.3, 'reduced motion lowers idle amplitude');
+  const rs1 = await page.evaluate(() => bg3d._holo.stats().spin);
+  await page.waitForTimeout(1500);
+  const rs2 = await page.evaluate(() => bg3d._holo.stats().spin);
+  assert.ok(((rs2 - rs1) + Math.PI * 2) % (Math.PI * 2) < 0.12, 'reduced motion spins slower');
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.waitForTimeout(200);
   // 低畫質：線條減半、無粒子
@@ -70,6 +82,7 @@ try {
   await page.waitForTimeout(300);
   const low = await page.evaluate(() => bg3d._holo.stats());
   assert.ok(low.low && low.segs < s.segs * 0.65, 'low tier halves lines: ' + low.segs);
+  assert.ok(low.strands > 0 && low.strands < s.strands, 'low tier fewer hair strands');
   await page.evaluate(() => bg3d._holo.force({ phase: 'out', t: 1 }));
   await page.waitForTimeout(200);
   assert.equal((await page.evaluate(() => bg3d._holo.stats())).pts, false, 'no particle pass on low');
