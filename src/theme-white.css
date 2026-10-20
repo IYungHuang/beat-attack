@@ -106,3 +106,7 @@ kbd { border-color: var(--w-line); color: var(--dim); background: rgba(255,255,2
 @media (prefers-reduced-motion: reduce) {
   .btn-hero-match, .sub-btn, .mbtn { transition: none; }
 }
+
+/* 首頁介面風格快捷選單（極白） */
+.home-theme-menu { background: rgba(255,255,255,.92); border-color: var(--w-line); box-shadow: var(--w-shadow-hi, var(--w-shadow)); }
+.home-theme-menu button:hover, .home-theme-menu button:focus-visible { background: rgba(60,72,90,.07); }

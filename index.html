@@ -1908,6 +1908,33 @@ body.cb .card.col-GOLD .face {
   box-shadow: 0 0 12px rgba(55,232,255,.3);
 }
 
+/* 首頁介面風格快捷（與 設定 > 介面風格 同步） */
+.menu-top-hud { gap: 8px; }
+.home-theme { position: relative; }
+.home-theme-btn { min-height: 32px; }
+.ht-dot { width: 10px; height: 10px; border-radius: 50%; flex: none; display: inline-block; border: 1px solid rgba(255,255,255,.5); }
+[data-theme="dystopia"] .ht-dot { border-radius: 0; }
+.ht-dot { background: linear-gradient(135deg, #e8432f 50%, #f0e6c8 50%); }
+[data-theme="neon"] .home-theme-btn .ht-dot, .home-theme-menu [data-theme="neon"] .ht-dot { background: linear-gradient(135deg, #ff3fd8, #37e8ff); }
+[data-theme="white"] .home-theme-btn .ht-dot, .home-theme-menu [data-theme="white"] .ht-dot { background: #fff; border-color: rgba(60,72,90,.35); }
+.home-theme-menu [data-theme="dystopia"] .ht-dot { background: linear-gradient(135deg, #e8432f 50%, #f0e6c8 50%); }
+.ht-caret { font-size: 10px; opacity: .7; }
+.home-theme-menu {
+  position: absolute; top: calc(100% + 6px); right: 0; z-index: 30; min-width: 170px;
+  display: flex; flex-direction: column; padding: 4px;
+  background: rgba(14,10,32,.92); border: 1px solid rgba(255,255,255,.2); border-radius: 8px;
+  box-shadow: 0 8px 28px rgba(0,0,0,.45); backdrop-filter: blur(8px);
+}
+.home-theme-menu[hidden] { display: none; }
+.home-theme-menu button {
+  display: flex; align-items: center; gap: 8px; text-align: left; cursor: pointer;
+  background: transparent; border: 0; border-radius: 5px; color: var(--ink);
+  font-family: var(--f-display); font-size: 12px; font-weight: 700; padding: 8px 10px; min-height: 36px;
+}
+.home-theme-menu button:hover, .home-theme-menu button:focus-visible { background: rgba(55,232,255,.14); outline: none; }
+.home-theme-menu button[aria-checked="true"]::after { content: '✓'; margin-left: auto; color: var(--cyan); }
+body.in-game .home-theme-menu { display: none; }
+
 .title-stage {
   padding: 12px max(24px, env(safe-area-inset-left, 0px));
   max-width: 680px;
@@ -2146,6 +2173,7 @@ body.cb .card.col-GOLD .face {
   .hud-right .wallet { padding: 2px 8px; font-size: 11px; gap: 4px; }
   .btn-hud-gear { padding: 4px 8px; font-size: 11px; }
   .btn-hud-gear kbd { display: none; }
+  .home-theme-btn .ht-caret { display: none; }
 
   .title-stage { padding: 8px 14px; gap: 10px; }
   .title-brand .title { font-size: 28px; }
@@ -2378,6 +2406,16 @@ document.documentElement.dataset.theme = window.__theme;
 <section class="screen" id="menu">
   <!-- 頂部 HUD (全域常駐駕駛員資訊與系統設定快捷) -->
   <header class="menu-top-hud">
+    <div class="home-theme" id="homeTheme">
+      <button class="btn-hud-gear home-theme-btn" id="btnHomeTheme" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="homeThemeMenu" aria-label="介面風格：反烏托邦印刷（按 C 循環切換）" title="介面風格 (C 循環)">
+        <span class="ht-dot" aria-hidden="true"></span><span class="ht-name" id="homeThemeName">反烏托邦</span><span class="ht-caret" aria-hidden="true">▾</span> <kbd>C</kbd>
+      </button>
+      <div class="home-theme-menu" id="homeThemeMenu" role="menu" aria-label="選擇介面風格" hidden>
+        <button type="button" role="menuitemradio" data-theme="dystopia" aria-checked="true" tabindex="-1"><span class="ht-dot" aria-hidden="true"></span>反烏托邦印刷</button>
+        <button type="button" role="menuitemradio" data-theme="neon" aria-checked="false" tabindex="-1"><span class="ht-dot" aria-hidden="true"></span>霓虹</button>
+        <button type="button" role="menuitemradio" data-theme="white" aria-checked="false" tabindex="-1"><span class="ht-dot" aria-hidden="true"></span>極白</button>
+      </div>
+    </div>
     <button class="btn-hud-gear" id="btnOpenSettings" type="button" aria-label="系統設定" title="設定 (ESC / O)">
       <span>⚙️ 設定</span> <kbd>ESC</kbd>
     </button>
@@ -2446,6 +2484,7 @@ document.documentElement.dataset.theme = window.__theme;
       <span><kbd>S</kbd> 商城</span>
       <span><kbd>T</kbd> 訓練</span>
       <span><kbd>D</kbd> 示範</span>
+      <span><kbd>C</kbd> 風格</span>
       <span><kbd>Esc</kbd> 設定</span>
     </div>
   </footer>
@@ -3013,7 +3052,29 @@ function setTheme(t) {
   if (bg3d && t !== 'white') bg3d.setTheme(t);
   syncBgScene();
   document.querySelectorAll('#mTheme [data-theme]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.theme === t)));
+  syncHomeTheme();
   save();
+}
+// 首頁介面風格快捷：按鈕顯示目前風格，選單／C 鍵循環；與設定面板共用 switchTheme（連點時最後一次生效）
+const THEME_ORDER = ['dystopia', 'neon', 'white'];
+const THEME_NAMES = { dystopia: ['反烏托邦', '反烏托邦印刷'], neon: ['霓虹', '霓虹'], white: ['極白', '極白'] };
+function syncHomeTheme() {
+  const t = profile.theme, nm = document.getElementById('homeThemeName'), btn = document.getElementById('btnHomeTheme');
+  if (nm) nm.textContent = THEME_NAMES[t][0];
+  if (btn) btn.setAttribute('aria-label', `介面風格：${THEME_NAMES[t][1]}（按 C 循環切換）`);
+  document.querySelectorAll('#homeThemeMenu [data-theme]').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.theme === t)));
+}
+function homeThemeOpen() { const m = document.getElementById('homeThemeMenu'); return !!m && !m.hidden; }
+function setHomeThemeMenu(open, focusItem) {
+  const m = document.getElementById('homeThemeMenu'), btn = document.getElementById('btnHomeTheme');
+  if (!m || !btn) return;
+  m.hidden = !open; btn.setAttribute('aria-expanded', String(open));
+  if (open && focusItem) { const cur = m.querySelector('[aria-checked="true"]') || m.querySelector('button'); cur.focus(); }
+}
+function cycleTheme(dir = 1) {
+  const i = THEME_ORDER.indexOf(profile.theme);
+  switchTheme(THEME_ORDER[(i + dir + THEME_ORDER.length) % THEME_ORDER.length]);
+  renderMenu();
 }
 // 使用者切換主題（設定 > 介面風格、讀檔）：目前背景 → 粒子散開 → 新主題場景，UI 同步交叉淡化
 let themeFx = null, themeXfadeT = 0;
@@ -4608,6 +4669,7 @@ function show(sel) {
   closeSettings();
   closeTraining();
   SCREENS.forEach((s) => { $(s).hidden = s !== sel; });
+  setHomeThemeMenu(false);
   if (sel !== '#pause') {
     document.body.classList.remove('in-game');
   }
@@ -4623,6 +4685,7 @@ function hideScreens() {
   closeSettings();
   closeTraining();
   SCREENS.forEach((s) => { $(s).hidden = true; });
+  setHomeThemeMenu(false);
   document.body.classList.add('in-game');
   if (themeFx && themeFx.active()) themeFx.cancel(); // 對局中不跑主題轉場（避免與遊戲爭搶 GPU）
   stopMenuBgm(true);
@@ -6311,6 +6374,22 @@ setColorblind(profile.cbSafe);
 document.querySelectorAll('#mNova [data-level]').forEach((b) => b.addEventListener('click', () => setNovaLevel(b.dataset.level)));
 setNovaLevel(profile.novaLevel);
 document.querySelectorAll('#mTheme [data-theme]').forEach((b) => b.addEventListener('click', () => { switchTheme(b.dataset.theme); renderMenu(); }));
+$('#btnHomeTheme').addEventListener('click', (e) => { setHomeThemeMenu(!homeThemeOpen(), e.detail === 0); });
+$('#btnHomeTheme').addEventListener('keydown', (e) => {
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); e.stopPropagation(); setHomeThemeMenu(true, true); }
+  else if (e.key === 'Enter' || e.key === ' ') { e.stopPropagation(); } // 不要讓首頁 Enter（對戰）接手；交給按鈕原生 click
+});
+document.querySelectorAll('#homeThemeMenu [data-theme]').forEach((b) => b.addEventListener('click', () => {
+  switchTheme(b.dataset.theme); renderMenu(); setHomeThemeMenu(false); $('#btnHomeTheme').focus();
+}));
+$('#homeThemeMenu').addEventListener('keydown', (e) => {
+  const items = [...document.querySelectorAll('#homeThemeMenu [data-theme]')], i = items.indexOf(document.activeElement);
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); e.stopPropagation(); items[(i + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length].focus(); }
+  else if (e.key === 'Home' || e.key === 'End') { e.preventDefault(); e.stopPropagation(); items[e.key === 'Home' ? 0 : items.length - 1].focus(); }
+  else if (e.key === 'Escape' || e.key === 'Tab') { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); } setHomeThemeMenu(false); if (e.key === 'Escape') $('#btnHomeTheme').focus(); }
+  else if (e.key === 'Enter' || e.key === ' ') { e.stopPropagation(); }
+});
+document.addEventListener('pointerdown', (e) => { if (homeThemeOpen() && !$('#homeTheme').contains(e.target)) setHomeThemeMenu(false); });
 setTheme(profile.theme);
 document.querySelectorAll('#mQuality [data-quality]').forEach((b) => b.addEventListener('click', () => { setGraphicsQuality(b.dataset.quality); }));
 setGraphicsQuality(profile.graphicsQuality || 'high');
@@ -6350,6 +6429,7 @@ window.addEventListener('keydown', (e) => {
       return;
     }
   }
+  if (k === 'escape' && homeThemeOpen()) { e.preventDefault(); setHomeThemeMenu(false); $('#btnHomeTheme').focus(); return; }
   if (k === 'escape' || k === 'p') {
     if (!$('#trainingModal').hidden) { closeTraining(); return; }
     if (!$('#settingsModal').hidden) { closeSettings(); return; }
@@ -6364,6 +6444,7 @@ window.addEventListener('keydown', (e) => {
     if (k === 't') { e.preventDefault(); openTraining(); return; }
     if (k === 'd') { e.preventDefault(); openDemo(); return; }
     if (k === 'o') { e.preventDefault(); openSettings(); return; }
+    if (k === 'c' && !e.ctrlKey && !e.metaKey && !e.altKey && $('#settingsModal').hidden && $('#trainingModal').hidden && $('#demoModal').hidden) { e.preventDefault(); cycleTheme(e.shiftKey ? -1 : 1); return; }
   }
   if (!state.playing) return;
   const t = tracks.find((x) => x.key === k);
