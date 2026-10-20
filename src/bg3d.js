@@ -1964,7 +1964,7 @@
         '      vec2 b = uPx * (1.5 + d * 45.0);',
         '      r = (tap(src) * 2.0 + tap(src + vec2(b.x, b.y)) + tap(src - vec2(b.x, b.y)) + tap(src + vec2(-b.x * 1.5, b.y * 0.5)) + tap(src + vec2(b.x * 1.5, -b.y * 0.5))) / 6.0;',
         '    } else r = tap(src);',
-        '    float fade = 1.5 * exp(-d * 5.0) * (1.0 - 0.6 * sg) * smoothstep(0.0, 0.006, d);',
+        '    float fade = 1.5 * exp(-d * 5.0) * (1.0 - 0.6 * sg) * smoothstep(0.0, 0.006, d) * smoothstep(0.3, 0.24, d);',
         '    float sunk = smoothstep(0.08, 0.35, r.r - r.b) * smoothstep(1.2, 0.5, abs(sx));', // 只取落日本體（紅＞藍），不倒映整片天光
         '    col += r * vec3(1.1, 0.8, 0.65) * fade * sunk;',
         '  }',
@@ -2016,8 +2016,13 @@
       }
       mirageMat.uniforms.uPx.value.set(1 / w, 1 / h);
       renderer.copyFramebufferToTexture(mirageTex);
+      // 只重畫地平線附近的橫帶（下 0.3／上 0.4 之外效果≈0）：軟體繪圖下省約四成填充
+      const hz = mirageMat.uniforms.uHz.value, cw = renderer.domElement.clientWidth || width, ch = renderer.domElement.clientHeight || height;
+      const y0 = Math.max(0, hz - 0.3), y1 = Math.min(1, hz + 0.4);
       const ac = renderer.autoClear; renderer.autoClear = false;
+      renderer.setScissor(0, y0 * ch, cw, (y1 - y0) * ch); renderer.setScissorTest(true);
       renderer.render(mirageScene, mirageCam);
+      renderer.setScissorTest(false); renderer.setScissor(0, 0, cw, ch);
       renderer.autoClear = ac;
     }
     let dystoOn = false;
