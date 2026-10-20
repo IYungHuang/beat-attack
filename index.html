@@ -4623,6 +4623,7 @@ function hideScreens() {
   closeTraining();
   SCREENS.forEach((s) => { $(s).hidden = true; });
   document.body.classList.add('in-game');
+  if (themeFx && themeFx.active()) themeFx.cancel(); // 對局中不跑主題轉場（避免與遊戲爭搶 GPU）
   stopMenuBgm(true);
   resize();
 }

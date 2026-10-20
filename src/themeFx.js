@@ -9,7 +9,7 @@
   'use strict';
   const BA = root.BA = root.BA || {};
 
-  // 立即畫一幀並讀回（同一呼叫內讀取，不需 preserveDrawingBuffer）；縮到寬 ≤ 960 以省記憶體；全黑／全透明視為失敗
+  // 立即畫一幀並讀回（同一呼叫內讀取，不需 preserveDrawingBuffer）；縮到寬 ≤ 1920（依 devicePixelRatio，原 960 早期畫面偏塊狀）；全黑／全透明視為失敗
   BA.readbackFrame = function (renderer, draw) {
     try {
       renderer.setRenderTarget(null);
@@ -19,7 +19,7 @@
       const full = new Uint8Array(w * h * 4);
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, full);
-      const sc = Math.max(1, Math.ceil(w / 960)), ow = Math.floor(w / sc), oh = Math.floor(h / sc), px = new Uint8Array(ow * oh * 4);
+      const sc = Math.max(1, Math.ceil(w / Math.min(1920, 1280 * Math.min(root.devicePixelRatio || 1, 1.5)))), ow = Math.floor(w / sc), oh = Math.floor(h / sc), px = new Uint8Array(ow * oh * 4);
       let sum = 0;
       for (let y = 0; y < oh; y++) for (let x = 0; x < ow; x++) {
         const s = ((y * sc) * w + x * sc) * 4, d = (y * ow + x) * 4;
