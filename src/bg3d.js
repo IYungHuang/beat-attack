@@ -1863,9 +1863,10 @@
       heroMat.uniforms.uGlitch.value = low ? 0.3 : 1.0;
     }
 
+    let paused = false; // 極白主題啟用時暫停城市場景（不渲染、不耗 GPU）
     function renderFrame(now) {
       animId = requestAnimationFrame(renderFrame);
-      if (document.hidden) return;
+      if (document.hidden || paused) return;
 
       const dt = Math.min(0.1, (now - lastTime) / 1000);
       lastTime = now;
@@ -2023,6 +2024,9 @@
       camera.position.y = 15 + cameraParallax.y * 0.6;
       camera.lookAt(cameraParallax.x * 0.85, 15 + cameraParallax.y * 0.3, -450);
 
+      drawNow();
+    }
+    function drawNow() {
       const useBloom = curTheme === 'neon' && quality !== 'low';
       if (composer && useBloom) {
         if (bloomPass) bloomPass.strength = 0.85 * (1.0 + curPulse * 0.3);
@@ -2058,6 +2062,9 @@
         setTexImage(fgTex, generateForegroundCanvas(curTheme));
         applyThemeUniforms(curTheme);
       },
+      setPaused: function (on) { paused = !!on; canvas.style.display = paused ? 'none' : ''; },
+      // 主題切換轉場用：立即重畫一幀並讀回像素（不需 preserveDrawingBuffer；同一呼叫內讀取）
+      snapshot: function () { return BA.readbackFrame ? BA.readbackFrame(renderer, drawNow) : null; },
       setQuality: function (q) {
         quality = q === 'low' ? 'low' : 'high';
         renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, quality === 'low' ? 1.5 : 2));

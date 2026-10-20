@@ -185,7 +185,9 @@ body:not(.in-game) #viewport {
     linear-gradient(180deg, #0a0819 0%, #07060f 100%);
 }
 #viewport.shake { animation: shake .28s; }
-#bg3d {
+/* 主題切換：UI 顏色與 3D 粒子轉場同步柔和過渡（避免閃白／閃黑） */
+body.theme-xfade, body.theme-xfade * { transition: background-color .9s ease, color .9s ease, border-color .9s ease, fill .9s ease, stroke .9s ease, box-shadow .9s ease, text-shadow .9s ease !important; }
+#bg3d, #bgWhite, #themeFx {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -2302,9 +2304,13 @@ body.cb .card.col-GOLD .face {
 .danger-zone p { margin: 4px 0 10px; font-size: 12px; color: var(--dim); }
 </style>
 <link rel="stylesheet" href="src/theme.css" id="themeCss">
+<link rel="stylesheet" href="src/theme-white.css" id="themeWhiteCss">
 <script>
-/* 介面主題：在畫面繪製前套用，避免閃爍。neon＝霓虹（原版）、dystopia＝反烏托邦印刷風（預設） */
-try { var __p = JSON.parse(localStorage.getItem('beat-attack-proto-v03') || '{}'); window.__theme = __p.theme === 'neon' ? 'neon' : 'dystopia'; document.getElementById('themeCss').disabled = window.__theme === 'neon'; } catch (e) { window.__theme = 'dystopia'; }
+/* 介面主題：在畫面繪製前套用，避免閃爍。neon＝霓虹（原版）、dystopia＝反烏托邦印刷風（預設）、white＝極白（原型） */
+try { var __p = JSON.parse(localStorage.getItem('beat-attack-proto-v03') || '{}'); window.__theme = (__p.theme === 'neon' || __p.theme === 'white') ? __p.theme : 'dystopia'; } catch (e) { window.__theme = 'dystopia'; }
+document.getElementById('themeCss').disabled = window.__theme !== 'dystopia';
+document.getElementById('themeWhiteCss').disabled = window.__theme !== 'white';
+document.documentElement.dataset.theme = window.__theme;
 </script>
 
 </head>
@@ -2334,6 +2340,8 @@ try { var __p = JSON.parse(localStorage.getItem('beat-attack-proto-v03') || '{}'
 
   <main id="viewport">
     <canvas id="bg3d"></canvas>
+    <canvas id="bgWhite" style="display:none"></canvas>
+    <canvas id="themeFx" style="display:none"></canvas>
     <div class="horizon"></div>
     <div id="scaler"><div id="camera"><div class="floor" id="floor"></div></div></div>
     <canvas id="fx"></canvas>
@@ -2501,6 +2509,10 @@ try { var __p = JSON.parse(localStorage.getItem('beat-attack-proto-v03') || '{}'
               <button type="button" data-theme="neon" aria-pressed="false">
                 <b>霓虹（原版）</b>
                 <small>深紫藍色階·發光漸層·電弧流光</small>
+              </button>
+              <button type="button" data-theme="white" aria-pressed="false">
+                <b>極白（原型）</b>
+                <small>純白粒子人形·柔和緞帶·樣條運鏡</small>
               </button>
             </span>
           </div>
@@ -2841,6 +2853,8 @@ try { var __p = JSON.parse(localStorage.getItem('beat-attack-proto-v03') || '{}'
 <script src="vendor/three.min.js"></script>
 <script src="vendor/three-postprocessing.min.js"></script>
 <script src="src/bg3d.js"></script>
+<script src="src/bgWhite.js"></script>
+<script src="src/themeFx.js"></script>
 <script src="charts/manifest.js"></script>
 <script>
 // 同步載入譜面（document.write 維持同步，file:// 也能用）；缺檔只在 console 報錯並略過。
@@ -2854,6 +2868,7 @@ const ri = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 let REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
 let bg3d = null;
+let bgWhite = null; // 極白主題場景（首次切到 white 時才建立並載入模型）
 
 // ======================================================================
 // 資料
@@ -2978,20 +2993,55 @@ function setColorblind(on) {
   if (b) { b.setAttribute('aria-pressed', String(on)); b.querySelector('span').textContent = on ? '開' : '關'; }
   save();
 }
+function syncBgScene() {
+  const white = profile.theme === 'white';
+  if (white && !bgWhite && window.BA && BA.createBgWhite && bg3d) {
+    try { bgWhite = BA.createBgWhite($('#bgWhite'), { quality: profile.graphicsQuality || 'high' }); } catch (err) { console.error('[bgWhite] init failed:', err); }
+  }
+  if (bgWhite) bgWhite.setActive(white);
+  if (bg3d && bg3d.setPaused) bg3d.setPaused(white && !!bgWhite);
+  if (bgWhite && white) { const r = $('#viewport').getBoundingClientRect(); bgWhite.resize(r.width, r.height); }
+}
 function setTheme(t) {
-  t = t === 'neon' ? 'neon' : 'dystopia';
+  t = (t === 'neon' || t === 'white') ? t : 'dystopia';
   profile.theme = t;
   BA.artTheme = t;
   document.documentElement.dataset.theme = t;
-  const css = document.getElementById('themeCss'); if (css) css.disabled = (t === 'neon');
-  if (bg3d) bg3d.setTheme(t);
+  const css = document.getElementById('themeCss'); if (css) css.disabled = (t !== 'dystopia');
+  const wcss = document.getElementById('themeWhiteCss'); if (wcss) wcss.disabled = (t !== 'white');
+  if (bg3d && t !== 'white') bg3d.setTheme(t);
+  syncBgScene();
   document.querySelectorAll('#mTheme [data-theme]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.theme === t)));
   save();
+}
+// 使用者切換主題（設定 > 介面風格、讀檔）：目前背景 → 粒子散開 → 新主題場景，UI 同步交叉淡化
+let themeFx = null, themeXfadeT = 0;
+function bgSnapshot() {
+  try {
+    if (profile.theme === 'white') return bgWhite && bgWhite.isReady() ? bgWhite.snapshot() : null;
+    return bg3d && bg3d.snapshot ? bg3d.snapshot() : null;
+  } catch (e) { return null; }
+}
+function switchTheme(t) {
+  t = (t === 'neon' || t === 'white') ? t : 'dystopia';
+  if (t === profile.theme) { setTheme(t); return; }
+  const reduced = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+  let snap = null;
+  if (window.BA && BA.createThemeFx && !themeFx) { try { themeFx = BA.createThemeFx($('#themeFx')); } catch (e) { themeFx = null; } }
+  if (themeFx) { themeFx.cancel(); snap = bgSnapshot(); } // 連續快速切換：直接結束上一段，從目前畫面重新開始
+  document.body.classList.add('theme-xfade');
+  clearTimeout(themeXfadeT); themeXfadeT = setTimeout(() => document.body.classList.remove('theme-xfade'), 2600);
+  setTheme(t);
+  if (themeFx && snap) {
+    const low = profile.graphicsQuality === 'low' || (window.matchMedia && matchMedia('(pointer: coarse)').matches) || innerWidth < 700;
+    themeFx.run(snap, bgSnapshot, { reduced, count: low ? 14000 : 42000, dur: 2.0 });
+  }
 }
 function setGraphicsQuality(q) {
   q = q === 'low' ? 'low' : 'high';
   profile.graphicsQuality = q;
   if (bg3d) bg3d.setQuality(q);
+  if (bgWhite) bgWhite.setQuality(q);
   document.querySelectorAll('#mQuality [data-quality]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.quality === q)));
   save();
 }
@@ -3110,6 +3160,7 @@ function resize() {
   fx.setTransform(dpr, 0, 0, dpr, 0, 0);
   applyLayout();
   if (bg3d) bg3d.resize(r.width, r.height);
+  if (bgWhite) bgWhite.resize(r.width, r.height);
 }
 window.addEventListener('resize', resize);
 
@@ -4054,6 +4105,7 @@ function scheduler() {
   if (!state.running || !audio.ctx || audio.ctx.state !== 'running') return;
   while (nextT < audio.ctx.currentTime + 0.12 && stepIdx < TOTAL_STEPS) {
     scheduleStep(stepIdx, nextT);
+    if (bgWhite && (stepIdx & 15) === 0 && profile.theme === 'white') bgWhite.bar({ bpm: BPM }); // 極白主題：小節邊界同步
     stepIdx++;
     nextT += STEP;
   }
@@ -4280,6 +4332,7 @@ function frame() {
     bg3d.updateParallax(sway + shift, cam.tilt);
     if (bg3d.pulse) bg3d.pulse(pulse);
   }
+  if (bgWhite && profile.theme === 'white') { bgWhite.updateParallax(sway + shift, cam.tilt); bgWhite.pulse(pulse); }
 }
 
 // ======================================================================
@@ -4570,6 +4623,7 @@ function hideScreens() {
   closeTraining();
   SCREENS.forEach((s) => { $(s).hidden = true; });
   document.body.classList.add('in-game');
+  if (themeFx && themeFx.active()) themeFx.cancel(); // 對局中不跑主題轉場（避免與遊戲爭搶 GPU）
   stopMenuBgm(true);
   resize();
 }
@@ -5518,7 +5572,9 @@ function previewTick() {
       }
       if (s % 4 === 0 && typeof bg3d !== 'undefined' && bg3d && bg3d.pulse) {
         bg3d.pulse(s === 0 ? 0.8 : 0.4);
+        if (bgWhite) bgWhite.pulse(s === 0 ? 0.8 : 0.4);
       }
+      if (s === 0 && bgWhite && profile.theme === 'white') bgWhite.bar({ bpm: BPM, drop: sec.drums === 'drop' || sec.type === 'drop' });
 
       if (sec.deal && !preview.audioEl) {
         for (const tr of tracks) {
@@ -6234,7 +6290,7 @@ $('#btnImportSave').addEventListener('click', () => {
       profile = Object.assign(freshProfile(), data);
       save();
       setColorblind(profile.cbSafe);
-      setTheme(profile.theme);
+      { const nt = profile.theme; profile.theme = document.documentElement.dataset.theme || nt; switchTheme(nt); }
       setNovaLevel(profile.novaLevel);
       renderMenu();
       updateSettingsUI();
@@ -6253,7 +6309,7 @@ $('#mColorblind').addEventListener('click', () => setColorblind(!profile.cbSafe)
 setColorblind(profile.cbSafe);
 document.querySelectorAll('#mNova [data-level]').forEach((b) => b.addEventListener('click', () => setNovaLevel(b.dataset.level)));
 setNovaLevel(profile.novaLevel);
-document.querySelectorAll('#mTheme [data-theme]').forEach((b) => b.addEventListener('click', () => { setTheme(b.dataset.theme); renderMenu(); }));
+document.querySelectorAll('#mTheme [data-theme]').forEach((b) => b.addEventListener('click', () => { switchTheme(b.dataset.theme); renderMenu(); }));
 setTheme(profile.theme);
 document.querySelectorAll('#mQuality [data-quality]').forEach((b) => b.addEventListener('click', () => { setGraphicsQuality(b.dataset.quality); }));
 setGraphicsQuality(profile.graphicsQuality || 'high');
@@ -6343,12 +6399,13 @@ document.body.classList.remove('in-game');
 const bgCv = $('#bg3d');
 if (bgCv && window.BA && BA.createBg3D) {
   try {
-    bg3d = BA.createBg3D(bgCv, { theme: profile.theme, quality: profile.graphicsQuality || 'high' });
+    bg3d = BA.createBg3D(bgCv, { theme: profile.theme === 'white' ? 'neon' : profile.theme, quality: profile.graphicsQuality || 'high' });
     $('#viewport').classList.add('has-bg3d');
   } catch (err) {
     console.error('[BG3D] Initialization failed:', err);
   }
 }
+syncBgScene();
 
 resize();
 renderMenu();

@@ -1,0 +1,108 @@
+/* Beat Attack 極白主題（white，原型）
+ * 白色為主：米白底、深墨文字、柔和陰影、淡灰藍點綴；純白只留給粒子與高光。
+ * 僅在 profile.theme === 'white' 時啟用（index.html 的 #themeWhiteCss），覆蓋內嵌霓虹基底樣式。
+ */
+:root {
+  --bg: #eceef0;
+  --bg-2: #e4e7ea;
+  --panel: rgba(250, 250, 249, .86);
+  --ink: #23272e;
+  --dim: #6c737e;
+  --faint: rgba(60, 72, 90, .14);
+  --red: #c4566a;
+  --cyan: #5b7d9e;      /* 淡灰藍主點綴 */
+  --gold: #a88a52;
+  --link: #4f6f90;
+  --good: #4c8a74;
+  --bad: #c4566a;
+  --rare-c: #8a919b; --rare-r: #7b72b0; --rare-l: #a88a52;
+  --f-display: 'Chakra Petch', 'Noto Sans TC', 'PingFang TC', system-ui, sans-serif;
+  --w-shadow: 0 6px 24px rgba(70, 86, 110, .12), 0 1px 3px rgba(70, 86, 110, .10);
+  --w-shadow-hi: 0 10px 32px rgba(70, 86, 110, .18), 0 2px 6px rgba(70, 86, 110, .12);
+  --w-line: rgba(60, 72, 90, .16);
+  color-scheme: light;
+}
+html, body { background: var(--bg); }
+kbd { border-color: var(--w-line); color: var(--dim); background: rgba(255,255,255,.6); }
+
+/* 舞台背景：WebGL #bgWhite 已畫出漸層，這裡只當載入前的底色 */
+#viewport { background: linear-gradient(160deg, #e3e8ee 0%, #f3f3f1 55%, #efebe6 100%); }
+.horizon { background: linear-gradient(90deg, transparent, rgba(91,125,158,.25), transparent); box-shadow: none; }
+#hud { background: linear-gradient(180deg, rgba(246,247,248,.92), rgba(246,247,248,.35)); }
+.stat b { color: var(--ink); text-shadow: none; }
+.stat.combo b { color: var(--gold); text-shadow: none; }
+.seg { background: rgba(60,72,90,.07); color: var(--dim); }
+.seg.drop { background: rgba(196,86,106,.12); }
+.seg.build { background: rgba(168,138,82,.12); }
+.seg.now { background: rgba(91,125,158,.28); color: var(--ink); }
+
+/* 對局地格：淡墨細線，保持可讀但不搶戲 */
+.floor {
+  background-image:
+    linear-gradient(rgba(60, 72, 90, .20) 1.5px, transparent 1.5px),
+    linear-gradient(90deg, rgba(91, 125, 158, .18) 1.5px, transparent 1.5px);
+}
+.tshadow { background: radial-gradient(closest-side, rgba(70, 86, 110, .22), transparent); }
+.plate { background: #f4f5f6; border-color: var(--w-line); box-shadow: var(--w-shadow); }
+
+/* 一般畫面與面板 */
+.screen { background: rgba(240, 241, 242, .94); }
+.screen#menu { background: radial-gradient(ellipse 120% 95% at 70% 45%, rgba(245,246,246,0) 0%, rgba(236,238,240,.55) 100%); }
+.title { color: var(--ink); text-shadow: 0 2px 18px rgba(70, 86, 110, .14); font-weight: 700; letter-spacing: .08em; }
+.title small { color: var(--cyan); letter-spacing: .34em; }
+.box, .pack, .tile { background: var(--panel); border-color: var(--w-line); box-shadow: var(--w-shadow); }
+.tile .ds, .goals { color: #4d545e; }
+.mbtn { background: var(--panel); border-color: var(--w-line); color: var(--ink); box-shadow: var(--w-shadow); }
+.mbtn:hover { border-color: var(--cyan); box-shadow: var(--w-shadow-hi); }
+.mbtn.primary { border-color: var(--cyan); box-shadow: var(--w-shadow-hi); }
+.mbtn:disabled:hover { border-color: var(--w-line); }
+.nova-sel .seg { background: transparent; }
+.nova-sel .seg button { border-color: var(--w-line); color: var(--dim); background: rgba(255,255,255,.55); }
+.nova-sel .seg button[aria-pressed="true"] { color: var(--ink); border-color: var(--cyan); background: #fff; box-shadow: 0 0 0 3px rgba(91,125,158,.14), var(--w-shadow); }
+
+/* 首頁 */
+.btn-hud-gear { background: rgba(255,255,255,.7); border-color: var(--w-line); color: var(--ink); box-shadow: var(--w-shadow); backdrop-filter: blur(8px); }
+.btn-hud-gear:hover { border-color: var(--cyan); background: #fff; box-shadow: var(--w-shadow-hi); }
+.btn-hero-match {
+  border: 1px solid rgba(91,125,158,.35);
+  background: linear-gradient(135deg, rgba(255,255,255,.92) 0%, rgba(241,244,247,.86) 100%);
+  color: var(--ink);
+  box-shadow: var(--w-shadow-hi);
+  backdrop-filter: blur(10px);
+}
+.btn-hero-match:hover { border-color: var(--cyan); box-shadow: 0 14px 40px rgba(70,86,110,.22), 0 0 0 4px rgba(91,125,158,.10); }
+.hero-lbl { color: var(--cyan); }
+.hero-title { color: var(--ink); }
+.tag-live { background: var(--ink); color: #fff; box-shadow: none; }
+.hero-sub { color: var(--dim); }
+.hero-stripes { background: repeating-linear-gradient(45deg, rgba(60,72,90,.14) 0 6px, transparent 6px 12px); }
+.sub-btn { background: rgba(255,255,255,.74); border-color: var(--w-line); box-shadow: var(--w-shadow); backdrop-filter: blur(8px); }
+.sub-btn:hover { background: #fff; border-color: var(--cyan); box-shadow: var(--w-shadow-hi); }
+.sub-head b { color: var(--ink); }
+.train-btn { border-color: var(--w-line); }
+.loadout-dots .slot { border-color: rgba(60,72,90,.3); background: transparent; }
+.loadout-dots .slot.on, .loadout-dots .slot.on.r-R, .loadout-dots .slot.on.r-L { box-shadow: none; }
+.loadout-dots .slot.on { background: var(--cyan); border-color: var(--cyan); }
+.sub-badge { box-shadow: none; }
+.menu-bot-hud { background: linear-gradient(0deg, rgba(246,247,248,.9) 0%, rgba(246,247,248,.2) 100%); border-top: 1px solid var(--w-line); color: var(--dim); }
+.tutnote { color: var(--link); }
+
+/* 設定視窗與彈窗 */
+.modal-overlay { background: rgba(232, 235, 238, .72); }
+.settings-dialog, .training-dialog, .demo-wrap { background: rgba(250,250,249,.96); border-color: var(--w-line); box-shadow: 0 24px 60px rgba(70,86,110,.22); }
+.dialog-header { background: rgba(255,255,255,.8); border-bottom-color: var(--w-line); }
+.btn-dialog-close { background: #fff; border-color: var(--w-line); color: var(--dim); }
+.btn-dialog-close:hover { color: var(--ink); }
+.settings-nav { background: rgba(240,242,244,.85); border-right-color: var(--w-line); }
+.stg-tab { border-bottom-color: var(--w-line); }
+.stg-tab:hover { background: rgba(60,72,90,.05); }
+.stg-tab.on { color: var(--ink); background: #fff; box-shadow: inset 3px 0 0 var(--cyan); }
+.training-card { background: #fff; border-color: var(--w-line); box-shadow: var(--w-shadow); }
+.theme-preview-box, .preview-card { background: linear-gradient(135deg, #f7f7f6, #e6eaee) !important; border-color: var(--w-line) !important; color: var(--ink) !important; box-shadow: var(--w-shadow) !important; }
+
+#coach { background: rgba(255,255,255,.94); border-color: var(--w-line); box-shadow: var(--w-shadow-hi); color: var(--ink); }
+.chip { background: #fff; }
+
+@media (prefers-reduced-motion: reduce) {
+  .btn-hero-match, .sub-btn, .mbtn { transition: none; }
+}
