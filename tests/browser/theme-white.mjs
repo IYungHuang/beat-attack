@@ -16,7 +16,7 @@ try {
   const st = await page.evaluate(() => ({ s: bgWhite._stats(), bg3d: getComputedStyle(document.getElementById('bg3d')).display, w: getComputedStyle(document.getElementById('bgWhite')).display, models: Object.keys(BA.whiteModels || {}).sort().join() }));
   assert.equal(st.bg3d, 'none', 'city canvas hidden in white theme');
   assert.notEqual(st.w, 'none', 'white canvas shown');
-  assert.equal(st.models, 'a,b', 'both figure models loaded');
+  assert.equal(st.models, 'a,b,c', 'all three figure models loaded');
   assert.ok(st.s.n >= 10000, 'desktop high tier draws tens of thousands of particles: ' + st.s.n);
   // 低畫質與對局簡化：粒子數下降
   await page.evaluate(() => setGraphicsQuality('low'));
@@ -27,16 +27,38 @@ try {
   const ig = await page.evaluate(() => bgWhite._stats().n);
   assert.ok(ig < st.s.n * 0.5, 'in-game draws a light subset: ' + ig);
   await page.evaluate(() => document.body.classList.remove('in-game'));
-  // 鏡頭庫與組裝模式序列：以小節推進（模擬 128 BPM），應出現多種鏡位、不連續重複、模式輪替
+  // 鏡頭庫與組裝模式序列（模擬 128 BPM、固定 1/30 秒步進）：三姿態、階段與鏡位類別嚴格對應、節奏放慢
   const seqr = await page.evaluate(() => {
-    bgWhite._manual(true); const shots = [], modes = new Set(), phases = new Set();
-    for (let b = 0; b < 40; b++) { bgWhite.bar({ bpm: 128 }); for (let i = 0; i < 8; i++) bgWhite._advance(1 / 30, 7); const s = bgWhite._stats(); if (shots[shots.length - 1] !== s.shot) shots.push(s.shot); modes.add(s.mode); phases.add(s.phase); }
-    bgWhite._manual(false); return { shots, modes: [...modes], phases: [...phases], lib: bgWhite._shots.length, nm: bgWhite._modes.length };
+    bgWhite._manual(true); const BAR = 240 / 128; let t = 0, next = BAR;
+    const shots = [], modes = new Set(), poses = new Set(), bad = [], phases = []; let lastPh = null, phStart = 0;
+    const durs = { in: [], out: [], hold: [], disp: [] };
+    for (let i = 0; i < 30 * 240; i++) {
+      if (t >= next) { bgWhite.bar({ bpm: 128 }); next += BAR; }
+      bgWhite._simulate(1 / 30); t += 1 / 30;
+      const s = bgWhite._stats();
+      if (shots[shots.length - 1] !== s.shot) shots.push(s.shot);
+      modes.add(s.mode); poses.add(s.pose);
+      if (s.phase !== lastPh) { if (lastPh && phases.length > 1) durs[lastPh].push(t - phStart); lastPh = s.phase; phStart = t; phases.push(s.phase); }
+      // 階段 → 鏡位類別（容許 3 秒轉場）
+      if (t - phStart > 3) {
+        if ((s.phase === 'in' || s.phase === 'out') && s.cat !== 'wide') bad.push(s.phase + ':' + s.shot);
+        if (s.phase === 'hold' && !['hold', 'face'].includes(s.cat)) bad.push('hold:' + s.shot);
+        if (s.cat === 'face' && s.phase !== 'hold') bad.push('face-outside-hold:' + s.phase);
+        if (s.cat === 'fly' && s.phase !== 'disp') bad.push('fly:' + s.phase);
+      }
+    }
+    bgWhite._manual(false);
+    const mn = (a) => a.length ? Math.min(...a) : 0;
+    return { shots, modes: [...modes], poses: [...poses].sort(), bad: [...new Set(bad)], lib: bgWhite._shots.length, faces: bgWhite._faceShots.length, nm: bgWhite._modes.length,
+      minIn: mn(durs.in), minOut: mn(durs.out), minHold: mn(durs.hold), faceSeen: shots.filter((x) => /^face/.test(x)).length };
   });
-  assert.ok(seqr.lib >= 9 && seqr.nm === 8, 'shot library and 8 assembly modes');
-  assert.ok(new Set(seqr.shots).size >= 5, 'varied shots: ' + seqr.shots.join());
-  assert.ok(seqr.modes.length >= 3, 'assembly modes cycle: ' + seqr.modes.join());
-  assert.deepEqual(seqr.phases.sort(), ['disp', 'hold', 'in', 'out'], 'all assembly phases visited');
+  assert.ok(seqr.lib >= 15 && seqr.faces >= 6 && seqr.nm === 8, 'shot library (6 face angles) and 8 assembly modes');
+  assert.deepEqual(seqr.poses, ['a', 'b', 'c'], 'three poses rotate: ' + seqr.poses);
+  assert.deepEqual(seqr.bad, [], 'shots strictly tied to phases');
+  assert.ok(seqr.minIn >= 5.5 && seqr.minOut >= 4.5 && seqr.minHold >= 4.4, 'slower pacing: ' + JSON.stringify(seqr));
+  assert.ok(seqr.faceSeen >= 2, 'face close-ups during HOLD: ' + seqr.shots.join());
+  assert.ok(new Set(seqr.shots).size >= 6 && seqr.modes.length >= 4, 'varied: ' + seqr.shots.join() + ' / ' + seqr.modes.join());
+  console.log('sequence', JSON.stringify({ minIn: seqr.minIn.toFixed(1), minOut: seqr.minOut.toFixed(1), minHold: seqr.minHold.toFixed(1), shots: seqr.shots.length, modes: seqr.modes }));
   // 讀取色：深墨文字
   const ink = await page.evaluate(() => getComputedStyle(document.querySelector('.hero-title')).color);
   assert.equal(ink, 'rgb(35, 39, 46)', 'dark ink text on white');

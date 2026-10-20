@@ -2,8 +2,9 @@
  * - 人體模型：assets/models/figure-{a,b}.js（base64 內嵌，file:// 可載入；延遲以 <script> 注入）
  * - 粒子：自製面積加權表面取樣（等同 MeshSurfaceSampler），A/B 兩姿態依高度配對，可散開→重聚變形
  * - 胸部／骨盆區：取樣密度降低＋粒子淡化＋柔霧遮罩（品味優先，不做性感化）
+ * - 三個姿態 A/B/C；頭髮粒子次級運動＋髮絲細線；粒子依落定進度由墨色灰藍提亮為白
  * - 組裝／拆解：8 種 GPU 模式（螺旋、雙螺旋、星系、球殼、風沙、掃描線、流場、花瓣），於小節邊界輪替，姿態 A↔B 在散開期間交換
- * - 鏡頭：9 種鏡位庫隨機排序（不連續重複），小節邊界切換；轉場＝含速度的 Bezier 位置＋slerp 朝向＋FOV/焦點插值，段落／drop 用快速緩動甩鏡
+ * - 鏡頭：15 種鏡位庫（含 6 種臉部特寫）依階段分類（轉場廣角／HOLD 近景與臉部／散開穿越）隨機排序（不連續重複），小節邊界切換；轉場＝含速度的 Bezier 位置＋slerp 朝向＋FOV/焦點插值，段落／drop 用快速緩動甩鏡
  * - 節拍：粒子呼吸、鏡頭推近；prefers-reduced-motion 時鏡頭定格、只用溫和模式且放慢
  * 對外 API 與 bg3d 相同：setTheme / setQuality / updateParallax / pulse / resize / destroy，另有 setActive、bar（音樂小節）。
  */
@@ -12,7 +13,7 @@
   const BA = root.BA = root.BA || {};
   const THREE = root.THREE;
 
-  const MODEL_SRC = { a: 'assets/models/figure-a.js', b: 'assets/models/figure-b.js' };
+  const MODEL_SRC = { a: 'assets/models/figure-a.js', b: 'assets/models/figure-b.js', c: 'assets/models/figure-c.js' };
 
   function loadModels(cb) {
     const need = Object.keys(MODEL_SRC).filter((k) => !(BA.whiteModels && BA.whiteModels[k]));
@@ -49,6 +50,7 @@
   const ZONES = {
     a: [[-0.04, 0.575, 0.10, 0.20, 0.10, 0.17], [-0.05, 0.12, 0.02, 0.17, 0.12, 0.22]],
     b: [[-0.10, 0.60, 0.10, 0.20, 0.11, 0.18], [-0.13, 0.20, 0.00, 0.17, 0.12, 0.24]],
+    c: [[0.0, 0.47, 0.08, 0.18, 0.10, 0.15], [0.0, 0.07, 0.0, 0.16, 0.12, 0.22]],
   };
   function zoneWeight(zs, x, y, z) {
     let w = 0;
@@ -71,7 +73,7 @@
       const ux = P[b] - P[a], uy = P[b + 1] - P[a + 1], uz = P[b + 2] - P[a + 2];
       const vx = P[c] - P[a], vy = P[c + 1] - P[a + 1], vz = P[c + 2] - P[a + 2];
       const cx = uy * vz - uz * vy, cy = uz * vx - ux * vz, cz = ux * vy - uy * vx;
-      acc += Math.sqrt(cx * cx + cy * cy + cz * cz) * 0.5 * (boost ? boost((P[a + 1] + P[b + 1] + P[c + 1]) / 3) : 1); cum[t] = acc;
+      acc += Math.sqrt(cx * cx + cy * cy + cz * cz) * 0.5 * (boost ? boost((P[a] + P[b] + P[c]) / 3, (P[a + 1] + P[b + 1] + P[c + 1]) / 3, (P[a + 2] + P[b + 2] + P[c + 2]) / 3) : 1); cum[t] = acc;
     }
     const out = new Float32Array(n * 6);
     let k = 0, guard = 0;
@@ -92,7 +94,7 @@
   function mulberry(seed) { return function () { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 
   const GLSL_ZONES = /* glsl */`
-    uniform vec3 uZc[4]; uniform vec3 uZr[4];
+    uniform vec3 uZc[6]; uniform vec3 uZr[6];
     float zoneW(vec3 p, int base){
       float w = 0.0;
       for (int i = 0; i < 2; i++) { vec3 d = (p - uZc[base + i]) / uZr[base + i]; w = max(w, 1.0 - smoothstep(0.55, 1.05, length(d))); }
@@ -106,10 +108,11 @@
 
   const PARTICLE_VS = /* glsl */`
     #define PI 3.14159265
-    uniform float uDpr, uTime, uPose, uProg, uMix, uBeat, uPix, uSize, uFocus, uDof, uCurl, uAlpha, uFogNear, uFogFar, uRim;
+    uniform vec3 uPoseW, uInertia, uWind, uInk; uniform float uHairAmp;
+    uniform float uDpr, uTime, uProg, uMix, uBeat, uPix, uSize, uFocus, uDof, uCurl, uAlpha, uFogNear, uFogFar, uRim;
     uniform int uModeA, uModeB; uniform vec4 uParA, uParB; uniform float uWA, uWB;
     uniform vec3 uLight, uShadow, uFogCol;
-    attribute vec3 aPosB; attribute vec3 aNorA; attribute vec3 aNorB; attribute vec4 aRnd;
+    attribute vec3 aPosB; attribute vec3 aPosC; attribute vec3 aNorA; attribute vec3 aNorB; attribute vec3 aNorC; attribute vec4 aRnd; attribute vec3 aHair;
     varying vec3 vCol; varying float vA; varying float vPetal; varying float vRot;
     ${GLSL_ZONES}
     vec3 curlF(vec3 p, float t, float a, float b){
@@ -190,8 +193,8 @@
       return 1.0 - l;
     }
     void main(){
-      vec3 T = mix(position, aPosB, uPose);
-      vec3 nr = normalize(mix(aNorA, aNorB, uPose) + 1e-4);
+      vec3 T = position * uPoseW.x + aPosB * uPoseW.y + aPosC * uPoseW.z;
+      vec3 nr = normalize(aNorA * uPoseW.x + aNorB * uPoseW.y + aNorC * uPoseW.z + 1e-4);
       float t = uTime;
       float trA = 0.0, trB = 0.0;
       float kA = localK(uModeA, T, aRnd, uParA, uWA, trA);
@@ -207,6 +210,15 @@
       p += nr * (uBeat * 0.012 * (0.4 + aRnd.y) + sin(t * 1.4 + aRnd.z * 6.2832) * 0.0022) * (1.0 - k);
       vec3 c = curlF(p * 2.1, t * 0.32 + aRnd.z * 0.4, 1.0, 1.3) * 0.6 + curlF(p * 4.7 + 3.1, t * 0.5, 1.0, 1.0) * 0.3;
       p += c * uCurl * (0.004 + k * 0.05 + tr * 0.02);
+      // 頭髮次級運動：越靠髮尾越大、低頻多層、帶鏡頭慣性（絲滑不抖）
+      float hw = dot(aHair, uPoseW) * (1.0 - k);
+      if (hw > 0.001) {
+        float tip = hw * hw;
+        vec3 wv = uWind * (0.65 + 0.35 * sin(t * 0.31 + aRnd.x * 1.5))
+          + vec3(sin(t * 0.55 + T.y * 5.0 + aRnd.x * 2.0), sin(t * 0.4 + T.x * 6.0 + aRnd.z) * 0.35, cos(t * 0.47 + T.y * 4.0 + aRnd.y * 1.5)) * 0.6
+          + vec3(sin(t * 1.05 + T.y * 11.0 + aRnd.z * 3.0), 0.0, cos(t * 0.93 + T.x * 9.0)) * 0.22;
+        p += (wv * uHairAmp + uInertia) * tip;
+      }
       vec4 wp = modelMatrix * vec4(p, 1.0);
       vec4 mv = viewMatrix * wp;
       gl_Position = projectionMatrix * mv;
@@ -218,11 +230,15 @@
       float shade = smoothstep(0.22, 0.92, lam);
       vec3 col = mix(uShadow, vec3(1.22), shade);
       col += vec3(uRim) * rim * (1.0 - k);
-      col = mix(col, aRnd.y > 0.72 ? vec3(1.25) : uShadow * (0.82 + 0.35 * aRnd.y), k * 0.9);
-      col += vec3(0.75) * tr * (uModeA == 5 || uModeA == 0 ? 1.0 : 0.45) + vec3(0.22) * uBeat * aRnd.y;
-      float zw = zoneW(T, 0) * (1.0 - uPose) + zoneW(T, 2) * uPose;
+      // 墨色→白：每顆粒子依自身落定進度（1-k）由深灰藍墨色提亮為白
+      float settle = 1.0 - k;
+      vec3 ink = uInk * (0.8 + 0.45 * aRnd.y);
+      col = mix(ink, col, smoothstep(0.0, 1.0, pow(settle, 1.6)));
+      col += vec3(0.08) * hw;
+      col += vec3(0.35) * tr * (uModeA == 5 ? 1.0 : 0.3) + vec3(0.22) * uBeat * aRnd.y * settle;
+      float zw = zoneW(T, 0) * uPoseW.x + zoneW(T, 2) * uPoseW.y + zoneW(T, 4) * uPoseW.z;
       float big = step(0.985, aRnd.y);
-      float a = uAlpha * (0.4 + 0.6 * aRnd.y) * (1.0 - 0.6 * zw * (1.0 - k)) * (1.0 + k * 0.15);
+      float a = uAlpha * (0.4 + 0.6 * aRnd.y) * (1.0 - 0.6 * zw * (1.0 - k)) * (1.0 + k * 0.25);
       float f = smoothstep(uFogNear, uFogFar, d);
       col = mix(col, uFogCol, f * 0.8); a *= 1.0 - f * 0.55;
       float coc = clamp(abs(d - uFocus) * uDof, 0.0, 3.5);
@@ -349,72 +365,104 @@
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
   }
 
+  // 髮絲細線
+  const STRAND_VS = /* glsl */`
+    uniform float uTime; uniform vec3 uPoseW, uWind, uInertia;
+    attribute vec3 aRootB; attribute vec3 aRootC; attribute vec2 aT;
+    varying float vT;
+    void main(){
+      vec3 r = position * uPoseW.x + aRootB * uPoseW.y + aRootC * uPoseW.z;
+      float t = aT.x, s = fract(aT.y), len = floor(aT.y) * 0.1, tt = uTime;
+      vec3 w = normalize(uWind + vec3(0.0, -0.35, 0.0)) * len * t;
+      w += vec3(sin(tt * 0.6 + s * 20.0 + t * 3.0), sin(tt * 0.45 + s * 13.0) * 0.4, cos(tt * 0.55 + s * 17.0 + t * 2.5)) * 0.035 * t * t;
+      w += uInertia * t * 1.5;
+      vT = t;
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(r + w, 1.0);
+    }`;
+  const STRAND_FS = /* glsl */`
+    uniform float uAlpha; uniform vec3 uInk; varying float vT;
+    void main(){ gl_FragColor = vec4(mix(vec3(1.05), uInk * 1.4, vT * 0.6), uAlpha * (1.0 - vT) * (0.4 + 0.6 * smoothstep(0.0, 0.15, vT)));
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+    }`;
+
   // ======================================================================
   // 鏡頭庫：每個鏡位 fn(τ, ctx) → { p, t, fov, roll, focus?, dof? }，τ∈[0,1] 為該鏡位進度
+  // cat：wide＝轉場用（可看見整個模式形狀）；hold＝只在完全組裝時；face＝臉部特寫（只在 HOLD）；fly＝只在散開中段
   // ======================================================================
   const V = (x, y, z) => new THREE.Vector3(x, y, z);
   const ease = (x) => x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+  const sine = (x) => 0.5 - 0.5 * Math.cos(Math.PI * Math.max(0, Math.min(1, x)));
   const sstep = (x) => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
   function bez(a, b, c, d, u) { const v = 1 - u; return a.clone().multiplyScalar(v * v * v).addScaledVector(b, 3 * v * v * u).addScaledVector(c, 3 * v * u * u).addScaledVector(d, u * u * u); }
-
+  // 臉部座標系：H＝頭部中心，F＝臉朝向，R＝右，U＝上
+  function faceCam(c, f, r, u, tf, tu) {
+    const H = c.head, F = c.faceF, R = c.faceR, U = c.faceU;
+    const p = H.clone().addScaledVector(F, f).addScaledVector(R, r).addScaledVector(U, u);
+    const t = H.clone().addScaledVector(F, tf || 0.06).addScaledVector(U, tu || -0.03);
+    return { p, t };
+  }
+  const FACE_DOF = 0.7;
   const SHOT_LIB = {
-    // 緩慢推近臉部（以側後光勾勒側臉輪廓：A 頭後仰，正臉辨識度差）
-    faceDolly: { bars: 2, prefer: 'hold', fn(u, c) {
-      const H = c.head, s = ease(u);
-      return { p: V(H.x + 1.0 - 0.3 * s, H.y - 0.1 + 0.04 * s, H.z + 0.62 - 0.2 * s), t: V(H.x, H.y - 0.12 + 0.04 * s, H.z + 0.04), fov: 36 - 6 * s, roll: 0, dof: 1.8 };
-    } },
-    // 低角度英雄仰拍：從腳沿身體往上搖
-    heroTilt: { bars: 2, prefer: 'hold', fn(u) {
-      const s = ease(u);
-      return { p: V(0.62 - 0.12 * s, -0.95 + 0.1 * s, 0.95 - 0.1 * s), t: V(0, -0.6 + 1.3 * s, 0), fov: 46, roll: 0 };
-    } },
-    // 俯瞰螺旋下降
-    overhead: { bars: 4, fn(u) {
-      const s = ease(u), a = 0.6 + s * Math.PI * 0.9, r = 0.45 + s * 1.35, h = 2.5 - s * 1.75;
-      return { p: V(Math.cos(a) * r, h, Math.sin(a) * r), t: V(0, 0.15 - 0.1 * s, 0), fov: 42, roll: 0 };
-    } },
-    // 荷蘭角環繞
-    dutch: { bars: 4, fn(u) {
-      const a = -0.4 + u * 1.9, r = 2.55;
-      return { p: V(Math.sin(a) * r, 0.25 + 0.2 * Math.sin(u * Math.PI), Math.cos(a) * r), t: V(0, 0.15, 0), fov: 40, roll: 0.24 };
-    } },
-    // 拉焦：前景微塵 → 人形
-    rackFocus: { bars: 2, fn(u, c) {
+    // ---- 臉部（HOLD）：依角度挑選臉部辨識度最好的姿態（C 正臉最清楚，B 側臉輪廓好看）----
+    faceFront34: { cat: 'face', poses: [2], sec: 7, fn(u, c) { const s = sine(u), o = faceCam(c, 0.62 - 0.12 * s, 0.34 - 0.06 * s, 0.03); return { ...o, fov: 30, roll: 0, dof: FACE_DOF }; } },
+    faceProfile: { cat: 'face', poses: [2, 1], sec: 7, fn(u, c) { const s = sine(u), o = faceCam(c, 0.1 + 0.06 * s, 0.62 - 0.08 * s, 0.01); return { ...o, fov: 29, roll: 0, dof: FACE_DOF }; } },
+    faceUnderChin: { cat: 'face', poses: [2], sec: 7, fn(u, c) { const s = sine(u), o = faceCam(c, 0.5 - 0.06 * s, 0.12, -0.34 + 0.06 * s, 0.05, -0.01); return { ...o, fov: 33, roll: 0.03, dof: FACE_DOF }; } },
+    faceOverShoulder: { cat: 'face', poses: [2, 1], sec: 7, fn(u, c) { const s = sine(u), o = faceCam(c, -0.22 + 0.06 * s, 0.5 - 0.04 * s, 0.05, 0.04, -0.05); return { ...o, fov: 36, roll: 0, dof: FACE_DOF }; } },
+    faceOrbit: { cat: 'face', poses: [2], sec: 8, fn(u, c) { const a = -1.0 + 2.0 * sine(u), o = faceCam(c, Math.cos(a) * 0.62, Math.sin(a) * 0.62, 0.02); return { ...o, fov: 30, roll: 0, dof: FACE_DOF }; } },
+    faceEyeLevel: { cat: 'face', poses: [2], sec: 7, fn(u, c) { const s = sine(u), o = faceCam(c, 0.85 - 0.3 * s, 0.02, 0.025, 0.06, 0.0); return { ...o, fov: 28, roll: 0, dof: FACE_DOF }; } },
+    // ---- HOLD 其他 ----
+    heroTilt: { cat: 'hold', sec: 7, fn(u) { const s = sine(u); return { p: V(0.62 - 0.12 * s, -0.95 + 0.1 * s, 0.95 - 0.1 * s), t: V(0, -0.6 + 1.3 * s, 0), fov: 46, roll: 0 }; } },
+    rackFocus: { cat: 'hold', sec: 7, fn(u) {
       const p = V(1.05 - 0.08 * u, 0.38, 1.3 - 0.06 * u), t = V(0, 0.32, 0);
       const far = p.distanceTo(t), f = 0.42 + (far - 0.42) * sstep((u - 0.25) / 0.45);
-      return { p, t, fov: 34, roll: 0, focus: f, dof: 3.2 };
+      return { p, t, fov: 34, roll: 0, focus: f, dof: 2.6 };
     } },
-    // 穿越粒子雲（拆解期間優先）
-    flyThrough: { bars: 2, prefer: 'disp', fn(u) {
-      const s = ease(u);
-      const P = (x) => bez(V(1.9, 0.55, 1.9), V(0.6, 0.4, 0.6), V(-0.3, 0.2, -0.35), V(-1.9, 0.45, -1.6), x);
-      const p = P(s), ahead = P(Math.min(1, s + 0.12)).lerp(V(0, 0.2, 0), 0.5);
-      return { p, t: ahead, fov: 52, roll: -0.08 * Math.sin(u * Math.PI), dof: 1.2 };
-    } },
-    // 搖臂／弧形拉遠到全身
-    crane: { bars: 2, fn(u) {
-      const s = ease(u), a = 0.3 + 0.6 * s;
-      const r = 0.7 + 2.1 * s, h = 0.38 + 0.95 * s;
-      return { p: V(Math.sin(a) * r, h, Math.cos(a) * r), t: V(0, 0.36 - 0.28 * s, 0), fov: 30 + 12 * s, roll: 0 };
-    } },
-    // 沿緞帶追蹤
-    ribbon: { bars: 2, fn(u, c) {
+    ribbon: { cat: 'hold', sec: 7, fn(u, c) {
       const cv = c.ribbonCurve; if (!cv) return SHOT_LIB.crane.fn(u, c);
-      const q = ((c.ribbonU0 + u * 0.24) % 1 + 1) % 1;
+      const q = ((c.ribbonU0 + u * 0.18) % 1 + 1) % 1;
       const P = cv.getPointAt(q), A = cv.getPointAt((q + 0.06) % 1);
       const out = V(P.x, 0, P.z).normalize();
-      return { p: P.clone().addScaledVector(out, 0.42).add(V(0, 0.1, 0)), t: A.lerp(V(0, P.y, 0), 0.45), fov: 44, roll: 0.05 };
+      return { p: P.clone().addScaledVector(out, 0.5).add(V(0, 0.1, 0)), t: A.lerp(V(0, P.y, 0), 0.5), fov: 44, roll: 0.04 };
     } },
-    // 微距掠過身體曲線
-    macro: { bars: 2, prefer: 'hold', fn(u, c) {
-      const path = c.skim; const s = Math.min(0.92, 0.05 + u * 0.8);
+    macro: { cat: 'hold', sec: 7, fn(u, c) {
+      const path = c.skim; const s = Math.min(0.92, 0.05 + sine(u) * 0.8);
       const P = path.getPointAt(s), A = path.getPointAt(Math.min(1, s + 0.08));
-      return { p: P.clone().add(V(0.2, 0.05, 0.24)), t: A, fov: 30, roll: 0.06, dof: 3.0 };
+      return { p: P.clone().add(V(0.22, 0.05, 0.26)), t: A, fov: 30, roll: 0.05, dof: 2.0 };
+    } },
+    // ---- 轉場用廣角（整體形狀可見）----
+    crane: { cat: 'wide', sec: 9, fn(u) {
+      const s = sine(u), a = 0.3 + 0.6 * s, r = 1.75 + 0.75 * s, h = 0.2 + 0.55 * s;
+      return { p: V(Math.sin(a) * r, h, Math.cos(a) * r), t: V(0, 0.02 - 0.12 * s, 0), fov: 46, roll: 0 };
+    } },
+    overhead: { cat: 'wide', sec: 10, fn(u) {
+      const s = sine(u), a = 0.6 + s * Math.PI * 0.7, r = 1.0 + s * 1.3, h = 2.9 - s * 1.5;
+      return { p: V(Math.cos(a) * r, h, Math.sin(a) * r), t: V(0, 0.05, 0), fov: 46, roll: 0 };
+    } },
+    dutch: { cat: 'wide', sec: 10, fn(u) {
+      const a = -0.4 + u * 1.5, r = 2.6;
+      return { p: V(Math.sin(a) * r, 0.3 + 0.2 * Math.sin(u * Math.PI), Math.cos(a) * r), t: V(0, 0.1, 0), fov: 42, roll: 0.2 };
+    } },
+    wideOrbit: { cat: 'wide', sec: 10, fn(u) {
+      const a = 2.2 + u * 1.3, r = 2.6;
+      return { p: V(Math.sin(a) * r, 0.35, Math.cos(a) * r), t: V(0, -0.05, 0), fov: 44, roll: 0 };
+    } },
+    // ---- 只在散開中段：穿越粒子雲 ----
+    flyThrough: { cat: 'fly', sec: 8, fn(u) {
+      const s = sine(u);
+      const P = (x) => bez(V(2.2, 0.55, 2.2), V(0.8, 0.4, 0.8), V(-0.4, 0.2, -0.45), V(-2.2, 0.45, -1.9), x);
+      const p = P(s), ahead = P(Math.min(1, s + 0.12)).lerp(V(0, -0.15, 0), 0.55);
+      return { p, t: ahead, fov: 54, roll: -0.06 * Math.sin(u * Math.PI), dof: 0.8 };
     } },
   };
   const SHOT_NAMES = Object.keys(SHOT_LIB);
+  const FACE_SHOTS = SHOT_NAMES.filter((n) => SHOT_LIB[n].cat === 'face');
   const IN_GAME_SHOT = { p: [0, 0.35, 3.6], t: [0, 0.15, 0], fov: 40 };
-  const REDUCED_SHOT = { p: [1.25, 0.55, 1.42], t: [0, 0.3, 0], fov: 35 };
+  const REDUCED_SHOT = { p: [1.35, 0.5, 1.6], t: [0, 0.2, 0], fov: 38 };
+  // 各階段的秒數下限（再對齊到小節）
+  const PHASE_MIN = { out: 5.0, in: 6.0, disp: 3.2, hold: 4.5, portrait: 14.0, fly: 7.5 };
+  const POSE_KEYS = ['a', 'b', 'c'];
+  const FACE_DIR = [V(0, 0.75, 0.66), V(-0.25, 0.35, 0.9), V(0, 0, 1)]; // 各姿態臉朝向（目測）
 
   function createBgWhite(canvas, opts) {
     opts = opts || {};
@@ -435,7 +483,7 @@
     const camera = new THREE.PerspectiveCamera(36, width / height, 0.02, 40);
 
     const C = (h) => new THREE.Color(h);
-    const SHADOW = C(0x62738d), FOG = C(0xdde2e7);
+    const SHADOW = C(0x62738d), FOG = C(0xdde2e7), INK = C(0x34435a);
     const LIGHT = new THREE.Vector3(0.85, 0.35, 0.4).normalize();
 
     const bgMat = new THREE.ShaderMaterial({ vertexShader: BG_VS, fragmentShader: BG_FS, depthWrite: false, depthTest: false,
@@ -444,7 +492,7 @@
 
     const figure = new THREE.Group(); scene.add(figure);
     const zoneU = { uZc: { value: [] }, uZr: { value: [] } };
-    ['a', 'b'].forEach((k) => ZONES[k].forEach((z) => { zoneU.uZc.value.push(new THREE.Vector3(z[0], z[1], z[2])); zoneU.uZr.value.push(new THREE.Vector3(z[3], z[4], z[5])); }));
+    POSE_KEYS.forEach((k) => ZONES[k].forEach((z) => { zoneU.uZc.value.push(new THREE.Vector3(z[0], z[1], z[2])); zoneU.uZr.value.push(new THREE.Vector3(z[3], z[4], z[5])); }));
 
     let composer = null, bloom = null;
     if (THREE.EffectComposer && THREE.RenderPass && THREE.UnrealBloomPass && THREE.OutputPass) {
@@ -457,24 +505,31 @@
       } catch (e) { composer = null; }
     }
 
-    let pts = null, dust = null, scanMesh = null, shells = [], ribbons = [], hazes = [];
-    const ctx = { head: V(0, 0.8, 0.05), headA: null, headB: null, skim: null, skimA: null, skimB: null, ribbonCurve: null, ribbonU0: 0, curves: [] };
+    let pts = null, dust = null, scanMesh = null, strands = null, shells = [], ribbons = [], hazes = [];
+    const ctx = { head: V(0, 0.8, 0.05), heads: [], faceF: V(0, 0, 1), faceR: V(1, 0, 0), faceU: V(0, 1, 0), skim: null, skims: [], ribbonCurve: null, ribbonU0: 0, curves: [] };
+    const poseW = new THREE.Vector3(1, 0, 0);
     const pU = {
-      uTime: { value: 0 }, uPose: { value: 0 }, uProg: { value: 0 }, uMix: { value: 0 }, uBeat: { value: 0 },
+      uTime: { value: 0 }, uPoseW: { value: poseW }, uProg: { value: 0 }, uMix: { value: 0 }, uBeat: { value: 0 },
       uModeA: { value: 2 }, uModeB: { value: 0 }, uParA: { value: new THREE.Vector4(0, 0, 1, 0) }, uParB: { value: new THREE.Vector4(0, 0, 1, 0) },
-      uWA: { value: 1 }, uWB: { value: 1 }, uRim: { value: 0.55 },
-      uPix: { value: 1 }, uDpr: { value: 1 }, uSize: { value: 0.011 }, uFocus: { value: 2 }, uDof: { value: 1.4 }, uCurl: { value: 1 }, uAlpha: { value: 0.85 },
-      uFogNear: { value: 2.4 }, uFogFar: { value: 8 }, uLight: { value: LIGHT }, uShadow: { value: SHADOW }, uFogCol: { value: FOG },
+      uWA: { value: 1 }, uWB: { value: 1 }, uRim: { value: 0.55 }, uInk: { value: INK },
+      uHairAmp: { value: 0.045 }, uInertia: { value: V(0, 0, 0) }, uWind: { value: V(0.6, 0.1, -0.5) },
+      uPix: { value: 1 }, uDpr: { value: 1 }, uSize: { value: 0.011 }, uFocus: { value: 2 }, uDof: { value: 1.2 }, uCurl: { value: 1 }, uAlpha: { value: 0.85 },
+      uFogNear: { value: 2.6 }, uFogFar: { value: 9 }, uLight: { value: LIGHT }, uShadow: { value: SHADOW }, uFogCol: { value: FOG },
       uZc: zoneU.uZc, uZr: zoneU.uZr,
     };
 
-    function headOf(s) { // 取最高 6% 粒子的中心當頭部
-      const n = s.length / 6; let maxY = -9; for (let i = 0; i < n; i++) maxY = Math.max(maxY, s[i * 6 + 1]);
-      const h = V(0, 0, 0); let c = 0;
-      for (let i = 0; i < n; i++) if (s[i * 6 + 1] > maxY - 0.13) { h.x += s[i * 6]; h.y += s[i * 6 + 1]; h.z += s[i * 6 + 2]; c++; }
-      return h.multiplyScalar(1 / Math.max(1, c));
+    // 頭部中心：最高 0.22 範圍內的頂點中，找鄰近點最多者（避開 B 高舉的手），再取 0.12 內平均
+    function headOfGeo(g) {
+      const P = g.attributes.position.array, top = g.boundingBox.max.y, cand = [];
+      for (let i = 0; i < P.length; i += 3) if (P[i + 1] > top - 0.22) cand.push(i);
+      const sub = cand.filter((_, j) => j % 7 === 0);
+      let best = null, bc = -1;
+      for (const i of sub) { let c = 0; for (const j of sub) { const dx = P[i] - P[j], dy = P[i + 1] - P[j + 1], dz = P[i + 2] - P[j + 2]; if (dx * dx + dy * dy + dz * dz < 0.01) c++; } if (c > bc) { bc = c; best = i; } }
+      const h = V(0, 0, 0); let n = 0;
+      for (const i of cand) { const dx = P[i] - P[best], dy = P[i + 1] - P[best + 1], dz = P[i + 2] - P[best + 2]; if (dx * dx + dy * dy + dz * dz < 0.0144) { h.x += P[i]; h.y += P[i + 1]; h.z += P[i + 2]; n++; } }
+      return h.multiplyScalar(1 / Math.max(1, n));
     }
-    function skimOf(s) { // 沿身體 +x 側輪廓（肩→膝）的掠過路徑
+    function skimOf(s) {
       const n = s.length / 6, pts = [];
       for (let y = 0.5; y >= -0.45; y -= 0.1) {
         let best = null;
@@ -483,36 +538,53 @@
       }
       return new THREE.CatmullRomCurve3(pts, false, 'centripetal');
     }
+    // 頭髮權重（0＝非頭髮，越接近 1 越接近髮尾）：頭骨橢球外、下顎以上；或頭後方垂下到上背的區域
+    function hairOf(H, x, y, z) {
+      const dx = (x - H.x) / 0.105, dy = (y - H.y) / 0.13, dz = (z - H.z) / 0.115;
+      const d = Math.sqrt(dx * dx + dy * dy + dz * dz);
+      if (d < 1.08) return 0;
+      if (y > H.y - 0.13 && d < 2.6) return Math.min(1, 0.2 + (d - 1.08) / 1.4);
+      const rh = Math.hypot(x - H.x, (z - H.z) * 0.8);
+      if (y < H.y && y > H.y - 0.5 && z < H.z - 0.06 && rh < 0.17) return Math.min(1, 0.25 + (H.y - y) / 0.55);
+      return 0;
+    }
 
     function build() {
-      const gA = decodeModel(BA.whiteModels.a), gB = decodeModel(BA.whiteModels.b);
+      const geos = POSE_KEYS.map((k) => decodeModel(BA.whiteModels[k]));
+      geos.forEach((g) => ctx.heads.push(headOfGeo(g)));
       const sr = mulberry(20261019);
-      const sa = sampleSurface(gA, MAX_N, ZONES.a, sr, (y) => 1 + 2.2 * smooth(0.64, 0.74, y)), sb = sampleSurface(gB, MAX_N, ZONES.b, sr);
-      ctx.headA = headOf(sa); ctx.headB = headOf(sb); ctx.skimA = skimOf(sa); ctx.skimB = skimOf(sb);
+      // 臉／頭部取樣權重 ×3.5（五官更清楚）
+      const samples = geos.map((g, i) => { const H = ctx.heads[i]; return sampleSurface(g, MAX_N, ZONES[POSE_KEYS[i]], sr, (x, y, z) => 1 + 2.5 * (1 - smooth(0.1, 0.17, Math.hypot(x - H.x, y - H.y, z - H.z)))); });
+      ctx.skims = samples.map(skimOf);
       const order = (s) => { const o = Array.from({ length: MAX_N }, (_, i) => i); o.sort((i, j) => s[i * 6 + 1] - s[j * 6 + 1]); return o; };
-      const oa = order(sa), ob = order(sb);
-      const PA = new Float32Array(MAX_N * 3), PB = new Float32Array(MAX_N * 3), NA = new Float32Array(MAX_N * 3), NB = new Float32Array(MAX_N * 3), R = new Float32Array(MAX_N * 4);
+      const ords = samples.map(order);
+      const POS = [0, 1, 2].map(() => new Float32Array(MAX_N * 3)), NOR = [0, 1, 2].map(() => new Float32Array(MAX_N * 3));
+      const R = new Float32Array(MAX_N * 4), HAIR = new Float32Array(MAX_N * 3);
       const perm = Array.from({ length: MAX_N }, (_, i) => i);
       for (let i = MAX_N - 1; i > 0; i--) { const j = Math.floor(sr() * (i + 1)); const t = perm[i]; perm[i] = perm[j]; perm[j] = t; }
+      const hairRoots = [[], [], []];
       for (let r = 0; r < MAX_N; r++) {
-        const i = perm[r], a = oa[r] * 6, b = ob[r] * 6;
-        PA.set([sa[a], sa[a + 1], sa[a + 2]], i * 3); NA.set([sa[a + 3], sa[a + 4], sa[a + 5]], i * 3);
-        PB.set([sb[b], sb[b + 1], sb[b + 2]], i * 3); NB.set([sb[b + 3], sb[b + 4], sb[b + 5]], i * 3);
-        R.set([sr(), sr(), sr(), smooth(0.6, 0.74, sa[a + 1])], i * 4);
+        const i = perm[r];
+        for (let q = 0; q < 3; q++) {
+          const s = samples[q], a = ords[q][r] * 6;
+          POS[q].set([s[a], s[a + 1], s[a + 2]], i * 3); NOR[q].set([s[a + 3], s[a + 4], s[a + 5]], i * 3);
+          const h = hairOf(ctx.heads[q], s[a], s[a + 1], s[a + 2]); HAIR[i * 3 + q] = h;
+          if (h > 0.35 && hairRoots[q].length < 4000) hairRoots[q].push([s[a], s[a + 1], s[a + 2], h]);
+        }
+        R.set([sr(), sr(), sr(), 0], i * 4);
       }
       const g = new THREE.BufferGeometry();
-      g.setAttribute('position', new THREE.BufferAttribute(PA, 3));
-      g.setAttribute('aPosB', new THREE.BufferAttribute(PB, 3));
-      g.setAttribute('aNorA', new THREE.BufferAttribute(NA, 3));
-      g.setAttribute('aNorB', new THREE.BufferAttribute(NB, 3));
-      g.setAttribute('aRnd', new THREE.BufferAttribute(R, 4));
+      g.setAttribute('position', new THREE.BufferAttribute(POS[0], 3));
+      g.setAttribute('aPosB', new THREE.BufferAttribute(POS[1], 3)); g.setAttribute('aPosC', new THREE.BufferAttribute(POS[2], 3));
+      g.setAttribute('aNorA', new THREE.BufferAttribute(NOR[0], 3)); g.setAttribute('aNorB', new THREE.BufferAttribute(NOR[1], 3)); g.setAttribute('aNorC', new THREE.BufferAttribute(NOR[2], 3));
+      g.setAttribute('aRnd', new THREE.BufferAttribute(R, 4)); g.setAttribute('aHair', new THREE.BufferAttribute(HAIR, 3));
       g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 4);
       const pMat = new THREE.ShaderMaterial({ vertexShader: PARTICLE_VS, fragmentShader: PARTICLE_FS, uniforms: pU, transparent: true, depthWrite: false });
       pts = new THREE.Points(g, pMat); pts.renderOrder = 2; pts.frustumCulled = false; figure.add(pts);
 
-      [gA, gB].forEach((geo, i) => {
+      geos.forEach((geo, i) => {
         const m = new THREE.ShaderMaterial({ vertexShader: SHELL_VS, fragmentShader: SHELL_FS, transparent: true, depthWrite: false,
-          uniforms: { uOpacity: { value: 1 }, uZb: { value: i * 2 }, uLight: { value: LIGHT }, uShadow: { value: SHADOW }, uZc: zoneU.uZc, uZr: zoneU.uZr } });
+          uniforms: { uOpacity: { value: 0 }, uZb: { value: i * 2 }, uLight: { value: LIGHT }, uShadow: { value: SHADOW }, uZc: zoneU.uZc, uZr: zoneU.uZr } });
         const mesh = new THREE.Mesh(geo, m); mesh.renderOrder = 1; figure.add(mesh); shells.push(mesh);
       });
       const hz = hazeTexture();
@@ -520,20 +592,42 @@
         const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: hz, color: 0xe9ecef, transparent: true, depthWrite: false, depthTest: false, opacity: 0.55 }));
         sp.renderOrder = 3; figure.add(sp); hazes.push(sp);
       }
-      // 微塵
       const DN = mobile ? 700 : 2200, dp = new Float32Array(DN * 3), dr = new Float32Array(DN * 4);
       for (let i = 0; i < DN; i++) { const a = sr() * 6.283, r = 0.35 + Math.pow(sr(), 0.6) * 2.6; dp.set([Math.cos(a) * r, -1 + sr() * 2.6, Math.sin(a) * r], i * 3); dr.set([sr(), sr(), sr(), sr()], i * 4); }
       const dg = new THREE.BufferGeometry(); dg.setAttribute('position', new THREE.BufferAttribute(dp, 3)); dg.setAttribute('aRnd', new THREE.BufferAttribute(dr, 4));
       dust = new THREE.Points(dg, new THREE.ShaderMaterial({ vertexShader: DUST_VS, fragmentShader: DUST_FS, transparent: true, depthWrite: false,
         uniforms: { uTime: pU.uTime, uPix: pU.uPix, uDpr: pU.uDpr, uFocus: pU.uFocus, uDof: pU.uDof, uAlpha: { value: 0.5 }, uShadow: { value: SHADOW } } }));
       dust.frustumCulled = false; dust.renderOrder = 2; figure.add(dust);
-      // 掃描光帶
       scanMesh = new THREE.Mesh(new THREE.CircleGeometry(0.85, 64), new THREE.ShaderMaterial({ vertexShader: SCAN_VS, fragmentShader: SCAN_FS, transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { uOpacity: { value: 0 } } }));
       scanMesh.rotation.x = -Math.PI / 2; scanMesh.renderOrder = 3; figure.add(scanMesh);
 
+      buildStrands(hairRoots, sr);
       buildRibbons(sr);
       applyQuality();
       ready = true;
+    }
+
+    // 細髮絲：從頭髮粒子根部向風向流出的細線（每條 12 節，越往尾越淡、擺動越大）
+    const SU = { uTime: pU.uTime, uPoseW: pU.uPoseW, uWind: pU.uWind, uInertia: pU.uInertia, uAlpha: { value: 0 }, uInk: { value: INK } };
+    function buildStrands(roots, r) {
+      const SN = mobile ? 90 : 220, SM = 12;
+      const pos = new Float32Array(SN * SM * 3), b = new Float32Array(SN * SM * 3), c = new Float32Array(SN * SM * 3), at = new Float32Array(SN * SM * 2);
+      const idx = [];
+      for (let k = 0; k < SN; k++) {
+        const pick = (q) => { const L = roots[q]; return L.length ? L[Math.floor(r() * L.length)] : [0, 0.8, 0, 0.5]; };
+        const ra = pick(0), rb = pick(1), rc = pick(2), seed = r(), len = 0.12 + r() * 0.16;
+        for (let j = 0; j < SM; j++) {
+          const v = k * SM + j;
+          pos.set(ra.slice(0, 3), v * 3); b.set(rb.slice(0, 3), v * 3); c.set(rc.slice(0, 3), v * 3);
+          at.set([j / (SM - 1), seed + len * 10], v * 2);
+          if (j) idx.push(v - 1, v);
+        }
+      }
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('aRootB', new THREE.BufferAttribute(b, 3)); g.setAttribute('aRootC', new THREE.BufferAttribute(c, 3));
+      g.setAttribute('aT', new THREE.BufferAttribute(at, 2)); g.setIndex(idx);
+      strands = new THREE.LineSegments(g, new THREE.ShaderMaterial({ vertexShader: STRAND_VS, fragmentShader: STRAND_FS, uniforms: SU, transparent: true, depthWrite: false }));
+      strands.frustumCulled = false; strands.renderOrder = 2; figure.add(strands);
     }
 
     function buildRibbons(r) {
@@ -547,7 +641,7 @@
         }
         const curve = new THREE.CatmullRomCurve3(ctrl, true, 'centripetal', 0.5); ctx.curves.push(curve);
         const pos = new Float32Array(M * 2 * 3), side = new Float32Array(M * 2), uu = new Float32Array(M * 2), tan = new Float32Array(M * 2 * 3), par = new Float32Array(M * 2 * 3);
-        const spd = (0.035 + r() * 0.04) * (r() < 0.5 ? 1 : -1), off = r(), len = 0.18 + r() * 0.22;
+        const spd = (0.03 + r() * 0.03) * (r() < 0.5 ? 1 : -1), off = r(), len = 0.18 + r() * 0.22;
         for (let i = 0; i < M; i++) {
           const u = i / (M - 1), p = curve.getPointAt(u), t = curve.getTangentAt(u);
           for (let s = 0; s < 2; s++) {
@@ -579,164 +673,202 @@
       if (ig) n = Math.round(n * 0.35);
       pts.geometry.setDrawRange(0, n);
       dust.geometry.setDrawRange(0, ig ? 0 : (low ? 500 : dust.geometry.attributes.position.count));
+      const sc = strands.geometry.index.count; strands.geometry.setDrawRange(0, ig ? 0 : (low ? Math.round(sc * 0.35) : sc));
       pU.uSize.value = (low ? 0.015 : 0.0115) * (mobile ? 1.15 : 1);
       ribbons.forEach((r, i) => { r.visible = ig ? i % 3 === 0 : (low ? i % 2 === 0 : true); });
     }
 
     // ======================================================================
-    // 節拍／小節時脈：有音樂時由 bar() 推進；沒有時以內部 96 BPM 推進
+    // 小節時脈：有音樂時由 bar() 推進；沒有時以內部 96 BPM 推進。各階段時長＝秒數下限再對齊小節
     // ======================================================================
-    let barSec = 2.5, lastBarAt = -99, extBarAt = -99, barCount = 0, pendingDrop = false;
-    function onBar(drop) {
-      barCount++; lastBarAt = clock;
-      seqBar(); camBar(drop || (barCount % 8 === 0));
-    }
+    let barSec = 2.5, lastBarAt = -99, extBarAt = -99, barCount = 0, lastWhip = -99;
+    function onBar(drop) { barCount++; lastBarAt = clock; seqBar(); camBar(drop); }
+    const barsFor = (sec) => Math.max(1, Math.ceil(sec / barSec - 0.15));
 
     // ---- 組裝序列：hold → out（拆解）→ disp（散開，交叉淡到下一模式／換姿態）→ in（組裝）→ hold ----
-    const seq = { phase: 'in', bars: 3, start: 0, dur: 7.5, mode: 2, next: 0, pose: 0, poseFrom: 0, poseTo: 0, bag: [], lastMode: -1 };
-    function modeDur(ph, m) { if (ph === 'in') return m === 5 ? 4 : 3; if (ph === 'out') return 2; if (ph === 'disp') return 1; return 3; }
+    const seq = { phase: 'in', bars: 3, start: 0, dur: 7.5, startBar: 0, mode: 2, next: 2, pose: 0, poseFrom: 0, poseTo: 0, bag: [], portrait: false, fly: false, cycles: 0 };
+    function phaseSec(ph) {
+      const slow = (inGame() ? 1.6 : 1) * (isReduced() ? 1.6 : 1);
+      if (ph === 'hold') return (seq.portrait ? PHASE_MIN.portrait : PHASE_MIN.hold) * (inGame() ? 2 : 1);
+      if (ph === 'disp') return seq.fly ? PHASE_MIN.fly : PHASE_MIN.disp * slow;
+      if (ph === 'in') return PHASE_MIN.in * (seq.mode === 5 ? 1.2 : 1) * slow;
+      return PHASE_MIN.out * slow;
+    }
     function pickMode() {
       const allowed = isReduced() ? [5, 6] : [0, 1, 2, 3, 4, 5, 6, 7];
       if (!seq.bag.length) { seq.bag = allowed.slice(); for (let i = seq.bag.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [seq.bag[i], seq.bag[j]] = [seq.bag[j], seq.bag[i]]; } }
       let m = seq.bag.shift(); if (m === seq.mode && seq.bag.length) { seq.bag.push(m); m = seq.bag.shift(); }
       return allowed.includes(m) ? m : allowed[0];
     }
-    function modePar(m) { return new THREE.Vector4(rnd() < 0.5 ? 1 : 0, rnd() < 0.5 ? 1 : 0, rnd() < 0.5 ? 1 : -1, 0); }
+    function modePar() { return new THREE.Vector4(rnd() < 0.5 ? 1 : 0, rnd() < 0.5 ? 1 : 0, rnd() < 0.5 ? 1 : -1, 0); }
     function setPhase(ph) {
-      seq.phase = ph; seq.bars = modeDur(ph, seq.mode) * (inGame() ? 2 : 1) * (isReduced() ? 2 : 1); seq.start = clock; seq.dur = seq.bars * barSec;
+      seq.phase = ph;
       if (ph === 'disp') {
         seq.next = pickMode();
-        pU.uModeB.value = seq.next; pU.uParB.value.copy(modePar(seq.next));
-        if (seq.next === 4) pU.uParB.value.z = -pU.uParA.value.z; // 風沙：從另一側重組
+        pU.uModeB.value = seq.next; pU.uParB.value.copy(modePar());
+        if (seq.next === 4) pU.uParB.value.z = -pU.uParA.value.z;
         pU.uWB.value = MODE_W[seq.next];
-        seq.poseFrom = seq.pose; seq.poseTo = rnd() < 0.5 ? 1 - seq.pose : seq.pose;
+        seq.cycles++;
+        // 每隔一輪安排「肖像 HOLD」：換到臉部最清楚的姿態（C 為主、B 次之），HOLD 拉長給多角度臉部特寫
+        seq.portrait = !isReduced() && !inGame() && seq.cycles % 2 === 1;
+        seq.poseFrom = seq.pose;
+        if (seq.portrait) seq.poseTo = rnd() < 0.7 ? 2 : 1;
+        else { const o = [0, 1, 2].filter((x) => x !== seq.pose); seq.poseTo = o[Math.floor(rnd() * o.length)]; }
+        // 穿越鏡頭只在散開模式夠「有體積」時（球殼／星系／雙螺旋／螺旋）
+        seq.fly = !isReduced() && !inGame() && [0, 1, 2, 3].includes(pU.uModeA.value) && rnd() < 0.5;
       }
       if (ph === 'in' && seq.next !== seq.mode) {
         seq.mode = seq.next; pU.uModeA.value = seq.mode; pU.uParA.value.copy(pU.uParB.value); pU.uWA.value = MODE_W[seq.mode]; pU.uMix.value = 0;
-        seq.pose = seq.poseTo;
       }
+      if (ph === 'in') seq.pose = seq.poseTo;
+      if (ph === 'out') seq.portrait = false;
+      seq.bars = barsFor(phaseSec(ph)); seq.start = clock; seq.dur = seq.bars * barSec; seq.startBar = barCount;
+      camPhase();
     }
-    function seqBar() { if ((barCount - seq.startBar) >= seq.bars) advancePhase(); }
-    function advancePhase() {
-      const order = { hold: 'out', out: 'disp', disp: 'in', in: 'hold' };
-      setPhase(order[seq.phase]); seq.startBar = barCount;
-    }
-    seq.startBar = 0;
+    function seqBar() { if ((barCount - seq.startBar) >= seq.bars) setPhase({ hold: 'out', out: 'disp', disp: 'in', in: 'hold' }[seq.phase]); }
     function seqUpdate() {
       const x = Math.max(0, Math.min(1, (clock - seq.start) / Math.max(0.1, seq.dur)));
-      let prog = 1, mix = 0;
-      if (seq.phase === 'out') prog = 1 - x;
-      else if (seq.phase === 'disp') { prog = 0; mix = sstep(x); pU.uPose.value = seq.poseFrom + (seq.poseTo - seq.poseFrom) * sstep(x); }
-      else if (seq.phase === 'in') prog = x;
-      pU.uProg.value = prog; if (seq.phase === 'disp') pU.uMix.value = mix;
-      if (seq.phase !== 'disp') pU.uPose.value = seq.pose;
+      let prog = 1;
+      const oneHot = (i, v) => v.set(i === 0 ? 1 : 0, i === 1 ? 1 : 0, i === 2 ? 1 : 0);
+      if (seq.phase === 'out') prog = 1 - sine(x);
+      else if (seq.phase === 'disp') {
+        prog = 0; const e = sstep(x); pU.uMix.value = e;
+        const a = oneHot(seq.poseFrom, V()), b = oneHot(seq.poseTo, V()); poseW.copy(a.lerp(b, e));
+      } else if (seq.phase === 'in') prog = sine(x);
+      if (seq.phase !== 'disp') oneHot(seq.pose, poseW);
+      pU.uProg.value = prog;
       return prog;
     }
 
-    // ---- 鏡頭序列：隨機、不連續重複、於小節邊界切換；轉場＝Bezier 位置（含兩端速度）＋ slerp 朝向＋ FOV/焦點插值 ----
-    const cam = { cur: null, prev: null, blendStart: 0, blendDur: 0, history: [] };
+    // ---- 鏡頭序列：依階段嚴格挑選類別；隨機、不連續重複；秒數下限＋小節對齊；柔和 2–3 秒轉場 ----
+    const cam = { cur: null, prev: null, blendStart: 0, blendDur: 0, history: [], faceLeft: 0 };
+    function allowedCats() {
+      if (seq.phase === 'hold') return seq.portrait ? ['face'] : ['hold', 'face'];
+      if (seq.phase === 'disp' && seq.fly) return ['fly'];
+      return ['wide'];
+    }
+    function shotOk(name) {
+      const d = SHOT_LIB[name];
+      if (!allowedCats().includes(d.cat)) return false;
+      if (d.cat === 'face' && !d.poses.includes(seq.pose)) return false;
+      return true;
+    }
     function newShot(name) {
-      const s = { name, start: clock, bars: SHOT_LIB[name].bars, startBar: barCount };
+      const s = { name, start: clock, startBar: barCount, bars: barsFor(SHOT_LIB[name].sec) };
       if (name === 'ribbon') { s.curve = ctx.curves[Math.floor(rnd() * ctx.curves.length)]; s.u0 = rnd(); }
       return s;
     }
     function pickShot() {
-      const ph = seq.phase, avoid = cam.history.slice(-2);
-      let pool = SHOT_NAMES.filter((n) => !avoid.includes(n));
-      const w = pool.map((n) => { const p = SHOT_LIB[n].prefer; if (!p) return 1; if (p === 'disp') return (ph === 'out' || ph === 'disp') ? 4 : 0.2; return (ph === 'hold' || ph === 'in') ? 2 : 0.4; });
-      let r = rnd() * w.reduce((a, b) => a + b, 0); for (let i = 0; i < pool.length; i++) { r -= w[i]; if (r <= 0) return pool[i]; } return pool[0];
+      const avoid = cam.history.slice(-2);
+      let pool = SHOT_NAMES.filter((n) => shotOk(n) && !avoid.includes(n));
+      if (!pool.length) pool = SHOT_NAMES.filter(shotOk);
+      if (!pool.length) pool = ['crane'];
+      return pool[Math.floor(rnd() * pool.length)];
     }
     function startShot(name, fast) {
       cam.prev = cam.cur; cam.cur = newShot(name); cam.history.push(name); if (cam.history.length > 8) cam.history.shift();
       if (!cam.prev) cam.snap = true;
-      cam.blendStart = clock; cam.blendDur = cam.prev ? (fast ? Math.min(0.9, barSec * 0.4) : Math.max(1.6, barSec * 0.9)) : 0; cam.fast = !!fast;
+      cam.blendStart = clock; cam.blendDur = cam.prev ? (fast ? 1.4 : 2.6) : 0; cam.fast = !!fast;
+      if (fast) lastWhip = clock;
+    }
+    function camPhase() { // 階段改變：目前鏡位若不屬於新階段允許的類別就換
+      if (!cam.cur || cam.locked || isReduced() || inGame()) return;
+      if (!shotOk(cam.cur.name)) startShot(pickShot(), false);
     }
     function camBar(drop) {
       if (isReduced() || inGame() || !cam.cur || cam.locked) return;
-      if (barCount - cam.cur.startBar >= cam.cur.bars) startShot(pickShot(), drop);
+      if (barCount - cam.cur.startBar >= cam.cur.bars) {
+        const whip = drop && clock - lastWhip > 30 && seq.phase !== 'hold';
+        startShot(pickShot(), whip);
+      }
     }
     function evalShot(s, at) {
       const def = SHOT_LIB[s.name], dur = s.bars * barSec, u = (at - s.start) / dur;
       ctx.ribbonCurve = s.curve; ctx.ribbonU0 = s.u0 || 0;
-      const o = def.fn(Math.max(0, Math.min(1.15, u)), ctx);
+      const o = def.fn(Math.max(0, Math.min(1.2, u)), ctx);
       o.p.y += figure.position.y; o.t.y += figure.position.y;
       return o;
     }
-    const _m = new THREE.Matrix4(), _qa = new THREE.Quaternion(), _qb = new THREE.Quaternion(), _qr = new THREE.Quaternion(), _up = V(0, 1, 0), _z = V(0, 0, 1);
+    const _m = new THREE.Matrix4(), _qr = new THREE.Quaternion(), _up = V(0, 1, 0), _z = V(0, 0, 1);
     function orient(p, t, roll, out) { _m.lookAt(p, t, _up); out.setFromRotationMatrix(_m); _qr.setFromAxisAngle(_z, roll || 0); return out.multiply(_qr); }
     function camPose() {
       const c = evalShot(cam.cur, clock);
-      let p = c.p, q = orient(c.p, c.t, c.roll, _qa.clone()), fov = c.fov, focus = c.focus || c.p.distanceTo(c.t), dof = c.dof || 1.4, look = c.t;
+      let p = c.p, q = orient(c.p, c.t, c.roll, new THREE.Quaternion()), fov = c.fov, focus = c.focus || c.p.distanceTo(c.t), dof = c.dof != null ? c.dof : 1.2, look = c.t;
       const bx = cam.blendDur > 0 ? (clock - cam.blendStart) / cam.blendDur : 1;
       if (cam.prev && bx < 1) {
-        const e = cam.fast ? (bx < 0.5 ? 16 * Math.pow(bx, 5) : 1 - Math.pow(-2 * bx + 2, 5) / 2) : ease(bx);
-        const h = 0.05, a0 = evalShot(cam.prev, clock), a1 = evalShot(cam.prev, clock + h), b0 = c, b1 = evalShot(cam.cur, clock + h);
-        const va = a1.p.clone().sub(a0.p).multiplyScalar(cam.blendDur / h / 3), vb = b1.p.clone().sub(b0.p).multiplyScalar(cam.blendDur / h / 3);
-        p = bez(a0.p, a0.p.clone().add(va), b0.p.clone().sub(vb), b0.p, e);
-        const qa = orient(a0.p, a0.t, a0.roll, new THREE.Quaternion());
-        q = qa.slerp(q, e);
+        const e = cam.fast ? ease(bx) : sine(sine(bx));
+        const h = 0.05, a0 = evalShot(cam.prev, clock), a1 = evalShot(cam.prev, clock + h), b1 = evalShot(cam.cur, clock + h);
+        const va = a1.p.clone().sub(a0.p).multiplyScalar(cam.blendDur / h / 3), vb = b1.p.clone().sub(c.p).multiplyScalar(cam.blendDur / h / 3);
+        p = bez(a0.p, a0.p.clone().add(va), c.p.clone().sub(vb), c.p, e);
+        q = orient(a0.p, a0.t, a0.roll, new THREE.Quaternion()).slerp(q, e);
         fov = a0.fov + (fov - a0.fov) * e;
-        const fa = a0.focus || a0.p.distanceTo(a0.t); focus = fa + (focus - fa) * e; dof = (a0.dof || 1.4) + (dof - (a0.dof || 1.4)) * e;
+        const fa = a0.focus || a0.p.distanceTo(a0.t), da = a0.dof != null ? a0.dof : 1.2; focus = fa + (focus - fa) * e; dof = da + (dof - da) * e;
         look = a0.t.clone().lerp(c.t, e);
       }
       return { p, q, fov, focus, dof, look };
     }
 
+    const prevCam = V(0, 0, 0), camVel = V(0, 0, 0);
     function step(dt) {
       clock += dt;
       const rm = isReduced(), ig = inGame();
       beat = Math.max(0, beat - dt * 2.6); kick += (beat - kick) * Math.min(1, dt * 9);
-      // 外部小節超過兩小節沒來 → 內部時脈接手
       const ext = clock - extBarAt < barSec * 2 + 0.5;
-      if (!ext && clock - lastBarAt >= barSec) { if (Math.abs(barSec - 2.5) > 0.01 && clock - extBarAt > 8) barSec = 2.5; onBar(false); }
+      if (!ext && clock - lastBarAt >= barSec) { if (clock - extBarAt > 8) barSec = 2.5; onBar(false); }
       const prog = seqUpdate();
-      const H = ctx.headA ? ctx.headA.clone().lerp(ctx.headB, pU.uPose.value) : ctx.head; ctx.head.copy(H);
-      ctx.skim = pU.uPose.value < 0.5 ? ctx.skimA : ctx.skimB;
+      // 頭部／臉部座標系依姿態權重混合
+      const H = V(0, 0, 0), F = V(0, 0, 0);
+      for (let i = 0; i < 3; i++) { const w = poseW.getComponent(i); if (ctx.heads[i]) H.addScaledVector(ctx.heads[i], w); F.addScaledVector(FACE_DIR[i], w); }
+      ctx.head.copy(H); F.y = Math.min(F.y, 0.25); ctx.faceF.copy(F.normalize()); ctx.faceR.crossVectors(ctx.faceF, _up).normalize().negate(); ctx.faceU.crossVectors(ctx.faceR, ctx.faceF).normalize().negate();
+      if (ctx.faceU.y < 0) ctx.faceU.negate();
+      ctx.skim = ctx.skims[seq.pose] || ctx.skims[0];
       if (!cam.cur) startShot(opts.firstShot || 'crane');
       let P, Q, fov, focus, dof;
       if (ig || rm) {
-        const base = ig ? IN_GAME_SHOT : REDUCED_SHOT, ang = rm ? 0 : clock * 0.05;
+        const base = ig ? IN_GAME_SHOT : REDUCED_SHOT, ang = rm ? 0 : clock * 0.04;
         const r = Math.hypot(base.p[0], base.p[2]), a0 = Math.atan2(base.p[0], base.p[2]) + ang;
         P = V(Math.sin(a0) * r, base.p[1], Math.cos(a0) * r); const T = V(base.t[0], base.t[1], base.t[2]);
         Q = orient(P, T, 0, new THREE.Quaternion()); fov = base.fov; focus = P.distanceTo(T); dof = 0;
       } else {
         const cp = camPose(); P = cp.p; Q = cp.q; fov = cp.fov; focus = cp.focus; dof = cp.dof;
         const fwd = cp.look.clone().sub(P); const dist = fwd.length(); fwd.normalize();
-        P.addScaledVector(fwd, kick * Math.min(dist, 2.5) * 0.06);
+        P.addScaledVector(fwd, kick * Math.min(dist, 2.5) * (seq.phase === 'hold' ? 0.02 : 0.045));
       }
       parX += (parTX - parX) * Math.min(1, dt * 3); parY += (parTY - parY) * Math.min(1, dt * 3);
       P.x += parX * 0.05; P.y += parY * 0.03;
-      const k = cam.snap ? 1 : 1 - Math.exp(-dt * 6);
+      const k = cam.snap ? 1 : 1 - Math.exp(-dt * 5);
       camera.position.lerp(P, k); camera.quaternion.slerp(Q, k);
       camera.fov += (fov - camera.fov) * k; camera.updateProjectionMatrix(); cam.snap = false;
+      // 頭髮慣性：鏡頭速度（平滑）反向帶動髮尾
+      if (dt > 0) { const v = camera.position.clone().sub(prevCam).multiplyScalar(1 / dt); if (v.length() < 20) camVel.lerp(v, Math.min(1, dt * 2)); }
+      prevCam.copy(camera.position);
+      pU.uInertia.value.copy(camVel).multiplyScalar(-0.012).clampLength(0, 0.03);
+      const wa = clock * 0.07; pU.uWind.value.set(Math.cos(wa) * 0.7, 0.12 + 0.08 * Math.sin(clock * 0.21), Math.sin(wa) * 0.5 - 0.3);
+      pU.uHairAmp.value = rm ? 0.015 : 0.045;
 
-      pU.uTime.value = clock; pU.uBeat.value = rm ? kick * 0.3 : kick; pU.uCurl.value = rm ? 0.35 : 1;
+      pU.uTime.value = clock; pU.uBeat.value = rm ? kick * 0.3 : kick * (seq.phase === 'hold' ? 0.6 : 1); pU.uCurl.value = rm ? 0.35 : 1;
       pU.uFocus.value += (focus - pU.uFocus.value) * k; pU.uDof.value = ig || quality === 'low' ? 0 : dof;
       pU.uAlpha.value = ig ? 0.36 : 0.85;
       bgMat.uniforms.uT.value = clock;
-      figure.position.y = rm ? 0 : Math.sin(clock * 0.4) * 0.015;
-      const asm = sstep(prog), pose = pU.uPose.value;
-      shells[0].material.uniforms.uOpacity.value = asm * asm * asm * (1 - pose) * (ig ? 0.4 : 1);
-      shells[1].material.uniforms.uOpacity.value = asm * asm * asm * pose * (ig ? 0.4 : 1);
-      shells.forEach((s) => { s.visible = s.material.uniforms.uOpacity.value > 0.01; });
+      figure.position.y = rm ? 0 : Math.sin(clock * 0.35) * 0.012;
+      const asm = sstep(prog);
+      shells.forEach((s, i) => { const o = asm * asm * asm * poseW.getComponent(i) * (ig ? 0.4 : 1); s.material.uniforms.uOpacity.value = o; s.visible = o > 0.01; });
       ribbons.forEach((r) => { r.material.uniforms.uAlpha.value = (ig ? 0.35 : 0.85) * (0.5 + 0.5 * asm); });
+      SU.uAlpha.value = rm ? 0.25 : Math.pow(asm, 4) * 0.55;
       hazes.forEach((h, i) => {
-        const za = ZONES.a[i], zb = ZONES.b[i];
-        h.position.set(za[0] + (zb[0] - za[0]) * pose, za[1] + (zb[1] - za[1]) * pose, za[2] + (zb[2] - za[2]) * pose);
+        h.position.set(0, 0, 0);
+        POSE_KEYS.forEach((key, q) => { const z = ZONES[key][i], w = poseW.getComponent(q); h.position.x += z[0] * w; h.position.y += z[1] * w; h.position.z += z[2] * w; });
         const sc = (i === 0 ? 0.5 : 0.46); h.scale.set(sc, sc * 0.8, 1); h.material.opacity = (ig ? 0.25 : 0.5) * asm;
       });
-      const scanOn = (seq.mode === 5 && seq.phase === 'in') || (seq.mode === 5 && seq.phase === 'out');
+      const scanOn = seq.mode === 5 && (seq.phase === 'in' || seq.phase === 'out');
       scanMesh.material.uniforms.uOpacity.value = scanOn && prog > 0.02 && prog < 0.98 ? (ig ? 0.15 : 0.32) : 0;
       scanMesh.position.y = -0.95 + 1.9 * Math.max(0, Math.min(1, (prog * (1 + MODE_W[5]) - 0.65) / MODE_W[5]));
-      if (bloom) bloom.strength = 0.3 + kick * 0.2;
+      if (bloom) bloom.strength = 0.3 + kick * 0.15;
     }
 
     function render() { if (composer && quality !== 'low' && !inGame()) composer.render(); else renderer.render(scene, camera); }
     let lastIg = null;
-    function tick(dt) {
-      const ig = inGame(); if (ig !== lastIg) { lastIg = ig; applyQuality(); }
-      step(dt); render();
-    }
+    function tick(dt) { const ig = inGame(); if (ig !== lastIg) { lastIg = ig; applyQuality(); } step(dt); render(); }
     function frame(now) {
       animId = requestAnimationFrame(frame);
       if (manual || !active || document.hidden || !ready) { lastTime = now; return; }
@@ -744,7 +876,7 @@
       tick(dt);
     }
 
-    loadModels(() => { try { build(); setPhase('in'); seq.startBar = barCount; } catch (e) { console.error('[bgWhite] build failed', e); } });
+    loadModels(() => { try { build(); setPhase('in'); } catch (e) { console.error('[bgWhite] build failed', e); } });
     applyQuality();
     animId = requestAnimationFrame(frame);
 
@@ -757,7 +889,6 @@
         parTY = Math.max(-1, Math.min(1, ((typeof tilt === 'number' ? tilt : 15) - 15) / 20));
       },
       pulse: function (v) { const p = typeof v === 'number' ? Math.max(0, Math.min(1, v)) : 1; if (p > beat + 0.05) beat = p; },
-      // 音樂小節邊界（有音訊時由排程器呼叫）：{ bpm, drop }
       bar: function (info) {
         if (!ready) return;
         info = info || {};
@@ -770,18 +901,19 @@
         camera.aspect = width / height; camera.updateProjectionMatrix(); applyQuality();
       },
       isReady: function () { return ready; },
-      _stats: function () { return { ready, n: pts ? pts.geometry.drawRange.count : 0, max: MAX_N, mobile, mode: MODE_NAMES[seq.mode], phase: seq.phase, shot: cam.cur && cam.cur.name, bar: barCount, barSec }; },
-      // 測試／擷取：手動固定步進（deterministic）
+      _stats: function () { return { ready, n: pts ? pts.geometry.drawRange.count : 0, max: MAX_N, mobile, mode: MODE_NAMES[seq.mode], phase: seq.phase, pose: POSE_KEYS[seq.pose], portrait: seq.portrait, shot: cam.cur && cam.cur.name, cat: cam.cur && SHOT_LIB[cam.cur.name].cat, prog: +pU.uProg.value.toFixed(3), bar: barCount, barSec, clock: +clock.toFixed(2), phaseDur: seq.dur }; },
       _manual: function (on) { manual = !!on; },
       _advance: function (dt, n) { for (let i = 0; i < (n || 1); i++) tick(dt); },
+      _simulate: function (dt, n) { for (let i = 0; i < (n || 1); i++) step(dt); }, // 不渲染（測試用）
       _force: function (o) {
         if (o.mode != null) { seq.mode = o.mode; seq.next = o.mode; pU.uModeA.value = o.mode; pU.uWA.value = MODE_W[o.mode]; pU.uMix.value = 0; if (o.par) pU.uParA.value.fromArray(o.par); }
-        if (o.pose != null) { seq.pose = o.pose; seq.poseTo = o.pose; pU.uPose.value = o.pose; }
-        if (o.phase) { seq.phase = o.phase; seq.bars = o.bars || modeDur(o.phase, seq.mode); seq.dur = seq.bars * barSec; seq.start = clock - (o.at || 0) * seq.dur; seq.startBar = barCount; }
+        if (o.pose != null) { seq.pose = o.pose; seq.poseTo = o.pose; seq.poseFrom = o.pose; }
+        if (o.portrait != null) seq.portrait = !!o.portrait;
+        if (o.phase) { seq.phase = o.phase; seq.bars = o.bars || barsFor(phaseSec(o.phase)); seq.dur = seq.bars * barSec; seq.start = clock - (o.at || 0) * seq.dur; seq.startBar = barCount; }
         if (o.shot) { cam.prev = null; cam.cur = newShot(o.shot); cam.history.push(o.shot); cam.cur.start = clock - (o.shotAt || 0) * cam.cur.bars * barSec; cam.blendDur = 0; cam.snap = true; cam.locked = !!o.lock; }
         if (o.unlock) cam.locked = false;
       },
-      _modes: MODE_NAMES, _shots: SHOT_NAMES,
+      _modes: MODE_NAMES, _shots: SHOT_NAMES, _faceShots: FACE_SHOTS,
       destroy: function () { if (animId) cancelAnimationFrame(animId); if (composer) composer.dispose(); renderer.dispose(); },
     };
   }
