@@ -1808,13 +1808,22 @@
     const SUN_Z = -1120, SUN_R = 330;
     const sunTex = mkTex(generateSunCanvas());
     const sunMat = new THREE.ShaderMaterial({
-      uniforms: { uMap: { value: sunTex }, uTime: { value: 0 } },
+      uniforms: { uMap: { value: sunTex }, uTime: { value: 0 }, uShim: { value: 1 }, uSurge: { value: 0 } },
       vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-      // 落日：橫紋＋熱氣扭曲（橫向細微搖晃）＋微弱亮度呼吸
+      // 落日：橫紋＋熱氣扭曲（橫向搖晃、橫紋邊緣隨熱氣微抖）＋下緣大氣折射壓扁變寬＋微弱亮度呼吸
+      // 地平線（y=-60）在落日貼圖 uv.y ≈ 0.424
       fragmentShader: [
-        'uniform sampler2D uMap; uniform float uTime; varying vec2 vUv;',
+        'uniform sampler2D uMap; uniform float uTime, uShim, uSurge; varying vec2 vUv;',
+        'float h11(float n) { return fract(sin(n * 127.1) * 43758.5453); }',
+        'float vn1(float x) { float i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f); return mix(h11(i), h11(i + 1.0), f) * 2.0 - 1.0; }',
         'void main() {',
-        '  vec2 uv = vUv; uv.x += sin(uv.y * 90.0 + uTime * 2.2) * 0.0016 * smoothstep(0.55, 0.0, uv.y);',
+        '  vec2 uv = vUv;',
+        '  float low = smoothstep(0.66, 0.42, uv.y);', // 越近地平線越強
+        '  uv.x = 0.5 + (uv.x - 0.5) / (1.0 + 0.045 * low);', // 下緣變寬
+        '  uv.y = 0.424 + (uv.y - 0.424) * (1.0 + 0.05 * low);', // 下緣壓扁
+        '  float sh = uShim * (1.0 + uSurge * 1.6);',
+        '  uv.x += (sin(uv.y * 90.0 + uTime * 2.2) * 0.0016 + vn1(uv.y * 140.0 - uTime * 1.7) * 0.0022) * sh * smoothstep(0.62, 0.3, uv.y);',
+        '  uv.y += vn1(uv.x * 24.0 + uTime * 1.3 + floor(uv.y * 40.0) * 3.1) * 0.0018 * sh * low;', // 橫紋邊緣抖動
         '  vec4 c = texture2D(uMap, uv);',
         '  c.rgb *= 0.94 + 0.06 * sin(uTime * 0.7);',
         '  gl_FragColor = c;',
@@ -1910,6 +1919,112 @@
     dystoGroup.traverse((o) => o.layers.set(DYSTO_LAYER));
     // 共用：天空、不透明地面（遮住地平線下的落日）、暗角也畫在落日模式
     [skyMesh, groundMesh, vignetteMesh].forEach((o) => o.layers.enable(DYSTO_LAYER));
+    // 海市蜃樓（只在反烏托邦首頁）：場景畫完後把畫面複製成貼圖（FramebufferTexture，已是最終色調），
+    // 再用一張全螢幕四邊形重畫：①地平線附近熱氣扭曲（橫向 1–3 px、越往上越弱）②地平線下倒影（上下翻轉、
+    // 壓扁、模糊、變淡、像水面/熱浪般漣漪）③細薄地平線熱霾帶＋紅/青色散。熱浪湧動時倒影短暫碎裂再重組。
+    // 低畫質：不做色散與漣漪（倒影仍在，單次取樣）；減少動態：扭曲更小、無湧動。對局中/其他主題：完全不跑。
+    const mirageScene = new THREE.Scene();
+    const mirageCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+    let mirageTex = null;
+    const mirageMat = new THREE.ShaderMaterial({
+      uniforms: {
+        tScene: { value: null }, uTime: { value: 0 }, uHz: { value: 0.42 }, uSun: { value: new THREE.Vector3(0.5, 0.5, 0.3) },
+        uAspect: { value: width / height }, uPx: { value: new THREE.Vector2(1 / width, 1 / height) }, uAmp: { value: 2 },
+        uSurge: { value: 0 }, uLow: { value: 0 },
+      },
+      vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+      fragmentShader: [
+        'uniform sampler2D tScene; uniform float uTime, uHz, uAspect, uAmp, uSurge, uLow; uniform vec3 uSun; uniform vec2 uPx; varying vec2 vUv;',
+        'float h21(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }',
+        'float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);',
+        '  return mix(mix(h21(i), h21(i + vec2(1.0, 0.0)), f.x), mix(h21(i + vec2(0.0, 1.0)), h21(i + vec2(1.0, 1.0)), f.x), f.y) * 2.0 - 1.0; }',
+        'vec3 tap(vec2 uv) { return texture2D(tScene, clamp(uv, vec2(0.0005), vec2(0.9995))).rgb; }',
+        'void main() {',
+        '  vec2 uv = vUv; float dy = uv.y - uHz;',
+        '  float sx = (uv.x - uSun.x) * uAspect / max(uSun.z, 0.05);',
+        '  float wX = 0.3 + 0.7 * exp(-sx * sx * 0.45);', // 落日附近最強
+        '  float wS = dy >= 0.0 ? exp(-dy * 7.0) : exp(dy * 22.0);', // 地平線最強、往上淡出
+        '  float n = vn(vec2(uv.x * 7.0, uv.y * 85.0 - uTime * 1.5)) + 0.5 * vn(vec2(uv.x * 17.0 + 3.0, uv.y * 210.0 - uTime * 2.9));',
+        '  float sg = uSurge;',
+        '  vec2 off = vec2(n * uAmp * (1.0 + sg * 1.4) * wS * wX * uPx.x * 0.7, 0.0);',
+        '  vec3 col;',
+        '  if (uLow < 0.5) {', // 紅/青色散（隨熱氣、地平線附近）
+        '    float ca = uPx.x * (0.8 + 1.6 * sg) * wS * wX;',
+        '    col = vec3(tap(uv + off + vec2(ca, 0.0)).r, tap(uv + off).g, tap(uv + off - vec2(ca, 0.0)).b);',
+        '  } else col = tap(uv + off);',
+        '  if (dy < 0.0) {', // 下方倒影（下蜃景）
+        '    float d = -dy;',
+        '    vec2 src = vec2(uv.x, uHz + d * 1.7 + 0.003);',
+        '    vec3 r;',
+        '    if (uLow < 0.5) {',
+        '      float rip = vn(vec2(uv.x * 5.0, d * 150.0 - uTime * 2.2)) * 0.7 + vn(vec2(uv.x * 13.0, d * 380.0 - uTime * 3.6)) * 0.3;',
+        '      float brk = (h21(vec2(floor(d * 140.0), floor(uTime * 14.0))) - 0.5) * sg * 0.05;', // 湧動：倒影撕裂成橫條
+        '      src.x += rip * uPx.x * (1.5 + d * 140.0) * (1.0 + sg * 4.0) + brk;',
+        '      src.y += rip * (0.003 + d * 0.06) * (1.0 + sg * 2.0);',
+        '      vec2 b = uPx * (1.5 + d * 45.0);',
+        '      r = (tap(src) * 2.0 + tap(src + vec2(b.x, b.y)) + tap(src - vec2(b.x, b.y)) + tap(src + vec2(-b.x * 1.5, b.y * 0.5)) + tap(src + vec2(b.x * 1.5, -b.y * 0.5))) / 6.0;',
+        '    } else r = tap(src);',
+        '    float fade = 1.5 * exp(-d * 5.0) * (1.0 - 0.6 * sg) * smoothstep(0.0, 0.006, d) * smoothstep(0.3, 0.24, d);',
+        '    float sunk = smoothstep(0.08, 0.35, r.r - r.b) * smoothstep(1.2, 0.5, abs(sx));', // 只取落日本體（紅＞藍），不倒映整片天光
+        '    col += r * vec3(1.1, 0.8, 0.65) * fade * sunk;',
+        '  }',
+        // 細薄熱霾帶：橫向模糊＋暖色霧，融合天空、倒影與示波線
+        '  float hb = exp(-pow(dy / 0.014, 2.0));',
+        '  vec3 hz = (tap(uv + vec2(uPx.x * 6.0, 0.0)) + tap(uv - vec2(uPx.x * 6.0, 0.0))) * 0.5;',
+        '  col = mix(col, hz, hb * 0.45) + vec3(0.42, 0.17, 0.05) * hb * (0.16 + 0.05 * n) * wX;',
+        '  gl_FragColor = vec4(col, 1.0);',
+        '}',
+      ].join('\n'),
+      depthTest: false, depthWrite: false, toneMapped: false,
+    });
+    const mirageQuad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mirageMat);
+    mirageQuad.frustumCulled = false;
+    mirageScene.add(mirageQuad);
+    const mirageV = new THREE.Vector3(), mirageDb = new THREE.Vector2();
+    let mirageForce = -1, mirageOn = false, mirageSurge = 0;
+    // 熱浪湧動：每 4.5–7.5 秒一次、約 1.1 秒（決定性：同一時間點同結果）
+    function surgeAt(t) {
+      let c = 0, start = 0;
+      for (;;) { const len = 4.5 + 3 * ((Math.sin((c + 1) * 91.7) * 43758.5453) % 1 + 1) % 1; if (start + len > t) break; start += len; c++; if (c > 100000) break; }
+      const u = (t - start) - 2.0; // 每個週期第 2 秒起湧動
+      return u > 0 && u < 1.1 ? Math.pow(Math.sin(Math.PI * u / 1.1), 2) : 0;
+    }
+    function updateMirage(tSec, reduced, low) {
+      const projY = (y, x) => { mirageV.set(x || 0, y, SUN_Z).project(camera); return mirageV; };
+      const hz = projY(-60).y * 0.5 + 0.5;
+      const c = projY(-10); const cx = c.x * 0.5 + 0.5, cy = c.y * 0.5 + 0.5;
+      const rr = Math.abs(projY(-10, SUN_R).x * 0.5 + 0.5 - cx) * camera.aspect;
+      const U = mirageMat.uniforms;
+      const t = reduced ? tSec * 0.35 : tSec;
+      mirageSurge = mirageForce >= 0 ? mirageForce : (reduced ? 0 : surgeAt(tSec % 3600));
+      U.uTime.value = t; U.uHz.value = hz; U.uSun.value.set(cx, cy, rr); U.uAspect.value = camera.aspect;
+      // 熱氣強度緩慢起伏（兩個不同步的慢正弦）
+      const breathe = 0.75 + 0.25 * Math.sin(tSec * 0.41) * Math.sin(tSec * 0.17 + 1.3);
+      U.uAmp.value = (reduced ? 0.8 : 2.4 * breathe) * renderer.getPixelRatio();
+      U.uSurge.value = mirageSurge; U.uLow.value = low ? 1 : 0;
+      sunMat.uniforms.uShim.value = reduced ? 0.4 : breathe;
+      sunMat.uniforms.uSurge.value = mirageSurge;
+    }
+    function renderMirage() {
+      renderer.getDrawingBufferSize(mirageDb);
+      const w = Math.floor(mirageDb.x), h = Math.floor(mirageDb.y);
+      if (!mirageTex || mirageTex.image.width !== w || mirageTex.image.height !== h) {
+        if (mirageTex) mirageTex.dispose();
+        mirageTex = new THREE.FramebufferTexture(w, h);
+        mirageTex.minFilter = THREE.LinearFilter; mirageTex.magFilter = THREE.LinearFilter;
+        mirageMat.uniforms.tScene.value = mirageTex;
+      }
+      mirageMat.uniforms.uPx.value.set(1 / w, 1 / h);
+      renderer.copyFramebufferToTexture(mirageTex);
+      // 只重畫地平線附近的橫帶（下 0.3／上 0.4 之外效果≈0）：軟體繪圖下省約四成填充
+      const hz = mirageMat.uniforms.uHz.value, cw = renderer.domElement.clientWidth || width, ch = renderer.domElement.clientHeight || height;
+      const y0 = Math.max(0, hz - 0.3), y1 = Math.min(1, hz + 0.4);
+      const ac = renderer.autoClear; renderer.autoClear = false;
+      renderer.setScissor(0, y0 * ch, cw, (y1 - y0) * ch); renderer.setScissorTest(true);
+      renderer.render(mirageScene, mirageCam);
+      renderer.setScissorTest(false); renderer.setScissor(0, 0, cw, ch);
+      renderer.autoClear = ac;
+    }
     let dystoOn = false;
     function syncDystoHome(inGame, tSec, flickerOn) {
       const on = curTheme === 'dystopia' && !inGame;
@@ -1923,6 +2038,7 @@
       staticMat.uniforms.uAmt.value = flickerOn ? 1 : 0.6;
       staticMat.uniforms.uRes.value.set(width, height);
       sunHaloMat.opacity = 0.45 + (flickerOn ? 0.05 * Math.sin(tSec * 0.9) : 0);
+      updateMirage(tSec, reducedMotion(), quality === 'low');
     }
 
     // ======================================================================
@@ -2193,6 +2309,8 @@
         composer.render();
       } else {
         renderer.render(scene, camera);
+        mirageOn = dystoOn;
+        if (dystoOn) renderMirage();
       }
     }
 
@@ -2224,6 +2342,11 @@
       },
       setPaused: function (on) { paused = !!on; canvas.style.display = paused ? 'none' : ''; },
       _holo: holoAd,
+      _mirage: {
+        state: function () { return { on: mirageOn && dystoOn, surge: +mirageSurge.toFixed(3), amp: +mirageMat.uniforms.uAmp.value.toFixed(3), low: mirageMat.uniforms.uLow.value === 1, hz: +mirageMat.uniforms.uHz.value.toFixed(4), tex: mirageTex ? [mirageTex.image.width, mirageTex.image.height] : null }; },
+        force: function (v) { mirageForce = typeof v === 'number' ? v : -1; },
+        surgeAt: surgeAt,
+      },
       _dysto: function () { return { on: dystoOn, layer: camera.layers.mask, sun: dystoGroup.visible, rows: WAVE_ROWS, fog: scene.fog ? +scene.fog.density.toFixed(5) : 0, fogColor: scene.fog ? scene.fog.color.getHexString() : '' }; },
       // 主題切換轉場用：立即重畫一幀並讀回像素（不需 preserveDrawingBuffer；同一呼叫內讀取）
       snapshot: function () { return BA.readbackFrame ? BA.readbackFrame(renderer, drawNow) : null; },
@@ -2256,6 +2379,8 @@
         if (animId) cancelAnimationFrame(animId);
         if (holoAd) holoAd.dispose();
         if (composer) composer.dispose();
+        if (mirageTex) mirageTex.dispose();
+        mirageMat.dispose(); mirageQuad.geometry.dispose();
         renderer.dispose();
       },
     };
