@@ -1535,7 +1535,7 @@
     createHologram(-114, 130, -390, 34, 30, 2, 'accent2');
 
     // 5.4b 巨型全息廣告（src/holoAd.js；只在 neon 主題＋主選單＋非行動裝置）
-    const holoAd = BA.createHoloAd && !isMobile ? BA.createHoloAd(THREE, scene, {}) : null;
+    const holoAd = BA.createHoloAd && !isMobile ? BA.createHoloAd(THREE, scene, { renderer }) : null;
     const reducedMotion = () => !!((document.body && document.body.classList.contains('reduced-motion')) || (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches));
 
     // 5.5 斜切雨絲（Shader：進入探照燈光錐時增亮）
