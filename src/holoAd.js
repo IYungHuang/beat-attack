@@ -150,45 +150,9 @@
     return p[1] > body[3] ? 'torso' : 'legs';
   }
 
-  // 頭髮權重（沿用極白主題 bgWhite.js 的 hairOf）：0＝非頭髮，越接近 1 越接近髮尾
-  function hairOf(H, x, y, z) {
-    const dx = (x - H[0]) / 0.105, dy = (y - H[1]) / 0.13, dz = (z - H[2]) / 0.115;
-    const d = Math.sqrt(dx * dx + dy * dy + dz * dz);
-    if (d < 1.08) return 0;
-    if (y > H[1] - 0.13 && d < 2.6) return Math.min(1, 0.2 + (d - 1.08) / 1.4);
-    const rh = Math.hypot(x - H[0], (z - H[2]) * 0.8);
-    if (y < H[1] && y > H[1] - 0.5 && z < H[2] - 0.06 && rh < 0.17) return Math.min(1, 0.25 + (H[1] - y) / 0.55);
-    return 0;
-  }
-  // 飄動髮絲：從後腦／側面的髮絲線（kind 5）取髮根，往下＋略往外長出 8~14 點的折線（模型單位）
-  function growStrands(P, len, kind, head, n, r) {
-    const roots = [];
-    let base = 0;
-    for (let li = 0; li < len.length; li++) {
-      if ((kind[li] & 7) === 5) for (let j = 0; j < len[li]; j += 2) {
-        const v = base + j, x = P[v * 3], y = P[v * 3 + 1], z = P[v * 3 + 2];
-        if (y < head[1] + 0.06 && y > head[1] - 0.16 && z < head[2] + 0.02 && Math.hypot(x - head[0], z - head[2]) < 0.16 && hairOf(head, x, y, z) > 0.2) roots.push([x, y, z]);
-      }
-      base += len[li];
-    }
-    const out = [];
-    if (!roots.length) return out;
-    for (let k = 0; k < n; k++) {
-      const r0 = roots[Math.floor(r() * roots.length)];
-      let ox = r0[0] - head[0], oz = r0[2] - head[2]; const ol = Math.hypot(ox, oz) || 1; ox /= ol; oz /= ol;
-      const m = 8 + Math.floor(r() * 7), step = 0.018 + r() * 0.012, curl = (r() - 0.5) * 0.5, ph = r() * 6.283;
-      let x = r0[0], y = r0[1], z = r0[2], dx = ox * 0.45, dy = -1, dz = oz * 0.45 - 0.2;
-      const pts = [];
-      for (let j = 0; j < m; j++) {
-        pts.push([x, y, z, (j + 1) / m]);
-        const dl = Math.hypot(dx, dy, dz); x += dx / dl * step; y += dy / dl * step; z += dz / dl * step;
-        // 往下垂（重力）＋輕微捲曲
-        dx = dx * 0.8 + Math.sin(ph + j * 0.9) * curl * 0.4; dz = dz * 0.8 + Math.cos(ph + j * 0.9) * curl * 0.4 - 0.05; dy = dy - 0.15;
-      }
-      out.push(pts);
-    }
-    return out;
-  }
+  // 頭髮權重／飄動髮絲：與極白主題共用（src/figMotion.js）
+  const FM = BA.figMotion;
+  const hairOf = FM.hairOf, growStrands = FM.growStrands;
   // 局部法線：每點取半徑 7cm 內鄰點重心，由重心指向該點（肢體／軀幹皆指向外側）→ 供背向鏡頭線條壓暗
   function localNormals(P, nPts, nAlloc) {
     const C = 0.07, map = new Map(), key = (a, b, c) => a + ',' + b + ',' + c;
@@ -478,7 +442,7 @@
     let glitchT = 0, nextGlitch = 3, flick = 1, appear = 0, hiddenFor = 99, motT = 0;
     const spin = { a: 0, hold: false }; // 自轉角（弧度，累加）；hold：截圖用暫停
     const WIND_W = 0.4; // 世界座標風向（xz 平面角度：往 +x 略偏向鏡頭吹）
-    const head = { yaw: 0, v: 0 };
+    const head = { yaw: 0, s: { x: 0, v: 0 } };
 
     function build(low) {
       Object.values(geos).forEach((g) => { g.lines.dispose(); g.pts.dispose(); });
@@ -567,9 +531,7 @@
         let rel = az - figYaw; rel = Math.atan2(Math.sin(rel), Math.cos(rel));
         yawTarget = Math.abs(rel) < 1.3 ? Math.max(-0.75, Math.min(0.75, rel)) * (reduced ? 0.5 : 1) : 0;
       }
-      const w0 = reduced ? 1.2 : 1.8, h = Math.min(dt, 0.05);
-      head.v += (w0 * w0 * (yawTarget - head.yaw) - 2 * w0 * head.v) * h;
-      head.yaw += head.v * h;
+      head.yaw = FM.spring(head.s, yawTarget, reduced ? 1.2 : 1.8, dt);
       U.uYaw.value = head.yaw;
       // 整體極微浮動
       fig.position.y = PLACE.height / 2 + 4 + Math.sin(tSec * 0.5) * (reduced ? 0.8 : 2.0);
