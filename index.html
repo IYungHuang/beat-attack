@@ -185,7 +185,9 @@ body:not(.in-game) #viewport {
     linear-gradient(180deg, #0a0819 0%, #07060f 100%);
 }
 #viewport.shake { animation: shake .28s; }
-#bg3d, #bgWhite {
+/* 主題切換：UI 顏色與 3D 粒子轉場同步柔和過渡（避免閃白／閃黑） */
+body.theme-xfade, body.theme-xfade * { transition: background-color .9s ease, color .9s ease, border-color .9s ease, fill .9s ease, stroke .9s ease, box-shadow .9s ease, text-shadow .9s ease !important; }
+#bg3d, #bgWhite, #themeFx {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -1549,6 +1551,7 @@ document.documentElement.dataset.theme = window.__theme;
   <main id="viewport">
     <canvas id="bg3d"></canvas>
     <canvas id="bgWhite" style="display:none"></canvas>
+    <canvas id="themeFx" style="display:none"></canvas>
     <div class="horizon"></div>
     <div id="scaler"><div id="camera"><div class="floor" id="floor"></div></div></div>
     <canvas id="fx"></canvas>
@@ -1997,6 +2000,7 @@ document.documentElement.dataset.theme = window.__theme;
 <script src="vendor/three-postprocessing.min.js"></script>
 <script src="src/bg3d.js"></script>
 <script src="src/bgWhite.js"></script>
+<script src="src/themeFx.js"></script>
 <script src="charts/manifest.js"></script>
 <script>
 // 同步載入譜面（document.write 維持同步，file:// 也能用）；缺檔只在 console 報錯並略過。
@@ -2155,6 +2159,29 @@ function setTheme(t) {
   syncBgScene();
   document.querySelectorAll('#mTheme [data-theme]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.theme === t)));
   save();
+}
+// 使用者切換主題（設定 > 介面風格、讀檔）：目前背景 → 粒子散開 → 新主題場景，UI 同步交叉淡化
+let themeFx = null, themeXfadeT = 0;
+function bgSnapshot() {
+  try {
+    if (profile.theme === 'white') return bgWhite && bgWhite.isReady() ? bgWhite.snapshot() : null;
+    return bg3d && bg3d.snapshot ? bg3d.snapshot() : null;
+  } catch (e) { return null; }
+}
+function switchTheme(t) {
+  t = (t === 'neon' || t === 'white') ? t : 'dystopia';
+  if (t === profile.theme) { setTheme(t); return; }
+  const reduced = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+  let snap = null;
+  if (window.BA && BA.createThemeFx && !themeFx) { try { themeFx = BA.createThemeFx($('#themeFx')); } catch (e) { themeFx = null; } }
+  if (themeFx) { themeFx.cancel(); snap = bgSnapshot(); } // 連續快速切換：直接結束上一段，從目前畫面重新開始
+  document.body.classList.add('theme-xfade');
+  clearTimeout(themeXfadeT); themeXfadeT = setTimeout(() => document.body.classList.remove('theme-xfade'), 2600);
+  setTheme(t);
+  if (themeFx && snap) {
+    const low = profile.graphicsQuality === 'low' || (window.matchMedia && matchMedia('(pointer: coarse)').matches) || innerWidth < 700;
+    themeFx.run(snap, bgSnapshot, { reduced, count: low ? 14000 : 42000, dur: 2.0 });
+  }
 }
 function setGraphicsQuality(q) {
   q = q === 'low' ? 'low' : 'high';
@@ -4990,7 +5017,7 @@ $('#btnImportSave').addEventListener('click', () => {
       profile = Object.assign(freshProfile(), data);
       save();
       setColorblind(profile.cbSafe);
-      setTheme(profile.theme);
+      { const nt = profile.theme; profile.theme = document.documentElement.dataset.theme || nt; switchTheme(nt); }
       setNovaLevel(profile.novaLevel);
       renderMenu();
       updateSettingsUI();
@@ -5009,7 +5036,7 @@ $('#mColorblind').addEventListener('click', () => setColorblind(!profile.cbSafe)
 setColorblind(profile.cbSafe);
 document.querySelectorAll('#mNova [data-level]').forEach((b) => b.addEventListener('click', () => setNovaLevel(b.dataset.level)));
 setNovaLevel(profile.novaLevel);
-document.querySelectorAll('#mTheme [data-theme]').forEach((b) => b.addEventListener('click', () => { setTheme(b.dataset.theme); renderMenu(); }));
+document.querySelectorAll('#mTheme [data-theme]').forEach((b) => b.addEventListener('click', () => { switchTheme(b.dataset.theme); renderMenu(); }));
 setTheme(profile.theme);
 document.querySelectorAll('#mQuality [data-quality]').forEach((b) => b.addEventListener('click', () => { setGraphicsQuality(b.dataset.quality); }));
 setGraphicsQuality(profile.graphicsQuality || 'high');

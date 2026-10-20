@@ -2024,6 +2024,9 @@
       camera.position.y = 15 + cameraParallax.y * 0.6;
       camera.lookAt(cameraParallax.x * 0.85, 15 + cameraParallax.y * 0.3, -450);
 
+      drawNow();
+    }
+    function drawNow() {
       const useBloom = curTheme === 'neon' && quality !== 'low';
       if (composer && useBloom) {
         if (bloomPass) bloomPass.strength = 0.85 * (1.0 + curPulse * 0.3);
@@ -2060,6 +2063,8 @@
         applyThemeUniforms(curTheme);
       },
       setPaused: function (on) { paused = !!on; canvas.style.display = paused ? 'none' : ''; },
+      // 主題切換轉場用：立即重畫一幀並讀回像素（不需 preserveDrawingBuffer；同一呼叫內讀取）
+      snapshot: function () { return BA.readbackFrame ? BA.readbackFrame(renderer, drawNow) : null; },
       setQuality: function (q) {
         quality = q === 'low' ? 'low' : 'high';
         renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, quality === 'low' ? 1.5 : 2));

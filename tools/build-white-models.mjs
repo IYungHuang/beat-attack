@@ -176,18 +176,25 @@ function buildLines(HI, key) {
   const nearHead = (t, r) => { let cx = 0, cy = 0, cz = 0; for (let k = 0; k < 3; k++) { const v = HI.I[t + k] * 3; cx += P[v]; cy += P[v + 1]; cz += P[v + 2]; } return (cx / 3 - H[0]) ** 2 + (cy / 3 - H[1]) ** 2 + (cz / 3 - H[2]) ** 2 < r * r; };
   const sets = [];
   const add = (kind, chains, step, minLen) => { for (const c of chains) { if (c.p.length < 3 || arcLen(c) < minLen) continue; sets.push({ kind, c: smoothRes(c, step) }); } };
-  // 0 水平環切（身體；頭部另切更細）
-  add(0, isoLines(HI, proj(0, 1, 0), lv(0.016, 0.004), (t) => !nearHead(t, 0.15)), 0.012, 0.03);
-  // 1 斜向環切（前後、左右各一族，像包覆的地形線）
-  for (const [nx, ny, nz] of [[0, Math.cos(0.5), Math.sin(0.5)], [Math.sin(-0.45), Math.cos(0.45), 0]]) add(1, isoLines(HI, proj(nx, ny, nz), lv(0.075, 0.02), (t) => !nearHead(t, 0.15)), 0.012, 0.06);
-  // 2 縱向流線（兩個角度的垂直平面族：沿腿、軀幹、手臂延伸的長曲線）
-  for (const a of [0.35, 1.92]) add(2, isoLines(HI, proj(Math.cos(a), 0, Math.sin(a)), lv(0.085, 0.01)), 0.012, 0.08);
-  // 3 頭部細環切（臉的形體：額、鼻、唇、下巴的起伏）
-  add(3, isoLines(HI, proj(0, 1, 0), lv(0.0065, 0.001), (t) => nearHead(t, 0.15)), 0.005, 0.02);
-  // 4 臉部凹處等值線（眼瞼摺、唇縫、鼻翼、下顎、髮際線）
-  const fineT = HI.fine.map((v) => v - 0.11);
-  add(4, isoLines(HI, fineT, () => [0], (t) => nearHead(t, 0.13)), 0.004, 0.015);
-  const kinds = [0, 0, 0, 0, 0]; let points = 0; sets.forEach((s) => { kinds[s.kind]++; points += s.c.p.length + (s.c.closed ? 1 : 0); });
+  // 頭髮區（與執行期 hairOf 相同規則）
+  const hairV = new Float32Array(n); for (let i = 0; i < n; i++) hairV[i] = hairOfB(H, P[i * 3], P[i * 3 + 1], P[i * 3 + 2]);
+  const triHair = (t) => hairV[HI.I[t]] + hairV[HI.I[t + 1]] + hairV[HI.I[t + 2]] > 0;
+  // 0 稀疏水平環（間距 5.5cm，執行期再淡化；不畫在頭髮與頭部）
+  add(0, isoLines(HI, proj(0, 1, 0), lv(0.055, 0.012), (t) => !nearHead(t, 0.15) && !triHair(t)), 0.012, 0.05);
+  // 2 表面流線：沿最小主曲率方向（四肢／軀幹長軸：肩→腰→臀→踝、手臂、頸→鎖骨），均勻但不規則地播種
+  const F = flowField(HI, 0.028);
+  streamlines(HI, F, { dsep: 0.03, step: 0.006, minLen: 0.12, maxLines: 260, seedRnd: 7,
+    ok: (i) => hairV[i] === 0 && Math.hypot(P[i * 3] - H[0], P[i * 3 + 1] - H[1], P[i * 3 + 2] - H[2]) > 0.12 }).forEach((c) => add(2, [c], 0.012, 0.14));
+  // 3 頭部細環（間距 1.7cm，臉的起伏；不畫在頭髮上）
+  add(3, isoLines(HI, proj(0, 1, 0), lv(0.017, 0.002), (t) => nearHead(t, 0.15) && !triHair(t)), 0.005, 0.025);
+  // 4 五官：凹處等值線兩層（眼瞼、唇縫、鼻翼、下顎下）＋凸脊（眉骨、鼻樑、顴骨）＋髮際線（頭髮區邊界）
+  for (const th of [0.09, 0.14]) add(4, isoLines(HI, HI.fine.map((v) => v - th), () => [0], (t) => nearHead(t, 0.12) && !triHair(t)), 0.004, 0.018);
+  add(4, isoLines(HI, HI.fine.map((v) => -v - 0.1), () => [0], (t) => nearHead(t, 0.12) && !triHair(t)), 0.004, 0.025);
+  add(4, isoLines(HI, hairV.map((v) => (v > 0 ? 1 : 0) - 0.5), () => [0], (t) => nearHead(t, 0.16)), 0.005, 0.04);
+  // 5 髮絲：頭髮區沿髮流（最小曲率方向、偏向下垂）的細密流線
+  const FH = flowField(HI, 0.012, [0, -1, 0], 0.5);
+  streamlines(HI, FH, { dsep: 0.012, step: 0.004, minLen: 0.05, maxLines: 170, seedRnd: 11, ok: (i) => hairV[i] > 0 }).forEach((c) => add(5, [c], 0.006, 0.05));
+  const kinds = [0, 0, 0, 0, 0, 0]; let points = 0; sets.forEach((s) => { kinds[s.kind]++; points += s.c.p.length + (s.c.closed ? 1 : 0); });
   return { sets, count: sets.length, points, kinds, head: H };
 }
 function linesJs(key, L) {
@@ -202,8 +209,81 @@ function linesJs(key, L) {
     for (const q of pts) { for (let k = 0; k < 3; k++) pos[j * 3 + k] = Math.round((q[k] - off[k]) / sc[k]); const l = Math.hypot(q[3], q[4], q[5]) || 1; for (let k = 0; k < 3; k++) nor[j * 3 + k] = Math.round(q[3 + k] / l * 127); j++; }
   });
   const b64 = (ta) => Buffer.from(ta.buffer, ta.byteOffset, ta.byteLength).toString('base64');
-  return `/* 極白主題線稿 ${key}：由原始網格切片／等值線產生（kind 0 水平環、1 斜環、2 縱向流線、3 頭部細環、4 臉部凹線；bit3＝封閉）。由 tools/build-white-models.mjs 產生，勿手改。 */\n` +
+  return `/* 極白主題線稿 ${key}：由原始網格切片／等值線產生（kind 0 稀疏水平環、2 表面流線（最小主曲率）、3 頭部細環、4 五官／髮際線、5 髮絲；bit3＝封閉）。由 tools/build-white-models.mjs 產生，勿手改。 */\n` +
     `(window.BA = window.BA || {}).whiteLines = BA.whiteLines || {};\n` +
     `BA.whiteLines.${key} = { lines: ${L.sets.length}, points: ${tot}, head: ${JSON.stringify(L.head.map((v) => +v.toFixed(4)))}, scale: ${JSON.stringify(sc)}, offset: ${JSON.stringify(off)},\n` +
     `  len: '${b64(meta)}',\n  kind: '${b64(kinds)}',\n  pos: '${b64(pos)}',\n  nor: '${b64(nor)}' };\n`;
+}
+
+// 與執行期 bgWhite.js hairOf 相同
+function hairOfB(H, x, y, z) {
+  const dx = (x - H[0]) / 0.105, dy = (y - H[1]) / 0.13, dz = (z - H[2]) / 0.115;
+  const d = Math.sqrt(dx * dx + dy * dy + dz * dz);
+  if (d < 1.08) return 0;
+  if (y > H[1] - 0.13 && d < 2.6) return Math.min(1, 0.2 + (d - 1.08) / 1.4);
+  const rh = Math.hypot(x - H[0], (z - H[2]) * 0.8);
+  if (y < H[1] && y > H[1] - 0.5 && z < H[2] - 0.06 && rh < 0.17) return Math.min(1, 0.25 + (H[1] - y) / 0.55);
+  return 0;
+}
+// 方向場：鄰域法線在切平面上的共變異 → 最小變化方向＝最小主曲率方向（圓柱的長軸）；等向區混入 bias 方向的切平面投影
+function flowField(HI, r, bias = [0, 1, 0], biasMin = 0) {
+  const { P, N, n, G } = HI, D = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) {
+    const nx = N[i * 3], ny = N[i * 3 + 1], nz = N[i * 3 + 2];
+    let ax = Math.abs(nx) < 0.9 ? 1 : 0, ay = ax ? 0 : 1; // 切平面基底
+    let t1 = [ay * nz - 0 * ny, 0 * nx - ax * nz, ax * ny - ay * nx]; let l = Math.hypot(...t1) || 1; t1 = t1.map((v) => v / l);
+    const t2 = [ny * t1[2] - nz * t1[1], nz * t1[0] - nx * t1[2], nx * t1[1] - ny * t1[0]];
+    let a = 0, b = 0, c = 0;
+    const x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2];
+    G.near(x, y, z, r, (j) => { const d2 = (P[j * 3] - x) ** 2 + (P[j * 3 + 1] - y) ** 2 + (P[j * 3 + 2] - z) ** 2; if (d2 > r * r) return;
+      const q1 = N[j * 3] * t1[0] + N[j * 3 + 1] * t1[1] + N[j * 3 + 2] * t1[2], q2 = N[j * 3] * t2[0] + N[j * 3 + 1] * t2[1] + N[j * 3 + 2] * t2[2]; a += q1 * q1; b += q1 * q2; c += q2 * q2; });
+    // 2x2 [[a,b],[b,c]] 的大特徵向量＝法線變化最大方向；取其垂直方向
+    const th = 0.5 * Math.atan2(2 * b, a - c), ex = Math.cos(th), ey = Math.sin(th);
+    const disc = Math.sqrt(((a - c) / 2) ** 2 + b * b), tr = (a + c) / 2, aniso = tr > 1e-9 ? Math.min(1, disc / tr) : 0;
+    let d = [-ey * t1[0] + ex * t2[0], -ey * t1[1] + ex * t2[1], -ey * t1[2] + ex * t2[2]];
+    const bd = bias[0] * nx + bias[1] * ny + bias[2] * nz, bp = [bias[0] - nx * bd, bias[1] - ny * bd, bias[2] - nz * bd];
+    if (d[0] * bp[0] + d[1] * bp[1] + d[2] * bp[2] < 0) d = d.map((v) => -v);
+    const w = Math.max(biasMin, 1 - aniso * 1.6);
+    for (let k = 0; k < 3; k++) D[i * 3 + k] = d[k] * (1 - w) + bp[k] * w;
+    l = Math.hypot(D[i * 3], D[i * 3 + 1], D[i * 3 + 2]) || 1; for (let k = 0; k < 3; k++) D[i * 3 + k] /= l;
+  }
+  return D;
+}
+// Jobard–Lefer 式等距流線：亂序播種、雙向積分、投影回表面、離其他線太近即停止
+function streamlines(HI, D, o) {
+  const { P, N, n, G } = HI, out = [], cell = o.dsep;
+  const acc = new Map(), key = (x, y, z) => Math.floor(x / cell) + ',' + Math.floor(y / cell) + ',' + Math.floor(z / cell);
+  const tooClose = (p, dmin) => { const X = Math.floor(p[0] / cell), Y = Math.floor(p[1] / cell), Z = Math.floor(p[2] / cell);
+    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (let c = -1; c <= 1; c++) { const L = acc.get((X + a) + ',' + (Y + b) + ',' + (Z + c)); if (L) for (const q of L) if (dist3(p, q) < dmin) return true; } return false; };
+  const nearest = (p) => { let bd = 1e9, bj = -1; G.near(p[0], p[1], p[2], 0.02, (j) => { const d = (P[j * 3] - p[0]) ** 2 + (P[j * 3 + 1] - p[1]) ** 2 + (P[j * 3 + 2] - p[2]) ** 2; if (d < bd) { bd = d; bj = j; } }); return bd < 0.0004 ? bj : -1; };
+  let seed = o.seedRnd * 9973 + 1; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  const order = []; for (let i = 0; i < n; i += 3) if (o.ok(i)) order.push(i);
+  for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
+  for (const s0 of order) {
+    if (out.length >= o.maxLines) break;
+    const p0 = [P[s0 * 3], P[s0 * 3 + 1], P[s0 * 3 + 2]];
+    if (tooClose(p0, o.dsep)) continue;
+    const trace = (sgn) => {
+      const pts = []; let p = p0.slice(), prev = null, len = 0;
+      for (let it = 0; it < 600; it++) {
+        const v = nearest(p); if (v < 0 || !o.ok(v)) break;
+        let d = [D[v * 3], D[v * 3 + 1], D[v * 3 + 2]];
+        if (prev ? d[0] * prev[0] + d[1] * prev[1] + d[2] * prev[2] < 0 : sgn < 0) d = d.map((x) => -x);
+        if (prev) { d = d.map((x, k) => x * 0.6 + prev[k] * 0.4); const l = Math.hypot(...d) || 1; d = d.map((x) => x / l); }
+        const q = p.map((x, k) => x + d[k] * o.step);
+        const nv = [N[v * 3], N[v * 3 + 1], N[v * 3 + 2]], off = (q[0] - P[v * 3]) * nv[0] + (q[1] - P[v * 3 + 1]) * nv[1] + (q[2] - P[v * 3 + 2]) * nv[2];
+        for (let k = 0; k < 3; k++) q[k] -= nv[k] * off;
+        if (it > 2 && tooClose(q, o.dsep * 0.5)) break;
+        pts.push([...q, ...nv]); prev = d; p = q; len += o.step;
+        if (len > 1.6) break;
+      }
+      return pts;
+    };
+    const fw = trace(1), bw = trace(-1);
+    const pts = bw.reverse().concat([[...p0, N[s0 * 3], N[s0 * 3 + 1], N[s0 * 3 + 2]]], fw);
+    if (pts.length * o.step < o.minLen) continue;
+    for (const q of pts) { const k = key(q[0], q[1], q[2]); let L = acc.get(k); if (!L) acc.set(k, L = []); L.push(q); }
+    out.push({ p: pts, closed: false });
+  }
+  return out;
 }

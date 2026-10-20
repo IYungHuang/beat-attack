@@ -447,15 +447,21 @@
       float nv = dot(n, v), sil = pow(1.0 - abs(nv), 2.0), facing = 1.0; // 背面由遮擋層處理（法線方向不可靠，只用 |n·v|）
       float ring = uRipA * exp(-pow((hd - uRip) / 0.09, 2.0));
       float pulse = smoothstep(0.93, 1.0, fract(aInfo.y * 0.8 - uTime * (0.07 + 0.08 * R.y) + R.x)) * uFlow;
-      float w = uLW * (0.75 + 1.0 * sil) * (1.0 + ring * 1.4 + pulse * 0.5) * (aKind > 2.5 ? 0.85 : 1.0) * mix(0.6, 1.0, facing);
+      // 筆觸：開放曲線起筆細、中段粗、收尾淡出；沿線帶一點寬度／濃淡起伏（毛筆感）；輪廓線更強
+      float kd = mod(aKind, 8.0), closedL = step(7.5, aKind), u = aInfo.x;
+      float taper = mix(pow(sin(PI * clamp(u, 0.0, 1.0)), 0.7) * (1.0 - 0.35 * u), 1.0, closedL);
+      float brush = 0.5 * sin(aInfo.y * 31.0 + aInfo.z * 40.0) + 0.5 * sin(aInfo.y * 13.7 + aInfo.z * 17.0);
+      float kw = kd < 0.5 ? 0.75 : (kd > 4.5 ? 0.7 : (kd > 3.5 ? 0.95 : (kd > 2.5 ? 0.7 : 1.0)));
+      float w = uLW * (0.65 + 1.5 * sil) * (1.0 + ring * 1.4 + pulse * 0.5) * kw * mix(0.25, 1.0, taper) * (0.85 + 0.25 * brush);
       float wa = max(w, 1.0) + 1.2; // 外加約 1px 做柔邊
       c0.xy += vec2(-dir.y, dir.x) * aSide * wa / uRes * c0.w;
       gl_Position = c0;
       float zw = zoneW(T, uZb);
       float d = -(viewMatrix * wp).z, f = smoothstep(uFogNear, uFogFar, d);
-      float a = uLAlpha * uVis * reveal * mix(0.07, 1.0, facing) * (0.4 + 0.6 * sil) * (1.0 - 0.7 * zw) * (1.0 - f * 0.6) * min(1.0, w);
+      float a = uLAlpha * uVis * reveal * mix(0.07, 1.0, facing) * (0.3 + 0.9 * sil) * (1.0 - 0.7 * zw) * (1.0 - f * 0.6) * min(1.0, w);
       a *= 1.0 + ring * 1.3 + pulse * 0.9;
-      a *= aKind > 2.5 ? 1.6 : 1.0; // 頭部／五官線更清楚
+      a *= kd > 3.5 && kd < 4.5 ? 2.0 : (kd > 2.5 && kd < 3.5 ? 0.75 : (kd < 0.5 ? 0.42 : (kd > 4.5 ? 0.8 : 1.0))); // 五官更清楚、稀疏環線淡化、髮絲略淡
+      a *= mix(smoothstep(0.0, 0.05, u) * (1.0 - 0.85 * smoothstep(0.7, 1.0, u)), 1.0, closedL) * (0.85 + 0.15 * brush);
       vCol = mix(uLineCol, vec3(1.35), clamp(ring * 0.9 + pulse * 0.8 + (1.0 - reveal) * fuse * 0.6, 0.0, 1.0));
       vEdge = aSide; vA = a; vW = wa;
     }`;
@@ -735,7 +741,7 @@
           for (let sd = 0; sd < 2; sd++) {
             const v = i * 2 + sd;
             pos.set([P[i * 3], P[i * 3 + 1], P[i * 3 + 2]], v * 3); tan.set([tx, ty, tz], v * 3); nor.set([L.nor[i * 3], L.nor[i * 3 + 1], L.nor[i * 3 + 2]], v * 3);
-            info.set([cl[j] / Math.max(1e-6, len), cl[j], seed, hair], v * 4); side[v] = sd ? 1 : -1; kind[v] = kd;
+            info.set([cl[j] / Math.max(1e-6, len), cl[j], seed, hair], v * 4); side[v] = sd ? 1 : -1; kind[v] = L.kind[li];
           }
           if (j < m - 1) { const v = i * 2; idx.push(v, v + 1, v + 2, v + 1, v + 3, v + 2); }
         }
@@ -1104,7 +1110,7 @@
       if (bloom) bloom.strength = 0.3 + kick * 0.15;
       // 線稿：依姿態權重顯示；遮擋層在完全組裝時開啟
       lineMeshes.forEach((m, q) => { const w = poseW.getComponent(q); m.material.uniforms.uVis.value = w; m.visible = w > 0.01 && prog > 0.3; });
-      occs.forEach((o, q) => { o.visible = !noOcc && asm > 0.9 && poseW.getComponent(q) > 0.5; });
+      occs.forEach((o, q) => { o.visible = !noOcc && prog > 0.3 && poseW.getComponent(q) > 0.5; }); // 與線稿同時開啟，避免 90% 時突然遮擋的跳動
       LU.uFlow.value = seq.phase === 'hold' ? (rm ? 0.4 : 1) : 0.3; LU.uLAlpha.value = ig ? 0.4 : 0.8;
       // 心跳（只在 HOLD）：lub-dub 與小節同步；首頁內部 96 BPM（72–96 範圍）
       let bs = barSec / 4; while (bs < 0.62) bs *= 2; bs = Math.min(bs, 0.84);
@@ -1165,6 +1171,7 @@
         camera.aspect = width / height; camera.updateProjectionMatrix(); applyQuality();
       },
       isReady: function () { return ready; },
+      snapshot: function () { return ready && BA.readbackFrame ? BA.readbackFrame(renderer, render) : null; },
       _stats: function () { return { ready, n: pts ? pts.geometry.drawRange.count : 0, max: MAX_N, mobile, mode: MODE_NAMES[seq.mode], phase: seq.phase, pose: POSE_KEYS[seq.pose], portrait: seq.portrait, seed: seq.seed, grow: +seq.grow.toFixed(3), heart: +pU.uHeart.value.toFixed(3), lines: lineMeshes.filter((m) => m.visible).length, linePts: lineMeshes.reduce((t, m) => t + m.geometry.attributes.position.count / 2, 0), rip: +pU.uRip.value.toFixed(3), shot: cam.cur && cam.cur.name, cat: cam.cur && SHOT_LIB[cam.cur.name].cat, prog: +pU.uProg.value.toFixed(3), bar: barCount, barSec, clock: +clock.toFixed(2), phaseDur: seq.dur }; },
       _manual: function (on) { manual = !!on; },
       _advance: function (dt, n) { for (let i = 0; i < (n || 1); i++) tick(dt); },
