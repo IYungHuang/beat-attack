@@ -431,3 +431,9 @@ kbd { border-radius: 0; border-color: var(--paper-dim); }
   border-radius: 0;
   box-shadow: 2px 2px 0 #000;
 }
+
+/* 首頁介面風格快捷選單（反烏托邦：硬邊印刷） */
+.home-theme-menu { border-radius: 0; border: 1.5px solid var(--paper); background: var(--ink-1); box-shadow: 3px 3px 0 #000; backdrop-filter: none; }
+.home-theme-menu button { border-radius: 0; }
+.home-theme-menu button:hover, .home-theme-menu button:focus-visible { background: var(--ink-2); box-shadow: inset 3px 0 0 var(--gold); }
+.home-theme-menu button[aria-checked="true"]::after { color: var(--gold); }
