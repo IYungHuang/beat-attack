@@ -1640,6 +1640,7 @@ try { var __p = JSON.parse(localStorage.getItem('beat-attack-proto-v03') || '{}'
       <span>NET: <b class="c-good">CONNECTED</b></span>
       <span>SYNC: <b class="c-good">100%</b></span>
       <span>NODE: <b class="c-dim">SEC-09</b></span>
+      <span>BGM: <b class="c-dim" id="mBgmTitle">STANDBY (2S)</b></span>
     </div>
     <div class="hud-shortcuts">
       <span><kbd>Enter</kbd> 出擊</span>
@@ -1763,6 +1764,7 @@ try { var __p = JSON.parse(localStorage.getItem('beat-attack-proto-v03') || '{}'
             <b>選曲與首頁音樂試聽</b>
             <span>開</span>
           </button>
+          <p style="margin-top:12px;font-size:12px;color:var(--dim);line-height:1.5;">💡 提示：現代瀏覽器預設阻擋未互動時的自動出聲。若希望進入遊戲時完全免點擊、2 秒直接自動播放，可在瀏覽器網址列設定中將本站「聲音 (Sound)」設為「允許 (Allow)」。</p>
         </div>
 
         <!-- 分頁 5: 存檔管理 -->
@@ -3472,6 +3474,224 @@ function buildProgress() {
 }
 
 // ======================================================================
+// 首頁背景音樂引擎（Menu BGM）
+// ======================================================================
+const MENU_BGM_TRACKS = [
+  { id: 'abyssal-1', title: 'Abyssal Void (Deep Ambient) I', url: 'assets/bgm/abyssal-ambient-1.mp3' },
+  { id: 'abyssal-2', title: 'Abyssal Void (Deep Ambient) II', url: 'assets/bgm/abyssal-ambient-2.mp3' },
+  { id: 'neural-1',  title: 'Neural Void (Instrumental) I',  url: 'assets/bgm/neural-void-1.mp3' },
+  { id: 'neural-2',  title: 'Neural Void (Instrumental) II', url: 'assets/bgm/neural-void-2.mp3' },
+  { id: 'cryo-pulse', title: '氷脈 (Cryo Pulse)',             url: 'assets/bgm/cryo-pulse.mp3' },
+];
+
+const menuBgm = {
+  timer: null,
+  audioEl: null,
+  currentTrack: null,
+  lastTrackId: null,
+  targetVolume: 0.35,
+  fadeInterval: null,
+  unlockedByGesture: false,
+  pausedByVisibility: false,
+};
+window.menuBgm = menuBgm;
+window.MENU_BGM_TRACKS = MENU_BGM_TRACKS;
+
+function isMenuScreenActive() {
+  const menuEl = $('#menu');
+  const demoEl = $('#demoModal');
+  return !!(menuEl && !menuEl.hidden && (!demoEl || demoEl.hidden));
+}
+
+function updateBgmHud() {
+  const el = $('#mBgmTitle');
+  if (!el) return;
+  if (menuBgm.audioEl && !menuBgm.audioEl.paused && menuBgm.currentTrack) {
+    if (profile.previewMute) {
+      el.className = 'c-dim';
+      el.textContent = `${menuBgm.currentTrack.title} (MUTED)`;
+    } else {
+      el.className = 'c-good';
+      el.textContent = `▶ ${menuBgm.currentTrack.title}`;
+    }
+  } else if (menuBgm.audioEl && menuBgm.audioEl.paused && menuBgm.currentTrack) {
+    el.className = 'c-dim';
+    el.textContent = 'STANDBY (點擊任意處啟動)';
+  } else if (menuBgm.timer) {
+    el.className = 'c-dim';
+    el.textContent = 'STANDBY (2S)';
+  } else {
+    el.className = 'c-dim';
+    el.textContent = 'OFF';
+  }
+}
+
+function pickNextBgmTrack() {
+  let pool = MENU_BGM_TRACKS;
+  if (menuBgm.lastTrackId && pool.length > 1) {
+    pool = pool.filter((t) => t.id !== menuBgm.lastTrackId);
+  }
+  const idx = Math.floor(Math.random() * pool.length);
+  return pool[idx];
+}
+
+function fadeAudioVolume(audioEl, startVol, targetVol, durationMs) {
+  if (!audioEl) return;
+  if (durationMs <= 0 || startVol === targetVol) {
+    try { audioEl.volume = targetVol; } catch (e) {}
+    return;
+  }
+  const steps = 15;
+  const stepTime = durationMs / steps;
+  const stepDiff = (targetVol - startVol) / steps;
+  let cur = startVol;
+  let stepCount = 0;
+  if (menuBgm.fadeInterval) {
+    clearInterval(menuBgm.fadeInterval);
+    menuBgm.fadeInterval = null;
+  }
+  menuBgm.fadeInterval = setInterval(() => {
+    stepCount++;
+    cur += stepDiff;
+    if (stepCount >= steps) {
+      clearInterval(menuBgm.fadeInterval);
+      menuBgm.fadeInterval = null;
+      try { audioEl.volume = Math.max(0, Math.min(1, targetVol)); } catch (e) {}
+    } else {
+      try { audioEl.volume = Math.max(0, Math.min(1, cur)); } catch (e) {}
+    }
+  }, stepTime);
+}
+
+function scheduleMenuBgm(delayMs = 2000) {
+  if (!isMenuScreenActive()) return;
+  setupUserGestureBgmUnlock();
+  if (menuBgm.timer) {
+    clearTimeout(menuBgm.timer);
+    menuBgm.timer = null;
+  }
+  if (menuBgm.audioEl && !menuBgm.audioEl.paused) {
+    updateBgmHud();
+    return;
+  }
+  updateBgmHud();
+  menuBgm.timer = setTimeout(() => {
+    menuBgm.timer = null;
+    if (isMenuScreenActive()) {
+      playNextMenuBgm();
+    }
+  }, delayMs);
+}
+
+function setupUserGestureBgmUnlock() {
+  if (menuBgm.unlockedByGesture) return;
+  const onGesture = () => {
+    window.removeEventListener('pointerdown', onGesture);
+    window.removeEventListener('keydown', onGesture);
+    menuBgm.unlockedByGesture = true;
+    if (isMenuScreenActive()) {
+      if (menuBgm.audioEl && menuBgm.audioEl.paused) {
+        menuBgm.audioEl.play().then(() => {
+          const baseVol = profile.previewMute ? 0 : menuBgm.targetVolume;
+          fadeAudioVolume(menuBgm.audioEl, 0, baseVol, 350);
+          updateBgmHud();
+        }).catch(() => {});
+      } else if (!menuBgm.audioEl && !menuBgm.timer) {
+        scheduleMenuBgm(300);
+      }
+    }
+  };
+  window.addEventListener('pointerdown', onGesture, { once: true });
+  window.addEventListener('keydown', onGesture, { once: true });
+}
+
+function playNextMenuBgm() {
+  if (!isMenuScreenActive()) return;
+  const track = pickNextBgmTrack();
+  if (!track) return;
+
+  stopMenuBgm(false);
+
+  const a = new Audio(track.url);
+  a.preload = 'auto';
+  menuBgm.currentTrack = track;
+  menuBgm.lastTrackId = track.id;
+  menuBgm.audioEl = a;
+
+  const baseVol = profile.previewMute ? 0 : menuBgm.targetVolume;
+  a.volume = 0;
+
+  a.onended = () => {
+    if (isMenuScreenActive()) {
+      playNextMenuBgm();
+    } else {
+      stopMenuBgm(false);
+    }
+  };
+
+  a.onerror = (err) => {
+    console.warn('[MenuBGM] Playback error on track:', track.id, err);
+    if (isMenuScreenActive()) {
+      menuBgm.timer = setTimeout(() => { playNextMenuBgm(); }, 1200);
+    }
+  };
+
+  const p = a.play();
+  if (p && typeof p.then === 'function') {
+    p.then(() => {
+      fadeAudioVolume(a, 0, baseVol, 400);
+      updateBgmHud();
+    }).catch((err) => {
+      console.log('[MenuBGM] Autoplay blocked, waiting for user gesture:', err.name);
+      setupUserGestureBgmUnlock();
+      updateBgmHud();
+    });
+  } else {
+    a.volume = baseVol;
+    updateBgmHud();
+  }
+}
+
+function stopMenuBgm(fadeOut = false) {
+  if (menuBgm.timer) {
+    clearTimeout(menuBgm.timer);
+    menuBgm.timer = null;
+  }
+  if (menuBgm.fadeInterval) {
+    clearInterval(menuBgm.fadeInterval);
+    menuBgm.fadeInterval = null;
+  }
+  const a = menuBgm.audioEl;
+  if (!a) {
+    menuBgm.currentTrack = null;
+    updateBgmHud();
+    return;
+  }
+  menuBgm.audioEl = null;
+  menuBgm.currentTrack = null;
+  updateBgmHud();
+
+  if (fadeOut && !a.paused && a.volume > 0.04) {
+    fadeAudioVolume(a, a.volume, 0, 250);
+    setTimeout(() => {
+      try {
+        a.pause();
+        a.onended = null;
+        a.onerror = null;
+        a.src = '';
+      } catch (e) {}
+    }, 300);
+  } else {
+    try {
+      a.pause();
+      a.onended = null;
+      a.onerror = null;
+      a.src = '';
+    } catch (e) {}
+  }
+}
+
+// ======================================================================
 // 畫面切換
 // ======================================================================
 const SCREENS = ['#menu', '#songSelect', '#build', '#shop', '#pickModal', '#pause', '#results', '#demoModal'];
@@ -3483,6 +3703,11 @@ function show(sel) {
   if (sel !== '#pause') {
     document.body.classList.remove('in-game');
   }
+  if (sel === '#menu') {
+    scheduleMenuBgm(2000);
+  } else {
+    stopMenuBgm(true);
+  }
   resize();
 }
 function hideScreens() {
@@ -3491,6 +3716,7 @@ function hideScreens() {
   closeTraining();
   SCREENS.forEach((s) => { $(s).hidden = true; });
   document.body.classList.add('in-game');
+  stopMenuBgm(true);
   resize();
 }
 
@@ -3502,6 +3728,9 @@ function openSettings(tab = 'difficulty') {
 }
 function closeSettings() {
   $('#settingsModal').hidden = true;
+  if (isMenuScreenActive() && !menuBgm.audioEl && !menuBgm.timer) {
+    scheduleMenuBgm(2000);
+  }
 }
 
 function openTraining() {
@@ -3512,6 +3741,9 @@ function openTraining() {
 }
 function closeTraining() {
   $('#trainingModal').hidden = true;
+  if (isMenuScreenActive() && !menuBgm.audioEl && !menuBgm.timer) {
+    scheduleMenuBgm(2000);
+  }
 }
 function renderTrainingUI() {
   const t1 = profile.tut1;
@@ -3586,6 +3818,7 @@ function updateSettingsUI() {
 
 function openDemo() {
   stopPreview();
+  stopMenuBgm(true);
   $('#demoModal').hidden = false;
   const v = $('#demoVideo');
   if (v) {
@@ -3597,6 +3830,9 @@ function closeDemo() {
   const v = $('#demoVideo');
   if (v) v.pause();
   $('#demoModal').hidden = true;
+  if (isMenuScreenActive() && !menuBgm.audioEl && !menuBgm.timer) {
+    scheduleMenuBgm(2000);
+  }
 }
 
 function tileHTML(id, extra = '') {
@@ -3713,6 +3949,7 @@ function stopAll() {
   $('#coach').hidden = true;
   stopPreview();
   stopTrackAudio();
+  stopMenuBgm(true);
   if (audio.ctx && audio.ctx.state === 'suspended') audio.ctx.resume();
   events = [];
   resetLayers();
@@ -4064,7 +4301,13 @@ function setPreviewMute(on) {
   profile.previewMute = !!on;
   save();
   updateSsMuteBtn();
+  if (menuBgm.fadeInterval) {
+    clearInterval(menuBgm.fadeInterval);
+    menuBgm.fadeInterval = null;
+  }
   if (preview.audioEl) preview.audioEl.volume = on ? 0 : 0.4;
+  if (menuBgm.audioEl) menuBgm.audioEl.volume = on ? 0 : menuBgm.targetVolume;
+  updateBgmHud();
   if (preview.gainNode && audio.ctx) {
     const now = audio.ctx.currentTime;
     try {
@@ -4074,6 +4317,7 @@ function setPreviewMute(on) {
     } catch (e) {}
   }
 }
+window.setPreviewMute = setPreviewMute;
 function updateSsMuteBtn() {
   const b = $('#ssMute');
   if (!b) return;
@@ -4792,7 +5036,22 @@ window.addEventListener('keydown', (e) => {
   const ai = ['q', 'w', 'e'].indexOf(k);
   if (ai >= 0) useAbility(ai);
 });
-document.addEventListener('visibilitychange', () => { if (document.hidden && state.running) pauseGame(); });
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    if (state.running) pauseGame();
+    if (menuBgm.audioEl && !menuBgm.audioEl.paused) {
+      menuBgm.pausedByVisibility = true;
+      try { menuBgm.audioEl.pause(); } catch (e) {}
+      updateBgmHud();
+    }
+  } else {
+    if (menuBgm.pausedByVisibility && isMenuScreenActive() && menuBgm.audioEl) {
+      menuBgm.pausedByVisibility = false;
+      menuBgm.audioEl.play().catch(() => {});
+      updateBgmHud();
+    }
+  }
+});
 
 // ---------- 開場初始化 ----------
 { const demo = songList()[0] || PRACTICE_CHART; if (demo) setSong(demo); }
