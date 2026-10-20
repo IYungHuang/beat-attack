@@ -3224,6 +3224,7 @@ function scheduler() {
   if (!state.running || !audio.ctx || audio.ctx.state !== 'running') return;
   while (nextT < audio.ctx.currentTime + 0.12 && stepIdx < TOTAL_STEPS) {
     scheduleStep(stepIdx, nextT);
+    if (bgWhite && (stepIdx & 15) === 0 && profile.theme === 'white') bgWhite.bar({ bpm: BPM }); // 極白主題：小節邊界同步
     stepIdx++;
     nextT += STEP;
   }
@@ -4278,6 +4279,7 @@ function previewTick() {
         bg3d.pulse(s === 0 ? 0.8 : 0.4);
         if (bgWhite) bgWhite.pulse(s === 0 ? 0.8 : 0.4);
       }
+      if (s === 0 && bgWhite && profile.theme === 'white') bgWhite.bar({ bpm: BPM, drop: sec.drums === 'drop' || sec.type === 'drop' });
 
       if (sec.deal && !preview.audioEl) {
         for (const tr of tracks) {
