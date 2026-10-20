@@ -896,7 +896,7 @@
       g.setAttribute('aNA', new THREE.BufferAttribute(N3[0], 3)); g.setAttribute('aNB', new THREE.BufferAttribute(N3[1], 3)); g.setAttribute('aNC', new THREE.BufferAttribute(N3[2], 3));
       g.setAttribute('aMask', new THREE.BufferAttribute(mask, 3)); g.setAttribute('aT', new THREE.BufferAttribute(at, 3)); g.setAttribute('aSide', new THREE.BufferAttribute(side, 1));
       g.setIndex(idx);
-      // 長髮絲在索引後段 → 低畫質 drawRange 取前段時仍保留少量長髮絲（見 applyQuality）
+      // 長髮絲在索引後段 → 低畫質 drawRange 只取前 40%，不畫長髮絲（見 applyQuality）
       strands = new THREE.Mesh(g, new THREE.ShaderMaterial({ vertexShader: STRAND_VS, fragmentShader: STRAND_FS, uniforms: SU, transparent: true, depthWrite: false, side: THREE.DoubleSide }));
       strands.frustumCulled = false; strands.renderOrder = 2; figure.add(strands);
     }
