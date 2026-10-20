@@ -1773,6 +1773,159 @@
     fitVignette();
 
     // ======================================================================
+    // 5.9b 反烏托邦首頁：只留一顆巨大落日（沿用專案初版 c5d06ab 的橫紋落日／光暈畫法，反烏托邦配色）
+    //      ＋示波器／無線電波般不規則起伏的地面線＋大量雜訊／靜電／顆粒覆蓋。
+    //      以 camera.layers 切換：反烏托邦主選單只畫 layer 1（天空、地面、暗角、落日組），城市其餘物件全部不畫；
+    //      對局中、neon 主題完全不受影響（neon 的霧與窗燈照舊）。
+    // ======================================================================
+    const DYSTO_LAYER = 1;
+    function generateSunCanvas() {
+      const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 1024;
+      const ctx = cv.getContext('2d'), cx = 512, cy = 512, r = 492;
+      const grad = ctx.createLinearGradient(0, cy - r, 0, cy + r);
+      grad.addColorStop(0, '#f2b824'); grad.addColorStop(0.35, '#d06010'); grad.addColorStop(0.75, '#9e1a06'); grad.addColorStop(1, '#500b02');
+      ctx.save(); ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fillStyle = grad; ctx.fill();
+      // 復古百葉窗橫紋（底部漸進加粗，透明切穿）
+      ctx.globalCompositeOperation = 'destination-out'; ctx.fillStyle = '#000';
+      for (let i = 0; i < 11; i++) {
+        const t = i / 10, y = (cy - r) + (0.44 + Math.pow(t, 1.25) * 0.52) * (2 * r), h = (4.5 + Math.pow(t, 1.6) * 16) * 2;
+        ctx.fillRect(0, y, 1024, h);
+      }
+      ctx.restore();
+      return cv;
+    }
+    function generateSunHaloCanvas() {
+      const cv = document.createElement('canvas'); cv.width = 512; cv.height = 512;
+      const ctx = cv.getContext('2d'), g = ctx.createRadialGradient(256, 256, 12, 256, 256, 256);
+      g.addColorStop(0, 'rgba(242, 184, 36, 0.65)'); g.addColorStop(0.32, 'rgba(224, 120, 24, 0.35)'); g.addColorStop(0.68, 'rgba(158, 26, 6, 0.12)'); g.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = g; ctx.fillRect(0, 0, 512, 512);
+      return cv;
+    }
+    const dystoGroup = new THREE.Group();
+    dystoGroup.name = 'dystopiaSunset';
+    dystoGroup.visible = false;
+    scene.add(dystoGroup);
+    const SUN_Z = -1120, SUN_R = 330;
+    const sunTex = mkTex(generateSunCanvas());
+    const sunMat = new THREE.ShaderMaterial({
+      uniforms: { uMap: { value: sunTex }, uTime: { value: 0 } },
+      vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      // 落日：橫紋＋熱氣扭曲（橫向細微搖晃）＋微弱亮度呼吸
+      fragmentShader: [
+        'uniform sampler2D uMap; uniform float uTime; varying vec2 vUv;',
+        'void main() {',
+        '  vec2 uv = vUv; uv.x += sin(uv.y * 90.0 + uTime * 2.2) * 0.0016 * smoothstep(0.55, 0.0, uv.y);',
+        '  vec4 c = texture2D(uMap, uv);',
+        '  c.rgb *= 0.94 + 0.06 * sin(uTime * 0.7);',
+        '  gl_FragColor = c;',
+        '}',
+      ].join('\n'),
+      transparent: true, depthWrite: false, fog: false,
+    });
+    const sunMesh = new THREE.Mesh(new THREE.PlaneGeometry(SUN_R * 2, SUN_R * 2), sunMat);
+    sunMesh.position.set(0, -10, SUN_Z); // 中心略高於地平線（y=-60）→ 半沉落日
+    sunMesh.renderOrder = -6;
+    dystoGroup.add(sunMesh);
+    const sunHaloMat = new THREE.SpriteMaterial({ map: mkTex(generateSunHaloCanvas()), transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
+    const sunHalo = new THREE.Sprite(sunHaloMat);
+    sunHalo.scale.set(SUN_R * 3.6, SUN_R * 3.6, 1); sunHalo.position.set(0, -10, SUN_Z - 5); sunHalo.renderOrder = -7;
+    dystoGroup.add(sunHalo);
+    // 示波器地面線：每列一條不規則起伏的折線（多頻正弦＋游走雜訊＋偶發突波），由遠往近緩慢推進
+    const WAVE_ROWS = isMobile ? 22 : 40, WAVE_PTS = isMobile ? 160 : 300;
+    const wavePos = new Float32Array(WAVE_ROWS * (WAVE_PTS - 1) * 2 * 3), waveRow = new Float32Array(WAVE_ROWS * (WAVE_PTS - 1) * 2);
+    for (let r = 0, k = 0; r < WAVE_ROWS; r++) {
+      for (let i = 0; i < WAVE_PTS - 1; i++) {
+        for (const j of [i, i + 1]) {
+          wavePos[k * 3] = -1300 + (j / (WAVE_PTS - 1)) * 2600; wavePos[k * 3 + 1] = 0; wavePos[k * 3 + 2] = 0;
+          waveRow[k] = r; k++;
+        }
+      }
+    }
+    const waveGeo = new THREE.BufferGeometry();
+    waveGeo.setAttribute('position', new THREE.BufferAttribute(wavePos, 3));
+    waveGeo.setAttribute('aRow', new THREE.BufferAttribute(waveRow, 1));
+    const waveMat = new THREE.ShaderMaterial({
+      uniforms: { uTime: { value: 0 }, uRows: { value: WAVE_ROWS }, uFogD: { value: 0.0021 }, uFogC: { value: new THREE.Color(PAL.dystopia.fog) }, uAmp: { value: 1 } },
+      vertexShader: [
+        'uniform float uTime, uRows, uAmp; attribute float aRow; varying float vDepth, vRow, vX, vH;',
+        'float h11(float n) { return fract(sin(n * 127.1) * 43758.5453); }',
+        'float vn1(float x) { float i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f); return mix(h11(i), h11(i + 1.0), f) * 2.0 - 1.0; }',
+        'void main() {',
+        '  float span = 1080.0, z0 = -1110.0;',
+        '  float zf = fract(aRow / uRows + uTime * 0.018);', // 由遠往近推進
+        '  float z = z0 + zf * zf * span;',
+        '  float x = position.x, t = uTime, s = aRow * 7.31;',
+        '  float w = sin(x * 0.011 + t * 1.3 + s) * 0.45 + sin(x * 0.027 - t * 2.1 + s * 1.7) * 0.25 + vn1(x * 0.02 + t * 1.6 + s * 3.0) * 0.55',
+        '          + vn1(x * 0.09 - t * 3.0 + s) * 0.18;',
+        // 偶發突波（像示波器抓到訊號）：位置隨時間游走、每列錯開
+        '  float bp = (fract(t * 0.07 + h11(aRow) ) - 0.5) * 1800.0;',
+        '  float burst = exp(-pow((x - bp) / 70.0, 2.0)) * sin(x * 0.32 + t * 18.0) * 2.4 * step(0.45, h11(aRow + floor(t * 0.07 + h11(aRow))));',
+        '  float h = (w + burst) * (4.0 + (120.0 - z) * 0.014) * uAmp;',
+        '  vec4 mv = modelViewMatrix * vec4(x, -59.0 + h, z, 1.0);',
+        '  vDepth = -mv.z; vRow = zf; vX = x; vH = abs(burst);',
+        '  gl_Position = projectionMatrix * mv;',
+        '}',
+      ].join('\n'),
+      fragmentShader: [
+        'uniform float uFogD; uniform vec3 uFogC; varying float vDepth, vRow, vX, vH;',
+        'void main() {',
+        '  float f = exp(-pow(uFogD * vDepth * 0.75, 2.0));',
+        '  vec3 col = mix(vec3(0.95, 0.42, 0.08), vec3(1.0, 0.78, 0.3), clamp(vH * 0.6, 0.0, 1.0));',
+        '  float edge = 1.0 - smoothstep(500.0, 1300.0, abs(vX));',
+        '  float a = (0.6 + 0.4 * f) * edge * smoothstep(0.0, 0.08, vRow) * (1.0 - smoothstep(0.93, 1.0, vRow));',
+        '  gl_FragColor = vec4(mix(uFogC * 2.0, col * 1.5, f) * a, a);',
+        '}',
+      ].join('\n'),
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false,
+    });
+    const waveLines = new THREE.LineSegments(waveGeo, waveMat);
+    waveLines.frustumCulled = false; waveLines.renderOrder = -4;
+    dystoGroup.add(waveLines);
+    // 全畫面雜訊／靜電／顆粒：每像素顆粒＋掃描線＋緩慢下移的亮帶＋偶發橫向靜電撕裂
+    const staticMat = new THREE.ShaderMaterial({
+      uniforms: { uTime: { value: 0 }, uAmt: { value: 1 }, uRes: { value: new THREE.Vector2(width, height) } },
+      vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+      fragmentShader: [
+        'uniform float uTime, uAmt; uniform vec2 uRes; varying vec2 vUv;',
+        'float h12(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }',
+        'void main() {',
+        '  vec2 px = floor(vUv * uRes / 1.5);',
+        '  float fr = floor(uTime * 24.0);',
+        '  float g = h12(px + fr * 17.13);',
+        '  float scan = 0.5 + 0.5 * sin(vUv.y * uRes.y * 1.6);',
+        '  float band = exp(-pow((fract(vUv.y - uTime * 0.06) - 0.5) * 9.0, 2.0));',
+        '  float row = floor(vUv.y * uRes.y / 3.0);',
+        '  float tear = step(0.985, h12(vec2(row, fr))) * step(0.5, h12(vec2(fr, 3.0)));',
+        '  float lum = mix(g, h12(vec2(px.x * 0.25, row + fr)), tear);',
+        '  float a = (0.16 + 0.06 * band + 0.3 * tear) * uAmt + (1.0 - scan) * 0.07;',
+        '  vec3 col = vec3(lum) * vec3(1.0, 0.93, 0.85);',
+        '  gl_FragColor = vec4(col, clamp(a, 0.0, 0.6));',
+        '}',
+      ].join('\n'),
+      transparent: true, depthTest: false, depthWrite: false, fog: false,
+    });
+    const staticMesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), staticMat);
+    staticMesh.frustumCulled = false; staticMesh.renderOrder = 1001;
+    dystoGroup.add(staticMesh);
+    dystoGroup.traverse((o) => o.layers.set(DYSTO_LAYER));
+    // 共用：天空、不透明地面（遮住地平線下的落日）、暗角也畫在落日模式
+    [skyMesh, groundMesh, vignetteMesh].forEach((o) => o.layers.enable(DYSTO_LAYER));
+    let dystoOn = false;
+    function syncDystoHome(inGame, tSec, flickerOn) {
+      const on = curTheme === 'dystopia' && !inGame;
+      if (on !== dystoOn) { dystoOn = on; dystoGroup.visible = on; camera.layers.set(on ? DYSTO_LAYER : 0); }
+      if (!on) return;
+      const t = flickerOn ? tSec : 0; // 減少動態／關閉閃爍：靜止顆粒、不推進
+      sunMat.uniforms.uTime.value = t;
+      waveMat.uniforms.uTime.value = flickerOn ? tSec : tSec * 0.15;
+      waveMat.uniforms.uAmp.value = flickerOn ? 1 : 0.5;
+      staticMat.uniforms.uTime.value = t;
+      staticMat.uniforms.uAmt.value = flickerOn ? 1 : 0.6;
+      staticMat.uniforms.uRes.value.set(width, height);
+      sunHaloMat.opacity = 0.45 + (flickerOn ? 0.05 * Math.sin(tSec * 0.9) : 0);
+    }
+
+    // ======================================================================
     // 5.10 主題色套用（初始化與切換主題共用）
     // ======================================================================
     function applyThemeUniforms(theme) {
@@ -1890,6 +2043,7 @@
       const inGame = typeof document !== 'undefined' && document.body && document.body.classList.contains('in-game');
       syncVisibility(inGame);
       const flickerOn = flickerAllowed();
+      syncDystoHome(inGame, tSec, flickerOn && !reducedMotion());
 
       // Shader 時間
       skyMat.uniforms.uTime.value = tSec;
@@ -2070,6 +2224,7 @@
       },
       setPaused: function (on) { paused = !!on; canvas.style.display = paused ? 'none' : ''; },
       _holo: holoAd,
+      _dysto: function () { return { on: dystoOn, layer: camera.layers.mask, sun: dystoGroup.visible, rows: WAVE_ROWS, fog: scene.fog ? +scene.fog.density.toFixed(5) : 0, fogColor: scene.fog ? scene.fog.color.getHexString() : '' }; },
       // 主題切換轉場用：立即重畫一幀並讀回像素（不需 preserveDrawingBuffer；同一呼叫內讀取）
       snapshot: function () { return BA.readbackFrame ? BA.readbackFrame(renderer, drawNow) : null; },
       setQuality: function (q) {
