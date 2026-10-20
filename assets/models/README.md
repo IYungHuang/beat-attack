@@ -17,3 +17,8 @@
   - `.js`：int16 位置加 uint16 索引的 base64，約 300 KB，用 `<script>` 注入，file:// 也能讀。執行期只載入 `.js`。
 - 沒有使用 Draco 或 meshopt 壓縮，因此不需要另外 vendor 解碼器。
 - 重新產生：`NODE_PATH=… node tools/build-white-models.mjs model-a.glb model-b.glb model-c.glb`
+
+## 第四輪：cavity 與高細節頭部
+- 建置時於**減面前的原始網格**計算每頂點 cavity（鄰域點在法線方向的平均偏移／半徑；fine 0.008、coarse 0.035），以最近點轉移到減面頂點，uint8×2 內嵌（`cav`）。
+- B、C 另存頭部子網格（頭部中心 0.17 內的原始三角形，上限 1.6 萬面）：B 6,268 頂點／12,162 面；C 7,751 頂點／15,207 面（原始解析度未再減面），含 fine cavity。
+- js 大小：A 334KB、B 490KB、C 528KB（glb 不變，約 251KB）。
