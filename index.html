@@ -1023,32 +1023,822 @@ body.cb .card.col-GOLD .face {
 #demoModal { z-index: 60; display: flex; align-items: center; justify-content: center; }
 #demoModal[hidden] { display: none; }
 .demo-wrap {
-  width: min(94vw, 860px);
-  background: rgba(13, 10, 28, 0.96);
+  width: min(96vw, 1000px);
+  max-height: 94vh;
+  overflow-y: auto;
+  background: rgba(13, 10, 28, 0.97);
   border: 1px solid rgba(55, 232, 255, 0.4);
   border-radius: 16px;
-  padding: 22px;
+  padding: 16px 22px;
   box-shadow: 0 10px 40px rgba(0, 0, 0, 0.8), 0 0 35px rgba(55, 232, 255, 0.25);
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 10px;
   position: relative;
 }
-.demo-wrap .title { font-size: 28px; }
-.demo-video-box {
+.demo-header {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  padding-bottom: 8px;
+}
+.demo-title-box {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.demo-title-box .lbl {
+  font-family: var(--f-display);
+  font-size: 10px;
+  letter-spacing: 0.15em;
+  color: var(--cyan);
+}
+.demo-title-box .title {
+  margin: 0;
+  font-size: 21px;
+  font-family: var(--f-display);
+  font-weight: 800;
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+.demo-title-box .title small {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--dim);
+}
+.demo-step-nav {
+  flex-shrink: 0;
+  min-height: 36px;
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+}
+.step-tab {
+  flex: 1;
+  min-width: 80px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: var(--dim);
+  font-family: var(--f-display);
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 7px 10px;
+  border-radius: 8px;
+  cursor: pointer;
+  text-align: center;
+  transition: all 0.2s;
+  white-space: nowrap;
+}
+.step-tab:hover {
+  border-color: rgba(55, 232, 255, 0.4);
+  color: #fff;
+}
+.step-tab.on {
+  background: rgba(55, 232, 255, 0.15);
+  border-color: var(--cyan);
+  color: var(--cyan);
+  box-shadow: inset 0 0 10px rgba(55, 232, 255, 0.2);
+}
+.demo-stage-split {
+  flex-shrink: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: 14px;
+  align-items: stretch;
+  height: 385px;
+  min-height: 385px;
+  max-height: 385px;
+}
+@media (max-width: 860px) {
+  .demo-stage-split {
+    grid-template-columns: 1fr;
+    grid-auto-flow: row;
+    gap: 14px;
+    height: auto;
+    min-height: auto;
+    max-height: none;
+  }
+}
+.demo-focal-viewport {
   position: relative;
   width: 100%;
-  aspect-ratio: 16 / 9;
-  background: #000;
+  max-width: 100%;
+  min-width: 0;
+  height: 100%;
+  min-height: 0;
+  max-height: 100%;
   border-radius: 10px;
   overflow: hidden;
+  background: #000;
   border: 1px solid rgba(255, 255, 255, 0.15);
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.6);
+  display: flex;
 }
-.demo-video-box video {
+@media (max-width: 860px) {
+  .demo-focal-viewport {
+    height: 380px;
+  }
+}
+.demo-diagram-stage {
+  position: relative;
   width: 100%;
   height: 100%;
-  object-fit: contain;
+  min-height: 0;
+  max-height: 100%;
+  background: radial-gradient(circle at 50% 20%, #171132 0%, #080614 100%);
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  padding: 10px 14px;
+  overflow: hidden;
+  user-select: none;
+}
+.diag-pane {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  justify-content: space-between;
+  gap: 6px;
+}
+.diag-title-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  padding-bottom: 6px;
+}
+.diag-tag-chip {
+  font-family: var(--f-display);
+  font-size: 10.5px;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 4px;
+  letter-spacing: 0.08em;
+  background: rgba(55, 232, 255, 0.15);
+  color: var(--cyan);
+  border: 1px solid var(--cyan);
+  white-space: nowrap;
+}
+.diag-tag-chip.gold { background: rgba(255, 211, 77, 0.15); color: var(--gold); border-color: var(--gold); }
+.diag-tag-chip.green { background: rgba(77, 255, 176, 0.15); color: #4dffb0; border-color: #4dffb0; }
+.diag-tag-chip.purple { background: rgba(167, 139, 250, 0.15); color: #c9a6ff; border-color: #c9a6ff; }
+.diag-tag-chip.red { background: rgba(255, 61, 110, 0.15); color: var(--red); border-color: var(--red); }
+.diag-tag-sub {
+  font-size: 12px;
+  color: var(--dim);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* 圖解卡牌組件 */
+.diag-card-unit {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  position: relative;
+}
+.diag-card-tag {
+  font-size: 9.5px;
+  font-weight: 800;
+  color: var(--dim);
+  letter-spacing: 0.05em;
+}
+.diag-card {
+  width: 54px;
+  height: 76px;
+  position: relative;
+  border-radius: 7px;
+}
+.diag-card .diag-face {
+  position: absolute;
+  inset: 0;
+  border-radius: 7px;
+  border: 2px solid var(--c);
+  background: #0e0a20;
+  color: var(--c);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+}
+.diag-card .diag-big {
+  font-size: 21px;
+  font-weight: 900;
+  font-family: var(--f-display);
+  z-index: 2;
+}
+.diag-card .diag-sym {
+  position: absolute;
+  opacity: 0.88;
+  z-index: 1;
+}
+.diag-card .diag-crn {
+  position: absolute;
+  font-size: 8px;
+  font-weight: 800;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 1;
+}
+.diag-card .diag-crn.tl { top: 2px; left: 2px; }
+.diag-card .diag-crn.br { bottom: 2px; right: 2px; transform: rotate(180deg); }
+.diag-card.col-CYAN { --c: var(--cyan); }
+.diag-card.col-RED { --c: var(--red); }
+.diag-card.col-GOLD { --c: var(--gold); }
+
+.diag-card.trap { --c: var(--red); }
+.diag-card.trap .diag-trapmark {
   display: block;
+  position: absolute;
+  left: -6px; right: -6px; top: 31px;
+  background: rgba(255, 45, 90, 0.95);
+  color: #fff;
+  font-size: 9px;
+  font-weight: 900;
+  text-align: center;
+  transform: rotate(-9deg);
+  z-index: 10;
+  box-shadow: 0 2px 6px rgba(0,0,0,0.6);
+  padding: 1px 0;
+  letter-spacing: 0.08em;
+}
+.diag-card.trap .diag-glitch {
+  display: block;
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(0deg, rgba(255,61,110,.25) 0 2px, transparent 2px 5px);
+  opacity: 0.9;
+  pointer-events: none;
+  z-index: 5;
+  animation: glitchLines 0.35s steps(2) infinite;
+}
+
+.diag-card-unit.dim { opacity: 0.42; filter: grayscale(0.5); }
+.diag-card-unit.matched .diag-face {
+  box-shadow: 0 0 16px var(--c), inset 0 0 8px var(--c);
+}
+.diag-card-unit.targeted .diag-face {
+  border-width: 2.5px;
+  animation: demoPulse 1.8s infinite alternate;
+}
+
+/* 三軌佈局通則 */
+.diag-lanes-3 {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 10px;
+  align-items: center;
+}
+.diag-lane {
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 8px;
+  padding: 6px 4px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+.diag-lane.match {
+  border-color: rgba(55, 232, 255, 0.35);
+  background: rgba(55, 232, 255, 0.05);
+}
+.diag-lane.law-match {
+  border-color: rgba(255, 211, 77, 0.45);
+  background: rgba(255, 211, 77, 0.06);
+}
+.diag-lane.mismatch { opacity: 0.55; }
+.diag-lane-header {
+  font-family: var(--f-display);
+  font-size: 11px;
+  font-weight: 700;
+  color: #fff;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.diag-lane-header kbd {
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  padding: 1px 5px;
+  border-radius: 4px;
+  font-size: 10px;
+}
+.diag-card-pair {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  width: 100%;
+}
+.diag-link-indicator {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  padding: 1px 0;
+}
+.diag-link-indicator.match .link-label {
+  font-size: 9.5px;
+  font-weight: 800;
+  color: var(--cyan);
+  background: rgba(55, 232, 255, 0.15);
+  border: 1px solid var(--cyan);
+  padding: 1px 5px;
+  border-radius: 999px;
+  box-shadow: 0 0 8px rgba(55, 232, 255, 0.3);
+}
+.diag-link-indicator.match.gold .link-label {
+  color: var(--gold);
+  background: rgba(255, 211, 77, 0.15);
+  border-color: var(--gold);
+  box-shadow: 0 0 8px rgba(255, 211, 77, 0.3);
+}
+.diag-link-indicator.mismatch .link-label {
+  font-size: 9.5px;
+  color: var(--dim);
+  background: rgba(255, 255, 255, 0.06);
+  padding: 1px 5px;
+  border-radius: 999px;
+}
+.diag-btn-prompt {
+  font-family: var(--f-display);
+  font-size: 10px;
+  font-weight: 800;
+  padding: 3px 6px;
+  border-radius: 4px;
+  text-align: center;
+  white-space: nowrap;
+}
+.diag-btn-prompt.hit {
+  background: var(--cyan);
+  color: #0b071e;
+  box-shadow: 0 0 10px rgba(55, 232, 255, 0.5);
+}
+.diag-btn-prompt.hit.gold {
+  background: var(--gold);
+  color: #0b071e;
+  box-shadow: 0 0 10px rgba(255, 211, 77, 0.5);
+}
+.diag-btn-prompt.pass {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--dim);
+}
+.diag-tip-footer {
+  background: rgba(0, 0, 0, 0.35);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 6px;
+  padding: 5px 8px;
+  font-size: 11px;
+  color: var(--dim);
+  line-height: 1.35;
+}
+
+/* Step 2: 看板 */
+.diag-law-signboard {
+  background: rgba(255, 211, 77, 0.08);
+  border: 1.5px solid var(--gold);
+  border-radius: 8px;
+  padding: 6px 12px;
+  text-align: center;
+  box-shadow: 0 0 16px rgba(255, 211, 77, 0.25);
+}
+.diag-law-signboard .sign-glow-top {
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  color: var(--gold);
+}
+.diag-law-signboard .sign-main-law {
+  font-family: var(--f-display);
+  font-size: 17px;
+  font-weight: 900;
+  color: #fff;
+  text-shadow: 0 0 10px rgba(255, 211, 77, 0.7);
+  margin: 1px 0;
+}
+.diag-law-signboard .sign-sub { font-size: 10px; color: var(--dim); }
+.diag-law-verdict { font-size: 10.5px; font-weight: 800; color: var(--dim); }
+.diag-law-verdict.match { color: var(--gold); text-shadow: 0 0 8px rgba(255, 211, 77, 0.5); }
+
+/* Step 3: 搶拍判定窗口 */
+.diag-timing-stage {
+  display: grid;
+  grid-template-columns: 110px 1fr;
+  gap: 14px;
+  align-items: center;
+  padding: 4px 0;
+}
+.diag-track-gauge {
+  background: rgba(0, 0, 0, 0.4);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 8px;
+  padding: 8px 6px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  position: relative;
+}
+.falling-card-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.gauge-arrow-motion {
+  font-size: 10px;
+  color: var(--cyan);
+  margin: 3px 0;
+  letter-spacing: 2px;
+  animation: promptPulse 0.8s infinite alternate;
+}
+.gauge-critical-line {
+  width: 100%;
+  border-top: 2.5px solid #4dffb0;
+  box-shadow: 0 0 12px #4dffb0;
+  padding-top: 3px;
+  text-align: center;
+}
+.crit-text {
+  font-family: var(--f-display);
+  font-size: 8.5px;
+  font-weight: 800;
+  color: #4dffb0;
+  letter-spacing: 0.05em;
+}
+.diag-timing-scale {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.timing-zone {
+  display: flex;
+  flex-direction: column;
+  padding: 5px 8px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+.timing-zone.perfect { border-color: rgba(255, 211, 77, 0.4); background: rgba(255, 211, 77, 0.08); }
+.timing-zone.good { border-color: rgba(77, 255, 176, 0.35); background: rgba(77, 255, 176, 0.05); }
+.timing-zone.miss { border-color: rgba(255, 61, 110, 0.3); background: rgba(255, 61, 110, 0.05); }
+.zone-badge { font-family: var(--f-display); font-size: 11px; font-weight: 800; }
+.timing-zone.perfect .zone-badge { color: var(--gold); }
+.timing-zone.good .zone-badge { color: #4dffb0; }
+.timing-zone.miss .zone-badge { color: var(--red); }
+.zone-time { font-size: 9.5px; color: var(--dim); font-family: var(--f-display); }
+.zone-detail { font-size: 10.5px; color: #fff; margin-top: 1px; }
+
+/* Step 4: 連擊與能量 */
+.diag-combo-energy-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.diag-stat-card {
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 8px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.diag-stat-card.combo { border-color: rgba(55, 232, 255, 0.3); }
+.diag-stat-card.energy { border-color: rgba(167, 139, 250, 0.3); }
+.stat-hdr {
+  font-family: var(--f-display);
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  color: var(--cyan);
+}
+.diag-stat-card.energy .stat-hdr { color: #c9a6ff; }
+.stat-main-combo {
+  font-family: var(--f-display);
+  font-size: 28px;
+  font-weight: 900;
+  color: #fff;
+  text-shadow: 0 0 14px rgba(55, 232, 255, 0.6);
+  line-height: 1;
+}
+.stat-main-combo small { font-size: 12px; color: var(--dim); font-weight: 600; }
+.groove-bar-track {
+  width: 100%;
+  height: 20px;
+  background: rgba(0, 0, 0, 0.5);
+  border: 1px solid rgba(167, 139, 250, 0.4);
+  border-radius: 999px;
+  overflow: hidden;
+  position: relative;
+}
+.groove-bar-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #6ee7b7, #38bdf8, #c084fc);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 0 14px rgba(167, 139, 250, 0.6);
+}
+.groove-bar-txt {
+  font-family: var(--f-display);
+  font-size: 9.5px;
+  font-weight: 900;
+  color: #0b071e;
+  letter-spacing: 0.05em;
+}
+.stat-badge {
+  font-size: 10px;
+  font-weight: 800;
+  padding: 2px 6px;
+  border-radius: 4px;
+  align-self: flex-start;
+}
+.stat-badge.combo { background: rgba(55, 232, 255, 0.15); color: var(--cyan); }
+.stat-badge.energy { background: rgba(167, 139, 250, 0.15); color: #c9a6ff; }
+.stat-note { font-size: 10px; color: var(--dim); line-height: 1.3; }
+.diag-dual-mode-box {
+  background: rgba(0, 0, 0, 0.35);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 6px;
+  padding: 6px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.dual-mode-item {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 10.5px;
+}
+.mode-tag {
+  font-family: var(--f-display);
+  font-size: 9px;
+  font-weight: 800;
+  padding: 1px 5px;
+  border-radius: 3px;
+  white-space: nowrap;
+}
+.mode-tag.mp3 { background: rgba(55, 232, 255, 0.2); color: var(--cyan); }
+.mode-tag.synth { background: rgba(255, 211, 77, 0.2); color: var(--gold); }
+.mode-desc { color: var(--dim); }
+
+/* Step 5: 跨軌共鳴 */
+.diag-resonance-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 6px 0;
+}
+.res-node {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+}
+.res-lane-tag { font-family: var(--f-display); font-size: 10.5px; color: #fff; }
+.res-lane-tag kbd {
+  background: rgba(255, 255, 255, 0.15);
+  padding: 1px 5px;
+  border-radius: 3px;
+  font-size: 9.5px;
+}
+.res-lightning-bridge {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 0 2px;
+}
+.plus-sign {
+  font-family: var(--f-display);
+  font-size: 18px;
+  font-weight: 900;
+  color: var(--gold);
+  text-shadow: 0 0 10px var(--gold);
+}
+.diag-spacebar-act-bar {
+  background: rgba(255, 211, 77, 0.08);
+  border: 1.5px solid var(--gold);
+  border-radius: 8px;
+  padding: 8px 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  box-shadow: 0 0 16px rgba(255, 211, 77, 0.2);
+}
+.formula-tag {
+  font-family: var(--f-display);
+  font-size: 12px;
+  font-weight: 800;
+  color: #fff;
+  letter-spacing: 0.05em;
+}
+.spacebar-trigger-btn { display: flex; align-items: center; gap: 8px; }
+.space-kbd {
+  font-family: var(--f-display);
+  font-size: 12px;
+  font-weight: 900;
+  background: var(--gold);
+  color: #0d0a1c;
+  padding: 3px 10px;
+  border-radius: 5px;
+  box-shadow: 0 0 12px rgba(255, 211, 77, 0.6);
+  letter-spacing: 0.06em;
+}
+.trigger-txt { font-size: 11px; font-weight: 700; color: #ffd34d; }
+
+/* Step 6: 陷阱對比 */
+.diag-contrast-grid {
+  display: grid;
+  grid-template-columns: 1fr 24px 1fr;
+  gap: 10px;
+  align-items: center;
+}
+.contrast-col {
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 8px;
+  padding: 8px 6px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+}
+.contrast-col.safe { border-color: rgba(55, 232, 255, 0.35); background: rgba(55, 232, 255, 0.04); }
+.contrast-col.trap { border-color: rgba(255, 61, 110, 0.45); background: rgba(255, 61, 110, 0.06); }
+.contrast-title { font-family: var(--f-display); font-size: 11px; font-weight: 800; }
+.contrast-title.safe { color: var(--cyan); }
+.contrast-title.trap { color: var(--red); }
+.contrast-vs-divider {
+  font-family: var(--f-display);
+  font-size: 13px;
+  font-weight: 900;
+  color: var(--dim);
+  text-align: center;
+}
+.contrast-features {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 10px;
+  color: var(--dim);
+  text-align: center;
+}
+.contrast-features .warn-point { color: #ff809b; font-weight: 700; }
+.contrast-btn {
+  font-family: var(--f-display);
+  font-size: 10px;
+  font-weight: 800;
+  padding: 3px 6px;
+  border-radius: 4px;
+}
+.contrast-btn.safe { background: var(--cyan); color: #0b071e; }
+.contrast-btn.trap { background: rgba(255, 61, 110, 0.2); color: var(--red); border: 1px solid var(--red); }
+.diag-penalty-bar {
+  background: rgba(255, 61, 110, 0.1);
+  border: 1px solid rgba(255, 61, 110, 0.4);
+  border-radius: 6px;
+  padding: 5px 8px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 10.5px;
+  color: #ff809b;
+}
+.penalty-ico { font-size: 13px; }
+
+.demo-briefing-card {
+  min-width: 0;
+  max-width: 100%;
+  height: 100%;
+  min-height: 0;
+  max-height: 100%;
+  box-sizing: border-box;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-left: 3px solid var(--cyan);
+  border-radius: 10px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  justify-content: space-between;
+  overflow-y: auto;
+}
+@media (max-width: 860px) {
+  .demo-briefing-card {
+    height: auto;
+  }
+}
+.briefing-header .step-counter {
+  font-family: var(--f-display);
+  font-size: 10.5px;
+  letter-spacing: 0.1em;
+  color: var(--cyan);
+  font-weight: 700;
+}
+.briefing-header .step-title {
+  margin: 2px 0 0 0;
+  font-size: 15.5px;
+  font-family: var(--f-display);
+  color: #fff;
+}
+.briefing-rules {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.rule-item {
+  display: flex;
+  gap: 8px;
+  background: rgba(0, 0, 0, 0.25);
+  padding: 6px 8px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.05);
+}
+.rule-item.warning {
+  border-color: rgba(255, 100, 100, 0.3);
+  background: rgba(255, 50, 50, 0.06);
+}
+.rule-icon {
+  font-size: 14px;
+  line-height: 1.2;
+}
+.rule-text b {
+  font-size: 11.5px;
+  color: var(--cyan);
+  display: block;
+  margin-bottom: 1px;
+}
+.rule-item.warning .rule-text b {
+  color: var(--red);
+}
+.rule-text p {
+  margin: 0;
+  font-size: 11.5px;
+  color: #e0ddf5;
+  line-height: 1.4;
+}
+.briefing-keys {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  padding-top: 6px;
+  font-size: 11px;
+  color: var(--dim);
+}
+.key-badges kbd {
+  background: #1b1638;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.5);
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-family: var(--f-display);
+  font-size: 11px;
+  color: var(--gold);
+  font-weight: 700;
+}
+.demo-step-footer {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding-top: 6px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+.demo-step-dots {
+  display: flex;
+  gap: 8px;
+}
+.demo-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.2);
+  cursor: pointer;
+  transition: all 0.2s;
+}
+.demo-dot:hover {
+  background: rgba(255, 255, 255, 0.5);
+}
+.demo-dot.on {
+  background: var(--cyan);
+  box-shadow: 0 0 8px var(--cyan);
+  transform: scale(1.2);
 }
 .mbtn.demo-card {
   grid-column: 1 / -1;
@@ -1636,7 +2426,7 @@ document.documentElement.dataset.theme = window.__theme;
           <span class="sub-icon">⚔️</span>
           <b>戰術訓練所</b>
         </div>
-        <span class="sub-desc" id="mTrainSub">特訓 1·2 與示範影片</span>
+        <span class="sub-desc" id="mTrainSub">特訓 1·2 與戰術圖解</span>
         <span class="sub-badge" id="mTrainBadge">新兵特訓</span>
       </button>
     </div>
@@ -1842,12 +2632,12 @@ document.documentElement.dataset.theme = window.__theme;
         <div class="training-card demo-card" id="trCardDemo">
           <div class="tr-card-left">
             <div class="tr-card-head">
-              <span class="tr-badge demo-badge">30s 演示</span>
-              <h3>核心示範（30秒）</h3>
+              <span class="tr-badge demo-badge">戰術圖解</span>
+              <h3>核心戰術示範</h3>
             </div>
-            <p class="tr-card-desc">快速看懂搶拍節奏、失誤懲罰疊層、構裝技施放與勝負判定。</p>
+            <p class="tr-card-desc">向量圖解拆解雙生、法則、搶拍、連擊、共鳴與避坑 6 大關鍵機制。</p>
           </div>
-          <button class="btn-ghost tr-act-btn" id="mDemo" type="button">播放影音</button>
+          <button class="btn-ghost tr-act-btn" id="mDemo" type="button">查看圖解</button>
         </div>
       </div>
 
@@ -1932,17 +2722,81 @@ document.documentElement.dataset.theme = window.__theme;
   </div>
 </section>
 
-<!-- 示範影片彈窗 -->
+<!-- 核心戰術示範彈窗 (Interactive Tactical Diagram Modal) -->
 <section class="screen" id="demoModal" hidden>
   <div class="demo-wrap">
-    <div class="title">核心玩法示範<small>30 秒速覽 · 雙生 / 法則 / 搶拍 / 疊層 / 共鳴 / 避坑</small></div>
-    <div class="demo-video-box">
-      <video id="demoVideo" src="assets/demo.webm" controls playsinline loop preload="metadata"></video>
+    <!-- 頂部標頭 -->
+    <header class="demo-header">
+      <div class="demo-title-box">
+        <span class="lbl">TACTICAL TUTORIAL // BRIEFING</span>
+        <h2 class="title">核心戰術示範<small>雙生 · 法則 · 搶拍 · 連擊 · 共鳴 · 避坑</small></h2>
+      </div>
+      <button class="btn-dialog-close" id="btnDemoClose" type="button" aria-label="關閉示範 (ESC)">✕</button>
+    </header>
+
+    <!-- 頂部 6 步驟導航條 -->
+    <nav class="demo-step-nav" role="tablist" aria-label="教學步驟">
+      <button class="step-tab on" data-step="0">01 雙生</button>
+      <button class="step-tab" data-step="1">02 法則</button>
+      <button class="step-tab" data-step="2">03 搶拍</button>
+      <button class="step-tab" data-step="3">04 連擊</button>
+      <button class="step-tab" data-step="4">05 共鳴</button>
+      <button class="step-tab" data-step="5">06 避坑</button>
+    </nav>
+
+    <!-- 主體左右雙欄佈局 -->
+    <div class="demo-stage-split">
+      <!-- 左側：戰術圖解核心展示台 (Vector Tactical Diagram Stage) -->
+      <div class="demo-focal-viewport">
+        <div id="demoDiagramStage" class="demo-diagram-stage"></div>
+      </div>
+
+      <!-- 右側：戰術簡報卡片 -->
+      <div class="demo-briefing-card">
+        <div class="briefing-header">
+          <span class="step-counter" id="demoStepCounter">STEP 01 / 06</span>
+          <h3 class="step-title" id="demoStepTitle">雙生牌 (TWIN CARDS)</h3>
+        </div>
+        <div class="briefing-rules">
+          <div class="rule-item">
+            <span class="rule-icon">👁️</span>
+            <div class="rule-text">
+              <b>視線看哪裡：</b>
+              <p id="demoRuleFocus">眼睛看中間軌道落下的牌與底端殘影。</p>
+            </div>
+          </div>
+          <div class="rule-item">
+            <span class="rule-icon">⏱️</span>
+            <div class="rule-text">
+              <b>搶拍時機：</b>
+              <p id="demoRuleTiming">當落牌與殘影具備「相同數字」或「相同形狀符號」的瞬間立即搶拍！</p>
+            </div>
+          </div>
+          <div class="rule-item warning">
+            <span class="rule-icon">⚠️</span>
+            <div class="rule-text">
+              <b>核心避坑：</b>
+              <p id="demoRuleAvoid">數字與符號皆不同時手放開不要按，否則中斷連擊！</p>
+            </div>
+          </div>
+        </div>
+        <div class="briefing-keys" id="demoBriefingKeys">
+          <span class="lbl">對應操作按鍵：</span>
+          <div class="key-badges" id="demoKeyBadges">
+            <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> 或點擊牌面
+          </div>
+        </div>
+      </div>
     </div>
-    <div class="cta" style="justify-content:space-between;align-items:center">
-      <button class="btn-main" id="btnDemoClose">關閉示範</button>
-      <span class="hint">按 Esc 或點擊彈窗外關閉</span>
-    </div>
+
+    <!-- 底部切換條 -->
+    <footer class="demo-step-footer">
+      <button class="btn-ghost" id="btnDemoPrev">← 上一步</button>
+      <div class="demo-step-dots" id="demoStepDots"></div>
+      <button class="btn-main" id="btnDemoNext">下一步 →</button>
+    </footer>
+  </div>
+</section>
   </div>
 </section>
 
@@ -3869,24 +4723,437 @@ function updateSettingsUI() {
   }
 }
 
+const DEMO_STEPS = [
+  {
+    step: 1,
+    tag: '01 雙生牌 // TWIN CARDS',
+    title: '雙生判定 · 視線鎖定同號或同符',
+    focusPoint: '眼睛看中間軌道落下的牌與底端殘影。',
+    timingPoint: '當落牌與殘影具備「相同數字」或「相同形狀符號」的瞬間立即搶拍！',
+    avoidPoint: '數字與符號皆不同時手放開不要按，否則中斷連擊！',
+    keys: ['A (左軌)', 'S (中軌)', 'D (右軌)', '或直接點擊牌面'],
+  },
+  {
+    step: 2,
+    tag: '02 法則牌 // LAW CARDS',
+    title: '頂部法則 · 滿足條件立即出手',
+    focusPoint: '抬眼留意頂部法則看板（如【見 7 即拍】、【同色即拍】）。',
+    timingPoint: '落牌滿足當前法則時，無視底端殘影，立即拍下該軌！',
+    avoidPoint: '法則會隨著歌曲段落（Verse/Chorus）動態變更，切忌死背！',
+    keys: ['D (右軌符合法則)', '或 A / S / D'],
+  },
+  {
+    step: 3,
+    tag: '03 搶拍判定 // PERFECT TIMING',
+    title: '精準落線 · 300ms 內觸發 PERFECT',
+    focusPoint: '抓準節拍器的重音（第 4 拍正拍）以及牌面抵達判定線瞬間。',
+    timingPoint: '落牌後 300ms 內極速反應，判定為 PERFECT，享有 1.5 倍高額積分！',
+    avoidPoint: '猶豫超過 600ms 會跌入 GOOD 或 MISS，連擊倍率會受損。',
+    keys: ['A / S / D 極速搶拍', '≤ 300ms (PERFECT)'],
+  },
+  {
+    step: 4,
+    tag: '04 連擊推進 // COMBO CHAIN & GROOVE',
+    title: '維持連擊 · 蓄滿 GROOVE 能量',
+    focusPoint: '左側連擊數（Combo）與右上角 GROOVE 能量條。',
+    timingPoint: '連續命中不中斷，大幅提升積分倍率，並快速蓄滿 GROOVE 能量條！',
+    avoidPoint: '失誤將中斷連擊；合成器電音模式下更會解鎖 1~5 階動態樂器層。',
+    keys: ['A / S / D 連續命中', '蓄滿 GROOVE'],
+  },
+  {
+    step: 5,
+    tag: '05 跨軌共鳴 // RESONANCE',
+    title: '金色電弧 · 總和為 10 按空白鍵爆發',
+    focusPoint: '牌面之間出現金色閃電弧光時，三軌數字相加 = 10 或同色。',
+    timingPoint: '看到電弧連線，立刻按下鍵盤【Space 空白鍵】發動震撼大共鳴！',
+    avoidPoint: '電弧連線只維持短暫瞬間，猶豫太久電弧消失就無法觸發共鳴。',
+    keys: ['Space 空白鍵 (全域共鳴)'],
+  },
+  {
+    step: 6,
+    tag: '06 陷阱避坑 // MISTAKE PENALTIES',
+    title: '識破雜訊 · 閃爍故障陷阱收手不按',
+    focusPoint: '軌道出現閃爍、帶有雜訊掃描線或異常紅刺的陷阱牌面。',
+    timingPoint: '冷靜收手！手放開讓陷阱牌自然滑過判定線，完全不扣分。',
+    avoidPoint: '誤拍陷阱會遭到嚴厲懲罰：Combo 歸零、扣除能量與分數！',
+    keys: ['手放開不按 (PASS)'],
+  },
+];
+
+let demoCurrentStep = 0;
+
+function makeDiagramCard(opts) {
+  const {
+    num = 1,
+    col = 'CYAN',
+    sym = '●',
+    isTrap = false,
+    isDim = false,
+    isMatched = false,
+    isTargeted = false,
+    tag = ''
+  } = opts || {};
+
+  const symIcoCorner = window.BA && BA.art ? BA.art.symbolSvg(sym, col, { size: 9 }) : sym;
+  const symIcoBig = window.BA && BA.art ? BA.art.symbolSvg(sym, col, { size: 32 }) : sym;
+
+  const unitClasses = ['diag-card-unit'];
+  if (isDim) unitClasses.push('dim');
+  if (isMatched) unitClasses.push('matched');
+  if (isTargeted) unitClasses.push('targeted');
+
+  const cardClasses = ['diag-card', `col-${col}`];
+  if (isTrap) cardClasses.push('trap');
+
+  return `
+    <div class="${unitClasses.join(' ')}">
+      ${tag ? `<span class="diag-card-tag">${tag}</span>` : ''}
+      <div class="${cardClasses.join(' ')}">
+        <div class="diag-face">
+          <div class="diag-crn tl"><b>${num}</b><i>${symIcoCorner}</i></div>
+          <div class="diag-big">${num}</div>
+          <div class="diag-sym">${symIcoBig}</div>
+          <div class="diag-crn br"><b>${num}</b><i>${symIcoCorner}</i></div>
+          ${isTrap ? `<span class="diag-trapmark">⚠️ 陷阱</span><div class="diag-glitch" aria-hidden="true"></div>` : ''}
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function renderDemoDiagram(idx) {
+  const stage = $('#demoDiagramStage');
+  if (!stage) return;
+
+  switch (idx) {
+    case 0: { // 01 雙生 (Twin Cards)
+      stage.innerHTML = `
+        <div class="diag-pane">
+          <div class="diag-title-row">
+            <span class="diag-tag-chip">01 TWIN CARDS</span>
+            <span class="diag-tag-sub">落牌 vs 底端殘影 · 雙生條件比對</span>
+          </div>
+          <div class="diag-lanes-3">
+            <!-- 軌道 A: 同數字 4 -->
+            <div class="diag-lane match">
+              <span class="diag-lane-header"><kbd>A</kbd> 左軌</span>
+              <div class="diag-card-pair">
+                ${makeDiagramCard({ num: 4, col: 'CYAN', sym: '●', isMatched: true, tag: '落牌' })}
+                <div class="diag-link-indicator match"><span class="link-label">同數字 4 ✓</span></div>
+                ${makeDiagramCard({ num: 4, col: 'GOLD', sym: '★', isMatched: true, tag: '底端殘影' })}
+              </div>
+              <div class="diag-btn-prompt hit">拍！[A] 命中</div>
+            </div>
+            <!-- 軌道 S: 同符號 ▲ -->
+            <div class="diag-lane match">
+              <span class="diag-lane-header"><kbd>S</kbd> 中軌</span>
+              <div class="diag-card-pair">
+                ${makeDiagramCard({ num: 9, col: 'RED', sym: '▲', isMatched: true, tag: '落牌' })}
+                <div class="diag-link-indicator match"><span class="link-label">同符號 ▲ ✓</span></div>
+                ${makeDiagramCard({ num: 2, col: 'CYAN', sym: '▲', isMatched: true, tag: '底端殘影' })}
+              </div>
+              <div class="diag-btn-prompt hit">拍！[S] 命中</div>
+            </div>
+            <!-- 軌道 D: 皆不同 PASS -->
+            <div class="diag-lane mismatch">
+              <span class="diag-lane-header"><kbd>D</kbd> 右軌</span>
+              <div class="diag-card-pair">
+                ${makeDiagramCard({ num: 6, col: 'CYAN', sym: '◆', isDim: true, tag: '落牌' })}
+                <div class="diag-link-indicator mismatch"><span class="link-label">皆不同 ✕</span></div>
+                ${makeDiagramCard({ num: 8, col: 'RED', sym: '✚', isDim: true, tag: '底端殘影' })}
+              </div>
+              <div class="diag-btn-prompt pass">不按 PASS</div>
+            </div>
+          </div>
+          <div class="diag-tip-footer">
+            💡 <b>雙生核心法則：</b>落牌與殘影只要「數字相同」或「符號相同」即構成雙生，立即搶拍！兩者皆不同時放開不按。
+          </div>
+        </div>
+      `;
+      break;
+    }
+    case 1: { // 02 法則 (Law Cards)
+      stage.innerHTML = `
+        <div class="diag-pane">
+          <div class="diag-title-row">
+            <span class="diag-tag-chip gold">02 LAW CARDS</span>
+            <span class="diag-tag-sub">頂部全場法則 · 滿足條件立即搶拍</span>
+          </div>
+          <div class="diag-law-signboard">
+            <div class="sign-glow-top">CURRENT ACTIVE LAW // 當前頂部法則</div>
+            <div class="sign-main-law">見【 7 】即拍</div>
+            <div class="sign-sub">無視底端殘影，只要該軌落牌為 7 立即拍擊</div>
+          </div>
+          <div class="diag-lanes-3">
+            <div class="diag-lane mismatch">
+              <span class="diag-lane-header"><kbd>A</kbd> 左軌</span>
+              ${makeDiagramCard({ num: 3, col: 'CYAN', sym: '●', isDim: true, tag: '落牌' })}
+              <span class="diag-law-verdict">不符 (3≠7)</span>
+              <div class="diag-btn-prompt pass">PASS</div>
+            </div>
+            <div class="diag-lane mismatch">
+              <span class="diag-lane-header"><kbd>S</kbd> 中軌</span>
+              ${makeDiagramCard({ num: 5, col: 'RED', sym: '▲', isDim: true, tag: '落牌' })}
+              <span class="diag-law-verdict">不符 (5≠7)</span>
+              <div class="diag-btn-prompt pass">PASS</div>
+            </div>
+            <div class="diag-lane law-match">
+              <span class="diag-lane-header"><kbd>D</kbd> 右軌</span>
+              ${makeDiagramCard({ num: 7, col: 'GOLD', sym: '★', isMatched: true, isTargeted: true, tag: '落牌 (7)' })}
+              <span class="diag-law-verdict match">符合法則 7！✓</span>
+              <div class="diag-btn-prompt hit gold">拍！[D] 命中</div>
+            </div>
+          </div>
+          <div class="diag-tip-footer">
+            💡 <b>法則權限最高：</b>當頂部法則生效時（如【見 7 即拍】、【同色即拍】），落牌符合即可出手，無需理會底端殘影！
+          </div>
+        </div>
+      `;
+      break;
+    }
+    case 2: { // 03 搶拍 (Perfect Timing)
+      stage.innerHTML = `
+        <div class="diag-pane">
+          <div class="diag-title-row">
+            <span class="diag-tag-chip green">03 TIMING WINDOW</span>
+            <span class="diag-tag-sub">節奏落線瞬間 · 搶拍時間階梯判定</span>
+          </div>
+          <div class="diag-timing-stage">
+            <div class="diag-track-gauge">
+              <div class="falling-card-wrap">
+                ${makeDiagramCard({ num: 5, col: 'CYAN', sym: '★', isMatched: true, tag: '落牌' })}
+                <div class="gauge-arrow-motion">▼ ▼ ▼</div>
+                <div class="gauge-critical-line"><span class="crit-text">判定臨界線</span></div>
+              </div>
+              <div style="margin-top: 6px;">
+                ${makeDiagramCard({ num: 5, col: 'CYAN', sym: '★', isDim: true, tag: '底端殘影' })}
+              </div>
+            </div>
+            <div class="diag-timing-scale">
+              <div class="timing-zone perfect">
+                <span class="zone-badge">⚡ PERFECT 完美</span>
+                <span class="zone-time">≤ 300 ms (落線極速擊中)</span>
+                <span class="zone-detail">獲得 1.5× 得分倍率 · 點亮連擊加速光效</span>
+              </div>
+              <div class="timing-zone good">
+                <span class="zone-badge">✓ GOOD 良好</span>
+                <span class="zone-time">300 ~ 600 ms (普通反應速度)</span>
+                <span class="zone-detail">獲得 1.0× 得分基礎 · 維持當前連擊計數</span>
+              </div>
+              <div class="timing-zone miss">
+                <span class="zone-badge">✕ LATE / MISS 遲緩失誤</span>
+                <span class="zone-time">&gt; 600 ms 猶豫或錯按</span>
+                <span class="zone-detail">連擊歸零中斷 · 扣除能量與評分</span>
+              </div>
+            </div>
+          </div>
+          <div class="diag-tip-footer">
+            💡 <b>搶拍秘訣：</b>抓準節拍器重音與牌面剛好接觸底端殘影的瞬間擊鍵！300ms 內極速搶拍是挑戰 S 級評分的精髓。
+          </div>
+        </div>
+      `;
+      break;
+    }
+    case 3: { // 04 連擊 (Combo Chain & Groove)
+      stage.innerHTML = `
+        <div class="diag-pane">
+          <div class="diag-title-row">
+            <span class="diag-tag-chip purple">04 COMBO & GROOVE</span>
+            <span class="diag-tag-sub">連續命中增益 · 全模式通用機制</span>
+          </div>
+          <div class="diag-combo-energy-grid">
+            <div class="diag-stat-card combo">
+              <div class="stat-hdr">COMBO CHAIN</div>
+              <div class="stat-main-combo">20 <small>COMBO</small></div>
+              <span class="stat-badge combo">🔥 倍率 BOOST × 2.0</span>
+              <p class="stat-note">連續命中不中斷，積分倍率逐階遞增（10 / 20 / 30 / 50 Combo）。</p>
+            </div>
+            <div class="diag-stat-card energy">
+              <div class="stat-hdr">GROOVE ENERGY</div>
+              <div class="groove-bar-track">
+                <div class="groove-bar-fill" style="width: 100%;">
+                  <span class="groove-bar-txt">100% MAXIMUM</span>
+                </div>
+              </div>
+              <span class="stat-badge energy">⚡ 狂熱充能完畢</span>
+              <p class="stat-note">每次精準命中灌注能量槽，滿能量解鎖高額結算分數加乘！</p>
+            </div>
+          </div>
+          <div class="diag-dual-mode-box">
+            <div class="dual-mode-item">
+              <span class="mode-tag mp3">MP3 音樂模式</span>
+              <span class="mode-desc">享受完整原創實體電子音樂，全心沉浸於高倍率連擊與 GROOVE 狂熱累積。</span>
+            </div>
+            <div class="dual-mode-item">
+              <span class="mode-tag synth">合成器模式</span>
+              <span class="mode-desc">專屬動態音軌機制：每達 10/20/30 Combo 即時堆疊鼓點、Bass 與 Lead 樂器層！</span>
+            </div>
+          </div>
+          <div class="diag-tip-footer">
+            💡 <b>穩健連擊：</b>寧可收手不按也不要錯按！保持連擊不中斷才能最大化分數與能量爆發。
+          </div>
+        </div>
+      `;
+      break;
+    }
+    case 4: { // 05 共鳴 (Resonance)
+      stage.innerHTML = `
+        <div class="diag-pane">
+          <div class="diag-title-row">
+            <span class="diag-tag-chip gold">05 RESONANCE</span>
+            <span class="diag-tag-sub">三軌金色電弧 · 空白鍵震撼共鳴</span>
+          </div>
+          <div class="diag-resonance-row">
+            <div class="res-node">
+              <span class="res-lane-tag">左軌 <kbd>A</kbd></span>
+              ${makeDiagramCard({ num: 2, col: 'GOLD', sym: '●', isMatched: true, isTargeted: true })}
+            </div>
+            <div class="res-lightning-bridge"><span class="plus-sign">+</span></div>
+            <div class="res-node">
+              <span class="res-lane-tag">中軌 <kbd>S</kbd></span>
+              ${makeDiagramCard({ num: 3, col: 'GOLD', sym: '▲', isMatched: true, isTargeted: true })}
+            </div>
+            <div class="res-lightning-bridge"><span class="plus-sign">+</span></div>
+            <div class="res-node">
+              <span class="res-lane-tag">右軌 <kbd>D</kbd></span>
+              ${makeDiagramCard({ num: 5, col: 'GOLD', sym: '★', isMatched: true, isTargeted: true })}
+            </div>
+          </div>
+          <div class="diag-spacebar-act-bar">
+            <div class="formula-tag">⚡ 三軌數字總和 = 10（2 + 3 + 5 = 10）或 三軌同色 ⚡</div>
+            <div class="spacebar-trigger-btn">
+              <kbd class="space-kbd">SPACE 空白鍵</kbd>
+              <span class="trigger-txt">立即觸發全螢幕跨軌大共鳴！</span>
+            </div>
+          </div>
+          <div class="diag-tip-footer">
+            💡 <b>電弧閃現：</b>看到牌面出現金色電弧連線，立刻按下【空白鍵】，一鍵引爆全螢幕共鳴與巨量積分！
+          </div>
+        </div>
+      `;
+      break;
+    }
+    case 5: { // 06 避坑 (Mistake Penalties)
+      stage.innerHTML = `
+        <div class="diag-pane">
+          <div class="diag-title-row">
+            <span class="diag-tag-chip red">06 TRAP HAZARDS</span>
+            <span class="diag-tag-sub">識破雜訊陷阱 · 冷靜收手 PASS</span>
+          </div>
+          <div class="diag-contrast-grid">
+            <div class="contrast-col safe">
+              <span class="contrast-title safe">正常落牌 (SAFE)</span>
+              ${makeDiagramCard({ num: 6, col: 'CYAN', sym: '◆', tag: '正常牌' })}
+              <div class="contrast-features">
+                <span>邊框清晰平整</span>
+                <span>正常符號與數字</span>
+                <span>符合條件時立即搶拍</span>
+              </div>
+              <div class="contrast-btn safe">符合即拍 ✓</div>
+            </div>
+            <div class="contrast-vs-divider">VS</div>
+            <div class="contrast-col trap">
+              <span class="contrast-title trap">⚠️ 陷阱牌 (TRAP)</span>
+              ${makeDiagramCard({ num: 4, col: 'RED', sym: '▲', isTrap: true, tag: '異常牌' })}
+              <div class="contrast-features">
+                <span class="warn-point">⚡ 邊緣劇烈雜訊閃爍</span>
+                <span class="warn-point">⚠️ 帶刺警示紅斑/掃描線</span>
+                <span class="warn-point">手放開不要按！</span>
+              </div>
+              <div class="contrast-btn trap">收手 PASS ✕</div>
+            </div>
+          </div>
+          <div class="diag-penalty-bar">
+            <span class="penalty-ico">🚫</span>
+            <span><b>誤拍陷阱嚴厲處罰：</b>Combo 連擊即刻歸零、大幅扣除能量槽與評分！</span>
+          </div>
+          <div class="diag-tip-footer">
+            💡 <b>避坑心法：</b>陷阱牌滑過判定線完全不扣分。雙眼辨識出雜訊或異常標記時，冷靜放開手讓它通過！
+          </div>
+        </div>
+      `;
+      break;
+    }
+  }
+}
+
+function setDemoStep(idx) {
+  if (idx < 0) idx = 0;
+  if (idx >= DEMO_STEPS.length) idx = DEMO_STEPS.length - 1;
+  demoCurrentStep = idx;
+  const step = DEMO_STEPS[idx];
+
+  document.querySelectorAll('.step-tab').forEach((b, i) => {
+    b.classList.toggle('on', i === idx);
+  });
+
+  renderDemoDiagram(idx);
+
+  const wrap = $('.demo-wrap');
+  if (wrap) wrap.scrollTop = 0;
+
+  const counter = $('#demoStepCounter');
+  if (counter) counter.textContent = `STEP 0${idx + 1} / 06`;
+  const title = $('#demoStepTitle');
+  if (title) title.textContent = step.title;
+  const rFocus = $('#demoRuleFocus');
+  if (rFocus) rFocus.textContent = step.focusPoint;
+  const rTiming = $('#demoRuleTiming');
+  if (rTiming) rTiming.textContent = step.timingPoint;
+  const rAvoid = $('#demoRuleAvoid');
+  if (rAvoid) rAvoid.textContent = step.avoidPoint;
+
+  const keyWrap = $('#demoKeyBadges');
+  if (keyWrap) {
+    keyWrap.innerHTML = step.keys.map((k) => `<kbd>${k}</kbd>`).join(' ');
+  }
+
+  const prevBtn = $('#btnDemoPrev');
+  if (prevBtn) prevBtn.disabled = idx === 0;
+  const nextBtn = $('#btnDemoNext');
+  if (nextBtn) {
+    if (idx === DEMO_STEPS.length - 1) {
+      nextBtn.textContent = '完成教學 · 開始對戰 🚀';
+    } else {
+      nextBtn.textContent = '下一步 →';
+    }
+  }
+
+  const dotsWrap = $('#demoStepDots');
+  if (dotsWrap) {
+    dotsWrap.innerHTML = DEMO_STEPS.map((_, i) => `<span class="demo-dot ${i === idx ? 'on' : ''}" data-i="${i}" title="跳至第 ${i + 1} 步"></span>`).join('');
+    dotsWrap.querySelectorAll('.demo-dot').forEach((d) => {
+      d.addEventListener('click', () => setDemoStep(parseInt(d.dataset.i, 10)));
+    });
+  }
+}
+
+function prevDemoStep() {
+  if (demoCurrentStep > 0) setDemoStep(demoCurrentStep - 1);
+}
+
+function nextDemoStep() {
+  if (demoCurrentStep < DEMO_STEPS.length - 1) {
+    setDemoStep(demoCurrentStep + 1);
+  } else {
+    closeDemo();
+  }
+}
+
 function openDemo() {
   stopPreview();
   stopMenuBgm(true);
   $('#demoModal').hidden = false;
-  const v = $('#demoVideo');
-  if (v) {
-    v.currentTime = 0;
-    v.play().catch(() => {});
-  }
+  setDemoStep(0);
 }
 function closeDemo() {
-  const v = $('#demoVideo');
-  if (v) v.pause();
   $('#demoModal').hidden = true;
   if (isMenuScreenActive() && !menuBgm.audioEl && !menuBgm.timer) {
     scheduleMenuBgm(2000);
   }
 }
+window.openDemo = openDemo;
+window.closeDemo = closeDemo;
 
 function tileHTML(id, extra = '') {
   const a = ABIL[id];
@@ -3931,7 +5198,7 @@ function renderMenu() {
     }
   }
   if (trSub) {
-    trSub.textContent = unlocked ? '特訓 1·2 與示範影片（隨時複習）' : (!profile.tut1 ? '先完成教學 1·2 解鎖完整系統' : '繼續完成教學 2 解鎖主線對戰');
+    trSub.textContent = unlocked ? '特訓 1·2 與戰術圖解（隨時複習）' : (!profile.tut1 ? '先完成教學 1·2 解鎖完整系統' : '繼續完成教學 2 解鎖主線對戰');
   }
 
   renderTrainingUI();
@@ -4733,7 +6000,7 @@ function rivalBoard(sTop) {
 }
 
 const TUT1 = [
-  { text: '三條軌道各有一疊牌。亮的是<b>新牌</b>，後面暗的是<b>殘影</b>（上一張）。心臟病的核心就是比較新牌和殘影。<br><a href="#" id="tutDemoLink" style="display:inline-block;margin-top:6px;color:var(--cyan);font-weight:700">🎬 觀看 30 秒示範影片</a>', button: '下一步',
+  { text: '三條軌道各有一疊牌。亮的是<b>新牌</b>，後面暗的是<b>殘影</b>（上一張）。心臟病的核心就是比較新牌和殘影。<br><a href="#" id="tutDemoLink" style="display:inline-block;margin-top:6px;color:var(--cyan);font-weight:700">📐 查看核心戰術圖解</a>', button: '下一步',
     setup() { setLaw(null); setLink(false); baseBoard(); } },
   { text: '左軌新牌 <b>4</b> 和殘影 <b>4</b> 同數字，這叫<b>雙生</b>。按 <b>A</b> 或直接點左邊的牌堆。', hint: '要拍的是左軌：按 A',
     setup() { place('A', K(4, 'CYAN', '●'), K(4, 'RED', '★')); }, expect: slapIs('A') },
@@ -4887,9 +6154,14 @@ function coachSay(html) {
 // ======================================================================
 // 綁定
 // ======================================================================
-$('#mDemo').addEventListener('click', openDemo);
+$('#mDemo').addEventListener('click', () => openDemo());
 $('#btnDemoClose').addEventListener('click', closeDemo);
 $('#demoModal').addEventListener('click', (e) => { if (e.target === $('#demoModal')) closeDemo(); });
+document.querySelectorAll('.step-tab').forEach((b) => {
+  b.addEventListener('click', () => setDemoStep(parseInt(b.dataset.step, 10)));
+});
+$('#btnDemoPrev').addEventListener('click', prevDemoStep);
+$('#btnDemoNext').addEventListener('click', nextDemoStep);
 $('#cText').addEventListener('click', (e) => {
   if (e.target && e.target.id === 'tutDemoLink') {
     e.preventDefault();
@@ -5067,8 +6339,16 @@ window.addEventListener('keydown', (e) => {
   if (ssKey(e)) return;
   if (e.repeat) return;
   const k = e.key.toLowerCase();
+  if (!$('#demoModal').hidden) {
+    if (k === 'escape') { e.preventDefault(); closeDemo(); return; }
+    if (e.key === 'ArrowLeft') { e.preventDefault(); prevDemoStep(); return; }
+    if (e.key === 'ArrowRight' || e.code === 'Space') {
+      e.preventDefault();
+      nextDemoStep();
+      return;
+    }
+  }
   if (k === 'escape' || k === 'p') {
-    if (!$('#demoModal').hidden) { closeDemo(); return; }
     if (!$('#trainingModal').hidden) { closeTraining(); return; }
     if (!$('#settingsModal').hidden) { closeSettings(); return; }
     if (state.mode === 'menu' && !$('#menu').hidden && k === 'escape') { openSettings(); return; }
