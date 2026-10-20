@@ -17,7 +17,9 @@ try {
   assert.equal(st.bg3d, 'none', 'city canvas hidden in white theme');
   assert.notEqual(st.w, 'none', 'white canvas shown');
   assert.equal(st.models, 'a,b,c', 'all three figure models loaded');
-  assert.ok(st.s.n >= 120000, 'desktop high tier draws 120k+ particles: ' + st.s.n);
+  assert.ok(st.s.n >= 30000 && st.s.n <= 40000, 'desktop high tier draws 30–40k particles (lines carry the settled figure): ' + st.s.n);
+  assert.equal(await page.evaluate(() => Object.keys(BA.whiteLines || {}).sort().join()), 'a,b,c', 'line sets for all three poses load');
+  assert.ok(st.s.linePts > 30000, 'line sets have points: ' + st.s.linePts);
   // 低畫質與對局簡化：粒子數下降
   await page.evaluate(() => setGraphicsQuality('low'));
   const low = await page.evaluate(() => bgWhite._stats().n);
@@ -32,13 +34,15 @@ try {
     bgWhite._manual(true); const BAR = 240 / 128; let t = 0, next = BAR;
     const shots = [], modes = new Set(), poses = new Set(), bad = [], phases = []; let lastPh = null, phStart = 0;
     const durs = { in: [], out: [], hold: [], disp: [] };
-    let seedMin = 9, seedMax = 0, heartMax = 0; const heartPh = new Set();
+    let lineHold = 9, lineDisp = 0; let seedMin = 9, seedMax = 0, heartMax = 0; const heartPh = new Set();
     for (let i = 0; i < 30 * 240; i++) {
       if (t >= next) { bgWhite.bar({ bpm: 128 }); next += BAR; }
       bgWhite._simulate(1 / 30); t += 1 / 30;
       const s = bgWhite._stats();
       if (shots[shots.length - 1] !== s.shot) shots.push(s.shot);
       if (s.seed && s.phase === 'in') { seedMin = Math.min(seedMin, s.grow); seedMax = Math.max(seedMax, s.grow); }
+      if (s.phase === 'hold' && t - phStart > 0.5) lineHold = Math.min(lineHold, s.lines);
+      if (s.phase === 'disp' && s.prog < 0.01) lineDisp = Math.max(lineDisp, s.lines);
       if (s.heart > 0.05) { heartPh.add(s.phase); heartMax = Math.max(heartMax, s.heart); }
       modes.add(s.mode); poses.add(s.pose);
       if (s.phase !== lastPh) { if (lastPh && phases.length > 1) durs[lastPh].push(t - phStart); lastPh = s.phase; phStart = t; phases.push(s.phase); }
@@ -55,12 +59,13 @@ try {
     const mn = (a) => a.length ? Math.min(...a) : 0;
     return { shots, modes: [...modes], poses: [...poses].sort(), bad: [...new Set(bad)], lib: bgWhite._shots.length, faces: bgWhite._faceShots.length, nm: bgWhite._modes.length,
       minIn: mn(durs.in), minOut: mn(durs.out), minHold: mn(durs.hold), faceSeen: shots.filter((x) => /^face/.test(x)).length,
-      seedMin, seedMax, heartMax, heartPh: [...heartPh] };
+      lineHold, lineDisp, seedMin, seedMax, heartMax, heartPh: [...heartPh] };
   });
   assert.ok(seqr.lib >= 15 && seqr.faces >= 6 && seqr.nm === 8, 'shot library (6 face angles) and 8 assembly modes');
   assert.deepEqual(seqr.poses, ['a', 'b', 'c'], 'three poses rotate: ' + seqr.poses);
   assert.deepEqual(seqr.bad, [], 'shots strictly tied to phases');
   assert.ok(seqr.minIn >= 5.5 && seqr.minOut >= 4.5 && seqr.minHold >= 4.4, 'slower pacing: ' + JSON.stringify(seqr));
+  assert.ok(seqr.lineHold >= 1 && seqr.lineDisp === 0, 'lines revealed when settled (HOLD), absent while dispersed: ' + seqr.lineHold + '/' + seqr.lineDisp);
   assert.ok(seqr.seedMin < 0.15 && seqr.seedMax > 1.0, 'small-to-large growth from a seed with overshoot: ' + seqr.seedMin + '→' + seqr.seedMax);
   assert.ok(seqr.heartMax > 0.3 && seqr.heartPh.length === 1 && seqr.heartPh[0] === 'hold', 'heartbeat pulse only during HOLD: ' + seqr.heartPh);
   assert.ok(seqr.faceSeen >= 2, 'face close-ups during HOLD: ' + seqr.shots.join());

@@ -13,10 +13,12 @@
   const BA = root.BA = root.BA || {};
   const THREE = root.THREE;
 
-  const MODEL_SRC = { a: 'assets/models/figure-a.js', b: 'assets/models/figure-b.js', c: 'assets/models/figure-c.js' };
+  const MODEL_SRC = { a: 'assets/models/figure-a.js', b: 'assets/models/figure-b.js', c: 'assets/models/figure-c.js',
+    'lines-a': 'assets/models/figure-a-lines.js', 'lines-b': 'assets/models/figure-b-lines.js', 'lines-c': 'assets/models/figure-c-lines.js' };
+  const loaded = (k) => (k.startsWith('lines-') ? BA.whiteLines && BA.whiteLines[k.slice(6)] : BA.whiteModels && BA.whiteModels[k]);
 
   function loadModels(cb) {
-    const need = Object.keys(MODEL_SRC).filter((k) => !(BA.whiteModels && BA.whiteModels[k]));
+    const need = Object.keys(MODEL_SRC).filter((k) => !loaded(k));
     if (!need.length) { cb(); return; }
     let left = need.length;
     need.forEach((k) => {
@@ -118,24 +120,8 @@
   const MODE_NAMES = ['vortex', 'helix', 'galaxy', 'sphere', 'wind', 'scan', 'flow', 'petals'];
   const MODE_W = [2.6, 1.2, 1.6, 0.6, 2.8, 3.2, 1.0, 1.6]; // 錯開寬度（越大＝掃掠感越強）
 
-  const PARTICLE_VS = /* glsl */`
-    #define PI 3.14159265
-    uniform vec3 uPoseW, uInertia, uWind, uInk; uniform float uHairAmp;
-    uniform float uDpr, uTime, uProg, uMix, uBeat, uPix, uSize, uFocus, uDof, uCurl, uAlpha, uFogNear, uFogFar, uRim;
-    uniform int uModeA, uModeB; uniform vec4 uParA, uParB; uniform float uWA, uWB;
-    uniform vec3 uLight, uShadow, uFogCol;
-    uniform vec3 uHeadP, uHeartP, uSeedP; uniform float uHeart, uRip, uRipA, uGrow, uFeat, uRimL, uWhite; uniform vec3 uFaceL;
-    attribute vec3 aPosB; attribute vec3 aPosC; attribute vec3 aNorA; attribute vec3 aNorB; attribute vec3 aNorC; attribute vec4 aRnd; attribute vec3 aHair;
-    attribute vec3 aCav; attribute vec3 aCavB;
-    varying vec3 vCol; varying float vA; varying float vPetal; varying float vRot;
-    ${GLSL_ZONES}
-    vec3 curlF(vec3 p, float t, float a, float b){
-      return vec3(
-        -b*sin(p.x*a+t)*sin(p.y*b) - a*cos(p.z*a+t)*cos(p.x*b),
-        -b*sin(p.y*a+t)*sin(p.z*b) - a*cos(p.x*a+t)*cos(p.y*b),
-        -b*sin(p.z*a+t)*sin(p.x*b) - a*cos(p.y*a+t)*cos(p.z*b));
-    }
-    vec3 rotY(vec3 p, float a){ float c = cos(a), s = sin(a); return vec3(c*p.x + s*p.z, p.y, -s*p.x + c*p.z); }
+  // 組裝進度（粒子與線稿共用：線稿依同一個逐點進度決定何時「熔接」成線）
+  const GLSL_KEY = /* glsl */`
     float keyOf(int m, vec3 T, vec4 R, vec4 par){
       float h = clamp((T.y + 0.95) / 1.9, 0.0, 1.0);
       if (m == 0) return par.x > 0.5 ? 1.0 - h : h;
@@ -147,6 +133,33 @@
       if (m == 6) return R.x * 0.7 + h * 0.3;
       return (1.0 - h) * 0.5 + R.x * 0.5;
     }
+    float localK(int m, vec3 T, vec4 R, vec4 par, float W, out float transit){
+      float key = keyOf(m, T, R, par);
+      float l = clamp(uProg * (1.0 + W) - key * W, 0.0, 1.0);
+      transit = sin(PI * l) * step(0.001, 1.0 - uProg) * step(0.001, uProg);
+      l = l * l * l * (l * (l * 6.0 - 15.0) + 10.0);
+      if (m == 5) l = smoothstep(0.35, 1.0, l);
+      return 1.0 - l;
+    }
+  `;
+
+  const PARTICLE_VS = /* glsl */`
+    #define PI 3.14159265
+    uniform vec3 uPoseW, uInertia, uWind, uInk; uniform float uHairAmp;
+    uniform float uDpr, uTime, uProg, uMix, uBeat, uPix, uSize, uFocus, uDof, uCurl, uAlpha, uFogNear, uFogFar, uRim;
+    uniform int uModeA, uModeB; uniform vec4 uParA, uParB; uniform float uWA, uWB;
+    uniform vec3 uLight, uShadow, uFogCol;
+    uniform vec3 uHeadP, uHeartP, uSeedP; uniform float uHeart, uRip, uRipA, uGrow, uWhite, uFuse;
+    attribute vec3 aPosB; attribute vec3 aPosC; attribute vec3 aNorA; attribute vec3 aNorB; attribute vec3 aNorC; attribute vec4 aRnd; attribute vec3 aHair;
+    varying vec3 vCol; varying float vA; varying float vPetal; varying float vRot;
+    ${GLSL_ZONES}
+    vec3 curlF(vec3 p, float t, float a, float b){
+      return vec3(
+        -b*sin(p.x*a+t)*sin(p.y*b) - a*cos(p.z*a+t)*cos(p.x*b),
+        -b*sin(p.y*a+t)*sin(p.z*b) - a*cos(p.x*a+t)*cos(p.y*b),
+        -b*sin(p.z*a+t)*sin(p.x*b) - a*cos(p.y*a+t)*cos(p.z*b));
+    }
+    vec3 rotY(vec3 p, float a){ float c = cos(a), s = sin(a); return vec3(c*p.x + s*p.z, p.y, -s*p.x + c*p.z); }
     vec3 modePath(int m, vec3 T, vec4 R, float k, float t, vec4 par){
       if (k <= 0.0) return T;
       if (m == 0) { // 螺旋：沿身體縱軸的螺旋收攏／向外解開
@@ -198,14 +211,7 @@
       p.y = max(p.y, -1.12 + R.z * 0.06);
       return p;
     }
-    float localK(int m, vec3 T, vec4 R, vec4 par, float W, out float transit){
-      float key = keyOf(m, T, R, par);
-      float l = clamp(uProg * (1.0 + W) - key * W, 0.0, 1.0);
-      transit = sin(PI * l) * step(0.001, 1.0 - uProg) * step(0.001, uProg);
-      l = l * l * l * (l * (l * 6.0 - 15.0) + 10.0);
-      if (m == 5) l = smoothstep(0.35, 1.0, l);
-      return 1.0 - l;
-    }
+    ${GLSL_KEY}
     void main(){
       vec3 T = position * uPoseW.x + aPosB * uPoseW.y + aPosC * uPoseW.z;
       vec3 nr = normalize(aNorA * uPoseW.x + aNorB * uPoseW.y + aNorC * uPoseW.z + 1e-4);
@@ -255,20 +261,6 @@
       vec3 ink = uInk * (0.8 + 0.45 * aRnd.y);
       col = mix(ink, col, smoothstep(0.0, 1.0, pow(settle, 1.6)));
       col += vec3(0.08) * hw;
-      // 五官：cavity 類 AO（眼窩、鼻下、下唇下、下顎下變深灰藍）＋凸處提亮；臉部特徵粒子更密更亮
-      float cf = dot(aCav, uPoseW), cc = dot(aCavB, uPoseW);
-      float faceW = 1.0 - smoothstep(0.12, 0.17, distance(T, uHeadP));
-      // 臉部柔光：主光來自鏡頭左上（隨鏡頭），讓額、鼻樑、顴骨受光、側面與下顎下柔和轉暗
-      float lamF = dot(n, uFaceL) * 0.5 + 0.5;
-      col = mix(col, mix(uShadow * 0.92, vec3(uWhite), smoothstep(0.3, 0.95, lamF)), faceW * uFeat);
-      float occ = clamp(cf * 1.05, 0.0, 0.85) * (0.3 + 0.7 * faceW) * uFeat + clamp(cc * 0.8, 0.0, 0.55) * uFeat;
-      float hiL = clamp(-cf * 0.45, 0.0, 0.45) * faceW * uFeat + clamp(-cc * 0.2, 0.0, 0.2) * uFeat;
-      col = mix(col, uShadow * 0.78, occ * settle); col += vec3(0.3) * hiL * settle;
-      float feat = smoothstep(0.3, 0.9, abs(cf)) * faceW * uFeat * settle;
-      // 輪廓光層：約 14% 粒子只在視線切線方向（fresnel）亮起、變大，讓身體外輪廓清楚
-      float isRim = step(aRnd.w, 0.14) * settle * uRimL;
-      float rimF = pow(1.0 - abs(dot(n, v)), 3.0);
-      col += vec3(0.75) * rimF * isRim;
       // 心跳光波：從心臟位置沿身體擴散的柔光環
       float ring = uRipA * exp(-pow((hd - uRip) / 0.08, 2.0)) * settle;
       col += vec3(0.5) * ring;
@@ -277,12 +269,14 @@
       float zw = zoneW(T, 0) * uPoseW.x + zoneW(T, 2) * uPoseW.y + zoneW(T, 4) * uPoseW.z;
       float big = step(0.985, aRnd.y);
       float a = uAlpha * (0.4 + 0.6 * aRnd.y) * (1.0 - 0.6 * zw * (1.0 - k)) * (1.0 + k * 0.25);
-      a *= mix(1.0, 0.5, faceW * uFeat) * (1.0 + feat * 0.9) * mix(1.0, 0.1 + 2.6 * rimF, isRim) * (1.0 + glow * 1.2) * (1.0 + ring * 0.9);
+      a *= (1.0 + glow * 1.2) * (1.0 + ring * 0.9);
+      // 熔接：落定後粒子淡入線稿（只留少量閃點）
+      a *= 1.0 - 0.93 * smoothstep(0.82, 1.0, settle) * uFuse * step(0.06, aRnd.w);
       float f = smoothstep(uFogNear, uFogFar, d);
       col = mix(col, uFogCol, f * 0.8); a *= 1.0 - f * 0.55;
       float coc = clamp(abs(d - uFocus) * uDof, 0.0, 3.5);
       float sz = uSize * (0.45 + aRnd.y * aRnd.y * 1.3 + big * 1.6) * (1.0 + petal * 1.4) * uPix / max(d, 0.05);
-      sz *= mix(1.0, 0.82, settle * (1.0 - isRim)) * (1.0 + isRim * rimF * 0.9) * (1.0 + glow * 1.6) * (1.0 + 0.35 * faceW * uFeat);
+      sz *= mix(1.0, 0.85, settle) * (1.0 + glow * 1.6);
       gl_PointSize = clamp(sz + coc * uDpr * 5.0, 1.0, 48.0);
       vA = a / (1.0 + coc * coc * 1.2) * (1.0 - big * 0.4);
       vCol = col; vPetal = petal; vRot = aRnd.z * 6.2832 + t * (0.5 + aRnd.x);
@@ -410,29 +404,70 @@
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
   }
 
-  // 臉部線稿：高細節頭部子網格上的視線輪廓線＋凹處等值線（唇縫、眼瞼摺、鼻翼），只畫正面（後方被遮擋層擋住）
+  // 遮擋層：減面網格往內縮後只寫深度，讓背面線稿／粒子不會透出
   const FACE_VS = /* glsl */`
-    uniform float uShrink; attribute vec2 cav; varying vec3 vN; varying vec3 vW; varying float vC;
-    void main(){ vec3 p = position - normal * uShrink; vN = normalize(mat3(modelMatrix) * normal); vec4 w = modelMatrix * vec4(p, 1.0); vW = w.xyz; vC = cav.x; gl_Position = projectionMatrix * viewMatrix * w; }`;
-  const FACE_FS = /* glsl */`
-    uniform float uAlpha, uTone; uniform vec3 uInk, uShadow, uFaceL; varying vec3 vN; varying vec3 vW; varying float vC;
+    uniform float uShrink;
+    // 不依賴網格法線（AI 模型的面向不一致）：在視線方向往後推 uShrink，表面上的線稿必定通過、身體背面的線被擋住
+    void main(){ vec4 mv = modelViewMatrix * vec4(position, 1.0); mv.xyz += normalize(mv.xyz) * uShrink; gl_Position = projectionMatrix * mv; }`;
+  const OCC_FS = 'void main(){ gl_FragColor = vec4(0.0); }';
+  // ---- 線稿：螢幕空間寬度的細帶（1–2.5px、柔邊），依逐點組裝進度由中段向兩端「熔接」顯現，拆解時由兩端解開 ----
+  const LINE_VS = /* glsl */`
+    #define PI 3.14159265
+    uniform vec3 uInertia, uWind, uHeartP, uSeedP, uLineCol; uniform float uHairAmp, uTime, uProg, uMix, uHeart, uRip, uRipA, uGrow, uFogNear, uFogFar, uLW, uLAlpha, uVis, uFlow;
+    uniform int uModeA, uModeB, uZb; uniform vec4 uParA, uParB; uniform float uWA, uWB; uniform vec2 uRes;
+    attribute vec3 aTan; attribute vec3 aNor; attribute vec4 aInfo; attribute float aSide; attribute float aKind;
+    varying float vEdge; varying float vA; varying float vW; varying vec3 vCol;
+    ${GLSL_ZONES}
+    ${GLSL_KEY}
     void main(){
-      vec3 n = normalize(vN); float nv = dot(n, normalize(cameraPosition - vW));
-      if (nv < 0.0) discard;
-      float sil = 1.0 - smoothstep(0.0, fwidth(nv) * 1.6, abs(nv - 0.16));
-      float fw = fwidth(vC);
-      float val = (1.0 - smoothstep(0.0, fw * 1.4, abs(vC - 0.75))) * smoothstep(0.25, 0.5, nv) * (1.0 - smoothstep(0.05, 0.13, fw));
-      // 柔和炭筆式陰影：凹處（眼窩、鼻下、唇縫、下顎下）＋背光面轉暗；受光面完全透明
-      float lam = dot(n, uFaceL) * 0.5 + 0.5;
-      float tone = (clamp(vC * 1.1, 0.0, 1.0) * 0.65 + smoothstep(0.7, 0.2, lam) * 0.45) * smoothstep(0.04, 0.3, nv);
-      float ln = max(sil * 0.5, val * 0.45);
-      float a = max(tone * uTone, ln) * uAlpha;
+      vec3 T = position;
+      vec4 R = vec4(fract(aInfo.z * 1.7), fract(aInfo.z * 7.13), fract(aInfo.z * 3.71), 0.0);
+      float tr = 0.0, tb = 0.0;
+      float k = localK(uModeA, T, R, uParA, uWA, tr);
+      if (uMix > 0.001) k = mix(k, localK(uModeB, T, R, uParB, uWB, tb), uMix);
+      float fuse = clamp((0.18 - k) / 0.18, 0.0, 1.0);
+      float endD = abs(aInfo.x - 0.5) * 2.0;
+      float reveal = smoothstep(endD * 0.7, endD * 0.7 + 0.3, fuse);
+      float hd = distance(T, uHeartP);
+      vec3 p = T + aNor * uHeart * 0.0075 * (1.0 - 0.6 * smoothstep(0.0, 1.0, hd));
+      float hw = aInfo.w;
+      if (hw > 0.001) {
+        float tip = hw * hw, t = uTime;
+        vec3 wv = uWind * (0.65 + 0.35 * sin(t * 0.31 + R.x * 1.5))
+          + vec3(sin(t * 0.55 + T.y * 5.0 + R.x * 2.0), sin(t * 0.4 + T.x * 6.0 + R.z) * 0.35, cos(t * 0.47 + T.y * 4.0 + R.y * 1.5)) * 0.6
+          + vec3(sin(t * 1.05 + T.y * 11.0), 0.0, cos(t * 0.93 + T.x * 9.0)) * 0.22;
+        p += (wv * uHairAmp + uInertia) * tip;
+      }
+      p = uSeedP + (p - uSeedP) * uGrow;
+      vec4 wp = modelMatrix * vec4(p, 1.0);
+      vec4 c0 = projectionMatrix * viewMatrix * wp;
+      vec4 c1 = projectionMatrix * viewMatrix * (modelMatrix * vec4(p + aTan * 0.01, 1.0));
+      vec2 dir = (c1.xy / c1.w - c0.xy / c0.w) * uRes; float dl = length(dir); dir = dl > 1e-6 ? dir / dl : vec2(1.0, 0.0);
+      vec3 n = normalize(mat3(modelMatrix) * aNor), v = normalize(cameraPosition - wp.xyz);
+      float nv = dot(n, v), sil = pow(1.0 - abs(nv), 2.0), facing = 1.0; // 背面由遮擋層處理（法線方向不可靠，只用 |n·v|）
+      float ring = uRipA * exp(-pow((hd - uRip) / 0.09, 2.0));
+      float pulse = smoothstep(0.93, 1.0, fract(aInfo.y * 0.8 - uTime * (0.07 + 0.08 * R.y) + R.x)) * uFlow;
+      float w = uLW * (0.75 + 1.0 * sil) * (1.0 + ring * 1.4 + pulse * 0.5) * (aKind > 2.5 ? 0.85 : 1.0) * mix(0.6, 1.0, facing);
+      float wa = max(w, 1.0) + 1.2; // 外加約 1px 做柔邊
+      c0.xy += vec2(-dir.y, dir.x) * aSide * wa / uRes * c0.w;
+      gl_Position = c0;
+      float zw = zoneW(T, uZb);
+      float d = -(viewMatrix * wp).z, f = smoothstep(uFogNear, uFogFar, d);
+      float a = uLAlpha * uVis * reveal * mix(0.07, 1.0, facing) * (0.4 + 0.6 * sil) * (1.0 - 0.7 * zw) * (1.0 - f * 0.6) * min(1.0, w);
+      a *= 1.0 + ring * 1.3 + pulse * 0.9;
+      a *= aKind > 2.5 ? 1.6 : 1.0; // 頭部／五官線更清楚
+      vCol = mix(uLineCol, vec3(1.35), clamp(ring * 0.9 + pulse * 0.8 + (1.0 - reveal) * fuse * 0.6, 0.0, 1.0));
+      vEdge = aSide; vA = a; vW = wa;
+    }`;
+  const LINE_FS = /* glsl */`
+    varying float vEdge; varying float vA; varying float vW; varying vec3 vCol;
+    void main(){
+      float e = abs(vEdge), a = vA * (1.0 - smoothstep(1.0 - 1.6 / vW, 1.0, e));
       if (a < 0.004) discard;
-      gl_FragColor = vec4(mix(uShadow * 0.9, uInk * 1.1, ln / max(a / max(uAlpha, 1e-3), 1e-3)), a);
+      gl_FragColor = vec4(vCol, a);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
     }`;
-  const OCC_FS = 'void main(){ gl_FragColor = vec4(0.0); }';
   // 地面：接觸陰影＋淡淡地面色，往外淡入霧
   const FLOOR_VS = 'varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }';
   const FLOOR_FS = /* glsl */`
@@ -576,7 +611,7 @@
     const reduce = root.matchMedia && root.matchMedia('(prefers-reduced-motion: reduce)');
     const isReduced = () => !!(reduce && reduce.matches) || !!opts.reducedMotion;
     const mobile = (root.matchMedia && root.matchMedia('(pointer: coarse)').matches) || (root.innerWidth || 1000) < 700;
-    const MAX_N = mobile ? 20000 : 140000; // 桌機高 14 萬、桌機低 3 萬、手機高 2 萬、手機低 1.2 萬
+    const MAX_N = mobile ? 16000 : 36000; // 粒子只負責飛行與熔接；落定後由線稿呈現。桌機高 3.6 萬、桌機低 1.8 萬、手機高 1.6 萬、手機低 9 千
     let quality = opts.quality === 'low' ? 'low' : 'high';
     let width = canvas.clientWidth || root.innerWidth, height = canvas.clientHeight || root.innerHeight;
     let active = true, animId = 0, lastTime = performance.now(), clock = 0, manual = false;
@@ -613,7 +648,7 @@
       } catch (e) { composer = null; }
     }
 
-    let floor = null, bokeh = null, faceMeshes = [], seedSprite = null, bgLegacy = false, noOcc = false;
+    let floor = null, bokeh = null, lineMeshes = [], occs = [], seedSprite = null, bgLegacy = false, noOcc = false;
     let pts = null, dust = null, scanMesh = null, strands = null, shells = [], ribbons = [], hazes = [];
     const ctx = { head: V(0, 0.8, 0.05), heads: [], faceF: V(0, 0, 1), faceR: V(1, 0, 0), faceU: V(0, 1, 0), skim: null, skims: [], ribbonCurve: null, ribbonU0: 0, curves: [] };
     const poseW = new THREE.Vector3(1, 0, 0);
@@ -626,7 +661,7 @@
       uFogNear: { value: 2.6 }, uFogFar: { value: 9 }, uLight: { value: LIGHT }, uShadow: { value: SHADOW }, uFogCol: { value: FOG },
       uZc: zoneU.uZc, uZr: zoneU.uZr,
       uHeadP: { value: V(0, 0.75, 0.05) }, uHeartP: { value: V(0.04, 0.5, 0.1) }, uSeedP: { value: SEED_P.clone() },
-      uHeart: { value: 0 }, uRip: { value: 0 }, uRipA: { value: 0 }, uGrow: { value: 1 }, uFeat: { value: 1 }, uRimL: { value: 1 }, uWhite: { value: 1.12 }, uFaceL: { value: V(0, 0.5, 1).normalize() },
+      uHeart: { value: 0 }, uRip: { value: 0 }, uRipA: { value: 0 }, uGrow: { value: 1 }, uWhite: { value: 1.12 }, uFuse: { value: 1 }, uFaceL: { value: V(0, 0.5, 1).normalize() },
     };
 
     // 頭部中心：最高 0.22 範圍內的頂點中，找鄰近點最多者（避開 B 高舉的手），再取 0.12 內平均
@@ -660,28 +695,75 @@
       return 0;
     }
 
+    function decodeLines(L) {
+      const q = new Int16Array(b64ToBuf(L.pos)), nr = new Int8Array(b64ToBuf(L.nor));
+      const pos = new Float32Array(q.length), nor = new Float32Array(q.length);
+      for (let i = 0; i < q.length; i++) { const k = i % 3; pos[i] = q[i] * L.scale[k] + L.offset[k]; nor[i] = nr[i] / 127; }
+      return { pos, nor, len: new Uint16Array(b64ToBuf(L.len)), kind: new Uint8Array(b64ToBuf(L.kind)), head: L.head, n: L.points };
+    }
+    function sampleLines(L, n, zones, r) {
+      const segs = [], cum = []; let acc = 0, base = 0;
+      for (let li = 0; li < L.len.length; li++) {
+        const m = L.len[li], kind = L.kind[li] & 7, wk = kind >= 3 ? 1.6 : 1;
+        for (let j = 0; j < m - 1; j++) {
+          const a = (base + j) * 3, b = a + 3, P = L.pos;
+          const w = Math.hypot(P[b] - P[a], P[b + 1] - P[a + 1], P[b + 2] - P[a + 2]) * wk * (1 - 0.6 * zoneWeight(zones, P[a], P[a + 1], P[a + 2]));
+          acc += w; segs.push(a); cum.push(acc);
+        }
+        base += m;
+      }
+      const out = new Float32Array(n * 8);
+      for (let k = 0; k < n; k++) {
+        const x = r() * acc; let lo = 0, hi = cum.length - 1;
+        while (lo < hi) { const mid = (lo + hi) >> 1; if (cum[mid] < x) lo = mid + 1; else hi = mid; }
+        const a = segs[lo], b = a + 3, t = r(), P = L.pos, N = L.nor;
+        out.set([P[a] + (P[b] - P[a]) * t, P[a + 1] + (P[b + 1] - P[a + 1]) * t, P[a + 2] + (P[b + 2] - P[a + 2]) * t, N[a], N[a + 1], N[a + 2], 0, 0], k * 8);
+      }
+      return out;
+    }
+    // 每條折線 → 2×點數頂點的細帶（三角帶索引）；aInfo＝(弧長比例、弧長公尺、亂數、頭髮權重)
+    function lineGeometry(L, H, r) {
+      const tot = L.n, pos = new Float32Array(tot * 6), tan = new Float32Array(tot * 6), nor = new Float32Array(tot * 6), info = new Float32Array(tot * 8), side = new Float32Array(tot * 2), kind = new Float32Array(tot * 2), idx = [];
+      let base = 0;
+      for (let li = 0; li < L.len.length; li++) {
+        const m = L.len[li], P = L.pos, seed = r(), kd = L.kind[li] & 7; let len = 0; const cl = [0];
+        for (let j = 1; j < m; j++) { const a = (base + j - 1) * 3, b = (base + j) * 3; len += Math.hypot(P[b] - P[a], P[b + 1] - P[a + 1], P[b + 2] - P[a + 2]); cl.push(len); }
+        for (let j = 0; j < m; j++) {
+          const i = base + j, a = (base + Math.max(0, j - 1)) * 3, b = (base + Math.min(m - 1, j + 1)) * 3;
+          let tx = P[b] - P[a], ty = P[b + 1] - P[a + 1], tz = P[b + 2] - P[a + 2]; const tl = Math.hypot(tx, ty, tz) || 1; tx /= tl; ty /= tl; tz /= tl;
+          const hair = hairOf(H, P[i * 3], P[i * 3 + 1], P[i * 3 + 2]);
+          for (let sd = 0; sd < 2; sd++) {
+            const v = i * 2 + sd;
+            pos.set([P[i * 3], P[i * 3 + 1], P[i * 3 + 2]], v * 3); tan.set([tx, ty, tz], v * 3); nor.set([L.nor[i * 3], L.nor[i * 3 + 1], L.nor[i * 3 + 2]], v * 3);
+            info.set([cl[j] / Math.max(1e-6, len), cl[j], seed, hair], v * 4); side[v] = sd ? 1 : -1; kind[v] = kd;
+          }
+          if (j < m - 1) { const v = i * 2; idx.push(v, v + 1, v + 2, v + 1, v + 3, v + 2); }
+        }
+        base += m;
+      }
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('aTan', new THREE.BufferAttribute(tan, 3)); g.setAttribute('aNor', new THREE.BufferAttribute(nor, 3));
+      g.setAttribute('aInfo', new THREE.BufferAttribute(info, 4)); g.setAttribute('aSide', new THREE.BufferAttribute(side, 1)); g.setAttribute('aKind', new THREE.BufferAttribute(kind, 1));
+      g.setIndex(new THREE.BufferAttribute(tot * 2 > 65535 ? new Uint32Array(idx) : new Uint16Array(idx), 1));
+      return g;
+    }
+    // 線稿共用 uniform（與粒子共用組裝狀態）
+    const LU = { uTime: pU.uTime, uProg: pU.uProg, uMix: pU.uMix, uModeA: pU.uModeA, uModeB: pU.uModeB, uParA: pU.uParA, uParB: pU.uParB, uWA: pU.uWA, uWB: pU.uWB,
+      uInertia: pU.uInertia, uWind: pU.uWind, uHairAmp: pU.uHairAmp, uHeart: pU.uHeart, uHeartP: pU.uHeartP, uRip: pU.uRip, uRipA: pU.uRipA, uGrow: pU.uGrow, uSeedP: pU.uSeedP,
+      uFogNear: pU.uFogNear, uFogFar: pU.uFogFar, uZc: pU.uZc, uZr: pU.uZr, uRes: { value: new THREE.Vector2(1, 1) }, uLW: { value: 1.4 }, uLAlpha: { value: 0.8 }, uFlow: { value: 1 }, uLineCol: { value: C(0x46566f) } };
     function build() {
       const models = POSE_KEYS.map((k) => BA.whiteModels[k]);
       const geos = models.map((m) => decodeModel(m, 2));
-      const heads = models.map((m) => (m.head ? decodeModel(m.head, 1) : null)); // B/C：高細節頭部子網格（原始解析度）
-      models.forEach((m, i) => ctx.heads.push(m.head ? V(m.head.center[0], m.head.center[1], m.head.center[2]) : headOfGeo(geos[i])));
+      const LS = POSE_KEYS.map((k) => decodeLines(BA.whiteLines[k]));
+      LS.forEach((L) => ctx.heads.push(V(L.head[0], L.head[1], L.head[2])));
       const sr = mulberry(20261019);
-      // 取樣權重：曲率（coarse cavity 絕對值）越大越密（肩、腰、臀、腿線、手）；頭部 ×3、五官（fine cavity）再加密
-      const curv = (cc) => 1 + 1.5 * Math.min(1, Math.abs(cc) * 1.3);
-      const samples = geos.map((g, i) => {
-        const H = ctx.heads[i], hd = (x, y, z) => Math.hypot(x - H.x, y - H.y, z - H.z);
-        const parts = heads[i]
-          ? [{ geo: g, boost: (x, y, z, cf, cc) => (hd(x, y, z) < 0.17 ? 0 : curv(cc)) }, { geo: heads[i], boost: (x, y, z, cf) => { const F = FACE_DIR[i], dx = x - H.x, dy = y - H.y, dz = z - H.z, l = Math.hypot(dx, dy, dz) || 1;
-            const front = smooth(0.25, 0.7, (dx * F.x + dy * F.y + dz * F.z) / l) * (dy < 0.07 ? 1 : 0.4); // 臉部正面（髮際線以下）再加密
-            return 3.0 * (1 + 0.9 * Math.min(1, Math.abs(cf))) * (1 + 2.5 * front); } }]
-          : [{ geo: g, boost: (x, y, z, cf, cc) => (1 + 2.0 * (1 - smooth(0.1, 0.17, hd(x, y, z)))) * curv(cc) }];
-        return sampleSurface(parts, MAX_N, ZONES[POSE_KEYS[i]], sr);
-      });
+      // 粒子目標＝線稿上的點（依弧長均勻取；臉部線權重較高；柔霧區減量）
+      const samples = LS.map((L, i) => sampleLines(L, MAX_N, ZONES[POSE_KEYS[i]], sr));
       ctx.skims = samples.map(skimOf);
       const order = (s) => { const o = Array.from({ length: MAX_N }, (_, i) => i); o.sort((i, j) => s[i * 8 + 1] - s[j * 8 + 1]); return o; };
       const ords = samples.map(order);
       const POS = [0, 1, 2].map(() => new Float32Array(MAX_N * 3)), NOR = [0, 1, 2].map(() => new Float32Array(MAX_N * 3));
-      const R = new Float32Array(MAX_N * 4), HAIR = new Float32Array(MAX_N * 3), CAV = new Float32Array(MAX_N * 3), CAVB = new Float32Array(MAX_N * 3);
+      const R = new Float32Array(MAX_N * 4), HAIR = new Float32Array(MAX_N * 3);
       const perm = Array.from({ length: MAX_N }, (_, i) => i);
       for (let i = MAX_N - 1; i > 0; i--) { const j = Math.floor(sr() * (i + 1)); const t = perm[i]; perm[i] = perm[j]; perm[j] = t; }
       const hairRoots = [[], [], []];
@@ -689,7 +771,6 @@
         const i = perm[r];
         for (let q = 0; q < 3; q++) {
           const s = samples[q], a = ords[q][r] * 8;
-          CAV[i * 3 + q] = s[a + 6]; CAVB[i * 3 + q] = s[a + 7];
           POS[q].set([s[a], s[a + 1], s[a + 2]], i * 3); NOR[q].set([s[a + 3], s[a + 4], s[a + 5]], i * 3);
           const h = hairOf(ctx.heads[q], s[a], s[a + 1], s[a + 2]); HAIR[i * 3 + q] = h;
           if (h > 0.35 && hairRoots[q].length < 4000) hairRoots[q].push([s[a], s[a + 1], s[a + 2], h]);
@@ -701,7 +782,6 @@
       g.setAttribute('aPosB', new THREE.BufferAttribute(POS[1], 3)); g.setAttribute('aPosC', new THREE.BufferAttribute(POS[2], 3));
       g.setAttribute('aNorA', new THREE.BufferAttribute(NOR[0], 3)); g.setAttribute('aNorB', new THREE.BufferAttribute(NOR[1], 3)); g.setAttribute('aNorC', new THREE.BufferAttribute(NOR[2], 3));
       g.setAttribute('aRnd', new THREE.BufferAttribute(R, 4)); g.setAttribute('aHair', new THREE.BufferAttribute(HAIR, 3));
-      g.setAttribute('aCav', new THREE.BufferAttribute(CAV, 3)); g.setAttribute('aCavB', new THREE.BufferAttribute(CAVB, 3));
       g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 4);
       const pMat = new THREE.ShaderMaterial({ vertexShader: PARTICLE_VS, fragmentShader: PARTICLE_FS, uniforms: pU, transparent: true, depthWrite: false });
       pts = new THREE.Points(g, pMat); pts.renderOrder = 2; pts.frustumCulled = false; figure.add(pts);
@@ -725,15 +805,12 @@
       scanMesh = new THREE.Mesh(new THREE.CircleGeometry(0.85, 64), new THREE.ShaderMaterial({ vertexShader: SCAN_VS, fragmentShader: SCAN_FS, transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { uOpacity: { value: 0 } } }));
       scanMesh.rotation.x = -Math.PI / 2; scanMesh.renderOrder = 3; figure.add(scanMesh);
 
-      // 臉部線稿＋遮擋層（B/C 高細節頭部）
-      heads.forEach((hg, i) => {
-        if (!hg) return;
-        const occ = new THREE.Mesh(hg, new THREE.ShaderMaterial({ vertexShader: FACE_VS, fragmentShader: OCC_FS, colorWrite: false, uniforms: { uShrink: { value: 0.006 } } }));
-        occ.renderOrder = 0; occ.visible = false; figure.add(occ);
-        const lines = new THREE.Mesh(hg, new THREE.ShaderMaterial({ vertexShader: FACE_VS, fragmentShader: FACE_FS, transparent: true, depthWrite: false,
-          uniforms: { uShrink: { value: 0 }, uAlpha: { value: 0 }, uTone: { value: 0.9 }, uInk: { value: INK }, uShadow: { value: SHADOW }, uFaceL: pU.uFaceL } }));
-        lines.renderOrder = 4; lines.visible = false; figure.add(lines);
-        faceMeshes.push({ i, occ, lines });
+      // 線稿（每姿態一組）＋遮擋層（減面網格內縮、只寫深度）
+      LS.forEach((L, q) => {
+        const lm = new THREE.Mesh(lineGeometry(L, ctx.heads[q], sr), new THREE.ShaderMaterial({ vertexShader: LINE_VS, fragmentShader: LINE_FS, transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: Object.assign({}, LU, { uVis: { value: 0 }, uZb: { value: q * 2 } }) }));
+        lm.renderOrder = 3; lm.frustumCulled = false; lm.visible = false; figure.add(lm); lineMeshes.push(lm);
+        const occ = new THREE.Mesh(geos[q], new THREE.ShaderMaterial({ vertexShader: FACE_VS, fragmentShader: OCC_FS, colorWrite: false, uniforms: { uShrink: { value: 0.014 } } }));
+        occ.renderOrder = 0; occ.visible = false; figure.add(occ); occs.push(occ);
       });
       // 地面接觸陰影
       let fy = 0; geos.forEach((gg) => { fy = Math.min(fy, gg.boundingBox.min.y); });
@@ -818,13 +895,14 @@
       if (composer) composer.setSize(width, height);
       pU.uPix.value = dpr * height / 2; pU.uDpr.value = dpr;
       if (!pts) return;
-      let n = low ? (mobile ? 12000 : 30000) : MAX_N;
-      if (ig) n = Math.min(Math.round(n * 0.35), mobile ? 6000 : 16000); // 遊戲中維持輕量
+      let n = low ? (mobile ? 9000 : 18000) : MAX_N;
+      if (ig) n = Math.min(Math.round(n * 0.35), mobile ? 4000 : 10000); // 遊戲中維持輕量
+      LU.uRes.value.set(width * dpr, height * dpr); LU.uLW.value = (low ? 1.2 : 1.5) * Math.max(1, dpr * 0.85);
       bokeh.geometry.setDrawRange(0, ig ? 0 : (low ? 60 : bokeh.geometry.attributes.position.count));
       pts.geometry.setDrawRange(0, n);
       dust.geometry.setDrawRange(0, ig ? 0 : (low ? 500 : dust.geometry.attributes.position.count));
       const sc = strands.geometry.index.count; strands.geometry.setDrawRange(0, ig ? 0 : (low ? Math.round(sc * 0.35) : sc));
-      pU.uSize.value = low ? (mobile ? 0.016 : 0.0125) : (mobile ? 0.0125 : 0.0072);
+      pU.uSize.value = low ? (mobile ? 0.016 : 0.0135) : (mobile ? 0.0135 : 0.0105);
       pU.uAlpha.value = alphaFor();
       ribbons.forEach((r, i) => { r.visible = ig ? i % 3 === 0 : (low ? i % 2 === 0 : true); });
     }
@@ -1018,17 +1096,16 @@
       hazes.forEach((h, i) => {
         h.position.set(0, 0, 0);
         POSE_KEYS.forEach((key, q) => { const z = ZONES[key][i], w = poseW.getComponent(q); h.position.x += z[0] * w; h.position.y += z[1] * w; h.position.z += z[2] * w; });
-        const sc = (i === 0 ? 0.5 : 0.46); h.scale.set(sc, sc * 0.8, 1); h.material.opacity = (ig ? 0.25 : 0.5) * asm * (1 - 0.4 * faceK); // 臉部特寫時柔霧減弱（頭部遮擋層也會擋住柔霧，避免蓋到臉）
+        const sc = (i === 0 ? 0.5 : 0.46); h.scale.set(sc, sc * 0.8, 1); h.material.opacity = (ig ? 0.25 : 0.5) * asm * (1 - faceK); // 臉部特寫時柔霧減弱（頭部遮擋層也會擋住柔霧，避免蓋到臉）
       });
       const scanOn = seq.mode === 5 && (seq.phase === 'in' || seq.phase === 'out');
       scanMesh.material.uniforms.uOpacity.value = scanOn && prog > 0.02 && prog < 0.98 ? (ig ? 0.15 : 0.32) : 0;
       scanMesh.position.y = -0.95 + 1.9 * Math.max(0, Math.min(1, (prog * (1 + MODE_W[5]) - 0.65) / MODE_W[5]));
       if (bloom) bloom.strength = 0.3 + kick * 0.15;
-      // 五官線稿／遮擋：完全組裝且該姿態權重高時才出現
-      faceMeshes.forEach((f) => {
-        const o = ig ? 0 : sstep((asm - 0.9) / 0.1) * sstep((poseW.getComponent(f.i) - 0.5) / 0.5);
-        f.occ.visible = o > 0.5 && !noOcc; f.lines.visible = o > 0.01; f.lines.material.uniforms.uAlpha.value = o * 0.62 * pU.uFeat.value;
-      });
+      // 線稿：依姿態權重顯示；遮擋層在完全組裝時開啟
+      lineMeshes.forEach((m, q) => { const w = poseW.getComponent(q); m.material.uniforms.uVis.value = w; m.visible = w > 0.01 && prog > 0.3; });
+      occs.forEach((o, q) => { o.visible = !noOcc && asm > 0.9 && poseW.getComponent(q) > 0.5; });
+      LU.uFlow.value = seq.phase === 'hold' ? (rm ? 0.4 : 1) : 0.3; LU.uLAlpha.value = ig ? 0.4 : 0.8;
       // 心跳（只在 HOLD）：lub-dub 與小節同步；首頁內部 96 BPM（72–96 範圍）
       let bs = barSec / 4; while (bs < 0.62) bs *= 2; bs = Math.min(bs, 0.84);
       const tb = (((clock - lastBarAt) % bs) + bs) % bs;
@@ -1040,7 +1117,7 @@
       pU.uHeartP.value.copy(hz0); pU.uHeadP.value.copy(ctx.head);
       { const cd2 = camera.position.clone().sub(ctx.head).normalize(), rr = V().crossVectors(cd2, _up).normalize();
         pU.uFaceL.value.copy(cd2).addScaledVector(_up, 0.7).addScaledVector(rr, 0.45).normalize(); }
-      pU.uWhite.value = (pts && pts.geometry.drawRange.count > 60000) ? 0.98 : 1.2;
+      pU.uWhite.value = 1.15;
       if (bloom && cam.cur && SHOT_LIB[cam.cur.name].cat === 'face') bloom.strength *= 0.6;
       // 種子光點
       seedSprite.material.opacity = (1 - sstep((seq.grow - 0.05) / 0.4)) * 0.85; const ss = 0.06 + 0.3 * seq.grow; seedSprite.scale.set(ss, ss, 1); seedSprite.visible = seedSprite.material.opacity > 0.01;
@@ -1088,7 +1165,7 @@
         camera.aspect = width / height; camera.updateProjectionMatrix(); applyQuality();
       },
       isReady: function () { return ready; },
-      _stats: function () { return { ready, n: pts ? pts.geometry.drawRange.count : 0, max: MAX_N, mobile, mode: MODE_NAMES[seq.mode], phase: seq.phase, pose: POSE_KEYS[seq.pose], portrait: seq.portrait, seed: seq.seed, grow: +seq.grow.toFixed(3), heart: +pU.uHeart.value.toFixed(3), rip: +pU.uRip.value.toFixed(3), shot: cam.cur && cam.cur.name, cat: cam.cur && SHOT_LIB[cam.cur.name].cat, prog: +pU.uProg.value.toFixed(3), bar: barCount, barSec, clock: +clock.toFixed(2), phaseDur: seq.dur }; },
+      _stats: function () { return { ready, n: pts ? pts.geometry.drawRange.count : 0, max: MAX_N, mobile, mode: MODE_NAMES[seq.mode], phase: seq.phase, pose: POSE_KEYS[seq.pose], portrait: seq.portrait, seed: seq.seed, grow: +seq.grow.toFixed(3), heart: +pU.uHeart.value.toFixed(3), lines: lineMeshes.filter((m) => m.visible).length, linePts: lineMeshes.reduce((t, m) => t + m.geometry.attributes.position.count / 2, 0), rip: +pU.uRip.value.toFixed(3), shot: cam.cur && cam.cur.name, cat: cam.cur && SHOT_LIB[cam.cur.name].cat, prog: +pU.uProg.value.toFixed(3), bar: barCount, barSec, clock: +clock.toFixed(2), phaseDur: seq.dur }; },
       _manual: function (on) { manual = !!on; },
       _advance: function (dt, n) { for (let i = 0; i < (n || 1); i++) tick(dt); },
       _simulate: function (dt, n) { for (let i = 0; i < (n || 1); i++) step(dt); }, // 不渲染（測試用）
@@ -1102,7 +1179,7 @@
         if (o.seed != null) seq.seed = !!o.seed;
         if (o.noOcc != null) noOcc = !!o.noOcc;
         if (o.bgLegacy != null) bgLegacy = !!o.bgLegacy;
-        if (o.feat != null) pU.uFeat.value = o.feat;
+        if (o.fuse != null) pU.uFuse.value = o.fuse;
       },
       _modes: MODE_NAMES, _shots: SHOT_NAMES, _faceShots: FACE_SHOTS,
       destroy: function () { if (animId) cancelAnimationFrame(animId); if (composer) composer.dispose(); renderer.dispose(); },
