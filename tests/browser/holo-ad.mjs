@@ -44,9 +44,10 @@ try {
   assert.equal(s.phase, 'in'); assert.notEqual(s.pose, poseBefore, 'next pose assembles');
   // 轉頭
   await page.evaluate(() => bg3d._holo.force({ phase: 'hold', t: 0, nextHead: 0, spin: 0 }));
-  await page.waitForTimeout(2000);
-  s = await page.evaluate(() => bg3d._holo.stats());
-  assert.ok(Math.abs(s.yaw) > 0.05, 'head turns toward camera: ' + s.yaw);
+  // 彈簧速度依實際幀率（軟體算繪下較慢）→ 最多等 5 秒，取期間最大轉角
+  let yawMax = 0;
+  for (let i = 0; i < 25 && yawMax <= 0.05; i++) { await page.waitForTimeout(200); yawMax = Math.max(yawMax, Math.abs((await page.evaluate(() => bg3d._holo.stats())).yaw)); }
+  assert.ok(yawMax > 0.05, 'head turns toward camera: ' + yawMax);
   // 待機動作（無骨架、程序化）：各區域都有位移、腳底固定、手臂/頭動得比腳多、邊界連續、減少動態更弱
   await page.evaluate(() => bg3d._holo.force({ phase: 'hold', t: 0, nextHead: 99, glitchOff: true }));
   for (const pose of ['a', 'b', 'c']) {
