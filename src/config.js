@@ -15,22 +15,24 @@
     // 樂器疊層：連擊達門檻加一層（共 5 層）。
     // upFade＝升層淡入秒數（量化到下一拍後開始）；downFade＝降層每層淡出秒數；
     // staggerBeats＝失誤抽層時層與層的間隔（拍）；onGain＝層開啟時的 GainNode 增益。
-    layers: { thresholds: [4, 8, 14, 22, 32], upFade: 0.25, downFade: 0.2, staggerBeats: 0.2, onGain: 1 },
+    layers: { thresholds: [2, 4, 6, 9, 13], upFade: 0.25, downFade: 0.2, staggerBeats: 0.2, onGain: 1 },
     // 共鳴停牌：連線上升緣後不落新牌的步數（16 分音符；4 步 = 1 拍）。
     linkHoldSteps: 4,
     // NOVA 四級（簡單／普通／困難／地獄）：skill＝對目標牌出手機率；castChance＝每小節施法機率；
     // delayMin/delayMax＝拍牌反應延遲（秒，均勻分佈）；laneGapMs＝同一軌兩張牌的最短間隔（毫秒，所有段落；
     //   套用在雙方共用的鏡像牌堆上，玩家與 NOVA 拿到完全相同的稀疏化牌序；倍速／超頻追加的牌同樣受此限制）；
+    // harmChance＝NOVA 每次出手時順便湊共鳴的機率（霧化時 ×0.4）；
     // maxEmptyMs＝原本有落牌的段落內「所有軌都沒有新牌」的最長時間保證（v0.7.1，BA.planDeals）。
     // NOVA 拍牌也套用 judge.goodMs：延遲超過 Good 窗口不得分、連擊歸零（與玩家 late 規則一致）。
-    // 校正依據：docs/design/balance-v0.4.md §12（v0.7 分散注意力玩家模型：單軌反應中位數 0.6 s、每多一條活躍軌 +0.1 s、
-    //   1 s 內他軌換牌使出手率 ×0.8、法則切換後 4 s 內 +0.3 s、換軌掃視 +0.1 s；目標＝full、桌機時玩家勝率
-    //   easy 80%／normal 60%／hard 40%／hell 20%，皆為模擬估計）。各曲軌道數不變，無追趕機制。
+    // 校正依據：docs/design/balance-v0.4.md §14（v0.8，W4；玩家模型同 §12：單軌反應中位數 0.6 s、每多一條活躍軌 +0.1 s、
+    //   1 s 內他軌換牌使出手率 ×0.8、法則切換後 4 s 內 +0.3 s、換軌掃視 +0.1 s）。目標＝full、桌機、校正玩家勝率
+    //   easy 約 90–95%（以弱新手 vs easy 60–70% 為優先，§14）／normal 約 75%／hard 約 40%／hell 約 20%，皆為模擬估計。
+    //   hard.skill 0.59（原 0.56）是為了在新共鳴公式下維持約 40%。各曲軌道數不變，無追趕機制。
     nova: {
-      easy:   { skill: 0.44, castChance: 0.12, delayMin: 0.35, delayMax: 0.80, laneGapMs: 1500, maxEmptyMs: 2000 },
-      normal: { skill: 0.49, castChance: 0.25, delayMin: 0.35, delayMax: 0.70, laneGapMs: 1250, maxEmptyMs: 1750 },
-      hard:   { skill: 0.56, castChance: 0.29, delayMin: 0.25, delayMax: 0.50, laneGapMs: 1250, maxEmptyMs: 1750 },
-      hell:   { skill: 0.635, castChance: 0.40, delayMin: 0.12, delayMax: 0.30, laneGapMs: 1250, maxEmptyMs: 1750 },
+      easy:   { skill: 0.44, castChance: 0.08, harmChance: 0.15, delayMin: 0.35, delayMax: 0.80, laneGapMs: 1500, maxEmptyMs: 2000 },
+      normal: { skill: 0.47, castChance: 0.25, harmChance: 0.3, delayMin: 0.35, delayMax: 0.70, laneGapMs: 1250, maxEmptyMs: 1750 },
+      hard:   { skill: 0.59, castChance: 0.29, harmChance: 0.4, delayMin: 0.25, delayMax: 0.50, laneGapMs: 1250, maxEmptyMs: 1750 },
+      hell:   { skill: 0.635, castChance: 0.40, harmChance: 0.5, delayMin: 0.12, delayMax: 0.30, laneGapMs: 1250, maxEmptyMs: 1750 },
     },
     // v0.6 公平發牌（src/deal.js）。機率皆為「每張牌」：
     //   twinRate＝與殘影雙生；ruleRate＝直接做成法則目標（v0.5 為 0.11，改由保底補足）；trapRate＝陷阱；
@@ -53,15 +55,30 @@
     song: { maxDifficulty: 5 },
     // 選曲畫面動畫：slideMs＝卡片切換時間；tiltDeg＝鄰近卡片內傾角；selectedScale＝選中卡片放大倍率；glow＝選中卡片光暈。
     songSelect: { slideMs: 420, tiltDeg: 38, selectedScale: 1.18, glow: true },
+    // 能力卡費用（能量）。NOVA 施法（index.html）與 tools/sim-nova.mjs 共用；被動卡（GLITCHSIGHT、FLOW）沒有費用。
+    // OVERDRIVE：mult＝得分倍率、steps＝持續步數（16 步＝1 小節）。
+    abil: {
+      FORESIGHT: { cost: 25 }, FORCELINK: { cost: 30 }, TIMESTOP: { cost: 35 }, ABSORB: { cost: 20 }, MIRROR: { cost: 30 },
+      OVERDRIVE: { cost: 30, mult: 1.5, steps: 16 },
+      FOG: { cost: 25 }, FAKE: { cost: 30 }, LOCK: { cost: 35 }, STEAL: { cost: 40 },
+    },
+    // 對戰結算金幣：(base + round(scale × min(cap, 分數/目標))) × levelMult[難度]，勝利另加 win。見 BA.matchCoins。
+    coins: { base: 40, scale: 120, cap: 1.5, win: 60, levelMult: { easy: 0.8, normal: 1.0, hard: 1.3, hell: 1.6 } },
     // 重複卡分解金幣（依稀有度）。
     dupCoins: { C: 30, R: 60, L: 120 },
+  };
+
+  // 對戰結算金幣（外層四捨五入）。
+  BA.matchCoins = function (score, goalScore, level, win) {
+    var c = BA.CONFIG.coins, m = c.levelMult[BA.novaLevelKey(level)];
+    return Math.round((c.base + Math.round(c.scale * Math.min(c.cap, Math.max(0, score) / goalScore))) * m) + (win ? c.win : 0);
   };
 
   BA.novaProfile = function (level) {
     var nova = BA.CONFIG.nova;
     var key = Object.prototype.hasOwnProperty.call(nova, level) ? level : 'normal';
     var p = nova[key];
-    return { skill: p.skill, castChance: p.castChance, delayMin: p.delayMin, delayMax: p.delayMax, laneGapMs: p.laneGapMs, maxEmptyMs: p.maxEmptyMs };
+    return { skill: p.skill, castChance: p.castChance, harmChance: p.harmChance, delayMin: p.delayMin, delayMax: p.delayMax, laneGapMs: p.laneGapMs, maxEmptyMs: p.maxEmptyMs };
   };
 
   // NOVA 難度的顯示文字：設定頁按鈕標籤與 ENEMY BEHAVIOR PROFILE 一律由 BA.CONFIG.nova 產生，數字不會與實際參數不一致。

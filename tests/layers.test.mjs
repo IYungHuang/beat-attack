@@ -8,10 +8,12 @@ const T = BA.CONFIG.layers.thresholds;
 
 test('layerLevel thresholds', () => {
   assert.equal(BA.layerLevel(0, T), 0);
-  assert.equal(BA.layerLevel(3, T), 0);
-  assert.equal(BA.layerLevel(4, T), 1);
-  assert.equal(BA.layerLevel(14, T), 3);
-  assert.equal(BA.layerLevel(32, T), 5);
+  assert.deepEqual(T, [2, 4, 6, 9, 13]);
+  assert.equal(BA.layerLevel(1, T), 0);
+  assert.equal(BA.layerLevel(3, T), 1);
+  assert.equal(BA.layerLevel(4, T), 2);
+  assert.equal(BA.layerLevel(13, T), 5);
+  assert.equal(BA.layerLevel(14, T), 5);
   assert.equal(BA.layerLevel(999, T), 5);
 });
 

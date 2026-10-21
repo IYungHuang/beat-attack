@@ -126,7 +126,7 @@ const LAWS = {
   PAIR10: { test: (c, p) => !!p && c.num + p.num === 10, make: (c, p) => { if (p) c.num = 10 - p.num; } },
   THREE:  { test: (c) => c.num === 3, make: (c) => { c.num = 3; } },
 };
-const CAST_COST = { FOG: 25, FAKE: 30, LOCK: 35, STEAL: 40 };
+const CAST_COST = Object.fromEntries(['FOG', 'FAKE', 'LOCK', 'STEAL'].map((k) => [k, CFG.abil[k].cost]));
 const BUILD_PATS = { A: [[0, 8], [0, 8], [0, 4, 8, 12], [0, 4, 8, 12]], S: [[3, 11], [3, 11], [3, 6, 11, 14], [3, 6, 11, 14]], D: [[], [14], [7, 14], [2, 7, 10, 14]] };
 // 譜面取自 charts/<id>.js（與遊戲同一份資料）；模擬只用各段的 bars/law/tracks/hex/specials/link/dropAt/deal。
 require('../src/chart.js');
@@ -363,12 +363,12 @@ function simMatch(player, nova) {
       if (tops.every(Boolean) && !tops.some((x) => x.trap)) {
         const sum = tops.reduce((s, x) => s + x.num, 0);
         const same = tops.every((x) => x.color === tops[0].color);
-        if ((sum === 10 || same) && R() < 0.5) {
+        if ((sum === 10 || same) && R() < nova.harmChance) {
           at(now + 0.4 + R() * 0.4, () => {
             const ids2 = active().map((t) => t.id);
             if (!ids2.every((k, j) => V.tops[k] === tops[j])) return;
-            V.combo += 2; V.harms++;
-            V.score += 500 + Math.min(V.combo, 25) * 20;
+            V.combo += 1; V.harms++;
+            V.score += 500 + Math.min(V.combo, 25) * 10;
             V.energy = Math.min(100, V.energy + 18);
           });
         }
