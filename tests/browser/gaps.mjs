@@ -6,9 +6,8 @@ import { launchGame, DESKTOP } from './helpers.mjs';
 const g = await launchGame(DESKTOP);
 try {
   const res = await g.page.evaluate(() => {
-    const realDeal = deal, realR = rivalDeal; let rec = null, rrec = null;
+    const realDeal = deal; let rec = null, rrec = null;
     window.deal = (tr, st) => { realDeal(tr, st); rec && rec.push(tr.id + ':' + st); };
-    window.rivalDeal = (id, st) => { realR(id, st); rrec && rrec.push(id + ':' + st); };
     const out = [];
     for (const id of songList().map((c) => c.id)) for (const lvl of ['easy', 'normal', 'hard', 'hell']) {
       profile.loadout = ['FOG']; profile.novaLevel = lvl; startMatch(id); state.running = false;
@@ -16,6 +15,8 @@ try {
       newDealer(1234); rival.skill = 0; rival.castChance = 0;
       // W6b：停牌補發在引擎內部呼叫 deal（不經 window.deal），改由 heldRelease 事件記錄
       match.on((e) => { if (e.type === 'heldRelease' && rec) rec.push(e.track + ':' + e.step); });
+      // W6c：NOVA 落牌在引擎內部（novaAi.js），改由 aiDeal 事件記錄（Q-C11）
+      match.on((e) => { if (e.type === 'aiDeal' && rrec) rrec.push(e.track + ':' + e.step); });
       let errs = 0; const t0 = audio.ctx.currentTime + 1000; let wasL = false; const dealt = []; const rd = []; rec = dealt; rrec = rd;
       for (let st = 0; st < TOTAL_STEPS; st++) {
         const L = isLinkedAt(st); if (L && !wasL) match.world.holdUntil = st + BA.CONFIG.linkHoldSteps; wasL = L;

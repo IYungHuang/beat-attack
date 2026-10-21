@@ -2941,6 +2941,7 @@ document.documentElement.dataset.theme = window.__theme;
 <script src="src/feedback.js"></script>
 <script src="src/chart.js"></script>
 <script src="src/engine/match.js"></script>
+<script src="src/engine/novaAi.js"></script>
 <script src="src/music.js"></script>
 <script src="src/cover.js"></script>
 <script src="src/art-neon.js"></script>
@@ -3268,25 +3269,11 @@ const MATCH_ENV = {
   mode: () => state.mode, kind: () => state.kind, running: () => state.running,
   seed: () => ensureSeed(), deck: () => deck, queue: () => events, now: () => (audio.ctx ? clockNow() : songStart), // 沒有 ctx 時 curStep＝0（同舊 curStep）
 };
-// 舊 NOVA 路徑（rival，W6c 搬進引擎）：引擎同步回呼。
-const MATCH_HOOKS = {
-  rivalOn: () => rival.on,
-  takeNovaFake: () => { if (rival.fakeLeft > 0) { rival.fakeLeft--; return true; } return false; },
-  // 玩家對 NOVA 施法（舊 castOnRival 的 rival 部分）；回傳 STEAL 偷到的量（引擎再 addEnergy）
-  castOnRival: (id, o) => {
-    if (id === 'FOG') rival.fogUntil = o.st + 16;
-    else if (id === 'FAKE') rival.fakeLeft = 3;
-    else if (id === 'LOCK') { rival.lockTrack = o.lockTrack; rival.lockUntil = o.st + 16; }
-    else if (id === 'STEAL') { const s = Math.min(25, rival.energy); rival.energy -= s; rival.combo = 0; return s; }
-    return 0;
-  },
-  stealFromPlayer: (n) => { rival.energy = Math.min(100, rival.energy + n); },
-  onRivalDeal: (id, step, at) => rivalDeal(id, step, at), // 與玩家 deal 交錯、同步（順序影響連線與偽訊號）
-  onBar: (sec, at, bar) => rivalMaybeCast(sec, at, bar),
-  rivalTick: () => rivalTick(),
-};
+// W6c：NOVA 是引擎的 sides[1]（控制器在 src/engine/novaAi.js）。難度參數 NOVA_AI 跨局保留，每個新 match 共用同一物件。
+const NOVA_AI = { skill: 0.78, castChance: 0.35, delayMin: 0.25, delayMax: 0.65, harmChance: undefined };
+function novaWasOn() { try { return match.sides[1].on; } catch (_) { return false; } } // rival.on 跨 resetRun 保留（同舊 rival 物件）
 function makeMatch(init) {
-  const m = BA.createMatch({ env: MATCH_ENV, hooks: MATCH_HOOKS, init });
+  const m = BA.createMatch({ env: MATCH_ENV, init: Object.assign({ ai: NOVA_AI, nova: { on: novaWasOn() } }, init) });
   m.on(onMatchEvent);
   return m;
 }
@@ -3348,7 +3335,7 @@ function onMatchEvent(e) {
     case 'ghost': renderGhost(t); break;
     case 'cast': {
       const a = ABIL[e.id];
-      if (e.to === 'nova') {
+      if (e.to === 1) {
         fireFeedback('castHit', null, { text: `${e.reflected ? '反射！' : ''}對 NOVA 施放【${a.name}】`, id: e.id });
         rivalFeed(`NOVA 中了【${a.name}】`, 'good');
         renderRival();
@@ -3382,14 +3369,25 @@ function onMatchEvent(e) {
       break;
     case 'beat': pulse = e.down ? 1 : 0.55; break;
     case 'end': finish(); break;
+    case 'aiDeal': renderRival(); break;
+    case 'aiAct':
+      if (e.res === 'late') rivalFeed(`NOVA 慢了一拍（${e.track} 軌）`, 'good');
+      else if (e.res === 'hit') rivalFeed(`NOVA 拍中 ${e.track} 軌`, '');
+      else if (e.res === 'trap') rivalFeed('NOVA 踩到陷阱 −200', 'good');
+      else rivalFeed('NOVA 拍錯 −100', 'good');
+      renderRival();
+      break;
+    case 'aiHarmony': rivalFeed('NOVA 跨軌共鳴！', 'bad'); break;
+    case 'castQueued': rivalFeed(`NOVA 準備施放【${ABIL[e.id].name}】`, 'warn'); renderRival(); break;
     default: break; // score／bar／hold／heldRelease：無畫面
   }
 }
 
-const rival = {
-  on: false, score: 0, combo: 0, energy: 40, hits: 0, lates: 0, skill: 0.78, castChance: 0.35, delayMin: 0.25, delayMax: 0.65,
-  tops: {}, prevs: {}, fogUntil: 0, lockTrack: null, lockUntil: 0, fakeLeft: 0, pending: [], cast: null,
-};
+// rival＝match.sides[1] 的檢視（W6c）；難度參數轉到 NOVA_AI。轉接保留到 W6d。
+const rival = {};
+forwardProps(rival, ['on', 'score', 'combo', 'maxCombo', 'energy', 'hits', 'lates', 'harmonies', 'tops', 'prevs', 'fogUntil', 'lockTrack', 'lockUntil',
+  'fakeLeft', 'pending', 'cast'], () => match.sides[1]);
+forwardProps(rival, ['skill', 'castChance', 'delayMin', 'delayMax', 'harmChance'], () => NOVA_AI);
 
 // ======================================================================
 // 3D 舞台
@@ -3557,9 +3555,9 @@ function useAbility(i) {
   match.input(0, { type: 'ability', i }, MATCH_ENV.now());
 }
 // NOVA → 玩家（rivalTick、教學 2 呼叫）
-function castOnPlayer(id) { match.castOn(0, id, MATCH_ENV.now()); }
+function castOnPlayer(id) { match.cast(1, 0, id, MATCH_ENV.now()); }
 // 玩家 → NOVA（測試用；遊戲內由 useAbility 觸發）
-function castOnRival(id, reflected) { match.debug.castOut(MATCH_ENV.now(), id, reflected); }
+function castOnRival(id, reflected) { match.debug.castOut(MATCH_ENV.now(), id, reflected); } // ＝cast(0, 1, id)
 
 // W6b：發牌與特效牌搬到引擎（deal／applyFx；由排程事件觸發）。以下是測試用的薄包裝。
 // at＝這張牌的排程時刻（e.t）：反應時間的起點 t0。
@@ -3570,101 +3568,16 @@ function deal(t, step, at) { match.debug.deal(MATCH_ENV.now(), t.id, step, at); 
 // AI 對手 NOVA
 // ======================================================================
 function resetRival(skill) {
-  Object.assign(rival, { score: 0, combo: 0, energy: 40, hits: 0, lates: 0, skill: skill || 0.78, tops: {}, prevs: {},
+  Object.assign(rival, { score: 0, combo: 0, maxCombo: 0, energy: 40, hits: 0, lates: 0, harmonies: 0, skill: skill || 0.78, tops: {}, prevs: {},
     fogUntil: 0, lockTrack: null, lockUntil: 0, fakeLeft: 0, pending: [], cast: null });
   $('#rival').hidden = !rival.on;
   rivalFeed('');
   renderRival();
 }
-function rivalDeal(id, step, at = clockNow()) {
-  const prev = rival.tops[id] || null;
-  const st0 = Number.isFinite(step) ? step : curStep();
-  const r = erng('nova-deal', TRACK_CODE[id], st0); // 同一事件的拍牌決策與延遲，依序取同一個流
-  const c = nextCard('nova', id, prev, st0);
-  if (prev && !prev.slapped && cardIsTarget(prev, rival.prevs[id])) rival.combo = 0;
-  rival.prevs[id] = prev;
-  rival.tops[id] = c;
-  const st = curStep();
-  const fog = st < rival.fogUntil;
-  const locked = st < rival.lockUntil && rival.lockTrack === id;
-  const target = cardIsTarget(c, prev);
-  let act = null;
-  if (!locked) {
-    if (target && r() < (fog ? 0.35 : rival.skill)) act = 'hit';
-    else if (c.trap && r() < (fog ? 0.5 : 0.18)) act = 'trap';
-    else if (!target && !c.trap && r() < 0.04) act = 'wrong';
-  }
-  const now = at;
-  // t0＝NOVA 看到這張牌的時刻；rivalTick 以 (t − t0) 套用與玩家相同的 judge.goodMs late 規則。
-  if (act) rival.pending.push({ t: now + rival.delayMin + r() * (rival.delayMax - rival.delayMin), t0: now, id, card: c, act });
-  if (isLinked()) {
-    const ids = activeTracks().map((t) => t.id);
-    const tops = ids.map((k) => rival.tops[k]);
-    if (tops.every(Boolean) && !tops.some((x) => x.trap)) {
-      const sum = tops.reduce((s, x) => s + x.num, 0);
-      const same = tops.every((x) => x.color === tops[0].color);
-      const rh = erng('nova-harm', TRACK_CODE[id], st0);
-      if ((sum === 10 || same) && rh() < rival.harmChance * (fog ? 0.4 : 1)) rival.pending.push({ t: now + 0.4 + rh() * 0.4, act: 'harm', snap: tops });
-    }
-  }
-  renderRival();
-}
-function rivalTick() {
-  const now = clockNow();
-  for (let i = rival.pending.length - 1; i >= 0; i--) {
-    const p = rival.pending[i];
-    if (p.t > now) continue;
-    rival.pending.splice(i, 1);
-    if (p.act === 'harm') {
-      const ids = activeTracks().map((t) => t.id);
-      if (!ids.every((k, j) => rival.tops[k] === p.snap[j])) continue;
-      rival.combo += 1;
-      rival.score += 500 + Math.min(rival.combo, 25) * 10;
-      rival.energy = Math.min(100, rival.energy + 18);
-      rivalFeed('NOVA 跨軌共鳴！', 'bad');
-      continue;
-    }
-    if (rival.tops[p.id] !== p.card || p.card.slapped) continue;
-    p.card.slapped = true;
-    // 公平規則：NOVA 拍中目標牌但反應超過 Good 窗口（BA.CONFIG.judge.goodMs）＝late，與玩家相同：不得分、連擊歸零。
-    // 以排程時刻 p.t（NOVA 的反應時間）判定，不受畫面幀延遲影響。
-    if (p.act === 'hit' && BA.judgeReaction((p.t - p.t0) * 1000) === 'late') {
-      rival.combo = 0; rival.lates++;
-      rivalFeed(`NOVA 慢了一拍（${p.id} 軌）`, 'good');
-      renderRival();
-      continue;
-    }
-    if (p.act === 'hit') {
-      rival.combo++; rival.hits++;
-      rival.score += 100 + Math.min(rival.combo, 25) * 10;
-      rival.energy = Math.min(100, rival.energy + (p.card.fx === 'RES' ? 20 : 8)); // 能量牌與玩家相同 +20
-      p.card.flash = true;
-      rivalFeed(`NOVA 拍中 ${p.id} 軌`, '');
-    } else if (p.act === 'trap') {
-      rival.combo = 0; rival.score = Math.max(0, rival.score - 200);
-      rivalFeed('NOVA 踩到陷阱 −200', 'good');
-    } else {
-      rival.combo = 0; rival.score = Math.max(0, rival.score - 100);
-      rivalFeed('NOVA 拍錯 −100', 'good');
-    }
-    renderRival();
-  }
-  if (rival.cast && rival.cast.t <= now) {
-    const id = rival.cast.id;
-    rival.cast = null;
-    castOnPlayer(id);
-  }
-}
-function rivalMaybeCast(sec, at = clockNow(), bar = curStep() >> 4) {
-  if (!rival.on || state.mode !== 'song' || !sec.hex || rival.cast) return;
-  const r = erng('nova-cast', bar, 0);
-  if (rival.energy < 40 || r() > rival.castChance) return;
-  const id = rival.energy >= 70 && r() < 0.2 ? 'STEAL' : ['FOG', 'FAKE', 'LOCK'][Math.floor(r() * 3)];
-  rival.energy -= ABIL[id].cost;
-  rival.cast = { id, t: at + 0.5 };
-  rivalFeed(`NOVA 準備施放【${ABIL[id].name}】`, 'warn');
-  renderRival();
-}
+// W6c：NOVA 決策搬到 src/engine/novaAi.js、結算搬到 match.js。以下是保留到 W6d 的同名包裝（Q-C11，測試直接呼叫）。
+function rivalDeal(id, step, at = clockNow()) { match.debug.aiDeal(MATCH_ENV.now(), id, step, at); }
+function rivalTick() { match.debug.aiTick(MATCH_ENV.now()); }
+function rivalMaybeCast(sec, at = clockNow(), bar = curStep() >> 4) { match.ai.onBar(sec, at, bar); }
 let feedTimer = null;
 function rivalFeed(text, cls) {
   const f = $('#rvFeed');
