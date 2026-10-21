@@ -17,7 +17,7 @@ test('goal：校正後的 offset／bpm／目標鎖定，且通過驗證', () => 
   assert.equal(goal.meta.offset, 0.414);
   assert.equal(goal.audio, 'assets/music/goal.mp3');
   assert.equal(goal.meta.difficulty, 4);
-  assert.deepEqual(goal.meta.goal, { score: 3200, harmonies: 1 });
+  assert.deepEqual(goal.meta.goal, { score: 3100, harmonies: 1 });
   assert.equal(goal.sections.reduce((n, s) => n + s.bars, 0), 56);
 });
 
