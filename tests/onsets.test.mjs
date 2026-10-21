@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
 import {
   fft, analyzeBands, gridScore, bestOffset, bestBpmOffset, barPhase, stepStrengths, percentile,
   suggestDeals, dealStats, decodeMono, haveFfmpeg, clickWav, SR,
@@ -11,7 +12,7 @@ const BA = require('../src/config.js');
 require('../src/chart.js');
 
 const skipFfmpeg = haveFfmpeg() ? false : 'ffmpeg not found';
-const FIXTURE = new URL('./fixtures/click-120bpm.wav', import.meta.url).pathname;
+const FIXTURE = fileURLToPath(new URL('./fixtures/click-120bpm.wav', import.meta.url));
 
 test('fft: 單一頻率的弦波能量集中在對應頻格', () => {
   const n = 64, re = new Float64Array(n), im = new Float64Array(n);

@@ -103,6 +103,30 @@ npm run dev
 
 ---
 
+### W2　tempest 重新對拍＋起音分析工具
+
+**Agent 可協助的檢查**
+- `npm test`（含 `tests/onsets.test.mjs`；本機沒有 ffmpeg 時 fixture 那項會略過，請在報告註明）。
+- `node tools/audio-onsets.mjs tempest`（需要 ffmpeg）：預期拍點強度比約 3.9、落在強起音約 89%、normal 刪牌 0%、最長空窗 ≤ 21 步。
+- `node tools/audio-onsets.mjs tempest --clicks tempest-clicks.wav --metro`：產生試聽檔交給製作人（不要提交）。
+- `node tests/browser/manifest.mjs`、`node tests/browser/track-buffer.mjs`。
+
+**製作人試聽**（上面的 wav：原曲＋落牌 click＋很輕的每拍節拍器；A 軌最低沉、S／F／D 依序偏高）
+
+| # | 確認 | 回報 |
+| --- | --- | --- |
+| 1 | 節拍器 click 是否貼在歌的鼓點上 | 若整體偏早或偏晚，大約幾毫秒 |
+| 2 | 牌的 click（尤其最低沉的 A 軌）是否落在大鼓／貝斯重音上 | 明顯不對的時間點 |
+| 3 | 第一個重拍（小節頭）位置是否正確 | 是／否 |
+| 4 | 段落轉折是否約在 0:11、0:21、0:32（副歌）、0:43、0:53、0:56、1:15、1:27 | 不對的時間點 |
+
+**製作人試玩**（`npm run dev`，對戰 tempest 暴風堡壘）
+- 牌與音樂的對應感是否明顯變好。
+- 連線段（可發動共鳴的段落）每隔一小節整小節不落牌，是否能接受「拍一小節、停一小節」的手感。
+- 難度感受：★5 但目前模擬顯示比 full 還容易，請記下主觀難度（W3 開工前要裁決各星級密度）。
+
+---
+
 ## D. 回報格式
 
 ```

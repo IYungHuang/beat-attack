@@ -355,6 +355,7 @@ function main() {
   const minPct = Number(argVal('--min-pct', 0));
   const gapArg = argVal('--gap', 'normal');
   const lvl = BA.CONFIG.nova[gapArg];
+  // --gap 給毫秒數時沒有對應的難度設定：空窗上限比照 CONFIG.nova 的比例（normal 1750/1250 = 1.4）
   const gapMs = lvl ? lvl.laneGapMs : Number(gapArg), maxEmptyMs = lvl ? lvl.maxEmptyMs : gapMs * 1.4;
   if (!(gapMs > 0)) { console.error('--gap 必須是 easy／normal／hard／hell 或毫秒數'); process.exit(1); }
 
