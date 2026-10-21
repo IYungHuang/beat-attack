@@ -1,16 +1,18 @@
-// Beat Attack v0.6 — 公平發牌（BA.createDealer）：法則保底 + 雙方鏡像牌堆。
+// Beat Attack v0.6 — 公平發牌（BA.buildDeck / BA.createDealer）：法則保底 + 雙方鏡像牌堆。
 // UMD：瀏覽器掛到 globalThis.BA；Node 以 module.exports 匯出同一物件（tests/deal.test.mjs、tools/sim-nova.mjs 共用）。
 //
 // 設計（docs/design/balance-v0.4.md §11）：
-//   - 每局一個種子（seed）。由種子分出三條獨立亂數流：deck（牌堆）、behave（NOVA 行為／鎖軌選軌）、cosmetic（換位、視角等表演）。
-//     發牌路徑不使用 Math.random，同一種子 → 同一副牌。
-//   - 牌堆以「軌道 × 第 k 張」為索引惰性產生並快取：玩家與 NOVA 讀到同一張「基礎牌」（數字、顏色、圖騰、陷阱、特效、能力卡）。
-//   - 干擾（偽訊號）只是單邊的「覆蓋層」：view() 複製基礎牌再偽裝，絕不修改共用牌堆。
+//   - 每局一個種子（seed）。牌堆（deck）由種子獨立決定；NOVA 行為／鎖軌選軌／換位等其他隨機一律用 BA.eventRng(seed, kind, a, b)
+//     由「事件」衍生（與呼叫順序、畫面幀時機無關）。發牌路徑不使用 Math.random，同一種子 → 同一副牌。
+//   - W6a：BA.buildDeck 開局依「落牌計畫」（BA.planDeals 的 list）一次產生整副牌，以「軌道 × 步」為鍵；ctx 只看譜面靜態資料
+//     （連線小節、該段軌道、specials、掉落小節），與玩家行為完全無關。玩家與 NOVA 讀到同一張「基礎牌」（數字、顏色、圖騰、陷阱、特效、能力卡）。
+//   - 計畫外的落點（倍速／超頻追加；W6e1 移除後刪除）用 extraAt 由 (seed, 軌, 步) 衍生，不影響主牌堆與保底狀態。
+//   - 干擾（偽訊號）只是單邊的「覆蓋層」：view() 複製基礎牌再偽裝，絕不修改共用牌堆，也不影響後續牌。
 //   - 法則保底：連續 pityDeals 張（跨軌合計）沒有真正的法則目標 → 下一張強制成為目標；
 //     法則切換後 openDeals 張內必出第一張目標；距上一張目標 floorSteps 步（1.5 小節）也強制；
 //     第一張真目標出現前不出「長得像法則」的陷阱。
 //   - 陷阱上限：任兩張陷阱之間至少隔 trapGap − 1 張（＝每 trapGap 張最多 1 張）；同一軌不連續兩張陷阱。
-//     偽訊號覆蓋不受上限限制，但會計入（覆蓋生效的那一張視同陷阱，並暫停牌堆自然陷阱）。
+//     （W6a：偽訊號覆蓋不再影響牌堆的陷阱計數。）
 (function (root) {
   'use strict';
   var BA = root.BA = root.BA || {};
@@ -63,14 +65,13 @@
     var seed = parseSeed(opts.seed);
     if (seed === null) seed = 1;
     var deck = mulberry32(mix(seed ^ 0x2545F491));
-    var rng = { deck: deck, behave: mulberry32(mix(seed ^ 0xB5297A4D)), cosmetic: mulberry32(mix(seed ^ 0x68E31DA4)) };
     var ri = function (a, b) { return a + Math.floor(deck() * (b - a + 1)); };
     var pick = function (arr) { return arr[Math.floor(deck() * arr.length)]; };
 
     var piles = {};          // trackId -> [base cards]
     var law = null;          // 目前法則 key（null＝雙生即拍）
     var win = { dry: 0, hits: 0, lastStep: 0, id: 0 };
-    var sinceTrap = 1e9;     // 距上一張陷阱（含偽訊號覆蓋）的張數
+    var sinceTrap = 1e9;     // 距上一張陷阱的張數
     var log = [];            // 產生順序紀錄（測試／模擬統計用）
 
     function pile(id) { return piles[id] || (piles[id] = []); }
@@ -108,7 +109,7 @@
       else if (deck() < 0.5) c.num = p.num; else c.sym = p.sym;
     }
 
-    // 產生第 k 張（k 必須是下一張）。ctx：{ step, linked, activeIds, specials, drop, dropChance, fakeActive }
+    // 產生該軌下一張。ctx：{ step, linked, activeIds, specials, drop, dropChance }
     function generate(trackId, ctx) {
       var p = last(trackId);
       var L = law ? LAWS[law] : null;
@@ -131,7 +132,7 @@
         else {
           var r = deck();
           var t1 = cfg.twinRate, t2 = t1 + (L ? cfg.ruleRate : 0), t3 = t2 + cfg.trapRate;
-          var trapOk = !ctx.fakeActive && sinceTrap >= cfg.trapGap - 1 && !(p && p.trap);
+          var trapOk = sinceTrap >= cfg.trapGap - 1 && !(p && p.trap);
           if (p && r < t1) { if (deck() < 0.5) c.num = p.num; else c.sym = p.sym; why = 'twin'; }
           else if (L && r < t2) { L.make(c, p); why = 'rule'; }
           else if (p && r < t3 && trapOk) {
@@ -156,10 +157,10 @@
       }
       var hit = ruleHit(c, p);
       if (hit) { win.dry = 0; win.hits++; win.lastStep = step; } else win.dry++;
-      if (c.trap || ctx.fakeActive) sinceTrap = 0; else sinceTrap++;
+      if (c.trap) sinceTrap = 0; else sinceTrap++;
       c.why = why;
       pile(trackId).push(c);
-      log.push({ trackId: trackId, k: pile(trackId).length - 1, step: step, law: law, win: win.id, card: c, ruleHit: hit, fake: !!ctx.fakeActive });
+      log.push({ trackId: trackId, k: pile(trackId).length - 1, step: step, law: law, win: win.id, card: c, ruleHit: hit });
       return c;
     }
 
@@ -170,29 +171,118 @@
       return p[k];
     }
 
-    // 單邊視圖：複製基礎牌；fake 時套上偽訊號覆蓋（陷阱偽裝），以 (seed, side, track, k) 衍生的獨立亂數決定外觀。
+    return {
+      seed: seed, cfg: cfg,
+      setRule: setRule, card: card,
+      get law() { return law; },
+      get hits() { return win.hits; },
+      count: function (trackId) { return pile(trackId).length; },
+      log: log,
+    };
+  }
+
+  // 事件衍生亂數：以 (seed, kind, a, b) 為種子的獨立 mulberry32 流。NOVA 行為、鎖軌選軌、換位／視角偏轉都走這裡，
+  // 結果只取決於「哪個事件」，不取決於其他呼叫的順序或畫面幀時機。同一事件需要多個亂數時，從同一個流依序取。
+  function eventRng(seed, kind, a, b) {
+    return mulberry32(mix(((seed >>> 0) ^ mix(strCode(kind) ^ mix(((a || 0) >>> 0) ^ mix((b || 0) >>> 0)))) >>> 0));
+  }
+
+  // W6a：開局一次產生整副牌。
+  // opts：{ seed, chart, slots, cfg, dropChance, ablPicker }
+  //   slots＝[{id, step}]，依 (step, A→S→D→F) 排序（BA.planDeals(...).list；與 scheduleStep 的發牌順序相同）。
+  //   dropChance＝每張牌掉能力卡的機率（對戰 CONFIG.dropChance，其他 0）；chart 小節的 dropAt 仍會保證掉一張。
+  // 回傳 { seed, cfg, cardAt, extraAt, nextSlotAfter, view, log, size }。
+  function buildDeck(opts) {
+    opts = opts || {};
+    var d = createDealer({ seed: opts.seed, cfg: opts.cfg, ablPicker: opts.ablPicker });
+    var seed = d.seed, cfg = d.cfg;
+    var chart = opts.chart || { sections: [] };
+    var slots = opts.slots || [];
+    var secs = [], b = 0;
+    (chart.sections || []).forEach(function (s) { secs.push({ sec: s, start: b, end: b + s.bars }); b += s.bars; });
+    function secOfBar(bar) {
+      for (var i = secs.length - 1; i >= 0; i--) if (bar >= secs[i].start) return secs[i];
+      return secs[0] || null;
+    }
+    function idsOf(sec) { return Array.isArray(sec.tracks) ? sec.tracks.slice() : String(sec.tracks || '').split(''); }
+    function lawAt(step) { var s = secOfBar(step >> 4); return s && s.sec.law ? s.sec.law : null; }
+
+    var cards = {};            // 'A:123' -> 基礎牌
+    var meta = new Map();      // 基礎牌 -> { law, hits }（產生當下的法則與窗口命中數，view() 的偽訊號覆蓋用）
+    var steps = {};            // 軌 -> 計畫落點步（升冪）
+    var dropBars = secs.filter(function (s) { return s.sec.dropAt !== undefined; }).map(function (s) { return s.start + s.sec.dropAt; });
+    var dropIdx = 0, dropPending = false, si = 0;
+    d.setRule(null, 0);
+
+    slots.forEach(function (sl) {
+      var bar = sl.step >> 4;
+      // 段落事件在同一步的 deal 之前（scheduleStep）：依序進入起點 <= 此步的段落
+      while (si < secs.length && secs[si].start * 16 <= sl.step) { d.setRule(secs[si].sec.law, secs[si].start * 16); si++; }
+      // onBar 在該小節 s===0 設 dropPending；第一張產生出 ABL 的落點清掉
+      while (dropIdx < dropBars.length && dropBars[dropIdx] <= bar) { dropPending = true; dropIdx++; }
+      var sc = secOfBar(bar), sec = sc.sec;
+      var ctx = { step: sl.step, linked: !!sec.link && (bar - sc.start) % 2 === 1, activeIds: idsOf(sec),
+        specials: !!sec.specials, drop: dropPending, dropChance: opts.dropChance || 0 };
+      var c = d.card(sl.id, d.count(sl.id), ctx);
+      if (ctx.drop && c.fx === 'ABL') dropPending = false;
+      cards[sl.id + ':' + sl.step] = c;
+      meta.set(c, { law: d.law, hits: d.hits });
+      (steps[sl.id] || (steps[sl.id] = [])).push(sl.step);
+    });
+
+    function cardAt(track, step) { return cards[track + ':' + step] || null; }
+
+    // 該軌下一個計畫落點的步（給預知用）；沒有則回傳 null。
+    function nextSlotAfter(track, step) {
+      var a = steps[track] || [];
+      for (var i = 0; i < a.length; i++) if (a[i] > step) return a[i];
+      return null;
+    }
+    function prevSlotCard(track, step) {
+      var a = steps[track] || [], p = null;
+      for (var i = 0; i < a.length && a[i] < step; i++) p = a[i];
+      return p === null ? null : cards[track + ':' + p];
+    }
+
+    // 計畫外的落點（倍速／超頻追加，W6e1 移除後刪除此函式）：由 (seed, 軌, 步) 衍生，雙方拿到同一張。
+    // 只做 雙生／法則目標／一般 三種，不出陷阱、特效與能力卡，不更新保底狀態，不影響 cardAt。
+    // 前一張固定取「該軌前一個計畫落點」的牌，確保與玩家行為無關。
+    var extras = {};
+    function extraAt(track, step) {
+      var key = track + ':' + step;
+      if (extras[key]) return extras[key];
+      var r = mulberry32(mix(seed ^ mix(strCode('extra:' + track) ^ mix(step + 1))));
+      var p = prevSlotCard(track, step);
+      var law = lawAt(step), L = law ? LAWS[law] : null;
+      var c = { num: 1 + Math.floor(r() * 9), color: COLORS[Math.floor(r() * COLORS.length)], sym: SYMS[Math.floor(r() * SYMS.length)], trap: false, fx: null };
+      var x = r(), why = 'plain';
+      if (p && x < cfg.twinRate) { if (r() < 0.5) c.num = p.num; else c.sym = p.sym; why = 'twin'; }
+      else if (L && x < cfg.twinRate + cfg.ruleRate && (law !== 'PAIR10' || p)) { L.make(c, p); why = 'rule'; }
+      else for (var i = 0; i < 40 && (isTwin(c, p) || (L && L.test(c, p))); i++) { c.num = 1 + Math.floor(r() * 9); c.sym = SYMS[Math.floor(r() * SYMS.length)]; }
+      c.why = 'extra:' + why;
+      meta.set(c, { law: law, hits: 1 });
+      extras[key] = c;
+      return c;
+    }
+
+    // 單邊視圖：複製基礎牌；fake 時套上偽訊號覆蓋（陷阱偽裝），以 (seed, side, track, step) 衍生的獨立亂數決定外觀。
     // 能力卡不會被覆蓋（避免偽訊號吃掉玩家的掉落）。
-    function view(base, prevView, side, trackId, k, fake) {
-      var v = { num: base.num, color: base.color, sym: base.sym, trap: base.trap, fx: base.fx, slapped: false, base: base, side: side, k: k };
+    function view(base, prevView, side, track, step, fake) {
+      var v = { num: base.num, color: base.color, sym: base.sym, trap: base.trap, fx: base.fx, slapped: false, base: base, side: side, step: step };
       if (base.abl) v.abl = base.abl;
       if (fake && base.fx !== 'ABL') {
-        var h = mulberry32(mix(seed ^ mix(strCode(side) ^ mix(strCode(trackId) ^ mix(k + 1)))));
-        var L = law ? LAWS[law] : null;
+        var h = mulberry32(mix(seed ^ mix(strCode(side) ^ mix(strCode(track) ^ mix(step + 1)))));
+        var m = meta.get(base) || { law: null, hits: 0 };
+        var L = m.law ? LAWS[m.law] : null;
         v.trap = true; v.fx = null; v.overlay = 'FAKE';
-        if (L && win.hits > 0 && h() < cfg.lookalikeShare) L.make(v, prevView);
+        if (L && m.hits > 0 && h() < cfg.lookalikeShare) L.make(v, prevView);
         else if (prevView && h() < 0.5) v.num = prevView.num;
         else if (prevView) v.sym = prevView.sym;
       }
       return v;
     }
 
-    return {
-      seed: seed, cfg: cfg, rng: rng,
-      setRule: setRule, card: card, view: view,
-      get law() { return law; },
-      count: function (trackId) { return pile(trackId).length; },
-      log: log,
-    };
+    return { seed: seed, cfg: cfg, cardAt: cardAt, extraAt: extraAt, nextSlotAfter: nextSlotAfter, view: view, log: d.log, size: slots.length };
   }
 
   BA.COLORS = COLORS;
@@ -202,6 +292,10 @@
   BA.mulberry32 = mulberry32;
   BA.parseSeed = parseSeed;
   BA.createDealer = createDealer;
+  BA.buildDeck = buildDeck;
+  BA.eventRng = eventRng;
+  BA.mix = mix;
+  BA.strCode = strCode;
 
   if (typeof module !== 'undefined' && module.exports) module.exports = BA;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

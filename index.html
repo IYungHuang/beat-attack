@@ -3252,7 +3252,7 @@ const state = {
   linkUntil: 0, holdUntil: 0, stopUntil: 0, overUntil: 0, foreUntil: 0, shiftUntil: 0, shiftDir: 1,
   fogUntil: 0, lock: null, fakeLeft: 0,
   shield: false, mirror: false, harmonyClaimed: false, linkedVis: false, tutLink: false,
-  dropPending: false, runDrops: [], seenFx: {},
+  runDrops: [], seenFx: {},
 };
 const has = (id) => state.loadout.includes(id);
 
@@ -3326,56 +3326,46 @@ const lawMatch = (c, p) => !!state.law && LAWS[state.law].test(c, p);
 const cardIsTarget = (c, p) => !!c && !c.trap && (c.fx === 'RES' || c.fx === 'ABL' || isTwin(c, p) || lawMatch(c, p));
 const isTarget = (t) => cardIsTarget(t.top, t.prev);
 
-// ---- 發牌（v0.6 公平發牌：src/deal.js）----
-// 每局一個種子；玩家與 NOVA 依「軌道 × 第 k 張」讀同一張基礎牌（含能量牌、特效牌、能力卡）。
-// 法則保底／陷阱上限在發牌器內處理；偽訊號只是單邊覆蓋，不改共用牌堆。發牌路徑不使用 Math.random。
+// ---- 發牌（v0.6 公平發牌：src/deal.js；W6a 確定性牌堆）----
+// 每局一個種子；開局依落牌計畫一次產生整副牌（BA.buildDeck），玩家與 NOVA 依「軌道 × 步」讀同一張基礎牌（含能量牌、特效牌、能力卡）。
+// 牌堆只由「種子＋譜面＋落牌計畫」決定，與玩家行為、畫面幀時機無關；法則保底／陷阱上限在產生時處理；偽訊號只是單邊覆蓋，不改共用牌堆。
+// NOVA 行為／鎖軌選軌／換位等其他隨機一律由事件衍生（erng），不使用 Math.random。
 const URL_SEED = BA.parseSeed(new URLSearchParams(location.search).get('seed'));
-let dealer = null;
-const dealIdx = { you: {}, nova: {} };
+let deck = null, dealSeed = null, dealCfg = null;
+const TRACK_CODE = { A: 1, S: 2, D: 3, F: 4 };
 function freshSeed() {
   if (URL_SEED !== null) return URL_SEED;
   const a = new Uint32Array(1);
   crypto.getRandomValues(a);
   return a[0];
 }
+// 只決定種子；若本局牌堆已建好（測試在 startMatch 後換種子），以新種子重建。
 function newDealer(seed) {
   const s = BA.parseSeed(seed);
-  dealer = BA.createDealer({ seed: s !== null ? s : freshSeed(), ablPicker: (rnd) => drawOptions(1, WEIGHTS.drop, [], rnd)[0] });
-  dealer.setRule(state.law, 0);
-  dealIdx.you = {}; dealIdx.nova = {};
-  return dealer;
+  dealSeed = s !== null ? s : freshSeed();
+  if (dealCfg) rebuildDeck();
+  return dealSeed;
 }
-const ensureDealer = () => dealer || newDealer();
-const brng = () => ensureDealer().rng.behave();   // NOVA 行為、鎖軌選軌
-const crng = () => ensureDealer().rng.cosmetic(); // 換位、視角等表演
-const bpick = (a) => a[Math.floor(brng() * a.length)];
-const cpick = (a) => a[Math.floor(crng() * a.length)];
-// step＝排程步（scheduleStep 帶進事件），不用即時時鐘，確保同種子同一副牌（不受畫面掉幀影響）。
-function dealCtx(step) {
-  const st = Number.isFinite(step) ? step : curStep();
-  return {
-    step: st, linked: isLinkedAt(st), activeIds: activeTracks().map((t) => t.id),
-    specials: !!(state.sec && state.sec.specials), drop: state.dropPending,
-    dropChance: state.kind === 'match' ? BA.CONFIG.dropChance : 0,
-    fakeActive: state.fakeLeft > 0 || rival.fakeLeft > 0,
-  };
+function rebuildDeck() {
+  deck = BA.buildDeck({ seed: dealSeed, chart: dealCfg.def, slots: dealCfg.slots, dropChance: dealCfg.dropChance,
+    ablPicker: (rnd) => drawOptions(1, WEIGHTS.drop, [], rnd)[0] });
+  return deck;
 }
-// side：'you'｜'nova'。回傳該邊這條軌道的下一張牌（單邊視圖），prevView＝該邊目前的頂牌。
+const ensureSeed = () => (dealSeed !== null ? dealSeed : (dealSeed = freshSeed()));
+// 事件衍生亂數：kind 字串＋兩個整數鍵；同一事件需要多個亂數時，從同一個流依序取。
+const erng = (kind, a, b) => BA.eventRng(ensureSeed(), kind, a, b);
+const epick = (arr, kind, a, b) => arr[Math.floor(erng(kind, a, b)() * arr.length)];
+// side：'you'｜'nova'。回傳該邊這條軌道在 step 的牌（單邊視圖），prevView＝該邊目前的頂牌。
+// 計畫落點讀預產生的牌；計畫外的追加落點（倍速／超頻，W6e1 移除）用 extraAt。
 function nextCard(side, trackId, prevView, step) {
-  const d = ensureDealer();
-  const idx = dealIdx[side];
-  const k = idx[trackId] || 0;
-  const fresh = d.count(trackId) <= k;
-  const ctx = dealCtx(step);
-  const base = d.card(trackId, k, ctx);
-  if (fresh && ctx.drop && base.fx === 'ABL') state.dropPending = false;
-  idx[trackId] = k + 1;
+  const st = Number.isFinite(step) ? step : curStep();
+  const base = deck.cardAt(trackId, st) || deck.extraAt(trackId, st);
   let fake = false;
   if (base.fx !== 'ABL') {
     if (side === 'you' && state.fakeLeft > 0) { state.fakeLeft--; fake = true; }
     else if (side === 'nova' && rival.fakeLeft > 0) { rival.fakeLeft--; fake = true; }
   }
-  return d.view(base, prevView, side, trackId, k, fake);
+  return deck.view(base, prevView, side, trackId, st, fake);
 }
 
 function cardEl(c) {
@@ -3418,7 +3408,10 @@ function renderGhost(t) {
 // ======================================================================
 // 判定與計分
 // ======================================================================
-function curStep() { return audio.ctx ? Math.floor((audio.ctx.currentTime - songStart) / STEP) : 0; }
+// 規則碼讀時間一律走 clockNow()：測試與對局黃金向量（tests/browser/match-golden.mjs）可用 clockOverride 換成虛擬時鐘。
+let clockOverride = null;
+const clockNow = () => (clockOverride != null ? clockOverride : audio.ctx.currentTime);
+function curStep() { return audio.ctx ? Math.floor((clockNow() - songStart) / STEP) : 0; }
 function isLinked() { return isLinkedAt(curStep()); }
 function isLinkedAt(st) {
   if (state.mode === 'tut') return state.tutLink;
@@ -3501,7 +3494,7 @@ function slap(t) {
     res = 'trap';
   } else if (isTarget(t)) {
     // 反應時間（音訊時鐘；暫停用 ctx.suspend，已排除暫停時間）。教學卡無 t0 → NaN → good。
-    const ms = state.mode === 'tut' ? NaN : (audio.ctx.currentTime - c.t0) * 1000;
+    const ms = state.mode === 'tut' ? NaN : (clockNow() - c.t0) * 1000;
     const grade = BA.judgeReaction(ms);
     if (grade === 'late') {
       state.lates++;
@@ -3560,7 +3553,10 @@ function useAbility(i) {
   const st = curStep();
   if (id === 'FORESIGHT') {
     state.foreUntil = st + 16;
-    activeTracks().forEach((t) => { if (!t.next) t.next = nextCard('you', t.id, t.top); renderGhost(t); });
+    activeTracks().forEach((t) => {
+      if (!t.next && deck) { const ns = deck.nextSlotAfter(t.id, st); if (ns !== null) t.next = nextCard('you', t.id, t.top, ns); }
+      renderGhost(t);
+    });
   } else if (id === 'TIMESTOP') state.stopUntil = st + 16;
   else if (id === 'FORCELINK') state.linkUntil = Math.max(state.linkUntil, st + 32);
   else if (id === 'ABSORB') state.shield = true;
@@ -3578,7 +3574,7 @@ function castOnRival(id, reflected) {
   const a = ABIL[id];
   if (id === 'FOG') rival.fogUntil = st + 16;
   else if (id === 'FAKE') rival.fakeLeft = 3;
-  else if (id === 'LOCK') { rival.lockTrack = bpick(activeTracks().map((t) => t.id)); rival.lockUntil = st + 16; }
+  else if (id === 'LOCK') { rival.lockTrack = epick(activeTracks().map((t) => t.id), 'lock', 1, st); rival.lockUntil = st + 16; }
   else if (id === 'STEAL') { const s = Math.min(25, rival.energy); rival.energy -= s; rival.combo = 0; addEnergy(s); }
   fireFeedback('castHit', null, { text: `${reflected ? '反射！' : ''}對 NOVA 施放【${a.name}】`, id });
   rivalFeed(`NOVA 中了【${a.name}】`, 'good');
@@ -3605,7 +3601,7 @@ function castOnPlayer(id) {
   const hadCombo = state.combo > 0;
   if (id === 'FOG') state.fogUntil = st + 16;
   else if (id === 'FAKE') state.fakeLeft = 3;
-  else if (id === 'LOCK') { state.lock = { id: bpick(activeTracks()).id, until: st + 16 }; }
+  else if (id === 'LOCK') { state.lock = { id: epick(activeTracks(), 'lock', 2, st).id, until: st + 16 }; }
   else if (id === 'STEAL') { state.energy = Math.max(0, state.energy - 25); state.combo = 0; rival.energy = Math.min(100, rival.energy + 25); }
   fireFeedback('castReceived', null, { text: `NOVA 對你施放【${a.name}】`, id });
   if (id === 'STEAL' && hadCombo) fireFeedback('comboDown'); // STEAL 歸零連擊（v0.3）；其餘卡不抽層
@@ -3621,7 +3617,7 @@ function applyFx(t, c, step) {
   if (c.fx === 'SWAP') {
     const others = activeTracks().filter((o) => o !== t);
     if (!others.length) return;
-    const o = cpick(others);
+    const o = epick(others, 'fx-swap', TRACK_CODE[t.id], st);
     [t.slot, o.slot] = [o.slot, t.slot];
     applyLayout();
     popAt(t, `⇄ ${t.id} ↔ ${o.id} 換位`, 'info');
@@ -3631,7 +3627,7 @@ function applyFx(t, c, step) {
     popAt(t, '≈ 電弧連線', 'info');
   } else if (c.fx === 'SHIFT') {
     state.shiftUntil = st + 32;
-    state.shiftDir = crng() < 0.5 ? -1 : 1;
+    state.shiftDir = erng('fx-shift', 0, st)() < 0.5 ? -1 : 1;
     popAt(t, '↻ 視角偏轉', 'info');
     sfx('whoosh');
   } else if (c.fx === 'DOUBLE') {
@@ -3643,19 +3639,21 @@ function applyFx(t, c, step) {
   }
 }
 
-function deal(t, step) {
+// at＝這張牌的排程時刻（e.t）：反應時間的起點 t0，不用 rAF 消化事件的時刻（晚 0–16 ms，分頁節流時更多）。
+function deal(t, step, at = clockNow()) {
   if (!t.active) return;
   if (t.top && !t.top.slapped && isTarget(t)) miss(t);
-  const c = t.next || nextCard('you', t.id, t.top, step);
+  const st0 = Number.isFinite(step) ? step : curStep();
+  const c = (t.next && t.next.step === st0) ? t.next : nextCard('you', t.id, t.top, st0); // 預知的牌只有步相符才沿用
   t.next = null;
   t.prev = t.top;
   t.top = c;
-  c.t0 = audio.ctx.currentTime;
+  c.t0 = at;
   renderDeal(t);
   if (isLinked()) state.harmonyClaimed = false;
   if (c.fx === 'ABL' || c.fx === 'RES') { if (state.kind === 'tut1' && !state.seenFx[c.fx]) { state.seenFx[c.fx] = true; coachSay(FX[c.fx].tip); } }
   else if (c.fx) applyFx(t, c, step);
-  if ((Number.isFinite(step) ? step : curStep()) < state.foreUntil) t.next = nextCard('you', t.id, c, step); // 預知：提前產生下一張（以本次落牌的排程步計）
+  if (st0 < state.foreUntil) { const ns = deck.nextSlotAfter(t.id, st0); if (ns !== null) t.next = nextCard('you', t.id, c, ns); } // 預知：讀該軌下一個計畫落點的牌
   renderGhost(t);
 }
 
@@ -3669,9 +3667,11 @@ function resetRival(skill) {
   rivalFeed('');
   renderRival();
 }
-function rivalDeal(id, step) {
+function rivalDeal(id, step, at = clockNow()) {
   const prev = rival.tops[id] || null;
-  const c = nextCard('nova', id, prev, step);
+  const st0 = Number.isFinite(step) ? step : curStep();
+  const r = erng('nova-deal', TRACK_CODE[id], st0); // 同一事件的拍牌決策與延遲，依序取同一個流
+  const c = nextCard('nova', id, prev, st0);
   if (prev && !prev.slapped && cardIsTarget(prev, rival.prevs[id])) rival.combo = 0;
   rival.prevs[id] = prev;
   rival.tops[id] = c;
@@ -3681,26 +3681,27 @@ function rivalDeal(id, step) {
   const target = cardIsTarget(c, prev);
   let act = null;
   if (!locked) {
-    if (target && brng() < (fog ? 0.35 : rival.skill)) act = 'hit';
-    else if (c.trap && brng() < (fog ? 0.5 : 0.18)) act = 'trap';
-    else if (!target && !c.trap && brng() < 0.04) act = 'wrong';
+    if (target && r() < (fog ? 0.35 : rival.skill)) act = 'hit';
+    else if (c.trap && r() < (fog ? 0.5 : 0.18)) act = 'trap';
+    else if (!target && !c.trap && r() < 0.04) act = 'wrong';
   }
-  const now = audio.ctx.currentTime;
+  const now = at;
   // t0＝NOVA 看到這張牌的時刻；rivalTick 以 (t − t0) 套用與玩家相同的 judge.goodMs late 規則。
-  if (act) rival.pending.push({ t: now + rival.delayMin + brng() * (rival.delayMax - rival.delayMin), t0: now, id, card: c, act });
+  if (act) rival.pending.push({ t: now + rival.delayMin + r() * (rival.delayMax - rival.delayMin), t0: now, id, card: c, act });
   if (isLinked()) {
     const ids = activeTracks().map((t) => t.id);
     const tops = ids.map((k) => rival.tops[k]);
     if (tops.every(Boolean) && !tops.some((x) => x.trap)) {
       const sum = tops.reduce((s, x) => s + x.num, 0);
       const same = tops.every((x) => x.color === tops[0].color);
-      if ((sum === 10 || same) && brng() < rival.harmChance * (fog ? 0.4 : 1)) rival.pending.push({ t: now + 0.4 + brng() * 0.4, act: 'harm', snap: tops });
+      const rh = erng('nova-harm', TRACK_CODE[id], st0);
+      if ((sum === 10 || same) && rh() < rival.harmChance * (fog ? 0.4 : 1)) rival.pending.push({ t: now + 0.4 + rh() * 0.4, act: 'harm', snap: tops });
     }
   }
   renderRival();
 }
 function rivalTick() {
-  const now = audio.ctx.currentTime;
+  const now = clockNow();
   for (let i = rival.pending.length - 1; i >= 0; i--) {
     const p = rival.pending[i];
     if (p.t > now) continue;
@@ -3745,12 +3746,13 @@ function rivalTick() {
     castOnPlayer(id);
   }
 }
-function rivalMaybeCast(sec) {
+function rivalMaybeCast(sec, at = clockNow(), bar = curStep() >> 4) {
   if (!rival.on || state.mode !== 'song' || !sec.hex || rival.cast) return;
-  if (rival.energy < 40 || brng() > rival.castChance) return;
-  const id = rival.energy >= 70 && brng() < 0.2 ? 'STEAL' : bpick(['FOG', 'FAKE', 'LOCK']);
+  const r = erng('nova-cast', bar, 0);
+  if (rival.energy < 40 || r() > rival.castChance) return;
+  const id = rival.energy >= 70 && r() < 0.2 ? 'STEAL' : ['FOG', 'FAKE', 'LOCK'][Math.floor(r() * 3)];
   rival.energy -= ABIL[id].cost;
-  rival.cast = { id, t: audio.ctx.currentTime + 0.5 };
+  rival.cast = { id, t: at + 0.5 };
   rivalFeed(`NOVA 準備施放【${ABIL[id].name}】`, 'warn');
   renderRival();
 }
@@ -3794,7 +3796,6 @@ function enterSection(sec) {
   state.sec = sec;
   const lawChanged = state.law !== sec.law;
   setLaw(sec.law);
-  ensureDealer().setRule(sec.law, sec.start * 16); // 法則窗口（保底計數）以段落起點為準
   for (const t of tracks) {
     const on = sec.tracks.includes(t.id);
     if (on && !t.active) { t.active = true; if (t.id === 'F') popAt(t, '第四軌浮現', 'gold'); }
@@ -3814,16 +3815,15 @@ function enterSection(sec) {
   showBanner(sec.label, sec.sub);
   document.querySelectorAll('.seg').forEach((s) => s.classList.toggle('now', s.dataset.key === sec.key));
 }
-function onBar(bar) {
+function onBar(bar, at = clockNow()) {
   const sec = secOfBar(bar);
-  if (sec.dropAt !== undefined && bar - sec.start === sec.dropAt) state.dropPending = true;
   const next = secOfBar(bar + 1);
   const ln = $('#lawNext');
   if (next.start === bar + 1 && next.law && next.law !== state.law) {
     ln.textContent = `下一段法則：${LAWS[next.law].text}`;
     ln.hidden = false;
   }
-  rivalMaybeCast(sec);
+  rivalMaybeCast(sec, at, bar);
   syncLayers();
 }
 function showBanner(t, s) {
@@ -4472,7 +4472,9 @@ function releaseHeldDeal(st) {
   state.heldDeal = null;
   const nx = plan.nextAfter(st - 1);
   if (!plan.maxEmptySteps || !isFinite(nx) || nx - state.lastDealtStep <= plan.maxEmptySteps) return;
-  deal(h.tr, st); rivalDeal(h.tr.id, st);
+  // 補發的是原本的計畫落點 h.step（牌以 h.step 為鍵，與沒被停牌時相同），排程時刻視為 st 這一步
+  const at = songStart + st * STEP;
+  deal(h.tr, h.step, at); rivalDeal(h.tr.id, h.step, at);
   state.lastDealtStep = st; h.tr.lastDealStep = Math.max(h.tr.lastDealStep || 0, st);
 }
 let lastRivalRender = 0;
@@ -4481,44 +4483,51 @@ let lastRivalRender = 0;
 function handleEvent(e) {
   const held = curStep() < state.holdUntil;
   if (e.type === 'deal') {
-    if (!held) { deal(e.tr, e.step); state.lastDealtStep = e.step; state.heldDeal = null; }
+    if (!held) { deal(e.tr, e.step, e.t); state.lastDealtStep = e.step; state.heldDeal = null; }
     else if (state.dealPlan) state.heldDeal = { tr: e.tr, step: e.step };
   }
-  else if (e.type === 'rdeal') { if (!held) rivalDeal(e.id, e.step); }
+  else if (e.type === 'rdeal') { if (!held) rivalDeal(e.id, e.step, e.t); }
   else if (e.type === 'section') enterSection(e.sec);
-  else if (e.type === 'bar') onBar(e.bar);
+  else if (e.type === 'bar') onBar(e.bar, e.t);
   else if (e.type === 'beat') pulse = e.down ? 1 : 0.55;
   else if (e.type === 'end') finish();
+}
+// 規則推進（共鳴邊緣＋停牌補發＋事件消化＋NOVA）：只讀 now 與狀態，由 frame() 以 clockNow() 呼叫；
+// 對局黃金向量（tests/browser/match-golden.mjs）以虛擬時鐘直接呼叫。W6f 才會移出 rAF。
+function advanceRules(now) {
+  if (!audio.ctx || !(state.running || state.mode === 'tut')) return;
+  // link edge first, so a hold armed at a link-start step also covers that step's deals
+  const st = curStep();
+  const linked = isLinked();
+  if (linked !== state.linkedVis) {
+    state.linkedVis = linked;
+    state.harmonyClaimed = false;
+    tracks.forEach((t) => t.el.classList.toggle('linked', linked && t.active));
+    $('#btnHarmony').classList.toggle('live', linked);
+    if (linked) { sfx('whoosh'); if (state.running && st >= 0) state.holdUntil = st + BA.CONFIG.linkHoldSteps; }
+  }
+  if (state.running) {
+    releaseHeldDeal(st);
+    while (events.length && events[0].t <= now) {
+      const e = events.shift();
+      handleEvent(e);
+      if (e.type === 'end') break;
+    }
+  }
+  if (rival.on) rivalTick();
 }
 function frame() {
   requestAnimationFrame(frame);
   const ctx = audio.ctx;
   let linked = false;
   if (ctx && (state.running || state.mode === 'tut')) {
-    // link edge first, so a hold armed at a link-start step also covers that step's deals
     const st = curStep();
-    linked = isLinked();
-    if (linked !== state.linkedVis) {
-      state.linkedVis = linked;
-      state.harmonyClaimed = false;
-      tracks.forEach((t) => t.el.classList.toggle('linked', linked && t.active));
-      $('#btnHarmony').classList.toggle('live', linked);
-      if (linked) { sfx('whoosh'); if (state.running && st >= 0) state.holdUntil = st + BA.CONFIG.linkHoldSteps; }
-    }
+    advanceRules(clockNow());
     if (state.running) {
-      releaseHeldDeal(st);
-      while (events.length && events[0].t <= ctx.currentTime) {
-        const e = events.shift();
-        handleEvent(e);
-        if (e.type === 'end') break;
-      }
       const prog = Math.max(0, Math.min(1, (ctx.currentTime - songStart) / (TOTAL_STEPS * STEP)));
       $('#head').style.left = `${prog * 100}%`;
     }
-    if (rival.on) {
-      rivalTick();
-      if (ctx.currentTime - lastRivalRender > 0.25) { lastRivalRender = ctx.currentTime; renderRival(); }
-    }
+    if (rival.on && ctx.currentTime - lastRivalRender > 0.25) { lastRivalRender = ctx.currentTime; renderRival(); }
     linked = isLinked();
     camera.classList.toggle('frozen', st < state.stopUntil);
     camera.classList.toggle('fogged', st < state.fogUntil);
@@ -5573,7 +5582,7 @@ function resetRun() {
     law: null, linkUntil: 0, holdUntil: 0, stopUntil: 0, overUntil: 0, foreUntil: 0, shiftUntil: 0,
     fogUntil: 0, lock: null, fakeLeft: 0,
     shield: false, mirror: false, harmonyClaimed: false, linkedVis: false, tutLink: false,
-    dropPending: false, runDrops: [], seenFx: {}, laneGapSteps: 0, dealPlan: null, lastAnyDealStep: 0, lastDealtStep: 0, heldDeal: null,
+    runDrops: [], seenFx: {}, laneGapSteps: 0, dealPlan: null, lastAnyDealStep: 0, lastDealtStep: 0, heldDeal: null,
   });
   tracks.forEach((t, i) => {
     t.slot = i; t.active = false; t.top = t.prev = t.next = t.topEl = null; t.restBar = t.doubleBar = t.lastDealStep = -1;
@@ -5582,7 +5591,7 @@ function resetRun() {
     t.el.classList.remove('linked', 'locked');
   });
   events = []; particles.length = 0; lastPills = '';
-  dealer = null; dealIdx.you = {}; dealIdx.nova = {};
+  deck = null; dealSeed = null; dealCfg = null;
   $('#pills').innerHTML = '';
   $('#btnHarmony').classList.remove('live');
   renderDockAbilities();
@@ -5601,11 +5610,14 @@ function startSong(def, opts) {
   state.loadout = opts.loadout.slice(0, 3);
   resetRun();
   if (opts.energy) state.energy = opts.energy;
-  newDealer(opts.seed); // 每局新種子（或 ?seed=／opts.seed）
+  newDealer(opts.seed); // 每局新種子（或 ?seed=／opts.seed）；牌堆在下面落牌計畫決定後才建
   setSong(def);
   // 同軌最短間隔（只在對戰，依 NOVA 難度）：毫秒 → 16 分音符步數（向上取整）
   state.laneGapSteps = opts.laneGapMs > 0 ? Math.ceil(opts.laneGapMs / 1000 / STEP - 1e-9) : 0;
   state.dealPlan = opts.laneGapMs > 0 ? BA.planDeals(def, { gapMs: opts.laneGapMs, maxEmptyMs: opts.maxEmptyMs, holdSteps: BA.CONFIG.linkHoldSteps }) : null;
+  // 開局一次產生整副牌：落點全集＝有計畫（對戰）用計畫的 list；沒有計畫（教學 2 實戰、練習）用不帶間隔、只排除靜態停牌的計畫
+  dealCfg = { def, slots: (state.dealPlan || BA.planDeals(def, { holdSteps: BA.CONFIG.linkHoldSteps })).list, dropChance: opts.kind === 'match' ? BA.CONFIG.dropChance : 0 };
+  rebuildDeck();
   rival.on = !!opts.rival;
   state.novaLevel = opts.novaLevel || null; // 本局套用的 NOVA 難度（結算畫面顯示）
   resetRival(opts.skill);
@@ -6092,7 +6104,7 @@ function finish() {
   $('#rLate').textContent = state.lates;
   $('#rWrong').textContent = state.wrongs;
   $('#rTrap').textContent = state.traps;
-  $('#rSeed').textContent = dealer ? `牌局種子 #${dealer.seed} · 你和 NOVA 拿到同一副牌（網址加 ?seed=${dealer.seed} 可重打同一副）` : '';
+  $('#rSeed').textContent = deck ? `牌局種子 #${deck.seed} · 你和 NOVA 拿到同一副牌（網址加 ?seed=${deck.seed} 可重打同一副）` : '';
   $('#rLoadout').textContent = state.loadout.length ? '本局能力：' + state.loadout.map((id) => ABIL[id].name).join('、') : '';
 
   const vs = $('#rVs');

@@ -153,6 +153,14 @@ const secOfBar = (bar) => { for (let i = FULL_SONG.length - 1; i >= 0; i--) if (
 const TRACK_IDS = ['A', 'S', 'D', 'F'];
 
 // ---------------------------------------------------------------- 一場對戰
+// 落牌計畫（對戰才有同軌間隔）：每個 NOVA 等級算一次；STATIC_PLAN＝不帶間隔、只排除靜態停牌的落點全集。
+const PLAN_CACHE = new Map();
+const planOf = (nova) => {
+  const key = `${nova.laneGapMs}/${nova.maxEmptyMs}`;
+  if (!PLAN_CACHE.has(key)) PLAN_CACHE.set(key, BA.planDeals(CHART, { gapMs: nova.laneGapMs, maxEmptyMs: nova.maxEmptyMs, holdSteps: CFG.linkHoldSteps }));
+  return PLAN_CACHE.get(key);
+};
+const STATIC_PLAN = BA.planDeals(CHART, { holdSteps: CFG.linkHoldSteps });
 function simMatch(player, nova) {
   const J = CFG.judge;
   const S = { lastDeal: {}, score: 0, combo: 0, hits: 0, misses: 0, lates: 0, wrongs: 0, traps: 0, harmonies: 0, perfects: 0, goods: 0, targets: 0, harmOpps: 0,
@@ -163,23 +171,25 @@ function simMatch(player, nova) {
   TRACK_IDS.forEach((id) => { T[id] = { id, active: false, top: null, prev: null, restBar: -1, doubleBar: -1 }; });
   const active = () => TRACK_IDS.map((id) => T[id]).filter((t) => t.active);
   const actions = []; // {t, fn}
-  // v0.6 發牌器：mirror＝雙方共用一個 dealer；fair＝各自一個（不同種子）。種子取自模擬 RNG，可重現。
+  // 同軌最短間隔與落牌計畫（與 index.html startSong 相同：BA.planDeals 預先排定，從「實際保留」的牌起算間隔、
+  // 被共鳴停牌吃掉的落點不佔位、空窗上限 maxEmptyMs 補牌）；倍速／休止等執行期效果另行處理
+  const gapSteps = LANE_GAP && nova.laneGapMs > 0 ? Math.ceil(nova.laneGapMs / 1000 / STEP - 1e-9) : 0;
+  const plan = gapSteps ? planOf(nova) : null;
+  // W6a 發牌器：開局依落牌計畫一次產生整副牌（BA.buildDeck，與 index.html 同一份程式）。
+  // mirror＝雙方共用一副；fair＝各自一副（不同種子）。種子取自模擬 RNG，可重現。無計畫（不套同軌間隔）時落點全集＝不帶間隔的計畫。
   const DL = DEAL_MODE === 'legacy' ? null : (() => {
-    const mk = () => BA.createDealer({ seed: Math.floor(R() * 4294967296) });
+    const slots = (plan || STATIC_PLAN).list;
+    const mk = () => BA.buildDeck({ seed: Math.floor(R() * 4294967296), chart: CHART, slots, dropChance: CFG.dropChance });
     const you = mk();
-    return { you, nova: DEAL_MODE === 'mirror' ? you : mk(), idx: { you: {}, nova: {} } };
+    return { you, nova: DEAL_MODE === 'mirror' ? you : mk() };
   })();
+  // step＝牌的鍵（計畫落點讀預產生的牌；倍速追加的落點用 extraAt）
   function dealerCard(side, id, prevView, step) {
-    const d = DL[side], idx = DL.idx[side], k = idx[id] || 0;
-    const fresh = d.count(id) <= k;
-    const ctx = { step, linked: isLinked(step), activeIds: active().map((t) => t.id), specials: !!S.sec.specials,
-      drop: S.dropPending, dropChance: 0.015, fakeActive: S.fakeLeft > 0 };
-    const base = d.card(id, k, ctx);
-    if (fresh && ctx.drop && base.fx === 'ABL') S.dropPending = false;
-    idx[id] = k + 1;
+    const d = DL[side];
+    const base = d.cardAt(id, step) || d.extraAt(id, step);
     let fake = false;
     if (side === 'you' && S.fakeLeft > 0 && base.fx !== 'ABL') { S.fakeLeft--; fake = true; }
-    return d.view(base, prevView, side, id, k, fake);
+    return d.view(base, prevView, side, id, step, fake);
   }
   const at = (t, fn) => actions.push({ t, fn });
 
@@ -320,9 +330,9 @@ function simMatch(player, nova) {
       hit(500, 'good');
     });
   }
-  function deal(tr, step, now) {
+  function deal(tr, step, now, cardStep = step) {
     if (tr.top && !tr.top.slapped && cardIsTarget(tr.top, tr.prev)) { S.misses++; S.combo = 0; }
-    const c = DL ? dealerCard('you', tr.id, tr.top, step) : genCard(tr, tr.top, false, step);
+    const c = DL ? dealerCard('you', tr.id, tr.top, cardStep) : genCard(tr, tr.top, false, step);
     tr.prev = tr.top; tr.top = c;
     const linked = isLinked(step);
     if (linked) S.harmonyClaimed = false;
@@ -334,9 +344,9 @@ function simMatch(player, nova) {
   }
 
   // ---- NOVA
-  function rivalDeal(id, step, now) {
+  function rivalDeal(id, step, now, cardStep = step) {
     const prev = V.tops[id] || null;
-    const c = DL ? dealerCard('nova', id, prev, step) : genCard(null, prev, true, step);
+    const c = DL ? dealerCard('nova', id, prev, cardStep) : genCard(null, prev, true, step);
     if (prev && !prev.slapped && cardIsTarget(prev, V.prevs[id])) V.combo = 0;
     V.prevs[id] = prev; V.tops[id] = c;
     const target = cardIsTarget(c, prev);
@@ -402,10 +412,6 @@ function simMatch(player, nova) {
   }
 
   // ---- 主迴圈（每 16 分音符一步）
-  const gapSteps = LANE_GAP && nova.laneGapMs > 0 ? Math.ceil(nova.laneGapMs / 1000 / STEP - 1e-9) : 0;
-  // v0.7.1：與 index.html 相同，譜面落點改由 BA.planDeals 預先排定（從「實際保留」的牌起算間隔、
-  // 被共鳴停牌吃掉的落點不佔位、空窗上限 maxEmptyMs 補牌）；倍速／休止等執行期效果另行處理
-  const plan = gapSteps ? BA.planDeals(CHART, { gapMs: nova.laneGapMs, maxEmptyMs: nova.maxEmptyMs, holdSteps: CFG.linkHoldSteps }) : null;
   const inBase = (tr, step) => { const bar = step >> 4, sec = secOfBar(bar), q = sec.deal[tr.id]; return !!q && q[(bar - sec.start) % q.length].includes(step & 15); };
   let lastAny = 0, lastDealt = 0, heldDeal = null;
   for (let step = 0; step < TOTAL_STEPS; step++) {
@@ -417,7 +423,6 @@ function simMatch(player, nova) {
       rivalMaybeCast(sec, now);
       if (bi === 0) {
         S.sec = sec; S.law = sec.law;
-        if (DL) { DL.you.setRule(sec.law, step); if (DL.nova !== DL.you) DL.nova.setRule(sec.law, step); }
         for (const id of TRACK_IDS) T[id].active = sec.tracks.includes(id);
         if (S.lawPrev !== sec.law) { S.ruleT = now; S.lawPrev = sec.law; }
       }
@@ -429,7 +434,7 @@ function simMatch(player, nova) {
     // 停牌結束後補發被吃掉的牌（index.html releaseHeldDeal）
     if (!held && heldDeal && plan) {
       const h = heldDeal; heldDeal = null; const nx = plan.nextAfter(step - 1);
-      if (plan.maxEmptySteps && isFinite(nx) && nx - lastDealt > plan.maxEmptySteps) { rivalDeal(h.id, step, now); deal(h, step, now); lastDealt = step; }
+      if (plan.maxEmptySteps && isFinite(nx) && nx - lastDealt > plan.maxEmptySteps) { rivalDeal(h.tr.id, step, now, h.step); deal(h.tr, step, now, h.step); lastDealt = step; } // 補發的是原本的計畫落點 h.step（牌以 h.step 為鍵）
     }
     for (const id of TRACK_IDS) {
       const tr = T[id];
@@ -446,7 +451,7 @@ function simMatch(player, nova) {
         if (tr.lastDealStep !== undefined && step - tr.lastDealStep < g) continue;
       }
       tr.lastDealStep = step; lastAny = step;
-      if (held) { if (plan) heldDeal = tr; continue; }
+      if (held) { if (plan) heldDeal = { tr, step }; continue; }
       rivalDeal(id, step, now);
       deal(tr, step, now); lastDealt = step; heldDeal = null;
     }
