@@ -19,10 +19,10 @@
 
 1. PM 從最新 `main` 開分支（名稱見 §3），派工給施工工程師，附上本文件對應段落。
 2. 施工工程師實作；不確定的設計問題先詢問 Advisor，Advisor 的回覆寫進該工作包的「施工紀錄」。
-3. 施工工程師自測：至少 `npm test`，加上該工作包列出的瀏覽器測試。
-4. Advisor 覆核 diff：結論為「通過」或「需修改（附清單）」。需修改就回到第 2 步。
+3. 施工工程師自測：`npm test`，加上該工作包列出的瀏覽器測試，結果貼在報告中。
+4. Advisor 覆核 diff：以讀程式與檢查邏輯為主，只重跑新增的測試與 1–2 支關鍵測試（不整套重跑）。結論為「通過」或「需修改（附清單）」。需修改就回到第 2 步；修正很小時由 PM 直接核對差異與重跑相關測試，不再整輪覆核。
 5. 通過後，在同一分支更新本文件 §3 的狀態與 §5 的施工紀錄，推送並開 PR 到 `main`。
-6. 製作人或 PM 合併 PR。
+6. **PM 直接合併 PR，並通知製作人進行測試**（附測試重點）。
 
 **規則**
 - 一個工作包一條分支、一個 PR；不在別的工作包分支上疊加。
@@ -59,7 +59,7 @@
 | # | 工作包 | 分支 | 依賴 | 估計 | 狀態 |
 | --- | --- | --- | --- | --- | --- |
 | W0 | 評審文件合併 | `claude/code-architecture-flutter-review-4dmpij` | — | — | ✅ |
-| W1 | mp3 改用 AudioBuffer 播放 | `fix/audio-buffer-playback` | — | 1–2 天 | ⬜ |
+| W1 | mp3 改用 AudioBuffer 播放 | `fix/audio-buffer-playback` | — | 1–2 天 | ✅ |
 | W2 | tempest 重新對拍（樣板）＋起音分析工具 | `chart/tempest-resync` | W1 | 2–3 天 | ⬜ |
 | W3 | 其餘 7 首 mp3 曲重新對拍 | `chart/resync-<id>`（每首一條） | W2 | 每首 0.5–1 天 | ⬜ |
 | W4 | 數值急救（純資料／設定）＋過時文件 | `balance/m1-data` | — | 約 1 週 | ⬜ |
@@ -153,6 +153,17 @@ W2／W3 與 W4 互不衝突，可並行；W6 開工前 W1 與 W4 必須已合併
 ### W0　評審文件合併
 - 分支：`claude/code-architecture-flutter-review-4dmpij`；內容：架構與引擎選型評估、2026-10-20 評審報告與模擬腳本、本文件。
 
+### W1　mp3 改用 AudioBuffer 播放
+- 分支：`fix/audio-buffer-playback`（c39060a 實作、0065459 測試修正）；施工：工程 agent（Sonnet）；覆核：Advisor（Opus）。
+- 覆核結論：`index.html` 一次通過；新測試案例 3 的斷言未過濾短音效 source，偶發失敗（11 次 1 次），已修正並連跑 5 次全綠。
+- 作法：對戰中的 mp3 改由 `AudioBufferSourceNode.start(when, pos)` 對齊 `songStart`，與落牌、判定共用 ctx 時鐘；`trackPlaying` 在 `playTrackAudio` 內同步設為 true（等待解碼時不會冒出合成鼓）；音量 0.85 直接接 destination（不經 master／壓縮器）。
+- 預載：`openBuild()` 在 `stopAll()` 之後、首次選入門卡的 early return 之前預載 `goalChart()` 的音檔（對指引「尾端」的修正）；快取只留 1 首（解碼後每首約 30–85 MB）。沒預載到時晚進場：開頭約 1 秒無聲，拍點正確。
+- 退路：`file://` 不發 fetch，改用 HTMLAudio 並 `console.warn('[track] …')` 一次（要精準對拍請用 `npm run dev`）；http 下 fetch／解碼失敗時以 HTMLAudio 晚進場。
+- 行為改變：`finish()` 改為 0.8 秒淡出停止（以前在結算畫面放到曲尾），待製作人試聽確認；負 offset 現在會正確延後起播（目前沒有曲目用到）。
+- 時基影響：Web Audio 與 HTMLAudio 輸出延遲不同（實測 outputLatency 約 32 ms），體感可能偏移數十毫秒；W2／W3 在新路徑上重新校正 offset；延遲校正畫面留在 W6。
+- 測試：新增 `tests/browser/track-buffer.mjs`（內建 http 靜態伺服器，7 個案例：準時起播、晚進場、暫停繼續、暫停中離開、重開再播且只請求一次、finish 淡出、file:// 退路）；`helpers.launchGame` 新增可選參數 `url`。既有瀏覽器測試都用 `file://`，只走退路；新路徑只靠 track-buffer 覆蓋。
+- 測試結果：`npm test` 121/121；smoke、redline、real-file、music-golden、layers、feedback、full-flow、track-buffer 通過。
+
 ### W2 前置資料：2026-10-21 mp3 曲分析摘要
 - 機制依賴合成音樂之處：落牌＝該軌樂器發聲（mp3 曲靜音，`index.html` scheduleStep 的 `playInst`）；疊層＝依 `music.chords` 合成（mp3 曲的和弦是猜的，會疊在完整混音上）；鼓／pad／riser 在 mp3 曲全關；mp3 以 HTMLAudio＋setTimeout 起播。
 - 正拍強度比（現行 offset → 偵測最佳）：tempest 0.22 → 4.12；abyssal 1.13 → 1.67；其餘 1.1–3.2。
@@ -164,4 +175,8 @@ W2／W3 與 W4 互不衝突，可並行；W6 開工前 W1 與 W4 必須已合併
 
 ## 6. 待辦池（施工中發現、不屬於當前工作包的事）
 
-- （空）
+- `tests/browser/songselect.mjs` 的 `card transform did not settle` 在本環境（軟體 GL）時序不穩，`main` 上也會失敗（W1 覆核發現，與 W1 無關）。
+- 邊界情況：http 下解碼失敗、且玩家正好在等待解碼時暫停，HTMLAudio 退路的 setTimeout 被 `!state.playing` 擋下，繼續後 `resumeGame` 從 0 秒開始播、不會對齊。機率極低。（W1）
+- 行動裝置記憶體：解碼後整首 30–85 MB；上 Android 前評估串流或分段。（W1）
+- 舊版 Safari 只支援回呼形式的 `decodeAudioData`，目前未處理。（W1）
+- 本雲端環境的 Playwright 1.64 需要 chromium_headless_shell-1248，環境只裝了 1194；目前以容器內符號連結暫時解決（不在 repo 內）。若要穩定，可在環境設定或 `helpers.mjs` 指定 `executablePath`。
