@@ -125,6 +125,19 @@ npm run dev
 - 連線段（可發動共鳴的段落）每隔一小節整小節不落牌，是否能接受「拍一小節、停一小節」的手感。
 - 難度感受：★5 但目前模擬顯示比 full 還容易，請記下主觀難度（W3 開工前要裁決各星級密度）。
 
+### W3　其餘 mp3 曲重新對拍（逐首追加）
+
+**Agent 可協助的檢查**（每首）
+- `npm test`（含 `tests/songs-<id>.test.mjs`）、`node tests/browser/manifest.mjs`。
+- `node tools/audio-onsets.mjs <id>`：記錄拍點強度比、落在強起音、normal 刪牌、最長空窗、漂移。
+- `node tools/audio-onsets.mjs <id> --clicks <id>-clicks.wav --metro`：產生試聽檔交給製作人（不要提交）。
+
+**製作人試聽與試玩**（每首共通）：節拍器是否貼鼓點、A 軌（最低沉）是否落在大鼓／貝斯、小節頭位置、段落轉折、`npm run dev` 試玩手感與主觀星級。
+
+| 曲 | 合併 | 特別要聽／試的 |
+| --- | --- | --- |
+| goal（★4，150 BPM） | 2026-10-21 | 小節頭（工具判 j=1，offset 0.414；若不對，後備 −0.386）；第 13 小節副歌開頭 A 軌是否落在下拍；第 43 小節 BUILD2→CHORUS2 銜接。段落：INTRO 0:00、VERSE1 0:07、PRECHORUS 0:13、CHORUS1 0:20、VERSE2 0:32、BRIDGE 0:45、BUILD2 0:58、CHORUS2 1:08、OUTRO 1:24 |
+
 ### W4　數值急救
 
 **Agent 可協助的檢查**
