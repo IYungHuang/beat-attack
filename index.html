@@ -2945,6 +2945,7 @@ document.documentElement.dataset.theme = window.__theme;
 <script src="src/chart.js"></script>
 <script src="src/engine/match.js"></script>
 <script src="src/engine/novaAi.js"></script>
+<script src="src/engine/schedule.js"></script>
 <script src="src/music.js"></script>
 <script src="src/cover.js"></script>
 <script src="src/art-neon.js"></script>
@@ -4112,48 +4113,15 @@ function sfx(type, arg) {
 function scheduleStep(step, t) {
   const bar = step >> 4, s = step & 15;
   const sec = secOfBar(bar), bi = bar - sec.start;
-  if (s === 0) {
-    events.push({ t, type: 'bar', bar });
-    if (bi === 0) events.push({ t, type: 'section', sec });
-    if (!audio.trackPlaying) {
-      if (sec.pad) pad(t, bar, STEP * 16);
-      if (sec.riser && bi === 0) riser(t, STEP * 16 * sec.bars);
-    }
+  if (s === 0 && !audio.trackPlaying) {
+    if (sec.pad) pad(t, bar, STEP * 16);
+    if (sec.riser && bi === 0) riser(t, STEP * 16 * sec.bars);
   }
-  if (s % 4 === 0) events.push({ t, type: 'beat', down: s === 0 });
   if (!audio.trackPlaying) drums(sec, bi, s, t, bar);
   playLayers(step, t);
-  for (const tr of tracks) {
-    if (!sec.tracks.includes(tr.id)) continue;
-    const pats = sec.deal[tr.id];
-    if (!pats) continue;
-    const base = pats[bi % pats.length];
-    if (step < state.stopUntil) continue;
-    const set = new Set(base);
-    // 休止：該軌下一小節不落牌；但有落牌計畫時，若這樣會讓全場超過 maxEmpty 沒有新牌，該張照發（雙方相同）
-    if (tr.restBar === bar && !(state.dealPlan && state.dealPlan.maxEmptySteps && base.includes(s) && state.dealPlan.keep.has(tr.id + ':' + step)
-      && state.dealPlan.nextAfter(step, (c) => trackById(c.id).restBar === (c.step >> 4)) - state.lastAnyDealStep > state.dealPlan.maxEmptySteps)) set.clear();
-    const arr = [...set];
-    if (tr.doubleBar === bar) arr.forEach((x) => { if (x + 2 < 16) set.add(x + 2); });
-    if (step < state.overUntil) arr.forEach((x) => { if (x + 4 < 16) set.add(x + 4); });
-    if (set.has(s)) {
-      if (!audio.trackPlaying) playInst(tr.inst, t, bar, s);
-      // 同軌最短間隔（NOVA 難度的 laneGapMs）：在排程時決定，玩家 deal 與 NOVA rdeal 同進同出（鏡像牌堆保持一致）。
-      // 譜面原有的落點依開局算好的 state.dealPlan（BA.planDeals：從「上一張保留的牌」起算、停牌不佔間隔、空窗保證）；
-      // 倍速／超頻追加的落點在執行時檢查間隔（倍速小節減半）。樂器照常發聲，只是不落牌。
-      if (state.dealPlan) {
-        const fromChart = base.includes(s);
-        if (fromChart) { if (!state.dealPlan.keep.has(tr.id + ':' + step)) continue; }
-        else {
-          const gap = tr.doubleBar === bar ? Math.ceil(state.laneGapSteps / 2) : state.laneGapSteps;
-          if (gap && tr.lastDealStep >= 0 && step - tr.lastDealStep < gap) continue;
-        }
-      }
-      tr.lastDealStep = step; state.lastAnyDealStep = step;
-      events.push({ t, type: 'deal', tr, step });
-      if (rival.on) events.push({ t, type: 'rdeal', id: tr.id, step });
-    }
-  }
+  // W6d：落點規則在 src/engine/schedule.js（sim 共用）；這裡只負責音訊。
+  BA.scheduleRules({ world: match.world, secOfBar, step, t, novaOn: match.sides[1].on, push: (e) => events.push(e), track: (id) => trackById(id),
+    sound: (id) => { if (!audio.trackPlaying) playInst(trackById(id).inst, t, bar, s); } });
 }
 function scheduler() {
   if (!state.running || !audio.ctx || audio.ctx.state !== 'running') return;
