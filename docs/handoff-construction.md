@@ -60,8 +60,8 @@
 | --- | --- | --- | --- | --- | --- |
 | W0 | 評審文件合併 | `claude/code-architecture-flutter-review-4dmpij` | — | — | ✅ |
 | W1 | mp3 改用 AudioBuffer 播放 | `fix/audio-buffer-playback` | — | 1–2 天 | ✅ |
-| W2 | tempest 重新對拍（樣板）＋起音分析工具 | `chart/tempest-resync` | W1 | 2–3 天 | ⬜ |
-| W3 | 其餘 7 首 mp3 曲重新對拍 | `chart/resync-<id>`（每首一條） | W2 | 每首 0.5–1 天 | ⬜ |
+| W2 | tempest 重新對拍（樣板）＋起音分析工具 | `chart/tempest-resync` | W1 | 2–3 天 | ✅（待製作人試聽） |
+| W3 | 其餘 7 首 mp3 曲重新對拍 | `chart/resync-<id>`（每首一條） | W2 | 每首 0.5–1 天 | ⏸ 待 tempest 試聽與密度裁決 |
 | W4 | 數值急救（純資料／設定）＋過時文件 | `balance/m1-data` | — | 約 1 週 | ⬜ |
 | W5 | 試玩 #1 | — | W1–W4 | 1 週 | ⏸ 製作人安排 |
 | W6 | 引擎抽出＋規則類改動 | `refactor/engine-extract`（可再拆子分支） | W1、W4 | 3–4 週 | ⬜ |
@@ -163,8 +163,21 @@ W2／W3 與 W4 互不衝突，可並行；W6 開工前 W1 與 W4 必須已合併
 - 時基影響：Web Audio 與 HTMLAudio 輸出延遲不同（實測 outputLatency 約 32 ms），體感可能偏移數十毫秒；W2／W3 在新路徑上重新校正 offset；延遲校正畫面留在 W6。
 - 測試：新增 `tests/browser/track-buffer.mjs`（內建 http 靜態伺服器，7 個案例：準時起播、晚進場、暫停繼續、暫停中離開、重開再播且只請求一次、finish 淡出、file:// 退路）；`helpers.launchGame` 新增可選參數 `url`。既有瀏覽器測試都用 `file://`，只走退路；新路徑只靠 track-buffer 覆蓋。
 - 測試結果：`npm test` 121/121；smoke、redline、real-file、music-golden、layers、feedback、full-flow、track-buffer 通過。
+- 驗收結果：製作人實測 6 項全數通過，正式結項；見完整驗收報告 [docs/acceptance-reports/w1-audio-buffer.md](acceptance-reports/w1-audio-buffer.md)。
+- 驗收後修正：`track-buffer.mjs` 案例 2 在 Apple Silicon 上抓檔＋解碼不到 50 ms，沒走到晚進場分支而失敗；改為測試伺服器延遲 800 ms 回應 mp3，確保必定晚進場（`fix/track-buffer-late-entry`）。
 
-### W2 前置資料：2026-10-21 mp3 曲分析摘要
+### W2　tempest 重新對拍（樣板）＋起音分析工具
+- 分支：`chart/tempest-resync`；施工：工程 agent（Sonnet）；覆核：Advisor（Opus），通過；非阻擋建議（和弦格式還原、測試路徑改 `fileURLToPath`、`--gap` 毫秒模式註解）由 PM 順手修正。
+- 新增 `tools/audio-onsets.mjs`（純 Node、自寫 FFT，需要 ffmpeg）與 `tests/onsets.test.mjs`；README 加「起音分析工具」一節；`tests/songs.test.mjs` 鎖定 tempest，並檢查所有 mp3 譜「頂層與 meta 的 offset／audio 一致」、normal 刪牌 ≤ 10%。
+- 時間基準修正：起音時間以窗口中心計，再補償 `FLUX_LAG` −12 ms。2026-10-21 的 Python 版系統性偏早約 33 ms，其結論（tempest「0.22／最佳 0.000」等）作廢，W3 不要再引用。工具精度約 ±15 ms（Advisor 以合成信號驗證），最終以耳朵確認。
+- tempest：offset 0.067 → 0.045；bpm 維持 180（首尾漂移 −18 ms，中段最大 −26 ms）；小節相位 j=0；段落重切為 8 段、67 小節（新增 FINAL）；預覽起點第 24 小節（DROP1）；目標 20000/6 → 3100/1。
+- 驗收數字：拍點強度比 3.93（最佳值 97%）；落在強起音 62% → 89%（A/S/D/F 89/92/83/100%）；normal 刪牌 51% → 0%（easy 18.6%）；最長空窗 18 步；sim normal 分數單獨達成 76.6–77.0%（3 seeds × 2000 場）。
+- 寫譜樣板：`--suggest --grid 2 --min-pct 50 --link-quiet`。link 段奇數小節整小節留白作為共鳴窗口（4 軌 link 段若每小節落牌，共鳴只剩約 1%）；這是資料層設計，手感待製作人確認。16 分音符切分多的曲子可改 `--grid 1`。
+- 已知問題：tempest（★5）對 NOVA 勝率約 97/78/57/27%，比 full 的 80/60/40/20 還容易（落牌稀，平均每小節約 2.3 張，F 軌全曲 15 張）。**W3 開工前需裁決各星級的落牌密度與勝率目標**，並決定 `--link-quiet` 是否成為預設。
+- 試聽：`node tools/audio-onsets.mjs tempest --clicks out.wav --metro`（原曲＋落牌 click＋每拍節拍器），以及 `npm run dev` 後實際試玩。
+- `music` 合成參數未動（和弦仍是猜的），W7 處理。
+
+### W2 前置資料：2026-10-21 mp3 曲分析摘要（Python 版，時間基準有誤，數字僅供參考）
 - 機制依賴合成音樂之處：落牌＝該軌樂器發聲（mp3 曲靜音，`index.html` scheduleStep 的 `playInst`）；疊層＝依 `music.chords` 合成（mp3 曲的和弦是猜的，會疊在完整混音上）；鼓／pad／riser 在 mp3 曲全關；mp3 以 HTMLAudio＋setTimeout 起播。
 - 正拍強度比（現行 offset → 偵測最佳）：tempest 0.22 → 4.12；abyssal 1.13 → 1.67；其餘 1.1–3.2。
 - 落牌落在強起音的比例：多數 44–74%（隨機約 40%），tempest 4–27%。
@@ -179,4 +192,6 @@ W2／W3 與 W4 互不衝突，可並行；W6 開工前 W1 與 W4 必須已合併
 - 邊界情況：http 下解碼失敗、且玩家正好在等待解碼時暫停，HTMLAudio 退路的 setTimeout 被 `!state.playing` 擋下，繼續後 `resumeGame` 從 0 秒開始播、不會對齊。機率極低。（W1）
 - 行動裝置記憶體：解碼後整首 30–85 MB；上 Android 前評估串流或分段。（W1）
 - 舊版 Safari 只支援回呼形式的 `decodeAudioData`，目前未處理。（W1）
+- `tools/audio-onsets.mjs --suggest --link-quiet`：若前一段最後一張 A 離 link 段第 0 步不到 15 步，A 會被同軌間隔擋掉而造成空窗（工具會在「空窗超限」列出；tempest 未遇到）。（W2）
+- README「目前內建五份」等譜面描述已過時（W4 一併更新）。（W2）
 - 本雲端環境的 Playwright 1.64 需要 chromium_headless_shell-1248，環境只裝了 1194；目前以容器內符號連結暫時解決（不在 repo 內）。若要穩定，可在環境設定或 `helpers.mjs` 指定 `executablePath`。
