@@ -2387,7 +2387,7 @@ body.reduced-motion .home-deck.is-open > .sub-btn::after { animation: none !impo
 <link rel="stylesheet" href="src/theme.css" id="themeCss">
 <link rel="stylesheet" href="src/theme-white.css" id="themeWhiteCss">
 <script>
-/* 介面主題：在畫面繪製前套用，避免閃爍。neon＝霓虹（原版）、dystopia＝反烏托邦印刷風（預設）、white＝極白（原型） */
+/* 介面主題：在畫面繪製前套用，避免閃爍。neon＝霓虹（原版）、dystopia＝躁動（預設）、white＝極白（原型） */
 try { var __p = JSON.parse(localStorage.getItem('beat-attack-proto-v03') || '{}'); window.__theme = (__p.theme === 'neon' || __p.theme === 'white') ? __p.theme : 'dystopia'; } catch (e) { window.__theme = 'dystopia'; }
 document.getElementById('themeCss').disabled = window.__theme !== 'dystopia';
 document.getElementById('themeWhiteCss').disabled = window.__theme !== 'white';
@@ -2460,11 +2460,11 @@ document.documentElement.dataset.theme = window.__theme;
   <!-- 頂部 HUD (全域常駐駕駛員資訊與系統設定快捷) -->
   <header class="menu-top-hud">
     <div class="home-theme" id="homeTheme">
-      <button class="btn-hud-gear home-theme-btn" id="btnHomeTheme" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="homeThemeMenu" aria-label="介面風格：反烏托邦印刷（按 C 循環切換）" title="介面風格 (C 循環)">
-        <span class="ht-dot" aria-hidden="true"></span><span class="ht-name" id="homeThemeName">反烏托邦</span><span class="ht-caret" aria-hidden="true">▾</span> <kbd>C</kbd>
+      <button class="btn-hud-gear home-theme-btn" id="btnHomeTheme" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="homeThemeMenu" aria-label="介面風格：躁動（按 C 循環切換）" title="介面風格 (C 循環)">
+        <span class="ht-dot" aria-hidden="true"></span><span class="ht-name" id="homeThemeName">躁動</span><span class="ht-caret" aria-hidden="true">▾</span> <kbd>C</kbd>
       </button>
       <div class="home-theme-menu" id="homeThemeMenu" role="menu" aria-label="選擇介面風格" hidden>
-        <button type="button" role="menuitemradio" data-theme="dystopia" aria-checked="true" tabindex="-1"><span class="ht-dot" aria-hidden="true"></span>反烏托邦印刷</button>
+        <button type="button" role="menuitemradio" data-theme="dystopia" aria-checked="true" tabindex="-1"><span class="ht-dot" aria-hidden="true"></span>躁動</button>
         <button type="button" role="menuitemradio" data-theme="neon" aria-checked="false" tabindex="-1"><span class="ht-dot" aria-hidden="true"></span>霓虹</button>
         <button type="button" role="menuitemradio" data-theme="white" aria-checked="false" tabindex="-1"><span class="ht-dot" aria-hidden="true"></span>極白</button>
       </div>
@@ -2592,12 +2592,12 @@ document.documentElement.dataset.theme = window.__theme;
         <div class="tab-pane" id="paneTheme" role="tabpanel" aria-labelledby="tabTheme" hidden>
           <div class="pane-head">
             <h3>介面視覺風格</h3>
-            <p>即時切換反烏托邦限色印刷風與夜城霓虹合成波風格。</p>
+            <p>即時切換躁動限色印刷風與夜城霓虹合成波風格。</p>
           </div>
           <div class="mbtn toggle nova-sel" id="mTheme" role="group" aria-label="介面風格">
             <span class="seg">
               <button type="button" data-theme="dystopia" aria-pressed="true">
-                <b>反烏托邦印刷</b>
+                <b>躁動</b>
                 <small>6色平塗印刷·網點顆粒·硬陰影·無光暈</small>
               </button>
               <button type="button" data-theme="neon" aria-pressed="false">
@@ -3115,7 +3115,7 @@ function setTheme(t) {
 }
 // 首頁介面風格快捷：按鈕顯示目前風格，選單／C 鍵循環；與設定面板共用 switchTheme（連點時最後一次生效）
 const THEME_ORDER = ['dystopia', 'neon', 'white'];
-const THEME_NAMES = { dystopia: ['反烏托邦', '反烏托邦印刷'], neon: ['霓虹', '霓虹'], white: ['極白', '極白'] };
+const THEME_NAMES = { dystopia: ['躁動', '躁動'], neon: ['霓虹', '霓虹'], white: ['極白', '極白'] };
 function syncHomeTheme() {
   const t = profile.theme, nm = document.getElementById('homeThemeName'), btn = document.getElementById('btnHomeTheme');
   if (nm) nm.textContent = THEME_NAMES[t][0];
@@ -6523,6 +6523,7 @@ window.addEventListener('keydown', (e) => {
     if (k === 'd') { e.preventDefault(); openDemo(); return; }
     if (k === 'o') { e.preventDefault(); openSettings(); return; }
     if (k === 'c' && !e.ctrlKey && !e.metaKey && !e.altKey && $('#settingsModal').hidden && $('#trainingModal').hidden && $('#demoModal').hidden) { e.preventDefault(); cycleTheme(e.shiftKey ? -1 : 1); return; }
+    if (k === 'g' && !e.ctrlKey && !e.metaKey && !e.altKey && $('#settingsModal').hidden) { if (bg3d && bg3d._glitch) { bg3d._glitch.trigger(500); return; } }
   }
   if (!state.playing) return;
   const t = tracks.find((x) => x.key === k);
@@ -6565,6 +6566,7 @@ if (bgCv && window.BA && BA.createBg3D) {
     console.error('[BG3D] Initialization failed:', err);
   }
 }
+window.triggerGlitch = (ms) => bg3d && bg3d._glitch && bg3d._glitch.trigger(ms);
 syncBgScene();
 
 resize();

@@ -308,9 +308,14 @@ kbd { border-radius: 0; border-color: var(--paper-dim); }
 .btn-hero-match .hero-title { color: #000; }
 .btn-hero-match .hero-sub { color: #222; font-weight: 700; }
 .btn-hero-match:hover {
+  background: var(--gold);
+  border-color: #000;
   transform: translate(-1px, -1px);
-  box-shadow: 6px 6px 0 var(--gold);
+  box-shadow: 6px 6px 0 var(--paper);
 }
+.btn-hero-match:hover .hero-lbl { color: #000; font-weight: 700; }
+.btn-hero-match:hover .hero-title { color: #000; }
+.btn-hero-match:hover .hero-sub { color: #222; font-weight: 700; }
 .btn-hero-match .tag-live {
   background: #000; color: var(--paper);
   box-shadow: none; border: 1px solid var(--paper); border-radius: 0;

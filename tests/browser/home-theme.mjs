@@ -16,7 +16,7 @@ const st = () => page.evaluate(() => ({
   saved: JSON.parse(localStorage.getItem('beat-attack-proto-v03') || '{}').theme,
   fx: themeFx ? themeFx._stats() : null,
 }));
-const NAMES = { dystopia: '反烏托邦', neon: '霓虹', white: '極白' };
+const NAMES = { dystopia: '躁動', neon: '霓虹', white: '極白' };
 const synced = (s, t) => {
   assert.equal(s.theme, t); assert.equal(s.html, t); assert.equal(s.name, NAMES[t]);
   assert.match(s.label, /介面風格/); assert.deepEqual(s.checked, [t]); assert.deepEqual(s.pressed, [t]); assert.equal(s.saved, t);

@@ -376,7 +376,7 @@
     );
   }
 
-  // 主題轉派：BA.artTheme === 'neon' 且已載入 art-neon.js 時，使用原霓虹風格；預設為反烏托邦印刷風。
+  // 主題轉派：BA.artTheme === 'neon' 且已載入 art-neon.js 時，使用原霓虹風格；預設為躁動風格。
   function pick(name, local) {
     return function () {
       var n = BA.artTheme === 'neon' && BA.artNeon && BA.artNeon[name];
