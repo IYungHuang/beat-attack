@@ -4,7 +4,7 @@
 // W6b／W6c 搬家必須維持一致；W6e 有意改規則時才重擷（PR 要附差異說明）。只用 full、night、overclock（W3 不改這三首）。
 //
 // 作法：在「一次同步的 page.evaluate」內跑完整首，rAF 與 scheduler 都不會插隊；時間全部走虛擬時鐘 clockOverride，
-// 規則推進直接呼叫 advanceRules(now)（5 ms 細分）。確定性 bot 只依牌面與排程時刻出手，不看真實時間。
+// 規則推進直接呼叫 match.advance(now)（5 ms 細分；W6b 起 bot 經 match.input 出手）。確定性 bot 只依牌面與排程時刻出手，不看真實時間。
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -28,16 +28,19 @@ const RUN = (chartId, seed) => {
   state.running = true; state.playing = true;
   const seen = {}, acts = [], trace = [];
   let last = '', trapN = 0;
-  const vec = () => [state.score, state.combo, state.energy, state.hits, state.misses, rival.score, rival.combo, rival.energy,
-    BA.layerLevel(state.combo, BA.CONFIG.layers.thresholds)];
+  // W6b：玩家這一邊的規則狀態讀引擎（match.sides[0]／match.world），NOVA 仍是舊 rival（W6c）。
+  const S = match.sides[0], W = match.world;
+  const vec = () => [S.score, S.combo, S.energy, S.hits, S.misses, rival.score, rival.combo, rival.energy,
+    BA.layerLevel(S.combo, BA.CONFIG.layers.thresholds)];
   const watch = () => {
-    for (const t of tracks) {
-      const c = t.top;
-      if (!t.active || !c || seen[t.id] === c) continue;
-      seen[t.id] = c;
-      const code = TRACK_CODE[t.id];
-      if (c.trap) { if (++trapN % 5 === 0) acts.push({ at: c.t0 + 0.5, fn: () => { if (t.top === c) slap(t); } }); }
-      else if (isTarget(t)) acts.push({ at: c.t0 + RT[(c.step * 7 + code) % 4], fn: () => { if (t.top === c) slap(t); } });
+    for (const id of BA.MATCH_TRACK_IDS) {
+      const c = S.tops[id];
+      if (!W.tracks[id].active || !c || seen[id] === c) continue;
+      seen[id] = c;
+      const code = TRACK_CODE[id];
+      const go = () => { if (S.tops[id] === c && state.playing && W.tracks[id].active) match.input(0, { type: 'slap', track: id }, clockOverride); };
+      if (c.trap) { if (++trapN % 5 === 0) acts.push({ at: c.t0 + 0.5, fn: go }); }
+      else if (match.isTarget(id)) acts.push({ at: c.t0 + RT[(c.step * 7 + code) % 4], fn: go });
     }
   };
   try {
@@ -47,14 +50,14 @@ const RUN = (chartId, seed) => {
       if (step < TOTAL_STEPS) scheduleStep(step, base);
       if (step < TOTAL_STEPS && step % 16 === 0) {
         const bar = step >> 4;
-        acts.push({ at: base + 0.3, fn: () => { if (isLinked()) harmony(); } });
+        acts.push({ at: base + 0.3, fn: () => { if (match.isLinked(clockOverride) && state.playing) match.input(0, { type: 'harmony' }, clockOverride); } });
         const ai = [8, 24, 40].indexOf(bar);
-        if (ai >= 0) acts.push({ at: base, fn: () => useAbility(ai) });
+        if (ai >= 0) acts.push({ at: base, fn: () => { if (state.playing) match.input(0, { type: 'ability', i: ai }, clockOverride); } });
       }
       for (let k = 0; k * TICK < STEP - 1e-9; k++) {
         const now = base + k * TICK;
         clockOverride = now;
-        advanceRules(now);
+        match.advance(now);
         watch();
         for (;;) { // 到點的動作依 (時間, 加入順序) 執行
           let bi = -1;
@@ -70,9 +73,9 @@ const RUN = (chartId, seed) => {
   // 牌堆摘要：整副牌的 FNV-1a 雜湊（牌堆變動會被抓到）
   let h = 2166136261;
   for (const e of deck.log) { const s = `${e.trackId}${e.step}${e.card.num}${e.card.color}${e.card.sym}${e.card.trap ? 1 : 0}${e.card.fx || ''}`; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619) >>> 0; }
-  const final = { seed: deck.seed, deckSize: deck.size, deckHash: h, score: state.score, combo: state.combo, maxCombo: state.maxCombo, energy: state.energy,
-    hits: state.hits, misses: state.misses, wrongs: state.wrongs, traps: state.traps, harmonies: state.harmonies, perfects: state.perfects, goods: state.goods, lates: state.lates,
-    runDrops: state.runDrops.slice(), rival: { score: rival.score, combo: rival.combo, energy: rival.energy, hits: rival.hits, lates: rival.lates } };
+  const final = { seed: deck.seed, deckSize: deck.size, deckHash: h, score: S.score, combo: S.combo, maxCombo: S.maxCombo, energy: S.energy,
+    hits: S.hits, misses: S.misses, wrongs: S.wrongs, traps: S.traps, harmonies: S.harmonies, perfects: S.perfects, goods: S.goods, lates: S.lates,
+    runDrops: S.runDrops.slice(), rival: { score: rival.score, combo: rival.combo, energy: rival.energy, hits: rival.hits, lates: rival.lates } };
   return { trace, final };
 };
 
