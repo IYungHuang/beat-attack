@@ -71,7 +71,7 @@ try {
   assert.equal(matchState.chartId, 'redline');
   assert.equal(matchState.bpm, 170, '170 BPM high speed');
   assert.equal(matchState.totalSteps, 82 * 16, '82 bars');
-  assert.equal(matchState.sections, 7, '7 musical sections');
+  assert.equal(matchState.sections, 9, '9 musical sections');
   assert.equal(matchState.rivalOn, true, 'NOVA active in tournament match');
 
   // Play for 1.5 seconds to ensure scheduler runs without crash
