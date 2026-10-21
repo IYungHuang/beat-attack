@@ -479,6 +479,7 @@
         miss: wrap(function (tr, id) { miss(tr, id); }),
         mistake: wrap(function (tr, label, penalty, isTrap) { mistake(tr, label, penalty, isTrap); }),
         deal: wrap(function (tid, step, at) { deal(tid, step, at); }),
+        castOut: wrap(function (id, reflected) { castOut(id, reflected); }),
         applyFx: wrap(function (tid, c, step) { applyFx(tid, c, step); }),
         enterSection: wrap(function (sec) { enterSection(sec); }),
         onBar: wrap(function (bar, at) { onBar(bar, at); }),

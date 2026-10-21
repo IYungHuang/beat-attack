@@ -3272,6 +3272,15 @@ const MATCH_ENV = {
 const MATCH_HOOKS = {
   rivalOn: () => rival.on,
   takeNovaFake: () => { if (rival.fakeLeft > 0) { rival.fakeLeft--; return true; } return false; },
+  // 玩家對 NOVA 施法（舊 castOnRival 的 rival 部分）；回傳 STEAL 偷到的量（引擎再 addEnergy）
+  castOnRival: (id, o) => {
+    if (id === 'FOG') rival.fogUntil = o.st + 16;
+    else if (id === 'FAKE') rival.fakeLeft = 3;
+    else if (id === 'LOCK') { rival.lockTrack = o.lockTrack; rival.lockUntil = o.st + 16; }
+    else if (id === 'STEAL') { const s = Math.min(25, rival.energy); rival.energy -= s; rival.combo = 0; return s; }
+    return 0;
+  },
+  stealFromPlayer: (n) => { rival.energy = Math.min(100, rival.energy + n); },
 };
 function makeMatch(init) {
   const m = BA.createMatch({ env: MATCH_ENV, hooks: MATCH_HOOKS, init });
@@ -3532,136 +3541,23 @@ function hit(t, label, base, en, grade, drop) { match.debug.hit(MATCH_ENV.now(),
 function mistake(t, label, penalty, isTrap) { match.debug.mistake(MATCH_ENV.now(), t ? t.id : null, label, penalty, isTrap); }
 function miss(t, id) { match.debug.miss(MATCH_ENV.now(), t ? t.id : null, id); }
 
+// W6b：拍牌、共鳴、能力、施法搬到引擎（match.input／match.castOn）。以下是輸入與舊呼叫點的薄包裝。
 function slap(t) {
   if (!state.playing || !t.active) return;
-  const c = t.top;
-  if (!c || c.slapped) return;
-  if (state.lock && state.lock.id === t.id && curStep() < state.lock.until) { popAt(t, '鎖軌中', 'miss'); return; }
-  c.slapped = true;
-  t.topEl.classList.add('slapped');
-  let res;
-  if (c.trap) {
-    const tm = t.topEl.querySelector('.trapmark');
-    if (tm) tm.style.display = 'block';
-    mistake(t, '陷阱', 200, true);
-    res = 'trap';
-  } else if (isTarget(t)) {
-    // 反應時間（音訊時鐘；暫停用 ctx.suspend，已排除暫停時間）。教學卡無 t0 → NaN → good。
-    const ms = state.mode === 'tut' ? NaN : (clockNow() - c.t0) * 1000;
-    const grade = BA.judgeReaction(ms);
-    if (grade === 'late') {
-      state.lates++;
-      miss(t, 'late');
-      res = 'late';
-    } else {
-      if (grade === 'perfect') state.perfects++; else state.goods++;
-      if (c.fx === 'ABL') {
-        state.runDrops.push(c.abl);
-        hit(t, null, 100, 8, grade, c.abl);
-        sfx('harmony');
-      } else {
-        const label = c.fx === 'RES' ? '◈ 能量' : isTwin(c, t.prev) ? '雙生' : '法則';
-        hit(t, label, 100, c.fx === 'RES' ? 20 : 8, grade);
-      }
-      res = 'hit';
-    }
-  } else {
-    mistake(t, '拍錯', 100);
-    res = 'wrong';
-  }
-  tutEvent({ type: 'slap', id: t.id, res });
+  match.input(0, { type: 'slap', track: t.id }, MATCH_ENV.now());
 }
-
 function harmony() {
   if (!state.playing) return;
-  if (!isLinked()) { mistake(null, '未連線', 50); tutEvent({ type: 'harmony', ok: false }); return; }
-  if (state.harmonyClaimed) return;
-  const act = activeTracks();
-  const tops = act.map((t) => t.top);
-  if (tops.some((c) => !c)) return;
-  state.harmonyClaimed = true;
-  if (tops.some((c) => c.trap)) { mistake(null, '連線中有陷阱', 250, true); tutEvent({ type: 'harmony', ok: false }); return; }
-  const sum = tops.reduce((s, c) => s + c.num, 0);
-  const same = tops.every((c) => c.color === tops[0].color);
-  if (sum === 10 || same) {
-    state.harmonies++;
-    act.forEach((t) => burst(t, '#ffd75e'));
-    hit(null, sum === 10 ? '跨軌共鳴 Σ10' : '跨軌共鳴 同色', 500, 18);
-    tutEvent({ type: 'harmony', ok: true });
-  } else {
-    mistake(null, `不和諧 Σ${sum}`, 150);
-    tutEvent({ type: 'harmony', ok: false });
-  }
+  match.input(0, { type: 'harmony' }, MATCH_ENV.now());
 }
-
-// ---------- 能力 ----------
 function useAbility(i) {
-  const id = state.loadout[i];
-  const a = ABIL[id];
-  if (!state.playing || !a) return;
-  if (a.passive) { popAt(null, `${a.name}：常駐生效中`, 'info'); return; }
-  if (a.hex && !rival.on) { popAt(null, '沒有對手，干擾卡無效', 'miss'); return; }
-  if (state.energy < a.cost) { popAt(null, `能量不足（需要 ${a.cost}）`, 'miss'); return; }
-  state.energy -= a.cost;
-  const st = curStep();
-  if (id === 'FORESIGHT') {
-    state.foreUntil = st + 16;
-    activeTracks().forEach((t) => {
-      if (!t.next && deck) { const ns = deck.nextSlotAfter(t.id, st); if (ns !== null) t.next = nextCard('you', t.id, t.top, ns); }
-      renderGhost(t);
-    });
-  } else if (id === 'TIMESTOP') state.stopUntil = st + 16;
-  else if (id === 'FORCELINK') state.linkUntil = Math.max(state.linkUntil, st + 32);
-  else if (id === 'ABSORB') state.shield = true;
-  else if (id === 'MIRROR') state.mirror = true;
-  else if (id === 'OVERDRIVE') state.overUntil = st + BA.CONFIG.abil.OVERDRIVE.steps;
-  else if (a.hex) castOnRival(id);
-  if (!a.hex) popAt(null, a.name, 'info');
-  sfx('skill');
-  updateHud();
-  tutEvent({ type: 'ability', id });
+  if (!state.playing) return;
+  match.input(0, { type: 'ability', i }, MATCH_ENV.now());
 }
-
-function castOnRival(id, reflected) {
-  const st = curStep();
-  const a = ABIL[id];
-  if (id === 'FOG') rival.fogUntil = st + 16;
-  else if (id === 'FAKE') rival.fakeLeft = 3;
-  else if (id === 'LOCK') { rival.lockTrack = epick(activeTracks().map((t) => t.id), 'lock', 1, st); rival.lockUntil = st + 16; }
-  else if (id === 'STEAL') { const s = Math.min(25, rival.energy); rival.energy -= s; rival.combo = 0; addEnergy(s); }
-  fireFeedback('castHit', null, { text: `${reflected ? '反射！' : ''}對 NOVA 施放【${a.name}】`, id });
-  rivalFeed(`NOVA 中了【${a.name}】`, 'good');
-  renderRival();
-}
-function castOnPlayer(id) {
-  const a = ABIL[id];
-  if (state.shield) {
-    state.shield = false;
-    addEnergy(15);
-    fireFeedback('castBlocked', null, { text: `擋下 NOVA 的【${a.name}】+15` });
-    rivalFeed(`你擋下了【${a.name}】`, 'good');
-    updateHud();
-    return;
-  }
-  if (state.mirror) {
-    state.mirror = false;
-    fireFeedback('castBlocked', null, { text: 'REFLECT' });
-    castOnRival(id, true);
-    updateHud();
-    return;
-  }
-  const st = curStep();
-  const hadCombo = state.combo > 0;
-  if (id === 'FOG') state.fogUntil = st + 16;
-  else if (id === 'FAKE') state.fakeLeft = 3;
-  else if (id === 'LOCK') { state.lock = { id: epick(activeTracks(), 'lock', 2, st).id, until: st + 16 }; }
-  else if (id === 'STEAL') { state.energy = Math.max(0, state.energy - 25); state.combo = 0; rival.energy = Math.min(100, rival.energy + 25); }
-  fireFeedback('castReceived', null, { text: `NOVA 對你施放【${a.name}】`, id });
-  if (id === 'STEAL' && hadCombo) fireFeedback('comboDown'); // STEAL 歸零連擊（v0.3）；其餘卡不抽層
-  rivalFeed(`NOVA 施放【${a.name}】`, 'bad');
-  syncLayers();
-  updateHud();
-}
+// NOVA → 玩家（rivalTick、教學 2 呼叫）
+function castOnPlayer(id) { match.castOn(0, id, MATCH_ENV.now()); }
+// 玩家 → NOVA（測試用；遊戲內由 useAbility 觸發）
+function castOnRival(id, reflected) { match.debug.castOut(MATCH_ENV.now(), id, reflected); }
 
 // step＝這張牌的排程步（特效的作用小節以排程為準，不受掉幀影響；鏡像牌堆需要雙方一致）。
 function applyFx(t, c, step) {
