@@ -1,4 +1,4 @@
-// Beat Attack — 人形線稿共用動態（霓虹全息廣告 holoAd.js 與極白主題 bgWhite.js 共用）
+// Beat Attack — 人形線稿共用動態（霓虹全息廣告 holoAd.js 與靜謐主題 bgWhite.js 共用）
 // - hairOf：頭髮權重（0＝非頭髮，越接近 1 越接近髮尾）
 // - growStrands：從後腦／側面髮絲線（kind 5）取髮根，長出受重力下垂、輕微捲曲的飄動髮絲折線
 // - spring：臨界阻尼彈簧（轉頭用，無突兀起步／急停）

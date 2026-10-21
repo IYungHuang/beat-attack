@@ -2387,7 +2387,7 @@ body.reduced-motion .home-deck.is-open > .sub-btn::after { animation: none !impo
 <link rel="stylesheet" href="src/theme.css" id="themeCss">
 <link rel="stylesheet" href="src/theme-white.css" id="themeWhiteCss">
 <script>
-/* 介面主題：在畫面繪製前套用，避免閃爍。neon＝霓虹（原版）、dystopia＝躁動（預設）、white＝極白（原型） */
+/* 介面主題：在畫面繪製前套用，避免閃爍。neon＝霓虹（原版）、dystopia＝躁動（預設）、white＝靜謐（原型） */
 try { var __p = JSON.parse(localStorage.getItem('beat-attack-proto-v03') || '{}'); window.__theme = (__p.theme === 'neon' || __p.theme === 'white') ? __p.theme : 'dystopia'; } catch (e) { window.__theme = 'dystopia'; }
 document.getElementById('themeCss').disabled = window.__theme !== 'dystopia';
 document.getElementById('themeWhiteCss').disabled = window.__theme !== 'white';
@@ -2466,7 +2466,7 @@ document.documentElement.dataset.theme = window.__theme;
       <div class="home-theme-menu" id="homeThemeMenu" role="menu" aria-label="選擇介面風格" hidden>
         <button type="button" role="menuitemradio" data-theme="dystopia" aria-checked="true" tabindex="-1"><span class="ht-dot" aria-hidden="true"></span>躁動</button>
         <button type="button" role="menuitemradio" data-theme="neon" aria-checked="false" tabindex="-1"><span class="ht-dot" aria-hidden="true"></span>霓虹</button>
-        <button type="button" role="menuitemradio" data-theme="white" aria-checked="false" tabindex="-1"><span class="ht-dot" aria-hidden="true"></span>極白</button>
+        <button type="button" role="menuitemradio" data-theme="white" aria-checked="false" tabindex="-1"><span class="ht-dot" aria-hidden="true"></span>靜謐</button>
       </div>
     </div>
     <button class="btn-hud-gear" id="btnOpenSettings" type="button" aria-label="系統設定" title="設定 (ESC / O)">
@@ -2605,7 +2605,7 @@ document.documentElement.dataset.theme = window.__theme;
                 <small>深紫藍色階·發光漸層·電弧流光</small>
               </button>
               <button type="button" data-theme="white" aria-pressed="false">
-                <b>極白（原型）</b>
+                <b>靜謐（原型）</b>
                 <small>純白粒子人形·柔和緞帶·樣條運鏡</small>
               </button>
             </span>
@@ -2964,7 +2964,7 @@ const ri = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 let REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
 let bg3d = null;
-let bgWhite = null; // 極白主題場景（首次切到 white 時才建立並載入模型）
+let bgWhite = null; // 靜謐主題場景（首次切到 white 時才建立並載入模型）
 
 // ======================================================================
 // 資料
@@ -3114,7 +3114,7 @@ function setTheme(t) {
 }
 // 首頁介面風格快捷：按鈕顯示目前風格，選單／C 鍵循環；與設定面板共用 switchTheme（連點時最後一次生效）
 const THEME_ORDER = ['dystopia', 'neon', 'white'];
-const THEME_NAMES = { dystopia: ['躁動', '躁動'], neon: ['霓虹', '霓虹'], white: ['極白', '極白'] };
+const THEME_NAMES = { dystopia: ['躁動', '躁動'], neon: ['霓虹', '霓虹'], white: ['靜謐', '靜謐'] };
 function syncHomeTheme() {
   const t = profile.theme, nm = document.getElementById('homeThemeName'), btn = document.getElementById('btnHomeTheme');
   if (nm) nm.textContent = THEME_NAMES[t][0];
@@ -4316,7 +4316,7 @@ function scheduler() {
   if (!state.running || !audio.ctx || audio.ctx.state !== 'running') return;
   while (nextT < audio.ctx.currentTime + 0.12 && stepIdx < TOTAL_STEPS) {
     scheduleStep(stepIdx, nextT);
-    if (bgWhite && (stepIdx & 15) === 0 && profile.theme === 'white') bgWhite.bar({ bpm: BPM }); // 極白主題：小節邊界同步
+    if (bgWhite && (stepIdx & 15) === 0 && profile.theme === 'white') bgWhite.bar({ bpm: BPM }); // 靜謐主題：小節邊界同步
     stepIdx++;
     nextT += STEP;
   }

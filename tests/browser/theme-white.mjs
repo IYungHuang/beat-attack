@@ -1,4 +1,4 @@
-// 極白主題（white，原型）：切換、持久化、場景切換（城市暫停／粒子人形啟用）、對局簡化、切回
+// 靜謐主題（white，原型）：切換、持久化、場景切換（城市暫停／粒子人形啟用）、對局簡化、切回
 import assert from 'node:assert/strict';
 import { launchGame, DESKTOP } from './helpers.mjs';
 
@@ -80,12 +80,12 @@ try {
   assert.ok(seqr.yawHoldMax > 0.15, 'head turns toward the camera during HOLD: ' + seqr.yawHoldMax);
   assert.ok(seqr.yawOutMax < 0.08, 'head back to neutral as dispersal starts: ' + seqr.yawOutMax);
   assert.ok(seqr.yawStep < 0.012, 'spring-smoothed head turn (per-frame Δyaw): ' + seqr.yawStep);
-  assert.ok(seqr.faceAmp > 1.35 && seqr.holdAmp <= 1.05, 'hair sway more pronounced in face close-ups: ' + seqr.faceAmp + ' vs ' + seqr.holdAmp);
+  assert.ok(seqr.faceAmp > 2.0 && seqr.holdAmp <= 1.55, 'hair sway more pronounced in face close-ups: ' + seqr.faceAmp + ' vs ' + seqr.holdAmp);
   assert.ok(seqr.gustMax > 0.6, 'occasional strong gusts: ' + seqr.gustMax);
   assert.ok(seqr.lagMax > 0.05, 'hair tips trail behind head turns: ' + seqr.lagMax);
-  // 髮絲：桌機高 480 條、低畫質較少
+  // 髮絲：桌機高 160 條（原 480 條之 1/3）、低畫質較少
   const hs = await page.evaluate(() => { const a = bgWhite._stats().strands; setGraphicsQuality('low'); const b = bgWhite._stats().strands; setGraphicsQuality('high'); return [a, b]; });
-  assert.ok(hs[0] >= 400 && hs[1] < hs[0] * 0.5, 'dense strands, fewer on low: ' + hs);
+  assert.ok(hs[0] >= 130 && hs[1] < hs[0] * 0.5, 'dense strands, fewer on low: ' + hs);
   // 轉頭只影響頭頸：JS 鏡像在最大角度下，髖部以下與手臂點位移為 0
   const ht = await page.evaluate(() => { bgWhite._manual(true); bgWhite._force({ headSnap: [0.6, 0.1] }); const r = [];
     for (const q of [0, 1, 2]) for (const p of [[0, -0.05, 0], [0.12, -0.3, 0.02], [-0.3, 0.3, 0.05], [0.25, 0.45, 0.1]]) { const o = bgWhite._headTurnJS(p, q); r.push(Math.hypot(o[0] - p[0], o[1] - p[1], o[2] - p[2])); }
@@ -122,7 +122,7 @@ try {
       bgWhite._manual(false); return { mx, amp, gust }; });
     assert.ok(o.mx > 0.02 && o.mx < 0.22, 'reduced motion: subtle head turn ' + o.mx);
     assert.equal(o.gust, 0, 'reduced motion: no gusts');
-    assert.ok(o.amp <= 0.35, 'reduced motion: gentle hair sway ' + o.amp);
+    assert.ok(o.amp <= 0.50, 'reduced motion: gentle hair sway ' + o.amp);
     assert.deepEqual(r.errors.filter((e) => !/GL Driver|WebGL|GPU stall/.test(e)), []);
     console.log('theme-white reduced-motion: ok', JSON.stringify(o));
   } finally { await r.close(); }

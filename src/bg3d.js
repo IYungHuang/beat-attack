@@ -2463,7 +2463,7 @@
       heroMat.uniforms.uGlitch.value = low ? 0.3 : 1.0;
     }
 
-    let paused = false; // 極白主題啟用時暫停城市場景（不渲染、不耗 GPU）
+    let paused = false; // 靜謐主題啟用時暫停城市場景（不渲染、不耗 GPU）
     function renderFrame(now) {
       animId = requestAnimationFrame(renderFrame);
       if (document.hidden || paused) return;

@@ -1,4 +1,4 @@
-// 極白主題：人體模型最佳化與內嵌工具（開發用，不在執行期載入）
+// 靜謐主題：人體模型最佳化與內嵌工具（開發用，不在執行期載入）
 // 需求：在暫存資料夾 `npm i @gltf-transform/core @gltf-transform/functions @gltf-transform/extensions meshoptimizer`
 // 用法：NODE_PATH=<that>/node_modules node tools/build-white-models.mjs <model-a.glb> <model-b.glb> <model-c.glb>
 // 產出：assets/models/figure-{a,b,c}.glb（weld+simplify+quantize）、figure-{a,b,c}.js（減面網格，file:// 可用的 base64 內嵌，執行期做遮擋／柔光殼）
@@ -54,7 +54,7 @@ for (const [key, src] of [['a', process.argv[2]], ['b', process.argv[3]], ['c', 
   const vc = pos.length / 3; if (vc > 65535) throw new Error('too many verts');
   const id16 = Uint16Array.from(idx);
   const b64 = (ta) => Buffer.from(ta.buffer, ta.byteOffset, ta.byteLength).toString('base64');
-  const js = `/* 極白主題人體模型 ${key}（AI 生成：A/B Meshy、C Tripo；weld+simplify →約 ${TARGET_TRIS} 面後 16-bit 量化）。由 tools/build-white-models.mjs 產生，勿手改。 */\n` +
+  const js = `/* 靜謐主題人體模型 ${key}（AI 生成：A/B Meshy、C Tripo；weld+simplify →約 ${TARGET_TRIS} 面後 16-bit 量化）。由 tools/build-white-models.mjs 產生，勿手改。 */\n` +
     `(window.BA = window.BA || {}).whiteModels = BA.whiteModels || {};\n` +
     `BA.whiteModels.${key} = { verts: ${vc}, tris: ${id16.length / 3}, scale: ${JSON.stringify(sc.map((v) => +v.toPrecision(8)))}, offset: ${JSON.stringify(off.map((v) => +v.toPrecision(8)))},\n` +
     `  pos: '${b64(q)}',\n  idx: '${b64(id16)}' };\n`;
@@ -209,7 +209,7 @@ function linesJs(key, L) {
     for (const q of pts) { for (let k = 0; k < 3; k++) pos[j * 3 + k] = Math.round((q[k] - off[k]) / sc[k]); const l = Math.hypot(q[3], q[4], q[5]) || 1; for (let k = 0; k < 3; k++) nor[j * 3 + k] = Math.round(q[3 + k] / l * 127); j++; }
   });
   const b64 = (ta) => Buffer.from(ta.buffer, ta.byteOffset, ta.byteLength).toString('base64');
-  return `/* 極白主題線稿 ${key}：由原始網格切片／等值線產生（kind 0 稀疏水平環、2 表面流線（最小主曲率）、3 頭部細環、4 五官／髮際線、5 髮絲；bit3＝封閉）。由 tools/build-white-models.mjs 產生，勿手改。 */\n` +
+  return `/* 靜謐主題線稿 ${key}：由原始網格切片／等值線產生（kind 0 稀疏水平環、2 表面流線（最小主曲率）、3 頭部細環、4 五官／髮際線、5 髮絲；bit3＝封閉）。由 tools/build-white-models.mjs 產生，勿手改。 */\n` +
     `(window.BA = window.BA || {}).whiteLines = BA.whiteLines || {};\n` +
     `BA.whiteLines.${key} = { lines: ${L.sets.length}, points: ${tot}, head: ${JSON.stringify(L.head.map((v) => +v.toFixed(4)))}, scale: ${JSON.stringify(sc)}, offset: ${JSON.stringify(off)},\n` +
     `  len: '${b64(meta)}',\n  kind: '${b64(kinds)}',\n  pos: '${b64(pos)}',\n  nor: '${b64(nor)}' };\n`;

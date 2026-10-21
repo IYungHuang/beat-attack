@@ -1,4 +1,4 @@
-/* Beat Attack 極白主題（white）首頁背景：GPU 粒子人體 × 柔和緞帶 × 樣條鏡頭
+/* Beat Attack 靜謐主題（white）首頁背景：GPU 粒子人體 × 柔和緞帶 × 樣條鏡頭
  * - 人體模型：assets/models/figure-{a,b}.js（base64 內嵌，file:// 可載入；延遲以 <script> 注入）
  * - 粒子：自製面積加權表面取樣（等同 MeshSurfaceSampler），A/B 兩姿態依高度配對，可散開→重聚變形
  * - 胸部／骨盆區：取樣密度降低＋粒子淡化＋柔霧遮罩（品味優先，不做性感化）
@@ -858,10 +858,10 @@
       ready = true;
     }
 
-    // 飄動髮絲（共用 growStrands）：每姿態從髮絲線取髮根；桌機 480 條（其中 1/4 為長髮絲 ×2.6 長度）、低畫質 40%、手機 180
-    const STRAND_N = mobile ? 180 : 480, STRAND_M = 14, STRAND_LONG = 0.25;
+    // 飄動髮絲（共用 growStrands）：每姿態從髮絲線取髮根；桌機 160 條（原 480 條之 1/3，其中 1/4 為長髮絲 ×2.6 長度）、低畫質 40%、手機 60
+    const STRAND_N = mobile ? 60 : 160, STRAND_M = 14, STRAND_LONG = 0.25;
     const SU = { uTime: pU.uTime, uPoseW: pU.uPoseW, uWind: pU.uWind, uSInert: { value: V(0, 0, 0) }, uHeadP: pU.uHeadP, uHT: pU.uHT, uHTL: { value: 0 }, uGust: { value: 0 },
-      uSAmp: { value: 1 }, uSW: { value: 1.2 }, uRes: { value: new THREE.Vector2(1, 1) }, uAlpha: { value: 0 }, uInk: { value: INK } };
+      uSAmp: { value: 1.5 }, uSW: { value: 1.2 }, uRes: { value: new THREE.Vector2(1, 1) }, uAlpha: { value: 0 }, uInk: { value: INK } };
     function buildStrands(LS, r) {
       const SN = STRAND_N, SM = STRAND_M, NL = Math.round(SN * STRAND_LONG), NV = SN * SM * 2;
       const P3 = [0, 1, 2].map(() => new Float32Array(NV * 3)), N3 = [0, 1, 2].map(() => new Float32Array(NV * 3));
@@ -1167,9 +1167,9 @@
       faceK += ((cam.cur && SHOT_LIB[cam.cur.name].cat === 'face' ? 1 : 0) - faceK) * Math.min(1, dt * 1.5);
       shells.forEach((s, i) => { const o = asm * asm * asm * poseW.getComponent(i) * (ig ? 0.4 : 1); s.material.uniforms.uOpacity.value = o; s.visible = o > 0.01; });
       ribbons.forEach((r) => { r.material.uniforms.uAlpha.value = (ig ? 0.35 : 0.85) * (0.5 + 0.5 * asm); });
-      // 頭髮：臉部特寫時風動更明顯（線稿頭髮與飄動髮絲）；減少動態時幅度很小
-      pU.uHairAmp.value = rm ? 0.02 : 0.065 * (1 + 0.6 * faceK) * (1 + 0.6 * SU.uGust.value);
-      SU.uSAmp.value = rm ? 0.3 : 1 + 0.45 * faceK;
+      // 頭髮：臉部特寫時風動更明顯（線稿頭髮與飄動髮絲）；擺動幅度加大 50%；減少動態時幅度很小
+      pU.uHairAmp.value = (rm ? 0.02 : 0.065 * (1 + 0.6 * faceK) * (1 + 0.6 * SU.uGust.value)) * 1.5;
+      SU.uSAmp.value = (rm ? 0.3 : 1 + 0.45 * faceK) * 1.5;
       // 鏡頭慣性：髮尾反向拖曳（上限 9cm）
       SU.uSInert.value.copy(camVel).multiplyScalar(rm ? -0.01 : -0.035).clampLength(0, rm ? 0.03 : 0.09);
       // 偶發強陣風：每 6–12 秒一次，1.2 秒升起、約 2.5 秒消退；減少動態不吹
