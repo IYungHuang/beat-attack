@@ -1,0 +1,76 @@
+// Beat Attack — NOVA 控制器（W6c）：sides[1] 的「手」。只讀對局狀態，決策後產生 match.input(1, …)；計分規則在 match.js（side.rules）。
+// 本檔從 index.html 舊 rivalDeal／rivalTick／rivalMaybeCast 逐行搬來，亂數鍵（nova-deal／nova-harm／nova-cast）與取用順序不變。
+// UMD：瀏覽器掛到 globalThis.BA；Node 以 module.exports 匯出。
+(function (root) {
+  'use strict';
+  var BA = root.BA = root.BA || {};
+
+  // m：match api；x：引擎內部唯讀工具（erng、cardFor、curStep、isLinked、now、cardIsTarget、activeIds、mode、cfg、emit、trackCode）
+  BA.createNovaController = function (m, x) {
+    var S = m.sides[1];
+    var input = function (act) { m.input(1, act, x.now()); };
+
+    // 舊 rivalDeal：NOVA 這一軌落一張牌（與玩家 deal 同一事件、緊接在後）
+    function onDeal(id, step, at) {
+      if (at === undefined) at = x.now();
+      var A = S.ai;
+      var prev = S.tops[id] || null;
+      var st0 = Number.isFinite(step) ? step : x.curStep();
+      var r = x.erng('nova-deal', x.trackCode[id], st0); // 同一事件的拍牌決策與延遲，依序取同一個流
+      var c = x.cardFor('nova', id, prev, st0);
+      if (prev && !prev.slapped && x.cardIsTarget(prev, S.prevs[id])) S.combo = 0; // 漏拍（rules：只歸零連擊）
+      S.prevs[id] = prev;
+      S.tops[id] = c;
+      var st = x.curStep();
+      var fog = st < S.fogUntil;
+      var locked = st < S.lockUntil && S.lockTrack === id;
+      var target = x.cardIsTarget(c, prev);
+      var act = null;
+      if (!locked) {
+        if (target && r() < (fog ? 0.35 : A.skill)) act = 'hit';
+        else if (c.trap && r() < (fog ? 0.5 : 0.18)) act = 'trap';
+        else if (!target && !c.trap && r() < 0.04) act = 'wrong';
+      }
+      // t0＝NOVA 看到這張牌的時刻；結算時以 (t − t0) 套用與玩家相同的 judge.goodMs late 規則。
+      if (act) S.pending.push({ t: at + A.delayMin + r() * (A.delayMax - A.delayMin), t0: at, id: id, card: c, act: act });
+      if (x.isLinked()) harmRoll(x.erng('nova-harm', x.trackCode[id], st0), at, fog);
+      x.emit({ type: 'aiDeal', side: 1, track: id, step: st0 });
+    }
+    // 共鳴評估：頂牌湊成（和 10 或同色、無陷阱）時擲一次，成功排一個共鳴輸入（結算時快照仍相符才得分）。
+    function harmRoll(rhFactory, at, fog) {
+      var ids = x.activeIds();
+      var tops = ids.map(function (k) { return S.tops[k]; });
+      if (!tops.every(Boolean) || tops.some(function (c) { return c.trap; })) return;
+      var sum = tops.reduce(function (s, c) { return s + c.num; }, 0);
+      var same = tops.every(function (c) { return c.color === tops[0].color; });
+      if (!(sum === 10 || same)) return;
+      var rh = typeof rhFactory === 'function' ? rhFactory : rhFactory();
+      if (rh() < S.ai.harmChance * (fog ? 0.4 : 1)) S.pending.push({ t: at + 0.4 + rh() * 0.4, act: 'harm', snap: tops });
+    }
+    // 舊 rivalTick：到期的決策轉成輸入；排好的施法到時施放
+    function tick(now) {
+      for (var i = S.pending.length - 1; i >= 0; i--) {
+        var p = S.pending[i];
+        if (p.t > now) continue;
+        S.pending.splice(i, 1);
+        input(p.act === 'harm' ? { type: 'harmony', p: p } : { type: 'slap', p: p });
+      }
+      if (S.cast && S.cast.t <= now) {
+        var id = S.cast.id;
+        S.cast = null;
+        input({ type: 'cast', id: id });
+      }
+    }
+    // 舊 rivalMaybeCast：干擾段每小節擲一次
+    function onBar(sec, at, bar) {
+      if (!S.on || x.mode() !== 'song' || !sec.hex || S.cast) return;
+      var r = x.erng('nova-cast', bar, 0);
+      if (S.energy < 40 || r() > S.ai.castChance) return;
+      var id = S.energy >= 70 && r() < 0.2 ? 'STEAL' : ['FOG', 'FAKE', 'LOCK'][Math.floor(r() * 3)];
+      input({ type: 'queueCast', id: id, t: at + 0.5 });
+    }
+    return { onDeal: onDeal, tick: tick, onBar: onBar };
+  };
+
+  if (typeof module !== 'undefined' && module.exports) module.exports = BA;
+})(typeof globalThis !== 'undefined' ? globalThis : this);

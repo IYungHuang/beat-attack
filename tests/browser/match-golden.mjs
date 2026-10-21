@@ -36,18 +36,19 @@ const RUN = (chartId, seed, sc) => {
   state.running = true; state.playing = true;
   const seen = {}, acts = [], trace = [];
   let last = '', trapN = 0;
-  // W6b：玩家這一邊的規則狀態讀引擎（match.sides[0]／match.world），NOVA 仍是舊 rival（W6c）。
+  // 玩家讀 match.sides[0]／match.world；NOVA 讀 rival（W6c 起是 match.sides[1] 的檢視）。
   const S = match.sides[0], W = match.world;
   const extra = { casts: [], abilities: [] }; // 只有多卡組情境寫進 fixture
   // 逐事件（Q-B6）：玩家每次計分變動 ['s', 步, 細分, delta] 與每次拍牌／共鳴結果 ['r', 步, 細分, res, grade]
   const perEvent = [], at = { step: -1, k: 0 };
   match.on((e) => {
-    if (e.type === 'score') perEvent.push(['s', at.step, at.k, e.delta]);
+    if (e.type === 'score' && e.side === 0) perEvent.push(['s', at.step, at.k, e.delta]);
     else if (e.type === 'slapResult') perEvent.push(['r', at.step, at.k, e.res, e.grade || null]);
     else if (e.type === 'harmonyResult') perEvent.push(['r', at.step, at.k, e.ok ? 'harmony' : 'harmony-fail', null]);
   });
+  const nv = (x) => (x === 1 ? 'nova' : x); // Q-C7：cast 事件改 side 索引，fixture 仍記 'nova'
   if (sc) match.on((e) => {
-    if (e.type === 'cast') extra.casts.push([match.curStep(clockOverride), e.from, e.to, e.id, e.result]);
+    if (e.type === 'cast') extra.casts.push([match.curStep(clockOverride), nv(e.from), nv(e.to), e.id, e.result]);
     else if (e.type === 'ability' && e.ok) extra.abilities.push([match.curStep(clockOverride), e.id]);
   });
   const vec = () => [S.score, S.combo, S.energy, S.hits, S.misses, rival.score, rival.combo, rival.energy,

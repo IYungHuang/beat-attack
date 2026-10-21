@@ -5,7 +5,7 @@
 // W6b 只搬家、不改規則：本檔的函式與 index.html（main @ e1a7a40）的同名函式逐行對應，運算順序與亂數鍵都不變，
 // 對局黃金向量（tests/browser/match-golden.mjs）逐位元一致。見 docs/construction/w6b-guidance.md。
 // - 時間一律是「絕對音訊時刻」（與 index.html 的 clockNow() 相同），不是 songTime（W6f 才改）。
-// - NOVA 仍走 index.html 的舊 rival 路徑，經 hooks 同步回呼（W6c 變成 sides[1]）。
+// - W6c：NOVA 是 sides[1]（kind 'ai'），由 src/engine/novaAi.js 的控制器產生 input(1, …)；規則差異在 side.rules。
 // - 事件同步發出（match.on），順序＝原本 DOM／音效呼叫的順序。
 (function (root) {
   'use strict';
@@ -16,12 +16,28 @@
 
   function newSide(loadout) {
     return {
-      kind: 'human', loadout: loadout || [],
+      kind: 'human', rules: RULES.human, loadout: loadout || [],
       score: 0, combo: 0, maxCombo: 0, energy: 40,
       hits: 0, misses: 0, wrongs: 0, traps: 0, harmonies: 0, perfects: 0, goods: 0, lates: 0,
       runDrops: [], harmonyClaimed: false, foreUntil: 0,
       fogUntil: 0, lock: null, fakeLeft: 0, shield: false, mirror: false,
       tops: { A: null, S: null, D: null, F: null }, prevs: { A: null, S: null, D: null, F: null }, nexts: { A: null, S: null, D: null, F: null },
+    };
+  }
+  // 規則差異集中在 side.rules（W6c）。玩家照舊吃判定倍率／能力加成；NOVA 是固定的整數計分。
+  var RULES = {
+    human: { judgeMult: true, abilityMods: true, shieldable: true },
+    ai: { judgeMult: false, abilityMods: false, shieldable: false, slapBase: 100, harmBase: 500, harmComboK: 10,
+      trapPenalty: 200, wrongPenalty: 100, energyGain: { hit: 8, res: 20, harm: 18 }, hitsCountHarmony: false },
+  };
+  BA.SIDE_RULES = RULES;
+  // NOVA（sides[1]）：沒有對手時也建立，on＝false（Q-C3）。ai＝控制器參數（難度），由 index 每局帶入。
+  function newAiSide(ai) {
+    return {
+      kind: 'ai', on: false, rules: RULES.ai,
+      ai: ai || { skill: 0.78, castChance: 0.35, delayMin: 0.25, delayMax: 0.65, harmChance: undefined },
+      score: 0, combo: 0, maxCombo: 0, energy: 40, hits: 0, lates: 0, harmonies: 0,
+      tops: {}, prevs: {}, fogUntil: 0, lockTrack: null, lockUntil: 0, fakeLeft: 0, pending: [], cast: null, harmKey: null,
     };
   }
   function newWorld() {
@@ -57,20 +73,19 @@
     return env;
   };
 
-  // opts: { env, hooks, cfg, loadout, init: { side: {...}, world: {...} } }
+  // opts: { env, cfg, loadout, init: { side: {...}, world: {...}, nova: {...}, ai: 難度參數物件 } }
   // env:   { songStart(), step(), secOfBar(bar), mode(), kind(), running(), seed(), deck(), queue(), now() }
-  // hooks: { rivalOn(), onRivalDeal(id, step, at), onBar(sec, at, bar), rivalTick(now),
-  //          castOnRival(id, {st, lockTrack}) → STEAL 偷到的量, stealFromPlayer(n), takeNovaFake() → bool }
   BA.createMatch = function (opts) {
     opts = opts || {};
     var cfg = opts.cfg || BA.CONFIG;
     var env = opts.env;
-    var hooks = opts.hooks || {};
     var world = newWorld();
     var side = newSide(opts.loadout);
     if (opts.init && opts.init.world) Object.keys(opts.init.world).forEach(function (k) { world[k] = opts.init.world[k]; });
     if (opts.init && opts.init.side) Object.keys(opts.init.side).forEach(function (k) { side[k] = opts.init.side[k]; });
-    var sides = [side];
+    var nova = newAiSide(opts.init && opts.init.ai);
+    if (opts.init && opts.init.nova) Object.keys(opts.init.nova).forEach(function (k) { nova[k] = opts.init.nova[k]; });
+    var sides = [side, nova];
     var listeners = [];
     var outs = [];
     var tNow = null; // 進入點（input／advance／castOn）設定的時刻；規則碼讀時間一律走 T()
@@ -81,7 +96,8 @@
       for (var i = 0; i < outs.length; i++) outs[i].push(e);
       for (var j = 0; j < listeners.length; j++) listeners[j](e);
     }
-    var rivalOn = function () { return !!(hooks.rivalOn && hooks.rivalOn()); };
+    var rivalOn = function () { return !!nova.on; };
+    var ai = null; // NOVA 控制器（novaAi.js），在 api 建好後建立
 
     // ---- 時間、連線、亂數 ----
     function curStep(now) { return Math.floor(((now != null ? now : T()) - env.songStart()) / env.step()); }
@@ -117,7 +133,7 @@
       var fake = false;
       if (base.fx !== 'ABL') {
         if (sideKey === 'you' && side.fakeLeft > 0) { side.fakeLeft--; fake = true; }
-        else if (sideKey === 'nova' && hooks.takeNovaFake && hooks.takeNovaFake()) fake = true;
+        else if (sideKey === 'nova' && nova.fakeLeft > 0) { nova.fakeLeft--; fake = true; }
       }
       return deck.view(base, prevView, sideKey, trackId, st, fake);
     }
@@ -184,6 +200,46 @@
       if (hadCombo) emit({ type: 'feedback', side: 0, id: 'comboDown', track: null });
       emit({ type: 'layers', side: 0, level: BA.layerLevel(side.combo, cfg.layers.thresholds) });
       emit({ type: 'hud', side: 0 });
+    }
+
+    // NOVA 結算（舊 rivalTick／rivalDeal 的計分部分）：同樣的 連擊→得分→能量 順序，數值全取自 rules（整數，不經判定倍率）。
+    function aiScore(kind, card) {
+      var S = nova, R = S.rules, before = S.score;
+      if (kind === 'hit' || kind === 'harm') {
+        S.combo++;
+        if (kind === 'hit' || R.hitsCountHarmony) S.hits++;
+        if (kind === 'harm') S.harmonies++;
+        S.maxCombo = Math.max(S.maxCombo, S.combo);
+        S.score += (kind === 'hit' ? R.slapBase : R.harmBase) + Math.min(S.combo, 25) * R.harmComboK;
+        S.energy = Math.min(100, S.energy + (kind === 'harm' ? R.energyGain.harm : card.fx === 'RES' ? R.energyGain.res : R.energyGain.hit));
+      } else if (kind === 'trap' || kind === 'wrong') {
+        S.combo = 0; S.score = Math.max(0, S.score - (kind === 'trap' ? R.trapPenalty : R.wrongPenalty));
+      } else if (kind === 'late') { S.combo = 0; S.lates++; }
+      else S.combo = 0; // miss：上一張目標牌沒拍
+      emit({ type: 'score', side: 1, score: S.score, combo: S.combo, energy: S.energy, delta: S.score - before });
+    }
+    // NOVA 的輸入（控制器 novaAi.js 產生）：slap＝結算一個到期的拍牌決策；harmony＝快照仍相符才得分；queueCast／cast＝施法。
+    function aiInput(act) {
+      var S = nova;
+      if (act.type === 'harmony') {
+        var p = act.p, ids = activeIds();
+        if (!ids.every(function (k, j) { return S.tops[k] === p.snap[j]; })) return;
+        aiScore('harm');
+        emit({ type: 'aiHarmony', side: 1 });
+      } else if (act.type === 'slap') {
+        var q = act.p;
+        if (S.tops[q.id] !== q.card || q.card.slapped) return;
+        q.card.slapped = true;
+        // 公平規則：反應（排程時刻 t − 看到牌 t0）超過 Good 窗口＝late，與玩家相同：不得分、連擊歸零。
+        if (q.act === 'hit' && BA.judgeReaction((q.t - q.t0) * 1000) === 'late') { aiScore('late'); emit({ type: 'aiAct', side: 1, res: 'late', track: q.id }); return; }
+        aiScore(q.act, q.card);
+        if (q.act === 'hit') q.card.flash = true;
+        emit({ type: 'aiAct', side: 1, res: q.act, track: q.id });
+      } else if (act.type === 'queueCast') {
+        S.energy -= cfg.abil[act.id].cost;
+        S.cast = { id: act.id, t: act.t };
+        emit({ type: 'castQueued', side: 1, id: act.id });
+      } else if (act.type === 'cast') cast(1, 0, act.id);
     }
 
     function slap(id) {
@@ -273,41 +329,48 @@
       emit({ type: 'abilityDone', side: 0, id: id });
     }
 
-    // 玩家 → NOVA（舊 castOnRival）。NOVA 的狀態仍在 index.html 的 rival，由 hooks.castOnRival 修改。
-    function castOut(id, reflected) {
-      var st = curStep();
-      var lockTrack = id === 'LOCK' ? epick(activeIds(), 'lock', 1, st) : null;
-      var stolen = hooks.castOnRival ? hooks.castOnRival(id, { st: st, lockTrack: lockTrack }) : 0;
-      if (id === 'STEAL') addEnergy(stolen || 0);
-      emit({ type: 'cast', from: 0, to: 'nova', id: id, reflected: !!reflected, result: 'hit' });
-    }
-    // NOVA → 玩家（舊 castOnPlayer）
-    function castOn(id) {
-      if (side.shield) {
-        side.shield = false;
+    // 施法（舊 castOnRival＋castOnPlayer 合併，Q-C7：from／to 是 side 索引）。
+    function cast(from, to, id, reflected) {
+      var D = sides[to], st;
+      if (to === 1) { // 玩家 → NOVA（NOVA 沒有吸收／反射）
+        st = curStep();
+        var lockTrack = id === 'LOCK' ? epick(activeIds(), 'lock', 1, st) : null;
+        var stolen = 0;
+        if (id === 'FOG') D.fogUntil = st + 16;
+        else if (id === 'FAKE') D.fakeLeft = 3;
+        else if (id === 'LOCK') { D.lockTrack = lockTrack; D.lockUntil = st + 16; }
+        else if (id === 'STEAL') { stolen = Math.min(25, D.energy); D.energy -= stolen; D.combo = 0; }
+        if (id === 'STEAL') addEnergy(stolen);
+        emit({ type: 'cast', from: from, to: to, id: id, reflected: !!reflected, result: 'hit' });
+        return;
+      }
+      if (D.shield) {
+        D.shield = false;
         addEnergy(15);
-        emit({ type: 'cast', from: 'nova', to: 0, id: id, result: 'absorbed' });
+        emit({ type: 'cast', from: from, to: to, id: id, result: 'absorbed' });
         emit({ type: 'hud', side: 0 });
         return;
       }
-      if (side.mirror) {
-        side.mirror = false;
-        emit({ type: 'cast', from: 'nova', to: 0, id: id, result: 'reflected' });
-        castOut(id, true);
+      if (D.mirror) {
+        D.mirror = false;
+        emit({ type: 'cast', from: from, to: to, id: id, result: 'reflected' });
+        cast(to, from, id, true);
         emit({ type: 'hud', side: 0 });
         return;
       }
-      var st = curStep();
-      var hadCombo = side.combo > 0;
-      if (id === 'FOG') side.fogUntil = st + 16;
-      else if (id === 'FAKE') side.fakeLeft = 3;
-      else if (id === 'LOCK') { side.lock = { id: epick(activeIds(), 'lock', 2, st), until: st + 16 }; }
-      else if (id === 'STEAL') { side.energy = Math.max(0, side.energy - 25); side.combo = 0; if (hooks.stealFromPlayer) hooks.stealFromPlayer(25); }
-      emit({ type: 'cast', from: 'nova', to: 0, id: id, result: 'hit' });
+      st = curStep();
+      var hadCombo = D.combo > 0;
+      if (id === 'FOG') D.fogUntil = st + 16;
+      else if (id === 'FAKE') D.fakeLeft = 3;
+      else if (id === 'LOCK') { D.lock = { id: epick(activeIds(), 'lock', 2, st), until: st + 16 }; }
+      else if (id === 'STEAL') { D.energy = Math.max(0, D.energy - 25); D.combo = 0; sides[from].energy = Math.min(100, sides[from].energy + 25); }
+      emit({ type: 'cast', from: from, to: to, id: id, result: 'hit' });
       if (id === 'STEAL' && hadCombo) emit({ type: 'feedback', side: 0, id: 'comboDown', track: null }); // STEAL 歸零連擊（v0.3）；其餘卡不抽層
-      emit({ type: 'layers', side: 0, level: BA.layerLevel(side.combo, cfg.layers.thresholds) });
+      emit({ type: 'layers', side: 0, level: BA.layerLevel(D.combo, cfg.layers.thresholds) });
       emit({ type: 'hud', side: 0 });
     }
+    function castOut(id, reflected) { cast(0, 1, id, reflected); }
+    function castOn(id) { cast(1, 0, id); }
 
     // step＝這張牌的排程步（特效的作用小節以排程為準，不受掉幀影響；鏡像牌堆需要雙方一致）。
     function applyFx(tid, c, step) {
@@ -380,7 +443,7 @@
       var next = env.secOfBar(bar + 1);
       if (next.start === bar + 1 && next.law && next.law !== world.law) emit({ type: 'lawNext', side: -1, law: next.law });
       emit({ type: 'bar', side: -1, bar: bar, at: at });
-      if (hooks.onBar) hooks.onBar(sec, at, bar); // NOVA 施法（舊 rivalMaybeCast，W6c 搬）
+      if (ai) ai.onBar(sec, at, bar); // NOVA 施法（舊 rivalMaybeCast）
       emit({ type: 'layers', side: 0, level: BA.layerLevel(side.combo, cfg.layers.thresholds) });
     }
 
@@ -394,7 +457,7 @@
       var at = env.songStart() + st * env.step();
       var tid = trId(h.tr);
       emit({ type: 'heldRelease', side: -1, track: tid, step: h.step, atStep: st });
-      deal(tid, h.step, at); if (hooks.onRivalDeal) hooks.onRivalDeal(tid, h.step, at);
+      deal(tid, h.step, at); if (ai) ai.onDeal(tid, h.step, at);
       world.lastDealtStep = st;
       var wt = world.tracks[tid];
       wt.lastDealStep = Math.max(wt.lastDealStep || 0, st);
@@ -406,7 +469,7 @@
         if (!held) { deal(trId(e.tr), e.step, e.t); world.lastDealtStep = e.step; world.heldDeal = null; }
         else if (world.dealPlan) world.heldDeal = { tr: e.tr, step: e.step };
       }
-      else if (e.type === 'rdeal') { if (!held && hooks.onRivalDeal) hooks.onRivalDeal(e.id, e.step, e.t); }
+      else if (e.type === 'rdeal') { if (!held && ai) ai.onDeal(e.id, e.step, e.t); }
       else if (e.type === 'section') enterSection(e.sec);
       else if (e.type === 'bar') onBar(e.bar, e.t);
       else if (e.type === 'beat') emit({ type: 'beat', side: -1, down: e.down });
@@ -433,7 +496,7 @@
           if (e.type === 'end') break;
         }
       }
-      if (rivalOn() && hooks.rivalTick) hooks.rivalTick(now);
+      if (rivalOn() && ai) ai.tick(now);
     }
 
     function wrap(fn) {
@@ -452,7 +515,8 @@
       input: function (sideIdx, act, now) {
         var p = enter(now);
         try {
-          if (act.type === 'slap') slap(act.track);
+          if (sideIdx === 1) aiInput(act);
+          else if (act.type === 'slap') slap(act.track);
           else if (act.type === 'harmony') harmony();
           else if (act.type === 'ability') useAbility(act.i);
         } finally { var ev = leave(p); }
@@ -460,6 +524,7 @@
       },
       advance: function (now) { var p = enter(now); try { advance(now); } finally { var ev = leave(p); } return ev; },
       enqueue: function (e) { env.queue().push(e); },
+      cast: function (from, to, id, now) { var p = enter(now); try { cast(from, to, id); } finally { var ev = leave(p); } return ev; },
       castOn: function (sideIdx, id, now) { var p = enter(now); try { castOn(id); } finally { var ev = leave(p); } return ev; },
       cardFor: function (sideKey, trackId, prevView, step) { return cardFor(sideKey, trackId, prevView, step); },
       curStep: function (now) { return curStep(now); },
@@ -488,10 +553,18 @@
         onBar: wrap(function (bar, at) { onBar(bar, at); }),
         releaseHeldDeal: wrap(function (st) { releaseHeldDeal(st); }),
         consume: wrap(function (e) { consume(e); }),
+        aiDeal: wrap(function (id, step, at) { if (ai) ai.onDeal(id, step, at); }),
+        aiTick: function (now) { var p = enter(now); try { if (ai) ai.tick(T()); } finally { var ev = leave(p); } return ev; },
         mult: function () { return mult(); },
         addEnergy: function (n) { addEnergy(n); },
       },
     };
+    // NOVA 控制器：只讀狀態、產生 input(1, …)。沒載入 novaAi.js 時 NOVA 不動（Node 測試可單獨載引擎）。
+    if (BA.createNovaController) ai = BA.createNovaController(api, {
+      erng: erng, cardFor: cardFor, curStep: function () { return curStep(); }, isLinked: isLinked, now: T,
+      cardIsTarget: cardIsTarget, activeIds: activeIds, mode: env.mode, cfg: cfg, emit: emit, trackCode: TRACK_CODE,
+    });
+    api.ai = ai;
     return api;
   };
   BA.MATCH_TRACK_IDS = TRACK_IDS;
