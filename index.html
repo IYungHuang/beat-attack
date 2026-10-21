@@ -2970,6 +2970,7 @@ document.documentElement.dataset.theme = window.__theme;
 <script src="src/deal.js"></script>
 <script src="src/judge.js"></script>
 <script src="src/layers.js"></script>
+<script src="src/latency.js"></script>
 <script src="src/feedback.js"></script>
 <script src="src/chart.js"></script>
 <script src="src/engine/match.js"></script>
@@ -3579,6 +3580,10 @@ function renderGhost(t) {
 // 規則碼讀時間一律走 clockNow()：測試與對局黃金向量（tests/browser/match-golden.mjs）可用 clockOverride 換成虛擬時鐘。
 let clockOverride = null;
 const clockNow = () => (clockOverride != null ? clockOverride : audio.ctx.currentTime);
+// W6f：輸出延遲補償（只套在輸入取時，Q-G2）。玩家在排程時刻 + 輸出延遲才聽到；按下時刻扣回。虛擬時鐘下不補償（golden 確定性）。
+const LATENCY = { ms: BA.latency.load(window.localStorage), auto: BA.latency.loadAuto(window.localStorage) };
+const inputLagSec = () => (clockOverride != null || !audio.ctx ? 0 : BA.latency.outSec(audio.ctx, LATENCY.ms, LATENCY.auto));
+const inputNow = () => (audio.ctx ? clockNow() - inputLagSec() : songStart);
 function curStep() { return audio.ctx ? match.curStep(clockNow()) : 0; }
 function isLinked() { return isLinkedAt(curStep()); }
 function isLinkedAt(st) { return match.isLinkedAt(st); } // W6b：引擎
@@ -3587,15 +3592,15 @@ function isLinkedAt(st) { return match.isLinkedAt(st); } // W6b：引擎
 // W6b：拍牌、共鳴、能力、施法搬到引擎（match.input／match.cast）。以下是輸入的薄包裝。
 function slap(t) {
   if (!state.playing || !TW(t).active) return;
-  match.input(0, { type: 'slap', track: t.id }, MATCH_ENV.now());
+  match.input(0, { type: 'slap', track: t.id }, inputNow());
 }
 function harmony() {
   if (!state.playing) return;
-  match.input(0, { type: 'harmony' }, MATCH_ENV.now());
+  match.input(0, { type: 'harmony' }, inputNow());
 }
 function useAbility(i) {
   if (!state.playing) return;
-  match.input(0, { type: 'ability', i }, MATCH_ENV.now());
+  match.input(0, { type: 'ability', i }, inputNow());
 }
 
 
