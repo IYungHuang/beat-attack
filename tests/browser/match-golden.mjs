@@ -39,6 +39,13 @@ const RUN = (chartId, seed, sc) => {
   // W6b：玩家這一邊的規則狀態讀引擎（match.sides[0]／match.world），NOVA 仍是舊 rival（W6c）。
   const S = match.sides[0], W = match.world;
   const extra = { casts: [], abilities: [] }; // 只有多卡組情境寫進 fixture
+  // 逐事件（Q-B6）：玩家每次計分變動 ['s', 步, 細分, delta] 與每次拍牌／共鳴結果 ['r', 步, 細分, res, grade]
+  const perEvent = [], at = { step: -1, k: 0 };
+  match.on((e) => {
+    if (e.type === 'score') perEvent.push(['s', at.step, at.k, e.delta]);
+    else if (e.type === 'slapResult') perEvent.push(['r', at.step, at.k, e.res, e.grade || null]);
+    else if (e.type === 'harmonyResult') perEvent.push(['r', at.step, at.k, e.ok ? 'harmony' : 'harmony-fail', null]);
+  });
   if (sc) match.on((e) => {
     if (e.type === 'cast') extra.casts.push([match.curStep(clockOverride), e.from, e.to, e.id, e.result]);
     else if (e.type === 'ability' && e.ok) extra.abilities.push([match.curStep(clockOverride), e.id]);
@@ -69,6 +76,7 @@ const RUN = (chartId, seed, sc) => {
       }
       for (let k = 0; k * TICK < STEP - 1e-9; k++) {
         const now = base + k * TICK;
+        at.step = step; at.k = k;
         clockOverride = now;
         match.advance(now);
         watch();
@@ -90,7 +98,7 @@ const RUN = (chartId, seed, sc) => {
     hits: S.hits, misses: S.misses, wrongs: S.wrongs, traps: S.traps, harmonies: S.harmonies, perfects: S.perfects, goods: S.goods, lates: S.lates,
     runDrops: S.runDrops.slice(), rival: { score: rival.score, combo: rival.combo, energy: rival.energy, hits: rival.hits, lates: rival.lates } };
   if (sc) final.extra = extra;
-  return { trace, final };
+  return { trace, final, events: perEvent };
 };
 
 function firstDiff(a, b, p = '$') {
@@ -117,6 +125,7 @@ try {
     const c = await run(seed + 1);
     assert.notDeepEqual(c.trace, a.trace, `${id}: different seed must change the trajectory`);
     assert.ok(a.trace.length > 60, `${id}: trace too short (${a.trace.length})`);
+    assert.equal(a.events.filter((e) => e[0] === 's').reduce((x, e) => x + e[3], 0), a.final.score, `${id}: per-event deltas must sum to final score`);
     assert.ok(a.final.hits >= 10 && a.final.rival.score > 0 && a.final.score > 0, `${id}: bot/NOVA barely played ${JSON.stringify(a.final)}`);
     if (sc) { // 情境要真的用到卡、NOVA 要真的施法
       const used = new Set(a.final.extra.abilities.map((x) => x[1]));

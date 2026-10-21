@@ -352,7 +352,7 @@ W2／W3 與 W4 互不衝突，可並行；W6 開工前 W1 與 W4 必須已合併
 - **shells 改為 180 BPM**（製作人 2026-10-21 試聽 90／180 節拍器後裁決）。
 - ~~W6b：`advanceRules` 內仍有 DOM 操作與 `sfx`，改成發出事件。（W6a）~~ W6b 已改為 `link` 事件。
 - W6d：移除 `state`／`tracks` 轉接層與 `match.debug`；瀏覽器測試中直接改玩家欄位（`state.combo`、`state.shield` 等，layers／judge／feedback／deal／manifest）改走引擎 API。（W6b）
-- W6b 之後補：黃金向量加「逐事件（score delta／grade）」欄位並另一提交重擷（Q-B6）。（W6b）
+- ~~W6b 之後補：黃金向量加「逐事件（score delta／grade）」欄位並另一提交重擷（Q-B6）。（W6b）~~ 已完成（`test/golden-per-event`）：fixture 新增 `events`，彙總軌跡與 final 不變。
 - W6f：引擎內 `T()` 在進入點固定時刻；實機上同一幀內多次讀 `ctx.currentTime` 的細微差異已消失（虛擬時鐘下無差）。（W6b）
 - W6e1：移除 `extraAt` 與 sim 的 DOUBLE 追加。（W6a）
 - ~~預知牌被丟棄時偽訊號計數 `fakeLeft` 會多扣一次（罕見），W6c 前順手處理。（W6a）~~ 已修（`fix/foresight-fakeleft`）：丟棄時退回該次偽訊號；只有 deck-tempo fixture 改變。
