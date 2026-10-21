@@ -64,6 +64,9 @@
       FORESIGHT: { cost: 25 }, FORCELINK: { cost: 30 }, TIMESTOP: { cost: 35 }, ABSORB: { cost: 20 }, MIRROR: { cost: 30 },
       OVERDRIVE: { cost: 30, mult: 1.5, steps: 16 },
       FOG: { cost: 25, hex: true }, FAKE: { cost: 30, hex: true }, LOCK: { cost: 35, hex: true }, STEAL: { cost: 40, hex: true },
+      // W10a 新卡（Q-H9）：淨化、誘餌（反制，非干擾）；反轉（干擾、控制效果）；竊分（干擾、非控制：生效後 steps 步內抽成 pct）
+      CLEANSE: { cost: 20 }, DECOY: { cost: 15 },
+      REVERSE: { cost: 30, hex: true, steps: 16, novaHit: 0.75, novaWrong: 0.1, novaHarm: 0.7 }, SKIM: { cost: 35, hex: true, steps: 16, pct: 0.3 },
     },
     // 被動卡（常駐，無費用）。hex＝干擾卡（需要對手）。引擎（src/engine/match.js）讀這兩項判斷能否施放（W6b）。
     abilPassive: ['GLITCHSIGHT', 'FLOW'],

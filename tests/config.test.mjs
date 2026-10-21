@@ -47,7 +47,7 @@ test('v0.8: D2 easy/normal skill and castChance (W6e1 Q9: normal.skill 0.47 → 
 });
 
 test('v0.8: abil costs cover every ability card with positive integer cost; OVERDRIVE 30 / x1.5 / 16 steps', () => {
-  const ids = ['FORESIGHT', 'FORCELINK', 'TIMESTOP', 'ABSORB', 'MIRROR', 'GLITCHSIGHT', 'FLOW', 'OVERDRIVE', 'FOG', 'FAKE', 'LOCK', 'STEAL'];
+  const ids = ['FORESIGHT', 'FORCELINK', 'TIMESTOP', 'ABSORB', 'MIRROR', 'GLITCHSIGHT', 'FLOW', 'OVERDRIVE', 'FOG', 'FAKE', 'LOCK', 'STEAL', 'CLEANSE', 'DECOY', 'REVERSE', 'SKIM'];
   const passive = ['GLITCHSIGHT', 'FLOW'];
   for (const k of Object.keys(CONFIG.abil)) {
     assert.ok(ids.includes(k) && !passive.includes(k), k);
@@ -56,7 +56,10 @@ test('v0.8: abil costs cover every ability card with positive integer cost; OVER
   for (const k of ids.filter((x) => !passive.includes(x))) assert.ok(CONFIG.abil[k], 'missing ' + k);
   assert.deepEqual(CONFIG.abil.OVERDRIVE, { cost: 30, mult: 1.5, steps: 16 });
   // W6b：干擾卡標記 hex、被動卡列表（引擎判斷用）
-  assert.deepEqual(Object.keys(CONFIG.abil).filter((k) => CONFIG.abil[k].hex), ['FOG', 'FAKE', 'LOCK', 'STEAL']);
+  assert.deepEqual(Object.keys(CONFIG.abil).filter((k) => CONFIG.abil[k].hex), ['FOG', 'FAKE', 'LOCK', 'STEAL', 'REVERSE', 'SKIM']);
+  // W10a（Q-H9）
+  assert.deepEqual([CONFIG.abil.CLEANSE.cost, CONFIG.abil.DECOY.cost, CONFIG.abil.REVERSE.cost, CONFIG.abil.SKIM.cost], [20, 15, 30, 35]);
+  assert.equal(CONFIG.abil.SKIM.pct, 0.3);
   assert.deepEqual(CONFIG.abilPassive, passive);
 });
 
