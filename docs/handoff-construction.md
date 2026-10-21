@@ -62,7 +62,7 @@
 | W0 | 評審文件合併 | `claude/code-architecture-flutter-review-4dmpij` | — | — | ✅ |
 | W1 | mp3 改用 AudioBuffer 播放 | `fix/audio-buffer-playback` | — | 1–2 天 | ✅ |
 | W2 | tempest 重新對拍（樣板）＋起音分析工具 | `chart/tempest-resync` | W1 | 2–3 天 | ✅（試聽通過，難度下修 ★4） |
-| W3 | 其餘 7 首 mp3 曲重新對拍 | `chart/resync-<id>`（每首一條） | W2 | 每首 0.5–1 天 | 🔧 4/7（goal、neural、abyssal、redline ✅；echo、equator、shells 施工中，落牌等 tools/onsets-multi） |
+| W3 | 其餘 7 首 mp3 曲重新對拍 | `chart/resync-<id>`（每首一條） | W2 | 每首 0.5–1 天 | 🔧 5/7（goal、neural、abyssal、redline、equator ✅；echo 施工中；shells 依製作人裁決改 180 BPM 重做） |
 | W4 | 數值急救（純資料／設定）＋過時文件 | `balance/m1-data` | — | 約 1 週 | ✅ |
 | W5 | 試玩 #1 | — | W1–W4 | 1 週 | ⏸ 製作人安排 |
 | W6 | 引擎抽出＋規則類改動 | `refactor/engine-extract`（可再拆子分支） | W1、W4 | 3–4 週 | ⬜ |
@@ -254,6 +254,15 @@ W2／W3 與 W4 互不衝突，可並行；W6 開工前 W1 與 W4 必須已合併
 - 以 abyssal 參數（card-cost 0.2、min-pct 30）重現：保留 136 張、強起音 76%、正拍 68.4%、小節頭 41.1%，與覆核版（自寫 DP）幾乎相同。
 - 密度口徑提醒：W3 密度帶是「normal 保留後 牌／秒」，不是 `BA.chartDensity`（每小節張數）；abyssal 136 張 ÷ 90 s ＝ 1.51。
 
+### W3　equator
+- 分支：`chart/resync-equator`（c884770）；覆核：Advisor，通過。
+- offset 0.205 → 0.197（時域起音；通量 0.166，差 31 ms），拍點強度比為最佳值 80%，豁免；bpm 125（趨勢 −18 ms）；j=0（第 24 小節 break、第 9／43 小節進場佐證）。
+- 49 小節、8 段；hex／link 3／3；★3。normal 保留 142 張、1.51 牌／秒、刪牌 2.1%；強起音 56% → 94%；最長空窗 12（上限 14）；非連線段正拍 86.9%、小節頭 57.1%。
+- 非連線段用工具草稿；連線段手排（共鳴小節第 4–6 步各 1 張銜接牌）——工具的補空窗在低 BPM 會補到共鳴小節第 12 步，違反規則 b，修正見 `tools/onsets-linkfill`。
+- `tools/onsets-linkfill`（a06037c，PM 核對：新測試在舊工具上失敗、新工具通過）：補空窗遇到共鳴小節時只在第 4–6 步補、最多 1 張；規則 a 守得住時不補。以 equator 結構重產，9 個共鳴小節都只有第 4–6 步 1 張，與手排一致。
+- 收尾最後一張在第 3 步（OUTRO 收尾重擊，照歌放）。
+- goal 9000/4 → 2700/1；sim normal 分數達標 75.9–77.6%、共鳴 24.5–26.5%；勝率約 96／79–82／42–44／25–27%。
+
 ### W3　redline
 - 分支：`chart/resync-redline`（ade4a25 第一版：落點往小節尾漂，正拍 37%，退回 → 6524a27 以 onsets-dp 重產）；覆核：Advisor 第一版需修改；重產版依覆核清單逐項完成，由 PM 以工具重跑核對。
 - offset 0.268 → 0.102（時域起音 +0.100 一致）；bpm 維持 170（工具趨勢漂移 28 ms 建議 169.93，但 169.93 下最佳 offset 偏到 0.084、首尾偏差 −28 ms、強起音降到 92%，趨勢主要由最後一個窗口拉出 → 維持 170，待製作人比較兩份試聽檔）；小節相位 j=0（證據弱，以段落落在 8 小節格佐證）。
@@ -295,4 +304,5 @@ W2／W3 與 W4 互不衝突，可並行；W6 開工前 W1 與 W4 必須已合併
 - W10 重算成長循環的金幣收支（新公式每場約 162–342）。（W4）
 - tempest 的非連線段正拍 54%、小節頭 26%，落點略偏後；製作人已驗收，暫不重做，onsets-dp 合併後可選擇性重產。（W3）
 - goal 的第 0 步只有 6 張、落點偏後；onsets-dp 合併後可選擇性重產。（W3）
+- **shells 改為 180 BPM**（製作人 2026-10-21 試聽 90／180 節拍器後裁決）。
 - 本雲端環境的 Playwright 1.64 需要 chromium_headless_shell-1248，環境只裝了 1194；目前以容器內符號連結暫時解決（不在 repo 內）。若要穩定，可在環境設定或 `helpers.mjs` 指定 `executablePath`。

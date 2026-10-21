@@ -288,3 +288,22 @@ test('suggestDeals（DP 多張）: gap 10 一小節可放 2 張；gap ≥ 16 每
   const q = suggestDeals([{ key: 'L', bars: 6, tracks: 'AF', link: true }], st, 4, 4, 0, 2, true)[0].deal;
   for (const tr of 'AF') q[tr].forEach((b, bi) => { if (bi % 2 === 1) assert.deepEqual(b, []); else assert.ok(b.length <= 1); });
 });
+
+test('suggestDeals（link-quiet 補空窗）: 低 BPM 時共鳴小節只在第 4–6 步補 1 張；高 BPM 整小節留白', () => {
+  const bars = 6, steps = bars * 16, env = new Float64Array(steps).fill(1);
+  for (let i = 0; i < steps; i++) if (i % 16 === 12) env[i] = 5;   // 最強在第 12 步：舊版補牌會補到這裡
+  const st = { low: env, mid: env, high: env }, sec = [{ key: 'L', bars, tracks: 'AS', link: true }];
+  // 120 BPM：gap 10、空窗上限 14
+  const lo = suggestDeals(sec, st, 10, 4, 0, 2, true, { maxEmptySteps: 14 })[0].deal;
+  let filled = 0;
+  for (let bi = 1; bi < bars; bi += 2) {
+    const cards = ['A', 'S'].flatMap((tr) => lo[tr][bi]);
+    assert.ok(cards.length <= 1, `共鳴小節 ${bi} 最多 1 張：${cards}`);
+    cards.forEach((x) => assert.ok(x >= 4 && x <= 6, `共鳴小節 ${bi} 補在第 4–6 步：${x}`));
+    filled += cards.length;
+  }
+  assert.ok(filled >= 1, '低 BPM 應有補牌');
+  // 180 BPM：gap 15、空窗上限 21；偶數小節的首軌第 0 步、S 第 12–14 步已守住上限，不補
+  const hi = suggestDeals(sec, st, 15, 4, 0, 2, true, { maxEmptySteps: 21 })[0].deal;
+  for (let bi = 1; bi < bars; bi += 2) for (const tr of 'AS') assert.deepEqual(hi[tr][bi], [], `${tr} 共鳴小節 ${bi}`);
+});
