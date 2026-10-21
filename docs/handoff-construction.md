@@ -58,7 +58,7 @@
 
 | # | 工作包 | 分支 | 依賴 | 估計 | 狀態 |
 | --- | --- | --- | --- | --- | --- |
-| W0 | 評審文件合併 | `claude/code-architecture-flutter-review-4dmpij` | — | — | 🔧 |
+| W0 | 評審文件合併 | `claude/code-architecture-flutter-review-4dmpij` | — | — | ✅ |
 | W1 | mp3 改用 AudioBuffer 播放 | `fix/audio-buffer-playback` | — | 1–2 天 | ⬜ |
 | W2 | tempest 重新對拍（樣板）＋起音分析工具 | `chart/tempest-resync` | W1 | 2–3 天 | ⬜ |
 | W3 | 其餘 7 首 mp3 曲重新對拍 | `chart/resync-<id>`（每首一條） | W2 | 每首 0.5–1 天 | ⬜ |
