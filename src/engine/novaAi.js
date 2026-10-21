@@ -33,7 +33,7 @@
       if (!locked) {
         if (target && r() < (fog ? 0.35 : A.skill)) act = 'hit';
         else if (c.trap && r() < (fog ? 0.5 : 0.18)) act = 'trap';
-        else if (!target && !c.trap && r() < 0.04) act = 'wrong';
+        else if (!target && !c.trap && !c.joker && r() < 0.04) act = 'wrong';
       }
       // t0＝NOVA 看到這張牌的時刻；結算時以 (t − t0) 套用與玩家相同的 judge.goodMs late 規則。
       if (act) S.pending.push({ t: at + A.delayMin + r() * (A.delayMax - A.delayMin), t0: at, id: id, card: c, act: act });
@@ -46,10 +46,8 @@
     function harmRoll(rhFactory, at, fog, src) {
       var ids = x.activeIds();
       var tops = ids.map(function (k) { return S.tops[k]; });
-      if (!tops.every(Boolean) || tops.some(function (c) { return c.trap; })) return;
-      var sum = tops.reduce(function (s, c) { return s + c.num; }, 0);
-      var same = tops.every(function (c) { return c.color === tops[0].color; });
-      if (!(sum === 10 || same)) return;
+      var info = x.harmonyInfo(S, ids);
+      if (!info || (info.kind !== 'sum' && info.kind !== 'same')) return;
       if (beatEval()) {
         var k = S.harmKey;
         if (k && k.length === tops.length && k.every(function (c, j) { return c === tops[j]; })) return;

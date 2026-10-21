@@ -250,6 +250,14 @@
           '<circle cx="62" cy="40" r="3" fill="#ffd34d"/>';
         break;
 
+      case 'HARMONYCALC': // 和聲計算機：Σ 顯示板
+        inner =
+          '<rect x="12" y="14" width="56" height="52" rx="7" fill="#0d0a1c" stroke="#37e8ff" stroke-width="2.5"/>' +
+          '<text x="40" y="56" text-anchor="middle" font-family="monospace" font-size="36" font-weight="700" fill="#ffd34d">Σ</text>' +
+          '<line x1="20" y1="20" x2="60" y2="20" stroke="#a855f7" stroke-width="2" stroke-linecap="round"/>' +
+          '<line x1="20" y1="60" x2="60" y2="60" stroke="#a855f7" stroke-width="2" stroke-linecap="round"/>';
+        break;
+
       case 'OVERDRIVE': // 超頻：極限引擎增壓儀表
         inner =
           '<path d="M16,56 A28,28 0 1,1 64,56" fill="none" stroke="#334155" stroke-width="6" stroke-linecap="round"/>' +

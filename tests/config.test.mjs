@@ -47,8 +47,8 @@ test('v0.8: D2 easy/normal skill and castChance (W6e1 Q9: normal.skill 0.47 → 
 });
 
 test('v0.8: abil costs cover every ability card with positive integer cost; OVERDRIVE 30 / x1.5 / 16 steps', () => {
-  const ids = ['FORESIGHT', 'FORCELINK', 'TIMESTOP', 'ABSORB', 'MIRROR', 'GLITCHSIGHT', 'FLOW', 'OVERDRIVE', 'FOG', 'FAKE', 'LOCK', 'STEAL'];
-  const passive = ['GLITCHSIGHT', 'FLOW'];
+  const ids = ['FORESIGHT', 'FORCELINK', 'TIMESTOP', 'ABSORB', 'MIRROR', 'GLITCHSIGHT', 'FLOW', 'HARMONYCALC', 'OVERDRIVE', 'FOG', 'FAKE', 'LOCK', 'STEAL'];
+  const passive = ['GLITCHSIGHT', 'FLOW', 'HARMONYCALC'];
   for (const k of Object.keys(CONFIG.abil)) {
     assert.ok(ids.includes(k) && !passive.includes(k), k);
     assert.ok(Number.isInteger(CONFIG.abil[k].cost) && CONFIG.abil[k].cost > 0, k);

@@ -49,6 +49,7 @@
       var target = m.isTarget(id);
       var AX = attExtra(id, now), AM = attMiss(id, now);
       lastDeal[id] = now;
+      if (c.joker) return; // W7a：玩家 AI 不主動拍鬼牌，只把它當共鳴萬用（避免 Tier 1 誤拍）
       var lockedNow = S.lock && S.lock.id === id && st < S.lock.until;
       if (target) {
         stats.targets++;
@@ -66,9 +67,8 @@
     function harmCheck(now) {
       if (S.harmonyClaimed || !m.isLinked(now)) return;
       var ids = active(), tops = ids.map(function (k) { return S.tops[k]; });
-      if (tops.some(function (c) { return !c || c.trap; })) return;
-      var sum = tops.reduce(function (s, c) { return s + c.num; }, 0);
-      if (!(sum === 10 || tops.every(function (c) { return c.color === tops[0].color; }))) return;
+      var info = m.harmonyInfo();
+      if (!info || (info.kind !== 'sum' && info.kind !== 'same')) return;
       stats.harmOpps++;
       if (R() >= harmRate()) return;
       var rt = rtDraw(pp.harmExtra || 0) + lat + (pp.attLane || 0) * Math.max(0, ids.length - 1);

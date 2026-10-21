@@ -37,11 +37,11 @@ test('fxSvg returns valid svg for all special types', () => {
   }
 });
 
-test('abilitySvg returns distinct valid svg for all 12 abilities', () => {
+test('abilitySvg returns distinct valid svg for all 13 abilities', () => {
   const abilities = [
     'FORESIGHT', 'FORCELINK', 'TIMESTOP',
     'ABSORB', 'MIRROR', 'GLITCHSIGHT',
-    'FLOW', 'OVERDRIVE',
+    'FLOW', 'HARMONYCALC', 'OVERDRIVE',
     'FOG', 'FAKE', 'LOCK', 'STEAL'
   ];
   const rendered = new Set();
@@ -52,7 +52,7 @@ test('abilitySvg returns distinct valid svg for all 12 abilities', () => {
     assert.ok(!rendered.has(svg), `abilitySvg for ${id} is unique`);
     rendered.add(svg);
   }
-  assert.equal(rendered.size, 12, 'all 12 abilities produce unique illustrations');
+  assert.equal(rendered.size, 13, 'all 13 abilities produce unique illustrations');
 });
 
 test('cardBackSvg returns valid svg', () => {

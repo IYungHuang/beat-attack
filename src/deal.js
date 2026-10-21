@@ -28,6 +28,7 @@
     twinRate: 0.16, ruleRate: 0.06, trapRate: 0.08, lookalikeShare: 0.20,
     pityDeals: 7, openDeals: 4, floorSteps: 24, trapGap: 5,
     linkBias: 0.34, resRate: 0.06, fxRate: 0.055, fx2Rate: 0.035,
+    jokerRate: 0.0625,
   };
 
   // mulberry32：32-bit 種子的小型 PRNG（回傳 [0,1)）。
@@ -47,7 +48,7 @@
     return (x ^ (x >>> 16)) >>> 0;
   }
   function strCode(s) { var h = 2166136261; s = String(s); for (var i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619) >>> 0; return h; }
-  function isTwin(c, p) { return !!p && (c.num === p.num || c.sym === p.sym); }
+  function isTwin(c, p) { return !!p && !c.joker && !p.joker && (c.num === p.num || c.sym === p.sym); }
   // 種子正規化：接受數字或數字字串（?seed=123）；其他回傳 null。
   function parseSeed(v) {
     if (v === null || v === undefined || v === '') return null;
@@ -76,7 +77,8 @@
     function pile(id) { return piles[id] || (piles[id] = []); }
     function last(id) { var p = pile(id); return p.length ? p[p.length - 1] : null; }
     function ruleHit(c, p) {
-      if (c.trap) return false;
+      if (c.trap || c.joker) return false;
+      if (law === 'PAIR10' && p && p.joker) return false;
       return law ? LAWS[law].test(c, p) : isTwin(c, p);
     }
 
@@ -96,13 +98,20 @@
     function biasHarmony(c, trackId, activeIds) {
       var others = (activeIds || []).filter(function (id) { return id !== trackId; }).map(last);
       if (others.length < 1 || others.some(function (o) { return !o; })) return false;
-      var need = 10 - others.reduce(function (s, o) { return s + o.num; }, 0);
+      if (others.some(function (o) { return o.joker; })) return false; // 鬼牌不參與數字／同色偏誤
+      var sum = others.reduce(function (s, o) { return s + o.num; }, 0);
+      var targets = (activeIds || []).length === 4 ? [10, 20] : [10];
+      var need = null;
+      targets.forEach(function (t) { var d = t - sum; if (need === null && d >= 1 && d <= 9) need = d; });
       var sameCol = others.every(function (o) { return o.color === others[0].color; });
-      if (need >= 1 && need <= 9 && (deck() < 0.6 || !sameCol)) { c.num = need; return true; }
+      if (need !== null && (deck() < 0.6 || !sameCol)) { c.num = need; return true; }
       if (sameCol) { c.color = others[0].color; return true; }
       return false;
     }
-    function canForce(p) { return law ? (law !== 'PAIR10' || !!p) : !!p; }
+    function canForce(p) {
+      if (p && p.joker) return !!(law && law !== 'PAIR10'); // 鬼牌殘影不能做雙生／PAIR10 的基準
+      return law ? (law !== 'PAIR10' || !!p) : !!p;
+    }
     function forceTarget(c, p) {
       if (law) LAWS[law].make(c, p);
       else if (deck() < 0.5) c.num = p.num; else c.sym = p.sym;
@@ -112,47 +121,53 @@
     function generate(trackId, ctx) {
       var p = last(trackId);
       var L = law ? LAWS[law] : null;
-      var c = { num: ri(1, 9), color: pick(COLORS), sym: pick(SYMS), trap: false, fx: null };
+      if (p && p.joker && law === 'PAIR10') L = null; // 鬼牌殘影沒有點數，PAIR10 這張不生成目標
+      var c = { num: ri(1, 9), color: pick(COLORS), sym: pick(SYMS), trap: false, fx: null, joker: false };
       var why = null;
       var step = ctx.step || 0;
-      if (ctx.drop || (ctx.dropChance && deck() < ctx.dropChance)) {
+      var isDrop = ctx.drop || (ctx.dropChance && deck() < ctx.dropChance);
+      // 法則保底優先於鬼牌：鬼牌不能吃掉必出的法則目標（open／pity／floor）。
+      var force = null;
+      if (canForce(p)) {
+        if (law && win.hits === 0 && win.dry >= cfg.openDeals - 1) force = 'open';
+        else if (win.dry >= cfg.pityDeals) force = 'pity';
+        else if (step - win.lastStep >= cfg.floorSteps) force = 'floor';
+      }
+      if (isDrop) {
         c.fx = 'ABL';
         c.abl = opts.ablPicker ? opts.ablPicker(deck) : null;
         why = 'drop';
+      } else if (force) {
+        forceTarget(c, p); maybeSpecial(c, ctx.specials); why = force;
+      } else if (law !== 'PAIR10' && deck() < cfg.jokerRate) {
+        // PAIR10 的目標依賴殘影點數；鬼牌殘影（0）會讓目標無法成立，因此該段不生成鬼牌。
+        c.joker = true; c.num = 0; c.color = 'JOKER'; c.sym = '★'; why = 'joker';
+      } else if (ctx.linked && deck() < cfg.linkBias && biasHarmony(c, trackId, ctx.activeIds)) {
+        maybeSpecial(c, ctx.specials); why = 'link';
       } else {
-        var force = null;
-        if (canForce(p)) {
-          if (law && win.hits === 0 && win.dry >= cfg.openDeals - 1) force = 'open';
-          else if (win.dry >= cfg.pityDeals) force = 'pity';
-          else if (step - win.lastStep >= cfg.floorSteps) force = 'floor';
-        }
-        if (force) { forceTarget(c, p); maybeSpecial(c, ctx.specials); why = force; }
-        else if (ctx.linked && deck() < cfg.linkBias && biasHarmony(c, trackId, ctx.activeIds)) { maybeSpecial(c, ctx.specials); why = 'link'; }
-        else {
-          var r = deck();
-          var t1 = cfg.twinRate, t2 = t1 + (L ? cfg.ruleRate : 0), t3 = t2 + cfg.trapRate;
-          var trapOk = sinceTrap >= cfg.trapGap - 1 && !(p && p.trap);
-          if (p && r < t1) { if (deck() < 0.5) c.num = p.num; else c.sym = p.sym; why = 'twin'; }
-          else if (L && r < t2) { L.make(c, p); why = 'rule'; }
-          else if (p && r < t3 && trapOk) {
-            c.trap = true; why = 'trap';
-            if (L && win.hits > 0 && deck() < cfg.lookalikeShare) { L.make(c, p); c.look = 'rule'; }
-            else {
-              // 雙生偽裝（同數字或同圖騰）。第一張真目標出現前，偽裝不得碰巧也符合法則。
-              var bySym = deck() < 0.5;
-              for (var j = 0; j < 40; j++) {
-                if (bySym) c.sym = p.sym; else c.num = p.num;
-                if (!(L && win.hits === 0 && L.test(c, p))) break;
-                bySym = !bySym; c.num = ri(1, 9); c.sym = pick(SYMS);
-              }
-              c.look = 'twin';
+        var r = deck();
+        var t1 = cfg.twinRate, t2 = t1 + (L ? cfg.ruleRate : 0), t3 = t2 + cfg.trapRate;
+        var trapOk = sinceTrap >= cfg.trapGap - 1 && !(p && p.trap);
+        if (p && r < t1) { if (deck() < 0.5) c.num = p.num; else c.sym = p.sym; why = 'twin'; }
+        else if (L && r < t2) { L.make(c, p); why = 'rule'; }
+        else if (p && r < t3 && trapOk) {
+          c.trap = true; why = 'trap';
+          if (L && win.hits > 0 && deck() < cfg.lookalikeShare) { L.make(c, p); c.look = 'rule'; }
+          else {
+            // 雙生偽裝（同數字或同圖騰）。第一張真目標出現前，偽裝不得碰巧也符合法則。
+            var bySym = deck() < 0.5;
+            for (var j = 0; j < 40; j++) {
+              if (bySym) c.sym = p.sym; else c.num = p.num;
+              if (!(L && win.hits === 0 && L.test(c, p))) break;
+              bySym = !bySym; c.num = ri(1, 9); c.sym = pick(SYMS);
             }
-          } else {
-            for (var i = 0; i < 40 && (isTwin(c, p) || (L && L.test(c, p))); i++) { c.num = ri(1, 9); c.sym = pick(SYMS); }
-            why = 'plain';
+            c.look = 'twin';
           }
-          if (!c.trap) maybeSpecial(c, ctx.specials);
+        } else {
+          for (var i = 0; i < 40 && (isTwin(c, p) || (L && L.test(c, p))); i++) { c.num = ri(1, 9); c.sym = pick(SYMS); }
+          why = 'plain';
         }
+        if (!c.trap) maybeSpecial(c, ctx.specials);
       }
       var hit = ruleHit(c, p);
       if (hit) { win.dry = 0; win.hits++; win.lastStep = step; } else win.dry++;
@@ -241,9 +256,9 @@
     // 單邊視圖：複製基礎牌；fake 時套上偽訊號覆蓋（陷阱偽裝），以 (seed, side, track, step) 衍生的獨立亂數決定外觀。
     // 能力卡不會被覆蓋（避免偽訊號吃掉玩家的掉落）。
     function view(base, prevView, side, track, step, fake) {
-      var v = { num: base.num, color: base.color, sym: base.sym, trap: base.trap, fx: base.fx, slapped: false, base: base, side: side, step: step };
+      var v = { num: base.num, color: base.color, sym: base.sym, trap: base.trap, fx: base.fx, joker: !!base.joker, slapped: false, base: base, side: side, step: step };
       if (base.abl) v.abl = base.abl;
-      if (fake && base.fx !== 'ABL') {
+      if (fake && base.fx !== 'ABL' && !base.joker) { // 鬼牌不套偽訊號，避免被誤認成陷阱
         var h = mulberry32(mix(seed ^ mix(strCode(side) ^ mix(strCode(track) ^ mix(step + 1)))));
         var m = meta.get(base) || { law: null, hits: 0 };
         var L = m.law ? LAWS[m.law] : null;

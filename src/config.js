@@ -48,6 +48,7 @@
       twinRate: 0.16, ruleRate: 0.06, trapRate: 0.08, lookalikeShare: 0.20,
       pityDeals: 7, openDeals: 4, floorSteps: 24, trapGap: 5,
       linkBias: 0.34, resRate: 0.06, fxRate: 0.055, fx2Rate: 0.035,
+      jokerRate: 0.0625, // W7a：鬼牌每張 1/16；只對共鳴萬用（牌值仍 1–9）
     },
     // 局內能力卡隨機掉落（每張牌，只在對戰；雙方同一張，只有玩家能收集）。
     dropChance: 0.015,
@@ -66,7 +67,7 @@
       FOG: { cost: 25, hex: true }, FAKE: { cost: 30, hex: true }, LOCK: { cost: 35, hex: true }, STEAL: { cost: 40, hex: true },
     },
     // 被動卡（常駐，無費用）。hex＝干擾卡（需要對手）。引擎（src/engine/match.js）讀這兩項判斷能否施放（W6b）。
-    abilPassive: ['GLITCHSIGHT', 'FLOW'],
+    abilPassive: ['GLITCHSIGHT', 'FLOW', 'HARMONYCALC'],
     // 對戰結算金幣：(base + round(scale × min(cap, 分數/目標))) × levelMult[難度]，勝利另加 win。見 BA.matchCoins。
     coins: { base: 40, scale: 120, cap: 1.5, win: 60, levelMult: { easy: 0.8, normal: 1.0, hard: 1.3, hell: 1.6 } },
     // 重複卡分解金幣（依稀有度）。

@@ -288,6 +288,13 @@
           line(6, 70, 74, 70, W, 3);
         break;
 
+      case 'HARMONYCALC': // 和聲計算機：Σ 顯示板
+        inner =
+          rect(10, 12, 60, 56, S) +
+          '<text x="40" y="56" text-anchor="middle" font-family="monospace" font-size="40" font-weight="700" fill="' + W + '">Σ</text>' +
+          line(18, 18, 62, 18, G, 3) + line(18, 62, 62, 62, G, 3);
+        break;
+
       case 'OVERDRIVE': // 超頻：轉速錶（紅區）
         inner =
           path('M8,60 A32,32 0 0,1 72,60 Z', W) +
