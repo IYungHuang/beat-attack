@@ -62,7 +62,7 @@
 | W0 | 評審文件合併 | `claude/code-architecture-flutter-review-4dmpij` | — | — | ✅ |
 | W1 | mp3 改用 AudioBuffer 播放 | `fix/audio-buffer-playback` | — | 1–2 天 | ✅ |
 | W2 | tempest 重新對拍（樣板）＋起音分析工具 | `chart/tempest-resync` | W1 | 2–3 天 | ✅（試聽通過，難度下修 ★4） |
-| W3 | 其餘 7 首 mp3 曲重新對拍 | `chart/resync-<id>`（每首一條） | W2 | 每首 0.5–1 天 | 🔧 1/7（goal ✅；neural 小修中；redline、abyssal 等新工具；echo、equator、shells 未開始） |
+| W3 | 其餘 7 首 mp3 曲重新對拍 | `chart/resync-<id>`（每首一條） | W2 | 每首 0.5–1 天 | 🔧 2/7（goal、neural ✅；redline、abyssal 等新工具；echo、equator、shells 未開始） |
 | W4 | 數值急救（純資料／設定）＋過時文件 | `balance/m1-data` | — | 約 1 週 | ✅ |
 | W5 | 試玩 #1 | — | W1–W4 | 1 週 | ⏸ 製作人安排 |
 | W6 | 引擎抽出＋規則類改動 | `refactor/engine-extract`（可再拆子分支） | W1、W4 | 3–4 週 | ⬜ |
@@ -217,6 +217,18 @@ W2／W3 與 W4 互不衝突，可並行；W6 開工前 W1 與 W4 必須已合併
 - goal 14000/5 → 3100/1；sim normal 分數達標 75.2–75.8%、共鳴達標 15.8–16.9%；勝率約 97／90／56–60／38%。
 - 連線段：奇數小節整小節留白，偶數小節末張移到第 15 步。F 軌全曲 9 張（只在副歌）。
 - 待製作人試聽：小節頭位置（後備方案 offset −0.386）、副歌第 13 小節 A 軌是否落在下拍、第 43 小節 BUILD2→CHORUS2 銜接。
+
+### W3　neural
+- 分支：`chart/resync-neural`（5e5dd34、063b0db）；覆核：Advisor，需小修 1 項（共鳴一個 seed 低於 12%），修正後由 PM 核對。
+- offset 0.023 → −0.006；bpm 144（工具首尾漂移 −38 ms 是前 16 小節氛圍段低信心窗口的假象，有拍點的窗口 −4～+2 ms）；小節相位 j=0（工具分不出，以中高頻與第 17、25、49 小節撞擊音判斷）；54 小節、7 段（原本全為 null 法則、無 link／hex）；hex／link 2／2；★4。
+- normal 保留 162 張、1.80 牌／秒、刪牌 71% → 0%；強起音 48% → 88%；最長空窗 16（上限 16）；非連線段正拍 55%、小節頭 34%。
+- 連線段：maxEmpty 只有 16 步，奇數小節在第 4 步放 1 張銜接牌（共通規則 b）。
+- goal 10500/4 → 3240/1；sim normal 分數達標 73.9–76.4%、共鳴達標 16.6–18.5%；勝率約 97／84–85／46／27%。
+- 待製作人試聽：小節頭（j=0）、第 17、25、49 小節的段落轉折。
+
+### W3　abyssal（暫停，等 onsets-dp）
+- 分支 `chart/resync-abyssal` @ 3b8cb3e 保留。重要發現（Advisor 已驗證）：**舊譜的 136 BPM 是錯的，音檔是 120 BPM**（自相關峰 120.0；強度比 120 下 4.43、136 下 1.25），45 小節；offset 以時域起音為準取 +0.005（工具通量最佳 −0.032 被 pad 拍前回彈拉早約 35 ms）。
+- 未達新門檻（非連線段正拍 39%、共鳴 9–11%），onsets-dp 合併後重產；重產時連線段奇數小節只放 1 張銜接牌在第 4–6 步。
 
 ### W2 前置資料：2026-10-21 mp3 曲分析摘要（Python 版，時間基準有誤，數字僅供參考）
 - 機制依賴合成音樂之處：落牌＝該軌樂器發聲（mp3 曲靜音，`index.html` scheduleStep 的 `playInst`）；疊層＝依 `music.chords` 合成（mp3 曲的和弦是猜的，會疊在完整混音上）；鼓／pad／riser 在 mp3 曲全關；mp3 以 HTMLAudio＋setTimeout 起播。
