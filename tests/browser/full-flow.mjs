@@ -19,12 +19,12 @@ const BOT = () => {
     if (visible('#pause')) { B.resumes++; q('#btnResume').click(); return; }
     // live song bot (tutorial live practice and the match)
     if (state.mode === 'song' && state.running && state.playing) {
-      for (const t of tracks) if (t.active && t.top && !t.top.slapped && isTarget(t)) slap(t);
+      for (const t of tracks) if (match.world.tracks[t.id].active && match.sides[0].tops[t.id] && !match.sides[0].tops[t.id].slapped && isTarget(t)) slap(t);
       if (state.kind === 'match') {
         const now = audio.ctx.currentTime;
         B.samples++; B.ctxMin = Math.min(B.ctxMin, now); B.ctxMax = Math.max(B.ctxMax, now);
         for (const g of audio.layerGains) B.maxGain = Math.max(B.maxGain, g.gain.value);
-        B.maxCombo = Math.max(B.maxCombo, state.combo);
+        B.maxCombo = Math.max(B.maxCombo, match.sides[0].combo);
         if (B.matchT0 == null) B.matchT0 = now;
         if (!rafOn && now - B.matchT0 > 5) {   // 10 s of rAF intervals, starting 5 s into the match
           rafOn = true; B.frames = [];
@@ -47,7 +47,7 @@ const BOT = () => {
         }
         if (s.expect({ type: 'harmony', ok: true }) === true) { B.acted = key; B.actedAt = performance.now(); harmony(); return; }
         for (const id of ['FOG', 'FAKE', 'ABSORB']) {
-          if (s.expect({ type: 'ability', id }) === true) { B.acted = key; B.actedAt = performance.now(); useAbility(state.loadout.indexOf(id)); return; }
+          if (s.expect({ type: 'ability', id }) === true) { B.acted = key; B.actedAt = performance.now(); useAbility(match.sides[0].loadout.indexOf(id)); return; }
         }
       } else if (!q('#cNext').hidden) { B.acted = key; B.actedAt = performance.now(); q('#cNext').click(); }
     }
@@ -123,7 +123,7 @@ async function run(name, viewport) {
     await page.waitForSelector('#build:not([hidden])');
     assert.ok((await page.textContent('#buildSong')).includes('夜行'), 'build title shows 夜行');
     await page.click('#btnStart');
-    const rs = await page.evaluate(() => ({ kind: state.kind, skill: rival.skill, exp: BA.novaProfile('normal').skill, on: rival.on, chartId: state.chartId }));
+    const rs = await page.evaluate(() => ({ kind: state.kind, skill: match.sides[1].ai.skill, exp: BA.novaProfile('normal').skill, on: match.sides[1].on, chartId: state.chartId }));
     assert.equal(rs.kind, 'match');
     assert.equal(rs.chartId, 'night', 'state.chartId is the selected song');
     assert.equal(rs.on, true);
@@ -131,9 +131,9 @@ async function run(name, viewport) {
     await waitFor(page, resultsUp('match'), 'match results', 240000);
 
     const out = await page.evaluate(() => ({
-      p: state.perfects, g: state.goods, l: state.lates, bot: window.__bot,
+      p: match.sides[0].perfects, g: match.sides[0].goods, l: match.sides[0].lates, bot: window.__bot,
       rP: document.querySelector('#rPerfect').textContent, rG: document.querySelector('#rGood').textContent, rL: document.querySelector('#rLate').textContent,
-      maxCombo: state.maxCombo, score: state.score, best: profile.bestScores && profile.bestScores.night,
+      maxCombo: match.sides[0].maxCombo, score: match.sides[0].score, best: profile.bestScores && profile.bestScores.night,
     }));
     assert.ok(out.p + out.g + out.l > 0, 'judged hits');
     assert.ok(out.bot.maxCombo >= 4, 'bot combo reached ' + out.bot.maxCombo);

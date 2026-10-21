@@ -6,32 +6,33 @@ import { launchGame, DESKTOP } from './helpers.mjs';
 const g = await launchGame(DESKTOP);
 try {
   const res = await g.page.evaluate(() => {
-    const realDeal = deal; let rec = null, rrec = null;
-    window.deal = (tr, st) => { realDeal(tr, st); rec && rec.push(tr.id + ':' + st); };
+    let rec = null, rrec = null;
+    // W6d：玩家落牌直接呼叫 match.dealNow 並在此記錄（同舊 window.deal 包裝）
+    const dealP = (tr, st) => { match.dealNow(0, tr.id, st, undefined, MATCH_ENV.now()); rec && rec.push(tr.id + ':' + st); };
     const out = [];
     for (const id of songList().map((c) => c.id)) for (const lvl of ['easy', 'normal', 'hard', 'hell']) {
       profile.loadout = ['FOG']; profile.novaLevel = lvl; startMatch(id); state.running = false;
       if (typeof stopTrackAudio === 'function') stopTrackAudio();
-      newDealer(1234); rival.skill = 0; rival.castChance = 0;
-      // W6b：停牌補發在引擎內部呼叫 deal（不經 window.deal），改由 heldRelease 事件記錄
+      newDealer(1234); match.sides[1].ai.skill = 0; match.sides[1].ai.castChance = 0;
+      // 停牌補發在引擎內部呼叫 deal，改由 heldRelease 事件記錄
       match.on((e) => { if (e.type === 'heldRelease' && rec) rec.push(e.track + ':' + e.step); });
       // W6c：NOVA 落牌在引擎內部（novaAi.js），改由 aiDeal 事件記錄（Q-C11）
       match.on((e) => { if (e.type === 'aiDeal' && rrec) rrec.push(e.track + ':' + e.step); });
       let errs = 0; const t0 = audio.ctx.currentTime + 1000; let wasL = false; const dealt = []; const rd = []; rec = dealt; rrec = rd;
       for (let st = 0; st < TOTAL_STEPS; st++) {
         const L = isLinkedAt(st); if (L && !wasL) match.world.holdUntil = st + BA.CONFIG.linkHoldSteps; wasL = L;
-        try { releaseHeldDeal(st); } catch (e) { errs++; }
+        try { match.releaseHeld(st, MATCH_ENV.now()); } catch (e) { errs++; }
         events.length = 0; scheduleStep(st, t0);
         for (const e of events) {
           const held = st < match.world.holdUntil;
           try {
-            if (e.type === 'section') enterSection(e.sec);
-            else if (e.type === 'deal') { if (!held) { deal(e.tr, e.step); match.world.lastDealtStep = e.step; match.world.heldDeal = null; } else if (match.world.dealPlan) match.world.heldDeal = { tr: e.tr, step: e.step }; }
-            else if (e.type === 'rdeal' && !held) rivalDeal(e.id, e.step);
+            if (e.type === 'section') match.feed({ type: 'section', sec: e.sec }, MATCH_ENV.now());
+            else if (e.type === 'deal') { if (!held) { dealP(e.tr, e.step); match.world.lastDealtStep = e.step; match.world.heldDeal = null; } else if (match.world.dealPlan) match.world.heldDeal = { tr: e.tr, step: e.step }; }
+            else if (e.type === 'rdeal' && !held) match.dealNow(1, e.id, e.step, undefined, MATCH_ENV.now());
           } catch (err) { errs++; }
         }
       }
-      events.length = 0; rival.pending.length = 0;
+      events.length = 0; match.sides[1].pending.length = 0;
       const plan = match.world.dealPlan, E = plan.maxEmptySteps;
       const win = (steps) => { const s = [...steps].sort((a, b) => a - b), r = []; let a = 0;
         for (const sec of song) { const b = a + sec.bars * 16;

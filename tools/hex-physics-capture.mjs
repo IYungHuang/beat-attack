@@ -12,12 +12,12 @@ const fps = (ms) => p.evaluate((ms) => new Promise((res) => { let n = 0; const t
 await p.evaluate(() => { profile.loadout = ['STEAL', 'LOCK', 'FOG']; startMatch('full'); });
 await p.waitForTimeout(1200);
 const shots = [
-  ['steal', () => match.castOn(0, 'STEAL'), 380], ['steal-out', () => match.debug.castOut(undefined, 'STEAL'), 420],
-  ['lock', () => match.castOn(0, 'LOCK'), 700], ['lock-out', () => match.debug.castOut(undefined, 'LOCK'), 700],
-  ['fog', () => match.castOn(0, 'FOG'), 500], ['fog-wind', null, 1300],
-  ['fake', () => match.castOn(0, 'FAKE'), 500], ['fake-collapse', null, 700],
-  ['mirror', () => { match.debug.set(0, { mirror: true }); match.castOn(0, 'FAKE'); }, 330],
-  ['absorb', () => { match.debug.set(0, { shield: true }); match.castOn(0, 'FOG'); }, 400],
+  ['steal', () => match.cast(1, 0, 'STEAL'), 380], ['steal-out', () => match.cast(0, 1, 'STEAL'), 420],
+  ['lock', () => match.cast(1, 0, 'LOCK'), 700], ['lock-out', () => match.cast(0, 1, 'LOCK'), 700],
+  ['fog', () => match.cast(1, 0, 'FOG'), 500], ['fog-wind', null, 1300],
+  ['fake', () => match.cast(1, 0, 'FAKE'), 500], ['fake-collapse', null, 700],
+  ['mirror', () => { match.sides[0].mirror = true; match.cast(1, 0, 'FAKE'); }, 330],
+  ['absorb', () => { match.sides[0].shield = true; match.cast(1, 0, 'FOG'); }, 400],
 ];
 for (const [name, fn, wait] of shots) {
   if (fn) await p.evaluate(fn);
@@ -27,7 +27,7 @@ for (const [name, fn, wait] of shots) {
 await p.waitForTimeout(4500); // 等鎖鏈斷裂
 await p.screenshot({ path: `${OUT}/rp-lock-shatter.png` });
 for (const th of ['neon', 'white']) { // 主題配色
-  await p.evaluate((t) => { setTheme(t); match.castOn(0, 'FAKE'); match.debug.castOut(undefined, 'STEAL'); match.castOn(0, 'FOG'); }, th);
+  await p.evaluate((t) => { setTheme(t); match.cast(1, 0, 'FAKE'); match.cast(0, 1, 'STEAL'); match.cast(1, 0, 'FOG'); }, th);
   await p.waitForTimeout(450);
   await p.screenshot({ path: `${OUT}/rp-theme-${th}.png` });
   await p.waitForTimeout(1500);
@@ -37,7 +37,7 @@ await p.evaluate(() => __hexPhys.clear());
 await p.waitForTimeout(800);
 // fps：同一局、同一畫面，物理關 vs 每 300 ms 施放一次（輪替四張卡）
 const idle = await fps(3000);
-await p.evaluate(() => { window.__barrage = setInterval(() => { const ids = ['FOG', 'FAKE', 'LOCK', 'STEAL']; match.castOn(0, ids[(window.__bi = (window.__bi || 0) + 1) % 4]); }, 300); });
+await p.evaluate(() => { window.__barrage = setInterval(() => { const ids = ['FOG', 'FAKE', 'LOCK', 'STEAL']; match.cast(1, 0, ids[(window.__bi = (window.__bi || 0) + 1) % 4]); }, 300); });
 await p.waitForTimeout(1500);
 const busy = await fps(3000);
 const st = await p.evaluate(() => { clearInterval(window.__barrage); return JSON.parse(JSON.stringify(__hexPhys.stats)); });

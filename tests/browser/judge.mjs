@@ -7,45 +7,45 @@ try {
     startSong(BA.charts.practice, { kind: 'practice', loadout: [] });
     // helper: put a fresh target card (twin of prev) on the first active track with t0 = now - ageSec
     window.__mk = (ageSec, withT0 = true) => {
-      const t = tracks.find((x) => x.active);
+      const t = tracks.find((x) => match.world.tracks[x.id].active);
       const prev = { num: 1, color: COLORS[0], sym: SYMS[0], trap: false, fx: null, slapped: true };
       const top = { num: 1, color: COLORS[0], sym: SYMS[0], trap: false, fx: null, slapped: false };
       if (withT0) top.t0 = audio.ctx.currentTime - ageSec;
-      t.prev = prev; t.top = top;
+      match.place(0, t.id, prev, top);
       renderDeal(t);
       match.world.law = null;
       return t;
     };
   });
   // wait for the first section to activate tracks (songStart = now + 0.35 s; fixed 400 ms raced the audio clock)
-  await g.page.waitForFunction(() => tracks.some((x) => x.active), null, { timeout: 5000 });
+  await g.page.waitForFunction(() => tracks.some((x) => match.world.tracks[x.id].active), null, { timeout: 5000 });
 
   const r = await g.page.evaluate(() => {
     const out = {};
     // perfect
-    state.score = 0; state.combo = 3; state.perfects = 0; state.goods = 0; state.lates = 0; state.misses = 0;
+    match.sides[0].score = 0; match.sides[0].combo = 3; match.sides[0].perfects = 0; match.sides[0].goods = 0; match.sides[0].lates = 0; match.sides[0].misses = 0;
     let t = __mk(0.2); slap(t);
-    out.perfect = { perfects: state.perfects, goods: state.goods, score: state.score, combo: state.combo };
+    out.perfect = { perfects: match.sides[0].perfects, goods: match.sides[0].goods, score: match.sides[0].score, combo: match.sides[0].combo };
     // double slap scores once
     slap(t); slap(t);
-    out.double = { perfects: state.perfects, score: state.score };
+    out.double = { perfects: match.sides[0].perfects, score: match.sides[0].score };
     // good
-    state.score = 0; state.combo = 3;
+    match.sides[0].score = 0; match.sides[0].combo = 3;
     t = __mk((BA.CONFIG.judge.perfectMs + BA.CONFIG.judge.goodMs) / 2000); slap(t); // midway between Perfect and Good limits
-    out.good = { perfects: state.perfects, goods: state.goods, score: state.score, combo: state.combo };
+    out.good = { perfects: match.sides[0].perfects, goods: match.sides[0].goods, score: match.sides[0].score, combo: match.sides[0].combo };
     // late
-    state.score = 0; state.combo = 5; const m0 = state.misses;
+    match.sides[0].score = 0; match.sides[0].combo = 5; const m0 = match.sides[0].misses;
     t = __mk(BA.CONFIG.judge.goodMs / 1000 + 0.3); slap(t); // clearly past the Good window
-    out.late = { lates: state.lates, missesDelta: state.misses - m0, combo: state.combo, score: state.score, slapped: t.top.slapped };
-    const m1 = state.misses; deal(t);
-    out.lateDeal = { missesDelta: state.misses - m1 };
+    out.late = { lates: match.sides[0].lates, missesDelta: match.sides[0].misses - m0, combo: match.sides[0].combo, score: match.sides[0].score, slapped: match.sides[0].tops[t.id].slapped };
+    const m1 = match.sides[0].misses; match.dealNow(0, t.id, undefined, undefined, MATCH_ENV.now());
+    out.lateDeal = { missesDelta: match.sides[0].misses - m1 };
     // tutorial mode, no t0
     const savedMode = state.mode;
-    state.mode = 'tut'; state.combo = 0;
-    const gd0 = state.goods;
+    state.mode = 'tut'; match.sides[0].combo = 0;
+    const gd0 = match.sides[0].goods;
     t = __mk(0, false);
     slap(t);
-    out.tut = { goodsDelta: state.goods - gd0, score: state.score, hits: state.hits, scoreFinite: Number.isFinite(state.score), combo: state.combo };
+    out.tut = { goodsDelta: match.sides[0].goods - gd0, score: match.sides[0].score, hits: match.sides[0].hits, scoreFinite: Number.isFinite(match.sides[0].score), combo: match.sides[0].combo };
     state.mode = savedMode;
     return out;
   });
@@ -86,10 +86,10 @@ try {
 
   // dealt cards get t0 from audio clock
   const dealt = await g.page.evaluate(() => {
-    const t = tracks.find((x) => x.active);
+    const t = tracks.find((x) => match.world.tracks[x.id].active);
     state.mode = 'song';
-    deal(t);
-    return typeof t.top.t0 === 'number' && Number.isFinite(t.top.t0);
+    match.dealNow(0, t.id, undefined, undefined, MATCH_ENV.now());
+    return typeof match.sides[0].tops[t.id].t0 === 'number' && Number.isFinite(match.sides[0].tops[t.id].t0);
   });
   assert.equal(dealt, true, 'deal() sets c.t0');
   // CONFIG.goal / CONFIG.dupCoins are the single source for the match goals and dup-card coins
@@ -100,10 +100,10 @@ try {
     const menuGoals = document.querySelector('#goalList').textContent;
     startSong(BA.charts.practice, { kind: 'match', loadout: [], rival: true });
     state.running = false; state.playing = false;
-    state.score = 150; state.harmonies = 0;
+    match.sides[0].score = 150; match.sides[0].harmonies = 0;
     finish();
     const r1 = [...document.querySelectorAll('#rGoals li')].map((l) => [l.textContent, l.classList.contains('ok')]);
-    state.score = 50; state.harmonies = 1;
+    match.sides[0].score = 50; match.sides[0].harmonies = 1;
     finish();
     const r2 = [...document.querySelectorAll('#rGoals li')].map((l) => [l.textContent, l.classList.contains('ok')]);
     const id = Object.keys(ABIL).find((k) => ABIL[k].rar === 'C');

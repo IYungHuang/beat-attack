@@ -12,7 +12,7 @@ const RUN = (seed, casts = {}) => {
   profile.loadout = ['FOG']; profile.novaLevel = 'normal';
   startMatch(); state.running = false;
   newDealer(seed);
-  rival.skill = 0; rival.castChance = 0; // 只看牌，不讓 NOVA 出手
+  match.sides[1].ai.skill = 0; match.sides[1].ai.castChance = 0; // 只看牌，不讓 NOVA 出手
   const strip = (c) => c && ({ num: c.num, color: c.color, sym: c.sym, trap: !!c.trap, fx: c.fx || null });
   const rows = [];
   let n = 0;
@@ -24,28 +24,28 @@ const RUN = (seed, casts = {}) => {
       events.length = 0;
       scheduleStep(step, t0);
       for (const e of events) {
-        if (e.type === 'section') enterSection(e.sec);
+        if (e.type === 'section') match.feed({ type: 'section', sec: e.sec }, MATCH_ENV.now());
         else if (e.type === 'deal') {
           if (casts[n]) {
             const [who, id] = casts[n].split(':');
-            state.shield = false; state.mirror = false;
-            if (who === 'self') { const keep = state.loadout; state.loadout = [id]; state.energy = 100; useAbility(0); state.loadout = keep; }
-            else if (who === 'rival') castOnRival(id); else castOnPlayer(id);
+            match.sides[0].shield = false; match.sides[0].mirror = false;
+            if (who === 'self') { const keep = match.sides[0].loadout; match.sides[0].loadout = [id]; match.sides[0].energy = 100; useAbility(0); match.sides[0].loadout = keep; }
+            else if (who === 'rival') match.cast(0, 1, id, MATCH_ENV.now()); else match.cast(1, 0, id, MATCH_ENV.now());
           }
-          deal(e.tr, e.step, e.t);
+          match.dealNow(0, e.tr.id, e.step, e.t, MATCH_ENV.now());
         } else if (e.type === 'rdeal') {
-          rivalDeal(e.id, e.step, e.t);
+          match.dealNow(1, e.id, e.step, e.t, MATCH_ENV.now());
           const t = trackById(e.id);
           rows.push({ id: e.id, step: e.step, planned: !!deck.cardAt(e.id, e.step),
-            you: strip(t.top), nova: strip(rival.tops[e.id]), sameBase: !!t.top && t.top.base === rival.tops[e.id].base,
-            youOv: t.top.overlay || null, novaOv: rival.tops[e.id].overlay || null, base: strip(t.top.base) });
+            you: strip(match.sides[0].tops[t.id]), nova: strip(match.sides[1].tops[e.id]), sameBase: !!match.sides[0].tops[t.id] && match.sides[0].tops[t.id].base === match.sides[1].tops[e.id].base,
+            youOv: match.sides[0].tops[t.id].overlay || null, novaOv: match.sides[1].tops[e.id].overlay || null, base: strip(match.sides[0].tops[t.id].base) });
           n++;
         }
       }
     }
   } finally { clockOverride = null; }
   events.length = 0;
-  rival.pending.length = 0;
+  match.sides[1].pending.length = 0;
   return { seed: deck.seed, rows };
 };
 

@@ -11,7 +11,7 @@ try {
     for (const l of ['easy', 'normal', 'hard', 'hell', 'bogus', undefined]) {
       profile.novaLevel = l;
       startMatch();
-      out[String(l)] = { skill: rival.skill, castChance: rival.castChance, on: rival.on };
+      out[String(l)] = { skill: match.sides[1].ai.skill, castChance: match.sides[1].ai.castChance, on: match.sides[1].on };
       state.running = false;
     }
     return out;
@@ -29,14 +29,14 @@ try {
     const res = {};
     for (const l of ['easy', 'hell']) {
       profile.novaLevel = l; profile.loadout = ['FOG']; startMatch(); state.running = false;
-      rival.skill = 1; // always attempt
+      match.sides[1].ai.skill = 1; // always attempt
       const P = BA.novaProfile(l);
       let min = 9, max = 0, n = 0;
       for (let i = 0; i < 300; i++) {
-        rival.pending.length = 0;
+        match.sides[1].pending.length = 0;
         const now = audio.ctx.currentTime;
-        rivalDeal('A', i * 4, now); // 決策與延遲由 (seed, 軌, 步) 衍生：每次用不同的步取樣
-        for (const p of rival.pending) if (p.act) { const d = p.t - now; if (p.id) { min = Math.min(min, d); max = Math.max(max, d); n++; } }
+        match.dealNow(1, 'A', i * 4, now, MATCH_ENV.now()); // 決策與延遲由 (seed, 軌, 步) 衍生：每次用不同的步取樣
+        for (const p of match.sides[1].pending) if (p.act) { const d = p.t - now; if (p.id) { min = Math.min(min, d); max = Math.max(max, d); n++; } }
       }
       res[l] = { min, max, n, P };
     }
@@ -52,17 +52,17 @@ try {
   const beh = await page.evaluate(() => {
     const run = (seed) => {
       profile.novaLevel = 'normal'; profile.loadout = ['FOG']; startMatch(); state.running = false;
-      newDealer(seed); rival.skill = 0.75;
+      newDealer(seed); match.sides[1].ai.skill = 0.75;
       const out = [];
       const real = Math.random;
       Math.random = () => { calls++; return real(); };
       try { for (let i = 0; i < 200; i++) {
-        rival.pending.length = 0;
-        rivalDeal('A', i * 4);
-        const c = rival.tops.A;
-        out.push([c.num, c.sym, c.trap, ...rival.pending.map((p) => p.act + ':' + (p.t0 !== undefined ? (p.t - p.t0).toFixed(6) : ''))].join('|'));
+        match.sides[1].pending.length = 0;
+        match.dealNow(1, 'A', i * 4, undefined, MATCH_ENV.now());
+        const c = match.sides[1].tops.A;
+        out.push([c.num, c.sym, c.trap, ...match.sides[1].pending.map((p) => p.act + ':' + (p.t0 !== undefined ? (p.t - p.t0).toFixed(6) : ''))].join('|'));
       } } finally { Math.random = real; }
-      rival.pending.length = 0;
+      match.sides[1].pending.length = 0;
       return out;
     };
     let calls = 0;
@@ -77,21 +77,21 @@ try {
   const lt = await page.evaluate(() => {
     profile.novaLevel = 'normal'; profile.loadout = ['FOG']; startMatch(); state.running = false;
     const G = BA.CONFIG.judge.goodMs / 1000;
-    const mk = (id) => { const c = { num: 1, color: COLORS[0], sym: SYMS[0], trap: false, fx: null, slapped: false }; rival.tops[id] = c; return c; };
+    const mk = (id) => { const c = { num: 1, color: COLORS[0], sym: SYMS[0], trap: false, fx: null, slapped: false }; match.sides[1].tops[id] = c; return c; };
     const now = audio.ctx.currentTime;
     const out = {};
     // late: scheduled reaction just past the Good window
-    rival.pending.length = 0; rival.score = 0; rival.combo = 5; rival.hits = 0; rival.lates = 0;
+    match.sides[1].pending.length = 0; match.sides[1].score = 0; match.sides[1].combo = 5; match.sides[1].hits = 0; match.sides[1].lates = 0;
     let c = mk('A');
-    rival.pending.push({ t: now - 0.001, t0: now - 0.001 - (G + 0.05), id: 'A', card: c, act: 'hit' });
-    rivalTick();
-    out.late = { score: rival.score, combo: rival.combo, hits: rival.hits, lates: rival.lates, slapped: c.slapped };
+    match.sides[1].pending.push({ t: now - 0.001, t0: now - 0.001 - (G + 0.05), id: 'A', card: c, act: 'hit' });
+    match.aiTick(MATCH_ENV.now());
+    out.late = { score: match.sides[1].score, combo: match.sides[1].combo, hits: match.sides[1].hits, lates: match.sides[1].lates, slapped: c.slapped };
     // in-window: same path still scores
-    rival.pending.length = 0; rival.score = 0; rival.combo = 0;
+    match.sides[1].pending.length = 0; match.sides[1].score = 0; match.sides[1].combo = 0;
     c = mk('A');
-    rival.pending.push({ t: now - 0.001, t0: now - 0.001 - (G - 0.05), id: 'A', card: c, act: 'hit' });
-    rivalTick();
-    out.ok = { score: rival.score, combo: rival.combo, hits: rival.hits };
+    match.sides[1].pending.push({ t: now - 0.001, t0: now - 0.001 - (G - 0.05), id: 'A', card: c, act: 'hit' });
+    match.aiTick(MATCH_ENV.now());
+    out.ok = { score: match.sides[1].score, combo: match.sides[1].combo, hits: match.sides[1].hits };
     return out;
   });
   assert.deepEqual(lt.late, { score: 0, combo: 0, hits: 0, lates: 1, slapped: true }, 'NOVA late slap: no score, combo reset');
@@ -138,7 +138,7 @@ try {
         };
         // next match must use the selection
         profile.loadout = ['FOG']; closeSettings(); startMatch();
-        r.used = { skill: rival.skill, castChance: rival.castChance, delayMin: rival.delayMin, delayMax: rival.delayMax, lvl: state.novaLevel };
+        r.used = { skill: match.sides[1].ai.skill, castChance: match.sides[1].ai.castChance, delayMin: match.sides[1].ai.delayMin, delayMax: match.sides[1].ai.delayMax, lvl: state.novaLevel };
         state.running = false; toMenu(); openSettings('difficulty');
         return r;
       }, l);
@@ -170,7 +170,7 @@ try {
       if (pat.length >= 1 && pat.length <= 2 && Math.max(...pat) + 4 < 16) { bar = b; base = pat; break; }
     }
     const run = (setup) => {
-      for (const t of tracks) { t.restBar = -1; t.doubleBar = -1; t.lastDealStep = -1; }
+      for (const t of Object.values(match.world.tracks)) { t.restBar = -1; t.doubleBar = -1; t.lastDealStep = -1; }
       match.world.stopUntil = 0; match.world.overUntil = 0;
       setup(bar);
       events.length = 0;
@@ -179,7 +179,7 @@ try {
       const pick = (type) => events.filter((e) => e.type === type && (e.id || e.tr.id) === 'A').map((e) => Math.round((e.t - t0) / 0.01));
       return { deal: pick('deal'), rdeal: pick('rdeal') };
     };
-    const A = () => trackById('A');
+    const A = () => match.world.tracks.A;
     return {
       base, bar,
       plain: run(() => {}),
@@ -213,9 +213,9 @@ try {
       const fullPlan = match.world.dealPlan;
       match.world.dealPlan = BA.planDeals(BA.charts.full, { gapMs: P.laneGapMs, holdSteps: BA.CONFIG.linkHoldSteps });
       const repaired = fullPlan.list.length - match.world.dealPlan.list.length;
-      for (const t of tracks) { t.lastDealStep = -1; t.restBar = -1; t.doubleBar = -1; }
+      for (const t of Object.values(match.world.tracks)) { t.lastDealStep = -1; t.restBar = -1; t.doubleBar = -1; }
       events.length = 0;
-      const dblBar = 20; trackById('A').doubleBar = dblBar; // one 倍速 bar on lane A
+      const dblBar = 20; match.world.tracks.A.doubleBar = dblBar; // one 倍速 bar on lane A
       const t0 = audio.ctx.currentTime + 1000;
       const raw = {}; let rawN = 0;
       for (let st = 0; st < TOTAL_STEPS; st++) scheduleStep(st, t0 + st * 0.0001);
@@ -255,7 +255,7 @@ try {
     const before = { cb: document.body.classList.contains('cb'), btn: document.querySelector('#mColorblind span').textContent, lvl: profile.novaLevel };
     document.querySelector('#mReset').click(); document.querySelector('#mReset').click();
     const sel = [...document.querySelectorAll('#mNova [data-level]')].filter((b) => b.getAttribute('aria-pressed') === 'true').map((b) => b.dataset.level);
-    profile.loadout = ['FOG']; startMatch(); const skill = rival.skill; state.running = false;
+    profile.loadout = ['FOG']; startMatch(); const skill = match.sides[1].ai.skill; state.running = false;
     return { before, cb: document.body.classList.contains('cb'), btn: document.querySelector('#mColorblind span').textContent,
       pressed: document.querySelector('#mColorblind').getAttribute('aria-pressed'), sel, skill, lvl: profile.novaLevel };
   });

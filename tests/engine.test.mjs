@@ -66,7 +66,7 @@ test('W6b engine: judge grades and score formula (OVERDRIVE × FLOW)', () => {
   m.world.tracks.A.active = true;
   const c = { num: 3, color: 'RED', sym: '●', trap: false, fx: null, slapped: false, t0: 0 };
   m.place(0, 'A', { num: 3, color: 'GOLD', sym: '▲' }, c);
-  m.debug.set(0, { combo: 7, overUntil: 999 });
+  m.setup(0, { combo: 7 }); m.setup(-1, { overUntil: 999 });
   const ev = m.input(0, { type: 'slap', track: 'A' }, 0.1);
   const pm = BA.CONFIG.judge.perfectMult;
   assert.equal(m.sides[0].score, Math.round((100 + 8 * 10) * (1.5 * 1.5) * pm));
@@ -85,12 +85,12 @@ test('W6b engine: ABSORB blocks a mistake; LOCK blocks slaps', () => {
   const m = BA.createMatch({ env, loadout: [] });
   m.world.tracks.A.active = true;
   m.place(0, 'A', { num: 1, color: 'RED', sym: '●' }, { num: 5, color: 'GOLD', sym: '▲', slapped: false, t0: 0 });
-  m.debug.set(0, { shield: true, energy: 40 });
+  m.setup(0, { shield: true, energy: 40 });
   const ev = m.input(0, { type: 'slap', track: 'A' }, 0.1);
   assert.equal(m.sides[0].energy, 55);
   assert.ok(ev.some((e) => e.type === 'feedback' && e.id === 'castBlocked'));
   m.place(0, 'A', { num: 1, color: 'RED', sym: '●' }, { num: 1, color: 'GOLD', sym: '▲', slapped: false, t0: 0 });
-  m.debug.set(0, { lock: { id: 'A', until: 9999 } });
+  m.setup(0, { lock: { id: 'A', until: 9999 } });
   assert.deepEqual(m.input(0, { type: 'slap', track: 'A' }, 0.1).map((e) => e.type), ['locked']);
 });
 
@@ -103,14 +103,23 @@ test('W6c 前置: discarded FORESIGHT card refunds its FAKE charge (no double de
   m.world.tracks.A.active = true;
   const s1 = plan.list.find((c) => c.id === 'A' && c.step > 32 && deck.cardAt('A', c.step).fx !== 'ABL').step;
   // 預知在 FAKE 生效時預取了 s1 的牌（扣 1 次偽訊號）
-  m.debug.set(0, { fakeLeft: 1 });
+  m.setup(0, { fakeLeft: 1 });
   const pre = m.cardFor('you', 'A', null, s1);
   assert.equal(pre.overlay, 'FAKE');
   assert.equal(m.sides[0].fakeLeft, 0);
   m.sides[0].nexts.A = pre;
   // 追加落點（不在計畫中）插在 s1 前面：預取牌被丟棄，退回的偽訊號套在實際落下的牌上
-  m.debug.deal(0, 'A', s1 - 1, 0);
+  m.dealNow(0, 'A', s1 - 1, 0, 0);
   assert.equal(m.sides[0].tops.A.step, s1 - 1);
   assert.equal(m.sides[0].tops.A.overlay, 'FAKE');
   assert.equal(m.sides[0].fakeLeft, 0);
+});
+
+test('W6d: match.debug is gone; setup() only before the first advance()', () => {
+  const m = BA.createMatch({ env: BA.matchEnvFromChart(chart, { seed: 1 }) });
+  assert.equal(m.debug, undefined);
+  m.setup(0, { energy: 70 });
+  assert.equal(m.sides[0].energy, 70);
+  m.advance(0);
+  assert.throws(() => m.setup(0, { energy: 10 }));
 });

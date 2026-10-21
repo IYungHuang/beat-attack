@@ -13,8 +13,8 @@ const RUN = (chartId, seed, sc) => {
   state.running = true; state.playing = true;
   const seen = {}, acts = [], trace = [];
   let last = '', trapN = 0;
-  // 玩家讀 match.sides[0]／match.world；NOVA 讀 rival（W6c 起是 match.sides[1] 的檢視）。
-  const S = match.sides[0], W = match.world;
+  // 玩家讀 match.sides[0]／match.world；NOVA 讀 match.sides[1]。
+  const S = match.sides[0], W = match.world, N = match.sides[1];
   const extra = { casts: [], abilities: [] }; // 只有多卡組情境寫進 fixture
   // 逐事件（Q-B6）：玩家每次計分變動 ['s', 步, 細分, delta] 與每次拍牌／共鳴結果 ['r', 步, 細分, res, grade]
   const perEvent = [], at = { step: -1, k: 0 };
@@ -28,7 +28,7 @@ const RUN = (chartId, seed, sc) => {
     if (e.type === 'cast') extra.casts.push([match.curStep(clockOverride), nv(e.from), nv(e.to), e.id, e.result]);
     else if (e.type === 'ability' && e.ok) extra.abilities.push([match.curStep(clockOverride), e.id]);
   });
-  const vec = () => [S.score, S.combo, S.energy, S.hits, S.misses, rival.score, rival.combo, rival.energy,
+  const vec = () => [S.score, S.combo, S.energy, S.hits, S.misses, N.score, N.combo, N.energy,
     BA.layerLevel(S.combo, BA.CONFIG.layers.thresholds)];
   const watch = () => {
     for (const id of BA.MATCH_TRACK_IDS) {
@@ -68,13 +68,13 @@ const RUN = (chartId, seed, sc) => {
         if (key !== last) { last = key; trace.push([step, k, ...v]); }
       }
     }
-  } finally { clockOverride = null; state.running = false; state.playing = false; events.length = 0; rival.pending.length = 0; }
+  } finally { clockOverride = null; state.running = false; state.playing = false; events.length = 0; N.pending.length = 0; }
   // 牌堆摘要：整副牌的 FNV-1a 雜湊（牌堆變動會被抓到）
   let h = 2166136261;
   for (const e of deck.log) { const s = `${e.trackId}${e.step}${e.card.num}${e.card.color}${e.card.sym}${e.card.trap ? 1 : 0}${e.card.fx || ''}`; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619) >>> 0; }
   const final = { seed: deck.seed, deckSize: deck.size, deckHash: h, score: S.score, combo: S.combo, maxCombo: S.maxCombo, energy: S.energy,
     hits: S.hits, misses: S.misses, wrongs: S.wrongs, traps: S.traps, harmonies: S.harmonies, perfects: S.perfects, goods: S.goods, lates: S.lates,
-    runDrops: S.runDrops.slice(), rival: { score: rival.score, combo: rival.combo, energy: rival.energy, hits: rival.hits, lates: rival.lates, harmonies: rival.harmonies } };
+    runDrops: S.runDrops.slice(), rival: { score: N.score, combo: N.combo, energy: N.energy, hits: N.hits, lates: N.lates, harmonies: N.harmonies } };
   if (sc) final.extra = extra;
   return { trace, final, events: perEvent };
 };

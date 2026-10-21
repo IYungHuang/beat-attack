@@ -85,7 +85,7 @@ test('W6c: controller decisions are deterministic per (seed, track, step)', () =
     m.world.tracks.A.active = true;
     const out = [];
     plan.list.filter((c) => c.id === 'A').slice(0, 40).forEach((c) => {
-      m.debug.aiDeal(0, 'A', c.step, c.step * 0.1);
+      m.dealNow(1, 'A', c.step, c.step * 0.1, 0);
       out.push(m.sides[1].pending.map((p) => p.act + ':' + p.t.toFixed(6)).join(','));
       m.sides[1].pending.length = 0;
     });

@@ -41,7 +41,7 @@ export async function recordFull(page) {
       C.prototype[k] = function (...a) { rec.push([C.name + '.' + k, idOf(this), ...a.map(r)]); return o.apply(this, a); };
     }
     initAudio();
-    rival.on = false;
+    match.sides[1].on = false;
     setSong(BA.charts.full);
     window.__seed(12345);
     songStart = 10; events.length = 0;

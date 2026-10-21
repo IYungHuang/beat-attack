@@ -9,7 +9,7 @@ try {
   });
   // wait (in page, audio clock) until the song is running and tracks are active
   await page.evaluate(async () => {
-    while (!(audio.ctx.currentTime > songStart + 0.1 && tracks.some((t) => t.active))) await new Promise((r) => setTimeout(r, 5));
+    while (!(audio.ctx.currentTime > songStart + 0.1 && tracks.some((t) => match.world.tracks[t.id].active))) await new Promise((r) => setTimeout(r, 5));
   });
 
   // state field exists, starts at 0
@@ -17,41 +17,41 @@ try {
 
   // player deal is skipped during hold, performed otherwise (same task => no scheduler race)
   const r = await page.evaluate(() => {
-    const tr = tracks.find((t) => t.active);
+    const tr = tracks.find((t) => match.world.tracks[t.id].active);
     match.world.holdUntil = curStep() + 4;
-    const before = tr.top;
-    handleEvent({ type: 'deal', tr });
-    const heldSame = tr.top === before;
+    const before = match.sides[0].tops[tr.id];
+    match.feed({ type: 'deal', tr }, MATCH_ENV.now());
+    const heldSame = match.sides[0].tops[tr.id] === before;
     match.world.holdUntil = 0;
-    handleEvent({ type: 'deal', tr });
-    return { heldSame, changed: tr.top !== before };
+    match.feed({ type: 'deal', tr }, MATCH_ENV.now());
+    return { heldSame, changed: match.sides[0].tops[tr.id] !== before };
   });
   assert.equal(r.heldSame, true, 'deal skipped while holdUntil > curStep()');
   assert.equal(r.changed, true, 'deal runs when holdUntil = 0');
 
   // hold expiry: holdUntil <= curStep() deals again
   const r2 = await page.evaluate(() => {
-    const tr = tracks.find((t) => t.active);
+    const tr = tracks.find((t) => match.world.tracks[t.id].active);
     match.world.holdUntil = curStep();
-    const before = tr.top;
-    handleEvent({ type: 'deal', tr });
-    return tr.top !== before;
+    const before = match.sides[0].tops[tr.id];
+    match.feed({ type: 'deal', tr }, MATCH_ENV.now());
+    return match.sides[0].tops[tr.id] !== before;
   });
   assert.equal(r2, true, 'deal runs once holdUntil <= curStep()');
 
   // NOVA rdeal is skipped during hold too
   const r3 = await page.evaluate(() => {
-    rival.on = true;
-    const id = tracks.find((t) => t.active).id;
-    handleEvent({ type: 'rdeal', id });
-    const before = rival.tops[id];
+    match.sides[1].on = true;
+    const id = tracks.find((t) => match.world.tracks[t.id].active).id;
+    match.feed({ type: 'rdeal', id }, MATCH_ENV.now());
+    const before = match.sides[1].tops[id];
     match.world.holdUntil = curStep() + 4;
-    handleEvent({ type: 'rdeal', id });
-    const heldSame = rival.tops[id] === before;
+    match.feed({ type: 'rdeal', id }, MATCH_ENV.now());
+    const heldSame = match.sides[1].tops[id] === before;
     match.world.holdUntil = 0;
-    handleEvent({ type: 'rdeal', id });
-    const changed = rival.tops[id] !== before;
-    rival.on = false;
+    match.feed({ type: 'rdeal', id }, MATCH_ENV.now());
+    const changed = match.sides[1].tops[id] !== before;
+    match.sides[1].on = false;
     return { heldSame, changed };
   });
   assert.equal(r3.heldSame, true, 'rdeal skipped during hold');
@@ -81,21 +81,21 @@ try {
     match.world.linkUntil = 0; match.world.holdUntil = 0;
     await raf(); await raf(); await raf();
     if (match.world.linkedVis) return { skip: 'still linked' };
-    const tr = tracks.find((t) => t.active);
+    const tr = tracks.find((t) => match.world.tracks[t.id].active);
     events.length = 0;
-    const before = tr.top;
+    const before = match.sides[0].tops[tr.id];
     // same task: flip link on and make a deal due now -> next frame sees edge + due deal together
     match.world.linkUntil = curStep() + 64;
     events.push({ t: audio.ctx.currentTime - 0.001, type: 'deal', tr });
     await raf(); await raf();
-    const startHeld = tr.top === before;
+    const startHeld = match.sides[0].tops[tr.id] === before;
     const hold = match.world.holdUntil, stAt = curStep();
     while (curStep() < hold) await new Promise((r) => setTimeout(r, 5));
-    const before2 = tr.top;
+    const before2 = match.sides[0].tops[tr.id];
     events.length = 0;
     events.push({ t: audio.ctx.currentTime - 0.001, type: 'deal', tr });
     await raf(); await raf();
-    return { startHeld, hold, stAt, afterRan: tr.top !== before2 };
+    return { startHeld, hold, stAt, afterRan: match.sides[0].tops[tr.id] !== before2 };
   });
   assert.ok(!order.skip, 'precondition: ' + order.skip);
   assert.equal(order.startHeld, true, 'link-start-step deal held by real frame() ordering');

@@ -28,11 +28,11 @@ try {
   await p.waitForTimeout(300);
   const cases = [];
   for (const id of ['STEAL', 'LOCK', 'FOG', 'FAKE']) {
-    cases.push([`${id} 玩家→NOVA`, id, `match.debug.castOut(undefined, '${id}')`]);
-    cases.push([`${id} NOVA→玩家`, id, `match.castOn(0, '${id}')`]);
+    cases.push([`${id} 玩家→NOVA`, id, `match.cast(0, 1, '${id}')`]);
+    cases.push([`${id} NOVA→玩家`, id, `match.cast(1, 0, '${id}')`]);
   }
-  cases.push(['MIRROR 反射', 'MIRROR', `match.debug.set(0, { mirror: true }); match.castOn(0, 'FOG')`]);
-  cases.push(['ABSORB 吸收', 'ABSORB', `match.debug.set(0, { shield: true }); match.castOn(0, 'FAKE')`]);
+  cases.push(['MIRROR 反射', 'MIRROR', `match.sides[0].mirror = true; match.cast(1, 0, 'FOG')`]);
+  cases.push(['ABSORB 吸收', 'ABSORB', `match.sides[0].shield = true; match.cast(1, 0, 'FAKE')`]);
   // W6c 事件格式（cast.from／to 為 side 索引）：效果必須落在正確的受害方；MIRROR 反射後的卡延遲落在 NOVA
   cases.push(['cast(0→1) FOG', 'FOG', `match.cast(0, 1, 'FOG')`]);
   cases.push(['cast(1→0) STEAL', 'STEAL', `match.cast(1, 0, 'STEAL')`]);
@@ -50,15 +50,19 @@ try {
     console.log(`  ${name}: +${st.effects[id] - before} bodies (active ${st.active})`);
   }
   await p.waitForTimeout(1200); // 讓前面 MIRROR 案例延遲落地的卡先播完
-  await p.evaluate(() => { __hexPhys.log.length = 0; match.debug.set(0, { mirror: true }); match.cast(1, 0, 'LOCK'); });
+  await p.evaluate(() => { __hexPhys.log.length = 0; match.sides[0].mirror = true; match.cast(1, 0, 'LOCK'); });
   await p.waitForFunction(() => __hexPhys.log.length >= 2, null, { timeout: 4000 }).catch(() => {});
   assert.deepEqual(await p.evaluate(() => __hexPhys.log.slice()), [['MIRROR', 'player'], ['LOCK', 'nova']], 'MIRROR: reflected LOCK must land on NOVA');
+  // Q-D9：cast 事件只認數字 side；舊字串 'nova' 不再當成 NOVA（不會落在 NOVA）
+  await p.waitForTimeout(400);
+  const strTo = await p.evaluate(() => { __hexPhys.log.length = 0; __hexPhys.onEvent({ type: 'cast', from: 0, to: 'nova', id: 'FOG', result: 'hit' }); __hexPhys.onEvent({ type: 'cast', from: 0, to: 1, id: 'FOG', result: 'hit' }); return __hexPhys.log.slice(); });
+  assert.ok(strTo.some((x) => x[1] === 'nova') && strTo.filter((x) => x[1] === 'nova').length === 1, 'only numeric to:1 lands on NOVA: ' + JSON.stringify(strTo));
   // 鎖鏈存續＝16 步，等它斷鏈並全部回收
   await p.waitForFunction(() => __hexPhys.stats.active === 0 && __hexPhys.stats.recycled === __hexPhys.stats.spawned, null, { timeout: 20000 });
   const s1 = await stats(p);
   console.log(`recycled all: spawned ${s1.spawned} = recycled ${s1.recycled}, peak ${s1.peak}, avg step ${(s1.stepMsTotal / s1.steps).toFixed(3)} ms`);
   // 洪水：連續 30 次施放，上限仍守住
-  await p.evaluate(() => { for (let i = 0; i < 30; i++) match.castOn(0, ['FOG', 'FAKE', 'LOCK', 'STEAL'][i % 4]); });
+  await p.evaluate(() => { for (let i = 0; i < 30; i++) match.cast(1, 0, ['FOG', 'FAKE', 'LOCK', 'STEAL'][i % 4]); });
   await p.waitForTimeout(400);
   assert.ok((await stats(p)).active <= 100, 'flood: cap exceeded');
   assert.ok((await stats(p)).peak <= 100, 'flood: peak cap exceeded');
@@ -112,7 +116,7 @@ const f = await launchGame(DESKTOP, { beforeGoto: (page) => page.route(/rapier3d
 try {
   await ready(f.page);
   assert.ok(await f.page.evaluate(() => !__hexPhys.ready && !!__hexPhys.failed), 'fallback: expected failed state');
-  await f.page.evaluate(() => { profile.loadout = ['STEAL', 'LOCK', 'FOG']; startMatch('full'); match.castOn(0, 'LOCK'); match.debug.castOut(undefined, 'STEAL'); });
+  await f.page.evaluate(() => { profile.loadout = ['STEAL', 'LOCK', 'FOG']; startMatch('full'); match.cast(1, 0, 'LOCK'); match.cast(0, 1, 'STEAL'); });
   await f.page.waitForTimeout(300);
   assert.equal(await f.page.evaluate(() => __hexPhys.stats.spawned), 0);
   const errs = f.errors.filter((e) => !/rapier|ERR_FAILED|Failed to load resource/i.test(e));

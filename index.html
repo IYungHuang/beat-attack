@@ -769,8 +769,8 @@ body.theme-xfade, body.theme-xfade * { transition: background-color .9s ease, co
 @keyframes comboBump { 50% { transform: scale(1.15); } }
 #dock.blocked { outline: 2px solid var(--good); outline-offset: -2px; }
 /* NOVA 受擊 */
-#rival.hurt { animation: rivalHurt .45s ease-out; border-color: #ff3d6e; box-shadow: 0 0 26px rgba(255,61,110,.8), inset 0 0 18px rgba(255,61,110,.45); }
-#rival.hurt.calm { animation: none; }
+#NV().hurt { animation: rivalHurt .45s ease-out; border-color: #ff3d6e; box-shadow: 0 0 26px rgba(255,61,110,.8), inset 0 0 18px rgba(255,61,110,.45); }
+#NV().hurt.calm { animation: none; }
 @keyframes rivalHurt { 0%, 100% { transform: none; } 16% { transform: translateX(-6px) rotate(-1.2deg); } 33% { transform: translateX(6px); } 50% { transform: translateX(-6px); } 66% { transform: translateX(6px); } 83% { transform: translateX(-3px); } }
 .rv-stamp { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; opacity: 0; font-family: var(--f-display); font-weight: 900; font-size: 30px; letter-spacing: .12em; color: #ff3d6e; text-shadow: 0 0 14px rgba(255,61,110,.9); transform: rotate(-8deg); }
 .rv-stamp.show { animation: stampIn .8s ease-out; }
@@ -783,7 +783,7 @@ body.theme-xfade, body.theme-xfade * { transition: background-color .9s ease, co
   .card.hit .face { animation: none; }
   .pile.bump, .pile.bad { animation: none; }
   .pop { animation: popFade .9s ease-out forwards; transform: translate(-50%, -50%); }
-  #rival.hurt { animation: none; }
+  #NV().hurt { animation: none; }
   #combo.bump { animation: none; }
   .rv-stamp { transform: none; }
   .pip, #edge { transition: none; }
@@ -899,7 +899,7 @@ body.cb .card.col-GOLD .face {
 .chip.col-RED { --c: var(--red); } .chip.col-GOLD { --c: var(--gold); } .chip.col-CYAN { --c: var(--cyan); }
 .chip.hit { box-shadow: 0 0 14px var(--good); border-color: var(--good); }
 .chip.lockd::after { content: "鎖"; position: absolute; inset: 0; display: grid; place-items: center; color: #fff; font-family: var(--f-body); font-weight: 900; background: rgba(255,77,109,.55); border-radius: 5px; }
-#rival.fog .chip b, #rival.fog .chip i { filter: blur(4px); }
+#NV().fog .chip b, #NV().fog .chip i { filter: blur(4px); }
 .rv-tags { display: flex; flex-wrap: wrap; gap: 4px; min-height: 0; }
 .rv-tags span { font-size: 10.5px; padding: 1px 7px; border-radius: 10px; border: 1px solid currentColor; }
 .rv-feed { font-size: 12px; min-height: 16px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -2945,6 +2945,7 @@ document.documentElement.dataset.theme = window.__theme;
 <script src="src/chart.js"></script>
 <script src="src/engine/match.js"></script>
 <script src="src/engine/novaAi.js"></script>
+<script src="src/engine/schedule.js"></script>
 <script src="src/music.js"></script>
 <script src="src/cover.js"></script>
 <script src="src/art-neon.js"></script>
@@ -3004,10 +3005,10 @@ const ABIL = {
   GLITCHSIGHT: { name: '故障視覺', type: '反制', rar: 'R', passive: true, desc: '常駐：陷阱牌直接標示出來。' },
   FLOW:        { name: '心流', type: '連擊', rar: 'R', passive: true, desc: '常駐：連擊 8 以上時，得分與能量獲取 ×1.5。' },
   OVERDRIVE:   { name: '超頻', type: '冒險', rar: 'C', cost: BA.CONFIG.abil.OVERDRIVE.cost, desc: '1 小節內落牌加倍，得分 ×1.5。' },
-  FOG:         { name: '霧化', type: '干擾', rar: 'C', cost: BA.CONFIG.abil.FOG.cost, hex: true, desc: '對手 1 小節內牌面模糊，容易漏拍、誤踩陷阱。' },
-  FAKE:        { name: '偽訊號', type: '干擾', rar: 'C', cost: BA.CONFIG.abil.FAKE.cost, hex: true, desc: '對手接下來 3 張牌混入偽裝陷阱。' },
-  LOCK:        { name: '鎖軌', type: '干擾', rar: 'R', cost: BA.CONFIG.abil.LOCK.cost, hex: true, desc: '鎖住對手一條軌道 1 小節，期間無法拍。' },
-  STEAL:       { name: '竊取律動', type: '干擾', rar: 'L', cost: BA.CONFIG.abil.STEAL.cost, hex: true, desc: '偷走對手 25 能量，對手連擊歸零。' },
+  FOG:         { name: '霧化', type: '干擾', rar: 'C', cost: BA.CONFIG.abil.FOG.cost, desc: '對手 1 小節內牌面模糊，容易漏拍、誤踩陷阱。' },
+  FAKE:        { name: '偽訊號', type: '干擾', rar: 'C', cost: BA.CONFIG.abil.FAKE.cost, desc: '對手接下來 3 張牌混入偽裝陷阱。' },
+  LOCK:        { name: '鎖軌', type: '干擾', rar: 'R', cost: BA.CONFIG.abil.LOCK.cost, desc: '鎖住對手一條軌道 1 小節，期間無法拍。' },
+  STEAL:       { name: '竊取律動', type: '干擾', rar: 'L', cost: BA.CONFIG.abil.STEAL.cost, desc: '偷走對手 25 能量，對手連擊歸零。' },
 };
 const STARTERS = ['FORESIGHT', 'ABSORB', 'FOG'];
 const WEIGHTS = {
@@ -3226,12 +3227,13 @@ function grant(id) {
     return { dup: true, coins: c };
   }
   profile.owned[id] = 1;
-  if (profile.loadout.length < 3 && (!ABIL[id].hex || hexCount(profile.loadout) < MAX_HEX)) profile.loadout.push(id);
+  if (profile.loadout.length < 3 && (!isHex(id) || hexCount(profile.loadout) < MAX_HEX)) profile.loadout.push(id);
   save();
   return { dup: false, coins: 0 };
 }
 const MAX_HEX = 2;
-const hexCount = (list) => list.filter((x) => ABIL[x] && ABIL[x].hex).length;
+const isHex = (id) => !!(BA.CONFIG.abil[id] && BA.CONFIG.abil[id].hex); // W6d：干擾卡標記只讀 config
+const hexCount = (list) => list.filter(isHex).length;
 const grantText = (id, g) => g.dup ? `【${ABIL[id].name}】已擁有，分解成 ${g.coins} 金幣` : `【${ABIL[id].name}】收進卡庫`;
 function drawOptions(n, weights, exclude = [], rnd = Math.random) {
   const pool = Object.keys(ABIL).filter((id) => !exclude.includes(id));
@@ -3250,56 +3252,32 @@ function drawOptions(n, weights, exclude = [], rnd = Math.random) {
 // 狀態
 // ======================================================================
 const state = {
+  // W6d：只剩 UI／流程欄位；規則狀態在 match.sides[0]／match.world（轉接層已移除）。
   mode: 'menu', kind: null, playing: false, running: false,
-  loadout: [],
-  score: 0, combo: 0, maxCombo: 0, energy: 40,
-  hits: 0, misses: 0, wrongs: 0, traps: 0, harmonies: 0, perfects: 0, goods: 0, lates: 0,
-  sec: (songList()[0] || PRACTICE_CHART) ? (songList()[0] || PRACTICE_CHART).sections[0] : null, chartId: null, law: null, layout: 'SPREAD',
-  linkUntil: 0, holdUntil: 0, stopUntil: 0, overUntil: 0, foreUntil: 0, shiftUntil: 0, shiftDir: 1,
-  fogUntil: 0, lock: null, fakeLeft: 0,
-  shield: false, mirror: false, harmonyClaimed: false, linkedVis: false, tutLink: false,
-  runDrops: [], seenFx: {},
+  chartId: null, layout: 'SPREAD', seenFx: {},
 };
-const has = (id) => state.loadout.includes(id);
+const INITIAL_SEC = (songList()[0] || PRACTICE_CHART) ? (songList()[0] || PRACTICE_CHART).sections[0] : null;
+const has = (id) => match.sides[0].loadout.includes(id);
 
-// W6b：規則狀態搬進對局引擎（src/engine/match.js，Match{world, sides[]}）。state 與 tracks 的規則欄位改為轉接到目前的 match，
-// 舊程式與測試照常讀寫 state.score、t.top…（Q-B4：轉接層保留到 W6d）。每次 resetRun() 建一個新的 match。
-const RULE_SIDE = ['loadout', 'score', 'combo', 'maxCombo', 'energy', 'hits', 'misses', 'wrongs', 'traps', 'harmonies', 'perfects', 'goods', 'lates',
-  'runDrops', 'harmonyClaimed', 'foreUntil', 'fogUntil', 'lock', 'fakeLeft', 'shield', 'mirror'];
-const RULE_WORLD = ['sec', 'law', 'linkUntil', 'holdUntil', 'stopUntil', 'overUntil', 'shiftUntil', 'shiftDir',
-  'dealPlan', 'laneGapSteps', 'lastAnyDealStep', 'lastDealtStep', 'heldDeal', 'linkedVis', 'tutLink'];
+// 規則狀態在對局引擎（src/engine/match.js，Match{world, sides[]}）；每次 resetRun() 建一個新的 match。
 const MATCH_ENV = {
   songStart: () => songStart, step: () => STEP, secOfBar: (bar) => secOfBar(bar),
   mode: () => state.mode, kind: () => state.kind, running: () => state.running,
   seed: () => ensureSeed(), deck: () => deck, queue: () => events, now: () => (audio.ctx ? clockNow() : songStart), // 沒有 ctx 時 curStep＝0（同舊 curStep）
 };
-// W6c：NOVA 是引擎的 sides[1]（控制器在 src/engine/novaAi.js）。難度參數 NOVA_AI 跨局保留，每個新 match 共用同一物件。
-const NOVA_AI = { skill: 0.78, castChance: 0.35, delayMin: 0.25, delayMax: 0.65, harmChance: undefined };
-function novaWasOn() { try { return match.sides[1].on; } catch (_) { return false; } } // rival.on 跨 resetRun 保留（同舊 rival 物件）
+// NOVA 是引擎的 sides[1]（控制器 src/engine/novaAi.js）。難度參數每局由 startSong 帶入（W6d：不再跨局保留）。
+// 教學 2 與選單用的預設值（Q-D4）：harmChance 0＝不共鳴（原本開機後未打過對戰時是 undefined，效果相同）。
+const NOVA_DEFAULTS = () => ({ skill: 0.78, castChance: 0.35, delayMin: 0.25, delayMax: 0.65, harmChance: 0 });
 function makeMatch(init) {
-  const m = BA.createMatch({ env: MATCH_ENV, init: Object.assign({ ai: NOVA_AI, nova: { on: novaWasOn() } }, init) });
+  const m = BA.createMatch({ env: MATCH_ENV, init });
   m.on(onMatchEvent);
   m.on((e) => { if (hexPhys) hexPhys.onEvent(e); }); // 純視覺：只聽 cast 事件，不回寫規則
   return m;
 }
-const pickDefined = (src, keys) => { const o = {}; keys.forEach((k) => { if (src[k] !== undefined) o[k] = src[k]; }); return o; };
-let match = makeMatch({ side: pickDefined(state, RULE_SIDE), world: pickDefined(state, RULE_WORLD) });
-function forwardProps(obj, keys, target) {
-  keys.forEach((k) => {
-    delete obj[k];
-    Object.defineProperty(obj, k, { get: () => target()[k], set: (v) => { target()[k] = v; }, enumerable: true, configurable: true });
-  });
-}
-forwardProps(state, RULE_SIDE, () => match.sides[0]);
-forwardProps(state, RULE_WORLD, () => match.world);
-function bindTrackRules(tr) {
-  forwardProps(tr, ['slot', 'active', 'restBar', 'doubleBar', 'lastDealStep'], () => match.world.tracks[tr.id]);
-  [['top', 'tops'], ['prev', 'prevs'], ['next', 'nexts']].forEach(([k, m]) => {
-    delete tr[k];
-    Object.defineProperty(tr, k, { get: () => match.sides[0][m][tr.id], set: (v) => { match.sides[0][m][tr.id] = v; }, enumerable: true, configurable: true });
-  });
-  return tr;
-}
+let match = makeMatch({ world: { sec: INITIAL_SEC }, ai: NOVA_DEFAULTS() });
+const ME = () => match.sides[0]; // 玩家（sides[0]）
+const NV = () => match.sides[1]; // NOVA（sides[1]）
+const TW = (t) => match.world.tracks[t.id]; // 軌道的規則狀態（active／slot／restBar…）
 // 引擎事件 → 畫面／音效（同步、依產生順序；每一種事件對應原本 index.html 裡的 DOM／sfx 呼叫）。
 function onMatchEvent(e) {
   const t = e.track ? trackById(e.track) : null;
@@ -3368,7 +3346,7 @@ function onMatchEvent(e) {
     case 'section': renderSection(e.sec, e.lawChanged); break;
     case 'lawNext': { const ln = $('#lawNext'); ln.textContent = `下一段法則：${LAWS[e.law].text}`; ln.hidden = false; break; }
     case 'link':
-      tracks.forEach((x) => x.el.classList.toggle('linked', e.on && x.active));
+      tracks.forEach((x) => x.el.classList.toggle('linked', e.on && TW(x).active));
       $('#btnHarmony').classList.toggle('live', e.on);
       if (e.on) sfx('whoosh');
       break;
@@ -3388,11 +3366,6 @@ function onMatchEvent(e) {
   }
 }
 
-// rival＝match.sides[1] 的檢視（W6c）；難度參數轉到 NOVA_AI。轉接保留到 W6d。
-const rival = {};
-forwardProps(rival, ['on', 'score', 'combo', 'maxCombo', 'energy', 'hits', 'lates', 'harmonies', 'tops', 'prevs', 'fogUntil', 'lockTrack', 'lockUntil',
-  'fakeLeft', 'pending', 'cast'], () => match.sides[1]);
-forwardProps(rival, ['skill', 'castChance', 'delayMin', 'delayMax', 'harmChance'], () => NOVA_AI);
 
 // ======================================================================
 // 3D 舞台
@@ -3410,10 +3383,9 @@ const tracks = TRACK_DEFS.map((d, i) => {
     <div class="ghost"><small>NEXT</small><b></b><span></span></div>
     <div class="tlabel"><span class="key">${d.id}</span>${d.name}</div>`;
   camera.appendChild(el);
-  const tr = { ...d, el, slot: i, active: false, top: null, prev: null, next: null, topEl: null, restBar: -1, doubleBar: -1,
-    pileEl: el.querySelector('.pile'), shadowEl: el.querySelector('.tshadow'), ghostEl: el.querySelector('.ghost') };
+  const tr = { ...d, el, topEl: null, pileEl: el.querySelector('.pile'), shadowEl: el.querySelector('.tshadow'), ghostEl: el.querySelector('.ghost') };
   el.addEventListener('pointerdown', (e) => { e.preventDefault(); slap(tr); });
-  return bindTrackRules(tr);
+  return tr;
 });
 const trackById = (id) => tracks.find((t) => t.id === id);
 
@@ -3448,7 +3420,7 @@ if (BA.createHexPhysics && !/[?&]nophys\b/.test(location.search)) {
   if (document.readyState === 'complete') setTimeout(bootPhys, 0); else addEventListener('load', () => setTimeout(bootPhys, 0), { once: true });
   addEventListener('resize', () => hexPhys.resize());
 }
-const activeTracks = () => tracks.filter((t) => t.active);
+const activeTracks = () => tracks.filter((t) => TW(t).active);
 
 let xf = 1, baseScale = 1;
 function resize() {
@@ -3471,12 +3443,12 @@ function applyLayout(name) {
   const n = activeTracks().length || 3;
   const L = (LAYOUTS[state.layout] && LAYOUTS[state.layout][n]) || LAYOUTS.FOUR[n] || LAYOUTS.SPREAD[n] || LAYOUTS.SPREAD[3];
   for (const t of tracks) {
-    if (!t.active) {
+    if (!TW(t).active) {
       t.el.style.transform = 'translate3d(0px, -60px, -1700px)';
       t.el.classList.add('off');
       continue;
     }
-    const [x, y, z, ry] = L[Math.min(t.slot, L.length - 1)];
+    const [x, y, z, ry] = L[Math.min(TW(t).slot, L.length - 1)];
     t.el.classList.remove('off');
     t.el.style.transform = `translate3d(${x * xf}px, ${y}px, ${z}px) rotateY(${ry}deg)`;
     t.shadowEl.style.setProperty('--fy', `${210 - y}px`);
@@ -3487,9 +3459,9 @@ function applyLayout(name) {
 // 牌
 // ======================================================================
 const isTwin = (c, p) => !!p && (c.num === p.num || c.sym === p.sym);
-const lawMatch = (c, p) => !!state.law && LAWS[state.law].test(c, p);
+const lawMatch = (c, p) => !!match.world.law && LAWS[match.world.law].test(c, p);
 const cardIsTarget = (c, p) => !!c && !c.trap && (c.fx === 'RES' || c.fx === 'ABL' || isTwin(c, p) || lawMatch(c, p));
-const isTarget = (t) => cardIsTarget(t.top, t.prev);
+const isTarget = (t) => cardIsTarget(ME().tops[t.id], ME().prevs[t.id]);
 
 // ---- 發牌（v0.6 公平發牌：src/deal.js；W6a 確定性牌堆）----
 // 每局一個種子；開局依落牌計畫一次產生整副牌（BA.buildDeck），玩家與 NOVA 依「軌道 × 步」讀同一張基礎牌（含能量牌、特效牌、能力卡）。
@@ -3521,7 +3493,7 @@ const ensureSeed = () => (dealSeed !== null ? dealSeed : (dealSeed = freshSeed()
 const erng = (kind, a, b) => BA.eventRng(ensureSeed(), kind, a, b);
 // side：'you'｜'nova'。回傳該邊這條軌道在 step 的牌（單邊視圖），prevView＝該邊目前的頂牌。
 // 計畫落點讀預產生的牌；計畫外的追加落點（倍速／超頻，W6e1 移除）用 extraAt。
-// W6b：搬到引擎 match.cardFor（偽訊號：玩家讀 side.fakeLeft、NOVA 經 hooks.takeNovaFake 讀 rival.fakeLeft）。
+// W6b：搬到引擎 match.cardFor（偽訊號：玩家讀 side.fakeLeft、NOVA 經 hooks.takeNovaFake 讀 NV().fakeLeft）。
 function nextCard(side, trackId, prevView, step) { return match.cardFor(side, trackId, prevView, step); }
 
 function cardEl(c) {
@@ -3547,18 +3519,19 @@ function renderDeal(t) {
   t.pileEl.querySelectorAll('.card.prev').forEach((e) => e.remove());
   const old = t.pileEl.querySelector('.card.top');
   if (old) { old.classList.remove('top', 'enter', 'hit'); old.classList.add('prev'); }
-  const el = cardEl(t.top);
+  const el = cardEl(ME().tops[t.id]);
   el.classList.add('top', 'enter');
   t.pileEl.appendChild(el);
   t.topEl = el;
-  t.shadowEl.style.setProperty('--sc', COLOR_GLOW[t.top.color]);
+  t.shadowEl.style.setProperty('--sc', COLOR_GLOW[ME().tops[t.id].color]);
 }
 function renderGhost(t) {
   const g = t.ghostEl;
-  if (!t.next || curStep() >= state.foreUntil) { g.classList.remove('on'); return; }
-  g.className = `ghost on col-${t.next.color}`;
-  g.querySelector('b').textContent = t.next.num;
-  g.querySelector('span').textContent = t.next.sym + (t.next.trap ? ' ⚠' : '');
+  const nx = ME().nexts[t.id];
+  if (!nx || curStep() >= ME().foreUntil) { g.classList.remove('on'); return; }
+  g.className = `ghost on col-${nx.color}`;
+  g.querySelector('b').textContent = nx.num;
+  g.querySelector('span').textContent = nx.sym + (nx.trap ? ' ⚠' : '');
 }
 
 // ======================================================================
@@ -3571,16 +3544,10 @@ function curStep() { return audio.ctx ? match.curStep(clockNow()) : 0; }
 function isLinked() { return isLinkedAt(curStep()); }
 function isLinkedAt(st) { return match.isLinkedAt(st); } // W6b：引擎
 
-// W6b：計分核心搬到引擎（src/engine/match.js 的 mult／addEnergy／hit／mistake／miss）。以下是給舊呼叫點與測試的薄包裝。
-function mult() { return match.debug.mult(); }
-function addEnergy(n) { match.debug.addEnergy(n); }
-function hit(t, label, base, en, grade, drop) { match.debug.hit(MATCH_ENV.now(), t ? t.id : null, label, base, en, grade, drop); }
-function mistake(t, label, penalty, isTrap) { match.debug.mistake(MATCH_ENV.now(), t ? t.id : null, label, penalty, isTrap); }
-function miss(t, id) { match.debug.miss(MATCH_ENV.now(), t ? t.id : null, id); }
 
-// W6b：拍牌、共鳴、能力、施法搬到引擎（match.input／match.castOn）。以下是輸入與舊呼叫點的薄包裝。
+// W6b：拍牌、共鳴、能力、施法搬到引擎（match.input／match.cast）。以下是輸入的薄包裝。
 function slap(t) {
-  if (!state.playing || !t.active) return;
+  if (!state.playing || !TW(t).active) return;
   match.input(0, { type: 'slap', track: t.id }, MATCH_ENV.now());
 }
 function harmony() {
@@ -3591,30 +3558,18 @@ function useAbility(i) {
   if (!state.playing) return;
   match.input(0, { type: 'ability', i }, MATCH_ENV.now());
 }
-// NOVA → 玩家（rivalTick、教學 2 呼叫）
-function castOnPlayer(id) { match.cast(1, 0, id, MATCH_ENV.now()); }
-// 玩家 → NOVA（測試用；遊戲內由 useAbility 觸發）
-function castOnRival(id, reflected) { match.debug.castOut(MATCH_ENV.now(), id, reflected); } // ＝cast(0, 1, id)
 
-// W6b：發牌與特效牌搬到引擎（deal／applyFx；由排程事件觸發）。以下是測試用的薄包裝。
-// at＝這張牌的排程時刻（e.t）：反應時間的起點 t0。
-function applyFx(t, c, step) { match.debug.applyFx(MATCH_ENV.now(), t.id, c, step); }
-function deal(t, step, at) { match.debug.deal(MATCH_ENV.now(), t.id, step, at); }
 
 // ======================================================================
 // AI 對手 NOVA
 // ======================================================================
-function resetRival(skill) {
-  Object.assign(rival, { score: 0, combo: 0, maxCombo: 0, energy: 40, hits: 0, lates: 0, harmonies: 0, skill: skill || 0.78, tops: {}, prevs: {},
-    fogUntil: 0, lockTrack: null, lockUntil: 0, fakeLeft: 0, pending: [], cast: null });
-  $('#rival').hidden = !rival.on;
+function resetRival() {
+  Object.assign(NV(), { score: 0, combo: 0, maxCombo: 0, energy: 40, hits: 0, lates: 0, harmonies: 0, tops: {}, prevs: {},
+    fogUntil: 0, lockTrack: null, lockUntil: 0, fakeLeft: 0, pending: [], cast: null, harmKey: null });
+  $('#rival').hidden = !NV().on;
   rivalFeed('');
   renderRival();
 }
-// W6c：NOVA 決策搬到 src/engine/novaAi.js、結算搬到 match.js。以下是保留到 W6d 的同名包裝（Q-C11，測試直接呼叫）。
-function rivalDeal(id, step, at = clockNow()) { match.debug.aiDeal(MATCH_ENV.now(), id, step, at); }
-function rivalTick() { match.debug.aiTick(MATCH_ENV.now()); }
-function rivalMaybeCast(sec, at = clockNow(), bar = curStep() >> 4) { match.ai.onBar(sec, at, bar); }
 let feedTimer = null;
 function rivalFeed(text, cls) {
   const f = $('#rvFeed');
@@ -3624,23 +3579,23 @@ function rivalFeed(text, cls) {
   if (text) feedTimer = setTimeout(() => { f.textContent = ''; }, 2200);
 }
 function renderRival() {
-  if (!rival.on) return;
+  if (!NV().on) return;
   const st = curStep();
-  $('#rvScore').textContent = rival.score;
-  $('#rvCombo').textContent = `${rival.combo} 連擊`;
-  $('#rvEn').style.width = `${rival.energy}%`;
-  $('#rival').classList.toggle('fog', st < rival.fogUntil);
+  $('#rvScore').textContent = NV().score;
+  $('#rvCombo').textContent = `${NV().combo} 連擊`;
+  $('#rvEn').style.width = `${NV().energy}%`;
+  $('#rival').classList.toggle('fog', st < NV().fogUntil);
   const ids = activeTracks().map((t) => t.id);
   $('#rvTops').innerHTML = ids.map((id) => {
-    const c = rival.tops[id];
-    const lk = st < rival.lockUntil && rival.lockTrack === id ? ' lockd' : '';
+    const c = NV().tops[id];
+    const lk = st < NV().lockUntil && NV().lockTrack === id ? ' lockd' : '';
     if (!c) return `<div class="chip${lk}"><b>–</b><i>${id}</i></div>`;
     return `<div class="chip col-${c.color}${c.flash ? ' hit' : ''}${lk}"><b>${c.num}</b><i>${c.sym}</i></div>`;
   }).join('');
   const tags = [];
-  if (st < rival.fogUntil) tags.push('<span style="color:#b9c2ff">霧化中</span>');
-  if (rival.fakeLeft > 0) tags.push(`<span style="color:var(--red)">偽訊號 ×${rival.fakeLeft}</span>`);
-  if (st < rival.lockUntil) tags.push(`<span style="color:var(--bad)">${rival.lockTrack} 軌鎖住</span>`);
+  if (st < NV().fogUntil) tags.push('<span style="color:#b9c2ff">霧化中</span>');
+  if (NV().fakeLeft > 0) tags.push(`<span style="color:var(--red)">偽訊號 ×${NV().fakeLeft}</span>`);
+  if (st < NV().lockUntil) tags.push(`<span style="color:var(--bad)">${NV().lockTrack} 軌鎖住</span>`);
   $('#rvTags').innerHTML = tags.join('');
 }
 
@@ -3648,7 +3603,7 @@ function renderRival() {
 // 段落
 // ======================================================================
 function setLaw(key) {
-  state.law = key;
+  match.world.law = key;
   $('#lawText').textContent = key ? LAWS[key].text : '雙生即拍';
 }
 // W6b：段落與小節規則搬到引擎（enterSection／onBar）；畫面由 section／law／trackOn／lawNext 事件驅動。
@@ -3667,8 +3622,6 @@ function renderSection(sec, lawChanged) {
   showBanner(sec.label, sec.sub);
   document.querySelectorAll('.seg').forEach((s) => s.classList.toggle('now', s.dataset.key === sec.key));
 }
-function enterSection(sec) { match.debug.enterSection(MATCH_ENV.now(), sec); }
-function onBar(bar, at) { match.debug.onBar(MATCH_ENV.now(), bar, at); }
 function showBanner(t, s) {
   const b = $('#banner');
   $('#bannerT').textContent = t;
@@ -3995,7 +3948,7 @@ function playLayers(step, t) {
   // 5 sparkle：高頻和弦琶音，8 分音符
   if (s % 2 === 0) tone('sine', mtof(ch[(s >> 1) % 3] + 36), t, 0.09, 0.03, 0.003, null, g[4]);
 }
-// 依 state.combo 對齊疊層增益：升層量化到下一拍淡入；降層（失誤）立即由上往下錯開淡出。
+// 依 ME().combo 對齊疊層增益：升層量化到下一拍淡入；降層（失誤）立即由上往下錯開淡出。
 // ctx 為 null／暫停（suspend）／未在遊玩時都不可丟錯。
 // 從「目前值」保持到 at 再線性漸變到 to（不跳值：例如升層尚未到拍就失誤，仍停在 0 而不會閃一下）。
 function setLayerGain(g, now, at, to, dur) {
@@ -4009,7 +3962,7 @@ function syncLayers() {
   const ctx = audio.ctx, g = audio.layerGains;
   if (!ctx || !g || g.length !== 5) return;
   const L = BA.CONFIG.layers; // thresholds / upFade / downFade / staggerBeats / onGain
-  const level = BA.layerLevel(state.combo, L.thresholds);
+  const level = BA.layerLevel(ME().combo, L.thresholds);
   const now = ctx.currentTime, beat = STEP * 4;
   const on = audio.layerOn;
   const down = BA.layerDownPlan(on.map((x, i) => x && i >= level), beat, L.staggerBeats);
@@ -4084,7 +4037,7 @@ function sfx(type, arg) {
   else if (type === 'trap') { const o = tone('square', 400, t, 0.15, 0.14); o.frequency.exponentialRampToValueAtTime(150, t + 0.15); }
   else if (type === 'tick') {
     noiseHit(t, 0.025, 0.06, 'highpass', 7000);
-    if (state.combo > 0 && state.combo % 10 === 0) { tone('sine', 880, t + 0.03, 0.08, 0.12); tone('sine', 1320, t + 0.09, 0.1, 0.12); }
+    if (ME().combo > 0 && ME().combo % 10 === 0) { tone('sine', 880, t + 0.03, 0.08, 0.12); tone('sine', 1320, t + 0.09, 0.1, 0.12); }
   }
   else if (type === 'layerUp') [0, 4, 7].forEach((n, i) => tone('sine', mtof(MUSIC.roots[bar % 4] + 36 + n), t + i * 0.05, 0.12, 0.1));
   else if (type === 'layerDown') { const d = STEP * 4 * 0.8; tone('sine', 660, t + d, 0.1, 0.08); tone('sine', 495, t + d + 0.08, 0.14, 0.08); }
@@ -4112,48 +4065,15 @@ function sfx(type, arg) {
 function scheduleStep(step, t) {
   const bar = step >> 4, s = step & 15;
   const sec = secOfBar(bar), bi = bar - sec.start;
-  if (s === 0) {
-    events.push({ t, type: 'bar', bar });
-    if (bi === 0) events.push({ t, type: 'section', sec });
-    if (!audio.trackPlaying) {
-      if (sec.pad) pad(t, bar, STEP * 16);
-      if (sec.riser && bi === 0) riser(t, STEP * 16 * sec.bars);
-    }
+  if (s === 0 && !audio.trackPlaying) {
+    if (sec.pad) pad(t, bar, STEP * 16);
+    if (sec.riser && bi === 0) riser(t, STEP * 16 * sec.bars);
   }
-  if (s % 4 === 0) events.push({ t, type: 'beat', down: s === 0 });
   if (!audio.trackPlaying) drums(sec, bi, s, t, bar);
   playLayers(step, t);
-  for (const tr of tracks) {
-    if (!sec.tracks.includes(tr.id)) continue;
-    const pats = sec.deal[tr.id];
-    if (!pats) continue;
-    const base = pats[bi % pats.length];
-    if (step < state.stopUntil) continue;
-    const set = new Set(base);
-    // 休止：該軌下一小節不落牌；但有落牌計畫時，若這樣會讓全場超過 maxEmpty 沒有新牌，該張照發（雙方相同）
-    if (tr.restBar === bar && !(state.dealPlan && state.dealPlan.maxEmptySteps && base.includes(s) && state.dealPlan.keep.has(tr.id + ':' + step)
-      && state.dealPlan.nextAfter(step, (c) => trackById(c.id).restBar === (c.step >> 4)) - state.lastAnyDealStep > state.dealPlan.maxEmptySteps)) set.clear();
-    const arr = [...set];
-    if (tr.doubleBar === bar) arr.forEach((x) => { if (x + 2 < 16) set.add(x + 2); });
-    if (step < state.overUntil) arr.forEach((x) => { if (x + 4 < 16) set.add(x + 4); });
-    if (set.has(s)) {
-      if (!audio.trackPlaying) playInst(tr.inst, t, bar, s);
-      // 同軌最短間隔（NOVA 難度的 laneGapMs）：在排程時決定，玩家 deal 與 NOVA rdeal 同進同出（鏡像牌堆保持一致）。
-      // 譜面原有的落點依開局算好的 state.dealPlan（BA.planDeals：從「上一張保留的牌」起算、停牌不佔間隔、空窗保證）；
-      // 倍速／超頻追加的落點在執行時檢查間隔（倍速小節減半）。樂器照常發聲，只是不落牌。
-      if (state.dealPlan) {
-        const fromChart = base.includes(s);
-        if (fromChart) { if (!state.dealPlan.keep.has(tr.id + ':' + step)) continue; }
-        else {
-          const gap = tr.doubleBar === bar ? Math.ceil(state.laneGapSteps / 2) : state.laneGapSteps;
-          if (gap && tr.lastDealStep >= 0 && step - tr.lastDealStep < gap) continue;
-        }
-      }
-      tr.lastDealStep = step; state.lastAnyDealStep = step;
-      events.push({ t, type: 'deal', tr, step });
-      if (rival.on) events.push({ t, type: 'rdeal', id: tr.id, step });
-    }
-  }
+  // W6d：落點規則在 src/engine/schedule.js（sim 共用）；這裡只負責音訊。
+  BA.scheduleRules({ world: match.world, secOfBar, step, t, novaOn: match.sides[1].on, push: (e) => events.push(e), track: (id) => trackById(id),
+    sound: (id) => { if (!audio.trackPlaying) playInst(trackById(id).inst, t, bar, s); } });
 }
 function scheduler() {
   if (!state.running || !audio.ctx || audio.ctx.state !== 'running') return;
@@ -4291,16 +4211,16 @@ function drawFx(linked) {
 let lastPills = '';
 function updatePills(st, linked) {
   const list = [];
-  if (rival.cast) list.push(['warn', `NOVA 準備施放【${ABIL[rival.cast.id].name}】`]);
+  if (NV().cast) list.push(['warn', `NOVA 準備施放【${ABIL[NV().cast.id].name}】`]);
   if (linked) list.push(['link', '⚡ 電弧連線中']);
-  if (st < state.fogUntil) list.push(['fog', '你被霧化']);
-  if (state.lock && st < state.lock.until) list.push(['lock', `${state.lock.id} 軌被鎖住`]);
-  if (state.fakeLeft > 0) list.push(['fake', `偽訊號 ×${state.fakeLeft}`]);
-  if (st < state.stopUntil) list.push(['stop', '❄ 時停']);
-  if (st < state.overUntil) list.push(['over', '超頻 ×' + BA.CONFIG.abil.OVERDRIVE.mult]);
-  if (st < state.foreUntil) list.push(['fore', '預知']);
-  if (state.shield) list.push(['shield', '干擾吸收待命']);
-  if (state.mirror) list.push(['mirror', '反射鏡待命']);
+  if (st < ME().fogUntil) list.push(['fog', '你被霧化']);
+  if (ME().lock && st < ME().lock.until) list.push(['lock', `${ME().lock.id} 軌被鎖住`]);
+  if (ME().fakeLeft > 0) list.push(['fake', `偽訊號 ×${ME().fakeLeft}`]);
+  if (st < match.world.stopUntil) list.push(['stop', '❄ 時停']);
+  if (st < match.world.overUntil) list.push(['over', '超頻 ×' + BA.CONFIG.abil.OVERDRIVE.mult]);
+  if (st < ME().foreUntil) list.push(['fore', '預知']);
+  if (ME().shield) list.push(['shield', '干擾吸收待命']);
+  if (ME().mirror) list.push(['mirror', '反射鏡待命']);
   const key = list.map((l) => l[1]).join('|');
   if (key === lastPills) return;
   lastPills = key;
@@ -4308,9 +4228,7 @@ function updatePills(st, linked) {
 }
 
 // W6b：停牌補發、事件消化、連線邊緣搬到引擎（match.advance）。以下保留舊名的薄包裝（frame、測試、對局黃金向量使用）。
-function releaseHeldDeal(st) { match.debug.releaseHeldDeal(MATCH_ENV.now(), st); }
 let lastRivalRender = 0;
-function handleEvent(e) { match.debug.consume(MATCH_ENV.now(), e); }
 // 規則推進：由 frame() 以 clockNow() 呼叫；對局黃金向量以虛擬時鐘直接呼叫。W6f 才會移出 rAF。
 function advanceRules(now) {
   if (!audio.ctx) return;
@@ -4327,12 +4245,12 @@ function frame() {
       const prog = Math.max(0, Math.min(1, (ctx.currentTime - songStart) / (TOTAL_STEPS * STEP)));
       $('#head').style.left = `${prog * 100}%`;
     }
-    if (rival.on && ctx.currentTime - lastRivalRender > 0.25) { lastRivalRender = ctx.currentTime; renderRival(); }
+    if (NV().on && ctx.currentTime - lastRivalRender > 0.25) { lastRivalRender = ctx.currentTime; renderRival(); }
     linked = isLinked();
-    camera.classList.toggle('frozen', st < state.stopUntil);
-    camera.classList.toggle('fogged', st < state.fogUntil);
-    tracks.forEach((t) => t.el.classList.toggle('locked', !!state.lock && state.lock.id === t.id && st < state.lock.until));
-    if (st >= state.foreUntil) tracks.forEach((t) => { if (t.ghostEl.classList.contains('on')) t.ghostEl.classList.remove('on'); });
+    camera.classList.toggle('frozen', st < match.world.stopUntil);
+    camera.classList.toggle('fogged', st < ME().fogUntil);
+    tracks.forEach((t) => t.el.classList.toggle('locked', !!ME().lock && ME().lock.id === t.id && st < ME().lock.until));
+    if (st >= ME().foreUntil) tracks.forEach((t) => { if (t.ghostEl.classList.contains('on')) t.ghostEl.classList.remove('on'); });
     updatePills(st, linked);
   }
   const t = ctx ? ctx.currentTime : performance.now() / 1000;
@@ -4340,7 +4258,7 @@ function frame() {
   // 選單待機時加入柔和緩慢的視差漂移（減少動態模式下關閉）
   const standbySway = (REDUCED || inGame) ? 0 : Math.sin(t * 0.65) * 2.2;
   const sway = REDUCED ? 0 : (Math.sin(t * Math.PI / 4) * camTarget.sway + standbySway);
-  const shift = ctx && curStep() < state.shiftUntil ? state.shiftDir * 26 : 0;
+  const shift = ctx && curStep() < match.world.shiftUntil ? match.world.shiftDir * 26 : 0;
   cam.tilt += (camTarget.tilt - cam.tilt) * 0.05;
   cam.zoom += (camTarget.zoom - cam.zoom) * 0.05;
   cam.yaw += (sway + shift - cam.yaw) * 0.05;
@@ -4359,27 +4277,27 @@ function frame() {
 // HUD
 // ======================================================================
 function updateHud() {
-  $('#score').textContent = state.score;
-  $('#combo').textContent = state.combo;
-  $('#combo').style.color = BA.comboColor(state.combo);
-  $('#combo').classList.toggle('rainbow', BA.layerLevel(state.combo, BA.CONFIG.layers.thresholds) >= 5);
-  $('#enNum').textContent = state.energy;
-  $('#enFill').style.width = `${state.energy}%`;
+  $('#score').textContent = ME().score;
+  $('#combo').textContent = ME().combo;
+  $('#combo').style.color = BA.comboColor(ME().combo);
+  $('#combo').classList.toggle('rainbow', BA.layerLevel(ME().combo, BA.CONFIG.layers.thresholds) >= 5);
+  $('#enNum').textContent = ME().energy;
+  $('#enFill').style.width = `${ME().energy}%`;
   [0, 1, 2].forEach((i) => {
-    const a = ABIL[state.loadout[i]];
-    $(`#ab${i}`).classList.toggle('dim', !a || (!a.passive && state.energy < a.cost));
+    const a = ABIL[ME().loadout[i]];
+    $(`#ab${i}`).classList.toggle('dim', !a || (!a.passive && ME().energy < a.cost));
   });
 }
 function renderDockAbilities() {
   ['Q', 'W', 'E'].forEach((k, i) => {
-    const a = ABIL[state.loadout[i]];
+    const a = ABIL[ME().loadout[i]];
     const b = $(`#ab${i}`);
     if (!a) {
       b.className = 'abil passive dim';
       b.innerHTML = `<span class="row"><span class="nm" style="color:var(--dim)">空欄位</span><kbd>${k}</kbd></span><span class="row"><span class="tp">卡庫裡還沒有卡</span></span>`;
       return;
     }
-    const ico = window.BA && BA.art ? BA.art.abilitySvg(state.loadout[i], { size: 18 }) : '';
+    const ico = window.BA && BA.art ? BA.art.abilitySvg(ME().loadout[i], { size: 18 }) : '';
     b.className = `abil${a.passive ? ' passive' : ''}`;
     b.innerHTML = `<span class="row"><span class="ico-nm">${ico}<span class="nm">${a.name}</span></span><kbd>${k}</kbd></span>
       <span class="row"><span class="tp">${a.type}</span><span class="cost">${a.passive ? '常駐' : a.cost + ' ⚡'}</span></span>`;
@@ -5182,7 +5100,7 @@ function tileHTML(id, extra = '') {
   const a = ABIL[id];
   const artSvg = window.BA && BA.art ? BA.art.abilitySvg(id, { size: 52 }) : '';
   return `${extra}<div class="tile-art r-${a.rar}">${artSvg}</div><span class="row"><span class="nm">${a.name}</span><span class="rar">${RARITY[a.rar]}</span></span>
-    <span class="tp">${a.type}${a.hex ? ' · 只對對手有效' : ''}</span>
+    <span class="tp">${a.type}${isHex(id) ? ' · 只對對手有效' : ''}</span>
     <span class="ds">${a.desc}</span>
     <span class="cs">${a.passive ? '常駐被動' : `消耗 ${a.cost} 能量`}</span>`;
 }
@@ -5296,7 +5214,7 @@ function stopAll() {
   if (audio.ctx && audio.ctx.state === 'suspended') audio.ctx.resume();
   events = [];
   resetLayers();
-  rival.on = false;
+  NV().on = false;
   $('#rival').hidden = true;
 }
 
@@ -5315,7 +5233,7 @@ function renderBuild() {
       const i = profile.loadout.indexOf(id);
       if (i >= 0) profile.loadout.splice(i, 1);
       else if (profile.loadout.length >= 3) { $('#buildHint').textContent = '已選滿 3 張，先取消一張再換'; return; }
-      else if (ABIL[id].hex && hexCount(profile.loadout) >= MAX_HEX) { $('#buildHint').textContent = `干擾卡最多帶 ${MAX_HEX} 張`; return; }
+      else if (isHex(id) && hexCount(profile.loadout) >= MAX_HEX) { $('#buildHint').textContent = `干擾卡最多帶 ${MAX_HEX} 張`; return; }
       else profile.loadout.push(id);
       $('#buildHint').textContent = '';
       save();
@@ -5376,17 +5294,12 @@ function buyPack(kind) {
 // ======================================================================
 // 曲目流程
 // ======================================================================
-function resetRun() {
-  match = makeMatch({ side: { loadout: state.loadout }, world: { sec: state.sec } }); // 每局一個新的對局引擎
-  Object.assign(state, {
-    score: 0, combo: 0, maxCombo: 0, energy: 40, hits: 0, misses: 0, wrongs: 0, traps: 0, harmonies: 0, perfects: 0, goods: 0, lates: 0,
-    law: null, linkUntil: 0, holdUntil: 0, stopUntil: 0, overUntil: 0, foreUntil: 0, shiftUntil: 0,
-    fogUntil: 0, lock: null, fakeLeft: 0,
-    shield: false, mirror: false, harmonyClaimed: false, linkedVis: false, tutLink: false,
-    runDrops: [], seenFx: {}, laneGapSteps: 0, dealPlan: null, lastAnyDealStep: 0, lastDealtStep: 0, heldDeal: null,
-  });
+// loadout／nova 省略時沿用目前的（選單返回等）；nova＝{ on, ai }，ai 省略＝NOVA_DEFAULTS（Q-D4）。
+function resetRun(loadout = match.sides[0].loadout, nova = { on: match.sides[1].on }) {
+  match = makeMatch({ side: { loadout }, world: { sec: match.world.sec }, nova: { on: !!nova.on }, ai: nova.ai || NOVA_DEFAULTS() }); // 每局一個新的對局引擎
+  state.seenFx = {};
   tracks.forEach((t, i) => {
-    t.slot = i; t.active = false; t.top = t.prev = t.next = t.topEl = null; t.restBar = t.doubleBar = t.lastDealStep = -1;
+    t.topEl = null;
     t.pileEl.querySelectorAll('.card').forEach((e) => e.remove());
     t.ghostEl.classList.remove('on');
     t.el.classList.remove('linked', 'locked');
@@ -5408,24 +5321,20 @@ function startSong(def, opts) {
   state.kind = opts.kind;
   state.chartId = def.id;
   state.mode = 'song';
-  state.loadout = opts.loadout.slice(0, 3);
-  resetRun();
-  if (opts.energy) state.energy = opts.energy;
+  resetRun(opts.loadout.slice(0, 3), { on: !!opts.rival, ai: {
+    skill: opts.skill || 0.78, castChance: opts.castChance || 0.35, harmChance: opts.harmChance != null ? opts.harmChance : 0.5,
+    delayMin: opts.delayMin != null ? opts.delayMin : 0.25, delayMax: opts.delayMax != null ? opts.delayMax : 0.65 } });
+  if (opts.energy) ME().energy = opts.energy;
   newDealer(opts.seed); // 每局新種子（或 ?seed=／opts.seed）；牌堆在下面落牌計畫決定後才建
   setSong(def);
   // 同軌最短間隔（只在對戰，依 NOVA 難度）：毫秒 → 16 分音符步數（向上取整）
-  state.laneGapSteps = opts.laneGapMs > 0 ? Math.ceil(opts.laneGapMs / 1000 / STEP - 1e-9) : 0;
-  state.dealPlan = opts.laneGapMs > 0 ? BA.planDeals(def, { gapMs: opts.laneGapMs, maxEmptyMs: opts.maxEmptyMs, holdSteps: BA.CONFIG.linkHoldSteps }) : null;
+  match.world.laneGapSteps = opts.laneGapMs > 0 ? Math.ceil(opts.laneGapMs / 1000 / STEP - 1e-9) : 0;
+  match.world.dealPlan = opts.laneGapMs > 0 ? BA.planDeals(def, { gapMs: opts.laneGapMs, maxEmptyMs: opts.maxEmptyMs, holdSteps: BA.CONFIG.linkHoldSteps }) : null;
   // 開局一次產生整副牌：落點全集＝有計畫（對戰）用計畫的 list；沒有計畫（教學 2 實戰、練習）用不帶間隔、只排除靜態停牌的計畫
-  dealCfg = { def, slots: (state.dealPlan || BA.planDeals(def, { holdSteps: BA.CONFIG.linkHoldSteps })).list, dropChance: opts.kind === 'match' ? BA.CONFIG.dropChance : 0 };
+  dealCfg = { def, slots: (match.world.dealPlan || BA.planDeals(def, { holdSteps: BA.CONFIG.linkHoldSteps })).list, dropChance: opts.kind === 'match' ? BA.CONFIG.dropChance : 0 };
   rebuildDeck();
-  rival.on = !!opts.rival;
   state.novaLevel = opts.novaLevel || null; // 本局套用的 NOVA 難度（結算畫面顯示）
-  resetRival(opts.skill);
-  rival.castChance = opts.castChance || 0.35;
-  rival.harmChance = opts.harmChance != null ? opts.harmChance : 0.5;
-  rival.delayMin = opts.delayMin != null ? opts.delayMin : 0.25;
-  rival.delayMax = opts.delayMax != null ? opts.delayMax : 0.65;
+  resetRival();
   applyLayout('SPREAD');
   songStart = audio.ctx.currentTime + 0.35;
   nextT = songStart; stepIdx = 0; endQueued = false;
@@ -5890,51 +5799,51 @@ function finish() {
   stopTrackAudio(0.8); // 對局結束：音樂淡出停止
   resetLayers();
   const kind = state.kind;
-  const total = state.hits + state.misses + state.wrongs + state.traps;
-  const acc = total ? state.hits / total : 0;
+  const total = ME().hits + ME().misses + ME().wrongs + ME().traps;
+  const acc = total ? ME().hits / total : 0;
   const grade = acc >= 0.9 ? 'S' : acc >= 0.75 ? 'A' : acc >= 0.55 ? 'B' : 'C';
   $('#rGrade').textContent = grade;
-  $('#rScore').textContent = state.score;
-  $('#rCombo').textContent = state.maxCombo;
+  $('#rScore').textContent = ME().score;
+  $('#rCombo').textContent = ME().maxCombo;
   $('#rAcc').textContent = `${Math.round(acc * 100)}%`;
-  $('#rHarm').textContent = state.harmonies;
-  $('#rHits').textContent = state.hits;
-  $('#rMiss').textContent = state.misses;
-  $('#rPerfect').textContent = state.perfects;
-  $('#rGood').textContent = state.goods;
-  $('#rLate').textContent = state.lates;
-  $('#rWrong').textContent = state.wrongs;
-  $('#rTrap').textContent = state.traps;
+  $('#rHarm').textContent = ME().harmonies;
+  $('#rHits').textContent = ME().hits;
+  $('#rMiss').textContent = ME().misses;
+  $('#rPerfect').textContent = ME().perfects;
+  $('#rGood').textContent = ME().goods;
+  $('#rLate').textContent = ME().lates;
+  $('#rWrong').textContent = ME().wrongs;
+  $('#rTrap').textContent = ME().traps;
   $('#rSeed').textContent = deck ? `牌局種子 #${deck.seed} · 你和 NOVA 拿到同一副牌（網址加 ?seed=${deck.seed} 可重打同一副）` : '';
-  $('#rLoadout').textContent = state.loadout.length ? '本局能力：' + state.loadout.map((id) => ABIL[id].name).join('、') : '';
+  $('#rLoadout').textContent = ME().loadout.length ? '本局能力：' + ME().loadout.map((id) => ABIL[id].name).join('、') : '';
 
   const vs = $('#rVs');
   const hasRival = kind !== 'tut1';
-  const verdict = state.score > rival.score ? 'win' : state.score < rival.score ? 'lose' : 'draw';
-  vs.innerHTML = hasRival ? `<div class="side you"><span class="lbl">你</span><b>${state.score}</b></div>
+  const verdict = ME().score > NV().score ? 'win' : ME().score < NV().score ? 'lose' : 'draw';
+  vs.innerHTML = hasRival ? `<div class="side you"><span class="lbl">你</span><b>${ME().score}</b></div>
     <div class="verdict ${verdict}">${{ win: '勝利', lose: '落敗', draw: '平手' }[verdict]}</div>
-    <div class="side nova"><span class="lbl">NOVA${kind === 'match' ? ' · ' + BA.novaLevelMeta[state.novaLevel || 'normal'].name : ''}</span><b>${rival.score}</b></div>` : '';
+    <div class="side nova"><span class="lbl">NOVA${kind === 'match' ? ' · ' + BA.novaLevelMeta[state.novaLevel || 'normal'].name : ''}</span><b>${NV().score}</b></div>` : '';
   vs.hidden = !hasRival;
 
   // 掉落的卡（來源 1）直接入庫
-  const drops = state.runDrops.map((id) => grantText(id, grant(id))).join('、');
+  const drops = ME().runDrops.map((id) => grantText(id, grant(id))).join('、');
 
   const goals = [];
   let coins = 0;
   rewardQueue = [];
   if (kind === 'match') {
     const gc = goalChart(state.chartId), g = goalFor(gc), gl = goalLabels(gc);
-    goals.push([gl[0], state.score >= g.score]);
-    goals.push([gl[1], state.harmonies >= g.harmonies]);
+    goals.push([gl[0], ME().score >= g.score]);
+    goals.push([gl[1], ME().harmonies >= g.harmonies]);
     goals.push(['勝過 NOVA', verdict === 'win']);
     goals.forEach(([, ok]) => { if (ok) rewardQueue.push('goal'); });
-    coins = BA.matchCoins(state.score, g.score, state.novaLevel, verdict === 'win');
+    coins = BA.matchCoins(ME().score, g.score, state.novaLevel, verdict === 'win');
   } else if (kind === 'tut2') {
     goals.push(['完成教學實戰（教學目標）', true]);
     rewardQueue.push('goal');
   }
   profile.coins += coins;
-  const newRecord = kind === 'match' && state.chartId ? recordBest(state.chartId, state.score, state.novaLevel) : false;
+  const newRecord = kind === 'match' && state.chartId ? recordBest(state.chartId, ME().score, state.novaLevel) : false;
   save();
   $('#rRecord').hidden = !newRecord;
   $('#rRewards').hidden = kind === 'tut1';
@@ -6005,14 +5914,14 @@ function resumeGame() {
 const K = (num, color, sym, extra = {}) => ({ num, color, sym, trap: false, fx: null, slapped: false, ...extra });
 function place(id, prev, top) {
   const t = trackById(id);
-  t.top = { ...prev, slapped: false };
+  const p = { ...prev, slapped: false };
+  match.place(0, id, null, p);
   renderDeal(t);
-  t.prev = t.top;
-  t.top = { ...top, slapped: false };
+  match.place(0, id, p, { ...top, slapped: false });
   renderDeal(t);
 }
-function setSlots(map) { Object.entries(map).forEach(([id, slot]) => { trackById(id).slot = slot; }); applyLayout(); }
-function setLink(on) { state.tutLink = on; state.harmonyClaimed = false; }
+function setSlots(map) { Object.entries(map).forEach(([id, slot]) => { match.world.tracks[id].slot = slot; }); applyLayout(); }
+function setLink(on) { match.world.tutLink = on; ME().harmonyClaimed = false; }
 const slapIs = (id) => (e) => (e.type === 'slap' ? (e.id === id && e.res === 'hit') : e.type === 'harmony' ? false : undefined);
 const harmonyOk = (e) => (e.type === 'harmony' ? e.ok : e.type === 'slap' ? false : undefined);
 const abilityIs = (id) => (e) => (e.type === 'ability' ? e.id === id : e.type === 'slap' ? false : undefined);
@@ -6022,8 +5931,8 @@ function baseBoard() {
   place('D', K(9, 'RED', '★'), K(4, 'GOLD', '●'));
 }
 function rivalBoard(sTop) {
-  rival.prevs = { A: K(2, 'GOLD', '◆'), S: K(5, 'RED', '●'), D: K(8, 'CYAN', '▲') };
-  rival.tops = { A: K(6, 'CYAN', '✚'), S: sTop || K(1, 'GOLD', '★'), D: K(3, 'RED', '◆') };
+  NV().prevs = { A: K(2, 'GOLD', '◆'), S: K(5, 'RED', '●'), D: K(8, 'CYAN', '▲') };
+  NV().tops = { A: K(6, 'CYAN', '✚'), S: sTop || K(1, 'GOLD', '★'), D: K(3, 'RED', '◆') };
   renderRival();
 }
 
@@ -6059,34 +5968,34 @@ const TUT2 = [
   { text: '能力卡分成預知、操控、反制、連擊、冒險、干擾六類。先拿你的<b>第一張卡</b>：從 3 張裡選 1 張。', button: '選第一張卡',
     setup() { setLaw(null); baseBoard(); }, onButton() { if (profile.starter) { stepDone(); return; } starterPick(() => stepDone()); } },
   { text: '上場最多帶 3 張，對應 Q / W / E。這一關先借你<b>教學卡組</b>：霧化、偽訊號、干擾吸收，能量也補滿了。右上角是 AI 對手 <b>NOVA</b>，她跟你打同一首歌、拿<b>同一副牌</b>（同樣的牌、軌道與時機），干擾效果則各算各的。', button: '下一步',
-    setup() { tutLoadout(); rival.on = true; resetRival(); rivalBoard(); } },
+    setup() { tutLoadout(); NV().on = true; resetRival(); rivalBoard(); } },
   { text: 'NOVA 的中軌剛出現雙生（5 和 5）。按 <b>Q</b> 對她施放<b>霧化</b>：她 1 小節內看不清牌。', hint: '按 Q，或點下方第一張能力卡',
-    setup() { state.energy = 100; updateHud(); rivalBoard(K(5, 'CYAN', '▲')); }, expect: abilityIs('FOG'), delay: 1700,
+    setup() { ME().energy = 100; updateHud(); rivalBoard(K(5, 'CYAN', '▲')); }, expect: abilityIs('FOG'), delay: 1700,
     after() { setTimeout(() => rivalFeed('NOVA 看不清牌面，漏拍了', 'good'), 500); } },
   { text: '再按 <b>W</b> 施放<b>偽訊號</b>：她接下來的牌會混入偽裝陷阱。', hint: '按 W，或點下方第二張能力卡',
-    setup() { state.energy = 100; updateHud(); }, expect: abilityIs('FAKE'), delay: 1900,
+    setup() { ME().energy = 100; updateHud(); }, expect: abilityIs('FAKE'), delay: 1900,
     after() {
       setTimeout(() => {
         // 偽訊號是 NOVA 那一邊的覆蓋層：共用的基礎牌（base）不變，只有 NOVA 看到的這張被偽裝成陷阱。
         const base = K(3, 'GOLD', '●');
-        rival.prevs.D = rival.tops.D; rival.tops.D = { ...base, trap: true, overlay: 'FAKE', base }; rival.fakeLeft = Math.max(0, rival.fakeLeft - 1);
-        rival.score = Math.max(0, rival.score - 200); rival.combo = 0;
+        NV().prevs.D = NV().tops.D; NV().tops.D = { ...base, trap: true, overlay: 'FAKE', base }; NV().fakeLeft = Math.max(0, NV().fakeLeft - 1);
+        NV().score = Math.max(0, NV().score - 200); NV().combo = 0;
         renderRival(); rivalFeed('NOVA 踩到陷阱 −200', 'good');
       }, 500);
     } },
   { text: '注意！NOVA 準備對你施放<b>偽訊號</b>。先按 <b>E</b> 開啟<b>干擾吸收</b>，把它擋下來。', hint: '按 E，或點最右邊的能力卡',
-    setup() { state.energy = 100; updateHud(); rival.cast = { id: 'FAKE', t: Infinity }; rivalFeed('NOVA 準備施放【偽訊號】', 'warn'); },
+    setup() { ME().energy = 100; updateHud(); NV().cast = { id: 'FAKE', t: Infinity }; rivalFeed('NOVA 準備施放【偽訊號】', 'warn'); },
     expect: abilityIs('ABSORB'), delay: 1900,
-    after() { rival.cast = null; setTimeout(() => castOnPlayer('FAKE'), 400); } },
+    after() { NV().cast = null; setTimeout(() => match.cast(1, 0, 'FAKE', MATCH_ENV.now()), 400); } },
   { text: '沒擋住會怎樣？NOVA 這次成功了：你中軌的新牌看起來是雙生，其實是她塞進來的<b>陷阱</b>。別拍，等 4 秒。', hint: '那是 NOVA 塞的陷阱，別拍', wait: 4000,
-    setup() { state.shield = false; rivalFeed('NOVA 施放【偽訊號】', 'bad'); place('S', K(6, 'CYAN', '◆'), K(6, 'GOLD', '▲', { trap: true })); } },
+    setup() { ME().shield = false; rivalFeed('NOVA 施放【偽訊號】', 'bad'); place('S', K(6, 'CYAN', '◆'), K(6, 'GOLD', '▲', { trap: true })); } },
   { text: '被<b>霧化</b>時你的牌面會模糊，只能看顏色和輪廓。<b>鎖軌</b>會讓一條軌道暫時拍不了（右軌），<b>竊取律動</b>會偷走你的能量。反制卡可以擋下這些。', button: '下一步',
-    setup() { state.fogUntil = curStep() + 400; state.lock = { id: 'D', until: curStep() + 400 }; },
-    cleanup() { state.fogUntil = 0; state.lock = null; } },
+    setup() { ME().fogUntil = curStep() + 400; ME().lock = { id: 'D', until: curStep() + 400 }; },
+    cleanup() { ME().fogUntil = 0; ME().lock = null; } },
   { text: '實戰：和 NOVA 打一首約 25 秒的短曲。副歌會落下一張<b>★ 能力卡</b>，拍到就收進你的卡庫（來源 1：局內掉落）。NOVA 也會出手，記得留能量防守。', button: '開始對戰',
     live: 'tut2' },
 ];
-function tutLoadout() { state.loadout = ['FOG', 'FAKE', 'ABSORB']; renderDockAbilities(); updateHud(); }
+function tutLoadout() { ME().loadout = ['FOG', 'FAKE', 'ABSORB']; renderDockAbilities(); updateHud(); }
 
 const tut = { active: false, id: 0, steps: [], i: 0, timer: null, busy: false };
 function startTutorial(id) {
@@ -6097,12 +6006,11 @@ function startTutorial(id) {
   hideScreens();
   state.mode = 'tut';
   state.kind = id === 1 ? 'tut1' : 'tut2';
-  state.loadout = [];
   setSong(PRACTICE_CHART);
-  resetRun();
-  rival.on = false; resetRival();
+  resetRun([], { on: false });
+  resetRival();
   songStart = audio.ctx.currentTime;
-  ['A', 'S', 'D'].forEach((k) => { trackById(k).active = true; });
+  ['A', 'S', 'D'].forEach((k) => { match.world.tracks[k].active = true; });
   applyLayout('SPREAD');
   const cam0 = CAMS.SPREAD;
   camTarget.tilt = cam0.tilt; camTarget.zoom = cam0.zoom; camTarget.sway = 0;

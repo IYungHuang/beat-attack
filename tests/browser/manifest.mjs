@@ -130,11 +130,11 @@ await run('finish records best, even when losing; goal labels per song', {}, asy
   const r = await g.page.evaluate(() => {
     profile.loadout = ['FOG']; profile.novaLevel = 'hard';
     startMatch('night'); state.running = false;
-    state.score = 777; rival.score = 99999; // lose
+    match.sides[0].score = 777; match.sides[1].score = 99999; // lose
     finish();
     const a = { best: profile.bestScores.night, rec: !$('#rRecord').hidden, verdict: $('#rVs .verdict').className, goal0: $('#rGoals li').textContent };
     startMatch('night'); state.running = false;
-    state.score = 500; rival.score = 0;
+    match.sides[0].score = 500; match.sides[1].score = 0;
     finish();
     const b = { best: profile.bestScores.night, rec: !$('#rRecord').hidden };
     profile.lastSong = 'night'; renderGoalList();
