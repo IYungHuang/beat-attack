@@ -1,0 +1,131 @@
+// Beat Attack — 參數化的「玩家 AI」（W6d，Q-D2）：sides[0] 的手，sim 用（之後示範／自動試玩可共用）。
+// 決策模型搬自舊 tools/sim-nova.mjs（v0.7 分散注意力模型，balance-v0.4 §12）；結算全部交給引擎（input(0, …)）。
+// 亂數：呼叫端傳入 R()（與牌堆／NOVA 的 eventRng 分開）。UMD。
+(function (root) {
+  'use strict';
+  var BA = root.BA = root.BA || {};
+  var IDS = ['A', 'S', 'D', 'F'];
+
+  // pp：{ p, rtMu, rtSd, logn, lat, harmExtra, attLane, attW, attK, ruleCost, ruleDur, scan, wrongMult, cards:'none'|'greedy'|'smart' }
+  BA.createPlayerAi = function (m, pp, R) {
+    var S = m.sides[0], W = m.world, N = m.sides[1], cfg = BA.CONFIG;
+    var acts = []; // { t, fn }
+    var stats = { targets: 0, harmOpps: 0 };
+    var lastDeal = {}, lastLane = null, ruleT, lawPrev;
+    var RT_MIN = 0.15, FOG_MULT = 0.75;
+    var gauss = function () { var u = 0; while (u === 0) u = R(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * R()); };
+    function truncNormal(mu, sd, lo, hi) {
+      for (var i = 0; i < 20; i++) { var x = mu + sd * gauss(); if (x >= lo && x <= hi) return x; }
+      return lo + R() * (hi - lo);
+    }
+    function rtDraw(extra) {
+      extra = extra || 0;
+      if (!pp.logn) return truncNormal(pp.rtMu + extra, pp.rtSd, RT_MIN, 3);
+      return Math.max(RT_MIN, Math.min(4, pp.rtMu * Math.exp(pp.rtSd * gauss()) + extra));
+    }
+    var wm = pp.wrongMult == null ? 1 : pp.wrongMult;
+    var trapRate = function () { return Math.min(1, (0.05 + 0.5 * (1 - pp.p)) * wm); };
+    var wrongRate = function () { return Math.min(1, 0.1 * (1 - pp.p) * wm); };
+    var harmRate = function () { return 0.75 * pp.p; };
+    var active = function () { return IDS.filter(function (id) { return W.tracks[id].active; }); };
+    var at = function (t, fn) { acts.push({ t: t, fn: fn }); };
+    var input = function (act, t) { m.input(0, act, t); };
+
+    function attExtra(id, now) {
+      var x = (pp.attLane || 0) * Math.max(0, active().length - 1);
+      if (pp.ruleCost && ruleT !== undefined && now - ruleT < pp.ruleDur) x += pp.ruleCost;
+      if (pp.scan && lastLane && lastLane !== id) x += pp.scan;
+      return x;
+    }
+    function attMiss(id, now) {
+      if (!pp.attK) return 1;
+      var n = 0; for (var i = 0; i < IDS.length; i++) { var k = IDS[i]; if (k !== id && lastDeal[k] !== undefined && now - lastDeal[k] < pp.attW) n++; }
+      return Math.pow(1 - pp.attK, n);
+    }
+    var lat = pp.lat || 0;
+    // 看到新牌（引擎 deal 事件）：決定拍不拍、何時拍
+    function sees(id, c, now) {
+      var st = m.curStep(now), fog = st < S.fogUntil;
+      var target = m.isTarget(id);
+      var AX = attExtra(id, now), AM = attMiss(id, now);
+      lastDeal[id] = now;
+      var lockedNow = S.lock && S.lock.id === id && st < S.lock.until;
+      if (target) {
+        stats.targets++;
+        if (lockedNow) return;
+        if (R() >= pp.p * AM * (fog ? FOG_MULT : 1)) return;
+        var rt = rtDraw() + lat + AX;
+        at(now + rt, function (t) { if (S.tops[id] === c && !c.slapped) { lastLane = id; input({ type: 'slap', track: id }, t); } });
+      } else {
+        var pr = c.trap ? trapRate() * (fog ? 1.5 : 1) : wrongRate();
+        if (R() >= pr) return;
+        var rt2 = rtDraw() + lat + AX;
+        at(now + rt2, function (t) { if (S.tops[id] === c && !c.slapped) input({ type: 'slap', track: id }, t); });
+      }
+    }
+    function harmCheck(now) {
+      if (S.harmonyClaimed || !m.isLinked(now)) return;
+      var ids = active(), tops = ids.map(function (k) { return S.tops[k]; });
+      if (tops.some(function (c) { return !c || c.trap; })) return;
+      var sum = tops.reduce(function (s, c) { return s + c.num; }, 0);
+      if (!(sum === 10 || tops.every(function (c) { return c.color === tops[0].color; }))) return;
+      stats.harmOpps++;
+      if (R() >= harmRate()) return;
+      var rt = rtDraw(pp.harmExtra || 0) + lat + (pp.attLane || 0) * Math.max(0, ids.length - 1);
+      at(now + rt, function (t) {
+        if (S.harmonyClaimed || !m.isLinked(t)) return;
+        if (!ids.every(function (k, j) { return S.tops[k] === tops[j]; })) return;
+        input({ type: 'harmony' }, t);
+      });
+    }
+    // 用卡策略（Q-D7：預設 none）
+    var abil = function (i) { var id = S.loadout[i]; return id && cfg.abil[id] ? { id: id, a: cfg.abil[id] } : null; };
+    function useCards(now, why) {
+      if (!pp.cards || pp.cards === 'none') return;
+      for (var i = 0; i < S.loadout.length; i++) {
+        var x = abil(i); if (!x || S.energy < x.a.cost) continue;
+        var id = x.id, ok;
+        if (pp.cards === 'greedy') ok = !x.a.hex || N.on;
+        else { // smart
+          var st = m.curStep(now);
+          if (x.a.hex) ok = N.on && W.sec && !!W.sec.hex;
+          else if (id === 'ABSORB') ok = why === 'castQueued' && !S.shield && !S.mirror;
+          else if (id === 'MIRROR') ok = why === 'castQueued' && !S.mirror && !S.shield;
+          else if (id === 'FORCELINK') ok = !m.isLinked(now);
+          else if (id === 'OVERDRIVE') ok = S.combo >= 8 && st >= W.overUntil;
+          else if (id === 'FORESIGHT') ok = st >= S.foreUntil;
+          else if (id === 'TIMESTOP') ok = st >= W.stopUntil && (S.fogUntil > st || (S.lock && S.lock.until > st));
+          else ok = false;
+        }
+        if (ok) { input({ type: 'ability', i: i }, now); return; }
+      }
+    }
+    m.on(function (e) {
+      if (e.type === 'deal' && e.side === 0) { sees(e.track, e.card, e.at); harmCheck(e.at); }
+      else if (e.type === 'link' && e.on) harmCheck((pp.songStart || 0) + e.step * pp.stepSec); // 連線上升緣
+      else if (e.type === 'section') { if (lawPrev !== e.law) { ruleT = sectionT; lawPrev = e.law; } }
+      else if (e.type === 'bar') { sectionT = e.at; pendingBar = e.at; }
+      else if (e.type === 'castQueued') pendingCast = true;
+    });
+    var sectionT = 0, pendingBar = null, pendingCast = false;
+    return {
+      stats: stats,
+      // 下一個動作時刻（沒有＝Infinity）
+      next: function () { var t = Infinity; for (var i = 0; i < acts.length; i++) if (acts[i].t < t) t = acts[i].t; return t; },
+      // 執行 ≤ t 的動作（依時間、加入順序）；並處理小節／施法預告觸發的用卡
+      run: function (t) {
+        if (pendingBar !== null) { var b = pendingBar; pendingBar = null; useCards(Math.max(b, 0), 'bar'); }
+        if (pendingCast) { pendingCast = false; at(t + rtDraw() + lat, function (tt) { useCards(tt, 'castQueued'); }); }
+        for (;;) {
+          var bi = -1;
+          for (var i = 0; i < acts.length; i++) if (acts[i].t <= t && (bi < 0 || acts[i].t < acts[bi].t)) bi = i;
+          if (bi < 0) return;
+          var a = acts.splice(bi, 1)[0];
+          a.fn(a.t);
+        }
+      },
+    };
+  };
+
+  if (typeof module !== 'undefined' && module.exports) module.exports = BA;
+})(typeof globalThis !== 'undefined' ? globalThis : this);

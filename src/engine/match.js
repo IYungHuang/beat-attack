@@ -93,7 +93,11 @@
     var T = function () { return tNow != null ? tNow : env.now(); };
     function enter(now) { var prev = tNow; tNow = now != null ? now : T(); outs.push([]); return prev; }
     function leave(prev) { tNow = prev; return outs.pop(); }
+    // fast（W6d，sim 用）：不發純畫面事件（規則碼順序不變；只是不建立／不送這些事件）。
+    var FAST = !!opts.fast;
+    var VISUAL = { feedback: 1, hitFx: 1, layers: 1, hud: 1, ghost: 1, fx: 1, fxTip: 1, lawNext: 1, law: 1, trackOn: 1, harmonyBurst: 1, slapped: 1, locked: 1, drop: 1, abilityDone: 1, beat: 1, hold: 1 };
     function emit(e) {
+      if (FAST && VISUAL[e.type]) return;
       for (var i = 0; i < outs.length; i++) outs[i].push(e);
       for (var j = 0; j < listeners.length; j++) listeners[j](e);
     }
@@ -522,6 +526,7 @@
       isLinkedAt: isLinkedAt,
       isLinked: function (now) { return isLinkedAt(curStep(now)); },
       isTarget: isTarget,
+      cardIsTarget: cardIsTarget, // (card, prev) → 是否目標牌（依目前法則）；sim 統計用
       // 教學 place()：直接擺牌（不走牌堆）
       place: function (sideIdx, trackId, prev, top) { side.prevs[trackId] = prev; side.tops[trackId] = top; },
       snapshot: function () {
