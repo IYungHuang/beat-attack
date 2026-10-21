@@ -1,0 +1,412 @@
+// Beat Attack — 干擾卡（hex）物理演出（Rapier 原型，純視覺）。
+// 規則鐵律：只「訂閱」對局引擎事件（match.on），絕不回寫規則狀態、不取用 Math.random（自帶 PRNG），
+// 因此 match-golden／music-golden 逐位元不變。Rapier 載入失敗 → ready=false、所有呼叫 no-op。
+// 載入：vendor/rapier3d-compat.min.js（WASM 以 base64 內嵌，file:// 可用）於頁面 load 後才動態插入 <script>，不擋首屏。
+// 步進：固定 60 Hz 累加器（與規則時鐘無關，最多 4 子步）；活躍剛體上限 MAX_BODIES，超量回收最舊者。
+(function (root) {
+  'use strict';
+  var BA = root.BA = root.BA || {};
+  var MAX_BODIES = 100, DT = 1 / 60, PX = 62; // 1 世界單位 = 62 CSS px（牌約 38×53 px → 實際 1280 寬下與真牌同級）
+  var G_FLOOR = 0x0001, G_CARD = 0x0002, G_SHARD = 0x0004;
+  var grp = function (member, filter) { return (member << 16) | filter; };
+
+  var PALETTE = {
+    dystopia: { a: 0xe8432f, b: 0xf0e6c8, ink: '#1a1410', face: '#f0e6c8', edge: '#e8432f', fog: 0x9a8f7a, chain: 0x3a3430, glow: 0xe8432f },
+    neon:     { a: 0xff3fd8, b: 0x37e8ff, ink: '#0a0620', face: '#140a30', edge: '#37e8ff', fog: 0x8f7bff, chain: 0x7a8cff, glow: 0x37e8ff },
+    white:    { a: 0x3c485a, b: 0x8fb4ff, ink: '#2a3342', face: '#ffffff', edge: '#3c485a', fog: 0xc9d3e2, chain: 0x8a95a8, glow: 0x6f9bff },
+  };
+
+  BA.createHexPhysics = function (host) {
+    host = host || {};
+    var THREE = root.THREE;
+    var api = { ready: false, failed: null, enabled: true,
+      stats: { initMs: null, loadMs: null, spawned: 0, recycled: 0, active: 0, peak: 0, steps: 0, stepMsTotal: 0, frames: 0, effects: {} } };
+    var R = null, world = null, renderer = null, scene = null, cam = null, canvas = host.canvas;
+    var parts = [];        // { body, mesh, born, life, fx, fade }
+    var fxs = [];          // 進行中的特效（有自己的 update(t)）
+    var timers = [];       // [atMs, fn]（視覺計時，與規則無關）
+    var W = 1280, H = 800, acc = 0, lastT = 0, raf = 0;
+    var seed = 0x9e3779b9;
+    var rnd = function () { seed ^= seed << 13; seed ^= seed >>> 17; seed ^= seed << 5; return ((seed >>> 0) % 100000) / 100000; };
+    var rr = function (a, b) { return a + (b - a) * rnd(); };
+    var now = function () { return (root.performance || Date).now(); };
+    var pal = function () { return PALETTE[host.theme ? host.theme() : 'dystopia'] || PALETTE.dystopia; };
+    var reduced = function () { return !!(host.reduced && host.reduced()); };
+
+    // ---------- 載入 ----------
+    api.boot = function (src) {
+      var t0 = now();
+      return new Promise(function (res, rej) {
+        if (root.RAPIER) return res();
+        var s = document.createElement('script');
+        s.src = src || 'vendor/rapier3d-compat.min.js';
+        s.async = true;
+        s.onload = function () { res(); };
+        s.onerror = function () { rej(new Error('rapier script failed to load')); };
+        document.head.appendChild(s);
+      }).then(function () {
+        api.stats.loadMs = Math.round(now() - t0);
+        if (!root.RAPIER || !THREE || !canvas) throw new Error('RAPIER/THREE/canvas missing');
+        return root.RAPIER.init();
+      }).then(function () {
+        R = root.RAPIER;
+        setup();
+        api.ready = true;
+        api.stats.initMs = Math.round(now() - t0);
+        return api;
+      }).catch(function (e) {
+        api.failed = String(e && e.message || e);
+        console.warn('[hexPhysics] disabled:', api.failed);
+        return api;
+      });
+    };
+
+    function setup() {
+      world = new R.World({ x: 0, y: -14, z: 0 });
+      world.timestep = DT;
+      renderer = new THREE.WebGLRenderer({ canvas: canvas, alpha: true, antialias: true });
+      renderer.setPixelRatio(Math.min(root.devicePixelRatio || 1, 1.5));
+      scene = new THREE.Scene();
+      cam = new THREE.OrthographicCamera(-1, 1, 1, -1, -50, 50);
+      cam.position.set(0, 0, 10);
+      scene.add(new THREE.HemisphereLight(0xffffff, 0x404050, 1.6));
+      var dl = new THREE.DirectionalLight(0xffffff, 1.8); dl.position.set(-3, 5, 8); scene.add(dl);
+      resize();
+      // 地板（畫面底）與前後牆（把物體夾在薄板內，正交相機下看起來像在桌面上翻滾）
+      var fb = world.createRigidBody(R.RigidBodyDesc.fixed());
+      api._floor = world.createCollider(R.ColliderDesc.cuboid(200, 0.5, 5).setTranslation(0, -H / 2 / PX - 0.5 + 0.35, 0).setFriction(0.9).setCollisionGroups(grp(G_FLOOR, 0xffff)), fb);
+      world.createCollider(R.ColliderDesc.cuboid(200, 200, 0.1).setTranslation(0, 0, -1.2).setCollisionGroups(grp(G_FLOOR, 0xffff)), fb);
+      world.createCollider(R.ColliderDesc.cuboid(200, 200, 0.1).setTranslation(0, 0, 1.2).setCollisionGroups(grp(G_FLOOR, 0xffff)), fb);
+      lastT = now();
+      raf = requestAnimationFrame(loop);
+    }
+    function resize() {
+      var r = canvas.getBoundingClientRect();
+      W = Math.max(1, r.width || 1280); H = Math.max(1, r.height || 800);
+      renderer.setSize(W, H, false);
+      cam.left = -W / 2 / PX; cam.right = W / 2 / PX; cam.top = H / 2 / PX; cam.bottom = -H / 2 / PX;
+      cam.updateProjectionMatrix();
+      if (api._floor) api._floor.setTranslation({ x: 0, y: -H / 2 / PX - 0.5 + 0.35, z: 0 });
+    }
+    api.resize = function () { if (api.ready) resize(); };
+
+    // DOM rect（相對 canvas）→ 世界座標
+    function toWorld(rect) {
+      var c = canvas.getBoundingClientRect();
+      if (!rect) return { x: 0, y: 0, w: 1, h: 1 };
+      var cx = rect.left + rect.width / 2 - c.left, cy = rect.top + rect.height / 2 - c.top;
+      return { x: (cx - W / 2) / PX, y: -(cy - H / 2) / PX, w: rect.width / PX, h: rect.height / PX };
+    }
+    var pt = function (kind, arg) { return toWorld(host.anchor ? host.anchor(kind, arg) : null); };
+
+    // ---------- 素材 ----------
+    var texCache = {};
+    function cardTex(label, glitch) {
+      var p = pal(), key = (host.theme ? host.theme() : '') + label + (glitch ? '!' : '');
+      if (texCache[key]) return texCache[key];
+      var cv = document.createElement('canvas'); cv.width = 124; cv.height = 172;
+      var g = cv.getContext('2d');
+      g.fillStyle = p.face; g.fillRect(0, 0, 124, 172);
+      g.strokeStyle = p.edge; g.lineWidth = 8; g.strokeRect(6, 6, 112, 160);
+      g.fillStyle = p.edge; g.fillRect(14, 120, 96, 3);
+      // 手工感：斜向網點
+      g.globalAlpha = 0.14; g.fillStyle = p.ink;
+      for (var y = 14; y < 160; y += 7) for (var x = 14 + (y % 14 ? 3 : 0); x < 112; x += 7) g.fillRect(x, y, 2, 2);
+      g.globalAlpha = 1; g.fillStyle = p.ink; g.textAlign = 'center';
+      g.font = 'bold 26px sans-serif'; g.fillText(label, 62, 80);
+      g.font = 'bold 13px monospace'; g.fillText('HEX', 62, 146);
+      if (glitch) { g.globalCompositeOperation = 'lighter'; g.fillStyle = 'rgba(255,0,80,.45)'; g.fillRect(0, 60, 124, 10); g.fillStyle = 'rgba(0,255,230,.4)'; g.fillRect(0, 98, 124, 6); }
+      var t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace;
+      texCache[key] = t;
+      return t;
+    }
+    var geoCache = {};
+    var geo = function (k, mk) { return geoCache[k] || (geoCache[k] = mk()); };
+
+    // ---------- 剛體生命週期 ----------
+    function addPart(desc, colDesc, mesh, life, fx) {
+      while (parts.length >= MAX_BODIES) recycle(parts[0]);
+      var body = world.createRigidBody(desc);
+      if (colDesc) world.createCollider(colDesc, body);
+      scene.add(mesh);
+      var p = { body: body, mesh: mesh, born: now(), life: life, fx: fx };
+      parts.push(p);
+      api.stats.spawned++;
+      api.stats.active = parts.length;
+      api.stats.peak = Math.max(api.stats.peak, parts.length);
+      if (fx) api.stats.effects[fx] = (api.stats.effects[fx] || 0) + 1;
+      return p;
+    }
+    function recycle(p) {
+      var i = parts.indexOf(p);
+      if (i < 0) return;
+      parts.splice(i, 1);
+      if (p.body && world.getRigidBody(p.body.handle)) world.removeRigidBody(p.body);
+      scene.remove(p.mesh);
+      if (p.mesh.material && p.mesh.material.dispose && !p.mesh.userData.sharedMat) p.mesh.material.dispose();
+      p.dead = true;
+      api.stats.recycled++;
+      api.stats.active = parts.length;
+    }
+    function joint(data, a, b) { return world.createImpulseJoint(data, a.body, b.body, true); }
+    function unjoint(j) { if (j && world.getImpulseJoint(j.handle)) world.removeImpulseJoint(j, true); }
+    function later(ms, fn) { timers.push([now() + ms, fn]); }
+    function mat(color, o) {
+      return new THREE.MeshStandardMaterial(Object.assign({ color: color, roughness: 0.55, metalness: 0.15, transparent: true }, o || {}));
+    }
+    function cardMesh(label, glitch) {
+      var g = geo('card', function () { return new THREE.BoxGeometry(0.62, 0.86, 0.03); });
+      var p = pal(), side = mat(p.a), face = mat(0xffffff, { map: cardTex(label, glitch) });
+      return new THREE.Mesh(g, [side, side, side, side, face, face]);
+    }
+    var cardCol = function () { return R.ColliderDesc.cuboid(0.31, 0.43, 0.015).setDensity(1).setRestitution(0.25).setFriction(0.7).setCollisionGroups(grp(G_CARD, G_FLOOR | G_CARD)); };
+
+    // ---------- 特效 ----------
+    // STEAL：從受害方「勾住」一張牌（先拉扯抖動 0.18 s），再拋物線翻滾飛到施法方，被吸入。
+    function fxSteal(from, to, label) {
+      var a = from, b = to, p = pal();
+      var m = cardMesh(label);
+      var card = addPart(R.RigidBodyDesc.kinematicPositionBased().setTranslation(a.x, a.y, 0), cardCol(), m, 2.4, 'STEAL');
+      var line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]), new THREE.LineBasicMaterial({ color: p.glow, transparent: true }));
+      scene.add(line);
+      var T = 0.75, t0 = now(), launched = false, g = -14;
+      fxs.push({ update: function (t) {
+        var e = (t - t0) / 1000, pos = card.dead ? b : card.body.translation();
+        line.geometry.setFromPoints([new THREE.Vector3(b.x, b.y, 0.2), new THREE.Vector3(pos.x, pos.y, 0.2)]);
+        line.material.opacity = Math.max(0, 1 - e / (T + 0.2));
+        if (!launched && e < 0.18) { // 拉扯：鉤子扯兩下
+          var k = Math.sin(e * 90) * 0.06 * (1 - e / 0.18);
+          card.body.setNextKinematicTranslation({ x: a.x + k + (b.x - a.x) * 0.02 * e / 0.18, y: a.y + k * 0.5, z: 0 });
+          card.body.setNextKinematicRotation(quat(0, 0, k * 3));
+        } else if (!launched && !card.dead) {
+          launched = true;
+          card.body.setBodyType(R.RigidBodyType.Dynamic, true);
+          card.body.setLinvel({ x: (b.x - a.x) / T, y: (b.y - a.y - 0.5 * g * T * T) / T, z: 0 }, true);
+          card.body.setAngvel({ x: rr(-14, 14), y: rr(8, 18), z: rr(-10, 10) }, true);
+        } else if (launched && e > T && !card.dead) { // 到站：彈簧吸入並縮小
+          var q = card.body.translation(), v = card.body.linvel();
+          card.body.setLinvel({ x: v.x * 0.8 + (b.x - q.x) * 2, y: v.y * 0.8 + (b.y - q.y) * 2, z: 0 }, true);
+          var s = Math.max(0.05, 1 - (e - T) / 0.5); card.mesh.scale.setScalar(s);
+          if (s <= 0.05) recycle(card);
+        }
+        if (e > 2.4) { scene.remove(line); line.geometry.dispose(); return false; }
+        return true;
+      } });
+      // 被偷走的能量屑跟著飛
+      for (var i = 0; i < 6; i++) (function (i) {
+        later(120 + i * 40, function () {
+          var chip = addPart(R.RigidBodyDesc.dynamic().setTranslation(a.x + rr(-0.2, 0.2), a.y + rr(-0.2, 0.2), 0).setGravityScale(0.6)
+            .setLinvel((b.x - a.x) / 0.9 + rr(-1, 1), (b.y - a.y + 0.5 * 14 * 0.6 * 0.81) / 0.9 + rr(-1, 1), 0).setAngvel({ x: rr(-20, 20), y: rr(-20, 20), z: 0 }),
+          R.ColliderDesc.cuboid(0.05, 0.05, 0.05).setCollisionGroups(grp(G_SHARD, G_FLOOR)),
+          new THREE.Mesh(geo('chip', function () { return new THREE.OctahedronGeometry(0.07); }), mat(p.b, { emissive: p.glow, emissiveIntensity: 0.8 })), 1.2, 'STEAL');
+          chip.fade = true;
+        });
+      })(i);
+    }
+
+    // LOCK：鎖鏈從一側甩出橫跨軌道（環節＝剛體＋球關節，兩端固定），中央掛鎖頭；鎖結束時關節全斷、碎落。
+    function fxLock(lane, ms) {
+      var p = pal(), N = 11, x0 = lane.x - Math.max(1.4, lane.w * 0.8), x1 = lane.x + Math.max(1.4, lane.w * 0.8), y = lane.y;
+      var span = (x1 - x0), L = span / N;
+      var anchorA = addPart(R.RigidBodyDesc.fixed().setTranslation(x0, y, 0), null, new THREE.Mesh(geo('bolt', function () { return new THREE.CylinderGeometry(0.07, 0.07, 0.06, 10).rotateX(Math.PI / 2); }), mat(p.a, { metalness: 0.7, roughness: 0.3 })), ms / 1000 + 3, 'LOCK');
+      var anchorB = addPart(R.RigidBodyDesc.fixed().setTranslation(x1, y, 0), null, new THREE.Mesh(geo('bolt'), anchorA.mesh.material), ms / 1000 + 3, 'LOCK');
+      var links = [], joints = [], prev = anchorA, linkMat = mat(p.chain, { metalness: 0.85, roughness: 0.28, emissive: p.glow, emissiveIntensity: 0.12 });
+      for (var i = 0; i < N; i++) {
+        var lx = x0 + L * (i + 0.5);
+        var m = new THREE.Mesh(geo('link' + Math.round(L * 100), function () { return new THREE.TorusGeometry(L * 0.44, 0.085, 8, 16).scale(1, 0.55, 1); }), linkMat);
+        m.userData.sharedMat = true;
+        if (i % 2) m.rotation.x = Math.PI / 2;
+        // 甩出：從左端依序、帶向下初速，形成一道「啪」的波
+        var lk = addPart(R.RigidBodyDesc.dynamic().setTranslation(lx, y + 0.6 * Math.sin(i / N * Math.PI), 0).setLinvel(0, -6 * Math.sin(i / N * Math.PI), 0).setLinearDamping(0.6).setAngularDamping(1.2).setCcdEnabled(true),
+          R.ColliderDesc.cuboid(L * 0.45, 0.05, 0.05).setDensity(3).setCollisionGroups(grp(G_CARD, G_FLOOR)), m, ms / 1000 + 3, 'LOCK');
+        if (i % 2) lk.body.setRotation(quat(Math.PI / 2, 0, 0), true);
+        joints.push(joint(R.JointData.spherical({ x: prev === anchorA ? 0 : L / 2, y: 0, z: 0 }, { x: -L / 2, y: 0, z: 0 }), prev, lk));
+        links.push(lk); prev = lk;
+      }
+      joints.push(joint(R.JointData.spherical({ x: L / 2, y: 0, z: 0 }, { x: 0, y: 0, z: 0 }), prev, anchorB));
+      // 掛鎖
+      var mid = links[N >> 1];
+      var lockG = geo('padlock', function () { var g = new THREE.BoxGeometry(0.3, 0.26, 0.1); return g; });
+      var pad = addPart(R.RigidBodyDesc.dynamic().setTranslation(mid.body.translation().x, y - 0.25, 0).setAngularDamping(0.8),
+        R.ColliderDesc.cuboid(0.15, 0.13, 0.05).setDensity(4).setCollisionGroups(grp(G_CARD, G_FLOOR)), new THREE.Mesh(lockG, mat(p.a, { metalness: 0.6, roughness: 0.35, emissive: p.a, emissiveIntensity: 0.25 })), ms / 1000 + 3, 'LOCK');
+      joints.push(joint(R.JointData.spherical({ x: 0, y: -0.04, z: 0 }, { x: 0, y: 0.2, z: 0 }), mid, pad));
+      var shackle = new THREE.Mesh(geo('shackle', function () { return new THREE.TorusGeometry(0.09, 0.025, 6, 12, Math.PI); }), pad.mesh.material);
+      shackle.position.y = 0.13; pad.mesh.add(shackle);
+      later(ms, function () { // 鎖結束：斷鏈、炸開
+        joints.forEach(unjoint);
+        links.concat([pad]).forEach(function (l) {
+          if (l.dead) return;
+          l.body.setLinearDamping(0.05);
+          l.body.applyImpulse({ x: rr(-0.25, 0.25), y: rr(0.15, 0.45), z: 0 }, true);
+          l.body.applyTorqueImpulse({ x: rr(-0.02, 0.02), y: rr(-0.02, 0.02), z: rr(-0.02, 0.02) }, true);
+          l.life = (now() - l.born) / 1000 + 1.6; l.fade = true;
+        });
+        [anchorA, anchorB].forEach(recycle);
+      });
+    }
+
+    // FOG：在軌道前方爆出一團碎片，懸浮遮擋約 1.3 s，然後被一陣風推離畫面。
+    function fxFog(at) {
+      var p = pal(), shardMat = mat(p.fog, { opacity: 0.78, roughness: 0.9, side: THREE.DoubleSide });
+      var list = [];
+      for (var i = 0; i < 34; i++) {
+        var k = i % 3, g = geo('shard' + k, function () {
+          var s = new THREE.BufferGeometry(); var v = [];
+          for (var j = 0; j < 3; j++) { var a = j / 3 * Math.PI * 2 + k; v.push(Math.cos(a) * (0.12 + 0.05 * k), Math.sin(a) * (0.1 + 0.03 * j), (j - 1) * 0.02); }
+          s.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); s.computeVertexNormals(); return s;
+        });
+        var m = new THREE.Mesh(g, shardMat); m.userData.sharedMat = true;
+        var ang = rr(0, Math.PI * 2), sp = rr(1.5, 5.5);
+        var sh = addPart(R.RigidBodyDesc.dynamic().setTranslation(at.x + rr(-0.15, 0.15), at.y + rr(-0.15, 0.15), rr(-0.3, 0.3)).setGravityScale(0.04).setLinearDamping(2.6).setAngularDamping(0.3)
+          .setLinvel(Math.cos(ang) * sp * 1.3, Math.sin(ang) * sp * 0.8, 0).setAngvel({ x: rr(-6, 6), y: rr(-6, 6), z: rr(-6, 6) }),
+          R.ColliderDesc.cuboid(0.08, 0.08, 0.02).setCollisionGroups(grp(G_SHARD, G_FLOOR)), m, 3.4, 'FOG');
+        list.push(sh);
+      }
+      later(1300, function () { // 風：往畫面右上吹走
+        list.forEach(function (s) { if (s.dead) return; s.body.setLinearDamping(0.2); s.body.setGravityScale(0, true); s.body.applyImpulse({ x: rr(0.012, 0.03), y: rr(0.002, 0.012), z: 0 }, true); s.fade = true; });
+        later(400, function () { shardMat.opacity = 0.5; });
+      });
+      later(3600, function () { shardMat.dispose(); });
+    }
+
+    // FAKE：一張由 3×4 塊組成的偽卡，釘在一個抖動的釘點上搖晃、閃爍故障，0.9 s 後關節全斷、塌成一地碎塊。
+    function fxFake(at, label) {
+      var p = pal(), CX = 3, CY = 4, tw = 0.62 / CX, th = 0.86 / CY, tiles = [], joints = [];
+      var pin = addPart(R.RigidBodyDesc.kinematicPositionBased().setTranslation(at.x, at.y + 0.43, 0), null, new THREE.Object3D(), 1.2, 'FAKE');
+      var tex = cardTex(label, true);
+      for (var j = 0; j < CY; j++) for (var i = 0; i < CX; i++) {
+        var t = tex.clone(); t.needsUpdate = true; t.repeat.set(1 / CX, 1 / CY); t.offset.set(i / CX, 1 - (j + 1) / CY);
+        var face = mat(0xffffff, { map: t }), side = mat(p.a);
+        var m = new THREE.Mesh(geo('tile', function () { return new THREE.BoxGeometry(tw * 0.98, th * 0.98, 0.03); }), [side, side, side, side, face, face]);
+        var ox = (i - (CX - 1) / 2) * tw, oy = -(j + 0.5) * th;
+        var tl = addPart(R.RigidBodyDesc.dynamic().setTranslation(at.x + ox, at.y + 0.43 + oy, 0).setGravityScale(0).setAngularDamping(2),
+          R.ColliderDesc.cuboid(tw / 2 * 0.95, th / 2 * 0.95, 0.015).setDensity(1).setRestitution(0.2).setCollisionGroups(grp(G_CARD, G_FLOOR | G_CARD)), m, 3.2, 'FAKE');
+        tl.ox = ox; tl.oy = oy; tiles.push(tl);
+        joints.push(joint(R.JointData.fixed({ x: ox, y: oy, z: 0 }, { w: 1, x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 0 }, { w: 1, x: 0, y: 0, z: 0 }), pin, tl));
+      }
+      var t0 = now(), broke = false;
+      fxs.push({ update: function (t) {
+        var e = (t - t0) / 1000;
+        if (!broke && !pin.dead) {
+          pin.body.setNextKinematicRotation(quat(Math.sin(e * 23) * 0.12 * e, Math.sin(e * 9) * 0.5, Math.sin(e * 31) * 0.18 * (1 + e)));
+          pin.body.setNextKinematicTranslation({ x: at.x + (rnd() < 0.2 ? rr(-0.08, 0.08) : 0), y: at.y + 0.43, z: 0 });
+          tiles.forEach(function (tl) { // 故障：隨機塊位移＋閃爍（只動網格，不動剛體）
+            if (tl.dead) return;
+            tl.mesh.userData.gx = rnd() < 0.15 ? rr(-0.06, 0.06) : 0;
+            tl.mesh.material[4].emissive.setHex(rnd() < 0.1 ? p.a : 0x000000);
+          });
+        }
+        if (!broke && e > 0.9) {
+          broke = true;
+          joints.forEach(unjoint);
+          tiles.forEach(function (tl) {
+            if (tl.dead) return;
+            tl.mesh.userData.gx = 0; tl.mesh.material[4].emissive.setHex(0);
+            tl.body.setGravityScale(1, true); tl.body.setAngularDamping(0.2);
+            tl.body.applyImpulse({ x: tl.ox * 0.02 + rr(-0.004, 0.004), y: rr(0, 0.006), z: rr(-0.003, 0.003) }, true);
+            tl.body.applyTorqueImpulse({ x: rr(-1e-4, 1e-4), y: rr(-1e-4, 1e-4), z: rr(-1e-4, 1e-4) }, true);
+            tl.fade = true;
+          });
+          recycle(pin);
+          return false;
+        }
+        return true;
+      } });
+    }
+
+    // MIRROR：攻擊彈（發光球）從 NOVA 射向你面前的盾面（固定剛體，斜擺），完全彈性反彈回去；盾面亮起漣漪。
+    // absorbed：同樣打在盾上，但彈體碎成六片落下。
+    function fxShield(from, shieldAt, mode) {
+      var p = pal();
+      var dx = from.x - shieldAt.x, dy = from.y - shieldAt.y, ang = Math.atan2(dy, dx);
+      var sm = new THREE.Mesh(geo('hexplane', function () { return new THREE.CircleGeometry(0.75, 6); }), new THREE.MeshBasicMaterial({ color: p.glow, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending }));
+      var ring = new THREE.Mesh(geo('hexring', function () { return new THREE.RingGeometry(0.7, 0.78, 6); }), new THREE.MeshBasicMaterial({ color: p.glow, transparent: true, opacity: 0, side: THREE.DoubleSide }));
+      sm.add(ring);
+      // 盾面法向朝向攻擊來源：平面在 xy 內的厚板，旋轉 z 讓它垂直於來向
+      var shield = addPart(R.RigidBodyDesc.fixed().setTranslation(shieldAt.x, shieldAt.y, 0).setRotation(quat(0, Math.PI / 2 * 0.0, ang)),
+        R.ColliderDesc.cuboid(0.04, 0.8, 1).setRestitution(1).setFriction(0).setCollisionGroups(grp(G_CARD, G_CARD)), sm, 1.9, mode === 'absorbed' ? 'ABSORB' : 'MIRROR');
+      sm.rotation.y = Math.PI / 2 - 0.35; // 視覺：六角盾面略側轉，像一片玻璃
+      var bm = new THREE.Mesh(geo('orb', function () { return new THREE.IcosahedronGeometry(0.13, 1); }), mat(p.a, { emissive: p.a, emissiveIntensity: 1.2, flatShading: true }));
+      var sp = 9, d = Math.hypot(dx, dy) || 1;
+      var orb = addPart(R.RigidBodyDesc.dynamic().setTranslation(from.x, from.y, 0).setGravityScale(0).setCcdEnabled(true).setLinvel(-dx / d * sp, -dy / d * sp, 0).setAngvel({ x: 9, y: 13, z: 0 }),
+        R.ColliderDesc.ball(0.13).setRestitution(1).setFriction(0).setCollisionGroups(grp(G_CARD, G_CARD)).setActiveEvents(R.ActiveEvents.COLLISION_EVENTS), bm, 2.0, mode === 'absorbed' ? 'ABSORB' : 'MIRROR');
+      var t0 = now(), hitAt = 0, hit0 = (d - 0.15) / sp;
+      fxs.push({ update: function (t) {
+        var e = (t - t0) / 1000;
+        if (shield.dead) return false;
+        sm.material.opacity = Math.min(0.35, e * 2) * (hitAt ? Math.max(0, 1 - (e - hitAt) / 0.8) : 1);
+        if (!hitAt && !orb.dead && e > hit0 * 0.6) { // 用速度方向翻轉偵測撞擊（不讀碰撞事件佇列，簡單穩定）
+          var v = orb.body.linvel();
+          if (v.x * -dx + v.y * -dy < 0) {
+            hitAt = e;
+            if (mode === 'absorbed') {
+              var q = orb.body.translation();
+              recycle(orb);
+              for (var i = 0; i < 6; i++) addPart(R.RigidBodyDesc.dynamic().setTranslation(q.x, q.y, 0).setLinvel(rr(-2, 2) + dx / d * 2, rr(0, 3), 0).setAngvel({ x: rr(-15, 15), y: rr(-15, 15), z: 0 }),
+                R.ColliderDesc.cuboid(0.04, 0.04, 0.04).setCollisionGroups(grp(G_SHARD, G_FLOOR)), new THREE.Mesh(geo('chip'), mat(p.a, { emissive: p.a, emissiveIntensity: 0.7 })), 1.4, 'ABSORB').fade = true;
+            }
+          }
+        }
+        if (hitAt) { var k = (e - hitAt) / 0.5; ring.material.opacity = Math.max(0, 1 - k); ring.scale.setScalar(1 + k * 0.6); }
+        return e < 1.9;
+      } });
+      return (hit0 + d / sp) * 1000; // 彈回 NOVA 所需時間（給後續 hex 演出延遲用）
+    }
+
+    function quat(x, y, z) { var q = new THREE.Quaternion().setFromEuler(new THREE.Euler(x, y, z)); return { x: q.x, y: q.y, z: q.z, w: q.w }; }
+
+    // ---------- 引擎事件 → 演出 ----------
+    function play(id, toNova, opt) {
+      opt = opt || {};
+      var label = host.label ? host.label(id) : id;
+      var victim = toNova ? pt('rival') : pt('player'), caster = toNova ? pt('player') : pt('rival');
+      if (id === 'STEAL') fxSteal(victim, caster, label);
+      else if (id === 'LOCK') fxLock(toNova ? pt('rival') : pt('lane', host.lockedLane ? host.lockedLane() : null), host.lockMs ? host.lockMs() : 4000);
+      else if (id === 'FOG') fxFog(toNova ? pt('rival') : pt('lanes'));
+      else if (id === 'FAKE') fxFake(toNova ? pt('rival') : pt('lanes'), label);
+    }
+    api.onEvent = function (e) {
+      if (!api.ready || !api.enabled || reduced() || !e || e.type !== 'cast') return;
+      try {
+        if (e.to === 'nova') {
+          if (e.reflected) { var id = e.id; later(api._reflectMs || 600, function () { play(id, true); }); }
+          else play(e.id, true);
+        } else if (e.result === 'reflected') api._reflectMs = fxShield(pt('rival'), pt('shield'), 'reflected');
+        else if (e.result === 'absorbed') fxShield(pt('rival'), pt('shield'), 'absorbed');
+        else play(e.id, false);
+      } catch (err) { console.warn('[hexPhysics] effect failed', err); }
+    };
+    api.play = function (id, toNova) { if (api.ready) play(id, toNova); };
+
+    // ---------- 迴圈 ----------
+    function loop() {
+      raf = requestAnimationFrame(loop);
+      var t = now(), dt = Math.min(0.1, (t - lastT) / 1000); lastT = t;
+      var busy = parts.length || fxs.length || timers.length;
+      if (!busy) { if (api._drawn) { renderer.clear(); api._drawn = false; } acc = 0; return; }
+      for (var i = timers.length - 1; i >= 0; i--) if (timers[i][0] <= t) { var fn = timers[i][1]; timers.splice(i, 1); fn(); }
+      fxs = fxs.filter(function (f) { return f.update(t) !== false; });
+      acc += dt;
+      var n = 0;
+      while (acc >= DT && n < 4) { var s0 = now(); world.step(); api.stats.stepMsTotal += now() - s0; api.stats.steps++; acc -= DT; n++; }
+      if (n === 4) acc = 0;
+      var lim = W / PX;
+      for (var j = parts.length - 1; j >= 0; j--) {
+        var p = parts[j], age = (t - p.born) / 1000;
+        var q = p.body.translation(), r = p.body.rotation();
+        p.mesh.position.set(q.x + (p.mesh.userData.gx || 0), q.y, q.z);
+        p.mesh.quaternion.set(r.x, r.y, r.z, r.w);
+        if (p.fade && p.life - age < 0.5) {
+          var o = Math.max(0, (p.life - age) / 0.5);
+          [].concat(p.mesh.material || []).forEach(function (m) { if (!p.mesh.userData.sharedMat) m.opacity = o; });
+          if (p.mesh.userData.sharedMat) p.mesh.scale.setScalar(Math.max(0.01, o));
+        }
+        if (age > p.life || Math.abs(q.x) > lim || q.y < -H / PX) recycle(p);
+      }
+      renderer.render(scene, cam); api._drawn = true; api.stats.frames++;
+    }
+    api.clear = function () { parts.slice().forEach(recycle); fxs = []; timers = []; };
+    api.destroy = function () { cancelAnimationFrame(raf); api.clear(); };
+    return api;
+  };
+})(typeof window !== 'undefined' ? window : globalThis);

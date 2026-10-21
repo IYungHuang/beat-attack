@@ -426,6 +426,7 @@ body.theme-xfade, body.theme-xfade * { transition: background-color .9s ease, co
 }
 
 #fx { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+#hexPhys { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 6; }
 #pops { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
 .pop {
   position: absolute;
@@ -2426,6 +2427,7 @@ document.documentElement.dataset.theme = window.__theme;
     <div class="horizon"></div>
     <div id="scaler"><div id="camera"><div class="floor" id="floor"></div></div></div>
     <canvas id="fx"></canvas>
+    <canvas id="hexPhys"></canvas>
     <div id="pops"></div>
     <div id="edge"></div>
     <div id="pills"></div>
@@ -2952,6 +2954,7 @@ document.documentElement.dataset.theme = window.__theme;
 <script src="src/bg3d.js"></script>
 <script src="src/bgWhite.js"></script>
 <script src="src/themeFx.js"></script>
+<script src="src/hexPhysics.js"></script>
 <script src="charts/manifest.js"></script>
 <script>
 // 同步載入譜面（document.write 維持同步，file:// 也能用）；缺檔只在 console 報錯並略過。
@@ -3288,6 +3291,7 @@ const MATCH_HOOKS = {
 function makeMatch(init) {
   const m = BA.createMatch({ env: MATCH_ENV, hooks: MATCH_HOOKS, init });
   m.on(onMatchEvent);
+  m.on((e) => { if (hexPhys) hexPhys.onEvent(e); }); // 純視覺：只聽 cast 事件，不回寫規則
   return m;
 }
 const pickDefined = (src, keys) => { const o = {}; keys.forEach((k) => { if (src[k] !== undefined) o[k] = src[k]; }); return o; };
@@ -3413,6 +3417,38 @@ const tracks = TRACK_DEFS.map((d, i) => {
   return bindTrackRules(tr);
 });
 const trackById = (id) => tracks.find((t) => t.id === id);
+
+// ---- 干擾卡物理演出（Rapier，純視覺；載入失敗即無物理）----
+let hexPhys = null;
+const rectOf = (el) => (el && !el.hidden && el.getClientRects().length ? el.getBoundingClientRect() : null);
+function lanesRect() {
+  const rs = activeTracks().map((t) => t.el.getBoundingClientRect());
+  if (!rs.length) { const v = viewport.getBoundingClientRect(); return { left: v.left + v.width * 0.3, top: v.top + v.height * 0.45, width: v.width * 0.4, height: v.height * 0.3 }; }
+  const l = Math.min(...rs.map((r) => r.left)), t = Math.min(...rs.map((r) => r.top)), r = Math.max(...rs.map((x) => x.right)), b = Math.max(...rs.map((x) => x.bottom));
+  return { left: l, top: t, width: r - l, height: b - t };
+}
+const HEX_ANCHOR = {
+  rival: () => { const r = rectOf($('#rival')); if (r) return r; const v = viewport.getBoundingClientRect(); return { left: v.right - 220, top: v.top + 20, width: 200, height: 140 }; },
+  lanes: () => lanesRect(),
+  player: () => { const r = lanesRect(); return { left: r.left + r.width * 0.35, top: r.top + r.height * 0.6, width: r.width * 0.3, height: r.height * 0.3 }; },
+  shield: () => { const r = lanesRect(); return { left: r.left + r.width * 0.62, top: r.top - 20, width: 40, height: 40 }; },
+  lane: (id) => { const t = id && trackById(id); return t ? t.el.getBoundingClientRect() : lanesRect(); },
+};
+if (BA.createHexPhysics && !/[?&]nophys\b/.test(location.search)) {
+  hexPhys = BA.createHexPhysics({
+    canvas: document.getElementById('hexPhys'),
+    anchor: (k, a) => HEX_ANCHOR[k](a),
+    theme: () => profile.theme,
+    reduced: () => REDUCED || !!profile.reducedMotion,
+    label: (id) => (ABIL[id] ? ABIL[id].name : id),
+    lockedLane: () => (match.sides[0].lock ? match.sides[0].lock.id : null),
+    lockMs: () => 16 * STEP * 1000,
+  });
+  window.__hexPhys = hexPhys;
+  const bootPhys = () => hexPhys.boot('vendor/rapier3d-compat.min.js');
+  if (document.readyState === 'complete') setTimeout(bootPhys, 0); else addEventListener('load', () => setTimeout(bootPhys, 0), { once: true });
+  addEventListener('resize', () => hexPhys.resize());
+}
 const activeTracks = () => tracks.filter((t) => t.active);
 
 let xf = 1, baseScale = 1;
