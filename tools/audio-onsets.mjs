@@ -3,12 +3,13 @@
 //
 // 用法：
 //   node tools/audio-onsets.mjs <id|音檔路徑> [--bpm 180] [--offset 0.067] [--gap normal|easy|<ms>]
-//                               [--json out.json] [--clicks out.wav] [--metro] [--suggest [--min-pct 60] [--grid 2] [--link-quiet] [--downbeat-bonus 0.8] [--card-cost 0.5]]
+//                               [--json out.json] [--clicks out.wav] [--metro] [--suggest [--min-pct 60] [--grid 2] [--link-quiet] [--downbeat-bonus 0.8] [--beat-bonus 0.4] [--card-cost 0.5]]
 //   <id>＝charts/<id>.js 的譜面（bpm／offset／audio 預設取自譜面）；給音檔路徑時必須帶 --bpm。
 //   --offset  覆寫譜面的 offset（試算用）；offset＝mp3 第幾秒對應譜面第 0 步，負值合法（W1 起支援）。
 //   --gap     同軌最短間隔，預設 normal（取 BA.CONFIG.nova）；也可直接給毫秒。
 //   --min-pct --suggest 時，強度低於該頻段此百分位的位置不列入候選（預設 0＝全部可選）。
 //   --grid    --suggest 只考慮 step % grid === 0 的落點（預設 2；1＝全部 16 分步）。
+//   --beat-bonus  --suggest 時正拍（step%4==0）的加分（預設 0.4，與 --downbeat-bonus 疊加）；同軌間隔 < 16 步（低 BPM）時一小節可放多張。
 //   --downbeat-bonus  --suggest 時小節頭（第 0、8 步）的加分（預設 0.8，強度單位）；--card-cost 每放一張牌的成本（預設 0.5，避免湊數）。
 //   --suggest 改用動態規劃（每軌、全曲一次），目標 Σ(強度 + 小節頭加分 − 每張成本)，不再往小節尾漂；DP 後若空窗超過上限會補牌。
 //   另外每次都會印：BPM 掃描（60–200 自相關前 3 名，最高峰不在譜面 bpm ±3% 內或最佳強度比 < 2 就警告）、
@@ -238,17 +239,17 @@ export function percentile(arr, p) {
   return s[lo] + (s[hi] - s[lo]) * (i - lo);
 }
 
-// 動態規劃草稿：每軌（依 A→S→D→F）對全曲各小節各做一次 DP，狀態＝該軌上一張牌的絕對步（含「還沒放牌」），
-// 每小節放一張（x % grid === 0）或不放；限制：距上一張 ≥ gapSteps（跨段）、link 段 bi 為奇數的小節（段內第 2、4…小節）前 holdSteps 步不放、
+// 動態規劃草稿：每軌（依 A→S→D→F）對全曲所有候選位置（x % grid === 0）逐一做 DP，狀態＝上一張牌的絕對步，
+// 一小節可放多張（低 BPM 曲 gapSteps < 16 時需要；gapSteps ≥ 16 自然退化為每小節最多一張，link-quiet 小節固定一張）；限制：距上一張 ≥ gapSteps（跨段）、link 段 bi 為奇數的小節（段內第 2、4…小節）前 holdSteps 步不放、
 // 同小節不同軌不同步（前面的軌已佔用的步排除）。目標 Σ(強度 + downbeatBonus×[x%8===0] − cardCost)。
 // 舊的逐小節貪婪法只看當下最強，曲速快（gapSteps 接近 16）時某軌挑了第 x 步，下一小節最早只能挑 x−1，落點會單調往小節尾漂。
 // strengths：{ low, mid, high }（每步強度）；minStrength 可為數字或 { low, mid, high }，低於者不列入候選。
 // linkQuiet：link 段 bi 為奇數的小節整小節留白；bi 為偶數的小節首軌放第 0 步、F 放 4–10 步、其餘軌放 12–14 步
 // （候選範圍受限、放牌加大額獎勵使之幾乎必放，以守住空窗上限；非 F 軌不套 minStrength）。
-// opts：{ downbeatBonus=0.8, cardCost=0.5, maxEmptySteps=0 }；maxEmptySteps>0 時 DP 後補牌，使各段內所有軌合併的空窗不超過上限。
+// opts：{ downbeatBonus=0.8, beatBonus=0.4（x%4===0 的正拍加分，小節頭 x%8===0 兩者疊加）, cardCost=0.5, maxEmptySteps=0 }；maxEmptySteps>0 時 DP 後補牌，使各段內所有軌合併的空窗不超過上限。
 // 回傳 sections 的 deal 草稿 [{ key, deal:{A:[[..]],...} }]。
 export function suggestDeals(sections, strengths, gapSteps, holdSteps = 4, minStrength = 0, grid = 2, linkQuiet = false, opts = {}) {
-  const { downbeatBonus = 0.8, cardCost = 0.5, maxEmptySteps = 0 } = opts;
+  const { downbeatBonus = 0.8, beatBonus = 0.4, cardCost = 0.5, maxEmptySteps = 0 } = opts;
   const FORCE = 1000, NEG = -1e9;
   const bars = [];
   let base = 0;
@@ -271,28 +272,27 @@ export function suggestDeals(sections, strengths, gapSteps, holdSteps = 4, minSt
         if (taken[g].has(x)) continue;
         const v = env[B.abs + x] || 0;
         if (v < minV) continue;
-        list.push([x, v + (x % 8 === 0 ? downbeatBonus : 0) - cardCost + (quiet ? FORCE : 0)]);
+        list.push([x, v + (x % 8 === 0 ? downbeatBonus : 0) + (x % 4 === 0 ? beatBonus : 0) - cardCost + (quiet ? FORCE : 0)]);
       }
       return list;
     });
-    let prev = new Map([[NEG, 0]]);
-    const back = [];
-    for (let g = 0; g < bars.length; g++) {
-      const cur = new Map(), bk = new Map(), A0 = bars[g].abs, c = cands[g] || [];
-      const norm = (l) => (l <= A0 - gapSteps ? NEG : l);   // 已不影響本小節及之後：合併狀態
-      const put = (key, sc, from, x) => { if (!cur.has(key) || sc > cur.get(key) + 1e-12) { cur.set(key, sc); bk.set(key, [from, x]); } };
-      for (const [last, sc] of prev) {
-        put(norm(last), sc, last, null);
-        for (const [x, w] of c) if (A0 + x - last >= gapSteps) put(A0 + x, sc + w, last, x);
-      }
-      back.push(bk); prev = cur;
+    // 該軌所有候選位置依時間排成序列，逐一做 DP：best[i] ＝ 以第 i 個候選為最後一張的最大總分，
+    // 前驅需距離 ≥ gapSteps（序列遞增，用前綴最大值指標 O(n) 完成）。gap ≥ 16 時一小節最多一張。
+    const items = [];
+    cands.forEach((c, g) => { if (c) for (const [x, w] of c) items.push({ g, x, abs: bars[g].abs + x, w }); });
+    const n = items.length, best = new Array(n).fill(0), from = new Array(n).fill(-1);
+    let ptr = 0, pm = 0, pmIdx = -1, bi = -1, bv = 0;
+    for (let i = 0; i < n; i++) {
+      while (ptr < i && items[ptr].abs <= items[i].abs - gapSteps) { if (best[ptr] > pm + 1e-12) { pm = best[ptr]; pmIdx = ptr; } ptr++; }
+      best[i] = items[i].w + pm; from[i] = pmIdx;
+      if (best[i] > bv + 1e-12) { bv = best[i]; bi = i; }
     }
-    let best = NEG, bsc = -Infinity;
-    for (const [k, v] of prev) if (v > bsc + 1e-12 || (Math.abs(v - bsc) <= 1e-12 && k < best)) { bsc = v; best = k; }
-    const pk = new Array(bars.length).fill(null);
-    for (let g = bars.length - 1; g >= 0; g--) { const [l, x] = back[g].get(best); pk[g] = x; best = l; }
-    picks[tr] = pk;
-    pk.forEach((x, g) => { if (x !== null) taken[g].add(x); });
+    const pk = bars.map(() => []);
+    for (let i = bi; i >= 0; i = from[i]) pk[items[i].g].push(items[i]);
+    // link-quiet 小節只留一張（F 的 4–10 步候選在低 gap 時可能不只一張）
+    pk.forEach((arr, g) => { if (arr.length > 1 && linkQuiet && bars[g].s.link) { arr.sort((u, v) => v.w - u.w); arr.length = 1; } });
+    picks[tr] = pk.map((arr) => arr.map((it) => it.x).sort((u, v) => u - v));
+    picks[tr].forEach((xs, g) => xs.forEach((x) => taken[g].add(x)));
   }
   // 空窗補牌：各段（有牌者）內所有軌合併後，相鄰牌（段首從前一張算起）間隔 > maxEmptySteps 時，
   // 在空窗中點附近挑強度最高、不違反同軌間隔與同步的位置補一張。
@@ -302,7 +302,7 @@ export function suggestDeals(sections, strengths, gapSteps, holdSteps = 4, minSt
     const absOf = (g, x) => bars[g].abs + x;
     for (let guard = 0; guard < 5000; guard++) {
       const all = [];
-      for (const tr of 'ASDF') picks[tr].forEach((x, g) => { if (x !== null) all.push(absOf(g, x)); });
+      for (const tr of 'ASDF') picks[tr].forEach((xs, g) => xs.forEach((x) => all.push(absOf(g, x))));
       all.sort((u, v) => u - v);
       let worst = null;
       for (const [a, b] of secRange) {
@@ -319,26 +319,26 @@ export function suggestDeals(sections, strengths, gapSteps, holdSteps = 4, minSt
         const B = bars[g];
         if (B.abs + 15 <= worst.lo || B.abs >= worst.hi) continue;
         for (const tr of B.s.tracks) {
-          if (!picks[tr] || picks[tr][g] !== null) continue;
+          if (!picks[tr]) continue;
           for (let x = 0; x < 16; x += grid) {
             const a = B.abs + x;
             if (a <= worst.lo || a >= worst.hi) continue;
             if (B.s.link && B.bi % 2 === 1 && x < holdSteps) continue;
             if (taken[g].has(x)) continue;
             let ok = true;
-            picks[tr].forEach((y, h) => { if (y !== null && Math.abs(absOf(h, y) - a) < gapSteps) ok = false; });
+            picks[tr].forEach((ys, h) => ys.forEach((y) => { if (Math.abs(absOf(h, y) - a) < gapSteps) ok = false; }));
             if (!ok) continue;
-            const sc = (strengths[TRACK_BAND[tr]][a] || 0) + (x % 8 === 0 ? downbeatBonus : 0) - Math.abs(a - mid) * 0.05;
+            const sc = (strengths[TRACK_BAND[tr]][a] || 0) + (x % 8 === 0 ? downbeatBonus : 0) + (x % 4 === 0 ? beatBonus : 0) - Math.abs(a - mid) * 0.05;
             if (sc > bestS) { bestS = sc; bestC = [tr, g, x]; }
           }
         }
       }
       if (!bestC) break;   // 補不了：留給人工（planDeals 執行時也會再補）
-      picks[bestC[0]][bestC[1]] = bestC[2]; taken[bestC[1]].add(bestC[2]);
+      picks[bestC[0]][bestC[1]].push(bestC[2]); picks[bestC[0]][bestC[1]].sort((u, v) => u - v); taken[bestC[1]].add(bestC[2]);
     }
   }
   const out = sections.map((s) => ({ key: s.key, deal: Object.fromEntries([...s.tracks].map((tr) => [tr, []])) }));
-  bars.forEach((B, g) => { for (const tr of B.s.tracks) { const x = picks[tr][g]; out[B.si].deal[tr].push(x === null ? [] : [x]); } });
+  bars.forEach((B, g) => { for (const tr of B.s.tracks) { out[B.si].deal[tr].push(picks[tr][g].slice()); } });
   return out;
 }
 
@@ -596,7 +596,7 @@ function main() {
   let suggestion = null;
   if (args.includes('--suggest')) {
     if (!chart) { console.error('--suggest 需要譜面 id'); process.exit(1); }
-    suggestion = suggestDeals(chart.sections, strengths, plan.gapSteps, BA.CONFIG.linkHoldSteps, { low: percentile(strengths.low, minPct), mid: percentile(strengths.mid, minPct), high: percentile(strengths.high, minPct) }, Number(argVal('--grid', 2)), args.includes('--link-quiet'), { downbeatBonus: Number(argVal('--downbeat-bonus', 0.8)), cardCost: Number(argVal('--card-cost', 0.5)), maxEmptySteps: plan.maxEmptySteps });
+    suggestion = suggestDeals(chart.sections, strengths, plan.gapSteps, BA.CONFIG.linkHoldSteps, { low: percentile(strengths.low, minPct), mid: percentile(strengths.mid, minPct), high: percentile(strengths.high, minPct) }, Number(argVal('--grid', 2)), args.includes('--link-quiet'), { downbeatBonus: Number(argVal('--downbeat-bonus', 0.8)), beatBonus: Number(argVal('--beat-bonus', 0.4)), cardCost: Number(argVal('--card-cost', 0.5)), maxEmptySteps: plan.maxEmptySteps });
     out.push('\n--suggest（草稿，請依樂句修）：');
     for (const s of suggestion) {
       out.push(`// ${s.key}`);
