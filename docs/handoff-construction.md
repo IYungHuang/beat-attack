@@ -65,7 +65,7 @@
 | W3 | 其餘 7 首 mp3 曲重新對拍 | `chart/resync-<id>`（每首一條） | W2 | 每首 0.5–1 天 | ✅ 7/7（全部合併；echo、shells 待製作人試聽） |
 | W4 | 數值急救（純資料／設定）＋過時文件 | `balance/m1-data` | — | 約 1 週 | ✅ |
 | W5 | 試玩 #1 | — | W1–W4 | 1 週 | ⏸ 製作人安排 |
-| W6 | 引擎抽出＋規則類改動 | `refactor/engine-extract`（可再拆子分支） | W1、W4 | 3–4 週 | ⬜ |
+| W6 | 引擎抽出＋規則類改動 | 子包各一條分支（見 §4 W6） | W1、W4 | 3–4 週 | 🔧 W6a ✅；W6b 起未開始 |
 | W7 | 分軌疊層 | `feat/stem-layers` | W6、分軌素材 | 待估 | ⏸ 等分軌 |
 | W8 | 本地雙人（A 型） | `feat/local-2p` | W6 | 2–3 週 | ⬜ |
 | W9 | 線上 2–4 人（A 型） | `feat/online-mp` | W6、W8 | 5–7 週 | ⬜ |
@@ -148,7 +148,7 @@ W2／W3 與 W4 互不衝突，可並行；W6 開工前 W1 與 W4 必須已合併
   | --- | --- | --- |
   | W6a | 開局一次產生整副牌（`track:step` 為鍵、判斷只看譜面靜態資料）、亂數依事件衍生、`t0` 用排程時刻、規則部分搬到 `advanceRules`、對局黃金向量 `match-golden.mjs` | 小幅漂移，±2 個百分點內接受 |
   | W6b | 抽出 `src/engine/`（`Match{world, sides[]}`），index.html 依事件渲染 | 逐位元一致 |
-  | W6c | NOVA 成為 AI side、規則差異集中到 `rules`、施法合併成 `cast(from,to,id)` | 逐位元一致 |
+  | W6c | NOVA 成為 AI side、規則差異集中到 `rules`、施法合併成 `cast(from,to,id)`；**加入：NOVA 在連線期間定期評估共鳴（每拍或頂牌變動時），不再只在自己發牌時檢查**（W3 勝率偏高分析） | 前半逐位元一致；NOVA 共鳴修正會改數值，需重擷黃金向量並重跑 sim |
   | W6d | sim-nova 改用引擎，加會用卡的玩家 AI | sim 小變，Advisor 覆核 |
   | W6e1 | OVERDRIVE 不加牌、DOUBLE 計分型、TIMESTOP 凍結自己、FORCELINK／LINK 牌只給個人 | 會變：重擷黃金向量、重跑 sim、製作人試玩 |
   | W6e2 | 失誤退 1 層、共鳴 400 ms 寬限、施法預告量化到下一小節＋16 步免疫＋控制上限 1 | 會變：同上 |
@@ -254,6 +254,16 @@ W2／W3 與 W4 互不衝突，可並行；W6 開工前 W1 與 W4 必須已合併
 - 以 abyssal 參數（card-cost 0.2、min-pct 30）重現：保留 136 張、強起音 76%、正拍 68.4%、小節頭 41.1%，與覆核版（自寫 DP）幾乎相同。
 - 密度口徑提醒：W3 密度帶是「normal 保留後 牌／秒」，不是 `BA.chartDensity`（每小節張數）；abyssal 136 張 ÷ 90 s ＝ 1.51。
 
+### W6a　確定性牌堆＋事件衍生亂數＋排程時刻
+- 分支：`refactor/w6a-deterministic-deck`（3137848、4d0e01e、c10a428）；施工：工程 agent；覆核：Advisor，通過。
+- `src/deal.js`：新增 `BA.buildDeck`（開局依 `planDeals(...).list` 一次產生整副牌，以「軌＋步」為鍵，判斷只看譜面靜態資料）、`cardAt`／`extraAt`／`nextSlotAfter`／`view`、`BA.eventRng(seed, kind, a, b)`。偽訊號只影響 `view()`，不再改牌堆；FORCELINK／LINK 特效牌不再提高共鳴發牌機率。
+- `index.html`：移除 `dealer`／`dealIdx`／`brng`／`crng`／`dealCtx`；新增 `rebuildDeck`、`erng`、`clockNow`、`advanceRules(now)`（規則部分從 `frame()` 搬出，仍由 frame 呼叫，順序不變）；`t0` 改用排程時刻 `e.t`；停牌補發以原計畫步為鍵。
+- `tools/sim-nova.mjs` mirror／fair 模式改用 `buildDeck`。
+- 新增 `tests/browser/match-golden.mjs`＋fixtures（full、night、overclock；種子 4242、確定性 bot）。之後 W6b／W6c 前半必須逐位元一致；只有 W6e 有意改規則時才重擷。
+- 與指引差異（Advisor 接受）：`extraAt(track, step)` 取該軌前一個計畫落點與段落法則（追加牌與玩家行為無關）；`newDealer(seed)` 在牌堆存在時以新種子重建（測試用）。
+- sim（校正玩家）：full 94.2／76.4／39.6／22.2%（§14 為 94.5／77.7／40.6／20.5），三種子平均偏向玩家 +1～2.8 個百分點，在 ±3 內依 Q8 接受；主因是偽訊號不再壓陷阱、追加牌不出陷阱。
+- 測試：`npm test` 176/176（併入 main 後）；match-golden、music-golden（逐位元一致）、deal、linkhold（連跑皆過）、gaps、nova、redline、manifest、full-flow 通過。
+
 ### W3　shells
 - 分支：`chart/resync-shells`（12bda4b 結構 → d0876dd 依製作人裁決改 180 BPM 並落牌）；覆核：Advisor，通過。
 - **bpm 90 → 180**（製作人試聽 90／180 節拍器後裁決；180 下強度比 3.32、BPM 掃描最高峰 178.5）；offset 0.367 → 0.027（舊值多算一個脈衝；時域 0.027 與通量 0.039 一致）；j=0（第 9 小節停頓、第 10 小節全曲最強低頻重擊佐證）；34 → 68 小節、7 段；hex／link 2／2；只用 SEVEN／STAR；★2。
@@ -328,4 +338,9 @@ W2／W3 與 W4 互不衝突，可並行；W6 開工前 W1 與 W4 必須已合併
 - tempest 的非連線段正拍 54%、小節頭 26%，落點略偏後；製作人已驗收，暫不重做，onsets-dp 合併後可選擇性重產。（W3）
 - goal 的第 0 步只有 6 張、落點偏後；onsets-dp 合併後可選擇性重產。（W3）
 - **shells 改為 180 BPM**（製作人 2026-10-21 試聽 90／180 節拍器後裁決）。
+- W6b：`advanceRules` 內仍有 DOM 操作與 `sfx`，改成發出事件。（W6a）
+- W6e1：移除 `extraAt` 與 sim 的 DOUBLE 追加。（W6a）
+- 預知牌被丟棄時偽訊號計數 `fakeLeft` 會多扣一次（罕見），W6c 前順手處理。（W6a）
+- `docs/design/balance-v0.4.md` 補一節 W6a 前後 sim 對照（§14 未動）。（W6a）
+- W10：NOVA 強度是否依曲目星級調整、曲長正規化（金幣或星級），等 W6c／W6e 後的 sim 再裁決。（W3）
 - 本雲端環境的 Playwright 1.64 需要 chromium_headless_shell-1248，環境只裝了 1194；目前以容器內符號連結暫時解決（不在 repo 內）。若要穩定，可在環境設定或 `helpers.mjs` 指定 `executablePath`。
