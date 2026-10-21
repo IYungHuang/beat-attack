@@ -3,13 +3,13 @@
 //
 // 用法：
 //   node tools/audio-onsets.mjs <id|音檔路徑> [--bpm 180] [--offset 0.067] [--gap normal|easy|<ms>]
-//                               [--json out.json] [--clicks out.wav] [--metro] [--suggest [--min-pct 60] [--grid 2] [--link-quiet] [--downbeat-bonus 0.5] [--card-cost 0.5]]
+//                               [--json out.json] [--clicks out.wav] [--metro] [--suggest [--min-pct 60] [--grid 2] [--link-quiet] [--downbeat-bonus 0.8] [--card-cost 0.5]]
 //   <id>＝charts/<id>.js 的譜面（bpm／offset／audio 預設取自譜面）；給音檔路徑時必須帶 --bpm。
 //   --offset  覆寫譜面的 offset（試算用）；offset＝mp3 第幾秒對應譜面第 0 步，負值合法（W1 起支援）。
 //   --gap     同軌最短間隔，預設 normal（取 BA.CONFIG.nova）；也可直接給毫秒。
 //   --min-pct --suggest 時，強度低於該頻段此百分位的位置不列入候選（預設 0＝全部可選）。
 //   --grid    --suggest 只考慮 step % grid === 0 的落點（預設 2；1＝全部 16 分步）。
-//   --downbeat-bonus  --suggest 時小節頭（第 0、8 步）的加分（預設 0.5，強度單位）；--card-cost 每放一張牌的成本（預設 0.5，避免湊數）。
+//   --downbeat-bonus  --suggest 時小節頭（第 0、8 步）的加分（預設 0.8，強度單位）；--card-cost 每放一張牌的成本（預設 0.5，避免湊數）。
 //   --suggest 改用動態規劃（每軌、全曲一次），目標 Σ(強度 + 小節頭加分 − 每張成本)，不再往小節尾漂；DP 後若空窗超過上限會補牌。
 //   另外每次都會印：BPM 掃描（60–200 自相關前 3 名，最高峰不在譜面 bpm ±3% 內或最佳強度比 < 2 就警告）、
 //   時域起音 offset（疊合差分能量，與通量最佳 offset 差 > 15 ms 就警告）、任一窗口最大漂移（>25 ms 才建議改 bpm）。
@@ -211,6 +211,25 @@ export function driftTable(env, bpm, offset, steps, winBars = 8, range = 0.06, s
   return rows;
 }
 
+// 漂移趨勢：高信心窗口（score ≥ minScore）的 offsetDev 對窗口起點時間做 score 加權最小平方線性回歸。
+// rows：[{ t（窗口起點，秒）, dev（秒）, score }]。回傳 { n, slope（秒/秒）, trendMs（斜率×涵蓋時間，ms）, spreadMs（回歸殘差最大絕對值，ms）, maxDevMs（相對首個高信心窗口）, ok }。
+// n < 2（或時間無變化）時 ok=false：高信心窗口不足，無法判斷。
+export function driftTrend(rows, minScore = 2) {
+  const r = rows.filter((d) => d.score >= minScore);
+  if (r.length < 2) return { n: r.length, ok: false, slope: 0, trendMs: 0, spreadMs: 0, maxDevMs: 0 };
+  let sw = 0, sx = 0, sy = 0;
+  for (const d of r) { sw += d.score; sx += d.score * d.t; sy += d.score * d.dev; }
+  const mx = sx / sw, my = sy / sw;
+  let sxx = 0, sxy = 0;
+  for (const d of r) { sxx += d.score * (d.t - mx) ** 2; sxy += d.score * (d.t - mx) * (d.dev - my); }
+  if (!(sxx > 0)) return { n: r.length, ok: false, slope: 0, trendMs: 0, spreadMs: 0, maxDevMs: 0 };
+  const slope = sxy / sxx, icpt = my - slope * mx;
+  const span = r[r.length - 1].t - r[0].t;
+  const spread = r.reduce((m, d) => Math.max(m, Math.abs(d.dev - (icpt + slope * d.t))), 0);
+  const maxDev = r.reduce((m, d) => Math.max(m, Math.abs(d.dev - r[0].dev)), 0);
+  return { n: r.length, ok: true, slope, trendMs: slope * span * 1000, spreadMs: spread * 1000, maxDevMs: maxDev * 1000 };
+}
+
 // 百分位（0–100），線性內插。
 export function percentile(arr, p) {
   const s = Array.from(arr).sort((a, b) => a - b);
@@ -226,10 +245,10 @@ export function percentile(arr, p) {
 // strengths：{ low, mid, high }（每步強度）；minStrength 可為數字或 { low, mid, high }，低於者不列入候選。
 // linkQuiet：link 段 bi 為奇數的小節整小節留白；bi 為偶數的小節首軌放第 0 步、F 放 4–10 步、其餘軌放 12–14 步
 // （候選範圍受限、放牌加大額獎勵使之幾乎必放，以守住空窗上限；非 F 軌不套 minStrength）。
-// opts：{ downbeatBonus=0.5, cardCost=0.5, maxEmptySteps=0 }；maxEmptySteps>0 時 DP 後補牌，使各段內所有軌合併的空窗不超過上限。
+// opts：{ downbeatBonus=0.8, cardCost=0.5, maxEmptySteps=0 }；maxEmptySteps>0 時 DP 後補牌，使各段內所有軌合併的空窗不超過上限。
 // 回傳 sections 的 deal 草稿 [{ key, deal:{A:[[..]],...} }]。
 export function suggestDeals(sections, strengths, gapSteps, holdSteps = 4, minStrength = 0, grid = 2, linkQuiet = false, opts = {}) {
-  const { downbeatBonus = 0.5, cardCost = 0.5, maxEmptySteps = 0 } = opts;
+  const { downbeatBonus = 0.8, cardCost = 0.5, maxEmptySteps = 0 } = opts;
   const FORCE = 1000, NEG = -1e9;
   const bars = [];
   let base = 0;
@@ -534,10 +553,14 @@ function main() {
   const rel = dr.map((d) => ({ ...d, rel: d.offsetDev - base }));
   const driftMs = rel.length ? Math.round((rel[rel.length - 1].rel) * 1000) : 0;
   out.push(`BPM 漂移（每 8 小節的局部最佳 offset 相對首窗，ms；score < 2 的低信心窗口標 *）：` + rel.map((d) => `${d.startBar + 1}:${Math.round(d.rel * 1000)}${d.score < 2 ? '*' : ''}`).join('  '));
-  const okRel = rel.filter((d) => d.score >= 2), ref = okRel.length ? okRel[0].rel : 0;
-  const maxDev = okRel.reduce((m, d) => Math.max(m, Math.abs(d.rel - ref)), 0), maxDevMs = Math.round(maxDev * 1000);
+  const dt = driftTrend(rel.map((d) => ({ t: d.startBar * 16 * STEP, dev: d.rel, score: d.score })));
   const skipped = rel.filter((d) => d.score < 2).map((d) => d.startBar + 1);
-  out.push(`  首尾偏差 ${driftMs} ms；任一窗口最大偏差 ${maxDevMs} ms（相對首個高信心窗口，排除低信心窗口${skipped.length ? '：第 ' + skipped.join('、') + ' 小節起' : '：無'}；門檻 25 ms）` + (maxDevMs > 25 ? (Math.abs(bestAll.bpm - bpm) > 0.01 ? `  -> 建議改用量到的 bpm ${bestAll.bpm}` : `  -> 最大偏差 > 25 ms，但全域最佳 bpm 與現行相同：請檢查 offset 或分段重對`) : '  -> 維持現行 bpm'));
+  if (!dt.ok) out.push(`  首尾偏差 ${driftMs} ms；高信心窗口不足（${dt.n} 個，需 ≥ 2），無法判斷漂移`);
+  else {
+    const sl = dt.slope;
+    out.push(`  首尾偏差 ${driftMs} ms；趨勢漂移 ${Math.round(dt.trendMs)} ms（score 加權線性回歸斜率×高信心窗口涵蓋時間，${dt.n} 個窗口；門檻 25 ms）` + (Math.abs(dt.trendMs) > 25 ? `  -> 建議改 bpm ${(bpm / (1 + sl)).toFixed(2)}（量到的全域最佳 ${bestAll.bpm}）` : '  -> 維持現行 bpm'));
+    out.push(`  參考：任一窗口最大偏差 ${Math.round(dt.maxDevMs)} ms、對趨勢線的散布 ±${Math.round(dt.spreadMs)} ms（排除低信心窗口${skipped.length ? '：第 ' + skipped.join('、') + ' 小節起' : '：無'}）` + (dt.spreadMs > 40 ? '  !! 散布 > 40 ms：局部對不齊，請耳朵確認' : ''));
+  }
 
   // 大範圍 BPM 掃描
   const chk = bpmCheck(env.full, bpm, bestAt.score);
@@ -573,7 +596,7 @@ function main() {
   let suggestion = null;
   if (args.includes('--suggest')) {
     if (!chart) { console.error('--suggest 需要譜面 id'); process.exit(1); }
-    suggestion = suggestDeals(chart.sections, strengths, plan.gapSteps, BA.CONFIG.linkHoldSteps, { low: percentile(strengths.low, minPct), mid: percentile(strengths.mid, minPct), high: percentile(strengths.high, minPct) }, Number(argVal('--grid', 2)), args.includes('--link-quiet'), { downbeatBonus: Number(argVal('--downbeat-bonus', 0.5)), cardCost: Number(argVal('--card-cost', 0.5)), maxEmptySteps: plan.maxEmptySteps });
+    suggestion = suggestDeals(chart.sections, strengths, plan.gapSteps, BA.CONFIG.linkHoldSteps, { low: percentile(strengths.low, minPct), mid: percentile(strengths.mid, minPct), high: percentile(strengths.high, minPct) }, Number(argVal('--grid', 2)), args.includes('--link-quiet'), { downbeatBonus: Number(argVal('--downbeat-bonus', 0.8)), cardCost: Number(argVal('--card-cost', 0.5)), maxEmptySteps: plan.maxEmptySteps });
     out.push('\n--suggest（草稿，請依樂句修）：');
     for (const s of suggestion) {
       out.push(`// ${s.key}`);

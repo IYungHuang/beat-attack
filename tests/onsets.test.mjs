@@ -5,7 +5,7 @@ import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import {
   fft, analyzeBands, gridScore, bestOffset, bestBpmOffset, barPhase, stepStrengths, percentile,
-  suggestDeals, dealStats, decodeMono, haveFfmpeg, clickWav, SR, TRACK_BAND, bpmScan, bpmCheck, relLabel, foldOnset,
+  suggestDeals, dealStats, decodeMono, haveFfmpeg, clickWav, SR, driftTrend, TRACK_BAND, bpmScan, bpmCheck, relLabel, foldOnset,
 } from '../tools/audio-onsets.mjs';
 const require = createRequire(import.meta.url);
 const BA = require('../src/config.js');
@@ -247,4 +247,25 @@ test('foldOnset: 合成脈衝的時域起音落在脈衝開始處，與假設的
   const r = foldOnset(x, 120, 0.0);   // 假設通量最佳 offset 為 0（比實際早 37 ms）
   assert.ok(Math.abs(r.offset - t0) <= 0.008, `時域起音 ${r.offset}`);
   assert.ok(Math.abs(r.devMs - 37) <= 8, `差 ${r.devMs} ms`);
+});
+
+test('driftTrend: 散布 ±20 ms 無趨勢不建議改 bpm；線性 30 ms 漂移會建議；窗口不足無法判斷', () => {
+  // 8 小節一窗（120 BPM：每窗 16 s），10 個窗口
+  const win = (i, dev, score = 5) => ({ t: i * 16, dev: dev / 1000, score });
+  const noisy = Array.from({ length: 10 }, (_, i) => win(i, i % 2 ? 20 : -20));
+  const a = driftTrend(noisy);
+  assert.equal(a.ok, true);
+  assert.ok(Math.abs(a.trendMs) <= 25, `無趨勢 ${a.trendMs}`);
+  assert.ok(a.maxDevMs >= 40 - 1e-6 && a.spreadMs <= 40 + 1e-6);
+  const lin = Array.from({ length: 10 }, (_, i) => win(i, (30 * i) / 9));
+  const b = driftTrend(lin);
+  assert.ok(Math.abs(b.trendMs - 30 * 9 * 16 / (9 * 16)) < 0.5 || Math.abs(b.trendMs - 30) < 0.5, `線性 ${b.trendMs}`);
+  assert.ok(Math.abs(b.trendMs) > 25);
+  assert.ok(b.spreadMs < 1e-6);
+  // 低信心窗口不計入（即使偏差很大）
+  const withLow = lin.concat([{ t: 200, dev: 0.5, score: 1 }]);
+  assert.ok(Math.abs(driftTrend(withLow).trendMs - b.trendMs) < 1e-6);
+  // 高信心窗口 < 2：無法判斷
+  assert.equal(driftTrend([win(0, 0), { t: 16, dev: 0.1, score: 1 }]).ok, false);
+  assert.equal(driftTrend([]).ok, false);
 });
