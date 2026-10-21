@@ -3587,7 +3587,7 @@ function useAbility(i) {
 // ======================================================================
 function resetRival() {
   Object.assign(NV(), { score: 0, combo: 0, maxCombo: 0, energy: 40, hits: 0, lates: 0, harmonies: 0, tops: {}, prevs: {},
-    fogUntil: 0, lockTrack: null, lockUntil: 0, fakeLeft: 0, pending: [], cast: null, harmKey: null });
+    fogUntil: 0, lock: null, fakeLeft: 0, pending: [], cast: null, harmKey: null });
   $('#rival').hidden = !NV().on;
   rivalFeed('');
   renderRival();
@@ -3610,14 +3610,14 @@ function renderRival() {
   const ids = activeTracks().map((t) => t.id);
   $('#rvTops').innerHTML = ids.map((id) => {
     const c = NV().tops[id];
-    const lk = st < NV().lockUntil && NV().lockTrack === id ? ' lockd' : '';
+    const lk = NV().lock && st < NV().lock.until && NV().lock.id === id ? ' lockd' : '';
     if (!c) return `<div class="chip${lk}"><b>–</b><i>${id}</i></div>`;
     return `<div class="chip col-${c.color}${c.flash ? ' hit' : ''}${lk}"><b>${c.num}</b><i>${c.sym}</i></div>`;
   }).join('');
   const tags = [];
   if (st < NV().fogUntil) tags.push('<span style="color:#b9c2ff">霧化中</span>');
   if (NV().fakeLeft > 0) tags.push(`<span style="color:var(--red)">偽訊號 ×${NV().fakeLeft}</span>`);
-  if (st < NV().lockUntil) tags.push(`<span style="color:var(--bad)">${NV().lockTrack} 軌鎖住</span>`);
+  if (NV().lock && st < NV().lock.until) tags.push(`<span style="color:var(--bad)">${NV().lock.id} 軌鎖住</span>`);
   $('#rvTags').innerHTML = tags.join('');
 }
 

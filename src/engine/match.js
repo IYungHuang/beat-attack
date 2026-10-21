@@ -19,7 +19,7 @@
       kind: 'human', rules: RULES.human, loadout: loadout || [],
       score: 0, combo: 0, maxCombo: 0, energy: 40,
       hits: 0, misses: 0, wrongs: 0, traps: 0, harmonies: 0, perfects: 0, goods: 0, lates: 0,
-      runDrops: [], harmonyClaimed: false, foreUntil: 0,
+      runDrops: [], harmonyClaimed: false, foreUntil: 0, layerMeter: 0, // W6e2：疊層計量（與計分連擊分開）
       linkUntil: 0, stopUntil: 0, overUntil: 0, doubleBar: { A: -1, S: -1, D: -1, F: -1 }, skipped: 0, // W6e1：個人化效果
       fogUntil: 0, lock: null, fakeLeft: 0, shield: false, mirror: false,
       tops: { A: null, S: null, D: null, F: null }, prevs: { A: null, S: null, D: null, F: null }, nexts: { A: null, S: null, D: null, F: null },
@@ -39,7 +39,7 @@
       ai: ai || { skill: 0.78, castChance: 0.35, delayMin: 0.25, delayMax: 0.65, harmChance: undefined },
       score: 0, combo: 0, maxCombo: 0, energy: 40, hits: 0, lates: 0, harmonies: 0,
       linkUntil: 0, linkedVis: false, doubleBar: { A: -1, S: -1, D: -1, F: -1 },
-      tops: {}, prevs: {}, fogUntil: 0, lockTrack: null, lockUntil: 0, fakeLeft: 0, pending: [], cast: null, harmKey: null,
+      tops: {}, prevs: {}, fogUntil: 0, lock: null, fakeLeft: 0, pending: [], cast: null, harmKey: null,
     };
   }
   function newWorld() {
@@ -172,7 +172,7 @@
     function scoreEv(delta) { emit({ type: 'score', side: 0, score: side.score, combo: side.combo, energy: side.energy, delta: delta }); }
     // drop：能力卡掉落的卡 id（文字「獲得【卡名】」由 index 組，卡名不進引擎）
     function hit(tr, label, base, en, grade, drop) {
-      side.combo++; side.hits++;
+      side.combo++; side.hits++; side.layerMeter++;
       side.maxCombo = Math.max(side.maxCombo, side.combo);
       var gm = grade === 'perfect' ? cfg.judge.perfectMult : grade === 'good' ? cfg.judge.goodMult : 1;
       var dbl = isDouble(side, tr) ? 2 : 1; // DOUBLE（W6e1）：該軌下一小節拍中 ×2；共鳴（tr＝null）不加倍
@@ -186,7 +186,7 @@
       else emit({ type: 'feedback', side: 0, id: 'harmony', track: null, pts: pts, drop: drop || null, text: drop ? undefined : label + ' +' + pts });
       emit({ type: 'feedback', side: 0, id: 'comboUp', track: null });
       if (tr) emit({ type: 'hitFx', side: 0, track: tr });
-      emit({ type: 'layers', side: 0, level: BA.layerLevel(side.combo, cfg.layers.thresholds) });
+      emit({ type: 'layers', side: 0, level: BA.layerLevel(side.layerMeter, cfg.layers.thresholds) });
       emit({ type: 'hud', side: 0 });
     }
     function mistake(tr, label, penalty, isTrap) {
@@ -199,7 +199,7 @@
         return;
       }
       var hadCombo = side.combo > 0;
-      side.combo = 0;
+      side.combo = 0; side.layerMeter = 0;
       var before = side.score;
       if (env.mode() !== 'tut') {
         if (isTrap) side.traps++; else side.wrongs++;
@@ -208,7 +208,7 @@
       scoreEv(side.score - before);
       emit({ type: 'feedback', side: 0, id: isTrap ? 'trap' : 'wrong', track: tr, text: env.mode() === 'tut' ? label : label + ' −' + penalty });
       if (hadCombo) emit({ type: 'feedback', side: 0, id: 'comboDown', track: null });
-      emit({ type: 'layers', side: 0, level: BA.layerLevel(side.combo, cfg.layers.thresholds) });
+      emit({ type: 'layers', side: 0, level: BA.layerLevel(side.layerMeter, cfg.layers.thresholds) });
       emit({ type: 'hud', side: 0 });
     }
     function miss(tr, id) {
@@ -216,10 +216,10 @@
       side.misses++;
       var hadCombo = side.combo > 0;
       emit({ type: 'feedback', side: 0, id: id, track: tr, text: env.mode() === 'tut' && id === 'miss' ? '漏拍' : undefined });
-      side.combo = 0;
+      side.combo = 0; side.layerMeter = 0;
       scoreEv(0);
       if (hadCombo) emit({ type: 'feedback', side: 0, id: 'comboDown', track: null });
-      emit({ type: 'layers', side: 0, level: BA.layerLevel(side.combo, cfg.layers.thresholds) });
+      emit({ type: 'layers', side: 0, level: BA.layerLevel(side.layerMeter, cfg.layers.thresholds) });
       emit({ type: 'hud', side: 0 });
     }
 
@@ -355,11 +355,11 @@
       var D = sides[to], st;
       if (to === 1) { // 玩家 → NOVA（NOVA 沒有吸收／反射）
         st = curStep();
-        var lockTrack = id === 'LOCK' ? epick(activeIds(), 'lock', 1, st) : null;
+        var lockId = id === 'LOCK' ? epick(activeIds(), 'lock', 1, st) : null;
         var stolen = 0;
         if (id === 'FOG') D.fogUntil = st + 16;
         else if (id === 'FAKE') D.fakeLeft = 3;
-        else if (id === 'LOCK') { D.lockTrack = lockTrack; D.lockUntil = st + 16; }
+        else if (id === 'LOCK') { D.lock = { id: lockId, until: st + 16 }; }
         else if (id === 'STEAL') { stolen = Math.min(25, D.energy); D.energy -= stolen; D.combo = 0; }
         if (id === 'STEAL') addEnergy(stolen);
         emit({ type: 'cast', from: from, to: to, id: id, reflected: !!reflected, result: 'hit' });
@@ -384,10 +384,10 @@
       if (id === 'FOG') D.fogUntil = st + 16;
       else if (id === 'FAKE') D.fakeLeft = 3;
       else if (id === 'LOCK') { D.lock = { id: epick(activeIds(), 'lock', 2, st), until: st + 16 }; }
-      else if (id === 'STEAL') { D.energy = Math.max(0, D.energy - 25); D.combo = 0; sides[from].energy = Math.min(100, sides[from].energy + 25); }
+      else if (id === 'STEAL') { D.energy = Math.max(0, D.energy - 25); D.combo = 0; D.layerMeter = 0; sides[from].energy = Math.min(100, sides[from].energy + 25); }
       emit({ type: 'cast', from: from, to: to, id: id, result: 'hit' });
       if (id === 'STEAL' && hadCombo) emit({ type: 'feedback', side: 0, id: 'comboDown', track: null }); // STEAL 歸零連擊（v0.3）；其餘卡不抽層
-      emit({ type: 'layers', side: 0, level: BA.layerLevel(D.combo, cfg.layers.thresholds) });
+      emit({ type: 'layers', side: 0, level: BA.layerLevel(D.layerMeter, cfg.layers.thresholds) });
       emit({ type: 'hud', side: 0 });
     }
     function castOut(id, reflected) { cast(0, 1, id, reflected); }
@@ -465,7 +465,7 @@
       if (next.start === bar + 1 && next.law && next.law !== world.law) emit({ type: 'lawNext', side: -1, law: next.law });
       emit({ type: 'bar', side: -1, bar: bar, at: at });
       if (ai) ai.onBar(sec, at, bar); // NOVA 施法（舊 rivalMaybeCast）
-      emit({ type: 'layers', side: 0, level: BA.layerLevel(side.combo, cfg.layers.thresholds) });
+      emit({ type: 'layers', side: 0, level: BA.layerLevel(side.layerMeter, cfg.layers.thresholds) });
     }
 
     // 動態共鳴停牌期間被吃掉的牌，停牌結束時若等下一個計畫落點會超過 maxEmpty，就補發（以原計畫步 h.step 為鍵）。

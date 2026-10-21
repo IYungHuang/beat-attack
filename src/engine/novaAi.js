@@ -26,7 +26,7 @@
       else if (c.fx === 'DOUBLE') S.doubleBar[id] = Math.floor(st0 / 16) + 1;
       var st = x.curStep();
       var fog = st < S.fogUntil;
-      var locked = st < S.lockUntil && S.lockTrack === id;
+      var locked = !!S.lock && st < S.lock.until && S.lock.id === id;
       var target = x.cardIsTarget(c, prev);
       var act = null;
       if (!locked) {
