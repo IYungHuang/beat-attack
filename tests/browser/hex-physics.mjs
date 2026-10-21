@@ -11,9 +11,9 @@ import { fileURLToPath } from 'node:url';
 import { launchGame, DESKTOP } from './helpers.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-// 直接取用 match-golden.mjs 的 RUN（同一份驅動程式，避免複製後漂移）
-const goldenSrc = fs.readFileSync(path.join(HERE, 'match-golden.mjs'), 'utf8');
-const RUN_SRC = goldenSrc.slice(goldenSrc.indexOf('const RUN = ') + 'const RUN = '.length, goldenSrc.indexOf('\nfunction firstDiff'));
+// 與 match-golden 同一份驅動程式（W6c 起放在 match-bot.mjs）
+import { RUN } from './match-bot.mjs';
+const RUN_SRC = RUN.toString();
 const ready = (p) => p.waitForFunction(() => window.__hexPhys && (__hexPhys.ready || __hexPhys.failed), null, { timeout: 30000 });
 const stats = (p) => p.evaluate(() => JSON.parse(JSON.stringify(__hexPhys.stats)));
 
@@ -33,15 +33,26 @@ try {
   }
   cases.push(['MIRROR 反射', 'MIRROR', `match.debug.set(0, { mirror: true }); match.castOn(0, 'FOG')`]);
   cases.push(['ABSORB 吸收', 'ABSORB', `match.debug.set(0, { shield: true }); match.castOn(0, 'FAKE')`]);
+  // W6c 事件格式（cast.from／to 為 side 索引）：效果必須落在正確的受害方；MIRROR 反射後的卡延遲落在 NOVA
+  cases.push(['cast(0→1) FOG', 'FOG', `match.cast(0, 1, 'FOG')`]);
+  cases.push(['cast(1→0) STEAL', 'STEAL', `match.cast(1, 0, 'STEAL')`]);
+  const WANT = { 'cast(0→1) FOG': [['FOG', 'nova']], 'cast(1→0) STEAL': [['STEAL', 'player']], 'MIRROR 反射': [['MIRROR', 'player']], 'ABSORB 吸收': [['ABSORB', 'player']] };
+  for (const id of ['STEAL', 'LOCK', 'FOG', 'FAKE']) { WANT[`${id} 玩家→NOVA`] = [[id, 'nova']]; WANT[`${id} NOVA→玩家`] = [[id, 'player']]; }
   for (const [name, id, js] of cases) {
+    await p.evaluate(() => { __hexPhys.log.length = 0; });
     const before = (await stats(p)).effects[id] || 0;
     await p.evaluate(js);
     await p.waitForTimeout(150);
     const st = await stats(p);
     assert.ok((st.effects[id] || 0) > before, `${name}: no bodies spawned`);
     assert.ok(st.peak <= 100, `${name}: body cap exceeded (${st.peak})`);
+    assert.deepEqual(await p.evaluate(() => __hexPhys.log.slice()), WANT[name], `${name}: effect played on the wrong side`);
     console.log(`  ${name}: +${st.effects[id] - before} bodies (active ${st.active})`);
   }
+  await p.waitForTimeout(1200); // 讓前面 MIRROR 案例延遲落地的卡先播完
+  await p.evaluate(() => { __hexPhys.log.length = 0; match.debug.set(0, { mirror: true }); match.cast(1, 0, 'LOCK'); });
+  await p.waitForFunction(() => __hexPhys.log.length >= 2, null, { timeout: 4000 }).catch(() => {});
+  assert.deepEqual(await p.evaluate(() => __hexPhys.log.slice()), [['MIRROR', 'player'], ['LOCK', 'nova']], 'MIRROR: reflected LOCK must land on NOVA');
   // 鎖鏈存續＝16 步，等它斷鏈並全部回收
   await p.waitForFunction(() => __hexPhys.stats.active === 0 && __hexPhys.stats.recycled === __hexPhys.stats.spawned, null, { timeout: 20000 });
   const s1 = await stats(p);
