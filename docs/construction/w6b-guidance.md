@@ -336,3 +336,16 @@ function onMatchEvent(e) {
 | Q-B7 | 引擎時間參數用絕對音訊時刻還是 songTime（`now - songStart`）？ | **W6b 用絕對時刻**（§5.3 浮點理由）。API 參數名寫 `now` 不寫 `songTime`；W6f 改 songTime 時一起處理延遲補償並驗證黃金向量。 |
 | Q-B8 | `match.debug` 測試入口放在正式檔案裡可以嗎？ | **可以**，與現行測試剝 IIFE 取全域一樣是測試便利；檔頭註明、W6d 改由 Node 引擎測試取代大部分瀏覽器內部操作後再縮減。 |
 | Q-B9 | 待辦池「預知牌被丟棄時 `fakeLeft` 多扣一次」要不要順手修？ | **不修**。會改變偽訊號牌出現的位置 → 黃金向量（FAKE 由 NOVA 施放時）可能變。留給 W6c 前處理（待辦池原定）。 |
+
+---
+## PM 裁決（2026-10-21）
+製作人 Yung 核准 §10 全部建議，照建議執行：
+- Q-B1：教學也走引擎（`mode:'tut'` 的 match，照搬原碼 tut 分支）；`place()`／`tutEvent()`／`coachSay()` 留在 index。
+- Q-B2：W6b 不放 `sides[1]`，NOVA 經 `hooks` 走舊 `rival`。
+- Q-B3：`scheduleStep` 不搬，只改讀 `match.world`。
+- Q-B4：`state`／`tracks` 轉接 getter 保留到 W6d。
+- Q-B5：`passive`／`hex` 搬到 `BA.CONFIG.abil`；卡名留 index。
+- Q-B6：本包不加逐事件黃金欄位；之後另一提交加欄位。
+- Q-B7：引擎時間用絕對音訊時刻。
+- Q-B8：`match.debug` 測試入口可放正式檔。
+- Q-B9：`fakeLeft` 多扣問題本包不修。
