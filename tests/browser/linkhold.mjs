@@ -13,16 +13,16 @@ try {
   });
 
   // state field exists, starts at 0
-  assert.equal(await page.evaluate(() => state.holdUntil), 0, 'holdUntil starts at 0');
+  assert.equal(await page.evaluate(() => match.world.holdUntil), 0, 'holdUntil starts at 0');
 
   // player deal is skipped during hold, performed otherwise (same task => no scheduler race)
   const r = await page.evaluate(() => {
     const tr = tracks.find((t) => t.active);
-    state.holdUntil = curStep() + 4;
+    match.world.holdUntil = curStep() + 4;
     const before = tr.top;
     handleEvent({ type: 'deal', tr });
     const heldSame = tr.top === before;
-    state.holdUntil = 0;
+    match.world.holdUntil = 0;
     handleEvent({ type: 'deal', tr });
     return { heldSame, changed: tr.top !== before };
   });
@@ -32,7 +32,7 @@ try {
   // hold expiry: holdUntil <= curStep() deals again
   const r2 = await page.evaluate(() => {
     const tr = tracks.find((t) => t.active);
-    state.holdUntil = curStep();
+    match.world.holdUntil = curStep();
     const before = tr.top;
     handleEvent({ type: 'deal', tr });
     return tr.top !== before;
@@ -45,10 +45,10 @@ try {
     const id = tracks.find((t) => t.active).id;
     handleEvent({ type: 'rdeal', id });
     const before = rival.tops[id];
-    state.holdUntil = curStep() + 4;
+    match.world.holdUntil = curStep() + 4;
     handleEvent({ type: 'rdeal', id });
     const heldSame = rival.tops[id] === before;
-    state.holdUntil = 0;
+    match.world.holdUntil = 0;
     handleEvent({ type: 'rdeal', id });
     const changed = rival.tops[id] !== before;
     rival.on = false;
@@ -60,12 +60,12 @@ try {
   // rising edge of link sets holdUntil = curStep() + linkHoldSteps (forced link, as P-DROP would)
   const edge = await page.evaluate(async () => {
     const raf = () => new Promise((r) => requestAnimationFrame(r));
-    state.holdUntil = 0;
-    state.linkedVis = false;
-    state.linkUntil = curStep() + 32;
+    match.world.holdUntil = 0;
+    match.world.linkedVis = false;
+    match.world.linkUntil = curStep() + 32;
     const s0 = curStep();
     await raf(); await raf();
-    return { s0, s1: curStep(), hold: state.holdUntil, n: BA.CONFIG.linkHoldSteps, linked: state.linkedVis };
+    return { s0, s1: curStep(), hold: match.world.holdUntil, n: BA.CONFIG.linkHoldSteps, linked: match.world.linkedVis };
   });
   assert.equal(edge.linked, true, 'link became visible');
   assert.ok(edge.hold > edge.s1, `holdUntil (${edge.hold}) > curStep (${edge.s1}) after rising edge`);
@@ -78,18 +78,18 @@ try {
   // and a deal after the hold expires must run. Events are queued in-page and consumed by the real frame().
   const order = await page.evaluate(async () => {
     const raf = () => new Promise((r) => requestAnimationFrame(r));
-    state.linkUntil = 0; state.holdUntil = 0;
+    match.world.linkUntil = 0; match.world.holdUntil = 0;
     await raf(); await raf(); await raf();
-    if (state.linkedVis) return { skip: 'still linked' };
+    if (match.world.linkedVis) return { skip: 'still linked' };
     const tr = tracks.find((t) => t.active);
     events.length = 0;
     const before = tr.top;
     // same task: flip link on and make a deal due now -> next frame sees edge + due deal together
-    state.linkUntil = curStep() + 64;
+    match.world.linkUntil = curStep() + 64;
     events.push({ t: audio.ctx.currentTime - 0.001, type: 'deal', tr });
     await raf(); await raf();
     const startHeld = tr.top === before;
-    const hold = state.holdUntil, stAt = curStep();
+    const hold = match.world.holdUntil, stAt = curStep();
     while (curStep() < hold) await new Promise((r) => setTimeout(r, 5));
     const before2 = tr.top;
     events.length = 0;
@@ -104,17 +104,17 @@ try {
   // staying linked does not re-arm the hold
   const again = await page.evaluate(async () => {
     const raf = () => new Promise((r) => requestAnimationFrame(r));
-    state.holdUntil = 0;
+    match.world.holdUntil = 0;
     await raf(); await raf();
-    return state.holdUntil;
+    return match.world.holdUntil;
   });
   assert.equal(again, 0, 'no re-arm while link stays on');
 
   // no leak across songs
   const leak = await page.evaluate(() => {
-    state.holdUntil = 99999;
+    match.world.holdUntil = 99999;
     startSong(BA.charts.practice, { kind: 'practice', loadout: [] });
-    return state.holdUntil;
+    return match.world.holdUntil;
   });
   assert.equal(leak, 0, 'holdUntil reset on new song');
 

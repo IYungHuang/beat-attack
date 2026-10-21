@@ -2940,6 +2940,7 @@ document.documentElement.dataset.theme = window.__theme;
 <script src="src/layers.js"></script>
 <script src="src/feedback.js"></script>
 <script src="src/chart.js"></script>
+<script src="src/engine/match.js"></script>
 <script src="src/music.js"></script>
 <script src="src/cover.js"></script>
 <script src="src/art-neon.js"></script>
@@ -3256,6 +3257,135 @@ const state = {
 };
 const has = (id) => state.loadout.includes(id);
 
+// W6b：規則狀態搬進對局引擎（src/engine/match.js，Match{world, sides[]}）。state 與 tracks 的規則欄位改為轉接到目前的 match，
+// 舊程式與測試照常讀寫 state.score、t.top…（Q-B4：轉接層保留到 W6d）。每次 resetRun() 建一個新的 match。
+const RULE_SIDE = ['loadout', 'score', 'combo', 'maxCombo', 'energy', 'hits', 'misses', 'wrongs', 'traps', 'harmonies', 'perfects', 'goods', 'lates',
+  'runDrops', 'harmonyClaimed', 'foreUntil', 'fogUntil', 'lock', 'fakeLeft', 'shield', 'mirror'];
+const RULE_WORLD = ['sec', 'law', 'linkUntil', 'holdUntil', 'stopUntil', 'overUntil', 'shiftUntil', 'shiftDir',
+  'dealPlan', 'laneGapSteps', 'lastAnyDealStep', 'lastDealtStep', 'heldDeal', 'linkedVis', 'tutLink'];
+const MATCH_ENV = {
+  songStart: () => songStart, step: () => STEP, secOfBar: (bar) => secOfBar(bar),
+  mode: () => state.mode, kind: () => state.kind, running: () => state.running,
+  seed: () => ensureSeed(), deck: () => deck, queue: () => events, now: () => (audio.ctx ? clockNow() : songStart), // 沒有 ctx 時 curStep＝0（同舊 curStep）
+};
+// 舊 NOVA 路徑（rival，W6c 搬進引擎）：引擎同步回呼。
+const MATCH_HOOKS = {
+  rivalOn: () => rival.on,
+  takeNovaFake: () => { if (rival.fakeLeft > 0) { rival.fakeLeft--; return true; } return false; },
+  // 玩家對 NOVA 施法（舊 castOnRival 的 rival 部分）；回傳 STEAL 偷到的量（引擎再 addEnergy）
+  castOnRival: (id, o) => {
+    if (id === 'FOG') rival.fogUntil = o.st + 16;
+    else if (id === 'FAKE') rival.fakeLeft = 3;
+    else if (id === 'LOCK') { rival.lockTrack = o.lockTrack; rival.lockUntil = o.st + 16; }
+    else if (id === 'STEAL') { const s = Math.min(25, rival.energy); rival.energy -= s; rival.combo = 0; return s; }
+    return 0;
+  },
+  stealFromPlayer: (n) => { rival.energy = Math.min(100, rival.energy + n); },
+  onRivalDeal: (id, step, at) => rivalDeal(id, step, at), // 與玩家 deal 交錯、同步（順序影響連線與偽訊號）
+  onBar: (sec, at, bar) => rivalMaybeCast(sec, at, bar),
+  rivalTick: () => rivalTick(),
+};
+function makeMatch(init) {
+  const m = BA.createMatch({ env: MATCH_ENV, hooks: MATCH_HOOKS, init });
+  m.on(onMatchEvent);
+  return m;
+}
+const pickDefined = (src, keys) => { const o = {}; keys.forEach((k) => { if (src[k] !== undefined) o[k] = src[k]; }); return o; };
+let match = makeMatch({ side: pickDefined(state, RULE_SIDE), world: pickDefined(state, RULE_WORLD) });
+function forwardProps(obj, keys, target) {
+  keys.forEach((k) => {
+    delete obj[k];
+    Object.defineProperty(obj, k, { get: () => target()[k], set: (v) => { target()[k] = v; }, enumerable: true, configurable: true });
+  });
+}
+forwardProps(state, RULE_SIDE, () => match.sides[0]);
+forwardProps(state, RULE_WORLD, () => match.world);
+function bindTrackRules(tr) {
+  forwardProps(tr, ['slot', 'active', 'restBar', 'doubleBar', 'lastDealStep'], () => match.world.tracks[tr.id]);
+  [['top', 'tops'], ['prev', 'prevs'], ['next', 'nexts']].forEach(([k, m]) => {
+    delete tr[k];
+    Object.defineProperty(tr, k, { get: () => match.sides[0][m][tr.id], set: (v) => { match.sides[0][m][tr.id] = v; }, enumerable: true, configurable: true });
+  });
+  return tr;
+}
+// 引擎事件 → 畫面／音效（同步、依產生順序；每一種事件對應原本 index.html 裡的 DOM／sfx 呼叫）。
+function onMatchEvent(e) {
+  const t = e.track ? trackById(e.track) : null;
+  switch (e.type) {
+    case 'feedback':
+      fireFeedback(e.id, t, { text: e.drop ? `獲得【${ABIL[e.drop].name}】 +${e.pts}` : e.text });
+      break;
+    case 'layers': syncLayers(); break;
+    case 'hud': updateHud(); break;
+    case 'hitFx':
+      t.topEl.classList.add('hit');
+      t.pileEl.classList.remove('bump'); void t.pileEl.offsetWidth; t.pileEl.classList.add('bump');
+      burst(t, '#4dffb0');
+      break;
+    case 'harmonyBurst': e.tracks.forEach((id) => burst(trackById(id), '#ffd75e')); break;
+    case 'locked': popAt(t, '鎖軌中', 'miss'); break;
+    case 'slapped': {
+      t.topEl.classList.add('slapped');
+      if (e.trap) { const tm = t.topEl.querySelector('.trapmark'); if (tm) tm.style.display = 'block'; }
+      break;
+    }
+    case 'drop': sfx('harmony'); break;
+    case 'slapResult': tutEvent({ type: 'slap', id: e.track, res: e.res }); break;
+    case 'harmonyResult': tutEvent({ type: 'harmony', ok: e.ok }); break;
+    case 'ability': {
+      const a = ABIL[e.id];
+      if (!e.ok) {
+        if (e.reason === 'passive') popAt(null, `${a.name}：常駐生效中`, 'info');
+        else if (e.reason === 'noRival') popAt(null, '沒有對手，干擾卡無效', 'miss');
+        else popAt(null, `能量不足（需要 ${e.cost}）`, 'miss');
+        break;
+      }
+      if (!e.hex) popAt(null, a.name, 'info');
+      sfx('skill');
+      break;
+    }
+    case 'abilityDone': tutEvent({ type: 'ability', id: e.id }); break;
+    case 'ghost': renderGhost(t); break;
+    case 'cast': {
+      const a = ABIL[e.id];
+      if (e.to === 'nova') {
+        fireFeedback('castHit', null, { text: `${e.reflected ? '反射！' : ''}對 NOVA 施放【${a.name}】`, id: e.id });
+        rivalFeed(`NOVA 中了【${a.name}】`, 'good');
+        renderRival();
+      } else if (e.result === 'absorbed') {
+        fireFeedback('castBlocked', null, { text: `擋下 NOVA 的【${a.name}】+15` });
+        rivalFeed(`你擋下了【${a.name}】`, 'good');
+      } else if (e.result === 'reflected') fireFeedback('castBlocked', null, { text: 'REFLECT' });
+      else {
+        fireFeedback('castReceived', null, { text: `NOVA 對你施放【${a.name}】`, id: e.id });
+        rivalFeed(`NOVA 施放【${a.name}】`, 'bad');
+      }
+      break;
+    }
+    case 'deal': renderDeal(t); break;
+    case 'fxTip': if (!state.seenFx[e.fx]) { state.seenFx[e.fx] = true; coachSay(FX[e.fx].tip); } break;
+    case 'fx':
+      if (e.fx === 'SWAP') { applyLayout(); popAt(t, `⇄ ${e.track} ↔ ${e.other} 換位`, 'info'); sfx('whoosh'); }
+      else if (e.fx === 'LINK') popAt(t, '≈ 電弧連線', 'info');
+      else if (e.fx === 'SHIFT') { popAt(t, '↻ 視角偏轉', 'info'); sfx('whoosh'); }
+      else if (e.fx === 'DOUBLE') popAt(t, '×2 下一小節倍速', 'info');
+      else if (e.fx === 'REST') popAt(t, '∥ 下一小節休止', 'info');
+      break;
+    case 'law': $('#lawText').textContent = e.law ? LAWS[e.law].text : '雙生即拍'; break;
+    case 'trackOn': popAt(t, '第四軌浮現', 'gold'); break;
+    case 'section': renderSection(e.sec, e.lawChanged); break;
+    case 'lawNext': { const ln = $('#lawNext'); ln.textContent = `下一段法則：${LAWS[e.law].text}`; ln.hidden = false; break; }
+    case 'link':
+      tracks.forEach((x) => x.el.classList.toggle('linked', e.on && x.active));
+      $('#btnHarmony').classList.toggle('live', e.on);
+      if (e.on) sfx('whoosh');
+      break;
+    case 'beat': pulse = e.down ? 1 : 0.55; break;
+    case 'end': finish(); break;
+    default: break; // score／bar／hold／heldRelease：無畫面
+  }
+}
+
 const rival = {
   on: false, score: 0, combo: 0, energy: 40, hits: 0, lates: 0, skill: 0.78, castChance: 0.35, delayMin: 0.25, delayMax: 0.65,
   tops: {}, prevs: {}, fogUntil: 0, lockTrack: null, lockUntil: 0, fakeLeft: 0, pending: [], cast: null,
@@ -3280,7 +3410,7 @@ const tracks = TRACK_DEFS.map((d, i) => {
   const tr = { ...d, el, slot: i, active: false, top: null, prev: null, next: null, topEl: null, restBar: -1, doubleBar: -1,
     pileEl: el.querySelector('.pile'), shadowEl: el.querySelector('.tshadow'), ghostEl: el.querySelector('.ghost') };
   el.addEventListener('pointerdown', (e) => { e.preventDefault(); slap(tr); });
-  return tr;
+  return bindTrackRules(tr);
 });
 const trackById = (id) => tracks.find((t) => t.id === id);
 const activeTracks = () => tracks.filter((t) => t.active);
@@ -3354,19 +3484,10 @@ function rebuildDeck() {
 const ensureSeed = () => (dealSeed !== null ? dealSeed : (dealSeed = freshSeed()));
 // 事件衍生亂數：kind 字串＋兩個整數鍵；同一事件需要多個亂數時，從同一個流依序取。
 const erng = (kind, a, b) => BA.eventRng(ensureSeed(), kind, a, b);
-const epick = (arr, kind, a, b) => arr[Math.floor(erng(kind, a, b)() * arr.length)];
 // side：'you'｜'nova'。回傳該邊這條軌道在 step 的牌（單邊視圖），prevView＝該邊目前的頂牌。
 // 計畫落點讀預產生的牌；計畫外的追加落點（倍速／超頻，W6e1 移除）用 extraAt。
-function nextCard(side, trackId, prevView, step) {
-  const st = Number.isFinite(step) ? step : curStep();
-  const base = deck.cardAt(trackId, st) || deck.extraAt(trackId, st);
-  let fake = false;
-  if (base.fx !== 'ABL') {
-    if (side === 'you' && state.fakeLeft > 0) { state.fakeLeft--; fake = true; }
-    else if (side === 'nova' && rival.fakeLeft > 0) { rival.fakeLeft--; fake = true; }
-  }
-  return deck.view(base, prevView, side, trackId, st, fake);
-}
+// W6b：搬到引擎 match.cardFor（偽訊號：玩家讀 side.fakeLeft、NOVA 經 hooks.takeNovaFake 讀 rival.fakeLeft）。
+function nextCard(side, trackId, prevView, step) { return match.cardFor(side, trackId, prevView, step); }
 
 function cardEl(c) {
   const el = document.createElement('div');
@@ -3411,251 +3532,39 @@ function renderGhost(t) {
 // 規則碼讀時間一律走 clockNow()：測試與對局黃金向量（tests/browser/match-golden.mjs）可用 clockOverride 換成虛擬時鐘。
 let clockOverride = null;
 const clockNow = () => (clockOverride != null ? clockOverride : audio.ctx.currentTime);
-function curStep() { return audio.ctx ? Math.floor((clockNow() - songStart) / STEP) : 0; }
+function curStep() { return audio.ctx ? match.curStep(clockNow()) : 0; }
 function isLinked() { return isLinkedAt(curStep()); }
-function isLinkedAt(st) {
-  if (state.mode === 'tut') return state.tutLink;
-  if (st < state.linkUntil) return true;
-  const bar = Math.floor(st / 16);
-  const sec = secOfBar(bar);
-  return !!sec.link && (bar - sec.start) % 2 === 1;
-}
-function mult() {
-  let m = 1;
-  if (curStep() < state.overUntil) m *= BA.CONFIG.abil.OVERDRIVE.mult;
-  if (has('FLOW') && state.combo >= 8) m *= 1.5;
-  return m;
-}
-function addEnergy(n) {
-  if (has('FLOW') && state.combo >= 8) n *= 1.5;
-  state.energy = Math.max(0, Math.min(100, state.energy + Math.round(n)));
-}
+function isLinkedAt(st) { return match.isLinkedAt(st); } // W6b：引擎
 
-function hit(t, label, base, en, grade) {
-  state.combo++; state.hits++;
-  state.maxCombo = Math.max(state.maxCombo, state.combo);
-  const gm = grade === 'perfect' ? BA.CONFIG.judge.perfectMult : grade === 'good' ? BA.CONFIG.judge.goodMult : 1;
-  const pts = Math.round((base + Math.min(state.combo, 25) * 10) * mult() * gm);
-  state.score += pts;
-  addEnergy(en);
-  const custom = state.mode === 'tut' || /^獲得/.test(label); // 教學／能力卡掉落：維持原文字
-  if (t) fireFeedback(grade === 'perfect' ? 'perfect' : 'good', t, { text: custom ? `${label} +${pts}` : `${grade === 'perfect' ? 'PERFECT' : 'GOOD'} +${pts}` });
-  else fireFeedback('harmony', null, { text: `${label} +${pts}` });
-  fireFeedback('comboUp');
-  if (t) {
-    t.topEl.classList.add('hit');
-    t.pileEl.classList.remove('bump'); void t.pileEl.offsetWidth; t.pileEl.classList.add('bump');
-    burst(t, '#4dffb0');
-  }
-  syncLayers();
-  updateHud();
-}
-function mistake(t, label, penalty, isTrap) {
-  if (state.shield) {
-    state.shield = false;
-    addEnergy(15);
-    fireFeedback('castBlocked', t, { text: '干擾吸收 +15' });
-    updateHud();
-    return;
-  }
-  const hadCombo = state.combo > 0;
-  state.combo = 0;
-  if (state.mode !== 'tut') {
-    if (isTrap) state.traps++; else state.wrongs++;
-    state.score = Math.max(0, state.score - penalty);
-  }
-  fireFeedback(isTrap ? 'trap' : 'wrong', t, { text: state.mode === 'tut' ? label : `${label} −${penalty}` });
-  if (hadCombo) fireFeedback('comboDown');
-  syncLayers();
-  updateHud();
-}
-function miss(t, id = 'miss') {
-  state.misses++;
-  const hadCombo = state.combo > 0;
-  fireFeedback(id, t, state.mode === 'tut' && id === 'miss' ? { text: '漏拍' } : undefined);
-  state.combo = 0;
-  if (hadCombo) fireFeedback('comboDown');
-  syncLayers();
-  updateHud();
-}
+// W6b：計分核心搬到引擎（src/engine/match.js 的 mult／addEnergy／hit／mistake／miss）。以下是給舊呼叫點與測試的薄包裝。
+function mult() { return match.debug.mult(); }
+function addEnergy(n) { match.debug.addEnergy(n); }
+function hit(t, label, base, en, grade, drop) { match.debug.hit(MATCH_ENV.now(), t ? t.id : null, label, base, en, grade, drop); }
+function mistake(t, label, penalty, isTrap) { match.debug.mistake(MATCH_ENV.now(), t ? t.id : null, label, penalty, isTrap); }
+function miss(t, id) { match.debug.miss(MATCH_ENV.now(), t ? t.id : null, id); }
 
+// W6b：拍牌、共鳴、能力、施法搬到引擎（match.input／match.castOn）。以下是輸入與舊呼叫點的薄包裝。
 function slap(t) {
   if (!state.playing || !t.active) return;
-  const c = t.top;
-  if (!c || c.slapped) return;
-  if (state.lock && state.lock.id === t.id && curStep() < state.lock.until) { popAt(t, '鎖軌中', 'miss'); return; }
-  c.slapped = true;
-  t.topEl.classList.add('slapped');
-  let res;
-  if (c.trap) {
-    const tm = t.topEl.querySelector('.trapmark');
-    if (tm) tm.style.display = 'block';
-    mistake(t, '陷阱', 200, true);
-    res = 'trap';
-  } else if (isTarget(t)) {
-    // 反應時間（音訊時鐘；暫停用 ctx.suspend，已排除暫停時間）。教學卡無 t0 → NaN → good。
-    const ms = state.mode === 'tut' ? NaN : (clockNow() - c.t0) * 1000;
-    const grade = BA.judgeReaction(ms);
-    if (grade === 'late') {
-      state.lates++;
-      miss(t, 'late');
-      res = 'late';
-    } else {
-      if (grade === 'perfect') state.perfects++; else state.goods++;
-      if (c.fx === 'ABL') {
-        state.runDrops.push(c.abl);
-        hit(t, `獲得【${ABIL[c.abl].name}】`, 100, 8, grade);
-        sfx('harmony');
-      } else {
-        const label = c.fx === 'RES' ? '◈ 能量' : isTwin(c, t.prev) ? '雙生' : '法則';
-        hit(t, label, 100, c.fx === 'RES' ? 20 : 8, grade);
-      }
-      res = 'hit';
-    }
-  } else {
-    mistake(t, '拍錯', 100);
-    res = 'wrong';
-  }
-  tutEvent({ type: 'slap', id: t.id, res });
+  match.input(0, { type: 'slap', track: t.id }, MATCH_ENV.now());
 }
-
 function harmony() {
   if (!state.playing) return;
-  if (!isLinked()) { mistake(null, '未連線', 50); tutEvent({ type: 'harmony', ok: false }); return; }
-  if (state.harmonyClaimed) return;
-  const act = activeTracks();
-  const tops = act.map((t) => t.top);
-  if (tops.some((c) => !c)) return;
-  state.harmonyClaimed = true;
-  if (tops.some((c) => c.trap)) { mistake(null, '連線中有陷阱', 250, true); tutEvent({ type: 'harmony', ok: false }); return; }
-  const sum = tops.reduce((s, c) => s + c.num, 0);
-  const same = tops.every((c) => c.color === tops[0].color);
-  if (sum === 10 || same) {
-    state.harmonies++;
-    act.forEach((t) => burst(t, '#ffd75e'));
-    hit(null, sum === 10 ? '跨軌共鳴 Σ10' : '跨軌共鳴 同色', 500, 18);
-    tutEvent({ type: 'harmony', ok: true });
-  } else {
-    mistake(null, `不和諧 Σ${sum}`, 150);
-    tutEvent({ type: 'harmony', ok: false });
-  }
+  match.input(0, { type: 'harmony' }, MATCH_ENV.now());
 }
-
-// ---------- 能力 ----------
 function useAbility(i) {
-  const id = state.loadout[i];
-  const a = ABIL[id];
-  if (!state.playing || !a) return;
-  if (a.passive) { popAt(null, `${a.name}：常駐生效中`, 'info'); return; }
-  if (a.hex && !rival.on) { popAt(null, '沒有對手，干擾卡無效', 'miss'); return; }
-  if (state.energy < a.cost) { popAt(null, `能量不足（需要 ${a.cost}）`, 'miss'); return; }
-  state.energy -= a.cost;
-  const st = curStep();
-  if (id === 'FORESIGHT') {
-    state.foreUntil = st + 16;
-    activeTracks().forEach((t) => {
-      if (!t.next && deck) { const ns = deck.nextSlotAfter(t.id, st); if (ns !== null) t.next = nextCard('you', t.id, t.top, ns); }
-      renderGhost(t);
-    });
-  } else if (id === 'TIMESTOP') state.stopUntil = st + 16;
-  else if (id === 'FORCELINK') state.linkUntil = Math.max(state.linkUntil, st + 32);
-  else if (id === 'ABSORB') state.shield = true;
-  else if (id === 'MIRROR') state.mirror = true;
-  else if (id === 'OVERDRIVE') state.overUntil = st + BA.CONFIG.abil.OVERDRIVE.steps;
-  else if (a.hex) castOnRival(id);
-  if (!a.hex) popAt(null, a.name, 'info');
-  sfx('skill');
-  updateHud();
-  tutEvent({ type: 'ability', id });
+  if (!state.playing) return;
+  match.input(0, { type: 'ability', i }, MATCH_ENV.now());
 }
+// NOVA → 玩家（rivalTick、教學 2 呼叫）
+function castOnPlayer(id) { match.castOn(0, id, MATCH_ENV.now()); }
+// 玩家 → NOVA（測試用；遊戲內由 useAbility 觸發）
+function castOnRival(id, reflected) { match.debug.castOut(MATCH_ENV.now(), id, reflected); }
 
-function castOnRival(id, reflected) {
-  const st = curStep();
-  const a = ABIL[id];
-  if (id === 'FOG') rival.fogUntil = st + 16;
-  else if (id === 'FAKE') rival.fakeLeft = 3;
-  else if (id === 'LOCK') { rival.lockTrack = epick(activeTracks().map((t) => t.id), 'lock', 1, st); rival.lockUntil = st + 16; }
-  else if (id === 'STEAL') { const s = Math.min(25, rival.energy); rival.energy -= s; rival.combo = 0; addEnergy(s); }
-  fireFeedback('castHit', null, { text: `${reflected ? '反射！' : ''}對 NOVA 施放【${a.name}】`, id });
-  rivalFeed(`NOVA 中了【${a.name}】`, 'good');
-  renderRival();
-}
-function castOnPlayer(id) {
-  const a = ABIL[id];
-  if (state.shield) {
-    state.shield = false;
-    addEnergy(15);
-    fireFeedback('castBlocked', null, { text: `擋下 NOVA 的【${a.name}】+15` });
-    rivalFeed(`你擋下了【${a.name}】`, 'good');
-    updateHud();
-    return;
-  }
-  if (state.mirror) {
-    state.mirror = false;
-    fireFeedback('castBlocked', null, { text: 'REFLECT' });
-    castOnRival(id, true);
-    updateHud();
-    return;
-  }
-  const st = curStep();
-  const hadCombo = state.combo > 0;
-  if (id === 'FOG') state.fogUntil = st + 16;
-  else if (id === 'FAKE') state.fakeLeft = 3;
-  else if (id === 'LOCK') { state.lock = { id: epick(activeTracks(), 'lock', 2, st).id, until: st + 16 }; }
-  else if (id === 'STEAL') { state.energy = Math.max(0, state.energy - 25); state.combo = 0; rival.energy = Math.min(100, rival.energy + 25); }
-  fireFeedback('castReceived', null, { text: `NOVA 對你施放【${a.name}】`, id });
-  if (id === 'STEAL' && hadCombo) fireFeedback('comboDown'); // STEAL 歸零連擊（v0.3）；其餘卡不抽層
-  rivalFeed(`NOVA 施放【${a.name}】`, 'bad');
-  syncLayers();
-  updateHud();
-}
-
-// step＝這張牌的排程步（特效的作用小節以排程為準，不受掉幀影響；鏡像牌堆需要雙方一致）。
-function applyFx(t, c, step) {
-  const st = Number.isFinite(step) ? step : curStep();
-  if (state.kind === 'tut1' && !state.seenFx[c.fx]) { state.seenFx[c.fx] = true; coachSay(FX[c.fx].tip); }
-  if (c.fx === 'SWAP') {
-    const others = activeTracks().filter((o) => o !== t);
-    if (!others.length) return;
-    const o = epick(others, 'fx-swap', TRACK_CODE[t.id], st);
-    [t.slot, o.slot] = [o.slot, t.slot];
-    applyLayout();
-    popAt(t, `⇄ ${t.id} ↔ ${o.id} 換位`, 'info');
-    sfx('whoosh');
-  } else if (c.fx === 'LINK') {
-    state.linkUntil = Math.max(state.linkUntil, (Math.floor(st / 16) + 2) * 16);
-    popAt(t, '≈ 電弧連線', 'info');
-  } else if (c.fx === 'SHIFT') {
-    state.shiftUntil = st + 32;
-    state.shiftDir = erng('fx-shift', 0, st)() < 0.5 ? -1 : 1;
-    popAt(t, '↻ 視角偏轉', 'info');
-    sfx('whoosh');
-  } else if (c.fx === 'DOUBLE') {
-    t.doubleBar = Math.floor(st / 16) + 1;
-    popAt(t, '×2 下一小節倍速', 'info');
-  } else if (c.fx === 'REST') {
-    t.restBar = Math.floor(st / 16) + 1;
-    popAt(t, '∥ 下一小節休止', 'info');
-  }
-}
-
-// at＝這張牌的排程時刻（e.t）：反應時間的起點 t0，不用 rAF 消化事件的時刻（晚 0–16 ms，分頁節流時更多）。
-function deal(t, step, at = clockNow()) {
-  if (!t.active) return;
-  if (t.top && !t.top.slapped && isTarget(t)) miss(t);
-  const st0 = Number.isFinite(step) ? step : curStep();
-  const c = (t.next && t.next.step === st0) ? t.next : nextCard('you', t.id, t.top, st0); // 預知的牌只有步相符才沿用
-  t.next = null;
-  t.prev = t.top;
-  t.top = c;
-  c.t0 = at;
-  renderDeal(t);
-  if (isLinked()) state.harmonyClaimed = false;
-  if (c.fx === 'ABL' || c.fx === 'RES') { if (state.kind === 'tut1' && !state.seenFx[c.fx]) { state.seenFx[c.fx] = true; coachSay(FX[c.fx].tip); } }
-  else if (c.fx) applyFx(t, c, step);
-  if (st0 < state.foreUntil) { const ns = deck.nextSlotAfter(t.id, st0); if (ns !== null) t.next = nextCard('you', t.id, c, ns); } // 預知：讀該軌下一個計畫落點的牌
-  renderGhost(t);
-}
+// W6b：發牌與特效牌搬到引擎（deal／applyFx；由排程事件觸發）。以下是測試用的薄包裝。
+// at＝這張牌的排程時刻（e.t）：反應時間的起點 t0。
+function applyFx(t, c, step) { match.debug.applyFx(MATCH_ENV.now(), t.id, c, step); }
+function deal(t, step, at) { match.debug.deal(MATCH_ENV.now(), t.id, step, at); }
 
 // ======================================================================
 // AI 對手 NOVA
@@ -3792,15 +3701,8 @@ function setLaw(key) {
   state.law = key;
   $('#lawText').textContent = key ? LAWS[key].text : '雙生即拍';
 }
-function enterSection(sec) {
-  state.sec = sec;
-  const lawChanged = state.law !== sec.law;
-  setLaw(sec.law);
-  for (const t of tracks) {
-    const on = sec.tracks.includes(t.id);
-    if (on && !t.active) { t.active = true; if (t.id === 'F') popAt(t, '第四軌浮現', 'gold'); }
-    if (!on && t.active) t.active = false;
-  }
+// W6b：段落與小節規則搬到引擎（enterSection／onBar）；畫面由 section／law／trackOn／lawNext 事件驅動。
+function renderSection(sec, lawChanged) {
   applyLayout(sec.layout);
   const cam = CAMS[sec.layout] || CAMS.SPREAD;
   camTarget.tilt = cam.tilt; camTarget.zoom = cam.zoom; camTarget.sway = cam.sway;
@@ -3815,17 +3717,8 @@ function enterSection(sec) {
   showBanner(sec.label, sec.sub);
   document.querySelectorAll('.seg').forEach((s) => s.classList.toggle('now', s.dataset.key === sec.key));
 }
-function onBar(bar, at = clockNow()) {
-  const sec = secOfBar(bar);
-  const next = secOfBar(bar + 1);
-  const ln = $('#lawNext');
-  if (next.start === bar + 1 && next.law && next.law !== state.law) {
-    ln.textContent = `下一段法則：${LAWS[next.law].text}`;
-    ln.hidden = false;
-  }
-  rivalMaybeCast(sec, at, bar);
-  syncLayers();
-}
+function enterSection(sec) { match.debug.enterSection(MATCH_ENV.now(), sec); }
+function onBar(bar, at) { match.debug.onBar(MATCH_ENV.now(), bar, at); }
 function showBanner(t, s) {
   const b = $('#banner');
   $('#bannerT').textContent = t;
@@ -4464,57 +4357,14 @@ function updatePills(st, linked) {
   $('#pills').innerHTML = list.map(([c, t]) => `<span class="pill ${c}">${t}</span>`).join('');
 }
 
-// v0.7.1: a card dropped by a dynamic 共鳴停牌 hold (e.g. a LINK-fx card) is dealt (mirrored to NOVA)
-// as soon as the hold ends when waiting for the next planned card would leave an empty window > maxEmptyMs.
-function releaseHeldDeal(st) {
-  const h = state.heldDeal, plan = state.dealPlan;
-  if (!h || !plan || st < state.holdUntil) return;
-  state.heldDeal = null;
-  const nx = plan.nextAfter(st - 1);
-  if (!plan.maxEmptySteps || !isFinite(nx) || nx - state.lastDealtStep <= plan.maxEmptySteps) return;
-  // 補發的是原本的計畫落點 h.step（牌以 h.step 為鍵，與沒被停牌時相同），排程時刻視為 st 這一步
-  const at = songStart + st * STEP;
-  deal(h.tr, h.step, at); rivalDeal(h.tr.id, h.step, at);
-  state.lastDealtStep = st; h.tr.lastDealStep = Math.max(h.tr.lastDealStep || 0, st);
-}
+// W6b：停牌補發、事件消化、連線邊緣搬到引擎（match.advance）。以下保留舊名的薄包裝（frame、測試、對局黃金向量使用）。
+function releaseHeldDeal(st) { match.debug.releaseHeldDeal(MATCH_ENV.now(), st); }
 let lastRivalRender = 0;
-// Event dispatch. 共鳴停牌: while curStep() < state.holdUntil, card dealing (player 'deal' and NOVA
-// 'rdeal') is skipped; the top card stays (no replacement => no miss). Music is untouched.
-function handleEvent(e) {
-  const held = curStep() < state.holdUntil;
-  if (e.type === 'deal') {
-    if (!held) { deal(e.tr, e.step, e.t); state.lastDealtStep = e.step; state.heldDeal = null; }
-    else if (state.dealPlan) state.heldDeal = { tr: e.tr, step: e.step };
-  }
-  else if (e.type === 'rdeal') { if (!held) rivalDeal(e.id, e.step, e.t); }
-  else if (e.type === 'section') enterSection(e.sec);
-  else if (e.type === 'bar') onBar(e.bar, e.t);
-  else if (e.type === 'beat') pulse = e.down ? 1 : 0.55;
-  else if (e.type === 'end') finish();
-}
-// 規則推進（共鳴邊緣＋停牌補發＋事件消化＋NOVA）：只讀 now 與狀態，由 frame() 以 clockNow() 呼叫；
-// 對局黃金向量（tests/browser/match-golden.mjs）以虛擬時鐘直接呼叫。W6f 才會移出 rAF。
+function handleEvent(e) { match.debug.consume(MATCH_ENV.now(), e); }
+// 規則推進：由 frame() 以 clockNow() 呼叫；對局黃金向量以虛擬時鐘直接呼叫。W6f 才會移出 rAF。
 function advanceRules(now) {
-  if (!audio.ctx || !(state.running || state.mode === 'tut')) return;
-  // link edge first, so a hold armed at a link-start step also covers that step's deals
-  const st = curStep();
-  const linked = isLinked();
-  if (linked !== state.linkedVis) {
-    state.linkedVis = linked;
-    state.harmonyClaimed = false;
-    tracks.forEach((t) => t.el.classList.toggle('linked', linked && t.active));
-    $('#btnHarmony').classList.toggle('live', linked);
-    if (linked) { sfx('whoosh'); if (state.running && st >= 0) state.holdUntil = st + BA.CONFIG.linkHoldSteps; }
-  }
-  if (state.running) {
-    releaseHeldDeal(st);
-    while (events.length && events[0].t <= now) {
-      const e = events.shift();
-      handleEvent(e);
-      if (e.type === 'end') break;
-    }
-  }
-  if (rival.on) rivalTick();
+  if (!audio.ctx) return;
+  match.advance(now);
 }
 function frame() {
   requestAnimationFrame(frame);
@@ -5577,6 +5427,7 @@ function buyPack(kind) {
 // 曲目流程
 // ======================================================================
 function resetRun() {
+  match = makeMatch({ side: { loadout: state.loadout }, world: { sec: state.sec } }); // 每局一個新的對局引擎
   Object.assign(state, {
     score: 0, combo: 0, maxCombo: 0, energy: 40, hits: 0, misses: 0, wrongs: 0, traps: 0, harmonies: 0, perfects: 0, goods: 0, lates: 0,
     law: null, linkUntil: 0, holdUntil: 0, stopUntil: 0, overUntil: 0, foreUntil: 0, shiftUntil: 0,

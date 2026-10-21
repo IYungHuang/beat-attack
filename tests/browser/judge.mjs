@@ -13,7 +13,7 @@ try {
       if (withT0) top.t0 = audio.ctx.currentTime - ageSec;
       t.prev = prev; t.top = top;
       renderDeal(t);
-      state.law = null;
+      match.world.law = null;
       return t;
     };
   });

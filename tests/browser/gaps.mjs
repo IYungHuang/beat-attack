@@ -14,22 +14,24 @@ try {
       profile.loadout = ['FOG']; profile.novaLevel = lvl; startMatch(id); state.running = false;
       if (typeof stopTrackAudio === 'function') stopTrackAudio();
       newDealer(1234); rival.skill = 0; rival.castChance = 0;
+      // W6b：停牌補發在引擎內部呼叫 deal（不經 window.deal），改由 heldRelease 事件記錄
+      match.on((e) => { if (e.type === 'heldRelease' && rec) rec.push(e.track + ':' + e.step); });
       let errs = 0; const t0 = audio.ctx.currentTime + 1000; let wasL = false; const dealt = []; const rd = []; rec = dealt; rrec = rd;
       for (let st = 0; st < TOTAL_STEPS; st++) {
-        const L = isLinkedAt(st); if (L && !wasL) state.holdUntil = st + BA.CONFIG.linkHoldSteps; wasL = L;
+        const L = isLinkedAt(st); if (L && !wasL) match.world.holdUntil = st + BA.CONFIG.linkHoldSteps; wasL = L;
         try { releaseHeldDeal(st); } catch (e) { errs++; }
         events.length = 0; scheduleStep(st, t0);
         for (const e of events) {
-          const held = st < state.holdUntil;
+          const held = st < match.world.holdUntil;
           try {
             if (e.type === 'section') enterSection(e.sec);
-            else if (e.type === 'deal') { if (!held) { deal(e.tr, e.step); state.lastDealtStep = e.step; state.heldDeal = null; } else if (state.dealPlan) state.heldDeal = { tr: e.tr, step: e.step }; }
+            else if (e.type === 'deal') { if (!held) { deal(e.tr, e.step); match.world.lastDealtStep = e.step; match.world.heldDeal = null; } else if (match.world.dealPlan) match.world.heldDeal = { tr: e.tr, step: e.step }; }
             else if (e.type === 'rdeal' && !held) rivalDeal(e.id, e.step);
           } catch (err) { errs++; }
         }
       }
       events.length = 0; rival.pending.length = 0;
-      const plan = state.dealPlan, E = plan.maxEmptySteps;
+      const plan = match.world.dealPlan, E = plan.maxEmptySteps;
       const win = (steps) => { const s = [...steps].sort((a, b) => a - b), r = []; let a = 0;
         for (const sec of song) { const b = a + sec.bars * 16;
           if (Object.values(sec.deal || {}).some((q) => q.some((x) => x.length))) {
