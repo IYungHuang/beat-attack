@@ -62,7 +62,7 @@
 | W0 | 評審文件合併 | `claude/code-architecture-flutter-review-4dmpij` | — | — | ✅ |
 | W1 | mp3 改用 AudioBuffer 播放 | `fix/audio-buffer-playback` | — | 1–2 天 | ✅ |
 | W2 | tempest 重新對拍（樣板）＋起音分析工具 | `chart/tempest-resync` | W1 | 2–3 天 | ✅（試聽通過，難度下修 ★4） |
-| W3 | 其餘 7 首 mp3 曲重新對拍 | `chart/resync-<id>`（每首一條） | W2 | 每首 0.5–1 天 | 🔧 6/7（goal、neural、abyssal、redline、equator、echo ✅；shells 合併中） |
+| W3 | 其餘 7 首 mp3 曲重新對拍 | `chart/resync-<id>`（每首一條） | W2 | 每首 0.5–1 天 | ✅ 7/7（全部合併；echo、shells 待製作人試聽） |
 | W4 | 數值急救（純資料／設定）＋過時文件 | `balance/m1-data` | — | 約 1 週 | ✅ |
 | W5 | 試玩 #1 | — | W1–W4 | 1 週 | ⏸ 製作人安排 |
 | W6 | 引擎抽出＋規則類改動 | `refactor/engine-extract`（可再拆子分支） | W1、W4 | 3–4 週 | ⬜ |
@@ -253,6 +253,14 @@ W2／W3 與 W4 互不衝突，可並行；W6 開工前 W1 與 W4 必須已合併
 - 新增 `--beat-bonus`（正拍加分，預設 0.4，與 `--downbeat-bonus` 0.8 疊加）。`--beat-bonus 0` 時 redline、tempest 的草稿與舊版完全一致。
 - 以 abyssal 參數（card-cost 0.2、min-pct 30）重現：保留 136 張、強起音 76%、正拍 68.4%、小節頭 41.1%，與覆核版（自寫 DP）幾乎相同。
 - 密度口徑提醒：W3 密度帶是「normal 保留後 牌／秒」，不是 `BA.chartDensity`（每小節張數）；abyssal 136 張 ÷ 90 s ＝ 1.51。
+
+### W3　shells
+- 分支：`chart/resync-shells`（12bda4b 結構 → d0876dd 依製作人裁決改 180 BPM 並落牌）；覆核：Advisor，通過。
+- **bpm 90 → 180**（製作人試聽 90／180 節拍器後裁決；180 下強度比 3.32、BPM 掃描最高峰 178.5）；offset 0.367 → 0.027（舊值多算一個脈衝；時域 0.027 與通量 0.039 一致）；j=0（第 9 小節停頓、第 10 小節全曲最強低頻重擊佐證）；34 → 68 小節、7 段；hex／link 2／2；只用 SEVEN／STAR；★2。
+- normal 保留 118 張、1.30 牌／秒、刪牌 0%；強起音 91%；最長空窗 18（上限 21）；非連線段正拍 74.3%、小節頭 51.4%。
+- 草稿 `--card-cost 0.7`，手調 BRIDGE／VERSE2 每小節只留最強 2 張（草稿比副歌還密）；連線段共鳴小節整小節留白，副歌只有 1.13 牌／秒（全曲最疏，共鳴窗口的設計代價）。
+- goal 6000/3 → 3800/1（每張牌得分約 32，高於 ×20 估計）；sim normal 分數達標 74.7–77.5%、共鳴 59–60%；勝率約 99.7／97／81／65%（偏高，見「勝率偏高」）。
+- 待製作人試聽：小節頭（沒有明顯強弱拍）、副歌比橋段疏是否可接受（若太空，可讓非共鳴小節多放一軌或加 F 軌）。
 
 ### W3　echo
 - 分支：`chart/resync-echo`（95a69c4）；覆核：Advisor，通過。
