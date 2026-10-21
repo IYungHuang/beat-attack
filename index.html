@@ -256,6 +256,26 @@ body.theme-xfade, body.theme-xfade * { transition: background-color .9s ease, co
   transform-style: preserve-3d;
 }
 .pile.bump { animation: pileBump .3s; }
+/* W6e1：個人時停被略過的落點 → 冰晶殘影；DOUBLE 計分小節 → 軌道 ×2 徽章 */
+.pile .ice-ghost {
+  position: absolute; inset: 0; border-radius: 12px; pointer-events: none;
+  border: 2px solid rgba(170,235,255,.85);
+  background: linear-gradient(135deg, rgba(190,240,255,.42), rgba(120,200,255,.08) 55%, rgba(190,240,255,.36));
+  box-shadow: 0 0 22px rgba(150,225,255,.7), inset 0 0 18px rgba(220,250,255,.6);
+  transform: translateZ(80px) translateY(-26px) scale(.92);
+  animation: iceGhost .9s ease-out forwards;
+}
+.pile .ice-ghost::after { content: "❄"; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); font-size: 40px; color: #e8fbff; text-shadow: 0 0 12px #8fe3ff; }
+@keyframes iceGhost { 0% { opacity: 0; transform: translateZ(80px) translateY(-46px) scale(.8); } 25% { opacity: .95; } 100% { opacity: 0; transform: translateZ(80px) translateY(0) scale(1); } }
+.track .dbl-badge {
+  position: absolute; left: 38px; top: -132px; z-index: 3;
+  padding: 2px 9px; border-radius: 999px; font: 800 18px/1.3 system-ui, sans-serif;
+  color: #1a1200; background: var(--gold); box-shadow: 0 0 16px rgba(255,215,94,.8);
+  display: none; pointer-events: none;
+}
+.track.dbl-armed .dbl-badge { display: block; opacity: .55; }
+.track.dbl .dbl-badge { display: block; opacity: 1; animation: dblPulse .5s ease-in-out infinite alternate; }
+@keyframes dblPulse { to { box-shadow: 0 0 28px rgba(255,215,94,1); } }
 .pile.bad { animation: pileBad .32s; }
 .plate {
   position: absolute; inset: 0;
@@ -2989,22 +3009,22 @@ const FX = {
   RES:    { icon: '◈', label: '能量', tip: '◈ 能量牌永遠可以拍，拍到補 Groove 能量' },
   ABL:    { icon: '★', label: '能力卡', tip: '★ 能力卡：拍到就收進卡庫' },
   SWAP:   { icon: '⇄', label: '換位', tip: '⇄ 換位：兩條軌道交換位置，按鍵跟著軌道走' },
-  LINK:   { icon: '≈', label: '連線', tip: '≈ 連線：電弧連結所有軌道，可以發動共鳴' },
+  LINK:   { icon: '≈', label: '連線', tip: '≈ 連線：你的軌道進入電弧連線，可以發動共鳴（只對拿到的人）' },
   SHIFT:  { icon: '↻', label: '視角', tip: '↻ 視角：鏡頭偏轉兩小節' },
-  DOUBLE: { icon: '×2', label: '倍速', tip: '×2 倍速：這條軌道下一小節落牌加倍（對戰中同軌間隔減半）' },
+  DOUBLE: { icon: '×2', label: '加倍', tip: '×2 加倍：這條軌道下一小節拍中得分 ×2' },
   REST:   { icon: '∥', label: '休止', tip: '∥ 休止：這條軌道下一小節停牌' },
 };
 
 const RARITY = { C: '普通', R: '稀有', L: '傳說' };
 const ABIL = {
   FORESIGHT:   { name: '預知視界', type: '預知', rar: 'C', cost: BA.CONFIG.abil.FORESIGHT.cost, desc: '4 拍內，每條軌道上方顯示下一張將落下的牌。' },
-  FORCELINK:   { name: '強制電弧', type: '操控', rar: 'C', cost: BA.CONFIG.abil.FORCELINK.cost, desc: '立刻連結所有軌道 2 小節，隨時可發動跨軌共鳴。' },
-  TIMESTOP:    { name: '時停', type: '操控', rar: 'R', cost: BA.CONFIG.abil.TIMESTOP.cost, desc: '所有軌道停止落牌 1 小節，音樂照常。' },
+  FORCELINK:   { name: '強制電弧', type: '操控', rar: 'C', cost: BA.CONFIG.abil.FORCELINK.cost, desc: '立刻讓你的軌道連線 2 小節，隨時可發動跨軌共鳴（只對你，不會停牌）。' },
+  TIMESTOP:    { name: '時停', type: '操控', rar: 'R', cost: BA.CONFIG.abil.TIMESTOP.cost, desc: '凍結你的牌面 1 小節：不落新牌、不算漏拍；NOVA 照常。' },
   ABSORB:      { name: '干擾吸收', type: '反制', rar: 'C', cost: BA.CONFIG.abil.ABSORB.cost, desc: '擋下下一次拍錯、踩陷阱或對手干擾，改為 +15 能量。' },
   MIRROR:      { name: '反射鏡', type: '反制', rar: 'R', cost: BA.CONFIG.abil.MIRROR.cost, desc: '下一次對手的干擾反彈回對手身上。' },
   GLITCHSIGHT: { name: '故障視覺', type: '反制', rar: 'R', passive: true, desc: '常駐：陷阱牌直接標示出來。' },
   FLOW:        { name: '心流', type: '連擊', rar: 'R', passive: true, desc: '常駐：連擊 8 以上時，得分與能量獲取 ×1.5。' },
-  OVERDRIVE:   { name: '超頻', type: '冒險', rar: 'C', cost: BA.CONFIG.abil.OVERDRIVE.cost, desc: '1 小節內落牌加倍，得分 ×1.5。' },
+  OVERDRIVE:   { name: '超頻', type: '冒險', rar: 'C', cost: BA.CONFIG.abil.OVERDRIVE.cost, desc: '1 小節內得分 ×1.5。' },
   FOG:         { name: '霧化', type: '干擾', rar: 'C', cost: BA.CONFIG.abil.FOG.cost, desc: '對手 1 小節內牌面模糊，容易漏拍、誤踩陷阱。' },
   FAKE:        { name: '偽訊號', type: '干擾', rar: 'C', cost: BA.CONFIG.abil.FAKE.cost, desc: '對手接下來 3 張牌混入偽裝陷阱。' },
   LOCK:        { name: '鎖軌', type: '干擾', rar: 'R', cost: BA.CONFIG.abil.LOCK.cost, desc: '鎖住對手一條軌道 1 小節，期間無法拍。' },
@@ -3283,8 +3303,9 @@ function onMatchEvent(e) {
   const t = e.track ? trackById(e.track) : null;
   switch (e.type) {
     case 'feedback':
-      fireFeedback(e.id, t, { text: e.drop ? `獲得【${ABIL[e.drop].name}】 +${e.pts}` : e.text });
+      fireFeedback(e.id, t, { text: e.drop ? `獲得【${ABIL[e.drop].name}】 +${e.pts}` : e.text && e.dbl ? `×2 ${e.text}` : e.text });
       break;
+    case 'skip': iceGhost(t); break; // W6e1：個人時停略過的落點
     case 'layers': syncLayers(); break;
     case 'hud': updateHud(); break;
     case 'hitFx':
@@ -3336,9 +3357,9 @@ function onMatchEvent(e) {
     case 'fxTip': if (!state.seenFx[e.fx]) { state.seenFx[e.fx] = true; coachSay(FX[e.fx].tip); } break;
     case 'fx':
       if (e.fx === 'SWAP') { applyLayout(); popAt(t, `⇄ ${e.track} ↔ ${e.other} 換位`, 'info'); sfx('whoosh'); }
-      else if (e.fx === 'LINK') popAt(t, '≈ 電弧連線', 'info');
+      else if (e.fx === 'LINK') popAt(t, '≈ 電弧連線（你）', 'info');
       else if (e.fx === 'SHIFT') { popAt(t, '↻ 視角偏轉', 'info'); sfx('whoosh'); }
-      else if (e.fx === 'DOUBLE') popAt(t, '×2 下一小節倍速', 'info');
+      else if (e.fx === 'DOUBLE') popAt(t, '×2 下一小節此軌得分加倍', 'info');
       else if (e.fx === 'REST') popAt(t, '∥ 下一小節休止', 'info');
       break;
     case 'law': $('#lawText').textContent = e.law ? LAWS[e.law].text : '雙生即拍'; break;
@@ -3381,6 +3402,7 @@ const tracks = TRACK_DEFS.map((d, i) => {
     <div class="tshadow"></div>
     <div class="pile"><div class="plate p3"></div><div class="plate p2"></div><div class="plate p1"></div></div>
     <div class="ghost"><small>NEXT</small><b></b><span></span></div>
+    <div class="dbl-badge">×2</div>
     <div class="tlabel"><span class="key">${d.id}</span>${d.name}</div>`;
   camera.appendChild(el);
   const tr = { ...d, el, topEl: null, pileEl: el.querySelector('.pile'), shadowEl: el.querySelector('.tshadow'), ghostEl: el.querySelector('.ghost') };
@@ -4104,6 +4126,13 @@ function centerOf(t) {
   const r = (t.topEl || t.pileEl).getBoundingClientRect();
   return { x: r.left + r.width / 2 - vr.left, y: r.top + r.height / 2 - vr.top, h: r.height };
 }
+function iceGhost(t) {
+  if (!t || !t.pileEl) return;
+  const g = document.createElement('div');
+  g.className = 'ice-ghost';
+  t.pileEl.appendChild(g);
+  setTimeout(() => g.remove(), 950);
+}
 function popAt(t, text, cls) {
   const p = centerOf(t);
   const el = document.createElement('div');
@@ -4216,7 +4245,7 @@ function updatePills(st, linked) {
   if (st < ME().fogUntil) list.push(['fog', '你被霧化']);
   if (ME().lock && st < ME().lock.until) list.push(['lock', `${ME().lock.id} 軌被鎖住`]);
   if (ME().fakeLeft > 0) list.push(['fake', `偽訊號 ×${ME().fakeLeft}`]);
-  if (st < ME().stopUntil) list.push(['stop', '❄ 時停']);
+  if (st < ME().stopUntil) list.push(['stop', '❄ 時停（只有你）']);
   if (st < ME().overUntil) list.push(['over', '超頻 ×' + BA.CONFIG.abil.OVERDRIVE.mult]);
   if (st < ME().foreUntil) list.push(['fore', '預知']);
   if (ME().shield) list.push(['shield', '干擾吸收待命']);
@@ -4248,6 +4277,7 @@ function frame() {
     if (NV().on && ctx.currentTime - lastRivalRender > 0.25) { lastRivalRender = ctx.currentTime; renderRival(); }
     linked = isLinked();
     camera.classList.toggle('frozen', st < ME().stopUntil);
+    tracks.forEach((t) => { const db = ME().doubleBar[t.id], b = st >> 4; t.el.classList.toggle('dbl', db === b); t.el.classList.toggle('dbl-armed', db === b + 1); });
     camera.classList.toggle('fogged', st < ME().fogUntil);
     tracks.forEach((t) => t.el.classList.toggle('locked', !!ME().lock && ME().lock.id === t.id && st < ME().lock.until));
     if (st >= ME().foreUntil) tracks.forEach((t) => { if (t.ghostEl.classList.contains('on')) t.ghostEl.classList.remove('on'); });
@@ -5960,7 +5990,7 @@ const TUT1 = [
   { text: 'S 軌現在在右邊，而且出現了雙生（9 和 9）。按 <b>S</b> 或點 S 軌的牌堆。', hint: 'S 軌已經移到右邊：看牌堆下的字母，按 S',
     setup() { setSlots({ A: 0, S: 2, D: 1 }); place('S', K(9, 'CYAN', '◆'), K(9, 'RED', '▲')); }, expect: slapIs('S'),
     cleanup() { setSlots({ A: 0, S: 1, D: 2 }); } },
-  { text: '最後跟著音樂練習約 25 秒。<b>牌只在樂器發聲時落下</b>：主歌稀疏、漸強變密、副歌三軌同時落牌。換位、倍速這類特殊牌第一次出現時，這裡會告訴你它的作用。', button: '開始練習',
+  { text: '最後跟著音樂練習約 25 秒。<b>牌只在樂器發聲時落下</b>：主歌稀疏、漸強變密、副歌三軌同時落牌。換位、加倍這類特殊牌第一次出現時，這裡會告訴你它的作用。', button: '開始練習',
     setup() { setLink(false); }, live: 'tut1' },
 ];
 
