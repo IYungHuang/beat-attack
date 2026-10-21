@@ -854,23 +854,40 @@
       cv.width = 256; cv.height = 512;
       const ctx = cv.getContext('2d');
       ctx.clearRect(0, 0, 256, 512);
-      const col1 = theme === 'dystopia' ? 'rgba(255,74,36,0.65)' : 'rgba(255,0,170,0.65)';
-      const col2 = theme === 'dystopia' ? 'rgba(242,184,36,0.5)' : 'rgba(0,240,255,0.55)';
-      const g1 = ctx.createLinearGradient(0, 0, 0, 512);
-      g1.addColorStop(0, 'rgba(0,0,0,0)');
-      g1.addColorStop(0.12, col1);
-      g1.addColorStop(0.3, col2);
-      g1.addColorStop(0.7, theme === 'dystopia' ? 'rgba(242,184,36,0.14)' : 'rgba(0,240,255,0.18)');
-      g1.addColorStop(1, 'rgba(0,0,0,0)');
-      ctx.fillStyle = g1;
-      ctx.fillRect(30, 0, 90, 512);
-      const g2 = ctx.createLinearGradient(0, 0, 0, 512);
-      g2.addColorStop(0, 'rgba(0,0,0,0)');
-      g2.addColorStop(0.14, col2);
-      g2.addColorStop(0.4, col1);
-      g2.addColorStop(1, 'rgba(0,0,0,0)');
-      ctx.fillStyle = g2;
-      ctx.fillRect(140, 0, 85, 512);
+      const isDyst = theme === 'dystopia';
+      const c1 = isDyst ? [255, 74, 36] : [255, 0, 170];
+      const c2 = isDyst ? [242, 184, 36] : [0, 240, 255];
+
+      function renderStreak(cx, halfW, colorRGB, peakA) {
+        const temp = document.createElement('canvas');
+        temp.width = halfW * 2; temp.height = 512;
+        const tCtx = temp.getContext('2d');
+        const vG = tCtx.createLinearGradient(0, 0, 0, 512);
+        vG.addColorStop(0, `rgba(${colorRGB[0]},${colorRGB[1]},${colorRGB[2]},0)`);
+        vG.addColorStop(0.12, `rgba(${colorRGB[0]},${colorRGB[1]},${colorRGB[2]},${peakA})`);
+        vG.addColorStop(0.4, `rgba(${colorRGB[0]},${colorRGB[1]},${colorRGB[2]},${peakA * 0.75})`);
+        vG.addColorStop(0.85, `rgba(${colorRGB[0]},${colorRGB[1]},${colorRGB[2]},${peakA * 0.25})`);
+        vG.addColorStop(1, `rgba(${colorRGB[0]},${colorRGB[1]},${colorRGB[2]},0)`);
+        tCtx.fillStyle = vG;
+        tCtx.fillRect(0, 0, halfW * 2, 512);
+
+        // 水平柔邊羽化（消除硬邊鋸齒）
+        tCtx.globalCompositeOperation = 'destination-in';
+        const hG = tCtx.createLinearGradient(0, 0, halfW * 2, 0);
+        hG.addColorStop(0, 'rgba(0,0,0,0)');
+        hG.addColorStop(0.3, 'rgba(0,0,0,0.65)');
+        hG.addColorStop(0.5, 'rgba(0,0,0,1)');
+        hG.addColorStop(0.7, 'rgba(0,0,0,0.65)');
+        hG.addColorStop(1, 'rgba(0,0,0,0)');
+        tCtx.fillStyle = hG;
+        tCtx.fillRect(0, 0, halfW * 2, 512);
+
+        ctx.drawImage(temp, cx - halfW, 0);
+      }
+
+      renderStreak(75, 70, c1, 0.65);
+      renderStreak(180, 65, c2, 0.55);
+      renderStreak(130, 40, isDyst ? [255, 120, 50] : [160, 60, 255], 0.28);
       return cv;
     }
 
@@ -1260,7 +1277,63 @@
     let groundStreakTex = mkTex(generateGroundReflectionCanvas(curTheme));
     groundStreakTex.wrapS = THREE.RepeatWrapping;
     groundStreakTex.wrapT = THREE.RepeatWrapping;
-    const groundSheenMat = new THREE.MeshBasicMaterial({ map: groundStreakTex, transparent: true, opacity: 0.45, blending: THREE.AdditiveBlending, depthWrite: false });
+    const groundSheenMat = new THREE.ShaderMaterial({
+      uniforms: {
+        tStreak: { value: groundStreakTex },
+        uTime: { value: 0 },
+        uOpacity: { value: 0.45 },
+      },
+      vertexShader: [
+        'varying vec2 vUv;',
+        'void main() {',
+        '  vUv = uv;',
+        '  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);',
+        '}',
+      ].join('\n'),
+      fragmentShader: [
+        'uniform sampler2D tStreak;',
+        'uniform float uTime;',
+        'uniform float uOpacity;',
+        'varying vec2 vUv;',
+        'float h21(vec2 p) {',
+        '  vec3 p3 = fract(vec3(p.xyx) * 0.1031);',
+        '  p3 += dot(p3, p3.yzx + 33.33);',
+        '  return fract((p3.x + p3.y) * p3.z);',
+        '}',
+        'float vn(vec2 p) {',
+        '  vec2 i = floor(p), f = fract(p);',
+        '  f = f * f * (3.0 - 2.0 * f);',
+        '  return mix(mix(h21(i), h21(i + vec2(1.0, 0.0)), f.x), mix(h21(i + vec2(0.0, 1.0)), h21(i + vec2(1.0, 1.0)), f.x), f.y);',
+        '}',
+        'void main() {',
+        '  vec2 uv = vUv;',
+        // 1. 柏油路面高頻顆粒碎石紋理 (Asphalt micro-grain texture)
+        '  float grain = vn(uv * vec2(140.0, 280.0));',
+        // 2. 靜態路面水窪積水遮罩 (Puddle distribution in pavement depressions)
+        '  float pNoise = vn(uv * vec2(7.0, 15.0)) * 0.7 + vn(uv * vec2(16.0, 32.0)) * 0.3;',
+        '  float puddle = smoothstep(0.40, 0.62, pNoise);',
+        // 3. 雨水打在水面上的細微毛細擾動 (Fine capillary micro-ripples inside puddles, no large lake swells)
+        '  vec2 microRipple = vec2(',
+        '    sin(uv.y * 320.0 + uTime * 5.5 + grain * 6.28),',
+        '    cos(uv.x * 280.0 + uTime * 4.8 + grain * 6.28)',
+        '  ) * 0.0012 * puddle;',
+        '  vec4 streak = texture2D(tStreak, uv + microRipple);',
+        // 4. 水窪與濕柏油表面反射率（水窪鏡面亮清，非水窪柏油顆粒漫射）
+        '  float surfaceSheen = mix(0.35 + grain * 0.20, 1.0, puddle);',
+        // 5. 雨滴撞擊微閃爍
+        '  float shimmer = vn(uv * vec2(60.0, 120.0) + vec2(uTime * 1.5, -uTime * 2.2));',
+        '  float glint = smoothstep(0.80, 0.96, shimmer) * puddle * 0.35;',
+        // 6. 地平線景深平滑衰減
+        '  float depthFade = smoothstep(1.0, 0.70, uv.y) * smoothstep(0.0, 0.08, uv.y);',
+        '  vec3 col = streak.rgb * surfaceSheen * (1.0 + glint * 1.3);',
+        '  float alpha = streak.a * uOpacity * depthFade;',
+        '  gl_FragColor = vec4(col, clamp(alpha, 0.0, 1.0));',
+        '}',
+      ].join('\n'),
+      transparent: true,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
     const groundSheen = new THREE.Mesh(new THREE.PlaneGeometry(1600, 1200), groundSheenMat);
     groundSheen.rotation.x = -Math.PI / 2;
     groundSheen.position.set(0, -59.5, -300);
@@ -1596,6 +1669,110 @@
     rainSystem.frustumCulled = false;
     scene.add(rainSystem);
 
+    // 5.5b 地面雨滴漣漪與撞擊水花系統 (Ground Raindrop Splashes & Ripples)
+    const splashCount = 100;
+    const splashGeo = new THREE.PlaneGeometry(1, 1);
+    splashGeo.rotateX(-Math.PI / 2); // 貼平地面 XZ
+
+    const splashProgressArray = new Float32Array(splashCount);
+    const splashBoostArray = new Float32Array(splashCount);
+    splashGeo.setAttribute('aProgress', new THREE.InstancedBufferAttribute(splashProgressArray, 1));
+    splashGeo.setAttribute('aBoost', new THREE.InstancedBufferAttribute(splashBoostArray, 1));
+
+    const splashMat = new THREE.ShaderMaterial({
+      uniforms: {
+        uColor: { value: new THREE.Color(pal(curTheme).rain) },
+        uOpacity: { value: 0.42 },
+      },
+      vertexShader: [
+        'attribute float aProgress;',
+        'attribute float aBoost;',
+        'varying vec2 vUv;',
+        'varying float vProgress;',
+        'varying float vBoost;',
+        'void main() {',
+        '  vUv = uv;',
+        '  vProgress = aProgress;',
+        '  vBoost = aBoost;',
+        '  float scale = mix(1.8, 11.0, aProgress);',
+        '  vec3 pos = position * vec3(scale, 1.0, scale);',
+        '  vec4 wp = instanceMatrix * vec4(pos, 1.0);',
+        '  gl_Position = projectionMatrix * viewMatrix * wp;',
+        '}',
+      ].join('\n'),
+      fragmentShader: [
+        'uniform vec3 uColor;',
+        'uniform float uOpacity;',
+        'varying vec2 vUv;',
+        'varying float vProgress;',
+        'varying float vBoost;',
+        'void main() {',
+        '  if (vProgress >= 1.0 || vProgress <= 0.0) discard;',
+        '  vec2 p = vUv - 0.5;',
+        '  float d = length(p) * 2.0;', // 0..1 從中心到邊緣
+        '  if (d > 1.0) discard;',
+        // 1. 水面擴散環 (Expanding Circular Ripple)
+        '  float ringWidth = 0.07 + 0.08 * (1.0 - vProgress);',
+        '  float ring = smoothstep(ringWidth, 0.0, abs(d - 0.88)) * (1.0 - vProgress);',
+        // 2. 撞擊核心落點 (Central Impact Spark)
+        '  float coreFade = smoothstep(0.35, 0.0, vProgress);',
+        '  float core = smoothstep(0.22, 0.0, d) * coreFade * 1.6;',
+        // 3. 飛濺微水珠 (Tiny Spray Droplets)
+        '  float angle = atan(p.y, p.x);',
+        '  float sprayNoise = sin(angle * 3.0 + vProgress * 4.0);',
+        '  float spray = smoothstep(0.08, 0.0, abs(d - 0.6 * vProgress)) * step(0.62, sprayNoise) * (1.0 - vProgress);',
+        '  float alpha = (ring * 0.9 + core + spray * 0.7) * uOpacity * (1.0 + vBoost * 2.8);',
+        '  vec3 col = uColor * (1.0 + vBoost * 2.0);',
+        '  gl_FragColor = vec4(col, clamp(alpha, 0.0, 1.0));',
+        '}',
+      ].join('\n'),
+      transparent: true,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      fog: false,
+    });
+
+    const splashMesh = new THREE.InstancedMesh(splashGeo, splashMat, splashCount);
+    splashMesh.frustumCulled = false;
+    splashMesh.renderOrder = -5; // 位於地面 (-7) 之上
+    scene.add(splashMesh);
+
+    const splashPool = [];
+    const dummyMat4 = new THREE.Matrix4();
+    const dummyPos = new THREE.Vector3();
+    const dummyQuat = new THREE.Quaternion();
+    const dummyScale = new THREE.Vector3(1, 1, 1);
+
+    for (let i = 0; i < splashCount; i++) {
+      splashPool.push({
+        active: false,
+        x: 0,
+        z: 0,
+        progress: 1.0,
+        dur: 0.28,
+        boost: 0,
+      });
+      dummyPos.set(0, -999, 0);
+      dummyMat4.compose(dummyPos, dummyQuat, dummyScale);
+      splashMesh.setMatrixAt(i, dummyMat4);
+    }
+    splashMesh.instanceMatrix.needsUpdate = true;
+
+    let nextSplashIdx = 0;
+    function spawnSplash(x, z, boost) {
+      const sp = splashPool[nextSplashIdx];
+      sp.active = true;
+      sp.x = x;
+      sp.z = z;
+      sp.progress = 0.001;
+      sp.dur = 0.22 + Math.random() * 0.1;
+      sp.boost = boost || 0;
+      dummyPos.set(x, -59.8, z);
+      dummyMat4.compose(dummyPos, dummyQuat, dummyScale);
+      splashMesh.setMatrixAt(nextSplashIdx, dummyMat4);
+      nextSplashIdx = (nextSplashIdx + 1) % splashCount;
+    }
+
     // 5.6 3D 穿梭飛車與光軌
     const spinners = [];
     function createSpinner(laneX, y, z, relSpeed, type) {
@@ -1678,7 +1855,48 @@
       const haloMesh = new THREE.Mesh(new THREE.PlaneGeometry(16, 16), haloMat);
       haloMesh.position.set(0, -2, 0);
       g.add(haloMesh);
-      const spotMat = new THREE.MeshBasicMaterial({ map: spotlightDecalTex, transparent: true, opacity: 0.75, blending: THREE.AdditiveBlending, depthWrite: false });
+      const spotMat = new THREE.ShaderMaterial({
+        uniforms: {
+          uTime: { value: 0 },
+          uColor: { value: new THREE.Color() },
+          uOpacity: { value: 0.8 },
+        },
+        vertexShader: [
+          'varying vec2 vUv;',
+          'void main() {',
+          '  vUv = uv;',
+          '  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);',
+          '}',
+        ].join('\n'),
+        fragmentShader: [
+          'uniform float uTime;',
+          'uniform vec3 uColor;',
+          'uniform float uOpacity;',
+          'varying vec2 vUv;',
+          'void main() {',
+          '  vec2 p = vUv - 0.5;',
+          '  float d = length(p) * 2.0;',
+          '  if (d > 1.0) discard;',
+          // 1. 光斑主體高斯平滑衰減
+          '  float spot = exp(-d * d * 3.2);',
+          // 2. 邊緣微擾動 (水氣水霧散射)
+          '  float angle = atan(p.y, p.x);',
+          '  float edgeNoise = sin(angle * 4.0 + uTime * 2.5) * 0.05;',
+          '  float edge = smoothstep(0.96 + edgeNoise, 0.25, d);',
+          // 3. 潮濕積水路面的聚光核心高光 (Wet Specular Hotspot)
+          '  float core = exp(-d * d * 16.0) * 1.5;',
+          // 4. AI 巡邏無人機雷達同心環掃描紋 (Concentric Radar Scan Pulse)
+          '  float radarWave = fract(d * 3.5 - uTime * 1.0);',
+          '  float radarRing = smoothstep(0.08, 0.0, abs(radarWave - 0.5)) * (1.0 - d) * 0.35;',
+          '  float totalLight = (spot * edge + core + radarRing) * uOpacity;',
+          '  vec3 col = uColor * (1.0 + core * 0.7) + vec3(core * 0.35);',
+          '  gl_FragColor = vec4(col, clamp(totalLight, 0.0, 1.0));',
+          '}',
+        ].join('\n'),
+        transparent: true,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      });
       const spotMesh = new THREE.Mesh(new THREE.PlaneGeometry(45, 45), spotMat);
       spotMesh.rotation.x = -Math.PI / 2;
       spotMesh.position.set(baseX, -59.4, baseZ);
@@ -2175,6 +2393,8 @@
       trafficMat.color.set(P.winA);
       rainMat.uniforms.uColor.value.setHex(P.rain);
       rainMat.uniforms.uOpacity.value = theme === 'dystopia' ? 0.16 : 0.22;
+      splashMat.uniforms.uColor.value.setHex(P.rain);
+      splashMat.uniforms.uOpacity.value = theme === 'dystopia' ? 0.25 : 0.42;
       winSets.forEach((s) => { s.mat.emissiveIntensity = theme === 'dystopia' ? 1.4 : 1.9; });
       spinners.forEach((s) => {
         const col = s.type === 'primary' ? P.accent2 : P.accent;
@@ -2186,6 +2406,7 @@
         d.rotMat.color.set(col);
         d.haloMat.color.set(col);
         d.coneMat.uniforms.uColor.value.set(col);
+        d.spotMat.uniforms.uColor.value.set(col);
         rainMat.uniforms.uBeamColor.value[i].set(col);
       });
       holograms.forEach((h) => h.mat.uniforms.uColor.value.set(P[h.colorKey]));
@@ -2261,10 +2482,12 @@
       const tileLen = 1600 / 28;
       gridOffset += (V_Z * dt) / tileLen;
       gridTex.offset.y = gridOffset % 1;
+      const inGame = typeof document !== 'undefined' && document.body && document.body.classList.contains('in-game');
       groundStreakTex.offset.y = (gridOffset * 0.7) % 1;
+      groundSheenMat.uniforms.uTime.value = tSec;
+      groundSheenMat.uniforms.uOpacity.value = inGame ? 0.18 : (curTheme === 'dystopia' ? 0.35 : 0.52);
       marqueeTex.offset.x = (marqueeTex.offset.x + dt * 0.1) % 1;
 
-      const inGame = typeof document !== 'undefined' && document.body && document.body.classList.contains('in-game');
       syncVisibility(inGame);
       const flickerOn = flickerAllowed();
       syncDystoHome(inGame, tSec, flickerOn && !reducedMotion());
@@ -2343,6 +2566,22 @@
         pos[idx + 2] += dz;
         pos[idx + 5] += dz;
         if (pos[idx + 1] < -60) {
+          if (!reducedMotion()) {
+            const hitX = pos[idx + 0];
+            const hitZ = pos[idx + 2];
+            // 只在相機近中景視野內生成地面漣漪與水花
+            if (hitX > -250 && hitX < 250 && hitZ > -320 && hitZ < 140) {
+              let boost = 0;
+              for (let b = 0; b < 2; b++) {
+                if (rainMat.uniforms.uBeamOn.value[b] > 0.5) {
+                  const bp = rainMat.uniforms.uBeamPos.value[b];
+                  const dist2 = (hitX - bp.x) * (hitX - bp.x) + (hitZ - bp.z) * (hitZ - bp.z);
+                  if (dist2 < 4900) boost = Math.max(boost, 1.0 - Math.sqrt(dist2) / 70);
+                }
+              }
+              spawnSplash(hitX, hitZ, boost);
+            }
+          }
           const rx = (Math.random() - 0.5) * 600;
           const ry = 140 + Math.random() * 60;
           const rz = -460 + Math.random() * 560;
@@ -2351,6 +2590,35 @@
         }
       }
       rainGeo.attributes.position.needsUpdate = true;
+
+      // 6.4b 更新地面漣漪與撞擊水花
+      let hasActiveSplash = false;
+      const progArr = splashGeo.attributes.aProgress.array;
+      const bstArr = splashGeo.attributes.aBoost.array;
+      for (let i = 0; i < splashCount; i++) {
+        const sp = splashPool[i];
+        if (sp.active) {
+          sp.progress += dt / sp.dur;
+          if (sp.progress >= 1.0) {
+            sp.active = false;
+            sp.progress = 1.0;
+            dummyPos.set(0, -999, 0);
+            dummyMat4.compose(dummyPos, dummyQuat, dummyScale);
+            splashMesh.setMatrixAt(i, dummyMat4);
+          }
+          progArr[i] = sp.progress;
+          bstArr[i] = sp.boost;
+          hasActiveSplash = true;
+        } else {
+          progArr[i] = 1.0;
+          bstArr[i] = 0.0;
+        }
+      }
+      if (hasActiveSplash) {
+        splashGeo.attributes.aProgress.needsUpdate = true;
+        splashGeo.attributes.aBoost.needsUpdate = true;
+        splashMesh.instanceMatrix.needsUpdate = true;
+      }
 
       // 6.5 飛車 / 無人機
       if (!inGame) {
@@ -2382,7 +2650,8 @@
           // 斜射時光斑沿射向拉長
           d.spotMesh.scale.set(1, 1 / down, 1);
           d.spotMesh.rotation.z = -Math.atan2(tmpDir.x, -tmpDir.z);
-          d.spotMat.opacity = 0.75 * Math.min(1, 125 / tHit);
+          d.spotMat.uniforms.uTime.value = tSec;
+          d.spotMat.uniforms.uOpacity.value = 0.82 * Math.min(1, 125 / tHit);
           rainMat.uniforms.uBeamPos.value[i].copy(tmpV);
           rainMat.uniforms.uBeamDir.value[i].copy(tmpDir);
           rainMat.uniforms.uBeamOn.value[i] = 1;
@@ -2492,6 +2761,11 @@
         if (composer) composer.setSize(width, height);
         fitVignette();
       },
+      _splash: {
+        count: function () { return splashCount; },
+        active: function () { return splashPool.filter((s) => s.active).length; },
+        spawn: function (x, z, b) { spawnSplash(x || 0, z || 0, b || 0); },
+      },
       destroy: function () {
         if (animId) cancelAnimationFrame(animId);
         if (holoAd) holoAd.dispose();
@@ -2500,6 +2774,9 @@
         mirageMat.dispose(); mirageQuad.geometry.dispose();
         if (glitchTex) glitchTex.dispose();
         glitchMat.dispose(); glitchQuad.geometry.dispose();
+        splashGeo.dispose(); splashMat.dispose(); splashMesh.dispose();
+        groundSheenMat.dispose();
+        drones.forEach((d) => d.spotMat.dispose());
         renderer.dispose();
       },
     };
