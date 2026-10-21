@@ -147,3 +147,6 @@
 | Q-G11 | 順手處理 Playwright headless shell 版本（容器符號連結）？ | **做**：`helpers.mjs` 支援 `PW_CHROMIUM` 環境變數指定 `executablePath`，預設行為不變 |
 | Q-G12 | 新增 `AudioContext({ latencyHint: 'interactive' })`？ | **加**（多數瀏覽器預設即 interactive，明寫無害）；若 music-golden 因此變（不應），撤回 |
 | Q-G13 | 是否同時改用 `e.timeStamp` 換算輸入時刻（減少事件處理排隊延遲）？ | **不做**（timeStamp 與 ctx 時鐘換算需 `getOutputTimestamp`，跨瀏覽器不穩；留給節拍準度判定的時候） |
+
+## PM 裁決（2026-10-21）
+製作人同意 Q-G1～Q-G13 全部照建議（含 Q-G8：校正值存 localStorage `ba.latencyMs`，不放 profile；`w6-plan.md` 同步修正）。依 §8 提交順序施工；golden（match＋music）全程逐位元不變；sim full／none 必須與 W6e2 結果完全相同。

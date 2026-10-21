@@ -30,7 +30,7 @@
 | **W6d** | `refactor/w6d-sim-engine` | `tools/sim-nova.mjs` 改用引擎（刪除複製的規則）；加會用卡的玩家 AI；Node 端引擎單元測試；瀏覽器測試逐步改用引擎 API，減少依賴剝 IIFE | W6c | 3–4 天 | sim 數字會小幅變（舊 sim 本身和遊戲有差）。重出 §14 表，Advisor 檢查 |
 | **W6e1** | `rules/w6e1-personal-effects` | 個人化效果：OVERDRIVE 不加牌、DOUBLE 改計分型、TIMESTOP 凍結自己、FORCELINK／LINK 牌只開自己的共鳴資格（不觸發全局停牌）、REST 維持全局 | W6d | 3–4 天 | **會變**：更新黃金向量、重跑 sim、製作人試玩 |
 | **W6e2** | `rules/w6e2-layers-harmony-cast` | 失誤退 1 層（STEAL 退 2 層），疊層計量與連擊分開；共鳴 400 ms 寬限；施法預告 1 拍並量化到下一小節、16 步免疫、控制上限 1 | W6e1 | 3–4 天 | **會變**：同上 |
-| **W6f** | `refactor/w6f-tick-latency` | 規則推進從 rAF 移到 scheduler（25 ms `setInterval`）；`songTime = ctx.currentTime − songStart − outputLatency`；輸出延遲校正畫面（存在 profile） | W6b（可與 W6c–e 並行，但建議排在 W6e2 之後，避免和規則包同時改 `frame()`） | 3–4 天 | 判定體感會變（延遲補償）。黃金向量不變（虛擬時鐘） |
+| **W6f** | `refactor/w6f-tick-latency` | 規則推進從 rAF 移到 scheduler（25 ms `setInterval`）；`songTime = ctx.currentTime − songStart − outputLatency`；輸出延遲校正畫面（存在 localStorage `ba.latencyMs`，Q-G8） | W6b（可與 W6c–e 並行，但建議排在 W6e2 之後，避免和規則包同時改 `frame()`） | 3–4 天 | 判定體感會變（延遲補償）。黃金向量不變（虛擬時鐘） |
 
 合計約 24–31 人日（工程師原估 E0＋E0b 13–18、E0c 剩下的延遲部分 1–2，加上規則改動約 4–6；多出來的是黃金向量框架與分包的整合成本）。
 
