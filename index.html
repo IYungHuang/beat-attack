@@ -3387,7 +3387,7 @@ function onMatchEvent(e) {
         else popAt(null, `能量不足（需要 ${e.cost}）`, 'miss');
         break;
       }
-      if (!e.hex) popAt(null, a.name, 'info');
+      if (!e.hex && e.id !== 'CLEANSE') popAt(null, a.name, 'info'); // 淨化另有「淨化：清除 …」
       cardHint(e.id);
       sfx('skill');
       break;

@@ -138,3 +138,15 @@ test('SKIM 玩家 → NOVA：NOVA 得分被抽給玩家', () => {
 test('NOVA 反轉期間：命中率 ×0.75（同一亂數流，只乘機率）', () => {
   assert.deepEqual([A.REVERSE.novaHit, A.REVERSE.novaWrong, A.REVERSE.novaHarm], [0.75, 0.1, 0.7]);
 });
+test('SKIM 被 MIRROR 反射：竊分落在施法者身上', () => {
+  const { m, P, N, at } = mk(['MIRROR']);
+  P.energy = 50; use(m, 0, at(2));
+  assert.deepEqual(castRes(m.cast(1, 0, 'SKIM', at(16))), [[1, 0, 'SKIM', 'reflected'], [0, 1, 'SKIM', 'hit']]);
+  assert.equal(P.skim, null); assert.equal(N.skim.until, 32);
+});
+test('NOVA 卡池：同一 nova-cast 流只出 FOG／FAKE／LOCK／REVERSE／STEAL／SKIM，不出防禦卡', () => {
+  const src = require('node:fs').readFileSync(new URL('../src/engine/novaAi.js', import.meta.url), 'utf8');
+  assert.match(src, /'STEAL' : 'SKIM'/);
+  assert.match(src, /\['FOG', 'FAKE', 'LOCK', 'REVERSE'\]/);
+  assert.doesNotMatch(src, /'DECOY'|'CLEANSE'/);
+});
