@@ -3481,7 +3481,6 @@ function rebuildDeck() {
 const ensureSeed = () => (dealSeed !== null ? dealSeed : (dealSeed = freshSeed()));
 // 事件衍生亂數：kind 字串＋兩個整數鍵；同一事件需要多個亂數時，從同一個流依序取。
 const erng = (kind, a, b) => BA.eventRng(ensureSeed(), kind, a, b);
-const epick = (arr, kind, a, b) => arr[Math.floor(erng(kind, a, b)() * arr.length)];
 // side：'you'｜'nova'。回傳該邊這條軌道在 step 的牌（單邊視圖），prevView＝該邊目前的頂牌。
 // 計畫落點讀預產生的牌；計畫外的追加落點（倍速／超頻，W6e1 移除）用 extraAt。
 // W6b：搬到引擎 match.cardFor（偽訊號：玩家讀 side.fakeLeft、NOVA 經 hooks.takeNovaFake 讀 rival.fakeLeft）。
@@ -3559,52 +3558,10 @@ function castOnPlayer(id) { match.castOn(0, id, MATCH_ENV.now()); }
 // 玩家 → NOVA（測試用；遊戲內由 useAbility 觸發）
 function castOnRival(id, reflected) { match.debug.castOut(MATCH_ENV.now(), id, reflected); }
 
-// step＝這張牌的排程步（特效的作用小節以排程為準，不受掉幀影響；鏡像牌堆需要雙方一致）。
-function applyFx(t, c, step) {
-  const st = Number.isFinite(step) ? step : curStep();
-  if (state.kind === 'tut1' && !state.seenFx[c.fx]) { state.seenFx[c.fx] = true; coachSay(FX[c.fx].tip); }
-  if (c.fx === 'SWAP') {
-    const others = activeTracks().filter((o) => o !== t);
-    if (!others.length) return;
-    const o = epick(others, 'fx-swap', TRACK_CODE[t.id], st);
-    [t.slot, o.slot] = [o.slot, t.slot];
-    applyLayout();
-    popAt(t, `⇄ ${t.id} ↔ ${o.id} 換位`, 'info');
-    sfx('whoosh');
-  } else if (c.fx === 'LINK') {
-    state.linkUntil = Math.max(state.linkUntil, (Math.floor(st / 16) + 2) * 16);
-    popAt(t, '≈ 電弧連線', 'info');
-  } else if (c.fx === 'SHIFT') {
-    state.shiftUntil = st + 32;
-    state.shiftDir = erng('fx-shift', 0, st)() < 0.5 ? -1 : 1;
-    popAt(t, '↻ 視角偏轉', 'info');
-    sfx('whoosh');
-  } else if (c.fx === 'DOUBLE') {
-    t.doubleBar = Math.floor(st / 16) + 1;
-    popAt(t, '×2 下一小節倍速', 'info');
-  } else if (c.fx === 'REST') {
-    t.restBar = Math.floor(st / 16) + 1;
-    popAt(t, '∥ 下一小節休止', 'info');
-  }
-}
-
-// at＝這張牌的排程時刻（e.t）：反應時間的起點 t0，不用 rAF 消化事件的時刻（晚 0–16 ms，分頁節流時更多）。
-function deal(t, step, at = clockNow()) {
-  if (!t.active) return;
-  if (t.top && !t.top.slapped && isTarget(t)) miss(t);
-  const st0 = Number.isFinite(step) ? step : curStep();
-  const c = (t.next && t.next.step === st0) ? t.next : nextCard('you', t.id, t.top, st0); // 預知的牌只有步相符才沿用
-  t.next = null;
-  t.prev = t.top;
-  t.top = c;
-  c.t0 = at;
-  renderDeal(t);
-  if (isLinked()) state.harmonyClaimed = false;
-  if (c.fx === 'ABL' || c.fx === 'RES') { if (state.kind === 'tut1' && !state.seenFx[c.fx]) { state.seenFx[c.fx] = true; coachSay(FX[c.fx].tip); } }
-  else if (c.fx) applyFx(t, c, step);
-  if (st0 < state.foreUntil) { const ns = deck.nextSlotAfter(t.id, st0); if (ns !== null) t.next = nextCard('you', t.id, c, ns); } // 預知：讀該軌下一個計畫落點的牌
-  renderGhost(t);
-}
+// W6b：發牌與特效牌搬到引擎（deal／applyFx；由排程事件觸發）。以下是測試用的薄包裝。
+// at＝這張牌的排程時刻（e.t）：反應時間的起點 t0。
+function applyFx(t, c, step) { match.debug.applyFx(MATCH_ENV.now(), t.id, c, step); }
+function deal(t, step, at) { match.debug.deal(MATCH_ENV.now(), t.id, step, at); }
 
 // ======================================================================
 // AI 對手 NOVA
