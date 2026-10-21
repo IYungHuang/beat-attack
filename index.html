@@ -3493,7 +3493,7 @@ function onMatchEvent(e) {
         rivalFeed(`你擋下了【${a.name}】`, 'good');
       } else if (e.result === 'reflected') fireFeedback('castBlocked', null, { text: 'REFLECT' });
       else if (e.result === 'decoyed') { // W10a 誘餌
-        fireFeedback('castBlocked', null, { text: `誘餌 ✕${a.name}` });
+        fireFeedback('castBlocked', null, { text: "誘餌" });
         rivalFeed(`NOVA 的【${a.name}】打在誘餌上`, 'good');
       } else {
         if (e.id === 'REVERSE') { applyLayout(); cardHint('REVERSE_IN'); }
