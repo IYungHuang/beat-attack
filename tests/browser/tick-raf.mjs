@@ -7,19 +7,19 @@ try {
   const r = await p.evaluate(async () => {
     profile.novaLevel = 'hell'; profile.loadout = ['OVERDRIVE']; startMatch('full');
     while (!(audio.ctx && state.running && audio.ctx.currentTime > songStart + 3)) await new Promise((r) => setTimeout(r, 20));
-    let dealt = 0; match.on((e) => { if (e.type === 'deal') dealt++; });
+    let dealt = 0, aiDealt = 0; match.on((e) => { if (e.type === 'deal') dealt++; else if (e.type === 'aiDeal') aiDealt++; });
     window.requestAnimationFrame = () => 0; // rAF 停止：畫面不再更新
     await new Promise((r) => setTimeout(r, 100));
     const a = { misses: ME().misses + ME().lates, nova: NV().hits + NV().lates, step: curStep(), stale: 0 };
     await new Promise((r) => setTimeout(r, 6000));
     const now = clockNow();
     const stale = match.queue().filter((e) => e.t < now - 0.1).length; // 25 ms scheduler 應已消化
-    return { a, dealt, misses: ME().misses + ME().lates, nova: NV().hits + NV().lates, step: curStep(), stale };
+    return { a, dealt, aiDealt, misses: ME().misses + ME().lates, nova: NV().hits + NV().lates, step: curStep(), stale };
   });
   assert.ok(r.step - r.a.step > 40, `time advanced ${r.step - r.a.step} steps`);
   assert.equal(r.stale, 0, 'no overdue events left in the engine queue');
   assert.ok(r.dealt >= 3, `deals consumed without rAF: ${r.dealt}`);
-  assert.ok(r.nova > r.a.nova, `NOVA kept acting without rAF (${r.a.nova}→${r.nova})`);
+  assert.ok(r.aiDealt >= 3, `NOVA kept receiving cards without rAF: ${r.aiDealt}`); // 出手（hits）是機率性的，只記錄
   // 教學：tut 模式（state.running＝false）也由 tick() 推進
   const tut = await p.evaluate(() => { const src = tick.toString(); return /state\.mode === 'tut'/.test(src) && /tick\(\)/.test(scheduler.toString()); });
   assert.ok(tut, 'scheduler drives tick() in tutorial mode too');

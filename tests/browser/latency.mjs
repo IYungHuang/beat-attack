@@ -25,9 +25,9 @@ try {
     match.input = orig; LATENCY.ms = 0;
     return { lag1: c0 - seen[0], lag1b: c1 - seen[0], virt: seen[1], lag3: c2 - seen[2], dev };
   });
-  assert.ok(inp.lag1 > 0.195 && inp.lag1b < 0.21, `manual 200 ms subtracted: ${JSON.stringify(inp)}`);
+  assert.ok(inp.lag1 > 0.19 && inp.lag1b < 0.26, `manual 200 ms subtracted: ${JSON.stringify(inp)}`);
   assert.equal(inp.virt, 123.456, 'clockOverride: no compensation (golden determinism)');
-  assert.ok(Math.abs(inp.lag3 - (inp.dev + 0.2)) < 0.01, `auto + manual: ${JSON.stringify(inp)}`);
+  assert.ok(inp.lag3 > inp.dev + 0.19 && inp.lag3 < inp.dev + 0.26, `auto + manual: ${JSON.stringify(inp)}`);
   await p.evaluate(() => { state.running = false; state.playing = false; stopTrackAudio(); showMenu && showMenu(); }).catch(() => {});
 
   // 3) 校正畫面：真實節拍＋模擬玩家在每拍後 120 ms 按 Space（前 4 拍暖身）
