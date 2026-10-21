@@ -201,6 +201,7 @@ W2／W3 與 W4 互不衝突，可並行；W6 開工前 W1 與 W4 必須已合併
 - 模擬勝率（full，校正玩家）：94.5／77.7／40.6／20.5%；弱新手 68.0／35.9／9.3／3.8%。tempest（新參數）：96–98／84–86／46–47／27–28%，分數單獨達成 77–78%。
 - 測試：`npm test` 137/137；layers、feedback、music-golden、smoke、manifest、nova、preview、full-flow 通過；songselect 為既有環境 flake。
 - 待製作人試聽：門檻降到 2 後疊層幾乎一開局就響；mp3 曲上疊的是猜測的和弦（D12，W7 處理）。
+- 驗收結果：製作人實測 6 項手感確認通過（手感 OK），正式結項；見完整驗收報告 [docs/acceptance-reports/w4-balance-m1.md](acceptance-reports/w4-balance-m1.md)。
 
 ### W2 前置資料：2026-10-21 mp3 曲分析摘要（Python 版，時間基準有誤，數字僅供參考）
 - 機制依賴合成音樂之處：落牌＝該軌樂器發聲（mp3 曲靜音，`index.html` scheduleStep 的 `playInst`）；疊層＝依 `music.chords` 合成（mp3 曲的和弦是猜的，會疊在完整混音上）；鼓／pad／riser 在 mp3 曲全關；mp3 以 HTMLAudio＋setTimeout 起播。
