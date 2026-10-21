@@ -408,6 +408,112 @@
       return (hit0 + d / sp) * 1000; // 彈回 NOVA 所需時間（給後續 hex 演出延遲用）
     }
 
+    // ---------- W10a 新卡 ----------
+    // REVERSE：一片鏡面（運動學薄板）由左掃到右，標頭碎片被掃到時翻面（繞 y 軸），之後落下。剛體 ≤ 24（鏡面 1＋碎片 ≤ 20）。
+    function fxReverse(at) {
+      var p = pal(), n = isMobile ? 10 : 20, halfW = Math.max(0.9, at.w * 0.5), top = at.y + at.h * 0.5 - 0.15, list = [];
+      var x0 = at.x - halfW - 0.3, x1 = at.x + halfW + 0.3, T = 0.7;
+      var pm = new THREE.Mesh(geo('mirrorPlane', function () { return new THREE.BoxGeometry(0.05, 1, 0.4); }), mat(0xc9a6ff, { emissive: 0xc9a6ff, emissiveIntensity: 0.9, opacity: 0.55, metalness: 0.9, roughness: 0.05 }));
+      pm.scale.y = Math.max(1.2, at.h);
+      var plane = addPart(R.RigidBodyDesc.kinematicPositionBased().setTranslation(x0, at.y, 0), R.ColliderDesc.cuboid(0.03, Math.max(0.6, at.h / 2), 0.3).setCollisionGroups(grp(G_CARD, G_SHARD)), pm, T + 0.3, 'REVERSE');
+      for (var i = 0; i < n; i++) {
+        var fx = at.x - halfW + (i + 0.5) * (2 * halfW / n);
+        var m = new THREE.Mesh(geo('revShard', function () { return new THREE.BoxGeometry(0.16, 0.2, 0.02); }), [mat(p.a), mat(p.a), mat(p.a), mat(p.a), mat(p.b, { emissive: p.glow, emissiveIntensity: 0.3 }), mat(0xc9a6ff)]);
+        var sh = addPart(R.RigidBodyDesc.dynamic().setTranslation(fx, top + (i % 2) * 0.12, 0).setGravityScale(0).setAngularDamping(0.4),
+          R.ColliderDesc.cuboid(0.08, 0.1, 0.01).setDensity(0.6).setCollisionGroups(grp(G_SHARD, G_FLOOR | G_CARD)), m, 2.6, 'REVERSE');
+        sh.flipped = false; list.push(sh);
+      }
+      var t0 = now();
+      fxs.push({ update: function (t) {
+        var e = (t - t0) / 1000, x = x0 + (x1 - x0) * Math.min(1, e / T);
+        if (!plane.dead) plane.body.setNextKinematicTranslation({ x: x, y: at.y, z: 0 });
+        list.forEach(function (sh) { // 鏡面掃過：翻面＋落下
+          if (sh.dead || sh.flipped || sh.body.translation().x > x) return;
+          sh.flipped = true;
+          sh.body.setGravityScale(0.7, true);
+          sh.body.setAngvel({ x: rr(-1, 1), y: 18 + rr(-3, 3), z: rr(-2, 2) }, true);
+          sh.body.applyImpulse({ x: rr(0.001, 0.004), y: rr(0.002, 0.006), z: 0 }, true);
+          sh.fade = true;
+        });
+        if (e > T + 0.1 && !plane.dead) recycle(plane);
+        return e < T + 0.2;
+      } });
+    }
+    // SKIM：分數籌碼（硬幣狀）從受害方飛向施法方。同時存活的 SKIM 剛體 ≤ 12。
+    function fxSkim(from, to, count) {
+      for (var i = 0; i < count; i++) (function (i) {
+        later(i * 50, function () {
+          if (parts.filter(function (q) { return q.fx === 'SKIM'; }).length >= 12) return; // 同時存活上限 12
+          var Tf = 0.8, g = 14 * 0.5;
+          var c = addPart(R.RigidBodyDesc.dynamic().setTranslation(from.x + rr(-0.25, 0.25), from.y + rr(-0.15, 0.15), 0).setGravityScale(0.5)
+            .setLinvel((to.x - from.x) / Tf + rr(-0.6, 0.6), (to.y - from.y + 0.5 * g * Tf * Tf) / Tf + rr(-0.6, 0.6), 0).setAngvel({ x: rr(-25, 25), y: rr(-6, 6), z: 0 }),
+            R.ColliderDesc.cylinder(0.02, 0.09).setCollisionGroups(grp(G_SHARD, G_FLOOR)),
+            new THREE.Mesh(geo('coin', function () { return new THREE.CylinderGeometry(0.09, 0.09, 0.04, 14).rotateX(Math.PI / 2); }), mat(0xffd75e, { metalness: 0.8, roughness: 0.25, emissive: 0xffb02e, emissiveIntensity: 0.5 })), 1.0, 'SKIM');
+          if (c) c.fade = true;
+        });
+      })(i);
+    }
+    // DECOY：灰綠色空心假卡（3×3 塊、關節固定），攻擊彈打中後碎成 9 塊。剛體 11（釘點＋9 塊＋彈）。
+    function fxDecoy(from, at) {
+      var C = 3, tw = 0.62 / C, th = 0.86 / C, tiles = [], joints = [], green = 0x7f9c86;
+      var pin = addPart(R.RigidBodyDesc.fixed().setTranslation(at.x, at.y, 0), null, new THREE.Object3D(), 1.0, 'DECOY');
+      for (var j = 0; j < C; j++) for (var i = 0; i < C; i++) {
+        var hollow = i === 1 && j === 1; // 中間空心
+        var m = new THREE.Mesh(geo('decoyTile', function () { return new THREE.BoxGeometry(tw * 0.96, th * 0.96, 0.03); }), mat(green, { opacity: hollow ? 0.15 : 0.85, roughness: 0.8, emissive: 0x2c3a30, emissiveIntensity: 0.4 }));
+        var ox = (i - 1) * tw, oy = (1 - j) * th;
+        var tl = addPart(R.RigidBodyDesc.dynamic().setTranslation(at.x + ox, at.y + oy, 0).setGravityScale(0),
+          R.ColliderDesc.cuboid(tw / 2 * 0.9, th / 2 * 0.9, 0.015).setCollisionGroups(grp(G_SHARD, G_FLOOR)), m, 2.4, 'DECOY');
+        tl.ox = ox; tl.oy = oy; tiles.push(tl);
+        joints.push(joint(R.JointData.fixed({ x: ox, y: oy, z: 0 }, { w: 1, x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 0 }, { w: 1, x: 0, y: 0, z: 0 }), pin, tl));
+      }
+      var dx = at.x - from.x, dy = at.y - from.y, d = Math.hypot(dx, dy) || 1, sp = 10, Th = d / sp;
+      var orb = addPart(R.RigidBodyDesc.kinematicPositionBased().setTranslation(from.x, from.y, 0), null,
+        new THREE.Mesh(geo('orb', function () { return new THREE.IcosahedronGeometry(0.13, 1); }), mat(pal().a, { emissive: pal().a, emissiveIntensity: 1.2, flatShading: true })), Th + 0.3, 'DECOY');
+      var t0 = now(), broke = false;
+      fxs.push({ update: function (t) {
+        var e = (t - t0) / 1000, k = Math.min(1, e / Th);
+        if (!orb.dead) orb.body.setNextKinematicTranslation({ x: from.x + dx * k, y: from.y + dy * k, z: 0 });
+        if (!broke && k >= 1) {
+          broke = true;
+          recycle(orb);
+          joints.forEach(unjoint);
+          tiles.forEach(function (tl) {
+            if (tl.dead) return;
+            tl.body.setGravityScale(1, true);
+            tl.body.applyImpulse({ x: (tl.ox * 0.05 + dx / d * 0.004) + rr(-0.002, 0.002), y: tl.oy * 0.04 + rr(0, 0.004), z: rr(-0.003, 0.003) }, true);
+            tl.body.applyTorqueImpulse({ x: rr(-1e-4, 1e-4), y: rr(-1e-4, 1e-4), z: rr(-1e-4, 1e-4) }, true);
+            tl.fade = true;
+          });
+          recycle(pin);
+          return false;
+        }
+        return true;
+      } });
+    }
+    // CLEANSE：身上的狀態碎片（霧色／鎖鏈色）浮起，0.15 s 後一記放射衝量把它們吹離；擴散光環（無剛體）。剛體 ≤ 20。
+    function fxCleanse(at) {
+      var p = pal(), n = isMobile ? 10 : 20, list = [];
+      for (var i = 0; i < n; i++) {
+        var a = i / n * Math.PI * 2, rad = rr(0.2, 0.6);
+        var m = new THREE.Mesh(geo('chip', function () { return new THREE.OctahedronGeometry(0.07); }), mat(i % 2 ? p.fog : p.chain, { roughness: 0.9 }));
+        var d = addPart(R.RigidBodyDesc.dynamic().setTranslation(at.x + Math.cos(a) * rad, at.y + Math.sin(a) * rad * 0.6, rr(-0.2, 0.2)).setGravityScale(0).setLinearDamping(0.8),
+          R.ColliderDesc.cuboid(0.05, 0.05, 0.05).setDensity(1).setCollisionGroups(grp(G_SHARD, G_FLOOR)), m, 1.8, 'CLEANSE');
+        if (d) { d.a = a; list.push(d); }
+      }
+      var ring = new THREE.Mesh(geo('cleanseRing', function () { return new THREE.RingGeometry(0.3, 0.38, 32); }), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false }));
+      ring.position.set(at.x, at.y, 0.3); scene.add(ring);
+      later(150, function () {
+        list.forEach(function (d) { if (d.dead) return; d.body.applyImpulse({ x: Math.cos(d.a) * 0.03, y: Math.sin(d.a) * 0.03, z: 0 }, true); d.body.setAngvel({ x: rr(-12, 12), y: rr(-12, 12), z: 0 }, true); d.fade = true; });
+      });
+      var t0 = now();
+      fxs.push({ update: function (t) {
+        var e = (t - t0) / 1000;
+        ring.scale.setScalar(1 + e * 9); ring.material.opacity = Math.max(0, 0.9 - e * 1.4);
+        if (e > 0.7) { scene.remove(ring); ring.material.dispose(); return false; }
+        return true;
+      } });
+    }
+
     function quat(x, y, z) { var q = new THREE.Quaternion().setFromEuler(new THREE.Euler(x, y, z)); return { x: q.x, y: q.y, z: q.z, w: q.w }; }
 
     // ---------- 引擎事件 → 演出 ----------
@@ -420,21 +526,26 @@
       else if (id === 'LOCK') fxLock(toNova ? pt('rival') : pt('lane', host.lockedLane ? host.lockedLane() : null), host.lockMs ? host.lockMs() : 4000, toNova);
       else if (id === 'FOG') fxFog(toNova ? pt('rival') : pt('lanes'));
       else if (id === 'FAKE') fxFake(toNova ? pt('rival') : pt('lanes'), label);
+      else if (id === 'REVERSE') fxReverse(toNova ? pt('rival') : pt('lanes'));
+      else if (id === 'SKIM') fxSkim(victim, caster, 6);
     }
     function dispatchEvent(e) {
       try {
         // W6c 起 from／to 是 side 索引（0＝玩家、1＝NOVA）；舊版 to 為 'nova'，兩者都接受。
-        var toNova = e.to === 1; // cast 事件的 from／to 是 side 索引（W6c 起；W6d 移除 'nova' 字串相容）
+        var toNova = e.type === 'cast' && e.to === 1; // cast 事件的 from／to 是 side 索引（W6c 起；W6d 移除 'nova' 字串相容）
         if (toNova) {
           if (e.reflected) { var id = e.id; later(api._reflectMs || 600, function () { play(id, true); }); }
           else play(e.id, true);
         } else if (e.result === 'reflected') group++, api.log.push(['MIRROR', 'player']), api._reflectMs = fxShield(pt('rival'), pt('shield'), 'reflected');
+        else if (e.type === 'cleansed') group++, api.log.push(['CLEANSE', e.side === 1 ? 'nova' : 'player']), fxCleanse(e.side === 1 ? pt('rival') : pt('lanes'));
+        else if (e.type === 'skim') group++, api.log.push(['SKIM+', e.to === 1 ? 'nova' : 'player']), fxSkim(e.from === 1 ? pt('rival') : pt('player'), e.to === 1 ? pt('rival') : pt('player'), 3);
+        else if (e.result === 'decoyed') group++, api.log.push(['DECOY', 'player']), fxDecoy(pt('rival'), pt('shield'));
         else if (e.result === 'absorbed') group++, api.log.push(['ABSORB', 'player']), fxShield(pt('rival'), pt('shield'), 'absorbed');
         else play(e.id, false);
       } catch (err) { console.warn('[hexPhysics] effect failed', err); }
     }
     api.onEvent = function (e) {
-      if (!api.enabled || reduced() || !e || e.type !== 'cast') return;
+      if (!api.enabled || reduced() || !e || (e.type !== 'cast' && e.type !== 'cleansed' && e.type !== 'skim')) return; // W10a：淨化、竊分轉移也有演出
       if (e.result === 'resisted') return; // W6e2：被控制上限／免疫抵抗的施法不生剛體（UI 另有「免疫」提示）
       if (!api.ready) {
         if (!api.failed && pending.length < 10) pending.push({ e: e, t: now() });

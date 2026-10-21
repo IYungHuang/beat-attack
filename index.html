@@ -905,6 +905,12 @@ body.cb .card.col-GOLD .face {
 .pill.lock { color: var(--bad); }
 .pill.fake { color: var(--red); }
 .pill.mirror { color: #c9a6ff; }
+.pill.decoy { color: #9fc9a8; border-style: dashed; }
+.pill.rev { color: #c9a6ff; }
+.pill.skim { color: #ffd75e; }
+.track.revWarn { animation: revWarn 0.9s ease-out 1; }
+@keyframes revWarn { 0%, 40% { box-shadow: 0 0 0 3px #c9a6ff, 0 0 28px #c9a6ff; } 100% { box-shadow: none; } }
+@media (prefers-reduced-motion: reduce) { .track.revWarn { animation: none; outline: 2px solid #c9a6ff; } }
 
 #rival {
   position: absolute;
@@ -3376,10 +3382,13 @@ function onMatchEvent(e) {
         else if (e.reason === 'noRival') popAt(null, '沒有對手，干擾卡無效', 'miss');
         else if (e.reason === 'queued') popAt(null, '已有一張施法排隊中', 'miss');
         else if (e.reason === 'immune') popAt(null, 'NOVA 受控或免疫中，施放會被抵抗（未扣能量）', 'miss');
+        else if (e.reason === 'nothing') popAt(null, '淨化：你身上沒有可清除的控制效果（未扣能量）', 'miss'); // W10a
+        else if (e.reason === 'armed') popAt(null, '已有一張反制待命中（吸收／反射／誘餌一次一張，未扣能量）', 'miss');
         else popAt(null, `能量不足（需要 ${e.cost}）`, 'miss');
         break;
       }
       if (!e.hex) popAt(null, a.name, 'info');
+      cardHint(e.id);
       sfx('skill');
       break;
     }
@@ -3399,12 +3408,23 @@ function onMatchEvent(e) {
         fireFeedback('castBlocked', null, { text: `擋下 NOVA 的【${a.name}】+15` });
         rivalFeed(`你擋下了【${a.name}】`, 'good');
       } else if (e.result === 'reflected') fireFeedback('castBlocked', null, { text: 'REFLECT' });
-      else {
+      else if (e.result === 'decoyed') { // W10a 誘餌
+        fireFeedback('castBlocked', null, { text: `誘餌吃掉了 NOVA 的【${a.name}】` });
+        rivalFeed(`NOVA 的【${a.name}】打在誘餌上`, 'good');
+      } else {
+        if (e.id === 'REVERSE') { applyLayout(); cardHint('REVERSE_IN'); }
+        if (e.id === 'SKIM') cardHint('SKIM_IN');
         fireFeedback('castReceived', null, { text: `NOVA 對你施放【${a.name}】`, id: e.id });
         rivalFeed(`NOVA 施放【${a.name}】`, 'bad');
       }
       break;
     }
+    case 'cleansed': applyLayout(); popAt(null, e.cleared.length ? `淨化：清除 ${e.cleared.map((k) => ABIL[k].name).join('、')}` : '淨化', 'gold'); break;
+    case 'skim': // W10a 竊分：−n／+n 浮字
+      if (e.from === 0) popAt(null, `被抽成 −${e.n}`, 'miss');
+      else popAt(null, `竊分 +${e.n}`, 'gold');
+      renderRival();
+      break;
     case 'deal': renderDeal(t); break;
     case 'fxTip': if (!state.seenFx[e.fx]) { state.seenFx[e.fx] = true; coachSay(FX[e.fx].tip); } break;
     case 'fx':
@@ -3436,7 +3456,9 @@ function onMatchEvent(e) {
     case 'aiHarmony': rivalFeed('NOVA 跨軌共鳴！', 'bad'); break;
     case 'castQueued':
       if (e.side === 0) { popAt(null, `【${ABIL[e.id].name}】已排入下一小節`, 'info'); break; }
-      rivalFeed(`NOVA 準備施放【${ABIL[e.id].name}】${e.lane ? ` → ${e.lane} 軌` : ''}`, 'warn'); renderRival(); break;
+      rivalFeed(`NOVA 準備施放【${ABIL[e.id].name}】${e.lane ? ` → ${e.lane} 軌` : ''}`, 'warn'); renderRival();
+      if (e.id === 'REVERSE') tracks.forEach((x) => { if (TW(x).active) { x.el.classList.remove('revWarn'); void x.el.offsetWidth; x.el.classList.add('revWarn'); } }); // W10a：反轉預告＝全軌閃
+      break;
     default: break; // score／bar／hold／heldRelease：無畫面
   }
 }
@@ -3666,6 +3688,24 @@ function rivalFeed(text, cls) {
   clearTimeout(feedTimer);
   if (text) feedTimer = setTimeout(() => { f.textContent = ''; }, 2200);
 }
+// W10a：新卡第一次用／第一次中招的提示（每台裝置一次，localStorage ba.cardHints）
+const CARD_HINTS = {
+  CLEANSE: '淨化：清掉你身上的霧化／鎖軌／偽訊號／反轉，之後 16 步不會再被控制。',
+  DECOY: '誘餌待命：NOVA 下一張干擾會打在誘餌上。吸收／反射／誘餌一次只能擺一張。',
+  REVERSE: '反轉：NOVA 的軌道左右顛倒 1 小節，命中率下降。',
+  SKIM: '竊分：之後 1 小節，NOVA 每次得分的 30% 轉給你。',
+  REVERSE_IN: '你被反轉了：軌道左右顛倒 1 小節，但按鍵仍跟著軌道上的字母（A／S／D／F）。用淨化可以解除。',
+  SKIM_IN: '你被竊分了：1 小節內你每次得分的 30% 會被 NOVA 抽走。淨化解不掉，誘餌擋得住。',
+};
+function cardHint(id) {
+  if (!CARD_HINTS[id]) return;
+  let seen = {};
+  try { seen = JSON.parse(localStorage.getItem('ba.cardHints') || '{}'); } catch (_) { seen = {}; }
+  if (seen[id]) return;
+  seen[id] = 1;
+  try { localStorage.setItem('ba.cardHints', JSON.stringify(seen)); } catch (_) { /* file:// 無 storage 時每局提示 */ }
+  popAt(null, CARD_HINTS[id], 'info');
+}
 function renderRival() {
   if (!NV().on) return;
   const st = curStep();
@@ -3688,7 +3728,9 @@ function renderRival() {
   const dbl = ids.filter((id) => NV().doubleBar && NV().doubleBar[id] === (st >> 4));
   if (dbl.length) tags.push(`<span style="color:var(--link)">×2 ${dbl.join('')}</span>`);
   if (st < (NV().linkUntil || 0)) tags.push('<span style="color:var(--link)">⚡ 個人連線</span>');
-  const nctl = st < NV().fogUntil || (NV().lock && st < NV().lock.until) || NV().fakeLeft > 0;
+  if (st < (NV().reverseUntil || 0)) tags.push('<span style="color:#c9a6ff">反轉中</span>');
+  if (NV().skim && st < NV().skim.until) tags.push('<span style="color:var(--gold, #ffd75e)">被抽成 30%</span>');
+  const nctl = st < NV().fogUntil || (NV().lock && st < NV().lock.until) || NV().fakeLeft > 0 || st < (NV().reverseUntil || 0);
   if (!nctl && st < (NV().immuneUntil || 0)) tags.push(`<span class="imm" style="color:var(--good)">控制免疫 ${Math.ceil((NV().immuneUntil - st) / 4)} 拍</span>`);
   $('#rvTags').innerHTML = tags.join('');
 }
@@ -4323,7 +4365,7 @@ function drawFx(linked) {
   fx.globalAlpha = 1;
 }
 
-let lastPills = '';
+let lastPills = '', lastRev = false;
 function updatePills(st, linked) {
   const list = [];
   const nc = NV().cast;
@@ -4333,7 +4375,9 @@ function updatePills(st, linked) {
   }
   const mq = ME().castQ;
   if (mq) list.push(['queued', `你的【${ABIL[mq.id].name}】${Math.max(1, Math.ceil((mq.at - st) / 4))} 拍後生效`]);
-  const ctl = st < ME().fogUntil || (ME().lock && st < ME().lock.until) || ME().fakeLeft > 0;
+  const rev = st < (ME().reverseUntil || 0);
+  if (rev !== lastRev) { lastRev = rev; applyLayout(); } // W10a：反轉開始／結束時重排版面
+  const ctl = st < ME().fogUntil || (ME().lock && st < ME().lock.until) || ME().fakeLeft > 0 || rev;
   if (!ctl && st < (ME().immuneUntil || 0)) list.push(['immune', `控制免疫 ${Math.ceil((ME().immuneUntil - st) / 4)} 拍`]);
   if (linked) list.push(['link', '⚡ 電弧連線中']);
   if (st < ME().fogUntil) list.push(['fog', '你被霧化']);
@@ -4344,6 +4388,9 @@ function updatePills(st, linked) {
   if (st < ME().foreUntil) list.push(['fore', '預知']);
   if (ME().shield) list.push(['shield', '干擾吸收待命']);
   if (ME().mirror) list.push(['mirror', '反射鏡待命']);
+  if (ME().decoy) list.push(['decoy', '誘餌待命']);
+  if (rev) list.push(['rev', `反轉中 ${Math.ceil((ME().reverseUntil - st) / 4)} 拍`]);
+  if (ME().skim && st < ME().skim.until) list.push(['skim', '被抽成 30%']);
   const key = list.map((l) => l[1]).join('|');
   if (key === lastPills) return;
   lastPills = key;
