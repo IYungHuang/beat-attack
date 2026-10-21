@@ -45,6 +45,7 @@
 5. **跨軌共鳴**（金色電弧連線，三軌數字和 = 10 或同色按 Space 爆發全螢幕共鳴；組合剛換掉或連線剛結束 400ms 內按下仍算）
    - **疊層**（W6e2）：命中累積層計量開啟樂器層；失誤只降一層（STEAL 降兩層），計分連擊仍歸零。
    - **干擾卡**（W6e2）：雙方施法都在下一小節開頭生效，NOVA 會提前 1 拍預告（LOCK 標出目標軌）；FOG／LOCK／FAKE 同時最多 1 個，結束後 16 步免疫。
+   - **延遲校正**（W6f）：設定 > 音訊主控 >「延遲校正」跟拍按 16 下；值存在本機（localStorage `ba.latencyMs`），只用來扣回按鍵時刻。
 6. **陷阱避坑**（辨識帶刺紅斑與 CRT 故障雜訊，冷靜收手不按安全滑過）
 
 彈窗採用固定視窗高度防抖設計，支援箭頭鍵與 Space 逐步導覽、點擊外部或按 `Esc` 隨時關閉。`file://` 本地直接開啟亦可流暢瀏覽。
@@ -57,6 +58,7 @@
 npm test                 # 單元測試（node --test，tests/*.test.mjs）
 npm run test:browser     # 瀏覽器測試（Playwright，執行 tests/browser/*.mjs，除 helpers.mjs）
 npm run record:demo      # 以 Playwright 自動化實戰腳本重新錄製 assets/demo.webm
+PW_CHROMIUM=/path/to/chrome npm run test:browser   # 指定 Chromium 執行檔（Playwright 瀏覽器版本不符時，W6f）
 node tests/browser/full-flow.mjs   # 只跑完整流程；桌機與手機各約 3 分鐘（真實時間打完一場，另外兩首各試跑 20 秒）
 ```
 

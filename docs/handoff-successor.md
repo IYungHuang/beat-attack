@@ -29,7 +29,7 @@
 | W3 工具改版 | ✅ | onsets-dp（PR #26）、onsets-multi（PR #29）、onsets-linkfill（PR #31） |
 | W4 數值急救 | ✅ 已驗收 | PR #22 |
 | W5 試玩 #1 | ⏸ | 製作人安排 5–8 人 |
-| W6 引擎抽出 | 🔧 W6a ✅（PR #34） | **下一步 W6b**，見 §5 |
+| W6 引擎抽出 | 🔧 W6a–W6e2 ✅；W6f 🔍（PR #49 draft） | W6f 合併後 W6 完成；見 handoff-construction §5 W6f |
 | W7 分軌疊層 | ⏸ | 等製作人提供分軌 |
 | W8 本地雙人、W9 線上、W10 成長系統 | ⬜ | W8、W9 依賴 W6 |
 
