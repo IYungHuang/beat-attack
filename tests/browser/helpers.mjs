@@ -30,3 +30,12 @@ export async function launchGame(viewport = DESKTOP, { beforeGoto, contextOption
   await page.goto(GAME_URL);
   return { page, context, browser, errors, close: async () => { await context.close(); await browser.close(); } };
 }
+
+// 首頁機能牌組（#homeDeck）收合時三張卡疊放，下層卡被上層遮住：照真人流程先 hover 牌組展開成扇形，等定位後再點。
+export async function clickHomeCard(page, sel) {
+  if (await page.evaluate(() => matchMedia('(max-width: 680px)').matches)) return page.click(sel); // 窄螢幕三張並排，直接點
+  await page.hover('#homeDeck', { position: { x: 30, y: 60 } });
+  await page.waitForFunction(() => document.getElementById('homeDeck').classList.contains('is-open')
+    && [...document.querySelectorAll('#homeDeck > .sub-btn')].every((c) => !c.getAnimations().some((a) => a.transitionProperty === 'transform')), null, { timeout: 10000 });
+  await page.click(sel);
+}

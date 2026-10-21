@@ -75,7 +75,6 @@ kbd { border-color: var(--w-line); color: var(--dim); background: rgba(255,255,2
 .hero-title { color: var(--ink); }
 .tag-live { background: var(--ink); color: #fff; box-shadow: none; }
 .hero-sub { color: var(--dim); }
-.hero-stripes { background: repeating-linear-gradient(45deg, rgba(60,72,90,.14) 0 6px, transparent 6px 12px); }
 .sub-btn { background: rgba(255,255,255,.74); border-color: var(--w-line); box-shadow: var(--w-shadow); backdrop-filter: blur(8px); }
 .sub-btn:hover { background: #fff; border-color: var(--cyan); box-shadow: var(--w-shadow-hi); }
 .sub-head b { color: var(--ink); }
@@ -110,3 +109,9 @@ kbd { border-color: var(--w-line); color: var(--dim); background: rgba(255,255,2
 /* 首頁介面風格快捷選單（極白） */
 .home-theme-menu { background: rgba(255,255,255,.92); border-color: var(--w-line); box-shadow: var(--w-shadow-hi, var(--w-shadow)); }
 .home-theme-menu button:hover, .home-theme-menu button:focus-visible { background: rgba(60,72,90,.07); }
+
+/* 首頁機能牌組（極白）：柔和陰影、不發光 */
+.home-deck > .sub-btn { background: rgba(255,255,255,.88); box-shadow: 0 6px 18px rgba(70,86,110,.12); }
+.home-deck.is-open > .sub-btn { box-shadow: 0 10px 26px rgba(70,86,110,.16); }
+.home-deck.is-open > .sub-btn.is-hot { background: #fff; border-color: var(--cyan); box-shadow: 0 18px 38px rgba(70,86,110,.22); }
+.home-deck.is-open.has-hot > .sub-btn:not(.is-hot) { opacity: .8; filter: saturate(.8); }

@@ -6,6 +6,7 @@ import fs from 'node:fs';
 globalThis.window = globalThis;
 globalThis.atob = globalThis.atob || ((s) => Buffer.from(s, 'base64').toString('binary'));
 for (const k of 'abc') (0, eval)(fs.readFileSync(new URL(`../assets/models/figure-${k}-lines.js`, import.meta.url), 'utf8'));
+(0, eval)(fs.readFileSync(new URL('../src/figMotion.js', import.meta.url), 'utf8'));
 (0, eval)(fs.readFileSync(new URL('../src/holoAd.js', import.meta.url), 'utf8'));
 const BA = globalThis.BA;
 const dec = (s, T) => { const b = Buffer.from(s, 'base64'); return new T(b.buffer, b.byteOffset, b.length / T.BYTES_PER_ELEMENT); };
