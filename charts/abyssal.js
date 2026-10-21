@@ -1,9 +1,9 @@
 // Beat Attack 譜面（純資料）：abyssal
 BA.charts["abyssal"] = {
   "id": "abyssal",
-  "bpm": 136,
+  "bpm": 120,
   "audio": "assets/music/abyssal.mp3",
-  "offset": 0.406,
+  "offset": 0.005,
   "meta": {
     "title": "深淵虛空",
     "difficulty": 3,
@@ -13,13 +13,13 @@ BA.charts["abyssal"] = {
       "motif": "night"
     },
     "goal": {
-      "score": 8800,
-      "harmonies": 3
+      "score": 2700,
+      "harmonies": 1
     },
     "audio": "assets/music/abyssal.mp3",
-    "offset": 0.406,
+    "offset": 0.005,
     "preview": {
-      "startBar": 23,
+      "startBar": 28,
       "bars": 8
     }
   },
@@ -39,97 +39,103 @@ BA.charts["abyssal"] = {
     {
       "key": "INTRO",
       "label": "前奏 · 深淵脈動",
-      "sub": "虛空凝視 · 頻率沉降",
-      "bars": 7,
+      "sub": "虛空凝視 · 每兩小節一次低頻心跳",
+      "bars": 12,
       "layout": "SPREAD",
       "law": null,
-      "tracks": "ASD",
+      "tracks": "AS",
       "drums": "intro",
       "pad": true,
       "deal": {
-        "A": [[0, 8]],
-        "S": [[4, 12]],
-        "D": [[]]
+        "A": [[4], [0, 10], [4, 14], [8], [4], [0, 12], [6], [0], [0, 10], [6], [0], [2]],
+        "S": [[6], [4], [0], [0, 12], [12], [8], [4], [8], [8], [8], [4], [0]]
       }
     },
     {
-      "key": "BUILDUP",
+      "key": "BUILD",
       "label": "蓄勢 · 暗潮湧動",
-      "sub": "低頻共鳴 · 虛空開展",
+      "sub": "中頻浮現 · 水壓逐步升高",
+      "bars": 8,
+      "layout": "STAGGER",
+      "law": "SEVEN",
+      "tracks": "ASD",
+      "drums": "build",
+      "riser": true,
+      "hex": true,
+      "deal": {
+        "A": [[0, 14], [8], [2], [0], [0, 12], [8], [8], [4]],
+        "S": [[2], [0, 12], [8], [6], [4], [0], [0, 12], [8]],
+        "D": [[8], [4], [0, 12], [12], [8], [4], [6], [2]]
+      }
+    },
+    {
+      "key": "VERSE",
+      "label": "下潛 · 幽冥之核",
+      "sub": "高頻閃光 · 每四小節一次重擊",
       "bars": 8,
       "layout": "SPREAD",
-      "law": null,
+      "law": "STAR",
       "tracks": "ASD",
       "drums": "verse",
       "pad": true,
+      "hex": true,
       "deal": {
-        "A": [[0, 6, 12]],
-        "S": [[2, 8, 14]],
-        "D": [[4, 10]]
+        "A": [[0, 12], [6], [0], [0, 10], [4, 14], [8], [8], [2, 12]],
+        "S": [[2, 14], [8], [2, 12], [6], [0, 10], [4], [2, 12], [8]],
+        "D": [[4], [12], [8], [4, 14], [8], [6], [0, 14], [10]]
       }
     },
     {
       "key": "DROP1",
-      "label": "下潛 · 幽冥之核",
-      "sub": "深層重力 · 雙生共感",
-      "bars": 12,
-      "layout": "STREAM",
-      "law": null,
-      "tracks": "ASD",
-      "drums": "chorus",
-      "pad": true,
-      "deal": {
-        "A": [[0, 4, 8, 12]],
-        "S": [[2, 6, 10, 14]],
-        "D": [[0, 8]]
-      }
-    },
-    {
-      "key": "BREAK",
-      "label": "間奏 · 靜止維度",
-      "sub": "真空迴音 · 能量蓄積",
+      "label": "副歌 · 虛空風暴",
+      "sub": "全頻湧現 · 雙生共感",
       "bars": 8,
-      "layout": "SPREAD",
-      "law": null,
-      "tracks": "ASD",
-      "drums": "break",
-      "pad": true,
+      "layout": "FOUR",
+      "law": "PAIR10",
+      "tracks": "ASDF",
+      "drums": "drop",
+      "link": true,
+      "specials": true,
+      "hex": true,
       "deal": {
-        "A": [[0, 8]],
-        "S": [[4, 12]],
-        "D": [[2, 10]]
+        "A": [[0], [4], [0], [4], [0], [4], [0], [4]],
+        "S": [[14], [], [14], [], [14], [], [14], []],
+        "D": [[12], [], [12], [], [12], [], [12], []],
+        "F": [[8], [], [8], [], [8], [], [8], []]
       }
     },
     {
-      "key": "CLIMAX",
-      "label": "終焉 · 虛空風暴",
-      "sub": "全域激發 · 極限重擊",
-      "bars": 12,
-      "layout": "STREAM",
-      "law": null,
-      "tracks": "ASD",
-      "drums": "climax",
-      "pad": true,
+      "key": "DROP2",
+      "label": "終焉 · 深淵回響",
+      "sub": "極限重擊 · 全域激發",
+      "bars": 8,
+      "layout": "DRIFT",
+      "law": "THREE",
+      "tracks": "ASDF",
+      "drums": "drop",
+      "link": true,
+      "specials": true,
+      "hex": true,
       "deal": {
-        "A": [[0, 3, 6, 9, 12]],
-        "S": [[1, 4, 7, 10, 13]],
-        "D": [[2, 5, 8, 11, 14]]
+        "A": [[0], [4], [0], [4], [0], [4], [0], [4]],
+        "S": [[14], [], [14], [], [14], [], [14], []],
+        "D": [[12], [], [12], [], [12], [], [12], []],
+        "F": [[8], [], [8], [], [8], [], [8], []]
       }
     },
     {
       "key": "OUTRO",
       "label": "尾奏 · 歸於沉寂",
       "sub": "虛空消散 · 深淵迴響",
-      "bars": 4,
+      "bars": 1,
       "layout": "SPREAD",
       "law": null,
-      "tracks": "ASD",
+      "tracks": "AS",
       "drums": "outro",
       "pad": true,
       "deal": {
-        "A": [[0]],
-        "S": [[4]],
-        "D": [[8]]
+        "A": [[0, 10]],
+        "S": [[2, 14]]
       }
     }
   ]
