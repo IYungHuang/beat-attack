@@ -65,7 +65,7 @@
 | W3 | 其餘 7 首 mp3 曲重新對拍 | `chart/resync-<id>`（每首一條） | W2 | 每首 0.5–1 天 | ✅ 7/7（全部驗收通過，見 [驗收報告](acceptance-reports/w3-all-charts-resync.md)） |
 | W4 | 數值急救（純資料／設定）＋過時文件 | `balance/m1-data` | — | 約 1 週 | ✅ |
 | W5 | 試玩 #1 | — | W1–W4 | 1 週 | ⏸ 製作人安排 |
-| W6 | 引擎抽出＋規則類改動 | 子包各一條分支（見 §4 W6） | W1、W4 | 3–4 週 | 🔧 W6a ✅；W6b ✅；W6c ✅；W6d 🔍（PR 待覆核）；W6e 起未開始 |
+| W6 | 引擎抽出＋規則類改動 | 子包各一條分支（見 §4 W6） | W1、W4 | 3–4 週 | 🔧 W6a ✅；W6b ✅；W6c ✅；W6d ✅；W6e1 🔍（PR 待覆核）；W6e2 起未開始 |
 | W7 | 分軌疊層 | `feat/stem-layers` | W6、分軌素材 | 待估 | ⏸ 等分軌 |
 | W8 | 本地雙人（A 型） | `feat/local-2p` | W6 | 2–3 週 | ⬜ |
 | W9 | 線上 2–4 人（A 型） | `feat/online-mp` | W6、W8 | 5–7 週 | ⬜ |
@@ -371,7 +371,16 @@ W2／W3 與 W4 互不衝突，可並行；W6 開工前 W1 與 W4 必須已合併
 - 新模型勝率（0.7／0.60s，`--human`，2000 場，種子 20261018）。NOVA 未重新校正（Q-D8）：
 
 | 曲 | easy | normal | hard | hell |
-| --- | --- | --- | --- | --- |
+| --- | --- | --- | --- | ### W6e1　個人化效果（2026-10-21，`rules/w6e1-personal-effects`）
+
+- 規則：OVERDRIVE 只剩 ×1.5／16 步、不加牌；DOUBLE 改計分型（拿到的人該軌下一小節拍中 ×2，與 OVERDRIVE／FLOW 相乘，共鳴不加倍）；TIMESTOP 只凍結自己 16 步（落點略過、不算漏拍、不耗偽訊號，`side.skipped`、`skip` 事件），NOVA 照常；FORCELINK／LINK 牌只開自己的連線（`side.linkUntil`，NOVA 拿到 LINK 牌也各自連線），全局停牌只由譜面 link 段上升緣觸發；REST 維持全局、改在排程事件 consume 時觸發。刪 `deck.extraAt`、排程的倍速／超頻追加。計畫外步的 `deal`／`rdeal` 一律略過。
+- 狀態：`world.linkUntil／stopUntil／overUntil`、`tracks[id].doubleBar` → `sides[i]`；`isLinkedAt(st, who)`、`isChartLinkAt(st)`；`scheduleRules({ me })`。
+- UI：個人時停冰晶殘影（被略過的落點）、標籤「❄ 時停（只有你）」；DOUBLE 軌道 ×2 徽章（預備小節半透明、生效小節閃爍）與浮字「×2」；卡片說明與教學文字改寫。
+- golden：7 個 match-golden 重擷兩次（規則、Q9 校正），差異見 `docs/acceptance-reports/w6e1-golden-diff.md`；music-golden 未變。
+- 校正（Q9／Q-E12）：規則改動後 full（none）＝92.7／72.9／38.8／20.2，normal 偏離 §14（77.7）−4.8 → `nova.normal.skill` 0.47→0.45，校正後 92.7／78.0／38.8／20.2。
+- 校正後 sim（0.7／0.60s，`--human`，2000 場）none：full 92.7／78.0／38.8／20.2、night 87.5／65.5／24.9／12.1、overclock 88.6／61.6／17.0／8.1、shells 99.2／93.2／62.5／40.6、tempest 95.9／83.9／37.5／21.9、echo 99.9／98.2／72.0／46.8。smart：full 94.8／86.8／58.9／42.5、night 92.2／76.3／45.9／31.4、overclock 93.0／74.7／39.1／25.4、shells 98.8／95.5／74.1／54.8、tempest 97.1／86.8／53.6／35.3、echo 100.0／99.1／81.3／62.7。
+
+--- |
 | full | 93.8 | 73.9 | 38.8 | 19.4 |
 | night | 88.9 | 61.1 | 26.2 | 10.3 |
 | overclock | 88.3 | 54.9 | 18.9 | 7.8 |
@@ -401,7 +410,9 @@ W2／W3 與 W4 互不衝突，可並行；W6 開工前 W1 與 W4 必須已合併
 - ~~W6d：移除 `state`／`tracks` 轉接層與 `match.debug`；瀏覽器測試中直接改玩家欄位（`state.combo`、`state.shield` 等，layers／judge／feedback／deal／manifest）改走引擎 API。（W6b）~~（W6d 完成）
 - ~~W6b 之後補：黃金向量加「逐事件（score delta／grade）」欄位並另一提交重擷（Q-B6）。（W6b）~~ 已完成（`test/golden-per-event`）：fixture 新增 `events`，彙總軌跡與 final 不變。
 - W6f：引擎內 `T()` 在進入點固定時刻；實機上同一幀內多次讀 `ctx.currentTime` 的細微差異已消失（虛擬時鐘下無差）。（W6b）
-- W6e1：移除 `extraAt` 與 sim 的 DOUBLE 追加。（W6a）
+- ~~W6e1：移除 `extraAt` 與 sim 的 DOUBLE 追加。~~（W6e1 完成）（W6a）
+- SWAP／SHIFT 仍是全局版面效果、由玩家收牌觸發（玩家 TIMESTOP 期間不發生）；個人化留給 W6e2 或之後（Q-E5）。（W6e1）
+- NOVA 面板尚未顯示 NOVA 自己的 ×2／個人連線（只有規則生效）。（W6e1）
 - ~~預知牌被丟棄時偽訊號計數 `fakeLeft` 會多扣一次（罕見），W6c 前順手處理。（W6a）~~ 已修（`fix/foresight-fakeleft`）：丟棄時退回該次偽訊號；只有 deck-tempo fixture 改變。
 - `docs/design/balance-v0.4.md` 補一節 W6a 前後 sim 對照（§14 未動）。（W6a）
 - W10：NOVA 強度是否依曲目星級調整、曲長正規化（金幣或星級），等 W6c／W6e 後的 sim 再裁決。（W3）

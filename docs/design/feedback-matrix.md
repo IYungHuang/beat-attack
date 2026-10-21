@@ -40,7 +40,7 @@
 
 ## 3. Task 8 實作裁定（資料見 `src/feedback.js`）
 
-- **harmony「停牌那一拍不落新牌」** 是規格的共鳴停牌（linkHold，`BA.CONFIG.linkHoldSteps`），不是回饋造成的落牌密度變化；回饋層本身不改密度。
+- **harmony「停牌那一拍不落新牌」** 是規格的共鳴停牌（linkHold，`BA.CONFIG.linkHoldSteps`）；W6e1 起**只由譜面 link 段**觸發，FORCELINK／LINK 牌的個人連線不停牌，不是回饋造成的落牌密度變化；回饋層本身不改密度。
 - **comboUp 顏色**：矩陣 5 段對 6 種層數狀態，明定 0 層白 `#ffffff`、1 藍 `#5aa9ff`、2 綠 `#4dffb0`、3 金 `#ffd75e`、4 橘 `#ff9a5e`、5 粉紅 `#ff7ad9` 並加彩虹漸層字（`BA.COMBO_COLORS`）。
 - **淡入淡出時間** 取自 `BA.CONFIG.layers`（upFade 0.25s、downFade 0.2s、staggerBeats 0.2）；層燈用同一組數值（`BA.pipTiming`）。
 - **layerDown** 在 0 層（沒有層被抽掉）時不發聲也不做視覺；每次失誤只觸發一次。

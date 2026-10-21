@@ -162,6 +162,23 @@ npm run dev
 | 5 | 結算畫面 | 金幣依目標達成度與難度計算（hard／hell 收入較高） |
 | 6 | 選曲畫面切換 NOVA 難度 | 卡片上的最高分隨難度切換；舊存檔的最高分算在 normal |
 
+### W6e1　個人化效果（OVERDRIVE／DOUBLE／TIMESTOP／FORCELINK／LINK）
+
+**自動測試**
+- `npm test`（含 `tests/personal-effects.test.mjs`）。
+- `node tests/browser/personal-fx.mjs`、`match-golden.mjs`、`music-golden.mjs`、`deal.mjs`、`nova.mjs`、`linkhold.mjs`、`sim-consistency.mjs`。
+
+**製作人試玩**（`npm run dev`）
+
+| # | 操作 | 預期結果 |
+| --- | --- | --- |
+| 1 | 對戰中用 TIMESTOP | 自己牌面凍結 1 小節、出現冰晶殘影，標籤「❄ 時停（只有你）」；NOVA 面板照常換牌、得分；結束後不扣連擊 |
+| 2 | 用 OVERDRIVE | 落牌密度不變，標籤「超頻 ×1.5」，分數變高 |
+| 3 | 拿到 ×2 特效牌 | 該軌出現 ×2 徽章（下一小節閃爍），那一小節在該軌拍中的浮字帶「×2」、分數翻倍；評估是否有感 |
+| 4 | 用 FORCELINK | 可以發動共鳴；**不會**停牌一拍 |
+| 5 | 譜面副歌連線段 | 仍停牌 1 拍、和弦 swell |
+| 6 | 整體 | FORCELINK 變弱（D10）是否可接受；TIMESTOP 是否還值 35 能量；normal 難度（NOVA skill 0.45）是否仍有挑戰 |
+
 ---
 
 ## D. 回報格式
