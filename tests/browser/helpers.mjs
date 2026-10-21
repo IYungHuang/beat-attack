@@ -6,6 +6,9 @@ import fs from 'node:fs';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 export const GAME_URL = pathToFileURL(path.join(root, 'index.html')).href;
 export const DESKTOP = { width: 1280, height: 800 };
+// W6f Q-G11：PW_CHROMIUM＝自訂 Chromium／headless shell 執行檔路徑（環境裝的 Playwright 瀏覽器版本不符時用）；未設定時行為不變。
+export const launchOptions = (extra = {}) => ({ args: ['--autoplay-policy=no-user-gesture-required', '--disable-audio-output'],
+  ...(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {}), ...extra });
 const JUDGE_SRC = `window.__J = (() => {
   const now = () => MATCH_ENV.now();
   const C = (o) => Object.assign({ num: 3, color: 'RED', sym: '●', trap: false, fx: null, slapped: false }, o);
@@ -34,7 +37,7 @@ export const MOBILE = { width: 390, height: 780 };
 export async function launchGame(viewport = DESKTOP, { beforeGoto, contextOptions, url } = {}) {
   // --disable-audio-output: Chromium uses a fake output stream, so the AudioContext clock advances
   // even when the host audio device is busy/stuck (observed: ctx.currentTime frozen while 'running').
-  const browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required', '--disable-audio-output'] });
+  const browser = await chromium.launch(launchOptions());
   const context = await browser.newContext({ viewport, ...contextOptions });
   // W6d：match.debug 移除後，測試用「擺牌＋input」重現判定結果（不碰內部函式）。__J.hit(id, grade)／late／wrong／trap 走拍牌，
   // __J.miss(id) 走落牌（上一張目標牌沒拍）。時間一律 MATCH_ENV.now()（沒有 ctx 時＝songStart）。

@@ -1,3 +1,4 @@
+import { launchOptions } from './helpers.mjs';
 // 編譜工具測試：載入音檔 → 編輯 → 匯出 → 反讀驗證；BPM 非法時擋下匯出；格線對齊；
 // 最後把匯出的 practice 覆蓋進遊戲（route override）確認 deal 生效。
 import { chromium } from 'playwright';
@@ -15,7 +16,7 @@ const SCRATCH = process.env.EDITOR_TEST_OUT || path.join(os.tmpdir(), 'beat-atta
 fs.mkdirSync(SCRATCH, { recursive: true });
 
 const chartMod = await import(pathToFileURL(path.join(root, 'src/chart.js')).href);
-const browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required', '--disable-audio-output'] });
+const browser = await chromium.launch(launchOptions());
 const page = await browser.newPage({ viewport: DESKTOP, acceptDownloads: true });
 const errors = [];
 page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
