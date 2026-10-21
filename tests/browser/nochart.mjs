@@ -9,7 +9,7 @@ const bad = (file) => (page) => page.route('**/charts/' + file, (route) => route
   body: fs.readFileSync(new URL('../../charts/' + file, import.meta.url), 'utf8').replace(/"bpm": \d+/, '"bpm": 30'),
 }));
 for (const vp of [DESKTOP, MOBILE]) {
-  const g = await launchGame(vp, { beforeGoto: async (p) => { for (const f of ['full.js', 'night.js', 'overclock.js', 'practice.js']) await bad(f)(p); } });
+  const g = await launchGame(vp, { beforeGoto: async (p) => { for (const f of ['full.js', 'night.js', 'overclock.js', 'redline.js', 'echo.js', 'goal.js', 'tempest.js', 'shells.js', 'equator.js', 'abyssal.js', 'neural.js', 'practice.js']) await bad(f)(p); } });
   const { page, errors } = g;
   try {
     await page.evaluate(() => { renderMenu(); toMenu(); });
@@ -43,7 +43,7 @@ for (const vp of [DESKTOP, MOBILE]) {
   const g = await launchGame(DESKTOP, { beforeGoto: bad('full.js') });
   try {
     const r = await g.page.evaluate(() => ({ f: FULL_CHART, p: PRACTICE_CHART.id, songs: songList().map((c) => c.id), note: $('#chartNote').hidden }));
-    assert.deepEqual(r, { f: null, p: 'practice', songs: ['night', 'overclock'], note: true });
+    assert.deepEqual(r, { f: null, p: 'practice', songs: ['night', 'overclock', 'redline', 'echo', 'goal', 'tempest', 'shells', 'equator', 'abyssal', 'neural'], note: true });
     // startSong refuses an invalid chart passed directly
     const ref = await g.page.evaluate(() => {
       const before = BPM;

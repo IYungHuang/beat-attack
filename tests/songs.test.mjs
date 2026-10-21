@@ -95,7 +95,41 @@ test('meta.goal values are valid and match docs/design/balance-v0.4.md', () => {
     assert.ok(Number.isInteger(g.harmonies) && g.harmonies >= 1 && g.harmonies <= 3);
     assert.equal(goalCell(name), `${g.score}／${g.harmonies}`, name + ' doc goal');
   }
-  assert.match(goalCell('full'), /6000／3/);
-  assert.deepEqual(night.meta.goal, { score: 4000, harmonies: 3 });
-  assert.deepEqual(overclock.meta.goal, { score: 8000, harmonies: 3 });
+  assert.match(goalCell('full'), /2600／1/);
+  assert.deepEqual(night.meta.goal, { score: 2200, harmonies: 1 });
+  assert.deepEqual(overclock.meta.goal, { score: 2600, harmonies: 1 });
 });
+
+test('redline tournament chart exists, validates clean, and meets ★5 specs', () => {
+  const b = { ...BA, charts: {} };
+  new Function('BA', read('charts/redline.js'))(b);
+  const redline = b.charts.redline;
+  assert.ok(redline, 'redline exists');
+  assert.equal(redline.id, 'redline');
+  assert.deepEqual(BA.validateChart(redline), []);
+  assert.equal(redline.bpm, 170);
+  assert.equal(redline.meta.difficulty, 5);
+  assert.equal(redline.meta.title, '紅線脈衝');
+  assert.equal(redline.meta.theme.motif, 'bolt');
+  assert.ok(Math.abs(BA.chartDuration(redline) - 115.5) <= 2, 'duration matches MP3: ' + BA.chartDuration(redline));
+  assert.ok(BA.chartDensity(redline) > BA.chartDensity(overclock), 'redline density is higher than overclock');
+});
+
+test('all new charts (echo, goal, tempest, shells, equator, abyssal, neural) exist and validate clean', () => {
+  const newIds = ['echo', 'goal', 'tempest', 'shells', 'equator', 'abyssal', 'neural'];
+  for (const id of newIds) {
+    const b = { ...BA, charts: {} };
+    new Function('BA', read(`charts/${id}.js`))(b);
+    const c = b.charts[id];
+    assert.ok(c, id + ' exists');
+    assert.equal(c.id, id);
+    assert.deepEqual(BA.validateChart(c), [], id + ' validates clean');
+    assert.ok(c.bpm >= 60 && c.bpm <= 200, id + ' bpm range');
+    assert.ok(c.meta.difficulty >= 1 && c.meta.difficulty <= 5, id + ' difficulty 1-5');
+    assert.ok(c.meta.title && c.meta.title.length > 0, id + ' title');
+    assert.ok(['pulse', 'night', 'bolt'].includes(c.meta.theme.motif), id + ' motif');
+    assert.ok(c.meta.goal && c.meta.goal.score > 0, id + ' goal');
+    assert.ok(c.audio && fs.existsSync(new URL('../' + c.audio, import.meta.url)), id + ' audio file exists on disk');
+  }
+});
+

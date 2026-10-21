@@ -19,18 +19,22 @@ try {
     } catch (e) { /* ignore */ }
   });
   await page.goto(GAME_URL);
-  await page.waitForSelector('#mNova');
+  await page.waitForSelector('#btnOpenSettings');
   assert.equal(await page.evaluate(() => typeof window.state), 'undefined', 'real file: internals not reachable (IIFE intact)');
 
+  await page.click('#btnOpenSettings');
   const pressed = () => page.evaluate(() => [...document.querySelectorAll('#mNova [data-level]')].filter((b) => b.getAttribute('aria-pressed') === 'true').map((b) => b.dataset.level));
   assert.deepEqual(await pressed(), ['normal'], 'old save defaults NOVA to normal');
   await page.click('#mNova [data-level="hard"]');
   assert.deepEqual(await pressed(), ['hard']);
+  await page.click('.stg-tab[data-tab="a11y"]');
   await page.click('#mColorblind');
   assert.equal(await page.evaluate(() => document.body.classList.contains('cb')), true);
   await page.click('#mColorblind');
   assert.equal(await page.evaluate(() => document.body.classList.contains('cb')), false);
+  await page.click('.stg-tab[data-tab="difficulty"]');
   await page.click('#mNova [data-level="easy"]');
+  await page.click('#stgClose');
 
   // start a match through the real UI: menu -> match -> song select -> build screen -> start
   await page.click('#mMatch');

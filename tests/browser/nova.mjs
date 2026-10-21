@@ -8,7 +8,7 @@ try {
   const lv = await page.evaluate(() => {
     const out = {};
     profile.loadout = ['FOG'];
-    for (const l of ['easy', 'normal', 'hard', 'bogus', undefined]) {
+    for (const l of ['easy', 'normal', 'hard', 'hell', 'bogus', undefined]) {
       profile.novaLevel = l;
       startMatch();
       out[String(l)] = { skill: rival.skill, castChance: rival.castChance, on: rival.on };
@@ -16,18 +16,18 @@ try {
     }
     return out;
   });
-  const exp = await page.evaluate(() => ({ easy: BA.novaProfile('easy'), normal: BA.novaProfile('normal'), hard: BA.novaProfile('hard') }));
-  for (const [k, e] of [['easy', 'easy'], ['normal', 'normal'], ['hard', 'hard'], ['bogus', 'normal'], ['undefined', 'normal']]) {
+  const exp = await page.evaluate(() => ({ easy: BA.novaProfile('easy'), normal: BA.novaProfile('normal'), hard: BA.novaProfile('hard'), hell: BA.novaProfile('hell') }));
+  for (const [k, e] of [['easy', 'easy'], ['normal', 'normal'], ['hard', 'hard'], ['hell', 'hell'], ['bogus', 'normal'], ['undefined', 'normal']]) {
     assert.equal(lv[k].skill, exp[e].skill, `${k} skill`);
     assert.equal(lv[k].castChance, exp[e].castChance, `${k} castChance`);
     assert.equal(lv[k].on, true);
   }
-  assert.ok(exp.easy.skill < exp.normal.skill && exp.normal.skill < exp.hard.skill);
+  assert.ok(exp.easy.skill < exp.normal.skill && exp.normal.skill < exp.hard.skill && exp.hard.skill < exp.hell.skill);
 
   // ---- pending-hit delay within [delayMin, delayMax] ----
   const dl = await page.evaluate(() => {
     const res = {};
-    for (const l of ['easy', 'hard']) {
+    for (const l of ['easy', 'hell']) {
       profile.novaLevel = l; profile.loadout = ['FOG']; startMatch(); state.running = false;
       rival.skill = 1; // always attempt
       const P = BA.novaProfile(l);
@@ -42,26 +42,125 @@ try {
     }
     return res;
   });
-  for (const l of ['easy', 'hard']) {
+  for (const l of ['easy', 'hell']) {
     const r = dl[l];
     assert.ok(r.n > 20, l + ' samples');
     assert.ok(r.min >= r.P.delayMin - 0.05 && r.max <= r.P.delayMax + 0.05, `${l} delay in range ${r.min}..${r.max}`);
   }
 
+  // ---- v0.6: NOVA behaviour comes from the seeded behave stream (same seed => same decisions); no Math.random in the deal path ----
+  const beh = await page.evaluate(() => {
+    const run = (seed) => {
+      profile.novaLevel = 'normal'; profile.loadout = ['FOG']; startMatch(); state.running = false;
+      newDealer(seed); rival.skill = 0.75;
+      const out = [];
+      const real = Math.random;
+      Math.random = () => { calls++; return real(); };
+      try { for (let i = 0; i < 200; i++) {
+        rival.pending.length = 0;
+        rivalDeal('A', i * 4);
+        const c = rival.tops.A;
+        out.push([c.num, c.sym, c.trap, ...rival.pending.map((p) => p.act + ':' + (p.t0 !== undefined ? (p.t - p.t0).toFixed(6) : ''))].join('|'));
+      } } finally { Math.random = real; }
+      rival.pending.length = 0;
+      return out;
+    };
+    let calls = 0;
+    const a = run(99), b = run(99), c = run(100);
+    return { same: JSON.stringify(a) === JSON.stringify(b), diff: JSON.stringify(a) !== JSON.stringify(c), calls };
+  });
+  assert.equal(beh.same, true, 'same seed => identical NOVA cards and decisions');
+  assert.equal(beh.diff, true, 'different seed => different NOVA run');
+  assert.equal(beh.calls, 0, `rivalDeal path made ${beh.calls} Math.random calls`);
+
+  // ---- NOVA late rule: reaction > judge.goodMs scores nothing and resets combo (same window as the player) ----
+  const lt = await page.evaluate(() => {
+    profile.novaLevel = 'normal'; profile.loadout = ['FOG']; startMatch(); state.running = false;
+    const G = BA.CONFIG.judge.goodMs / 1000;
+    const mk = (id) => { const c = { num: 1, color: COLORS[0], sym: SYMS[0], trap: false, fx: null, slapped: false }; rival.tops[id] = c; return c; };
+    const now = audio.ctx.currentTime;
+    const out = {};
+    // late: scheduled reaction just past the Good window
+    rival.pending.length = 0; rival.score = 0; rival.combo = 5; rival.hits = 0; rival.lates = 0;
+    let c = mk('A');
+    rival.pending.push({ t: now - 0.001, t0: now - 0.001 - (G + 0.05), id: 'A', card: c, act: 'hit' });
+    rivalTick();
+    out.late = { score: rival.score, combo: rival.combo, hits: rival.hits, lates: rival.lates, slapped: c.slapped };
+    // in-window: same path still scores
+    rival.pending.length = 0; rival.score = 0; rival.combo = 0;
+    c = mk('A');
+    rival.pending.push({ t: now - 0.001, t0: now - 0.001 - (G - 0.05), id: 'A', card: c, act: 'hit' });
+    rivalTick();
+    out.ok = { score: rival.score, combo: rival.combo, hits: rival.hits };
+    return out;
+  });
+  assert.deepEqual(lt.late, { score: 0, combo: 0, hits: 0, lates: 1, slapped: true }, 'NOVA late slap: no score, combo reset');
+  assert.equal(lt.ok.hits, 1, 'NOVA in-window slap scores');
+  assert.equal(lt.ok.combo, 1);
+  assert.equal(lt.ok.score, 110);
+
   // ---- old save without novaLevel loads as normal; selector persists ----
   await page.evaluate(() => localStorage.setItem(SAVE_KEY, JSON.stringify({ coins: 7, owned: {}, loadout: [], starter: false, tut1: true, tut2: false })));
   await page.reload();
   assert.equal(await page.evaluate(() => profile.novaLevel === 'normal' && profile.coins === 7), true, 'old save => normal');
+  await page.click('#btnOpenSettings');
   assert.equal(await page.evaluate(() => document.querySelector('#mNova [data-level="normal"]').getAttribute('aria-pressed')), 'true');
-  await page.click('#mNova [data-level="hard"]');
-  assert.equal(await page.evaluate(() => profile.novaLevel + JSON.parse(localStorage.getItem(SAVE_KEY)).novaLevel), 'hardhard', 'click persists');
+  await page.click('#mNova [data-level="hell"]');
+  assert.equal(await page.evaluate(() => profile.novaLevel + JSON.parse(localStorage.getItem(SAVE_KEY)).novaLevel), 'hellhell', 'click persists');
+  await page.click('#stgClose');
   await page.reload();
-  assert.equal(await page.evaluate(() => document.querySelector('#mNova [data-level="hard"]').getAttribute('aria-pressed')), 'true', 'restored');
+  await page.click('#btnOpenSettings');
+  assert.equal(await page.evaluate(() => document.querySelector('#mNova [data-level="hell"]').getAttribute('aria-pressed')), 'true', 'restored');
+  await page.click('#stgClose');
+
+  // ---- Settings UI: each difficulty click updates highlight + profile text + button labels, and the next match uses it ----
+  for (const saved of ['easy', 'hard']) {
+    // stale saved level: opening Settings must reflect it (not the HTML default)
+    await page.evaluate((l) => { const p = JSON.parse(localStorage.getItem(SAVE_KEY)); p.novaLevel = l; localStorage.setItem(SAVE_KEY, JSON.stringify(p)); }, saved);
+    await page.reload();
+    await page.click('#btnOpenSettings');
+    const open = await page.evaluate(() => ({ desc: $('#novaDescText').textContent,
+      sel: [...document.querySelectorAll('#mNova [data-level]')].filter((b) => b.getAttribute('aria-pressed') === 'true').map((b) => b.dataset.level) }));
+    assert.deepEqual(open.sel, [saved], `open with saved ${saved}: highlight`);
+    assert.equal(open.desc, await page.evaluate((l) => BA.novaDescribe(l), saved), `open with saved ${saved}: profile text`);
+    for (const l of ['easy', 'normal', 'hard', 'hell']) {
+      await page.click(`#mNova [data-level="${l}"]`);
+      const ui = await page.evaluate((lvl) => {
+        const P = BA.novaProfile(lvl);
+        const btns = [...document.querySelectorAll('#mNova [data-level]')];
+        const r = {
+          desc: $('#novaDescText').textContent,
+          sel: btns.filter((b) => b.getAttribute('aria-pressed') === 'true').map((b) => b.dataset.level),
+          bg: getComputedStyle(document.querySelector(`#mNova [data-level="${lvl}"]`)).backgroundColor,
+          bgOff: btns.filter((b) => b.dataset.level !== lvl).map((b) => getComputedStyle(b).backgroundColor),
+          labels: btns.map((b) => [b.dataset.level, b.querySelector('small').textContent]),
+          saved: JSON.parse(localStorage.getItem(SAVE_KEY)).novaLevel, P,
+        };
+        // next match must use the selection
+        profile.loadout = ['FOG']; closeSettings(); startMatch();
+        r.used = { skill: rival.skill, castChance: rival.castChance, delayMin: rival.delayMin, delayMax: rival.delayMax, lvl: state.novaLevel };
+        state.running = false; toMenu(); openSettings('difficulty');
+        return r;
+      }, l);
+      assert.deepEqual(ui.sel, [l], `${l}: exactly one highlighted`);
+      assert.ok(!ui.bgOff.includes(ui.bg), `${l}: highlighted button looks different (${ui.bg})`);
+      const pct = (x) => Math.round(x * 100) + '%';
+      const d = `${ui.P.delayMin.toFixed(2)}~${ui.P.delayMax.toFixed(2)}s`;
+      assert.ok(ui.desc.includes(`命中率 ${pct(ui.P.skill)}`) && ui.desc.includes(`施法機率 ${pct(ui.P.castChance)}`) && ui.desc.includes(`反應延遲 ${d}`), `${l}: profile text ${ui.desc}`);
+      assert.ok(ui.desc.startsWith({ easy: '簡單', normal: '普通', hard: '困難', hell: '地獄' }[l] + '難度'), `${l}: profile name ${ui.desc}`);
+      for (const [k, txt] of ui.labels) assert.equal(txt, await page.evaluate((x) => BA.novaDelayLabel(x), k), `${k} button label`);
+      assert.equal(ui.saved, l, `${l}: persisted`);
+      assert.deepEqual(ui.used, { skill: ui.P.skill, castChance: ui.P.castChance, delayMin: ui.P.delayMin, delayMax: ui.P.delayMax, lvl: l }, `${l}: next match params`);
+    }
+    await page.click('#stgClose');
+  }
+  assert.equal(await page.evaluate(() => document.querySelector('#mNova [data-level="easy"] small').textContent), '延遲 0.35~0.80s');
 
   // ---- rdeal follows the player's per-lane step set ----
   const sched = await page.evaluate(() => {
     profile.loadout = ['FOG']; profile.novaLevel = 'normal'; startMatch();
     state.running = false;
+    state.laneGapSteps = 0; // raw pattern behaviour; the v0.7 lane-gap cap is tested separately below
     // find a bar where lane A deals something
     let bar = -1, base = null;
     for (let b = 0; b < 46; b++) {
@@ -71,7 +170,7 @@ try {
       if (pat.length >= 1 && pat.length <= 2 && Math.max(...pat) + 4 < 16) { bar = b; base = pat; break; }
     }
     const run = (setup) => {
-      for (const t of tracks) { t.restBar = -1; t.doubleBar = -1; }
+      for (const t of tracks) { t.restBar = -1; t.doubleBar = -1; t.lastDealStep = -1; }
       state.stopUntil = 0; state.overUntil = 0;
       setup(bar);
       events.length = 0;
@@ -103,6 +202,52 @@ try {
   assert.ok(sched.over.deal.length > sched.base.length, 'overdrive adds deals');
   eq('over', 'overdrive');
   eq('overEarly', 'overdrive partial');
+  // ---- v0.7 same-lane min gap: per difficulty, applied at schedule time to both deal and rdeal (mirrored deck) ----
+  const gapRes = await page.evaluate(() => {
+    const out = {};
+    for (const lvl of ['easy', 'hell']) {
+      profile.loadout = ['FOG']; profile.novaLevel = lvl; startMatch('full'); state.running = false;
+      const P = BA.novaProfile(lvl);
+      const gs = state.laneGapSteps, want = Math.ceil(P.laneGapMs / 1000 / STEP - 1e-9);
+      // v0.7.1：實際計畫另有空窗補牌（maxEmptyMs，可能短於 gap，見 tests/browser/gaps.mjs）；這裡只驗間隔規則本身
+      const fullPlan = state.dealPlan;
+      state.dealPlan = BA.planDeals(BA.charts.full, { gapMs: P.laneGapMs, holdSteps: BA.CONFIG.linkHoldSteps });
+      const repaired = fullPlan.list.length - state.dealPlan.list.length;
+      for (const t of tracks) { t.lastDealStep = -1; t.restBar = -1; t.doubleBar = -1; }
+      events.length = 0;
+      const dblBar = 20; trackById('A').doubleBar = dblBar; // one 倍速 bar on lane A
+      const t0 = audio.ctx.currentTime + 1000;
+      const raw = {}; let rawN = 0;
+      for (let st = 0; st < TOTAL_STEPS; st++) scheduleStep(st, t0 + st * 0.0001);
+      const deals = {}, rdeals = {};
+      for (const e of events) {
+        if (e.type === 'deal') (deals[e.tr.id] = deals[e.tr.id] || []).push(e.step);
+        if (e.type === 'rdeal') (rdeals[e.id] = rdeals[e.id] || []).push(e.step);
+      }
+      events.length = 0;
+      let minGap = 1e9, minGapDbl = 1e9, n = 0;
+      for (const id in deals) {
+        const a = deals[id]; n += a.length;
+        for (let i = 1; i < a.length; i++) {
+          const g = a[i] - a[i - 1];
+          if ((a[i] >> 4) === dblBar && id === 'A') minGapDbl = Math.min(minGapDbl, g); else minGap = Math.min(minGap, g);
+        }
+      }
+      out[lvl] = { gs, want, minGap, minGapDbl, n, repaired, same: JSON.stringify(deals) === JSON.stringify(rdeals) };
+    }
+    return out;
+  });
+  for (const lvl of ['easy', 'hell']) {
+    const r = gapRes[lvl];
+    assert.equal(r.gs, r.want, `${lvl}: laneGapSteps from CONFIG`);
+    assert.ok(r.minGap >= r.gs, `${lvl}: same-lane gap ${r.minGap} >= ${r.gs} steps`);
+    assert.ok(r.minGapDbl >= Math.ceil(r.gs / 2), `${lvl}: 倍速 bar gap ${r.minGapDbl} >= half`);
+    assert.ok(r.n > 60, `${lvl}: still deals cards (${r.n})`);
+    assert.ok(r.repaired >= 0, `${lvl}: empty-window repair only adds cards (${r.repaired})`);
+    assert.equal(r.same, true, `${lvl}: NOVA gets exactly the same deal steps`);
+  }
+  assert.ok(gapRes.easy.n <= gapRes.hell.n, 'easy deals no more cards than hell');
+
   // ---- reset progress re-syncs colour-blind + NOVA settings with the fresh profile
   const rs = await page.evaluate(() => {
     document.querySelector('#mColorblind').click();

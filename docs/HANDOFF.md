@@ -32,6 +32,7 @@
 ```
 index.html          遊戲本體（單一檔案，整段腳本包在 IIFE 內，約 3200 行）
 src/                純邏輯，UMD（瀏覽器掛 window.BA，Node 用 require）
+  deal.js             BA.createDealer：種子牌堆（mulberry32）、法則保底、陷阱上限、偽訊號覆蓋（v0.6）
   config.js           BA.CONFIG：所有可調數值（判定窗口、疊層門檻、NOVA 三級、目標、選曲動畫…）
   judge.js            搶拍判定 perfect / good / late
   layers.js           連擊→疊層等級、降層時間表
@@ -55,9 +56,10 @@ docs/               HANDOFF.md、backlog.md、progress-report.md、design/、sup
 - **載入譜面：** `charts/manifest.js` 列檔名，一段同步內嵌腳本用 `document.write` 載入（`file://` 下不能 fetch）。**chart.id 必須等於檔名（不含 .js）**，否則該曲被略過並 console.error。選曲清單只收有 `meta` 的有效譜，排除 `practice`。
 - **存檔：** `localStorage` 鍵 `beat-attack-proto-v03`（沿用舊名以相容舊存檔）。欄位：`coins, owned, loadout, starter, tut1, tut2, cbSafe, novaLevel, bestScores{id:分數}, lastSong`。載入用 `Object.assign(freshProfile(), …)`，新增欄位要給預設值以相容舊存檔。最高分只存在該瀏覽器。
 - **對戰流程：** 主選單 `#mMatch` → 選曲（`#songSelect`，3D 卡片）→ 構築（選 3 張能力卡）→ `#btnStart` → `startMatch(chartId)` → 結算（`finish()` 以該曲目標判定、更新最高分）。
-- **判定：** 以牌出現到拍下的反應時間（音訊時鐘）分級：≤300 ms Perfect（×1.5）、≤600 ms Good、更慢＝漏拍（連擊歸零、疊層淡出）。
+- **判定：** 以牌出現到拍下的反應時間（音訊時鐘）分級：≤960 ms Perfect（×1.5）、≤1920 ms Good、更慢＝漏拍（連擊歸零、疊層淡出）。NOVA 的拍擊同樣受 `judge.goodMs` 限制。對戰另有依 NOVA 難度的同軌最短間隔 `laneGapMs`（v0.7，見 `docs/design/balance-v0.4.md` §12）。
 - **共鳴停牌：** 連線開始時該拍不落新牌（`state.holdUntil`），音樂與時間軸不停。
-- **NOVA：** 命中率／施法機率／反應延遲三級在 `BA.CONFIG.nova`；NOVA 與玩家共用同一組落牌步數，因此受玩家時停／休止／倍速／超頻影響。
+- **NOVA：** 命中率／施法機率／反應延遲四級（easy／normal／hard／hell）在 `BA.CONFIG.nova`；NOVA 與玩家共用同一組落牌步數，因此受玩家時停／休止／倍速／超頻影響。
+- **發牌（v0.6）：** `src/deal.js` 的 `BA.createDealer`：每局一個種子（結算畫面顯示、`?seed=` 可固定），玩家與 NOVA 拿同一副牌（同牌、同軌、同時機）；法則保底（7 張內／切換後 4 張內／1.5 小節內必出目標）與陷阱上限，數值在 `BA.CONFIG.deal`。偽訊號只是單邊覆蓋。見 `docs/design/balance-v0.4.md` §11。
 - **回饋層：** `fireFeedback(事件id)`，資料來自 `src/feedback.js`，設計依據 `docs/design/feedback-matrix.md`。
 
 ## 6. 測試方法與注意事項（坑）

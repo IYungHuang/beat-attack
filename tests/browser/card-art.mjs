@@ -1,0 +1,82 @@
+import assert from 'node:assert/strict';
+import { launchGame, DESKTOP, clickHomeCard } from './helpers.mjs';
+
+async function testCardArt() {
+  console.log('Testing Card & Ability Art Integration...');
+  const g = await launchGame(DESKTOP);
+  const { page, errors } = g;
+
+  try {
+    // 1. 驗證牌桌牌面 SVG 與科技外框
+    await page.evaluate(() => {
+      tracks[0].pileEl.appendChild(cardEl(K(3, 'CYAN', '▲')));
+    });
+    const cardInfo = await page.evaluate(() => {
+      const card = document.querySelector('.pile .card');
+      if (!card) return null;
+      return {
+        hasFrame: !!card.querySelector('.card-frame'),
+        hasCornerSvg: !!card.querySelector('.corner i svg.art-sym'),
+        hasCenterSvg: !!card.querySelector('.sym svg.art-sym'),
+        hasBigNum: !!card.querySelector('.big'),
+      };
+    });
+    assert.ok(cardInfo, 'card element found on board');
+    assert.equal(cardInfo.hasFrame, true, 'card has .card-frame');
+    assert.equal(cardInfo.hasCornerSvg, true, 'card has .corner i svg.art-sym');
+    assert.equal(cardInfo.hasCenterSvg, true, 'card has .sym svg.art-sym');
+    assert.equal(cardInfo.hasBigNum, true, 'card has .big number');
+
+    // 2. 解鎖並驗證卡庫與構築畫面的 Ability Tiles 包含專屬插畫
+    await page.evaluate(() => {
+      profile.tut1 = true;
+      profile.tut2 = true;
+      profile.starter = true;
+      grant('FORESIGHT');
+      grant('TIMESTOP');
+      grant('OVERDRIVE');
+      renderMenu();
+    });
+
+    await clickHomeCard(page, '#mBuild');
+    await page.waitForSelector('#build:not([hidden])');
+    const tileArts = await page.evaluate(() => {
+      const arts = document.querySelectorAll('#ownedTiles .tile .tile-art svg.art-ability');
+      return arts.length;
+    });
+    assert.ok(tileArts >= 3, 'owned tiles display .tile-art with svg.art-ability');
+
+    // 3. 驗證特殊牌與陷阱牌的 SVG 與動效層
+    const specialCheck = await page.evaluate(() => {
+      const testCard = cardEl({ num: 7, color: 'GOLD', sym: '★', trap: true, fx: 'RES' });
+      return {
+        hasTrapGlitch: !!testCard.querySelector('.glitch-layer'),
+        hasFxSvg: !!testCard.querySelector('.badge svg.art-fx'),
+        hasTrapMark: !!testCard.querySelector('.trapmark'),
+      };
+    });
+    assert.equal(specialCheck.hasTrapGlitch, true, 'trap card has .glitch-layer');
+    assert.equal(specialCheck.hasFxSvg, true, 'special fx card has .art-fx SVG in badge');
+    assert.equal(specialCheck.hasTrapMark, true, 'trap card has trapmark');
+
+    // 4. 驗證底部 Dock 能力微型圖標
+    const dockIconCheck = await page.evaluate(() => {
+      state.loadout = ['FORESIGHT', 'TIMESTOP', 'OVERDRIVE'];
+      renderDockAbilities();
+      const icos = document.querySelectorAll('#dock .abil .ico-nm svg.art-ability');
+      return icos.length;
+    });
+    assert.equal(dockIconCheck, 3, 'all 3 dock abilities have .art-ability micro icons');
+
+    // 5. 驗證無錯誤
+    assert.equal(errors.length, 0, 'No errors during card art tests: ' + errors.join('; '));
+    console.log('Card Art tests passed cleanly!');
+  } finally {
+    await g.close();
+  }
+}
+
+testCardArt().catch((e) => {
+  console.error(e);
+  process.exit(1);
+});

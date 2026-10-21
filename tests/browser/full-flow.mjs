@@ -3,7 +3,7 @@
 // Real flow end to end (no flags set programmatically). An in-page bot slaps targets and drives
 // the scripted tutorial steps (it probes each step's pure `expect` fn to find the required input).
 import assert from 'node:assert/strict';
-import { launchGame, DESKTOP, MOBILE } from './helpers.mjs';
+import { launchGame, DESKTOP, MOBILE, clickHomeCard } from './helpers.mjs';
 
 const BOT = () => {
   window.__bot = { acted: '', actedAt: 0, maxGain: 0, maxCombo: 0, samples: 0, ctxMin: Infinity, ctxMax: 0,
@@ -62,14 +62,14 @@ const resultsUp = (kind) => `(() => { const r = document.querySelector('#results
 
 // Song select: open from the main menu, move with ← / → until the wanted card is selected, confirm.
 // Returns the title shown on the build screen. The starting index is the last song picked (or the first).
-const SONG_ORDER = ['full', 'night', 'overclock'];
-const SONG_TITLE = { full: '霓虹心跳', night: '夜行', overclock: '超頻' };
+const SONG_ORDER = ['full', 'night', 'overclock', 'redline', 'echo', 'goal', 'tempest', 'shells', 'equator', 'abyssal', 'neural'];
+const SONG_TITLE = { full: '霓虹心跳', night: '夜行', overclock: '超頻', redline: '紅線脈衝', echo: '君の残響', goal: 'キミとゴールイン！', tempest: '暴風堡壘', shells: '貝殻ポケット', equator: '赤道脈動', abyssal: '深淵虛空', neural: '神經虛空' };
 async function pickSong(page, id) {
   await page.click('#mMatch');
   await page.waitForSelector('#songSelect:not([hidden])');
-  await page.waitForFunction(() => document.querySelectorAll('#songSelect .song-card').length === 3);
+  await page.waitForFunction(() => document.querySelectorAll('#songSelect .song-card').length === 11);
   const selId = () => page.evaluate(() => document.querySelector('#songSelect .song-card[aria-selected="true"]').dataset.id);
-  for (let i = 0; i < 4 && (await selId()) !== id; i++) {
+  for (let i = 0; i < 11 && (await selId()) !== id; i++) {
     const d = SONG_ORDER.indexOf(id) > SONG_ORDER.indexOf(await selId()) ? 'ArrowRight' : 'ArrowLeft';
     await page.keyboard.press(d);
   }
@@ -90,6 +90,7 @@ async function run(name, viewport) {
     await page.evaluate(BOT);
 
     // ---- tutorial 1 (scripted steps + live practice) ----
+    await page.click('#mTrain');
     await page.click('#mTut1');
     await waitFor(page, resultsUp('tut1'), 'tutorial 1 results');
     assert.equal(await page.evaluate(() => profile.tut1), true, 'tut1 flag set by real flow');
@@ -104,7 +105,7 @@ async function run(name, viewport) {
 
     // ---- build ----
     await page.click('#sBack');
-    await page.click('#mBuild');
+    await clickHomeCard(page, '#mBuild');
     await page.waitForSelector('#ownedTiles .tile');
     await page.click('#ownedTiles .tile');
     assert.ok(await page.evaluate(() => profile.loadout.length >= 1), 'loadout chosen');
@@ -114,7 +115,7 @@ async function run(name, viewport) {
     // ---- song select -> build (night, the second card) -> match vs NOVA normal ----
     await page.click('#mMatch');
     await page.waitForSelector('#songSelect:not([hidden])');
-    assert.equal(await page.locator('#songSelect .song-card').count(), 3, 'three song cards');
+    assert.equal(await page.locator('#songSelect .song-card').count(), 11, 'eleven song cards');
     assert.equal(await page.evaluate(() => document.querySelector('#songSelect .song-card[aria-selected="true"]').dataset.id), 'full', 'first card selected by default');
     await page.keyboard.press('ArrowRight');                     // second card = night
     assert.equal(await page.evaluate(() => document.querySelector('#songSelect .song-card[aria-selected="true"]').dataset.id), 'night');
@@ -150,7 +151,7 @@ async function run(name, viewport) {
       await waitFor(page, () => !document.querySelector('#results').hidden && document.querySelector('#pickModal').hidden, 'claim done', 15000);
     }
     await page.evaluate(() => toMenu());
-    await page.click('#mShop');
+    await clickHomeCard(page, '#mShop');
     assert.equal(await page.evaluate(() => !document.querySelector('#shop').hidden), true, 'shop open');
     await page.click('#sBack');
 

@@ -1,0 +1,109 @@
+// v0.6 鏡像牌堆（src/deal.js 整合進 index.html）：固定種子 → 玩家與 NOVA 每一張牌相同；
+// 偽訊號只改被干擾那一邊；鎖軌／霧化不改牌堆；結算畫面顯示種子；?seed= 網址參數。
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { launchGame, DESKTOP, GAME_URL } from './helpers.mjs';
+
+// 在頁面內：以固定種子開一局（不跑即時時鐘），依譜面落點逐步發牌，記錄每一張的雙方牌面。
+// casts：{ [dealIndex]: () => void 的字串名稱 }，在第 n 張發牌前施放。
+const RUN = (seed, casts = {}) => {
+  profile.loadout = ['FOG']; profile.novaLevel = 'normal';
+  startMatch(); state.running = false;
+  newDealer(seed);
+  rival.skill = 0; rival.castChance = 0; // 只看牌，不讓 NOVA 出手
+  const strip = (c) => c && ({ num: c.num, color: c.color, sym: c.sym, trap: !!c.trap, fx: c.fx || null });
+  const rows = [];
+  let n = 0;
+  const t0 = audio.ctx.currentTime;
+  for (let step = 0; step < TOTAL_STEPS; step++) {
+    events.length = 0;
+    scheduleStep(step, t0);
+    for (const e of events) {
+      if (e.type === 'section') enterSection(e.sec);
+      else if (e.type === 'deal') {
+        if (casts[n]) {
+          const [who, id] = casts[n].split(':');
+          state.shield = false; state.mirror = false;
+          if (who === 'rival') castOnRival(id); else castOnPlayer(id);
+        }
+        deal(e.tr, e.step);
+      } else if (e.type === 'rdeal') {
+        rivalDeal(e.id, e.step);
+        const t = trackById(e.id);
+        rows.push({ id: e.id, you: strip(t.top), nova: strip(rival.tops[e.id]), sameBase: !!t.top && t.top.base === rival.tops[e.id].base,
+          youOv: t.top.overlay || null, novaOv: rival.tops[e.id].overlay || null, base: strip(t.top.base) });
+        n++;
+      }
+    }
+  }
+  events.length = 0;
+  rival.pending.length = 0;
+  return { seed: dealer.seed, rows };
+};
+
+const g = await launchGame(DESKTOP);
+const page = g.page;
+try {
+  await page.evaluate(`window.__RUN = ${RUN.toString()}`);
+
+  // ---- 1. 固定種子：每一張牌雙方相同（同一個基礎牌物件）；同種子重跑結果相同 ----
+  const a = await page.evaluate(() => __RUN(4242));
+  assert.equal(a.seed, 4242);
+  assert.ok(a.rows.length > 100, `deals ${a.rows.length}`); // v0.7：normal 同軌最短間隔 1.25s 後約 120 張（原 229）
+  a.rows.forEach((r, i) => {
+    assert.ok(r.sameBase, `deal ${i} (${r.id}) shares one base card`);
+    assert.deepEqual(r.you, r.nova, `deal ${i} (${r.id}) player top == NOVA top`);
+  });
+  const fx = a.rows.filter((r) => r.you.fx);
+  assert.ok(fx.some((r) => r.you.fx === 'RES'), 'RES cards reach both sides');
+  const a2 = await page.evaluate(() => __RUN(4242));
+  assert.deepEqual(a2.rows.map((r) => r.you), a.rows.map((r) => r.you), 'same seed => same deal sequence');
+  const b = await page.evaluate(() => __RUN(4243));
+  assert.notDeepEqual(b.rows.map((r) => r.you), a.rows.map((r) => r.you), 'different seed => different deck');
+
+  // ---- 2. 偽訊號只改被干擾的一邊 ----
+  const f = await page.evaluate(() => __RUN(4242, { 40: 'rival:FAKE', 80: 'player:FAKE' }));
+  f.rows.forEach((r, i) => assert.ok(r.sameBase, `FAKE run deal ${i}: still one shared base`));
+  const novaOv = f.rows.filter((r) => r.novaOv === 'FAKE'), youOv = f.rows.filter((r) => r.youOv === 'FAKE');
+  assert.equal(novaOv.length, 3, 'NOVA got 3 overlaid cards');
+  assert.equal(youOv.length, 3, 'player got 3 overlaid cards');
+  for (const r of novaOv) { assert.equal(r.nova.trap, true); assert.equal(r.youOv, null); assert.deepEqual(r.you, r.base, 'player sees the base card'); }
+  for (const r of youOv) { assert.equal(r.you.trap, true); assert.equal(r.novaOv, null); assert.deepEqual(r.nova, r.base, 'NOVA sees the base card'); }
+  // 覆蓋前牌堆與無干擾時完全相同
+  for (let i = 0; i < 40; i++) assert.deepEqual(f.rows[i].base, a.rows[i].base, `deal ${i} identical before FAKE`);
+
+  // ---- 3. 鎖軌／霧化不改牌堆 ----
+  const l = await page.evaluate(() => __RUN(4242, { 30: 'rival:LOCK', 55: 'rival:FOG', 75: 'player:LOCK', 95: 'player:FOG' }));
+  assert.deepEqual(l.rows.map((r) => r.base), a.rows.map((r) => r.base), 'LOCK/FOG leave the shared deck unchanged');
+  l.rows.forEach((r, i) => assert.deepEqual(r.you, r.nova, `LOCK/FOG run deal ${i}: both sides identical`));
+
+  // ---- 4. 結算畫面顯示種子 ----
+  const seedText = await page.evaluate(() => { __RUN(777); finish(); return document.querySelector('#rSeed').textContent; });
+  assert.ok(seedText.includes('#777') && seedText.includes('?seed=777'), `results seed: ${seedText}`);
+  assert.equal(await page.evaluate(() => !document.querySelector('#results').hidden), true);
+
+  // ---- 5. 預設每局新種子 ----
+  const seeds = await page.evaluate(() => { const s = []; for (let i = 0; i < 3; i++) { profile.loadout = ['FOG']; startMatch(); state.running = false; s.push(dealer.seed); } return s; });
+  assert.equal(new Set(seeds).size, 3, `fresh seed per match: ${seeds}`);
+  assert.equal(g.errors.length, 0, g.errors.join('\n'));
+} finally { await g.close(); }
+
+// ---- 6. ?seed= 網址參數 ----
+const g2 = await launchGame(DESKTOP, {
+  beforeGoto: async (page) => {
+    await page.route(GAME_URL + '?seed=31337', (route) => {
+      let html = fs.readFileSync(fileURLToPath(GAME_URL), 'utf8');
+      html = html.replace("<script>\n(() => {\n'use strict';", "<script>\n'use strict';");
+      html = html.replace('\n})();\n</script>', '\n</script>');
+      route.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: html });
+    });
+  },
+});
+try {
+  await g2.page.goto(GAME_URL + '?seed=31337');
+  const s = await g2.page.evaluate(() => { const out = []; for (let i = 0; i < 2; i++) { profile.loadout = ['FOG']; startMatch(); state.running = false; out.push(dealer.seed); } return out; });
+  assert.deepEqual(s, [31337, 31337], '?seed= pins the seed for every match');
+  assert.equal(g2.errors.length, 0, g2.errors.join('\n'));
+} finally { await g2.close(); }
+console.log('PASS deal (mirrored seeded deck)');

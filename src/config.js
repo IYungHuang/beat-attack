@@ -6,24 +6,49 @@
   var BA = root.BA = root.BA || {};
 
   BA.CONFIG = {
-    // 反應時間（牌出現 → 拍下）判定；超過 goodMs 為 late＝漏拍（連擊歸零）。
-    judge: { perfectMs: 300, goodMs: 600, perfectMult: 1.5, goodMult: 1.0 },
+    // 反應時間（牌出現 → 拍下）判定；超過 goodMs 為 late＝漏拍（連擊歸零）。玩家與 NOVA 共用同一個 goodMs。
+    // v0.5 公平性調整：由 300 / 600 放寬為 450 / 900（「比對牌面＋判斷法則＋輸入延遲」的人類反應約 0.45–0.65 s）。
+    // 依據：docs/design/balance-v0.4.md §10（模擬估計）。
+    // v0.7 人類反應調整：再放寬為 960 / 1920（每張牌都要「比對殘影＋判斷法則＋分散注意多軌」，選擇反應中位數約 0.8–1.2 s、長尾）。
+    // 依據：docs/design/balance-v0.4.md §12（分散注意力玩家模型的模擬估計）。
+    judge: { perfectMs: 960, goodMs: 1920, perfectMult: 1.5, goodMult: 1.0 },
     // 樂器疊層：連擊達門檻加一層（共 5 層）。
     // upFade＝升層淡入秒數（量化到下一拍後開始）；downFade＝降層每層淡出秒數；
     // staggerBeats＝失誤抽層時層與層的間隔（拍）；onGain＝層開啟時的 GainNode 增益。
     layers: { thresholds: [4, 8, 14, 22, 32], upFade: 0.25, downFade: 0.2, staggerBeats: 0.2, onGain: 1 },
     // 共鳴停牌：連線上升緣後不落新牌的步數（16 分音符；4 步 = 1 拍）。
     linkHoldSteps: 4,
-    // NOVA 三級：skill＝對目標牌出手機率；castChance＝每小節施法機率；
-    // delayMin/delayMax＝拍牌反應延遲（秒，均勻分佈）。
-    // 三級皆為最終值（Task 9 校正）：normal/hard 依模擬上調；easy 為新手級，保底 p=0.6 玩家勝率 ≥ 50%。理由與模擬見 balance-v0.4.md §8。
+    // NOVA 四級（簡單／普通／困難／地獄）：skill＝對目標牌出手機率；castChance＝每小節施法機率；
+    // delayMin/delayMax＝拍牌反應延遲（秒，均勻分佈）；laneGapMs＝同一軌兩張牌的最短間隔（毫秒，所有段落；
+    //   套用在雙方共用的鏡像牌堆上，玩家與 NOVA 拿到完全相同的稀疏化牌序；倍速／超頻追加的牌同樣受此限制）；
+    // maxEmptyMs＝原本有落牌的段落內「所有軌都沒有新牌」的最長時間保證（v0.7.1，BA.planDeals）。
+    // NOVA 拍牌也套用 judge.goodMs：延遲超過 Good 窗口不得分、連擊歸零（與玩家 late 規則一致）。
+    // 校正依據：docs/design/balance-v0.4.md §12（v0.7 分散注意力玩家模型：單軌反應中位數 0.6 s、每多一條活躍軌 +0.1 s、
+    //   1 s 內他軌換牌使出手率 ×0.8、法則切換後 4 s 內 +0.3 s、換軌掃視 +0.1 s；目標＝full、桌機時玩家勝率
+    //   easy 80%／normal 60%／hard 40%／hell 20%，皆為模擬估計）。各曲軌道數不變，無追趕機制。
     nova: {
-      easy:   { skill: 0.7,  castChance: 0.3,  delayMin: 0.4,  delayMax: 0.9 },
-      normal: { skill: 0.96, castChance: 0.55, delayMin: 0.15, delayMax: 0.45 },
-      hard:   { skill: 0.97, castChance: 0.95, delayMin: 0.05, delayMax: 0.18 },
+      easy:   { skill: 0.44, castChance: 0.12, delayMin: 0.35, delayMax: 0.80, laneGapMs: 1500, maxEmptyMs: 2000 },
+      normal: { skill: 0.49, castChance: 0.25, delayMin: 0.35, delayMax: 0.70, laneGapMs: 1250, maxEmptyMs: 1750 },
+      hard:   { skill: 0.56, castChance: 0.29, delayMin: 0.25, delayMax: 0.50, laneGapMs: 1250, maxEmptyMs: 1750 },
+      hell:   { skill: 0.635, castChance: 0.40, delayMin: 0.12, delayMax: 0.30, laneGapMs: 1250, maxEmptyMs: 1750 },
     },
+    // v0.6 公平發牌（src/deal.js）。機率皆為「每張牌」：
+    //   twinRate＝與殘影雙生；ruleRate＝直接做成法則目標（v0.5 為 0.11，改由保底補足）；trapRate＝陷阱；
+    //   lookalikeShare＝陷阱偽裝成法則的比例（v0.5 為 0.35）；pityDeals＝跨軌連續幾張沒有法則目標後強制下一張為目標；
+    //   openDeals＝法則切換後第幾張內必出第一張目標；floorSteps＝距上一張目標的步數上限（24 步＝1.5 小節）；
+    //   trapGap＝每 trapGap 張最多 1 張陷阱（偽訊號覆蓋不受限但計入）；linkBias＝連線時偏向湊共鳴的機率；
+    //   resRate／fxRate／fx2Rate＝能量牌、換位/連線/視角、倍速/休止的機率。
+    // 依據：docs/design/balance-v0.4.md §11（模擬估計）。
+    deal: {
+      twinRate: 0.16, ruleRate: 0.06, trapRate: 0.08, lookalikeShare: 0.20,
+      pityDeals: 7, openDeals: 4, floorSteps: 24, trapGap: 5,
+      linkBias: 0.34, resRate: 0.06, fxRate: 0.055, fx2Rate: 0.035,
+    },
+    // 局內能力卡隨機掉落（每張牌，只在對戰；雙方同一張，只有玩家能收集）。
+    dropChance: 0.015,
     // 對戰目標門檻（沿用 v0.3）。
-    goal: { score: 6000, harmonies: 3 },
+    // v0.7：依分散注意力玩家模型重訂（normal 時分數單獨達成約 75%；共鳴 1 次約 20–28%）。依據 balance-v0.4.md §12。
+    goal: { score: 2600, harmonies: 1 },
     // 歌曲選擇：meta.difficulty 上限（1..maxDifficulty）。
     song: { maxDifficulty: 5 },
     // 選曲畫面動畫：slideMs＝卡片切換時間；tiltDeg＝鄰近卡片內傾角；selectedScale＝選中卡片放大倍率；glow＝選中卡片光暈。
@@ -36,7 +61,32 @@
     var nova = BA.CONFIG.nova;
     var key = Object.prototype.hasOwnProperty.call(nova, level) ? level : 'normal';
     var p = nova[key];
-    return { skill: p.skill, castChance: p.castChance, delayMin: p.delayMin, delayMax: p.delayMax };
+    return { skill: p.skill, castChance: p.castChance, delayMin: p.delayMin, delayMax: p.delayMax, laneGapMs: p.laneGapMs, maxEmptyMs: p.maxEmptyMs };
+  };
+
+  // NOVA 難度的顯示文字：設定頁按鈕標籤與 ENEMY BEHAVIOR PROFILE 一律由 BA.CONFIG.nova 產生，數字不會與實際參數不一致。
+  BA.novaLevels = ['easy', 'normal', 'hard', 'hell'];
+  BA.novaLevelMeta = {
+    easy:   { name: '簡單', blurb: '放慢節奏，適合新手。' },
+    normal: { name: '普通', blurb: '平衡天梯對戰。' },
+    hard:   { name: '困難', blurb: '極高侵略性施法與搶拍。' },
+    hell:   { name: '地獄', blurb: '神經反應極限，極難勝過。' },
+  };
+  BA.novaLevelKey = function (level) {
+    return BA.novaLevels.indexOf(level) >= 0 ? level : 'normal';
+  };
+  function sec(x) { return Number(x).toFixed(2); }
+  function pct(x) { return Math.round(x * 100) + '%'; }
+  BA.novaDelayLabel = function (level) {
+    var p = BA.novaProfile(level);
+    return '延遲 ' + sec(p.delayMin) + '~' + sec(p.delayMax) + 's';
+  };
+  BA.novaDescribe = function (level) {
+    var key = BA.novaLevelKey(level);
+    var p = BA.novaProfile(key);
+    var m = BA.novaLevelMeta[key];
+    return m.name + '難度：NOVA 出手命中率 ' + pct(p.skill) + '、每小節施法機率 ' + pct(p.castChance) +
+      '、反應延遲 ' + sec(p.delayMin) + '~' + sec(p.delayMax) + 's；同軌落牌間隔至少 ' + sec(p.laneGapMs / 1000) + 's（你和 NOVA 相同）。' + m.blurb;
   };
 
   if (typeof module !== 'undefined' && module.exports) module.exports = BA;

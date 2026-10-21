@@ -1,7 +1,11 @@
+import os from 'node:os';
+import fs from 'node:fs';
+import path from 'node:path';
 import assert from 'node:assert/strict';
 import { launchGame, DESKTOP, MOBILE } from './helpers.mjs';
 
-const SHOTS = '/private/tmp/claude-501/-Users-appgongyong/13c8360f-78a9-4ccc-8a99-58c5cb389377/scratchpad';
+const SHOTS = process.env.SCREENSHOT_DIR || path.join(os.tmpdir(), 'beat-attack-shots');
+fs.mkdirSync(SHOTS, { recursive: true });
 const COLORS = ['RED', 'CYAN', 'GOLD'];
 
 for (const [name, vp] of [['desktop', DESKTOP], ['mobile', MOBILE]]) {
@@ -44,9 +48,12 @@ for (const [name, vp] of [['desktop', DESKTOP], ['mobile', MOBILE]]) {
     await page.evaluate(() => { setColorblind(true); });
     await page.reload();
     assert.equal(await page.evaluate(() => document.body.classList.contains('cb')), true, 'startup applies cbSafe');
+    await page.click('#btnOpenSettings');
+    await page.click('.stg-tab[data-tab="a11y"]');
     assert.equal(await page.evaluate(() => document.querySelector('#mColorblind').getAttribute('aria-pressed')), 'true');
     await page.click('#mColorblind');
     assert.equal(await page.evaluate(() => profile.cbSafe), false, 'menu toggle turns off');
+    await page.click('#stgClose');
     assert.equal(g.errors.length, 0, g.errors.join('\n'));
     console.log(`colorblind ${name} ok`);
   } finally { await g.close(); }

@@ -31,11 +31,11 @@ try {
     out.double = { perfects: state.perfects, score: state.score };
     // good
     state.score = 0; state.combo = 3;
-    t = __mk(0.45); slap(t);
+    t = __mk((BA.CONFIG.judge.perfectMs + BA.CONFIG.judge.goodMs) / 2000); slap(t); // midway between Perfect and Good limits
     out.good = { perfects: state.perfects, goods: state.goods, score: state.score, combo: state.combo };
     // late
     state.score = 0; state.combo = 5; const m0 = state.misses;
-    t = __mk(0.9); slap(t);
+    t = __mk(BA.CONFIG.judge.goodMs / 1000 + 0.3); slap(t); // clearly past the Good window
     out.late = { lates: state.lates, missesDelta: state.misses - m0, combo: state.combo, score: state.score, slapped: t.top.slapped };
     const m1 = state.misses; deal(t);
     out.lateDeal = { missesDelta: state.misses - m1 };

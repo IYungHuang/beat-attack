@@ -5,12 +5,18 @@ const require = createRequire(import.meta.url);
 require('../src/config.js');
 const BA = require('../src/judge.js');
 
-test('judgeReaction boundaries', () => {
+test('judgeReaction boundaries follow BA.CONFIG.judge', () => {
+  const { perfectMs, goodMs } = BA.CONFIG.judge;
   assert.equal(BA.judgeReaction(0), 'perfect');
-  assert.equal(BA.judgeReaction(300), 'perfect');
-  assert.equal(BA.judgeReaction(301), 'good');
-  assert.equal(BA.judgeReaction(600), 'good');
-  assert.equal(BA.judgeReaction(601), 'late');
+  assert.equal(BA.judgeReaction(perfectMs), 'perfect');
+  assert.equal(BA.judgeReaction(perfectMs + 1), 'good');
+  assert.equal(BA.judgeReaction(goodMs), 'good');
+  assert.equal(BA.judgeReaction(goodMs + 1), 'late');
+});
+
+test('judge windows are the v0.7 human-reaction values (960 / 1920 ms)', () => {
+  assert.equal(BA.CONFIG.judge.perfectMs, 960);
+  assert.equal(BA.CONFIG.judge.goodMs, 1920);
 });
 
 test('judgeReaction non-finite input is good', () => {
