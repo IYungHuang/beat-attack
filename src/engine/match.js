@@ -47,7 +47,7 @@
       sec: null, law: null,
       holdUntil: 0, shiftUntil: 0, shiftDir: 1,
       dealPlan: null, laneGapSteps: 0, lastAnyDealStep: 0, lastDealtStep: 0, heldDeal: null,
-      linkedVis: false, tutLink: false, ended: false,
+      linkedVis: false, chartLinkedVis: false, tutLink: false, ended: false,
       tracks: {},
     };
     TRACK_IDS.forEach(function (id, i) { w.tracks[id] = { id: id, slot: i, active: false, restBar: -1, lastDealStep: -1 }; });
@@ -108,12 +108,18 @@
 
     // ---- 時間、連線、亂數 ----
     function curStep(now) { return Math.floor(((now != null ? now : T()) - env.songStart()) / env.step()); }
-    function isLinkedAt(st) {
+    // 譜面 link 段（奇數小節）：雙方共同的連線，也是唯一會觸發全局停牌的連線（W6e1，Q2）。
+    function isChartLinkAt(st) {
       if (env.mode() === 'tut') return world.tutLink;
-      if (st < side.linkUntil) return true;
       var bar = Math.floor(st / 16);
       var sec = env.secOfBar(bar);
       return !!sec.link && (bar - sec.start) % 2 === 1;
+    }
+    // who：0＝玩家、1＝NOVA。個人連線（FORCELINK、LINK 牌）只看自己的 linkUntil。
+    function isLinkedAt(st, who) {
+      if (env.mode() === 'tut') return world.tutLink;
+      if (st < (who === 1 ? nova : side).linkUntil) return true;
+      return isChartLinkAt(st);
     }
     function isLinked() { return isLinkedAt(curStep()); }
     var erng = function (kind, a, b) { return BA.eventRng(env.seed(), kind, a, b); };
@@ -502,11 +508,16 @@
       if (!(env.running() || env.mode() === 'tut')) return;
       // link edge first, so a hold armed at a link-start step also covers that step's deals
       var st = curStep();
+      // 全局停牌只由譜面 link 段的上升緣觸發（W6e1）
+      var chartLinked = isChartLinkAt(st);
+      if (chartLinked !== world.chartLinkedVis) {
+        world.chartLinkedVis = chartLinked;
+        if (chartLinked && env.running() && st >= 0) world.holdUntil = st + cfg.linkHoldSteps;
+      }
       var linked = isLinked();
-      if (linked !== world.linkedVis) {
+      if (linked !== world.linkedVis) { // 玩家的連線邊緣（畫面、共鳴資格）
         world.linkedVis = linked;
         side.harmonyClaimed = false;
-        if (linked && env.running() && st >= 0) world.holdUntil = st + cfg.linkHoldSteps;
         emit({ type: 'link', side: -1, on: linked, step: st, holdUntil: world.holdUntil });
       }
       if (env.running()) {
@@ -575,7 +586,7 @@
     };
     // NOVA 控制器：只讀狀態、產生 input(1, …)。沒載入 novaAi.js 時 NOVA 不動（Node 測試可單獨載引擎）。
     if (BA.createNovaController) ai = BA.createNovaController(api, {
-      erng: erng, cardFor: cardFor, curStep: function () { return curStep(); }, isLinked: isLinked, now: T,
+      erng: erng, cardFor: cardFor, curStep: function () { return curStep(); }, isLinked: function (who) { return isLinkedAt(curStep(), who); }, now: T,
       cardIsTarget: cardIsTarget, activeIds: activeIds, mode: env.mode, cfg: cfg, emit: emit, trackCode: TRACK_CODE,
     });
     api.ai = ai;

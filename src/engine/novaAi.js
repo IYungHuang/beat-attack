@@ -21,6 +21,9 @@
       if (prev && !prev.slapped && x.cardIsTarget(prev, S.prevs[id])) S.combo = 0; // 漏拍（rules：只歸零連擊）
       S.prevs[id] = prev;
       S.tops[id] = c;
+      // W6e1（Q-E1）：拿到 LINK／DOUBLE 特效牌的人各自生效（鏡像牌堆，雙方同一步拿到同一張）
+      if (c.fx === 'LINK') S.linkUntil = Math.max(S.linkUntil || 0, (Math.floor(st0 / 16) + 2) * 16);
+      else if (c.fx === 'DOUBLE') S.doubleBar[id] = Math.floor(st0 / 16) + 1;
       var st = x.curStep();
       var fog = st < S.fogUntil;
       var locked = st < S.lockUntil && S.lockTrack === id;
@@ -33,7 +36,7 @@
       }
       // t0＝NOVA 看到這張牌的時刻；結算時以 (t − t0) 套用與玩家相同的 judge.goodMs late 規則。
       if (act) S.pending.push({ t: at + A.delayMin + r() * (A.delayMax - A.delayMin), t0: at, id: id, card: c, act: act });
-      if (x.isLinked()) harmRoll(x.erng('nova-harm', x.trackCode[id], st0), at, fog, 'deal');
+      if (x.isLinked(1)) harmRoll(x.erng('nova-harm', x.trackCode[id], st0), at, fog, 'deal');
       x.emit({ type: 'aiDeal', side: 1, track: id, step: st0 });
     }
     var beatEval = function () { return x.cfg.novaHarmBeat !== false; };
@@ -58,7 +61,7 @@
     }
     // 每拍（beat 事件，排在同一步落牌之前）：連線中重新評估目前頂牌
     function onBeat(at, step) {
-      if (!S.on || !beatEval() || !x.isLinked()) return;
+      if (!S.on || !beatEval() || !x.isLinked(1)) return;
       var st = x.curStep();
       harmRoll(x.erng('nova-harm-beat', 0, step), at, st < S.fogUntil, 'beat');
     }
