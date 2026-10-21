@@ -1,0 +1,167 @@
+# 施工排程與交接（Construction Handoff）
+
+> 這份文件是 2026-10 起這一輪施工的**唯一進度來源**。每個工作包完成並通過覆核後，由該工作包的分支在合併前更新本文件的「進度」與「施工紀錄」。
+> 建立：2026-10-21 · 主線：`main`（`feature/3d-scene-overhaul` 已於 PR #16 合併回 `main`，之後一律以 `main` 為基準）
+> 背景文件：[docs/reviews/2026-10-20/00-pm-report.md](reviews/2026-10-20/00-pm-report.md)（以下簡稱「報告」）、[docs/HANDOFF.md](HANDOFF.md)（專案總交接，部分內容已過時，於 W4 更新）
+
+---
+
+## 1. 角色與流程
+
+| 角色 | 由誰擔任 | 職責 |
+| --- | --- | --- |
+| 製作人 | Yung | 裁決、試玩、提供分軌與音樂素材 |
+| PM | Claude（主工作階段） | 排程、派工、整合、更新本文件、開 PR |
+| Advisor／Reviewer | 資深工程師 agent（Opus） | 施工前審閱方案；施工中回答問題；施工後覆核（程式、測試、風險） |
+| 施工工程師 | 工程 agent（Sonnet） | 在工作包分支上實作、測試、提交；遇到問題先問 Advisor |
+
+**每個工作包的流程**
+
+1. PM 從最新 `main` 開分支（名稱見 §3），派工給施工工程師，附上本文件對應段落。
+2. 施工工程師實作；不確定的設計問題先詢問 Advisor，Advisor 的回覆寫進該工作包的「施工紀錄」。
+3. 施工工程師自測：至少 `npm test`，加上該工作包列出的瀏覽器測試。
+4. Advisor 覆核 diff：結論為「通過」或「需修改（附清單）」。需修改就回到第 2 步。
+5. 通過後，在同一分支更新本文件 §3 的狀態與 §5 的施工紀錄，推送並開 PR 到 `main`。
+6. 製作人或 PM 合併 PR。
+
+**規則**
+- 一個工作包一條分支、一個 PR；不在別的工作包分支上疊加。
+- 不改動與工作包無關的檔案；發現其他問題記到 §6「待辦池」。
+- 不跳過、不停用測試；改到音樂引擎時 `tests/browser/music-golden.mjs` 必須通過（或在紀錄中說明為何更新黃金檔）。
+- 規則類改動（會改變玩法判定的）只在 W6 引擎抽出時做；W1–W4 只動資料、設定與播放層。
+
+---
+
+## 2. 已定案事項（2026-10-20，製作人同意報告 §6 的 PM 建議）
+
+| # | 事項 | 定案 | 落在哪個工作包 |
+| --- | --- | --- | --- |
+| D1 | 疊層 | 門檻改 [2,4,6,9,13]；失誤**退 1 層**（STEAL 退 2 層），疊層計量與計分連擊分開。**推翻 HANDOFF §7 的「失誤全部淡出」** | 門檻：W4；退層規則：W6 |
+| D2 | NOVA 難度目標 | easy、normal 放寬（easy skill 0.38、cast 0.08；normal skill 0.47）；hard、hell 維持 | W4 |
+| D3 | 本地雙人第一版 | A 型分割畫面對決；B 型同桌搶拍排第二版 | W8 |
+| D4 | 分割方向 | 左右、上下都做原型；桌機預設左右，平板預設上下 | W8 |
+| D5 | 線上權威 | 輸入權威＋伺服器即時跑引擎＋結束時重播驗證；排位房延後 | W9 |
+| D6 | 玩家干擾卡 | PvE 不限段落；NOVA 在非攻防段以一半機率施法，由 sim 校正 | W6 |
+| D7 | 先後順序 | 純資料／設定先做；規則類改動等引擎抽出時一起做 | 全部 |
+| D8 | 成長循環長度 | 目標 25–35 場收齊 | W10 |
+| D9 | 後端 | 原型自架 Node＋ws；上架前再決定 | W9 |
+| D10 | FORCELINK | 接受確定性改造後變弱，以補連線段與 400 ms 寬限補償，W6 後重驗 | W6 |
+| D11 | 試玩 | 製作人安排 5–8 人 | W5 |
+| D12 | 音樂 | mp3 曲改走**分軌疊層**，分軌由製作人提供；mp3 曲不再疊合成層 | W7 |
+| D13 | 共識項（報告 §2） | 共鳴 400 ms 寬限、OVERDRIVE ×1.5／30／16 步且不加牌、DOUBLE 改計分型、TIMESTOP 改凍結自己、Perfect 不收緊、NOVA 保留規則修正、牌堆確定性、線上 A 型、多人干擾規則、金幣公式 | OVERDRIVE 數值與金幣：W4；其餘規則：W6 |
+
+---
+
+## 3. 施工排程與進度
+
+狀態：⬜ 未開始 · 🔧 施工中 · 🔍 覆核中 · ✅ 完成（已合併） · ⏸ 等待外部條件
+
+| # | 工作包 | 分支 | 依賴 | 估計 | 狀態 |
+| --- | --- | --- | --- | --- | --- |
+| W0 | 評審文件合併 | `claude/code-architecture-flutter-review-4dmpij` | — | — | ✅ |
+| W1 | mp3 改用 AudioBuffer 播放 | `fix/audio-buffer-playback` | — | 1–2 天 | ⬜ |
+| W2 | tempest 重新對拍（樣板）＋起音分析工具 | `chart/tempest-resync` | W1 | 2–3 天 | ⬜ |
+| W3 | 其餘 7 首 mp3 曲重新對拍 | `chart/resync-<id>`（每首一條） | W2 | 每首 0.5–1 天 | ⬜ |
+| W4 | 數值急救（純資料／設定）＋過時文件 | `balance/m1-data` | — | 約 1 週 | ⬜ |
+| W5 | 試玩 #1 | — | W1–W4 | 1 週 | ⏸ 製作人安排 |
+| W6 | 引擎抽出＋規則類改動 | `refactor/engine-extract`（可再拆子分支） | W1、W4 | 3–4 週 | ⬜ |
+| W7 | 分軌疊層 | `feat/stem-layers` | W6、分軌素材 | 待估 | ⏸ 等分軌 |
+| W8 | 本地雙人（A 型） | `feat/local-2p` | W6 | 2–3 週 | ⬜ |
+| W9 | 線上 2–4 人（A 型） | `feat/online-mp` | W6、W8 | 5–7 週 | ⬜ |
+| W10 | 成長系統（星級、解鎖、每日挑戰、演化簡化版、新卡） | 待拆分 | W4 | 與 W8 並行 | ⬜ |
+
+W2／W3 與 W4 互不衝突，可並行；W6 開工前 W1 與 W4 必須已合併。
+
+---
+
+## 4. 工作包說明
+
+### W1　mp3 改用 AudioBuffer 播放
+- **目標**：有 `audio` 欄位的曲目，音樂改由 Web Audio 的 `AudioBufferSourceNode.start(t, offset)` 在 `songStart` 精準起播，與落牌排程、判定共用 `audio.ctx` 時鐘。
+- **現況**：`index.html` 的 `playTrackAudio()` 用 `new Audio(url)`＋`setTimeout` 起播、`stopTrackAudio()` 停止；暫停時只有 `ctx.suspend()`，HTML audio 不受控。
+- **範圍**：
+  - 譜面音檔預先 fetch＋`decodeAudioData` 並快取（進入構築畫面或選曲確認時預載；`file://` 無法 fetch 時要有退路，至少維持現行 HTMLAudio 行為並在 console 警告）。
+  - 起播、暫停（隨 ctx suspend 自然停住）、繼續、結束、離開對局時停止；音量與現行一致（0.85）。
+  - 選曲試聽與選單 BGM 不在本工作包範圍。
+- **驗收**：`npm test`；`tests/browser/redline.mjs`、`real-file.mjs`、`music-golden.mjs`、`smoke.mjs` 通過；新增瀏覽器測試，驗證音源的起播時間等於 `songStart`（誤差 < 5 ms）、暫停繼續後仍對齊。
+- **參考**：報告 §4.2、§7；`docs/reviews/2026-10-20/04-engineer.md` E0c；`index.html` `playTrackAudio`／`stopTrackAudio`／`startSong`／`pauseGame`／`resumeGame`；`tools/dev-server.mjs`（本機以 http 提供檔案）。
+
+### W2　tempest 重新對拍（樣板）
+- **目標**：牌落在真實的重音上；目標分數可達。完成後成為其餘 7 首的作法樣板。
+- **範圍**：
+  1. 起音分析工具 `tools/audio-onsets.mjs`：用 ffmpeg 解碼，輸出拍點網格對齊度、最佳 offset 建議、各頻段（低頻／中頻／高頻）在每個 16 分音符位置的起音強度。2026-10-21 的初步分析腳本在 `docs/reviews/2026-10-20/sims/onset/`（`sh docs/reviews/2026-10-20/sims/onset/run.sh tempest`；Python＋numpy 版，可改寫為 Node）。
+  2. 校正 `offset`（初步分析：現行 0.067 讓正拍強度比只有 0.22，偵測最佳約 0.000，需以耳朵＋節拍器確認）。
+  3. 段落邊界對齊歌曲真實結構；依段落放法則、攻防段（`hex`）、連線段（`link`）、特效。
+  4. 各軌落牌照歌曲寫：A＝大鼓／貝斯、S＝主旋律或人聲、D＝琶音或高頻、F＝副旋律；**寫的時候就滿足同軌最短間隔（normal 1250 ms）**，讓 `BA.planDeals` 幾乎不必刪牌。
+  5. 目標：先以「保留牌數 × 約 20」估，再用 `node tools/sim-nova.mjs tempest --mirror --human --goal <分數>,<共鳴>` 校正到 normal 單獨達成約 70–85%；第二目標可改用 Perfect 數或最大連擊（若需要擴充 `meta.goal` 格式，須同步 `src/chart.js` 驗證與測試）。
+  6. 有 mp3 的曲目不再需要 `music` 合成參數的「猜測和弦」：在紀錄中註明，實際移除合成疊層在 W7。
+- **驗收**：`npm test`（含 `tests/songs.test.mjs`，鎖定新目標）；`tests/browser/manifest.mjs`、`songselect.mjs`；起音工具重跑：正拍強度比 > 2、落牌落在強起音的比例 ≥ 70%；製作人試聽確認。
+- **參考**：本對話 2026-10-21 的分析（摘要在 §5 W2 紀錄）；報告 §3 P0-1、P0-2；`docs/reviews/2026-10-20/02-balance.md`；`README.md`「編譜工具與譜面」「新增一首曲子」；`tools/chart-editor.html`；`src/chart.js`（`validateChart`、`planDeals`）。
+
+### W3　其餘 7 首重新對拍
+- 依 W2 樣板逐首施作：abyssal、echo、equator、goal、neural、redline、shells。
+- 初步分析的 offset 偏差：abyssal 約 150 ms、echo／equator／goal／neural 75–125 ms、redline／shells 30–45 ms。
+- abyssal、neural 需補法則／連線／攻防段；echo、shells 需補攻防段。
+- 驗收同 W2。
+
+### W4　數值急救（純資料／設定）
+- **範圍**（報告 §3 P0，排除需改規則的項目）：
+  - `layers.thresholds` → [2,4,6,9,13]（D1）。
+  - `nova[*].harmChance` 新增：0.15／0.30／0.40／0.50；NOVA 共鳴公式與玩家統一（500＋連擊×10、連擊 +1）。
+  - NOVA easy／normal 下修（D2），重跑 `tools/sim-nova.mjs` 並更新 `docs/design/balance-v0.4.md` 的勝率表。
+  - OVERDRIVE 數值 ×1.5／30 能量／16 步（「不加牌」屬規則，留到 W6）。
+  - 金幣公式＝`(40 + round(120 × min(1.5, 分數/目標))) × 難度倍率 + 60×勝`，難度倍率 0.8／1.0／1.3／1.6；最高分改為分難度記錄（存檔要相容舊格式）。
+  - 把寫死在 `index.html` 的卡牌與 NOVA 數值搬到 `BA.CONFIG`（`abil`、`nova[*]`），`tools/sim-nova.mjs` 改讀同一份。
+  - 修 `quickUnlockAll` 不存在的卡 id（改用 `STARTERS`）。
+  - 更新過時文件：`README.md`（Perfect 300 ms、目標）、`docs/HANDOFF.md`（主線、曲目數、行數、「沒有音檔」、§7 疊層定案改為 D1）、`docs/design/evolution.md`（351 金幣）。
+- **驗收**：`npm test`（`tests/config.test.mjs` 等依新值更新）；`music-golden.mjs`（疊層門檻改變若影響黃金檔，需說明並更新）；`full-flow.mjs`；sim 新勝率表。
+- **參考**：報告 §3 P0、§6；`docs/reviews/2026-10-20/02-balance.md` §2.2；`01-game-design.md` §2.1；`docs/reviews/2026-10-20/sims/`。
+
+### W5　試玩 #1
+- 製作人安排 5–8 人；量測反應時間、誤拍率、用卡習慣、各曲手感；結果回填模擬模型（`tools/sim-nova.mjs` 的玩家參數）。
+
+### W6　引擎抽出＋規則類改動
+- **目標**：`src/engine/`（`Match{world, sides[]}`，只吃輸入與音訊時間、只吐事件），`index.html` 只負責渲染與輸入；`tools/sim-nova.mjs` 直接使用引擎；產出黃金向量。
+- **規則類改動一起落地**：失誤退 1 層（D1）、共鳴 400 ms 寬限、OVERDRIVE 不加牌、DOUBLE 計分型、TIMESTOP 凍結自己、FORCELINK 只給施放者、FAKE 只影響 `view()`、施法預告 1 拍並量化到下一小節、牌堆開局預先產生、亂數按事件衍生、`t0` 用排程時刻、規則推進移出 rAF、輸出延遲校正畫面。
+- **建議拆子分支**：E0 引擎（9–13 天）→ E0b sim／測試（4–5 天）→ E0c 延遲校正（W1 已做播放部分）。開工前由 Advisor 審閱拆分方案。
+- **參考**：報告 §4.2、§4.3；`docs/reviews/2026-10-20/03-architect.md` 定稿 §2–§3；`04-engineer.md` 定稿 §2.2–§2.5；`docs/design/engine-porting-review.md` §3–§4。
+
+### W7　分軌疊層
+- **目標**：mp3 曲的疊層改為分軌：底層固定（鼓＋部分伴奏），連擊升層時加開分軌，失誤退層時抽回；mp3 曲不再疊合成層；落牌回饋改用與調性無關的打擊音效。
+- 譜面格式擴充（草案）：`stems: { base: [...], layers: [...] }`；合成曲維持現行。
+- 建在 W6 的「疊層變化」事件上；分軌由製作人提供（或以 Demucs 分離）。
+- **參考**：本對話 2026-10-21 的「機制哪裡依賴合成音樂」分析（§5 W2 紀錄有摘要）。
+
+### W8　本地雙人（A 型）
+- 輸入動作層（`e.code`、手把、裝置對應玩家）、分割畫面兩種原型（D4）、以 side 為單位的 HUD 與結算、P2 訪客、單一 WebGL 背景、雙人預設低畫質、疊層取兩人較高者、音效左右聲像。
+- **參考**：報告 §4；`03-architect.md` 定稿 §4；`04-engineer.md` 定稿 L 項。
+
+### W9　線上 2–4 人（A 型）
+- Node＋ws 房間與大廳、對時、伺服器即時跑無頭引擎、ActionLog 重播驗證、四人 UI、重連與 AI 代打、獎勵由伺服器發放、bot＋延遲 CI、部署。
+- **參考**：報告 §4.2–§4.3；`03-architect.md` 定稿 §5；`04-engineer.md` 定稿 N 項。
+
+### W10　成長系統
+- 曲目星級與解鎖、每日種子挑戰、演化簡化版（Lv1–3、2 個組合技）、新卡 4–8 張、NOVA 原型。開工前另拆工作包。
+- **參考**：報告 §3 P1；`01-game-design.md` §2.2；`docs/design/evolution.md`。
+
+---
+
+## 5. 施工紀錄
+
+每個工作包完成後追加一節：分支、PR、覆核結論、與原計畫的差異、Advisor 的重要建議、遺留事項。
+
+### W0　評審文件合併
+- 分支：`claude/code-architecture-flutter-review-4dmpij`；內容：架構與引擎選型評估、2026-10-20 評審報告與模擬腳本、本文件。
+
+### W2 前置資料：2026-10-21 mp3 曲分析摘要
+- 機制依賴合成音樂之處：落牌＝該軌樂器發聲（mp3 曲靜音，`index.html` scheduleStep 的 `playInst`）；疊層＝依 `music.chords` 合成（mp3 曲的和弦是猜的，會疊在完整混音上）；鼓／pad／riser 在 mp3 曲全關；mp3 以 HTMLAudio＋setTimeout 起播。
+- 正拍強度比（現行 offset → 偵測最佳）：tempest 0.22 → 4.12；abyssal 1.13 → 1.67；其餘 1.1–3.2。
+- 落牌落在強起音的比例：多數 44–74%（隨機約 40%），tempest 4–27%。
+- 同軌間隔刪掉譜面落點 44–71%（normal）。
+- 目標分數÷保留牌數：合成曲約 20；mp3 曲 35–97。
+
+---
+
+## 6. 待辦池（施工中發現、不屬於當前工作包的事）
+
+- （空）
