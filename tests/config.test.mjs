@@ -40,15 +40,15 @@ test('v0.8: harmChance increases easy<normal<hard<hell and is within 0..1', () =
   assert.deepEqual(h, [0.15, 0.30, 0.40, 0.50]);
 });
 
-test('v0.8: D2 easy/normal skill and castChance (W6e1 Q9: normal.skill 0.47 → 0.45; W6e2 Q-F14: → 0.46)', () => {
-  assert.equal(CONFIG.nova.easy.skill, 0.44);
+test('v0.8: D2 easy/normal skill and castChance (W6e1 Q9: normal.skill 0.47 → 0.45; W6e2 Q-F14: → 0.46; W10a×W7a → easy 0.40 normal 0.41)', () => {
+  assert.equal(CONFIG.nova.easy.skill, 0.40);
   assert.equal(CONFIG.nova.easy.castChance, 0.08);
-  assert.equal(CONFIG.nova.normal.skill, 0.46);
+  assert.equal(CONFIG.nova.normal.skill, 0.41);
 });
 
 test('v0.8: abil costs cover every ability card with positive integer cost; OVERDRIVE 30 / x1.5 / 16 steps', () => {
-  const ids = ['FORESIGHT', 'FORCELINK', 'TIMESTOP', 'ABSORB', 'MIRROR', 'GLITCHSIGHT', 'FLOW', 'OVERDRIVE', 'FOG', 'FAKE', 'LOCK', 'STEAL', 'CLEANSE', 'DECOY', 'REVERSE', 'SKIM'];
-  const passive = ['GLITCHSIGHT', 'FLOW'];
+  const ids = ['FORESIGHT', 'FORCELINK', 'TIMESTOP', 'ABSORB', 'MIRROR', 'GLITCHSIGHT', 'FLOW', 'HARMONYCALC', 'OVERDRIVE', 'FOG', 'FAKE', 'LOCK', 'STEAL', 'CLEANSE', 'DECOY', 'REVERSE', 'SKIM'];
+  const passive = ['GLITCHSIGHT', 'FLOW', 'HARMONYCALC'];
   for (const k of Object.keys(CONFIG.abil)) {
     assert.ok(ids.includes(k) && !passive.includes(k), k);
     assert.ok(Number.isInteger(CONFIG.abil[k].cost) && CONFIG.abil[k].cost > 0, k);

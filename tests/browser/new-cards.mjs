@@ -36,7 +36,7 @@ try {
   const r1 = await p.evaluate(() => ({ pill: $('#pills').textContent, pops: __pops.join('|') }));
   assert.equal(rev, [...normal].reverse().join(''), `reversed layout ${normal} → ${rev}`);
   assert.match(r1.pill, /反轉中/);
-  assert.match(r1.pops, /你被反轉了/, 'first-hit hint');
+  assert.match(r1.pops, /(^|\|)反轉(\||$)/, 'first-hit = name only');
 
   // 2. 淨化：清掉反轉、版面復原、16 步免疫；沒狀態時拒絕
   await p.evaluate(() => { ME().energy = 100; useAbility(0); });
@@ -48,7 +48,7 @@ try {
   if (await p.evaluate(() => __hexPhys.ready)) assert.ok(r2.log.some((x) => x[0] === 'CLEANSE'), 'cleanse physics');
   await clear();
   const rej = await p.evaluate(async () => { const e0 = ME().energy; useAbility(0); await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); return { e0, e1: ME().energy, pops: __pops.join('|') }; });
-  assert.equal(rej.e1, rej.e0); assert.match(rej.pops, /沒有可清除/);
+  assert.equal(rej.e1, rej.e0); assert.match(rej.pops, /淨化 ✕/);
 
   // 3. 誘餌：待命標籤 → NOVA 的施法打在誘餌上；反制互斥
   await p.evaluate(() => { ME().energy = 100; useAbility(1); });
@@ -80,9 +80,30 @@ try {
   assert.match(sk.tags, /被抽成 30%/); assert.match(sk.pops, /竊分 \+/);
   // NOVA 竊分你：你自己的狀態標籤＋「被抽成 −n」
   await clear();
+  await p.evaluate(() => localStorage.removeItem('ba.cardHints'));
   assert.deepEqual(await p.evaluate(() => match.cast(1, 0, 'SKIM').filter((e) => e.type === 'cast').map((e) => e.result)), ['hit']);
+  await p.waitForTimeout(90);
+  if (SHOTS) await g.page.screenshot({ path: path.join(OUT, 'h-skim-name.png') });
   await p.waitForFunction(() => /被抽成 30%/.test($('#pills').textContent), null, { timeout: 2000 }).catch(() => {});
   assert.match(await p.evaluate(() => $('#pills').textContent), /被抽成 30%/);
+  // 戰鬥飄字＝最多卡名：竊分中招只閃「竊分」，截圖 /workspace/h-skim-name.png
+  assert.match(await p.evaluate(() => __pops.join('|')), /(^|\|)竊分(\||$)/);
+  // 不重疊＋長度上限：同時塞一堆飄字（中央＋各軌＋竊分事件），存活的 .pop 兩兩不相交
+  const ov = await p.evaluate(() => {
+    const act = tracks.filter((t) => TW(t).active);
+    popAt(null, '你被竊分了：1 小節內你每次得分的 30% 會被 NOVA 抽走。淨化解不掉，誘餌擋得住。', 'info');
+    popAt(null, '竊分 −30', 'miss'); popAt(null, '跨軌共鳴 Σ20（鬼牌）', 'gold');
+    act.forEach((t) => { popAt(t, 'PERFECT +150', 'good'); popAt(t, '鬼牌', 'good'); });
+    const els = [...document.querySelectorAll('#pops .pop')];
+    const rs = els.map((e) => e.getBoundingClientRect());
+    let hits = 0;
+    for (let i = 0; i < rs.length; i++) for (let j = i + 1; j < rs.length; j++) { const a = rs[i], b = rs[j]; if (a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom) hits++; }
+    return { n: els.length, hits, texts: els.map((e) => e.textContent), all: __pops };
+  });
+  assert.equal(ov.hits, 0, `overlapping pops: ${JSON.stringify(ov.texts)}`);
+  for (const t of ov.all) { assert.ok([...t].length <= 14, `pop too long: ${t}`); assert.ok(!/[：。]/.test(t), `rule sentence in battle: ${t}`); }
+  assert.equal(await p.evaluate(() => popText('你被竊分了：1 小節內你每次得分的 30% 會被 NOVA 抽走。')), '你被竊分了');
+  for (const t of await p.evaluate(() => __pops)) assert.ok([...t].length <= 14 && !/[：。]/.test(t), t);
   await p.waitForTimeout(400);
   assert.deepEqual(g.errors, [], g.errors.join('\n'));
   const st = await p.evaluate(() => __hexPhys.stats);

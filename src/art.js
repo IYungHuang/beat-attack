@@ -200,6 +200,49 @@
     return '<svg viewBox="0 0 32 32" width="' + size + '" height="' + size + '" class="art-fx">' + remap(inner) + '</svg>';
   }
 
+  /**
+   * 鬼牌／JOKER：三尖小丑帽＋鈴鐺＋面具臉＋鋸齒領。
+   * 這是真正的 joker 插畫，不再用 ★ 當主圖；★ 只保留在卡角當萬用記號。
+   */
+  function jokerSvg(opts) {
+    opts = opts || {};
+    var size = opts.size || 80;
+    var I = P.INK, W = P.PAPER, R = P.RED, T = P.TEAL, G = P.GOLD, S = P.SMOG;
+    var sw = 'stroke="' + I + '" stroke-width="2.4" stroke-linejoin="round"';
+    var inner =
+      '<circle cx="40" cy="41" r="36" fill="' + S + '" opacity="0.14"/>' +
+      // 後方兩尖帽＋中央尖帽
+      '<path d="M29 25 L7 12 L19 37 Z" fill="' + R + '" ' + sw + '/>' +
+      '<path d="M51 25 L73 12 L61 37 Z" fill="' + T + '" ' + sw + '/>' +
+      '<path d="M40 4 L56 28 L24 28 Z" fill="' + G + '" ' + sw + '/>' +
+      // 帽緣
+      '<path d="M19 28 Q40 18 61 28 L59 39 Q40 30 21 39 Z" fill="' + W + '" ' + sw + '/>' +
+      // 鈴鐺
+      '<circle cx="40" cy="5" r="3.4" fill="' + G + '" stroke="' + I + '" stroke-width="1.6"/>' +
+      '<circle cx="7" cy="12" r="3.2" fill="' + G + '" stroke="' + I + '" stroke-width="1.6"/>' +
+      '<circle cx="73" cy="12" r="3.2" fill="' + G + '" stroke="' + I + '" stroke-width="1.6"/>' +
+      // 鋸齒領（先畫，臉會蓋住中央）
+      '<path d="M19 64 L26 76 L33 67 L40 78 L47 67 L54 76 L61 64 Z" fill="' + T + '" ' + sw + '/>' +
+      // 臉
+      '<ellipse cx="40" cy="49" rx="20" ry="19" fill="' + W + '" ' + sw + '/>' +
+      // 額頭菱形
+      '<path d="M40 31 L44 36 L40 41 L36 36 Z" fill="' + R + '" stroke="' + I + '" stroke-width="1.4"/>' +
+      // 眼罩＋眼睛
+      '<path d="M27 43 L35 38 L41 46 L33 51 Z" fill="' + I + '"/>' +
+      '<path d="M53 43 L45 38 L39 46 L47 51 Z" fill="' + I + '"/>' +
+      '<circle cx="33" cy="44" r="1.5" fill="' + W + '"/>' +
+      '<circle cx="47" cy="44" r="1.5" fill="' + W + '"/>' +
+      // 紅鼻子
+      '<path d="M40 45 L34 55 L46 55 Z" fill="' + R + '" stroke="' + I + '" stroke-width="2"/>' +
+      // 咧嘴＋牙齒
+      '<path d="M28 58 Q40 70 52 58" fill="none" stroke="' + I + '" stroke-width="2.6" stroke-linecap="round"/>' +
+      '<path d="M32 61 L34 65 M36 63 L37 68 M43 63 L42 68 M48 61 L46 65" stroke="' + I + '" stroke-width="1.5" stroke-linecap="round"/>' +
+      // 腮紅
+      '<circle cx="27" cy="55" r="3.8" fill="' + R + '" opacity="0.5"/>' +
+      '<circle cx="53" cy="55" r="3.8" fill="' + R + '" opacity="0.5"/>';
+    return '<svg viewBox="0 0 80 80" width="' + size + '" height="' + size + '" class="art-joker" aria-hidden="true">' + inner + '</svg>';
+  }
+
   // ---- 能力卡插畫共用繪圖工具：粗黑描邊＋偏移實心陰影（絲網印刷感） ----
   var OFF = 2.6;
   function shadowed(tag, attrs, fill, strokeW) {
@@ -286,6 +329,13 @@
           rect(8, 36, 9, 30, T) + rect(21, 20, 9, 46, G) + rect(34, 8, 9, 58, R) +
           rect(47, 26, 9, 40, G) + rect(60, 42, 9, 24, T) +
           line(6, 70, 74, 70, W, 3);
+        break;
+
+      case 'HARMONYCALC': // 和聲計算機：Σ 顯示板
+        inner =
+          rect(10, 12, 60, 56, S) +
+          '<text x="40" y="56" text-anchor="middle" font-family="monospace" font-size="40" font-weight="700" fill="' + W + '">Σ</text>' +
+          line(18, 18, 62, 18, G, 3) + line(18, 62, 62, 62, G, 3);
         break;
 
       case 'OVERDRIVE': // 超頻：轉速錶（紅區）
@@ -417,6 +467,7 @@
     fxSvg: pick('fxSvg', fxSvg),
     abilitySvg: pick('abilitySvg', abilitySvg),
     cardBackSvg: pick('cardBackSvg', cardBackSvg),
+    jokerSvg: pick('jokerSvg', jokerSvg),
     PALETTE: P,
     COLOR_MAP: COLOR_MAP,
     RARITY_COLOR: RARITY_COLOR,

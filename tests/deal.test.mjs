@@ -33,7 +33,7 @@ function play(chart, seed, { sides = ['you'], fakeAt = null } = {}) {
   });
   return { deck, out };
 }
-const strip = (c) => ({ num: c.num, color: c.color, sym: c.sym, trap: c.trap, fx: c.fx || null });
+const strip = (c) => ({ num: c.num, color: c.color, sym: c.sym, trap: c.trap, fx: c.fx || null, joker: !!c.joker });
 
 test('mulberry32 / parseSeed basics', () => {
   const a = BA.mulberry32(42), b = BA.mulberry32(42);
@@ -65,6 +65,32 @@ test('same seed => same sequence; different seed => different', () => {
     assert.deepEqual(a, b, ch.id);
     assert.notDeepEqual(a, c, ch.id);
   }
+});
+
+test('W7a: 鬼牌注入、不是法則目標、PAIR10 不生成、view 保留鬼牌且不吃偽訊號', () => {
+  let total = 0, jokers = 0, pairJoker = 0;
+  for (const ch of CHARTS) for (const seed of [1, 2, 3, 4, 5]) {
+    const d = deckOf(ch, seed);
+    for (const e of d.log) {
+      total++;
+      if (!e.card.joker) continue;
+      jokers++;
+      assert.equal(e.ruleHit, false, '鬼牌不是法則目標');
+      if (e.law === 'PAIR10') pairJoker++;
+    }
+  }
+  assert.ok(jokers > 0, '應該有鬼牌');
+  assert.equal(pairJoker, 0, 'PAIR10 段不生成鬼牌（保留法則保底）');
+  const rate = jokers / total;
+  assert.ok(rate > 0.01 && rate < 0.12, `鬼牌實際比例 ${rate}`);
+
+  const d = deckOf(CHARTS[0], 7);
+  const j = d.log.find((e) => e.card.joker);
+  assert.ok(j, 'seed 7 應有鬼牌');
+  const v = d.view(j.card, null, 'nova', j.trackId, j.step, true);
+  assert.equal(v.joker, true);
+  assert.equal(v.trap, false);
+  assert.equal(j.card.trap, false, 'view 不應改到共用底牌');
 });
 
 test('event rng: same (seed, kind, a, b) => same stream; any key change => different; independent of call order', () => {
@@ -164,14 +190,20 @@ test('guarantees over many seeds: dry streak <= 7, first target <= 4, no lookali
   for (const ch of CHARTS) for (let seed = 1; seed <= 400; seed++) {
     const { deck: d } = play(ch, seed * 7919);
     for (const w of windows(d)) {
-      let dry = 0, first = -1;
-      w.rows.forEach((e, i) => {
-        if (e.ruleHit) { if (first < 0) first = i; dry = 0; } else if (e.card.fx !== 'ABL') dry++; // 掉落的能力卡本身就是目標牌（dropAt 保證掉一張，不走保底）
-        // 雙生法則（law=null）在軌道第一張（沒有殘影）時無法強制，只檢查有殘影之後
+      let dry = 0, first = -1, eligible = 0;
+      w.rows.forEach((e) => {
+        // 雙生／PAIR10 的目標需要可判定的殘影；軌道第一張與「殘影是鬼牌」都不列入保底窗口。
+        // 其他法則第一張就能命中。（W7a：鬼牌讓 RNG 位移後，這些既有邊界會出現在窗口前 4 張內。）
+        const needsPrev = !w.law || w.law === 'PAIR10';
+        const prev = prevBaseOf(d, e);
+        if (needsPrev && e.card.fx !== 'ABL' && (!prev || prev.joker)) return;
+        if (e.ruleHit || e.card.fx === 'ABL') { if (first < 0) first = eligible; dry = 0; } // 掉落的能力卡本身就是目標牌（dropAt 保證掉一張，不走保底）
+        else dry++;
         if (w.law || e.k > 0) assert.ok(dry <= cfg.pityDeals, `${ch.id} seed ${seed} ${w.law} dry ${dry}`);
         if (w.law && first < 0 && e.card.trap) assert.equal(BA.LAWS[w.law].test(e.card, prevBaseOf(d, e)), false, 'lookalike before first real target');
+        eligible++;
       });
-      if (w.law && w.rows.length >= cfg.openDeals) assert.ok(first >= 0 && first < cfg.openDeals, `${ch.id} seed ${seed} ${w.law} first target at ${first}`);
+      if (w.law && eligible >= cfg.openDeals) assert.ok(first >= 0 && first < cfg.openDeals, `${ch.id} seed ${seed} ${w.law} first target at ${first}`);
     }
     let since = 1e9; const lastTrap = {};
     for (const e of d.log) {

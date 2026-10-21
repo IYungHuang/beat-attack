@@ -33,6 +33,48 @@
       trapPenalty: 200, wrongPenalty: 100, energyGain: { hit: 8, res: 20, harm: 18 }, hitsCountHarmony: false },
   };
   BA.SIDE_RULES = RULES;
+
+  // ---- W7a：共鳴判定（3 軌 Σ10；4 軌 Σ10/20；同色）＋鬼牌萬用 ----
+  var JOKER_MAX = 9; // 鬼牌可代表的點數上限（本批牌值 1–9；未來加 10/J/Q/K 時改這裡）
+  function jokerParts(tops) {
+    var js = 0, rest = [];
+    tops.forEach(function (c) {
+      if (c.joker) { if (!c.jokerTrap && !c.slapped) js++; }
+      else rest.push(c);
+    });
+    return { js: js, rest: rest };
+  }
+  // wild=true：鬼牌可補任意點數／顏色；wild=false：鬼牌當 0 點、無顏色（Tier 1 必要性檢查）。
+  function harmEvalEx(tops, nTracks, wild) {
+    if (!tops || tops.some(function (c) { return !c; })) return null;
+    if (tops.some(function (c) { return c.trap; })) return 'trap';
+    if (tops.some(function (c) { return c.joker && c.slapped; })) return 'bad'; // 鬼牌被拍掉＝少一張，不能再補共鳴
+    var parts = jokerParts(tops), rest = parts.rest, js = parts.js;
+    var sum = rest.reduce(function (s, c) { return s + c.num; }, 0);
+    var n = nTracks || tops.length;
+    var targets = n === 4 ? [20, 10] : [10];
+    var sumOk = wild
+      ? targets.some(function (t) { return t - sum >= js && t - sum <= JOKER_MAX * js; })
+      : targets.some(function (t) { return t === sum; });
+    var sameOk = wild
+      ? (rest.length === 0 ? js > 0 : rest.every(function (c) { return c.color === rest[0].color; }))
+      : tops.every(function (c) { return !c.joker && c.color === tops[0].color; });
+    return sumOk ? 'sum' : sameOk ? 'same' : 'bad';
+  }
+  function harmonyInfoFor(tops, nTracks) {
+    if (!tops || tops.some(function (c) { return !c; })) return null;
+    var kind = harmEvalEx(tops, nTracks, true);
+    if (kind === null) return null;
+    if (kind === 'trap') return { kind: 'trap', blank: 'trap', target: null, jokers: 0, sum: 0 };
+    var parts = jokerParts(tops), sum = parts.rest.reduce(function (s, c) { return s + c.num; }, 0);
+    var n = nTracks || tops.length, targets = n === 4 ? [20, 10] : [10], target = null;
+    if (kind === 'sum') targets.forEach(function (t) {
+      var d = t - sum;
+      if (target === null && d >= parts.js && d <= JOKER_MAX * parts.js) target = t;
+    });
+    return { kind: kind, blank: harmEvalEx(tops, nTracks, false), target: target, jokers: parts.js, sum: sum };
+  }
+
   // NOVA（sides[1]）：沒有對手時也建立，on＝false（Q-C3）。ai＝控制器參數（難度），由 index 每局帶入。
   function newAiSide(ai) {
     return {
@@ -128,9 +170,9 @@
     var epick = function (arr, kind, a, b) { return arr[Math.floor(erng(kind, a, b)() * arr.length)]; };
 
     // ---- 牌 ----
-    var isTwin = function (c, p) { return !!p && (c.num === p.num || c.sym === p.sym); };
-    var lawMatch = function (c, p) { return !!world.law && BA.LAWS[world.law].test(c, p); };
-    var cardIsTarget = function (c, p) { return !!c && !c.trap && (c.fx === 'RES' || c.fx === 'ABL' || isTwin(c, p) || lawMatch(c, p)); };
+    var isTwin = function (c, p) { return !!p && !c.joker && !p.joker && (c.num === p.num || c.sym === p.sym); };
+    var lawMatch = function (c, p) { return !!world.law && !c.joker && !(world.law === 'PAIR10' && p && p.joker) && BA.LAWS[world.law].test(c, p); };
+    var cardIsTarget = function (c, p) { return !!c && !c.trap && !c.joker && (c.fx === 'RES' || c.fx === 'ABL' || isTwin(c, p) || lawMatch(c, p)); };
     var isTarget = function (id) { return cardIsTarget(side.tops[id], side.prevs[id]); };
     var activeIds = function () { return TRACK_IDS.filter(function (id) { return world.tracks[id].active; }); }; // TRACK_DEFS 順序（不是 slot）
     var has = function (id) { return side.loadout.indexOf(id) >= 0; };
@@ -152,7 +194,7 @@
         if (!base) throw new Error('cardFor: no planned card at or after ' + trackId + ':' + st);
       }
       var fake = false;
-      if (base.fx !== 'ABL') {
+      if (base.fx !== 'ABL' && !base.joker) {
         var FS = sideKey === 'you' ? side : sideKey === 'nova' ? nova : null;
         if (FS && FS.fakeLeft > 0) { FS.fakeLeft--; fake = true; if (FS.fakeLeft === 0) FS.immuneUntil = Math.max(FS.immuneUntil, st + immuneSteps()); } // FAKE 用完＝控制結束
       }
@@ -296,10 +338,31 @@
       var c = side.tops[id];
       if (!c || c.slapped) return;
       if (side.lock && side.lock.id === id && curStep() < side.lock.until) { emit({ type: 'locked', side: 0, track: id }); return; }
+      // 鬼牌：在標記 slapped 之前算，否則它會把自己排除在萬用之外（Tier 1 必要性）。
+      var jokerInfo = null;
+      if (c.joker) { var jids = activeIds(); jokerInfo = harmonyInfoFor(jids.map(function (k) { return side.tops[k]; }), jids.length); }
       c.slapped = true;
       emit({ type: 'slapped', side: 0, track: id, trap: !!c.trap });
       var res, grade;
-      if (c.trap) {
+      if (c.joker) {
+        var jok = jokerInfo && (jokerInfo.kind === 'sum' || jokerInfo.kind === 'same') && !(jokerInfo.blank === 'sum' || jokerInfo.blank === 'same');
+        if (!jok) {
+          mistake(id, '拍錯鬼牌', 150);
+          res = 'wrong';
+        } else {
+          var jms = env.mode() === 'tut' ? NaN : (T() - c.t0) * 1000;
+          grade = BA.judgeReaction(jms);
+          if (grade === 'late') {
+            side.lates++;
+            miss(id, 'late');
+            res = 'late';
+          } else {
+            if (grade === 'perfect') side.perfects++; else side.goods++;
+            hit(id, '鬼牌', 100, 8, grade);
+            res = 'hit';
+          }
+        }
+      } else if (c.trap) {
         mistake(id, '陷阱', 200, true);
         res = 'trap';
       } else if (isTarget(id)) {
@@ -337,13 +400,7 @@
       if (h.length > 12) h.splice(0, h.length - 12);
     }
     // 組合判定：'sum'／'same'＝成立；'trap'／'bad'＝不成立；null＝缺牌
-    function harmEval(tops) {
-      if (tops.some(function (c) { return !c; })) return null;
-      if (tops.some(function (c) { return c.trap; })) return 'trap';
-      var sum = tops.reduce(function (s, c) { return s + c.num; }, 0);
-      if (sum === 10) return 'sum';
-      return tops.every(function (c) { return c.color === tops[0].color; }) ? 'same' : 'bad';
-    }
+    function harmEval(tops) { return harmEvalEx(tops, tops.length, true); }
     // 歷史中「結束時刻 ≥ now − grace」且成立的組合（不含目前這組）
     function graceHit(S, now, ids) {
       var h = S.harmHist, g = graceSec();
@@ -363,18 +420,20 @@
       var tops = act.map(function (id) { return side.tops[id]; });
       if (tops.some(function (c) { return !c; })) return;
       side.harmonyClaimed = true;
-      var cur = harmEval(tops), gh = cur === 'sum' || cur === 'same' ? null : graceHit(side, now, act);
-      if (gh) { tops = gh.tops; cur = gh.r; }
+      var info = harmonyInfoFor(tops, act.length), cur = info ? info.kind : null;
+      var gh = cur === 'sum' || cur === 'same' ? null : graceHit(side, now, act);
+      if (gh) { tops = gh.tops; info = harmonyInfoFor(tops, act.length); cur = info ? info.kind : null; }
       if (cur === 'trap') { mistake(null, '連線中有陷阱', 250, true); emit({ type: 'harmonyResult', side: 0, ok: false }); return; }
-      var sum = tops.reduce(function (s, c) { return s + c.num; }, 0);
-      var same = cur === 'same';
+      var sum = info ? info.sum : 0, same = cur === 'same';
       if (cur === 'sum' || same) {
         side.harmonies++;
         emit({ type: 'harmonyBurst', side: 0, tracks: act });
-        hit(null, cur === 'sum' ? '跨軌共鳴 Σ10' : '跨軌共鳴 同色', 500, 18);
+        var label = cur === 'sum' ? '跨軌共鳴 Σ' + info.target : '跨軌共鳴 同色';
+        if (info.jokers) label += '（鬼牌）';
+        hit(null, label, has('HARMONYCALC') ? 550 : 500, 18);
         emit({ type: 'harmonyResult', side: 0, ok: true, grace: !!gh });
       } else {
-        mistake(null, '不和諧 Σ' + sum, 150);
+        mistake(null, '不和諧 Σ' + sum + (info && info.jokers ? ' + ★' : ''), 150);
         emit({ type: 'harmonyResult', side: 0, ok: false });
       }
     }
@@ -656,6 +715,11 @@
       if (rivalOn() && ai) ai.tick(now);
     }
 
+    function harmonyInfoApi(S, ids) {
+      S = S || side;
+      ids = ids || activeIds();
+      return harmonyInfoFor(ids.map(function (k) { return S.tops[k]; }), ids.length);
+    }
     var api = {
       world: world, sides: sides,
       on: function (fn) { listeners.push(fn); return function () { var i = listeners.indexOf(fn); if (i >= 0) listeners.splice(i, 1); }; },
@@ -681,6 +745,8 @@
       isLinked: function (now) { return isLinkedAt(curStep(now)); },
       isTarget: isTarget,
       cardIsTarget: cardIsTarget, // (card, prev) → 是否目標牌（依目前法則）；sim 統計用
+      harmonyInfo: harmonyInfoApi, // (S?, ids?) → { kind, blank, target, jokers, sum }；UI／AI 共用
+      harmonyEval: harmEvalEx, // (tops, nTracks, wild) → 'sum'|'same'|'bad'|'trap'|null（測試用）
       // 教學 place()：直接擺牌（不走牌堆）
       place: function (sideIdx, trackId, prev, top) { side.prevs[trackId] = prev; side.tops[trackId] = top; },
       snapshot: function () {
@@ -713,7 +779,7 @@
     // NOVA 控制器：只讀狀態、產生 input(1, …)。沒載入 novaAi.js 時 NOVA 不動（Node 測試可單獨載引擎）。
     if (BA.createNovaController) ai = BA.createNovaController(api, {
       erng: erng, cardFor: cardFor, curStep: function () { return curStep(); }, isLinked: function (who) { return isLinkedAt(curStep(), who); }, now: T, blocked: function (to, id, at) { return blocked(to, id, at) || skimBlocked(to, id, at); }, stepSec: function () { return env.step(); }, recordTops: function (S, at) { recordTops(S, at, activeIds()); },
-      cardIsTarget: cardIsTarget, activeIds: activeIds, mode: env.mode, cfg: cfg, emit: emit, trackCode: TRACK_CODE,
+      cardIsTarget: cardIsTarget, activeIds: activeIds, harmonyInfo: harmonyInfoApi, mode: env.mode, cfg: cfg, emit: emit, trackCode: TRACK_CODE,
     });
     api.ai = ai;
     return api;

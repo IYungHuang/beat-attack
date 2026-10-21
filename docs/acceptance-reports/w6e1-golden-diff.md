@@ -29,3 +29,18 @@
 | overclock | 132→132 | 7160→7465 | 3800→3400 |
 
 （玩家分數也變，是因為 NOVA 施法時機與 FOG／ABSORB 交互跟著改變。）
+
+## 第三次重擷：TIMESTOP 費用 35→20（W6e1 試玩裁決）
+
+只改 `BA.CONFIG.abil.TIMESTOP.cost`（35→20）。重跑 `node tests/browser/match-golden.mjs` 只有 deck-tempo 的「玩家能量」欄改變：112 列中有 59 列的能量值 +15（第一次施放後 32→47），**施法步數、分數、NOVA 分數、命中、共鳴全部逐位元相同**（4825 vs 4250）。其餘 6 個 fixture 不變。
+
+`node tests/browser/match-golden.mjs --capture --only=deck-tempo` 重擷後連跑一次全數 PASS。
+平衡模擬 `node tools/sim-nova.mjs full --mirror --human --players 0.7:0.6:0.3,0.6:0.7:0.3` 的勝率表與改動前相同（0.7／0.60s：92.7 / 78.0 / 38.8 / 20.2%；0.6／0.70s：66.9 / 42.6 / 9.9 / 4.0%），因模擬的玩家卡組為 none。
+
+## 第四次重擷：rebase 到 W6e2／W6f 之後（68eeb70）
+
+本機 commit rebase 到 `68eeb70`（W6e2 疊層／共鳴寬限／施法量化／控制免疫＋W6f tick／延遲補償，含 `nova.normal.skill 0.45→0.46`）後，deck-tempo 的舊 fixture 與新引擎不符，重新擷取一次。
+
+同樣只有「玩家能量」欄改變：117 列中 59 列 +15（第一次施放後 24→39），最終能量 65→80；**施法步數、分數（5680 vs 4250）、NOVA 分數、命中、共鳴全部逐位元相同**。其餘 6 個 fixture 不需要動。
+
+`node tests/browser/match-golden.mjs --capture --only=deck-tempo` 重擷後，全數 7 個 fixture PASS。

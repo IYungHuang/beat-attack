@@ -157,6 +157,38 @@
   }
 
   /**
+   * 鬼牌／JOKER：霓虹版三尖小丑帽＋鈴鐺＋面具臉＋鋸齒領。
+   */
+  function jokerSvg(opts) {
+    opts = opts || {};
+    var size = opts.size || 80;
+    var I = '#0d0a1c', W = '#ffffff', R = '#ff3d6e', T = '#37e8ff', G = '#ffd34d', V = '#c084fc';
+    var sw = 'stroke="' + I + '" stroke-width="2.4" stroke-linejoin="round"';
+    var inner =
+      '<circle cx="40" cy="41" r="36" fill="' + V + '" opacity="0.12"/>' +
+      '<path d="M29 25 L7 12 L19 37 Z" fill="' + R + '" ' + sw + '/>' +
+      '<path d="M51 25 L73 12 L61 37 Z" fill="' + T + '" ' + sw + '/>' +
+      '<path d="M40 4 L56 28 L24 28 Z" fill="' + G + '" ' + sw + '/>' +
+      '<path d="M19 28 Q40 18 61 28 L59 39 Q40 30 21 39 Z" fill="' + W + '" ' + sw + '/>' +
+      '<circle cx="40" cy="5" r="3.4" fill="' + G + '" stroke="' + I + '" stroke-width="1.6"/>' +
+      '<circle cx="7" cy="12" r="3.2" fill="' + W + '" stroke="' + I + '" stroke-width="1.6"/>' +
+      '<circle cx="73" cy="12" r="3.2" fill="' + W + '" stroke="' + I + '" stroke-width="1.6"/>' +
+      '<path d="M19 64 L26 76 L33 67 L40 78 L47 67 L54 76 L61 64 Z" fill="' + V + '" ' + sw + '/>' +
+      '<ellipse cx="40" cy="49" rx="20" ry="19" fill="' + W + '" ' + sw + '/>' +
+      '<path d="M40 31 L44 36 L40 41 L36 36 Z" fill="' + R + '" stroke="' + I + '" stroke-width="1.4"/>' +
+      '<path d="M27 43 L35 38 L41 46 L33 51 Z" fill="' + I + '"/>' +
+      '<path d="M53 43 L45 38 L39 46 L47 51 Z" fill="' + I + '"/>' +
+      '<circle cx="33" cy="44" r="1.5" fill="' + T + '"/>' +
+      '<circle cx="47" cy="44" r="1.5" fill="' + T + '"/>' +
+      '<path d="M40 45 L34 55 L46 55 Z" fill="' + R + '" stroke="' + I + '" stroke-width="2"/>' +
+      '<path d="M28 58 Q40 70 52 58" fill="none" stroke="' + I + '" stroke-width="2.6" stroke-linecap="round"/>' +
+      '<path d="M32 61 L34 65 M36 63 L37 68 M43 63 L42 68 M48 61 L46 65" stroke="' + I + '" stroke-width="1.5" stroke-linecap="round"/>' +
+      '<circle cx="27" cy="55" r="3.8" fill="' + R + '" opacity="0.5"/>' +
+      '<circle cx="53" cy="55" r="3.8" fill="' + R + '" opacity="0.5"/>';
+    return '<svg viewBox="0 0 80 80" width="' + size + '" height="' + size + '" class="art-joker" aria-hidden="true">' + inner + '</svg>';
+  }
+
+  /**
    * 繪製 12 款能力卡專屬插畫向量圖（Ability Tile Illustration）
    */
   function abilitySvg(id, opts) {
@@ -250,6 +282,14 @@
           '<circle cx="62" cy="40" r="3" fill="#ffd34d"/>';
         break;
 
+      case 'HARMONYCALC': // 和聲計算機：Σ 顯示板
+        inner =
+          '<rect x="12" y="14" width="56" height="52" rx="7" fill="#0d0a1c" stroke="#37e8ff" stroke-width="2.5"/>' +
+          '<text x="40" y="56" text-anchor="middle" font-family="monospace" font-size="36" font-weight="700" fill="#ffd34d">Σ</text>' +
+          '<line x1="20" y1="20" x2="60" y2="20" stroke="#a855f7" stroke-width="2" stroke-linecap="round"/>' +
+          '<line x1="20" y1="60" x2="60" y2="60" stroke="#a855f7" stroke-width="2" stroke-linecap="round"/>';
+        break;
+
       case 'OVERDRIVE': // 超頻：極限引擎增壓儀表
         inner =
           '<path d="M16,56 A28,28 0 1,1 64,56" fill="none" stroke="#334155" stroke-width="6" stroke-linecap="round"/>' +
@@ -339,6 +379,7 @@
     fxSvg: fxSvg,
     abilitySvg: abilitySvg,
     cardBackSvg: cardBackSvg,
+    jokerSvg: jokerSvg,
     COLOR_MAP: COLOR_MAP,
     RARITY_COLOR: RARITY_COLOR,
   };

@@ -68,7 +68,55 @@ async function testCardArt() {
     });
     assert.equal(dockIconCheck, 3, 'all 3 dock abilities have .art-ability micro icons');
 
-    // 5. 驗證無錯誤
+    // 5. 鬼牌使用提供的手繪小丑帽資產，且不能把內部 sentinel `num: 0` 畫成 0
+    const jokerUI = await page.evaluate(() => {
+      const j = { num: 0, color: 'JOKER', sym: '★', trap: false, fx: null, joker: true, slapped: false, t0: 0 };
+      const t = tracks[0];
+      ['A', 'S', 'D'].forEach((id) => { match.world.tracks[id].active = true; });
+      match.place(0, 'A', null, j);
+      renderDeal(t);
+      ME().nexts.A = j;
+      ME().foreUntil = 1e9;
+      renderGhost(t);
+      NV().on = true;
+      NV().tops.A = j;
+      renderRival();
+      return {
+        top: t.topEl.textContent,
+        ghost: t.ghostEl.textContent,
+        rival: document.querySelector('#rvTops .chip').textContent,
+        topArt: !!t.topEl.querySelector('.joker-art img.joker-img'),
+        ghostArt: !!t.ghostEl.querySelector('b img.joker-img'),
+        rivalArt: !!document.querySelector('#rvTops .chip b img.joker-img'),
+      };
+    });
+    const jokerTexts = { top: jokerUI.top, ghost: jokerUI.ghost, rival: jokerUI.rival };
+    assert.ok(jokerUI.top.includes('★'), 'main joker keeps ★ wildcard corners');
+    for (const [where, text] of Object.entries(jokerTexts)) {
+      assert.ok(text.includes('鬼牌'), `${where} joker is labelled 鬼牌`);
+      assert.ok(!/0/.test(text), `${where} joker must not show 0: ${text}`);
+    }
+    assert.ok(jokerUI.topArt, 'main joker card renders the painted jester-hat asset');
+    assert.ok(jokerUI.ghostArt, 'FORESIGHT ghost renders the painted jester-hat asset');
+    assert.ok(jokerUI.rivalArt, 'NOVA chip renders the painted jester-hat asset');
+    await page.waitForFunction(() => {
+      const imgs = [...document.querySelectorAll('img.joker-img')];
+      return imgs.length >= 3 && imgs.every((img) => img.complete && img.naturalWidth > 0);
+    }, { timeout: 5000 });
+    const assetSrc = await page.evaluate(() => document.querySelector('img.joker-img').getAttribute('src'));
+    assert.equal(assetSrc, 'assets/art/joker-hat.png', 'joker art uses the committed painted asset');
+
+    const neonJoker = await page.evaluate(() => {
+      const old = BA.artTheme;
+      BA.artTheme = 'neon';
+      const svg = BA.art.jokerSvg({ size: 32 });
+      BA.artTheme = old;
+      return { hasNeonExport: !!(BA.artNeon && typeof BA.artNeon.jokerSvg === 'function'), svg };
+    });
+    assert.ok(neonJoker.hasNeonExport, 'neon art module exports jokerSvg');
+    assert.ok(neonJoker.svg.includes('class="art-joker"'), 'theme dispatcher returns joker art in neon mode');
+
+    // 6. 驗證無錯誤
     assert.equal(errors.length, 0, 'No errors during card art tests: ' + errors.join('; '));
     console.log('Card Art tests passed cleanly!');
   } finally {

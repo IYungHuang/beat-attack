@@ -10,6 +10,7 @@ test('BA.art exists and has expected exports', () => {
   assert.equal(typeof art.fxSvg, 'function');
   assert.equal(typeof art.abilitySvg, 'function');
   assert.equal(typeof art.cardBackSvg, 'function');
+  assert.equal(typeof art.jokerSvg, 'function');
 });
 
 test('symbolSvg returns valid svg for all 5 symbols', () => {
@@ -37,11 +38,11 @@ test('fxSvg returns valid svg for all special types', () => {
   }
 });
 
-test('abilitySvg returns distinct valid svg for all 12 abilities', () => {
+test('abilitySvg returns distinct valid svg for all 13 abilities', () => {
   const abilities = [
     'FORESIGHT', 'FORCELINK', 'TIMESTOP',
     'ABSORB', 'MIRROR', 'GLITCHSIGHT',
-    'FLOW', 'OVERDRIVE',
+    'FLOW', 'HARMONYCALC', 'OVERDRIVE',
     'FOG', 'FAKE', 'LOCK', 'STEAL'
   ];
   const rendered = new Set();
@@ -52,11 +53,23 @@ test('abilitySvg returns distinct valid svg for all 12 abilities', () => {
     assert.ok(!rendered.has(svg), `abilitySvg for ${id} is unique`);
     rendered.add(svg);
   }
-  assert.equal(rendered.size, 12, 'all 12 abilities produce unique illustrations');
+  assert.equal(rendered.size, 13, 'all 13 abilities produce unique illustrations');
 });
 
 test('cardBackSvg returns valid svg', () => {
   const svg = art.cardBackSvg();
   assert.ok(svg.startsWith('<svg'), 'cardBackSvg starts with <svg');
   assert.ok(svg.endsWith('</svg>'), 'cardBackSvg ends with </svg>');
+});
+
+test('jokerSvg returns a real jester illustration, not a number or star placeholder', () => {
+  const svg = art.jokerSvg({ size: 88 });
+  assert.ok(svg.startsWith('<svg'), 'jokerSvg starts with <svg');
+  assert.ok(svg.endsWith('</svg>'), 'jokerSvg ends with </svg>');
+  assert.ok(svg.includes('class="art-joker"'), 'jokerSvg has art-joker class');
+  assert.ok(svg.includes('width="88"') && svg.includes('height="88"'), 'respects size option');
+  assert.ok(svg.includes('<ellipse'), 'has a face');
+  assert.ok(svg.includes('M40 4'), 'has a three-point jester hat');
+  assert.ok(!/>0</.test(svg), 'never renders a 0 face');
+  assert.ok(!/<text/.test(svg), 'does not fall back to text');
 });
