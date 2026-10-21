@@ -90,7 +90,8 @@
       if (!S.on || x.mode() !== 'song' || !curSec || !curSec.hex || S.cast) return;
       var r = x.erng('nova-cast', bar, 0);
       if (S.energy < 40 || r() > S.ai.castChance) return;
-      var id = S.energy >= 70 && r() < 0.2 ? 'STEAL' : ['FOG', 'FAKE', 'LOCK'][Math.floor(r() * 3)];
+      // W10a（Q-H10）：能量 ≥ 70 時 20% 抽 STEAL／SKIM（各半），否則 FOG／FAKE／LOCK／REVERSE；同一 nova-cast 流。NOVA 不用反制卡。
+      var id = S.energy >= 70 && r() < 0.2 ? (r() < 0.5 ? 'STEAL' : 'SKIM') : ['FOG', 'FAKE', 'LOCK', 'REVERSE'][Math.floor(r() * 4)];
       var atStep = (bar + 1) * 16;
       if (x.blocked && x.blocked(0, id, atStep)) return; // 目標在生效時仍受控／免疫：不排（W6e2 步驟 6）
       input({ type: 'queueCast', id: id, t: at + 4 * x.stepSec(), at: atStep });
