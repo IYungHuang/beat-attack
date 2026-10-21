@@ -65,7 +65,7 @@
 | W3 | 其餘 7 首 mp3 曲重新對拍 | `chart/resync-<id>`（每首一條） | W2 | 每首 0.5–1 天 | ✅ 7/7（全部驗收通過，見 [驗收報告](acceptance-reports/w3-all-charts-resync.md)） |
 | W4 | 數值急救（純資料／設定）＋過時文件 | `balance/m1-data` | — | 約 1 週 | ✅ |
 | W5 | 試玩 #1 | — | W1–W4 | 1 週 | ⏸ 製作人安排 |
-| W6 | 引擎抽出＋規則類改動 | 子包各一條分支（見 §4 W6） | W1、W4 | 3–4 週 | 🔧 W6a ✅；W6b ✅；W6c ✅；W6d ✅；W6e1 ✅（#47）；W6e2 ✅（#48）；W6f 🔍（PR #49 draft 待覆核） |
+| W6 | 引擎抽出＋規則類改動 | 子包各一條分支（見 §4 W6） | W1、W4 | 3–4 週 | 🔧 W6a ✅；W6b ✅；W6c ✅；W6d ✅；W6e1 ✅（#47）；W6e2 ✅（#48）；W6f ✅（#49） |
 | W7 | 分軌疊層 | `feat/stem-layers` | W6、分軌素材 | 待估 | ⏸ 等分軌 |
 | W8 | 本地雙人（A 型） | `feat/local-2p` | W6 | 2–3 週 | ⬜ |
 | W9 | 線上 2–4 人（A 型） | `feat/online-mp` | W6、W8 | 5–7 週 | ⬜ |
@@ -437,3 +437,11 @@ W2／W3 與 W4 互不衝突，可並行；W6 開工前 W1 與 W4 必須已合併
 - 延遲：輸入取時＝`ctx.currentTime −（outputLatency／baseLatency［可關］＋手動值）`，只套輸入（Q-G2）；虛擬時鐘不補償。`src/latency.js`；手動值存 localStorage `ba.latencyMs`（−100～400，預設 0，Q-G8）；設定 > 音訊主控「延遲校正」。`AudioContext({ latencyHint: 'interactive' })`。
 - golden（match＋music）全程逐位元不變；sim full／none 與 W6e2 完全相同（94.8／77.5／38.6／20.8，模擬估計）。
 - 遺留：SWAP／SHIFT 個人化（Q-G9，另開小包）；曲間難度差（Q-G10，W5／W10）；畫面不延後對齊聲音（Q-G3，試玩後再議）；`e.timeStamp`（Q-G13）。
+
+
+### W10a　新卡第一批（2026-10-21，`feat/w10a-cards`，PR #50 draft）
+- 規則（Q-H1～Q-H15）：淨化 C20、誘餌 C15、反轉 R30（控制）、竊分 R35（非控制、30%／1 小節）；反制待命互斥（MIRROR→DECOY→ABSORB）；NOVA 卡池加反轉／竊分；版面個人化（SWAP／SHIFT／反轉只動收到的一方）。
+- golden：三次重錄，差異見 `docs/acceptance-reports/w10a-golden-diff.md`；新 fixture deck-cleanse、deck-skim；music-golden 不變。
+- sim：hard.skill 0.60、hell.skill 0.65；full／none 95.8／79.9／40.4／20.7（`balance-v0.4.md` W10a 節）。
+- 測試：`tests/new-cards.test.mjs`、`tests/layout-personal.test.mjs`、`tests/browser/new-cards.mjs`（截圖 /workspace/h-*.png、h-cards.webm）；hex-physics、cast-warning 加新卡案例。
+- 待辦：試玩見 acceptance-tests W10a；deck-skim 沒有覆蓋「NOVA 竊分被 MIRROR 反射」（Node 測試有）。
