@@ -3266,7 +3266,7 @@ const RULE_WORLD = ['sec', 'law', 'linkUntil', 'holdUntil', 'stopUntil', 'overUn
 const MATCH_ENV = {
   songStart: () => songStart, step: () => STEP, secOfBar: (bar) => secOfBar(bar),
   mode: () => state.mode, kind: () => state.kind, running: () => state.running,
-  seed: () => ensureSeed(), deck: () => deck, queue: () => events, now: () => clockNow(),
+  seed: () => ensureSeed(), deck: () => deck, queue: () => events, now: () => (audio.ctx ? clockNow() : songStart), // 沒有 ctx 時 curStep＝0（同舊 curStep）
 };
 // 舊 NOVA 路徑（rival，W6c 搬進引擎）：引擎同步回呼。
 const MATCH_HOOKS = {
@@ -3296,7 +3296,83 @@ function bindTrackRules(tr) {
   });
   return tr;
 }
-function onMatchEvent(e) {}
+// 引擎事件 → 畫面／音效（同步、依產生順序；每一種事件對應原本 index.html 裡的 DOM／sfx 呼叫）。
+function onMatchEvent(e) {
+  const t = e.track ? trackById(e.track) : null;
+  switch (e.type) {
+    case 'feedback':
+      fireFeedback(e.id, t, { text: e.drop ? `獲得【${ABIL[e.drop].name}】 +${e.pts}` : e.text });
+      break;
+    case 'layers': syncLayers(); break;
+    case 'hud': updateHud(); break;
+    case 'hitFx':
+      t.topEl.classList.add('hit');
+      t.pileEl.classList.remove('bump'); void t.pileEl.offsetWidth; t.pileEl.classList.add('bump');
+      burst(t, '#4dffb0');
+      break;
+    case 'harmonyBurst': e.tracks.forEach((id) => burst(trackById(id), '#ffd75e')); break;
+    case 'locked': popAt(t, '鎖軌中', 'miss'); break;
+    case 'slapped': {
+      t.topEl.classList.add('slapped');
+      if (e.trap) { const tm = t.topEl.querySelector('.trapmark'); if (tm) tm.style.display = 'block'; }
+      break;
+    }
+    case 'drop': sfx('harmony'); break;
+    case 'slapResult': tutEvent({ type: 'slap', id: e.track, res: e.res }); break;
+    case 'harmonyResult': tutEvent({ type: 'harmony', ok: e.ok }); break;
+    case 'ability': {
+      const a = ABIL[e.id];
+      if (!e.ok) {
+        if (e.reason === 'passive') popAt(null, `${a.name}：常駐生效中`, 'info');
+        else if (e.reason === 'noRival') popAt(null, '沒有對手，干擾卡無效', 'miss');
+        else popAt(null, `能量不足（需要 ${e.cost}）`, 'miss');
+        break;
+      }
+      if (!e.hex) popAt(null, a.name, 'info');
+      sfx('skill');
+      break;
+    }
+    case 'abilityDone': tutEvent({ type: 'ability', id: e.id }); break;
+    case 'ghost': renderGhost(t); break;
+    case 'cast': {
+      const a = ABIL[e.id];
+      if (e.to === 'nova') {
+        fireFeedback('castHit', null, { text: `${e.reflected ? '反射！' : ''}對 NOVA 施放【${a.name}】`, id: e.id });
+        rivalFeed(`NOVA 中了【${a.name}】`, 'good');
+        renderRival();
+      } else if (e.result === 'absorbed') {
+        fireFeedback('castBlocked', null, { text: `擋下 NOVA 的【${a.name}】+15` });
+        rivalFeed(`你擋下了【${a.name}】`, 'good');
+      } else if (e.result === 'reflected') fireFeedback('castBlocked', null, { text: 'REFLECT' });
+      else {
+        fireFeedback('castReceived', null, { text: `NOVA 對你施放【${a.name}】`, id: e.id });
+        rivalFeed(`NOVA 施放【${a.name}】`, 'bad');
+      }
+      break;
+    }
+    case 'deal': renderDeal(t); break;
+    case 'fxTip': if (!state.seenFx[e.fx]) { state.seenFx[e.fx] = true; coachSay(FX[e.fx].tip); } break;
+    case 'fx':
+      if (e.fx === 'SWAP') { applyLayout(); popAt(t, `⇄ ${e.track} ↔ ${e.other} 換位`, 'info'); sfx('whoosh'); }
+      else if (e.fx === 'LINK') popAt(t, '≈ 電弧連線', 'info');
+      else if (e.fx === 'SHIFT') { popAt(t, '↻ 視角偏轉', 'info'); sfx('whoosh'); }
+      else if (e.fx === 'DOUBLE') popAt(t, '×2 下一小節倍速', 'info');
+      else if (e.fx === 'REST') popAt(t, '∥ 下一小節休止', 'info');
+      break;
+    case 'law': $('#lawText').textContent = e.law ? LAWS[e.law].text : '雙生即拍'; break;
+    case 'trackOn': popAt(t, '第四軌浮現', 'gold'); break;
+    case 'section': renderSection(e.sec, e.lawChanged); break;
+    case 'lawNext': { const ln = $('#lawNext'); ln.textContent = `下一段法則：${LAWS[e.law].text}`; ln.hidden = false; break; }
+    case 'link':
+      tracks.forEach((x) => x.el.classList.toggle('linked', e.on && x.active));
+      $('#btnHarmony').classList.toggle('live', e.on);
+      if (e.on) sfx('whoosh');
+      break;
+    case 'beat': pulse = e.down ? 1 : 0.55; break;
+    case 'end': finish(); break;
+    default: break; // score／bar／hold／heldRelease：無畫面
+  }
+}
 
 const rival = {
   on: false, score: 0, combo: 0, energy: 40, hits: 0, lates: 0, skill: 0.78, castChance: 0.35, delayMin: 0.25, delayMax: 0.65,
@@ -3449,64 +3525,12 @@ function curStep() { return audio.ctx ? match.curStep(clockNow()) : 0; }
 function isLinked() { return isLinkedAt(curStep()); }
 function isLinkedAt(st) { return match.isLinkedAt(st); } // W6b：引擎
 
-function mult() {
-  let m = 1;
-  if (curStep() < state.overUntil) m *= BA.CONFIG.abil.OVERDRIVE.mult;
-  if (has('FLOW') && state.combo >= 8) m *= 1.5;
-  return m;
-}
-function addEnergy(n) {
-  if (has('FLOW') && state.combo >= 8) n *= 1.5;
-  state.energy = Math.max(0, Math.min(100, state.energy + Math.round(n)));
-}
-
-function hit(t, label, base, en, grade) {
-  state.combo++; state.hits++;
-  state.maxCombo = Math.max(state.maxCombo, state.combo);
-  const gm = grade === 'perfect' ? BA.CONFIG.judge.perfectMult : grade === 'good' ? BA.CONFIG.judge.goodMult : 1;
-  const pts = Math.round((base + Math.min(state.combo, 25) * 10) * mult() * gm);
-  state.score += pts;
-  addEnergy(en);
-  const custom = state.mode === 'tut' || /^獲得/.test(label); // 教學／能力卡掉落：維持原文字
-  if (t) fireFeedback(grade === 'perfect' ? 'perfect' : 'good', t, { text: custom ? `${label} +${pts}` : `${grade === 'perfect' ? 'PERFECT' : 'GOOD'} +${pts}` });
-  else fireFeedback('harmony', null, { text: `${label} +${pts}` });
-  fireFeedback('comboUp');
-  if (t) {
-    t.topEl.classList.add('hit');
-    t.pileEl.classList.remove('bump'); void t.pileEl.offsetWidth; t.pileEl.classList.add('bump');
-    burst(t, '#4dffb0');
-  }
-  syncLayers();
-  updateHud();
-}
-function mistake(t, label, penalty, isTrap) {
-  if (state.shield) {
-    state.shield = false;
-    addEnergy(15);
-    fireFeedback('castBlocked', t, { text: '干擾吸收 +15' });
-    updateHud();
-    return;
-  }
-  const hadCombo = state.combo > 0;
-  state.combo = 0;
-  if (state.mode !== 'tut') {
-    if (isTrap) state.traps++; else state.wrongs++;
-    state.score = Math.max(0, state.score - penalty);
-  }
-  fireFeedback(isTrap ? 'trap' : 'wrong', t, { text: state.mode === 'tut' ? label : `${label} −${penalty}` });
-  if (hadCombo) fireFeedback('comboDown');
-  syncLayers();
-  updateHud();
-}
-function miss(t, id = 'miss') {
-  state.misses++;
-  const hadCombo = state.combo > 0;
-  fireFeedback(id, t, state.mode === 'tut' && id === 'miss' ? { text: '漏拍' } : undefined);
-  state.combo = 0;
-  if (hadCombo) fireFeedback('comboDown');
-  syncLayers();
-  updateHud();
-}
+// W6b：計分核心搬到引擎（src/engine/match.js 的 mult／addEnergy／hit／mistake／miss）。以下是給舊呼叫點與測試的薄包裝。
+function mult() { return match.debug.mult(); }
+function addEnergy(n) { match.debug.addEnergy(n); }
+function hit(t, label, base, en, grade, drop) { match.debug.hit(MATCH_ENV.now(), t ? t.id : null, label, base, en, grade, drop); }
+function mistake(t, label, penalty, isTrap) { match.debug.mistake(MATCH_ENV.now(), t ? t.id : null, label, penalty, isTrap); }
+function miss(t, id) { match.debug.miss(MATCH_ENV.now(), t ? t.id : null, id); }
 
 function slap(t) {
   if (!state.playing || !t.active) return;
@@ -3533,7 +3557,7 @@ function slap(t) {
       if (grade === 'perfect') state.perfects++; else state.goods++;
       if (c.fx === 'ABL') {
         state.runDrops.push(c.abl);
-        hit(t, `獲得【${ABIL[c.abl].name}】`, 100, 8, grade);
+        hit(t, null, 100, 8, grade, c.abl);
         sfx('harmony');
       } else {
         const label = c.fx === 'RES' ? '◈ 能量' : isTwin(c, t.prev) ? '雙生' : '法則';

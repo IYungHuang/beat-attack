@@ -475,7 +475,7 @@
       // W6d 前測試專用入口（瀏覽器測試直接驅動內部規則）。
       debug: {
         set: function (sideIdx, o) { Object.keys(o).forEach(function (k) { if (k in side) side[k] = o[k]; else world[k] = o[k]; }); },
-        hit: wrap(function (tr, label, base, en, grade) { hit(tr, label, base, en, grade); }),
+        hit: wrap(function (tr, label, base, en, grade, drop) { hit(tr, label, base, en, grade, drop); }),
         miss: wrap(function (tr, id) { miss(tr, id); }),
         mistake: wrap(function (tr, label, penalty, isTrap) { mistake(tr, label, penalty, isTrap); }),
         deal: wrap(function (tid, step, at) { deal(tid, step, at); }),
