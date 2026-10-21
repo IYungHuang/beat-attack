@@ -62,7 +62,7 @@
 | W0 | 評審文件合併 | `claude/code-architecture-flutter-review-4dmpij` | — | — | ✅ |
 | W1 | mp3 改用 AudioBuffer 播放 | `fix/audio-buffer-playback` | — | 1–2 天 | ✅ |
 | W2 | tempest 重新對拍（樣板）＋起音分析工具 | `chart/tempest-resync` | W1 | 2–3 天 | ✅（試聽通過，難度下修 ★4） |
-| W3 | 其餘 7 首 mp3 曲重新對拍 | `chart/resync-<id>`（每首一條） | W2 | 每首 0.5–1 天 | 🔧 3/7（goal、neural、abyssal ✅；redline 重產中；echo、equator、shells 施工中，落牌等 tools/onsets-multi） |
+| W3 | 其餘 7 首 mp3 曲重新對拍 | `chart/resync-<id>`（每首一條） | W2 | 每首 0.5–1 天 | 🔧 4/7（goal、neural、abyssal、redline ✅；echo、equator、shells 施工中，落牌等 tools/onsets-multi） |
 | W4 | 數值急救（純資料／設定）＋過時文件 | `balance/m1-data` | — | 約 1 週 | ✅ |
 | W5 | 試玩 #1 | — | W1–W4 | 1 週 | ⏸ 製作人安排 |
 | W6 | 引擎抽出＋規則類改動 | `refactor/engine-extract`（可再拆子分支） | W1、W4 | 3–4 週 | ⬜ |
@@ -246,6 +246,15 @@ W2／W3 與 W4 互不衝突，可並行；W6 開工前 W1 與 W4 必須已合併
 - 時域起音：以拍長疊合差分能量取「底部＋50%×(峰−底)」上升時刻，和通量最佳 offset 差 > 15 ms 時警告，以時域為準並請耳朵確認。
 - 漂移：高信心窗口（score ≥ 2）做 score 加權線性回歸，「趨勢漂移」> 25 ms 才建議改 bpm；最大偏差與散布只作參考（散布 > 40 ms 提示耳朵確認）；窗口不足時不下判斷。tempest −22 ms（維持）、abyssal（120）−5 ms；redline +28 ms 建議 169.93（與 170 只差 0.04%，主要由最後一個窗口拉出），由 redline 重產時用耳朵決定。
 - 試產（`--grid 2`）：redline 非連線段正拍 64–67%、小節頭 30–33%、強起音 96%；tempest 82–83%。
+
+### W3　redline
+- 分支：`chart/resync-redline`（ade4a25 第一版：落點往小節尾漂，正拍 37%，退回 → 6524a27 以 onsets-dp 重產）；覆核：Advisor 第一版需修改；重產版依覆核清單逐項完成，由 PM 以工具重跑核對。
+- offset 0.268 → 0.102（時域起音 +0.100 一致）；bpm 維持 170（工具趨勢漂移 28 ms 建議 169.93，但 169.93 下最佳 offset 偏到 0.084、首尾偏差 −28 ms、強起音降到 92%，趨勢主要由最後一個窗口拉出 → 維持 170，待製作人比較兩份試聽檔）；小節相位 j=0（證據弱，以段落落在 8 小節格佐證）。
+- 82 小節、9 段（原 7 段；為 2 段 link、5 段 hex 與 ★5 密度切分，接受）；★5。
+- normal 保留 246 張、2.13 牌／秒、刪牌 0%；強起音 64% → 96%；最長空窗 18（上限 19）；非連線段正拍 66.8%、小節頭 33.2%（分布 40 0 16 0 38 0 21 0 31 0 22 0 34 0 12 0）。
+- goal 18000/5 → 3500/1；sim normal 分數達標 78.8–80.8%、共鳴 14.2–15.8%；勝率約 95／60–63／15／5%（★5，對 hard 以上明顯較難）。
+- 既有測試修改：`tests/songs.test.mjs` redline 密度比較對象改為 tempest；`tests/browser/redline.mjs` 段落數 7 → 9。
+- OUTRO（第 81–82 小節）無牌：音檔已近靜音。
 
 ### W3　abyssal
 - 分支：`chart/resync-abyssal`（3b8cb3e 第一版未達新門檻 → 03c7630 重產）；覆核：Advisor，通過。
