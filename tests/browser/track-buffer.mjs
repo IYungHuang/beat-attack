@@ -9,12 +9,14 @@ import { launchGame, DESKTOP } from './helpers.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.json': 'application/json', '.mp3': 'audio/mpeg', '.png': 'image/png', '.svg': 'image/svg+xml', '.css': 'text/css' };
+// mp3 回應延遲（毫秒）：案例 2 用來確保一定走到晚進場分支（快的機器上抓檔＋解碼可能不到 50 ms）
+let mp3DelayMs = 0;
 const server = http.createServer((req, res) => {
   const p = decodeURIComponent(new URL(req.url, 'http://x').pathname);
   const f = path.join(root, p === '/' ? 'index.html' : p);
   if (!f.startsWith(root) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { res.writeHead(404); res.end(); return; }
-  res.writeHead(200, { 'content-type': MIME[path.extname(f)] || 'application/octet-stream' });
-  fs.createReadStream(f).pipe(res);
+  const send = () => { res.writeHead(200, { 'content-type': MIME[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(res); };
+  if (mp3DelayMs > 0 && path.extname(f) === '.mp3') setTimeout(send, mp3DelayMs); else send();
 });
 await new Promise((r) => server.listen(0, '127.0.0.1', r));
 const url = `http://127.0.0.1:${server.address().port}/index.html`;
@@ -106,8 +108,9 @@ try {
   assert.equal(r.src, null); assert.equal(r.tp, false); assert.ok(r.stops > stops0);
   console.log('PASS 重開可再播、離開停止、只請求一次');
 
-  // 2. 晚進場（清快取後直接開局）
+  // 2. 晚進場（清快取後直接開局；mp3 延遲 800 ms 回應，超過 0.35 秒前導）
   await page.evaluate(() => { trackCache.url = null; trackCache.p = null; trackCache.buf = null; });
+  mp3DelayMs = 800;
   const n0 = (await longStarts()).length;
   const tStart = await page.evaluate(() => { startMatch('tempest'); return audio.ctx.currentTime; });
   await page.waitForFunction((n) => window.__starts.filter((s) => s.dur > 10).length > n, n0, { timeout: 8000 });
@@ -116,6 +119,7 @@ try {
   assert.ok(r.s.when - r.ss > 0.05, '確實走到晚進場分支');
   assert.ok(r.s.when >= tStart, 'when >= 開局時 currentTime');
   assert.equal(r.el, null);
+  mp3DelayMs = 0;
   console.log(`PASS 晚進場（延遲 ${(r.s.when - r.ss).toFixed(2)} 秒，拍點正確）`);
 
   // 6. finish 淡出後停止

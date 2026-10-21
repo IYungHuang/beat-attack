@@ -164,6 +164,7 @@ W2／W3 與 W4 互不衝突，可並行；W6 開工前 W1 與 W4 必須已合併
 - 測試：新增 `tests/browser/track-buffer.mjs`（內建 http 靜態伺服器，7 個案例：準時起播、晚進場、暫停繼續、暫停中離開、重開再播且只請求一次、finish 淡出、file:// 退路）；`helpers.launchGame` 新增可選參數 `url`。既有瀏覽器測試都用 `file://`，只走退路；新路徑只靠 track-buffer 覆蓋。
 - 測試結果：`npm test` 121/121；smoke、redline、real-file、music-golden、layers、feedback、full-flow、track-buffer 通過。
 - 驗收結果：製作人實測 6 項全數通過，正式結項；見完整驗收報告 [docs/acceptance-reports/w1-audio-buffer.md](acceptance-reports/w1-audio-buffer.md)。
+- 驗收後修正：`track-buffer.mjs` 案例 2 在 Apple Silicon 上抓檔＋解碼不到 50 ms，沒走到晚進場分支而失敗；改為測試伺服器延遲 800 ms 回應 mp3，確保必定晚進場（`fix/track-buffer-late-entry`）。
 
 ### W2　tempest 重新對拍（樣板）＋起音分析工具
 - 分支：`chart/tempest-resync`；施工：工程 agent（Sonnet）；覆核：Advisor（Opus），通過；非阻擋建議（和弦格式還原、測試路徑改 `fileURLToPath`、`--gap` 毫秒模式註解）由 PM 順手修正。
