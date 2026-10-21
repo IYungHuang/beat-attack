@@ -2025,6 +2025,111 @@
       renderer.setScissorTest(false); renderer.setScissor(0, 0, cw, ch);
       renderer.autoClear = ac;
     }
+
+    // 5.9c 躁動主題專屬：每 10 秒全螢幕割裂色塊錯亂故障（Glitch Post-Processing）
+    const glitchScene = new THREE.Scene();
+    const glitchCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+    let glitchTex = null;
+    const glitchMat = new THREE.ShaderMaterial({
+      uniforms: {
+        tScene: { value: null },
+        uTime: { value: 0 },
+        uIntensity: { value: 0 },
+        uPx: { value: new THREE.Vector2(1 / width, 1 / height) },
+      },
+      vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+      fragmentShader: [
+        'uniform sampler2D tScene; uniform float uTime, uIntensity; uniform vec2 uPx; varying vec2 vUv;',
+        'float h21(vec2 p) {',
+        '  vec3 p3 = fract(vec3(p.xyx) * 0.1031);',
+        '  p3 += dot(p3, p3.yzx + 33.33);',
+        '  return fract((p3.x + p3.y) * p3.z);',
+        '}',
+        'void main() {',
+        '  vec2 uv = vUv;',
+        '  float glitch = uIntensity;',
+        '  if (glitch <= 0.001) {',
+        '    gl_FragColor = texture2D(tScene, uv);',
+        '    return;',
+        '  }',
+        '  float tStep = floor(uTime * 28.0);',
+        // 1. 水平切片錯位撕裂 (Horizontal Slice Tearing)
+        '  float sliceY = floor(uv.y * 32.0);',
+        '  float sliceNoise = h21(vec2(sliceY, tStep));',
+        '  if (sliceNoise > 0.64) {',
+        '    float shift = (h21(vec2(sliceY, tStep + 1.7)) - 0.5) * 0.14 * glitch;',
+        '    uv.x = clamp(uv.x + shift, 0.001, 0.999);',
+        '  }',
+        '  if (sliceNoise > 0.91) {',
+        '    float bigShift = (h21(vec2(sliceY * 2.3, tStep + 5.1)) - 0.5) * 0.28 * glitch;',
+        '    uv.x = clamp(uv.x + bigShift, 0.001, 0.999);',
+        '  }',
+        // 2. 縱向微抖動 (Vertical Jitter)
+        '  float vJitter = (h21(vec2(tStep, 7.3)) - 0.5) * 0.02 * glitch;',
+        '  uv.y = clamp(uv.y + vJitter, 0.001, 0.999);',
+        // 3. RGB 色散分離 (Chromatic Aberration)
+        '  float split = (0.012 + 0.02 * h21(vec2(tStep, 3.4))) * glitch;',
+        '  float r = texture2D(tScene, clamp(uv + vec2(split, 0.0), vec2(0.001), vec2(0.999))).r;',
+        '  float g = texture2D(tScene, uv).g;',
+        '  float b = texture2D(tScene, clamp(uv - vec2(split * 1.3, 0.0), vec2(0.001), vec2(0.999))).b;',
+        '  vec3 col = vec3(r, g, b);',
+        // 4. 割裂色塊錯亂 (Corrupted Color Blocks)
+        '  vec2 blockGrid = vec2(12.0, 8.0);',
+        '  vec2 blockId = floor(uv * blockGrid);',
+        '  float bNoise = h21(blockId + vec2(tStep * 0.35, floor(uTime * 12.0)));',
+        '  if (bNoise > 0.92) {',
+        '    float subType = h21(blockId * 2.1 + tStep);',
+        '    if (subType < 0.33) {',
+        '      col = 1.0 - col;',
+        '    } else if (subType < 0.67) {',
+        '      col = mix(col, vec3(1.0, 0.29, 0.14), 0.8);',
+        '    } else {',
+        '      col = mix(col, vec3(0.2, 0.82, 0.75), 0.8);',
+        '    }',
+        '    if (mod(floor(gl_FragCoord.y), 4.0) < 2.0) col *= 0.55;',
+        '  }',
+        // 5. 雪花雜訊 (Noise Static)
+        '  float staticNoise = (h21(uv * 400.0 + tStep) - 0.5) * 0.15 * glitch;',
+        '  col += vec3(staticNoise);',
+        '  gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);',
+        '}',
+      ].join('\n'),
+      transparent: false, depthTest: false, depthWrite: false, fog: false,
+    });
+    const glitchQuad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), glitchMat);
+    glitchQuad.frustumCulled = false;
+    glitchScene.add(glitchQuad);
+
+    let glitchForce = -1, curGlitch = 0;
+    // 10 秒週期：在週期 9.55~10.00 秒觸發（450ms 雙峰抖動）
+    function glitchAt(tSec) {
+      if (glitchForce >= 0) return glitchForce;
+      const cycle = tSec % 10.0;
+      if (cycle < 9.55) return 0.0;
+      const u = (cycle - 9.55) / 0.45;
+      const env = Math.sin(u * Math.PI);
+      const stutter = 0.5 + 0.5 * Math.sin(u * Math.PI * 6.0);
+      return Math.min(1.0, env * (0.35 + 0.75 * stutter));
+    }
+    function renderGlitch(tSec) {
+      if (curGlitch <= 0.001) return;
+      renderer.getDrawingBufferSize(mirageDb);
+      const w = Math.floor(mirageDb.x), h = Math.floor(mirageDb.y);
+      if (!glitchTex || glitchTex.image.width !== w || glitchTex.image.height !== h) {
+        if (glitchTex) glitchTex.dispose();
+        glitchTex = new THREE.FramebufferTexture(w, h);
+        glitchTex.minFilter = THREE.LinearFilter; glitchTex.magFilter = THREE.LinearFilter;
+        glitchMat.uniforms.tScene.value = glitchTex;
+      }
+      glitchMat.uniforms.uPx.value.set(1 / w, 1 / h);
+      glitchMat.uniforms.uIntensity.value = curGlitch;
+      glitchMat.uniforms.uTime.value = tSec;
+      renderer.copyFramebufferToTexture(glitchTex);
+      const ac = renderer.autoClear; renderer.autoClear = false;
+      renderer.render(glitchScene, glitchCam);
+      renderer.autoClear = ac;
+    }
+
     let dystoOn = false;
     function syncDystoHome(inGame, tSec, flickerOn) {
       const on = curTheme === 'dystopia' && !inGame;
@@ -2091,6 +2196,7 @@
     // 6. 動態渲染與更新循環
     // ======================================================================
     let lastTime = performance.now();
+    let curTSec = 0;
     let gridOffset = 0;
     let animId = null;
     // cameraParallax：平滑後的實際值；parTarget：updateParallax 傳入的目標（已夾限）
@@ -2144,6 +2250,8 @@
       const dt = Math.min(0.1, (now - lastTime) / 1000);
       lastTime = now;
       const tSec = now * 0.001;
+      curTSec = tSec;
+      curGlitch = glitchAt(tSec);
 
       if (curPulse > 0.005) curPulse *= 0.88;
       else curPulse = 0;
@@ -2311,6 +2419,7 @@
         renderer.render(scene, camera);
         mirageOn = dystoOn;
         if (dystoOn) renderMirage();
+        if (curTheme === 'dystopia' && !reducedMotion()) renderGlitch(curTSec);
       }
     }
 
@@ -2347,6 +2456,14 @@
         force: function (v) { mirageForce = typeof v === 'number' ? v : -1; },
         surgeAt: surgeAt,
       },
+      _glitch: {
+        state: function () { return { on: curTheme === 'dystopia' && !reducedMotion(), intensity: +curGlitch.toFixed(3), cycle: +(curTSec % 10.0).toFixed(2) }; },
+        force: function (v) { glitchForce = typeof v === 'number' ? v : -1; },
+        trigger: function (ms) {
+          glitchForce = 1.0;
+          setTimeout(() => { glitchForce = -1; }, ms || 450);
+        },
+      },
       _dysto: function () { return { on: dystoOn, layer: camera.layers.mask, sun: dystoGroup.visible, rows: WAVE_ROWS, fog: scene.fog ? +scene.fog.density.toFixed(5) : 0, fogColor: scene.fog ? scene.fog.color.getHexString() : '' }; },
       // 主題切換轉場用：立即重畫一幀並讀回像素（不需 preserveDrawingBuffer；同一呼叫內讀取）
       snapshot: function () { return BA.readbackFrame ? BA.readbackFrame(renderer, drawNow) : null; },
@@ -2381,6 +2498,8 @@
         if (composer) composer.dispose();
         if (mirageTex) mirageTex.dispose();
         mirageMat.dispose(); mirageQuad.geometry.dispose();
+        if (glitchTex) glitchTex.dispose();
+        glitchMat.dispose(); glitchQuad.geometry.dispose();
         renderer.dispose();
       },
     };

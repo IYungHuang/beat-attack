@@ -6672,6 +6672,7 @@ window.addEventListener('keydown', (e) => {
     if (k === 'd') { e.preventDefault(); openDemo(); return; }
     if (k === 'o') { e.preventDefault(); openSettings(); return; }
     if (k === 'c' && !e.ctrlKey && !e.metaKey && !e.altKey && $('#settingsModal').hidden && $('#trainingModal').hidden && $('#demoModal').hidden) { e.preventDefault(); cycleTheme(e.shiftKey ? -1 : 1); return; }
+    if (k === 'g' && !e.ctrlKey && !e.metaKey && !e.altKey && $('#settingsModal').hidden) { if (bg3d && bg3d._glitch) { bg3d._glitch.trigger(500); return; } }
   }
   if (!state.playing) return;
   const t = tracks.find((x) => x.key === k);
@@ -6714,6 +6715,7 @@ if (bgCv && window.BA && BA.createBg3D) {
     console.error('[BG3D] Initialization failed:', err);
   }
 }
+window.triggerGlitch = (ms) => bg3d && bg3d._glitch && bg3d._glitch.trigger(ms);
 syncBgScene();
 
 resize();
