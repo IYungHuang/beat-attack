@@ -194,3 +194,7 @@ for each game:
 - **Q-D9　`hexPhysics.js:427` 的 `'nova'` 字串相容分支？** 建議：一起移除（cast 事件自 W6c 起都是數字），並在 `hex-physics.mjs` 加一條 `to:1` 斷言。
 - **Q-D10　移除的 sim 舊模式（`--fair`、v0.5 genCard、`--legacy-player`）的舊表？** 建議：balance 文件舊表保留、標「W6d 前模型，不可重現」；README 註明移除的旗標與最後可用提交（2246fd3）。
 - **Q-D11　`tools/nova-harm-probe.mjs` 與 `match-bot.mjs` 的去留？** 建議：保留，改用公開 API；sim 改用引擎後，探針可加一個「同參數下 sim 與瀏覽器結果一致」的對照（W6d 驗收的佐證）。
+
+---
+## PM 裁決（2026-10-21）
+製作人核准 §9 全部建議（Q-D1–Q-D11），照建議執行。
