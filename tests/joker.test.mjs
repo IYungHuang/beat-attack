@@ -144,3 +144,33 @@ test('harmonyEval：wild=false 把鬼牌當 0／無色', () => {
   assert.equal(m.harmonyEval([card(2), card(3), joker()], 3, true), 'sum');
   assert.equal(m.harmonyEval([card(2), card(3), joker()], 3, false), 'bad');
 });
+
+// ---- W10a × W7a 互動（合併後） ----
+test('反轉：玩家被反轉時，鬼牌 Σ 判定不變（activeIds 依軌道順序，不依 slot）且拍缺口鬼牌仍命中', () => {
+  const m = mk(3);
+  const ids = board(m, [card(2, 'RED'), card(3, 'CYAN'), joker()]);
+  m.sides[0].reverseUntil = 1e9;
+  assert.equal(m.harmonyInfo().kind, 'sum');
+  m.input(0, { type: 'slap', track: ids[2] }, 0.1);
+  assert.equal(m.sides[0].wrongs, 0);
+  assert.equal(m.sides[0].combo, 1);
+});
+
+test('淨化：被反轉中拍錯鬼牌仍 −150；淨化清除 REVERSE 不影響鬼牌萬用', () => {
+  const m = mk(3, ['CLEANSE']);
+  const ids = board(m, [card(9), card(9, 'CYAN'), joker()]);
+  m.sides[0].score = 1000; m.sides[0].energy = 100; m.sides[0].reverseUntil = 1e9;
+  m.input(0, { type: 'slap', track: ids[2] }, 0.1);
+  assert.equal(m.sides[0].score, 850);
+  const ev = m.input(0, { type: 'ability', i: 0 }, 0.2);
+  assert.ok(ev.some((e) => e.type === 'cleansed' && e.cleared.includes('REVERSE')));
+  assert.equal(m.sides[0].reverseUntil, 0);
+  board(m, [card(2, 'RED'), card(3, 'CYAN'), joker()]);
+  assert.equal(m.harmonyInfo().kind, 'sum');
+});
+
+test('NOVA 反轉期間的誤拍不包含鬼牌（novaWrong 加成也排除鬼牌）', async () => {
+  const fs = await import('node:fs');
+  const src = fs.readFileSync(new URL('../src/engine/novaAi.js', import.meta.url), 'utf8');
+  assert.match(src, /!target && !c\.trap && !c\.joker && r\(\) < 0\.04 \+ \(rev \? RV\.novaWrong : 0\)/);
+});

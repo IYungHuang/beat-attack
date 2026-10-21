@@ -72,6 +72,18 @@ try {
   assert.ok(lm.lit >= 2 && /%$/.test(lm.w), JSON.stringify(lm));
   assert.match(lm.tags, /×2/); assert.match(lm.tags, /個人連線/);
   await shot(p, 'layers-nova-panel');
+
+  // 5) W10a：NOVA 預告反轉＝全部軌道閃；預告列顯示【反轉】
+  const rw = await p.evaluate(async () => {
+    while (NV().cast) await new Promise((r) => setTimeout(r, 15));
+    const at = ((curStep() >> 4) + 1) * 16;
+    match.input(1, { type: 'queueCast', id: 'REVERSE', t: audio.ctx.currentTime + 1, at }, audio.ctx.currentTime);
+    await new Promise((r) => requestAnimationFrame(r)); await new Promise((r) => requestAnimationFrame(r));
+    const act = tracks.filter((t) => TW(t).active);
+    return { flashed: act.filter((t) => t.el.classList.contains('revWarn')).length, n: act.length, pill: $('#pills').textContent };
+  });
+  assert.equal(rw.flashed, rw.n, `REVERSE warning flashes all lanes ${JSON.stringify(rw)}`);
+  assert.match(rw.pill, /NOVA【反轉】/);
   assert.equal(g.errors.length, 0, g.errors.join('\n'));
   console.log('PASS cast-warning');
 } finally { await g.close(); }

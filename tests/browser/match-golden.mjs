@@ -21,7 +21,10 @@ const SONGS = [['full', 'full', 4242], ['night', 'night', 4242], ['overclock', '
   ['deck-tempo', 'full', 4242, { loadout: ['FORESIGHT', 'TIMESTOP', 'FORCELINK'], lvl: 'hell', every: 4 }],
   ['deck-counter', 'overclock', 4242, { loadout: ['MIRROR', 'LOCK', 'STEAL'], lvl: 'hell', every: 4 }],
   ['deck-fake', 'full', 777, { loadout: ['FAKE', 'MIRROR', 'FORESIGHT'], lvl: 'hard', every: 4 }],
-  ['deck-mix', 'overclock', 99, { loadout: ['STEAL', 'FORCELINK', 'LOCK'], lvl: 'hell', every: 4 }]];
+  ['deck-mix', 'overclock', 99, { loadout: ['STEAL', 'FORCELINK', 'LOCK'], lvl: 'hell', every: 4 }],
+  // W10a 新卡情境
+  ['deck-cleanse', 'full', 4243, { loadout: ['CLEANSE', 'DECOY', 'REVERSE'], lvl: 'hell', every: 4 }],
+  ['deck-skim', 'overclock', 4242, { loadout: ['SKIM', 'MIRROR', 'OVERDRIVE'], lvl: 'hard', every: 4 }]];
 const ONLY = (process.argv.find((a) => a.startsWith('--only=')) || '').slice(7).split(',').filter(Boolean);
 
 
@@ -55,6 +58,8 @@ try {
       const used = new Set(a.final.extra.abilities.map((x) => x[1]));
       for (const k of sc.loadout) assert.ok(used.has(k), `${id}: ability ${k} never fired`);
       assert.ok(a.final.extra.casts.some((x) => x[1] === 'nova'), `${id}: NOVA never cast`);
+      if (id === 'deck-cleanse') assert.ok(a.final.extra.casts.some((x) => x[4] === 'decoyed'), `${id}: DECOY never ate a cast`); // W10a
+      if (id === 'deck-skim') assert.ok(a.final.extra.casts.some((x) => x[3] === 'SKIM' && x[2] === 'nova' && x[4] === 'hit'), `${id}: SKIM never landed`);
     }
     const got = JSON.parse(JSON.stringify(sc ? { id, chart: chartId, seed, scenario: sc, ...a } : { id, seed, ...a })); // 與 fixture 同一種 JSON 往返
     if (capture) {

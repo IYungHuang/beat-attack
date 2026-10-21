@@ -408,6 +408,143 @@
       return (hit0 + d / sp) * 1000; // 彈回 NOVA 所需時間（給後續 hex 演出延遲用）
     }
 
+    // ---------- W10a 新卡（俏皮、不嚇人；三主題配色走 pal()／FUN） ----------
+    var FUN = { // 主題糖果色：neon 螢光、dystopia 鐵鏽奶油、white 粉彩
+      neon:     { bubble: 0x9ffcff, rim: 0xff3fd8, pop: [0xff3fd8, 0x37e8ff, 0xfff27a], decoy: [0xff8ae6, 0x7af6ff, 0xfff27a] },
+      dystopia: { bubble: 0xfff1d0, rim: 0xe8432f, pop: [0xe8432f, 0xf0e6c8, 0xf2b84b], decoy: [0xf2b84b, 0xe8432f, 0xf0e6c8] },
+      white:    { bubble: 0xcfe0ff, rim: 0x8fb4ff, pop: [0x8fb4ff, 0xffc4d6, 0xbfe8c8], decoy: [0xffc4d6, 0xbfe8c8, 0xcfe0ff] },
+    };
+    var fun = function () { return FUN[host.theme ? host.theme() : 'dystopia'] || FUN.dystopia; };
+    // REVERSE「翻煎餅」：一排糖果色小牌從外側開始輪流蹦起、空翻半圈，落在鏡像位置（左↔右）後輕彈、淡出。
+    // 正反面不同色，翻面一眼看得出「左右顛倒」。剛體 ≤ 20（行動裝置 10）。
+    function fxReverse(at) {
+      var f = fun(), n = isMobile ? 10 : 20, halfW = Math.max(0.9, at.w * 0.5), y0 = at.y + at.h * 0.5 - 0.2, list = [], G = 14, T = 0.55;
+      for (var i = 0; i < n; i++) {
+        var x = at.x - halfW + (i + 0.5) * (2 * halfW / n), tx = 2 * at.x - x, c1 = f.pop[i % 3], c2 = f.pop[(i + 1) % 3];
+        var m = new THREE.Mesh(geo('pancake', function () { return new THREE.BoxGeometry(0.26, 0.32, 0.04); }),
+          [mat(c1), mat(c1), mat(c1), mat(c1), mat(c1, { emissive: c1, emissiveIntensity: 0.35 }), mat(c2, { emissive: c2, emissiveIntensity: 0.35 })]);
+        var sh = addPart(R.RigidBodyDesc.kinematicPositionBased().setTranslation(x, y0, 0), R.ColliderDesc.cuboid(0.13, 0.16, 0.02).setCollisionGroups(grp(G_SHARD, G_FLOOR)), m, 2.4, 'REVERSE');
+        if (!sh) continue;
+        // 外側先跳：|x−中心| 越大越早
+        sh.x0 = x; sh.tx = tx; sh.delay = (1 - Math.abs(x - at.x) / halfW) * 0.35; sh.up = 2.2 + 0.9 * (Math.abs(x - at.x) / halfW); list.push(sh);
+      }
+      var t0 = now();
+      fxs.push({ update: function (t) {
+        var e = (t - t0) / 1000, alive = false;
+        list.forEach(function (sh) {
+          if (sh.dead) return;
+          var k = (e - sh.delay) / T;
+          if (k < 0) { alive = true; sh.body.setNextKinematicTranslation({ x: sh.x0, y: y0 + Math.sin(e * 40 + sh.x0 * 9) * 0.015, z: 0 }); return; } // 蹲一下準備跳
+          if (k <= 1) {
+            alive = true;
+            var hy = sh.up * 4 * k * (1 - k) * 0.5; // 拋物線高度
+            sh.body.setNextKinematicTranslation({ x: sh.x0 + (sh.tx - sh.x0) * k, y: y0 + hy, z: 0.2 * Math.sin(Math.PI * k) });
+            sh.body.setNextKinematicRotation(quat(0, Math.PI * k, (sh.tx > sh.x0 ? -1 : 1) * 0.6 * Math.sin(Math.PI * k)));
+            return;
+          }
+          if (!sh.landed) { sh.landed = true; sh.fade = true; } // 落地：停在鏡像位置淡出
+        });
+        return alive || e < 1.2;
+      } });
+    }
+    // SKIM：分數籌碼（硬幣狀）從受害方飛向施法方。同時存活的 SKIM 剛體 ≤ 12。
+    function fxSkim(from, to, count, opt) {
+      opt = opt || {};
+      var d0 = opt.delay || 0, gap = opt.span ? opt.span / count : 50; // W10a 鬼手：抓取後在約 1 小節內陸續拉走
+      for (var i = 0; i < count; i++) (function (i) {
+        later(d0 + i * gap, function () {
+          if (parts.filter(function (q) { return q.fx === 'SKIM'; }).length >= 12) return; // 同時存活上限 12
+          var Tf = 0.8, g = 14 * 0.5;
+          var c = addPart(R.RigidBodyDesc.dynamic().setTranslation(from.x + rr(-0.25, 0.25), from.y + rr(-0.15, 0.15), 0).setGravityScale(0.5)
+            .setLinvel((to.x - from.x) / Tf + rr(-0.6, 0.6), (to.y - from.y + 0.5 * g * Tf * Tf) / Tf + rr(-0.6, 0.6), 0).setAngvel({ x: rr(-25, 25), y: rr(-6, 6), z: 0 }),
+            R.ColliderDesc.cylinder(0.02, 0.09).setCollisionGroups(grp(G_SHARD, G_FLOOR)),
+            new THREE.Mesh(geo('coin', function () { return new THREE.CylinderGeometry(0.09, 0.09, 0.04, 14).rotateX(Math.PI / 2); }), mat(0xffd75e, { metalness: 0.8, roughness: 0.25, emissive: 0xffb02e, emissiveIntensity: 0.5 })), 1.0, 'SKIM');
+          if (c) c.fade = true;
+        });
+      })(i);
+    }
+    // DECOY「充氣假人」：糖果色 3×3 軟方塊組成的小假人，被攻擊彈靠近時緊張地左右扭；
+    // 一被打中就「啵」地散成彈跳方塊（往上蹦再落下淡出），攻擊彈變成軟球彈開。剛體同時 ≤ 11（釘點＋9 塊＋彈）。
+    function fxDecoy(from, at) {
+      var f = fun(), C = 3, tw = 1.0 / C, th = 1.36 / C, tiles = [], joints = [];
+      var pin = addPart(R.RigidBodyDesc.kinematicPositionBased().setTranslation(at.x, at.y, 0), null, new THREE.Object3D(), 1.4, 'DECOY');
+      for (var j = 0; j < C; j++) for (var i = 0; i < C; i++) {
+        var col = f.decoy[(i + j) % 3], face = i === 1 && j === 0; // 上排中間＝圓臉（無五官，純色）
+        var m = new THREE.Mesh(face ? geo('decoyHead', function () { return new THREE.SphereGeometry(tw * 0.5, 16, 12); }) : geo('decoyTile', function () { return new THREE.BoxGeometry(tw * 0.92, th * 0.92, 0.08); }),
+          mat(col, { roughness: 0.35, emissive: col, emissiveIntensity: 0.25 }));
+        var ox = (i - 1) * tw, oy = (1 - j) * th;
+        var tl = addPart(R.RigidBodyDesc.dynamic().setTranslation(at.x + ox, at.y + oy, 0).setGravityScale(0),
+          R.ColliderDesc.cuboid(tw / 2 * 0.9, th / 2 * 0.9, 0.04).setRestitution(0.8).setCollisionGroups(grp(G_SHARD, G_FLOOR)), m, 2.6, 'DECOY');
+        tl.ox = ox; tl.oy = oy; tiles.push(tl);
+        joints.push(joint(R.JointData.fixed({ x: ox, y: oy, z: 0 }, { w: 1, x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 0 }, { w: 1, x: 0, y: 0, z: 0 }), pin, tl));
+      }
+      var dx = at.x - from.x, dy = at.y - from.y, d = Math.hypot(dx, dy) || 1, sp = 8, Th = d / sp;
+      var orb = addPart(R.RigidBodyDesc.kinematicPositionBased().setTranslation(from.x, from.y, 0), null,
+        new THREE.Mesh(geo('softBall', function () { return new THREE.SphereGeometry(0.12, 16, 12); }), mat(f.pop[0], { emissive: f.pop[0], emissiveIntensity: 0.8, roughness: 0.3 })), Th + 0.3, 'DECOY');
+      var t0 = now(), broke = false;
+      fxs.push({ update: function (t) {
+        var e = (t - t0) / 1000, k = Math.min(1, e / Th);
+        if (!broke) {
+          if (!orb.dead) orb.body.setNextKinematicTranslation({ x: from.x + dx * k, y: from.y + dy * k + Math.sin(k * Math.PI) * 0.5, z: 0 }); // 拋物線軟球
+          if (!pin.dead) pin.body.setNextKinematicRotation(quat(0, 0, Math.sin(e * 22) * 0.12 * k)); // 越近扭越兇
+        }
+        if (!broke && k >= 1) {
+          broke = true;
+          recycle(orb);
+          joints.forEach(unjoint);
+          recycle(pin);
+          tiles.forEach(function (tl) {
+            if (tl.dead) return;
+            tl.body.setGravityScale(1.2, true);
+            tl.body.applyImpulse({ x: tl.ox * 0.06 + rr(-0.003, 0.003), y: 0.012 + tl.oy * 0.02 + rr(0, 0.006), z: rr(-0.003, 0.003) }, true); // 啵：往上蹦
+            tl.body.applyTorqueImpulse({ x: rr(-1e-4, 1e-4), y: rr(-1e-4, 1e-4), z: rr(-2e-4, 2e-4) }, true);
+            tl.fade = true;
+          });
+          // 攻擊彈變軟球彈回去（剛體數不增：釘點與彈已回收）
+          var ball = addPart(R.RigidBodyDesc.dynamic().setTranslation(at.x - dx / d * 0.35, at.y - dy / d * 0.35, 0).setGravityScale(1)
+            .setLinvel(-dx / d * 3, 3.5, 0), R.ColliderDesc.ball(0.12).setRestitution(0.9).setCollisionGroups(grp(G_SHARD, G_FLOOR)),
+            new THREE.Mesh(geo('softBall', function () { return new THREE.SphereGeometry(0.12, 16, 12); }), mat(f.pop[0], { emissive: f.pop[0], emissiveIntensity: 0.6, roughness: 0.3 })), 1.4, 'DECOY');
+          if (ball) ball.fade = true;
+          return false;
+        }
+        return true;
+      } });
+    }
+    // CLEANSE「肥皂泡」：一團半透明泡泡從身上冒出、彼此輕碰、往上飄，一顆顆「啵」地破掉（放大淡出），中心一圈柔光。剛體 ≤ 20（行動 10）。
+    function fxCleanse(at) {
+      var f = fun(), n = isMobile ? 10 : 18, list = [];
+      for (var i = 0; i < n; i++) {
+        var a = i / n * Math.PI * 2, rad = rr(0.2, 0.8), r = rr(0.12, 0.26);
+        var m = new THREE.Mesh(geo('bubble', function () { return new THREE.SphereGeometry(1, 20, 14); }),
+          mat(f.bubble, { opacity: 0.55, roughness: 0.05, metalness: 0.1, emissive: f.rim, emissiveIntensity: 0.45, depthWrite: false }));
+        m.scale.setScalar(r);
+        var d = addPart(R.RigidBodyDesc.dynamic().setTranslation(at.x + Math.cos(a) * rad, at.y + Math.sin(a) * rad * 0.5, rr(-0.15, 0.15)).setGravityScale(-0.12).setLinearDamping(1.2)
+          .setLinvel(Math.cos(a) * 0.6, 0.4 + rr(0, 0.5), 0),
+          R.ColliderDesc.ball(r).setDensity(0.2).setRestitution(0.6).setCollisionGroups(grp(G_SHARD, G_SHARD)), m, 2.2, 'CLEANSE');
+        if (d) { d.r = r; d.popAt = rr(0.45, 1.5); d.ph = rr(0, 6); list.push(d); }
+      }
+      var ring = new THREE.Mesh(geo('cleanseRing', function () { return new THREE.RingGeometry(0.3, 0.38, 32); }), new THREE.MeshBasicMaterial({ color: f.bubble, transparent: true, opacity: 0.8, side: THREE.DoubleSide, depthWrite: false }));
+      ring.position.set(at.x, at.y, 0.3); scene.add(ring);
+      var t0 = now();
+      fxs.push({ update: function (t) {
+        var e = (t - t0) / 1000, alive = false;
+        ring.scale.setScalar(1 + e * 5); ring.material.opacity = Math.max(0, 0.8 - e * 1.2);
+        list.forEach(function (d) {
+          if (d.dead) return;
+          alive = true;
+          d.mesh.scale.set(d.r * (1 + 0.08 * Math.sin(e * 9 + d.ph)), d.r * (1 - 0.08 * Math.sin(e * 9 + d.ph)), d.r); // 泡泡晃
+          d.body.applyImpulse({ x: Math.sin(e * 3 + d.ph) * 2e-4, y: 0, z: 0 }, true);
+          if (e > d.popAt) { // 啵：快速放大、淡出後回收
+            var q = (e - d.popAt) / 0.12;
+            d.mesh.scale.setScalar(d.r * (1 + q * 0.8)); d.mesh.material.opacity = Math.max(0, 0.55 * (1 - q));
+            if (q >= 1) recycle(d);
+          }
+        });
+        if (e > 0.8 && ring.parent) { scene.remove(ring); ring.material.dispose(); }
+        return alive || ring.parent;
+      } });
+    }
+
     function quat(x, y, z) { var q = new THREE.Quaternion().setFromEuler(new THREE.Euler(x, y, z)); return { x: q.x, y: q.y, z: q.z, w: q.w }; }
 
     // ---------- 引擎事件 → 演出 ----------
@@ -420,21 +557,29 @@
       else if (id === 'LOCK') fxLock(toNova ? pt('rival') : pt('lane', host.lockedLane ? host.lockedLane() : null), host.lockMs ? host.lockMs() : 4000, toNova);
       else if (id === 'FOG') fxFog(toNova ? pt('rival') : pt('lanes'));
       else if (id === 'FAKE') fxFake(toNova ? pt('rival') : pt('lanes'), label);
+      else if (id === 'REVERSE') fxReverse(toNova ? pt('rival') : pt('lanes'));
+      else if (id === 'SKIM') { // 鬼手從受害方分數旁升起抓取（src/skimHand.js），硬幣從分數拉向施法方
+        var bar = host.lockMs ? host.lockMs() : 2000;
+        fxSkim(pt('score', toNova ? 'nova' : 'you'), pt('score', toNova ? 'you' : 'nova'), 10, { delay: 100, span: bar * 0.55 });
+      }
     }
     function dispatchEvent(e) {
       try {
         // W6c 起 from／to 是 side 索引（0＝玩家、1＝NOVA）；舊版 to 為 'nova'，兩者都接受。
-        var toNova = e.to === 1; // cast 事件的 from／to 是 side 索引（W6c 起；W6d 移除 'nova' 字串相容）
+        var toNova = e.type === 'cast' && e.to === 1; // cast 事件的 from／to 是 side 索引（W6c 起；W6d 移除 'nova' 字串相容）
         if (toNova) {
           if (e.reflected) { var id = e.id; later(api._reflectMs || 600, function () { play(id, true); }); }
           else play(e.id, true);
         } else if (e.result === 'reflected') group++, api.log.push(['MIRROR', 'player']), api._reflectMs = fxShield(pt('rival'), pt('shield'), 'reflected');
+        else if (e.type === 'cleansed') group++, api.log.push(['CLEANSE', e.side === 1 ? 'nova' : 'player']), fxCleanse(e.side === 1 ? pt('rival') : pt('lanes'));
+        else if (e.type === 'skim') group++, api.log.push(['SKIM+', e.to === 1 ? 'nova' : 'player']), fxSkim(e.from === 1 ? pt('rival') : pt('player'), e.to === 1 ? pt('rival') : pt('player'), 3);
+        else if (e.result === 'decoyed') group++, api.log.push(['DECOY', 'player']), fxDecoy(pt('rival'), pt('shield'));
         else if (e.result === 'absorbed') group++, api.log.push(['ABSORB', 'player']), fxShield(pt('rival'), pt('shield'), 'absorbed');
         else play(e.id, false);
       } catch (err) { console.warn('[hexPhysics] effect failed', err); }
     }
     api.onEvent = function (e) {
-      if (!api.enabled || reduced() || !e || e.type !== 'cast') return;
+      if (!api.enabled || reduced() || !e || (e.type !== 'cast' && e.type !== 'cleansed' && e.type !== 'skim')) return; // W10a：淨化、竊分轉移也有演出
       if (e.result === 'resisted') return; // W6e2：被控制上限／免疫抵抗的施法不生剛體（UI 另有「免疫」提示）
       if (!api.ready) {
         if (!api.failed && pending.length < 10) pending.push({ e: e, t: now() });

@@ -18,7 +18,8 @@
     layers: { thresholds: [2, 4, 6, 9, 13], upFade: 0.25, downFade: 0.2, staggerBeats: 0.2, onGain: 1 },
     // 共鳴停牌：連線上升緣後不落新牌的步數（16 分音符；4 步 = 1 拍）。
     linkHoldSteps: 4,
-    controlFx: ['FOG', 'LOCK', 'FAKE'], controlImmuneSteps: 16, // W6e2：同一目標同時最多 1 個控制效果、結束後 16 步免疫（Q-F13：新卡歸類由 W10a 定）
+    controlFx: ['FOG', 'LOCK', 'FAKE', 'REVERSE'], // W10a（Q-H9）：反轉是控制效果；竊分不是
+    controlImmuneSteps: 16, // W6e2：同一目標同時最多 1 個控制效果、結束後 16 步免疫（Q-F13：新卡歸類由 W10a 定）
     harmonyGraceMs: 400, // W6e2（Q5）：連線中最近 400 ms 內任一刻頂牌組合成立，按共鳴就算成功（雙方）
     novaHarmBeat: true, // W6c：NOVA 連線中每拍評估共鳴（同一組頂牌只擲一次）；false＝舊行為（只在落牌時）
     // NOVA 四級（簡單／普通／困難／地獄）：skill＝對目標牌出手機率；castChance＝每小節施法機率；
@@ -32,10 +33,10 @@
     //   easy 約 90–95%（以弱新手 vs easy 60–70% 為優先，§14）／normal 約 75%／hard 約 40%／hell 約 20%，皆為模擬估計。
     //   hard.skill 0.59（原 0.56）是為了在新共鳴公式下維持約 40%。各曲軌道數不變，無追趕機制。
     nova: {
-      easy:   { skill: 0.44, castChance: 0.08, harmChance: 0.15, delayMin: 0.35, delayMax: 0.80, laneGapMs: 1500, maxEmptyMs: 2000 },
-      normal: { skill: 0.46, castChance: 0.25, harmChance: 0.3, delayMin: 0.35, delayMax: 0.70, laneGapMs: 1250, maxEmptyMs: 1750 }, // W6e1 Q9：0.47→0.45（個人化效果後 full normal 72.9%→78.0%，§14 目標 77.7%）；W6e2 Q-F14：0.45→0.46（施法量化＋控制免疫＋共鳴寬限後 80.9%→77.5%）
-      hard:   { skill: 0.59, castChance: 0.29, harmChance: 0.4, delayMin: 0.25, delayMax: 0.50, laneGapMs: 1250, maxEmptyMs: 1750 },
-      hell:   { skill: 0.635, castChance: 0.40, harmChance: 0.5, delayMin: 0.12, delayMax: 0.30, laneGapMs: 1250, maxEmptyMs: 1750 },
+      easy:   { skill: 0.40, castChance: 0.08, harmChance: 0.15, delayMin: 0.35, delayMax: 0.80, laneGapMs: 1500, maxEmptyMs: 2000 },
+      normal: { skill: 0.41, castChance: 0.25, harmChance: 0.3, delayMin: 0.35, delayMax: 0.70, laneGapMs: 1250, maxEmptyMs: 1750 }, // W6e1 Q9：0.47→0.45（個人化效果後 full normal 72.9%→78.0%，§14 目標 77.7%）；W6e2 Q-F14：0.45→0.46（施法量化＋控制免疫＋共鳴寬限後 80.9%→77.5%）；W10a×W7a 合併：鬼牌＋Σ10/20 讓 NOVA 共鳴變多（full/none 93.5/68.8/28.0/12.0）→ easy 0.44→0.40、normal 0.46→0.41、hard 0.60→0.52、hell 0.65→0.57
+      hard:   { skill: 0.52, castChance: 0.29, harmChance: 0.4, delayMin: 0.25, delayMax: 0.50, laneGapMs: 1250, maxEmptyMs: 1750 },
+      hell:   { skill: 0.57, castChance: 0.40, harmChance: 0.5, delayMin: 0.12, delayMax: 0.30, laneGapMs: 1250, maxEmptyMs: 1750 },
     },
     // v0.6 公平發牌（src/deal.js）。機率皆為「每張牌」：
     //   twinRate＝與殘影雙生；ruleRate＝直接做成法則目標（v0.5 為 0.11，改由保底補足）；trapRate＝陷阱；
@@ -65,6 +66,9 @@
       FORESIGHT: { cost: 25 }, FORCELINK: { cost: 30 }, TIMESTOP: { cost: 20 }, ABSORB: { cost: 20 }, MIRROR: { cost: 30 },
       OVERDRIVE: { cost: 30, mult: 1.5, steps: 16 },
       FOG: { cost: 25, hex: true }, FAKE: { cost: 30, hex: true }, LOCK: { cost: 35, hex: true }, STEAL: { cost: 40, hex: true },
+      // W10a 新卡（Q-H9）：淨化、誘餌（反制，非干擾）；反轉（干擾、控制效果）；竊分（干擾、非控制：生效後 steps 步內抽成 pct）
+      CLEANSE: { cost: 20 }, DECOY: { cost: 15 },
+      REVERSE: { cost: 30, hex: true, steps: 16, novaHit: 0.75, novaWrong: 0.1, novaHarm: 0.7 }, SKIM: { cost: 35, hex: true, steps: 16, pct: 0.3 },
     },
     // 被動卡（常駐，無費用）。hex＝干擾卡（需要對手）。引擎（src/engine/match.js）讀這兩項判斷能否施放（W6b）。
     abilPassive: ['GLITCHSIGHT', 'FLOW', 'HARMONYCALC'],

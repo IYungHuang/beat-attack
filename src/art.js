@@ -383,6 +383,34 @@
           path('M62,40 Q72,52 68,66 L62,72 L58,60 Z', R);
         break;
 
+      case 'CLEANSE': // 淨化：放射光環吹散碎片
+        inner =
+          circ(40, 40, 14, W) +
+          poly('40,4 44,22 36,22', T) + poly('76,40 58,44 58,36', T) + poly('40,76 36,58 44,58', T) + poly('4,40 22,36 22,44', T) +
+          rect(60, 10, 8, 8, S) + rect(10, 62, 7, 7, S) + rect(64, 60, 6, 6, R);
+        break;
+
+      case 'DECOY': // 誘餌：空心假卡＋被打中的裂痕
+        inner =
+          rect(18, 10, 44, 60, S) +
+          '<rect x="24" y="16" width="32" height="48" fill="' + I + '"/>' +
+          line(30, 24, 46, 40, W, 3) + line(46, 40, 38, 52, W, 3) + line(46, 40, 54, 30, W, 2.5) +
+          circ(46, 40, 4, R);
+        break;
+
+      case 'REVERSE': // 反轉：上下兩支相反箭頭
+        inner =
+          rect(10, 18, 44, 10, T) + poly('54,10 72,23 54,36', T) +
+          rect(26, 50, 44, 10, G) + poly('26,42 8,55 26,68', G);
+        break;
+
+      case 'SKIM': // 竊分：分數籌碼被吸管抽走
+        inner =
+          circ(26, 50, 16, G) + '<circle cx="26" cy="50" r="9" fill="' + I + '"/>' +
+          path('M36,40 Q52,20 68,12 L72,18 Q56,28 42,46 Z', W) +
+          poly('62,8 74,6 72,18', R) + circ(56, 22, 3, G) + circ(48, 30, 2.5, G);
+        break;
+
       default:
         inner = circ(40, 40, 26, T);
     }
