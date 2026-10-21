@@ -20,7 +20,7 @@
       score: 0, combo: 0, maxCombo: 0, energy: 40,
       hits: 0, misses: 0, wrongs: 0, traps: 0, harmonies: 0, perfects: 0, goods: 0, lates: 0,
       runDrops: [], harmonyClaimed: false, foreUntil: 0,
-      linkUntil: 0, stopUntil: 0, overUntil: 0, doubleBar: { A: -1, S: -1, D: -1, F: -1 }, // W6e1：個人化效果
+      linkUntil: 0, stopUntil: 0, overUntil: 0, doubleBar: { A: -1, S: -1, D: -1, F: -1 }, skipped: 0, // W6e1：個人化效果
       fogUntil: 0, lock: null, fakeLeft: 0, shield: false, mirror: false,
       tops: { A: null, S: null, D: null, F: null }, prevs: { A: null, S: null, D: null, F: null }, nexts: { A: null, S: null, D: null, F: null },
     };
@@ -405,7 +405,7 @@
         side.doubleBar[tid] = Math.floor(st / 16) + 1;
         emit({ type: 'fx', side: 0, track: tid, fx: 'DOUBLE', step: st, bar: side.doubleBar[tid] });
       } else if (c.fx === 'REST') {
-        tr.restBar = Math.floor(st / 16) + 1;
+        tr.restBar = Math.floor(st / 16) + 1; // 排程時已設（consume），這裡同值
         emit({ type: 'fx', side: 0, track: tid, fx: 'REST', step: st, bar: tr.restBar });
       }
     }
@@ -476,8 +476,18 @@
     function consume(e) {
       var held = curStep() < world.holdUntil;
       // 不在牌堆計畫中的落點（沒有牌）一律略過（W6e1 起沒有追加落點；保險：個人連線與譜面停牌重疊等邊角）
-      if ((e.type === 'deal' || e.type === 'rdeal') && !env.deck().cardAt(trId(e.type === 'deal' ? e.tr : e.id), e.step)) return;
+      var dk = env.deck();
+      if (dk && (e.type === 'deal' || e.type === 'rdeal') && !dk.cardAt(trId(e.type === 'deal' ? e.tr : e.id), e.step)) return;
       if (e.type === 'deal') {
+        var tid0 = trId(e.tr);
+        // REST（全局，W6e1）：排程時就生效，不論玩家是否凍結／共鳴停牌（雙方一致）
+        if (dk && dk.cardAt(tid0, e.step).fx === 'REST') world.tracks[tid0].restBar = Math.floor(e.step / 16) + 1;
+        // TIMESTOP（個人，Q1）：凍結期間自己的落點前進、算略過；不發牌、不算漏拍、不耗偽訊號；NOVA 照常
+        if (e.step < side.stopUntil) {
+          side.skipped++; world.lastDealtStep = e.step; world.heldDeal = null;
+          emit({ type: 'skip', side: 0, track: tid0, step: e.step });
+          return;
+        }
         if (!held) { deal(trId(e.tr), e.step, e.t); world.lastDealtStep = e.step; world.heldDeal = null; }
         else if (world.dealPlan) world.heldDeal = { tr: e.tr, step: e.step };
       }

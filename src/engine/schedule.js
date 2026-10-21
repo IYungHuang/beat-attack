@@ -24,7 +24,6 @@
       var pats = sec.deal[id];
       if (!pats) continue;
       var base = pats[bi % pats.length];
-      if (step < ME.stopUntil) continue;
       var set = new Set(base);
       // 休止：該軌下一小節不落牌；但有落牌計畫時，若這樣會讓全場超過 maxEmpty 沒有新牌，該張照發（雙方相同）
       if (tr.restBar === bar && !(plan && plan.maxEmptySteps && base.indexOf(s) >= 0 && plan.keep.has(id + ':' + step)
