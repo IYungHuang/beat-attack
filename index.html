@@ -3984,7 +3984,7 @@ function syncLayers() {
   const ctx = audio.ctx, g = audio.layerGains;
   if (!ctx || !g || g.length !== 5) return;
   const L = BA.CONFIG.layers; // thresholds / upFade / downFade / staggerBeats / onGain
-  const level = BA.layerLevel(ME().combo, L.thresholds);
+  const level = BA.layerLevel(ME().layerMeter, L.thresholds); // W6e2：疊層由計量決定（與連擊分開）
   const now = ctx.currentTime, beat = STEP * 4;
   const on = audio.layerOn;
   const down = BA.layerDownPlan(on.map((x, i) => x && i >= level), beat, L.staggerBeats);
@@ -4310,7 +4310,7 @@ function updateHud() {
   $('#score').textContent = ME().score;
   $('#combo').textContent = ME().combo;
   $('#combo').style.color = BA.comboColor(ME().combo);
-  $('#combo').classList.toggle('rainbow', BA.layerLevel(ME().combo, BA.CONFIG.layers.thresholds) >= 5);
+  $('#combo').classList.toggle('rainbow', BA.layerLevel(ME().layerMeter, BA.CONFIG.layers.thresholds) >= 5);
   $('#enNum').textContent = ME().energy;
   $('#enFill').style.width = `${ME().energy}%`;
   [0, 1, 2].forEach((i) => {

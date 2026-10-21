@@ -60,7 +60,7 @@ try {
 
   // --- layer up is quantized to the next beat ---
   const up = await page.evaluate(() => __earlyInBeat(() => {
-    match.sides[0].combo = 6; // thresholds 2/4/6/9/13 -> exactly 3 layers
+    match.sides[0].combo = match.sides[0].layerMeter = 6; // thresholds 2/4/6/9/13 -> exactly 3 layers
     syncLayers();
     const now = audio.ctx.currentTime;
     return { now, nextBeat: BA.nextBeatTime(now, songStart, STEP * 4) };
@@ -83,60 +83,58 @@ try {
   assert.equal(await page.evaluate(() => match.sides[0].combo), 6, 'ABSORB keeps combo');
   assert.ok(s.g[0] > 0.05 && s.g[2] > 0.05, `ABSORB keeps layers: ${fmt(s)}`);
 
-  // --- failure: all layers fade out immediately, top layer first ---
+  // --- failure (W6e2, D1): drop ONE layer (top first); the other four stay up ---
   const up5 = await page.evaluate(() => {
-    match.sides[0].combo = 40; syncLayers();
+    match.sides[0].combo = match.sides[0].layerMeter = 40; syncLayers();
     const now = audio.ctx.currentTime;
     return { now, nextBeat: BA.nextBeatTime(now, songStart, STEP * 4) };
   });
   s = await sampleAt(up5.nextBeat + cfg.upFade + 0.1);
   assert.ok(s.g.every((v) => v > 0.05), `all 5 layers up at combo 40: ${fmt(s)}`);
   const t0 = await page.evaluate(() => { __J.miss('A'); return audio.ctx.currentTime; });
-  // rank 0 = sparkle (top) starts at t0, each lower layer staggerBeats later; model checked at captured time
-  const rankOf = (i) => 4 - i;
-  s = await sampleAt(t0 + BEAT * cfg.staggerBeats * 3); // mid-stagger: top layers gone, bottom still up
-  near(s, [0, 1, 2, 3, 4].map((i) => downExp(rankOf(i), s.now - t0)), 'staggered layer-down');
-  if (s.now - t0 < BEAT * cfg.staggerBeats * 4) {
-    assert.ok(s.g[0] > s.g[4] + 0.5, `bottom (shimmer) must outlast top (sparkle): ${fmt(s)}`);
-  }
-  s = await sampleAt(t0 + BEAT * cfg.staggerBeats * 4 + cfg.downFade + 0.05);
-  assert.ok(s.g.every((v) => v < 0.01), `all layers out about one beat after failure: ${fmt(s)} t0=${t0.toFixed(3)}`);
+  assert.equal(await page.evaluate(() => [match.sides[0].combo, match.sides[0].layerMeter].join()), '0,9', 'miss: combo 0, meter -> 4-layer threshold 9');
+  s = await sampleAt(t0 + cfg.downFade + 0.1);
+  assert.ok(s.g[4] < 0.01, `top layer (sparkle) out after failure: ${fmt(s)}`);
+  assert.ok(s.g.slice(0, 4).every((v) => v > 0.05), `lower four layers stay up: ${fmt(s)}`);
+  // STEAL drops two layers
+  const st2 = await page.evaluate(() => { NV().on = true; match.cast(1, 0, 'STEAL', MATCH_ENV.now()); NV().on = false; return [match.sides[0].layerMeter, BA.layerLevel(match.sides[0].layerMeter, BA.CONFIG.layers.thresholds)]; });
+  assert.deepEqual(st2, [4, 2], 'STEAL: 4 layers -> 2 layers (meter 4)');
 
   // --- combo 6 -> 0 via state + syncLayers (brief Step 3) ---
   const up3 = await page.evaluate(() => {
-    match.sides[0].combo = 6; syncLayers();
+    match.sides[0].combo = match.sides[0].layerMeter = 6; syncLayers();
     const now = audio.ctx.currentTime;
     return { now, nextBeat: BA.nextBeatTime(now, songStart, STEP * 4) };
   });
   s = await sampleAt(up3.nextBeat + cfg.upFade + 0.1);
   assert.ok(s.g[0] > 0.05 && s.g[2] > 0.05, `combo 6 -> 3 layers up (thresholds 2/4/6/9/13): ${fmt(s)}`);
-  const t1 = await page.evaluate(() => { match.sides[0].combo = 0; syncLayers(); return audio.ctx.currentTime; });
+  const t1 = await page.evaluate(() => { match.sides[0].combo = match.sides[0].layerMeter = 0; syncLayers(); return audio.ctx.currentTime; });
   s = await sampleAt(t1 + 0.5);
   assert.ok(s.g.every((v) => v < 0.01), `combo 0 -> all silent: ${fmt(s)}`);
 
   // --- layer scheduled up then failure before the beat: no blip ---
   const peak = await page.evaluate(() => __earlyInBeat(async () => {
-    match.sides[0].combo = 22; syncLayers();      // 5 layers pending for next beat
+    match.sides[0].combo = match.sides[0].layerMeter = 22; syncLayers();      // 5 layers pending for next beat
     __J.miss('A');                       // fail before the beat arrives (same task)
     const end = audio.ctx.currentTime + STEP * 4 * 2;
     let max = 0;
     while (audio.ctx.currentTime < end) {
-      audio.layerGains.forEach((n) => { max = Math.max(max, n.gain.value); });
+      max = Math.max(max, audio.layerGains[4].gain.value); // W6e2：失誤只退 1 層 → 只有最上層（sparkle）的待升取消
       await new Promise((r) => setTimeout(r, 10));
     }
     return max;
   }));
-  assert.ok(peak < 0.01, `pending layer-up cancelled by failure must stay silent, peak=${peak}`);
+  assert.ok(peak < 0.01, `pending top-layer up cancelled by failure must stay silent, peak=${peak}`);
 
   // --- robustness: ctx null / suspended / not playing must not throw ---
   const robust = await page.evaluate(async () => {
     const out = [];
     const tryIt = (name) => { try { syncLayers(); out.push(name + ':ok'); } catch (e) { out.push(name + ':' + e.message); } };
-    state.playing = false; match.sides[0].combo = 20; tryIt('notPlaying');
+    state.playing = false; match.sides[0].combo = match.sides[0].layerMeter = 20; tryIt('notPlaying');
     state.playing = true;
-    await audio.ctx.suspend(); match.sides[0].combo = 30; tryIt('suspended');
+    await audio.ctx.suspend(); match.sides[0].combo = match.sides[0].layerMeter = 30; tryIt('suspended');
     await audio.ctx.resume();
-    const saved = audio.ctx; audio.ctx = null; match.sides[0].combo = 8; tryIt('nullCtx');
+    const saved = audio.ctx; audio.ctx = null; match.sides[0].combo = match.sides[0].layerMeter = 8; tryIt('nullCtx');
     try { __J.hit('A', 'good'); __J.miss('A'); __J.wrong('A'); out.push('events:ok'); } catch (e) { out.push('events:' + e.message); }
     audio.ctx = saved;
     return out;
@@ -153,7 +151,7 @@ try {
       if (i >= 0) counts[i]++;
       return origTone.apply(this, a);
     };
-    match.sides[0].combo = 0; syncLayers();
+    match.sides[0].combo = match.sides[0].layerMeter = 0; syncLayers();
     const t = audio.ctx.currentTime + 0.05;
     const wasRunning = state.running; state.running = false;
     const savedEvents = events; events = [];
@@ -172,7 +170,7 @@ try {
     const from = 16 * 2;
     const windowDeals = (combo) => {
       events = [];
-      match.sides[0].combo = combo; syncLayers();
+      match.sides[0].combo = match.sides[0].layerMeter = combo; syncLayers();
       const t = audio.ctx.currentTime + 0.05;
       for (let k = 0; k < steps; k++) {
         if ((from + k) % 16 === 0) syncLayers();
@@ -192,7 +190,7 @@ try {
 
   // --- stop resets gains ---
   const up4 = await page.evaluate(() => {
-    match.sides[0].combo = 14; syncLayers();
+    match.sides[0].combo = match.sides[0].layerMeter = 14; syncLayers();
     const now = audio.ctx.currentTime;
     return { now, nextBeat: BA.nextBeatTime(now, songStart, STEP * 4) };
   });

@@ -199,7 +199,7 @@
         return;
       }
       var hadCombo = side.combo > 0;
-      side.combo = 0; side.layerMeter = 0;
+      side.combo = 0; side.layerMeter = BA.layerDrop(side.layerMeter, cfg.layers.thresholds, 1); // 退 1 層（D1）
       var before = side.score;
       if (env.mode() !== 'tut') {
         if (isTrap) side.traps++; else side.wrongs++;
@@ -216,7 +216,7 @@
       side.misses++;
       var hadCombo = side.combo > 0;
       emit({ type: 'feedback', side: 0, id: id, track: tr, text: env.mode() === 'tut' && id === 'miss' ? '漏拍' : undefined });
-      side.combo = 0; side.layerMeter = 0;
+      side.combo = 0; side.layerMeter = BA.layerDrop(side.layerMeter, cfg.layers.thresholds, 1);
       scoreEv(0);
       if (hadCombo) emit({ type: 'feedback', side: 0, id: 'comboDown', track: null });
       emit({ type: 'layers', side: 0, level: BA.layerLevel(side.layerMeter, cfg.layers.thresholds) });
@@ -384,9 +384,9 @@
       if (id === 'FOG') D.fogUntil = st + 16;
       else if (id === 'FAKE') D.fakeLeft = 3;
       else if (id === 'LOCK') { D.lock = { id: epick(activeIds(), 'lock', 2, st), until: st + 16 }; }
-      else if (id === 'STEAL') { D.energy = Math.max(0, D.energy - 25); D.combo = 0; D.layerMeter = 0; sides[from].energy = Math.min(100, sides[from].energy + 25); }
+      else if (id === 'STEAL') { D.energy = Math.max(0, D.energy - 25); D.combo = 0; D.layerMeter = BA.layerDrop(D.layerMeter, cfg.layers.thresholds, 2); sides[from].energy = Math.min(100, sides[from].energy + 25); }
       emit({ type: 'cast', from: from, to: to, id: id, result: 'hit' });
-      if (id === 'STEAL' && hadCombo) emit({ type: 'feedback', side: 0, id: 'comboDown', track: null }); // STEAL 歸零連擊（v0.3）；其餘卡不抽層
+      if (id === 'STEAL' && hadCombo) emit({ type: 'feedback', side: 0, id: 'comboDown', track: null }); // STEAL 歸零連擊並退 2 層（W6e2）；其餘卡不抽層
       emit({ type: 'layers', side: 0, level: BA.layerLevel(D.layerMeter, cfg.layers.thresholds) });
       emit({ type: 'hud', side: 0 });
     }
