@@ -424,7 +424,7 @@
     function dispatchEvent(e) {
       try {
         // W6c 起 from／to 是 side 索引（0＝玩家、1＝NOVA）；舊版 to 為 'nova'，兩者都接受。
-        var toNova = e.to === 1 || e.to === 'nova';
+        var toNova = e.to === 1; // cast 事件的 from／to 是 side 索引（W6c 起；W6d 移除 'nova' 字串相容）
         if (toNova) {
           if (e.reflected) { var id = e.id; later(api._reflectMs || 600, function () { play(id, true); }); }
           else play(e.id, true);

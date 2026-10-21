@@ -49,17 +49,17 @@ async function run(name, viewport) {
     }, IDS);
     assert.deepEqual(errs, [], `${name}: fireFeedback threw`);
 
-    // --- castHit -> #rival.hurt ; the cast functions route through fireFeedback
+    // --- castHit -> #match.sides[1].hurt ; the cast functions route through fireFeedback
     const hurt = await page.evaluate(() => {
       const rv = document.querySelector('#rival');
       rv.classList.remove('hurt');
       fireFeedback('castHit');
       const a = rv.classList.contains('hurt');
       rv.classList.remove('hurt');
-      castOnRival('FOG');
+      match.cast(0, 1, 'FOG', MATCH_ENV.now());
       return { direct: a, viaCast: rv.classList.contains('hurt'), pe: getComputedStyle(rv).pointerEvents };
     });
-    assert.equal(hurt.direct, true, `${name}: #rival.hurt after castHit`);
+    assert.equal(hurt.direct, true, `${name}: #match.sides[1].hurt after castHit`);
     assert.equal(hurt.viaCast, true, `${name}: castOnRival should fire castHit`);
     assert.equal(hurt.pe, 'none');
 
@@ -85,18 +85,17 @@ async function run(name, viewport) {
     assert.equal(shake.stillPop, true, `${name}: REDUCED pops use the static fade`);
     assert.equal(shake.hurtReduced, true, `${name}: REDUCED castHit = colour flash only (.hurt.calm)`);
 
-    // --- hit()/mistake()/miss() route through fireFeedback (pop classes)
+    // --- 拍牌／落牌結果（W6d：經 __J 擺牌＋input）route through fireFeedback (pop classes)
     const routed = await page.evaluate(() => {
       document.querySelector('#pops').innerHTML = '';
       state.mode = 'match'; state.playing = true;
       const t = tracks[0];
-      if (!t.topEl) t.topEl = document.createElement('div'); // deal() is stubbed: no real card
-      hit(t, '法則', 100, 8, 'perfect'); const perfect = !!document.querySelector('.pop.perfect');
-      hit(t, '法則', 100, 8, 'good'); const good = !!document.querySelector('.pop.good');
-      mistake(t, '拍錯', 100); const wrong = !!document.querySelector('.pop.wrong');
-      state.combo = 3; miss(t); const missPop = !!document.querySelector('.pop.miss');
-      state.combo = 3; miss(t, 'late'); const late = !!document.querySelector('.pop.late');
-      mistake(t, '陷阱', 200, true); const trap = !!document.querySelector('.pop.trap');
+      __J.hit(t.id, 'perfect'); const perfect = !!document.querySelector('.pop.perfect');
+      __J.hit(t.id, 'good'); const good = !!document.querySelector('.pop.good');
+      __J.wrong(t.id); const wrong = !!document.querySelector('.pop.wrong');
+      match.sides[0].combo = 3; __J.miss(t.id); const missPop = !!document.querySelector('.pop.miss');
+      match.sides[0].combo = 3; __J.late(t.id); const late = !!document.querySelector('.pop.late');
+      __J.trap(t.id); const trap = !!document.querySelector('.pop.trap');
       return { perfect, good, wrong, miss: missPop, late, trap };
     });
     for (const [k, v] of Object.entries(routed)) assert.equal(v, true, `${name}: ${k} pop via game function`);
@@ -106,15 +105,15 @@ async function run(name, viewport) {
       const calls = [];
       const orig = sfx; sfx = (type) => { calls.push(type); };
       const out = {};
-      state.combo = 0; syncLayers(); calls.length = 0;
+      match.sides[0].combo = 0; syncLayers(); calls.length = 0;
       syncLayers(); out.zeroDown = calls.includes('layerDown'); // nothing on -> nothing to emit
       out.count = document.querySelectorAll('#pips .pip').length;
-      state.combo = 8; syncLayers();
+      match.sides[0].combo = 8; syncLayers();
       out.exp8 = BA.layerLevel(8, BA.CONFIG.layers.thresholds);
       out.on8 = document.querySelectorAll('#pips .pip.on').length;
       out.up = calls.includes('layerUp');
       calls.length = 0;
-      state.combo = 0; syncLayers();
+      match.sides[0].combo = 0; syncLayers();
       out.on0 = document.querySelectorAll('#pips .pip.on').length;
       out.afterglow = document.querySelectorAll('#pips .pip.afterglow').length;
       out.down = calls.filter((c) => c === 'layerDown').length;
@@ -133,18 +132,18 @@ async function run(name, viewport) {
 
     // --- a missed target at combo 0 still gives the miss feedback (pop + ring), but no comboDown
     const m0 = await page.evaluate(() => {
-      const t = tracks.find((x) => x.active) || tracks[0];
+      const t = tracks.find((x) => match.world.tracks[x.id].active) || tracks[0];
       document.querySelectorAll('.pop').forEach((e) => e.remove());
       t.ringEl && (t.ringEl.className = 'ring');
       const calls = [];
       const orig = fireFeedback;
       fireFeedback = (id, ...rest) => { calls.push(id); return orig(id, ...rest); };
-      state.combo = 0;
-      miss(t);
+      match.sides[0].combo = 0;
+      __J.miss(t.id);
       const noCombo = { calls: calls.slice(), pop: !!document.querySelector('.pop.miss'), ring: !!t.pileEl.querySelector('.ring.go') };
       calls.length = 0;
-      state.combo = 5;
-      miss(t);
+      match.sides[0].combo = 5;
+      __J.miss(t.id);
       const withCombo = { calls: calls.slice() };
       fireFeedback = orig;
       return { noCombo, withCombo };

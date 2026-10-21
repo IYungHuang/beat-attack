@@ -61,7 +61,7 @@ async function testCardArt() {
 
     // 4. 驗證底部 Dock 能力微型圖標
     const dockIconCheck = await page.evaluate(() => {
-      state.loadout = ['FORESIGHT', 'TIMESTOP', 'OVERDRIVE'];
+      match.sides[0].loadout = ['FORESIGHT', 'TIMESTOP', 'OVERDRIVE'];
       renderDockAbilities();
       const icos = document.querySelectorAll('#dock .abil .ico-nm svg.art-ability');
       return icos.length;

@@ -26,7 +26,7 @@ try {
       }
     };
     startSong(BA.charts.practice, { kind: 'practice', loadout: [] });
-    // Isolate layer timing from live gameplay: an unslapped target card would otherwise call miss()
+    // Isolate layer timing from live gameplay: an unslapped target card would otherwise cause a miss
     // at a random moment and reset combo mid-check. Music/scheduler/onBar keep running.
     // W6b：deal 在引擎內部由排程事件觸發，改為不讓 deal 事件進入佇列（效果同舊的 deal = () => {}）。
     { const push = events.push; events.push = function (e) { return e.type === 'deal' ? this.length : push.call(this, e); }; }
@@ -60,7 +60,7 @@ try {
 
   // --- layer up is quantized to the next beat ---
   const up = await page.evaluate(() => __earlyInBeat(() => {
-    state.combo = 6; // thresholds 2/4/6/9/13 -> exactly 3 layers
+    match.sides[0].combo = 6; // thresholds 2/4/6/9/13 -> exactly 3 layers
     syncLayers();
     const now = audio.ctx.currentTime;
     return { now, nextBeat: BA.nextBeatTime(now, songStart, STEP * 4) };
@@ -78,20 +78,20 @@ try {
   assert.ok(s.g[3] < 0.01 && s.g[4] < 0.01, `top 2 layers silent: ${fmt(s)}`);
 
   // --- shield-absorbed mistake keeps combo -> keeps layers ---
-  const tA = await page.evaluate(() => { state.shield = true; mistake(null, 'x', 100, false); return audio.ctx.currentTime; });
+  const tA = await page.evaluate(() => { match.sides[0].shield = true; __J.wrong('A'); return audio.ctx.currentTime; });
   s = await sampleAt(tA + 0.4);
-  assert.equal(await page.evaluate(() => state.combo), 6, 'ABSORB keeps combo');
+  assert.equal(await page.evaluate(() => match.sides[0].combo), 6, 'ABSORB keeps combo');
   assert.ok(s.g[0] > 0.05 && s.g[2] > 0.05, `ABSORB keeps layers: ${fmt(s)}`);
 
   // --- failure: all layers fade out immediately, top layer first ---
   const up5 = await page.evaluate(() => {
-    state.combo = 40; syncLayers();
+    match.sides[0].combo = 40; syncLayers();
     const now = audio.ctx.currentTime;
     return { now, nextBeat: BA.nextBeatTime(now, songStart, STEP * 4) };
   });
   s = await sampleAt(up5.nextBeat + cfg.upFade + 0.1);
   assert.ok(s.g.every((v) => v > 0.05), `all 5 layers up at combo 40: ${fmt(s)}`);
-  const t0 = await page.evaluate(() => { miss(null); return audio.ctx.currentTime; });
+  const t0 = await page.evaluate(() => { __J.miss('A'); return audio.ctx.currentTime; });
   // rank 0 = sparkle (top) starts at t0, each lower layer staggerBeats later; model checked at captured time
   const rankOf = (i) => 4 - i;
   s = await sampleAt(t0 + BEAT * cfg.staggerBeats * 3); // mid-stagger: top layers gone, bottom still up
@@ -104,20 +104,20 @@ try {
 
   // --- combo 6 -> 0 via state + syncLayers (brief Step 3) ---
   const up3 = await page.evaluate(() => {
-    state.combo = 6; syncLayers();
+    match.sides[0].combo = 6; syncLayers();
     const now = audio.ctx.currentTime;
     return { now, nextBeat: BA.nextBeatTime(now, songStart, STEP * 4) };
   });
   s = await sampleAt(up3.nextBeat + cfg.upFade + 0.1);
   assert.ok(s.g[0] > 0.05 && s.g[2] > 0.05, `combo 6 -> 3 layers up (thresholds 2/4/6/9/13): ${fmt(s)}`);
-  const t1 = await page.evaluate(() => { state.combo = 0; syncLayers(); return audio.ctx.currentTime; });
+  const t1 = await page.evaluate(() => { match.sides[0].combo = 0; syncLayers(); return audio.ctx.currentTime; });
   s = await sampleAt(t1 + 0.5);
   assert.ok(s.g.every((v) => v < 0.01), `combo 0 -> all silent: ${fmt(s)}`);
 
   // --- layer scheduled up then failure before the beat: no blip ---
   const peak = await page.evaluate(() => __earlyInBeat(async () => {
-    state.combo = 22; syncLayers();      // 5 layers pending for next beat
-    miss(null);                          // fail before the beat arrives (same task)
+    match.sides[0].combo = 22; syncLayers();      // 5 layers pending for next beat
+    __J.miss('A');                       // fail before the beat arrives (same task)
     const end = audio.ctx.currentTime + STEP * 4 * 2;
     let max = 0;
     while (audio.ctx.currentTime < end) {
@@ -132,12 +132,12 @@ try {
   const robust = await page.evaluate(async () => {
     const out = [];
     const tryIt = (name) => { try { syncLayers(); out.push(name + ':ok'); } catch (e) { out.push(name + ':' + e.message); } };
-    state.playing = false; state.combo = 20; tryIt('notPlaying');
+    state.playing = false; match.sides[0].combo = 20; tryIt('notPlaying');
     state.playing = true;
-    await audio.ctx.suspend(); state.combo = 30; tryIt('suspended');
+    await audio.ctx.suspend(); match.sides[0].combo = 30; tryIt('suspended');
     await audio.ctx.resume();
-    const saved = audio.ctx; audio.ctx = null; state.combo = 8; tryIt('nullCtx');
-    try { hit(null, 'x', 100, 0, 'good'); miss(null); mistake(null, 'x', 10, false); out.push('events:ok'); } catch (e) { out.push('events:' + e.message); }
+    const saved = audio.ctx; audio.ctx = null; match.sides[0].combo = 8; tryIt('nullCtx');
+    try { __J.hit('A', 'good'); __J.miss('A'); __J.wrong('A'); out.push('events:ok'); } catch (e) { out.push('events:' + e.message); }
     audio.ctx = saved;
     return out;
   });
@@ -153,7 +153,7 @@ try {
       if (i >= 0) counts[i]++;
       return origTone.apply(this, a);
     };
-    state.combo = 0; syncLayers();
+    match.sides[0].combo = 0; syncLayers();
     const t = audio.ctx.currentTime + 0.05;
     const wasRunning = state.running; state.running = false;
     const savedEvents = events; events = [];
@@ -172,7 +172,7 @@ try {
     const from = 16 * 2;
     const windowDeals = (combo) => {
       events = [];
-      state.combo = combo; syncLayers();
+      match.sides[0].combo = combo; syncLayers();
       const t = audio.ctx.currentTime + 0.05;
       for (let k = 0; k < steps; k++) {
         if ((from + k) % 16 === 0) syncLayers();
@@ -192,7 +192,7 @@ try {
 
   // --- stop resets gains ---
   const up4 = await page.evaluate(() => {
-    state.combo = 14; syncLayers();
+    match.sides[0].combo = 14; syncLayers();
     const now = audio.ctx.currentTime;
     return { now, nextBeat: BA.nextBeatTime(now, songStart, STEP * 4) };
   });

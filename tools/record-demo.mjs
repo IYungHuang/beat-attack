@@ -43,10 +43,10 @@ async function record() {
       hideScreens();
       state.mode = 'tut';
       state.kind = 'tut1';
-      state.loadout = [];
+      match.sides[0].loadout = [];
       setSong(PRACTICE_CHART);
       resetRun();
-      rival.on = false;
+      match.sides[1].on = false;
       resetRival();
       songStart = audio.ctx.currentTime;
       ['A', 'S', 'D'].forEach((k) => {
@@ -289,9 +289,9 @@ async function record() {
       ];
 
       for (const s of steps) {
-        state.combo = s.combo;
-        state.hits += 3;
-        state.score += 800;
+        match.sides[0].combo = s.combo;
+        match.sides[0].hits += 3;
+        match.sides[0].score += 800;
         fireFeedback('layerUp');
         syncLayers();
         updateHud();

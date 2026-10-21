@@ -87,6 +87,7 @@
     if (opts.init && opts.init.nova) Object.keys(opts.init.nova).forEach(function (k) { nova[k] = opts.init.nova[k]; });
     var sides = [side, nova];
     var listeners = [];
+    var started = false;
     var outs = [];
     var tNow = null; // 進入點（input／advance／castOn）設定的時刻；規則碼讀時間一律走 T()
     var T = function () { return tNow != null ? tNow : env.now(); };
@@ -499,15 +500,6 @@
       if (rivalOn() && ai) ai.tick(now);
     }
 
-    function wrap(fn) {
-      return function () {
-        var args = Array.prototype.slice.call(arguments);
-        var now = args.shift();
-        var p = enter(now);
-        try { fn.apply(null, args); } finally { var ev = leave(p); }
-        return ev;
-      };
-    }
     var api = {
       world: world, sides: sides,
       on: function (fn) { listeners.push(fn); return function () { var i = listeners.indexOf(fn); if (i >= 0) listeners.splice(i, 1); }; },
@@ -522,10 +514,9 @@
         } finally { var ev = leave(p); }
         return ev;
       },
-      advance: function (now) { var p = enter(now); try { advance(now); } finally { var ev = leave(p); } return ev; },
+      advance: function (now) { started = true; var p = enter(now); try { advance(now); } finally { var ev = leave(p); } return ev; },
       enqueue: function (e) { env.queue().push(e); },
       cast: function (from, to, id, now) { var p = enter(now); try { cast(from, to, id); } finally { var ev = leave(p); } return ev; },
-      castOn: function (sideIdx, id, now) { var p = enter(now); try { castOn(id); } finally { var ev = leave(p); } return ev; },
       cardFor: function (sideKey, trackId, prevView, step) { return cardFor(sideKey, trackId, prevView, step); },
       curStep: function (now) { return curStep(now); },
       isLinkedAt: isLinkedAt,
@@ -540,24 +531,25 @@
           return v;
         }));
       },
-      // W6d 前測試專用入口（瀏覽器測試直接驅動內部規則）。
-      debug: {
-        set: function (sideIdx, o) { Object.keys(o).forEach(function (k) { if (k in side) side[k] = o[k]; else world[k] = o[k]; }); },
-        hit: wrap(function (tr, label, base, en, grade, drop) { hit(tr, label, base, en, grade, drop); }),
-        miss: wrap(function (tr, id) { miss(tr, id); }),
-        mistake: wrap(function (tr, label, penalty, isTrap) { mistake(tr, label, penalty, isTrap); }),
-        deal: wrap(function (tid, step, at) { deal(tid, step, at); }),
-        castOut: wrap(function (id, reflected) { castOut(id, reflected); }),
-        applyFx: wrap(function (tid, c, step) { applyFx(tid, c, step); }),
-        enterSection: wrap(function (sec) { enterSection(sec); }),
-        onBar: wrap(function (bar, at) { onBar(bar, at); }),
-        releaseHeldDeal: wrap(function (st) { releaseHeldDeal(st); }),
-        consume: wrap(function (e) { consume(e); }),
-        aiDeal: wrap(function (id, step, at) { if (ai) ai.onDeal(id, step, at); }),
-        aiTick: function (now) { var p = enter(now); try { if (ai) ai.tick(T()); } finally { var ev = leave(p); } return ev; },
-        mult: function () { return mult(); },
-        addEnergy: function (n) { addEnergy(n); },
+      // W6d：取代 match.debug 的公開入口（Q-D1）。
+      // setup：建立後、第一次 advance 前改初始狀態（之後呼叫丟錯）；其餘情況直接讀寫 sides[i]／world。
+      setup: function (sideIdx, o) {
+        if (started) throw new Error('match.setup: only before the first advance()');
+        var S = sideIdx === -1 ? world : sides[sideIdx];
+        Object.keys(o).forEach(function (k) { S[k] = o[k]; });
       },
+      // feed：立刻消化一個排程事件（deal／rdeal／section／bar／beat／end），不經佇列。
+      feed: function (e, now) { var p = enter(now); try { consume(e); } finally { var ev = leave(p); } return ev; },
+      // dealNow：直接落一張牌（side 0＝玩家 deal，side 1＝NOVA 控制器），at＝排程時刻（反應時間起點 t0）。
+      dealNow: function (sideIdx, trackId, step, at, now) {
+        var p = enter(now);
+        try { if (sideIdx === 1) { if (ai) ai.onDeal(trackId, step, at); } else deal(trackId, step, at); } finally { var ev = leave(p); }
+        return ev;
+      },
+      // 停牌補發（advance 內部也會呼叫）；gaps 測試逐步驅動用。
+      releaseHeld: function (st, now) { var p = enter(now); try { releaseHeldDeal(st); } finally { var ev = leave(p); } return ev; },
+      // NOVA 到期決策結算（advance 內部也會呼叫）。
+      aiTick: function (now) { var p = enter(now); try { if (ai) ai.tick(T()); } finally { var ev = leave(p); } return ev; },
     };
     // NOVA 控制器：只讀狀態、產生 input(1, …)。沒載入 novaAi.js 時 NOVA 不動（Node 測試可單獨載引擎）。
     if (BA.createNovaController) ai = BA.createNovaController(api, {

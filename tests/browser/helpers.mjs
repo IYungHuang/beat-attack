@@ -6,6 +6,29 @@ import fs from 'node:fs';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 export const GAME_URL = pathToFileURL(path.join(root, 'index.html')).href;
 export const DESKTOP = { width: 1280, height: 800 };
+const JUDGE_SRC = `window.__J = (() => {
+  const now = () => MATCH_ENV.now();
+  const C = (o) => Object.assign({ num: 3, color: 'RED', sym: '●', trap: false, fx: null, slapped: false }, o);
+  const prev = () => C({ color: 'GOLD', sym: '▲' }); // 與 C() 同數字＝雙生（目標牌）
+  function slapWith(id, card, rtMs) {
+    match.world.tracks[id].active = true;
+    const t = now(); card.t0 = t - rtMs / 1000;
+    const law = match.world.law; if (!card.trap && card.num !== 3) match.world.law = null; // 拍錯：確保不被法則判成目標
+    match.place(0, id, prev(), card);
+    if (typeof renderDeal === 'function') renderDeal(trackById(id)); // 畫面上也有這張牌（slapped 事件要 topEl）
+    const ev = match.input(0, { type: 'slap', track: id }, t);
+    match.world.law = law;
+    return ev;
+  }
+  const J = () => BA.CONFIG.judge;
+  return {
+    hit: (id, grade) => slapWith(id, C({}), grade === 'good' ? (J().perfectMs + J().goodMs) / 2 : J().perfectMs / 2),
+    late: (id) => slapWith(id, C({}), J().goodMs + 500),
+    wrong: (id) => slapWith(id, C({ num: 7, color: 'CYAN', sym: '★' }), 100),
+    trap: (id) => slapWith(id, C({ trap: true }), 100),
+    miss: (id) => { match.world.tracks[id].active = true; match.place(0, id, prev(), C({})); if (typeof renderDeal === 'function') renderDeal(trackById(id)); return match.dealNow(0, id, undefined, undefined, now()); },
+  };
+})();`;
 export const MOBILE = { width: 390, height: 780 };
 
 export async function launchGame(viewport = DESKTOP, { beforeGoto, contextOptions, url } = {}) {
@@ -13,6 +36,9 @@ export async function launchGame(viewport = DESKTOP, { beforeGoto, contextOption
   // even when the host audio device is busy/stuck (observed: ctx.currentTime frozen while 'running').
   const browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required', '--disable-audio-output'] });
   const context = await browser.newContext({ viewport, ...contextOptions });
+  // W6d：match.debug 移除後，測試用「擺牌＋input」重現判定結果（不碰內部函式）。__J.hit(id, grade)／late／wrong／trap 走拍牌，
+  // __J.miss(id) 走落牌（上一張目標牌沒拍）。時間一律 MATCH_ENV.now()（沒有 ctx 時＝songStart）。
+  await context.addInitScript(JUDGE_SRC);
   const page = await context.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));

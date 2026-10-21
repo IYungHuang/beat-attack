@@ -62,7 +62,7 @@ try {
     bpm: BPM,
     stepTime: STEP,
     totalSteps: TOTAL_STEPS,
-    rivalOn: rival.on,
+    rivalOn: match.sides[1].on,
     sections: song.length,
   }));
 
@@ -79,8 +79,8 @@ try {
 
   const finalCheck = await page.evaluate(() => ({
     stepIdx,
-    hits: state.hits,
-    misses: state.misses,
+    hits: match.sides[0].hits,
+    misses: match.sides[0].misses,
     playing: state.playing,
   }));
 
