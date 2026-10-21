@@ -440,9 +440,11 @@
       } });
     }
     // SKIM：分數籌碼（硬幣狀）從受害方飛向施法方。同時存活的 SKIM 剛體 ≤ 12。
-    function fxSkim(from, to, count) {
+    function fxSkim(from, to, count, opt) {
+      opt = opt || {};
+      var d0 = opt.delay || 0, gap = opt.span ? opt.span / count : 50; // W10a 鬼手：抓取後在約 1 小節內陸續拉走
       for (var i = 0; i < count; i++) (function (i) {
-        later(i * 50, function () {
+        later(d0 + i * gap, function () {
           if (parts.filter(function (q) { return q.fx === 'SKIM'; }).length >= 12) return; // 同時存活上限 12
           var Tf = 0.8, g = 14 * 0.5;
           var c = addPart(R.RigidBodyDesc.dynamic().setTranslation(from.x + rr(-0.25, 0.25), from.y + rr(-0.15, 0.15), 0).setGravityScale(0.5)
@@ -527,7 +529,10 @@
       else if (id === 'FOG') fxFog(toNova ? pt('rival') : pt('lanes'));
       else if (id === 'FAKE') fxFake(toNova ? pt('rival') : pt('lanes'), label);
       else if (id === 'REVERSE') fxReverse(toNova ? pt('rival') : pt('lanes'));
-      else if (id === 'SKIM') fxSkim(victim, caster, 6);
+      else if (id === 'SKIM') { // 鬼手從受害方分數旁升起抓取（src/skimHand.js），硬幣從分數拉向施法方
+        var bar = host.lockMs ? host.lockMs() : 2000;
+        fxSkim(pt('score', toNova ? 'nova' : 'you'), pt('score', toNova ? 'you' : 'nova'), 10, { delay: 100, span: bar * 0.55 });
+      }
     }
     function dispatchEvent(e) {
       try {

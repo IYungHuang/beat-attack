@@ -46,3 +46,30 @@ music-golden：未變（逐位元相同），不重錄。
 | deck-counter（hell） | 4610 → 5270 | 7230 不變 |
 | deck-fake（hard） | 3404 → 3474 | 5096 不變 |
 | deck-cleanse（hell） | 4120 → 4370 | 4500 不變 |
+
+## 重錄 4（合併 origin/main W7a：鬼牌／Σ10·20，2026-10-22）
+指令：`git merge origin/main`（非 rebase）→ `node tests/browser/match-golden.mjs --capture` → 不帶 `--capture` 重跑比對 PASS。JSON 未手動合併，9 個 fixture 全部用工具重新擷取。
+原因：W7a 改了牌堆（每張 1/16 鬼牌、PAIR10 段不注入）與共鳴判定（3 軌 Σ10、4 軌 Σ10/20、鬼牌萬用）；本 PR 另依 sim 重校 NOVA skill（見下）。
+- `deck-cleanse` 種子 4242 → **4243**：新牌堆下 4242 的 NOVA 沒有對玩家施控制，CLEANSE 沒有東西可清（自檢「ability CLEANSE never fired」）。4243 仍涵蓋誘餌吃下施法＋淨化。
+
+| fixture | W10a 重錄 3 後（你 vs NOVA） | 合併＋重校後 |
+|---|---|---|
+| full | 5160 vs 1900 | 4910 vs 2910 |
+| night | 2490 vs 2880 | 3745 vs 4020 |
+| overclock | 6855 vs 3600 | 6925 vs 3440 |
+| deck-tempo | 5360 vs 4500 | 4835 vs 4120 |
+| deck-counter | 7230 vs 5270 | 6795 vs 5110 |
+| deck-fake | 5096 vs 3474 | 6600 vs 2130 |
+| deck-mix | 6310 vs 6080 | 7010 vs 4650 |
+| deck-cleanse | 4500 vs 4370（種子 4242） | 2965 vs 5660（種子 4243） |
+| deck-skim | 5954 vs 5197 | 6630 vs 4328 |
+
+### sim（估計值；full、`--mirror --human`、2000 場、種子 20261018、校正玩家 0.7 / 0.60 s；easy／normal／hard／hell 勝率）
+| 情境 | none | smart |
+|---|---|---|
+| 合併前（W10a 重錄 3） | 95.8／79.9／40.4／20.7 | 97.2／88.8／61.6／44.3 |
+| 合併後、未重校 | 93.5／68.8／28.0／12.0 | 95.6／82.1／49.8／29.4 |
+| 合併後、重校後 | **95.8／77.8／41.5／21.6** | 97.4／84.3／64.3／42.5 |
+
+目標 full／none 94.5／77.7／40.6／20.5 ±3：重校後差 +1.3／+0.1／+0.9／+1.1，皆在範圍內（估計值）。
+重校只動 NOVA `skill`：easy 0.44→0.40、normal 0.46→0.41、hard 0.60→0.52、hell 0.65→0.57（維持單調 easy ≤ normal < hard < hell）。原因：鬼牌＋Σ20 讓 NOVA 共鳴次數上升，NOVA 的 harmChance 在可共鳴的局面變多時受益比玩家多。
