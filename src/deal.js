@@ -6,7 +6,6 @@
 //     由「事件」衍生（與呼叫順序、畫面幀時機無關）。發牌路徑不使用 Math.random，同一種子 → 同一副牌。
 //   - W6a：BA.buildDeck 開局依「落牌計畫」（BA.planDeals 的 list）一次產生整副牌，以「軌道 × 步」為鍵；ctx 只看譜面靜態資料
 //     （連線小節、該段軌道、specials、掉落小節），與玩家行為完全無關。玩家與 NOVA 讀到同一張「基礎牌」（數字、顏色、圖騰、陷阱、特效、能力卡）。
-//   - 計畫外的落點（倍速／超頻追加；W6e1 移除後刪除）用 extraAt 由 (seed, 軌, 步) 衍生，不影響主牌堆與保底狀態。
 //   - 干擾（偽訊號）只是單邊的「覆蓋層」：view() 複製基礎牌再偽裝，絕不修改共用牌堆，也不影響後續牌。
 //   - 法則保底：連續 pityDeals 張（跨軌合計）沒有真正的法則目標 → 下一張強制成為目標；
 //     法則切換後 openDeals 張內必出第一張目標；距上一張目標 floorSteps 步（1.5 小節）也強制；
@@ -191,7 +190,7 @@
   // opts：{ seed, chart, slots, cfg, dropChance, ablPicker }
   //   slots＝[{id, step}]，依 (step, A→S→D→F) 排序（BA.planDeals(...).list；與 scheduleStep 的發牌順序相同）。
   //   dropChance＝每張牌掉能力卡的機率（對戰 CONFIG.dropChance，其他 0）；chart 小節的 dropAt 仍會保證掉一張。
-  // 回傳 { seed, cfg, cardAt, extraAt, nextSlotAfter, view, log, size }。
+  // 回傳 { seed, cfg, cardAt, nextSlotAfter, view, log, size }。
   function buildDeck(opts) {
     opts = opts || {};
     var d = createDealer({ seed: opts.seed, cfg: opts.cfg, ablPicker: opts.ablPicker });
@@ -205,7 +204,6 @@
       return secs[0] || null;
     }
     function idsOf(sec) { return Array.isArray(sec.tracks) ? sec.tracks.slice() : String(sec.tracks || '').split(''); }
-    function lawAt(step) { var s = secOfBar(step >> 4); return s && s.sec.law ? s.sec.law : null; }
 
     var cards = {};            // 'A:123' -> 基礎牌
     var meta = new Map();      // 基礎牌 -> { law, hits }（產生當下的法則與窗口命中數，view() 的偽訊號覆蓋用）
@@ -238,32 +236,7 @@
       for (var i = 0; i < a.length; i++) if (a[i] > step) return a[i];
       return null;
     }
-    function prevSlotCard(track, step) {
-      var a = steps[track] || [], p = null;
-      for (var i = 0; i < a.length && a[i] < step; i++) p = a[i];
-      return p === null ? null : cards[track + ':' + p];
-    }
 
-    // 計畫外的落點（倍速／超頻追加，W6e1 移除後刪除此函式）：由 (seed, 軌, 步) 衍生，雙方拿到同一張。
-    // 只做 雙生／法則目標／一般 三種，不出陷阱、特效與能力卡，不更新保底狀態，不影響 cardAt。
-    // 前一張固定取「該軌前一個計畫落點」的牌，確保與玩家行為無關。
-    var extras = {};
-    function extraAt(track, step) {
-      var key = track + ':' + step;
-      if (extras[key]) return extras[key];
-      var r = mulberry32(mix(seed ^ mix(strCode('extra:' + track) ^ mix(step + 1))));
-      var p = prevSlotCard(track, step);
-      var law = lawAt(step), L = law ? LAWS[law] : null;
-      var c = { num: 1 + Math.floor(r() * 9), color: COLORS[Math.floor(r() * COLORS.length)], sym: SYMS[Math.floor(r() * SYMS.length)], trap: false, fx: null };
-      var x = r(), why = 'plain';
-      if (p && x < cfg.twinRate) { if (r() < 0.5) c.num = p.num; else c.sym = p.sym; why = 'twin'; }
-      else if (L && x < cfg.twinRate + cfg.ruleRate && (law !== 'PAIR10' || p)) { L.make(c, p); why = 'rule'; }
-      else for (var i = 0; i < 40 && (isTwin(c, p) || (L && L.test(c, p))); i++) { c.num = 1 + Math.floor(r() * 9); c.sym = SYMS[Math.floor(r() * SYMS.length)]; }
-      c.why = 'extra:' + why;
-      meta.set(c, { law: law, hits: 1 });
-      extras[key] = c;
-      return c;
-    }
 
     // 單邊視圖：複製基礎牌；fake 時套上偽訊號覆蓋（陷阱偽裝），以 (seed, side, track, step) 衍生的獨立亂數決定外觀。
     // 能力卡不會被覆蓋（避免偽訊號吃掉玩家的掉落）。
@@ -282,7 +255,7 @@
       return v;
     }
 
-    return { seed: seed, cfg: cfg, cardAt: cardAt, extraAt: extraAt, nextSlotAfter: nextSlotAfter, view: view, log: d.log, size: slots.length };
+    return { seed: seed, cfg: cfg, cardAt: cardAt, nextSlotAfter: nextSlotAfter, view: view, log: d.log, size: slots.length };
   }
 
   BA.COLORS = COLORS;

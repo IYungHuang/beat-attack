@@ -3492,7 +3492,7 @@ const ensureSeed = () => (dealSeed !== null ? dealSeed : (dealSeed = freshSeed()
 // 事件衍生亂數：kind 字串＋兩個整數鍵；同一事件需要多個亂數時，從同一個流依序取。
 const erng = (kind, a, b) => BA.eventRng(ensureSeed(), kind, a, b);
 // side：'you'｜'nova'。回傳該邊這條軌道在 step 的牌（單邊視圖），prevView＝該邊目前的頂牌。
-// 計畫落點讀預產生的牌；計畫外的追加落點（倍速／超頻，W6e1 移除）用 extraAt。
+// 落點全部是計畫落點，讀預產生的牌（W6e1 起沒有追加落點）。
 // W6b：搬到引擎 match.cardFor（偽訊號：玩家讀 side.fakeLeft、NOVA 經 hooks.takeNovaFake 讀 NV().fakeLeft）。
 function nextCard(side, trackId, prevView, step) { return match.cardFor(side, trackId, prevView, step); }
 

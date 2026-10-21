@@ -132,11 +132,12 @@
       return cfg.abil[id] || null;
     }
 
-    // side：'you'｜'nova'（舊 nextCard）。計畫落點讀預產生的牌；計畫外的追加落點用 extraAt（W6e1 移除）。
+    // side：'you'｜'nova'（舊 nextCard）。落點全部是計畫落點，讀預產生的牌（W6e1 起沒有追加落點）。
     function cardFor(sideKey, trackId, prevView, step) {
       var deck = env.deck();
       var st = Number.isFinite(step) ? step : curStep();
-      var base = deck.cardAt(trackId, st) || deck.extraAt(trackId, st);
+      var base = deck.cardAt(trackId, st);
+      if (!base) throw new Error('cardFor: no planned card at ' + trackId + ':' + st);
       var fake = false;
       if (base.fx !== 'ABL') {
         if (sideKey === 'you' && side.fakeLeft > 0) { side.fakeLeft--; fake = true; }
@@ -146,6 +147,7 @@
     }
 
     // ---- 判定與計分 ----
+    var isDouble = function (S, tid) { return !!tid && S.doubleBar[tid] >= 0 && S.doubleBar[tid] === Math.floor(curStep() / 16); };
     function mult() {
       var m = 1;
       if (curStep() < side.overUntil) m *= cfg.abil.OVERDRIVE.mult;
@@ -162,12 +164,13 @@
       side.combo++; side.hits++;
       side.maxCombo = Math.max(side.maxCombo, side.combo);
       var gm = grade === 'perfect' ? cfg.judge.perfectMult : grade === 'good' ? cfg.judge.goodMult : 1;
-      var pts = Math.round((base + Math.min(side.combo, 25) * 10) * mult() * gm);
+      var dbl = isDouble(side, tr) ? 2 : 1; // DOUBLE（W6e1）：該軌下一小節拍中 ×2；共鳴（tr＝null）不加倍
+      var pts = Math.round((base + Math.min(side.combo, 25) * 10) * mult() * gm * dbl);
       side.score += pts;
       addEnergy(en);
       scoreEv(pts);
       var custom = env.mode() === 'tut' || !!drop; // 教學／能力卡掉落：維持原文字
-      if (tr) emit({ type: 'feedback', side: 0, id: grade === 'perfect' ? 'perfect' : 'good', track: tr, pts: pts, drop: drop || null,
+      if (tr) emit({ type: 'feedback', side: 0, id: grade === 'perfect' ? 'perfect' : 'good', track: tr, pts: pts, drop: drop || null, dbl: dbl > 1,
         text: drop ? undefined : custom ? label + ' +' + pts : (grade === 'perfect' ? 'PERFECT' : 'GOOD') + ' +' + pts });
       else emit({ type: 'feedback', side: 0, id: 'harmony', track: null, pts: pts, drop: drop || null, text: drop ? undefined : label + ' +' + pts });
       emit({ type: 'feedback', side: 0, id: 'comboUp', track: null });
@@ -210,14 +213,14 @@
     }
 
     // NOVA 結算（舊 rivalTick／rivalDeal 的計分部分）：同樣的 連擊→得分→能量 順序，數值全取自 rules（整數，不經判定倍率）。
-    function aiScore(kind, card) {
+    function aiScore(kind, card, tid) {
       var S = nova, R = S.rules, before = S.score;
       if (kind === 'hit' || kind === 'harm') {
         S.combo++;
         if (kind === 'hit' || R.hitsCountHarmony) S.hits++;
         if (kind === 'harm') S.harmonies++;
         S.maxCombo = Math.max(S.maxCombo, S.combo);
-        S.score += (kind === 'hit' ? R.slapBase : R.harmBase) + Math.min(S.combo, 25) * R.harmComboK;
+        S.score += ((kind === 'hit' ? R.slapBase : R.harmBase) + Math.min(S.combo, 25) * R.harmComboK) * (kind === 'hit' && isDouble(S, tid) ? 2 : 1);
         S.energy = Math.min(100, S.energy + (kind === 'harm' ? R.energyGain.harm : card.fx === 'RES' ? R.energyGain.res : R.energyGain.hit));
       } else if (kind === 'trap' || kind === 'wrong') {
         S.combo = 0; S.score = Math.max(0, S.score - (kind === 'trap' ? R.trapPenalty : R.wrongPenalty));
@@ -239,7 +242,7 @@
         q.card.slapped = true;
         // 公平規則：反應（排程時刻 t − 看到牌 t0）超過 Good 窗口＝late，與玩家相同：不得分、連擊歸零。
         if (q.act === 'hit' && BA.judgeReaction((q.t - q.t0) * 1000) === 'late') { aiScore('late'); emit({ type: 'aiAct', side: 1, res: 'late', track: q.id }); return; }
-        aiScore(q.act, q.card);
+        aiScore(q.act, q.card, q.id);
         if (q.act === 'hit') q.card.flash = true;
         emit({ type: 'aiAct', side: 1, res: q.act, track: q.id });
       } else if (act.type === 'queueCast') {
@@ -472,6 +475,8 @@
     // 排程事件（index.html scheduleStep 推入 env.queue()）。共鳴停牌期間不落牌（玩家 deal 與 NOVA rdeal 都跳過）。
     function consume(e) {
       var held = curStep() < world.holdUntil;
+      // 不在牌堆計畫中的落點（沒有牌）一律略過（W6e1 起沒有追加落點；保險：個人連線與譜面停牌重疊等邊角）
+      if ((e.type === 'deal' || e.type === 'rdeal') && !env.deck().cardAt(trId(e.type === 'deal' ? e.tr : e.id), e.step)) return;
       if (e.type === 'deal') {
         if (!held) { deal(trId(e.tr), e.step, e.t); world.lastDealtStep = e.step; world.heldDeal = null; }
         else if (world.dealPlan) world.heldDeal = { tr: e.tr, step: e.step };

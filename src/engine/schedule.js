@@ -29,19 +29,11 @@
       // 休止：該軌下一小節不落牌；但有落牌計畫時，若這樣會讓全場超過 maxEmpty 沒有新牌，該張照發（雙方相同）
       if (tr.restBar === bar && !(plan && plan.maxEmptySteps && base.indexOf(s) >= 0 && plan.keep.has(id + ':' + step)
         && plan.nextAfter(step, function (c) { return W.tracks[c.id].restBar === (c.step >> 4); }) - W.lastAnyDealStep > plan.maxEmptySteps)) set.clear();
-      var arr = Array.from(set);
-      if (ME.doubleBar[id] === bar) arr.forEach(function (x) { if (x + 2 < 16) set.add(x + 2); });
-      if (step < ME.overUntil) arr.forEach(function (x) { if (x + 4 < 16) set.add(x + 4); });
+      // W6e1：倍速／超頻不再追加落點（DOUBLE 改計分型、OVERDRIVE 只加倍率）。
       if (!set.has(s)) continue;
       if (o.sound) o.sound(id);
-      // 同軌最短間隔：計畫內落點看 dealPlan.keep；倍速／超頻追加的落點在此檢查間隔（倍速小節減半）。
-      if (plan) {
-        if (base.indexOf(s) >= 0) { if (!plan.keep.has(id + ':' + step)) continue; }
-        else {
-          var gap = ME.doubleBar[id] === bar ? Math.ceil(W.laneGapSteps / 2) : W.laneGapSteps;
-          if (gap && tr.lastDealStep >= 0 && step - tr.lastDealStep < gap) continue;
-        }
-      }
+      // 同軌最短間隔：落點計畫（dealPlan.keep）已處理。
+      if (plan && !plan.keep.has(id + ':' + step)) continue;
       tr.lastDealStep = step; W.lastAnyDealStep = step;
       o.push({ t: t, type: 'deal', tr: o.track ? o.track(id) : { id: id }, step: step });
       if (o.novaOn) o.push({ t: t, type: 'rdeal', id: id, step: step });
