@@ -189,22 +189,22 @@ test('suggestDeals（DP）: downbeatBonus／cardCost 影響取捨；maxEmptyStep
   const bars = 8, steps = bars * 16, env = new Float64Array(steps).fill(1);
   for (let i = 0; i < steps; i++) if (i % 16 === 6) env[i] = 1.3;   // 第 6 步略強於小節頭
   const s1 = [{ key: 'X', bars, tracks: 'A' }], st = { low: env, mid: env, high: env };
-  const noBonus = flatten(suggestDeals(s1, st, 4, 4, 0, 2, false, { downbeatBonus: 0 }), 'A');
-  const bonus = flatten(suggestDeals(s1, st, 4, 4, 0, 2, false, { downbeatBonus: 0.5 }), 'A');
+  const noBonus = flatten(suggestDeals(s1, st, 16, 4, 0, 2, false, { beatBonus: 0, downbeatBonus: 0 }), 'A');
+  const bonus = flatten(suggestDeals(s1, st, 16, 4, 0, 2, false, { beatBonus: 0, downbeatBonus: 0.5 }), 'A');
   assert.ok(noBonus.length && noBonus.every((x) => x === 6), `不加分選最強的第 6 步：${noBonus}`);
   assert.ok(bonus.length && bonus.every((x) => x === 0), `加分後選小節頭：${bonus}`);
-  assert.equal(flatten(suggestDeals(s1, st, 4, 4, 0, 2, false, { cardCost: 5 }), 'A').length, 0);
+  assert.equal(flatten(suggestDeals(s1, st, 16, 4, 0, 2, false, { beatBonus: 0, cardCost: 5 }), 'A').length, 0);
   // gap 16 步、強起音只在偶數小節頭，DP 每 2 小節放一張（空窗 32）；maxEmptySteps 24 時補牌，合併空窗 ≤ 24
   const s2 = [{ key: 'X', bars: 12, tracks: 'A' }], e2 = new Float64Array(12 * 16).fill(1);
   for (let i = 0; i < e2.length; i++) if (i % 32 <= 2) e2[i] = 3;   // 強起音只在偶數小節頭
-  const sug = suggestDeals(s2, { low: e2, mid: e2, high: e2 }, 16, 4, 0, 2, false, { cardCost: 2, maxEmptySteps: 24 });
+  const sug = suggestDeals(s2, { low: e2, mid: e2, high: e2 }, 16, 4, 0, 2, false, { cardCost: 2, beatBonus: 0, maxEmptySteps: 24 });
   const all = [];
   for (const tr of 'A') sug[0].deal[tr].forEach((b, bi) => b.forEach((x) => all.push(bi * 16 + x)));
   all.sort((u, v) => u - v);
   let prev = 0, mx = 0;
   for (const t of all.concat([12 * 16])) { mx = Math.max(mx, t - prev); prev = t; }
   assert.ok(mx <= 24, `最長空窗 ${mx}`);
-  const none = suggestDeals(s2, { low: e2, mid: e2, high: e2 }, 16, 4, 0, 2, false, { cardCost: 2 });
+  const none = suggestDeals(s2, { low: e2, mid: e2, high: e2 }, 16, 4, 0, 2, false, { cardCost: 2, beatBonus: 0 });
   const n0 = []; for (const tr of 'A') none[0].deal[tr].forEach((b, bi) => b.forEach((x) => n0.push(bi * 16 + x)));
   assert.ok(all.length > n0.length, '補牌前較少');
 });
@@ -268,4 +268,23 @@ test('driftTrend: 散布 ±20 ms 無趨勢不建議改 bpm；線性 30 ms 漂移
   // 高信心窗口 < 2：無法判斷
   assert.equal(driftTrend([win(0, 0), { t: 16, dev: 0.1, score: 1 }]).ok, false);
   assert.equal(driftTrend([]).ok, false);
+});
+
+test('suggestDeals（DP 多張）: gap 10 一小節可放 2 張；gap ≥ 16 每小節最多 1 張；beatBonus 偏好正拍', () => {
+  const bars = 6, steps = bars * 16, env = new Float64Array(steps).fill(1);
+  for (let i = 0; i < steps; i += 4) env[i] = 2;   // 每個正拍較強
+  const st = { low: env, mid: env, high: env }, sec = [{ key: 'X', bars, tracks: 'A' }];
+  const g10 = suggestDeals(sec, st, 10, 4, 0, 2);
+  const per = g10[0].deal.A;
+  assert.ok(per.some((b) => b.length >= 2), `gap 10 應有小節放 2 張：${JSON.stringify(per)}`);
+  const xs = g10[0].deal.A.flatMap((b, bi) => b.map((x) => bi * 16 + x));
+  for (let i = 1; i < xs.length; i++) assert.ok(xs[i] - xs[i - 1] >= 10, `${xs[i - 1]}→${xs[i]}`);
+  assert.ok(xs.every((x) => x % 4 === 0), `都在正拍：${xs}`);
+  for (const gap of [16, 20]) assert.ok(suggestDeals(sec, st, gap, 4, 0, 2)[0].deal.A.every((b) => b.length <= 1), `gap ${gap}`);
+  // 同小節不同軌不同步仍成立（A、S 共用強度）
+  const two = suggestDeals([{ key: 'X', bars, tracks: 'AS' }], st, 10, 4, 0, 2)[0].deal;
+  two.A.forEach((b, bi) => b.forEach((x) => assert.ok(!two.S[bi].includes(x), `同步 ${bi}:${x}`)));
+  // link-quiet 即使 gap 很小，每個放牌小節仍只有 1 張
+  const q = suggestDeals([{ key: 'L', bars: 6, tracks: 'AF', link: true }], st, 4, 4, 0, 2, true)[0].deal;
+  for (const tr of 'AF') q[tr].forEach((b, bi) => { if (bi % 2 === 1) assert.deepEqual(b, []); else assert.ok(b.length <= 1); });
 });
