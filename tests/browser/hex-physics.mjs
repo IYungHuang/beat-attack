@@ -108,4 +108,33 @@ try {
   assert.deepEqual(errs, [], 'fallback page errors: ' + errs.join('\n'));
   console.log('fallback (rapier blocked): game runs, no physics');
 } finally { await f.close(); }
+
+// 延遲載入排隊測試：在 Rapier 完成初始化前施法，ready 後自動補播演出
+{
+  const q = await launchGame(DESKTOP, {
+    beforeGoto: (page) => {
+      page.addInitScript(() => {
+        let fired = false;
+        Object.defineProperty(window, '__hexPhys', {
+          configurable: true,
+          set(v) {
+            window.___hexPhys = v;
+            if (!fired) {
+              fired = true;
+              v.play('FOG', false);
+            }
+          },
+          get() { return window.___hexPhys; },
+        });
+      });
+    },
+  });
+  try {
+    await ready(q.page);
+    await q.page.waitForTimeout(200);
+    const spawned = await q.page.evaluate(() => __hexPhys.stats.spawned);
+    assert.ok(spawned > 0, 'pending queue: cast before ready should spawn bodies upon init');
+    console.log(`pending queue: pre-ready cast successfully replayed (${spawned} bodies spawned)`);
+  } finally { await q.close(); }
+}
 console.log('PASS hex-physics');

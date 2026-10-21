@@ -22,10 +22,15 @@
     var api = { ready: false, failed: null, enabled: true,
       stats: { initMs: null, loadMs: null, spawned: 0, recycled: 0, active: 0, peak: 0, steps: 0, stepMsTotal: 0, frames: 0, effects: {} } };
     var R = null, world = null, renderer = null, scene = null, cam = null, canvas = host.canvas;
-    var parts = [], group = 0;        // { body, mesh, born, life, fx, fade }
+    var eventQueue = null;
+    var parts = [], group = 0;        // { body, col, mesh, born, life, fx, fade }
     var fxs = [];          // 進行中的特效（有自己的 update(t)）
     var timers = [];       // [atMs, fn]（視覺計時，與規則無關）
+    var pending = [];      // 函式庫就緒前的事件排隊
+    var colCallbacks = new Map(); // collider.handle -> callback
     var W = 1280, H = 800, acc = 0, lastT = 0, raf = 0;
+    var FOV = 38;          // 微透視相機視角（於 Z=0 嚴格對齊 CSS 像素，同時具備 3D 景深縮放）
+    var isMobile = (typeof navigator !== 'undefined' && (navigator.maxTouchPoints > 1 || /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent)));
     var seed = 0x9e3779b9;
     var rnd = function () { seed ^= seed << 13; seed ^= seed >>> 17; seed ^= seed << 5; return ((seed >>> 0) % 100000) / 100000; };
     var rr = function (a, b) { return a + (b - a) * rnd(); };
@@ -53,26 +58,40 @@
         setup();
         api.ready = true;
         api.stats.initMs = Math.round(now() - t0);
+        drainPending();
         return api;
       }).catch(function (e) {
         api.failed = String(e && e.message || e);
         console.warn('[hexPhysics] disabled:', api.failed);
+        pending = [];
         return api;
       });
     };
 
+    function drainPending() {
+      if (!api.ready || !api.enabled || reduced()) { pending = []; return; }
+      var nowMs = now();
+      while (pending.length) {
+        var item = pending.shift();
+        if (nowMs - item.t < 2500) {
+          if (item.e) dispatchEvent(item.e);
+          else if (item.play) play(item.play.id, item.play.toNova);
+        }
+      }
+    }
+
     function setup() {
       world = new R.World({ x: 0, y: -14, z: 0 });
       world.timestep = DT;
-      renderer = new THREE.WebGLRenderer({ canvas: canvas, alpha: true, antialias: true });
-      renderer.setPixelRatio(Math.min(root.devicePixelRatio || 1, 1.5));
+      eventQueue = new R.EventQueue(true);
+      renderer = new THREE.WebGLRenderer({ canvas: canvas, alpha: true, antialias: true, powerPreference: 'low-power' });
+      renderer.setPixelRatio(isMobile ? 1.0 : Math.min(root.devicePixelRatio || 1, 1.5));
       scene = new THREE.Scene();
-      cam = new THREE.OrthographicCamera(-1, 1, 1, -1, -50, 50);
-      cam.position.set(0, 0, 10);
+      cam = new THREE.PerspectiveCamera(FOV, 1, 0.5, 100);
       scene.add(new THREE.HemisphereLight(0xffffff, 0x404050, 1.6));
       var dl = new THREE.DirectionalLight(0xffffff, 1.8); dl.position.set(-3, 5, 8); scene.add(dl);
       resize();
-      // 地板（畫面底）與前後牆（把物體夾在薄板內，正交相機下看起來像在桌面上翻滾）
+      // 地板（畫面底）與前後牆（把物體夾在薄板內，微透視下維持桌面空間感）
       var fb = world.createRigidBody(R.RigidBodyDesc.fixed());
       api._floor = world.createCollider(R.ColliderDesc.cuboid(200, 0.5, 5).setTranslation(0, -H / 2 / PX - 0.5 + 0.35, 0).setFriction(0.9).setCollisionGroups(grp(G_FLOOR, 0xffff)), fb);
       world.createCollider(R.ColliderDesc.cuboid(200, 200, 0.1).setTranslation(0, 0, -1.2).setCollisionGroups(grp(G_FLOOR, 0xffff)), fb);
@@ -84,7 +103,13 @@
       var r = canvas.getBoundingClientRect();
       W = Math.max(1, r.width || 1280); H = Math.max(1, r.height || 800);
       renderer.setSize(W, H, false);
-      cam.left = -W / 2 / PX; cam.right = W / 2 / PX; cam.top = H / 2 / PX; cam.bottom = -H / 2 / PX;
+      cam.aspect = W / H;
+      var hWorld = H / PX;
+      var dist = (hWorld / 2) / Math.tan((FOV / 2) * Math.PI / 180);
+      cam.position.set(0, 0, dist);
+      cam.lookAt(0, 0, 0);
+      cam.near = Math.max(0.2, dist - 15);
+      cam.far = dist + 25;
       cam.updateProjectionMatrix();
       if (api._floor) api._floor.setTranslation({ x: 0, y: -H / 2 / PX - 0.5 + 0.35, z: 0 });
     }
@@ -133,9 +158,9 @@
         recycle(old);
       }
       var body = world.createRigidBody(desc);
-      if (colDesc) world.createCollider(colDesc, body);
+      var col = colDesc ? world.createCollider(colDesc, body) : null;
       scene.add(mesh);
-      var p = { body: body, mesh: mesh, born: now(), life: life, fx: fx, group: group };
+      var p = { body: body, col: col, mesh: mesh, born: now(), life: life, fx: fx, group: group };
       parts.push(p);
       api.stats.spawned++;
       api.stats.active = parts.length;
@@ -147,6 +172,7 @@
       var i = parts.indexOf(p);
       if (i < 0) return;
       parts.splice(i, 1);
+      if (p.col) colCallbacks.delete(p.col.handle);
       if (p.body) world.removeRigidBody(p.body);
       scene.remove(p.mesh);
       if (p.mesh.material && p.mesh.material.dispose && !p.mesh.userData.sharedMat) p.mesh.material.dispose();
@@ -200,7 +226,8 @@
         return true;
       } });
       // 被偷走的能量屑跟著飛
-      for (var i = 0; i < 6; i++) (function (i) {
+      var chipCount = isMobile ? 3 : 6;
+      for (var i = 0; i < chipCount; i++) (function (i) {
         later(120 + i * 40, function () {
           var chip = addPart(R.RigidBodyDesc.dynamic().setTranslation(a.x + rr(-0.2, 0.2), a.y + rr(-0.2, 0.2), 0).setGravityScale(0.6)
             .setLinvel((b.x - a.x) / 0.9 + rr(-1, 1), (b.y - a.y + 0.5 * 14 * 0.6 * 0.81) / 0.9 + rr(-1, 1), 0).setAngvel({ x: rr(-20, 20), y: rr(-20, 20), z: 0 }),
@@ -212,8 +239,12 @@
     }
 
     // LOCK：鎖鏈從一側甩出橫跨軌道（環節＝剛體＋球關節，兩端固定），中央掛鎖頭；鎖結束時關節全斷、碎落。
-    function fxLock(lane, ms) {
-      var p = pal(), N = 11, x0 = lane.x - Math.max(1.4, lane.w * 0.8), x1 = lane.x + Math.max(1.4, lane.w * 0.8), y = lane.y;
+    function fxLock(lane, ms, isNova) {
+      var p = pal();
+      // 若是 NOVA 目標，寬度固定在 NOVA 面板內（避免超出兩側邊界），節數縮為 7；一般軌道為 11 節
+      var halfSpan = isNova ? Math.min(lane.w * 0.44, 1.35) : Math.max(1.4, lane.w * 0.8);
+      var N = isNova ? 7 : 11;
+      var x0 = lane.x - halfSpan, x1 = lane.x + halfSpan, y = lane.y;
       var span = (x1 - x0), L = span / N;
       var anchorA = addPart(R.RigidBodyDesc.fixed().setTranslation(x0, y, 0), null, new THREE.Mesh(geo('bolt', function () { return new THREE.CylinderGeometry(0.07, 0.07, 0.06, 10).rotateX(Math.PI / 2); }), mat(p.a, { metalness: 0.7, roughness: 0.3 })), ms / 1000 + 3, 'LOCK');
       var anchorB = addPart(R.RigidBodyDesc.fixed().setTranslation(x1, y, 0), null, new THREE.Mesh(geo('bolt'), anchorA.mesh.material), ms / 1000 + 3, 'LOCK');
@@ -256,7 +287,8 @@
     function fxFog(at) {
       var p = pal(), shardMat = mat(p.fog, { opacity: 0.78, roughness: 0.9, side: THREE.DoubleSide });
       var list = [];
-      for (var i = 0; i < 34; i++) {
+      var shardCount = isMobile ? 16 : 34;
+      for (var i = 0; i < shardCount; i++) {
         var k = i % 3, g = geo('shard' + k, function () {
           var s = new THREE.BufferGeometry(); var v = [];
           for (var j = 0; j < 3; j++) { var a = j / 3 * Math.PI * 2 + k; v.push(Math.cos(a) * (0.12 + 0.05 * k), Math.sin(a) * (0.1 + 0.03 * j), (j - 1) * 0.02); }
@@ -276,9 +308,9 @@
       later(3600, function () { shardMat.dispose(); });
     }
 
-    // FAKE：一張由 3×4 塊組成的偽卡，釘在一個抖動的釘點上搖晃、閃爍故障，0.9 s 後關節全斷、塌成一地碎塊。
+    // FAKE：一張由 3×4 塊（手機 2×3）組成的偽卡，釘在一個抖動的釘點上搖晃、閃爍故障，0.9 s 後關節全斷、塌成一地碎塊。
     function fxFake(at, label) {
-      var p = pal(), CX = 3, CY = 4, tw = 0.62 / CX, th = 0.86 / CY, tiles = [], joints = [];
+      var p = pal(), CX = isMobile ? 2 : 3, CY = isMobile ? 3 : 4, tw = 0.62 / CX, th = 0.86 / CY, tiles = [], joints = [];
       var pin = addPart(R.RigidBodyDesc.kinematicPositionBased().setTranslation(at.x, at.y + 0.43, 0), null, new THREE.Object3D(), 1.2, 'FAKE');
       var tex = cardTex(label, true);
       for (var j = 0; j < CY; j++) for (var i = 0; i < CX; i++) {
@@ -331,27 +363,43 @@
       sm.add(ring);
       // 盾面法向朝向攻擊來源：平面在 xy 內的厚板，旋轉 z 讓它垂直於來向
       var shield = addPart(R.RigidBodyDesc.fixed().setTranslation(shieldAt.x, shieldAt.y, 0).setRotation(quat(0, Math.PI / 2 * 0.0, ang)),
-        R.ColliderDesc.cuboid(0.04, 0.8, 1).setRestitution(1).setFriction(0).setCollisionGroups(grp(G_CARD, G_CARD)), sm, 1.9, mode === 'absorbed' ? 'ABSORB' : 'MIRROR');
+        R.ColliderDesc.cuboid(0.04, 0.8, 1).setRestitution(1).setFriction(0).setCollisionGroups(grp(G_CARD, G_CARD)).setActiveEvents(R.ActiveEvents.COLLISION_EVENTS), sm, 1.9, mode === 'absorbed' ? 'ABSORB' : 'MIRROR');
       sm.rotation.y = Math.PI / 2 - 0.35; // 視覺：六角盾面略側轉，像一片玻璃
       var bm = new THREE.Mesh(geo('orb', function () { return new THREE.IcosahedronGeometry(0.13, 1); }), mat(p.a, { emissive: p.a, emissiveIntensity: 1.2, flatShading: true }));
       var sp = 9, d = Math.hypot(dx, dy) || 1;
       var orb = addPart(R.RigidBodyDesc.dynamic().setTranslation(from.x, from.y, 0).setGravityScale(0).setCcdEnabled(true).setLinvel(-dx / d * sp, -dy / d * sp, 0).setAngvel({ x: 9, y: 13, z: 0 }),
         R.ColliderDesc.ball(0.13).setRestitution(1).setFriction(0).setCollisionGroups(grp(G_CARD, G_CARD)).setActiveEvents(R.ActiveEvents.COLLISION_EVENTS), bm, 2.0, mode === 'absorbed' ? 'ABSORB' : 'MIRROR');
       var t0 = now(), hitAt = 0, hit0 = (d - 0.15) / sp;
+
+      function onShieldHit() {
+        if (hitAt) return;
+        hitAt = Math.max(0.01, (now() - t0) / 1000);
+        if (mode === 'absorbed' && !orb.dead) {
+          var q = orb.body.translation();
+          recycle(orb);
+          for (var i = 0; i < 6; i++) addPart(R.RigidBodyDesc.dynamic().setTranslation(q.x, q.y, 0).setLinvel(rr(-2, 2) + dx / d * 2, rr(0, 3), 0).setAngvel({ x: rr(-15, 15), y: rr(-15, 15), z: 0 }),
+            R.ColliderDesc.cuboid(0.04, 0.04, 0.04).setCollisionGroups(grp(G_SHARD, G_FLOOR)), new THREE.Mesh(geo('chip'), mat(p.a, { emissive: p.a, emissiveIntensity: 0.7 })), 1.4, 'ABSORB').fade = true;
+        }
+      }
+
+      // Rapier 原生 EventQueue 碰撞監聽
+      if (orb && orb.col) {
+        colCallbacks.set(orb.col.handle, function (otherHandle) {
+          if (shield && shield.col && otherHandle === shield.col.handle) {
+            onShieldHit();
+          }
+        });
+      }
+
       fxs.push({ update: function (t) {
         var e = (t - t0) / 1000;
         if (shield.dead) return false;
         sm.material.opacity = Math.min(0.35, e * 2) * (hitAt ? Math.max(0, 1 - (e - hitAt) / 0.8) : 1);
-        if (!hitAt && !orb.dead && e > hit0 * 0.6) { // 用速度方向翻轉偵測撞擊（不讀碰撞事件佇列，簡單穩定）
+        // 容錯備援：若物理步進極端穿透未觸發碰撞，由速度反轉兜底
+        if (!hitAt && !orb.dead && e > hit0 * 0.6) {
           var v = orb.body.linvel();
           if (v.x * -dx + v.y * -dy < 0) {
-            hitAt = e;
-            if (mode === 'absorbed') {
-              var q = orb.body.translation();
-              recycle(orb);
-              for (var i = 0; i < 6; i++) addPart(R.RigidBodyDesc.dynamic().setTranslation(q.x, q.y, 0).setLinvel(rr(-2, 2) + dx / d * 2, rr(0, 3), 0).setAngvel({ x: rr(-15, 15), y: rr(-15, 15), z: 0 }),
-                R.ColliderDesc.cuboid(0.04, 0.04, 0.04).setCollisionGroups(grp(G_SHARD, G_FLOOR)), new THREE.Mesh(geo('chip'), mat(p.a, { emissive: p.a, emissiveIntensity: 0.7 })), 1.4, 'ABSORB').fade = true;
-            }
+            onShieldHit();
           }
         }
         if (hitAt) { var k = (e - hitAt) / 0.5; ring.material.opacity = Math.max(0, 1 - k); ring.scale.setScalar(1 + k * 0.6); }
@@ -368,12 +416,11 @@
       var label = host.label ? host.label(id) : id;
       var victim = toNova ? pt('rival') : pt('player'), caster = toNova ? pt('player') : pt('rival');
       if (id === 'STEAL') fxSteal(victim, caster, label);
-      else if (id === 'LOCK') fxLock(toNova ? pt('rival') : pt('lane', host.lockedLane ? host.lockedLane() : null), host.lockMs ? host.lockMs() : 4000);
+      else if (id === 'LOCK') fxLock(toNova ? pt('rival') : pt('lane', host.lockedLane ? host.lockedLane() : null), host.lockMs ? host.lockMs() : 4000, toNova);
       else if (id === 'FOG') fxFog(toNova ? pt('rival') : pt('lanes'));
       else if (id === 'FAKE') fxFake(toNova ? pt('rival') : pt('lanes'), label);
     }
-    api.onEvent = function (e) {
-      if (!api.ready || !api.enabled || reduced() || !e || e.type !== 'cast') return;
+    function dispatchEvent(e) {
       try {
         if (e.to === 'nova') {
           if (e.reflected) { var id = e.id; later(api._reflectMs || 600, function () { play(id, true); }); }
@@ -382,8 +429,23 @@
         else if (e.result === 'absorbed') group++, fxShield(pt('rival'), pt('shield'), 'absorbed');
         else play(e.id, false);
       } catch (err) { console.warn('[hexPhysics] effect failed', err); }
+    }
+    api.onEvent = function (e) {
+      if (!api.enabled || reduced() || !e || e.type !== 'cast') return;
+      if (!api.ready) {
+        if (!api.failed && pending.length < 10) pending.push({ e: e, t: now() });
+        return;
+      }
+      dispatchEvent(e);
     };
-    api.play = function (id, toNova) { if (api.ready) play(id, toNova); };
+    api.play = function (id, toNova) {
+      if (!api.enabled || reduced()) return;
+      if (!api.ready) {
+        if (!api.failed && pending.length < 10) pending.push({ play: { id: id, toNova: !!toNova }, t: now() });
+        return;
+      }
+      play(id, toNova);
+    };
 
     // ---------- 迴圈 ----------
     function loop() {
@@ -395,7 +457,24 @@
       fxs = fxs.filter(function (f) { return f.update(t) !== false; });
       acc += dt;
       var n = 0;
-      while (acc >= DT && n < 4) { var s0 = now(); world.step(); api.stats.stepMsTotal += now() - s0; api.stats.steps++; acc -= DT; n++; }
+      while (acc >= DT && n < 4) {
+        var s0 = now();
+        if (eventQueue) {
+          world.step(eventQueue);
+          eventQueue.drainCollisionEvents(function (h1, h2, started) {
+            if (!started) return;
+            var cb1 = colCallbacks.get(h1), cb2 = colCallbacks.get(h2);
+            if (cb1) cb1(h2);
+            if (cb2) cb2(h1);
+          });
+        } else {
+          world.step();
+        }
+        api.stats.stepMsTotal += now() - s0;
+        api.stats.steps++;
+        acc -= DT;
+        n++;
+      }
       if (n === 4) acc = 0;
       var lim = W / PX;
       for (var j = parts.length - 1; j >= 0; j--) {
@@ -412,8 +491,21 @@
       }
       renderer.render(scene, cam); api._drawn = true; api.stats.frames++;
     }
-    api.clear = function () { parts.slice().forEach(recycle); fxs = []; timers = []; };
-    api.destroy = function () { cancelAnimationFrame(raf); api.clear(); };
+    api.clear = function () {
+      pending = [];
+      colCallbacks.clear();
+      parts.slice().forEach(recycle);
+      fxs = [];
+      timers = [];
+    };
+    api.destroy = function () {
+      cancelAnimationFrame(raf);
+      api.clear();
+      if (eventQueue && eventQueue.free) {
+        try { eventQueue.free(); } catch (_) {}
+        eventQueue = null;
+      }
+    };
     return api;
   };
 })(typeof window !== 'undefined' ? window : globalThis);
