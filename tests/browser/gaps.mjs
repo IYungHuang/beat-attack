@@ -14,6 +14,8 @@ try {
       profile.loadout = ['FOG']; profile.novaLevel = lvl; startMatch(id); state.running = false;
       if (typeof stopTrackAudio === 'function') stopTrackAudio();
       newDealer(1234); rival.skill = 0; rival.castChance = 0;
+      // W6b：停牌補發在引擎內部呼叫 deal（不經 window.deal），改由 heldRelease 事件記錄
+      match.on((e) => { if (e.type === 'heldRelease' && rec) rec.push(e.track + ':' + e.step); });
       let errs = 0; const t0 = audio.ctx.currentTime + 1000; let wasL = false; const dealt = []; const rd = []; rec = dealt; rrec = rd;
       for (let st = 0; st < TOTAL_STEPS; st++) {
         const L = isLinkedAt(st); if (L && !wasL) state.holdUntil = st + BA.CONFIG.linkHoldSteps; wasL = L;

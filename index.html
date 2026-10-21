@@ -3281,6 +3281,9 @@ const MATCH_HOOKS = {
     return 0;
   },
   stealFromPlayer: (n) => { rival.energy = Math.min(100, rival.energy + n); },
+  onRivalDeal: (id, step, at) => rivalDeal(id, step, at), // 與玩家 deal 交錯、同步（順序影響連線與偽訊號）
+  onBar: (sec, at, bar) => rivalMaybeCast(sec, at, bar),
+  rivalTick: () => rivalTick(),
 };
 function makeMatch(init) {
   const m = BA.createMatch({ env: MATCH_ENV, hooks: MATCH_HOOKS, init });
@@ -3698,15 +3701,8 @@ function setLaw(key) {
   state.law = key;
   $('#lawText').textContent = key ? LAWS[key].text : '雙生即拍';
 }
-function enterSection(sec) {
-  state.sec = sec;
-  const lawChanged = state.law !== sec.law;
-  setLaw(sec.law);
-  for (const t of tracks) {
-    const on = sec.tracks.includes(t.id);
-    if (on && !t.active) { t.active = true; if (t.id === 'F') popAt(t, '第四軌浮現', 'gold'); }
-    if (!on && t.active) t.active = false;
-  }
+// W6b：段落與小節規則搬到引擎（enterSection／onBar）；畫面由 section／law／trackOn／lawNext 事件驅動。
+function renderSection(sec, lawChanged) {
   applyLayout(sec.layout);
   const cam = CAMS[sec.layout] || CAMS.SPREAD;
   camTarget.tilt = cam.tilt; camTarget.zoom = cam.zoom; camTarget.sway = cam.sway;
@@ -3721,17 +3717,8 @@ function enterSection(sec) {
   showBanner(sec.label, sec.sub);
   document.querySelectorAll('.seg').forEach((s) => s.classList.toggle('now', s.dataset.key === sec.key));
 }
-function onBar(bar, at = clockNow()) {
-  const sec = secOfBar(bar);
-  const next = secOfBar(bar + 1);
-  const ln = $('#lawNext');
-  if (next.start === bar + 1 && next.law && next.law !== state.law) {
-    ln.textContent = `下一段法則：${LAWS[next.law].text}`;
-    ln.hidden = false;
-  }
-  rivalMaybeCast(sec, at, bar);
-  syncLayers();
-}
+function enterSection(sec) { match.debug.enterSection(MATCH_ENV.now(), sec); }
+function onBar(bar, at) { match.debug.onBar(MATCH_ENV.now(), bar, at); }
 function showBanner(t, s) {
   const b = $('#banner');
   $('#bannerT').textContent = t;
@@ -4370,57 +4357,14 @@ function updatePills(st, linked) {
   $('#pills').innerHTML = list.map(([c, t]) => `<span class="pill ${c}">${t}</span>`).join('');
 }
 
-// v0.7.1: a card dropped by a dynamic 共鳴停牌 hold (e.g. a LINK-fx card) is dealt (mirrored to NOVA)
-// as soon as the hold ends when waiting for the next planned card would leave an empty window > maxEmptyMs.
-function releaseHeldDeal(st) {
-  const h = state.heldDeal, plan = state.dealPlan;
-  if (!h || !plan || st < state.holdUntil) return;
-  state.heldDeal = null;
-  const nx = plan.nextAfter(st - 1);
-  if (!plan.maxEmptySteps || !isFinite(nx) || nx - state.lastDealtStep <= plan.maxEmptySteps) return;
-  // 補發的是原本的計畫落點 h.step（牌以 h.step 為鍵，與沒被停牌時相同），排程時刻視為 st 這一步
-  const at = songStart + st * STEP;
-  deal(h.tr, h.step, at); rivalDeal(h.tr.id, h.step, at);
-  state.lastDealtStep = st; h.tr.lastDealStep = Math.max(h.tr.lastDealStep || 0, st);
-}
+// W6b：停牌補發、事件消化、連線邊緣搬到引擎（match.advance）。以下保留舊名的薄包裝（frame、測試、對局黃金向量使用）。
+function releaseHeldDeal(st) { match.debug.releaseHeldDeal(MATCH_ENV.now(), st); }
 let lastRivalRender = 0;
-// Event dispatch. 共鳴停牌: while curStep() < state.holdUntil, card dealing (player 'deal' and NOVA
-// 'rdeal') is skipped; the top card stays (no replacement => no miss). Music is untouched.
-function handleEvent(e) {
-  const held = curStep() < state.holdUntil;
-  if (e.type === 'deal') {
-    if (!held) { deal(e.tr, e.step, e.t); state.lastDealtStep = e.step; state.heldDeal = null; }
-    else if (state.dealPlan) state.heldDeal = { tr: e.tr, step: e.step };
-  }
-  else if (e.type === 'rdeal') { if (!held) rivalDeal(e.id, e.step, e.t); }
-  else if (e.type === 'section') enterSection(e.sec);
-  else if (e.type === 'bar') onBar(e.bar, e.t);
-  else if (e.type === 'beat') pulse = e.down ? 1 : 0.55;
-  else if (e.type === 'end') finish();
-}
-// 規則推進（共鳴邊緣＋停牌補發＋事件消化＋NOVA）：只讀 now 與狀態，由 frame() 以 clockNow() 呼叫；
-// 對局黃金向量（tests/browser/match-golden.mjs）以虛擬時鐘直接呼叫。W6f 才會移出 rAF。
+function handleEvent(e) { match.debug.consume(MATCH_ENV.now(), e); }
+// 規則推進：由 frame() 以 clockNow() 呼叫；對局黃金向量以虛擬時鐘直接呼叫。W6f 才會移出 rAF。
 function advanceRules(now) {
-  if (!audio.ctx || !(state.running || state.mode === 'tut')) return;
-  // link edge first, so a hold armed at a link-start step also covers that step's deals
-  const st = curStep();
-  const linked = isLinked();
-  if (linked !== state.linkedVis) {
-    state.linkedVis = linked;
-    state.harmonyClaimed = false;
-    tracks.forEach((t) => t.el.classList.toggle('linked', linked && t.active));
-    $('#btnHarmony').classList.toggle('live', linked);
-    if (linked) { sfx('whoosh'); if (state.running && st >= 0) state.holdUntil = st + BA.CONFIG.linkHoldSteps; }
-  }
-  if (state.running) {
-    releaseHeldDeal(st);
-    while (events.length && events[0].t <= now) {
-      const e = events.shift();
-      handleEvent(e);
-      if (e.type === 'end') break;
-    }
-  }
-  if (rival.on) rivalTick();
+  if (!audio.ctx) return;
+  match.advance(now);
 }
 function frame() {
   requestAnimationFrame(frame);

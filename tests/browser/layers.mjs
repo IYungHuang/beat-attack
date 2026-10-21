@@ -28,7 +28,8 @@ try {
     startSong(BA.charts.practice, { kind: 'practice', loadout: [] });
     // Isolate layer timing from live gameplay: an unslapped target card would otherwise call miss()
     // at a random moment and reset combo mid-check. Music/scheduler/onBar keep running.
-    deal = () => {};
+    // W6b：deal 在引擎內部由排程事件觸發，改為不讓 deal 事件進入佇列（效果同舊的 deal = () => {}）。
+    { const push = events.push; events.push = function (e) { return e.type === 'deal' ? this.length : push.call(this, e); }; }
   });
   const cfg = await page.evaluate(() => ({ ...BA.CONFIG.layers, beat: STEP * 4, songStart }));
   const BEAT = cfg.beat;
