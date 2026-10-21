@@ -3818,22 +3818,96 @@ function showBanner(t, s) {
 // ======================================================================
 // 音訊（Web Audio 即時合成 + 前瞻排程）
 // ======================================================================
-const audio = { ctx: null, master: null, noise: null, dest: null, layerGains: [], layerOn: [false, false, false, false, false], currentAudioEl: null, trackPlaying: false };
+const audio = { ctx: null, master: null, noise: null, dest: null, layerGains: [], layerOn: [false, false, false, false, false], currentAudioEl: null, trackPlaying: false, trackSrc: null, trackGain: null, trackToken: 0 };
+// mp3 對戰曲：預先 fetch＋decodeAudioData，起播時用 AudioBufferSourceNode.start(when, pos) 對齊 songStart（與落牌、判定共用 ctx 時鐘）。
+// 解碼後每首約 30–85 MB，快取只留 1 首。file:// 無法 fetch → 退回 HTMLAudio（setTimeout 起播，無法精準對拍）。
+const trackCache = { url: null, p: null, buf: null };
+let trackFileWarned = false;
+function chartAudioOf(def) {
+  const url = def && (def.audio || (def.meta && def.meta.audio));
+  const offset = def ? (def.offset != null ? def.offset : (def.meta && def.meta.offset) || 0) : 0;
+  return { url: url || null, offset };
+}
+// 回傳 Promise<AudioBuffer|null>；null（非 Promise）＝此環境不可用，呼叫端走 HTMLAudio 退路
+function preloadTrack(url) {
+  if (!url) return null;
+  if (location.protocol === 'file:') {
+    if (!trackFileWarned) { trackFileWarned = true; console.warn('[track] file:// 無法 fetch，改用 HTMLAudio（無法精準對拍；請用 npm run dev）'); }
+    return null;
+  }
+  if (trackCache.url === url && trackCache.p) return trackCache.p;
+  initAudio();
+  trackCache.url = url; trackCache.buf = null;
+  const p = trackCache.p = fetch(url).then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.arrayBuffer(); })
+    .then((ab) => audio.ctx.decodeAudioData(ab))
+    .then((buf) => { if (trackCache.p === p) trackCache.buf = buf; return buf; })
+    .catch((e) => { console.warn('[track] 預載失敗，改用 HTMLAudio：', url, e); if (trackCache.p === p) { trackCache.url = null; trackCache.p = null; } return null; });
+  return p;
+}
 function playTrackAudio(url, startTime, offset = 0) {
   stopTrackAudio();
   if (!url) return;
+  audio.trackPlaying = true; // 同步設起來（即使還在解碼），scheduleStep 才不會冒出合成鼓
+  const token = ++audio.trackToken;
+  const p = preloadTrack(url);
+  if (!p) { playTrackEl(url, startTime, offset); return; }
+  if (trackCache.url === url && trackCache.buf) { startTrackSource(trackCache.buf, startTime, offset); return; }
+  p.then((buf) => {
+    if (token !== audio.trackToken || !state.running) return;
+    if (buf) startTrackSource(buf, startTime, offset); // 沒預載到：晚進場，拍點位置仍正確
+    else playTrackEl(url, startTime, offset, true);
+  });
+}
+// 音檔第 offset 秒＝譜面第 0 步（ctx 時間 songStart）；ctx 暫停時 currentTime 凍結，source 自然跟著停住
+function startTrackSource(buf, t0, offset) {
+  const ctx = audio.ctx;
+  if (!ctx) return;
+  let when = t0 + Math.max(0, -offset), pos = Math.max(0, offset);
+  const earliest = ctx.currentTime + 0.02;
+  if (when < earliest) { pos += earliest - when; when = earliest; } // start(過去時間) 會立刻播但不補 offset，所以自己補
+  if (pos >= buf.duration) return;
+  const gain = ctx.createGain();
+  gain.gain.value = 0.85; // 直接接 destination，不經 master／壓縮器，響度與原 HTMLAudio 相同
+  gain.connect(ctx.destination);
+  const src = ctx.createBufferSource();
+  src.buffer = buf;
+  src.connect(gain);
+  src.onended = () => { if (audio.trackSrc === src) { audio.trackSrc = null; audio.trackGain = null; try { gain.disconnect(); } catch (e) {} } };
+  audio.trackSrc = src; audio.trackGain = gain;
+  src.start(when, pos);
+}
+// HTMLAudio 退路（file://、或 http 下 fetch／解碼失敗）；late＝已可能過了 songStart，補上偏移
+function playTrackEl(url, startTime, offset, late) {
   const a = new Audio(url);
   a.volume = 0.85;
   audio.currentAudioEl = a;
-  audio.trackPlaying = true;
   const delayMs = Math.max(0, (startTime - (audio.ctx ? audio.ctx.currentTime : 0)) * 1000);
   setTimeout(() => {
     if (!state.playing || audio.currentAudioEl !== a) return;
-    try { if (offset > 0) a.currentTime = offset; } catch (e) {}
+    let pos = offset;
+    if (late && audio.ctx) pos = Math.max(0, offset + (audio.ctx.currentTime - songStart));
+    try { if (pos > 0) a.currentTime = pos; } catch (e) {}
     a.play().catch(() => {});
   }, delayMs);
 }
-function stopTrackAudio() {
+function stopTrackAudio(fadeSec = 0) {
+  audio.trackToken++;
+  const src = audio.trackSrc, gain = audio.trackGain;
+  if (src) {
+    audio.trackSrc = null; audio.trackGain = null;
+    src.onended = null;
+    try {
+      const now = audio.ctx.currentTime;
+      if (fadeSec > 0) {
+        gain.gain.setTargetAtTime(0, now, fadeSec / 3);
+        src.stop(now + fadeSec);
+        setTimeout(() => { try { gain.disconnect(); } catch (e) {} }, fadeSec * 1000 + 100);
+      } else {
+        src.stop();
+        src.disconnect(); gain.disconnect();
+      }
+    } catch (e) {}
+  }
   if (audio.currentAudioEl) {
     try {
       audio.currentAudioEl.pause();
@@ -5429,6 +5503,8 @@ function openBuild() {
   renderGoalList();
   { const c = goalChart(); $('#buildSong').textContent = c && c.meta ? '曲目：' + c.meta.title : ''; }
   stopAll();
+  const ta = chartAudioOf(goalChart()); // 預載對戰曲音檔（開局前導只有 0.35 秒，來不及現抓）
+  if (ta.url) preloadTrack(ta.url);
   if (!profile.starter) {
     show('#build');
     starterPick(() => { renderBuild(); show('#build'); });
@@ -5525,11 +5601,8 @@ function startSong(def, opts) {
   state.running = true; state.playing = true;
   updateHud();
 
-  const audioUrl = def.audio || (def.meta && def.meta.audio);
-  if (audioUrl) {
-    const offset = (def.offset != null ? def.offset : (def.meta && def.meta.offset) || 0);
-    playTrackAudio(audioUrl, songStart, offset);
-  }
+  const ta = chartAudioOf(def);
+  if (ta.url) playTrackAudio(ta.url, songStart, ta.offset);
 }
 function startMatch(chartId) {
   if (!profile.loadout.length) return;
@@ -5982,6 +6055,7 @@ function renderGoalList() {
 renderGoalList();
 function finish() {
   state.running = false; state.playing = false;
+  stopTrackAudio(0.8); // 對局結束：音樂淡出停止
   resetLayers();
   const kind = state.kind;
   const total = state.hits + state.misses + state.wrongs + state.traps;
