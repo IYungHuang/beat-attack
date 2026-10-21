@@ -31,7 +31,7 @@
     //   hard.skill 0.59（原 0.56）是為了在新共鳴公式下維持約 40%。各曲軌道數不變，無追趕機制。
     nova: {
       easy:   { skill: 0.44, castChance: 0.08, harmChance: 0.15, delayMin: 0.35, delayMax: 0.80, laneGapMs: 1500, maxEmptyMs: 2000 },
-      normal: { skill: 0.47, castChance: 0.25, harmChance: 0.3, delayMin: 0.35, delayMax: 0.70, laneGapMs: 1250, maxEmptyMs: 1750 },
+      normal: { skill: 0.45, castChance: 0.25, harmChance: 0.3, delayMin: 0.35, delayMax: 0.70, laneGapMs: 1250, maxEmptyMs: 1750 }, // W6e1 Q9：0.47→0.45（個人化效果後 full normal 72.9%→78.0%，§14 目標 77.7%）
       hard:   { skill: 0.59, castChance: 0.29, harmChance: 0.4, delayMin: 0.25, delayMax: 0.50, laneGapMs: 1250, maxEmptyMs: 1750 },
       hell:   { skill: 0.635, castChance: 0.40, harmChance: 0.5, delayMin: 0.12, delayMax: 0.30, laneGapMs: 1250, maxEmptyMs: 1750 },
     },

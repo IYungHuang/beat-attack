@@ -20,6 +20,7 @@
       score: 0, combo: 0, maxCombo: 0, energy: 40,
       hits: 0, misses: 0, wrongs: 0, traps: 0, harmonies: 0, perfects: 0, goods: 0, lates: 0,
       runDrops: [], harmonyClaimed: false, foreUntil: 0,
+      linkUntil: 0, stopUntil: 0, overUntil: 0, doubleBar: { A: -1, S: -1, D: -1, F: -1 }, skipped: 0, // W6e1：個人化效果
       fogUntil: 0, lock: null, fakeLeft: 0, shield: false, mirror: false,
       tops: { A: null, S: null, D: null, F: null }, prevs: { A: null, S: null, D: null, F: null }, nexts: { A: null, S: null, D: null, F: null },
     };
@@ -37,18 +38,19 @@
       kind: 'ai', on: false, rules: RULES.ai,
       ai: ai || { skill: 0.78, castChance: 0.35, delayMin: 0.25, delayMax: 0.65, harmChance: undefined },
       score: 0, combo: 0, maxCombo: 0, energy: 40, hits: 0, lates: 0, harmonies: 0,
+      linkUntil: 0, linkedVis: false, doubleBar: { A: -1, S: -1, D: -1, F: -1 },
       tops: {}, prevs: {}, fogUntil: 0, lockTrack: null, lockUntil: 0, fakeLeft: 0, pending: [], cast: null, harmKey: null,
     };
   }
   function newWorld() {
     var w = {
       sec: null, law: null,
-      linkUntil: 0, holdUntil: 0, stopUntil: 0, overUntil: 0, shiftUntil: 0, shiftDir: 1,
+      holdUntil: 0, shiftUntil: 0, shiftDir: 1,
       dealPlan: null, laneGapSteps: 0, lastAnyDealStep: 0, lastDealtStep: 0, heldDeal: null,
-      linkedVis: false, tutLink: false, ended: false,
+      linkedVis: false, chartLinkedVis: false, tutLink: false, ended: false,
       tracks: {},
     };
-    TRACK_IDS.forEach(function (id, i) { w.tracks[id] = { id: id, slot: i, active: false, restBar: -1, doubleBar: -1, lastDealStep: -1 }; });
+    TRACK_IDS.forEach(function (id, i) { w.tracks[id] = { id: id, slot: i, active: false, restBar: -1, lastDealStep: -1 }; });
     return w;
   }
   var trId = function (x) { return typeof x === 'string' ? x : x && x.id; };
@@ -106,12 +108,18 @@
 
     // ---- 時間、連線、亂數 ----
     function curStep(now) { return Math.floor(((now != null ? now : T()) - env.songStart()) / env.step()); }
-    function isLinkedAt(st) {
+    // 譜面 link 段（奇數小節）：雙方共同的連線，也是唯一會觸發全局停牌的連線（W6e1，Q2）。
+    function isChartLinkAt(st) {
       if (env.mode() === 'tut') return world.tutLink;
-      if (st < world.linkUntil) return true;
       var bar = Math.floor(st / 16);
       var sec = env.secOfBar(bar);
       return !!sec.link && (bar - sec.start) % 2 === 1;
+    }
+    // who：0＝玩家、1＝NOVA。個人連線（FORCELINK、LINK 牌）只看自己的 linkUntil。
+    function isLinkedAt(st, who) {
+      if (env.mode() === 'tut') return world.tutLink;
+      if (st < (who === 1 ? nova : side).linkUntil) return true;
+      return isChartLinkAt(st);
     }
     function isLinked() { return isLinkedAt(curStep()); }
     var erng = function (kind, a, b) { return BA.eventRng(env.seed(), kind, a, b); };
@@ -130,11 +138,17 @@
       return cfg.abil[id] || null;
     }
 
-    // side：'you'｜'nova'（舊 nextCard）。計畫落點讀預產生的牌；計畫外的追加落點用 extraAt（W6e1 移除）。
+    // side：'you'｜'nova'（舊 nextCard）。落點全部是計畫落點，讀預產生的牌（W6e1 起沒有追加落點）。
     function cardFor(sideKey, trackId, prevView, step) {
       var deck = env.deck();
       var st = Number.isFinite(step) ? step : curStep();
-      var base = deck.cardAt(trackId, st) || deck.extraAt(trackId, st);
+      var base = deck.cardAt(trackId, st);
+      if (!base) { // 計畫外的步：排程（consume）不會走到這裡；只有測試／直接呼叫 dealNow 時，借用該軌下一個計畫落點的牌
+        var ns = deck.nextSlotAfter(trackId, st);
+        if (ns === null) ns = deck.nextSlotAfter(trackId, -1); // 曲尾之後：用該軌第一個落點
+        base = ns !== null ? deck.cardAt(trackId, ns) : null;
+        if (!base) throw new Error('cardFor: no planned card at or after ' + trackId + ':' + st);
+      }
       var fake = false;
       if (base.fx !== 'ABL') {
         if (sideKey === 'you' && side.fakeLeft > 0) { side.fakeLeft--; fake = true; }
@@ -144,9 +158,10 @@
     }
 
     // ---- 判定與計分 ----
+    var isDouble = function (S, tid) { return !!tid && S.doubleBar[tid] >= 0 && S.doubleBar[tid] === Math.floor(curStep() / 16); };
     function mult() {
       var m = 1;
-      if (curStep() < world.overUntil) m *= cfg.abil.OVERDRIVE.mult;
+      if (curStep() < side.overUntil) m *= cfg.abil.OVERDRIVE.mult;
       if (has('FLOW') && side.combo >= 8) m *= 1.5;
       return m;
     }
@@ -160,12 +175,13 @@
       side.combo++; side.hits++;
       side.maxCombo = Math.max(side.maxCombo, side.combo);
       var gm = grade === 'perfect' ? cfg.judge.perfectMult : grade === 'good' ? cfg.judge.goodMult : 1;
-      var pts = Math.round((base + Math.min(side.combo, 25) * 10) * mult() * gm);
+      var dbl = isDouble(side, tr) ? 2 : 1; // DOUBLE（W6e1）：該軌下一小節拍中 ×2；共鳴（tr＝null）不加倍
+      var pts = Math.round((base + Math.min(side.combo, 25) * 10) * mult() * gm * dbl);
       side.score += pts;
       addEnergy(en);
       scoreEv(pts);
       var custom = env.mode() === 'tut' || !!drop; // 教學／能力卡掉落：維持原文字
-      if (tr) emit({ type: 'feedback', side: 0, id: grade === 'perfect' ? 'perfect' : 'good', track: tr, pts: pts, drop: drop || null,
+      if (tr) emit({ type: 'feedback', side: 0, id: grade === 'perfect' ? 'perfect' : 'good', track: tr, pts: pts, drop: drop || null, dbl: dbl > 1,
         text: drop ? undefined : custom ? label + ' +' + pts : (grade === 'perfect' ? 'PERFECT' : 'GOOD') + ' +' + pts });
       else emit({ type: 'feedback', side: 0, id: 'harmony', track: null, pts: pts, drop: drop || null, text: drop ? undefined : label + ' +' + pts });
       emit({ type: 'feedback', side: 0, id: 'comboUp', track: null });
@@ -208,14 +224,14 @@
     }
 
     // NOVA 結算（舊 rivalTick／rivalDeal 的計分部分）：同樣的 連擊→得分→能量 順序，數值全取自 rules（整數，不經判定倍率）。
-    function aiScore(kind, card) {
+    function aiScore(kind, card, tid) {
       var S = nova, R = S.rules, before = S.score;
       if (kind === 'hit' || kind === 'harm') {
         S.combo++;
         if (kind === 'hit' || R.hitsCountHarmony) S.hits++;
         if (kind === 'harm') S.harmonies++;
         S.maxCombo = Math.max(S.maxCombo, S.combo);
-        S.score += (kind === 'hit' ? R.slapBase : R.harmBase) + Math.min(S.combo, 25) * R.harmComboK;
+        S.score += ((kind === 'hit' ? R.slapBase : R.harmBase) + Math.min(S.combo, 25) * R.harmComboK) * (kind === 'hit' && isDouble(S, tid) ? 2 : 1);
         S.energy = Math.min(100, S.energy + (kind === 'harm' ? R.energyGain.harm : card.fx === 'RES' ? R.energyGain.res : R.energyGain.hit));
       } else if (kind === 'trap' || kind === 'wrong') {
         S.combo = 0; S.score = Math.max(0, S.score - (kind === 'trap' ? R.trapPenalty : R.wrongPenalty));
@@ -237,7 +253,7 @@
         q.card.slapped = true;
         // 公平規則：反應（排程時刻 t − 看到牌 t0）超過 Good 窗口＝late，與玩家相同：不得分、連擊歸零。
         if (q.act === 'hit' && BA.judgeReaction((q.t - q.t0) * 1000) === 'late') { aiScore('late'); emit({ type: 'aiAct', side: 1, res: 'late', track: q.id }); return; }
-        aiScore(q.act, q.card);
+        aiScore(q.act, q.card, q.id);
         if (q.act === 'hit') q.card.flash = true;
         emit({ type: 'aiAct', side: 1, res: q.act, track: q.id });
       } else if (act.type === 'queueCast') {
@@ -323,11 +339,11 @@
           if (!side.nexts[tid] && deck) { var ns = deck.nextSlotAfter(tid, st); if (ns !== null) side.nexts[tid] = cardFor('you', tid, side.tops[tid], ns); }
           emit({ type: 'ghost', side: 0, track: tid });
         });
-      } else if (id === 'TIMESTOP') world.stopUntil = st + 16;
-      else if (id === 'FORCELINK') world.linkUntil = Math.max(world.linkUntil, st + 32);
+      } else if (id === 'TIMESTOP') side.stopUntil = st + 16;
+      else if (id === 'FORCELINK') side.linkUntil = Math.max(side.linkUntil, st + 32);
       else if (id === 'ABSORB') side.shield = true;
       else if (id === 'MIRROR') side.mirror = true;
-      else if (id === 'OVERDRIVE') world.overUntil = st + cfg.abil.OVERDRIVE.steps;
+      else if (id === 'OVERDRIVE') side.overUntil = st + cfg.abil.OVERDRIVE.steps;
       else if (a.hex) castOut(id);
       emit({ type: 'ability', side: 0, id: id, ok: true, hex: !!a.hex });
       emit({ type: 'hud', side: 0 });
@@ -390,17 +406,17 @@
         tr.slot = ot.slot; ot.slot = s;
         emit({ type: 'fx', side: 0, track: tid, fx: 'SWAP', step: st, other: o });
       } else if (c.fx === 'LINK') {
-        world.linkUntil = Math.max(world.linkUntil, (Math.floor(st / 16) + 2) * 16);
+        side.linkUntil = Math.max(side.linkUntil, (Math.floor(st / 16) + 2) * 16);
         emit({ type: 'fx', side: 0, track: tid, fx: 'LINK', step: st });
       } else if (c.fx === 'SHIFT') {
         world.shiftUntil = st + 32;
         world.shiftDir = erng('fx-shift', 0, st)() < 0.5 ? -1 : 1;
         emit({ type: 'fx', side: 0, track: tid, fx: 'SHIFT', step: st, dir: world.shiftDir });
       } else if (c.fx === 'DOUBLE') {
-        tr.doubleBar = Math.floor(st / 16) + 1;
-        emit({ type: 'fx', side: 0, track: tid, fx: 'DOUBLE', step: st, bar: tr.doubleBar });
+        side.doubleBar[tid] = Math.floor(st / 16) + 1;
+        emit({ type: 'fx', side: 0, track: tid, fx: 'DOUBLE', step: st, bar: side.doubleBar[tid] });
       } else if (c.fx === 'REST') {
-        tr.restBar = Math.floor(st / 16) + 1;
+        tr.restBar = Math.floor(st / 16) + 1; // 排程時已設（consume），這裡同值
         emit({ type: 'fx', side: 0, track: tid, fx: 'REST', step: st, bar: tr.restBar });
       }
     }
@@ -470,7 +486,20 @@
     // 排程事件（index.html scheduleStep 推入 env.queue()）。共鳴停牌期間不落牌（玩家 deal 與 NOVA rdeal 都跳過）。
     function consume(e) {
       var held = curStep() < world.holdUntil;
+      // 不在牌堆計畫中的落點（沒有牌）一律略過（W6e1 起沒有追加落點；保險：個人連線與譜面停牌重疊等邊角）
+      var dk = env.deck();
+      if (dk && (e.type === 'deal' || e.type === 'rdeal') && Number.isFinite(e.step) && !dk.cardAt(trId(e.type === 'deal' ? e.tr : e.id), e.step)) return;
       if (e.type === 'deal') {
+        var tid0 = trId(e.tr);
+        // REST（全局，W6e1）：排程時就生效，不論玩家是否凍結／共鳴停牌（雙方一致）
+        var pc = dk && Number.isFinite(e.step) ? dk.cardAt(tid0, e.step) : null;
+        if (pc && pc.fx === 'REST') world.tracks[tid0].restBar = Math.floor(e.step / 16) + 1;
+        // TIMESTOP（個人，Q1）：凍結期間自己的落點前進、算略過；不發牌、不算漏拍、不耗偽訊號；NOVA 照常
+        if (e.step < side.stopUntil) {
+          side.skipped++; world.lastDealtStep = e.step; world.heldDeal = null;
+          emit({ type: 'skip', side: 0, track: tid0, step: e.step });
+          return;
+        }
         if (!held) { deal(trId(e.tr), e.step, e.t); world.lastDealtStep = e.step; world.heldDeal = null; }
         else if (world.dealPlan) world.heldDeal = { tr: e.tr, step: e.step };
       }
@@ -485,11 +514,16 @@
       if (!(env.running() || env.mode() === 'tut')) return;
       // link edge first, so a hold armed at a link-start step also covers that step's deals
       var st = curStep();
+      // 全局停牌只由譜面 link 段的上升緣觸發（W6e1）
+      var chartLinked = isChartLinkAt(st);
+      if (chartLinked !== world.chartLinkedVis) {
+        world.chartLinkedVis = chartLinked;
+        if (chartLinked && env.running() && st >= 0) world.holdUntil = st + cfg.linkHoldSteps;
+      }
       var linked = isLinked();
-      if (linked !== world.linkedVis) {
+      if (linked !== world.linkedVis) { // 玩家的連線邊緣（畫面、共鳴資格）
         world.linkedVis = linked;
         side.harmonyClaimed = false;
-        if (linked && env.running() && st >= 0) world.holdUntil = st + cfg.linkHoldSteps;
         emit({ type: 'link', side: -1, on: linked, step: st, holdUntil: world.holdUntil });
       }
       if (env.running()) {
@@ -558,7 +592,7 @@
     };
     // NOVA 控制器：只讀狀態、產生 input(1, …)。沒載入 novaAi.js 時 NOVA 不動（Node 測試可單獨載引擎）。
     if (BA.createNovaController) ai = BA.createNovaController(api, {
-      erng: erng, cardFor: cardFor, curStep: function () { return curStep(); }, isLinked: isLinked, now: T,
+      erng: erng, cardFor: cardFor, curStep: function () { return curStep(); }, isLinked: function (who) { return isLinkedAt(curStep(), who); }, now: T,
       cardIsTarget: cardIsTarget, activeIds: activeIds, mode: env.mode, cfg: cfg, emit: emit, trackCode: TRACK_CODE,
     });
     api.ai = ai;

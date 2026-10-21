@@ -14,7 +14,7 @@ function run(gapMs) {
   const m = BA.createMatch({ env });
   if (gapMs) { m.world.dealPlan = BA.planDeals(chart, { gapMs, maxEmptyMs: 4000, holdSteps: 4 }); m.world.laneGapSteps = Math.ceil(gapMs / 1000 / env.step() - 1e-9); }
   const out = [];
-  for (let st = 0; st < env.totalSteps; st++) BA.scheduleRules({ world: m.world, secOfBar: env.secOfBar, step: st, t: st * env.step(), novaOn: true, push: (e) => out.push(e) });
+  for (let st = 0; st < env.totalSteps; st++) BA.scheduleRules({ world: m.world, me: m.sides[0], secOfBar: env.secOfBar, step: st, t: st * env.step(), novaOn: true, push: (e) => out.push(e) });
   return { out, plan: m.world.dealPlan };
 }
 

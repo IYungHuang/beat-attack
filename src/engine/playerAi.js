@@ -92,9 +92,9 @@
           else if (id === 'ABSORB') ok = why === 'castQueued' && !S.shield && !S.mirror;
           else if (id === 'MIRROR') ok = why === 'castQueued' && !S.mirror && !S.shield;
           else if (id === 'FORCELINK') ok = !m.isLinked(now);
-          else if (id === 'OVERDRIVE') ok = S.combo >= 8 && st >= W.overUntil;
+          else if (id === 'OVERDRIVE') ok = S.combo >= 8 && st >= S.overUntil;
           else if (id === 'FORESIGHT') ok = st >= S.foreUntil;
-          else if (id === 'TIMESTOP') ok = st >= W.stopUntil && (S.fogUntil > st || (S.lock && S.lock.until > st));
+          else if (id === 'TIMESTOP') ok = st >= S.stopUntil && (S.fogUntil > st || (S.lock && S.lock.until > st));
           else ok = false;
         }
         if (ok) { input({ type: 'ability', i: i }, now); return; }

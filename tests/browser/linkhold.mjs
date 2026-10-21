@@ -62,14 +62,14 @@ try {
     const raf = () => new Promise((r) => requestAnimationFrame(r));
     match.world.holdUntil = 0;
     match.world.linkedVis = false;
-    match.world.linkUntil = curStep() + 32;
+    match.sides[0].linkUntil = curStep() + 32;
     const s0 = curStep();
     await raf(); await raf();
     return { s0, s1: curStep(), hold: match.world.holdUntil, n: BA.CONFIG.linkHoldSteps, linked: match.world.linkedVis };
   });
+  // W6e1（Q2）：個人連線（FORCELINK／LINK 牌）不觸發全局停牌；譜面 link 段的停牌由 tests/personal-effects.test.mjs 驗
   assert.equal(edge.linked, true, 'link became visible');
-  assert.ok(edge.hold > edge.s1, `holdUntil (${edge.hold}) > curStep (${edge.s1}) after rising edge`);
-  assert.ok(edge.hold >= edge.s0 + edge.n && edge.hold <= edge.s1 + edge.n, `holdUntil within [s0+n, s1+n]: ${JSON.stringify(edge)}`);
+  assert.equal(edge.hold, 0, `personal link does not arm the global hold: ${JSON.stringify(edge)}`);
 
   // P-DROP is a link:true section (so the real rising edge is the same code path)
   assert.equal(await page.evaluate(() => BA.charts.practice.sections.find((s) => s.key === 'P-DROP').link), true, 'P-DROP link:true');
@@ -78,19 +78,19 @@ try {
   // and a deal after the hold expires must run. Events are queued in-page and consumed by the real frame().
   const order = await page.evaluate(async () => {
     const raf = () => new Promise((r) => requestAnimationFrame(r));
-    match.world.linkUntil = 0; match.world.holdUntil = 0;
+    match.sides[0].linkUntil = 0; match.world.holdUntil = 0;
     await raf(); await raf(); await raf();
     if (match.world.linkedVis) return { skip: 'still linked' };
     const tr = tracks.find((t) => match.world.tracks[t.id].active);
     events.length = 0;
     const before = match.sides[0].tops[tr.id];
     // same task: flip link on and make a deal due now -> next frame sees edge + due deal together
-    match.world.linkUntil = curStep() + 64;
+    match.sides[0].linkUntil = curStep() + 64;
     events.push({ t: audio.ctx.currentTime - 0.001, type: 'deal', tr });
     await raf(); await raf();
     const startHeld = match.sides[0].tops[tr.id] === before;
     const hold = match.world.holdUntil, stAt = curStep();
-    while (curStep() < hold) await new Promise((r) => setTimeout(r, 5));
+    while (curStep() < hold) await new Promise((r) => setTimeout(r, 5)); // hold＝0：不等
     const before2 = match.sides[0].tops[tr.id];
     events.length = 0;
     events.push({ t: audio.ctx.currentTime - 0.001, type: 'deal', tr });
@@ -98,7 +98,7 @@ try {
     return { startHeld, hold, stAt, afterRan: match.sides[0].tops[tr.id] !== before2 };
   });
   assert.ok(!order.skip, 'precondition: ' + order.skip);
-  assert.equal(order.startHeld, true, 'link-start-step deal held by real frame() ordering');
+  assert.equal(order.startHeld, false, 'W6e1: personal link start does not hold the deal');
   assert.equal(order.afterRan, true, 'deal after hold expiry runs');
 
   // staying linked does not re-arm the hold

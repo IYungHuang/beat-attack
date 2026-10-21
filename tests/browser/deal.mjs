@@ -86,7 +86,7 @@ try {
   l.rows.forEach((r, i) => assert.deepEqual(r.you, r.nova, `LOCK/FOG run deal ${i}: both sides identical`));
 
   // ---- 3b. 玩家自己的 FORCELINK／TIMESTOP／OVERDRIVE／FORESIGHT：所有計畫落點的基礎牌與無干擾時相同 ----
-  // TIMESTOP 凍結排程（少落牌）、OVERDRIVE 追加計畫外落點（extraAt），所以以 (軌, 步) 對照計畫落點，不以順序對照。
+  // TIMESTOP 凍結自己（少落牌），所以以 (軌, 步) 對照計畫落點，不以順序對照。W6e1 起 OVERDRIVE 不加牌。
   const key = (r) => r.id + ':' + r.step;
   const baseOf = new Map(a.rows.filter((r) => r.planned).map((r) => [key(r), JSON.stringify(r.base)]));
   for (const [name, cs] of [['FORCELINK', { 30: 'self:FORCELINK' }], ['TIMESTOP', { 30: 'self:TIMESTOP' }], ['OVERDRIVE', { 30: 'self:OVERDRIVE' }], ['FORESIGHT', { 30: 'self:FORESIGHT' }],
@@ -96,8 +96,8 @@ try {
     assert.ok(planned.length > 60, `${name}: planned deals ${planned.length}`);
     for (const r of planned) assert.equal(JSON.stringify(r.base), baseOf.get(key(r)), `${name}: planned card ${key(r)} identical to the undisturbed run`);
     x.rows.forEach((r, i) => { assert.ok(r.sameBase, `${name} deal ${i}: one shared base`); if (!r.novaOv && !r.youOv) assert.deepEqual(r.you, r.nova, `${name} deal ${i}: both sides identical`); });
-    if (name === 'OVERDRIVE') assert.ok(x.rows.some((r) => !r.planned), 'OVERDRIVE adds off-plan deals (extraAt)');
-    if (name === 'TIMESTOP') assert.ok(x.rows.length < a.rows.length, 'TIMESTOP skipped some deals');
+    if (name === 'OVERDRIVE') assert.ok(x.rows.every((r) => r.planned), 'OVERDRIVE adds no deals (W6e1)');
+    if (name === 'TIMESTOP') assert.equal(x.rows.length, a.rows.length, 'W6e1: TIMESTOP is personal; NOVA deal count unchanged');
   }
 
   // ---- 4. 結算畫面顯示種子 ----

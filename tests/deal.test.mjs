@@ -94,22 +94,8 @@ test('buildDeck: same seed => identical cardAt everywhere; deck is built once (n
   }
 });
 
-test('extraAt: deterministic per (track, step), shared, never trap/fx, and does not disturb cardAt', () => {
-  const ch = BA.charts.full;
-  const slots = slotsOf(ch);
-  const a = deckOf(ch, 31), b = deckOf(ch, 31);
-  const before = slots.map((sl) => JSON.stringify(a.cardAt(sl.id, sl.step)));
-  const extras = [];
-  for (const sl of slots.slice(0, 120)) {
-    const x = a.extraAt(sl.id, sl.step + 2);
-    extras.push(JSON.stringify(x));
-    assert.equal(a.extraAt(sl.id, sl.step + 2), x, 'cached: both sides get the same object');
-    assert.equal(x.trap, false); assert.equal(x.fx, null);
-  }
-  assert.deepEqual(slots.slice(0, 120).map((sl) => JSON.stringify(b.extraAt(sl.id, sl.step + 2))), extras, 'independent of other decks and of call order');
-  assert.deepEqual(slots.map((sl) => JSON.stringify(a.cardAt(sl.id, sl.step))), before, 'cardAt unchanged by extraAt');
-  assert.deepEqual(slots.map((sl) => JSON.stringify(b.cardAt(sl.id, sl.step))), before, 'and equal to a deck that never called extraAt');
-  assert.ok(new Set(extras).size > 30, 'extras vary');
+test('W6e1: deck no longer exports extraAt (no off-plan deals)', () => {
+  assert.equal(deckOf(BA.charts.full, 31).extraAt, undefined);
 });
 
 test('nextSlotAfter: next planned step on the track, null at the end', () => {

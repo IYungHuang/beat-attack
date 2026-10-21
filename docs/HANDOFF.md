@@ -60,7 +60,7 @@ docs/               HANDOFF.md、backlog.md、progress-report.md、design/、sup
 - **對戰流程：** 主選單 `#mMatch` → 選曲（`#songSelect`，3D 卡片）→ 構築（選 3 張能力卡）→ `#btnStart` → `startMatch(chartId)` → 結算（`finish()` 以該曲目標判定、更新最高分）。
 - **判定：** 以牌出現到拍下的反應時間（音訊時鐘）分級：≤960 ms Perfect（×1.5）、≤1920 ms Good、更慢＝漏拍（連擊歸零）。NOVA 的拍擊同樣受 `judge.goodMs` 限制。對戰另有依 NOVA 難度的同軌最短間隔 `laneGapMs`（v0.7，見 `docs/design/balance-v0.4.md` §12）。
 - **共鳴停牌：** 連線開始時該拍不落新牌（`state.holdUntil`），音樂與時間軸不停。
-- **NOVA：** 命中率／施法機率／共鳴機率（`harmChance`）／反應延遲四級（easy／normal／hard／hell）在 `BA.CONFIG.nova`；能力卡費用與 OVERDRIVE 數值在 `BA.CONFIG.abil`、金幣公式在 `BA.CONFIG.coins`（`BA.matchCoins`）；NOVA 與玩家共用同一組落牌步數，因此受玩家時停／休止／倍速／超頻影響。
+- **NOVA：** 命中率／施法機率／共鳴機率（`harmChance`）／反應延遲四級（easy／normal／hard／hell）在 `BA.CONFIG.nova`；能力卡費用與 OVERDRIVE 數值在 `BA.CONFIG.abil`（W6e1 起 OVERDRIVE／DOUBLE／TIMESTOP／FORCELINK／LINK 牌都只影響自己，REST 全局；見 `docs/construction/w6e1-guidance.md`）、金幣公式在 `BA.CONFIG.coins`（`BA.matchCoins`）；NOVA 與玩家共用同一組落牌步數，因此受玩家時停／休止／倍速／超頻影響。
 - **發牌（v0.6）：** `src/deal.js` 的 `BA.createDealer`：每局一個種子（結算畫面顯示、`?seed=` 可固定），玩家與 NOVA 拿同一副牌（同牌、同軌、同時機）；法則保底（7 張內／切換後 4 張內／1.5 小節內必出目標）與陷阱上限，數值在 `BA.CONFIG.deal`。偽訊號只是單邊覆蓋。見 `docs/design/balance-v0.4.md` §11。
 - **回饋層：** `fireFeedback(事件id)`，資料來自 `src/feedback.js`，設計依據 `docs/design/feedback-matrix.md`。
 

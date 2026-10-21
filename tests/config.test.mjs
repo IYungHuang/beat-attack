@@ -40,10 +40,10 @@ test('v0.8: harmChance increases easy<normal<hard<hell and is within 0..1', () =
   assert.deepEqual(h, [0.15, 0.30, 0.40, 0.50]);
 });
 
-test('v0.8: D2 easy/normal skill and castChance', () => {
+test('v0.8: D2 easy/normal skill and castChance (W6e1 Q9: normal.skill 0.47 → 0.45)', () => {
   assert.equal(CONFIG.nova.easy.skill, 0.44);
   assert.equal(CONFIG.nova.easy.castChance, 0.08);
-  assert.equal(CONFIG.nova.normal.skill, 0.47);
+  assert.equal(CONFIG.nova.normal.skill, 0.45);
 });
 
 test('v0.8: abil costs cover every ability card with positive integer cost; OVERDRIVE 30 / x1.5 / 16 steps', () => {

@@ -170,8 +170,9 @@ try {
       if (pat.length >= 1 && pat.length <= 2 && Math.max(...pat) + 4 < 16) { bar = b; base = pat; break; }
     }
     const run = (setup) => {
-      for (const t of Object.values(match.world.tracks)) { t.restBar = -1; t.doubleBar = -1; t.lastDealStep = -1; }
-      match.world.stopUntil = 0; match.world.overUntil = 0;
+      for (const t of Object.values(match.world.tracks)) { t.restBar = -1; t.lastDealStep = -1; }
+      for (const k in match.sides[0].doubleBar) match.sides[0].doubleBar[k] = -1;
+      match.sides[0].stopUntil = 0; match.sides[0].overUntil = 0;
       setup(bar);
       events.length = 0;
       const t0 = audio.ctx.currentTime;
@@ -183,23 +184,24 @@ try {
     return {
       base, bar,
       plain: run(() => {}),
-      stop: run((b) => { match.world.stopUntil = b * 16 + 16; }),
+      stop: run((b) => { match.sides[0].stopUntil = b * 16 + 16; }),
       rest: run((b) => { A().restBar = b; }),
-      dbl: run((b) => { A().doubleBar = b; }),
-      over: run((b) => { match.world.overUntil = b * 16 + 16; }),
-      overEarly: run((b) => { match.world.overUntil = b * 16 + 1; }),
+      dbl: run((b) => { match.sides[0].doubleBar.A = b; }),
+      over: run((b) => { match.sides[0].overUntil = b * 16 + 16; }),
+      overEarly: run((b) => { match.sides[0].overUntil = b * 16 + 1; }),
     };
   });
   const eq = (c, m) => assert.deepEqual(sched[c].rdeal, sched[c].deal, `${m}: rdeal steps == deal steps`);
   assert.deepEqual(sched.plain.deal, sched.base, 'plain deal = base pattern');
   eq('plain', 'plain');
-  assert.deepEqual(sched.stop.deal, [], 'stop: no player deal');
-  assert.deepEqual(sched.stop.rdeal, [], 'stop: NOVA gets no deal either');
+  // W6e1：TIMESTOP 是個人凍結（引擎 consume 略過玩家落牌），排程照常；NOVA 照常收牌
+  assert.deepEqual(sched.stop.deal, sched.base, 'stop: schedule unchanged (player skip happens in the engine)');
+  eq('stop', 'stop');
   assert.deepEqual(sched.rest.deal, [], 'rest: no player deal');
   assert.deepEqual(sched.rest.rdeal, [], 'rest: NOVA none');
-  assert.ok(sched.dbl.deal.length > sched.base.length, 'double adds deals');
+  assert.deepEqual(sched.dbl.deal, sched.base, 'W6e1: double adds no deals (scoring only)');
   eq('dbl', 'double');
-  assert.ok(sched.over.deal.length > sched.base.length, 'overdrive adds deals');
+  assert.deepEqual(sched.over.deal, sched.base, 'W6e1: overdrive adds no deals');
   eq('over', 'overdrive');
   eq('overEarly', 'overdrive partial');
   // ---- v0.7 same-lane min gap: per difficulty, applied at schedule time to both deal and rdeal (mirrored deck) ----
@@ -213,9 +215,10 @@ try {
       const fullPlan = match.world.dealPlan;
       match.world.dealPlan = BA.planDeals(BA.charts.full, { gapMs: P.laneGapMs, holdSteps: BA.CONFIG.linkHoldSteps });
       const repaired = fullPlan.list.length - match.world.dealPlan.list.length;
-      for (const t of Object.values(match.world.tracks)) { t.lastDealStep = -1; t.restBar = -1; t.doubleBar = -1; }
+      for (const t of Object.values(match.world.tracks)) { t.lastDealStep = -1; t.restBar = -1; }
+      for (const k in match.sides[0].doubleBar) match.sides[0].doubleBar[k] = -1;
       events.length = 0;
-      const dblBar = 20; match.world.tracks.A.doubleBar = dblBar; // one 倍速 bar on lane A
+      const dblBar = 20; match.sides[0].doubleBar.A = dblBar; // one 倍速 bar on lane A
       const t0 = audio.ctx.currentTime + 1000;
       const raw = {}; let rawN = 0;
       for (let st = 0; st < TOTAL_STEPS; st++) scheduleStep(st, t0 + st * 0.0001);

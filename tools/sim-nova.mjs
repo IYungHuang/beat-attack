@@ -139,7 +139,7 @@ function simMatch(player, nova) {
   const push = (e) => q.push(e);
   for (let step = 0; step < TOTAL_STEPS + 16; step++) { // 收尾 1 小節：讓延遲動作與施法跑完
     const t = step * STEP;
-    if (step < TOTAL_STEPS) BA.scheduleRules({ world: m.world, secOfBar: env.secOfBar, step, t, novaOn: true, push });
+    if (step < TOTAL_STEPS) BA.scheduleRules({ world: m.world, me: m.sides[0], secOfBar: env.secOfBar, step, t, novaOn: true, push });
     m.advance(t); pl.run(t);
     const tEnd = t + STEP;
     for (;;) { const nt = Math.min(pl.next(), novaNext()); if (!(nt < tEnd)) break; m.advance(nt); pl.run(nt); }

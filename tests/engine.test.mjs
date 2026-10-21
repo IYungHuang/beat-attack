@@ -66,7 +66,7 @@ test('W6b engine: judge grades and score formula (OVERDRIVE × FLOW)', () => {
   m.world.tracks.A.active = true;
   const c = { num: 3, color: 'RED', sym: '●', trap: false, fx: null, slapped: false, t0: 0 };
   m.place(0, 'A', { num: 3, color: 'GOLD', sym: '▲' }, c);
-  m.setup(0, { combo: 7 }); m.setup(-1, { overUntil: 999 });
+  m.setup(0, { combo: 7 }); m.setup(0, { overUntil: 999 });
   const ev = m.input(0, { type: 'slap', track: 'A' }, 0.1);
   const pm = BA.CONFIG.judge.perfectMult;
   assert.equal(m.sides[0].score, Math.round((100 + 8 * 10) * (1.5 * 1.5) * pm));
@@ -101,16 +101,18 @@ test('W6c 前置: discarded FORESIGHT card refunds its FAKE charge (no double de
   env.deck = () => deck;
   const m = BA.createMatch({ env, loadout: [] });
   m.world.tracks.A.active = true;
-  const s1 = plan.list.find((c) => c.id === 'A' && c.step > 32 && deck.cardAt('A', c.step).fx !== 'ABL').step;
+  const aSteps = plan.list.filter((c) => c.id === 'A' && c.step > 32).map((c) => c.step);
+  const i1 = aSteps.findIndex((s, i) => i > 0 && deck.cardAt('A', s).fx !== 'ABL' && deck.cardAt('A', aSteps[i - 1]).fx !== 'ABL');
+  const s1 = aSteps[i1], s0 = aSteps[i1 - 1];
   // 預知在 FAKE 生效時預取了 s1 的牌（扣 1 次偽訊號）
   m.setup(0, { fakeLeft: 1 });
   const pre = m.cardFor('you', 'A', null, s1);
   assert.equal(pre.overlay, 'FAKE');
   assert.equal(m.sides[0].fakeLeft, 0);
   m.sides[0].nexts.A = pre;
-  // 追加落點（不在計畫中）插在 s1 前面：預取牌被丟棄，退回的偽訊號套在實際落下的牌上
-  m.dealNow(0, 'A', s1 - 1, 0, 0);
-  assert.equal(m.sides[0].tops.A.step, s1 - 1);
+  // 預取牌的步與實際落下的牌不符（例如 TIMESTOP 略過後）：預取牌被丟棄，退回的偽訊號套在實際落下的牌上
+  m.dealNow(0, 'A', s0, 0, 0);
+  assert.equal(m.sides[0].tops.A.step, s0);
   assert.equal(m.sides[0].tops.A.overlay, 'FAKE');
   assert.equal(m.sides[0].fakeLeft, 0);
 });
