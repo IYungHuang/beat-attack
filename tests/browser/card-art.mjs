@@ -68,7 +68,7 @@ async function testCardArt() {
     });
     assert.equal(dockIconCheck, 3, 'all 3 dock abilities have .art-ability micro icons');
 
-    // 5. 鬼牌不能把內部 sentinel `num: 0` 畫成 0：主牌、預知 NEXT、NOVA 小牌都要顯示 ★／萬用
+    // 5. 鬼牌要畫真正的小丑，不能把內部 sentinel `num: 0` 畫成 0
     const jokerUI = await page.evaluate(() => {
       const j = { num: 0, color: 'JOKER', sym: '★', trap: false, fx: null, joker: true, slapped: false, t0: 0 };
       const t = tracks[0];
@@ -85,13 +85,30 @@ async function testCardArt() {
         top: t.topEl.textContent,
         ghost: t.ghostEl.textContent,
         rival: document.querySelector('#rvTops .chip').textContent,
+        topArt: !!t.topEl.querySelector('.joker-art svg.art-joker'),
+        ghostArt: !!t.ghostEl.querySelector('b svg.art-joker'),
+        rivalArt: !!document.querySelector('#rvTops .chip b svg.art-joker'),
       };
     });
-    for (const [where, text] of Object.entries(jokerUI)) {
-      assert.ok(text.includes('★'), `${where} joker shows ★`);
+    const jokerTexts = { top: jokerUI.top, ghost: jokerUI.ghost, rival: jokerUI.rival };
+    assert.ok(jokerUI.top.includes('★'), 'main joker keeps ★ wildcard corners');
+    for (const [where, text] of Object.entries(jokerTexts)) {
       assert.ok(text.includes('鬼牌'), `${where} joker is labelled 鬼牌`);
       assert.ok(!/0/.test(text), `${where} joker must not show 0: ${text}`);
     }
+    assert.ok(jokerUI.topArt, 'main joker card renders a real jester illustration');
+    assert.ok(jokerUI.ghostArt, 'FORESIGHT ghost renders a real jester illustration');
+    assert.ok(jokerUI.rivalArt, 'NOVA chip renders a real jester illustration');
+
+    const neonJoker = await page.evaluate(() => {
+      const old = BA.artTheme;
+      BA.artTheme = 'neon';
+      const svg = BA.art.jokerSvg({ size: 32 });
+      BA.artTheme = old;
+      return { hasNeonExport: !!(BA.artNeon && typeof BA.artNeon.jokerSvg === 'function'), svg };
+    });
+    assert.ok(neonJoker.hasNeonExport, 'neon art module exports jokerSvg');
+    assert.ok(neonJoker.svg.includes('class="art-joker"'), 'theme dispatcher returns joker art in neon mode');
 
     // 6. 驗證無錯誤
     assert.equal(errors.length, 0, 'No errors during card art tests: ' + errors.join('; '));

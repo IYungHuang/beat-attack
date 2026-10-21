@@ -326,6 +326,14 @@ body.theme-xfade, body.theme-xfade * { transition: background-color .9s ease, co
   -webkit-background-clip: text; background-clip: text; color: transparent;
   text-shadow: none;
 }
+.joker-art {
+  position: absolute; left: 50%; top: 34px; width: 88px; height: 88px;
+  transform: translateX(-50%);
+  display: grid; place-items: center;
+  filter: drop-shadow(0 0 10px rgba(255,255,255,.35));
+  pointer-events: none;
+}
+.joker-art svg { display: block; width: 100%; height: 100%; }
 .jokerbadge {
   position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%);
   padding: 2px 8px; border-radius: 999px;
@@ -450,7 +458,8 @@ body.theme-xfade, body.theme-xfade * { transition: background-color .9s ease, co
 }
 .ghost.on { display: flex; }
 .ghost small { font-size: 9px; letter-spacing: .2em; color: var(--dim); }
-.ghost b { font-size: 34px; line-height: 1; }
+.ghost b { font-size: 34px; line-height: 1; display: grid; place-items: center; }
+.ghost b svg { display: block; width: 42px; height: 42px; }
 .ghost span { font-size: 15px; }
 .ghost.col-RED { --c: var(--red); }
 .ghost.col-GOLD { --c: var(--gold); }
@@ -982,7 +991,8 @@ body.cb .card.col-GOLD .face {
   line-height: 1;
   background: rgba(255,255,255,.03);
 }
-.chip b { font-size: 18px; }
+.chip b { font-size: 18px; display: grid; place-items: center; }
+.chip b svg { display: block; width: 24px; height: 24px; }
 .chip i { font-style: normal; font-size: 11px; margin-top: 2px; }
 .chip.col-RED { --c: var(--red); } .chip.col-GOLD { --c: var(--gold); } .chip.col-CYAN { --c: var(--cyan); }
 .chip.joker { --c: #fff; background: linear-gradient(145deg, rgba(255,61,110,.18), rgba(255,201,74,.14) 32%, rgba(55,232,255,.18) 66%, rgba(168,85,247,.2)); }
@@ -3623,11 +3633,12 @@ function cardEl(c) {
   const symIcoCorner = isJoker ? '★' : (window.BA && BA.art ? BA.art.symbolSvg(c.sym, c.color, { size: 14 }) : c.sym);
   const symIcoBig = isJoker ? '★' : (window.BA && BA.art ? BA.art.symbolSvg(c.sym, c.color, { size: 40 }) : c.sym);
   const face = isJoker ? '★' : c.num;
+  const jokerArt = isJoker && window.BA && BA.art ? BA.art.jokerSvg({ size: 88 }) : '';
 
   el.innerHTML = `<div class="face">
     <div class="card-frame" aria-hidden="true"></div>
     <div class="corner tl"><b>${face}</b><i>${symIcoCorner}</i></div>
-    <div class="big">${face}</div><div class="sym">${symIcoBig}</div>
+    ${isJoker ? `<div class="joker-art">${jokerArt}</div>` : `<div class="big">${face}</div><div class="sym">${symIcoBig}</div>`}
     <div class="corner br"><b>${face}</b><i>${symIcoCorner}</i></div>
     ${c.fx ? `<div class="badge">${badgeIco}<span>${badgeTxt}</span></div>` : ''}
     ${isJoker ? '<div class="jokerbadge">鬼牌 · 萬用</div>' : ''}
@@ -3654,7 +3665,9 @@ function renderGhost(t) {
   if (!nx || curStep() >= ME().foreUntil) { g.classList.remove('on'); return; }
   const joker = !!nx.joker;
   g.className = `ghost on col-${nx.color}${joker ? ' joker' : ''}`;
-  g.querySelector('b').textContent = joker ? '★' : nx.num;
+  const b = g.querySelector('b');
+  if (joker && window.BA && BA.art) b.innerHTML = BA.art.jokerSvg({ size: 42 });
+  else b.textContent = joker ? '★' : nx.num;
   g.querySelector('span').textContent = joker ? '鬼牌' : nx.sym + (nx.trap ? ' ⚠' : '');
 }
 
@@ -3718,7 +3731,10 @@ function renderRival() {
     const c = NV().tops[id];
     const lk = NV().lock && st < NV().lock.until && NV().lock.id === id ? ' lockd' : '';
     if (!c) return `<div class="chip${lk}"><b>–</b><i>${id}</i></div>`;
-    if (c.joker) return `<div class="chip joker${c.flash ? ' hit' : ''}${lk}"><b>★</b><i>鬼牌</i></div>`;
+    if (c.joker) {
+      const ico = window.BA && BA.art ? BA.art.jokerSvg({ size: 24 }) : '★';
+      return `<div class="chip joker${c.flash ? ' hit' : ''}${lk}"><b>${ico}</b><i>鬼牌</i></div>`;
+    }
     return `<div class="chip col-${c.color}${c.flash ? ' hit' : ''}${lk}"><b>${c.num}</b><i>${c.sym}</i></div>`;
   }).join('');
   const tags = [];
