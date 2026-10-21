@@ -40,3 +40,9 @@ test('neural：normal 的同軌間隔下，planDeals 刪牌 ≤ 10%，且密度�
   const perSec = plan.list.length / BA.chartDuration(neural);
   assert.ok(perSec >= 1.7 && perSec <= 1.9, 'density ' + perSec.toFixed(3));
 });
+
+test('neural：link 段奇數小節的銜接牌固定在第 4 步（共鳴窗口最長）', () => {
+  for (const s of neural.sections.filter((x) => x.link)) {
+    for (const tr of s.tracks) s.deal[tr].forEach((steps, bi) => { if (bi % 2 === 1) steps.forEach((x) => assert.equal(x, 4, `${s.key} bar ${bi}`)); });
+  }
+});
