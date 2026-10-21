@@ -1,6 +1,6 @@
 # 施工排程與交接（Construction Handoff）
 
-> 這份文件是 2026-10 起這一輪施工的**唯一進度來源**。每個工作包完成並通過覆核後，由該工作包的分支在合併前更新本文件的「進度」與「施工紀錄」。
+> 這份文件是 2026-10 起這一輪施工的**唯一進度來源**。新接手者請先讀 [handoff-successor.md](handoff-successor.md)。每個工作包完成並通過覆核後，由該工作包的分支在合併前更新本文件的「進度」與「施工紀錄」。
 > 建立：2026-10-21 · 主線：`main`（`feature/3d-scene-overhaul` 已於 PR #16 合併回 `main`，之後一律以 `main` 為基準）
 > 背景文件：[docs/reviews/2026-10-20/00-pm-report.md](reviews/2026-10-20/00-pm-report.md)（以下簡稱「報告」）、[docs/HANDOFF.md](HANDOFF.md)（專案總交接，部分內容已過時，於 W4 更新）
 
