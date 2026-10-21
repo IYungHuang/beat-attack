@@ -234,3 +234,6 @@ doubleBar: { A:-1, S:-1, D:-1, F:-1 },
 | Q-E10 | `side.skipped` 要不要顯示在結算畫面？ | **不顯示**，只進 snapshot 與 sim 統計 |
 | Q-E11 | 全局停牌時 NOVA 個人連線的上升緣也要停嗎？ | **不停**（全局停牌只由譜面 link 段，Q2） |
 | Q-E12 | sim 校正門檻以哪張表為準？ | 以 **`--player-cards none`、full** 對 §14 判 ±3（與歷來校正一致）；smart 表只列 |
+
+## PM 裁決（2026-10-21）
+製作人同意 Q-E1～Q-E12 全部照建議。依 §8 提交順序施工；校正門檻依 Q-E12（full、`--player-cards none` 對 §14 ±3）。
