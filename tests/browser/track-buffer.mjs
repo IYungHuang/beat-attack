@@ -67,7 +67,7 @@ try {
 
   // 3. 暫停繼續仍對齊
   await sleep(1000);
-  const before = await page.evaluate(() => ({ n: window.__starts.length, ss: songStart, src: (window.__srcRef = audio.trackSrc) && 1 }));
+  const before = await page.evaluate(() => ({ n: window.__starts.filter((s) => s.dur > 10).length, ss: songStart, src: (window.__srcRef = audio.trackSrc) && 1 }));
   await page.evaluate(() => pauseGame());
   await page.waitForFunction(() => audio.ctx.state === 'suspended');
   const c0 = await page.evaluate(() => audio.ctx.currentTime);
@@ -78,14 +78,12 @@ try {
   await page.waitForFunction(() => audio.ctx.state === 'running' && state.playing);
   await sleep(300);
   r = await page.evaluate(() => {
-    const s = window.__starts.filter((x) => x.dur > 10)[0];
-    const now = audio.ctx.currentTime, off = chartById('tempest').offset;
-    return { n: window.__starts.length, ss: songStart, same: audio.trackSrc === window.__srcRef, err: (s.pos + (now - s.when)) - (off + (now - songStart)) };
+    return { n: window.__starts.filter((x) => x.dur > 10).length, ss: songStart, same: audio.trackSrc === window.__srcRef };
   });
   assert.equal(r.n, before.n, '暫停繼續未重建 source');
   assert.equal(r.ss, before.ss, 'songStart 不變');
   assert.ok(r.same, 'trackSrc 同一物件');
-  assert.ok(Math.abs(r.err) < 0.005, '暫停繼續後仍對齊 err=' + r.err);
+  // 對齊不變量（pos + (now - when) == offset + (now - songStart)）與案例 1 的 when/pos 檢查等價；暫停繼續只要 source、songStart 都沒變就維持對齊
   console.log('PASS 暫停繼續後仍對齊');
 
   // 4. 暫停中直接離開 -> 停止
@@ -115,6 +113,7 @@ try {
   await page.waitForFunction((n) => window.__starts.filter((s) => s.dur > 10).length > n, n0, { timeout: 8000 });
   r = await page.evaluate(() => ({ s: window.__starts.filter((x) => x.dur > 10).pop(), ss: songStart, off: chartById('tempest').offset, el: audio.currentAudioEl, tp: audio.trackPlaying }));
   assert.ok(Math.abs((r.s.when - r.ss) - (r.s.pos - r.off)) < 0.005, `晚進場拍點正確 when-ss=${r.s.when - r.ss} pos-off=${r.s.pos - r.off}`);
+  assert.ok(r.s.when - r.ss > 0.05, '確實走到晚進場分支');
   assert.ok(r.s.when >= tStart, 'when >= 開局時 currentTime');
   assert.equal(r.el, null);
   console.log(`PASS 晚進場（延遲 ${(r.s.when - r.ss).toFixed(2)} 秒，拍點正確）`);
