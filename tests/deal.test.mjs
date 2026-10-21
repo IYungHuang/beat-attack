@@ -9,40 +9,29 @@ const BA = require('../src/deal.js');
 for (const id of ['practice', 'night', 'full', 'overclock']) require(`../charts/${id}.js`);
 const CHARTS = ['practice', 'night', 'full', 'overclock'].map((id) => BA.charts[id]);
 
-// 依譜面落點逐張發牌（與 index.html scheduleStep 相同順序：同一步內 A→S→D→F）。
+// 開局一次產生整副牌（BA.buildDeck）：落點全集＝planDeals(chart, {holdSteps}).list（與 index.html startSong 相同）。
+const HOLD = BA.CONFIG.linkHoldSteps;
+const slotsOf = (chart) => BA.planDeals(chart, { holdSteps: HOLD }).list;
+function deckOf(chart, seed, extra = {}) {
+  return BA.buildDeck({ seed, chart, slots: slotsOf(chart), ablPicker: () => 'FOG', ...extra });
+}
+// 依計畫落點逐張走一遍（與 scheduleStep 相同順序）；每張牌取 view。fakeAt：第 n 張起連續 3 張對 nova 套偽訊號覆蓋。
 function play(chart, seed, { sides = ['you'], fakeAt = null } = {}) {
-  const d = BA.createDealer({ seed, ablPicker: () => 'FOG' });
-  const idx = { you: {}, nova: {} };
+  const deck = deckOf(chart, seed);
   const tops = { you: {}, nova: {} };
   const out = [];
-  let bar = 0, n = 0;
-  for (const sec of chart.sections) {
-    d.setRule(sec.law, bar * 16);
-    for (let bi = 0; bi < sec.bars; bi++, bar++) {
-      const linked = !!sec.link && bi % 2 === 1;
-      for (let st = 0; st < 16; st++) {
-        for (const tr of ['A', 'S', 'D', 'F']) {
-          if (!sec.tracks.includes(tr) || !sec.deal || !sec.deal[tr]) continue;
-          if (!sec.deal[tr][bi % sec.deal[tr].length].includes(st)) continue;
-          const step = bar * 16 + st;
-          const fake = fakeAt !== null && n >= fakeAt && n < fakeAt + 3;
-          const ctx = { step, linked, activeIds: [...sec.tracks], specials: !!sec.specials, drop: false, dropChance: 0, fakeActive: fake };
-          const row = { tr, step, law: sec.law };
-          for (const side of sides) {
-            const k = idx[side][tr] || 0;
-            const base = d.card(tr, k, ctx);
-            idx[side][tr] = k + 1;
-            const v = d.view(base, tops[side][tr] || null, side, tr, k, fake && side === 'nova');
-            tops[side][tr] = v;
-            row[side] = v;
-          }
-          out.push(row);
-          n++;
-        }
-      }
+  slotsOf(chart).forEach((sl, n) => {
+    const fake = fakeAt !== null && n >= fakeAt && n < fakeAt + 3;
+    const row = { tr: sl.id, step: sl.step };
+    for (const side of sides) {
+      const base = deck.cardAt(sl.id, sl.step);
+      const v = deck.view(base, tops[side][sl.id] || null, side, sl.id, sl.step, fake && side === 'nova');
+      tops[side][sl.id] = v;
+      row[side] = v;
     }
-  }
-  return { d, out };
+    out.push(row);
+  });
+  return { deck, out };
 }
 const strip = (c) => ({ num: c.num, color: c.color, sym: c.sym, trap: c.trap, fx: c.fx || null });
 
@@ -58,7 +47,7 @@ test('mulberry32 / parseSeed basics', () => {
 });
 
 test('deal tunables come from BA.CONFIG.deal', () => {
-  const d = BA.createDealer({ seed: 1 });
+  const d = deckOf(BA.charts.full, 1);
   for (const [k, v] of Object.entries(BA.CONFIG.deal)) assert.equal(d.cfg[k], v, k);
   assert.equal(BA.CONFIG.deal.pityDeals, 7);
   assert.equal(BA.CONFIG.deal.openDeals, 4);
@@ -78,13 +67,59 @@ test('same seed => same sequence; different seed => different', () => {
   }
 });
 
-test('separate rng streams are independent of the deck stream', () => {
-  const a = BA.createDealer({ seed: 9 }), b = BA.createDealer({ seed: 9 });
-  for (let i = 0; i < 50; i++) { b.rng.behave(); b.rng.cosmetic(); } // 消耗行為／表演亂數不影響牌堆
-  a.setRule('SEVEN', 0); b.setRule('SEVEN', 0);
-  for (let k = 0; k < 40; k++) assert.deepEqual(strip(a.card('A', k, { step: k * 2 })), strip(b.card('A', k, { step: k * 2 })));
-  const c = BA.createDealer({ seed: 9 });
-  assert.notEqual(c.rng.deck(), c.rng.behave());
+test('event rng: same (seed, kind, a, b) => same stream; any key change => different; independent of call order', () => {
+  const take = (r) => Array.from({ length: 8 }, r);
+  assert.deepEqual(take(BA.eventRng(9, 'nova-deal', 1, 40)), take(BA.eventRng(9, 'nova-deal', 1, 40)));
+  const base = take(BA.eventRng(9, 'nova-deal', 1, 40));
+  for (const other of [BA.eventRng(10, 'nova-deal', 1, 40), BA.eventRng(9, 'nova-cast', 1, 40), BA.eventRng(9, 'nova-deal', 2, 40), BA.eventRng(9, 'nova-deal', 1, 41)]) {
+    assert.notDeepEqual(take(other), base);
+  }
+  const first = BA.eventRng(9, 'lock', 2, 7)();
+  for (let i = 0; i < 50; i++) BA.eventRng(9, 'fx-swap', i, i)(); // 其他事件的亂數不影響這個事件
+  assert.equal(BA.eventRng(9, 'lock', 2, 7)(), first);
+  for (const x of take(BA.eventRng(1, 'x', 0, 0))) assert.ok(x >= 0 && x < 1);
+});
+
+test('buildDeck: same seed => identical cardAt everywhere; deck is built once (no lazy state)', () => {
+  for (const ch of CHARTS) {
+    const a = deckOf(ch, 777), b = deckOf(ch, 777), c = deckOf(ch, 778);
+    let diff = 0;
+    for (const sl of slotsOf(ch)) {
+      assert.deepEqual(a.cardAt(sl.id, sl.step), b.cardAt(sl.id, sl.step), `${ch.id} ${sl.id}@${sl.step}`);
+      if (JSON.stringify(strip(a.cardAt(sl.id, sl.step))) !== JSON.stringify(strip(c.cardAt(sl.id, sl.step)))) diff++;
+    }
+    assert.ok(diff > 20, `${ch.id}: different seed => different deck (${diff})`);
+    assert.equal(a.size, slotsOf(ch).length);
+    assert.equal(a.cardAt('A', -5), null, 'not a slot => null');
+  }
+});
+
+test('extraAt: deterministic per (track, step), shared, never trap/fx, and does not disturb cardAt', () => {
+  const ch = BA.charts.full;
+  const slots = slotsOf(ch);
+  const a = deckOf(ch, 31), b = deckOf(ch, 31);
+  const before = slots.map((sl) => JSON.stringify(a.cardAt(sl.id, sl.step)));
+  const extras = [];
+  for (const sl of slots.slice(0, 120)) {
+    const x = a.extraAt(sl.id, sl.step + 2);
+    extras.push(JSON.stringify(x));
+    assert.equal(a.extraAt(sl.id, sl.step + 2), x, 'cached: both sides get the same object');
+    assert.equal(x.trap, false); assert.equal(x.fx, null);
+  }
+  assert.deepEqual(slots.slice(0, 120).map((sl) => JSON.stringify(b.extraAt(sl.id, sl.step + 2))), extras, 'independent of other decks and of call order');
+  assert.deepEqual(slots.map((sl) => JSON.stringify(a.cardAt(sl.id, sl.step))), before, 'cardAt unchanged by extraAt');
+  assert.deepEqual(slots.map((sl) => JSON.stringify(b.cardAt(sl.id, sl.step))), before, 'and equal to a deck that never called extraAt');
+  assert.ok(new Set(extras).size > 30, 'extras vary');
+});
+
+test('nextSlotAfter: next planned step on the track, null at the end', () => {
+  const ch = BA.charts.full;
+  const d = deckOf(ch, 1), slots = slotsOf(ch);
+  const A = slots.filter((s) => s.id === 'A').map((s) => s.step);
+  assert.equal(d.nextSlotAfter('A', -1), A[0]);
+  assert.equal(d.nextSlotAfter('A', A[0]), A[1]);
+  assert.equal(d.nextSlotAfter('A', A[0] + 1), A[1] > A[0] + 1 ? A[1] : A[2]);
+  assert.equal(d.nextSlotAfter('A', A[A.length - 1]), null);
 });
 
 test('dealing path never calls Math.random', () => {
@@ -103,29 +138,34 @@ test('player and NOVA streams match card for card (no overlays)', () => {
   }
 });
 
-test('FAKE overlay changes only the victim view and never mutates the shared deck', () => {
-  const clean = play(BA.charts.full, 5, { sides: ['you', 'nova'] }).out;
-  const faked = play(BA.charts.full, 5, { sides: ['you', 'nova'], fakeAt: 30 }).out;
-  // 覆蓋前完全相同
-  for (let i = 0; i < 30; i++) assert.deepEqual(strip(faked[i].nova), strip(clean[i].nova));
+test('FAKE overlay changes only the victim view and never mutates (or shifts) the shared deck', () => {
+  const clean = play(BA.charts.full, 5, { sides: ['you', 'nova'] });
+  const faked = play(BA.charts.full, 5, { sides: ['you', 'nova'], fakeAt: 30 });
+  // 偽訊號只是 view：整副基礎牌（含後面的牌）與無干擾時完全相同
+  assert.deepEqual(faked.out.map((r) => strip(r.you.base)), clean.out.map((r) => strip(r.you.base)), 'whole deck identical');
+  for (let i = 0; i < 30; i++) assert.deepEqual(strip(faked.out[i].nova), strip(clean.out[i].nova));
   for (let i = 30; i < 33; i++) {
-    const r = faked[i];
+    const r = faked.out[i];
     assert.equal(r.nova.trap, true, 'victim sees a trap');
     assert.equal(r.nova.overlay, 'FAKE');
     assert.deepEqual(strip(r.you), strip(r.you.base), 'other side sees the base card');
     assert.equal(r.nova.base, r.you.base, 'both views share one base');
   }
-  // 基礎牌本身沒有被覆蓋改動
-  for (const r of faked) assert.equal(r.you.base.overlay, undefined);
-  const d = BA.createDealer({ seed: 3 }); d.setRule('SEVEN', 0);
-  const base = d.card('A', 0, { step: 0 });
+  for (const r of faked.out) assert.equal(r.you.base.overlay, undefined);
+  const d = deckOf(BA.charts.full, 3);
+  const sl = slotsOf(BA.charts.full)[0];
+  const base = d.cardAt(sl.id, sl.step);
   const snap = JSON.stringify(base);
-  const v1 = d.view(base, null, 'nova', 'A', 0, true), v2 = d.view(base, null, 'nova', 'A', 0, true);
+  const v1 = d.view(base, null, 'nova', sl.id, sl.step, true), v2 = d.view(base, null, 'nova', sl.id, sl.step, true);
   assert.equal(JSON.stringify(base), snap);
-  assert.deepEqual(strip(v1), strip(v2), 'overlay is deterministic per (seed, side, track, k)');
+  assert.deepEqual(strip(v1), strip(v2), 'overlay is deterministic per (seed, side, track, step)');
+  assert.equal(v1.step, sl.step);
+  // 以 step 為鍵：另一個 step 的覆蓋可以不同，但仍然確定
+  const v3 = d.view(base, null, 'nova', sl.id, sl.step + 1, true), v4 = d.view(base, null, 'nova', sl.id, sl.step + 1, true);
+  assert.deepEqual(strip(v3), strip(v4));
 });
 
-// 依 dealer.log 統計每個法則窗口
+// 依 deck.log（產生順序＝計畫落點順序）統計每個法則窗口
 function windows(d) {
   const ws = new Map();
   for (const e of d.log) { if (!ws.has(e.win)) ws.set(e.win, { law: e.law, rows: [] }); ws.get(e.win).rows.push(e); }
@@ -136,11 +176,11 @@ function prevBaseOf(d, e) { return e.k > 0 ? d.log.find((x) => x.trackId === e.t
 test('guarantees over many seeds: dry streak <= 7, first target <= 4, no lookalike before first target, trap cap', () => {
   const cfg = BA.CONFIG.deal;
   for (const ch of CHARTS) for (let seed = 1; seed <= 400; seed++) {
-    const { d } = play(ch, seed * 7919);
+    const { deck: d } = play(ch, seed * 7919);
     for (const w of windows(d)) {
       let dry = 0, first = -1;
       w.rows.forEach((e, i) => {
-        if (e.ruleHit) { if (first < 0) first = i; dry = 0; } else dry++;
+        if (e.ruleHit) { if (first < 0) first = i; dry = 0; } else if (e.card.fx !== 'ABL') dry++; // 掉落的能力卡本身就是目標牌（dropAt 保證掉一張，不走保底）
         // 雙生法則（law=null）在軌道第一張（沒有殘影）時無法強制，只檢查有殘影之後
         if (w.law || e.k > 0) assert.ok(dry <= cfg.pityDeals, `${ch.id} seed ${seed} ${w.law} dry ${dry}`);
         if (w.law && first < 0 && e.card.trap) assert.equal(BA.LAWS[w.law].test(e.card, prevBaseOf(d, e)), false, 'lookalike before first real target');
@@ -163,7 +203,7 @@ test('rates within tolerance over 10k seeds (full chart)', () => {
   let deals = 0, lawDeals = 0, ruleHits = 0, traps = 0, look = 0, targets = 0, res = 0;
   const ch = BA.charts.full;
   for (let seed = 1; seed <= 10000; seed++) {
-    const { d } = play(ch, seed);
+    const { deck: d } = play(ch, seed);
     for (const e of d.log) {
       deals++;
       if (e.card.trap) { traps++; if (e.card.look === 'rule') look++; }

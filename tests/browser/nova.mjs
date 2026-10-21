@@ -35,7 +35,7 @@ try {
       for (let i = 0; i < 300; i++) {
         rival.pending.length = 0;
         const now = audio.ctx.currentTime;
-        rivalDeal('A');
+        rivalDeal('A', i * 4, now); // 決策與延遲由 (seed, 軌, 步) 衍生：每次用不同的步取樣
         for (const p of rival.pending) if (p.act) { const d = p.t - now; if (p.id) { min = Math.min(min, d); max = Math.max(max, d); n++; } }
       }
       res[l] = { min, max, n, P };
