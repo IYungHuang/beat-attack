@@ -245,10 +245,10 @@
       if (act.type === 'harmony') {
         var p = act.p, ids = activeIds();
         if (!ids.every(function (k, j) { return S.tops[k] === p.snap[j]; })) {
-          // 寬限：快照在 harmonyGraceMs 內仍是頂牌組合（被換掉的時刻 ≥ t − grace）也算
-          var h = S.harmHist, okG = false;
+          // 寬限（與玩家同一規則）：快照被換掉的時刻 ≥ 按下時刻 − grace 也算
+          var h = S.harmHist, okG = false, tNow = T();
           for (var i = h.length - 2; i >= 0 && !okG; i--) {
-            if (h[i + 1].t < p.t - graceSec()) break;
+            if (h[i + 1].t < tNow - graceSec()) break;
             okG = h[i].tops.length === p.snap.length && h[i].tops.every(function (c, j) { return c === p.snap[j]; });
           }
           if (!okG) return;
