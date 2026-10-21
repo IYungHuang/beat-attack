@@ -60,8 +60,8 @@
 | --- | --- | --- | --- | --- | --- |
 | W0 | 評審文件合併 | `claude/code-architecture-flutter-review-4dmpij` | — | — | ✅ |
 | W1 | mp3 改用 AudioBuffer 播放 | `fix/audio-buffer-playback` | — | 1–2 天 | ✅ |
-| W2 | tempest 重新對拍（樣板）＋起音分析工具 | `chart/tempest-resync` | W1 | 2–3 天 | ✅（待製作人試聽） |
-| W3 | 其餘 7 首 mp3 曲重新對拍 | `chart/resync-<id>`（每首一條） | W2 | 每首 0.5–1 天 | ⏸ 待 tempest 試聽與密度裁決 |
+| W2 | tempest 重新對拍（樣板）＋起音分析工具 | `chart/tempest-resync` | W1 | 2–3 天 | ✅（試聽通過，難度下修 ★4） |
+| W3 | 其餘 7 首 mp3 曲重新對拍 | `chart/resync-<id>`（每首一條） | W2 | 每首 0.5–1 天 | ⬜（tempest 已定版為 ★4 樣板） |
 | W4 | 數值急救（純資料／設定）＋過時文件 | `balance/m1-data` | — | 約 1 週 | ✅ |
 | W5 | 試玩 #1 | — | W1–W4 | 1 週 | ⏸ 製作人安排 |
 | W6 | 引擎抽出＋規則類改動 | `refactor/engine-extract`（可再拆子分支） | W1、W4 | 3–4 週 | ⬜ |
@@ -176,6 +176,7 @@ W2／W3 與 W4 互不衝突，可並行；W6 開工前 W1 與 W4 必須已合併
 - 已知問題：tempest（★5）對 NOVA 勝率約 97/78/57/27%，比 full 的 80/60/40/20 還容易（落牌稀，平均每小節約 2.3 張，F 軌全曲 15 張）。**W3 開工前需裁決各星級的落牌密度與勝率目標**，並決定 `--link-quiet` 是否成為預設。
 - 試聽：`node tools/audio-onsets.mjs tempest --clicks out.wav --metro`（原曲＋落牌 click＋每拍節拍器），以及 `npm run dev` 後實際試玩。
 - `music` 合成參數未動（和弦仍是猜的），W7 處理。
+- 驗收結果：製作人實測確認「有對到節奏，鼓點重音有對準」、連線段呼吸感順暢；裁決難度由 ★5 下降一星為 ★4，正式結項；見完整驗收報告 [docs/acceptance-reports/w2-tempest-resync.md](acceptance-reports/w2-tempest-resync.md)。
 
 ### W4　數值急救（純資料／設定）＋過時文件
 - 分支：`balance/m1-data`（111b256 實作；合併 main 後由 PM 套用覆核修正與 easy 裁決）；施工：工程 agent（Sonnet）；覆核：Advisor（Opus），需小修 3 項（feedback-matrix 漏改一列、config 校正註解過時、§14 的 tempest 條件），由 PM 修正並核對。
