@@ -329,7 +329,7 @@ body.theme-xfade, body.theme-xfade * { transition: background-color .9s ease, co
 .jokerbadge {
   position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%);
   padding: 2px 8px; border-radius: 999px;
-  font: 800 10px/1.4 system-ui, sans-serif; letter-spacing: .1em;
+  font: 800 10px/1.4 system-ui, sans-serif; letter-spacing: .06em; white-space: nowrap;
   color: #1a1200; background: linear-gradient(90deg, #ffd75e, #37e8ff);
   box-shadow: 0 0 12px rgba(255,255,255,.5);
 }
@@ -455,6 +455,7 @@ body.theme-xfade, body.theme-xfade * { transition: background-color .9s ease, co
 .ghost.col-RED { --c: var(--red); }
 .ghost.col-GOLD { --c: var(--gold); }
 .ghost.col-CYAN { --c: var(--cyan); }
+.ghost.joker { --c: #fff; border-color: #fff; background: linear-gradient(145deg, rgba(255,61,110,.18), rgba(255,201,74,.14) 32%, rgba(55,232,255,.18) 66%, rgba(168,85,247,.2)); }
 .tlabel {
   position: absolute;
   left: -90px; width: 180px; top: 104px;
@@ -3575,9 +3576,9 @@ function applyLayout(name) {
 // ======================================================================
 // 牌
 // ======================================================================
-const isTwin = (c, p) => !!p && (c.num === p.num || c.sym === p.sym);
-const lawMatch = (c, p) => !!match.world.law && LAWS[match.world.law].test(c, p);
-const cardIsTarget = (c, p) => !!c && !c.trap && (c.fx === 'RES' || c.fx === 'ABL' || isTwin(c, p) || lawMatch(c, p));
+const isTwin = (c, p) => !!p && !c.joker && !p.joker && (c.num === p.num || c.sym === p.sym);
+const lawMatch = (c, p) => !!match.world.law && !c.joker && !(match.world.law === 'PAIR10' && p && p.joker) && LAWS[match.world.law].test(c, p);
+const cardIsTarget = (c, p) => !!c && !c.trap && !c.joker && (c.fx === 'RES' || c.fx === 'ABL' || isTwin(c, p) || lawMatch(c, p));
 const isTarget = (t) => cardIsTarget(ME().tops[t.id], ME().prevs[t.id]);
 
 // ---- 發牌（v0.6 公平發牌：src/deal.js；W6a 確定性牌堆）----
@@ -3629,7 +3630,7 @@ function cardEl(c) {
     <div class="big">${face}</div><div class="sym">${symIcoBig}</div>
     <div class="corner br"><b>${face}</b><i>${symIcoCorner}</i></div>
     ${c.fx ? `<div class="badge">${badgeIco}<span>${badgeTxt}</span></div>` : ''}
-    ${isJoker ? '<div class="jokerbadge">萬用</div>' : ''}
+    ${isJoker ? '<div class="jokerbadge">鬼牌 · 萬用</div>' : ''}
     ${c.trap ? '<div class="trapmark">⚠ 陷阱</div>' : ''}
     <div class="glitch-layer" aria-hidden="true"></div>
   </div>`;
@@ -3651,9 +3652,10 @@ function renderGhost(t) {
   const g = t.ghostEl;
   const nx = ME().nexts[t.id];
   if (!nx || curStep() >= ME().foreUntil) { g.classList.remove('on'); return; }
-  g.className = `ghost on col-${nx.color}`;
-  g.querySelector('b').textContent = nx.num;
-  g.querySelector('span').textContent = nx.sym + (nx.trap ? ' ⚠' : '');
+  const joker = !!nx.joker;
+  g.className = `ghost on col-${nx.color}${joker ? ' joker' : ''}`;
+  g.querySelector('b').textContent = joker ? '★' : nx.num;
+  g.querySelector('span').textContent = joker ? '鬼牌' : nx.sym + (nx.trap ? ' ⚠' : '');
 }
 
 // ======================================================================
@@ -3716,7 +3718,7 @@ function renderRival() {
     const c = NV().tops[id];
     const lk = NV().lock && st < NV().lock.until && NV().lock.id === id ? ' lockd' : '';
     if (!c) return `<div class="chip${lk}"><b>–</b><i>${id}</i></div>`;
-    if (c.joker) return `<div class="chip joker${c.flash ? ' hit' : ''}${lk}"><b>★</b><i>萬用</i></div>`;
+    if (c.joker) return `<div class="chip joker${c.flash ? ' hit' : ''}${lk}"><b>★</b><i>鬼牌</i></div>`;
     return `<div class="chip col-${c.color}${c.flash ? ' hit' : ''}${lk}"><b>${c.num}</b><i>${c.sym}</i></div>`;
   }).join('');
   const tags = [];

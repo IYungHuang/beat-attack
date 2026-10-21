@@ -68,7 +68,32 @@ async function testCardArt() {
     });
     assert.equal(dockIconCheck, 3, 'all 3 dock abilities have .art-ability micro icons');
 
-    // 5. 驗證無錯誤
+    // 5. 鬼牌不能把內部 sentinel `num: 0` 畫成 0：主牌、預知 NEXT、NOVA 小牌都要顯示 ★／萬用
+    const jokerUI = await page.evaluate(() => {
+      const j = { num: 0, color: 'JOKER', sym: '★', trap: false, fx: null, joker: true, slapped: false, t0: 0 };
+      const t = tracks[0];
+      ['A', 'S', 'D'].forEach((id) => { match.world.tracks[id].active = true; });
+      match.place(0, 'A', null, j);
+      renderDeal(t);
+      ME().nexts.A = j;
+      ME().foreUntil = 1e9;
+      renderGhost(t);
+      NV().on = true;
+      NV().tops.A = j;
+      renderRival();
+      return {
+        top: t.topEl.textContent,
+        ghost: t.ghostEl.textContent,
+        rival: document.querySelector('#rvTops .chip').textContent,
+      };
+    });
+    for (const [where, text] of Object.entries(jokerUI)) {
+      assert.ok(text.includes('★'), `${where} joker shows ★`);
+      assert.ok(text.includes('鬼牌'), `${where} joker is labelled 鬼牌`);
+      assert.ok(!/0/.test(text), `${where} joker must not show 0: ${text}`);
+    }
+
+    // 6. 驗證無錯誤
     assert.equal(errors.length, 0, 'No errors during card art tests: ' + errors.join('; '));
     console.log('Card Art tests passed cleanly!');
   } finally {
