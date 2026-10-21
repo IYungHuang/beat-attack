@@ -163,6 +163,7 @@ W2／W3 與 W4 互不衝突，可並行；W6 開工前 W1 與 W4 必須已合併
 - 時基影響：Web Audio 與 HTMLAudio 輸出延遲不同（實測 outputLatency 約 32 ms），體感可能偏移數十毫秒；W2／W3 在新路徑上重新校正 offset；延遲校正畫面留在 W6。
 - 測試：新增 `tests/browser/track-buffer.mjs`（內建 http 靜態伺服器，7 個案例：準時起播、晚進場、暫停繼續、暫停中離開、重開再播且只請求一次、finish 淡出、file:// 退路）；`helpers.launchGame` 新增可選參數 `url`。既有瀏覽器測試都用 `file://`，只走退路；新路徑只靠 track-buffer 覆蓋。
 - 測試結果：`npm test` 121/121；smoke、redline、real-file、music-golden、layers、feedback、full-flow、track-buffer 通過。
+- 驗收結果：製作人實測 6 項全數通過，正式結項；見完整驗收報告 [docs/acceptance-reports/w1-audio-buffer.md](acceptance-reports/w1-audio-buffer.md)。
 
 ### W2 前置資料：2026-10-21 mp3 曲分析摘要
 - 機制依賴合成音樂之處：落牌＝該軌樂器發聲（mp3 曲靜音，`index.html` scheduleStep 的 `playInst`）；疊層＝依 `music.chords` 合成（mp3 曲的和弦是猜的，會疊在完整混音上）；鼓／pad／riser 在 mp3 曲全關；mp3 以 HTMLAudio＋setTimeout 起播。
