@@ -318,9 +318,13 @@ export function suggestDeals(sections, strengths, gapSteps, holdSteps = 4, minSt
       for (let g = 0; g < bars.length; g++) {
         const B = bars[g];
         if (B.abs + 15 <= worst.lo || B.abs >= worst.hi) continue;
+        // link-quiet 共鳴小節（bi 為奇數）：中段不得換牌，空窗跨到這裡時只能在第 holdSteps 到 holdSteps+2 步補，且該小節最多 1 張
+        const reso = linkQuiet && B.s.link && B.bi % 2 === 1;
+        if (reso && 'ASDF'.split('').some((t) => picks[t] && picks[t][g].length)) continue;
         for (const tr of B.s.tracks) {
           if (!picks[tr]) continue;
           for (let x = 0; x < 16; x += grid) {
+            if (reso && (x < holdSteps || x > holdSteps + 2)) continue;
             const a = B.abs + x;
             if (a <= worst.lo || a >= worst.hi) continue;
             if (B.s.link && B.bi % 2 === 1 && x < holdSteps) continue;
