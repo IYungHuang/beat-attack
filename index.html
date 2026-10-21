@@ -4124,7 +4124,16 @@ function scheduleStep(step, t) {
   BA.scheduleRules({ world: match.world, me: match.sides[0], secOfBar, step, t, novaOn: match.sides[1].on, push: (e) => match.enqueue(e), track: (id) => trackById(id),
     sound: (id) => { if (!audio.trackPlaying) playInst(trackById(id).inst, t, bar, s); } });
 }
+// W6f：規則推進（match.advance）由 scheduler 驅動，不依賴 rAF；rAF 只渲染（渲染前補一次 tick，Q-G1，冪等）。
+function tick() {
+  if (!audio.ctx || !(state.running || state.mode === 'tut')) return;
+  advanceRules(clockNow());
+}
 function scheduler() {
+  scheduleAhead();
+  tick();
+}
+function scheduleAhead() {
   if (!state.running || !audio.ctx || audio.ctx.state !== 'running') return;
   while (nextT < audio.ctx.currentTime + 0.12 && stepIdx < TOTAL_STEPS) {
     scheduleStep(stepIdx, nextT);
@@ -4293,7 +4302,7 @@ function updatePills(st, linked) {
 
 // W6b：停牌補發、事件消化、連線邊緣搬到引擎（match.advance）。以下保留舊名的薄包裝（frame、測試、對局黃金向量使用）。
 let lastRivalRender = 0;
-// 規則推進：由 frame() 以 clockNow() 呼叫；對局黃金向量以虛擬時鐘直接呼叫。W6f 才會移出 rAF。
+// 規則推進：由 scheduler()／tick() 以 clockNow() 呼叫（W6f）；對局黃金向量以虛擬時鐘直接呼叫。
 function advanceRules(now) {
   if (!audio.ctx) return;
   match.advance(now);
@@ -4303,8 +4312,8 @@ function frame() {
   const ctx = audio.ctx;
   let linked = false;
   if (ctx && (state.running || state.mode === 'tut')) {
+    tick(); // Q-G1：渲染前補推進一次（規則正確性只依賴 scheduler）
     const st = curStep();
-    advanceRules(clockNow());
     if (state.running) {
       const prog = Math.max(0, Math.min(1, (ctx.currentTime - songStart) / (TOTAL_STEPS * STEP)));
       $('#head').style.left = `${prog * 100}%`;
