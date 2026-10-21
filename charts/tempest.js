@@ -6,7 +6,7 @@ BA.charts["tempest"] = {
   "offset": 0.045,
   "meta": {
     "title": "暴風堡壘",
-    "difficulty": 5,
+    "difficulty": 4,
     "theme": {
       "primary": "#06b6d4",
       "secondary": "#ec4899",
