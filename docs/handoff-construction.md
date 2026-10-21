@@ -65,7 +65,7 @@
 | W3 | 其餘 7 首 mp3 曲重新對拍 | `chart/resync-<id>`（每首一條） | W2 | 每首 0.5–1 天 | ✅ 7/7（全部驗收通過，見 [驗收報告](acceptance-reports/w3-all-charts-resync.md)） |
 | W4 | 數值急救（純資料／設定）＋過時文件 | `balance/m1-data` | — | 約 1 週 | ✅ |
 | W5 | 試玩 #1 | — | W1–W4 | 1 週 | ⏸ 製作人安排 |
-| W6 | 引擎抽出＋規則類改動 | 子包各一條分支（見 §4 W6） | W1、W4 | 3–4 週 | 🔧 W6a ✅；W6b ✅；W6c 起未開始 |
+| W6 | 引擎抽出＋規則類改動 | 子包各一條分支（見 §4 W6） | W1、W4 | 3–4 週 | 🔧 W6a ✅；W6b ✅；W6c 🔍（PR 待覆核）；W6d 起未開始 |
 | W7 | 分軌疊層 | `feat/stem-layers` | W6、分軌素材 | 待估 | ⏸ 等分軌 |
 | W8 | 本地雙人（A 型） | `feat/local-2p` | W6 | 2–3 週 | ⬜ |
 | W9 | 線上 2–4 人（A 型） | `feat/online-mp` | W6、W8 | 5–7 週 | ⬜ |
@@ -276,6 +276,25 @@ W2／W3 與 W4 互不衝突，可並行；W6 開工前 W1 與 W4 必須已合併
 
 - 覆核補充驗證：Advisor 以 3 組卡組（FORESIGHT／TIMESTOP／FORCELINK、MIRROR／LOCK／STEAL、FAKE／FLOW／OVERDRIVE）× full、overclock，在 main 與 W6b 跑同一腳本，分數軌跡與最終統計全部相同。PM 併入最新 main 後重跑：`npm test` 180/180；match-golden、music-golden、deal、nova、gaps、judge、layers、linkhold、feedback、smoke、real-file、redline、track-buffer、manifest、full-flow 全過。
 - 製作人試聽：shells 通過；echo 待試玩後再定（副歌起點／offset）。
+### W6c　NOVA 成為 AI side＋連線中定期評估共鳴
+- 分支：`refactor/w6c-nova-side`（指引 `docs/construction/w6c-guidance.md`＋PM 裁決：Q-C9 目標採 D2／§14，其餘照建議）；施工：工程 agent；覆核：待。
+- 前半（逐位元一致）：`src/engine/match.js` 建 `sides[1]`（`kind:'ai'`，一律建立、`on` 旗標）；規則差異集中在 `side.rules`（`BA.SIDE_RULES`：judgeMult／abilityMods／shieldable／slapBase 100／harmBase 500／harmComboK 10／trapPenalty 200／wrongPenalty 100／energyGain 8·20·18）；NOVA 結算 `aiScore`／`aiInput`（`input(1, {type:'slap'|'harmony'|'queueCast'|'cast'})`）；`castOnRival`／`castOnPlayer` 合併成 `cast(from,to,id)`（cast 事件 from／to 改數字，Q-C7）。新檔 `src/engine/novaAi.js`（控制器：`onDeal`／`tick`／`onBar`，舊 `rivalDeal`／`rivalTick`／`rivalMaybeCast` 逐行搬入，亂數鍵不變）。`index.html`：移除 `MATCH_HOOKS`；`rival` 改為 `match.sides[1]` 的轉接檢視、難度參數放 `NOVA_AI`（跨局保留）；舊函式名保留為包裝（Q-C11）；新事件 `aiDeal`／`aiAct`／`aiHarmony`／`castQueued`（NOVA 面板渲染）。
+- **7 個 match-golden fixture 與 music-golden 前半逐位元一致、未重擷**（測試端只改：score 事件只記 side 0、cast 1→'nova'；gaps 改用 `aiDeal` 事件記錄 NOVA 落牌）。
+- 與指引差異：前半原規劃 5 個提交，因 hooks 移除與 rival 檢視必須同時切換才能保持可玩，合併為 1 個程式提交＋1 個 Node 測試提交；NOVA 結算用獨立的 `aiScore`（讀 `rules`），沒有把分支塞進玩家的 `hit`／`mistake`／`miss`（避免動到玩家路徑）。
+- 後半：`CONFIG.novaHarmBeat`（預設開）：連線中每個 beat 事件（排在同一步落牌之前）重評 NOVA 頂牌，**同一組頂牌只擲一次**（`harmKey`，Q-C8），亂數鍵 `nova-harm-beat(0, step)`；新增量測事件 `aiHarmRoll`。sim 移植 `--nova-harm-beat 0|1`（預設 1）。重擷 fixture：7 個情境的軌跡、逐事件、玩家與 NOVA 數值全部不變，唯一差異是 `final.rival.harmonies` 新欄位（這 7 局沒有新的成功共鳴）。
+- 瀏覽器探針 `tools/nova-harm-probe.mjs`（bot 抽成 `tests/browser/match-bot.mjs`）：每拍評估新增的擲骰約 0–2.5 次／場（主要在 link-quiet 的 shells、tempest 與連線開始時頂牌已湊成的情況）；NOVA 共鳴成功只在 night、tempest 部分格子增加。
+- sim（`--mirror --human`，2000 場，種子 20261018，校正玩家 0.7/0.60s；off → on；不校正 NOVA，Q-C6）：
+  | 曲 | easy | normal | hard | hell |
+  | --- | --- | --- | --- | --- |
+  | full | 94.2 → 94.5 | 76.4 → 76.7 | 39.6 → 40.2 | 22.2 → 21.9 |
+  | night | 90.5 → 88.8 | 65.6 → 63.4 | 30.0 → 28.6 | 17.7 → 12.9 |
+  | overclock | 91.4 → 88.7 | 60.8 → 56.2 | 21.7 → 17.5 | 8.8 → 6.8 |
+  | shells | 100.0 → 99.3 | 97.7 → 93.0 | 81.0 → 66.5 | 65.6 → 45.0 |
+  | tempest | 97.0 → 96.9 | 83.5 → 82.7 | 46.7 → 43.3 | 28.1 → 24.8 |
+  | echo | 99.9 → 99.8 | 97.5 → 97.7 | 74.2 → 73.9 | 47.1 → 47.5 |
+  - full 對 §14（94.5／77.7／40.6／20.5）：0.0／−1.0／−0.4／+1.4，在 ±3 內。NOVA 共鳴／場：shells 0.01 → 0.31–1.06、tempest 0.01 → 0.09–0.32。
+  - 超出 ±3（只量測、交 PM）：shells normal／hard／hell 仍偏高（93.0／66.5／45.0）；echo 不受影響（偏高主因是曲長）；night hell 與 overclock 各級偏低（W6c 前已偏低）。
+- 測試：`node --test tests/*.test.mjs` 186/186（新增 `tests/nova-ai.test.mjs` 5 項）；瀏覽器 match-golden、music-golden、deal、nova、gaps、judge、layers、linkhold、feedback、full-flow 全部一次通過。
 ### W3　shells
 - 分支：`chart/resync-shells`（12bda4b 結構 → d0876dd 依製作人裁決改 180 BPM 並落牌）；覆核：Advisor，通過。
 - **bpm 90 → 180**（製作人試聽 90／180 節拍器後裁決；180 下強度比 3.32、BPM 掃描最高峰 178.5）；offset 0.367 → 0.027（舊值多算一個脈衝；時域 0.027 與通量 0.039 一致）；j=0（第 9 小節停頓、第 10 小節全曲最強低頻重擊佐證）；34 → 68 小節、7 段；hex／link 2／2；只用 SEVEN／STAR；★2。
@@ -361,4 +380,7 @@ W2／W3 與 W4 互不衝突，可並行；W6 開工前 W1 與 W4 必須已合併
 - 干擾卡標記有兩份（`ABIL[id].hex` 與 `CONFIG.abil[id].hex`），目前靠 config.test 鎖住；W6d 時 index 改讀 config。（W6b）
 - ~~W6c 開工前：match-golden 擴充成多卡組情境（MIRROR、LOCK、STEAL、FORESIGHT、TIMESTOP、FORCELINK、FAKE），以 W6b 擷取 fixture，作為 NOVA 搬家的安全網。（W6b）~~ 已完成：`test/match-golden-multideck` 新增 deck-tempo／deck-counter／deck-fake／deck-mix 四個情境（含 NOVA 施法、MIRROR 反射）。
 - W6f：事件佇列與 `env` 全域 getter 收進引擎；layers／gaps 攔截 `events.push` 的做法一併改掉。（W6b）
+- W6d：sim 的 NOVA 共鳴已手動移植每拍評估（`--nova-harm-beat`），改用引擎後刪除這份複本；sim 仍是「先 NOVA 再玩家」、單一亂數流。（W6c）
+- W10／PM：W6c 後 shells 對 normal 以上仍偏高（93／67／45%）、overclock 與 night hell 偏低，依 W3 裁決留到 W6e 校正後再看。（W6c）
+- W6d：`rival` 轉接檢視、`NOVA_AI`、`rivalDeal`／`rivalTick`／`rivalMaybeCast`／`castOnRival`／`castOnPlayer` 包裝移除；LOCK 狀態形狀（玩家 `lock{id,until}` vs NOVA `lockTrack／lockUntil`）W6e2 統一（Q-C4）。（W6c）
 - 本雲端環境的 Playwright 1.64 需要 chromium_headless_shell-1248，環境只裝了 1194；目前以容器內符號連結暫時解決（不在 repo 內）。若要穩定，可在環境設定或 `helpers.mjs` 指定 `executablePath`。
