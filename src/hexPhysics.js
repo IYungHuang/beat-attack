@@ -19,7 +19,7 @@
   BA.createHexPhysics = function (host) {
     host = host || {};
     var THREE = root.THREE;
-    var api = { ready: false, failed: null, enabled: true,
+    var api = { log: [], ready: false, failed: null, enabled: true,
       stats: { initMs: null, loadMs: null, spawned: 0, recycled: 0, active: 0, peak: 0, steps: 0, stepMsTotal: 0, frames: 0, effects: {} } };
     var R = null, world = null, renderer = null, scene = null, cam = null, canvas = host.canvas;
     var eventQueue = null;
@@ -413,6 +413,7 @@
     // ---------- 引擎事件 → 演出 ----------
     function play(id, toNova, opt) {
       opt = opt || {}; group++;
+      api.log.push([id, toNova ? 'nova' : 'player']);
       var label = host.label ? host.label(id) : id;
       var victim = toNova ? pt('rival') : pt('player'), caster = toNova ? pt('player') : pt('rival');
       if (id === 'STEAL') fxSteal(victim, caster, label);
@@ -422,11 +423,13 @@
     }
     function dispatchEvent(e) {
       try {
-        if (e.to === 'nova') {
+        // W6c 起 from／to 是 side 索引（0＝玩家、1＝NOVA）；舊版 to 為 'nova'，兩者都接受。
+        var toNova = e.to === 1 || e.to === 'nova';
+        if (toNova) {
           if (e.reflected) { var id = e.id; later(api._reflectMs || 600, function () { play(id, true); }); }
           else play(e.id, true);
-        } else if (e.result === 'reflected') group++, api._reflectMs = fxShield(pt('rival'), pt('shield'), 'reflected');
-        else if (e.result === 'absorbed') group++, fxShield(pt('rival'), pt('shield'), 'absorbed');
+        } else if (e.result === 'reflected') group++, api.log.push(['MIRROR', 'player']), api._reflectMs = fxShield(pt('rival'), pt('shield'), 'reflected');
+        else if (e.result === 'absorbed') group++, api.log.push(['ABSORB', 'player']), fxShield(pt('rival'), pt('shield'), 'absorbed');
         else play(e.id, false);
       } catch (err) { console.warn('[hexPhysics] effect failed', err); }
     }
