@@ -3257,6 +3257,47 @@ const state = {
 };
 const has = (id) => state.loadout.includes(id);
 
+// W6b：規則狀態搬進對局引擎（src/engine/match.js，Match{world, sides[]}）。state 與 tracks 的規則欄位改為轉接到目前的 match，
+// 舊程式與測試照常讀寫 state.score、t.top…（Q-B4：轉接層保留到 W6d）。每次 resetRun() 建一個新的 match。
+const RULE_SIDE = ['loadout', 'score', 'combo', 'maxCombo', 'energy', 'hits', 'misses', 'wrongs', 'traps', 'harmonies', 'perfects', 'goods', 'lates',
+  'runDrops', 'harmonyClaimed', 'foreUntil', 'fogUntil', 'lock', 'fakeLeft', 'shield', 'mirror'];
+const RULE_WORLD = ['sec', 'law', 'linkUntil', 'holdUntil', 'stopUntil', 'overUntil', 'shiftUntil', 'shiftDir',
+  'dealPlan', 'laneGapSteps', 'lastAnyDealStep', 'lastDealtStep', 'heldDeal', 'linkedVis', 'tutLink'];
+const MATCH_ENV = {
+  songStart: () => songStart, step: () => STEP, secOfBar: (bar) => secOfBar(bar),
+  mode: () => state.mode, kind: () => state.kind, running: () => state.running,
+  seed: () => ensureSeed(), deck: () => deck, queue: () => events, now: () => clockNow(),
+};
+// 舊 NOVA 路徑（rival，W6c 搬進引擎）：引擎同步回呼。
+const MATCH_HOOKS = {
+  rivalOn: () => rival.on,
+  takeNovaFake: () => { if (rival.fakeLeft > 0) { rival.fakeLeft--; return true; } return false; },
+};
+function makeMatch(init) {
+  const m = BA.createMatch({ env: MATCH_ENV, hooks: MATCH_HOOKS, init });
+  m.on(onMatchEvent);
+  return m;
+}
+const pickDefined = (src, keys) => { const o = {}; keys.forEach((k) => { if (src[k] !== undefined) o[k] = src[k]; }); return o; };
+let match = makeMatch({ side: pickDefined(state, RULE_SIDE), world: pickDefined(state, RULE_WORLD) });
+function forwardProps(obj, keys, target) {
+  keys.forEach((k) => {
+    delete obj[k];
+    Object.defineProperty(obj, k, { get: () => target()[k], set: (v) => { target()[k] = v; }, enumerable: true, configurable: true });
+  });
+}
+forwardProps(state, RULE_SIDE, () => match.sides[0]);
+forwardProps(state, RULE_WORLD, () => match.world);
+function bindTrackRules(tr) {
+  forwardProps(tr, ['slot', 'active', 'restBar', 'doubleBar', 'lastDealStep'], () => match.world.tracks[tr.id]);
+  [['top', 'tops'], ['prev', 'prevs'], ['next', 'nexts']].forEach(([k, m]) => {
+    delete tr[k];
+    Object.defineProperty(tr, k, { get: () => match.sides[0][m][tr.id], set: (v) => { match.sides[0][m][tr.id] = v; }, enumerable: true, configurable: true });
+  });
+  return tr;
+}
+function onMatchEvent(e) {}
+
 const rival = {
   on: false, score: 0, combo: 0, energy: 40, hits: 0, lates: 0, skill: 0.78, castChance: 0.35, delayMin: 0.25, delayMax: 0.65,
   tops: {}, prevs: {}, fogUntil: 0, lockTrack: null, lockUntil: 0, fakeLeft: 0, pending: [], cast: null,
@@ -3281,7 +3322,7 @@ const tracks = TRACK_DEFS.map((d, i) => {
   const tr = { ...d, el, slot: i, active: false, top: null, prev: null, next: null, topEl: null, restBar: -1, doubleBar: -1,
     pileEl: el.querySelector('.pile'), shadowEl: el.querySelector('.tshadow'), ghostEl: el.querySelector('.ghost') };
   el.addEventListener('pointerdown', (e) => { e.preventDefault(); slap(tr); });
-  return tr;
+  return bindTrackRules(tr);
 });
 const trackById = (id) => tracks.find((t) => t.id === id);
 const activeTracks = () => tracks.filter((t) => t.active);
@@ -3358,16 +3399,8 @@ const erng = (kind, a, b) => BA.eventRng(ensureSeed(), kind, a, b);
 const epick = (arr, kind, a, b) => arr[Math.floor(erng(kind, a, b)() * arr.length)];
 // side：'you'｜'nova'。回傳該邊這條軌道在 step 的牌（單邊視圖），prevView＝該邊目前的頂牌。
 // 計畫落點讀預產生的牌；計畫外的追加落點（倍速／超頻，W6e1 移除）用 extraAt。
-function nextCard(side, trackId, prevView, step) {
-  const st = Number.isFinite(step) ? step : curStep();
-  const base = deck.cardAt(trackId, st) || deck.extraAt(trackId, st);
-  let fake = false;
-  if (base.fx !== 'ABL') {
-    if (side === 'you' && state.fakeLeft > 0) { state.fakeLeft--; fake = true; }
-    else if (side === 'nova' && rival.fakeLeft > 0) { rival.fakeLeft--; fake = true; }
-  }
-  return deck.view(base, prevView, side, trackId, st, fake);
-}
+// W6b：搬到引擎 match.cardFor（偽訊號：玩家讀 side.fakeLeft、NOVA 經 hooks.takeNovaFake 讀 rival.fakeLeft）。
+function nextCard(side, trackId, prevView, step) { return match.cardFor(side, trackId, prevView, step); }
 
 function cardEl(c) {
   const el = document.createElement('div');
@@ -3412,15 +3445,10 @@ function renderGhost(t) {
 // 規則碼讀時間一律走 clockNow()：測試與對局黃金向量（tests/browser/match-golden.mjs）可用 clockOverride 換成虛擬時鐘。
 let clockOverride = null;
 const clockNow = () => (clockOverride != null ? clockOverride : audio.ctx.currentTime);
-function curStep() { return audio.ctx ? Math.floor((clockNow() - songStart) / STEP) : 0; }
+function curStep() { return audio.ctx ? match.curStep(clockNow()) : 0; }
 function isLinked() { return isLinkedAt(curStep()); }
-function isLinkedAt(st) {
-  if (state.mode === 'tut') return state.tutLink;
-  if (st < state.linkUntil) return true;
-  const bar = Math.floor(st / 16);
-  const sec = secOfBar(bar);
-  return !!sec.link && (bar - sec.start) % 2 === 1;
-}
+function isLinkedAt(st) { return match.isLinkedAt(st); } // W6b：引擎
+
 function mult() {
   let m = 1;
   if (curStep() < state.overUntil) m *= BA.CONFIG.abil.OVERDRIVE.mult;
@@ -5578,6 +5606,7 @@ function buyPack(kind) {
 // 曲目流程
 // ======================================================================
 function resetRun() {
+  match = makeMatch({ side: { loadout: state.loadout }, world: { sec: state.sec } }); // 每局一個新的對局引擎
   Object.assign(state, {
     score: 0, combo: 0, maxCombo: 0, energy: 40, hits: 0, misses: 0, wrongs: 0, traps: 0, harmonies: 0, perfects: 0, goods: 0, lates: 0,
     law: null, linkUntil: 0, holdUntil: 0, stopUntil: 0, overUntil: 0, foreUntil: 0, shiftUntil: 0,
