@@ -20,6 +20,7 @@
       score: 0, combo: 0, maxCombo: 0, energy: 40,
       hits: 0, misses: 0, wrongs: 0, traps: 0, harmonies: 0, perfects: 0, goods: 0, lates: 0,
       runDrops: [], harmonyClaimed: false, foreUntil: 0,
+      linkUntil: 0, stopUntil: 0, overUntil: 0, doubleBar: { A: -1, S: -1, D: -1, F: -1 }, // W6e1：個人化效果
       fogUntil: 0, lock: null, fakeLeft: 0, shield: false, mirror: false,
       tops: { A: null, S: null, D: null, F: null }, prevs: { A: null, S: null, D: null, F: null }, nexts: { A: null, S: null, D: null, F: null },
     };
@@ -37,18 +38,19 @@
       kind: 'ai', on: false, rules: RULES.ai,
       ai: ai || { skill: 0.78, castChance: 0.35, delayMin: 0.25, delayMax: 0.65, harmChance: undefined },
       score: 0, combo: 0, maxCombo: 0, energy: 40, hits: 0, lates: 0, harmonies: 0,
+      linkUntil: 0, linkedVis: false, doubleBar: { A: -1, S: -1, D: -1, F: -1 },
       tops: {}, prevs: {}, fogUntil: 0, lockTrack: null, lockUntil: 0, fakeLeft: 0, pending: [], cast: null, harmKey: null,
     };
   }
   function newWorld() {
     var w = {
       sec: null, law: null,
-      linkUntil: 0, holdUntil: 0, stopUntil: 0, overUntil: 0, shiftUntil: 0, shiftDir: 1,
+      holdUntil: 0, shiftUntil: 0, shiftDir: 1,
       dealPlan: null, laneGapSteps: 0, lastAnyDealStep: 0, lastDealtStep: 0, heldDeal: null,
       linkedVis: false, tutLink: false, ended: false,
       tracks: {},
     };
-    TRACK_IDS.forEach(function (id, i) { w.tracks[id] = { id: id, slot: i, active: false, restBar: -1, doubleBar: -1, lastDealStep: -1 }; });
+    TRACK_IDS.forEach(function (id, i) { w.tracks[id] = { id: id, slot: i, active: false, restBar: -1, lastDealStep: -1 }; });
     return w;
   }
   var trId = function (x) { return typeof x === 'string' ? x : x && x.id; };
@@ -108,7 +110,7 @@
     function curStep(now) { return Math.floor(((now != null ? now : T()) - env.songStart()) / env.step()); }
     function isLinkedAt(st) {
       if (env.mode() === 'tut') return world.tutLink;
-      if (st < world.linkUntil) return true;
+      if (st < side.linkUntil) return true;
       var bar = Math.floor(st / 16);
       var sec = env.secOfBar(bar);
       return !!sec.link && (bar - sec.start) % 2 === 1;
@@ -146,7 +148,7 @@
     // ---- 判定與計分 ----
     function mult() {
       var m = 1;
-      if (curStep() < world.overUntil) m *= cfg.abil.OVERDRIVE.mult;
+      if (curStep() < side.overUntil) m *= cfg.abil.OVERDRIVE.mult;
       if (has('FLOW') && side.combo >= 8) m *= 1.5;
       return m;
     }
@@ -323,11 +325,11 @@
           if (!side.nexts[tid] && deck) { var ns = deck.nextSlotAfter(tid, st); if (ns !== null) side.nexts[tid] = cardFor('you', tid, side.tops[tid], ns); }
           emit({ type: 'ghost', side: 0, track: tid });
         });
-      } else if (id === 'TIMESTOP') world.stopUntil = st + 16;
-      else if (id === 'FORCELINK') world.linkUntil = Math.max(world.linkUntil, st + 32);
+      } else if (id === 'TIMESTOP') side.stopUntil = st + 16;
+      else if (id === 'FORCELINK') side.linkUntil = Math.max(side.linkUntil, st + 32);
       else if (id === 'ABSORB') side.shield = true;
       else if (id === 'MIRROR') side.mirror = true;
-      else if (id === 'OVERDRIVE') world.overUntil = st + cfg.abil.OVERDRIVE.steps;
+      else if (id === 'OVERDRIVE') side.overUntil = st + cfg.abil.OVERDRIVE.steps;
       else if (a.hex) castOut(id);
       emit({ type: 'ability', side: 0, id: id, ok: true, hex: !!a.hex });
       emit({ type: 'hud', side: 0 });
@@ -390,15 +392,15 @@
         tr.slot = ot.slot; ot.slot = s;
         emit({ type: 'fx', side: 0, track: tid, fx: 'SWAP', step: st, other: o });
       } else if (c.fx === 'LINK') {
-        world.linkUntil = Math.max(world.linkUntil, (Math.floor(st / 16) + 2) * 16);
+        side.linkUntil = Math.max(side.linkUntil, (Math.floor(st / 16) + 2) * 16);
         emit({ type: 'fx', side: 0, track: tid, fx: 'LINK', step: st });
       } else if (c.fx === 'SHIFT') {
         world.shiftUntil = st + 32;
         world.shiftDir = erng('fx-shift', 0, st)() < 0.5 ? -1 : 1;
         emit({ type: 'fx', side: 0, track: tid, fx: 'SHIFT', step: st, dir: world.shiftDir });
       } else if (c.fx === 'DOUBLE') {
-        tr.doubleBar = Math.floor(st / 16) + 1;
-        emit({ type: 'fx', side: 0, track: tid, fx: 'DOUBLE', step: st, bar: tr.doubleBar });
+        side.doubleBar[tid] = Math.floor(st / 16) + 1;
+        emit({ type: 'fx', side: 0, track: tid, fx: 'DOUBLE', step: st, bar: side.doubleBar[tid] });
       } else if (c.fx === 'REST') {
         tr.restBar = Math.floor(st / 16) + 1;
         emit({ type: 'fx', side: 0, track: tid, fx: 'REST', step: st, bar: tr.restBar });

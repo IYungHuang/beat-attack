@@ -4072,7 +4072,7 @@ function scheduleStep(step, t) {
   if (!audio.trackPlaying) drums(sec, bi, s, t, bar);
   playLayers(step, t);
   // W6d：落點規則在 src/engine/schedule.js（sim 共用）；這裡只負責音訊。
-  BA.scheduleRules({ world: match.world, secOfBar, step, t, novaOn: match.sides[1].on, push: (e) => events.push(e), track: (id) => trackById(id),
+  BA.scheduleRules({ world: match.world, me: match.sides[0], secOfBar, step, t, novaOn: match.sides[1].on, push: (e) => events.push(e), track: (id) => trackById(id),
     sound: (id) => { if (!audio.trackPlaying) playInst(trackById(id).inst, t, bar, s); } });
 }
 function scheduler() {
@@ -4216,8 +4216,8 @@ function updatePills(st, linked) {
   if (st < ME().fogUntil) list.push(['fog', '你被霧化']);
   if (ME().lock && st < ME().lock.until) list.push(['lock', `${ME().lock.id} 軌被鎖住`]);
   if (ME().fakeLeft > 0) list.push(['fake', `偽訊號 ×${ME().fakeLeft}`]);
-  if (st < match.world.stopUntil) list.push(['stop', '❄ 時停']);
-  if (st < match.world.overUntil) list.push(['over', '超頻 ×' + BA.CONFIG.abil.OVERDRIVE.mult]);
+  if (st < ME().stopUntil) list.push(['stop', '❄ 時停']);
+  if (st < ME().overUntil) list.push(['over', '超頻 ×' + BA.CONFIG.abil.OVERDRIVE.mult]);
   if (st < ME().foreUntil) list.push(['fore', '預知']);
   if (ME().shield) list.push(['shield', '干擾吸收待命']);
   if (ME().mirror) list.push(['mirror', '反射鏡待命']);
@@ -4247,7 +4247,7 @@ function frame() {
     }
     if (NV().on && ctx.currentTime - lastRivalRender > 0.25) { lastRivalRender = ctx.currentTime; renderRival(); }
     linked = isLinked();
-    camera.classList.toggle('frozen', st < match.world.stopUntil);
+    camera.classList.toggle('frozen', st < ME().stopUntil);
     camera.classList.toggle('fogged', st < ME().fogUntil);
     tracks.forEach((t) => t.el.classList.toggle('locked', !!ME().lock && ME().lock.id === t.id && st < ME().lock.until));
     if (st >= ME().foreUntil) tracks.forEach((t) => { if (t.ghostEl.classList.contains('on')) t.ghostEl.classList.remove('on'); });

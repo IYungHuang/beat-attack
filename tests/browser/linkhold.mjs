@@ -62,7 +62,7 @@ try {
     const raf = () => new Promise((r) => requestAnimationFrame(r));
     match.world.holdUntil = 0;
     match.world.linkedVis = false;
-    match.world.linkUntil = curStep() + 32;
+    match.sides[0].linkUntil = curStep() + 32;
     const s0 = curStep();
     await raf(); await raf();
     return { s0, s1: curStep(), hold: match.world.holdUntil, n: BA.CONFIG.linkHoldSteps, linked: match.world.linkedVis };
@@ -78,14 +78,14 @@ try {
   // and a deal after the hold expires must run. Events are queued in-page and consumed by the real frame().
   const order = await page.evaluate(async () => {
     const raf = () => new Promise((r) => requestAnimationFrame(r));
-    match.world.linkUntil = 0; match.world.holdUntil = 0;
+    match.sides[0].linkUntil = 0; match.world.holdUntil = 0;
     await raf(); await raf(); await raf();
     if (match.world.linkedVis) return { skip: 'still linked' };
     const tr = tracks.find((t) => match.world.tracks[t.id].active);
     events.length = 0;
     const before = match.sides[0].tops[tr.id];
     // same task: flip link on and make a deal due now -> next frame sees edge + due deal together
-    match.world.linkUntil = curStep() + 64;
+    match.sides[0].linkUntil = curStep() + 64;
     events.push({ t: audio.ctx.currentTime - 0.001, type: 'deal', tr });
     await raf(); await raf();
     const startHeld = match.sides[0].tops[tr.id] === before;

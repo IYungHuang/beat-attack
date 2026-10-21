@@ -66,7 +66,7 @@ test('W6b engine: judge grades and score formula (OVERDRIVE × FLOW)', () => {
   m.world.tracks.A.active = true;
   const c = { num: 3, color: 'RED', sym: '●', trap: false, fx: null, slapped: false, t0: 0 };
   m.place(0, 'A', { num: 3, color: 'GOLD', sym: '▲' }, c);
-  m.setup(0, { combo: 7 }); m.setup(-1, { overUntil: 999 });
+  m.setup(0, { combo: 7 }); m.setup(0, { overUntil: 999 });
   const ev = m.input(0, { type: 'slap', track: 'A' }, 0.1);
   const pm = BA.CONFIG.judge.perfectMult;
   assert.equal(m.sides[0].score, Math.round((100 + 8 * 10) * (1.5 * 1.5) * pm));

@@ -19,7 +19,7 @@ const PLAY = (seed, BA) => {
   const pl = BA.createPlayerAi(m,{p:0.7,rtMu:0.6,rtSd:0.3,logn:true,lat:0.05,harmExtra:0.25,attLane:0.1,attW:1,attK:0.2,ruleCost:0.3,ruleDur:4,scan:0.1,cards:'smart',stepSec:STEP},R);
   const N = m.sides[1], nn = () => { let t = N.cast?N.cast.t:Infinity; for (const p of N.pending) if (p.t<t) t=p.t; return t; };
   for (let st=0; st<env.totalSteps+16; st++){ const t=st*STEP;
-    if (st<env.totalSteps) BA.scheduleRules({world:m.world,secOfBar:env.secOfBar,step:st,t,novaOn:true,push:e=>env.q.push(e)});
+    if (st<env.totalSteps) BA.scheduleRules({world:m.world,me:m.sides[0],secOfBar:env.secOfBar,step:st,t,novaOn:true,push:e=>env.q.push(e)});
     m.advance(t); pl.run(t);
     for(;;){const nt=Math.min(pl.next(),nn()); if(!(nt<t+STEP))break; m.advance(nt); pl.run(nt);} }
   return [m.sides[0].score, m.sides[0].hits, N.score, N.harmonies];
