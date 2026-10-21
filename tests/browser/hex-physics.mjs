@@ -1,0 +1,140 @@
+// 干擾卡物理演出（Rapier 原型）：
+//  1. Rapier 延遲載入並初始化（印出載入／初始化毫秒）；
+//  2. 每張 hex 卡（STEAL／LOCK／FOG／FAKE）雙向施放（玩家→NOVA、NOVA→玩家）＋ MIRROR 反射、ABSORB 吸收，都會生出剛體，最後全數回收；
+//  3. 活躍剛體不超過上限 100；
+//  4. 物理開著跑 match-golden 的多卡組情境，分數軌跡與 fixture 逐位元相同（物理只聽事件、不回寫規則）；
+//  5. Rapier 載入失敗時遊戲照常（無物理）。
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { launchGame, DESKTOP } from './helpers.mjs';
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+// 直接取用 match-golden.mjs 的 RUN（同一份驅動程式，避免複製後漂移）
+const goldenSrc = fs.readFileSync(path.join(HERE, 'match-golden.mjs'), 'utf8');
+const RUN_SRC = goldenSrc.slice(goldenSrc.indexOf('const RUN = ') + 'const RUN = '.length, goldenSrc.indexOf('\nfunction firstDiff'));
+const ready = (p) => p.waitForFunction(() => window.__hexPhys && (__hexPhys.ready || __hexPhys.failed), null, { timeout: 30000 });
+const stats = (p) => p.evaluate(() => JSON.parse(JSON.stringify(__hexPhys.stats)));
+
+const g = await launchGame(DESKTOP);
+try {
+  const p = g.page;
+  await ready(p);
+  assert.equal(await p.evaluate(() => __hexPhys.failed), null);
+  const s0 = await stats(p);
+  console.log(`rapier load ${s0.loadMs} ms, load+init ${s0.initMs} ms`);
+  await p.evaluate(() => { profile.loadout = ['STEAL', 'LOCK', 'FOG']; startMatch('full'); });
+  await p.waitForTimeout(300);
+  const cases = [];
+  for (const id of ['STEAL', 'LOCK', 'FOG', 'FAKE']) {
+    cases.push([`${id} 玩家→NOVA`, id, `match.debug.castOut(undefined, '${id}')`]);
+    cases.push([`${id} NOVA→玩家`, id, `match.castOn(0, '${id}')`]);
+  }
+  cases.push(['MIRROR 反射', 'MIRROR', `match.debug.set(0, { mirror: true }); match.castOn(0, 'FOG')`]);
+  cases.push(['ABSORB 吸收', 'ABSORB', `match.debug.set(0, { shield: true }); match.castOn(0, 'FAKE')`]);
+  for (const [name, id, js] of cases) {
+    const before = (await stats(p)).effects[id] || 0;
+    await p.evaluate(js);
+    await p.waitForTimeout(150);
+    const st = await stats(p);
+    assert.ok((st.effects[id] || 0) > before, `${name}: no bodies spawned`);
+    assert.ok(st.peak <= 100, `${name}: body cap exceeded (${st.peak})`);
+    console.log(`  ${name}: +${st.effects[id] - before} bodies (active ${st.active})`);
+  }
+  // 鎖鏈存續＝16 步，等它斷鏈並全部回收
+  await p.waitForFunction(() => __hexPhys.stats.active === 0 && __hexPhys.stats.recycled === __hexPhys.stats.spawned, null, { timeout: 20000 });
+  const s1 = await stats(p);
+  console.log(`recycled all: spawned ${s1.spawned} = recycled ${s1.recycled}, peak ${s1.peak}, avg step ${(s1.stepMsTotal / s1.steps).toFixed(3)} ms`);
+  // 洪水：連續 30 次施放，上限仍守住
+  await p.evaluate(() => { for (let i = 0; i < 30; i++) match.castOn(0, ['FOG', 'FAKE', 'LOCK', 'STEAL'][i % 4]); });
+  await p.waitForTimeout(400);
+  assert.ok((await stats(p)).active <= 100, 'flood: cap exceeded');
+  assert.ok((await stats(p)).peak <= 100, 'flood: peak cap exceeded');
+  await p.evaluate(() => __hexPhys.clear());
+
+  // 分數軌跡：物理開著跑 golden 情境，必須與 fixture 相同
+  await p.evaluate(`window.__RUN = ${RUN_SRC}`);
+  for (const [id, chart, seed, sc] of [['deck-counter', 'overclock', 4242, { loadout: ['MIRROR', 'LOCK', 'STEAL'], lvl: 'hell', every: 4 }],
+    ['deck-fake', 'full', 777, { loadout: ['FAKE', 'MIRROR', 'FORESIGHT'], lvl: 'hard', every: 4 }]]) {
+    const sp0 = (await stats(p)).spawned;
+    const a = await p.evaluate(([c, s, o]) => __RUN(c, s, o), [chart, seed, sc]);
+    const sp1 = (await stats(p)).spawned;
+    const got = JSON.parse(JSON.stringify({ id, chart, seed, scenario: sc, ...a }));
+    const want = JSON.parse(fs.readFileSync(path.join(HERE, `../fixtures/match-golden-${id}.json`), 'utf8'));
+    assert.deepEqual(got, want, `${id}: score trajectory changed with physics on`);
+    assert.ok(sp1 > sp0, `${id}: physics never spawned during the golden run`);
+    console.log(`  golden ${id} with physics: identical (${sp1 - sp0} bodies spawned)`);
+    await p.evaluate(() => __hexPhys.clear());
+  }
+  assert.deepEqual(g.errors, [], 'page errors: ' + g.errors.join('\n'));
+} finally { await g.close(); }
+
+// 純 file://（不經 helpers 的路由改寫）：Rapier（內嵌 WASM）必須初始化、無 fetch／CORS／WASM 錯誤，且演出生得出剛體
+{
+  const { chromium } = await import('playwright');
+  const { GAME_URL } = await import('./helpers.mjs');
+  const browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required', '--disable-audio-output'] });
+  try {
+    const page = await (await browser.newContext({ viewport: DESKTOP })).newPage();
+    const errs = [];
+    page.on('pageerror', (e) => errs.push('pageerror: ' + e.message));
+    page.on('console', (m) => { if (m.type() === 'error' || /rapier|wasm|cors|fetch/i.test(m.text())) errs.push(m.type() + ': ' + m.text()); });
+    assert.ok(GAME_URL.startsWith('file://'));
+    await page.goto(GAME_URL);
+    await page.waitForFunction(() => document.querySelector('#hexPhys') && window.RAPIER && true, null, { timeout: 30000 }).catch(() => {});
+    // index.html 是 IIFE，__hexPhys 掛在 window 上
+    await ready(page);
+    const st = await page.evaluate(() => ({ ready: __hexPhys.ready, failed: __hexPhys.failed, initMs: __hexPhys.stats.initMs, proto: location.protocol }));
+    assert.equal(st.proto, 'file:');
+    assert.ok(st.ready, 'file://: rapier not ready: ' + st.failed);
+    await page.evaluate(() => __hexPhys.play('FAKE', false));
+    await page.waitForTimeout(150);
+    assert.ok(await page.evaluate(() => __hexPhys.stats.spawned > 0), 'file://: no bodies spawned');
+    assert.deepEqual(errs, [], 'file:// console errors: ' + errs.join('\n'));
+    console.log(`file:// direct: rapier ready in ${st.initMs} ms, bodies spawn, 0 console errors`);
+  } finally { await browser.close(); }
+}
+
+// Rapier 載入失敗 → 無物理、遊戲照常
+const f = await launchGame(DESKTOP, { beforeGoto: (page) => page.route(/rapier3d-compat\.min\.js$/, (r) => r.abort()) });
+try {
+  await ready(f.page);
+  assert.ok(await f.page.evaluate(() => !__hexPhys.ready && !!__hexPhys.failed), 'fallback: expected failed state');
+  await f.page.evaluate(() => { profile.loadout = ['STEAL', 'LOCK', 'FOG']; startMatch('full'); match.castOn(0, 'LOCK'); match.debug.castOut(undefined, 'STEAL'); });
+  await f.page.waitForTimeout(300);
+  assert.equal(await f.page.evaluate(() => __hexPhys.stats.spawned), 0);
+  const errs = f.errors.filter((e) => !/rapier|ERR_FAILED|Failed to load resource/i.test(e));
+  assert.deepEqual(errs, [], 'fallback page errors: ' + errs.join('\n'));
+  console.log('fallback (rapier blocked): game runs, no physics');
+} finally { await f.close(); }
+
+// 延遲載入排隊測試：在 Rapier 完成初始化前施法，ready 後自動補播演出
+{
+  const q = await launchGame(DESKTOP, {
+    beforeGoto: (page) => {
+      page.addInitScript(() => {
+        let fired = false;
+        Object.defineProperty(window, '__hexPhys', {
+          configurable: true,
+          set(v) {
+            window.___hexPhys = v;
+            if (!fired) {
+              fired = true;
+              v.play('FOG', false);
+            }
+          },
+          get() { return window.___hexPhys; },
+        });
+      });
+    },
+  });
+  try {
+    await ready(q.page);
+    await q.page.waitForTimeout(200);
+    const spawned = await q.page.evaluate(() => __hexPhys.stats.spawned);
+    assert.ok(spawned > 0, 'pending queue: cast before ready should spawn bodies upon init');
+    console.log(`pending queue: pre-ready cast successfully replayed (${spawned} bodies spawned)`);
+  } finally { await q.close(); }
+}
+console.log('PASS hex-physics');
