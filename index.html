@@ -3005,10 +3005,10 @@ const ABIL = {
   GLITCHSIGHT: { name: '故障視覺', type: '反制', rar: 'R', passive: true, desc: '常駐：陷阱牌直接標示出來。' },
   FLOW:        { name: '心流', type: '連擊', rar: 'R', passive: true, desc: '常駐：連擊 8 以上時，得分與能量獲取 ×1.5。' },
   OVERDRIVE:   { name: '超頻', type: '冒險', rar: 'C', cost: BA.CONFIG.abil.OVERDRIVE.cost, desc: '1 小節內落牌加倍，得分 ×1.5。' },
-  FOG:         { name: '霧化', type: '干擾', rar: 'C', cost: BA.CONFIG.abil.FOG.cost, hex: true, desc: '對手 1 小節內牌面模糊，容易漏拍、誤踩陷阱。' },
-  FAKE:        { name: '偽訊號', type: '干擾', rar: 'C', cost: BA.CONFIG.abil.FAKE.cost, hex: true, desc: '對手接下來 3 張牌混入偽裝陷阱。' },
-  LOCK:        { name: '鎖軌', type: '干擾', rar: 'R', cost: BA.CONFIG.abil.LOCK.cost, hex: true, desc: '鎖住對手一條軌道 1 小節，期間無法拍。' },
-  STEAL:       { name: '竊取律動', type: '干擾', rar: 'L', cost: BA.CONFIG.abil.STEAL.cost, hex: true, desc: '偷走對手 25 能量，對手連擊歸零。' },
+  FOG:         { name: '霧化', type: '干擾', rar: 'C', cost: BA.CONFIG.abil.FOG.cost, desc: '對手 1 小節內牌面模糊，容易漏拍、誤踩陷阱。' },
+  FAKE:        { name: '偽訊號', type: '干擾', rar: 'C', cost: BA.CONFIG.abil.FAKE.cost, desc: '對手接下來 3 張牌混入偽裝陷阱。' },
+  LOCK:        { name: '鎖軌', type: '干擾', rar: 'R', cost: BA.CONFIG.abil.LOCK.cost, desc: '鎖住對手一條軌道 1 小節，期間無法拍。' },
+  STEAL:       { name: '竊取律動', type: '干擾', rar: 'L', cost: BA.CONFIG.abil.STEAL.cost, desc: '偷走對手 25 能量，對手連擊歸零。' },
 };
 const STARTERS = ['FORESIGHT', 'ABSORB', 'FOG'];
 const WEIGHTS = {
@@ -3227,12 +3227,13 @@ function grant(id) {
     return { dup: true, coins: c };
   }
   profile.owned[id] = 1;
-  if (profile.loadout.length < 3 && (!ABIL[id].hex || hexCount(profile.loadout) < MAX_HEX)) profile.loadout.push(id);
+  if (profile.loadout.length < 3 && (!isHex(id) || hexCount(profile.loadout) < MAX_HEX)) profile.loadout.push(id);
   save();
   return { dup: false, coins: 0 };
 }
 const MAX_HEX = 2;
-const hexCount = (list) => list.filter((x) => ABIL[x] && ABIL[x].hex).length;
+const isHex = (id) => !!(BA.CONFIG.abil[id] && BA.CONFIG.abil[id].hex); // W6d：干擾卡標記只讀 config
+const hexCount = (list) => list.filter(isHex).length;
 const grantText = (id, g) => g.dup ? `【${ABIL[id].name}】已擁有，分解成 ${g.coins} 金幣` : `【${ABIL[id].name}】收進卡庫`;
 function drawOptions(n, weights, exclude = [], rnd = Math.random) {
   const pool = Object.keys(ABIL).filter((id) => !exclude.includes(id));
@@ -5150,7 +5151,7 @@ function tileHTML(id, extra = '') {
   const a = ABIL[id];
   const artSvg = window.BA && BA.art ? BA.art.abilitySvg(id, { size: 52 }) : '';
   return `${extra}<div class="tile-art r-${a.rar}">${artSvg}</div><span class="row"><span class="nm">${a.name}</span><span class="rar">${RARITY[a.rar]}</span></span>
-    <span class="tp">${a.type}${a.hex ? ' · 只對對手有效' : ''}</span>
+    <span class="tp">${a.type}${isHex(id) ? ' · 只對對手有效' : ''}</span>
     <span class="ds">${a.desc}</span>
     <span class="cs">${a.passive ? '常駐被動' : `消耗 ${a.cost} 能量`}</span>`;
 }
@@ -5283,7 +5284,7 @@ function renderBuild() {
       const i = profile.loadout.indexOf(id);
       if (i >= 0) profile.loadout.splice(i, 1);
       else if (profile.loadout.length >= 3) { $('#buildHint').textContent = '已選滿 3 張，先取消一張再換'; return; }
-      else if (ABIL[id].hex && hexCount(profile.loadout) >= MAX_HEX) { $('#buildHint').textContent = `干擾卡最多帶 ${MAX_HEX} 張`; return; }
+      else if (isHex(id) && hexCount(profile.loadout) >= MAX_HEX) { $('#buildHint').textContent = `干擾卡最多帶 ${MAX_HEX} 張`; return; }
       else profile.loadout.push(id);
       $('#buildHint').textContent = '';
       save();
