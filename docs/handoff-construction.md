@@ -37,7 +37,7 @@
 | # | 事項 | 定案 | 落在哪個工作包 |
 | --- | --- | --- | --- |
 | D1 | 疊層 | 門檻改 [2,4,6,9,13]；失誤**退 1 層**（STEAL 退 2 層），疊層計量與計分連擊分開。**推翻 HANDOFF §7 的「失誤全部淡出」** | 門檻：W4；退層規則：W6 |
-| D2 | NOVA 難度目標 | easy、normal 放寬（easy skill 0.38、cast 0.08；normal skill 0.47）；hard、hell 維持 | W4 |
+| D2 | NOVA 難度目標 | easy、normal 放寬（easy cast 0.08；normal skill 0.47）；hard、hell 維持勝率約 40／20%。**W4 修訂**：easy skill 由 0.38 改為 0.44（三項同降後校正玩家 97%；依 Easy 保底規則以弱新手 60–70% 為優先），hard skill 0.56→0.59 以維持約 40% | W4 |
 | D3 | 本地雙人第一版 | A 型分割畫面對決；B 型同桌搶拍排第二版 | W8 |
 | D4 | 分割方向 | 左右、上下都做原型；桌機預設左右，平板預設上下 | W8 |
 | D5 | 線上權威 | 輸入權威＋伺服器即時跑引擎＋結束時重播驗證；排位房延後 | W9 |
@@ -62,7 +62,7 @@
 | W1 | mp3 改用 AudioBuffer 播放 | `fix/audio-buffer-playback` | — | 1–2 天 | ✅ |
 | W2 | tempest 重新對拍（樣板）＋起音分析工具 | `chart/tempest-resync` | W1 | 2–3 天 | ✅（待製作人試聽） |
 | W3 | 其餘 7 首 mp3 曲重新對拍 | `chart/resync-<id>`（每首一條） | W2 | 每首 0.5–1 天 | ⏸ 待 tempest 試聽與密度裁決 |
-| W4 | 數值急救（純資料／設定）＋過時文件 | `balance/m1-data` | — | 約 1 週 | ⬜ |
+| W4 | 數值急救（純資料／設定）＋過時文件 | `balance/m1-data` | — | 約 1 週 | ✅ |
 | W5 | 試玩 #1 | — | W1–W4 | 1 週 | ⏸ 製作人安排 |
 | W6 | 引擎抽出＋規則類改動 | `refactor/engine-extract`（可再拆子分支） | W1、W4 | 3–4 週 | ⬜ |
 | W7 | 分軌疊層 | `feat/stem-layers` | W6、分軌素材 | 待估 | ⏸ 等分軌 |
@@ -177,6 +177,18 @@ W2／W3 與 W4 互不衝突，可並行；W6 開工前 W1 與 W4 必須已合併
 - 試聽：`node tools/audio-onsets.mjs tempest --clicks out.wav --metro`（原曲＋落牌 click＋每拍節拍器），以及 `npm run dev` 後實際試玩。
 - `music` 合成參數未動（和弦仍是猜的），W7 處理。
 
+### W4　數值急救（純資料／設定）＋過時文件
+- 分支：`balance/m1-data`（111b256 實作；合併 main 後由 PM 套用覆核修正與 easy 裁決）；施工：工程 agent（Sonnet）；覆核：Advisor（Opus），需小修 3 項（feedback-matrix 漏改一列、config 校正註解過時、§14 的 tempest 條件），由 PM 修正並核對。
+- 疊層門檻 [4,8,14,22,32] → [2,4,6,9,13]（D1）；退層規則留 W6，目前失誤仍全部淡出。
+- NOVA：`harmChance` 0.15／0.30／0.40／0.50（霧化 ×0.4）；共鳴計分與玩家一致（連擊 +1、500＋連擊×10）；easy skill 0.44、cast 0.08；normal skill 0.47；hard skill 0.59；hell 不變。
+- OVERDRIVE 30 能量／×1.5／16 步（「不加牌」留 W6）；能力卡費用集中到 `CONFIG.abil`，sim 共用。
+- 金幣：`BA.matchCoins`＝`(40 + round(120 × min(1.5, 分數/目標))) × 難度倍率 + 60×勝`，外層 Math.round，參數在 `CONFIG.coins`。full 校正玩家每場約 162–342（舊公式實際約 117–201；「舊 351」是目標 6000 時代的數字），卡包價格不變。
+- 最高分：新增 `bestByLevel[曲][難度]`；`bestScores` 語意不變；某曲第一次寫入分難度紀錄時，舊值視為 normal。選曲卡片顯示目前難度的最高分。
+- `quickUnlockAll` 改用 `STARTERS`；README、HANDOFF、evolution.md、feedback-matrix、balance §14 更新。
+- 模擬勝率（full，校正玩家）：94.5／77.7／40.6／20.5%；弱新手 68.0／35.9／9.3／3.8%。tempest（新參數）：96–98／84–86／46–47／27–28%，分數單獨達成 77–78%。
+- 測試：`npm test` 137/137；layers、feedback、music-golden、smoke、manifest、nova、preview、full-flow 通過；songselect 為既有環境 flake。
+- 待製作人試聽：門檻降到 2 後疊層幾乎一開局就響；mp3 曲上疊的是猜測的和弦（D12，W7 處理）。
+
 ### W2 前置資料：2026-10-21 mp3 曲分析摘要（Python 版，時間基準有誤，數字僅供參考）
 - 機制依賴合成音樂之處：落牌＝該軌樂器發聲（mp3 曲靜音，`index.html` scheduleStep 的 `playInst`）；疊層＝依 `music.chords` 合成（mp3 曲的和弦是猜的，會疊在完整混音上）；鼓／pad／riser 在 mp3 曲全關；mp3 以 HTMLAudio＋setTimeout 起播。
 - 正拍強度比（現行 offset → 偵測最佳）：tempest 0.22 → 4.12；abyssal 1.13 → 1.67；其餘 1.1–3.2。
@@ -194,4 +206,8 @@ W2／W3 與 W4 互不衝突，可並行；W6 開工前 W1 與 W4 必須已合併
 - 舊版 Safari 只支援回呼形式的 `decodeAudioData`，目前未處理。（W1）
 - `tools/audio-onsets.mjs --suggest --link-quiet`：若前一段最後一張 A 離 link 段第 0 步不到 15 步，A 會被同軌間隔擋掉而造成空窗（工具會在「空窗超限」列出；tempest 未遇到）。（W2）
 - README「目前內建五份」等譜面描述已過時（W4 一併更新）。（W2）
+- `docs/design/feedback-matrix.md:9` 的判定窗口仍寫 300／600 ms（現行 960／1920）。（W4）
+- 弱新手模擬參數（目前用 `--players 0.6:0.7:0.3`）需正式定義在 balance 文件。（W4）
+- W6 實作退層規則後，README、HANDOFF 的疊層描述要再改。（W4）
+- W10 重算成長循環的金幣收支（新公式每場約 162–342）。（W4）
 - 本雲端環境的 Playwright 1.64 需要 chromium_headless_shell-1248，環境只裝了 1194；目前以容器內符號連結暫時解決（不在 repo 內）。若要穩定，可在環境設定或 `helpers.mjs` 指定 `executablePath`。

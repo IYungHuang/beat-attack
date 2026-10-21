@@ -24,11 +24,12 @@
     // harmChance＝NOVA 每次出手時順便湊共鳴的機率（霧化時 ×0.4）；
     // maxEmptyMs＝原本有落牌的段落內「所有軌都沒有新牌」的最長時間保證（v0.7.1，BA.planDeals）。
     // NOVA 拍牌也套用 judge.goodMs：延遲超過 Good 窗口不得分、連擊歸零（與玩家 late 規則一致）。
-    // 校正依據：docs/design/balance-v0.4.md §12（v0.7 分散注意力玩家模型：單軌反應中位數 0.6 s、每多一條活躍軌 +0.1 s、
-    //   1 s 內他軌換牌使出手率 ×0.8、法則切換後 4 s 內 +0.3 s、換軌掃視 +0.1 s；目標＝full、桌機時玩家勝率
-    //   easy 80%／normal 60%／hard 40%／hell 20%，皆為模擬估計）。各曲軌道數不變，無追趕機制。
+    // 校正依據：docs/design/balance-v0.4.md §14（v0.8，W4；玩家模型同 §12：單軌反應中位數 0.6 s、每多一條活躍軌 +0.1 s、
+    //   1 s 內他軌換牌使出手率 ×0.8、法則切換後 4 s 內 +0.3 s、換軌掃視 +0.1 s）。目標＝full、桌機、校正玩家勝率
+    //   easy 約 90–95%（以弱新手 vs easy 60–70% 為優先，§14）／normal 約 75%／hard 約 40%／hell 約 20%，皆為模擬估計。
+    //   hard.skill 0.59（原 0.56）是為了在新共鳴公式下維持約 40%。各曲軌道數不變，無追趕機制。
     nova: {
-      easy:   { skill: 0.38, castChance: 0.08, harmChance: 0.15, delayMin: 0.35, delayMax: 0.80, laneGapMs: 1500, maxEmptyMs: 2000 },
+      easy:   { skill: 0.44, castChance: 0.08, harmChance: 0.15, delayMin: 0.35, delayMax: 0.80, laneGapMs: 1500, maxEmptyMs: 2000 },
       normal: { skill: 0.47, castChance: 0.25, harmChance: 0.3, delayMin: 0.35, delayMax: 0.70, laneGapMs: 1250, maxEmptyMs: 1750 },
       hard:   { skill: 0.59, castChance: 0.29, harmChance: 0.4, delayMin: 0.25, delayMax: 0.50, laneGapMs: 1250, maxEmptyMs: 1750 },
       hell:   { skill: 0.635, castChance: 0.40, harmChance: 0.5, delayMin: 0.12, delayMax: 0.30, laneGapMs: 1250, maxEmptyMs: 1750 },

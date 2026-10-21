@@ -563,7 +563,7 @@ NOVA: easy skill=0.7 cast=0.3 delay=0.4-0.9 | normal skill=0.85 cast=0.45 delay=
 | 疊層門檻 | [4, 8, 14, 22, 32] | [2, 4, 6, 9, 13] | `CONFIG.layers.thresholds` |
 | NOVA `harmChance`（每次出手順便湊共鳴；霧化時 ×0.4） | 四級皆 0.5（寫死 0.5／霧化 0.2） | 0.15／0.30／0.40／0.50 | `CONFIG.nova[*].harmChance` |
 | NOVA 共鳴計分 | 連擊 +2、500 + 連擊 × 20 | 連擊 +1、500 + 連擊 × 10（與玩家一致，NOVA 不乘 Perfect 倍率） | `index.html rivalTick`、`tools/sim-nova.mjs` |
-| easy | skill 0.44、cast 0.12 | skill 0.38、cast 0.08（D2） | `CONFIG.nova.easy` |
+| easy | skill 0.44、cast 0.12 | **skill 0.44**（D2 原定 0.38，PM 裁決改回 0.44，見下）、cast 0.08（D2） | `CONFIG.nova.easy` |
 | normal | skill 0.49 | skill 0.47（D2） | `CONFIG.nova.normal` |
 | hard | skill 0.56 | **skill 0.59**（為維持目標勝率約 40%，PM 裁決允許調 hard／hell） | `CONFIG.nova.hard` |
 | OVERDRIVE | 20 能量／×2／32 步 | 30 能量／×1.5／16 步（「不加牌」屬規則，留到 W6） | `CONFIG.abil.OVERDRIVE` |
@@ -571,11 +571,11 @@ NOVA: easy skill=0.7 cast=0.3 delay=0.4-0.9 | normal skill=0.85 cast=0.45 delay=
 | 結算金幣 | `floor(分數 / 25) + 60 × 勝` | `(40 + round(120 × min(1.5, 分數/目標))) × 難度倍率 + 60 × 勝`，倍率 0.8／1.0／1.3／1.6，外層 `Math.round` | `CONFIG.coins`、`BA.matchCoins` |
 | 最高分 | 只有 `bestScores[曲]` | 新增 `bestByLevel[曲][難度]`；`bestScores` 語意不變；舊存檔無難度的最高分視為 normal | `recordBest`、`bestOf` |
 
-### 勝率（full，校正玩家；前＝§13 的 `main`）
+### 勝率（full，校正玩家；前＝§13 的 `main`；後＝最終採用值，easy.skill 0.44）
 
 | 難度 | 前 | 後 | 目標 | 差距 |
 | --- | --- | --- | --- | --- |
-| easy | 78.5% | 97.2% | 約 85% | **+12.2（超出 ±5，未自行調整，待 PM）** |
+| easy | 78.5% | 94.5% | 約 90–95%（以弱新手為優先） | 在範圍內 |
 | normal | 59.6% | 77.7% | 約 75% | +2.7 |
 | hard | 40.9% | 40.6% | 約 40% | +0.6 |
 | hell | 19.6% | 20.5% | 約 20% | +0.5 |
@@ -588,14 +588,16 @@ easy 偏高的原因：easy 同時降了 skill、castChance 與 harmChance（0.5
 
 | easy.skill | 校正玩家 vs easy | 弱新手 vs easy |
 | --- | --- | --- |
-| 0.38（D2 定案值，目前採用） | 97.2% | 79.3% |
-| 0.44 | 94.5% | 68.0% |
+| 0.38（D2 原定值） | 97.2% | 79.3% |
+| **0.44（最終採用）** | 94.5% | 68.0% |
 | 0.48 | 89.5% | 56.9% |
 | 0.52 | 85.2% | 45.0% |
 
-校正玩家 85% 與弱新手過半無法同時達成（0.52 以上弱新手低於 50%）；0.48 是折衷。**此項交 PM 裁決。**
+校正玩家 85% 與弱新手過半無法同時達成（0.52 以上弱新手低於 50%）。0.48 雖然折衷，但會高於 normal 的 0.47，違反「難度越高 skill 越高」的單調性（`tests/config.test.mjs`）。
 
-### 勝率（其他曲，校正玩家 0.7 / 0.60 s；前＝§13）
+**PM 裁決（2026-10-21）：easy.skill＝0.44。** 依本文件「Easy 保底規則」的先例（校正玩家對 easy ≥ 90% 可接受，以弱新手能贏 60–70% 為優先）：校正玩家 94.5%、弱新手 68.0%。其餘 easy 參數維持 D2（cast 0.08、harmChance 0.15）。弱新手對 normal／hard／hell 為 35.9／9.3／3.8%。
+
+### 勝率（其他曲，校正玩家 0.7 / 0.60 s；前＝§13；night／overclock 的「後」為 easy.skill 0.38 時所量，easy 欄會略高於最終值）
 
 | 曲 | vs easy | vs normal | vs hard | vs hell |
 | --- | --- | --- | --- | --- |
@@ -603,6 +605,9 @@ easy 偏高的原因：easy 同時降了 skill、castChance 與 harmChance（0.5
 | night（後） | 95.5% | 64.3% | 28.6% | 16.5% |
 | overclock（前） | 65.5% | 37.4% | 20.8% | 8.1% |
 | overclock（後） | 95.8% | 58.4% | 19.6% | 8.6% |
+| tempest（W2 譜面＋本節參數，3 個種子） | 96.4–97.7% | 84.4–85.5% | 46.4–47.4% | 27.0–28.1% |
+
+tempest（★5）的分數單獨達成率在本節參數下為 77.1–78.0%（目標 3100），仍在 70–85% 內；但勝率高於 full，這是 W2 落牌偏稀造成的難度定位問題，W3 開工前由製作人裁決各星級密度（見 handoff W2 紀錄）。
 
 ### 分數中位數與 NOVA 共鳴／場（full，校正玩家）
 
@@ -626,4 +631,4 @@ easy 偏高的原因：easy 同時降了 skill、castChance 與 harmChance（0.5
 
 ### 注意
 - 疊層門檻降到 2 之後，疊層幾乎一開局就響，聽感需製作人試聽（驗收手冊）。
-- tempest 的目標校正（W2）若在 W4 之後合併，需用本節參數重跑 `node tools/sim-nova.mjs tempest --mirror --human --players 0.7:0.6:0.3`。
+- tempest（W2，先於 W4 合併）已用本節參數重跑，結果見上表。

@@ -41,7 +41,7 @@ test('v0.8: harmChance increases easy<normal<hard<hell and is within 0..1', () =
 });
 
 test('v0.8: D2 easy/normal skill and castChance', () => {
-  assert.equal(CONFIG.nova.easy.skill, 0.38);
+  assert.equal(CONFIG.nova.easy.skill, 0.44);
   assert.equal(CONFIG.nova.easy.castChance, 0.08);
   assert.equal(CONFIG.nova.normal.skill, 0.47);
 });
