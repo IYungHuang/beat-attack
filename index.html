@@ -876,6 +876,15 @@ body.cb .card.col-GOLD .face {
 .nova-sel .seg button { flex: 1; font: inherit; font-size: 13px; font-weight: 700; color: var(--dim); background: transparent; border: 1px solid var(--dim); border-radius: 8px; padding: 6px 0; cursor: pointer; }
 .nova-sel .seg button[aria-pressed="true"] { color: var(--cyan); border-color: var(--cyan); }
 .pill.warn { color: var(--bad); animation: blink .35s steps(2) infinite; }
+/* W6e2：施法預告目標軌（NOVA 的 LOCK 指向哪一軌；FOG／FAKE 是整片牌軌）＋ 控制免疫 ＋ 自己排隊中的施法 */
+.track.cast-target .face { outline: 3px dashed var(--bad); outline-offset: 4px; animation: blink .35s steps(2) infinite; }
+.track.cast-target .tlabel .key { border-color: var(--bad); color: var(--bad); }
+.pill.immune { color: var(--good); border-style: dashed; }
+.pill.queued { color: var(--link); }
+#layerMeter { width: 74px; height: 3px; border-radius: 2px; background: rgba(255,255,255,.12); overflow: hidden; margin-top: 3px; }
+#layerMeter i { display: block; height: 100%; width: 0; background: var(--link); transition: width .15s; }
+.rv-tags span.imm { border-style: dashed; }
+@media (prefers-reduced-motion: reduce) { .track.cast-target .face { animation: none; } }
 .pill.fog { color: #b9c2ff; }
 .pill.lock { color: var(--bad); }
 .pill.fake { color: var(--red); }
@@ -2431,7 +2440,7 @@ document.documentElement.dataset.theme = window.__theme;
       <div id="lawNext" hidden></div>
     </div>
     <div class="hud-r">
-      <div id="pips" aria-hidden="true" title="樂器層"><i class="pip"></i><i class="pip"></i><i class="pip"></i><i class="pip"></i><i class="pip"></i></div>
+      <div class="pipwrap"><div id="pips" aria-hidden="true" title="樂器層"><i class="pip"></i><i class="pip"></i><i class="pip"></i><i class="pip"></i><i class="pip"></i></div><div id="layerMeter" title="疊層計量：到下一層的進度（失誤只降一層）"><i></i></div></div>
       <div class="energy">
         <div class="lbl"><span>Groove</span><b id="enNum">40</b></div>
         <div class="ebar"><i id="enFill"></i></div>
@@ -3025,10 +3034,10 @@ const ABIL = {
   GLITCHSIGHT: { name: '故障視覺', type: '反制', rar: 'R', passive: true, desc: '常駐：陷阱牌直接標示出來。' },
   FLOW:        { name: '心流', type: '連擊', rar: 'R', passive: true, desc: '常駐：連擊 8 以上時，得分與能量獲取 ×1.5。' },
   OVERDRIVE:   { name: '超頻', type: '冒險', rar: 'C', cost: BA.CONFIG.abil.OVERDRIVE.cost, desc: '1 小節內得分 ×1.5。' },
-  FOG:         { name: '霧化', type: '干擾', rar: 'C', cost: BA.CONFIG.abil.FOG.cost, desc: '對手 1 小節內牌面模糊，容易漏拍、誤踩陷阱。' },
-  FAKE:        { name: '偽訊號', type: '干擾', rar: 'C', cost: BA.CONFIG.abil.FAKE.cost, desc: '對手接下來 3 張牌混入偽裝陷阱。' },
-  LOCK:        { name: '鎖軌', type: '干擾', rar: 'R', cost: BA.CONFIG.abil.LOCK.cost, desc: '鎖住對手一條軌道 1 小節，期間無法拍。' },
-  STEAL:       { name: '竊取律動', type: '干擾', rar: 'L', cost: BA.CONFIG.abil.STEAL.cost, desc: '偷走對手 25 能量，對手連擊歸零。' },
+  FOG:         { name: '霧化', type: '干擾', rar: 'C', cost: BA.CONFIG.abil.FOG.cost, desc: '下一小節開頭生效：對手 1 小節內牌面模糊，容易漏拍、誤踩陷阱。控制類：對手受控或免疫中時無法施放。' },
+  FAKE:        { name: '偽訊號', type: '干擾', rar: 'C', cost: BA.CONFIG.abil.FAKE.cost, desc: '下一小節開頭生效：對手接下來 3 張牌混入偽裝陷阱。控制類：對手受控或免疫中時無法施放。' },
+  LOCK:        { name: '鎖軌', type: '干擾', rar: 'R', cost: BA.CONFIG.abil.LOCK.cost, desc: '下一小節開頭生效：鎖住對手一條軌道 1 小節，期間無法拍。控制類：對手受控或免疫中時無法施放。' },
+  STEAL:       { name: '竊取律動', type: '干擾', rar: 'L', cost: BA.CONFIG.abil.STEAL.cost, desc: '下一小節開頭生效：偷走對手 25 能量，對手連擊歸零、疊層降兩層。不受控制免疫限制。' },
 };
 const STARTERS = ['FORESIGHT', 'ABSORB', 'FOG'];
 const WEIGHTS = {
@@ -3328,6 +3337,8 @@ function onMatchEvent(e) {
       if (!e.ok) {
         if (e.reason === 'passive') popAt(null, `${a.name}：常駐生效中`, 'info');
         else if (e.reason === 'noRival') popAt(null, '沒有對手，干擾卡無效', 'miss');
+        else if (e.reason === 'queued') popAt(null, '已有一張施法排隊中', 'miss');
+        else if (e.reason === 'immune') popAt(null, 'NOVA 受控或免疫中，施放會被抵抗（未扣能量）', 'miss');
         else popAt(null, `能量不足（需要 ${e.cost}）`, 'miss');
         break;
       }
@@ -3339,7 +3350,11 @@ function onMatchEvent(e) {
     case 'ghost': renderGhost(t); break;
     case 'cast': {
       const a = ABIL[e.id];
-      if (e.to === 1) {
+      if (e.result === 'resisted') { // W6e2：生效時目標已受控／免疫 → 抵抗（施法者退一半能量）
+        if (e.to === 1) { popAt(null, `NOVA 抵抗了【${a.name}】（退回一半能量）`, 'info'); rivalFeed(`NOVA 免疫【${a.name}】`, ''); }
+        else { fireFeedback('castBlocked', null, { text: `免疫【${a.name}】` }); rivalFeed(`你免疫了【${a.name}】`, 'good'); }
+        renderRival();
+      } else if (e.to === 1) {
         fireFeedback('castHit', null, { text: `${e.reflected ? '反射！' : ''}對 NOVA 施放【${a.name}】`, id: e.id });
         rivalFeed(`NOVA 中了【${a.name}】`, 'good');
         renderRival();
@@ -3382,7 +3397,9 @@ function onMatchEvent(e) {
       renderRival();
       break;
     case 'aiHarmony': rivalFeed('NOVA 跨軌共鳴！', 'bad'); break;
-    case 'castQueued': rivalFeed(`NOVA 準備施放【${ABIL[e.id].name}】`, 'warn'); renderRival(); break;
+    case 'castQueued':
+      if (e.side === 0) { popAt(null, `【${ABIL[e.id].name}】已排入下一小節`, 'info'); break; }
+      rivalFeed(`NOVA 準備施放【${ABIL[e.id].name}】${e.lane ? ` → ${e.lane} 軌` : ''}`, 'warn'); renderRival(); break;
     default: break; // score／bar／hold／heldRelease：無畫面
   }
 }
@@ -3587,7 +3604,7 @@ function useAbility(i) {
 // ======================================================================
 function resetRival() {
   Object.assign(NV(), { score: 0, combo: 0, maxCombo: 0, energy: 40, hits: 0, lates: 0, harmonies: 0, tops: {}, prevs: {},
-    fogUntil: 0, lockTrack: null, lockUntil: 0, fakeLeft: 0, pending: [], cast: null, harmKey: null });
+    fogUntil: 0, lock: null, fakeLeft: 0, pending: [], cast: null, harmKey: null });
   $('#rival').hidden = !NV().on;
   rivalFeed('');
   renderRival();
@@ -3610,14 +3627,20 @@ function renderRival() {
   const ids = activeTracks().map((t) => t.id);
   $('#rvTops').innerHTML = ids.map((id) => {
     const c = NV().tops[id];
-    const lk = st < NV().lockUntil && NV().lockTrack === id ? ' lockd' : '';
+    const lk = NV().lock && st < NV().lock.until && NV().lock.id === id ? ' lockd' : '';
     if (!c) return `<div class="chip${lk}"><b>–</b><i>${id}</i></div>`;
     return `<div class="chip col-${c.color}${c.flash ? ' hit' : ''}${lk}"><b>${c.num}</b><i>${c.sym}</i></div>`;
   }).join('');
   const tags = [];
   if (st < NV().fogUntil) tags.push('<span style="color:#b9c2ff">霧化中</span>');
   if (NV().fakeLeft > 0) tags.push(`<span style="color:var(--red)">偽訊號 ×${NV().fakeLeft}</span>`);
-  if (st < NV().lockUntil) tags.push(`<span style="color:var(--bad)">${NV().lockTrack} 軌鎖住</span>`);
+  if (NV().lock && st < NV().lock.until) tags.push(`<span style="color:var(--bad)">${NV().lock.id} 軌鎖住</span>`);
+  // W6e2：NOVA 自己的 ×2 與個人連線（同一副牌，但效果各算各的）、控制免疫
+  const dbl = ids.filter((id) => NV().doubleBar && NV().doubleBar[id] === (st >> 4));
+  if (dbl.length) tags.push(`<span style="color:var(--link)">×2 ${dbl.join('')}</span>`);
+  if (st < (NV().linkUntil || 0)) tags.push('<span style="color:var(--link)">⚡ 個人連線</span>');
+  const nctl = st < NV().fogUntil || (NV().lock && st < NV().lock.until) || NV().fakeLeft > 0;
+  if (!nctl && st < (NV().immuneUntil || 0)) tags.push(`<span class="imm" style="color:var(--good)">控制免疫 ${Math.ceil((NV().immuneUntil - st) / 4)} 拍</span>`);
   $('#rvTags').innerHTML = tags.join('');
 }
 
@@ -3984,7 +4007,7 @@ function syncLayers() {
   const ctx = audio.ctx, g = audio.layerGains;
   if (!ctx || !g || g.length !== 5) return;
   const L = BA.CONFIG.layers; // thresholds / upFade / downFade / staggerBeats / onGain
-  const level = BA.layerLevel(ME().combo, L.thresholds);
+  const level = BA.layerLevel(ME().layerMeter, L.thresholds); // W6e2：疊層由計量決定（與連擊分開）
   const now = ctx.currentTime, beat = STEP * 4;
   const on = audio.layerOn;
   const down = BA.layerDownPlan(on.map((x, i) => x && i >= level), beat, L.staggerBeats);
@@ -4005,6 +4028,11 @@ function syncLayers() {
 }
 // HUD 層燈：亮 = 開著的層；抽層時由上往下依序熄滅，各留 300ms 灰色殘影（REDUCED：直接熄滅無殘影）。
 function renderPips(level, instant) {
+  { // W6e2：疊層計量條＝目前層門檻到下一層門檻的進度
+    const th = BA.CONFIG.layers.thresholds, m = ME().layerMeter || 0, lo = level ? th[level - 1] : 0, hi = th[level];
+    const fill = document.querySelector('#layerMeter i');
+    if (fill) fill.style.width = `${hi == null ? 100 : Math.min(100, ((m - lo) / (hi - lo)) * 100)}%`;
+  }
   const pips = [...document.querySelectorAll('#pips .pip')];
   const tm = BA.pipTiming(STEP * 4);
   const bar = $('#pips');
@@ -4240,7 +4268,15 @@ function drawFx(linked) {
 let lastPills = '';
 function updatePills(st, linked) {
   const list = [];
-  if (NV().cast) list.push(['warn', `NOVA 準備施放【${ABIL[NV().cast.id].name}】`]);
+  const nc = NV().cast;
+  if (nc) { // W6e2：預告倒數（拍）＋ LOCK 目標軌
+    const beats = Number.isFinite(nc.at) ? Math.max(1, Math.ceil((nc.at - st) / 4)) : 0;
+    list.push(['warn', `NOVA【${ABIL[nc.id].name}】${nc.lane ? ` → ${nc.lane} 軌` : ''}${beats ? ` ${beats} 拍後` : ''}`]);
+  }
+  const mq = ME().castQ;
+  if (mq) list.push(['queued', `你的【${ABIL[mq.id].name}】${Math.max(1, Math.ceil((mq.at - st) / 4))} 拍後生效`]);
+  const ctl = st < ME().fogUntil || (ME().lock && st < ME().lock.until) || ME().fakeLeft > 0;
+  if (!ctl && st < (ME().immuneUntil || 0)) list.push(['immune', `控制免疫 ${Math.ceil((ME().immuneUntil - st) / 4)} 拍`]);
   if (linked) list.push(['link', '⚡ 電弧連線中']);
   if (st < ME().fogUntil) list.push(['fog', '你被霧化']);
   if (ME().lock && st < ME().lock.until) list.push(['lock', `${ME().lock.id} 軌被鎖住`]);
@@ -4281,6 +4317,8 @@ function frame() {
     camera.classList.toggle('fogged', st < ME().fogUntil);
     tracks.forEach((t) => t.el.classList.toggle('locked', !!ME().lock && ME().lock.id === t.id && st < ME().lock.until));
     if (st >= ME().foreUntil) tracks.forEach((t) => { if (t.ghostEl.classList.contains('on')) t.ghostEl.classList.remove('on'); });
+    const ncT = NV().cast; // W6e2：NOVA 施法預告的目標軌閃爍（LOCK＝那一軌；FOG／FAKE＝所有軌）
+    tracks.forEach((t) => t.el.classList.toggle('cast-target', !!ncT && (ncT.lane ? ncT.lane === t.id : TW(t).active)));
     updatePills(st, linked);
   }
   const t = ctx ? ctx.currentTime : performance.now() / 1000;
@@ -4310,7 +4348,7 @@ function updateHud() {
   $('#score').textContent = ME().score;
   $('#combo').textContent = ME().combo;
   $('#combo').style.color = BA.comboColor(ME().combo);
-  $('#combo').classList.toggle('rainbow', BA.layerLevel(ME().combo, BA.CONFIG.layers.thresholds) >= 5);
+  $('#combo').classList.toggle('rainbow', BA.layerLevel(ME().layerMeter, BA.CONFIG.layers.thresholds) >= 5);
   $('#enNum').textContent = ME().energy;
   $('#enFill').style.width = `${ME().energy}%`;
   [0, 1, 2].forEach((i) => {
@@ -6001,11 +6039,12 @@ const TUT2 = [
     setup() { tutLoadout(); NV().on = true; resetRival(); rivalBoard(); } },
   { text: 'NOVA 的中軌剛出現雙生（5 和 5）。按 <b>Q</b> 對她施放<b>霧化</b>：她 1 小節內看不清牌。', hint: '按 Q，或點下方第一張能力卡',
     setup() { ME().energy = 100; updateHud(); rivalBoard(K(5, 'CYAN', '▲')); }, expect: abilityIs('FOG'), delay: 1700,
-    after() { setTimeout(() => rivalFeed('NOVA 看不清牌面，漏拍了', 'good'), 500); } },
+    after() { setTimeout(() => { tutFlushCast(); rivalFeed('NOVA 看不清牌面，漏拍了', 'good'); }, 500); } },
   { text: '再按 <b>W</b> 施放<b>偽訊號</b>：她接下來的牌會混入偽裝陷阱。', hint: '按 W，或點下方第二張能力卡',
-    setup() { ME().energy = 100; updateHud(); }, expect: abilityIs('FAKE'), delay: 1900,
+    setup() { ME().energy = 100; tutFlushCast(); NV().fogUntil = 0; NV().immuneUntil = 0; renderRival(); updateHud(); }, expect: abilityIs('FAKE'), delay: 1900,
     after() {
       setTimeout(() => {
+        tutFlushCast(); NV().immuneUntil = 0;
         // 偽訊號是 NOVA 那一邊的覆蓋層：共用的基礎牌（base）不變，只有 NOVA 看到的這張被偽裝成陷阱。
         const base = K(3, 'GOLD', '●');
         NV().prevs.D = NV().tops.D; NV().tops.D = { ...base, trap: true, overlay: 'FAKE', base }; NV().fakeLeft = Math.max(0, NV().fakeLeft - 1);
@@ -6013,7 +6052,7 @@ const TUT2 = [
         renderRival(); rivalFeed('NOVA 踩到陷阱 −200', 'good');
       }, 500);
     } },
-  { text: '注意！NOVA 準備對你施放<b>偽訊號</b>。先按 <b>E</b> 開啟<b>干擾吸收</b>，把它擋下來。', hint: '按 E，或點最右邊的能力卡',
+  { text: '注意！NOVA 施法前會<b>預告</b>（右上角倒數，下一小節開頭才生效）：她準備對你施放<b>偽訊號</b>。先按 <b>E</b> 開啟<b>干擾吸收</b>，把它擋下來。', hint: '按 E，或點最右邊的能力卡',
     setup() { ME().energy = 100; updateHud(); NV().cast = { id: 'FAKE', t: Infinity }; rivalFeed('NOVA 準備施放【偽訊號】', 'warn'); },
     expect: abilityIs('ABSORB'), delay: 1900,
     after() { NV().cast = null; setTimeout(() => match.cast(1, 0, 'FAKE', MATCH_ENV.now()), 400); } },
@@ -6025,6 +6064,8 @@ const TUT2 = [
   { text: '實戰：和 NOVA 打一首約 25 秒的短曲。副歌會落下一張<b>★ 能力卡</b>，拍到就收進你的卡庫（來源 1：局內掉落）。NOVA 也會出手，記得留能量防守。', button: '開始對戰',
     live: 'tut2' },
 ];
+// W6e2：玩家施法經引擎排入下一小節；教學是靜態畫面（音樂不推進），由步驟在示範時直接結算排隊中的施法
+function tutFlushCast() { const q = ME().castQ; if (!q) return; ME().castQ = null; match.cast(0, 1, q.id, MATCH_ENV.now()); }
 function tutLoadout() { ME().loadout = ['FOG', 'FAKE', 'ABSORB']; renderDockAbilities(); updateHud(); }
 
 const tut = { active: false, id: 0, steps: [], i: 0, timer: null, busy: false };

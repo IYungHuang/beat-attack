@@ -93,8 +93,8 @@ async function run(name, viewport) {
       __J.hit(t.id, 'perfect'); const perfect = !!document.querySelector('.pop.perfect');
       __J.hit(t.id, 'good'); const good = !!document.querySelector('.pop.good');
       __J.wrong(t.id); const wrong = !!document.querySelector('.pop.wrong');
-      match.sides[0].combo = 3; __J.miss(t.id); const missPop = !!document.querySelector('.pop.miss');
-      match.sides[0].combo = 3; __J.late(t.id); const late = !!document.querySelector('.pop.late');
+      match.sides[0].combo = match.sides[0].layerMeter = 3; __J.miss(t.id); const missPop = !!document.querySelector('.pop.miss');
+      match.sides[0].combo = match.sides[0].layerMeter = 3; __J.late(t.id); const late = !!document.querySelector('.pop.late');
       __J.trap(t.id); const trap = !!document.querySelector('.pop.trap');
       return { perfect, good, wrong, miss: missPop, late, trap };
     });
@@ -105,15 +105,15 @@ async function run(name, viewport) {
       const calls = [];
       const orig = sfx; sfx = (type) => { calls.push(type); };
       const out = {};
-      match.sides[0].combo = 0; syncLayers(); calls.length = 0;
+      match.sides[0].combo = match.sides[0].layerMeter = 0; syncLayers(); calls.length = 0;
       syncLayers(); out.zeroDown = calls.includes('layerDown'); // nothing on -> nothing to emit
       out.count = document.querySelectorAll('#pips .pip').length;
-      match.sides[0].combo = 8; syncLayers();
+      match.sides[0].combo = match.sides[0].layerMeter = 8; syncLayers();
       out.exp8 = BA.layerLevel(8, BA.CONFIG.layers.thresholds);
       out.on8 = document.querySelectorAll('#pips .pip.on').length;
       out.up = calls.includes('layerUp');
       calls.length = 0;
-      match.sides[0].combo = 0; syncLayers();
+      match.sides[0].combo = match.sides[0].layerMeter = 0; syncLayers();
       out.on0 = document.querySelectorAll('#pips .pip.on').length;
       out.afterglow = document.querySelectorAll('#pips .pip.afterglow').length;
       out.down = calls.filter((c) => c === 'layerDown').length;
@@ -138,11 +138,11 @@ async function run(name, viewport) {
       const calls = [];
       const orig = fireFeedback;
       fireFeedback = (id, ...rest) => { calls.push(id); return orig(id, ...rest); };
-      match.sides[0].combo = 0;
+      match.sides[0].combo = match.sides[0].layerMeter = 0;
       __J.miss(t.id);
       const noCombo = { calls: calls.slice(), pop: !!document.querySelector('.pop.miss'), ring: !!t.pileEl.querySelector('.ring.go') };
       calls.length = 0;
-      match.sides[0].combo = 5;
+      match.sides[0].combo = 5; match.sides[0].layerMeter = 0; // 層數 0：只驗 miss＋comboDown
       __J.miss(t.id);
       const withCombo = { calls: calls.slice() };
       fireFeedback = orig;

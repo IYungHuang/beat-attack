@@ -41,6 +41,8 @@ try {
   for (const [name, id, js] of cases) {
     await p.evaluate(() => { __hexPhys.log.length = 0; });
     const before = (await stats(p)).effects[id] || 0;
+    // W6e2：同一目標同時最多 1 個控制效果＋16 步免疫；這裡逐案驗剛體，先清掉前一案留下的控制／免疫
+    await p.evaluate(() => match.sides.forEach((S) => { S.fogUntil = 0; S.lock = null; S.fakeLeft = 0; S.immuneUntil = 0; }));
     await p.evaluate(js);
     await p.waitForTimeout(150);
     const st = await stats(p);
@@ -50,9 +52,14 @@ try {
     console.log(`  ${name}: +${st.effects[id] - before} bodies (active ${st.active})`);
   }
   await p.waitForTimeout(1200); // 讓前面 MIRROR 案例延遲落地的卡先播完
-  await p.evaluate(() => { __hexPhys.log.length = 0; match.sides[0].mirror = true; match.cast(1, 0, 'LOCK'); });
-  await p.waitForFunction(() => __hexPhys.log.length >= 2, null, { timeout: 4000 }).catch(() => {});
-  assert.deepEqual(await p.evaluate(() => __hexPhys.log.slice()), [['MIRROR', 'player'], ['LOCK', 'nova']], 'MIRROR: reflected LOCK must land on NOVA');
+  await p.evaluate(() => { __hexPhys.log.length = 0; match.sides.forEach((S) => { S.fogUntil = 0; S.lock = null; S.fakeLeft = 0; S.immuneUntil = 0; }); match.sides[0].mirror = true; match.cast(1, 0, 'LOCK'); });
+  // W6e2：被抵抗的施法不生剛體
+  assert.equal(await p.evaluate(() => { const n = __hexPhys.log.length; __hexPhys.onEvent({ type: 'cast', from: 1, to: 0, id: 'FOG', result: 'resisted' }); return __hexPhys.log.length - n; }), 0, 'resisted cast spawns nothing');
+  await p.waitForFunction(() => __hexPhys.log.some((x) => x[0] === 'LOCK' && x[1] === 'nova'), null, { timeout: 4000 }).catch(() => {});
+  // W6e2：NOVA 現在在小節開頭結算自己的施法，對局進行中可能插入一筆 NOVA→玩家；只驗本案的兩筆
+  const mlog = await p.evaluate(() => __hexPhys.log.slice());
+  assert.deepEqual(mlog[0], ['MIRROR', 'player'], 'MIRROR shield plays on player: ' + JSON.stringify(mlog));
+  assert.ok(mlog.some((x) => x[0] === 'LOCK' && x[1] === 'nova'), 'MIRROR: reflected LOCK must land on NOVA: ' + JSON.stringify(mlog));
   // Q-D9：cast 事件只認數字 side；舊字串 'nova' 不再當成 NOVA（不會落在 NOVA）
   await p.waitForTimeout(400);
   const strTo = await p.evaluate(() => { __hexPhys.log.length = 0; __hexPhys.onEvent({ type: 'cast', from: 0, to: 'nova', id: 'FOG', result: 'hit' }); __hexPhys.onEvent({ type: 'cast', from: 0, to: 1, id: 'FOG', result: 'hit' }); return __hexPhys.log.slice(); });

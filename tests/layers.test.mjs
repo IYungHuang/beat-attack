@@ -48,3 +48,9 @@ test('layerDownOrder: top layer first, ~1/5 beat stagger', () => {
   const wide = BA.layerDownPlan([true, true, true, false, false], 0.5, 0.5);
   assert.deepEqual(wide.map((p) => +p.delay.toFixed(3)), [0, 0.25, 0.5]);
 });
+
+test('W6e2 layerDrop: 退到「目前層數 − n」的門檻值（D1、Q-F1）', () => {
+  const T = [2, 4, 6, 9, 13];
+  const cases = [[0, 1, 0], [1, 1, 0], [3, 1, 0], [4, 1, 2], [5, 1, 2], [11, 1, 6], [13, 1, 9], [40, 1, 9], [40, 2, 6], [11, 2, 4], [4, 2, 0], [2, 2, 0]];
+  for (const [m, n, want] of cases) assert.equal(BA.layerDrop(m, T, n), want, `meter ${m} drop ${n}`);
+});

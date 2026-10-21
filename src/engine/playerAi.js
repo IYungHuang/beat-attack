@@ -73,8 +73,11 @@
       if (R() >= harmRate()) return;
       var rt = rtDraw(pp.harmExtra || 0) + lat + (pp.attLane || 0) * Math.max(0, ids.length - 1);
       at(now + rt, function (t) {
-        if (S.harmonyClaimed || !m.isLinked(t)) return;
-        if (!ids.every(function (k, j) { return S.tops[k] === tops[j]; })) return;
+        var g = (cfg.harmonyGraceMs || 0) / 1000;
+        if (S.harmonyClaimed || !(m.isLinked(t) || m.isLinked(t - g))) return;
+        // W6e2 寬限：頂牌已換，但換掉的時刻在 grace 內 → 仍按（由引擎判定）
+        var changed = ids.filter(function (k, j) { return S.tops[k] !== tops[j]; });
+        if (changed.length && !changed.every(function (k) { return lastDeal[k] !== undefined && t - lastDeal[k] <= g; })) return;
         input({ type: 'harmony' }, t);
       });
     }
@@ -105,7 +108,7 @@
       else if (e.type === 'link' && e.on) harmCheck((pp.songStart || 0) + e.step * pp.stepSec); // 連線上升緣
       else if (e.type === 'section') { if (lawPrev !== e.law) { ruleT = sectionT; lawPrev = e.law; } }
       else if (e.type === 'bar') { sectionT = e.at; pendingBar = e.at; }
-      else if (e.type === 'castQueued') pendingCast = true;
+      else if (e.type === 'castQueued' && e.side === 1) pendingCast = true;
     });
     var sectionT = 0, pendingBar = null, pendingCast = false;
     return {

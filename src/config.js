@@ -18,6 +18,8 @@
     layers: { thresholds: [2, 4, 6, 9, 13], upFade: 0.25, downFade: 0.2, staggerBeats: 0.2, onGain: 1 },
     // 共鳴停牌：連線上升緣後不落新牌的步數（16 分音符；4 步 = 1 拍）。
     linkHoldSteps: 4,
+    controlFx: ['FOG', 'LOCK', 'FAKE'], controlImmuneSteps: 16, // W6e2：同一目標同時最多 1 個控制效果、結束後 16 步免疫（Q-F13：新卡歸類由 W10a 定）
+    harmonyGraceMs: 400, // W6e2（Q5）：連線中最近 400 ms 內任一刻頂牌組合成立，按共鳴就算成功（雙方）
     novaHarmBeat: true, // W6c：NOVA 連線中每拍評估共鳴（同一組頂牌只擲一次）；false＝舊行為（只在落牌時）
     // NOVA 四級（簡單／普通／困難／地獄）：skill＝對目標牌出手機率；castChance＝每小節施法機率；
     // delayMin/delayMax＝拍牌反應延遲（秒，均勻分佈）；laneGapMs＝同一軌兩張牌的最短間隔（毫秒，所有段落；
@@ -31,7 +33,7 @@
     //   hard.skill 0.59（原 0.56）是為了在新共鳴公式下維持約 40%。各曲軌道數不變，無追趕機制。
     nova: {
       easy:   { skill: 0.44, castChance: 0.08, harmChance: 0.15, delayMin: 0.35, delayMax: 0.80, laneGapMs: 1500, maxEmptyMs: 2000 },
-      normal: { skill: 0.45, castChance: 0.25, harmChance: 0.3, delayMin: 0.35, delayMax: 0.70, laneGapMs: 1250, maxEmptyMs: 1750 }, // W6e1 Q9：0.47→0.45（個人化效果後 full normal 72.9%→78.0%，§14 目標 77.7%）
+      normal: { skill: 0.46, castChance: 0.25, harmChance: 0.3, delayMin: 0.35, delayMax: 0.70, laneGapMs: 1250, maxEmptyMs: 1750 }, // W6e1 Q9：0.47→0.45（個人化效果後 full normal 72.9%→78.0%，§14 目標 77.7%）；W6e2 Q-F14：0.45→0.46（施法量化＋控制免疫＋共鳴寬限後 80.9%→77.5%）
       hard:   { skill: 0.59, castChance: 0.29, harmChance: 0.4, delayMin: 0.25, delayMax: 0.50, laneGapMs: 1250, maxEmptyMs: 1750 },
       hell:   { skill: 0.635, castChance: 0.40, harmChance: 0.5, delayMin: 0.12, delayMax: 0.30, laneGapMs: 1250, maxEmptyMs: 1750 },
     },

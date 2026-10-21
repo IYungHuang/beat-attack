@@ -16,6 +16,12 @@
     return n;
   };
 
+  // W6e2（D1、Q-F1）：失誤退 n 層。計量直接設成「目前層數 − n」那一層的門檻值（0 層＝0）。
+  BA.layerDrop = function (meter, thresholds, n) {
+    var lv = BA.layerLevel(meter, thresholds), target = Math.max(0, lv - (n || 1));
+    return target === 0 ? 0 : thresholds[target - 1];
+  };
+
   // 升層量化：now 之後（含）的下一個拍點；歌曲尚未開始則為 songStart。
   BA.nextBeatTime = function (now, songStart, beat) {
     if (now <= songStart) return songStart;

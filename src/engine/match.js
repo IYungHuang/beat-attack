@@ -19,7 +19,7 @@
       kind: 'human', rules: RULES.human, loadout: loadout || [],
       score: 0, combo: 0, maxCombo: 0, energy: 40,
       hits: 0, misses: 0, wrongs: 0, traps: 0, harmonies: 0, perfects: 0, goods: 0, lates: 0,
-      runDrops: [], harmonyClaimed: false, foreUntil: 0,
+      runDrops: [], harmonyClaimed: false, foreUntil: 0, layerMeter: 0, harmHist: [], linkOffT: -Infinity, castQ: null, immuneUntil: 0, // W6e2：疊層計量（與計分連擊分開）；共鳴寬限的頂牌歷史
       linkUntil: 0, stopUntil: 0, overUntil: 0, doubleBar: { A: -1, S: -1, D: -1, F: -1 }, skipped: 0, // W6e1：個人化效果
       fogUntil: 0, lock: null, fakeLeft: 0, shield: false, mirror: false,
       tops: { A: null, S: null, D: null, F: null }, prevs: { A: null, S: null, D: null, F: null }, nexts: { A: null, S: null, D: null, F: null },
@@ -38,8 +38,8 @@
       kind: 'ai', on: false, rules: RULES.ai,
       ai: ai || { skill: 0.78, castChance: 0.35, delayMin: 0.25, delayMax: 0.65, harmChance: undefined },
       score: 0, combo: 0, maxCombo: 0, energy: 40, hits: 0, lates: 0, harmonies: 0,
-      linkUntil: 0, linkedVis: false, doubleBar: { A: -1, S: -1, D: -1, F: -1 },
-      tops: {}, prevs: {}, fogUntil: 0, lockTrack: null, lockUntil: 0, fakeLeft: 0, pending: [], cast: null, harmKey: null,
+      linkUntil: 0, linkedVis: false, doubleBar: { A: -1, S: -1, D: -1, F: -1 }, harmHist: [], immuneUntil: 0,
+      tops: {}, prevs: {}, fogUntil: 0, lock: null, fakeLeft: 0, pending: [], cast: null, harmKey: null,
     };
   }
   function newWorld() {
@@ -151,8 +151,8 @@
       }
       var fake = false;
       if (base.fx !== 'ABL') {
-        if (sideKey === 'you' && side.fakeLeft > 0) { side.fakeLeft--; fake = true; }
-        else if (sideKey === 'nova' && nova.fakeLeft > 0) { nova.fakeLeft--; fake = true; }
+        var FS = sideKey === 'you' ? side : sideKey === 'nova' ? nova : null;
+        if (FS && FS.fakeLeft > 0) { FS.fakeLeft--; fake = true; if (FS.fakeLeft === 0) FS.immuneUntil = Math.max(FS.immuneUntil, st + immuneSteps()); } // FAKE 用完＝控制結束
       }
       return deck.view(base, prevView, sideKey, trackId, st, fake);
     }
@@ -172,7 +172,7 @@
     function scoreEv(delta) { emit({ type: 'score', side: 0, score: side.score, combo: side.combo, energy: side.energy, delta: delta }); }
     // drop：能力卡掉落的卡 id（文字「獲得【卡名】」由 index 組，卡名不進引擎）
     function hit(tr, label, base, en, grade, drop) {
-      side.combo++; side.hits++;
+      side.combo++; side.hits++; side.layerMeter++;
       side.maxCombo = Math.max(side.maxCombo, side.combo);
       var gm = grade === 'perfect' ? cfg.judge.perfectMult : grade === 'good' ? cfg.judge.goodMult : 1;
       var dbl = isDouble(side, tr) ? 2 : 1; // DOUBLE（W6e1）：該軌下一小節拍中 ×2；共鳴（tr＝null）不加倍
@@ -186,7 +186,7 @@
       else emit({ type: 'feedback', side: 0, id: 'harmony', track: null, pts: pts, drop: drop || null, text: drop ? undefined : label + ' +' + pts });
       emit({ type: 'feedback', side: 0, id: 'comboUp', track: null });
       if (tr) emit({ type: 'hitFx', side: 0, track: tr });
-      emit({ type: 'layers', side: 0, level: BA.layerLevel(side.combo, cfg.layers.thresholds) });
+      emit({ type: 'layers', side: 0, level: BA.layerLevel(side.layerMeter, cfg.layers.thresholds) });
       emit({ type: 'hud', side: 0 });
     }
     function mistake(tr, label, penalty, isTrap) {
@@ -199,7 +199,7 @@
         return;
       }
       var hadCombo = side.combo > 0;
-      side.combo = 0;
+      side.combo = 0; side.layerMeter = BA.layerDrop(side.layerMeter, cfg.layers.thresholds, 1); // 退 1 層（D1）
       var before = side.score;
       if (env.mode() !== 'tut') {
         if (isTrap) side.traps++; else side.wrongs++;
@@ -208,7 +208,7 @@
       scoreEv(side.score - before);
       emit({ type: 'feedback', side: 0, id: isTrap ? 'trap' : 'wrong', track: tr, text: env.mode() === 'tut' ? label : label + ' −' + penalty });
       if (hadCombo) emit({ type: 'feedback', side: 0, id: 'comboDown', track: null });
-      emit({ type: 'layers', side: 0, level: BA.layerLevel(side.combo, cfg.layers.thresholds) });
+      emit({ type: 'layers', side: 0, level: BA.layerLevel(side.layerMeter, cfg.layers.thresholds) });
       emit({ type: 'hud', side: 0 });
     }
     function miss(tr, id) {
@@ -216,10 +216,10 @@
       side.misses++;
       var hadCombo = side.combo > 0;
       emit({ type: 'feedback', side: 0, id: id, track: tr, text: env.mode() === 'tut' && id === 'miss' ? '漏拍' : undefined });
-      side.combo = 0;
+      side.combo = 0; side.layerMeter = BA.layerDrop(side.layerMeter, cfg.layers.thresholds, 1);
       scoreEv(0);
       if (hadCombo) emit({ type: 'feedback', side: 0, id: 'comboDown', track: null });
-      emit({ type: 'layers', side: 0, level: BA.layerLevel(side.combo, cfg.layers.thresholds) });
+      emit({ type: 'layers', side: 0, level: BA.layerLevel(side.layerMeter, cfg.layers.thresholds) });
       emit({ type: 'hud', side: 0 });
     }
 
@@ -244,7 +244,15 @@
       var S = nova;
       if (act.type === 'harmony') {
         var p = act.p, ids = activeIds();
-        if (!ids.every(function (k, j) { return S.tops[k] === p.snap[j]; })) return;
+        if (!ids.every(function (k, j) { return S.tops[k] === p.snap[j]; })) {
+          // 寬限（與玩家同一規則）：快照被換掉的時刻 ≥ 按下時刻 − grace 也算
+          var h = S.harmHist, okG = false, tNow = T();
+          for (var i = h.length - 2; i >= 0 && !okG; i--) {
+            if (h[i + 1].t < tNow - graceSec()) break;
+            okG = h[i].tops.length === p.snap.length && h[i].tops.every(function (c, j) { return c === p.snap[j]; });
+          }
+          if (!okG) return;
+        }
         aiScore('harm');
         emit({ type: 'aiHarmony', side: 1 });
       } else if (act.type === 'slap') {
@@ -258,9 +266,9 @@
         emit({ type: 'aiAct', side: 1, res: q.act, track: q.id });
       } else if (act.type === 'queueCast') {
         S.energy -= cfg.abil[act.id].cost;
-        S.cast = { id: act.id, t: act.t };
-        emit({ type: 'castQueued', side: 1, id: act.id });
-      } else if (act.type === 'cast') cast(1, 0, act.id);
+        S.cast = { id: act.id, t: act.t, at: act.at, lane: act.id === 'LOCK' ? epick(activeIds(), 'lock', 2, act.at) : null };
+        emit({ type: 'castQueued', side: 1, from: 1, to: 0, id: act.id, at: act.at, t: act.t, lane: S.cast.lane });
+      } else if (act.type === 'cast') cast(1, 0, act.id, false, act.lane);
     }
 
     function slap(id) {
@@ -301,21 +309,50 @@
       emit({ type: 'slapResult', side: 0, track: id, res: res, grade: grade });
     }
 
+    // ---- 共鳴寬限（W6e2，Q5／Q-F4）：記錄頂牌組合的歷史，按下時往回看 harmonyGraceMs ----
+    var graceSec = function () { return (cfg.harmonyGraceMs || 0) / 1000; };
+    function recordTops(S, at, ids) {
+      var h = S.harmHist;
+      h.push({ t: at, tops: ids.map(function (k) { return S.tops[k]; }) });
+      if (h.length > 12) h.splice(0, h.length - 12);
+    }
+    // 組合判定：'sum'／'same'＝成立；'trap'／'bad'＝不成立；null＝缺牌
+    function harmEval(tops) {
+      if (tops.some(function (c) { return !c; })) return null;
+      if (tops.some(function (c) { return c.trap; })) return 'trap';
+      var sum = tops.reduce(function (s, c) { return s + c.num; }, 0);
+      if (sum === 10) return 'sum';
+      return tops.every(function (c) { return c.color === tops[0].color; }) ? 'same' : 'bad';
+    }
+    // 歷史中「結束時刻 ≥ now − grace」且成立的組合（不含目前這組）
+    function graceHit(S, now, ids) {
+      var h = S.harmHist, g = graceSec();
+      for (var i = h.length - 2; i >= 0; i--) {
+        if (h[i + 1].t < now - g) break;
+        if (h[i].tops.length !== ids.length) continue;
+        var r = harmEval(h[i].tops);
+        if (r === 'sum' || r === 'same') return { r: r, tops: h[i].tops };
+      }
+      return null;
+    }
     function harmony() {
-      if (!isLinked()) { mistake(null, '未連線', 50); emit({ type: 'harmonyResult', side: 0, ok: false }); return; }
+      var now = T();
+      if (!isLinked() && !(now - side.linkOffT <= graceSec())) { mistake(null, '未連線', 50); emit({ type: 'harmonyResult', side: 0, ok: false }); return; }
       if (side.harmonyClaimed) return;
       var act = activeIds();
       var tops = act.map(function (id) { return side.tops[id]; });
       if (tops.some(function (c) { return !c; })) return;
       side.harmonyClaimed = true;
-      if (tops.some(function (c) { return c.trap; })) { mistake(null, '連線中有陷阱', 250, true); emit({ type: 'harmonyResult', side: 0, ok: false }); return; }
+      var cur = harmEval(tops), gh = cur === 'sum' || cur === 'same' ? null : graceHit(side, now, act);
+      if (gh) { tops = gh.tops; cur = gh.r; }
+      if (cur === 'trap') { mistake(null, '連線中有陷阱', 250, true); emit({ type: 'harmonyResult', side: 0, ok: false }); return; }
       var sum = tops.reduce(function (s, c) { return s + c.num; }, 0);
-      var same = tops.every(function (c) { return c.color === tops[0].color; });
-      if (sum === 10 || same) {
+      var same = cur === 'same';
+      if (cur === 'sum' || same) {
         side.harmonies++;
         emit({ type: 'harmonyBurst', side: 0, tracks: act });
-        hit(null, sum === 10 ? '跨軌共鳴 Σ10' : '跨軌共鳴 同色', 500, 18);
-        emit({ type: 'harmonyResult', side: 0, ok: true });
+        hit(null, cur === 'sum' ? '跨軌共鳴 Σ10' : '跨軌共鳴 同色', 500, 18);
+        emit({ type: 'harmonyResult', side: 0, ok: true, grace: !!gh });
       } else {
         mistake(null, '不和諧 Σ' + sum, 150);
         emit({ type: 'harmonyResult', side: 0, ok: false });
@@ -323,12 +360,16 @@
     }
 
     // ---------- 能力 ----------
+    // 玩家施法的生效步：下一小節開頭；距離不足 1 拍（4 步）就再下一小節（Q-F9）
+    function nextCastStep(st) { var a = (Math.floor(st / 16) + 1) * 16; return a - st < 4 ? a + 16 : a; }
     function useAbility(i) {
       var id = side.loadout[i];
       var a = abilOf(id);
       if (!a) return;
       if (a.passive) { emit({ type: 'ability', side: 0, id: id, ok: false, reason: 'passive' }); return; }
       if (a.hex && !rivalOn()) { emit({ type: 'ability', side: 0, id: id, ok: false, reason: 'noRival' }); return; }
+      if (a.hex && rivalOn() && blocked(1, id, nextCastStep(curStep()))) { emit({ type: 'ability', side: 0, id: id, ok: false, reason: 'immune' }); return; } // 排隊時就能預知：拒絕、不扣能量（Q-F7）
+      if (a.hex && side.castQ) { emit({ type: 'ability', side: 0, id: id, ok: false, reason: 'queued' }); return; } // 每方同時最多 1 個排隊中的施法
       if (side.energy < a.cost) { emit({ type: 'ability', side: 0, id: id, ok: false, reason: 'energy', cost: a.cost }); return; }
       side.energy -= a.cost;
       var st = curStep();
@@ -344,22 +385,45 @@
       else if (id === 'ABSORB') side.shield = true;
       else if (id === 'MIRROR') side.mirror = true;
       else if (id === 'OVERDRIVE') side.overUntil = st + cfg.abil.OVERDRIVE.steps;
-      else if (a.hex) castOut(id);
+      else if (a.hex) { // W6e2（Q6、Q-F9）：排入下一小節開頭（距離不足 1 拍就再下一小節），生效時才結算
+        var atStep = nextCastStep(st);
+        side.castQ = { id: id, at: atStep, lane: id === 'LOCK' ? epick(activeIds(), 'lock', 1, atStep) : null };
+        emit({ type: 'castQueued', side: 0, from: 0, to: 1, id: id, at: atStep, t: env.songStart() + atStep * env.step(), lane: side.castQ.lane });
+      }
       emit({ type: 'ability', side: 0, id: id, ok: true, hex: !!a.hex });
       emit({ type: 'hud', side: 0 });
       emit({ type: 'abilityDone', side: 0, id: id });
     }
 
     // 施法（舊 castOnRival＋castOnPlayer 合併，Q-C7：from／to 是 side 索引）。
-    function cast(from, to, id, reflected) {
+    // ---- 控制上限與免疫（W6e2）----
+    var immuneSteps = function () { return cfg.controlImmuneSteps || 16; };
+    var isControl = function (id) { return (cfg.controlFx || []).indexOf(id) >= 0; };
+    // at 步時目標是否受控中或免疫中（FAKE 次數無法預知何時用完 → 有剩就算受控）
+    function blockedAt(D, at) {
+      return at < D.fogUntil || (!!D.lock && at < D.lock.until) || D.fakeLeft > 0 || at < (D.immuneUntil || 0);
+    }
+    function blocked(to, id, at) { return isControl(id) && blockedAt(sides[to], at); }
+    function applyControl(D, id, st, lockId) {
+      if (id === 'FOG') D.fogUntil = st + 16;
+      else if (id === 'FAKE') D.fakeLeft = 3;
+      else if (id === 'LOCK') D.lock = { id: lockId, until: st + 16 };
+      if (id === 'FOG' || id === 'LOCK') D.immuneUntil = st + 16 + immuneSteps();
+    }
+    function resist(from, to, id, reflected) {
+      var C = sides[from];
+      if (!reflected) C.energy = Math.min(100, C.energy + Math.floor(cfg.abil[id].cost / 2)); // 排隊後才被抵抗：退一半能量（Q-F7）
+      emit({ type: 'cast', from: from, to: to, id: id, result: 'resisted' });
+      emit({ type: 'hud', side: 0 });
+    }
+    function cast(from, to, id, reflected, lane) {
       var D = sides[to], st;
       if (to === 1) { // 玩家 → NOVA（NOVA 沒有吸收／反射）
         st = curStep();
-        var lockTrack = id === 'LOCK' ? epick(activeIds(), 'lock', 1, st) : null;
+        var lockId = id === 'LOCK' ? (lane || epick(activeIds(), 'lock', 1, st)) : null;
         var stolen = 0;
-        if (id === 'FOG') D.fogUntil = st + 16;
-        else if (id === 'FAKE') D.fakeLeft = 3;
-        else if (id === 'LOCK') { D.lockTrack = lockTrack; D.lockUntil = st + 16; }
+        if (blocked(1, id, st)) { resist(from, to, id, reflected); return; }
+        if (isControl(id)) applyControl(D, id, st, lockId);
         else if (id === 'STEAL') { stolen = Math.min(25, D.energy); D.energy -= stolen; D.combo = 0; }
         if (id === 'STEAL') addEnergy(stolen);
         emit({ type: 'cast', from: from, to: to, id: id, reflected: !!reflected, result: 'hit' });
@@ -375,19 +439,18 @@
       if (D.mirror) {
         D.mirror = false;
         emit({ type: 'cast', from: from, to: to, id: id, result: 'reflected' });
-        cast(to, from, id, true);
+        cast(to, from, id, true, null);
         emit({ type: 'hud', side: 0 });
         return;
       }
       st = curStep();
       var hadCombo = D.combo > 0;
-      if (id === 'FOG') D.fogUntil = st + 16;
-      else if (id === 'FAKE') D.fakeLeft = 3;
-      else if (id === 'LOCK') { D.lock = { id: epick(activeIds(), 'lock', 2, st), until: st + 16 }; }
-      else if (id === 'STEAL') { D.energy = Math.max(0, D.energy - 25); D.combo = 0; sides[from].energy = Math.min(100, sides[from].energy + 25); }
+      if (blocked(to, id, st)) { resist(from, to, id); return; }
+      if (isControl(id)) applyControl(D, id, st, id === 'LOCK' ? (lane || epick(activeIds(), 'lock', 2, st)) : null);
+      else if (id === 'STEAL') { D.energy = Math.max(0, D.energy - 25); D.combo = 0; D.layerMeter = BA.layerDrop(D.layerMeter, cfg.layers.thresholds, 2); sides[from].energy = Math.min(100, sides[from].energy + 25); }
       emit({ type: 'cast', from: from, to: to, id: id, result: 'hit' });
-      if (id === 'STEAL' && hadCombo) emit({ type: 'feedback', side: 0, id: 'comboDown', track: null }); // STEAL 歸零連擊（v0.3）；其餘卡不抽層
-      emit({ type: 'layers', side: 0, level: BA.layerLevel(D.combo, cfg.layers.thresholds) });
+      if (id === 'STEAL' && hadCombo) emit({ type: 'feedback', side: 0, id: 'comboDown', track: null }); // STEAL 歸零連擊並退 2 層（W6e2）；其餘卡不抽層
+      emit({ type: 'layers', side: 0, level: BA.layerLevel(D.layerMeter, cfg.layers.thresholds) });
       emit({ type: 'hud', side: 0 });
     }
     function castOut(id, reflected) { cast(0, 1, id, reflected); }
@@ -437,6 +500,7 @@
       side.tops[tid] = c;
       c.t0 = at;
       emit({ type: 'deal', side: 0, track: tid, step: st0, at: at, card: c });
+      recordTops(side, at, activeIds());
       if (isLinked()) side.harmonyClaimed = false;
       if (c.fx === 'ABL' || c.fx === 'RES') { if (env.kind() === 'tut1') emit({ type: 'fxTip', side: 0, fx: c.fx }); }
       else if (c.fx) applyFx(tid, c, step);
@@ -465,7 +529,7 @@
       if (next.start === bar + 1 && next.law && next.law !== world.law) emit({ type: 'lawNext', side: -1, law: next.law });
       emit({ type: 'bar', side: -1, bar: bar, at: at });
       if (ai) ai.onBar(sec, at, bar); // NOVA 施法（舊 rivalMaybeCast）
-      emit({ type: 'layers', side: 0, level: BA.layerLevel(side.combo, cfg.layers.thresholds) });
+      emit({ type: 'layers', side: 0, level: BA.layerLevel(side.layerMeter, cfg.layers.thresholds) });
     }
 
     // 動態共鳴停牌期間被吃掉的牌，停牌結束時若等下一個計畫落點會超過 maxEmpty，就補發（以原計畫步 h.step 為鍵）。
@@ -507,7 +571,11 @@
       else if (e.type === 'section') enterSection(e.sec);
       else if (e.type === 'bar') onBar(e.bar, e.t);
       else if (e.type === 'beat') { emit({ type: 'beat', side: -1, down: e.down }); if (ai) ai.onBeat(e.t, Math.round((e.t - env.songStart()) / env.step())); }
-      else if (e.type === 'end') { world.ended = true; emit({ type: 'end', side: -1 }); }
+      else if (e.type === 'end') {
+        // 曲尾：還沒生效的施法取消並退回能量（W6e2）
+        if (side.castQ) { side.energy = Math.min(100, side.energy + cfg.abil[side.castQ.id].cost); side.castQ = null; }
+        if (nova.cast) { nova.energy = Math.min(100, nova.energy + cfg.abil[nova.cast.id].cost); nova.cast = null; }
+        world.ended = true; emit({ type: 'end', side: -1 }); }
     }
     // 規則推進（共鳴邊緣＋停牌補發＋事件消化＋NOVA）＝舊 advanceRules(now)。
     function advance(now) {
@@ -523,6 +591,7 @@
       var linked = isLinked();
       if (linked !== world.linkedVis) { // 玩家的連線邊緣（畫面、共鳴資格）
         world.linkedVis = linked;
+        if (linked) recordTops(side, T(), activeIds()); else side.linkOffT = T();
         side.harmonyClaimed = false;
         emit({ type: 'link', side: -1, on: linked, step: st, holdUntil: world.holdUntil });
       }
@@ -535,6 +604,8 @@
           if (e.type === 'end') break;
         }
       }
+      // 玩家排隊中的施法：到生效步（下一小節開頭）才結算（W6e2）
+      if (side.castQ && env.running() && curStep() >= side.castQ.at) { var pq = side.castQ; side.castQ = null; if (rivalOn()) cast(0, 1, pq.id, false, pq.lane); }
       if (rivalOn() && ai) ai.tick(now);
     }
 
@@ -592,7 +663,7 @@
     };
     // NOVA 控制器：只讀狀態、產生 input(1, …)。沒載入 novaAi.js 時 NOVA 不動（Node 測試可單獨載引擎）。
     if (BA.createNovaController) ai = BA.createNovaController(api, {
-      erng: erng, cardFor: cardFor, curStep: function () { return curStep(); }, isLinked: function (who) { return isLinkedAt(curStep(), who); }, now: T,
+      erng: erng, cardFor: cardFor, curStep: function () { return curStep(); }, isLinked: function (who) { return isLinkedAt(curStep(), who); }, now: T, blocked: blocked, stepSec: function () { return env.step(); }, recordTops: function (S, at) { recordTops(S, at, activeIds()); },
       cardIsTarget: cardIsTarget, activeIds: activeIds, mode: env.mode, cfg: cfg, emit: emit, trackCode: TRACK_CODE,
     });
     api.ai = ai;

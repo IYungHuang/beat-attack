@@ -21,12 +21,13 @@
       if (prev && !prev.slapped && x.cardIsTarget(prev, S.prevs[id])) S.combo = 0; // 漏拍（rules：只歸零連擊）
       S.prevs[id] = prev;
       S.tops[id] = c;
+      x.recordTops(S, at); // 共鳴寬限的頂牌歷史（W6e2）
       // W6e1（Q-E1）：拿到 LINK／DOUBLE 特效牌的人各自生效（鏡像牌堆，雙方同一步拿到同一張）
       if (c.fx === 'LINK') S.linkUntil = Math.max(S.linkUntil || 0, (Math.floor(st0 / 16) + 2) * 16);
       else if (c.fx === 'DOUBLE') S.doubleBar[id] = Math.floor(st0 / 16) + 1;
       var st = x.curStep();
       var fog = st < S.fogUntil;
-      var locked = st < S.lockUntil && S.lockTrack === id;
+      var locked = !!S.lock && st < S.lock.until && S.lock.id === id;
       var target = x.cardIsTarget(c, prev);
       var act = null;
       if (!locked) {
@@ -61,6 +62,7 @@
     }
     // 每拍（beat 事件，排在同一步落牌之前）：連線中重新評估目前頂牌
     function onBeat(at, step) {
+      if ((step & 15) === 12) castBeat(at, step >> 4);
       if (!S.on || !beatEval() || !x.isLinked(1)) return;
       var st = x.curStep();
       harmRoll(x.erng('nova-harm-beat', 0, step), at, st < S.fogUntil, 'beat');
@@ -79,13 +81,18 @@
         input({ type: 'cast', id: id });
       }
     }
-    // 舊 rivalMaybeCast：干擾段每小節擲一次
-    function onBar(sec, at, bar) {
-      if (!S.on || x.mode() !== 'song' || !sec.hex || S.cast) return;
+    // 舊 rivalMaybeCast：干擾段每小節擲一次。W6e2（Q6／Q-F6）：改在第 4 拍（step 12）決策，
+    // 下一小節開頭生效（預告剛好 1 拍）；亂數流（nova-cast, bar）不變。
+    var curSec = null;
+    function onBar(sec) { curSec = sec; }
+    function castBeat(at, bar) {
+      if (!S.on || x.mode() !== 'song' || !curSec || !curSec.hex || S.cast) return;
       var r = x.erng('nova-cast', bar, 0);
       if (S.energy < 40 || r() > S.ai.castChance) return;
       var id = S.energy >= 70 && r() < 0.2 ? 'STEAL' : ['FOG', 'FAKE', 'LOCK'][Math.floor(r() * 3)];
-      input({ type: 'queueCast', id: id, t: at + 0.5 });
+      var atStep = (bar + 1) * 16;
+      if (x.blocked && x.blocked(0, id, atStep)) return; // 目標在生效時仍受控／免疫：不排（W6e2 步驟 6）
+      input({ type: 'queueCast', id: id, t: at + 4 * x.stepSec(), at: atStep });
     }
     return { onDeal: onDeal, tick: tick, onBar: onBar, onBeat: onBeat };
   };

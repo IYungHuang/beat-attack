@@ -65,7 +65,7 @@
 | W3 | 其餘 7 首 mp3 曲重新對拍 | `chart/resync-<id>`（每首一條） | W2 | 每首 0.5–1 天 | ✅ 7/7（全部驗收通過，見 [驗收報告](acceptance-reports/w3-all-charts-resync.md)） |
 | W4 | 數值急救（純資料／設定）＋過時文件 | `balance/m1-data` | — | 約 1 週 | ✅ |
 | W5 | 試玩 #1 | — | W1–W4 | 1 週 | ⏸ 製作人安排 |
-| W6 | 引擎抽出＋規則類改動 | 子包各一條分支（見 §4 W6） | W1、W4 | 3–4 週 | 🔧 W6a ✅；W6b ✅；W6c ✅；W6d ✅；W6e1 🔍（PR 待覆核）；W6e2 起未開始 |
+| W6 | 引擎抽出＋規則類改動 | 子包各一條分支（見 §4 W6） | W1、W4 | 3–4 週 | 🔧 W6a ✅；W6b ✅；W6c ✅；W6d ✅；W6e1 🔍（PR #47 待覆核）；W6e2 🔍（PR #48 draft 待覆核） |
 | W7 | 分軌疊層 | `feat/stem-layers` | W6、分軌素材 | 待估 | ⏸ 等分軌 |
 | W8 | 本地雙人（A 型） | `feat/local-2p` | W6 | 2–3 週 | ⬜ |
 | W9 | 線上 2–4 人（A 型） | `feat/online-mp` | W6、W8 | 5–7 週 | ⬜ |
@@ -152,6 +152,7 @@ W2／W3 與 W4 互不衝突，可並行；W6 開工前 W1 與 W4 必須已合併
   | W6b | 抽出 `src/engine/`（`Match{world, sides[]}`），index.html 依事件渲染 | 逐位元一致 |
   | W6c | NOVA 成為 AI side、規則差異集中到 `rules`、施法合併成 `cast(from,to,id)`；**加入：NOVA 在連線期間定期評估共鳴（每拍或頂牌變動時），不再只在自己發牌時檢查**（W3 勝率偏高分析） | 前半逐位元一致；NOVA 共鳴修正會改數值，需重擷黃金向量並重跑 sim |
   | W6d | sim-nova 改用引擎，加會用卡的玩家 AI | sim 小變，Advisor 覆核 |
+  | W6e2 | 失誤降一層、共鳴寬限 400ms、施法預告 1 拍＋量化到小節頭、控制上限＋16 步免疫 | 會變：已重擷黃金向量（見 acceptance-reports/w6e2-golden-diff.md）、normal.skill 0.46、製作人試玩 |
   | W6e1 | OVERDRIVE 不加牌、DOUBLE 計分型、TIMESTOP 凍結自己、FORCELINK／LINK 牌只給個人 | 會變：重擷黃金向量、重跑 sim、製作人試玩 |
   | W6e2 | 失誤退 1 層、共鳴 400 ms 寬限、施法預告量化到下一小節＋16 步免疫＋控制上限 1 | 會變：同上 |
   | W6f | 規則推進移出 rAF、扣輸出延遲、延遲校正畫面 | 判定體感會變 |
@@ -423,3 +424,9 @@ W2／W3 與 W4 互不衝突，可並行；W6 開工前 W1 與 W4 必須已合併
 - W10／PM：W6c 後 shells 對 normal 以上仍偏高（93／67／45%）、overclock 與 night hell 偏低，依 W3 裁決留到 W6e 校正後再看。（W6c）
 - ~~W6d：`rival` 轉接檢視、`NOVA_AI`、包裝移除~~（W6d 完成）；LOCK 狀態形狀（玩家 `lock{id,until}` vs NOVA `lockTrack／lockUntil`）W6e2 統一（Q-C4）。（W6c）
 - 本雲端環境的 Playwright 1.64 需要 chromium_headless_shell-1248，環境只裝了 1194；目前以容器內符號連結暫時解決（不在 repo 內）。若要穩定，可在環境設定或 `helpers.mjs` 指定 `executablePath`。
+
+### W6e2　疊層／共鳴寬限／施法預告（2026-10-21，`rules/w6e2-layers-harmony-cast`，PR #48 draft）
+- 引擎：`layerMeter` 與計分連擊分開，失誤／共鳴失敗降一層、STEAL 降兩層（`BA.layerDrop`）；`harmonyGraceMs: 400`（雙方，以按下時刻計）；NOVA 在第 4 拍決策、下一小節開頭生效，玩家施法排入下一小節（<1 拍再延）、每方最多 1 個排隊、曲尾退能量；`CONFIG.controlFx`＝FOG/LOCK/FAKE，同時最多 1 個＋16 步免疫（排隊時可預知→拒絕不扣能量；生效時才抵抗→退半；STEAL 不受限）。
+- UI：預告倒數＋目標軌閃爍、排隊標籤、免疫標籤、層計量條、NOVA 面板 ×2／個人連線；教學 2 經引擎排隊。
+- 校正：normal.skill 0.45→0.46（balance §14 W6e1／W6e2 對照）。黃金向量重擷，music-golden 未變。
+- 未做（照裁決延後）：SWAP/SHIFT 量化；「預警」卡改設計留 W10a。

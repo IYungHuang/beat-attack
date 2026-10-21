@@ -93,24 +93,25 @@ test('every row has exactly five non-empty cells', () => {
   }
 });
 
-test('loss events remove all layers and reset combo', () => {
+test('loss events reset scoring combo and drop exactly one layer (W6e2 Q-F1)', () => {
   const rows = loadRows();
   for (const id of LOSS_EVENTS) {
     const layerCell = rows.get(id)[COL.layer];
-    assert.match(layerCell, /抽/, `${id}: 樂器層變化 must describe removing layers (抽層)`);
-    assert.match(layerCell, /全部/, `${id}: failure removes ALL layers (combo resets to 0)`);
-    assert.match(layerCell, /歸零/, `${id}: must state combo resets to 0`);
-    assert.ok(!/只抽一層|剩餘層門檻/.test(layerCell), `${id}: must not keep partial combo/layers`);
+    assert.match(layerCell, /抽/, `${id}: 樂器層變化 must describe removing a layer (抽層)`);
+    assert.match(layerCell, /歸零/, `${id}: must state scoring combo resets to 0`);
+    assert.match(layerCell, /降一層|只抽最上面一層/, `${id}: failure drops ONE layer (W6e2)`);
+    assert.ok(!/全部疊層/.test(layerCell), `${id}: must not remove all layers any more`);
   }
 });
 
 test('no row changes note density (落牌/密度 only as 不改密度)', () => checkDensity(loadRows()));
 
-test('layerDown describes staggered removal of all layers, top first', () => {
+test('layerDown describes removing the top layer only, top first', () => {
   const layerCell = loadRows().get('layerDown')[COL.layer];
-  assert.match(layerCell, /全部/, 'layerDown must remove all layers');
+  assert.match(layerCell, /降一層/, 'layerDown drops one layer');
+  assert.match(layerCell, /最上面一層/, 'only the top layer');
   assert.ok(LAYERS.every((l) => layerCell.includes(l)), 'layerDown must name all five layers in order');
-  assert.ok(layerCell.indexOf('sparkle') < layerCell.indexOf('shimmer'), 'top layer (sparkle) fades first');
+  assert.ok(layerCell.indexOf('sparkle') < layerCell.indexOf('shimmer'), 'top layer (sparkle) goes first');
 });
 
 test('castReceived and castBlocked keep layers', () => {
