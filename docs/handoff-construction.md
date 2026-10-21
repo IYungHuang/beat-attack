@@ -247,6 +247,13 @@ W2／W3 與 W4 互不衝突，可並行；W6 開工前 W1 與 W4 必須已合併
 - 漂移：高信心窗口（score ≥ 2）做 score 加權線性回歸，「趨勢漂移」> 25 ms 才建議改 bpm；最大偏差與散布只作參考（散布 > 40 ms 提示耳朵確認）；窗口不足時不下判斷。tempest −22 ms（維持）、abyssal（120）−5 ms；redline +28 ms 建議 169.93（與 170 只差 0.04%，主要由最後一個窗口拉出），由 redline 重產時用耳朵決定。
 - 試產（`--grid 2`）：redline 非連線段正拍 64–67%、小節頭 30–33%、強起音 96%；tempest 82–83%。
 
+### W3 工具　tools/onsets-multi（同軌一小節多張）
+- 分支：`tools/onsets-multi`（f368409）；施工：工程 agent；PM 核對（等價性驗證＋測試）。
+- `suggestDeals` 改為每軌所有候選位置的 DP（前驅距離 ≥ gap，O(n)）：gap < 16 時一小節可多張，gap ≥ 16 時每小節最多 1 張；link-quiet 小節固定只留 1 張。
+- 新增 `--beat-bonus`（正拍加分，預設 0.4，與 `--downbeat-bonus` 0.8 疊加）。`--beat-bonus 0` 時 redline、tempest 的草稿與舊版完全一致。
+- 以 abyssal 參數（card-cost 0.2、min-pct 30）重現：保留 136 張、強起音 76%、正拍 68.4%、小節頭 41.1%，與覆核版（自寫 DP）幾乎相同。
+- 密度口徑提醒：W3 密度帶是「normal 保留後 牌／秒」，不是 `BA.chartDensity`（每小節張數）；abyssal 136 張 ÷ 90 s ＝ 1.51。
+
 ### W3　redline
 - 分支：`chart/resync-redline`（ade4a25 第一版：落點往小節尾漂，正拍 37%，退回 → 6524a27 以 onsets-dp 重產）；覆核：Advisor 第一版需修改；重產版依覆核清單逐項完成，由 PM 以工具重跑核對。
 - offset 0.268 → 0.102（時域起音 +0.100 一致）；bpm 維持 170（工具趨勢漂移 28 ms 建議 169.93，但 169.93 下最佳 offset 偏到 0.084、首尾偏差 −28 ms、強起音降到 92%，趨勢主要由最後一個窗口拉出 → 維持 170，待製作人比較兩份試聽檔）；小節相位 j=0（證據弱，以段落落在 8 小節格佐證）。
