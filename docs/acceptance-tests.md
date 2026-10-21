@@ -1,0 +1,124 @@
+# 驗收測試手冊（給製作人與本地 Agent）
+
+> 每個工作包合併進 `main` 後，製作人在本機驗收。本文件分兩部分：**A. 自動測試**（本地 Agent 可以直接照做）、**B. 手動試玩**（需要人耳與手感，Agent 只能輔助）。
+> 新的工作包合併時，PM 會在 §C 追加該工作包的驗收項目。施工排程與進度見 [handoff-construction.md](handoff-construction.md)。
+
+---
+
+## 給本地 Agent 的指示
+
+1. 在專案根目錄、`main` 分支執行。先 `git pull`。
+2. 依序執行 §A 的指令，**每一步都要把指令輸出的最後幾行（PASS／FAIL、pass／fail 數）原樣貼回報告**。
+3. 不要修改任何檔案、不要提交。測試失敗時：記錄失敗的測試名稱與錯誤訊息，然後繼續跑下一個測試，不要嘗試修。
+4. 已知不穩的測試（§A.4）失敗時，重跑最多 2 次，並在報告中註明每次結果。
+5. 依 §C 對應工作包的「Agent 可協助的檢查」做完後，產出報告（格式見 §D）。§B 的手動項目交給製作人。
+
+---
+
+## A. 自動測試
+
+### A.1 首次準備（只需做一次）
+
+```
+npm install
+npx playwright install chromium
+```
+
+需要 Node.js 18 以上。Windows／macOS／Linux 皆可。
+
+### A.2 單元測試（約 1 秒）
+
+```
+npm test
+```
+
+預期：`# pass N`、`# fail 0`（2026-10-21 時 N＝121）。
+
+### A.3 瀏覽器測試（Playwright，無頭 Chromium）
+
+逐支執行，每支預期最後一行是 `PASS …` 或 `ok …`／`golden OK …`：
+
+```
+node tests/browser/track-buffer.mjs     # W1：AudioBuffer 播放（約 1 分鐘）
+node tests/browser/smoke.mjs
+node tests/browser/redline.mjs
+node tests/browser/real-file.mjs
+node tests/browser/music-golden.mjs
+node tests/browser/layers.mjs
+node tests/browser/feedback.mjs
+node tests/browser/full-flow.mjs        # 最久，約 6–10 分鐘
+```
+
+要一次跑全部可用 `npm run test:browser`（約 10–15 分鐘；遇到第一個失敗就會停止，所以建議逐支跑）。
+
+### A.4 已知不穩的測試
+
+| 測試 | 現象 | 處理 |
+| --- | --- | --- |
+| `songselect.mjs` | `card transform did not settle`（選曲卡片動畫時序；在 `main` 上也會發生，與施工無關） | 重跑最多 2 次；仍失敗就記錄，不算驗收失敗 |
+| `layers.mjs` | 偶爾第一輪失敗、重跑通過 | 重跑最多 2 次 |
+
+---
+
+## B. 手動試玩（製作人）
+
+### B.1 啟動本機伺服器
+
+```
+npm run dev
+```
+
+用 Chrome 開 **http://localhost:8000**。測試期間終端機保持開著，結束按 `Ctrl+C`。
+
+- 8000 埠被占用時：macOS／Linux 用 `PORT=8080 npm run dev`；Windows PowerShell 用 `$env:PORT=8080; npm run dev`，網址跟著改。
+- **不要直接雙擊 `index.html`**：`file://` 下瀏覽器不允許讀取音檔，遊戲會退回舊的 HTMLAudio 播放（沒有精準對拍），Console 會出現 `[track] file:// 無法 fetch…` 警告。
+
+### B.2 共通確認
+
+- 開 Chrome 開發者工具（F12）→ Console：不應有紅字錯誤；不應出現 `[track] file:// 無法 fetch…`。
+- 要先完成教學 1、教學 2 才能進入對戰。
+
+---
+
+## C. 各工作包的驗收項目
+
+### W1　mp3 改用 AudioBuffer 播放（PR #18，2026-10-21 合併）
+
+**Agent 可協助的檢查**
+- §A.2、§A.3 全部（重點：`track-buffer.mjs` 的 7 個案例都要 PASS）。
+- 確認 `git log --oneline -1` 包含 PR #18 之後的提交。
+
+**製作人手動試玩**（用 §B.1 啟動；選一首有音檔的曲子，例如 redline 紅線脈衝）
+
+| # | 操作 | 預期結果 |
+| --- | --- | --- |
+| 1 | 選曲 → 構築畫面停留 2–3 秒 → 開始對戰 | 音樂和開局同時開始，沒有延遲 |
+| 2 | 選曲後在構築畫面**立刻**按開始 | 開頭可能約 1 秒無聲，接著從正確位置切入，拍點仍對 |
+| 3 | 對戰中暫停數秒再繼續 | 音樂接著原位置播放，和落牌保持對齊 |
+| 4 | 打完一局 | 音樂 0.8 秒內淡出停止，結算畫面不再播放（**行為改變，請確認是否接受**） |
+| 5 | 結算後按「再戰一次」 | 音樂重新從頭準時開始 |
+| 6 | 對戰中暫停 → 離開回主選單 | 音樂立即停止 |
+
+**已知、不用回報的問題**：尚未校正各曲 offset（W2／W3 處理），tempest 的牌會落在拍與拍之間，其他 mp3 曲也可能有數十毫秒偏差。不過仍歡迎記下「哪首明顯錯開」，作為 W2／W3 參考。
+
+---
+
+## D. 回報格式
+
+```
+## 驗收報告：<工作包>（<日期>，main @ <commit>）
+環境：<OS>／Node <版本>／Chrome <版本>
+
+### 自動測試
+- npm test：pass N / fail N
+- <每支瀏覽器測試>：PASS／FAIL（失敗時附錯誤訊息；不穩測試附各次結果）
+
+### 手動試玩（製作人）
+- #1 … ✅／❌（說明）
+- …
+
+### 其他觀察
+- （例如：哪首曲子對拍明顯錯開、Console 錯誤原文）
+```
+
+把報告貼回給 PM（雲端工作階段）即可。
