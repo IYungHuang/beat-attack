@@ -3,7 +3,7 @@
 // Real flow end to end (no flags set programmatically). An in-page bot slaps targets and drives
 // the scripted tutorial steps (it probes each step's pure `expect` fn to find the required input).
 import assert from 'node:assert/strict';
-import { launchGame, DESKTOP, MOBILE } from './helpers.mjs';
+import { launchGame, DESKTOP, MOBILE, clickHomeCard } from './helpers.mjs';
 
 const BOT = () => {
   window.__bot = { acted: '', actedAt: 0, maxGain: 0, maxCombo: 0, samples: 0, ctxMin: Infinity, ctxMax: 0,
@@ -105,7 +105,7 @@ async function run(name, viewport) {
 
     // ---- build ----
     await page.click('#sBack');
-    await page.click('#mBuild');
+    await clickHomeCard(page, '#mBuild');
     await page.waitForSelector('#ownedTiles .tile');
     await page.click('#ownedTiles .tile');
     assert.ok(await page.evaluate(() => profile.loadout.length >= 1), 'loadout chosen');
@@ -151,7 +151,7 @@ async function run(name, viewport) {
       await waitFor(page, () => !document.querySelector('#results').hidden && document.querySelector('#pickModal').hidden, 'claim done', 15000);
     }
     await page.evaluate(() => toMenu());
-    await page.click('#mShop');
+    await clickHomeCard(page, '#mShop');
     assert.equal(await page.evaluate(() => !document.querySelector('#shop').hidden), true, 'shop open');
     await page.click('#sBack');
 

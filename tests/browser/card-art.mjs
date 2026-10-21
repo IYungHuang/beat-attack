@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { launchGame, DESKTOP } from './helpers.mjs';
+import { launchGame, DESKTOP, clickHomeCard } from './helpers.mjs';
 
 async function testCardArt() {
   console.log('Testing Card & Ability Art Integration...');
@@ -38,7 +38,7 @@ async function testCardArt() {
       renderMenu();
     });
 
-    await page.click('#mBuild');
+    await clickHomeCard(page, '#mBuild');
     await page.waitForSelector('#build:not([hidden])');
     const tileArts = await page.evaluate(() => {
       const arts = document.querySelectorAll('#ownedTiles .tile .tile-art svg.art-ability');
