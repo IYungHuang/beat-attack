@@ -93,3 +93,24 @@ test('W6b engine: ABSORB blocks a mistake; LOCK blocks slaps', () => {
   m.debug.set(0, { lock: { id: 'A', until: 9999 } });
   assert.deepEqual(m.input(0, { type: 'slap', track: 'A' }, 0.1).map((e) => e.type), ['locked']);
 });
+
+test('W6c 前置: discarded FORESIGHT card refunds its FAKE charge (no double decrement)', () => {
+  const plan = BA.planDeals(chart, { holdSteps: BA.CONFIG.linkHoldSteps });
+  const deck = BA.buildDeck({ seed: 5, chart, slots: plan.list, dropChance: 0, ablPicker: () => 'FOG' });
+  const env = BA.matchEnvFromChart(chart, { songStart: 0, seed: 5 });
+  env.deck = () => deck;
+  const m = BA.createMatch({ env, loadout: [] });
+  m.world.tracks.A.active = true;
+  const s1 = plan.list.find((c) => c.id === 'A' && c.step > 32 && deck.cardAt('A', c.step).fx !== 'ABL').step;
+  // 預知在 FAKE 生效時預取了 s1 的牌（扣 1 次偽訊號）
+  m.debug.set(0, { fakeLeft: 1 });
+  const pre = m.cardFor('you', 'A', null, s1);
+  assert.equal(pre.overlay, 'FAKE');
+  assert.equal(m.sides[0].fakeLeft, 0);
+  m.sides[0].nexts.A = pre;
+  // 追加落點（不在計畫中）插在 s1 前面：預取牌被丟棄，退回的偽訊號套在實際落下的牌上
+  m.debug.deal(0, 'A', s1 - 1, 0);
+  assert.equal(m.sides[0].tops.A.step, s1 - 1);
+  assert.equal(m.sides[0].tops.A.overlay, 'FAKE');
+  assert.equal(m.sides[0].fakeLeft, 0);
+});

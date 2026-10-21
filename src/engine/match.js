@@ -344,7 +344,10 @@
       if (side.tops[tid] && !side.tops[tid].slapped && isTarget(tid)) miss(tid);
       var st0 = Number.isFinite(step) ? step : curStep();
       var nx = side.nexts[tid];
-      var c = (nx && nx.step === st0) ? nx : cardFor('you', tid, side.tops[tid], st0); // 預知的牌只有步相符才沿用
+      // 預知的牌只有步相符才沿用。被丟棄時（倍速／超頻追加落點插在它前面），預取時扣掉的偽訊號次數要退回，
+      // 否則那一次偽訊號從未出現就被用掉（W6a 待辦：fakeLeft 多扣一次）。
+      if (nx && nx.step !== st0 && nx.overlay === 'FAKE') side.fakeLeft++;
+      var c = (nx && nx.step === st0) ? nx : cardFor('you', tid, side.tops[tid], st0);
       side.nexts[tid] = null;
       side.prevs[tid] = side.tops[tid];
       side.tops[tid] = c;
