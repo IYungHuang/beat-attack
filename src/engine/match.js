@@ -69,14 +69,13 @@
       mode: function () { return o.mode || 'song'; }, kind: function () { return o.kind || 'match'; },
       running: function () { return o.running !== false; },
       seed: function () { return o.seed >>> 0; }, deck: function () { return o.deck || null; },
-      queue: function () { return env.q; }, q: [],
       now: function () { return env.t0; },
     };
     return env;
   };
 
   // opts: { env, cfg, loadout, init: { side: {...}, world: {...}, nova: {...}, ai: 難度參數物件 } }
-  // env:   { songStart(), step(), secOfBar(bar), mode(), kind(), running(), seed(), deck(), queue(), now() }
+  // env:   { songStart(), step(), secOfBar(bar), mode(), kind(), running(), seed(), deck(), now() }（W6f：事件佇列在引擎內，match.enqueue 是唯一入口）
   BA.createMatch = function (opts) {
     opts = opts || {};
     var cfg = opts.cfg || BA.CONFIG;
@@ -104,6 +103,7 @@
       for (var j = 0; j < listeners.length; j++) listeners[j](e);
     }
     var rivalOn = function () { return !!nova.on; };
+    var Q = [], qFilter = null; // W6f：事件佇列收進引擎
     var ai = null; // NOVA 控制器（novaAi.js），在 api 建好後建立
 
     // ---- 時間、連線、亂數 ----
@@ -547,7 +547,7 @@
       var wt = world.tracks[tid];
       wt.lastDealStep = Math.max(wt.lastDealStep || 0, st);
     }
-    // 排程事件（index.html scheduleStep 推入 env.queue()）。共鳴停牌期間不落牌（玩家 deal 與 NOVA rdeal 都跳過）。
+    // 排程事件（index.html scheduleStep／sim 經 match.enqueue 推入引擎自己的佇列 Q）。共鳴停牌期間不落牌（玩家 deal 與 NOVA rdeal 都跳過）。
     function consume(e) {
       var held = curStep() < world.holdUntil;
       // 不在牌堆計畫中的落點（沒有牌）一律略過（W6e1 起沒有追加落點；保險：個人連線與譜面停牌重疊等邊角）
@@ -597,7 +597,7 @@
       }
       if (env.running()) {
         releaseHeldDeal(st);
-        var q = env.queue();
+        var q = Q;
         while (q.length && q[0].t <= now) {
           var e = q.shift();
           consume(e);
@@ -624,7 +624,9 @@
         return ev;
       },
       advance: function (now) { started = true; var p = enter(now); try { advance(now); } finally { var ev = leave(p); } return ev; },
-      enqueue: function (e) { env.queue().push(e); },
+      enqueue: function (e) { if (qFilter && !qFilter(e)) return; Q.push(e); },
+      queue: function () { return Q; }, // 唯讀檢視（測試／除錯）；改動請走 enqueue
+      filter: function (fn) { qFilter = fn || null; }, // 測試專用鉤子（W6f Q-G6）：入佇列前過濾，正式碼不用
       cast: function (from, to, id, now) { var p = enter(now); try { cast(from, to, id); } finally { var ev = leave(p); } return ev; },
       cardFor: function (sideKey, trackId, prevView, step) { return cardFor(sideKey, trackId, prevView, step); },
       curStep: function (now) { return curStep(now); },

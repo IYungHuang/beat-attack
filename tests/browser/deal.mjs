@@ -21,9 +21,9 @@ const RUN = (seed, casts = {}) => {
   try {
     for (let step = 0; step < TOTAL_STEPS; step++) {
       clockOverride = t0 + step * STEP;
-      events.length = 0;
+      match.queue().length = 0;
       scheduleStep(step, t0);
-      for (const e of events) {
+      for (const e of match.queue()) {
         if (e.type === 'section') match.feed({ type: 'section', sec: e.sec }, MATCH_ENV.now());
         else if (e.type === 'deal') {
           if (casts[n]) {
@@ -44,7 +44,7 @@ const RUN = (seed, casts = {}) => {
       }
     }
   } finally { clockOverride = null; }
-  events.length = 0;
+  match.queue().length = 0;
   match.sides[1].pending.length = 0;
   return { seed: deck.seed, rows };
 };

@@ -174,10 +174,10 @@ try {
       for (const k in match.sides[0].doubleBar) match.sides[0].doubleBar[k] = -1;
       match.sides[0].stopUntil = 0; match.sides[0].overUntil = 0;
       setup(bar);
-      events.length = 0;
+      match.queue().length = 0;
       const t0 = audio.ctx.currentTime;
       for (let s = 0; s < 16; s++) scheduleStep(bar * 16 + s, t0 + s * 0.01);
-      const pick = (type) => events.filter((e) => e.type === type && (e.id || e.tr.id) === 'A').map((e) => Math.round((e.t - t0) / 0.01));
+      const pick = (type) => match.queue().filter((e) => e.type === type && (e.id || e.tr.id) === 'A').map((e) => Math.round((e.t - t0) / 0.01));
       return { deal: pick('deal'), rdeal: pick('rdeal') };
     };
     const A = () => match.world.tracks.A;
@@ -217,17 +217,17 @@ try {
       const repaired = fullPlan.list.length - match.world.dealPlan.list.length;
       for (const t of Object.values(match.world.tracks)) { t.lastDealStep = -1; t.restBar = -1; }
       for (const k in match.sides[0].doubleBar) match.sides[0].doubleBar[k] = -1;
-      events.length = 0;
+      match.queue().length = 0;
       const dblBar = 20; match.sides[0].doubleBar.A = dblBar; // one 倍速 bar on lane A
       const t0 = audio.ctx.currentTime + 1000;
       const raw = {}; let rawN = 0;
       for (let st = 0; st < TOTAL_STEPS; st++) scheduleStep(st, t0 + st * 0.0001);
       const deals = {}, rdeals = {};
-      for (const e of events) {
+      for (const e of match.queue()) {
         if (e.type === 'deal') (deals[e.tr.id] = deals[e.tr.id] || []).push(e.step);
         if (e.type === 'rdeal') (rdeals[e.id] = rdeals[e.id] || []).push(e.step);
       }
-      events.length = 0;
+      match.queue().length = 0;
       let minGap = 1e9, minGapDbl = 1e9, n = 0;
       for (const id in deals) {
         const a = deals[id]; n += a.length;

@@ -44,14 +44,14 @@ export async function recordFull(page) {
     match.sides[1].on = false;
     setSong(BA.charts.full);
     window.__seed(12345);
-    songStart = 10; events.length = 0;
+    songStart = 10; match.queue().length = 0;
     const out = [];
     for (let step = 0; step < BARS * 16; step++) {
       rec.length = 0;
       scheduleStep(step, 10 + step * STEP);
       out.push(rec.slice());
     }
-    const ev = events.map((e) => [r(e.t), e.type, e.bar ?? null, e.sec ? e.sec.name ?? e.sec.start : null, e.tr ? e.tr.id : null, e.id ?? null, e.down ?? null]);
+    const ev = match.queue().map((e) => [r(e.t), e.type, e.bar ?? null, e.sec ? e.sec.name ?? e.sec.start : null, e.tr ? e.tr.id : null, e.id ?? null, e.down ?? null]);
     return { steps: out, events: ev };
   }, BARS);
 }

@@ -82,18 +82,18 @@ try {
     await raf(); await raf(); await raf();
     if (match.world.linkedVis) return { skip: 'still linked' };
     const tr = tracks.find((t) => match.world.tracks[t.id].active);
-    events.length = 0;
+    match.queue().length = 0;
     const before = match.sides[0].tops[tr.id];
     // same task: flip link on and make a deal due now -> next frame sees edge + due deal together
     match.sides[0].linkUntil = curStep() + 64;
-    events.push({ t: audio.ctx.currentTime - 0.001, type: 'deal', tr });
+    match.enqueue({ t: audio.ctx.currentTime - 0.001, type: 'deal', tr });
     await raf(); await raf();
     const startHeld = match.sides[0].tops[tr.id] === before;
     const hold = match.world.holdUntil, stAt = curStep();
     while (curStep() < hold) await new Promise((r) => setTimeout(r, 5)); // hold＝0：不等
     const before2 = match.sides[0].tops[tr.id];
-    events.length = 0;
-    events.push({ t: audio.ctx.currentTime - 0.001, type: 'deal', tr });
+    match.queue().length = 0;
+    match.enqueue({ t: audio.ctx.currentTime - 0.001, type: 'deal', tr });
     await raf(); await raf();
     return { startHeld, hold, stAt, afterRan: match.sides[0].tops[tr.id] !== before2 };
   });

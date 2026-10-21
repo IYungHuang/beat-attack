@@ -3292,7 +3292,7 @@ const has = (id) => match.sides[0].loadout.includes(id);
 const MATCH_ENV = {
   songStart: () => songStart, step: () => STEP, secOfBar: (bar) => secOfBar(bar),
   mode: () => state.mode, kind: () => state.kind, running: () => state.running,
-  seed: () => ensureSeed(), deck: () => deck, queue: () => events, now: () => (audio.ctx ? clockNow() : songStart), // 沒有 ctx 時 curStep＝0（同舊 curStep）
+  seed: () => ensureSeed(), deck: () => deck, now: () => (audio.ctx ? clockNow() : songStart), // 沒有 ctx 時 curStep＝0（同舊 curStep）
 };
 // NOVA 是引擎的 sides[1]（控制器 src/engine/novaAi.js）。難度參數每局由 startSong 帶入（W6d：不再跨局保留）。
 // 教學 2 與選單用的預設值（Q-D4）：harmChance 0＝不共鳴（原本開機後未打過對戰時是 undefined，效果相同）。
@@ -3777,8 +3777,7 @@ function stopTrackAudio(fadeSec = 0) {
   }
   audio.trackPlaying = false;
 }
-let songStart = 0, nextT = 0, stepIdx = 0, endQueued = false;
-let events = [];
+let songStart = 0, nextT = 0, stepIdx = 0, endQueued = false; // W6f：事件佇列在引擎內（match.enqueue／match.queue()）
 
 function initAudio() {
   if (audio.ctx) return;
@@ -4122,7 +4121,7 @@ function scheduleStep(step, t) {
   if (!audio.trackPlaying) drums(sec, bi, s, t, bar);
   playLayers(step, t);
   // W6d：落點規則在 src/engine/schedule.js（sim 共用）；這裡只負責音訊。
-  BA.scheduleRules({ world: match.world, me: match.sides[0], secOfBar, step, t, novaOn: match.sides[1].on, push: (e) => events.push(e), track: (id) => trackById(id),
+  BA.scheduleRules({ world: match.world, me: match.sides[0], secOfBar, step, t, novaOn: match.sides[1].on, push: (e) => match.enqueue(e), track: (id) => trackById(id),
     sound: (id) => { if (!audio.trackPlaying) playInst(trackById(id).inst, t, bar, s); } });
 }
 function scheduler() {
@@ -4135,7 +4134,7 @@ function scheduler() {
   }
   if (stepIdx >= TOTAL_STEPS && !endQueued) {
     endQueued = true;
-    events.push({ t: nextT + 0.8, type: 'end' });
+    match.enqueue({ t: nextT + 0.8, type: 'end' });
   }
 }
 setInterval(scheduler, 25);
@@ -5280,7 +5279,7 @@ function stopAll() {
   stopTrackAudio();
   stopMenuBgm(true);
   if (audio.ctx && audio.ctx.state === 'suspended') audio.ctx.resume();
-  events = [];
+  match.queue().length = 0;
   resetLayers();
   NV().on = false;
   $('#rival').hidden = true;
@@ -5372,7 +5371,7 @@ function resetRun(loadout = match.sides[0].loadout, nova = { on: match.sides[1].
     t.ghostEl.classList.remove('on');
     t.el.classList.remove('linked', 'locked');
   });
-  events = []; particles.length = 0; lastPills = '';
+  particles.length = 0; lastPills = '';
   deck = null; dealSeed = null; dealCfg = null;
   $('#pills').innerHTML = '';
   $('#btnHarmony').classList.remove('live');

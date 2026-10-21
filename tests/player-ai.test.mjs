@@ -17,7 +17,7 @@ function play(p) {
   const pl = BA.createPlayerAi(m, { p, rtMu: 0.4, rtSd: 0.05, stepSec: STEP }, R);
   for (let st = 0; st < env.totalSteps + 16; st++) {
     const t = st * STEP;
-    if (st < env.totalSteps) BA.scheduleRules({ world: m.world, me: m.sides[0], secOfBar: env.secOfBar, step: st, t, novaOn: false, push: (e) => env.q.push(e) });
+    if (st < env.totalSteps) BA.scheduleRules({ world: m.world, me: m.sides[0], secOfBar: env.secOfBar, step: st, t, novaOn: false, push: (e) => m.enqueue(e) });
     m.advance(t); pl.run(t);
     for (;;) { const nt = pl.next(); if (!(nt < t + STEP)) break; m.advance(nt); pl.run(nt); }
   }
