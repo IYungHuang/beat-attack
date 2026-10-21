@@ -25,12 +25,13 @@
 - 卡片說明改為「凍結你的牌面 1 小節：不落新牌、不算漏拍，可慢慢拍現有牌；NOVA 照常。」
 - 費用維持 20；規則與 golden 不變。
 
-## 鬼牌顯示（真小丑插畫＋0 哨兵修正）
+## 鬼牌顯示（手繪小丑帽資產＋0 哨兵修正）
 
 - `num = 0` 只存在引擎內部，不是牌值。
-- 新增 `BA.art.jokerSvg`（預設印刷風）與 `BA.artNeon.jokerSvg`（霓虹風）：三尖小丑帽、鈴鐺、面具臉、紅鼻子、鋸齒領。
-- 主牌用 88px 小丑插畫；預知 NEXT 用 42px；NOVA 小牌用 24px。`★` 只留在主牌卡角當萬用記號。
-- 三個位置都不再把 0 畫出來；`tests/browser/card-art.mjs` 檢查小丑 SVG、`鬼牌` 標籤與 `0` 不出現。
+- 卡面主圖改用製作人提供的手繪小丑帽：`assets/art/joker-hat.png`（309×360、透明底 RGBA）。
+- 主牌顯示 100×112、預知 NEXT 40×46、NOVA 小牌 24×28；以 `object-fit: contain` 保留帽型。
+- `★` 只留在主牌卡角當萬用記號；手刻 `BA.art.jokerSvg`／`BA.artNeon.jokerSvg` 保留為缺圖 fallback。
+- 三個位置都不再把 0 畫出來；`tests/browser/card-art.mjs` 檢查圖片載入（`naturalWidth > 0`）、`鬼牌` 標籤與 `0` 不出現。
 
 ## 共鳴提示
 

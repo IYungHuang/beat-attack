@@ -327,13 +327,14 @@ body.theme-xfade, body.theme-xfade * { transition: background-color .9s ease, co
   text-shadow: none;
 }
 .joker-art {
-  position: absolute; left: 50%; top: 34px; width: 88px; height: 88px;
+  position: absolute; left: 50%; top: 29px; width: 100px; height: 112px;
   transform: translateX(-50%);
   display: grid; place-items: center;
-  filter: drop-shadow(0 0 10px rgba(255,255,255,.35));
+  filter: drop-shadow(0 0 8px rgba(255,255,255,.3));
   pointer-events: none;
 }
-.joker-art svg { display: block; width: 100%; height: 100%; }
+.joker-art svg, .joker-art img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.joker-img { filter: drop-shadow(0 0 1px rgba(255,255,255,.55)); }
 .jokerbadge {
   position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%);
   padding: 2px 8px; border-radius: 999px;
@@ -459,7 +460,7 @@ body.theme-xfade, body.theme-xfade * { transition: background-color .9s ease, co
 .ghost.on { display: flex; }
 .ghost small { font-size: 9px; letter-spacing: .2em; color: var(--dim); }
 .ghost b { font-size: 34px; line-height: 1; display: grid; place-items: center; }
-.ghost b svg { display: block; width: 42px; height: 42px; }
+.ghost b svg, .ghost b img { display: block; width: 40px; height: 46px; object-fit: contain; }
 .ghost span { font-size: 15px; }
 .ghost.col-RED { --c: var(--red); }
 .ghost.col-GOLD { --c: var(--gold); }
@@ -992,7 +993,7 @@ body.cb .card.col-GOLD .face {
   background: rgba(255,255,255,.03);
 }
 .chip b { font-size: 18px; display: grid; place-items: center; }
-.chip b svg { display: block; width: 24px; height: 24px; }
+.chip b svg, .chip b img { display: block; width: 24px; height: 28px; object-fit: contain; }
 .chip i { font-style: normal; font-size: 11px; margin-top: 2px; }
 .chip.col-RED { --c: var(--red); } .chip.col-GOLD { --c: var(--gold); } .chip.col-CYAN { --c: var(--cyan); }
 .chip.joker { --c: #fff; background: linear-gradient(145deg, rgba(255,61,110,.18), rgba(255,201,74,.14) 32%, rgba(55,232,255,.18) 66%, rgba(168,85,247,.2)); }
@@ -3586,6 +3587,7 @@ function applyLayout(name) {
 // ======================================================================
 // 牌
 // ======================================================================
+const JOKER_IMG = 'assets/art/joker-hat.png';
 const isTwin = (c, p) => !!p && !c.joker && !p.joker && (c.num === p.num || c.sym === p.sym);
 const lawMatch = (c, p) => !!match.world.law && !c.joker && !(match.world.law === 'PAIR10' && p && p.joker) && LAWS[match.world.law].test(c, p);
 const cardIsTarget = (c, p) => !!c && !c.trap && !c.joker && (c.fx === 'RES' || c.fx === 'ABL' || isTwin(c, p) || lawMatch(c, p));
@@ -3633,7 +3635,7 @@ function cardEl(c) {
   const symIcoCorner = isJoker ? '★' : (window.BA && BA.art ? BA.art.symbolSvg(c.sym, c.color, { size: 14 }) : c.sym);
   const symIcoBig = isJoker ? '★' : (window.BA && BA.art ? BA.art.symbolSvg(c.sym, c.color, { size: 40 }) : c.sym);
   const face = isJoker ? '★' : c.num;
-  const jokerArt = isJoker && window.BA && BA.art ? BA.art.jokerSvg({ size: 88 }) : '';
+  const jokerArt = isJoker ? `<img class="joker-img" src="${JOKER_IMG}" alt="鬼牌小丑帽" draggable="false">` : '';
 
   el.innerHTML = `<div class="face">
     <div class="card-frame" aria-hidden="true"></div>
@@ -3666,8 +3668,8 @@ function renderGhost(t) {
   const joker = !!nx.joker;
   g.className = `ghost on col-${nx.color}${joker ? ' joker' : ''}`;
   const b = g.querySelector('b');
-  if (joker && window.BA && BA.art) b.innerHTML = BA.art.jokerSvg({ size: 42 });
-  else b.textContent = joker ? '★' : nx.num;
+  if (joker) b.innerHTML = `<img class="joker-img" src="${JOKER_IMG}" alt="" draggable="false">`;
+  else b.textContent = nx.num;
   g.querySelector('span').textContent = joker ? '鬼牌' : nx.sym + (nx.trap ? ' ⚠' : '');
 }
 
@@ -3732,7 +3734,7 @@ function renderRival() {
     const lk = NV().lock && st < NV().lock.until && NV().lock.id === id ? ' lockd' : '';
     if (!c) return `<div class="chip${lk}"><b>–</b><i>${id}</i></div>`;
     if (c.joker) {
-      const ico = window.BA && BA.art ? BA.art.jokerSvg({ size: 24 }) : '★';
+      const ico = `<img class="joker-img" src="${JOKER_IMG}" alt="" draggable="false">`;
       return `<div class="chip joker${c.flash ? ' hit' : ''}${lk}"><b>${ico}</b><i>鬼牌</i></div>`;
     }
     return `<div class="chip col-${c.color}${c.flash ? ' hit' : ''}${lk}"><b>${c.num}</b><i>${c.sym}</i></div>`;

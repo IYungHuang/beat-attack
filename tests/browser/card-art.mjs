@@ -68,7 +68,7 @@ async function testCardArt() {
     });
     assert.equal(dockIconCheck, 3, 'all 3 dock abilities have .art-ability micro icons');
 
-    // 5. 鬼牌要畫真正的小丑，不能把內部 sentinel `num: 0` 畫成 0
+    // 5. 鬼牌使用提供的手繪小丑帽資產，且不能把內部 sentinel `num: 0` 畫成 0
     const jokerUI = await page.evaluate(() => {
       const j = { num: 0, color: 'JOKER', sym: '★', trap: false, fx: null, joker: true, slapped: false, t0: 0 };
       const t = tracks[0];
@@ -85,9 +85,9 @@ async function testCardArt() {
         top: t.topEl.textContent,
         ghost: t.ghostEl.textContent,
         rival: document.querySelector('#rvTops .chip').textContent,
-        topArt: !!t.topEl.querySelector('.joker-art svg.art-joker'),
-        ghostArt: !!t.ghostEl.querySelector('b svg.art-joker'),
-        rivalArt: !!document.querySelector('#rvTops .chip b svg.art-joker'),
+        topArt: !!t.topEl.querySelector('.joker-art img.joker-img'),
+        ghostArt: !!t.ghostEl.querySelector('b img.joker-img'),
+        rivalArt: !!document.querySelector('#rvTops .chip b img.joker-img'),
       };
     });
     const jokerTexts = { top: jokerUI.top, ghost: jokerUI.ghost, rival: jokerUI.rival };
@@ -96,9 +96,15 @@ async function testCardArt() {
       assert.ok(text.includes('鬼牌'), `${where} joker is labelled 鬼牌`);
       assert.ok(!/0/.test(text), `${where} joker must not show 0: ${text}`);
     }
-    assert.ok(jokerUI.topArt, 'main joker card renders a real jester illustration');
-    assert.ok(jokerUI.ghostArt, 'FORESIGHT ghost renders a real jester illustration');
-    assert.ok(jokerUI.rivalArt, 'NOVA chip renders a real jester illustration');
+    assert.ok(jokerUI.topArt, 'main joker card renders the painted jester-hat asset');
+    assert.ok(jokerUI.ghostArt, 'FORESIGHT ghost renders the painted jester-hat asset');
+    assert.ok(jokerUI.rivalArt, 'NOVA chip renders the painted jester-hat asset');
+    await page.waitForFunction(() => {
+      const imgs = [...document.querySelectorAll('img.joker-img')];
+      return imgs.length >= 3 && imgs.every((img) => img.complete && img.naturalWidth > 0);
+    }, { timeout: 5000 });
+    const assetSrc = await page.evaluate(() => document.querySelector('img.joker-img').getAttribute('src'));
+    assert.equal(assetSrc, 'assets/art/joker-hat.png', 'joker art uses the committed painted asset');
 
     const neonJoker = await page.evaluate(() => {
       const old = BA.artTheme;
