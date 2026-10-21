@@ -25,7 +25,7 @@
 | W0 評審文件 | ✅ | PR #17 |
 | W1 mp3 改 AudioBuffer | ✅ 已驗收 | PR #18、#21（測試修正） |
 | W2 tempest 樣板＋起音工具 | ✅ 已驗收 | PR #20、#23（★5→★4） |
-| W3 其餘 7 首 | ✅ 全部合併 | goal、neural、abyssal、redline、equator 試聽通過；**echo、shells 待製作人試聽**（試聽檔已給；echo 要確認副歌起點第 33 或 35 小節） |
+| W3 其餘 7 首 | ✅ 已驗收 | 7/7 全數試聽通過；見驗收報告 [docs/acceptance-reports/w3-all-charts-resync.md](acceptance-reports/w3-all-charts-resync.md) |
 | W3 工具改版 | ✅ | onsets-dp（PR #26）、onsets-multi（PR #29）、onsets-linkfill（PR #31） |
 | W4 數值急救 | ✅ 已驗收 | PR #22 |
 | W5 試玩 #1 | ⏸ | 製作人安排 5–8 人 |
@@ -92,7 +92,7 @@
 - W6c 範圍已加入「NOVA 在連線期間定期評估共鳴」（W3 勝率偏高的修正），會改數值，需重擷黃金向量與重跑 sim。
 
 ### 其他
-- **echo、shells 試聽**：等製作人回覆；echo 若副歌起點改第 35 小節，是 `charts/echo.js` 段落的小改，加上 `tests/songs-echo.test.mjs`。
+- **echo、shells 試聽**：製作人實測已確認手感通過（副歌起點維持第 33 小節），W3 正式全部結項。
 - **W5 試玩**：製作人安排後，結果回填 sim 玩家模型（`tools/sim-nova.mjs` 參數）。
 - **W7 分軌**：製作人提供分軌後開工，建在 W6 的疊層事件上（D12）。
 - **待辦池**：handoff §6，包含 songselect flake、tempest／goal 可用新工具選擇性重產、W10 的 NOVA 強度依星級與曲長正規化等。
