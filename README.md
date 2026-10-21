@@ -74,6 +74,21 @@ node tests/browser/full-flow.mjs   # 只跑完整流程；桌機與手機各約 
 
 目前內建五份：`charts/full.js`（霓虹心跳，完整曲）、`charts/night.js`（夜行）、`charts/overclock.js`（超頻）三首可在選曲畫面選到；`charts/practice.js`（練習曲）沒有 `meta`，不進選曲畫面，只在教學與練習中使用。
 
+### 起音分析工具（mp3 曲照歌對拍）
+
+`tools/audio-onsets.mjs` 用 ffmpeg 解碼譜面指定的 mp3（需先安裝 ffmpeg），量測拍點網格並算出各頻段在每個 16 分音符位置的起音強度，用來定 `offset`／`bpm`、切段落、檢查落牌是否落在真實的重音上：
+
+```
+node tools/audio-onsets.mjs <id|音檔路徑> [--bpm 180] [--offset 0.045] [--gap normal|easy|<ms>]
+                            [--json out.json] [--clicks out.wav [--metro]] [--suggest [--min-pct 50] [--grid 2] [--link-quiet]]
+```
+
+- 輸出：現行與最佳的 offset／bpm 與拍點強度比（正拍平均 ÷ 其他步平均；offset 在 [-拍長/2, +拍長/2) 內搜尋，負值合法）、小節相位候選（四四拍大鼓時差距很小，最後以耳朵確認）、每 8 小節的 BPM 漂移（首尾偏差 > 25 ms 就該改用量到的非整數 bpm）、每小節強度總和（切段落用）、以及 `BA.planDeals` 保留後各軌「落在強起音」的比例（A 用低頻、S／F 用中頻、D 用高頻；強起音＝該頻段全曲每步強度的第 60 百分位以上）、被刪牌比例與最長空窗。
+- `--offset` 可覆寫譜面的 offset 試算；`--gap` 預設 normal（1250 ms＝15 步），統計時與遊戲相同。
+- `--suggest` 依各軌頻段貪婪挑落點，印出可貼進譜面的 `deal` 草稿（同軌間隔、共鳴停牌已避開；`--link-quiet` 讓 link 段奇數小節整小節留白，給共鳴窗口用）；草稿要再依樂句手修。
+- `--clicks out.wav` 把 mp3 與保留下來的牌各軌不同音高的 click（A 低、S 中、D 高、F 次高）混成 wav，`--metro` 另加每拍節拍器，免開遊戲就能試聽 click 是否落在重音上。
+- 只用 Node 內建模組；`tests/onsets.test.mjs` 以 `tests/fixtures/click-120bpm.wav` 驗證（沒有 ffmpeg 時該項自動略過）。
+
 ## 新增一首曲子
 
 1. **寫譜面。** 用 `tools/chart-editor.html` 編，或照既有譜面手寫。
