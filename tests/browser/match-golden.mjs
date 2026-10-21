@@ -21,7 +21,10 @@ const SONGS = [['full', 'full', 4242], ['night', 'night', 4242], ['overclock', '
   ['deck-tempo', 'full', 4242, { loadout: ['FORESIGHT', 'TIMESTOP', 'FORCELINK'], lvl: 'hell', every: 4 }],
   ['deck-counter', 'overclock', 4242, { loadout: ['MIRROR', 'LOCK', 'STEAL'], lvl: 'hell', every: 4 }],
   ['deck-fake', 'full', 777, { loadout: ['FAKE', 'MIRROR', 'FORESIGHT'], lvl: 'hard', every: 4 }],
-  ['deck-mix', 'overclock', 99, { loadout: ['STEAL', 'FORCELINK', 'LOCK'], lvl: 'hell', every: 4 }]];
+  ['deck-mix', 'overclock', 99, { loadout: ['STEAL', 'FORCELINK', 'LOCK'], lvl: 'hell', every: 4 }],
+  // W10a 新卡情境
+  ['deck-cleanse', 'full', 4242, { loadout: ['CLEANSE', 'DECOY', 'REVERSE'], lvl: 'hell', every: 4 }],
+  ['deck-skim', 'overclock', 4242, { loadout: ['SKIM', 'MIRROR', 'OVERDRIVE'], lvl: 'hard', every: 4 }]];
 const ONLY = (process.argv.find((a) => a.startsWith('--only=')) || '').slice(7).split(',').filter(Boolean);
 
 

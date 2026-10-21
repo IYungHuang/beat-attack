@@ -13,3 +13,25 @@
 | deck-counter | 同 overclock |
 | deck-fake | TIMESTOP,FAKE,TIMESTOP,OVERDRIVE → ABSORB,DECOY,ABSORB,FOG |
 | deck-mix | FAKE,FOG,ABSORB → DECOY,STEAL,GLITCHSIGHT |
+
+## 重錄 2（步驟 4–7：新規則＋NOVA 卡池）
+原因兩個，皆為規則變更（Q-H9／Q-H10），不是時序或亂數流改動：
+- **NOVA 卡池**：一般池 FOG／FAKE/LOCK → FOG/FAKE/LOCK/REVERSE（`floor(r()*4)`），高能量池 STEAL → STEAL/SKIM（多取一個 r()）。同一 `nova-cast` 流、同一決策時點，只有抽到的卡變了。
+- **反制待命互斥**：deck-fake 每 4 小節重按 MIRROR；舊規則會在已待命時再扣 30 能量，現在 `armed` 拒絕、不扣能量 → 能量軌跡改變，後續用卡時點跟著移動（320 的 MIRROR 消失、192 多一次 FORESIGHT）。
+music-golden：未變（逐位元相同），不重錄。
+
+| fixture | 分數（你 vs NOVA）前 → 後 | 第一個差異（trace 列, 欄 9＝能量） | NOVA 施法變化 |
+|---|---|---|---|
+| full | 5160 vs 1900 → 5160 vs 1900 | [26] 20 → 25 | 抽卡換成 REVERSE 等（無 extra 紀錄） |
+| night | 2360 vs 2880 → 2490 vs 2880 | [34] 10 → 15 | 同上 |
+| overclock | 7730 vs 3600 → 6855 vs 3600 | [39] 22 → 27 | 同上 |
+| deck-tempo | 5680 vs 4250 → 5360 vs 4250 | [78] 75 → 70 | 528／656 FOG → FAKE |
+| deck-counter | 7230 vs 4760 → 7230 vs 4610 | [44] 34 → 39 | 240／400／543 LOCK → REVERSE；528 FOG → FAKE |
+| deck-fake | 4235 vs 2640 → 5096 vs 3404 | [1] 10 → 5 | 48 FAKE→LOCK、512 STEAL→SKIM、528 LOCK→REVERSE…；玩家 320 MIRROR 被 armed 拒絕 |
+| deck-mix | 5140 vs 6080 → 6310 vs 6080 | [6] 18 → 13 | 79／479／624 FAKE→LOCK、352／672 LOCK→REVERSE |
+
+## 新 fixture
+| fixture | 曲／種子／難度 | 卡組 | 結果 | 涵蓋 |
+|---|---|---|---|---|
+| deck-cleanse | full／4242／hell | CLEANSE, DECOY, REVERSE | 4500 vs 4120 | 誘餌吃 LOCK／REVERSE／FAKE（decoyed ×3）、淨化（256）、玩家反轉 NOVA ×3、NOVA 反轉玩家 |
+| deck-skim | overclock／4242／hard | SKIM, MIRROR, OVERDRIVE | 5954 vs 5197 | 玩家竊分 ×4、MIRROR 反射 REVERSE／FAKE、OVERDRIVE 疊竊分 |
