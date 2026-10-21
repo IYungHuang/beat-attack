@@ -62,7 +62,7 @@
 | W0 | 評審文件合併 | `claude/code-architecture-flutter-review-4dmpij` | — | — | ✅ |
 | W1 | mp3 改用 AudioBuffer 播放 | `fix/audio-buffer-playback` | — | 1–2 天 | ✅ |
 | W2 | tempest 重新對拍（樣板）＋起音分析工具 | `chart/tempest-resync` | W1 | 2–3 天 | ✅（試聽通過，難度下修 ★4） |
-| W3 | 其餘 7 首 mp3 曲重新對拍 | `chart/resync-<id>`（每首一條） | W2 | 每首 0.5–1 天 | 🔧 2/7（goal、neural ✅；redline、abyssal 等新工具；echo、equator、shells 未開始） |
+| W3 | 其餘 7 首 mp3 曲重新對拍 | `chart/resync-<id>`（每首一條） | W2 | 每首 0.5–1 天 | 🔧 3/7（goal、neural、abyssal ✅；redline 重產中；echo、equator、shells 施工中，落牌等 tools/onsets-multi） |
 | W4 | 數值急救（純資料／設定）＋過時文件 | `balance/m1-data` | — | 約 1 週 | ✅ |
 | W5 | 試玩 #1 | — | W1–W4 | 1 週 | ⏸ 製作人安排 |
 | W6 | 引擎抽出＋規則類改動 | `refactor/engine-extract`（可再拆子分支） | W1、W4 | 3–4 週 | ⬜ |
@@ -247,9 +247,14 @@ W2／W3 與 W4 互不衝突，可並行；W6 開工前 W1 與 W4 必須已合併
 - 漂移：高信心窗口（score ≥ 2）做 score 加權線性回歸，「趨勢漂移」> 25 ms 才建議改 bpm；最大偏差與散布只作參考（散布 > 40 ms 提示耳朵確認）；窗口不足時不下判斷。tempest −22 ms（維持）、abyssal（120）−5 ms；redline +28 ms 建議 169.93（與 170 只差 0.04%，主要由最後一個窗口拉出），由 redline 重產時用耳朵決定。
 - 試產（`--grid 2`）：redline 非連線段正拍 64–67%、小節頭 30–33%、強起音 96%；tempest 82–83%。
 
-### W3　abyssal（暫停，等 onsets-dp）
-- 分支 `chart/resync-abyssal` @ 3b8cb3e 保留。重要發現（Advisor 已驗證）：**舊譜的 136 BPM 是錯的，音檔是 120 BPM**（自相關峰 120.0；強度比 120 下 4.43、136 下 1.25），45 小節；offset 以時域起音為準取 +0.005（工具通量最佳 −0.032 被 pad 拍前回彈拉早約 35 ms）。
-- 未達新門檻（非連線段正拍 39%、共鳴 9–11%），onsets-dp 合併後重產；重產時連線段奇數小節只放 1 張銜接牌在第 4–6 步。
+### W3　abyssal
+- 分支：`chart/resync-abyssal`（3b8cb3e 第一版未達新門檻 → 03c7630 重產）；覆核：Advisor，通過。
+- **舊譜的 136 BPM 是錯的，音檔是 120 BPM**（自相關峰 120.0；強度比 120 下 4.43、136 下 1.25），小節數 51 → 45；★3。
+- offset 0.406 → +0.005：以時域起音為準（工具通量最佳 −0.032 被 pad 拍前回彈拉早約 34 ms），拍點強度比只有最佳值 69%，此門檻豁免。漂移趨勢 0 ms。
+- normal 保留 135 張、1.50 牌／秒、刪牌 0.7%；強起音 76%（A／S／D／F 85／62／70／100，S 偏低部分是通量取樣點造成）；最長空窗 14（上限 14）；非連線段正拍 68.8%、小節頭 40.6%（分布 21 0 9 0 14 0 8 0 18 0 6 0 13 0 7 0）。
+- 落牌：120 BPM 同軌間隔只有 10 步，工具（當時每軌每小節最多 1 張）只能產約 107 張，改用自寫的「每軌候選位置 DP、可一小節多張」：card-cost 0.2、min-pct 30、正拍加分 0.4、小節頭加分 0.8、grid 2、link-quiet、共鳴小節第 4 步銜接牌。工具支援多張後（`tools/onsets-multi`）可用對應參數重現。
+- goal 8800/3 → 2700/1；sim normal 分數達標 75.1–76.2%、共鳴達標 26.7–28.4%；勝率約 97／84–86／50–53／31–33%。
+- 待製作人試聽：offset（+0.005；對照版 −0.032 在 scratchpad）與小節相位（j=0 與 j=1 幾乎平手）。
 
 ### W2 前置資料：2026-10-21 mp3 曲分析摘要（Python 版，時間基準有誤，數字僅供參考）
 - 機制依賴合成音樂之處：落牌＝該軌樂器發聲（mp3 曲靜音，`index.html` scheduleStep 的 `playInst`）；疊層＝依 `music.chords` 合成（mp3 曲的和弦是猜的，會疊在完整混音上）；鼓／pad／riser 在 mp3 曲全關；mp3 以 HTMLAudio＋setTimeout 起播。
