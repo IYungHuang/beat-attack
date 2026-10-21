@@ -21,6 +21,7 @@
       if (prev && !prev.slapped && x.cardIsTarget(prev, S.prevs[id])) S.combo = 0; // 漏拍（rules：只歸零連擊）
       S.prevs[id] = prev;
       S.tops[id] = c;
+      x.recordTops(S, at); // 共鳴寬限的頂牌歷史（W6e2）
       // W6e1（Q-E1）：拿到 LINK／DOUBLE 特效牌的人各自生效（鏡像牌堆，雙方同一步拿到同一張）
       if (c.fx === 'LINK') S.linkUntil = Math.max(S.linkUntil || 0, (Math.floor(st0 / 16) + 2) * 16);
       else if (c.fx === 'DOUBLE') S.doubleBar[id] = Math.floor(st0 / 16) + 1;

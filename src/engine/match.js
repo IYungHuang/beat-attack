@@ -19,7 +19,7 @@
       kind: 'human', rules: RULES.human, loadout: loadout || [],
       score: 0, combo: 0, maxCombo: 0, energy: 40,
       hits: 0, misses: 0, wrongs: 0, traps: 0, harmonies: 0, perfects: 0, goods: 0, lates: 0,
-      runDrops: [], harmonyClaimed: false, foreUntil: 0, layerMeter: 0, // W6e2：疊層計量（與計分連擊分開）
+      runDrops: [], harmonyClaimed: false, foreUntil: 0, layerMeter: 0, harmHist: [], linkOffT: -Infinity, // W6e2：疊層計量（與計分連擊分開）；共鳴寬限的頂牌歷史
       linkUntil: 0, stopUntil: 0, overUntil: 0, doubleBar: { A: -1, S: -1, D: -1, F: -1 }, skipped: 0, // W6e1：個人化效果
       fogUntil: 0, lock: null, fakeLeft: 0, shield: false, mirror: false,
       tops: { A: null, S: null, D: null, F: null }, prevs: { A: null, S: null, D: null, F: null }, nexts: { A: null, S: null, D: null, F: null },
@@ -38,7 +38,7 @@
       kind: 'ai', on: false, rules: RULES.ai,
       ai: ai || { skill: 0.78, castChance: 0.35, delayMin: 0.25, delayMax: 0.65, harmChance: undefined },
       score: 0, combo: 0, maxCombo: 0, energy: 40, hits: 0, lates: 0, harmonies: 0,
-      linkUntil: 0, linkedVis: false, doubleBar: { A: -1, S: -1, D: -1, F: -1 },
+      linkUntil: 0, linkedVis: false, doubleBar: { A: -1, S: -1, D: -1, F: -1 }, harmHist: [],
       tops: {}, prevs: {}, fogUntil: 0, lock: null, fakeLeft: 0, pending: [], cast: null, harmKey: null,
     };
   }
@@ -244,7 +244,15 @@
       var S = nova;
       if (act.type === 'harmony') {
         var p = act.p, ids = activeIds();
-        if (!ids.every(function (k, j) { return S.tops[k] === p.snap[j]; })) return;
+        if (!ids.every(function (k, j) { return S.tops[k] === p.snap[j]; })) {
+          // 寬限：快照在 harmonyGraceMs 內仍是頂牌組合（被換掉的時刻 ≥ t − grace）也算
+          var h = S.harmHist, okG = false;
+          for (var i = h.length - 2; i >= 0 && !okG; i--) {
+            if (h[i + 1].t < p.t - graceSec()) break;
+            okG = h[i].tops.length === p.snap.length && h[i].tops.every(function (c, j) { return c === p.snap[j]; });
+          }
+          if (!okG) return;
+        }
         aiScore('harm');
         emit({ type: 'aiHarmony', side: 1 });
       } else if (act.type === 'slap') {
@@ -301,21 +309,50 @@
       emit({ type: 'slapResult', side: 0, track: id, res: res, grade: grade });
     }
 
+    // ---- 共鳴寬限（W6e2，Q5／Q-F4）：記錄頂牌組合的歷史，按下時往回看 harmonyGraceMs ----
+    var graceSec = function () { return (cfg.harmonyGraceMs || 0) / 1000; };
+    function recordTops(S, at, ids) {
+      var h = S.harmHist;
+      h.push({ t: at, tops: ids.map(function (k) { return S.tops[k]; }) });
+      if (h.length > 12) h.splice(0, h.length - 12);
+    }
+    // 組合判定：'sum'／'same'＝成立；'trap'／'bad'＝不成立；null＝缺牌
+    function harmEval(tops) {
+      if (tops.some(function (c) { return !c; })) return null;
+      if (tops.some(function (c) { return c.trap; })) return 'trap';
+      var sum = tops.reduce(function (s, c) { return s + c.num; }, 0);
+      if (sum === 10) return 'sum';
+      return tops.every(function (c) { return c.color === tops[0].color; }) ? 'same' : 'bad';
+    }
+    // 歷史中「結束時刻 ≥ now − grace」且成立的組合（不含目前這組）
+    function graceHit(S, now, ids) {
+      var h = S.harmHist, g = graceSec();
+      for (var i = h.length - 2; i >= 0; i--) {
+        if (h[i + 1].t < now - g) break;
+        if (h[i].tops.length !== ids.length) continue;
+        var r = harmEval(h[i].tops);
+        if (r === 'sum' || r === 'same') return { r: r, tops: h[i].tops };
+      }
+      return null;
+    }
     function harmony() {
-      if (!isLinked()) { mistake(null, '未連線', 50); emit({ type: 'harmonyResult', side: 0, ok: false }); return; }
+      var now = T();
+      if (!isLinked() && !(now - side.linkOffT <= graceSec())) { mistake(null, '未連線', 50); emit({ type: 'harmonyResult', side: 0, ok: false }); return; }
       if (side.harmonyClaimed) return;
       var act = activeIds();
       var tops = act.map(function (id) { return side.tops[id]; });
       if (tops.some(function (c) { return !c; })) return;
       side.harmonyClaimed = true;
-      if (tops.some(function (c) { return c.trap; })) { mistake(null, '連線中有陷阱', 250, true); emit({ type: 'harmonyResult', side: 0, ok: false }); return; }
+      var cur = harmEval(tops), gh = cur === 'sum' || cur === 'same' ? null : graceHit(side, now, act);
+      if (gh) { tops = gh.tops; cur = gh.r; }
+      if (cur === 'trap') { mistake(null, '連線中有陷阱', 250, true); emit({ type: 'harmonyResult', side: 0, ok: false }); return; }
       var sum = tops.reduce(function (s, c) { return s + c.num; }, 0);
-      var same = tops.every(function (c) { return c.color === tops[0].color; });
-      if (sum === 10 || same) {
+      var same = cur === 'same';
+      if (cur === 'sum' || same) {
         side.harmonies++;
         emit({ type: 'harmonyBurst', side: 0, tracks: act });
-        hit(null, sum === 10 ? '跨軌共鳴 Σ10' : '跨軌共鳴 同色', 500, 18);
-        emit({ type: 'harmonyResult', side: 0, ok: true });
+        hit(null, cur === 'sum' ? '跨軌共鳴 Σ10' : '跨軌共鳴 同色', 500, 18);
+        emit({ type: 'harmonyResult', side: 0, ok: true, grace: !!gh });
       } else {
         mistake(null, '不和諧 Σ' + sum, 150);
         emit({ type: 'harmonyResult', side: 0, ok: false });
@@ -437,6 +474,7 @@
       side.tops[tid] = c;
       c.t0 = at;
       emit({ type: 'deal', side: 0, track: tid, step: st0, at: at, card: c });
+      recordTops(side, at, activeIds());
       if (isLinked()) side.harmonyClaimed = false;
       if (c.fx === 'ABL' || c.fx === 'RES') { if (env.kind() === 'tut1') emit({ type: 'fxTip', side: 0, fx: c.fx }); }
       else if (c.fx) applyFx(tid, c, step);
@@ -523,6 +561,7 @@
       var linked = isLinked();
       if (linked !== world.linkedVis) { // 玩家的連線邊緣（畫面、共鳴資格）
         world.linkedVis = linked;
+        if (linked) recordTops(side, T(), activeIds()); else side.linkOffT = T();
         side.harmonyClaimed = false;
         emit({ type: 'link', side: -1, on: linked, step: st, holdUntil: world.holdUntil });
       }
@@ -592,7 +631,7 @@
     };
     // NOVA 控制器：只讀狀態、產生 input(1, …)。沒載入 novaAi.js 時 NOVA 不動（Node 測試可單獨載引擎）。
     if (BA.createNovaController) ai = BA.createNovaController(api, {
-      erng: erng, cardFor: cardFor, curStep: function () { return curStep(); }, isLinked: function (who) { return isLinkedAt(curStep(), who); }, now: T,
+      erng: erng, cardFor: cardFor, curStep: function () { return curStep(); }, isLinked: function (who) { return isLinkedAt(curStep(), who); }, now: T, recordTops: function (S, at) { recordTops(S, at, activeIds()); },
       cardIsTarget: cardIsTarget, activeIds: activeIds, mode: env.mode, cfg: cfg, emit: emit, trackCode: TRACK_CODE,
     });
     api.ai = ai;
