@@ -55,6 +55,9 @@ test('v0.8: abil costs cover every ability card with positive integer cost; OVER
   }
   for (const k of ids.filter((x) => !passive.includes(x))) assert.ok(CONFIG.abil[k], 'missing ' + k);
   assert.deepEqual(CONFIG.abil.OVERDRIVE, { cost: 30, mult: 1.5, steps: 16 });
+  // W6b：干擾卡標記 hex、被動卡列表（引擎判斷用）
+  assert.deepEqual(Object.keys(CONFIG.abil).filter((k) => CONFIG.abil[k].hex), ['FOG', 'FAKE', 'LOCK', 'STEAL']);
+  assert.deepEqual(CONFIG.abilPassive, passive);
 });
 
 test('v0.8: matchCoins formula', () => {

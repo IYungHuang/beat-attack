@@ -160,7 +160,7 @@ try {
   const sched = await page.evaluate(() => {
     profile.loadout = ['FOG']; profile.novaLevel = 'normal'; startMatch();
     state.running = false;
-    state.laneGapSteps = 0; // raw pattern behaviour; the v0.7 lane-gap cap is tested separately below
+    match.world.laneGapSteps = 0; // raw pattern behaviour; the v0.7 lane-gap cap is tested separately below
     // find a bar where lane A deals something
     let bar = -1, base = null;
     for (let b = 0; b < 46; b++) {
@@ -171,7 +171,7 @@ try {
     }
     const run = (setup) => {
       for (const t of tracks) { t.restBar = -1; t.doubleBar = -1; t.lastDealStep = -1; }
-      state.stopUntil = 0; state.overUntil = 0;
+      match.world.stopUntil = 0; match.world.overUntil = 0;
       setup(bar);
       events.length = 0;
       const t0 = audio.ctx.currentTime;
@@ -183,11 +183,11 @@ try {
     return {
       base, bar,
       plain: run(() => {}),
-      stop: run((b) => { state.stopUntil = b * 16 + 16; }),
+      stop: run((b) => { match.world.stopUntil = b * 16 + 16; }),
       rest: run((b) => { A().restBar = b; }),
       dbl: run((b) => { A().doubleBar = b; }),
-      over: run((b) => { state.overUntil = b * 16 + 16; }),
-      overEarly: run((b) => { state.overUntil = b * 16 + 1; }),
+      over: run((b) => { match.world.overUntil = b * 16 + 16; }),
+      overEarly: run((b) => { match.world.overUntil = b * 16 + 1; }),
     };
   });
   const eq = (c, m) => assert.deepEqual(sched[c].rdeal, sched[c].deal, `${m}: rdeal steps == deal steps`);
@@ -208,11 +208,11 @@ try {
     for (const lvl of ['easy', 'hell']) {
       profile.loadout = ['FOG']; profile.novaLevel = lvl; startMatch('full'); state.running = false;
       const P = BA.novaProfile(lvl);
-      const gs = state.laneGapSteps, want = Math.ceil(P.laneGapMs / 1000 / STEP - 1e-9);
+      const gs = match.world.laneGapSteps, want = Math.ceil(P.laneGapMs / 1000 / STEP - 1e-9);
       // v0.7.1：實際計畫另有空窗補牌（maxEmptyMs，可能短於 gap，見 tests/browser/gaps.mjs）；這裡只驗間隔規則本身
-      const fullPlan = state.dealPlan;
-      state.dealPlan = BA.planDeals(BA.charts.full, { gapMs: P.laneGapMs, holdSteps: BA.CONFIG.linkHoldSteps });
-      const repaired = fullPlan.list.length - state.dealPlan.list.length;
+      const fullPlan = match.world.dealPlan;
+      match.world.dealPlan = BA.planDeals(BA.charts.full, { gapMs: P.laneGapMs, holdSteps: BA.CONFIG.linkHoldSteps });
+      const repaired = fullPlan.list.length - match.world.dealPlan.list.length;
       for (const t of tracks) { t.lastDealStep = -1; t.restBar = -1; t.doubleBar = -1; }
       events.length = 0;
       const dblBar = 20; trackById('A').doubleBar = dblBar; // one 倍速 bar on lane A

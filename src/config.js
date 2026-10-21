@@ -60,8 +60,10 @@
     abil: {
       FORESIGHT: { cost: 25 }, FORCELINK: { cost: 30 }, TIMESTOP: { cost: 35 }, ABSORB: { cost: 20 }, MIRROR: { cost: 30 },
       OVERDRIVE: { cost: 30, mult: 1.5, steps: 16 },
-      FOG: { cost: 25 }, FAKE: { cost: 30 }, LOCK: { cost: 35 }, STEAL: { cost: 40 },
+      FOG: { cost: 25, hex: true }, FAKE: { cost: 30, hex: true }, LOCK: { cost: 35, hex: true }, STEAL: { cost: 40, hex: true },
     },
+    // 被動卡（常駐，無費用）。hex＝干擾卡（需要對手）。引擎（src/engine/match.js）讀這兩項判斷能否施放（W6b）。
+    abilPassive: ['GLITCHSIGHT', 'FLOW'],
     // 對戰結算金幣：(base + round(scale × min(cap, 分數/目標))) × levelMult[難度]，勝利另加 win。見 BA.matchCoins。
     coins: { base: 40, scale: 120, cap: 1.5, win: 60, levelMult: { easy: 0.8, normal: 1.0, hard: 1.3, hell: 1.6 } },
     // 重複卡分解金幣（依稀有度）。
