@@ -40,7 +40,7 @@
 - `index.html:6465-6468`：`visibilitychange` 隱藏 → `pauseGame()`（`index.html:5961-5969`）`ctx.suspend()`；`resumeGame()`（`:5971-5977`）`ctx.resume()`。scheduler 已檢查 `ctx.state === 'running'`，所以移出 rAF 後隱藏時也不會偷跑。
 
 ### 1.6 測試對全域 `events` 的依賴
-- `tests/browser/layers.mjs:32` 攔截 `events.push` 擋掉 deal；gaps 同類作法（handoff `:422`）。
+- `tests/browser/layers.mjs:32` 攔截 `events.push` 擋掉 deal；`tests/browser/linkhold.mjs:89`、`:96` 直接 `events.push` 發牌（handoff `:422` 寫 layers／gaps，實查 gaps 已無攔截）。
 - `tests/browser/match-golden.mjs:6` 在單次同步 `page.evaluate` 內以 `clockOverride` 跑完整首並直接呼叫 `advanceRules`——不經 rAF／scheduler，所以本包的迴圈改動**不影響黃金向量**；但延遲補償若放進 `clockNow()` 會影響，見 §2.2。
 
 ### 1.7 判定窗口
@@ -95,7 +95,7 @@
 
 ## 5. 黃金向量與測試影響
 - **黃金向量：全部不變**（驗收條件；任何變動視為 bug）。
-- 需改：`tests/browser/layers.mjs:32`、`gaps.mjs`（攔截 `events.push`）、任何直接讀 `events` 的測試（施工時 `rg "events\b" tests/browser`）。
+- 需改：`tests/browser/layers.mjs:32`（攔截）、`linkhold.mjs:89`／`:96`（直接 push，改 `match.enqueue`）、任何直接讀 `events` 的測試（施工時 `rg "events\b" tests/browser`）。
 - 新增：`tests/browser/tick-raf.mjs`（rAF 換成空函式，事件仍被消化、late 判定照常、教學可推進）；`tests/browser/latency.mjs`（模擬 outputLatency／latencyMs，按下時刻扣回；校正流程中位數計算；file:// 可用）；Node：校正中位數函式的單元測試（若抽成 `src/latency.js`）。
 
 ## 6. sim 與校正
