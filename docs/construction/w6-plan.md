@@ -138,7 +138,7 @@
   - `advance()` 改由 `scheduler()`（`index.html:4315`，25 ms）呼叫；rAF 只渲染。
   - 分頁隱藏時，PvE 仍維持現行的「暫停」（`visibilitychange` → `pauseGame`）；只是規則推進不再依賴 rAF。
   - `songTime` 扣除 `ctx.outputLatency`（或 `getOutputTimestamp`）加上使用者校正值。
-  - 設定頁新增「延遲校正」：聽節拍按鍵 8–16 次，取中位數，存在 `profile.latencyMs`。
+  - 設定頁新增「延遲校正」：聽節拍按鍵 8–16 次，取中位數，存在 localStorage `ba.latencyMs`（Q-G8）。
 - **驗收**：黃金向量不變；新增測試「rAF 停止時規則仍推進」（例如把 `requestAnimationFrame` 換成空函式，事件仍被消化）；製作人在桌機與 Android 各試一次校正。
 - **風險**：判定時間基準改變，Perfect 和 Good 的體感會偏移。校正值預設 0，避免沒校正的人受影響。
 
