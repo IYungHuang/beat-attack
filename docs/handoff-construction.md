@@ -65,7 +65,7 @@
 | W3 | 其餘 7 首 mp3 曲重新對拍 | `chart/resync-<id>`（每首一條） | W2 | 每首 0.5–1 天 | ✅ 7/7（全部驗收通過，見 [驗收報告](acceptance-reports/w3-all-charts-resync.md)） |
 | W4 | 數值急救（純資料／設定）＋過時文件 | `balance/m1-data` | — | 約 1 週 | ✅ |
 | W5 | 試玩 #1 | — | W1–W4 | 1 週 | ⏸ 製作人安排 |
-| W6 | 引擎抽出＋規則類改動 | 子包各一條分支（見 §4 W6） | W1、W4 | 3–4 週 | 🔧 W6a ✅；W6b 起未開始 |
+| W6 | 引擎抽出＋規則類改動 | 子包各一條分支（見 §4 W6） | W1、W4 | 3–4 週 | 🔧 W6a ✅；W6b 🔍（draft PR，待覆核）；W6c 起未開始 |
 | W7 | 分軌疊層 | `feat/stem-layers` | W6、分軌素材 | 待估 | ⏸ 等分軌 |
 | W8 | 本地雙人（A 型） | `feat/local-2p` | W6 | 2–3 週 | ⬜ |
 | W9 | 線上 2–4 人（A 型） | `feat/online-mp` | W6、W8 | 5–7 週 | ⬜ |
@@ -264,6 +264,16 @@ W2／W3 與 W4 互不衝突，可並行；W6 開工前 W1 與 W4 必須已合併
 - sim（校正玩家）：full 94.2／76.4／39.6／22.2%（§14 為 94.5／77.7／40.6／20.5），三種子平均偏向玩家 +1～2.8 個百分點，在 ±3 內依 Q8 接受；主因是偽訊號不再壓陷阱、追加牌不出陷阱。
 - 測試：`npm test` 176/176（併入 main 後）；match-golden、music-golden（逐位元一致）、deal、linkhold（連跑皆過）、gaps、nova、redline、manifest、full-flow 通過。
 
+### W6b　引擎核心（搬家，不改規則）
+- 分支：`refactor/w6b-engine-core`（指引 `docs/construction/w6b-guidance.md`＋PM 裁決 Q-B1–Q-B9 全照建議）；施工：工程 agent；覆核：待 Advisor。
+- 新增 `src/engine/match.js`（UMD，約 500 行，Node 可 `require`）：`BA.createMatch({env, hooks, loadout, init})` → `Match{world, sides[0]}`、`input()`、`advance()`、`castOn()`、`cardFor()`、`curStep()`／`isLinkedAt()`、`place()`、`snapshot()`、`on()`、`debug`（W6d 前測試專用）。搬入 17 個函式：`slap`、`harmony`、`hit`、`miss`、`mistake`、`mult`、`addEnergy`、`useAbility`、`castOnRival`、`castOnPlayer`、`applyFx`、`nextCard`、`deal`、`enterSection`、`onBar`、`releaseHeldDeal`、`handleEvent`＋`advanceRules`（含 `isLinkedAt`、`curStep`）。
+- 事件 27 種（同步發出、順序＝原 DOM／sfx 呼叫順序）；`index.html` 的 `onMatchEvent` 1:1 渲染。待辦池「`advanceRules` 內 DOM／sfx」以 `link` 事件解決。
+- `index.html`：每次 `resetRun()` 建新 match；`state`／`tracks[i]` 的規則欄位以 getter／setter 轉接到 match（Q-B4，保留到 W6d）；舊函式名保留為薄包裝。NOVA（`rival`、`rivalDeal`／`rivalTick`／`rivalMaybeCast`）維持舊路徑，經 hooks 同步回呼並由 `match.cardFor('nova')` 取牌。教學（Q-B1）也走引擎（`mode:'tut'`），`place()`／`tutEvent()`／`coachSay()` 留在 index。
+- `src/config.js`：干擾卡加 `hex: true`、新增 `abilPassive`（Q-B5；被動卡另列一鍵，因 `config.test.mjs` 規定 `abil` 只放有費用的卡）。數值未動。
+- 與指引差異：引擎讀 `songStart`／`STEP`／`secOfBar`／`mode`／`kind`／`running`／種子／牌堆／事件佇列一律經 `env` getter（測試會直接改這些全域）；佇列就是 index 的 `events` 陣列（`scheduleStep` 不必改）；引擎碼在步驟 1 一次加入、步驟 3–6 逐步接線；測試裡直接改玩家欄位（`state.combo` 等）的地方仍走轉接層，世界欄位改讀寫 `match.world`；`gaps.mjs` 的停牌補發改由 `heldRelease` 事件記錄、`layers.mjs` 的「停發牌」改為不讓 deal 事件入佇列（引擎內部 deal 不經 `window.deal`）。
+- **對局黃金向量（full／night／overclock）與 music-golden 在每一步都逐位元一致，fixture 未重擷**；match-golden 最後改為經 `match.input`／`match.advance` 驅動並讀 `match.sides[0]`，仍一致。
+- 測試：`node --test tests/*.test.mjs` 180/180（新增 `tests/engine.test.mjs` 4 項）；瀏覽器 match-golden、music-golden、deal、nova、gaps、judge、layers、linkhold、feedback、smoke、real-file、redline、manifest、full-flow 全部一次通過（無重跑）。
+
 ### W3　shells
 - 分支：`chart/resync-shells`（12bda4b 結構 → d0876dd 依製作人裁決改 180 BPM 並落牌）；覆核：Advisor，通過。
 - **bpm 90 → 180**（製作人試聽 90／180 節拍器後裁決；180 下強度比 3.32、BPM 掃描最高峰 178.5）；offset 0.367 → 0.027（舊值多算一個脈衝；時域 0.027 與通量 0.039 一致）；j=0（第 9 小節停頓、第 10 小節全曲最強低頻重擊佐證）；34 → 68 小節、7 段；hex／link 2／2；只用 SEVEN／STAR；★2。
@@ -338,7 +348,10 @@ W2／W3 與 W4 互不衝突，可並行；W6 開工前 W1 與 W4 必須已合併
 - tempest 的非連線段正拍 54%、小節頭 26%，落點略偏後；製作人已驗收，暫不重做，onsets-dp 合併後可選擇性重產。（W3）
 - goal 的第 0 步只有 6 張、落點偏後；onsets-dp 合併後可選擇性重產。（W3）
 - **shells 改為 180 BPM**（製作人 2026-10-21 試聽 90／180 節拍器後裁決）。
-- W6b：`advanceRules` 內仍有 DOM 操作與 `sfx`，改成發出事件。（W6a）
+- ~~W6b：`advanceRules` 內仍有 DOM 操作與 `sfx`，改成發出事件。（W6a）~~ W6b 已改為 `link` 事件。
+- W6d：移除 `state`／`tracks` 轉接層與 `match.debug`；瀏覽器測試中直接改玩家欄位（`state.combo`、`state.shield` 等，layers／judge／feedback／deal／manifest）改走引擎 API。（W6b）
+- W6b 之後補：黃金向量加「逐事件（score delta／grade）」欄位並另一提交重擷（Q-B6）。（W6b）
+- W6f：引擎內 `T()` 在進入點固定時刻；實機上同一幀內多次讀 `ctx.currentTime` 的細微差異已消失（虛擬時鐘下無差）。（W6b）
 - W6e1：移除 `extraAt` 與 sim 的 DOUBLE 追加。（W6a）
 - 預知牌被丟棄時偽訊號計數 `fakeLeft` 會多扣一次（罕見），W6c 前順手處理。（W6a）
 - `docs/design/balance-v0.4.md` 補一節 W6a 前後 sim 對照（§14 未動）。（W6a）
