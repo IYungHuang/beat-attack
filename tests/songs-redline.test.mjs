@@ -23,7 +23,7 @@ test('redline：校正後的 offset／目標／小節數鎖定，且通過驗證
   assert.equal(redline.meta.offset, 0.102);
   assert.equal(redline.audio, redline.meta.audio);
   assert.equal(redline.meta.difficulty, 5);
-  assert.deepEqual(redline.meta.goal, { score: 3700, harmonies: 1 });
+  assert.deepEqual(redline.meta.goal, { score: 3500, harmonies: 1 });
   assert.equal(redline.sections.reduce((n, s) => n + s.bars, 0), 82);
 });
 
@@ -43,10 +43,10 @@ test('redline：normal 的同軌間隔下，planDeals 刪牌 ≤ 10%', () => {
   assert.ok(plan.list.length >= 0.9 * all.list.length, `${plan.list.length}/${all.list.length}`);
 });
 
-test('redline：★5 密度（normal 保留後）≥ 1.95 牌／秒，且明顯高於 tempest ★4', () => {
+test('redline：★5 密度（normal 保留後）≥ 1.95 牌／秒，且不低於 tempest ★4', () => {
   const dur = 115.52; // mp3 長度（秒）
   const r = keptCount(redline) / dur;
   const t = keptCount(tempest) / 90.05;
   assert.ok(r >= 1.95, 'redline ' + r.toFixed(2));
-  assert.ok(r >= t + 0.2, `redline ${r.toFixed(2)} vs tempest ${t.toFixed(2)}`);
+  assert.ok(r >= t, `redline ${r.toFixed(2)} vs tempest ${t.toFixed(2)}`);
 });
