@@ -22,7 +22,7 @@
     var api = { ready: false, failed: null, enabled: true,
       stats: { initMs: null, loadMs: null, spawned: 0, recycled: 0, active: 0, peak: 0, steps: 0, stepMsTotal: 0, frames: 0, effects: {} } };
     var R = null, world = null, renderer = null, scene = null, cam = null, canvas = host.canvas;
-    var parts = [];        // { body, mesh, born, life, fx, fade }
+    var parts = [], group = 0;        // { body, mesh, born, life, fx, fade }
     var fxs = [];          // 進行中的特效（有自己的 update(t)）
     var timers = [];       // [atMs, fn]（視覺計時，與規則無關）
     var W = 1280, H = 800, acc = 0, lastT = 0, raf = 0;
@@ -125,11 +125,17 @@
 
     // ---------- 剛體生命週期 ----------
     function addPart(desc, colDesc, mesh, life, fx) {
-      while (parts.length >= MAX_BODIES) recycle(parts[0]);
+      // 超量回收最舊者，但不回收「正在組裝中的同一個演出」的剛體（否則關節會接到已刪的剛體 → WASM panic）
+      while (parts.length >= MAX_BODIES) {
+        var old = null;
+        for (var k = 0; k < parts.length; k++) if (parts[k].group !== group) { old = parts[k]; break; }
+        if (!old) return null;
+        recycle(old);
+      }
       var body = world.createRigidBody(desc);
       if (colDesc) world.createCollider(colDesc, body);
       scene.add(mesh);
-      var p = { body: body, mesh: mesh, born: now(), life: life, fx: fx };
+      var p = { body: body, mesh: mesh, born: now(), life: life, fx: fx, group: group };
       parts.push(p);
       api.stats.spawned++;
       api.stats.active = parts.length;
@@ -141,15 +147,16 @@
       var i = parts.indexOf(p);
       if (i < 0) return;
       parts.splice(i, 1);
-      if (p.body && world.getRigidBody(p.body.handle)) world.removeRigidBody(p.body);
+      if (p.body) world.removeRigidBody(p.body);
       scene.remove(p.mesh);
       if (p.mesh.material && p.mesh.material.dispose && !p.mesh.userData.sharedMat) p.mesh.material.dispose();
       p.dead = true;
       api.stats.recycled++;
       api.stats.active = parts.length;
     }
-    function joint(data, a, b) { return world.createImpulseJoint(data, a.body, b.body, true); }
-    function unjoint(j) { if (j && world.getImpulseJoint(j.handle)) world.removeImpulseJoint(j, true); }
+    // 關節隨剛體回收自動消失；handle 會被重用，所以只在兩端都還活著時才手動移除。
+    function joint(data, a, b) { return { j: world.createImpulseJoint(data, a.body, b.body, true), a: a, b: b }; }
+    function unjoint(w) { if (w && !w.a.dead && !w.b.dead && !w.gone) { w.gone = true; world.removeImpulseJoint(w.j, true); } }
     function later(ms, fn) { timers.push([now() + ms, fn]); }
     function mat(color, o) {
       return new THREE.MeshStandardMaterial(Object.assign({ color: color, roughness: 0.55, metalness: 0.15, transparent: true }, o || {}));
@@ -174,7 +181,7 @@
         var e = (t - t0) / 1000, pos = card.dead ? b : card.body.translation();
         line.geometry.setFromPoints([new THREE.Vector3(b.x, b.y, 0.2), new THREE.Vector3(pos.x, pos.y, 0.2)]);
         line.material.opacity = Math.max(0, 1 - e / (T + 0.2));
-        if (!launched && e < 0.18) { // 拉扯：鉤子扯兩下
+        if (card.dead) { /* 被上限回收：只剩線淡出 */ } else if (!launched && e < 0.18) { // 拉扯：鉤子扯兩下
           var k = Math.sin(e * 90) * 0.06 * (1 - e / 0.18);
           card.body.setNextKinematicTranslation({ x: a.x + k + (b.x - a.x) * 0.02 * e / 0.18, y: a.y + k * 0.5, z: 0 });
           card.body.setNextKinematicRotation(quat(0, 0, k * 3));
@@ -357,7 +364,7 @@
 
     // ---------- 引擎事件 → 演出 ----------
     function play(id, toNova, opt) {
-      opt = opt || {};
+      opt = opt || {}; group++;
       var label = host.label ? host.label(id) : id;
       var victim = toNova ? pt('rival') : pt('player'), caster = toNova ? pt('player') : pt('rival');
       if (id === 'STEAL') fxSteal(victim, caster, label);
@@ -371,8 +378,8 @@
         if (e.to === 'nova') {
           if (e.reflected) { var id = e.id; later(api._reflectMs || 600, function () { play(id, true); }); }
           else play(e.id, true);
-        } else if (e.result === 'reflected') api._reflectMs = fxShield(pt('rival'), pt('shield'), 'reflected');
-        else if (e.result === 'absorbed') fxShield(pt('rival'), pt('shield'), 'absorbed');
+        } else if (e.result === 'reflected') group++, api._reflectMs = fxShield(pt('rival'), pt('shield'), 'reflected');
+        else if (e.result === 'absorbed') group++, fxShield(pt('rival'), pt('shield'), 'absorbed');
         else play(e.id, false);
       } catch (err) { console.warn('[hexPhysics] effect failed', err); }
     };
@@ -384,7 +391,7 @@
       var t = now(), dt = Math.min(0.1, (t - lastT) / 1000); lastT = t;
       var busy = parts.length || fxs.length || timers.length;
       if (!busy) { if (api._drawn) { renderer.clear(); api._drawn = false; } acc = 0; return; }
-      for (var i = timers.length - 1; i >= 0; i--) if (timers[i][0] <= t) { var fn = timers[i][1]; timers.splice(i, 1); fn(); }
+      for (var i = timers.length - 1; i >= 0; i--) if (timers[i][0] <= t) { var fn = timers[i][1]; timers.splice(i, 1); group++; fn(); }
       fxs = fxs.filter(function (f) { return f.update(t) !== false; });
       acc += dt;
       var n = 0;
