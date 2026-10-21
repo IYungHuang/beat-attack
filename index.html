@@ -2990,18 +2990,18 @@ const FX = {
 
 const RARITY = { C: '普通', R: '稀有', L: '傳說' };
 const ABIL = {
-  FORESIGHT:   { name: '預知視界', type: '預知', rar: 'C', cost: 25, desc: '4 拍內，每條軌道上方顯示下一張將落下的牌。' },
-  FORCELINK:   { name: '強制電弧', type: '操控', rar: 'C', cost: 30, desc: '立刻連結所有軌道 2 小節，隨時可發動跨軌共鳴。' },
-  TIMESTOP:    { name: '時停', type: '操控', rar: 'R', cost: 35, desc: '所有軌道停止落牌 1 小節，音樂照常。' },
-  ABSORB:      { name: '干擾吸收', type: '反制', rar: 'C', cost: 20, desc: '擋下下一次拍錯、踩陷阱或對手干擾，改為 +15 能量。' },
-  MIRROR:      { name: '反射鏡', type: '反制', rar: 'R', cost: 30, desc: '下一次對手的干擾反彈回對手身上。' },
+  FORESIGHT:   { name: '預知視界', type: '預知', rar: 'C', cost: BA.CONFIG.abil.FORESIGHT.cost, desc: '4 拍內，每條軌道上方顯示下一張將落下的牌。' },
+  FORCELINK:   { name: '強制電弧', type: '操控', rar: 'C', cost: BA.CONFIG.abil.FORCELINK.cost, desc: '立刻連結所有軌道 2 小節，隨時可發動跨軌共鳴。' },
+  TIMESTOP:    { name: '時停', type: '操控', rar: 'R', cost: BA.CONFIG.abil.TIMESTOP.cost, desc: '所有軌道停止落牌 1 小節，音樂照常。' },
+  ABSORB:      { name: '干擾吸收', type: '反制', rar: 'C', cost: BA.CONFIG.abil.ABSORB.cost, desc: '擋下下一次拍錯、踩陷阱或對手干擾，改為 +15 能量。' },
+  MIRROR:      { name: '反射鏡', type: '反制', rar: 'R', cost: BA.CONFIG.abil.MIRROR.cost, desc: '下一次對手的干擾反彈回對手身上。' },
   GLITCHSIGHT: { name: '故障視覺', type: '反制', rar: 'R', passive: true, desc: '常駐：陷阱牌直接標示出來。' },
   FLOW:        { name: '心流', type: '連擊', rar: 'R', passive: true, desc: '常駐：連擊 8 以上時，得分與能量獲取 ×1.5。' },
-  OVERDRIVE:   { name: '超頻', type: '冒險', rar: 'C', cost: 20, desc: '2 小節內落牌加倍，得分 ×2。' },
-  FOG:         { name: '霧化', type: '干擾', rar: 'C', cost: 25, hex: true, desc: '對手 1 小節內牌面模糊，容易漏拍、誤踩陷阱。' },
-  FAKE:        { name: '偽訊號', type: '干擾', rar: 'C', cost: 30, hex: true, desc: '對手接下來 3 張牌混入偽裝陷阱。' },
-  LOCK:        { name: '鎖軌', type: '干擾', rar: 'R', cost: 35, hex: true, desc: '鎖住對手一條軌道 1 小節，期間無法拍。' },
-  STEAL:       { name: '竊取律動', type: '干擾', rar: 'L', cost: 40, hex: true, desc: '偷走對手 25 能量，對手連擊歸零。' },
+  OVERDRIVE:   { name: '超頻', type: '冒險', rar: 'C', cost: BA.CONFIG.abil.OVERDRIVE.cost, desc: '1 小節內落牌加倍，得分 ×1.5。' },
+  FOG:         { name: '霧化', type: '干擾', rar: 'C', cost: BA.CONFIG.abil.FOG.cost, hex: true, desc: '對手 1 小節內牌面模糊，容易漏拍、誤踩陷阱。' },
+  FAKE:        { name: '偽訊號', type: '干擾', rar: 'C', cost: BA.CONFIG.abil.FAKE.cost, hex: true, desc: '對手接下來 3 張牌混入偽裝陷阱。' },
+  LOCK:        { name: '鎖軌', type: '干擾', rar: 'R', cost: BA.CONFIG.abil.LOCK.cost, hex: true, desc: '鎖住對手一條軌道 1 小節，期間無法拍。' },
+  STEAL:       { name: '竊取律動', type: '干擾', rar: 'L', cost: BA.CONFIG.abil.STEAL.cost, hex: true, desc: '偷走對手 25 能量，對手連擊歸零。' },
 };
 const STARTERS = ['FORESIGHT', 'ABSORB', 'FOG'];
 const WEIGHTS = {
@@ -3078,9 +3078,10 @@ const CAMS = {
 // 存檔（只存在這台裝置的瀏覽器裡）
 // ======================================================================
 const SAVE_KEY = 'beat-attack-proto-v03';
-const freshProfile = () => ({ coins: 0, owned: {}, loadout: [], starter: false, tut1: false, tut2: false, cbSafe: false, theme: 'dystopia', novaLevel: 'normal', bestScores: {}, lastSong: null, previewMute: false, graphicsQuality: 'high' });
+const freshProfile = () => ({ coins: 0, owned: {}, loadout: [], starter: false, tut1: false, tut2: false, cbSafe: false, theme: 'dystopia', novaLevel: 'normal', bestScores: {}, bestByLevel: {}, lastSong: null, previewMute: false, graphicsQuality: 'high' });
 let profile = freshProfile();
 try { const raw = localStorage.getItem(SAVE_KEY); if (raw) profile = Object.assign(freshProfile(), JSON.parse(raw)); } catch (e) { /* 無法讀取時用新存檔 */ }
+if (!profile.bestByLevel || typeof profile.bestByLevel !== 'object') profile.bestByLevel = {};
 function setColorblind(on) {
   on = !!on;
   profile.cbSafe = on;
@@ -3180,12 +3181,29 @@ function setNovaLevel(l) {
   renderNovaSel();
   save();
 }
-function recordBest(chartId, score) {
+// 最高分：bestScores＝不分難度的最高分（舊欄位，語意不變）；bestByLevel＝分難度。回傳值（新紀錄）以該難度為準。
+function bestOf(chartId, level) {
+  const lvl = BA.novaLevelKey(level);
+  const byLevel = profile.bestByLevel && profile.bestByLevel[chartId];
+  if (byLevel && typeof byLevel === 'object') return typeof byLevel[lvl] === 'number' ? byLevel[lvl] : undefined;
+  // 舊存檔沒有難度資訊的最高分（這首還沒有分難度紀錄），一律視為 normal 的成績
+  const legacy = profile.bestScores && profile.bestScores[chartId];
+  return lvl === 'normal' && typeof legacy === 'number' ? legacy : undefined;
+}
+function recordBest(chartId, score, level) {
   if (!profile.bestScores || typeof profile.bestScores !== 'object') profile.bestScores = {};
-  const prev = profile.bestScores[chartId];
-  if (typeof prev === 'number' && score <= prev) return false;
-  if (typeof prev !== 'number' && !(score > 0)) return false;
-  profile.bestScores[chartId] = score;
+  if (!profile.bestByLevel || typeof profile.bestByLevel !== 'object') profile.bestByLevel = {};
+  const lvl = BA.novaLevelKey(level);
+  const prev = bestOf(chartId, lvl);
+  const overall = profile.bestScores[chartId];
+  const isRecord = typeof prev === 'number' ? score > prev : score > 0;
+  if (!isRecord) return false;
+  if (!profile.bestByLevel[chartId] || typeof profile.bestByLevel[chartId] !== 'object') {
+    // 第一次寫入這首的分難度紀錄：把舊存檔的不分難度最高分搬成 normal 的成績
+    profile.bestByLevel[chartId] = typeof overall === 'number' ? { normal: overall } : {};
+  }
+  profile.bestByLevel[chartId][lvl] = score;
+  if (typeof overall !== 'number' || score > overall) profile.bestScores[chartId] = score;
   save();
   return true;
 }
@@ -3411,7 +3429,7 @@ function isLinkedAt(st) {
 }
 function mult() {
   let m = 1;
-  if (curStep() < state.overUntil) m *= 2;
+  if (curStep() < state.overUntil) m *= BA.CONFIG.abil.OVERDRIVE.mult;
   if (has('FLOW') && state.combo >= 8) m *= 1.5;
   return m;
 }
@@ -3547,7 +3565,7 @@ function useAbility(i) {
   else if (id === 'FORCELINK') state.linkUntil = Math.max(state.linkUntil, st + 32);
   else if (id === 'ABSORB') state.shield = true;
   else if (id === 'MIRROR') state.mirror = true;
-  else if (id === 'OVERDRIVE') state.overUntil = st + 32;
+  else if (id === 'OVERDRIVE') state.overUntil = st + BA.CONFIG.abil.OVERDRIVE.steps;
   else if (a.hex) castOnRival(id);
   if (!a.hex) popAt(null, a.name, 'info');
   sfx('skill');
@@ -3676,7 +3694,7 @@ function rivalDeal(id, step) {
     if (tops.every(Boolean) && !tops.some((x) => x.trap)) {
       const sum = tops.reduce((s, x) => s + x.num, 0);
       const same = tops.every((x) => x.color === tops[0].color);
-      if ((sum === 10 || same) && brng() < (fog ? 0.2 : 0.5)) rival.pending.push({ t: now + 0.4 + brng() * 0.4, act: 'harm', snap: tops });
+      if ((sum === 10 || same) && brng() < rival.harmChance * (fog ? 0.4 : 1)) rival.pending.push({ t: now + 0.4 + brng() * 0.4, act: 'harm', snap: tops });
     }
   }
   renderRival();
@@ -3690,8 +3708,8 @@ function rivalTick() {
     if (p.act === 'harm') {
       const ids = activeTracks().map((t) => t.id);
       if (!ids.every((k, j) => rival.tops[k] === p.snap[j])) continue;
-      rival.combo += 2;
-      rival.score += 500 + Math.min(rival.combo, 25) * 20;
+      rival.combo += 1;
+      rival.score += 500 + Math.min(rival.combo, 25) * 10;
       rival.energy = Math.min(100, rival.energy + 18);
       rivalFeed('NOVA 跨軌共鳴！', 'bad');
       continue;
@@ -4436,7 +4454,7 @@ function updatePills(st, linked) {
   if (state.lock && st < state.lock.until) list.push(['lock', `${state.lock.id} 軌被鎖住`]);
   if (state.fakeLeft > 0) list.push(['fake', `偽訊號 ×${state.fakeLeft}`]);
   if (st < state.stopUntil) list.push(['stop', '❄ 時停']);
-  if (st < state.overUntil) list.push(['over', '超頻 ×2']);
+  if (st < state.overUntil) list.push(['over', '超頻 ×' + BA.CONFIG.abil.OVERDRIVE.mult]);
   if (st < state.foreUntil) list.push(['fore', '預知']);
   if (state.shield) list.push(['shield', '干擾吸收待命']);
   if (state.mirror) list.push(['mirror', '反射鏡待命']);
@@ -5447,7 +5465,7 @@ function quickUnlockAll() {
   profile.tut2 = true;
   profile.starter = true;
   if (!profile.loadout || !profile.loadout.length) {
-    ['FOG', 'PULSE', 'SHIELD'].forEach((k) => { if (ABIL[k]) grant(k); });
+    STARTERS.forEach((k) => { if (ABIL[k]) grant(k); });
   }
   save();
   renderMenu();
@@ -5592,6 +5610,7 @@ function startSong(def, opts) {
   state.novaLevel = opts.novaLevel || null; // 本局套用的 NOVA 難度（結算畫面顯示）
   resetRival(opts.skill);
   rival.castChance = opts.castChance || 0.35;
+  rival.harmChance = opts.harmChance != null ? opts.harmChance : 0.5;
   rival.delayMin = opts.delayMin != null ? opts.delayMin : 0.25;
   rival.delayMax = opts.delayMax != null ? opts.delayMax : 0.65;
   applyLayout('SPREAD');
@@ -5615,7 +5634,7 @@ function startMatch(chartId) {
   $('#coach').hidden = true;
   const lvl = BA.novaLevelKey(profile.novaLevel);
   const np = BA.novaProfile(lvl);
-  startSong(chart, { kind: 'match', loadout: profile.loadout, rival: true, novaLevel: lvl, skill: np.skill, castChance: np.castChance, delayMin: np.delayMin, delayMax: np.delayMax, laneGapMs: np.laneGapMs, maxEmptyMs: np.maxEmptyMs });
+  startSong(chart, { kind: 'match', loadout: profile.loadout, rival: true, novaLevel: lvl, skill: np.skill, castChance: np.castChance, harmChance: np.harmChance, delayMin: np.delayMin, delayMax: np.delayMax, laneGapMs: np.laneGapMs, maxEmptyMs: np.maxEmptyMs });
 }
 
 // ======================================================================
@@ -5969,7 +5988,7 @@ function ssRender() {
     card.className = 'song-card' + (BA.CONFIG.songSelect.glow ? '' : ' noglow');
     card.id = 'sc-' + c.id; card.dataset.id = c.id;
     card.setAttribute('role', 'option');
-    const best = profile.bestScores && profile.bestScores[c.id];
+    const best = bestOf(c.id, profile.novaLevel);
     const d = Math.max(0, Math.min(maxD, c.meta.difficulty | 0));
     const glow = document.createElement('span'); glow.className = 'glow';
     const cover = document.createElement('div'); cover.className = 'sc-cover';
@@ -6096,13 +6115,13 @@ function finish() {
     goals.push([gl[1], state.harmonies >= g.harmonies]);
     goals.push(['勝過 NOVA', verdict === 'win']);
     goals.forEach(([, ok]) => { if (ok) rewardQueue.push('goal'); });
-    coins = Math.floor(state.score / 25) + (verdict === 'win' ? 60 : 0);
+    coins = BA.matchCoins(state.score, g.score, state.novaLevel, verdict === 'win');
   } else if (kind === 'tut2') {
     goals.push(['完成教學實戰（教學目標）', true]);
     rewardQueue.push('goal');
   }
   profile.coins += coins;
-  const newRecord = kind === 'match' && state.chartId ? recordBest(state.chartId, state.score) : false;
+  const newRecord = kind === 'match' && state.chartId ? recordBest(state.chartId, state.score, state.novaLevel) : false;
   save();
   $('#rRecord').hidden = !newRecord;
   $('#rRewards').hidden = kind === 'tut1';

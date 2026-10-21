@@ -59,7 +59,7 @@ try {
 
   // --- layer up is quantized to the next beat ---
   const up = await page.evaluate(() => __earlyInBeat(() => {
-    state.combo = 14;
+    state.combo = 6; // thresholds 2/4/6/9/13 -> exactly 3 layers
     syncLayers();
     const now = audio.ctx.currentTime;
     return { now, nextBeat: BA.nextBeatTime(now, songStart, STEP * 4) };
@@ -79,7 +79,7 @@ try {
   // --- shield-absorbed mistake keeps combo -> keeps layers ---
   const tA = await page.evaluate(() => { state.shield = true; mistake(null, 'x', 100, false); return audio.ctx.currentTime; });
   s = await sampleAt(tA + 0.4);
-  assert.equal(await page.evaluate(() => state.combo), 14, 'ABSORB keeps combo');
+  assert.equal(await page.evaluate(() => state.combo), 6, 'ABSORB keeps combo');
   assert.ok(s.g[0] > 0.05 && s.g[2] > 0.05, `ABSORB keeps layers: ${fmt(s)}`);
 
   // --- failure: all layers fade out immediately, top layer first ---
@@ -101,21 +101,21 @@ try {
   s = await sampleAt(t0 + BEAT * cfg.staggerBeats * 4 + cfg.downFade + 0.05);
   assert.ok(s.g.every((v) => v < 0.01), `all layers out about one beat after failure: ${fmt(s)} t0=${t0.toFixed(3)}`);
 
-  // --- combo 14 -> 0 via state + syncLayers (brief Step 3) ---
+  // --- combo 6 -> 0 via state + syncLayers (brief Step 3) ---
   const up3 = await page.evaluate(() => {
-    state.combo = 14; syncLayers();
+    state.combo = 6; syncLayers();
     const now = audio.ctx.currentTime;
     return { now, nextBeat: BA.nextBeatTime(now, songStart, STEP * 4) };
   });
   s = await sampleAt(up3.nextBeat + cfg.upFade + 0.1);
-  assert.ok(s.g[0] > 0.05 && s.g[2] > 0.05, `combo 14 -> 3 layers up: ${fmt(s)}`);
+  assert.ok(s.g[0] > 0.05 && s.g[2] > 0.05, `combo 6 -> 3 layers up (thresholds 2/4/6/9/13): ${fmt(s)}`);
   const t1 = await page.evaluate(() => { state.combo = 0; syncLayers(); return audio.ctx.currentTime; });
   s = await sampleAt(t1 + 0.5);
   assert.ok(s.g.every((v) => v < 0.01), `combo 0 -> all silent: ${fmt(s)}`);
 
   // --- layer scheduled up then failure before the beat: no blip ---
   const peak = await page.evaluate(() => __earlyInBeat(async () => {
-    state.combo = 22; syncLayers();      // 4 layers pending for next beat
+    state.combo = 22; syncLayers();      // 5 layers pending for next beat
     miss(null);                          // fail before the beat arrives (same task)
     const end = audio.ctx.currentTime + STEP * 4 * 2;
     let max = 0;

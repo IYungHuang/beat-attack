@@ -110,6 +110,7 @@ async function run(name, viewport) {
       syncLayers(); out.zeroDown = calls.includes('layerDown'); // nothing on -> nothing to emit
       out.count = document.querySelectorAll('#pips .pip').length;
       state.combo = 8; syncLayers();
+      out.exp8 = BA.layerLevel(8, BA.CONFIG.layers.thresholds);
       out.on8 = document.querySelectorAll('#pips .pip.on').length;
       out.up = calls.includes('layerUp');
       calls.length = 0;
@@ -123,7 +124,8 @@ async function run(name, viewport) {
     });
     assert.equal(pips.zeroDown, false, `${name}: layerDown at 0 layers emits nothing`);
     assert.equal(pips.count, 5);
-    assert.equal(pips.on8, 2);
+    assert.equal(pips.on8, pips.exp8);
+    assert.ok(pips.exp8 > 0);
     assert.equal(pips.up, true);
     assert.equal(pips.on0, 0);
     assert.ok(pips.afterglow >= 1, `${name}: pips leave an afterglow on layerDown`);

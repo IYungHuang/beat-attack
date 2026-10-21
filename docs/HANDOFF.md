@@ -1,21 +1,21 @@
 # Beat Attack! 接手文件（Handoff）
 
 > 寫給接手的人（或下一個 AI 工作階段）。目標：讀完這一份就能跑起來、改得動、知道哪些坑與哪些事還沒決定。
-> 最後更新：2026-10-18 · 狀態基準：`main`（已推送）
+> 最後更新：2026-10-21（W4 更新過時內容）· 狀態基準：`main`（已推送）
 >
 > **2026-10-21 起的施工排程與進度請看 [handoff-construction.md](handoff-construction.md)**；本文件部分內容已過時，將於該排程的 W4 更新。
 
 ## 1. 這是什麼
 
-《Beat Attack! 節拍心臟病》：音樂節奏 × 心臟病（搶拍）卡牌原型。玩家在 3D 多軌牌桌上看牌依音樂落下，辨識「雙生／法則」牌並搶拍，連擊會疊上樂器層，失誤會抽掉；可與 AI 對手 NOVA 同場較勁、互相干擾；有教學、能力卡構築、商城、選曲。目前是**瀏覽器原型**，音樂全是即時合成（沒有音檔），圖像是程式／CSS 佔位。
+《Beat Attack! 節拍心臟病》：音樂節奏 × 心臟病（搶拍）卡牌原型。玩家在 3D 多軌牌桌上看牌依音樂落下，辨識「雙生／法則」牌並搶拍，連擊會疊上樂器層，失誤會抽掉；可與 AI 對手 NOVA 同場較勁、互相干擾；有教學、能力卡構築、商城、選曲。目前是**瀏覽器原型**，音樂以即時合成為主；共 11 首對戰曲，其中 8 首（abyssal、echo、equator、goal、neural、redline、shells、tempest）搭配 `assets/music/*.mp3` 音檔，其餘 3 首（full、night、overclock）為純合成。圖像是程式／CSS 佔位，卡面與場景已有向量插畫與 3D 場景。
 
 ## 2. 目前狀態（重要）
 
 | 項目 | 狀態 |
 | --- | --- |
-| 已完成 | v0.4（搶拍判定、疊樂器層、共鳴停牌、色弱紋路、NOVA 三級、編譜工具、構築演化「設計文件」）＋選曲畫面與兩首新曲 |
+| 已完成 | v0.4（搶拍判定、疊樂器層、共鳴停牌、色弱紋路、編譜工具、構築演化「設計文件」）＋選曲畫面；之後 NOVA 四級（v0.5–v0.7）、公平發牌（v0.6）、3D 場景與 11 首曲目；2026-10 施工進度見 `handoff-construction.md` |
 | 試玩 | Yung 試玩過一次：能進行對戰；**難度偏高**（普通幾乎等於困難）。尚無其他真人試玩，所有數值仍是估計 |
-| Git | `main` 已推送到 GitHub，包含 v0.4、選曲與新曲、backlog 與本文件；GitHub 上另有 `v0.4`（`f76047f`）與 `spike/backing-track`（背景曲實驗，不採用）兩個分支；本機另有 `feature/song-select`（已併入 `main`，未推送）。Remote：`https://github.com/IYungHuang/beat-attack`（私有） |
+| Git | 主線是 `main`（`feature/3d-scene-overhaul` 已於 PR #16 合併回 `main`）；之後每個工作包一條分支、一個 PR（見 `handoff-construction.md`）。`spike/backing-track`（背景曲實驗，不採用）仍留在 GitHub。Remote：`https://github.com/IYungHuang/beat-attack`（私有） |
 | 下一步 | 見 `docs/backlog.md`：B1 示範影片、B2 難度改 4 級、B3 選曲試聽、B4 真實卡片與圖像 |
 | 另有紀錄 | `docs/design/v0.4-backlog.md`（延後項與裁決）、`docs/progress-report.md`（版本進度與 P2／P3） |
 
@@ -32,10 +32,10 @@
 ## 4. 專案結構
 
 ```
-index.html          遊戲本體（單一檔案，整段腳本包在 IIFE 內，約 3200 行）
+index.html          遊戲本體（單一檔案，整段腳本包在 IIFE 內，約 6700 行）
 src/                純邏輯，UMD（瀏覽器掛 window.BA，Node 用 require）
   deal.js             BA.createDealer：種子牌堆（mulberry32）、法則保底、陷阱上限、偽訊號覆蓋（v0.6）
-  config.js           BA.CONFIG：所有可調數值（判定窗口、疊層門檻、NOVA 三級、目標、選曲動畫…）
+  config.js           BA.CONFIG：所有可調數值（判定窗口、疊層門檻、NOVA 四級、目標、選曲動畫、能力卡費用、金幣公式…）
   judge.js            搶拍判定 perfect / good / late
   layers.js           連擊→疊層等級、降層時間表
   feedback.js         14 種回饋事件的資料表（音效／視覺／閃光）
@@ -53,14 +53,14 @@ docs/               HANDOFF.md、backlog.md、progress-report.md、design/、sup
 
 ## 5. 架構重點
 
-- **音樂與牌的關係：** 音樂是即時合成。每個「段落」有鼓型、墊音、riser；4 條牌軌（A/S/D/F，對應 bass／lead／arp／vox 四種合成樂器）依譜面的 `deal` 型落牌並發聲。落牌密度由譜面固定，**連擊與失誤不得改變密度**，只能疊／抽樂器層（5 個合成疊層，連擊門檻 4/8/14/22/32）。
+- **音樂與牌的關係：** 音樂是即時合成。每個「段落」有鼓型、墊音、riser；4 條牌軌（A/S/D/F，對應 bass／lead／arp／vox 四種合成樂器）依譜面的 `deal` 型落牌並發聲。落牌密度由譜面固定，**連擊與失誤不得改變密度**，只能疊／抽樂器層（5 個合成疊層，連擊門檻 2/4/6/9/13，D1／W4）。
 - **譜面格式：** `{ id, bpm, sections[], meta?, music?, audio? }`。`sections[].deal` 是「軌 → 每小節的 16 分音符步數陣列」，依小節循環。`meta`：曲名、難度 1–5、主題色（`theme.primary/secondary/motif`＝`pulse|night|bolt`）、可選 `goal`、`cover`（圖片路徑，已支援但尚無圖）。`music`：`chords`（4 組）、`roots`（4 個）、`scale` 都是 **MIDI 音高**（不是度數）、`kit`（`straight|syncopated|fourfloor`）、可選 `motif`（`scale` 的索引）。細節與驗證規則看 `src/chart.js`。
 - **載入譜面：** `charts/manifest.js` 列檔名，一段同步內嵌腳本用 `document.write` 載入（`file://` 下不能 fetch）。**chart.id 必須等於檔名（不含 .js）**，否則該曲被略過並 console.error。選曲清單只收有 `meta` 的有效譜，排除 `practice`。
-- **存檔：** `localStorage` 鍵 `beat-attack-proto-v03`（沿用舊名以相容舊存檔）。欄位：`coins, owned, loadout, starter, tut1, tut2, cbSafe, novaLevel, bestScores{id:分數}, lastSong`。載入用 `Object.assign(freshProfile(), …)`，新增欄位要給預設值以相容舊存檔。最高分只存在該瀏覽器。
+- **存檔：** `localStorage` 鍵 `beat-attack-proto-v03`（沿用舊名以相容舊存檔）。欄位：`coins, owned, loadout, starter, tut1, tut2, cbSafe, novaLevel, bestScores{id:分數}（不分難度的最高分）, bestByLevel{id:{easy,normal,hard,hell}}（W4 新增；舊存檔沒有難度資訊的最高分一律視為 normal）, lastSong`。載入用 `Object.assign(freshProfile(), …)`，新增欄位要給預設值以相容舊存檔。最高分只存在該瀏覽器。
 - **對戰流程：** 主選單 `#mMatch` → 選曲（`#songSelect`，3D 卡片）→ 構築（選 3 張能力卡）→ `#btnStart` → `startMatch(chartId)` → 結算（`finish()` 以該曲目標判定、更新最高分）。
-- **判定：** 以牌出現到拍下的反應時間（音訊時鐘）分級：≤960 ms Perfect（×1.5）、≤1920 ms Good、更慢＝漏拍（連擊歸零、疊層淡出）。NOVA 的拍擊同樣受 `judge.goodMs` 限制。對戰另有依 NOVA 難度的同軌最短間隔 `laneGapMs`（v0.7，見 `docs/design/balance-v0.4.md` §12）。
+- **判定：** 以牌出現到拍下的反應時間（音訊時鐘）分級：≤960 ms Perfect（×1.5）、≤1920 ms Good、更慢＝漏拍（連擊歸零）。NOVA 的拍擊同樣受 `judge.goodMs` 限制。對戰另有依 NOVA 難度的同軌最短間隔 `laneGapMs`（v0.7，見 `docs/design/balance-v0.4.md` §12）。
 - **共鳴停牌：** 連線開始時該拍不落新牌（`state.holdUntil`），音樂與時間軸不停。
-- **NOVA：** 命中率／施法機率／反應延遲四級（easy／normal／hard／hell）在 `BA.CONFIG.nova`；NOVA 與玩家共用同一組落牌步數，因此受玩家時停／休止／倍速／超頻影響。
+- **NOVA：** 命中率／施法機率／共鳴機率（`harmChance`）／反應延遲四級（easy／normal／hard／hell）在 `BA.CONFIG.nova`；能力卡費用與 OVERDRIVE 數值在 `BA.CONFIG.abil`、金幣公式在 `BA.CONFIG.coins`（`BA.matchCoins`）；NOVA 與玩家共用同一組落牌步數，因此受玩家時停／休止／倍速／超頻影響。
 - **發牌（v0.6）：** `src/deal.js` 的 `BA.createDealer`：每局一個種子（結算畫面顯示、`?seed=` 可固定），玩家與 NOVA 拿同一副牌（同牌、同軌、同時機）；法則保底（7 張內／切換後 4 張內／1.5 小節內必出目標）與陷阱上限，數值在 `BA.CONFIG.deal`。偽訊號只是單邊覆蓋。見 `docs/design/balance-v0.4.md` §11。
 - **回饋層：** `fireFeedback(事件id)`，資料來自 `src/feedback.js`，設計依據 `docs/design/feedback-matrix.md`。
 
@@ -79,9 +79,9 @@ docs/               HANDOFF.md、backlog.md、progress-report.md、design/、sup
 - 音樂維持**合成**；真音樂當背景曲的實驗（分支 `spike/backing-track`，報告在該分支的 `docs/spike-backing-track-report.md`（`main` 上沒有這個檔案））同步沒問題但效果不佳，Yung 決定不採用，之後自己另開分支研究。
 - 超過 5 層但只有少數真實分軌時，多的層維持合成音色。
 - `src/*.js` 拆檔（不再是單一檔案）已被接受。
-- 遲到（拍太慢）算漏拍；失誤時所有疊層一起由上往下淡出。
-- 簡單級 NOVA 要讓弱玩家（命中率 0.6）也有五成以上勝率。
-- NOVA 沒有 Perfect 加成；計分沿用 v0.3 的固定公式。
+- 遲到（拍太慢）算漏拍；失誤時所有疊層一起由上往下淡出。**（2026-10 D1 已推翻「失誤全部淡出」：改為失誤退 1 層、STEAL 退 2 層，疊層計量與計分連擊分開；門檻已於 W4 改為 2/4/6/9/13，退層規則於 W6 實作，在那之前現行行為仍是全部淡出。）**
+- 簡單級 NOVA 要讓弱玩家（命中率 0.6）也有五成以上勝率。（W4：easy／normal 再放寬，見 `balance-v0.4.md` §14。）
+- NOVA 沒有 Perfect 加成；共鳴計分為 500 + 連擊×10、連擊 +1（與玩家一致，W4 起）。
 - 每曲目標：得分目標對命中率 0.8 的玩家 70–85% 能達成；共鳴條件讓達標比例隨難度遞減。
 - 兩個豁免的音效細節：`castReceived` 低通壓低、`harmony` 增益。
 

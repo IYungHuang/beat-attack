@@ -7,8 +7,8 @@
 
 - **事件 ID（後續任務共用，拼字不得更動）：** `perfect, good, late, miss, wrong, trap, comboUp, comboDown, layerUp, layerDown, harmony, castHit, castReceived, castBlocked`
 - **判定：** perfect = 反應 ≤300ms；good = ≤600ms；late = 拍對目標牌但 >600ms，算漏拍（等同 miss：0 分、連擊歸零、漏拍數 +1；spec §4、plan Task 4）。ms 值以 B 的設定物件為準，本表只引用名稱。
-- **五個疊層（由下往上）與開層門檻：** shimmer@連擊 4、counter@8、strings@14、choir@22、sparkle@32。軌道分軌（驅動落牌的底層）永遠播放，不在本表增減範圍。
-- **失誤 = 連擊歸零 = 全部疊層依序淡出：** 失分事件（late / miss / wrong / trap）一律把連擊歸零（沿用 v0.3 `miss()`/`mistake()`；疊層數純由 `layerLevel(state.combo)` 算出，plan Task 4/5）。連鎖觸發 comboDown → layerDown，整條連鎖只執行一次「全部抽層」：目前開著的層由上往下（sparkle→choir→strings→counter→shimmer）錯開淡出，每層間隔約 1/5 拍、每層淡出 200ms，總長約一拍，讓玩家聽得出「樂器一層層離開」。只抽層，絕不改落牌密度；之後從連擊 4 重新開 shimmer。【Controller 裁定】
+- **五個疊層（由下往上）與開層門檻：** shimmer@連擊 2、counter@4、strings@6、choir@9、sparkle@13（v0.8 起，D1；原 4/8/14/22/32）。軌道分軌（驅動落牌的底層）永遠播放，不在本表增減範圍。
+- **失誤 = 連擊歸零 = 全部疊層依序淡出：** 失分事件（late / miss / wrong / trap）一律把連擊歸零（沿用 v0.3 `miss()`/`mistake()`；疊層數純由 `layerLevel(state.combo)` 算出，plan Task 4/5）。連鎖觸發 comboDown → layerDown，整條連鎖只執行一次「全部抽層」：目前開著的層由上往下（sparkle→choir→strings→counter→shimmer）錯開淡出，每層間隔約 1/5 拍、每層淡出 200ms，總長約一拍，讓玩家聽得出「樂器一層層離開」。只抽層，絕不改落牌密度；之後從連擊 2 重新開 shimmer。【Controller 裁定】
 - **反目標（每格都已遵守）：** 任何事件都不改落牌密度、不改 BPM；特效不蓋住牌面；失分只用「抽層」表達，不加刺耳懲罰音。
 - **牌面保護區：** 四條牌軌 A/S/D/F 最上面那張牌的牌面矩形是禁區。分數飄字、光暈、粒子只能出現在牌框外緣（描邊/外光）、軌道標頭（按鍵字母列）上方、或軌道間的溝槽；全螢幕效果只能是邊緣暈影（vignette），中心 70% 透明。
 - **減弱動態：** `prefers-reduced-motion: reduce` 時一律關閉震動（shake）、縮放（zoom/scale 脈衝）、粒子飛散、位移飄字；改用表中寫明的替代（色閃、描邊變色、靜態文字淡入淡出 ≤150ms）。音效與樂器層變化不受影響。
@@ -23,7 +23,7 @@
 | `miss` | 無「錯誤音」；全部疊層依序淡出本身就是失分聲；另在軌道分軌上加一個 200ms 低通下掃（filter sweep） | 被換掉的目標牌在離開前牌框外緣閃一次暗紅描邊；該軌標頭字母變暗紅 300ms；標頭上方「MISS」暗紅小字 | 抽層：連擊歸零，全部疊層由最上層開始依序淡出（例：開到 strings 則 strings→counter→shimmer，約一拍），連鎖觸發 `comboDown`、`layerDown`；不改密度 | prefers-reduced-motion：無震動；維持暗紅描邊色閃 + 標頭字母變色 + 靜態「MISS」 |
 | `wrong` | 「空拍」：短促低音悶擊（低通方波 120Hz，60ms，音量 60%）+ 全部疊層依序淡出 | 被拍的非目標牌牌框外緣暗紅描邊閃兩下（各 80ms）；該軌輕微左右震動 4px × 2 次（只震牌框，不移動牌面文字）；標頭上方「WRONG」暗紅小字 | 抽層：連擊歸零，全部疊層由最上層開始依序淡出（例：開到 counter 則 counter→shimmer），連鎖觸發 `comboDown`、`layerDown`；不改密度 | prefers-reduced-motion：取消震動；改為暗紅描邊色閃兩下 + 靜態「WRONG」 |
 | `trap` | 「上當」：下滑音（方波 400→150Hz，150ms）+ 全部疊層依序淡出 | 陷阱牌（含 NOVA 施放的 FAKE 假牌）牌框翻成紫色並露出陷阱紋樣（只在牌框外緣，不蓋牌面）；畫面邊緣紫色暈影 200ms；標頭上方「TRAP」紫字 | 抽層：連擊歸零，全部疊層由最上層開始依序淡出（例：開到 choir 則 choir→strings→counter→shimmer），連鎖觸發 `comboDown`、`layerDown`；不改密度 | prefers-reduced-motion：暈影改為不透明度直接切換無漸變擴散；保留紫色牌框色閃 + 靜態「TRAP」 |
-| `comboUp` | 連擊每 +1 在 perfect/good 音上疊一個極短 hi-hat tick（音量 30%）；每逢 10 的倍數多一聲上行雙音 | HUD 連擊數字跳一格並放大 1.15 倍 100ms；數字顏色依目前層數由白→藍→綠→金→彩虹漸進 | 不直接增減層；跨過門檻 4/8/14/22/32 時觸發 `layerUp` | prefers-reduced-motion：取消數字放大；只換數字與顏色 |
+| `comboUp` | 連擊每 +1 在 perfect/good 音上疊一個極短 hi-hat tick（音量 30%）；每逢 10 的倍數多一聲上行雙音 | HUD 連擊數字跳一格並放大 1.15 倍 100ms；數字顏色依目前層數由白→藍→綠→金→彩虹漸進 | 不直接增減層；跨過門檻 2/4/6/9/13 時觸發 `layerUp` | prefers-reduced-motion：取消數字放大；只換數字與顏色 |
 | `comboDown` | 不另發聲（避免懲罰感疊加）；由觸發它的 late/miss/wrong/trap 與 `layerDown` 負責聲音 | HUD 連擊數字以 200ms 倒數到 0，數字顏色退回白色；數字外框閃暗紅一次 | 抽層：連擊歸零，與觸發它的失分事件共用同一次「全部疊層依序淡出」（由最上層開始），不額外再抽；不改密度 | prefers-reduced-motion：取消倒數動畫，直接切換到 0 + 外框暗紅色閃 |
 | `layerUp` | 新層在下一拍淡入 250ms（量化到拍點）：4→shimmer 高音泛音墊、8→counter 對位旋律、14→strings 弦樂墊、22→choir 人聲和聲、32→sparkle 高頻琶音；淡入同時一聲上行琶音 stinger | HUD 右側五格「樂器層燈」點亮對應格並發光 300ms；畫面四邊外框亮度隨層數提升一階（只動外框，中心不變） | 加入一層：依門檻依序加入 shimmer→counter→strings→choir→sparkle；已滿五層不再觸發 | prefers-reduced-motion：層燈直接亮起無發光擴散；外框亮度直接切換無漸變 |
 | `layerDown` | 開著的層錯開淡出（每層間隔約 1/5 拍、各 200ms，非瞬斷），總長約一拍；最後一層淡出時加一聲下行雙音（音量 40%）；僅在失誤時觸發，每次失誤一次 | HUD 層燈由右（上層）往左依序熄滅，各留 300ms 灰色殘影；畫面外框亮度隨每層熄滅降一階，最終回到 0 層亮度 | 抽掉全部層：由上往下依序淡出 sparkle→choir→strings→counter→shimmer（只淡出開著的層），結束後只剩軌道分軌；不改密度 | prefers-reduced-motion：層燈依序直接熄滅無殘影漸變；外框亮度直接切換 |

@@ -33,6 +33,39 @@ test('nova: skill and castChance increase easy<normal<hard<hell, delayMax decrea
   }
 });
 
+test('v0.8: harmChance increases easy<normal<hard<hell and is within 0..1', () => {
+  const h = LEVELS.map((l) => CONFIG.nova[l].harmChance);
+  for (let i = 0; i < h.length; i++) assert.ok(h[i] > 0 && h[i] <= 1, LEVELS[i]);
+  for (let i = 1; i < h.length; i++) assert.ok(h[i] > h[i - 1], 'harmChance must increase for ' + LEVELS[i]);
+  assert.deepEqual(h, [0.15, 0.30, 0.40, 0.50]);
+});
+
+test('v0.8: D2 easy/normal skill and castChance', () => {
+  assert.equal(CONFIG.nova.easy.skill, 0.38);
+  assert.equal(CONFIG.nova.easy.castChance, 0.08);
+  assert.equal(CONFIG.nova.normal.skill, 0.47);
+});
+
+test('v0.8: abil costs cover every ability card with positive integer cost; OVERDRIVE 30 / x1.5 / 16 steps', () => {
+  const ids = ['FORESIGHT', 'FORCELINK', 'TIMESTOP', 'ABSORB', 'MIRROR', 'GLITCHSIGHT', 'FLOW', 'OVERDRIVE', 'FOG', 'FAKE', 'LOCK', 'STEAL'];
+  const passive = ['GLITCHSIGHT', 'FLOW'];
+  for (const k of Object.keys(CONFIG.abil)) {
+    assert.ok(ids.includes(k) && !passive.includes(k), k);
+    assert.ok(Number.isInteger(CONFIG.abil[k].cost) && CONFIG.abil[k].cost > 0, k);
+  }
+  for (const k of ids.filter((x) => !passive.includes(x))) assert.ok(CONFIG.abil[k], 'missing ' + k);
+  assert.deepEqual(CONFIG.abil.OVERDRIVE, { cost: 30, mult: 1.5, steps: 16 });
+});
+
+test('v0.8: matchCoins formula', () => {
+  assert.equal(BA.matchCoins(2600, 2600, 'normal', false), 160);
+  assert.equal(BA.matchCoins(99999, 2600, 'hell', true), 412);
+  assert.equal(BA.matchCoins(0, 2600, 'easy', false), 32);
+  assert.equal(BA.matchCoins(-5, 2600, 'easy', false), 32);
+  assert.equal(BA.matchCoins(1300, 2600, 'bogus', false), BA.matchCoins(1300, 2600, 'normal', false));
+  assert.equal(BA.matchCoins(1300, 2600, 'normal', true), 100 + 60);
+});
+
 test('novaProfile returns the level profile and falls back to normal', () => {
   for (const l of LEVELS) assert.deepEqual(novaProfile(l), CONFIG.nova[l]);
   assert.deepEqual(novaProfile('bogus'), CONFIG.nova.normal);

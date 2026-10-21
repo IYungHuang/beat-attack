@@ -103,6 +103,29 @@ await run('recordBest + goalFor', {}, async (g) => {
   assert.deepEqual(r.gOver, { score: 1234, harmonies: 7 });
 });
 
+await run('bestByLevel: per-difficulty records, legacy bestScores fallback', {}, async (g) => {
+  const r = await g.page.evaluate(() => {
+    const out = {};
+    out.e = recordBest('full', 100, 'easy'); out.n = recordBest('full', 50, 'normal');
+    out.n2 = recordBest('full', 40, 'normal'); out.legacy = recordBest('full', 100, 'easy');
+    out.byLevel = JSON.parse(JSON.stringify(profile.bestByLevel.full)); out.overall = profile.bestScores.full;
+    out.bestEasy = bestOf('full', 'easy'); out.bestHard = bestOf('full', 'hard');
+    profile.bestByLevel = {}; profile.bestScores = { night: 4820 };
+    out.fallNormal = bestOf('night', 'normal'); out.fallHard = bestOf('night', 'hard');
+    out.twoArg = recordBest('night', 5000);
+    profile.bestScores = { night: 4820 }; profile.bestByLevel = {};
+    out.migE = recordBest('night', 100, 'easy'); out.migN = bestOf('night', 'normal'); out.migLow = recordBest('night', 4000, 'normal');
+    return out;
+  });
+  assert.deepEqual([r.e, r.n, r.n2, r.legacy], [true, true, false, false]);
+  assert.deepEqual(r.byLevel, { easy: 100, normal: 50 });
+  assert.equal(r.overall, 100);
+  assert.deepEqual([r.bestEasy, r.bestHard], [100, undefined]);
+  assert.deepEqual([r.fallNormal, r.fallHard, r.twoArg], [4820, undefined, true]);
+  assert.deepEqual([r.migE, r.migN, r.migLow], [true, 4820, false]);
+  assert.deepEqual(pageErrors(g), []);
+});
+
 await run('finish records best, even when losing; goal labels per song', {}, async (g) => {
   const r = await g.page.evaluate(() => {
     profile.loadout = ['FOG']; profile.novaLevel = 'hard';

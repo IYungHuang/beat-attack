@@ -1,5 +1,5 @@
 // Beat Attack v0.4 — 分層音樂引擎的純函式（無 Web Audio 依賴，可在 Node 測試）。
-// 五個疊層由下往上：shimmer@連擊4、counter@8、strings@14、choir@22、sparkle@32（BA.CONFIG.layers.thresholds）。
+// 五個疊層由下往上：shimmer@連擊2、counter@4、strings@6、choir@9、sparkle@13（BA.CONFIG.layers.thresholds）。
 // 疊層與軌道樂器（bass/lead/arp/vox）分開；index.html 每步都排程五層，只由各層 GainNode 決定可聽，
 // 與日後替換成真實分軌的介面相同。
 (function (root) {
