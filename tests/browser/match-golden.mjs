@@ -13,11 +13,19 @@ import { launchGame, DESKTOP } from './helpers.mjs';
 
 const FIX_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../fixtures');
 const fixtureOf = (id) => path.join(FIX_DIR, `match-golden-${id}.json`);
-const SONGS = [['full', 4242], ['night', 4242], ['overclock', 4242]];
+// [fixture 名稱, 曲目, 種子, 情境]。前三個是 W6a 的原始向量（預設卡組 OVERDRIVE／FOG／ABSORB、normal、第 8／24／40 小節用卡），不得重擷。
+// 多卡組情境（W6c 前補，W6b 後的 main 擷取）：涵蓋 MIRROR、LOCK、STEAL、FORESIGHT、TIMESTOP、FORCELINK、FAKE，
+// 每 4 小節依序嘗試用卡（能量不足自然失敗），NOVA 用 hard／hell 讓施法確實發生；額外記錄雙方施法與用卡次數。
+const SONGS = [['full', 'full', 4242], ['night', 'night', 4242], ['overclock', 'overclock', 4242],
+  ['deck-tempo', 'full', 4242, { loadout: ['FORESIGHT', 'TIMESTOP', 'FORCELINK'], lvl: 'hell', every: 4 }],
+  ['deck-counter', 'overclock', 4242, { loadout: ['MIRROR', 'LOCK', 'STEAL'], lvl: 'hell', every: 4 }],
+  ['deck-fake', 'full', 777, { loadout: ['FAKE', 'MIRROR', 'FORESIGHT'], lvl: 'hard', every: 4 }],
+  ['deck-mix', 'overclock', 99, { loadout: ['STEAL', 'FORCELINK', 'LOCK'], lvl: 'hell', every: 4 }]];
+const ONLY = (process.argv.find((a) => a.startsWith('--only=')) || '').slice(7).split(',').filter(Boolean);
 
 // 在頁面內執行（字串化送進去）：回傳 { trace, final }。
-const RUN = (chartId, seed) => {
-  profile.loadout = ['OVERDRIVE', 'FOG', 'ABSORB']; profile.novaLevel = 'normal';
+const RUN = (chartId, seed, sc) => {
+  profile.loadout = sc ? sc.loadout.slice() : ['OVERDRIVE', 'FOG', 'ABSORB']; profile.novaLevel = sc ? sc.lvl : 'normal';
   startMatch(chartId);
   newDealer(seed); // 以固定種子重建牌堆；NOVA 決策亂數同樣由此種子衍生
   if (typeof stopTrackAudio === 'function') stopTrackAudio();
@@ -30,6 +38,11 @@ const RUN = (chartId, seed) => {
   let last = '', trapN = 0;
   // W6b：玩家這一邊的規則狀態讀引擎（match.sides[0]／match.world），NOVA 仍是舊 rival（W6c）。
   const S = match.sides[0], W = match.world;
+  const extra = { casts: [], abilities: [] }; // 只有多卡組情境寫進 fixture
+  if (sc) match.on((e) => {
+    if (e.type === 'cast') extra.casts.push([match.curStep(clockOverride), e.from, e.to, e.id, e.result]);
+    else if (e.type === 'ability' && e.ok) extra.abilities.push([match.curStep(clockOverride), e.id]);
+  });
   const vec = () => [S.score, S.combo, S.energy, S.hits, S.misses, rival.score, rival.combo, rival.energy,
     BA.layerLevel(S.combo, BA.CONFIG.layers.thresholds)];
   const watch = () => {
@@ -51,7 +64,7 @@ const RUN = (chartId, seed) => {
       if (step < TOTAL_STEPS && step % 16 === 0) {
         const bar = step >> 4;
         acts.push({ at: base + 0.3, fn: () => { if (match.isLinked(clockOverride) && state.playing) match.input(0, { type: 'harmony' }, clockOverride); } });
-        const ai = [8, 24, 40].indexOf(bar);
+        const ai = sc ? (bar > 0 && bar % sc.every === 0 ? (bar / sc.every - 1) % 3 : -1) : [8, 24, 40].indexOf(bar);
         if (ai >= 0) acts.push({ at: base, fn: () => { if (state.playing) match.input(0, { type: 'ability', i: ai }, clockOverride); } });
       }
       for (let k = 0; k * TICK < STEP - 1e-9; k++) {
@@ -76,6 +89,7 @@ const RUN = (chartId, seed) => {
   const final = { seed: deck.seed, deckSize: deck.size, deckHash: h, score: S.score, combo: S.combo, maxCombo: S.maxCombo, energy: S.energy,
     hits: S.hits, misses: S.misses, wrongs: S.wrongs, traps: S.traps, harmonies: S.harmonies, perfects: S.perfects, goods: S.goods, lates: S.lates,
     runDrops: S.runDrops.slice(), rival: { score: rival.score, combo: rival.combo, energy: rival.energy, hits: rival.hits, lates: rival.lates } };
+  if (sc) final.extra = extra;
   return { trace, final };
 };
 
@@ -93,16 +107,23 @@ const capture = process.argv.includes('--capture');
 const g = await launchGame(DESKTOP);
 try {
   await g.page.evaluate(`window.__RUN = ${RUN.toString()}`);
-  for (const [id, seed] of SONGS) {
-    const a = await g.page.evaluate(([i, s]) => __RUN(i, s), [id, seed]);
+  for (const [id, chartId, seed, sc] of SONGS) {
+    if (ONLY.length && !ONLY.includes(id)) continue;
+    const run = (s) => g.page.evaluate(([i, s2, o]) => __RUN(i, s2, o), [chartId, s, sc || null]);
+    const a = await run(seed);
     // 自我檢查：同頁面再跑一次結果相同（確定性）；換種子結果不同
-    const b = await g.page.evaluate(([i, s]) => __RUN(i, s), [id, seed]);
+    const b = await run(seed);
     assert.equal(firstDiff(a, b), null, `${id}: two runs in one page must be identical`);
-    const c = await g.page.evaluate(([i, s]) => __RUN(i, s), [id, seed + 1]);
+    const c = await run(seed + 1);
     assert.notDeepEqual(c.trace, a.trace, `${id}: different seed must change the trajectory`);
     assert.ok(a.trace.length > 60, `${id}: trace too short (${a.trace.length})`);
     assert.ok(a.final.hits >= 10 && a.final.rival.score > 0 && a.final.score > 0, `${id}: bot/NOVA barely played ${JSON.stringify(a.final)}`);
-    const got = JSON.parse(JSON.stringify({ id, seed, ...a })); // 與 fixture 同一種 JSON 往返
+    if (sc) { // 情境要真的用到卡、NOVA 要真的施法
+      const used = new Set(a.final.extra.abilities.map((x) => x[1]));
+      for (const k of sc.loadout) assert.ok(used.has(k), `${id}: ability ${k} never fired`);
+      assert.ok(a.final.extra.casts.some((x) => x[1] === 'nova'), `${id}: NOVA never cast`);
+    }
+    const got = JSON.parse(JSON.stringify(sc ? { id, chart: chartId, seed, scenario: sc, ...a } : { id, seed, ...a })); // 與 fixture 同一種 JSON 往返
     if (capture) {
       fs.writeFileSync(fixtureOf(id), JSON.stringify(got) + '\n');
       console.log(`captured ${id}: ${a.trace.length} trace rows, score ${a.final.score} vs NOVA ${a.final.rival.score}`);

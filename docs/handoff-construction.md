@@ -359,6 +359,6 @@ W2／W3 與 W4 互不衝突，可並行；W6 開工前 W1 與 W4 必須已合併
 - `docs/design/balance-v0.4.md` 補一節 W6a 前後 sim 對照（§14 未動）。（W6a）
 - W10：NOVA 強度是否依曲目星級調整、曲長正規化（金幣或星級），等 W6c／W6e 後的 sim 再裁決。（W3）
 - 干擾卡標記有兩份（`ABIL[id].hex` 與 `CONFIG.abil[id].hex`），目前靠 config.test 鎖住；W6d 時 index 改讀 config。（W6b）
-- W6c 開工前：match-golden 擴充成多卡組情境（MIRROR、LOCK、STEAL、FORESIGHT、TIMESTOP、FORCELINK、FAKE），以 W6b 擷取 fixture，作為 NOVA 搬家的安全網。（W6b）
+- ~~W6c 開工前：match-golden 擴充成多卡組情境（MIRROR、LOCK、STEAL、FORESIGHT、TIMESTOP、FORCELINK、FAKE），以 W6b 擷取 fixture，作為 NOVA 搬家的安全網。（W6b）~~ 已完成：`test/match-golden-multideck` 新增 deck-tempo／deck-counter／deck-fake／deck-mix 四個情境（含 NOVA 施法、MIRROR 反射）。
 - W6f：事件佇列與 `env` 全域 getter 收進引擎；layers／gaps 攔截 `events.push` 的做法一併改掉。（W6b）
 - 本雲端環境的 Playwright 1.64 需要 chromium_headless_shell-1248，環境只裝了 1194；目前以容器內符號連結暫時解決（不在 repo 內）。若要穩定，可在環境設定或 `helpers.mjs` 指定 `executablePath`。
