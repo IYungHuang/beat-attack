@@ -19,7 +19,7 @@
       kind: 'human', rules: RULES.human, loadout: loadout || [],
       score: 0, combo: 0, maxCombo: 0, energy: 40,
       hits: 0, misses: 0, wrongs: 0, traps: 0, harmonies: 0, perfects: 0, goods: 0, lates: 0,
-      runDrops: [], harmonyClaimed: false, foreUntil: 0, layerMeter: 0, harmHist: [], linkOffT: -Infinity, // W6e2：疊層計量（與計分連擊分開）；共鳴寬限的頂牌歷史
+      runDrops: [], harmonyClaimed: false, foreUntil: 0, layerMeter: 0, harmHist: [], linkOffT: -Infinity, castQ: null, // W6e2：疊層計量（與計分連擊分開）；共鳴寬限的頂牌歷史
       linkUntil: 0, stopUntil: 0, overUntil: 0, doubleBar: { A: -1, S: -1, D: -1, F: -1 }, skipped: 0, // W6e1：個人化效果
       fogUntil: 0, lock: null, fakeLeft: 0, shield: false, mirror: false,
       tops: { A: null, S: null, D: null, F: null }, prevs: { A: null, S: null, D: null, F: null }, nexts: { A: null, S: null, D: null, F: null },
@@ -266,9 +266,9 @@
         emit({ type: 'aiAct', side: 1, res: q.act, track: q.id });
       } else if (act.type === 'queueCast') {
         S.energy -= cfg.abil[act.id].cost;
-        S.cast = { id: act.id, t: act.t };
-        emit({ type: 'castQueued', side: 1, id: act.id });
-      } else if (act.type === 'cast') cast(1, 0, act.id);
+        S.cast = { id: act.id, t: act.t, at: act.at, lane: act.id === 'LOCK' ? epick(activeIds(), 'lock', 2, act.at) : null };
+        emit({ type: 'castQueued', side: 1, from: 1, to: 0, id: act.id, at: act.at, t: act.t, lane: S.cast.lane });
+      } else if (act.type === 'cast') cast(1, 0, act.id, false, act.lane);
     }
 
     function slap(id) {
@@ -366,6 +366,7 @@
       if (!a) return;
       if (a.passive) { emit({ type: 'ability', side: 0, id: id, ok: false, reason: 'passive' }); return; }
       if (a.hex && !rivalOn()) { emit({ type: 'ability', side: 0, id: id, ok: false, reason: 'noRival' }); return; }
+      if (a.hex && side.castQ) { emit({ type: 'ability', side: 0, id: id, ok: false, reason: 'queued' }); return; } // 每方同時最多 1 個排隊中的施法
       if (side.energy < a.cost) { emit({ type: 'ability', side: 0, id: id, ok: false, reason: 'energy', cost: a.cost }); return; }
       side.energy -= a.cost;
       var st = curStep();
@@ -381,18 +382,23 @@
       else if (id === 'ABSORB') side.shield = true;
       else if (id === 'MIRROR') side.mirror = true;
       else if (id === 'OVERDRIVE') side.overUntil = st + cfg.abil.OVERDRIVE.steps;
-      else if (a.hex) castOut(id);
+      else if (a.hex) { // W6e2（Q6、Q-F9）：排入下一小節開頭（距離不足 1 拍就再下一小節），生效時才結算
+        var atStep = (Math.floor(st / 16) + 1) * 16;
+        if (atStep - st < 4) atStep += 16;
+        side.castQ = { id: id, at: atStep, lane: id === 'LOCK' ? epick(activeIds(), 'lock', 1, atStep) : null };
+        emit({ type: 'castQueued', side: 0, from: 0, to: 1, id: id, at: atStep, t: env.songStart() + atStep * env.step(), lane: side.castQ.lane });
+      }
       emit({ type: 'ability', side: 0, id: id, ok: true, hex: !!a.hex });
       emit({ type: 'hud', side: 0 });
       emit({ type: 'abilityDone', side: 0, id: id });
     }
 
     // 施法（舊 castOnRival＋castOnPlayer 合併，Q-C7：from／to 是 side 索引）。
-    function cast(from, to, id, reflected) {
+    function cast(from, to, id, reflected, lane) {
       var D = sides[to], st;
       if (to === 1) { // 玩家 → NOVA（NOVA 沒有吸收／反射）
         st = curStep();
-        var lockId = id === 'LOCK' ? epick(activeIds(), 'lock', 1, st) : null;
+        var lockId = id === 'LOCK' ? (lane || epick(activeIds(), 'lock', 1, st)) : null;
         var stolen = 0;
         if (id === 'FOG') D.fogUntil = st + 16;
         else if (id === 'FAKE') D.fakeLeft = 3;
@@ -412,7 +418,7 @@
       if (D.mirror) {
         D.mirror = false;
         emit({ type: 'cast', from: from, to: to, id: id, result: 'reflected' });
-        cast(to, from, id, true);
+        cast(to, from, id, true, null);
         emit({ type: 'hud', side: 0 });
         return;
       }
@@ -420,7 +426,7 @@
       var hadCombo = D.combo > 0;
       if (id === 'FOG') D.fogUntil = st + 16;
       else if (id === 'FAKE') D.fakeLeft = 3;
-      else if (id === 'LOCK') { D.lock = { id: epick(activeIds(), 'lock', 2, st), until: st + 16 }; }
+      else if (id === 'LOCK') { D.lock = { id: lane || epick(activeIds(), 'lock', 2, st), until: st + 16 }; }
       else if (id === 'STEAL') { D.energy = Math.max(0, D.energy - 25); D.combo = 0; D.layerMeter = BA.layerDrop(D.layerMeter, cfg.layers.thresholds, 2); sides[from].energy = Math.min(100, sides[from].energy + 25); }
       emit({ type: 'cast', from: from, to: to, id: id, result: 'hit' });
       if (id === 'STEAL' && hadCombo) emit({ type: 'feedback', side: 0, id: 'comboDown', track: null }); // STEAL 歸零連擊並退 2 層（W6e2）；其餘卡不抽層
@@ -545,7 +551,11 @@
       else if (e.type === 'section') enterSection(e.sec);
       else if (e.type === 'bar') onBar(e.bar, e.t);
       else if (e.type === 'beat') { emit({ type: 'beat', side: -1, down: e.down }); if (ai) ai.onBeat(e.t, Math.round((e.t - env.songStart()) / env.step())); }
-      else if (e.type === 'end') { world.ended = true; emit({ type: 'end', side: -1 }); }
+      else if (e.type === 'end') {
+        // 曲尾：還沒生效的施法取消並退回能量（W6e2）
+        if (side.castQ) { side.energy = Math.min(100, side.energy + cfg.abil[side.castQ.id].cost); side.castQ = null; }
+        if (nova.cast) { nova.energy = Math.min(100, nova.energy + cfg.abil[nova.cast.id].cost); nova.cast = null; }
+        world.ended = true; emit({ type: 'end', side: -1 }); }
     }
     // 規則推進（共鳴邊緣＋停牌補發＋事件消化＋NOVA）＝舊 advanceRules(now)。
     function advance(now) {
@@ -574,6 +584,8 @@
           if (e.type === 'end') break;
         }
       }
+      // 玩家排隊中的施法：到生效步（下一小節開頭）才結算（W6e2）
+      if (side.castQ && env.running() && curStep() >= side.castQ.at) { var pq = side.castQ; side.castQ = null; if (rivalOn()) cast(0, 1, pq.id, false, pq.lane); }
       if (rivalOn() && ai) ai.tick(now);
     }
 
@@ -631,7 +643,7 @@
     };
     // NOVA 控制器：只讀狀態、產生 input(1, …)。沒載入 novaAi.js 時 NOVA 不動（Node 測試可單獨載引擎）。
     if (BA.createNovaController) ai = BA.createNovaController(api, {
-      erng: erng, cardFor: cardFor, curStep: function () { return curStep(); }, isLinked: function (who) { return isLinkedAt(curStep(), who); }, now: T, recordTops: function (S, at) { recordTops(S, at, activeIds()); },
+      erng: erng, cardFor: cardFor, curStep: function () { return curStep(); }, isLinked: function (who) { return isLinkedAt(curStep(), who); }, now: T, stepSec: function () { return env.step(); }, recordTops: function (S, at) { recordTops(S, at, activeIds()); },
       cardIsTarget: cardIsTarget, activeIds: activeIds, mode: env.mode, cfg: cfg, emit: emit, trackCode: TRACK_CODE,
     });
     api.ai = ai;

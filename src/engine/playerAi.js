@@ -108,7 +108,7 @@
       else if (e.type === 'link' && e.on) harmCheck((pp.songStart || 0) + e.step * pp.stepSec); // 連線上升緣
       else if (e.type === 'section') { if (lawPrev !== e.law) { ruleT = sectionT; lawPrev = e.law; } }
       else if (e.type === 'bar') { sectionT = e.at; pendingBar = e.at; }
-      else if (e.type === 'castQueued') pendingCast = true;
+      else if (e.type === 'castQueued' && e.side === 1) pendingCast = true;
     });
     var sectionT = 0, pendingBar = null, pendingCast = false;
     return {
