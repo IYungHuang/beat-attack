@@ -97,7 +97,7 @@ try {
     for (const r of planned) assert.equal(JSON.stringify(r.base), baseOf.get(key(r)), `${name}: planned card ${key(r)} identical to the undisturbed run`);
     x.rows.forEach((r, i) => { assert.ok(r.sameBase, `${name} deal ${i}: one shared base`); if (!r.novaOv && !r.youOv) assert.deepEqual(r.you, r.nova, `${name} deal ${i}: both sides identical`); });
     if (name === 'OVERDRIVE') assert.ok(x.rows.every((r) => r.planned), 'OVERDRIVE adds no deals (W6e1)');
-    if (name === 'TIMESTOP') assert.ok(x.rows.length < a.rows.length, 'TIMESTOP skipped some deals');
+    if (name === 'TIMESTOP') assert.equal(x.rows.length, a.rows.length, 'W6e1: TIMESTOP is personal; NOVA deal count unchanged');
   }
 
   // ---- 4. 結算畫面顯示種子 ----

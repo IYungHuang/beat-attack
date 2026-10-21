@@ -143,7 +143,12 @@
       var deck = env.deck();
       var st = Number.isFinite(step) ? step : curStep();
       var base = deck.cardAt(trackId, st);
-      if (!base) throw new Error('cardFor: no planned card at ' + trackId + ':' + st);
+      if (!base) { // 計畫外的步：排程（consume）不會走到這裡；只有測試／直接呼叫 dealNow 時，借用該軌下一個計畫落點的牌
+        var ns = deck.nextSlotAfter(trackId, st);
+        if (ns === null) ns = deck.nextSlotAfter(trackId, -1); // 曲尾之後：用該軌第一個落點
+        base = ns !== null ? deck.cardAt(trackId, ns) : null;
+        if (!base) throw new Error('cardFor: no planned card at or after ' + trackId + ':' + st);
+      }
       var fake = false;
       if (base.fx !== 'ABL') {
         if (sideKey === 'you' && side.fakeLeft > 0) { side.fakeLeft--; fake = true; }
@@ -483,11 +488,12 @@
       var held = curStep() < world.holdUntil;
       // 不在牌堆計畫中的落點（沒有牌）一律略過（W6e1 起沒有追加落點；保險：個人連線與譜面停牌重疊等邊角）
       var dk = env.deck();
-      if (dk && (e.type === 'deal' || e.type === 'rdeal') && !dk.cardAt(trId(e.type === 'deal' ? e.tr : e.id), e.step)) return;
+      if (dk && (e.type === 'deal' || e.type === 'rdeal') && Number.isFinite(e.step) && !dk.cardAt(trId(e.type === 'deal' ? e.tr : e.id), e.step)) return;
       if (e.type === 'deal') {
         var tid0 = trId(e.tr);
         // REST（全局，W6e1）：排程時就生效，不論玩家是否凍結／共鳴停牌（雙方一致）
-        if (dk && dk.cardAt(tid0, e.step).fx === 'REST') world.tracks[tid0].restBar = Math.floor(e.step / 16) + 1;
+        var pc = dk && Number.isFinite(e.step) ? dk.cardAt(tid0, e.step) : null;
+        if (pc && pc.fx === 'REST') world.tracks[tid0].restBar = Math.floor(e.step / 16) + 1;
         // TIMESTOP（個人，Q1）：凍結期間自己的落點前進、算略過；不發牌、不算漏拍、不耗偽訊號；NOVA 照常
         if (e.step < side.stopUntil) {
           side.skipped++; world.lastDealtStep = e.step; world.heldDeal = null;

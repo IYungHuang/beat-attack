@@ -194,13 +194,14 @@ try {
   const eq = (c, m) => assert.deepEqual(sched[c].rdeal, sched[c].deal, `${m}: rdeal steps == deal steps`);
   assert.deepEqual(sched.plain.deal, sched.base, 'plain deal = base pattern');
   eq('plain', 'plain');
-  assert.deepEqual(sched.stop.deal, [], 'stop: no player deal');
-  assert.deepEqual(sched.stop.rdeal, [], 'stop: NOVA gets no deal either');
+  // W6e1：TIMESTOP 是個人凍結（引擎 consume 略過玩家落牌），排程照常；NOVA 照常收牌
+  assert.deepEqual(sched.stop.deal, sched.base, 'stop: schedule unchanged (player skip happens in the engine)');
+  eq('stop', 'stop');
   assert.deepEqual(sched.rest.deal, [], 'rest: no player deal');
   assert.deepEqual(sched.rest.rdeal, [], 'rest: NOVA none');
-  assert.ok(sched.dbl.deal.length > sched.base.length, 'double adds deals');
+  assert.deepEqual(sched.dbl.deal, sched.base, 'W6e1: double adds no deals (scoring only)');
   eq('dbl', 'double');
-  assert.ok(sched.over.deal.length > sched.base.length, 'overdrive adds deals');
+  assert.deepEqual(sched.over.deal, sched.base, 'W6e1: overdrive adds no deals');
   eq('over', 'overdrive');
   eq('overEarly', 'overdrive partial');
   // ---- v0.7 same-lane min gap: per difficulty, applied at schedule time to both deal and rdeal (mirrored deck) ----
