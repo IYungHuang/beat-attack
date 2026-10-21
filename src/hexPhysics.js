@@ -435,6 +435,7 @@
     }
     api.onEvent = function (e) {
       if (!api.enabled || reduced() || !e || e.type !== 'cast') return;
+      if (e.result === 'resisted') return; // W6e2：被控制上限／免疫抵抗的施法不生剛體（UI 另有「免疫」提示）
       if (!api.ready) {
         if (!api.failed && pending.length < 10) pending.push({ e: e, t: now() });
         return;
