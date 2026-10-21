@@ -31,10 +31,10 @@
 | `castHit` | 我方干擾命中 NOVA：重擊聲（低頻 kick + 金屬碰撞噪音，150ms）+ 依卡別的尾音（FOG 霧化嘶聲、FAKE 洗牌聲、LOCK 鎖扣聲、STEAL 吸取上滑音） | NOVA 頭像受擊後仰並左右震動 6px × 3 次、頭像框閃紅 200ms；NOVA 面板上蓋卡別印章（FOG/FAKE/LOCK/STEAL 圖示）0.8 秒；NOVA 分數旁飄紅色「-分數」或狀態字（如「LOCKED」）；我方出卡位往 NOVA 面板射出一道光軌（走畫面上方，不穿過牌軌） | 我方疊層不變（施法不影響連擊）；只在混音上加一次 stinger，不算一層 | prefers-reduced-motion：取消後仰與震動、光軌改為不移動的瞬間連線；改為 NOVA 頭像框紅色色閃 300ms + 卡別印章淡入淡出 + 靜態「-分數」 |
 | `castReceived` | NOVA 干擾打到我方：警示雙音（下行小三度，100ms）+ 依卡別尾音（同 castHit 四種）；音樂整體 400ms 低通悶住後恢復 | 受影響軌道標頭閃 NOVA 代表色（橘）+ 標示卡別圖示；FOG 只覆蓋牌軌背景與溝槽並以半透明霧呈現（牌面維持可讀對比）；LOCK 在被鎖軌道標頭顯示鎖頭圖示與倒數；STEAL 在我方分數旁飄橘色「-分數」 | FOG/FAKE/LOCK 不抽層（被干擾不是失誤，不懲罰），疊層與連擊維持；例外：STEAL 命中把計分連擊歸零並抽兩層（W6e2）；之後若因干擾拍錯，才由 miss/wrong/trap 抽層 | prefers-reduced-motion：取消霧的流動動畫（靜態半透明）、取消飄字位移；改為軌道標頭橘色色閃 + 靜態卡別圖示 |
 | `castBlocked` | ABSORB 擋下：玻璃盾「叮」聲 + 低頻吸收聲；MIRROR 反射：「叮」聲後接一聲反向上滑音，並接著播 castHit 的命中聲 | ABSORB：我方面板前展開半透明六角盾 400ms，干擾圖示撞上後碎裂消失；MIRROR：干擾圖示在盾面反彈飛回 NOVA，抵達時觸發 NOVA 的 castHit 受擊反應；兩者都在我方面板上顯示「BLOCKED」/「REFLECT」 | 不增減層；疊層與連擊維持（擋下是正向，但不額外加層，避免繞過連擊門檻） | prefers-reduced-motion：盾改為直接出現/消失的描邊框（無展開與碎裂）、反彈改為瞬間切換；保留「BLOCKED」/「REFLECT」靜態文字與盾色閃 |
-| `decoyed`（W10a） | 與 castBlocked 同一「叮」聲 | 浮字「誘餌吃掉了 NOVA 的【卡名】」；Rapier：灰綠空心假卡被彈打中碎成 9 塊；預告前待命標籤「誘餌待命」 | 無 | 減弱動態／?nophys：只有浮字與標籤，不生剛體 |
-| `skim`（W10a） | 無另加音效（沿用得分音） | 受害方浮字「被抽成 −n」、施法方「竊分 +n」；狀態標籤／NOVA 面板「被抽成 30%」；Rapier：金色籌碼從受害方飛向施法方（同時 ≤ 12） | 無（不給連擊／能量，不動層） | 減弱動態：只有浮字與標籤 |
-| `cleansed`（W10a） | 沿用 skill 音 | 浮字「淨化：清除 …」；Rapier：狀態碎片被放射衝量吹散＋擴散光環（≤ 20 剛體） | 無 | 減弱動態：只有浮字 |
-| 反轉（W10a，`cast` id REVERSE） | 沿用 castReceived | 預告時全部軌道閃紫框；生效時版面左右顛倒（按鍵跟字母）、標籤「反轉中 n 拍」；Rapier：鏡面掃過、標頭碎片翻面落下（≤ 24 剛體） | 無 | 減弱動態：閃框改靜態外框，不生剛體 |
+| `decoyed`（W10a） | 與 castBlocked 同一「叮」聲 | 浮字「誘餌吃掉了 NOVA 的【卡名】」；Rapier：灰綠空心假卡被彈打中碎成 9 塊；預告前待命標籤「誘餌待命」 | 無 | prefers-reduced-motion／?nophys：只有浮字與標籤，不生剛體 |
+| `skim`（W10a） | 無另加音效（沿用得分音） | 受害方浮字「被抽成 −n」、施法方「竊分 +n」；狀態標籤／NOVA 面板「被抽成 30%」；Rapier：金色籌碼從受害方飛向施法方（同時 ≤ 12） | 無（不給連擊／能量，不動層） | prefers-reduced-motion：只有浮字與標籤 |
+| `cleansed`（W10a） | 沿用 skill 音 | 浮字「淨化：清除 …」；Rapier：狀態碎片被放射衝量吹散＋擴散光環（≤ 20 剛體） | 無 | prefers-reduced-motion：只有浮字 |
+| 反轉（W10a，`cast` id REVERSE） | 沿用 castReceived | 預告時全部軌道閃紫框；生效時版面左右顛倒（按鍵跟字母）、標籤「反轉中 n 拍」；Rapier：鏡面掃過、標頭碎片翻面落下（≤ 24 剛體） | 無 | prefers-reduced-motion：閃框改靜態外框，不生剛體 |
 
 ## 2. 給後續任務的備註
 
