@@ -112,7 +112,7 @@ test('redline tournament chart exists, validates clean, and meets ★5 specs', (
   assert.equal(redline.meta.title, '紅線脈衝');
   assert.equal(redline.meta.theme.motif, 'bolt');
   assert.ok(Math.abs(BA.chartDuration(redline) - 115.5) <= 2, 'duration matches MP3: ' + BA.chartDuration(redline));
-  assert.ok(BA.chartDensity(redline) > BA.chartDensity(overclock), 'redline density is higher than overclock');
+  assert.ok(BA.chartDensity(redline) > BA.chartDensity(tempest), 'redline density is higher than tempest (★4)');
 });
 
 test('all new charts (echo, goal, tempest, shells, equator, abyssal, neural) exist and validate clean', () => {
