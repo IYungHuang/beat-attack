@@ -133,3 +133,46 @@ test('all new charts (echo, goal, tempest, shells, equator, abyssal, neural) exi
   }
 });
 
+
+// ---- W2：tempest 照 mp3 重新對拍 ----
+const loadChart = (id) => { const b = { ...BA, charts: {} }; new Function('BA', read(`charts/${id}.js`))(b); return b.charts[id]; };
+const CFG = require('../src/config.js').CONFIG;
+const tempest = loadChart('tempest');
+
+test('tempest：校正後的 offset／目標鎖定，且通過驗證', () => {
+  assert.deepEqual(BA.validateChart(tempest), []);
+  assert.equal(tempest.bpm, 180);
+  assert.equal(tempest.offset, 0.045);
+  assert.deepEqual(tempest.meta.goal, { score: 3100, harmonies: 1 });
+  assert.equal(tempest.sections.reduce((n, s) => n + s.bars, 0), 67);
+});
+
+test('tempest：至少 2 段攻防（hex）、2 段連線（link）；預覽落在副歌', () => {
+  assert.ok(tempest.sections.filter((s) => s.hex).length >= 2);
+  assert.ok(tempest.sections.filter((s) => s.link).length >= 2);
+  let b = 0;
+  const starts = {};
+  tempest.sections.forEach((s) => { starts[s.key] = b; b += s.bars; });
+  assert.equal(tempest.meta.preview.startBar, starts.DROP1);
+});
+
+test('tempest：normal 的同軌間隔下，planDeals 刪牌 ≤ 10%', () => {
+  const n = CFG.nova.normal;
+  const plan = BA.planDeals(tempest, { gapMs: n.laneGapMs, maxEmptyMs: n.maxEmptyMs, holdSteps: CFG.linkHoldSteps });
+  const all = BA.planDeals(tempest, { holdSteps: CFG.linkHoldSteps });
+  assert.ok(plan.list.length >= 0.9 * all.list.length, `${plan.list.length}/${all.list.length}`);
+});
+
+test('所有有 audio 的譜：頂層 offset／audio 與 meta 一致（遊戲讀頂層優先，兩處必須同步）', () => {
+  const dir = new URL('../charts/', import.meta.url);
+  let n = 0;
+  for (const f of fs.readdirSync(dir)) {
+    if (!f.endsWith('.js') || f === 'manifest.js') continue;
+    const c = loadChart(f.replace(/\.js$/, ''));
+    if (!c || !(c.audio || (c.meta && c.meta.audio))) continue;
+    n++;
+    assert.equal(c.audio, c.meta && c.meta.audio, c.id + ' audio');
+    assert.equal(c.offset, c.meta && c.meta.offset, c.id + ' offset');
+  }
+  assert.ok(n >= 8, 'mp3 曲數 ' + n);
+});
