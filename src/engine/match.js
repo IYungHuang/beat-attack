@@ -472,7 +472,7 @@
       else if (e.type === 'rdeal') { if (!held && ai) ai.onDeal(e.id, e.step, e.t); }
       else if (e.type === 'section') enterSection(e.sec);
       else if (e.type === 'bar') onBar(e.bar, e.t);
-      else if (e.type === 'beat') emit({ type: 'beat', side: -1, down: e.down });
+      else if (e.type === 'beat') { emit({ type: 'beat', side: -1, down: e.down }); if (ai) ai.onBeat(e.t, Math.round((e.t - env.songStart()) / env.step())); }
       else if (e.type === 'end') { world.ended = true; emit({ type: 'end', side: -1 }); }
     }
     // 規則推進（共鳴邊緣＋停牌補發＋事件消化＋NOVA）＝舊 advanceRules(now)。

@@ -16,6 +16,7 @@
 //     --players "p:median:sigma,..."                 # 對數常態反應時間的玩家（median 秒、sigma＝ln 標準差）；--human 預設 0.7:0.6:0.3 等四種
 //     --att-lane 0.1 --att-recent 1:0.2 --rule-cost 0.3:4 --scan 0.1   # 每多一條活躍軌 +s｜W 秒內他軌換牌每條使出手率 ×(1-K)｜法則切換後 DUR 秒內 +COST｜換軌掃視 +s
 //     --wrong-mult 2                                 # 誤拍／踩陷阱機率倍率（敏感度）
+//   node tools/sim-nova.mjs --nova-harm-beat 0    # W6c 前的 NOVA 共鳴（只在落牌時評估）；預設 1＝每拍評估、同一組頂牌只擲一次
 //   node tools/sim-nova.mjs --no-lane-gap         # 關閉 CONFIG.nova[*].laneGapMs（同軌最短間隔；預設套用，與遊戲相同）
 //   （不加 --mirror／--fair＝v0.5 舊發牌：genCard 各自隨機、NOVA 沒有能量牌／特效牌，用來重現 §10 的表）
 //
@@ -53,6 +54,8 @@ const NOVA = JSON.parse(JSON.stringify(CFG.nova));
 const NOVA_JUDGE = args.includes('--nova-judge');
 const LEGACY = args.includes('--legacy-player');
 const NOVA_LATE = !args.includes('--no-nova-late');
+// W6c：NOVA 在連線中每拍（＋換頂牌時）評估共鳴，同一組頂牌只擲一次（遊戲 src/engine/novaAi.js 同規則）。--nova-harm-beat 0＝舊行為（只在 NOVA 落牌時評估）。
+const HARM_BEAT = argVal('--nova-harm-beat', '1') !== '0';
 // 發牌模式：legacy（v0.5 genCard，雙方各自）｜mirror（v0.6，src/deal.js 共用一副）｜fair（src/deal.js，雙方各一副）
 const DEAL_MODE = args.includes('--mirror') ? 'mirror' : args.includes('--fair') ? 'fair' : 'legacy';
 if (argVal('--judge', null)) { const [pm, gm] = argVal('--judge').split(',').map(Number); CFG.judge.perfectMs = pm; CFG.judge.goodMs = gm; }
@@ -368,21 +371,27 @@ function simMatch(player, nova) {
         else { V.combo = 0; V.score = Math.max(0, V.score - 100); }
       });
     }
-    if (isLinked(step)) {
-      const ids = active().map((t) => t.id), tops = ids.map((k) => V.tops[k]);
-      if (tops.every(Boolean) && !tops.some((x) => x.trap)) {
-        const sum = tops.reduce((s, x) => s + x.num, 0);
-        const same = tops.every((x) => x.color === tops[0].color);
-        if ((sum === 10 || same) && R() < nova.harmChance) {
-          at(now + 0.4 + R() * 0.4, () => {
-            const ids2 = active().map((t) => t.id);
-            if (!ids2.every((k, j) => V.tops[k] === tops[j])) return;
-            V.combo += 1; V.harms++;
-            V.score += 500 + Math.min(V.combo, 25) * 10;
-            V.energy = Math.min(100, V.energy + 18);
-          });
-        }
-      }
+    if (isLinked(step)) novaHarm(now);
+  }
+  // NOVA 共鳴評估（落牌時；HARM_BEAT 時連線中每拍也評估）。HARM_BEAT：同一組頂牌只擲一次（V.harmKey）。
+  function novaHarm(now) {
+    const ids = active().map((t) => t.id), tops = ids.map((k) => V.tops[k]);
+    if (!tops.every(Boolean) || tops.some((x) => x.trap)) return;
+    const sum = tops.reduce((s, x) => s + x.num, 0);
+    const same = tops.every((x) => x.color === tops[0].color);
+    if (!(sum === 10 || same)) return;
+    if (HARM_BEAT) {
+      if (V.harmKey && V.harmKey.length === tops.length && V.harmKey.every((c, j) => c === tops[j])) return;
+      V.harmKey = tops;
+    }
+    if (R() < nova.harmChance) {
+      at(now + 0.4 + R() * 0.4, () => {
+        const ids2 = active().map((t) => t.id);
+        if (!ids2.every((k, j) => V.tops[k] === tops[j])) return;
+        V.combo += 1; V.harms++;
+        V.score += 500 + Math.min(V.combo, 25) * 10;
+        V.energy = Math.min(100, V.energy + 18);
+      });
     }
   }
   function rivalMaybeCast(sec, now) {
@@ -430,6 +439,7 @@ function simMatch(player, nova) {
     const linked = isLinked(step);
     if (linked && !S.wasLinked) { S.holdUntil = step + CFG.linkHoldSteps; playerHarmonyCheck(now); }
     S.wasLinked = linked;
+    if (HARM_BEAT && s % 4 === 0 && linked) novaHarm(now); // 遊戲：beat 事件排在同一步的落牌之前
     const held = step < S.holdUntil;
     // 停牌結束後補發被吃掉的牌（index.html releaseHeldDeal）
     if (!held && heldDeal && plan) {
@@ -496,6 +506,7 @@ out.push(`seed=${SEED} runs=${RUNS} song=${CHART_ID} ${TOTAL_STEPS / 16} bars @ 
 out.push(`deal=${DEAL_MODE === 'mirror' ? 'mirror (v0.6 fair dealing, shared seeded deck)' : DEAL_MODE === 'fair' ? 'fair (v0.6 fair dealing, separate decks)' : 'legacy (v0.5 genCard, separate decks)'}`);
 out.push(`player model=${LEGACY ? 'legacy (v0.4, RT capped at Good window)' : 'realistic (v0.5, no RT cap, late > goodMs = miss)'} input latency=${LAT}s harmony extra delay=${HARM_EXTRA}s judge=${CFG.judge.perfectMs}/${CFG.judge.goodMs}ms nova-late=${NOVA_LATE ? 'on' : 'off'}`);
 if (HUMAN || PL_ARG) out.push(`human model: lognormal RT; att-lane=${ATT_LANE}s att-recent=${ATT_W}s×${ATT_K} rule-cost=${RULE_COST}s/${RULE_DUR}s scan=${SCAN}s wrong-mult=${WRONG_MULT}`);
+out.push(`nova harmony eval: ${HARM_BEAT ? 'each beat + on deal, one roll per top-set (W6c)' : 'on deal only (pre-W6c)'}`);
 out.push(`lane gap: ${LANE_GAP ? LEVELS.map((l) => `${l}=${NOVA[l].laneGapMs || 0}ms`).join(' ') : 'off'}`);
 out.push(`NOVA${NOVA_JUDGE ? ' (--nova-judge)' : ''}: ${LEVELS.map((l) => `${l} skill=${NOVA[l].skill} cast=${NOVA[l].castChance} delay=${NOVA[l].delayMin}-${NOVA[l].delayMax}`).join(' | ')}`);
 out.push('');

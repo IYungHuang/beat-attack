@@ -36,7 +36,9 @@
       if (x.isLinked()) harmRoll(x.erng('nova-harm', x.trackCode[id], st0), at, fog);
       x.emit({ type: 'aiDeal', side: 1, track: id, step: st0 });
     }
+    var beatEval = function () { return x.cfg.novaHarmBeat !== false; };
     // 共鳴評估：頂牌湊成（和 10 或同色、無陷阱）時擲一次，成功排一個共鳴輸入（結算時快照仍相符才得分）。
+    // W6c 後半（cfg.novaHarmBeat）：連線中每拍也評估；同一組頂牌只擲一次（S.harmKey，Q-C8）。
     function harmRoll(rhFactory, at, fog) {
       var ids = x.activeIds();
       var tops = ids.map(function (k) { return S.tops[k]; });
@@ -44,8 +46,19 @@
       var sum = tops.reduce(function (s, c) { return s + c.num; }, 0);
       var same = tops.every(function (c) { return c.color === tops[0].color; });
       if (!(sum === 10 || same)) return;
+      if (beatEval()) {
+        var k = S.harmKey;
+        if (k && k.length === tops.length && k.every(function (c, j) { return c === tops[j]; })) return;
+        S.harmKey = tops;
+      }
       var rh = typeof rhFactory === 'function' ? rhFactory : rhFactory();
       if (rh() < S.ai.harmChance * (fog ? 0.4 : 1)) S.pending.push({ t: at + 0.4 + rh() * 0.4, act: 'harm', snap: tops });
+    }
+    // 每拍（beat 事件，排在同一步落牌之前）：連線中重新評估目前頂牌
+    function onBeat(at, step) {
+      if (!S.on || !beatEval() || !x.isLinked()) return;
+      var st = x.curStep();
+      harmRoll(x.erng('nova-harm-beat', 0, step), at, st < S.fogUntil);
     }
     // 舊 rivalTick：到期的決策轉成輸入；排好的施法到時施放
     function tick(now) {
@@ -69,7 +82,7 @@
       var id = S.energy >= 70 && r() < 0.2 ? 'STEAL' : ['FOG', 'FAKE', 'LOCK'][Math.floor(r() * 3)];
       input({ type: 'queueCast', id: id, t: at + 0.5 });
     }
-    return { onDeal: onDeal, tick: tick, onBar: onBar };
+    return { onDeal: onDeal, tick: tick, onBar: onBar, onBeat: onBeat };
   };
 
   if (typeof module !== 'undefined' && module.exports) module.exports = BA;

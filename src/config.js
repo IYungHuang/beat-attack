@@ -18,6 +18,7 @@
     layers: { thresholds: [2, 4, 6, 9, 13], upFade: 0.25, downFade: 0.2, staggerBeats: 0.2, onGain: 1 },
     // 共鳴停牌：連線上升緣後不落新牌的步數（16 分音符；4 步 = 1 拍）。
     linkHoldSteps: 4,
+    novaHarmBeat: false, // W6c：NOVA 連線中每拍評估共鳴（同一組頂牌只擲一次）；false＝舊行為（只在落牌時）
     // NOVA 四級（簡單／普通／困難／地獄）：skill＝對目標牌出手機率；castChance＝每小節施法機率；
     // delayMin/delayMax＝拍牌反應延遲（秒，均勻分佈）；laneGapMs＝同一軌兩張牌的最短間隔（毫秒，所有段落；
     //   套用在雙方共用的鏡像牌堆上，玩家與 NOVA 拿到完全相同的稀疏化牌序；倍速／超頻追加的牌同樣受此限制）；
