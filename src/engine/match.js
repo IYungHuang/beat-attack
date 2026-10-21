@@ -22,6 +22,7 @@
       runDrops: [], harmonyClaimed: false, foreUntil: 0, layerMeter: 0, harmHist: [], linkOffT: -Infinity, castQ: null, immuneUntil: 0, // W6e2：疊層計量（與計分連擊分開）；共鳴寬限的頂牌歷史
       linkUntil: 0, stopUntil: 0, overUntil: 0, doubleBar: { A: -1, S: -1, D: -1, F: -1 }, skipped: 0, // W6e1：個人化效果
       fogUntil: 0, lock: null, fakeLeft: 0, shield: false, mirror: false,
+      slots: { A: 0, S: 1, D: 2, F: 3 }, shiftUntil: 0, shiftDir: 1, reverseUntil: 0, // W10a：版面個人化（SWAP／SHIFT／反轉都只動自己的版面，Q-H1）
       tops: { A: null, S: null, D: null, F: null }, prevs: { A: null, S: null, D: null, F: null }, nexts: { A: null, S: null, D: null, F: null },
     };
   }
@@ -39,18 +40,19 @@
       ai: ai || { skill: 0.78, castChance: 0.35, delayMin: 0.25, delayMax: 0.65, harmChance: undefined },
       score: 0, combo: 0, maxCombo: 0, energy: 40, hits: 0, lates: 0, harmonies: 0,
       linkUntil: 0, linkedVis: false, doubleBar: { A: -1, S: -1, D: -1, F: -1 }, harmHist: [], immuneUntil: 0,
+      slots: { A: 0, S: 1, D: 2, F: 3 }, shiftUntil: 0, shiftDir: 1, reverseUntil: 0, // W10a：NOVA 沒有畫面，欄位只為對稱（反轉的 NOVA 效果看 reverseUntil）
       tops: {}, prevs: {}, fogUntil: 0, lock: null, fakeLeft: 0, pending: [], cast: null, harmKey: null,
     };
   }
   function newWorld() {
     var w = {
       sec: null, law: null,
-      holdUntil: 0, shiftUntil: 0, shiftDir: 1,
+      holdUntil: 0,
       dealPlan: null, laneGapSteps: 0, lastAnyDealStep: 0, lastDealtStep: 0, heldDeal: null,
       linkedVis: false, chartLinkedVis: false, tutLink: false, ended: false,
       tracks: {},
     };
-    TRACK_IDS.forEach(function (id, i) { w.tracks[id] = { id: id, slot: i, active: false, restBar: -1, lastDealStep: -1 }; });
+    TRACK_IDS.forEach(function (id, i) { w.tracks[id] = { id: id, active: false, restBar: -1, lastDealStep: -1 }; });
     return w;
   }
   var trId = function (x) { return typeof x === 'string' ? x : x && x.id; };
@@ -465,16 +467,16 @@
         var others = activeIds().filter(function (o) { return o !== tid; });
         if (!others.length) return;
         var o = epick(others, 'fx-swap', TRACK_CODE[tid], st);
-        var ot = world.tracks[o], s = tr.slot;
-        tr.slot = ot.slot; ot.slot = s;
+        var s = side.slots[tid]; // W10a：只換收到這張牌的那一方的版面（Q-H1；NOVA 沒有畫面、不收 fx）
+        side.slots[tid] = side.slots[o]; side.slots[o] = s;
         emit({ type: 'fx', side: 0, track: tid, fx: 'SWAP', step: st, other: o });
       } else if (c.fx === 'LINK') {
         side.linkUntil = Math.max(side.linkUntil, (Math.floor(st / 16) + 2) * 16);
         emit({ type: 'fx', side: 0, track: tid, fx: 'LINK', step: st });
       } else if (c.fx === 'SHIFT') {
-        world.shiftUntil = st + 32;
-        world.shiftDir = erng('fx-shift', 0, st)() < 0.5 ? -1 : 1;
-        emit({ type: 'fx', side: 0, track: tid, fx: 'SHIFT', step: st, dir: world.shiftDir });
+        side.shiftUntil = st + 32;
+        side.shiftDir = erng('fx-shift', 0, st)() < 0.5 ? -1 : 1;
+        emit({ type: 'fx', side: 0, track: tid, fx: 'SHIFT', step: st, dir: side.shiftDir });
       } else if (c.fx === 'DOUBLE') {
         side.doubleBar[tid] = Math.floor(st / 16) + 1;
         emit({ type: 'fx', side: 0, track: tid, fx: 'DOUBLE', step: st, bar: side.doubleBar[tid] });

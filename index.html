@@ -3509,6 +3509,14 @@ function resize() {
 }
 window.addEventListener('resize', resize);
 
+// W10a：版面個人化——玩家自己的 slots（SWAP）；反轉中把啟用軌道的順序左右翻轉（只改看到的位置，按鍵仍跟軌道）。
+function slotOf(t) {
+  const S = ME();
+  if (!(audio.ctx && curStep() < (S.reverseUntil || 0))) return S.slots[t.id];
+  const act = tracks.filter((x) => TW(x).active).sort((a, b) => S.slots[a.id] - S.slots[b.id]);
+  const i = act.indexOf(t);
+  return i < 0 ? S.slots[t.id] : S.slots[act[act.length - 1 - i].id];
+}
 function applyLayout(name) {
   if (name) state.layout = name;
   const n = activeTracks().length || 3;
@@ -3519,7 +3527,7 @@ function applyLayout(name) {
       t.el.classList.add('off');
       continue;
     }
-    const [x, y, z, ry] = L[Math.min(TW(t).slot, L.length - 1)];
+    const [x, y, z, ry] = L[Math.min(slotOf(t), L.length - 1)];
     t.el.classList.remove('off');
     t.el.style.transform = `translate3d(${x * xf}px, ${y}px, ${z}px) rotateY(${ry}deg)`;
     t.shadowEl.style.setProperty('--fy', `${210 - y}px`);
@@ -4371,7 +4379,7 @@ function frame() {
   // 選單待機時加入柔和緩慢的視差漂移（減少動態模式下關閉）
   const standbySway = (REDUCED || inGame) ? 0 : Math.sin(t * 0.65) * 2.2;
   const sway = REDUCED ? 0 : (Math.sin(t * Math.PI / 4) * camTarget.sway + standbySway);
-  const shift = ctx && curStep() < match.world.shiftUntil ? match.world.shiftDir * 26 : 0;
+  const shift = ctx && curStep() < ME().shiftUntil ? ME().shiftDir * 26 : 0;
   cam.tilt += (camTarget.tilt - cam.tilt) * 0.05;
   cam.zoom += (camTarget.zoom - cam.zoom) * 0.05;
   cam.yaw += (sway + shift - cam.yaw) * 0.05;
@@ -6033,7 +6041,7 @@ function place(id, prev, top) {
   match.place(0, id, p, { ...top, slapped: false });
   renderDeal(t);
 }
-function setSlots(map) { Object.entries(map).forEach(([id, slot]) => { match.world.tracks[id].slot = slot; }); applyLayout(); }
+function setSlots(map) { Object.entries(map).forEach(([id, slot]) => { ME().slots[id] = slot; }); applyLayout(); }
 function setLink(on) { match.world.tutLink = on; ME().harmonyClaimed = false; }
 const slapIs = (id) => (e) => (e.type === 'slap' ? (e.id === id && e.res === 'hit') : e.type === 'harmony' ? false : undefined);
 const harmonyOk = (e) => (e.type === 'harmony' ? e.ok : e.type === 'slap' ? false : undefined);
