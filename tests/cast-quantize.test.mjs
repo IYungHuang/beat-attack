@@ -22,7 +22,7 @@ function mk(seed, loadout = []) {
   const go = (n, each) => {
     for (const end = step + n; step < end; step++) {
       const t = step * STEP;
-      BA.scheduleRules({ world: m.world, me: m.sides[0], secOfBar: env.secOfBar, step, t, novaOn: true, push: (e) => env.q.push(e) });
+      BA.scheduleRules({ world: m.world, me: m.sides[0], secOfBar: env.secOfBar, step, t, novaOn: true, push: (e) => m.enqueue(e) });
       for (let k = 0; k < 4; k++) { cur = t + k * STEP / 4; m.advance(cur); if (each) each(step, k); }
     }
   };

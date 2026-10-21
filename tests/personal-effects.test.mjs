@@ -26,7 +26,7 @@ function play({ seed = 11, loadout = [], uses = {}, p = 1 } = {}) {
   let lastHold = 0;
   for (let st = 0; st < env.totalSteps + 16; st++) {
     const t = st * STEP;
-    if (st < env.totalSteps) BA.scheduleRules({ world: m.world, me: m.sides[0], secOfBar: env.secOfBar, step: st, t, novaOn: true, push: (e) => env.q.push(e) });
+    if (st < env.totalSteps) BA.scheduleRules({ world: m.world, me: m.sides[0], secOfBar: env.secOfBar, step: st, t, novaOn: true, push: (e) => m.enqueue(e) });
     if (uses[st] !== undefined) { m.sides[0].energy = 100; m.input(0, { type: 'ability', i: uses[st] }, t); }
     m.advance(t); pl.run(t);
     for (;;) { const nt = Math.min(pl.next(), nn()); if (!(nt < t + STEP)) break; m.advance(nt); pl.run(nt); }

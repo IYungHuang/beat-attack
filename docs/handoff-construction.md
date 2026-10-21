@@ -65,7 +65,7 @@
 | W3 | 其餘 7 首 mp3 曲重新對拍 | `chart/resync-<id>`（每首一條） | W2 | 每首 0.5–1 天 | ✅ 7/7（全部驗收通過，見 [驗收報告](acceptance-reports/w3-all-charts-resync.md)） |
 | W4 | 數值急救（純資料／設定）＋過時文件 | `balance/m1-data` | — | 約 1 週 | ✅ |
 | W5 | 試玩 #1 | — | W1–W4 | 1 週 | ⏸ 製作人安排 |
-| W6 | 引擎抽出＋規則類改動 | 子包各一條分支（見 §4 W6） | W1、W4 | 3–4 週 | 🔧 W6a ✅；W6b ✅；W6c ✅；W6d ✅；W6e1 🔍（PR #47 待覆核）；W6e2 🔍（PR #48 draft 待覆核） |
+| W6 | 引擎抽出＋規則類改動 | 子包各一條分支（見 §4 W6） | W1、W4 | 3–4 週 | 🔧 W6a ✅；W6b ✅；W6c ✅；W6d ✅；W6e1 ✅（#47）；W6e2 ✅（#48）；W6f 🔍（PR #49 draft 待覆核） |
 | W7 | 分軌疊層 | `feat/stem-layers` | W6、分軌素材 | 待估 | ⏸ 等分軌 |
 | W8 | 本地雙人（A 型） | `feat/local-2p` | W6 | 2–3 週 | ⬜ |
 | W9 | 線上 2–4 人（A 型） | `feat/online-mp` | W6、W8 | 5–7 週 | ⬜ |
@@ -410,7 +410,7 @@ W2／W3 與 W4 互不衝突，可並行；W6 開工前 W1 與 W4 必須已合併
 - ~~W6b：`advanceRules` 內仍有 DOM 操作與 `sfx`，改成發出事件。（W6a）~~ W6b 已改為 `link` 事件。
 - ~~W6d：移除 `state`／`tracks` 轉接層與 `match.debug`；瀏覽器測試中直接改玩家欄位（`state.combo`、`state.shield` 等，layers／judge／feedback／deal／manifest）改走引擎 API。（W6b）~~（W6d 完成）
 - ~~W6b 之後補：黃金向量加「逐事件（score delta／grade）」欄位並另一提交重擷（Q-B6）。（W6b）~~ 已完成（`test/golden-per-event`）：fixture 新增 `events`，彙總軌跡與 final 不變。
-- W6f：引擎內 `T()` 在進入點固定時刻；實機上同一幀內多次讀 `ctx.currentTime` 的細微差異已消失（虛擬時鐘下無差）。（W6b）
+- ~~W6f：引擎內 `T()` 在進入點固定時刻；實機上同一幀內多次讀 `ctx.currentTime` 的細微差異已消失（虛擬時鐘下無差）。（W6b）~~（W6b 已完成，W6f 確認結案）
 - ~~W6e1：移除 `extraAt` 與 sim 的 DOUBLE 追加。~~（W6e1 完成）（W6a）
 - SWAP／SHIFT 仍是全局版面效果、由玩家收牌觸發（玩家 TIMESTOP 期間不發生）；個人化留給 W6e2 或之後（Q-E5）。（W6e1）
 - NOVA 面板尚未顯示 NOVA 自己的 ×2／個人連線（只有規則生效）。（W6e1）
@@ -419,14 +419,21 @@ W2／W3 與 W4 互不衝突，可並行；W6 開工前 W1 與 W4 必須已合併
 - W10：NOVA 強度是否依曲目星級調整、曲長正規化（金幣或星級），等 W6c／W6e 後的 sim 再裁決。（W3）
 - ~~干擾卡標記有兩份（`ABIL[id].hex` 與 `CONFIG.abil[id].hex`），目前靠 config.test 鎖住；W6d 時 index 改讀 config。（W6b）~~（W6d 完成）
 - ~~W6c 開工前：match-golden 擴充成多卡組情境（MIRROR、LOCK、STEAL、FORESIGHT、TIMESTOP、FORCELINK、FAKE），以 W6b 擷取 fixture，作為 NOVA 搬家的安全網。（W6b）~~ 已完成：`test/match-golden-multideck` 新增 deck-tempo／deck-counter／deck-fake／deck-mix 四個情境（含 NOVA 施法、MIRROR 反射）。
-- W6f：事件佇列與 `env` 全域 getter 收進引擎；layers／gaps 攔截 `events.push` 的做法一併改掉。（W6b）
+- ~~W6f：事件佇列與 `env` 全域 getter 收進引擎；layers／gaps 攔截 `events.push` 的做法一併改掉。（W6b）~~（W6f 完成：`match.enqueue`／`match.queue()`／`match.filter`）
 - ~~W6d：sim 的 NOVA 共鳴已手動移植每拍評估（`--nova-harm-beat`），改用引擎後刪除這份複本；sim 仍是「先 NOVA 再玩家」、單一亂數流。（W6c）~~（W6d 完成）
 - W10／PM：W6c 後 shells 對 normal 以上仍偏高（93／67／45%）、overclock 與 night hell 偏低，依 W3 裁決留到 W6e 校正後再看。（W6c）
 - ~~W6d：`rival` 轉接檢視、`NOVA_AI`、包裝移除~~（W6d 完成）；LOCK 狀態形狀（玩家 `lock{id,until}` vs NOVA `lockTrack／lockUntil`）W6e2 統一（Q-C4）。（W6c）
-- 本雲端環境的 Playwright 1.64 需要 chromium_headless_shell-1248，環境只裝了 1194；目前以容器內符號連結暫時解決（不在 repo 內）。若要穩定，可在環境設定或 `helpers.mjs` 指定 `executablePath`。
+- 本雲端環境的 Playwright 1.64 需要 chromium_headless_shell-1248，環境只裝了 1194；目前以容器內符號連結暫時解決（不在 repo 內）。若要穩定，可在環境設定或 `helpers.mjs` 指定 `executablePath`。W6f 起可設環境變數 `PW_CHROMIUM=<執行檔路徑>`（`helpers.mjs` 的 `launchOptions()`）。
 
-### W6e2　疊層／共鳴寬限／施法預告（2026-10-21，`rules/w6e2-layers-harmony-cast`，PR #48 draft）
+### W6e2　疊層／共鳴寬限／施法預告（2026-10-21，`rules/w6e2-layers-harmony-cast`，PR #48 已合併）
 - 引擎：`layerMeter` 與計分連擊分開，失誤／共鳴失敗降一層、STEAL 降兩層（`BA.layerDrop`）；`harmonyGraceMs: 400`（雙方，以按下時刻計）；NOVA 在第 4 拍決策、下一小節開頭生效，玩家施法排入下一小節（<1 拍再延）、每方最多 1 個排隊、曲尾退能量；`CONFIG.controlFx`＝FOG/LOCK/FAKE，同時最多 1 個＋16 步免疫（排隊時可預知→拒絕不扣能量；生效時才抵抗→退半；STEAL 不受限）。
 - UI：預告倒數＋目標軌閃爍、排隊標籤、免疫標籤、層計量條、NOVA 面板 ×2／個人連線；教學 2 經引擎排隊。
 - 校正：normal.skill 0.45→0.46（balance §14 W6e1／W6e2 對照）。黃金向量重擷，music-golden 未變。
 - 未做（照裁決延後）：SWAP/SHIFT 量化；「預警」卡改設計留 W10a。
+
+### W6f　規則推進移出 rAF＋輸出延遲校正（2026-10-21，`refactor/w6f-tick-latency`，PR #49 draft）
+- 迴圈：`scheduler()`（25 ms）＝`scheduleAhead()`＋`tick()`；`tick()` 推進規則（對局與教學）；rAF 只渲染，渲染前補一次 `tick()`（Q-G1）。
+- 事件佇列在引擎內：`match.enqueue(e)` 唯一入口、`match.queue()` 檢視、`match.filter(fn)` 測試鉤子；`env.queue／env.q` 移除，sim 與 Node 測試同步改。
+- 延遲：輸入取時＝`ctx.currentTime −（outputLatency／baseLatency［可關］＋手動值）`，只套輸入（Q-G2）；虛擬時鐘不補償。`src/latency.js`；手動值存 localStorage `ba.latencyMs`（−100～400，預設 0，Q-G8）；設定 > 音訊主控「延遲校正」。`AudioContext({ latencyHint: 'interactive' })`。
+- golden（match＋music）全程逐位元不變；sim full／none 與 W6e2 完全相同（94.8／77.5／38.6／20.8，模擬估計）。
+- 遺留：SWAP／SHIFT 個人化（Q-G9，另開小包）；曲間難度差（Q-G10，W5／W10）；畫面不延後對齊聲音（Q-G3，試玩後再議）；`e.timeStamp`（Q-G13）。

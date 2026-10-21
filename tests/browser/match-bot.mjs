@@ -9,7 +9,7 @@ const RUN = (chartId, seed, sc) => {
   const TICK = 0.005, RT = [0.45, 0.70, 1.10, 2.10];
   const t0 = 1000;
   songStart = t0; stepIdx = TOTAL_STEPS; endQueued = true; // 背景 scheduler 不再排程
-  events.length = 0;
+  match.queue().length = 0;
   state.running = true; state.playing = true;
   const seen = {}, acts = [], trace = [];
   let last = '', trapN = 0;
@@ -68,7 +68,7 @@ const RUN = (chartId, seed, sc) => {
         if (key !== last) { last = key; trace.push([step, k, ...v]); }
       }
     }
-  } finally { clockOverride = null; state.running = false; state.playing = false; events.length = 0; N.pending.length = 0; }
+  } finally { clockOverride = null; state.running = false; state.playing = false; match.queue().length = 0; N.pending.length = 0; }
   // 牌堆摘要：整副牌的 FNV-1a 雜湊（牌堆變動會被抓到）
   let h = 2166136261;
   for (const e of deck.log) { const s = `${e.trackId}${e.step}${e.card.num}${e.card.color}${e.card.sym}${e.card.trap ? 1 : 0}${e.card.fx || ''}`; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619) >>> 0; }

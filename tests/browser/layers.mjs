@@ -29,7 +29,7 @@ try {
     // Isolate layer timing from live gameplay: an unslapped target card would otherwise cause a miss
     // at a random moment and reset combo mid-check. Music/scheduler/onBar keep running.
     // W6b：deal 在引擎內部由排程事件觸發，改為不讓 deal 事件進入佇列（效果同舊的 deal = () => {}）。
-    { const push = events.push; events.push = function (e) { return e.type === 'deal' ? this.length : push.call(this, e); }; }
+    match.filter((e) => e.type !== 'deal'); // W6f Q-G6：測試鉤子取代攔截 events.push
   });
   const cfg = await page.evaluate(() => ({ ...BA.CONFIG.layers, beat: STEP * 4, songStart }));
   const BEAT = cfg.beat;
@@ -154,9 +154,9 @@ try {
     match.sides[0].combo = match.sides[0].layerMeter = 0; syncLayers();
     const t = audio.ctx.currentTime + 0.05;
     const wasRunning = state.running; state.running = false;
-    const savedEvents = events; events = [];
+    const Q = match.queue(), savedEvents = Q.splice(0);
     for (let s = 0; s < 16; s++) scheduleStep(16 * 4 + s, t + s * STEP);
-    events = savedEvents; state.running = wasRunning;
+    Q.length = 0; Q.push(...savedEvents); state.running = wasRunning;
     tone = origTone;
     return counts;
   });
@@ -165,23 +165,24 @@ try {
   // --- anti-goal: combo / layers never change drop density or the deal pattern ---
   const density = await page.evaluate(() => {
     const wasRunning = state.running; state.running = false;
-    const savedEvents = events;
+    const Q = match.queue(), savedEvents = Q.splice(0);
+    match.filter(null); // 這裡要看 deal 落點
     const steps = Math.round(10 / STEP); // 10 s of song time
     const from = 16 * 2;
     const windowDeals = (combo) => {
-      events = [];
+      Q.length = 0;
       match.sides[0].combo = match.sides[0].layerMeter = combo; syncLayers();
       const t = audio.ctx.currentTime + 0.05;
       for (let k = 0; k < steps; k++) {
         if ((from + k) % 16 === 0) syncLayers();
         scheduleStep(from + k, t + k * STEP);
       }
-      const deals = events.filter((e) => e.type === 'deal').map((e) => Math.round((e.t - t) / STEP) + ':' + e.tr.id);
+      const deals = Q.filter((e) => e.type === 'deal').map((e) => Math.round((e.t - t) / STEP) + ':' + e.tr.id);
       return deals;
     };
     const high = windowDeals(40);
     const low = windowDeals(0);
-    events = savedEvents; state.running = wasRunning;
+    Q.length = 0; Q.push(...savedEvents); match.filter((e) => e.type !== 'deal'); state.running = wasRunning;
     return { high, low };
   });
   assert.ok(density.high.length > 0, 'window has deals');

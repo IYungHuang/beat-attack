@@ -129,14 +129,14 @@ function simMatch(player, nova) {
   m.world.dealPlan = plan; m.world.laneGapSteps = gapSteps;
   const pl = BA.createPlayerAi(m, { p: player.p, rtMu: player.rtMu, rtSd: player.rtSd, logn: player.logn, lat: LAT, harmExtra: HARM_EXTRA,
     attLane: ATT_LANE, attW: ATT_W, attK: ATT_K, ruleCost: RULE_COST, ruleDur: RULE_DUR, scan: SCAN, wrongMult: WRONG_MULT, cards: CARDS, stepSec: STEP, songStart: 0 }, R);
-  const N = m.sides[1], q = env.q;
+  const N = m.sides[1];
   let vTargets = 0, casts = 0;
   m.on((e) => {
     if (e.type === 'aiDeal' && m.cardIsTarget(N.tops[e.track], N.prevs[e.track])) vTargets++;
     else if (e.type === 'castQueued') casts++;
   });
   const novaNext = () => { let t = N.cast ? N.cast.t : Infinity; for (const p of N.pending) if (p.t < t) t = p.t; return t; };
-  const push = (e) => q.push(e);
+  const push = (e) => m.enqueue(e);
   for (let step = 0; step < TOTAL_STEPS + 16; step++) { // 收尾 1 小節：讓延遲動作與施法跑完
     const t = step * STEP;
     if (step < TOTAL_STEPS) BA.scheduleRules({ world: m.world, me: m.sides[0], secOfBar: env.secOfBar, step, t, novaOn: true, push });

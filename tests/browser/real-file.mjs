@@ -1,9 +1,10 @@
+import { launchOptions } from './helpers.mjs';
 // Loads the REAL index.html (IIFE intact, no stripped copy) with an old-format save, and drives it through real UI clicks.
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 import { GAME_URL } from './helpers.mjs';
 
-const browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required', '--disable-audio-output'] });
+const browser = await chromium.launch(launchOptions());
 const errors = [];
 try {
   const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });

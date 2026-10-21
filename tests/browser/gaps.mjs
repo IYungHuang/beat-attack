@@ -22,8 +22,8 @@ try {
       for (let st = 0; st < TOTAL_STEPS; st++) {
         const L = isLinkedAt(st); if (L && !wasL) match.world.holdUntil = st + BA.CONFIG.linkHoldSteps; wasL = L;
         try { match.releaseHeld(st, MATCH_ENV.now()); } catch (e) { errs++; }
-        events.length = 0; scheduleStep(st, t0);
-        for (const e of events) {
+        match.queue().length = 0; scheduleStep(st, t0);
+        for (const e of match.queue()) {
           const held = st < match.world.holdUntil;
           try {
             if (e.type === 'section') match.feed({ type: 'section', sec: e.sec }, MATCH_ENV.now());
@@ -32,7 +32,7 @@ try {
           } catch (err) { errs++; }
         }
       }
-      events.length = 0; match.sides[1].pending.length = 0;
+      match.queue().length = 0; match.sides[1].pending.length = 0;
       const plan = match.world.dealPlan, E = plan.maxEmptySteps;
       const win = (steps) => { const s = [...steps].sort((a, b) => a - b), r = []; let a = 0;
         for (const sec of song) { const b = a + sec.bars * 16;

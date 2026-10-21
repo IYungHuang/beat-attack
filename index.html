@@ -770,6 +770,22 @@ body.theme-xfade, body.theme-xfade * { transition: background-color .9s ease, co
 @keyframes edgeTrap { 0% { box-shadow: inset 0 0 70px 6px rgba(155, 92, 255, .6); } 100% { box-shadow: inset 0 0 70px 6px rgba(155, 92, 255, 0); } }
 @keyframes edgeTrapStill { 0% { box-shadow: inset 0 0 70px 6px rgba(155, 92, 255, .6); } 100% { box-shadow: none; } }
 /* HUD 層燈（樂器層 pips）：在牌軌之外的 HUD 內 */
+/* W6f：延遲校正（設定 > 音訊主控） */
+.lat-box { margin-top: 14px; padding: 12px 14px; border: 1px solid rgba(255,255,255,.14); border-radius: 10px; }
+.lat-box h4 { margin: 0 0 6px; font-size: 14px; }
+.lat-help { font-size: 12px; color: var(--dim); line-height: 1.5; margin: 0 0 8px; }
+.lat-row { display: flex; justify-content: space-between; font-size: 12.5px; padding: 2px 0; }
+.lat-row b { font-family: var(--f-display, monospace); }
+.lat-beats { display: grid; grid-template-columns: repeat(16, 1fr); gap: 3px; margin: 10px 0; height: 10px; }
+.lat-beats i { border-radius: 2px; background: rgba(255,255,255,.12); }
+.lat-beats i.warm { background: rgba(255,255,255,.06); }
+.lat-beats i.now { background: var(--link); }
+.lat-beats i.hit { background: var(--good); }
+.lat-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.lat-tap { min-width: 140px; }
+.lat-auto { display: block; margin-top: 8px; font-size: 12px; color: var(--dim); }
+.lat-msg { font-size: 12.5px; min-height: 1.4em; margin: 6px 0 0; }
+.lat-msg.ok { color: var(--good); } .lat-msg.bad { color: var(--bad); }
 #pips { display: flex; gap: 4px; align-items: center; pointer-events: none; }
 .pip {
   width: 9px; height: 9px; border-radius: 50%;
@@ -2692,6 +2708,21 @@ document.documentElement.dataset.theme = window.__theme;
             <b>選曲與首頁音樂試聽</b>
             <span>開</span>
           </button>
+          <div class="lat-box" id="latBox">
+            <h4>延遲校正</h4>
+            <p class="lat-help">耳機或藍牙喇叭會讓聲音晚到。按「開始校正」後會響 16 下節拍，請跟著<b>聽到的</b>拍子按 <kbd>Space</kbd> 或點下方按鈕（前 4 拍是暖身，不計）。</p>
+            <div class="lat-row"><span>裝置回報延遲</span><b id="latDev">—</b></div>
+            <div class="lat-row"><span>手動校正值</span><b id="latMan">0 ms</b></div>
+            <div class="lat-row"><span>目前合計補償</span><b id="latTot">—</b></div>
+            <div class="lat-beats" id="latBeats" aria-hidden="true"></div>
+            <div class="lat-actions">
+              <button class="btn-ghost" id="latStart" type="button">開始校正</button>
+              <button class="btn-ghost lat-tap" id="latTap" type="button" disabled>跟拍按這裡</button>
+              <button class="linkbtn" id="latReset" type="button">重設為 0</button>
+            </div>
+            <label class="lat-auto"><input type="checkbox" id="latAuto"> 自動使用裝置回報的延遲（關閉＝只用手動校正值）</label>
+            <p class="lat-msg" id="latMsg" role="status"></p>
+          </div>
           <p style="margin-top:12px;font-size:12px;color:var(--dim);line-height:1.5;">💡 提示：現代瀏覽器預設阻擋未互動時的自動出聲。若希望進入遊戲時完全免點擊、2 秒直接自動播放，可在瀏覽器網址列設定中將本站「聲音 (Sound)」設為「允許 (Allow)」。</p>
         </div>
 
@@ -2970,6 +3001,7 @@ document.documentElement.dataset.theme = window.__theme;
 <script src="src/deal.js"></script>
 <script src="src/judge.js"></script>
 <script src="src/layers.js"></script>
+<script src="src/latency.js"></script>
 <script src="src/feedback.js"></script>
 <script src="src/chart.js"></script>
 <script src="src/engine/match.js"></script>
@@ -3292,7 +3324,7 @@ const has = (id) => match.sides[0].loadout.includes(id);
 const MATCH_ENV = {
   songStart: () => songStart, step: () => STEP, secOfBar: (bar) => secOfBar(bar),
   mode: () => state.mode, kind: () => state.kind, running: () => state.running,
-  seed: () => ensureSeed(), deck: () => deck, queue: () => events, now: () => (audio.ctx ? clockNow() : songStart), // 沒有 ctx 時 curStep＝0（同舊 curStep）
+  seed: () => ensureSeed(), deck: () => deck, now: () => (audio.ctx ? clockNow() : songStart), // 沒有 ctx 時 curStep＝0（同舊 curStep）
 };
 // NOVA 是引擎的 sides[1]（控制器 src/engine/novaAi.js）。難度參數每局由 startSong 帶入（W6d：不再跨局保留）。
 // 教學 2 與選單用的預設值（Q-D4）：harmChance 0＝不共鳴（原本開機後未打過對戰時是 undefined，效果相同）。
@@ -3579,6 +3611,10 @@ function renderGhost(t) {
 // 規則碼讀時間一律走 clockNow()：測試與對局黃金向量（tests/browser/match-golden.mjs）可用 clockOverride 換成虛擬時鐘。
 let clockOverride = null;
 const clockNow = () => (clockOverride != null ? clockOverride : audio.ctx.currentTime);
+// W6f：輸出延遲補償（只套在輸入取時，Q-G2）。玩家在排程時刻 + 輸出延遲才聽到；按下時刻扣回。虛擬時鐘下不補償（golden 確定性）。
+const LATENCY = { ms: BA.latency.load(window.localStorage), auto: BA.latency.loadAuto(window.localStorage) };
+const inputLagSec = () => (clockOverride != null || !audio.ctx ? 0 : BA.latency.outSec(audio.ctx, LATENCY.ms, LATENCY.auto));
+const inputNow = () => (audio.ctx ? clockNow() - inputLagSec() : songStart);
 function curStep() { return audio.ctx ? match.curStep(clockNow()) : 0; }
 function isLinked() { return isLinkedAt(curStep()); }
 function isLinkedAt(st) { return match.isLinkedAt(st); } // W6b：引擎
@@ -3587,15 +3623,15 @@ function isLinkedAt(st) { return match.isLinkedAt(st); } // W6b：引擎
 // W6b：拍牌、共鳴、能力、施法搬到引擎（match.input／match.cast）。以下是輸入的薄包裝。
 function slap(t) {
   if (!state.playing || !TW(t).active) return;
-  match.input(0, { type: 'slap', track: t.id }, MATCH_ENV.now());
+  match.input(0, { type: 'slap', track: t.id }, inputNow());
 }
 function harmony() {
   if (!state.playing) return;
-  match.input(0, { type: 'harmony' }, MATCH_ENV.now());
+  match.input(0, { type: 'harmony' }, inputNow());
 }
 function useAbility(i) {
   if (!state.playing) return;
-  match.input(0, { type: 'ability', i }, MATCH_ENV.now());
+  match.input(0, { type: 'ability', i }, inputNow());
 }
 
 
@@ -3777,12 +3813,12 @@ function stopTrackAudio(fadeSec = 0) {
   }
   audio.trackPlaying = false;
 }
-let songStart = 0, nextT = 0, stepIdx = 0, endQueued = false;
-let events = [];
+let songStart = 0, nextT = 0, stepIdx = 0, endQueued = false; // W6f：事件佇列在引擎內（match.enqueue／match.queue()）
 
 function initAudio() {
   if (audio.ctx) return;
-  const ctx = new (window.AudioContext || window.webkitAudioContext)();
+  const AC = window.AudioContext || window.webkitAudioContext;
+  let ctx; try { ctx = new AC({ latencyHint: 'interactive' }); } catch (e) { ctx = new AC(); } // W6f Q-G12
   const comp = ctx.createDynamicsCompressor();
   comp.threshold.value = -16; comp.ratio.value = 4;
   const master = ctx.createGain();
@@ -4122,10 +4158,19 @@ function scheduleStep(step, t) {
   if (!audio.trackPlaying) drums(sec, bi, s, t, bar);
   playLayers(step, t);
   // W6d：落點規則在 src/engine/schedule.js（sim 共用）；這裡只負責音訊。
-  BA.scheduleRules({ world: match.world, me: match.sides[0], secOfBar, step, t, novaOn: match.sides[1].on, push: (e) => events.push(e), track: (id) => trackById(id),
+  BA.scheduleRules({ world: match.world, me: match.sides[0], secOfBar, step, t, novaOn: match.sides[1].on, push: (e) => match.enqueue(e), track: (id) => trackById(id),
     sound: (id) => { if (!audio.trackPlaying) playInst(trackById(id).inst, t, bar, s); } });
 }
+// W6f：規則推進（match.advance）由 scheduler 驅動，不依賴 rAF；rAF 只渲染（渲染前補一次 tick，Q-G1，冪等）。
+function tick() {
+  if (!audio.ctx || !(state.running || state.mode === 'tut')) return;
+  advanceRules(clockNow());
+}
 function scheduler() {
+  scheduleAhead();
+  tick();
+}
+function scheduleAhead() {
   if (!state.running || !audio.ctx || audio.ctx.state !== 'running') return;
   while (nextT < audio.ctx.currentTime + 0.12 && stepIdx < TOTAL_STEPS) {
     scheduleStep(stepIdx, nextT);
@@ -4135,7 +4180,7 @@ function scheduler() {
   }
   if (stepIdx >= TOTAL_STEPS && !endQueued) {
     endQueued = true;
-    events.push({ t: nextT + 0.8, type: 'end' });
+    match.enqueue({ t: nextT + 0.8, type: 'end' });
   }
 }
 setInterval(scheduler, 25);
@@ -4294,7 +4339,7 @@ function updatePills(st, linked) {
 
 // W6b：停牌補發、事件消化、連線邊緣搬到引擎（match.advance）。以下保留舊名的薄包裝（frame、測試、對局黃金向量使用）。
 let lastRivalRender = 0;
-// 規則推進：由 frame() 以 clockNow() 呼叫；對局黃金向量以虛擬時鐘直接呼叫。W6f 才會移出 rAF。
+// 規則推進：由 scheduler()／tick() 以 clockNow() 呼叫（W6f）；對局黃金向量以虛擬時鐘直接呼叫。
 function advanceRules(now) {
   if (!audio.ctx) return;
   match.advance(now);
@@ -4304,8 +4349,8 @@ function frame() {
   const ctx = audio.ctx;
   let linked = false;
   if (ctx && (state.running || state.mode === 'tut')) {
+    tick(); // Q-G1：渲染前補推進一次（規則正確性只依賴 scheduler）
     const st = curStep();
-    advanceRules(clockNow());
     if (state.running) {
       const prog = Math.max(0, Math.min(1, (ctx.currentTime - songStart) / (TOTAL_STEPS * STEP)));
       $('#head').style.left = `${prog * 100}%`;
@@ -5280,7 +5325,7 @@ function stopAll() {
   stopTrackAudio();
   stopMenuBgm(true);
   if (audio.ctx && audio.ctx.state === 'suspended') audio.ctx.resume();
-  events = [];
+  match.queue().length = 0;
   resetLayers();
   NV().on = false;
   $('#rival').hidden = true;
@@ -5372,7 +5417,7 @@ function resetRun(loadout = match.sides[0].loadout, nova = { on: match.sides[1].
     t.ghostEl.classList.remove('on');
     t.el.classList.remove('linked', 'locked');
   });
-  events = []; particles.length = 0; lastPills = '';
+  particles.length = 0; lastPills = '';
   deck = null; dealSeed = null; dealCfg = null;
   $('#pills').innerHTML = '';
   $('#btnHarmony').classList.remove('live');
@@ -6331,6 +6376,73 @@ $('#trClose').addEventListener('click', closeTraining);
 $('#trainingModal').addEventListener('click', (e) => { if (e.target === $('#trainingModal')) closeTraining(); });
 $('#btnOpenSettings').addEventListener('click', () => openSettings());
 $('#stgClose').addEventListener('click', closeSettings);
+
+// ======================================================================
+// W6f：延遲校正（設定 > 音訊主控）。結果存 localStorage ba.latencyMs（裝置屬性，Q-G8）。
+// ======================================================================
+const latCal = { on: false, beats: [], presses: [], timer: null };
+function renderLatency() {
+  const dev = audio.ctx ? Math.round(BA.latency.deviceSec(audio.ctx) * 1000) : null;
+  $('#latDev').textContent = dev == null ? '（尚未啟動音訊）' : `${dev} ms${LATENCY.auto ? '' : '（未使用）'}`;
+  $('#latMan').textContent = `${LATENCY.ms} ms`;
+  $('#latTot').textContent = audio.ctx ? `${Math.round(BA.latency.outSec(audio.ctx, LATENCY.ms, LATENCY.auto) * 1000)} ms` : `${LATENCY.ms} ms＋裝置延遲`;
+  $('#latAuto').checked = LATENCY.auto;
+}
+function latClick(t, accent) {
+  const ctx = audio.ctx, o = ctx.createOscillator(), g = ctx.createGain();
+  o.frequency.value = accent ? 1760 : 1320;
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.6, t + 0.002); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.06);
+  o.connect(g); g.connect(ctx.destination); o.start(t); o.stop(t + 0.08);
+}
+function latMsg(text, cls) { const m = $('#latMsg'); m.textContent = text; m.className = 'lat-msg' + (cls ? ' ' + cls : ''); }
+function latStart() {
+  if (latCal.on) return;
+  initAudio();
+  if (audio.ctx.state === 'suspended') audio.ctx.resume();
+  const L = BA.latency, beat = 60 / L.BPM, t0 = audio.ctx.currentTime + 0.6;
+  latCal.on = true; latCal.presses = [];
+  latCal.beats = Array.from({ length: L.BEATS }, (_, i) => t0 + i * beat);
+  latCal.beats.forEach((t, i) => latClick(t, i % 4 === 0));
+  $('#latBeats').innerHTML = latCal.beats.map((_, i) => `<i class="${i < L.SKIP ? 'warm' : ''}"></i>`).join('');
+  $('#latTap').disabled = false; $('#latStart').disabled = true;
+  latMsg('跟著聽到的拍子按…（前 4 拍暖身）');
+  const tickUi = () => {
+    if (!latCal.on) return;
+    const now = audio.ctx.currentTime, k = latCal.beats.findIndex((t) => t > now) - 1;
+    [...$('#latBeats').children].forEach((el, i) => el.classList.toggle('now', i === k));
+    if (now > latCal.beats[latCal.beats.length - 1] + 0.6) { latFinish(); return; }
+    latCal.timer = setTimeout(tickUi, 30);
+  };
+  tickUi();
+}
+function latPress() {
+  if (!latCal.on) return;
+  const t = audio.ctx.currentTime;
+  latCal.presses.push(t);
+  let bi = 0; latCal.beats.forEach((b, i) => { if (Math.abs(t - b) < Math.abs(t - latCal.beats[bi])) bi = i; });
+  const el = $('#latBeats').children[bi]; if (el) el.classList.add('hit');
+}
+function latFinish() {
+  latCal.on = false; clearTimeout(latCal.timer);
+  $('#latTap').disabled = true; $('#latStart').disabled = false;
+  const devMs = LATENCY.auto ? BA.latency.deviceSec(audio.ctx) * 1000 : 0;
+  const r = BA.latency.calibrate(latCal.beats, latCal.presses, devMs);
+  if (r.ok) {
+    LATENCY.ms = BA.latency.save(window.localStorage, r.ms);
+    latMsg(`完成：偏差中位數 ${Math.round(r.median)} ms（${r.n} 拍），手動校正值設為 ${LATENCY.ms} ms`, 'ok');
+  } else if (r.reason === 'range') latMsg(`結果 ${r.ms} ms 超出範圍（${BA.latency.MIN}～${BA.latency.MAX} ms），請重測`, 'bad');
+  else latMsg(`有效按鍵太少（${r.n} 拍），請重測`, 'bad');
+  renderLatency();
+  return r;
+}
+$('#latStart').addEventListener('click', latStart);
+$('#latTap').addEventListener('pointerdown', (e) => { e.preventDefault(); latPress(); });
+$('#latReset').addEventListener('click', () => { LATENCY.ms = BA.latency.save(window.localStorage, 0); latMsg('已重設為 0'); renderLatency(); });
+$('#latAuto').addEventListener('change', (e) => { LATENCY.auto = BA.latency.saveAuto(window.localStorage, e.target.checked); renderLatency(); });
+window.addEventListener('keydown', (e) => { if (latCal.on && e.code === 'Space') { e.preventDefault(); e.stopImmediatePropagation(); latPress(); } }, true);
+$('#tabAudio').addEventListener('click', renderLatency);
+renderLatency();
+
 $('#settingsModal').addEventListener('click', (e) => { if (e.target === $('#settingsModal')) closeSettings(); });
 document.querySelectorAll('.stg-tab').forEach((b) => b.addEventListener('click', () => switchSettingsTab(b.dataset.tab)));
 $('#mReducedMotion').addEventListener('click', () => {

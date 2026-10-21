@@ -95,8 +95,8 @@ try {
 // 純 file://（不經 helpers 的路由改寫）：Rapier（內嵌 WASM）必須初始化、無 fetch／CORS／WASM 錯誤，且演出生得出剛體
 {
   const { chromium } = await import('playwright');
-  const { GAME_URL } = await import('./helpers.mjs');
-  const browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required', '--disable-audio-output'] });
+  const { GAME_URL, launchOptions } = await import('./helpers.mjs');
+  const browser = await chromium.launch(launchOptions());
   try {
     const page = await (await browser.newContext({ viewport: DESKTOP })).newPage();
     const errs = [];
