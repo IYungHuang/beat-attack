@@ -19,7 +19,7 @@ test('abyssal：bpm／offset／目標鎖定，總小節數對到音檔長度，�
   assert.equal(abyssal.offset, 0.005);
   assert.equal(abyssal.meta.offset, 0.005);
   assert.equal(abyssal.audio, abyssal.meta.audio);
-  assert.deepEqual(abyssal.meta.goal, { score: 2760, harmonies: 1 });
+  assert.deepEqual(abyssal.meta.goal, { score: 2700, harmonies: 1 });
   assert.equal(abyssal.meta.difficulty, 3);
   assert.equal(abyssal.sections.reduce((n, s) => n + s.bars, 0), 45); // 90.0 s ≈ 音檔 90.01 s
 });
