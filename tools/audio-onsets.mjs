@@ -3,12 +3,16 @@
 //
 // 用法：
 //   node tools/audio-onsets.mjs <id|音檔路徑> [--bpm 180] [--offset 0.067] [--gap normal|easy|<ms>]
-//                               [--json out.json] [--clicks out.wav] [--metro] [--suggest [--min-pct 60] [--grid 2] [--link-quiet]]
+//                               [--json out.json] [--clicks out.wav] [--metro] [--suggest [--min-pct 60] [--grid 2] [--link-quiet] [--downbeat-bonus 0.8] [--card-cost 0.5]]
 //   <id>＝charts/<id>.js 的譜面（bpm／offset／audio 預設取自譜面）；給音檔路徑時必須帶 --bpm。
 //   --offset  覆寫譜面的 offset（試算用）；offset＝mp3 第幾秒對應譜面第 0 步，負值合法（W1 起支援）。
 //   --gap     同軌最短間隔，預設 normal（取 BA.CONFIG.nova）；也可直接給毫秒。
-//   --min-pct --suggest 時，強度低於該頻段此百分位的小節不放牌（預設 0＝每小節都放）。
+//   --min-pct --suggest 時，強度低於該頻段此百分位的位置不列入候選（預設 0＝全部可選）。
 //   --grid    --suggest 只考慮 step % grid === 0 的落點（預設 2；1＝全部 16 分步）。
+//   --downbeat-bonus  --suggest 時小節頭（第 0、8 步）的加分（預設 0.8，強度單位）；--card-cost 每放一張牌的成本（預設 0.5，避免湊數）。
+//   --suggest 改用動態規劃（每軌、全曲一次），目標 Σ(強度 + 小節頭加分 − 每張成本)，不再往小節尾漂；DP 後若空窗超過上限會補牌。
+//   另外每次都會印：BPM 掃描（60–200 自相關前 3 名，最高峰不在譜面 bpm ±3% 內或最佳強度比 < 2 就警告）、
+//   時域起音 offset（疊合差分能量，與通量最佳 offset 差 > 15 ms 就警告）、任一窗口最大漂移（>25 ms 才建議改 bpm）。
 //   --link-quiet  --suggest 的 link 段奇數小節（共鳴窗口）整小節不放牌，偶數小節首軌放第 0 步、F 放 4–10 步（仍套 min-pct）、其餘軌放 12–14 步（這些小節不套 min-pct，保證空窗上限）。
 //   --json    輸出每步強度、段落與保留／被刪的牌；--suggest 輸出可貼進譜面的 deal 草稿；
 //   --clicks  把 mp3 與「保留下來的牌」各軌不同音高的 click 混成 wav（--metro 另加每拍節拍器）供試聽。
@@ -207,6 +211,25 @@ export function driftTable(env, bpm, offset, steps, winBars = 8, range = 0.06, s
   return rows;
 }
 
+// 漂移趨勢：高信心窗口（score ≥ minScore）的 offsetDev 對窗口起點時間做 score 加權最小平方線性回歸。
+// rows：[{ t（窗口起點，秒）, dev（秒）, score }]。回傳 { n, slope（秒/秒）, trendMs（斜率×涵蓋時間，ms）, spreadMs（回歸殘差最大絕對值，ms）, maxDevMs（相對首個高信心窗口）, ok }。
+// n < 2（或時間無變化）時 ok=false：高信心窗口不足，無法判斷。
+export function driftTrend(rows, minScore = 2) {
+  const r = rows.filter((d) => d.score >= minScore);
+  if (r.length < 2) return { n: r.length, ok: false, slope: 0, trendMs: 0, spreadMs: 0, maxDevMs: 0 };
+  let sw = 0, sx = 0, sy = 0;
+  for (const d of r) { sw += d.score; sx += d.score * d.t; sy += d.score * d.dev; }
+  const mx = sx / sw, my = sy / sw;
+  let sxx = 0, sxy = 0;
+  for (const d of r) { sxx += d.score * (d.t - mx) ** 2; sxy += d.score * (d.t - mx) * (d.dev - my); }
+  if (!(sxx > 0)) return { n: r.length, ok: false, slope: 0, trendMs: 0, spreadMs: 0, maxDevMs: 0 };
+  const slope = sxy / sxx, icpt = my - slope * mx;
+  const span = r[r.length - 1].t - r[0].t;
+  const spread = r.reduce((m, d) => Math.max(m, Math.abs(d.dev - (icpt + slope * d.t))), 0);
+  const maxDev = r.reduce((m, d) => Math.max(m, Math.abs(d.dev - r[0].dev)), 0);
+  return { n: r.length, ok: true, slope, trendMs: slope * span * 1000, spreadMs: spread * 1000, maxDevMs: maxDev * 1000 };
+}
+
 // 百分位（0–100），線性內插。
 export function percentile(arr, p) {
   const s = Array.from(arr).sort((a, b) => a - b);
@@ -215,40 +238,107 @@ export function percentile(arr, p) {
   return s[lo] + (s[hi] - s[lo]) * (i - lo);
 }
 
-// 貪婪草稿：每軌依對應頻段，每小節挑「最強、距該軌上一張 ≥ gapSteps、且不在 link 奇數小節停牌步、
-// 與同小節其他軌不同步」；grid＝只考慮 step % grid === 0 的位置（預設 2＝8 分音符格，奇數 16 分步的起音多半是鄰近重音的拖尾）。的一個落點（強度需 ≥ minStrength，否則該小節留空；minStrength 可為數字或 { low, mid, high }）。
-// strengths：{ low, mid, high }（每步強度）；回傳 sections 的 deal 草稿 [{ key, deal:{A:[[..]],...} }]。
-export function suggestDeals(sections, strengths, gapSteps, holdSteps = 4, minStrength = 0, grid = 2, linkQuiet = false) {
-  const last = {}, out = [];
+// 動態規劃草稿：每軌（依 A→S→D→F）對全曲各小節各做一次 DP，狀態＝該軌上一張牌的絕對步（含「還沒放牌」），
+// 每小節放一張（x % grid === 0）或不放；限制：距上一張 ≥ gapSteps（跨段）、link 段 bi 為奇數的小節（段內第 2、4…小節）前 holdSteps 步不放、
+// 同小節不同軌不同步（前面的軌已佔用的步排除）。目標 Σ(強度 + downbeatBonus×[x%8===0] − cardCost)。
+// 舊的逐小節貪婪法只看當下最強，曲速快（gapSteps 接近 16）時某軌挑了第 x 步，下一小節最早只能挑 x−1，落點會單調往小節尾漂。
+// strengths：{ low, mid, high }（每步強度）；minStrength 可為數字或 { low, mid, high }，低於者不列入候選。
+// linkQuiet：link 段 bi 為奇數的小節整小節留白；bi 為偶數的小節首軌放第 0 步、F 放 4–10 步、其餘軌放 12–14 步
+// （候選範圍受限、放牌加大額獎勵使之幾乎必放，以守住空窗上限；非 F 軌不套 minStrength）。
+// opts：{ downbeatBonus=0.8, cardCost=0.5, maxEmptySteps=0 }；maxEmptySteps>0 時 DP 後補牌，使各段內所有軌合併的空窗不超過上限。
+// 回傳 sections 的 deal 草稿 [{ key, deal:{A:[[..]],...} }]。
+export function suggestDeals(sections, strengths, gapSteps, holdSteps = 4, minStrength = 0, grid = 2, linkQuiet = false, opts = {}) {
+  const { downbeatBonus = 0.8, cardCost = 0.5, maxEmptySteps = 0 } = opts;
+  const FORCE = 1000, NEG = -1e9;
+  const bars = [];
   let base = 0;
-  for (const s of sections) {
-    const deal = {};
-    for (const tr of s.tracks) deal[tr] = [];
-    for (let bi = 0; bi < s.bars; bi++) {
-      const taken = new Set();
-      // linkQuiet：共鳴窗口需要牌面不再變動，link 段奇數小節（連線中）整小節不放牌；
-      // 偶數小節第一軌（通常是 A）落在第 0 步、F 落在 4–10 步、其餘軌落在 12–14 步，使奇數小節的空窗不超過 maxEmpty（≤ 20 步；F 以外的軌不套 minStrength）。
+  sections.forEach((s, si) => { for (let bi = 0; bi < s.bars; bi++) bars.push({ si, bi, s, abs: base + bi * 16 }); base += s.bars * 16; });
+  const taken = bars.map(() => new Set());
+  const picks = {};
+  for (const tr of 'ASDF') {
+    const band = TRACK_BAND[tr], env = strengths[band];
+    const cands = bars.map((B, g) => {
+      const { s, bi } = B;
+      if (s.tracks.indexOf(tr) < 0) return null;
       const quiet = linkQuiet && s.link;
-      if (quiet && bi % 2 === 1) { for (const tr of s.tracks) deal[tr].push([]); continue; }
-      for (const tr of s.tracks) {
-        const env = strengths[TRACK_BAND[tr]], minV = quiet && tr !== 'F' ? 0 : typeof minStrength === 'object' ? minStrength[TRACK_BAND[tr]] : minStrength;
-        let pick = -1, pv = -1;
-        const early = tr === s.tracks[0] ? [0, 0] : tr === 'F' ? [4, 10] : [12, 14], xLo = quiet ? early[0] : 0, xHi = quiet ? early[1] : 15;
-        for (let x = xLo; x <= xHi; x += grid) {
-          const abs = base + bi * 16 + x;
-          if (s.link && bi % 2 === 1 && x < holdSteps) continue;
-          if (taken.has(x)) continue;
-          if (last[tr] !== undefined && abs - last[tr] < gapSteps) continue;
-          const v = env[abs] || 0;
-          if (v > pv + 1e-9) { pv = v; pick = x; }
-        }
-        if (pick >= 0 && pv >= minV) { deal[tr].push([pick]); taken.add(pick); last[tr] = base + bi * 16 + pick; }
-        else deal[tr].push([]);
+      if (quiet && bi % 2 === 1) return [];
+      const early = tr === s.tracks[0] ? [0, 0] : tr === 'F' ? [4, 10] : [12, 14];
+      const xLo = quiet ? early[0] : 0, xHi = quiet ? early[1] : 15;
+      const minV = quiet && tr !== 'F' ? 0 : typeof minStrength === 'object' ? minStrength[band] : minStrength;
+      const list = [];
+      for (let x = xLo; x <= xHi; x += grid) {
+        if (s.link && bi % 2 === 1 && x < holdSteps) continue;
+        if (taken[g].has(x)) continue;
+        const v = env[B.abs + x] || 0;
+        if (v < minV) continue;
+        list.push([x, v + (x % 8 === 0 ? downbeatBonus : 0) - cardCost + (quiet ? FORCE : 0)]);
       }
+      return list;
+    });
+    let prev = new Map([[NEG, 0]]);
+    const back = [];
+    for (let g = 0; g < bars.length; g++) {
+      const cur = new Map(), bk = new Map(), A0 = bars[g].abs, c = cands[g] || [];
+      const norm = (l) => (l <= A0 - gapSteps ? NEG : l);   // 已不影響本小節及之後：合併狀態
+      const put = (key, sc, from, x) => { if (!cur.has(key) || sc > cur.get(key) + 1e-12) { cur.set(key, sc); bk.set(key, [from, x]); } };
+      for (const [last, sc] of prev) {
+        put(norm(last), sc, last, null);
+        for (const [x, w] of c) if (A0 + x - last >= gapSteps) put(A0 + x, sc + w, last, x);
+      }
+      back.push(bk); prev = cur;
     }
-    out.push({ key: s.key, deal });
-    base += s.bars * 16;
+    let best = NEG, bsc = -Infinity;
+    for (const [k, v] of prev) if (v > bsc + 1e-12 || (Math.abs(v - bsc) <= 1e-12 && k < best)) { bsc = v; best = k; }
+    const pk = new Array(bars.length).fill(null);
+    for (let g = bars.length - 1; g >= 0; g--) { const [l, x] = back[g].get(best); pk[g] = x; best = l; }
+    picks[tr] = pk;
+    pk.forEach((x, g) => { if (x !== null) taken[g].add(x); });
   }
+  // 空窗補牌：各段（有牌者）內所有軌合併後，相鄰牌（段首從前一張算起）間隔 > maxEmptySteps 時，
+  // 在空窗中點附近挑強度最高、不違反同軌間隔與同步的位置補一張。
+  if (maxEmptySteps > 0) {
+    const secRange = []; let b0 = 0;
+    sections.forEach((s) => { secRange.push([b0, b0 + s.bars * 16]); b0 += s.bars * 16; });
+    const absOf = (g, x) => bars[g].abs + x;
+    for (let guard = 0; guard < 5000; guard++) {
+      const all = [];
+      for (const tr of 'ASDF') picks[tr].forEach((x, g) => { if (x !== null) all.push(absOf(g, x)); });
+      all.sort((u, v) => u - v);
+      let worst = null;
+      for (const [a, b] of secRange) {
+        if (!all.some((t) => t >= a && t < b)) continue;
+        let p = a;
+        const before = all.filter((t) => t < a);
+        if (before.length) p = Math.max(p, before[before.length - 1]);
+        for (const t of all.filter((u) => u >= a && u < b).concat([b])) { if (t - p > maxEmptySteps && (!worst || t - p > worst.len)) worst = { lo: p, hi: t, len: t - p }; p = t; }
+      }
+      if (!worst) break;
+      const mid = (worst.lo + worst.hi) / 2;
+      let bestC = null, bestS = -Infinity;
+      for (let g = 0; g < bars.length; g++) {
+        const B = bars[g];
+        if (B.abs + 15 <= worst.lo || B.abs >= worst.hi) continue;
+        for (const tr of B.s.tracks) {
+          if (!picks[tr] || picks[tr][g] !== null) continue;
+          for (let x = 0; x < 16; x += grid) {
+            const a = B.abs + x;
+            if (a <= worst.lo || a >= worst.hi) continue;
+            if (B.s.link && B.bi % 2 === 1 && x < holdSteps) continue;
+            if (taken[g].has(x)) continue;
+            let ok = true;
+            picks[tr].forEach((y, h) => { if (y !== null && Math.abs(absOf(h, y) - a) < gapSteps) ok = false; });
+            if (!ok) continue;
+            const sc = (strengths[TRACK_BAND[tr]][a] || 0) + (x % 8 === 0 ? downbeatBonus : 0) - Math.abs(a - mid) * 0.05;
+            if (sc > bestS) { bestS = sc; bestC = [tr, g, x]; }
+          }
+        }
+      }
+      if (!bestC) break;   // 補不了：留給人工（planDeals 執行時也會再補）
+      picks[bestC[0]][bestC[1]] = bestC[2]; taken[bestC[1]].add(bestC[2]);
+    }
+  }
+  const out = sections.map((s) => ({ key: s.key, deal: Object.fromEntries([...s.tracks].map((tr) => [tr, []])) }));
+  bars.forEach((B, g) => { for (const tr of B.s.tracks) { const x = picks[tr][g]; out[B.si].deal[tr].push(x === null ? [] : [x]); } });
   return out;
 }
 
@@ -257,9 +347,10 @@ export function dealStats(chart, plan, strengths, pctile = 60) {
   const longGaps = [], E = plan.maxEmptySteps;
   const thr = {};
   for (const b of ['low', 'mid', 'high']) thr[b] = percentile(strengths[b], pctile);
-  const kept = [], dropped = [];
+  const kept = [], dropped = [], linkRanges = [];
   let a = 0;
   for (const s of chart.sections) {
+    if (s.link) linkRanges.push([a, a + s.bars * 16]);
     const deal = s.deal || {};
     for (let bi = 0; bi < s.bars; bi++) for (let x = 0; x < 16; x++) for (const tr of 'ASDF') {
       if (s.tracks.indexOf(tr) < 0 || !deal[tr] || !deal[tr].length) continue;
@@ -290,8 +381,86 @@ export function dealStats(chart, plan, strengths, pctile = 60) {
     if (v >= thr[TRACK_BAND[tr]]) { t.hit++; hit++; }
   }
   for (const t of Object.values(perTrack)) t.pct = Math.round(t.hit / t.n * 100);
+  // 非連線段（link 段以外）保留牌的落點：正拍＝step%4===0、小節頭＝第 0、8 步；dist＝16 步分布
+  const nl = kept.filter((k) => !linkRanges.some(([u, v]) => k[1] >= u && k[1] < v));
+  const dist = new Array(16).fill(0);
+  for (const k of nl) dist[k[1] % 16]++;
+  const nBeat = nl.filter((k) => k[1] % 4 === 0).length, nDown = nl.filter((k) => k[1] % 8 === 0).length;
+  const nonLink = { n: nl.length, dist, beatPct: nl.length ? Math.round(nBeat / nl.length * 1000) / 10 : 0, downPct: nl.length ? Math.round(nDown / nl.length * 1000) / 10 : 0 };
   const total = kept.length + dropped.length;
-  return { kept, dropped, perTrack, overall: kept.length ? Math.round(hit / kept.length * 100) : 0, maxGap, longGaps, dropPct: total ? Math.round(dropped.length / total * 1000) / 10 : 0, thr };
+  return { nonLink, kept, dropped, perTrack, overall: kept.length ? Math.round(hit / kept.length * 100) : 0, maxGap, longGaps, dropPct: total ? Math.round(dropped.length / total * 1000) / 10 : 0, thr };
+}
+
+// 大範圍 BPM 掃描：包絡（去平均）自相關，掃 lo–hi BPM（每 0.5），回傳前 3 個互相相距 > 3% 的峰值。
+// 每個候選標示與譜面 bpm 的倍數關係（≈ 譜面、2 倍、1/2、3/2、2/3、4/3、3/4）。
+const REL = [[1, '≈ 譜面'], [2, '2 倍'], [0.5, '1/2'], [1.5, '3/2'], [2 / 3, '2/3'], [4 / 3, '4/3'], [0.75, '3/4']];
+export function relLabel(c, bpm) {
+  const r = c / bpm;
+  for (const [k, name] of REL) if (Math.abs(r / k - 1) <= 0.03) return name;
+  return '';
+}
+export function bpmScan(env, lo = 60, hi = 200, stepBpm = 0.5) {
+  const fr = SR / HOP, n = env.length;
+  let mean = 0;
+  for (let i = 0; i < n; i++) mean += env[i];
+  mean /= n;
+  const e = new Float64Array(n);
+  for (let i = 0; i < n; i++) e[i] = env[i] - mean;
+  const pts = [];
+  for (let b = lo; b <= hi + 1e-9; b += stepBpm) {
+    const lag = fr * 60 / b, l0 = Math.floor(lag), f = lag - l0;
+    let s = 0, m = 0;
+    for (let i = 0; i + l0 + 1 < n; i++) { s += e[i] * (e[i + l0] * (1 - f) + e[i + l0 + 1] * f); m++; }
+    pts.push([b, m ? s / m : 0]);
+  }
+  const peaks = pts.filter((p, i) => i > 0 && i < pts.length - 1 && p[1] >= pts[i - 1][1] && p[1] > pts[i + 1][1]).sort((a, b) => b[1] - a[1]);
+  const top = [];
+  for (const p of peaks) if (top.every((q) => Math.abs(p[0] / q.bpm - 1) > 0.03)) top.push({ bpm: p[0], value: p[1] });
+  return top.slice(0, 3);
+}
+// 檢查譜面 bpm：最高峰不在 ±3% 內，或譜面 bpm 下最佳拍點強度比 < 2，就 warn。
+export function bpmCheck(env, bpm, ratio) {
+  const top = bpmScan(env);
+  const reasons = [];
+  // 最高峰剛好是譜面 bpm 的 2 倍或 1/2（四四拍的小節／半拍週期自相關常更高）不算錯，只標示，由強度比判斷
+  const harmonic = top.length && (relLabel(top[0].bpm, bpm) === '2 倍' || relLabel(top[0].bpm, bpm) === '1/2');
+  if (!top.length || (Math.abs(top[0].bpm / bpm - 1) > 0.03 && !harmonic)) reasons.push(`自相關最高峰 ${top.length ? top[0].bpm : '無'} BPM 不在譜面 ${bpm} 的 ±3% 內`);
+  if (ratio < 2) reasons.push(`譜面 bpm 下最佳拍點強度比 ${ratio.toFixed(2)} < 2`);
+  return { top: top.map((t) => ({ ...t, rel: relLabel(t.bpm, bpm) })), warn: reasons.length > 0, reasons };
+}
+
+// 時域起音：在 offset（通量最佳）附近，以拍長為週期疊合 x 的一階差分能量（2 ms 級的格），
+// 取峰值上升到 50% 的時刻當作時域起音。winScores（driftTable 每 8 小節的 score，由 offset 起算）低於 minScore 的窗口不計入（氛圍段）。
+// 回傳 { offset（時域起音，秒，與 offset 同一座標）, devMs（相對傳入 offset，ms）, peakMs, samples }。
+export function foldOnset(x, bpm, offset, winScores = null, minScore = 2, search = 0.1) {
+  const P = 60 / bpm, nb = Math.round(P / 0.002), winSec = 8 * 16 * P / 4;
+  const fold = new Float64Array(nb), cnt = new Float64Array(nb);
+  let used = 0;
+  for (let i = 1; i < x.length; i++) {
+    const t = i / SR - offset;
+    if (t < 0) continue;
+    if (winScores) { const w = Math.floor(t / winSec); if (w >= winScores.length || winScores[w] < minScore) continue; }
+    const ph = Math.min(nb - 1, Math.floor(((t % P) / P) * nb)), d = x[i] - x[i - 1];
+    fold[ph] += d * d; cnt[ph]++; used++;
+  }
+  const v = new Float64Array(nb);
+  for (let i = 0; i < nb; i++) v[i] = cnt[i] ? fold[i] / cnt[i] : 0;
+  const sm = new Float64Array(nb);
+  for (let i = 0; i < nb; i++) sm[i] = (v[(i + nb - 1) % nb] + v[i] + v[(i + 1) % nb]) / 3;
+  const at = (k) => sm[((k % nb) + nb) % nb];
+  const binMs = P / nb * 1000, rng = Math.min(search * 1000, P * 250);
+  let pk = 0, pv = -1;
+  for (let k = Math.ceil(-rng / binMs); k <= Math.floor(rng / binMs); k++) if (at(k) > pv) { pv = at(k); pk = k; }
+  // 門檻＝底部 + 50%×(峰值 − 底部)：持續性高頻內容會墊高底部，直接取峰值 50% 會在平台上退得太遠
+  let lo = Infinity;
+  for (let i = 0; i < nb; i++) lo = Math.min(lo, sm[i]);
+  const th = lo + (pv - lo) * 0.5;
+  let k = pk;
+  while (k > pk - nb / 4 && at(k - 1) >= th) k--;
+  const a = at(k - 1), b = at(k);
+  const frac = b > a ? (th - a) / (b - a) : 0;   // 在 k−1 與 k 之間內插越過 50% 的位置
+  const devMs = (k - 1 + Math.max(0, Math.min(1, frac)) + 0.5) * binMs;
+  return { offset: offset + devMs / 1000, devMs, peakMs: pk * binMs, samples: used };
 }
 
 // ---------------------------------------------------------------- I/O
@@ -383,8 +552,25 @@ function main() {
   const base = dr.length ? dr[0].offsetDev : 0;
   const rel = dr.map((d) => ({ ...d, rel: d.offsetDev - base }));
   const driftMs = rel.length ? Math.round((rel[rel.length - 1].rel) * 1000) : 0;
-  out.push(`BPM 漂移（每 8 小節的局部最佳 offset 相對首窗，ms）：` + rel.map((d) => `${d.startBar + 1}:${Math.round(d.rel * 1000)}`).join('  '));
-  out.push(`  首尾偏差 ${driftMs} ms（門檻 25 ms）` + (Math.abs(driftMs) > 25 ? `  -> 建議改用量到的 bpm ${bestAll.bpm}` : '  -> 維持現行 bpm'));
+  out.push(`BPM 漂移（每 8 小節的局部最佳 offset 相對首窗，ms；score < 2 的低信心窗口標 *）：` + rel.map((d) => `${d.startBar + 1}:${Math.round(d.rel * 1000)}${d.score < 2 ? '*' : ''}`).join('  '));
+  const dt = driftTrend(rel.map((d) => ({ t: d.startBar * 16 * STEP, dev: d.rel, score: d.score })));
+  const skipped = rel.filter((d) => d.score < 2).map((d) => d.startBar + 1);
+  if (!dt.ok) out.push(`  首尾偏差 ${driftMs} ms；高信心窗口不足（${dt.n} 個，需 ≥ 2），無法判斷漂移`);
+  else {
+    const sl = dt.slope;
+    out.push(`  首尾偏差 ${driftMs} ms；趨勢漂移 ${Math.round(dt.trendMs)} ms（score 加權線性回歸斜率×高信心窗口涵蓋時間，${dt.n} 個窗口；門檻 25 ms）` + (Math.abs(dt.trendMs) > 25 ? `  -> 建議改 bpm ${(bpm / (1 + sl)).toFixed(2)}（量到的全域最佳 ${bestAll.bpm}）` : '  -> 維持現行 bpm'));
+    out.push(`  參考：任一窗口最大偏差 ${Math.round(dt.maxDevMs)} ms、對趨勢線的散布 ±${Math.round(dt.spreadMs)} ms（排除低信心窗口${skipped.length ? '：第 ' + skipped.join('、') + ' 小節起' : '：無'}）` + (dt.spreadMs > 40 ? '  !! 散布 > 40 ms：局部對不齊，請耳朵確認' : ''));
+  }
+
+  // 大範圍 BPM 掃描
+  const chk = bpmCheck(env.full, bpm, bestAt.score);
+  out.push('BPM 掃描（60–200，包絡自相關前 3 名）：' + chk.top.map((t) => `${t.bpm}${t.rel ? '（' + t.rel + '）' : ''}`).join('、'));
+  if (chk.warn) out.push('  !! 警告：譜面 bpm 可能不對：' + chk.reasons.join('；') + '。請以耳朵確認，並比較各候選 bpm 的拍點強度比（見上方「全域最佳 bpm」）。');
+
+  // 時域起音（以非低信心窗口疊合）與通量最佳 offset 比較
+  const fo = foldOnset(x, bpm, bestAt.offset, dr.map((d) => d.score));
+  const foDev = Math.round(fo.devMs);
+  out.push(`起音時刻：通量最佳 offset ${fmt(bestAt.offset)}｜時域起音 offset ${fmt(fo.offset)}（疊合差分能量，上升到峰值 50%；差 ${foDev >= 0 ? '+' : ''}${foDev} ms）` + (Math.abs(foDev) > 15 ? '  !! 差 > 15 ms：建議以時域起音為準，並請耳朵確認（sidechain pad 的拍前回彈會讓通量提早）' : '  -> 一致'));
 
   // 各步強度（以 --offset 或現行為準）
   const strengths = {};
@@ -396,6 +582,8 @@ function main() {
     const tr = Object.entries(stats.perTrack).map(([k, v]) => `${k} ${v.pct}%（${v.n} 張）`).join('、');
     out.push(`落牌（gap ${gapMs} ms＝${plan.gapSteps} 步；保留 ${stats.kept.length}、被刪 ${stats.dropped.length}＝${stats.dropPct}%；最長空窗 ${stats.maxGap} 步＝${(stats.maxGap * STEP).toFixed(2)}s，上限 ${plan.maxEmptySteps} 步）落在強起音（各頻段第 60 百分位以上）：${tr}｜整體 ${stats.overall}%`);
     if (stats.longGaps.length) out.push('  空窗超限（第 n 小節第 s 步 -> 第 n 小節第 s 步）：' + stats.longGaps.map(([a, b]) => `${Math.floor(a / 16) + 1}:${a % 16}->${Math.floor(b / 16) + 1}:${b % 16}`).join('  '));
+    const nlp = stats.nonLink;
+    out.push(`  非連線段 ${nlp.n} 張：正拍（step%4==0）${nlp.beatPct}%、小節頭（第 0／8 步）${nlp.downPct}%；16 步分布 ${nlp.dist.join(' ')}`);
     out.push(`  目標分數估計 ≈ 保留牌數 × 20 ＝ ${stats.kept.length * 20}`);
   }
 
@@ -408,7 +596,7 @@ function main() {
   let suggestion = null;
   if (args.includes('--suggest')) {
     if (!chart) { console.error('--suggest 需要譜面 id'); process.exit(1); }
-    suggestion = suggestDeals(chart.sections, strengths, plan.gapSteps, BA.CONFIG.linkHoldSteps, { low: percentile(strengths.low, minPct), mid: percentile(strengths.mid, minPct), high: percentile(strengths.high, minPct) }, Number(argVal('--grid', 2)), args.includes('--link-quiet'));
+    suggestion = suggestDeals(chart.sections, strengths, plan.gapSteps, BA.CONFIG.linkHoldSteps, { low: percentile(strengths.low, minPct), mid: percentile(strengths.mid, minPct), high: percentile(strengths.high, minPct) }, Number(argVal('--grid', 2)), args.includes('--link-quiet'), { downbeatBonus: Number(argVal('--downbeat-bonus', 0.8)), cardCost: Number(argVal('--card-cost', 0.5)), maxEmptySteps: plan.maxEmptySteps });
     out.push('\n--suggest（草稿，請依樂句修）：');
     for (const s of suggestion) {
       out.push(`// ${s.key}`);
