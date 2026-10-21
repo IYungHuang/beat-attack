@@ -347,11 +347,13 @@
     ${GLSL_ZONES}
     void main(){
       vec3 n = normalize(vN), v = normalize(cameraPosition - vW);
-      float fr = pow(1.0 - abs(dot(n, v)), 2.4);
+      float fr = pow(1.0 - abs(dot(n, v)), 2.8);
       float lam = dot(n, uLight) * 0.5 + 0.5;
-      vec3 col = mix(uShadow, vec3(1.04), smoothstep(0.15, 0.95, lam)) + vec3(0.3) * fr * smoothstep(0.3, 0.8, lam);
+      // 半透明光澤：陰影側偏冷灰、亮側柔白（非純白塊），Fresnel 主導邊緣
+      vec3 base = mix(uShadow * 1.05, vec3(0.92, 0.94, 0.97), smoothstep(0.2, 0.9, lam));
+      vec3 col = base + vec3(0.22, 0.24, 0.28) * fr * smoothstep(0.25, 0.85, lam);
       float zw = zoneW(vP, uZb);
-      float a = (fr * 0.38 + 0.02 + (1.0 - lam) * 0.14) * uOpacity * (1.0 - 0.8 * zw);
+      float a = (fr * 0.55 + 0.015 + (1.0 - lam) * 0.08) * uOpacity * (1.0 - 0.85 * zw);
       gl_FragColor = vec4(col, a);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
@@ -962,7 +964,7 @@
     const barsFor = (sec) => Math.max(1, Math.ceil(sec / barSec - 0.15));
 
     // ---- 組裝序列：hold → out（拆解）→ disp（散開，交叉淡到下一模式／換姿態）→ in（組裝）→ hold ----
-    const seq = { seed: false, grow: 1, phase: 'in', bars: 3, start: 0, dur: 7.5, startBar: 0, mode: 2, next: 2, pose: 0, poseFrom: 0, poseTo: 0, bag: [], portrait: false, fly: false, cycles: 0 };
+    const seq = { seed: false, grow: 1, phase: 'in', bars: 3, start: 0, dur: 7.5, targetSec: 7.5, startBar: 0, mode: 2, next: 2, pose: 0, poseFrom: 0, poseTo: 0, bag: [], portrait: false, fly: false, cycles: 0, carryProg: 0, holdCatch: 1, inFrom: 0, x0: 0, barNudge: 0 };
     function phaseSec(ph) {
       const slow = (inGame() ? 1.6 : 1) * (isReduced() ? 1.6 : 1);
       if (ph === 'hold') return (seq.portrait ? PHASE_MIN.portrait : PHASE_MIN.hold) * (inGame() ? 2 : 1);
@@ -977,7 +979,11 @@
       return allowed.includes(m) ? m : allowed[0];
     }
     function modePar() { return new THREE.Vector4(rnd() < 0.5 ? 1 : 0, rnd() < 0.5 ? 1 : 0, rnd() < 0.5 ? 1 : -1, 0); }
-    function setPhase(ph) {
+    function setPhase(ph, handoff) {
+      // handoff：從上一階段接續進度（避免 barSec 變動造成 prog／mix 跳變）
+      const prevPh = seq.phase, prevX = handoff && handoff.x != null ? handoff.x : 0;
+      const prevProg = handoff && handoff.prog != null ? handoff.prog : null;
+      const prevMix = handoff && handoff.mix != null ? handoff.mix : null;
       seq.phase = ph;
       if (ph === 'disp') {
         seq.next = pickMode();
@@ -992,34 +998,93 @@
         else { const o = [0, 1, 2].filter((x) => x !== seq.pose); seq.poseTo = o[Math.floor(rnd() * o.length)]; }
         // 穿越鏡頭只在散開模式夠「有體積」時（球殼／星系／雙螺旋／螺旋）
         seq.fly = !isReduced() && !inGame() && [0, 1, 2, 3].includes(pU.uModeA.value) && rnd() < 0.5;
-        // 由小到大：散開後段收縮成發光種子，再於組裝期由小長大（約 35%，與穿越鏡頭互斥）
-        seq.seed = !isReduced() && !inGame() && !seq.fly && rnd() < 0.38;
+        // 由小到大：散開後段收縮成發光種子，再於組裝期由小長大（約 28%，與穿越鏡頭互斥）
+        seq.seed = !isReduced() && !inGame() && !seq.fly && rnd() < 0.28;
+        // out→disp：保留殘餘 prog，讓粒子／殼／線稿漸淡而非瞬間歸零
+        if (prevPh === 'out' && prevProg != null) seq.carryProg = Math.max(0, prevProg);
+        else seq.carryProg = 0;
+        if (prevMix != null) pU.uMix.value = Math.max(0, Math.min(1, prevMix));
       }
       if (ph === 'in' && seq.next !== seq.mode) {
-        seq.mode = seq.next; pU.uModeA.value = seq.mode; pU.uParA.value.copy(pU.uParB.value); pU.uWA.value = MODE_W[seq.mode]; pU.uMix.value = 0;
+        seq.mode = seq.next; pU.uModeA.value = seq.mode; pU.uParA.value.copy(pU.uParB.value); pU.uWA.value = MODE_W[seq.mode];
+        // mix 已在 disp 末接近 1；重置為 0（同一幀 mode 已切到 B，視覺連續）
+        pU.uMix.value = 0;
       }
-      if (ph === 'in') seq.pose = seq.poseTo;
+      if (ph === 'in') {
+        seq.pose = seq.poseTo;
+        // disp→in：若被提早打斷，從當前 mix 對應的組裝進度開始，避免突然從 0 起跳
+        if (prevPh === 'disp' && prevMix != null && prevMix < 0.92) seq.inFrom = Math.max(0, Math.min(0.35, 1 - prevMix));
+        else seq.inFrom = 0;
+      }
       if (ph === 'out') seq.portrait = false;
-      if (ph === 'hold') seq.seed = false;
-      seq.bars = barsFor(phaseSec(ph)); seq.start = clock; seq.dur = seq.bars * barSec; seq.startBar = barCount;
+      if (ph === 'hold') {
+        seq.seed = false;
+        // in→hold：若組裝未完成，從當前 prog 繼續補完（再 hold），而非跳到 1
+        if (prevPh === 'in' && prevProg != null && prevProg < 0.97) {
+          seq.holdCatch = prevProg; // hold 前半補完組裝
+        } else seq.holdCatch = 1;
+      }
+      // 時間軸：以 wall-clock 秒數為準（phaseSec），bar 只輕推（不硬切）。dur 隨 barSec 變動時用「剩餘比例」重算 start，進度連續。
+      const target = Math.max(0.8, phaseSec(ph));
+      seq.targetSec = target;
+      seq.bars = barsFor(target);
+      let x0 = 0;
+      if (ph === 'in' && seq.inFrom) x0 = Math.asin(Math.max(-1, Math.min(1, 2 * seq.inFrom - 1))) / Math.PI + 0.5; // sine 反函數
+      if (ph === 'hold' && seq.holdCatch < 0.97) x0 = 0; // hold 從頭走 catch-up
+      if (ph === 'disp' && seq.carryProg > 0.02) x0 = 0;
+      seq.x0 = x0;
+      seq.start = clock - x0 * target;
+      seq.dur = target; // wall-clock；barSec 變動時由 seqRetarget 平滑調整
+      seq.startBar = barCount;
+      seq.barNudge = 0; seq.squeezed = false;
       camPhase();
     }
-    function seqBar() { if ((barCount - seq.startBar) >= seq.bars) setPhase({ hold: 'out', out: 'disp', disp: 'in', in: 'hold' }[seq.phase]); }
+    // barSec／外部同步改變時，依剩餘比例重錨 start，避免 x 瞬間跳
+    function seqRetarget() {
+      const target = Math.max(0.8, phaseSec(seq.phase));
+      const elapsed = clock - seq.start;
+      const x = Math.max(0, Math.min(1, elapsed / Math.max(0.1, seq.dur)));
+      seq.targetSec = target;
+      seq.dur = target;
+      seq.start = clock - x * target;
+      seq.bars = barsFor(target);
+    }
+    function seqBar() {
+      // 小節只「輕推」：到了預定小節數且已過 70%，把剩餘時間壓到 ≤0.9 秒（速度連續改變、x 不跳），不硬切
+      const x = Math.max(0, Math.min(1, (clock - seq.start) / Math.max(0.1, seq.dur)));
+      const rem = (1 - x) * seq.dur;
+      if (barCount - seq.startBar >= seq.bars && x > 0.7 && rem > 0.9) { seq.dur = 0.9 / (1 - x); seq.start = clock - x * seq.dur; seq.squeezed = true; }
+    }
     function seqUpdate() {
+      // barSec 變動（歌曲 BPM／外部同步）→ 重錨，進度連續
+      if (!seq.squeezed && Math.abs(seq.dur - seq.targetSec) > 0.05) seqRetarget();
       const x = Math.max(0, Math.min(1, (clock - seq.start) / Math.max(0.1, seq.dur)));
       let prog = 1;
       const oneHot = (i, v) => v.set(i === 0 ? 1 : 0, i === 1 ? 1 : 0, i === 2 ? 1 : 0);
       if (seq.phase === 'out') prog = 1 - sine(x);
       else if (seq.phase === 'disp') {
-        prog = 0; const e = sstep(x); pU.uMix.value = e;
+        // 殘餘組裝量漸淡（out 被提早打斷時）＋模式交叉淡
+        const fade = sstep(Math.min(1, x / 0.45));
+        prog = (seq.carryProg || 0) * (1 - fade);
+        const e = sstep(x); pU.uMix.value = e;
         const a = oneHot(seq.poseFrom, V()), b = oneHot(seq.poseTo, V()); poseW.copy(a.lerp(b, e));
       } else if (seq.phase === 'in') prog = sine(x);
+      else if (seq.phase === 'hold') {
+        // 組裝未完：前 35% 時間補到 1，其後維持
+        if (seq.holdCatch != null && seq.holdCatch < 0.97) {
+          const e = sstep(Math.min(1, x / 0.35));
+          prog = seq.holdCatch + (1 - seq.holdCatch) * e;
+        } else prog = 1;
+      }
       if (seq.phase !== 'disp') oneHot(seq.pose, poseW);
       let grow = 1;
-      if (seq.seed && seq.phase === 'disp') grow = 1 - 0.95 * sstep((x - 0.35) / 0.65);
-      else if (seq.seed && seq.phase === 'in') grow = 0.05 + 0.95 * backOut(Math.pow(x, 1.6) * 1.12);
+      // 種子：只在粒子已大部分收斂後才縮／放；縮小幅度較溫和，避免白點爆閃
+      if (seq.seed && seq.phase === 'disp') grow = 1 - 0.88 * sstep((x - 0.5) / 0.5);
+      else if (seq.seed && seq.phase === 'in') grow = 0.12 + 0.88 * backOut(Math.pow(Math.max(0, (x - 0.15) / 0.85), 1.35) * 1.08);
       seq.grow = grow; pU.uGrow.value = grow; ctx.grow = grow;
       pU.uProg.value = prog;
+      // wall-clock 到期才切階段（bar 只輕推）；保證 x→1 才換
+      if (x >= 0.999) setPhase({ hold: 'out', out: 'disp', disp: 'in', in: 'hold' }[seq.phase], { x: 1, prog, mix: pU.uMix.value });
       return prog;
     }
 
@@ -1092,7 +1157,7 @@
       return { p, q, fov, focus, dof, look };
     }
 
-    const prevCam = V(0, 0, 0), camVel = V(0, 0, 0); let faceK = 0;
+    const prevCam = V(0, 0, 0), camVel = V(0, 0, 0); let faceK = 0, shellLvl = 0;
     // ---- 轉頭：每個 HOLD 期間緩慢轉向鏡頭（臨界阻尼彈簧）；HOLD 結束前 2.5 秒開始轉回，拆解時頭部已回正 ----
     // 臉部特寫：彈簧更慢、跟隨特寫鏡頭的推移／環繞（臉部座標系不跟著轉，避免鏡頭追臉、臉追鏡頭的回授）
     // 姿態 B 手扶在頭側 → 角度上限較小；鏡頭在身後（夾角 > 1.7）不硬轉；減少動態幅度 0.35、更慢
@@ -1164,9 +1229,17 @@
       bgMat.uniforms.uT.value = clock;
       figure.position.y = rm ? 0 : Math.sin(clock * 0.35) * 0.012;
       const asm = sstep(prog);
+      // 粒子「已到位」比例：localK 掃掠完成後才明顯；取當前模式 W，晚於多數粒子到達
+      const Wnow = pU.uWA.value || 1;
+      const settle = Math.max(0, Math.min(1, (prog * (1 + Wnow) - 0.85 * Wnow) / Math.max(0.15, 1 - 0.15 * Wnow)));
+      const settleS = sstep(settle); // 0＝粒子還在飛，1＝幾乎到位
       faceK += ((cam.cur && SHOT_LIB[cam.cur.name].cat === 'face' ? 1 : 0) - faceK) * Math.min(1, dt * 1.5);
-      shells.forEach((s, i) => { const o = asm * asm * asm * poseW.getComponent(i) * (ig ? 0.4 : 1); s.material.uniforms.uOpacity.value = o; s.visible = o > 0.01; });
-      ribbons.forEach((r) => { r.material.uniforms.uAlpha.value = (ig ? 0.35 : 0.85) * (0.5 + 0.5 * asm); });
+      // 殼：跟 settle 走（晚淡入），最高透明度降低；拆解時先於粒子淡出（asm^2）
+      const shellGate = seq.phase === 'out' || seq.phase === 'disp' ? Math.pow(sstep((prog - 0.35) / 0.65), 2) : settleS * settleS; // 拆解：殼最先淡出
+      // 時間平滑：淡入至少約 1.5 秒（避免 settle 窗口窄時仍顯得「突然」），拆解時淡出較快
+      shellLvl += (shellGate - shellLvl) * Math.min(1, dt * (shellGate > shellLvl ? 1.4 : 3.2));
+      shells.forEach((s, i) => { const o = shellLvl * poseW.getComponent(i) * (ig ? 0.28 : 0.72); s.material.uniforms.uOpacity.value = o; s.visible = o > 0.008; });
+      ribbons.forEach((r) => { r.material.uniforms.uAlpha.value = (ig ? 0.35 : 0.85) * (0.35 + 0.65 * Math.max(asm, settleS)); });
       // 頭髮：臉部特寫時風動更明顯（線稿頭髮與飄動髮絲）；擺動幅度加大 50%；減少動態時幅度很小
       pU.uHairAmp.value = (rm ? 0.02 : 0.065 * (1 + 0.6 * faceK) * (1 + 0.6 * SU.uGust.value)) * 1.5;
       SU.uSAmp.value = (rm ? 0.3 : 1 + 0.45 * faceK) * 1.5;
@@ -1178,21 +1251,34 @@
       gustAge += dt;
       const gx = gustAge / gustLen, ge = gx < 1 ? sstep(gx / 0.32) * (1 - sstep((gx - 0.32) / 0.68)) : 0;
       SU.uGust.value = gustFix != null ? gustFix : rm ? 0 : ge * (0.85 + 0.15 * Math.sin(clock * 1.7));
-      SU.uAlpha.value = rm ? 0.25 : Math.pow(asm, 4) * (0.5 + 0.12 * faceK);
+      SU.uAlpha.value = rm ? 0.25 : Math.pow(Math.max(asm, settleS * 0.85), 3) * (0.45 + 0.12 * faceK);
       headTurnStep(dt, rm, ig);
       hazes.forEach((h, i) => {
         h.position.set(0, 0, 0);
         POSE_KEYS.forEach((key, q) => { const z = ZONES[key][i], w = poseW.getComponent(q); h.position.x += z[0] * w; h.position.y += z[1] * w; h.position.z += z[2] * w; });
-        const sc = (i === 0 ? 0.5 : 0.46); h.scale.set(sc, sc * 0.8, 1); h.material.opacity = (ig ? 0.25 : 0.5) * asm * (1 - faceK); // 臉部特寫時柔霧減弱（頭部遮擋層也會擋住柔霧，避免蓋到臉）
+        const sc = (i === 0 ? 0.5 : 0.46); h.scale.set(sc, sc * 0.8, 1);
+        // 柔霧跟 settle，峰值更低，避免組裝中段先出現白團
+        h.material.opacity = (ig ? 0.18 : 0.32) * (seq.phase === 'out' || seq.phase === 'disp' ? asm : settleS) * (1 - faceK);
       });
       const scanOn = seq.mode === 5 && (seq.phase === 'in' || seq.phase === 'out');
       scanMesh.material.uniforms.uOpacity.value = scanOn && prog > 0.02 && prog < 0.98 ? (ig ? 0.15 : 0.32) : 0;
       scanMesh.position.y = -0.95 + 1.9 * Math.max(0, Math.min(1, (prog * (1 + MODE_W[5]) - 0.65) / MODE_W[5]));
       if (bloom) bloom.strength = 0.3 + kick * 0.15;
-      // 線稿：依姿態權重顯示；遮擋層在完全組裝時開啟
-      lineMeshes.forEach((m, q) => { const w = poseW.getComponent(q); m.material.uniforms.uVis.value = w; m.visible = w > 0.01 && prog > 0.3; });
-      occs.forEach((o, q) => { o.visible = !noOcc && prog > 0.3 && poseW.getComponent(q) > 0.5; }); // 與線稿同時開啟，避免 90% 時突然遮擋的跳動
-      LU.uFlow.value = seq.phase === 'hold' ? (rm ? 0.4 : 1) : 0.3; LU.uLAlpha.value = ig ? 0.4 : 0.8;
+      // 線稿／遮擋：漸變淡入淡出（不再用 prog>0.3 布林跳變）；遮擋強度跟 settle，拆解時先於粒子消失
+      const lineVis = seq.phase === 'disp' ? sstep(prog * 2.2) : sstep((prog - 0.12) / 0.55);
+      const occAmt = noOcc ? 0 : (seq.phase === 'out' || seq.phase === 'disp' ? sstep((prog - 0.25) / 0.5) : sstep((settle - 0.35) / 0.5));
+      lineMeshes.forEach((m, q) => {
+        const w = poseW.getComponent(q) * lineVis;
+        m.material.uniforms.uVis.value = w; m.visible = w > 0.01;
+      });
+      // 遮擋層：用 scale 微縮＋visible 閾值較低，搭配 depth-only；以 occAmt 驅動縮小程度模擬漸隱（colorWrite=false 無法調 alpha）
+      occs.forEach((o, q) => {
+        const on = occAmt > 0.08 && poseW.getComponent(q) > 0.45;
+        o.visible = on;
+        const sh = 0.014 + (1 - occAmt) * 0.25; // 未到位時往後推遠 → 遮擋漸進
+        if (o.material.uniforms.uShrink) o.material.uniforms.uShrink.value = sh;
+      });
+      LU.uFlow.value = seq.phase === 'hold' ? (rm ? 0.4 : 1) : 0.3; LU.uLAlpha.value = (ig ? 0.4 : 0.8) * Math.max(0.15, lineVis);
       // 心跳（只在 HOLD）：lub-dub 與小節同步；首頁內部 96 BPM（72–96 範圍）
       let bs = barSec / 4; while (bs < 0.62) bs *= 2; bs = Math.min(bs, 0.84);
       const tb = (((clock - lastBarAt) % bs) + bs) % bs;
@@ -1206,8 +1292,9 @@
         pU.uFaceL.value.copy(cd2).addScaledVector(_up, 0.7).addScaledVector(rr, 0.45).normalize(); }
       pU.uWhite.value = 1.15;
       if (bloom && cam.cur && SHOT_LIB[cam.cur.name].cat === 'face') bloom.strength *= 0.6;
-      // 種子光點
-      seedSprite.material.opacity = (1 - sstep((seq.grow - 0.05) / 0.4)) * 0.85; const ss = 0.06 + 0.3 * seq.grow; seedSprite.scale.set(ss, ss, 1); seedSprite.visible = seedSprite.material.opacity > 0.01;
+      // 種子光點：僅在收斂／綻放交界短暫、更小更淡；與粒子 crossfade（grow 中段才亮）
+      { const g = seq.grow; const band = (1 - sstep((g - 0.12) / 0.28)) * sstep((g - 0.05) / 0.12); // grow∈[~0.05,0.4] 才亮
+        seedSprite.material.opacity = band * 0.38 * (seq.seed ? 1 : 0); const ss = 0.035 + 0.14 * g; seedSprite.scale.set(ss, ss, 1); seedSprite.visible = seedSprite.material.opacity > 0.01; }
       // 背景：逆光暈追隨人物在畫面上的位置
       const hp = V(0, 0.05, 0).add(figure.position).project(camera), cd = camera.position.length();
       bgMat.uniforms.uV2.value = bgLegacy ? 0 : 1; bgMat.uniforms.uAsp.value = width / height;
@@ -1217,7 +1304,8 @@
       bokeh.visible = !bgLegacy && !ig;
     }
 
-    function render() { if (composer && quality !== 'low' && !inGame()) composer.render(); else renderer.render(scene, camera); }
+    const dbgHide = { shell: false, haze: false, seed: false };
+    function render() { if (dbgHide.shell) shells.forEach((m) => { m.visible = false; }); if (dbgHide.haze) hazes.forEach((h) => { h.material.opacity = 0; }); if (dbgHide.seed) seedSprite.visible = false; if (composer && quality !== 'low' && !inGame()) composer.render(); else renderer.render(scene, camera); }
     let lastIg = null;
     function tick(dt) { const ig = inGame(); if (ig !== lastIg) { lastIg = ig; applyQuality(); } step(dt); render(); }
     function frame(now) {
@@ -1243,8 +1331,10 @@
       bar: function (info) {
         if (!ready) return;
         info = info || {};
+        const prev = barSec;
         if (info.bpm > 30) barSec = Math.max(1.2, Math.min(5, 240 / info.bpm));
         else if (clock - extBarAt > 0.8 && clock - extBarAt < 6) barSec = clock - extBarAt;
+        if (Math.abs(barSec - prev) > 0.05 && !seq.squeezed) seqRetarget();
         extBarAt = clock; onBar(!!info.drop);
       },
       resize: function (w, h) {
@@ -1253,7 +1343,9 @@
       },
       isReady: function () { return ready; },
       snapshot: function () { return ready && BA.readbackFrame ? BA.readbackFrame(renderer, render) : null; },
-      _stats: function () { return { ready, n: pts ? pts.geometry.drawRange.count : 0, max: MAX_N, mobile, mode: MODE_NAMES[seq.mode], phase: seq.phase, pose: POSE_KEYS[seq.pose], portrait: seq.portrait, seed: seq.seed, grow: +seq.grow.toFixed(3), heart: +pU.uHeart.value.toFixed(3), lines: lineMeshes.filter((m) => m.visible).length, linePts: lineMeshes.reduce((t, m) => t + m.geometry.attributes.position.count / 2, 0), rip: +pU.uRip.value.toFixed(3), headYaw: +HT.yaw.x.toFixed(4), headPitch: +HT.pitch.x.toFixed(4), headTarget: HT.target.map((v) => +v.toFixed(4)), strands: strands ? strands.geometry.drawRange.count === Infinity ? STRAND_N : Math.round(Math.min(strands.geometry.drawRange.count, strands.geometry.index.count) / ((STRAND_M - 1) * 6)) : 0, gust: +SU.uGust.value.toFixed(3), headLag: +(HT.yaw.x - HTL.x).toFixed(4), hairAmp: +pU.uHairAmp.value.toFixed(4), strandAmp: +SU.uSAmp.value.toFixed(3), shot: cam.cur && cam.cur.name, cat: cam.cur && SHOT_LIB[cam.cur.name].cat, prog: +pU.uProg.value.toFixed(3), bar: barCount, barSec, clock: +clock.toFixed(2), phaseDur: seq.dur }; },
+      _stats: function () { return { ready, n: pts ? pts.geometry.drawRange.count : 0, max: MAX_N, mobile, mode: MODE_NAMES[seq.mode], phase: seq.phase, pose: POSE_KEYS[seq.pose], portrait: seq.portrait, seed: seq.seed, grow: +seq.grow.toFixed(3), heart: +pU.uHeart.value.toFixed(3), lines: lineMeshes.filter((m) => m.visible).length, linePts: lineMeshes.reduce((t, m) => t + m.geometry.attributes.position.count / 2, 0), rip: +pU.uRip.value.toFixed(3), headYaw: +HT.yaw.x.toFixed(4), headPitch: +HT.pitch.x.toFixed(4), headTarget: HT.target.map((v) => +v.toFixed(4)), strands: strands ? strands.geometry.drawRange.count === Infinity ? STRAND_N : Math.round(Math.min(strands.geometry.drawRange.count, strands.geometry.index.count) / ((STRAND_M - 1) * 6)) : 0, gust: +SU.uGust.value.toFixed(3), headLag: +(HT.yaw.x - HTL.x).toFixed(4), hairAmp: +pU.uHairAmp.value.toFixed(4), strandAmp: +SU.uSAmp.value.toFixed(3), shot: cam.cur && cam.cur.name, cat: cam.cur && SHOT_LIB[cam.cur.name].cat, prog: +pU.uProg.value.toFixed(3), bar: barCount, barSec, clock: +clock.toFixed(2), phaseDur: seq.dur, settle: +((() => { const W = pU.uWA.value || 1, pr = pU.uProg.value; return Math.max(0, Math.min(1, (pr * (1 + W) - 0.85 * W) / Math.max(0.15, 1 - 0.15 * W))); })()).toFixed(3) }; },
+      _vis: function () { return { shell: shells.map((m) => +(m.visible ? m.material.uniforms.uOpacity.value : 0).toFixed(4)), haze: hazes.map((h) => +h.material.opacity.toFixed(4)), occ: occs.map((o) => o.visible), lines: lineMeshes.map((m) => m.visible ? +m.material.uniforms.uVis.value.toFixed(3) : 0), seed: +(seedSprite.visible ? seedSprite.material.opacity : 0).toFixed(4), seedScale: +seedSprite.scale.x.toFixed(3), mix: +pU.uMix.value.toFixed(3), wa: pU.uWA.value, mode: seq.mode }; }, // 測試用：可見度讀值
+      _hide: function (o) { Object.assign(dbgHide, o || {}); }, // 測試用：隔離 shell／haze／seed
       _manual: function (on) { manual = !!on; },
       _advance: function (dt, n) { for (let i = 0; i < (n || 1); i++) tick(dt); },
       _simulate: function (dt, n) { for (let i = 0; i < (n || 1); i++) step(dt); }, // 不渲染（測試用）
@@ -1261,7 +1353,12 @@
         if (o.mode != null) { seq.mode = o.mode; seq.next = o.mode; pU.uModeA.value = o.mode; pU.uWA.value = MODE_W[o.mode]; pU.uMix.value = 0; if (o.par) pU.uParA.value.fromArray(o.par); }
         if (o.pose != null) { seq.pose = o.pose; seq.poseTo = o.pose; seq.poseFrom = o.pose; }
         if (o.portrait != null) seq.portrait = !!o.portrait;
-        if (o.phase) { seq.phase = o.phase; seq.bars = o.bars || barsFor(phaseSec(o.phase)); seq.dur = seq.bars * barSec; seq.start = clock - (o.at || 0) * seq.dur; seq.startBar = barCount; }
+        if (o.phase) {
+          seq.phase = o.phase; seq.carryProg = 0; seq.holdCatch = 1; seq.inFrom = 0; seq.x0 = 0; seq.barNudge = 0;
+          const target = Math.max(0.8, phaseSec(o.phase));
+          seq.bars = o.bars || barsFor(target); seq.targetSec = target; seq.dur = o.bars ? seq.bars * barSec : target;
+          seq.start = clock - (o.at || 0) * seq.dur; seq.startBar = barCount;
+        }
         if (o.shot) { cam.prev = null; cam.cur = newShot(o.shot); cam.history.push(o.shot); cam.cur.start = clock - (o.shotAt || 0) * cam.cur.bars * barSec; cam.blendDur = 0; cam.snap = true; cam.locked = !!o.lock; }
         if (o.unlock) cam.locked = false;
         if (o.seed != null) seq.seed = !!o.seed;
