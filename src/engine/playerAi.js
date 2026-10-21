@@ -12,7 +12,7 @@
     var acts = []; // { t, fn }
     var stats = { targets: 0, harmOpps: 0 };
     var lastDeal = {}, lastLane = null, ruleT, lawPrev;
-    var RT_MIN = 0.15, FOG_MULT = 0.75;
+    var RT_MIN = 0.15, FOG_MULT = 0.75, REV_MULT = 0.85, REV_RT = 0.12; // W10a：反轉中（版面左右顛倒、按鍵仍跟字母）＝命中 ×0.85、反應 +0.12 s（模擬假設）
     var gauss = function () { var u = 0; while (u === 0) u = R(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * R()); };
     function truncNormal(mu, sd, lo, hi) {
       for (var i = 0; i < 20; i++) { var x = mu + sd * gauss(); if (x >= lo && x <= hi) return x; }
@@ -45,7 +45,7 @@
     var lat = pp.lat || 0;
     // 看到新牌（引擎 deal 事件）：決定拍不拍、何時拍
     function sees(id, c, now) {
-      var st = m.curStep(now), fog = st < S.fogUntil;
+      var st = m.curStep(now), fog = st < S.fogUntil, rev = st < (S.reverseUntil || 0);
       var target = m.isTarget(id);
       var AX = attExtra(id, now), AM = attMiss(id, now);
       lastDeal[id] = now;
@@ -53,8 +53,8 @@
       if (target) {
         stats.targets++;
         if (lockedNow) return;
-        if (R() >= pp.p * AM * (fog ? FOG_MULT : 1)) return;
-        var rt = rtDraw() + lat + AX;
+        if (R() >= pp.p * AM * (fog ? FOG_MULT : 1) * (rev ? REV_MULT : 1)) return;
+        var rt = rtDraw() + lat + AX + (rev ? REV_RT : 0);
         at(now + rt, function (t) { if (S.tops[id] === c && !c.slapped) { lastLane = id; input({ type: 'slap', track: id }, t); } });
       } else {
         var pr = c.trap ? trapRate() * (fog ? 1.5 : 1) : wrongRate();

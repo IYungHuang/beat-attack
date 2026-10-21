@@ -58,6 +58,8 @@ try {
       const used = new Set(a.final.extra.abilities.map((x) => x[1]));
       for (const k of sc.loadout) assert.ok(used.has(k), `${id}: ability ${k} never fired`);
       assert.ok(a.final.extra.casts.some((x) => x[1] === 'nova'), `${id}: NOVA never cast`);
+      if (id === 'deck-cleanse') assert.ok(a.final.extra.casts.some((x) => x[4] === 'decoyed'), `${id}: DECOY never ate a cast`); // W10a
+      if (id === 'deck-skim') assert.ok(a.final.extra.casts.some((x) => x[3] === 'SKIM' && x[2] === 'nova' && x[4] === 'hit'), `${id}: SKIM never landed`);
     }
     const got = JSON.parse(JSON.stringify(sc ? { id, chart: chartId, seed, scenario: sc, ...a } : { id, seed, ...a })); // 與 fixture 同一種 JSON 往返
     if (capture) {

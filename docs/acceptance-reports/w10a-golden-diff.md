@@ -35,3 +35,14 @@ music-golden：未變（逐位元相同），不重錄。
 |---|---|---|---|---|
 | deck-cleanse | full／4242／hell | CLEANSE, DECOY, REVERSE | 4500 vs 4120 | 誘餌吃 LOCK／REVERSE／FAKE（decoyed ×3）、淨化（256）、玩家反轉 NOVA ×3、NOVA 反轉玩家 |
 | deck-skim | overclock／4242／hard | SKIM, MIRROR, OVERDRIVE | 5954 vs 5197 | 玩家竊分 ×4、MIRROR 反射 REVERSE／FAKE、OVERDRIVE 疊竊分 |
+
+## 重錄 3（步驟 11：sim 校正 NOVA 參數）
+原因：Q-H12 先動 NOVA 參數——`hard.skill 0.59→0.60`、`hell.skill 0.635→0.65`；sim 玩家模型加「反轉中命中 ×0.85、反應 +0.12 s」（模擬假設，不影響 golden：golden 的玩家是腳本 bot）。
+只有用到 hard／hell 且 NOVA 判定剛好落在門檻附近的情境會變；full／night／overclock（normal）、deck-mix、deck-skim 逐位元不變。music-golden 不變。
+
+| fixture | NOVA 分數 前 → 後 | 玩家分數 |
+|---|---|---|
+| deck-tempo（hell） | 4250 → 4500 | 5360 不變 |
+| deck-counter（hell） | 4610 → 5270 | 7230 不變 |
+| deck-fake（hard） | 3404 → 3474 | 5096 不變 |
+| deck-cleanse（hell） | 4120 → 4370 | 4500 不變 |
