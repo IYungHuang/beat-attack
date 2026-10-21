@@ -92,8 +92,8 @@
         else { // smart
           var st = m.curStep(now);
           if (x.a.hex) ok = N.on && W.sec && !!W.sec.hex;
-          else if (id === 'ABSORB') ok = why === 'castQueued' && !S.shield && !S.mirror;
-          else if (id === 'MIRROR') ok = why === 'castQueued' && !S.mirror && !S.shield;
+          else if (id === 'ABSORB' || id === 'MIRROR' || id === 'DECOY') ok = why === 'castQueued' && !S.shield && !S.mirror && !S.decoy;
+          else if (id === 'CLEANSE') ok = st < S.fogUntil || (!!S.lock && st < S.lock.until) || S.fakeLeft > 0 || st < S.reverseUntil;
           else if (id === 'FORCELINK') ok = !m.isLinked(now);
           else if (id === 'OVERDRIVE') ok = S.combo >= 8 && st >= S.overUntil;
           else if (id === 'FORESIGHT') ok = st >= S.foreUntil;

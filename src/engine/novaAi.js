@@ -29,11 +29,12 @@
       var fog = st < S.fogUntil;
       var locked = !!S.lock && st < S.lock.until && S.lock.id === id;
       var target = x.cardIsTarget(c, prev);
+      var RV = x.cfg.abil.REVERSE, rev = st < (S.reverseUntil || 0); // W10a 反轉（Q-H9）：命中 ×0.75、誤拍 +0.1、共鳴 ×0.7
       var act = null;
       if (!locked) {
-        if (target && r() < (fog ? 0.35 : A.skill)) act = 'hit';
+        if (target && r() < (fog ? 0.35 : A.skill) * (rev ? RV.novaHit : 1)) act = 'hit';
         else if (c.trap && r() < (fog ? 0.5 : 0.18)) act = 'trap';
-        else if (!target && !c.trap && r() < 0.04) act = 'wrong';
+        else if (!target && !c.trap && r() < 0.04 + (rev ? RV.novaWrong : 0)) act = 'wrong';
       }
       // t0＝NOVA 看到這張牌的時刻；結算時以 (t − t0) 套用與玩家相同的 judge.goodMs late 規則。
       if (act) S.pending.push({ t: at + A.delayMin + r() * (A.delayMax - A.delayMin), t0: at, id: id, card: c, act: act });
@@ -56,7 +57,7 @@
         S.harmKey = tops;
       }
       var rh = typeof rhFactory === 'function' ? rhFactory : rhFactory();
-      var ok = rh() < S.ai.harmChance * (fog ? 0.4 : 1);
+      var ok = rh() < S.ai.harmChance * (fog ? 0.4 : 1) * (x.curStep() < (S.reverseUntil || 0) ? x.cfg.abil.REVERSE.novaHarm : 1);
       if (ok) S.pending.push({ t: at + 0.4 + rh() * 0.4, act: 'harm', snap: tops });
       x.emit({ type: 'aiHarmRoll', side: 1, src: src, ok: ok }); // 量測用（探針／測試），無畫面
     }
