@@ -177,7 +177,7 @@ npm run dev
 | 3 | 拿到 ×2 特效牌 | 該軌出現 ×2 徽章（下一小節閃爍），那一小節在該軌拍中的浮字帶「×2」、分數翻倍；評估是否有感 |
 | 4 | 用 FORCELINK | 可以發動共鳴；**不會**停牌一拍 |
 | 5 | 譜面副歌連線段 | 仍停牌 1 拍、和弦 swell |
-| 6 | 整體 | FORCELINK 變弱（D10）是否可接受；TIMESTOP 是否還值 35 能量；normal 難度（NOVA skill 0.45）是否仍有挑戰 |
+| 6 | 整體 | FORCELINK 變弱（D10）是否可接受；TIMESTOP 是否還值 20 能量（W6e1 試玩裁決：只值 20，已由 35 下調）；normal 難度（NOVA skill 0.46）是否仍有挑戰 |
 
 ### W6e2　疊層／共鳴寬限／施法預告（2026-10-21，`rules/w6e2-layers-harmony-cast`）
 

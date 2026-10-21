@@ -61,7 +61,7 @@
     // 能力卡費用（能量）。NOVA 施法（index.html）與 tools/sim-nova.mjs 共用；被動卡（GLITCHSIGHT、FLOW）沒有費用。
     // OVERDRIVE：mult＝得分倍率、steps＝持續步數（16 步＝1 小節）。
     abil: {
-      FORESIGHT: { cost: 25 }, FORCELINK: { cost: 30 }, TIMESTOP: { cost: 35 }, ABSORB: { cost: 20 }, MIRROR: { cost: 30 },
+      FORESIGHT: { cost: 25 }, FORCELINK: { cost: 30 }, TIMESTOP: { cost: 20 }, ABSORB: { cost: 20 }, MIRROR: { cost: 30 },
       OVERDRIVE: { cost: 30, mult: 1.5, steps: 16 },
       FOG: { cost: 25, hex: true }, FAKE: { cost: 30, hex: true }, LOCK: { cost: 35, hex: true }, STEAL: { cost: 40, hex: true },
     },
