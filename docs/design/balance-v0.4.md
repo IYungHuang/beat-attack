@@ -1,6 +1,7 @@
 # v0.4 數值表與 NOVA 模擬（B/F）
 
 > 交付：spec §6。數值本體在 `src/config.js`（`BA.CONFIG`）；本文件說明依據、模擬方法、結果與限制。
+> **W6d 前模型**：本文 §1–§14 的表格出自 W6d 前的獨立 sim（最後可用提交 2246fd3）；W6d 起 sim 改跑對局引擎，數字見 handoff-construction §5 W6d。
 > 重現：`node tools/sim-nova.mjs`（固定種子 20261018，mulberry32；同指令輸出逐字相同）。本文所有表格皆為該指令的原樣輸出。
 
 ## 1. 數值表（鎖定值）

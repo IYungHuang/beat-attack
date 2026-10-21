@@ -58,6 +58,18 @@ npm run record:demo      # 以 Playwright 自動化實戰腳本重新錄製 asse
 node tests/browser/full-flow.mjs   # 只跑完整流程；桌機與手機各約 3 分鐘（真實時間打完一場，另外兩首各試跑 20 秒）
 ```
 
+NOVA 模擬（W6d 起跑在對局引擎上，規則與遊戲同一份）：
+
+```
+node tools/sim-nova.mjs [曲 id] --human [--runs 2000] [--seed N]
+  --player-cards none|greedy|smart   # 玩家用卡策略（預設 none）
+  --loadout FOG,ABSORB,OVERDRIVE     # 玩家卡組（用卡時預設此組）
+  --no-fast                          # 引擎發出全部畫面事件（結果相同，較慢）
+  --set hard.skill=0.6  --judge 960,1920  --lat 0.1  --no-lane-gap  --nova-harm-beat 0
+```
+
+已移除：`--fair`、不加 `--mirror` 的 v0.5 模式、`--legacy-player`、`--nova-judge`、`--no-nova-late`（最後可用提交 2246fd3）。`--mirror` 仍接受但無作用。
+
 瀏覽器測試用無頭 Chromium 與頁內 bot；整組約 10 分鐘，其中 `full-flow.mjs` 佔大半。
 
 ## 編譜工具與譜面
