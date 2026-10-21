@@ -136,6 +136,8 @@ npm run dev
 
 | 曲 | 合併 | 特別要聽／試的 |
 | --- | --- | --- |
+| redline（★5，170 BPM） | 2026-10-21 | 比較兩份試聽檔的尾段（約 1:42 之後）：`redline-clicks.wav`（170，採用）與 `redline-clicks-alt.wav`（169.93）；小節頭位置；連線段 DROP1（0:11–0:23）、CLIMAX（1:31–1:42）隔小節留白的手感；段落：INTRO 0:00、DROP1 0:11、VERSE1 0:23、VERSE2 0:34、DROP2 0:57、BREAK 1:08、CLIMAX 1:31、FINAL 1:42、OUTRO 1:53 |
+| abyssal（★3，**120 BPM**，舊譜誤為 136） | 2026-10-21 | offset +0.005（以波形起音為準；若覺得整體偏晚，對照值為 −0.032）；小節頭位置（工具分不出）；段落：INTRO 0:00（安靜）、BUILD 0:24、VERSE 0:40、DROP1 0:56（連線段）、DROP2 1:12（連線段）、OUTRO 1:28 |
 | neural（★4，144 BPM） | 2026-10-21 | 小節頭（工具分不出，判 j=0）；段落：INTRO 0:00（氛圍）、BUILDUP 0:13、VERSE 0:27（第 17 小節高頻進場）、DROP1 0:40（第 25 小節大撞擊，連線段）、BRIDGE 0:53、BUILD2 1:07、OVERDRIVE 1:20（第 49 小節起 16 分連打，連線段）；連線段每兩小節的第二小節只在第 4 步出一張牌 |
 | goal（★4，150 BPM） | 2026-10-21 | 小節頭（工具判 j=1，offset 0.414；若不對，後備 −0.386）；第 13 小節副歌開頭 A 軌是否落在下拍；第 43 小節 BUILD2→CHORUS2 銜接。段落：INTRO 0:00、VERSE1 0:07、PRECHORUS 0:13、CHORUS1 0:20、VERSE2 0:32、BRIDGE 0:45、BUILD2 0:58、CHORUS2 1:08、OUTRO 1:24 |
 
