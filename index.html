@@ -3466,6 +3466,21 @@ const ownedCount = () => Object.values(profile.owned).reduce((a, b) => a + b, 0)
 // 重複的卡直接分解成金幣（金幣只能從遊玩取得，不開放儲值）
 const DUP_COINS = BA.CONFIG.dupCoins;
 
+
+// W10b：升級效果簡短提示
+function upgradeHint(id, lv, branch) {
+  if (!window.BA || !BA.cardEffect) return '';
+  const e = BA.cardEffect(id, lv, branch);
+  if (!e) return '';
+  const parts = [];
+  if (e.steps) parts.push(e.steps + '步');
+  if (e.mult) parts.push('×' + e.mult);
+  if (e.amount) parts.push('偷' + e.amount);
+  if (e.pct) parts.push(Math.round(e.pct * 100) + '%');
+  if (e.immune) parts.push('免疫' + e.immune);
+  if (e.lanes) parts.push(e.lanes + '軌');
+  return parts.length ? ' [' + parts.join(' ') + ']' : '';
+}
 // W10b：升級卡牌（消耗同卡）
 function upgradeCard(id, branch) {
   if (!window.BA || !BA.upgradeCard) return;
@@ -5772,8 +5787,10 @@ function renderBuild() {
     const lv = (window.BA && BA.cardLevel) ? BA.cardLevel(profile, id) : 1;
     const canUp = (window.BA && BA.canUpgrade) ? BA.canUpgrade(profile, id) : false;
     const branch = (window.BA && BA.cardBranch) ? BA.cardBranch(profile, id) : null;
-    const upBtn = canUp ? `<button type="button" class="upg" data-id="${id}" style="margin-left:4px;padding:2px 6px;font-size:11px;border-radius:4px;border:1px solid var(--cyan);background:transparent;color:var(--cyan);cursor:pointer;">升級</button>` : '';
-    b.innerHTML = tileHTML(id, `<span class="slot">${idx >= 0 ? 'QWE'[idx] : ''}</span>`) + `<span class="cnt">×${profile.owned[id]} Lv${lv}${branch ? '·' + branch : ''}</span>` + upBtn;
+    const nextHint = canUp ? upgradeHint(id, lv + 1, branch) : '';
+    const upBtn = canUp ? `<button type="button" class="upg" data-id="${id}" title="升級後${nextHint}" style="margin-left:4px;padding:2px 6px;font-size:11px;border-radius:4px;border:1px solid var(--cyan);background:transparent;color:var(--cyan);cursor:pointer;">升級${nextHint}</button>` : '';
+    const hint = upgradeHint(id, lv, branch);
+    b.innerHTML = tileHTML(id, `<span class="slot">${idx >= 0 ? 'QWE'[idx] : ''}</span>`) + `<span class="cnt">×${profile.owned[id]} Lv${lv}${branch ? '·' + branch : ''}${hint}</span>` + upBtn;
     // 升級按鈕（阻止冒泡）
     const up = b.querySelector('.upg');
     if (up) up.addEventListener('click', (e) => {
