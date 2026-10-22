@@ -3126,6 +3126,7 @@ document.documentElement.dataset.theme = window.__theme;
 
 <script src="src/config.js"></script>
 <script src="src/progression.js"></script>
+<script src="src/punish.js"></script>
 <script src="src/deal.js"></script>
 <script src="src/judge.js"></script>
 <script src="src/layers.js"></script>
@@ -3315,9 +3316,15 @@ try { const raw = localStorage.getItem(SAVE_KEY); if (raw) profile = Object.assi
 if (isSaveTampered(profile)) {
   console.warn('[save] tampered');
   profile.tampered = true;
-  // TODO(W10b-punish)：每場 2～5 次偷錢、小丑翻跟斗、首頁小偷眼罩
 } else {
   profile.tampered = false;
+}
+// W10b-punish：首頁眼罩
+if (window.BA && BA.punish && BA.punish.isActive(profile)) {
+  setTimeout(function () {
+    var btn = document.getElementById('btnHomeTheme') || document.querySelector('.home-theme, #mTheme');
+    if (btn) BA.punish.showMask(btn.parentNode || btn);
+  }, 300);
 }
 if (!profile.bestByLevel || typeof profile.bestByLevel !== 'object') profile.bestByLevel = {};
 if (!profile.wins) profile.wins = 0;
@@ -6365,7 +6372,14 @@ function finish() {
   }
   profile.coins += coins;
   if (verdict === 'win') { profile.wins = (profile.wins || 0) + 1; }
-  // TODO(W10b-punish)：若 profile.tampered，本場觸發 2～5 次偷錢 + 小丑演出
+  // W10b-punish：本場懲罰
+  if (window.BA && BA.punish && BA.punish.isActive(profile)) {
+    BA.punish.scheduleSteal(profile, function (amt) {
+      // 佔位：飄字可之後補
+      console.warn('[punish] stole', amt);
+    });
+    BA.punish.spawnClown();
+  }
   // W10b：重新計算出戰格數
   profile.loadoutSlots = (window.BA && BA.loadoutSlots) ? BA.loadoutSlots(profile) : (profile.loadoutSlots || 3);
   const newRecord = kind === 'match' && state.chartId ? recordBest(state.chartId, ME().score, state.novaLevel) : false;
@@ -6423,6 +6437,8 @@ function claimNext(b) {
   }, { keepOpen: true, recommend: recommendFor(ids), progress: claim, onAuto: claim.total > 1 ? autoClaim : null });
 }
 function finishClaim() {
+  if (window.BA && BA.punish) BA.punish.removeClown();
+
   const b = claim && claim.b;
   claim = null;
   $('#pickModal').hidden = true;
