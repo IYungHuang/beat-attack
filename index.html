@@ -3502,7 +3502,9 @@ function upgradeCard(id, branch) {
   if (r.ok) {
     save();
     // 簡單提示
-    alert('【' + (ABIL[id] && ABIL[id].name || id) + '】升級至 Lv' + r.level + (r.branch ? '（' + r.branch + '）' : ''));
+    var msg = '【' + (ABIL[id] && ABIL[id].name || id) + '】升級至 Lv' + r.level + (r.branch ? '（' + r.branch + '）' : '');
+    if (r.decomposed) msg += '\n多餘 ' + r.decomposed + ' 張已分解，獲得 ' + r.gold + ' 金幣';
+    alert(msg);
     if (typeof renderMenu === 'function') renderMenu();
   } else {
     alert('無法升級（材料不足或已滿級）');
