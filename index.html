@@ -1155,11 +1155,12 @@ body.cb .card.col-GOLD .face {
 
 
 #growthHint {
-  animation: growthGlow 2.4s ease-in-out infinite;
+  animation: growthGlow 2s ease-in-out infinite;
+  display: inline-block;
 }
 @keyframes growthGlow {
-  0%, 100% { opacity: 1; text-shadow: 0 0 4px var(--cyan); }
-  50% { opacity: 0.75; text-shadow: 0 0 12px var(--cyan); }
+  0%, 100% { opacity: 1; transform: scale(1); text-shadow: 0 0 4px var(--cyan); }
+  50% { opacity: 0.85; transform: scale(1.03); text-shadow: 0 0 14px var(--cyan); }
 }
 .tile .upg-hint {
   color: var(--cyan);
