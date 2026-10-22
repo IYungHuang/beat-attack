@@ -1153,6 +1153,14 @@ body.cb .card.col-GOLD .face {
 .tile .ds { font-size: 12px; color: #b6b9dd; line-height: 1.5; }
 .tile .cs { font-family: var(--f-display); font-size: 12px; color: var(--good); }
 
+
+#growthHint {
+  animation: growthGlow 2.4s ease-in-out infinite;
+}
+@keyframes growthGlow {
+  0%, 100% { opacity: 1; text-shadow: 0 0 4px var(--cyan); }
+  50% { opacity: 0.75; text-shadow: 0 0 12px var(--cyan); }
+}
 .tile .upg-hint {
   color: var(--cyan);
   font-size: 11px;
@@ -2980,7 +2988,7 @@ document.documentElement.dataset.theme = window.__theme;
       <button class="btn-main" id="btnStart">開始對戰 NOVA</button>
       <button class="btn-ghost" id="bBack">回主選單</button>
       <span class="hint" id="buildHint"></span>
-      <span class="hint" id="growthHint" style="display:block;margin-top:4px;color:var(--cyan);font-size:12px;"></span>
+      <span class="hint" id="growthHint" style="display:block;margin-top:4px;font-size:12px;"></span>
     </div>
   </div>
 </section>
