@@ -106,6 +106,35 @@ async function testCardArt() {
     const assetSrc = await page.evaluate(() => document.querySelector('img.joker-img').getAttribute('src'));
     assert.equal(assetSrc, 'assets/art/joker-hat.png', 'joker art uses the committed painted asset');
 
+    // 5b. 全鬼牌時 Σ 的原始和是 0，但 chip 不可把哨兵 0 顯示出來。
+    // 基準顯示「Σ★×4」；和聲計算機顯示目標「Σ★×4 = 20」。
+    const allJokerChip = await page.evaluate(() => {
+      const ids = ['A', 'S', 'D', 'F'];
+      ids.forEach((id) => { match.world.tracks[id].active = true; });
+      ids.forEach((id) => {
+        const j = { num: 0, color: 'JOKER', sym: '★', trap: false, fx: null, joker: true, slapped: false, t0: 0 };
+        match.place(0, id, null, j);
+        renderDeal(tracks.find((t) => t.id === id));
+      });
+      const playing = state.playing;
+      const loadout = match.sides[0].loadout.slice();
+      state.playing = true;
+      match.sides[0].loadout = [];
+      updateSumChip();
+      const plain = { text: document.querySelector('#sumChip').textContent, hidden: document.querySelector('#sumChip').hidden };
+      match.sides[0].loadout = ['HARMONYCALC'];
+      updateSumChip();
+      const calc = { text: document.querySelector('#sumChip').textContent, hidden: document.querySelector('#sumChip').hidden };
+      match.sides[0].loadout = loadout;
+      state.playing = playing;
+      updateSumChip();
+      return { plain, calc };
+    });
+    assert.equal(allJokerChip.plain.hidden, false, 'Σ chip visible for all-joker board');
+    assert.equal(allJokerChip.plain.text, 'Σ★×4', `all-joker Σ chip must not show 0: ${allJokerChip.plain.text}`);
+    assert.equal(allJokerChip.calc.text, 'Σ★×4 = 20', `all-joker Σ chip with HARMONYCALC: ${allJokerChip.calc.text}`);
+    assert.ok(!/Σ0(?:\D|$)/.test(allJokerChip.plain.text + allJokerChip.calc.text), 'joker Σ chip never shows the internal 0');
+
     const neonJoker = await page.evaluate(() => {
       const old = BA.artTheme;
       BA.artTheme = 'neon';

@@ -4617,8 +4617,12 @@ function updateSumChip() {
   const calc = has('HARMONYCALC');
   const rule = $('#harmonyRule');
   if (rule) rule.textContent = activeTracks().length === 4 ? 'Σ = 10／20' : 'Σ = 10';
-  let text = info.kind === 'trap' ? 'Σ—' : `Σ${info.sum}`;
-  if (info.jokers) text += ` + ★${info.jokers > 1 ? '×' + info.jokers : ''}`;
+  // 鬼牌的內部哨兵 num=0 不能外洩。全鬼牌時原始 Σ 確實是 0，但顯示成「Σ0」
+  // 會和「鬼牌是 0 點」的錯誤印象混淆；這種情況只顯示鬼牌數，讓目標／補點接手。
+  const jokerTag = info.jokers ? `★${info.jokers > 1 ? '×' + info.jokers : ''}` : '';
+  let text = info.kind === 'trap' ? 'Σ—'
+    : (info.sum === 0 && info.jokers) ? `Σ${jokerTag}`
+      : `Σ${info.sum}${jokerTag ? ' + ' + jokerTag : ''}`;
   if (info.kind === 'sum') {
     if (calc && info.jokers === 1 && info.target != null) text += `→${info.target - info.sum}=${info.target}`;
     else if (calc) text += ` = ${info.target}`;
