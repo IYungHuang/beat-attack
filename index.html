@@ -5793,7 +5793,7 @@ function renderBuild() {
     const hint = upgradeHint(id, lv, branch);
     const meta = `<span class="cnt" style="display:flex;flex-direction:column;align-items:flex-end;gap:2px;font-size:11px;line-height:1.3;">
       <span>×${profile.owned[id]} · Lv${lv}${branch ? ' · ' + branch : ''}</span>
-      ${hint ? `<span style="color:var(--cyan);font-size:10px;">${hint}</span>` : ''}
+      ${hint ? `<span style="color:var(--cyan);font-size:11px;font-weight:600;">${hint}</span>` : ''}
     </span>`;
     b.innerHTML = tileHTML(id, `<span class="slot">${idx >= 0 ? 'QWE'[idx] : ''}</span>`) + meta + upBtn;
     // 升級按鈕（阻止冒泡）
