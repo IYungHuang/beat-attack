@@ -37,3 +37,19 @@ const r5 = upgradeCard(p4, 'LOCK', null, 'R');
 assert(r5.decomposed === 2 && r5.gold === 120 && p4.owned.LOCK === 3 && p4.coins === 120, 'surplus uses rarity coins');
 
 console.log('progression tests passed');
+
+// PvE 成長隨累積勝場分階解鎖（0 勝無加成；8 勝滿階＝Q-I4 上限）
+const { growthFor, nextGrowthTier } = BA;
+const zero = growthFor({ wins: 0 });
+assert(zero.energyMax === 0 && zero.energyRegenPct === 0 && zero.startEnergy === 0 && zero.tier === 0, '0 wins: no growth');
+assert(growthFor({ wins: 1 }).tier === 0, '1 win: still tier 0');
+const t1 = growthFor({ wins: 2 });
+assert(t1.tier === 1 && t1.energyMax === 5 && t1.startEnergy === 3, '2 wins: tier 1');
+assert(growthFor({ wins: 5 }).tier === 2, '5 wins: tier 2');
+const full = growthFor({ wins: 30 });
+assert(full.tier === 3 && full.energyMax === 15 && full.energyRegenPct === 0.08 && full.startEnergy === 10, 'cap at Q-I4 values');
+assert(growthFor(null).tier === 0, 'no profile: no growth');
+assert(nextGrowthTier({ wins: 3 }).wins === 5, 'next tier at 5 wins');
+assert(nextGrowthTier({ wins: 8 }) === null, 'no next tier when maxed');
+
+console.log('growth tier tests passed');

@@ -6,7 +6,12 @@
 
   BA.PROGRESSION = {
     slotUnlock: { wins: 8, uniqueCards: 8 },
-    growth: { energyMax: 15, energyRegenPct: 0.08, startEnergy: 10 },
+    // PvE 成長隨累積勝場分階解鎖；最後一階＝Q-I4 上限（能量上限 +15、回復 +8%、起手 +10）
+    growthTiers: [
+      { wins: 2, energyMax: 5, energyRegenPct: 0.03, startEnergy: 3 },
+      { wins: 5, energyMax: 10, energyRegenPct: 0.05, startEnergy: 7 },
+      { wins: 8, energyMax: 15, energyRegenPct: 0.08, startEnergy: 10 },
+    ],
     upgradeCost: {
       to2: { cards: 1, gold: 0 },
       to3: { cards: 2, gold: 0 },
@@ -23,6 +28,24 @@
     var unique = Object.keys(profile.owned || {}).filter(function (id) { return profile.owned[id] > 0; }).length;
     var u = BA.PROGRESSION.slotUnlock;
     return (wins >= u.wins || unique >= u.uniqueCards) ? 4 : 3;
+  };
+
+  // 目前解鎖的 PvE 成長（tier 0＝無加成）
+  BA.growthFor = function (profile) {
+    var wins = (profile && profile.wins) || 0;
+    var g = { tier: 0, energyMax: 0, energyRegenPct: 0, startEnergy: 0 };
+    BA.PROGRESSION.growthTiers.forEach(function (t, i) {
+      if (wins >= t.wins) g = { tier: i + 1, energyMax: t.energyMax, energyRegenPct: t.energyRegenPct, startEnergy: t.startEnergy };
+    });
+    return g;
+  };
+
+  // 下一階（含所需勝場）；已滿階回 null
+  BA.nextGrowthTier = function (profile) {
+    var wins = (profile && profile.wins) || 0;
+    var tiers = BA.PROGRESSION.growthTiers;
+    for (var i = 0; i < tiers.length; i++) if (wins < tiers[i].wins) return { tier: i + 1, wins: tiers[i].wins, energyMax: tiers[i].energyMax, energyRegenPct: tiers[i].energyRegenPct, startEnergy: tiers[i].startEnergy };
+    return null;
   };
 
   BA.cardLevel = function (profile, id) {

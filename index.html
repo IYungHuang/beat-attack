@@ -5911,9 +5911,14 @@ function renderBuild() {
   $('#btnStart').disabled = profile.loadout.length === 0 || !songList().length;
   if (!profile.loadout.length) $('#buildHint').textContent = '至少選 1 張能力卡';
   const gh = $('#growthHint');
-  if (gh && window.BA && BA.PROGRESSION) {
-    const g = BA.PROGRESSION.growth;
-    gh.textContent = 'PvE 成長：能量上限 +' + g.energyMax + ' · 回復 +' + Math.round(g.energyRegenPct * 100) + '% · 起手 +' + g.startEnergy;
+  if (gh && window.BA && BA.growthFor) {
+    // W10b：PvE 成長隨累積勝場分階解鎖
+    const g = BA.growthFor(profile);
+    const nx = BA.nextGrowthTier(profile);
+    const fmt = (x) => '能量上限 +' + x.energyMax + ' · 回復 +' + Math.round(x.energyRegenPct * 100) + '% · 起手 +' + x.startEnergy;
+    const toNext = nx ? '再贏 ' + (nx.wins - (profile.wins || 0)) + ' 場' : '';
+    if (!g.tier) gh.textContent = 'PvE 成長：' + toNext + '解鎖（' + fmt(nx) + '）';
+    else gh.textContent = 'PvE 成長 ' + (nx ? 'Lv' + g.tier : 'MAX') + '：' + fmt(g) + (nx ? ' ｜ ' + toNext + '升 Lv' + nx.tier : '');
   }
 }
 function openBuild() {
@@ -5976,7 +5981,8 @@ function resetRun(loadout = match.sides[0].loadout, nova = { on: match.sides[1].
     if (b) branches[id] = b;
   });
   // W10b：PvE 成長（只在對 NOVA 時）
-  const growth = (nova.on && window.BA && BA.PROGRESSION) ? BA.PROGRESSION.growth : null;
+  const g0 = (nova.on && window.BA && BA.growthFor) ? BA.growthFor(profile) : null;
+  const growth = g0 && g0.tier ? g0 : null; // 0 階＝無成長，對局與校正基準相同
   match = makeMatch({ side: { loadout, levels, branches, growth }, world: { sec: match.world.sec }, nova: { on: !!nova.on }, ai: nova.ai || NOVA_DEFAULTS() }); // 每局一個新的對局引擎
   state.seenFx = {};
   tracks.forEach((t, i) => {
