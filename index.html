@@ -3755,7 +3755,7 @@ function onMatchEvent(e) {
   if (!twoP()) { onSideEvent(e, 0); return; }
   const sd = e.side === 1 ? 1 : 0;
   const prevDest = audio.dest;
-  if (audio.ctx && state.split === 'lr') audio.dest = panBus(sd);
+  if (audio.ctx && state.split === 'lr' && (e.side === 0 || e.side === 1)) audio.dest = panBus(sd);
   try { onSideEvent(e, sd); } finally { audio.dest = prevDest; }
 }
 function panBus(sd) {
@@ -3969,13 +3969,13 @@ function lanesRect() {
 // 分數錨點（竊分鬼手／硬幣）：夾進 #viewport，避免在畫布外生成
 function scoreRect(who) {
   const v = viewport.getBoundingClientRect();
-  const r = rectOf(who === 'nova' ? $('#rvScore') : $('#score')) || { left: v.left + 20, top: v.top + 10, width: 60, height: 24 };
+  const r = rectOf(who === 'nova' ? (twoP() ? $('#p2Score') : $('#rvScore')) : $('#score')) || { left: v.left + 20, top: v.top + 10, width: 60, height: 24 };
   const top = Math.max(v.top + 4, Math.min(v.bottom - 40, r.top)), left = Math.max(v.left + 4, Math.min(v.right - 40, r.left));
   return { left, top, width: r.width, height: r.height };
 }
 const HEX_ANCHOR = {
   score: (who) => scoreRect(who),
-  rival: () => { const r = rectOf($('#rival')); if (r) return r; const v = viewport.getBoundingClientRect(); return { left: v.right - 220, top: v.top + 20, width: 200, height: 140 }; },
+  rival: () => { const r = rectOf(twoP() ? $('#p2hud') : $('#rival')); if (r) return r; const v = viewport.getBoundingClientRect(); return { left: v.right - 220, top: v.top + 20, width: 200, height: 140 }; },
   lanes: () => lanesRect(),
   player: () => { const r = lanesRect(); return { left: r.left + r.width * 0.35, top: r.top + r.height * 0.6, width: r.width * 0.3, height: r.height * 0.3 }; },
   shield: () => { const r = lanesRect(); return { left: r.left + r.width * 0.62, top: r.top - 20, width: 40, height: 40 }; },
