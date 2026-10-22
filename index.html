@@ -5789,9 +5789,13 @@ function renderBuild() {
     const canUp = (window.BA && BA.canUpgrade) ? BA.canUpgrade(profile, id) : false;
     const branch = (window.BA && BA.cardBranch) ? BA.cardBranch(profile, id) : null;
     const nextHint = canUp ? upgradeHint(id, lv + 1, branch) : '';
-    const upBtn = canUp ? `<button type="button" class="upg" data-id="${id}" title="升級後${nextHint}" style="margin-left:4px;padding:2px 6px;font-size:11px;border-radius:4px;border:1px solid var(--cyan);background:transparent;color:var(--cyan);cursor:pointer;">升級</button>` : '';
+    const upBtn = canUp ? `<button type="button" class="upg" data-id="${id}" title="升級後：${nextHint.replace(/[（）]/g, '') || '無額外效果'}" style="margin-left:4px;padding:2px 6px;font-size:11px;border-radius:4px;border:1px solid var(--cyan);background:transparent;color:var(--cyan);cursor:pointer;">升級</button>` : '';
     const hint = upgradeHint(id, lv, branch);
-    b.innerHTML = tileHTML(id, `<span class="slot">${idx >= 0 ? 'QWE'[idx] : ''}</span>`) + `<span class="cnt">×${profile.owned[id]} Lv${lv}${branch ? '·' + branch : ''}${hint}</span>` + upBtn;
+    const meta = `<span class="cnt" style="display:flex;flex-direction:column;align-items:flex-end;gap:2px;font-size:11px;line-height:1.3;">
+      <span>×${profile.owned[id]} · Lv${lv}${branch ? ' · ' + branch : ''}</span>
+      ${hint ? `<span style="color:var(--cyan);font-size:10px;">${hint}</span>` : ''}
+    </span>`;
+    b.innerHTML = tileHTML(id, `<span class="slot">${idx >= 0 ? 'QWE'[idx] : ''}</span>`) + meta + upBtn;
     // 升級按鈕（阻止冒泡）
     const up = b.querySelector('.upg');
     if (up) up.addEventListener('click', (e) => {
