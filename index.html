@@ -3465,6 +3465,20 @@ const ownedIds = () => Object.keys(ABIL).filter((id) => profile.owned[id] > 0);
 const ownedCount = () => Object.values(profile.owned).reduce((a, b) => a + b, 0);
 // 重複的卡直接分解成金幣（金幣只能從遊玩取得，不開放儲值）
 const DUP_COINS = BA.CONFIG.dupCoins;
+
+// W10b：升級卡牌（消耗同卡）
+function upgradeCard(id, branch) {
+  if (!window.BA || !BA.upgradeCard) return;
+  const r = BA.upgradeCard(profile, id, branch);
+  if (r.ok) {
+    save();
+    // 簡單提示
+    alert('【' + (ABIL[id] && ABIL[id].name || id) + '】升級至 Lv' + r.level + (r.branch ? '（' + r.branch + '）' : ''));
+    if (typeof renderMenu === 'function') renderMenu();
+  } else {
+    alert('無法升級（材料不足或已滿級）');
+  }
+}
 function grant(id) {
   // W10b：重複卡保留給升級（Q-I1/Q-I6）；多餘才分解
   if (!profile.owned[id]) profile.owned[id] = 0;
