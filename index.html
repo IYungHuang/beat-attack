@@ -3125,6 +3125,7 @@ document.documentElement.dataset.theme = window.__theme;
 </section>
 
 <script src="src/config.js"></script>
+<script src="src/progression.js"></script>
 <script src="src/deal.js"></script>
 <script src="src/judge.js"></script>
 <script src="src/layers.js"></script>
@@ -3287,10 +3288,15 @@ const CAMS = {
 // 存檔（只存在這台裝置的瀏覽器裡）
 // ======================================================================
 const SAVE_KEY = 'beat-attack-proto-v03';
-const freshProfile = () => ({ coins: 0, owned: {}, loadout: [], starter: false, tut1: false, tut2: false, cbSafe: false, theme: 'dystopia', novaLevel: 'normal', bestScores: {}, bestByLevel: {}, lastSong: null, previewMute: false, graphicsQuality: 'high' });
+const freshProfile = () => ({ coins: 0, owned: {}, loadout: [], starter: false, tut1: false, tut2: false, cbSafe: false, theme: 'dystopia', novaLevel: 'normal', bestScores: {}, bestByLevel: {}, lastSong: null, previewMute: false, graphicsQuality: 'high', wins: 0, cardLevels: {}, cardBranches: {}, loadoutSlots: 3 });
 let profile = freshProfile();
 try { const raw = localStorage.getItem(SAVE_KEY); if (raw) profile = Object.assign(freshProfile(), JSON.parse(raw)); } catch (e) { /* 無法讀取時用新存檔 */ }
 if (!profile.bestByLevel || typeof profile.bestByLevel !== 'object') profile.bestByLevel = {};
+if (!profile.wins) profile.wins = 0;
+if (!profile.cardLevels || typeof profile.cardLevels !== 'object') profile.cardLevels = {};
+if (!profile.cardBranches || typeof profile.cardBranches !== 'object') profile.cardBranches = {};
+if (!profile.loadoutSlots) profile.loadoutSlots = 3;
+if (window.BA && BA.loadoutSlots) profile.loadoutSlots = BA.loadoutSlots(profile);
 function setColorblind(on) {
   on = !!on;
   profile.cbSafe = on;
@@ -3422,16 +3428,15 @@ const ownedCount = () => Object.values(profile.owned).reduce((a, b) => a + b, 0)
 // 重複的卡直接分解成金幣（金幣只能從遊玩取得，不開放儲值）
 const DUP_COINS = BA.CONFIG.dupCoins;
 function grant(id) {
-  if (profile.owned[id] > 0) {
-    const c = DUP_COINS[ABIL[id].rar];
-    profile.coins += c;
-    save();
-    return { dup: true, coins: c };
+  // W10b：重複卡保留給升級（Q-I1/Q-I6）；多餘才分解
+  if (!profile.owned[id]) profile.owned[id] = 0;
+  profile.owned[id] += 1;
+  const isNew = profile.owned[id] === 1;
+  if (isNew && profile.loadout.length < (profile.loadoutSlots || 3) && (!isHex(id) || hexCount(profile.loadout) < MAX_HEX)) {
+    profile.loadout.push(id);
   }
-  profile.owned[id] = 1;
-  if (profile.loadout.length < 3 && (!isHex(id) || hexCount(profile.loadout) < MAX_HEX)) profile.loadout.push(id);
   save();
-  return { dup: false, coins: 0 };
+  return { dup: !isNew, coins: 0, count: profile.owned[id] };
 }
 const MAX_HEX = 2;
 const isHex = (id) => !!(BA.CONFIG.abil[id] && BA.CONFIG.abil[id].hex); // W6d：干擾卡標記只讀 config
@@ -5716,7 +5721,7 @@ function renderBuild() {
     b.addEventListener('click', () => {
       const i = profile.loadout.indexOf(id);
       if (i >= 0) profile.loadout.splice(i, 1);
-      else if (profile.loadout.length >= 3) { $('#buildHint').textContent = '已選滿 3 張，先取消一張再換'; return; }
+      else if (profile.loadout.length >= (profile.loadoutSlots || 3)) { $('#buildHint').textContent = '已選滿 ' + (profile.loadoutSlots || 3) + ' 張，先取消一張再換'; return; }
       else if (isHex(id) && hexCount(profile.loadout) >= MAX_HEX) { $('#buildHint').textContent = `干擾卡最多帶 ${MAX_HEX} 張`; return; }
       else profile.loadout.push(id);
       $('#buildHint').textContent = '';
@@ -6328,6 +6333,9 @@ function finish() {
     rewardQueue.push('goal');
   }
   profile.coins += coins;
+  if (verdict === 'win') { profile.wins = (profile.wins || 0) + 1; }
+  // W10b：重新計算出戰格數
+  profile.loadoutSlots = (window.BA && BA.loadoutSlots) ? BA.loadoutSlots(profile) : (profile.loadoutSlots || 3);
   const newRecord = kind === 'match' && state.chartId ? recordBest(state.chartId, ME().score, state.novaLevel) : false;
   save();
   $('#rRecord').hidden = !newRecord;
