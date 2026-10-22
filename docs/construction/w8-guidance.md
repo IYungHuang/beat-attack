@@ -1,6 +1,6 @@
 # W8 施工指引：本地雙人（A 型鏡像競速）
 
-> 基準：`main`（W10a、W10b #53 已合併）。`檔案:行` 以撰寫當下查證；開工前請先重新對照。
+> 基準：`main` @ d50f4b9（W10a、W10b #53、本指引 #54 已合併）。`檔案:行` 與次數已於 2026-10-22 對照此提交重新查證；開工前請再對照一次。
 > 分支：`feat/local-2p`（`docs/handoff-construction.md` §3 W8 列）。
 > 範圍：handoff §3 W8、§4 W8；D3（A 型分割畫面先做）、D4（左右、上下都做原型）；評審 `docs/reviews/2026-10-20/03-architect.md` §4、`04-engineer.md` L 項。
 > **狀態：草案，待 PM／製作人裁決 Q-J1～Q-J12。** 本文件的數字（人日、幀率門檻）為估計，標【推測】。
@@ -22,15 +22,17 @@
 ## 1. 現況分析
 
 ### 1.1 引擎是「一個玩家＋一個 NOVA」寫死的
-- `src/engine/match.js:142`：`var sides = [side, nova]`；`newSide`（`:17`）是人類，`newNova`（`:83` 附近）是另一個形狀的 AI side。
+- `src/engine/match.js:142`：`var sides = [side, nova]`；`newSide`（`:17`）是人類，`newAiSide`（`:84`）是另一個形狀的 AI side（`kind: 'ai'`，沒有 `nexts`、`castQ`、`loadout` 等人類欄位）。
 - 閉包變數 `side`（玩家）在 `match.js` 出現約 157 次，`sides[` 17 次，`nova.` 6 次——規則函式（`deal`、`hit`、`slap`、`harmony`、`useAbility`、`cardFor('you', …)`）都直接讀 `side`，不是吃 side 參數。
+- `match.js:195-210` `cardFor(sideKey, …)`：用**字串** `'you'`／`'nova'` 選 side（`:207`），並把同一個字串傳給 `deck.view`；`src/deal.js:269` 以 `strCode(side)` 當偽訊號（FAKE）覆蓋層的亂數種子。P2 需要新的鍵名，且單人局的 `'you'`／`'nova'` 不能改，否則 golden 會變。
+- 事件的 `side` 欄位：`match.js` 內寫死 `side: 0` 的 `emit` 約 61 處。
 - `match.js:773` `input(sideIdx, …)`：`sideIdx === 1` 一律 `aiInput(act)`（NOVA）；其餘走玩家的 `slap／harmony／useAbility`。**人類 P2 目前沒有入口。**
 - `match.js:630` `deal(tid, step, at)`：只發給 `side`（玩家）；NOVA 是 `rdeal` 事件 → `ai.onDeal`（`:712`）。P2 需要自己的 `deal`／`tops`／`prevs`／`nexts`。
 - `match.js:693` `consume`：TIMESTOP 凍結（`:704`）只看 `side.stopUntil`；共鳴停牌 `world.holdUntil` 是全局，由譜面 link 段觸發（`:728-731`）——一人按鍵不會凍結全場，這點多人沒問題。
 - `cast(from, to, id)` 已是 side 索引（W6c），`blocked(to, …)`／`resist`／`skimBlocked` 也吃 `to`——干擾卡互打的骨架已在。
 
 ### 1.2 表現層是單人寫死的
-- `index.html:3640-3641`：`ME = () => match.sides[0]`、`NV = () => match.sides[1]`；`ME()` 約 74 處、`NV()` 約 38 處。
+- `index.html:3640-3641`：`ME = () => match.sides[0]`、`NV = () => match.sides[1]`；`ME()` 約 96 次（74 行）、`NV()` 約 59 次（38 行）。
 - `index.html:3770` `tracks`：只建一組 DOM 軌道，掛在唯一的 `#camera`／`#scaler` 底下；`slapped` 由 `pointerdown` 直接 `slap(tr)`。
 - HUD（`index.html:2629`）：單一 `#score`、`#combo`、`#enFill`、`#pips`；NOVA 用另一個 `#rival` 面板（`:2662`）。
 - 輸入（`index.html:7158` 起）：`e.key.toLowerCase()` 比對 `tracks[].key`；`Space` 共鳴；`q/w/e` 能力卡。P2 沒有鍵位。
@@ -47,11 +49,11 @@
 ### 2.1 引擎一般化（先做、先單獨合併）
 **目標：** 把規則函式從「讀閉包 `side`」改成「吃 side 物件」，其餘行為不變。
 
-1. 規則函式簽名改成 `fn(S, …)`（`deal(S, tid, step, at)`、`slap(S, tid)`、`harmony(S)`、`useAbility(S, i)`、`cardFor(S, …)`），`S` 是 `sides[i]`。目前 `side.` 的 157 處逐一改成 `S.`。
+1. 規則函式簽名改成 `fn(S, …)`（`deal(S, tid, step, at)`、`slap(S, tid)`、`harmony(S)`、`useAbility(S, i)`、`cardFor(S, …)`），`S` 是 `sides[i]`。`cardFor`／`deck.view` 的 side 鍵名保留 `'you'`／`'nova'`，人類 P2 用新鍵名（建議 `'p2'`），使單人局亂數流不變。目前 `side.` 的 157 處逐一改成 `S.`。
 2. `input(sideIdx, act, now)`：以 `sides[sideIdx].kind` 分派——`'ai'` 走 `aiInput`，`'human'` 走人類規則。**單人局 `sideIdx 0` 的行為與現在逐位元相同。**
-3. `newSide(loadout)` 已是人類形狀；`init.sides[1]` 新增 `{ kind: 'human', loadout }` 選項（取代 NOVA 的 `newNova`）。`init.nova.on` 在雙人局為 `false`。
+3. `newSide(loadout)` 已是人類形狀；`init.sides[1]` 新增 `{ kind: 'human', loadout }` 選項（取代 NOVA 的 `newAiSide`）。`init.nova.on` 在雙人局為 `false`。
 4. 發牌：`consume` 的 `deal` 事件改為對每個人類 side 各 `deal` 一次（同一個 `e.step`、同一副牌 `dk.cardAt`），每方各自的 `fakeLeft`、`foreUntil`、`stopUntil` 決定看到什麼或略過（既有的個人化已是這個模型）。`rdeal` 只給 `kind:'ai'`。
-5. 事件的 `side` 欄位原本寫死 `0`（如 `emit({ type: 'deal', side: 0, … })`）：改為實際 side 索引。**這是 `onMatchEvent` 與所有測試的介面變更**，列為本包最大的相容風險（§5）。
+5. 事件的 `side` 欄位原本寫死 `0`（如 `emit({ type: 'deal', side: 0, … })`，約 61 處）：改為實際 side 索引。**這是 `onMatchEvent` 與所有測試的介面變更**，列為本包最大的相容風險（§5）。
 6. `rivalOn()`（`nova.on`）改為「有另一個 side 在場」；`reason: 'noRival'` 的判斷同步。
 7. 干擾卡目標：雙人局 `to` 固定為對手（唯一的另一方），不需要選目標 UI。
 
@@ -100,9 +102,10 @@
 - 卡組：見 §2.7。
 
 ### 2.7 存檔、經濟與成長
-- P2 為訪客：使用**預設構築**（`STARTERS` 三張，沿用 `quickUnlockAll` 以外的標準配裝）。P1 用自己的構築。
+- P2 為訪客：使用**預設構築**（`STARTERS` 三張，`index.html:3270`）。P1 用自己的構築。
 - **兩位玩家的升級等級（W10b）與 PvE 成長一律不套用**，雙人局全員標準配裝，確保公平。引擎只收 `loadout`，`levels`／`branches`／`growth` 在雙人局傳空物件。
-- 獎勵（金幣、解鎖、勝場）：**不發放**或僅 P1 發放（Q-J9）。建議：雙人局不寫入存檔、不計 `totalWins`（W10b 的解鎖用）。
+- 獎勵（金幣、解鎖、勝場）：**不發放**或僅 P1 發放（Q-J9）。建議：雙人局不寫入存檔、不加 `profile.wins`（`index.html:6534` 勝利時 +1；W10b 依它解鎖出戰格，`src/progression.js:8` `slotUnlock.wins: 8`）。
+- W10b 懲罰（`src/punish.js`、`index.html:6536` 起 `BA.punish.scheduleSteal`）是掛在存檔上的，雙人局結算不得觸發。
 - P2 不寫任何 localStorage；`ba.latencyMs`、分割方向、鍵位設定是裝置層設定，兩人共用。
 
 ## 3. 實作步驟（建議順序，每步一個提交）
@@ -135,7 +138,7 @@
 
 | 風險 | 等級 | 緩解 |
 |---|---|---|
-| 事件 `side` 欄位從寫死 `0` 改為實際索引，`onMatchEvent` 與約 74／38 處 `ME()`／`NV()`、所有瀏覽器測試受影響 | **高** | 步驟 2、3 先在引擎內做，單人局 `side` 值不變；表現層依 `e.side` 分派前，保留 `ME()`／`NV()` 薄包裝。 |
+| 事件 `side` 欄位從寫死 `0` 改為實際索引，`onMatchEvent` 與約 96／59 次 `ME()`／`NV()`、所有瀏覽器測試受影響 | **高** | 步驟 2、3 先在引擎內做，單人局 `side` 值不變；表現層依 `e.side` 分派前，保留 `ME()`／`NV()` 薄包裝。 |
 | 引擎一般化改動面積大（`side.` 約 157 處）易引入單人回歸 | **高** | 分兩個 PR；golden 逐位元為硬門檻；不與其他改動混在同一提交。 |
 | 雙牌桌效能（每幀 `getBoundingClientRect`、強制 reflow、後處理） | 中 | 快取座標；雙人預設低畫質；先用 `?nophys`／降低動態量測。目標 60 fps【推測】，實測才算數。 |
 | 鍵盤鬼鍵／輸入法 | 中 | `e.code`、P1／P2 鍵位分區（左右手各一區）、按鍵測試畫面、手把優先。 |
@@ -155,7 +158,7 @@
 | Q-J6 | 單人局是否保留舊鍵位（`e.key`、任意鍵） | 保留，只有雙人局啟用 P1／P2 分區鍵位。 |
 | Q-J7 | 手把輸入時刻：`gamepad.timestamp` 還是輪詢時刻 | 先輪詢，量測偏差後再決定。 |
 | Q-J8 | 音效聲像：上下分割時是否取消 | 取消。 |
-| Q-J9 | 雙人局獎勵：完全不發，還是只發 P1 | 完全不發（也不計 `totalWins`）。 |
+| Q-J9 | 雙人局獎勵：完全不發，還是只發 P1 | 完全不發（也不加 `profile.wins`、不觸發懲罰）。 |
 | Q-J10 | P2 構築：固定預設，還是可選預設構築 | 固定 `STARTERS`；之後再議。 |
 | Q-J11 | 預設分割方向的判斷：依螢幕比例還是觸控裝置 | 觸控裝置＋直向比例 → 上下，其餘左右；設定可改。 |
 | Q-J12 | 是否把「按鍵測試畫面」設為雙人局開局前必經步驟 | 必經但可跳過。 |
