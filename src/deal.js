@@ -148,20 +148,27 @@
         var r = deck();
         var t1 = cfg.twinRate, t2 = t1 + (L ? cfg.ruleRate : 0), t3 = t2 + cfg.trapRate;
         var trapOk = sinceTrap >= cfg.trapGap - 1 && !(p && p.trap);
-        if (p && r < t1) { if (deck() < 0.5) c.num = p.num; else c.sym = p.sym; why = 'twin'; }
+        // 鬼牌沒有可複製的點數（num=0 是內部哨兵）。雙生／陷阱偽裝都只能拿一般牌當底；
+        // 否則前一張是鬼牌時會產生一張「0 點」的正常牌或陷阱牌。
+        var baseP = p && !p.joker ? p : null;
+        if (baseP && r < t1) { if (deck() < 0.5) c.num = baseP.num; else c.sym = baseP.sym; why = 'twin'; }
         else if (L && r < t2) { L.make(c, p); why = 'rule'; }
         else if (p && r < t3 && trapOk) {
           c.trap = true; why = 'trap';
-          if (L && win.hits > 0 && deck() < cfg.lookalikeShare) { L.make(c, p); c.look = 'rule'; }
-          else {
+          if (baseP && L && win.hits > 0 && deck() < cfg.lookalikeShare) { L.make(c, baseP); c.look = 'rule'; }
+          else if (baseP) {
             // 雙生偽裝（同數字或同圖騰）。第一張真目標出現前，偽裝不得碰巧也符合法則。
             var bySym = deck() < 0.5;
             for (var j = 0; j < 40; j++) {
-              if (bySym) c.sym = p.sym; else c.num = p.num;
-              if (!(L && win.hits === 0 && L.test(c, p))) break;
+              if (bySym) c.sym = baseP.sym; else c.num = baseP.num;
+              if (!(L && win.hits === 0 && L.test(c, baseP))) break;
               bySym = !bySym; c.num = ri(1, 9); c.sym = pick(SYMS);
             }
             c.look = 'twin';
+          } else {
+            c.look = 'random'; // 鬼牌殘影不提供數字／圖騰可偽裝
+            // 仍要遵守「第一張真目標出現前，陷阱不得碰巧符合法則」。
+            for (var k = 0; k < 40 && L && win.hits === 0 && L.test(c, p); k++) { c.num = ri(1, 9); c.sym = pick(SYMS); }
           }
         } else {
           for (var i = 0; i < 40 && (isTwin(c, p) || (L && L.test(c, p))); i++) { c.num = ri(1, 9); c.sym = pick(SYMS); }
@@ -262,10 +269,12 @@
         var h = mulberry32(mix(seed ^ mix(strCode(side) ^ mix(strCode(track) ^ mix(step + 1)))));
         var m = meta.get(base) || { law: null, hits: 0 };
         var L = m.law ? LAWS[m.law] : null;
+        // 鬼牌殘影同樣不能當偽裝底：它的 num=0 不是可顯示／可比對的牌值。
+        var pv = prevView && !prevView.joker ? prevView : null;
         v.trap = true; v.fx = null; v.overlay = 'FAKE';
-        if (L && m.hits > 0 && h() < cfg.lookalikeShare) L.make(v, prevView);
-        else if (prevView && h() < 0.5) v.num = prevView.num;
-        else if (prevView) v.sym = prevView.sym;
+        if (pv && L && m.hits > 0 && h() < cfg.lookalikeShare) L.make(v, pv);
+        else if (pv && h() < 0.5) v.num = pv.num;
+        else if (pv) v.sym = pv.sym;
       }
       return v;
     }

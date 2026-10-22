@@ -93,6 +93,29 @@ test('W7a: 鬼牌注入、不是法則目標、PAIR10 不生成、view 保留鬼
   assert.equal(j.card.trap, false, 'view 不應改到共用底牌');
 });
 
+test('W7a: 鬼牌殘影不會把哨兵 0 傳給雙生／陷阱／偽訊號正常牌', () => {
+  let fakeChecked = 0;
+  for (const ch of CHARTS) for (let seed = 1; seed <= 120; seed++) {
+    const d = deckOf(ch, seed);
+    for (const e of d.log) {
+      if (e.card.joker) continue;
+      assert.ok(e.card.num >= 1 && e.card.num <= 9,
+        `${ch.id} seed ${seed} ${e.trackId}@${e.step}: non-joker num=${e.card.num} why=${e.card.why}`);
+    }
+    const j = d.log.find((e) => e.card.joker);
+    if (!j) continue;
+    const jv = d.view(j.card, null, 'nova', j.trackId, j.step, false);
+    const nb = d.log.find((e) => e.trackId === j.trackId && e.step > j.step && !e.card.joker && e.card.fx !== 'ABL');
+    if (!nb) continue;
+    for (let i = 0; i < 20; i++) {
+      const v = d.view(nb.card, jv, 'nova', j.trackId, nb.step, true);
+      assert.ok(v.joker || v.num !== 0, `${ch.id} seed ${seed}: fake view copied joker 0`);
+      fakeChecked++;
+    }
+  }
+  assert.ok(fakeChecked > 0, '應該測到鬼牌殘影後的偽訊號覆蓋');
+});
+
 test('event rng: same (seed, kind, a, b) => same stream; any key change => different; independent of call order', () => {
   const take = (r) => Array.from({ length: 8 }, r);
   assert.deepEqual(take(BA.eventRng(9, 'nova-deal', 1, 40)), take(BA.eventRng(9, 'nova-deal', 1, 40)));
