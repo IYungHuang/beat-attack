@@ -1152,6 +1152,17 @@ body.cb .card.col-GOLD .face {
 .tile .tp { font-size: 11px; color: var(--dim); }
 .tile .ds { font-size: 12px; color: #b6b9dd; line-height: 1.5; }
 .tile .cs { font-family: var(--f-display); font-size: 12px; color: var(--good); }
+
+.tile .upg-hint {
+  color: var(--cyan);
+  font-size: 11px;
+  font-weight: 600;
+  animation: upgPulse 1.8s ease-in-out infinite;
+}
+@keyframes upgPulse {
+  0%, 100% { opacity: 1; text-shadow: 0 0 4px var(--cyan); }
+  50% { opacity: 0.7; text-shadow: 0 0 10px var(--cyan); }
+}
 .tile .cnt { position: absolute; right: 10px; bottom: 10px; font-family: var(--f-display); font-size: 12px; color: var(--dim); }
 .tile.sel { border-color: var(--good); background: rgba(77,255,176,.08); }
 .tile .slot { position: absolute; right: -8px; top: -10px; width: 24px; height: 24px; border-radius: 50%; display: none; place-items: center; background: var(--good); color: #062014; font-family: var(--f-display); font-weight: 700; font-size: 12px; }
@@ -5793,7 +5804,7 @@ function renderBuild() {
     const hint = upgradeHint(id, lv, branch);
     const meta = `<span class="cnt" style="display:flex;flex-direction:column;align-items:flex-end;gap:2px;font-size:11px;line-height:1.3;">
       <span>×${profile.owned[id]} · Lv${lv}${branch ? ' · ' + branch : ''}</span>
-      ${hint ? `<span style="color:var(--cyan);font-size:11px;font-weight:600;">${hint}</span>` : ''}
+      ${hint ? `<span class="upg-hint">${hint}</span>` : ''}
     </span>`;
     b.innerHTML = tileHTML(id, `<span class="slot">${idx >= 0 ? 'QWE'[idx] : ''}</span>`) + meta + upBtn;
     // 升級按鈕（阻止冒泡）
