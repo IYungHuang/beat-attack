@@ -2223,15 +2223,21 @@
       sunMat.uniforms.uShim.value = reduced ? 0.4 : breathe;
       sunMat.uniforms.uSurge.value = mirageSurge;
     }
-    function renderMirage() {
+    // 預配置：主題切換／resize 時就依繪圖緩衝大小建好 FramebufferTexture，渲染迴圈內不再配置
+    function ensureFbTex(tex, mat) {
       renderer.getDrawingBufferSize(mirageDb);
       const w = Math.floor(mirageDb.x), h = Math.floor(mirageDb.y);
-      if (!mirageTex || mirageTex.image.width !== w || mirageTex.image.height !== h) {
-        if (mirageTex) mirageTex.dispose();
-        mirageTex = new THREE.FramebufferTexture(w, h);
-        mirageTex.minFilter = THREE.LinearFilter; mirageTex.magFilter = THREE.LinearFilter;
-        mirageMat.uniforms.tScene.value = mirageTex;
-      }
+      if (tex && tex.image.width === w && tex.image.height === h) return tex;
+      if (tex) tex.dispose();
+      tex = new THREE.FramebufferTexture(w, h);
+      tex.minFilter = THREE.LinearFilter; tex.magFilter = THREE.LinearFilter;
+      mat.uniforms.tScene.value = tex;
+      mat.uniforms.uPx.value.set(1 / w, 1 / h);
+      return tex;
+    }
+    function renderMirage() {
+      mirageTex = ensureFbTex(mirageTex, mirageMat);
+      const w = mirageTex.image.width, h = mirageTex.image.height;
       mirageMat.uniforms.uPx.value.set(1 / w, 1 / h);
       renderer.copyFramebufferToTexture(mirageTex);
       // 只重畫地平線附近的橫帶（下 0.3／上 0.4 之外效果≈0）：軟體繪圖下省約四成填充
@@ -2329,23 +2335,32 @@
       const stutter = 0.5 + 0.5 * Math.sin(u * Math.PI * 6.0);
       return Math.min(1.0, env * (0.35 + 0.75 * stutter));
     }
+    // 預配置＋預編譯（perf）：原本第一次觸發時才 new FramebufferTexture（Retina 全尺寸）＋編譯 shader，
+    // 在 M1 Pro 造成 208ms 長任務。現在主題切到 dystopia／resize 時就配置、compile，並在下一幀以強度 0
+    // 實際跑一次 copy＋pass（畫面不變，強度 0 分支＝原樣取樣）讓 GPU 端配置／連結都在觸發前完成。
+    let glitchWarm = false, glitchStats = { calls: 0, maxMs: 0, lastMs: 0, allocs: 0, warm: 0 };
+    function prepareGlitch() {
+      if (curTheme !== 'dystopia') return;
+      const before = glitchTex;
+      glitchTex = ensureFbTex(glitchTex, glitchMat);
+      if (glitchTex !== before) { glitchStats.allocs++; glitchWarm = false; }
+      mirageTex = ensureFbTex(mirageTex, mirageMat);
+      try { if (renderer.compileAsync) renderer.compileAsync(glitchScene, glitchCam).catch(() => {}); else renderer.compile(glitchScene, glitchCam); } catch (e) { /* 預編譯失敗不影響畫面 */ }
+    }
     function renderGlitch(tSec) {
-      if (curGlitch <= 0.001) return;
-      renderer.getDrawingBufferSize(mirageDb);
-      const w = Math.floor(mirageDb.x), h = Math.floor(mirageDb.y);
-      if (!glitchTex || glitchTex.image.width !== w || glitchTex.image.height !== h) {
-        if (glitchTex) glitchTex.dispose();
-        glitchTex = new THREE.FramebufferTexture(w, h);
-        glitchTex.minFilter = THREE.LinearFilter; glitchTex.magFilter = THREE.LinearFilter;
-        glitchMat.uniforms.tScene.value = glitchTex;
-      }
-      glitchMat.uniforms.uPx.value.set(1 / w, 1 / h);
-      glitchMat.uniforms.uIntensity.value = curGlitch;
+      const warmOnly = curGlitch <= 0.001;
+      if (warmOnly && glitchWarm) return;
+      const t0 = performance.now();
+      if (!glitchTex) prepareGlitch();
+      glitchMat.uniforms.uIntensity.value = warmOnly ? 0 : curGlitch;
       glitchMat.uniforms.uTime.value = tSec;
       renderer.copyFramebufferToTexture(glitchTex);
       const ac = renderer.autoClear; renderer.autoClear = false;
       renderer.render(glitchScene, glitchCam);
       renderer.autoClear = ac;
+      if (warmOnly) { glitchWarm = true; glitchStats.warm++; return; }
+      const ms = performance.now() - t0;
+      glitchStats.calls++; glitchStats.lastMs = ms; if (ms > glitchStats.maxMs) glitchStats.maxMs = ms;
     }
 
     let dystoOn = false;
@@ -2677,9 +2692,9 @@
       camera.position.y = 15 + cameraParallax.y * 0.6;
       camera.lookAt(cameraParallax.x * 0.85, 15 + cameraParallax.y * 0.3, -450);
 
-      // 對局中不做全螢幕故障後處理：renderGlitch 會 copyFramebufferToTexture + 再跑一個 fullscreen pass，
-      // 在 Retina／部分 GPU 上會造成 200ms 以上的長任務，排程因此補牌、換牌看起來像一次跳好幾張。
-      drawNow(!inGame);
+      // 對局中也做故障後處理（PM：反烏托邦的招牌干擾）。原本 200ms 長任務來自第一次觸發時才配置全尺寸
+      // FramebufferTexture＋編譯 shader；現已改為主題切換／resize 時預配置、預編譯並預熱（見 prepareGlitch）。
+      drawNow(true);
     }
     function drawNow(allowGlitch) {
       const useBloom = curTheme === 'neon' && quality !== 'low';
@@ -2719,6 +2734,7 @@
         setTexImage(marqueeTex, generateMarqueeCanvas(curTheme));
         setTexImage(fgTex, generateForegroundCanvas(curTheme));
         applyThemeUniforms(curTheme);
+        prepareGlitch();
       },
       setPaused: function (on) { paused = !!on; canvas.style.display = paused ? 'none' : ''; },
       _holo: holoAd,
@@ -2728,7 +2744,8 @@
         surgeAt: surgeAt,
       },
       _glitch: {
-        state: function () { return { on: curTheme === 'dystopia' && !reducedMotion(), intensity: +curGlitch.toFixed(3), cycle: +(curTSec % 10.0).toFixed(2) }; },
+        state: function () { return { on: curTheme === 'dystopia' && !reducedMotion(), intensity: +curGlitch.toFixed(3), cycle: +(curTSec % 10.0).toFixed(2), tex: glitchTex ? [glitchTex.image.width, glitchTex.image.height] : null, warm: glitchWarm }; },
+        stats: function () { return Object.assign({}, glitchStats); },
         force: function (v) { glitchForce = typeof v === 'number' ? v : -1; },
         trigger: function (ms) {
           glitchForce = 1.0;
@@ -2743,6 +2760,7 @@
         renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, quality === 'low' ? 1.5 : 2));
         const inGame = document.body && document.body.classList.contains('in-game');
         syncVisibility(!!inGame);
+        prepareGlitch();
       },
       updateParallax: function (sway, tilt) {
         // sway 為 CSS 鏡頭擺動（度），選單待機約 ±2.2，對局 shift 可達 ±26 → 夾限避免 ±910 的暴衝
@@ -2762,6 +2780,7 @@
         renderer.setSize(width, height, false);
         if (composer) composer.setSize(width, height);
         fitVignette();
+        prepareGlitch();
       },
       _splash: {
         count: function () { return splashCount; },

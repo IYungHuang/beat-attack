@@ -53,6 +53,7 @@
 - 主執行緒掉幀或切分頁回來時，排程可能一次補消化多個逾期落點。現在同一幀只保留每軌最後一張；事件時間超過 200ms 的逾期牌直接定位，不播 `.34s` 入場動畫，避免 2～3 張牌在 300ms 內連續閃換。
 - 正常換牌仍保留原本的入場／前牌退場動畫；不動譜面、密度、判定或平衡。
 - 對局中關閉背景 3D 的故障後處理（`renderGlitch` 的 framebuffer copy + fullscreen pass）；它在 Retina／M1 Pro 實測會造成 208ms 長任務，正好對應「偶爾一次補好幾張」。
+- 後續（fix/glitch-perf）：對局中恢復故障後處理。`FramebufferTexture` 改在主題切換／resize／畫質切換時預配置，shader 預編譯（`compileAsync`），並在下一幀以強度 0 預熱一次 copy＋pass；觸發時不再配置或編譯。量測工具：`tools/glitch-perf.mjs`、`tools/glitch-first.mjs`；回歸：`tests/browser/glitch-ingame.mjs`。
 - `tests/browser/deal-catchup.mjs` 為此新增的瀏覽器回歸。
 
 ## 測試
