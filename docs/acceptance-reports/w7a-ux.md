@@ -32,6 +32,14 @@
 - 主牌顯示 100×112、預知 NEXT 40×46、NOVA 小牌 24×28；以 `object-fit: contain` 保留帽型。
 - `★` 只留在主牌卡角當萬用記號；手刻 `BA.art.jokerSvg`／`BA.artNeon.jokerSvg` 保留為缺圖 fallback。
 - 三個位置都不再把 0 畫出來；`tests/browser/card-art.mjs` 檢查圖片載入（`naturalWidth > 0`）、`鬼牌` 標籤與 `0` 不出現。
+- 另修掉牌面層的 0：鬼牌殘影（`num = 0`）先前會被雙生／陷阱偽裝／FAKE 覆蓋複製成一張正常牌或陷阱牌的 `num`，現在只以一般牌當偽裝底；`tests/deal.test.mjs` 的多譜面／多種子不變量守住。
+
+## #5 牌面下方顯示（NEXT／戰鬥飄字）
+
+- `NEXT` 預知小卡移到牌面下方、軌道標頭右側；不再浮在牌的上方。
+- 戰鬥飄字移到牌面下緣外，動畫往下離場；同軌飄字出現時，NEXT／軌道標頭暫時讓位，避免文字疊在一起。
+- 三種 3D 版面（SPREAD／STAGGER／DRIFT）都檢查：NEXT 在 card bottom 之下、不壓 dock／法則提示，飄字也在牌面下方。
+- `tests/browser/under-card.mjs` 為此新增的瀏覽器回歸。
 
 ## 共鳴提示
 

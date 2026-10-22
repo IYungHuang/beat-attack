@@ -446,30 +446,31 @@ body.theme-xfade, body.theme-xfade * { transition: background-color .9s ease, co
 .sight .card.top.trap .trapmark { display: block; }
 .ghost {
   position: absolute;
-  left: -38px; top: -238px;
-  width: 76px; height: 104px;
+  /* W7a UX：NEXT 預知小卡放在牌面下方，不再浮在牌的上方。 */
+  left: 24px; top: 126px;
+  width: 60px; height: 52px;
   border: 1.5px dashed var(--c, var(--cyan));
-  border-radius: 9px;
+  border-radius: 8px;
   color: var(--c, var(--cyan));
-  background: rgba(14, 11, 31, .7);
+  background: rgba(14, 11, 31, .82);
   transform: translateZ(-40px);
   display: none;
   flex-direction: column; align-items: center; justify-content: center;
   font-family: var(--f-display);
 }
 .ghost.on { display: flex; }
-.ghost small { font-size: 9px; letter-spacing: .2em; color: var(--dim); }
-.ghost b { font-size: 34px; line-height: 1; display: grid; place-items: center; }
-.ghost b svg, .ghost b img { display: block; width: 40px; height: 46px; object-fit: contain; }
-.ghost span { font-size: 15px; }
+.ghost small { font-size: 7px; line-height: 1; letter-spacing: .16em; color: var(--dim); }
+.ghost b { font-size: 22px; line-height: 1; display: grid; place-items: center; }
+.ghost b svg, .ghost b img { display: block; width: 28px; height: 30px; object-fit: contain; }
+.ghost span { font-size: 11px; line-height: 1; }
 .ghost.col-RED { --c: var(--red); }
 .ghost.col-GOLD { --c: var(--gold); }
 .ghost.col-CYAN { --c: var(--cyan); }
 .ghost.joker { --c: #fff; border-color: #fff; background: linear-gradient(145deg, rgba(255,61,110,.18), rgba(255,201,74,.14) 32%, rgba(55,232,255,.18) 66%, rgba(168,85,247,.2)); }
 .tlabel {
   position: absolute;
-  left: -90px; width: 180px; top: 104px;
-  display: flex; justify-content: center; align-items: center; gap: 8px;
+  left: -96px; width: 108px; top: 104px;
+  display: flex; justify-content: center; align-items: center; gap: 6px;
   font-family: var(--f-display);
   font-size: 12px; letter-spacing: .16em;
   color: var(--dim);
@@ -533,6 +534,9 @@ body:not(.in-game) #skimHandLayer { display: none; }
   animation: popUp .85s ease-out forwards;
   text-shadow: 0 0 12px currentColor;
 }
+/* 牌軌飄字改到牌面下方；同軌的 NEXT／軌道標頭在這 0.9 秒內讓位，避免文字疊在一起。 */
+.pop.below { animation: popDown .85s ease-out forwards; }
+.track.pop-active .ghost, .track.pop-active .tlabel { opacity: 0; transition: none; }
 .pop.good { color: var(--good); }
 .pop.bad { color: var(--bad); }
 .pop.miss { color: var(--dim); }
@@ -798,6 +802,12 @@ body:not(.in-game) #skimHandLayer { display: none; }
   0% { opacity: 0; transform: translate(var(--pop-x), -30%) scale(.8); }
   15% { opacity: 1; transform: translate(var(--pop-x), -60%) scale(1.08); }
   100% { opacity: 0; transform: translate(var(--pop-x), -150%) scale(1); }
+}
+/* 下方飄字：起始框仍在牌框外，動畫往下離場，不會往上滑進牌面。 */
+@keyframes popDown {
+  0% { opacity: 0; transform: translate(var(--pop-x), -30%) scale(.8); }
+  15% { opacity: 1; transform: translate(var(--pop-x), 10%) scale(1.08); }
+  100% { opacity: 0; transform: translate(var(--pop-x), 70%) scale(1); }
 }
 @keyframes bannerIn {
   0% { opacity: 0; transform: translateX(-50%) translateY(-10px) scale(.96); }
@@ -4383,11 +4393,17 @@ function popText(text) {
 function popAt(t, text, cls) {
   const p = centerOf(t);
   const el = document.createElement('div');
-  el.className = `pop ${cls}${REDUCED ? ' still' : ''}`;
+  el.className = `pop ${cls}${t ? ' below' : ''}${REDUCED ? ' still' : ''}`;
   el.textContent = popText(text);
   el.dataset.slot = t ? `t:${t.id}` : 'c'; // 單一槽：同一位置（同軌／中央）新字取代舊字
-  // 有軌：牌框上緣外；無軌（施法/共鳴/提示）：移到所有牌面上方，不蓋牌面
-  let y = t ? p.y - (p.h || 100) * 0.5 - 30 : p.y; // 牌框上緣再往上 30px：飄字動畫起始框（translate -30%）也不入牌面
+  if (t) el.dataset.track = t.id;
+  // 有軌：牌框下緣外（W7a UX：戰鬥飄字移到牌面下方）；無軌（施法/共鳴/提示）仍在所有牌面上方。
+  let y = t ? p.y + (p.h || 100) * 0.5 + 14 : p.y;
+  if (t) {
+    t.el.classList.add('pop-active');
+    clearTimeout(t._popTimer);
+    t._popTimer = setTimeout(() => t.el.classList.remove('pop-active'), 900);
+  }
   if (!t) {
     const vr = viewport.getBoundingClientRect();
     const tops = activeTracks().filter((x) => x.topEl).map((x) => x.topEl.getBoundingClientRect().top - vr.top);

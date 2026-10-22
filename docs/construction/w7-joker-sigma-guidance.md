@@ -97,6 +97,12 @@
 - 慢呼吸 3s；`prefers-reduced-motion` 時靜態；法則變更時加強一次。
 - 上方 `#lawBox` 保留段落名稱／下一段法則等詳細資訊，不刪。
 
+### 5.1 牌面下方顯示
+
+- `NEXT` 預知小卡：牌面下方、軌道標頭右側；不再使用牌面上方的 `top: -238px`。
+- 戰鬥飄字：牌面下緣外，使用 `popDown` 動畫往下離場；同軌出現飄字時 `NEXT`／軌道標頭暫時讓位。
+- 以 `tests/browser/under-card.mjs` 檢查 SPREAD／STAGGER／DRIFT 的 card bottom、dock、`#lawRibbon` 邊界與水平不重疊。
+
 ## 6. 調參
 
 - `CONFIG.deal.jokerRate = 1/16` 是起始值。因為牌值只有 1–9，鬼牌會比原本以 1–13 估算時更強；若 sim 顯示 4 軌共鳴率過高，第一個旋鈕降到 **1/24**，再來 **1/32**。
