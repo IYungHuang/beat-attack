@@ -5897,7 +5897,9 @@ function resetRun(loadout = match.sides[0].loadout, nova = { on: match.sides[1].
     var b = (window.BA && BA.cardBranch) ? BA.cardBranch(profile, id) : null;
     if (b) branches[id] = b;
   });
-  match = makeMatch({ side: { loadout, levels, branches }, world: { sec: match.world.sec }, nova: { on: !!nova.on }, ai: nova.ai || NOVA_DEFAULTS() }); // 每局一個新的對局引擎
+  // W10b：PvE 成長（只在對 NOVA 時）
+  const growth = (nova.on && window.BA && BA.PROGRESSION) ? BA.PROGRESSION.growth : null;
+  match = makeMatch({ side: { loadout, levels, branches, growth }, world: { sec: match.world.sec }, nova: { on: !!nova.on }, ai: nova.ai || NOVA_DEFAULTS() }); // 每局一個新的對局引擎
   state.seenFx = {};
   tracks.forEach((t, i) => {
     t.topEl = null;
