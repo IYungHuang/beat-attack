@@ -1046,8 +1046,10 @@ body.two-p.split-tb #banner { top: calc(50% - 44px); z-index: 3; } /* 上下分�
 .p2-harm.live { color: var(--link); animation: blink .5s steps(2) infinite; }
 #p2hud.blocked { outline: 2px solid var(--good); outline-offset: -2px; }
 body.two-p #hud .hud-l::before { content: 'P1'; font-family: var(--f-display); font-weight: 900; letter-spacing: .12em; color: var(--gold, #ffd75e); margin-right: 10px; align-self: center; }
-.btn-2p { margin-top: 10px; padding: 10px 16px; font-size: 15px; font-weight: 700; border-radius: 10px; border: 1px solid rgba(55,232,255,.45); background: rgba(14,9,28,.7); color: #fff; cursor: pointer; width: max-content; }
-.btn-2p kbd { margin-left: 8px; }
+/* 雙人入口：和「對戰 NOVA」同寬同結構，但降一級（細框、較暗底、青色標籤），主線仍是對戰 NOVA */
+.btn-hero-2p { margin-top: 10px; border-width: 1px; background: linear-gradient(135deg, rgba(55,232,255,.10) 0%, rgba(130,90,255,.14) 100%), rgba(16,12,36,.92); box-shadow: 0 0 14px rgba(55,232,255,.14), inset 0 0 10px rgba(55,232,255,.06); }
+.btn-hero-2p .hero-title { font-size: 18px; }
+.btn-hero-2p .tag-2p { background: var(--cyan); color: #07060f; box-shadow: 0 0 8px rgba(55,232,255,.5); }
 .tp-row { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
 .tp-row select { margin-left: 6px; padding: 6px 8px; background: #120d24; color: #fff; border: 1px solid rgba(255,255,255,.2); border-radius: 8px; }
 .tp-split { display: flex; gap: 6px; }
@@ -2788,7 +2790,17 @@ document.documentElement.dataset.theme = window.__theme;
         </div>
       </div>
     </button>
-    <button class="mbtn btn-2p" id="m2P" type="button">👥 本地雙人對戰 <kbd>2</kbd></button>
+    <!-- W8 本地雙人入口：沿用主按鈕的結構，次要配色（快捷鍵 2 只放在底部提示列） -->
+    <button class="btn-hero-match btn-hero-2p mbtn" id="m2P" type="button">
+      <div class="hero-left">
+        <span class="hero-lbl">LOCAL VERSUS // 同機雙人</span>
+        <b class="hero-title">本地雙人對戰</b>
+        <div class="hero-row">
+          <span class="hero-sub">兩人同一副牌，比反應與分數</span>
+          <span class="tag-live tag-2p">2P</span>
+        </div>
+      </div>
+    </button>
 
     <!-- 次要機能模組：疊放牌組（hover／點擊／Tab 展開成扇形；窄螢幕三張並排） -->
     <div class="secondary-grid home-deck" id="homeDeck" role="group" aria-label="機能牌組：機庫、商城、訓練所" data-open="false">
@@ -2833,6 +2845,7 @@ document.documentElement.dataset.theme = window.__theme;
       <span><kbd>Enter</kbd> 出擊</span>
       <span><kbd>B</kbd> 機庫</span>
       <span><kbd>S</kbd> 商城</span>
+      <span><kbd>2</kbd> 雙人</span>
       <span><kbd>T</kbd> 訓練</span>
       <span><kbd>D</kbd> 示範</span>
       <span><kbd>C</kbd> 風格</span>
