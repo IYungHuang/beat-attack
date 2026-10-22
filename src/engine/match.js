@@ -131,6 +131,10 @@
     var env = opts.env;
     var world = newWorld();
     var side = newSide(opts.loadout);
+    // W10b：PvE 起手能量（若有成長）
+    if (opts.init && opts.init.side && opts.init.side.growth && opts.init.side.growth.startEnergy) {
+      side.energy = Math.min(100 + (opts.init.side.growth.energyMax || 0), 40 + opts.init.side.growth.startEnergy);
+    }
     if (opts.init && opts.init.world) Object.keys(opts.init.world).forEach(function (k) { world[k] = opts.init.world[k]; });
     if (opts.init && opts.init.side) Object.keys(opts.init.side).forEach(function (k) { side[k] = opts.init.side[k]; });
     var nova = newAiSide(opts.init && opts.init.ai);
@@ -219,7 +223,15 @@
     }
     function addEnergy(n) {
       if (has('FLOW') && side.combo >= 8) n *= 1.5;
-      side.energy = Math.max(0, Math.min(100, side.energy + Math.round(n)));
+      // W10b：PvE 成長（只在對 NOVA 時）
+      var maxE = 100;
+      var regen = 1;
+      if (rivalOn() && side.growth) {
+        maxE = 100 + (side.growth.energyMax || 0);
+        regen = 1 + (side.growth.energyRegenPct || 0);
+      }
+      n = Math.round(n * regen);
+      side.energy = Math.max(0, Math.min(maxE, side.energy + n));
     }
     function scoreEv(delta) { emit({ type: 'score', side: 0, score: side.score, combo: side.combo, energy: side.energy, delta: delta }); }
     // drop：能力卡掉落的卡 id（文字「獲得【卡名】」由 index 組，卡名不進引擎）
