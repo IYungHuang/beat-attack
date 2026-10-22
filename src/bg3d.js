@@ -2677,9 +2677,11 @@
       camera.position.y = 15 + cameraParallax.y * 0.6;
       camera.lookAt(cameraParallax.x * 0.85, 15 + cameraParallax.y * 0.3, -450);
 
-      drawNow();
+      // 對局中不做全螢幕故障後處理：renderGlitch 會 copyFramebufferToTexture + 再跑一個 fullscreen pass，
+      // 在 Retina／部分 GPU 上會造成 200ms 以上的長任務，排程因此補牌、換牌看起來像一次跳好幾張。
+      drawNow(!inGame);
     }
-    function drawNow() {
+    function drawNow(allowGlitch) {
       const useBloom = curTheme === 'neon' && quality !== 'low';
       if (composer && useBloom) {
         if (bloomPass) bloomPass.strength = 0.85 * (1.0 + curPulse * 0.3);
@@ -2688,7 +2690,7 @@
         renderer.render(scene, camera);
         mirageOn = dystoOn;
         if (dystoOn) renderMirage();
-        if (curTheme === 'dystopia' && !reducedMotion()) renderGlitch(curTSec);
+        if (allowGlitch !== false && curTheme === 'dystopia' && !reducedMotion()) renderGlitch(curTSec);
       }
     }
 
