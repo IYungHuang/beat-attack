@@ -1162,6 +1162,29 @@ body.cb .card.col-GOLD .face {
   0%, 100% { opacity: 1; transform: scale(1); text-shadow: 0 0 4px var(--cyan); }
   50% { opacity: 0.85; transform: scale(1.03); text-shadow: 0 0 14px var(--cyan); }
 }
+
+.upgrade-fx {
+  position: fixed; inset: 0; z-index: 9999; pointer-events: none;
+  display: flex; align-items: center; justify-content: center;
+}
+.upgrade-fx .burst {
+  width: 120px; height: 120px; border-radius: 50%;
+  background: radial-gradient(circle, rgba(0,230,255,.6), transparent 70%);
+  animation: upgBurst 0.8s ease-out forwards;
+}
+.upgrade-fx .label {
+  position: absolute; color: var(--cyan); font-weight: 900; font-size: 22px;
+  text-shadow: 0 0 12px var(--cyan); animation: upgLabel 1.2s ease-out forwards;
+}
+@keyframes upgBurst {
+  0% { transform: scale(0.3); opacity: 1; }
+  100% { transform: scale(2.2); opacity: 0; }
+}
+@keyframes upgLabel {
+  0% { transform: translateY(20px) scale(0.8); opacity: 0; }
+  30% { transform: translateY(0) scale(1.1); opacity: 1; }
+  100% { transform: translateY(-30px) scale(1); opacity: 0; }
+}
 .tile .upg-hint {
   color: var(--cyan);
   font-size: 11px;
@@ -3507,17 +3530,31 @@ function upgradeHint(id, lv, branch) {
   if (e.extraLane) parts.push('額外軌');
   return parts.length ? '（' + parts.join(' · ') + '）' : '';
 }
+
+function showUpgradeFx(name, level, branch, decomposed, gold) {
+  const el = document.createElement('div');
+  el.className = 'upgrade-fx';
+  el.innerHTML = '<div class="burst"></div><div class="label">【' + name + '】Lv' + level + (branch ? ' · ' + branch : '') + '</div>';
+  document.body.appendChild(el);
+  setTimeout(() => el.remove(), 1300);
+  if (decomposed) {
+    setTimeout(() => {
+      const tip = document.createElement('div');
+      tip.className = 'upgrade-fx';
+      tip.innerHTML = '<div class="label" style="font-size:16px;">多餘 ' + decomposed + ' 張 → +' + gold + ' 金幣</div>';
+      document.body.appendChild(tip);
+      setTimeout(() => tip.remove(), 1200);
+    }, 400);
+  }
+}
 // W10b：升級卡牌（消耗同卡）
 function upgradeCard(id, branch) {
   if (!window.BA || !BA.upgradeCard) return;
   const r = BA.upgradeCard(profile, id, branch);
   if (r.ok) {
     save();
-    // 簡單提示
-    var msg = '【' + (ABIL[id] && ABIL[id].name || id) + '】升級至 Lv' + r.level + (r.branch ? '（' + r.branch + '）' : '');
-    if (r.decomposed) msg += '\n多餘 ' + r.decomposed + ' 張已分解，獲得 ' + r.gold + ' 金幣';
-    alert(msg);
-    if (typeof renderMenu === 'function') renderMenu();
+    showUpgradeFx(ABIL[id] && ABIL[id].name || id, r.level, r.branch, r.decomposed, r.gold);
+    if (typeof renderBuild === 'function') renderBuild();
   } else {
     alert('無法升級（材料不足或已滿級）');
   }
