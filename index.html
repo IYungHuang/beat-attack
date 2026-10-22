@@ -1163,6 +1163,16 @@ body.cb .card.col-GOLD .face {
   50% { opacity: 0.85; transform: scale(1.03); text-shadow: 0 0 14px var(--cyan); }
 }
 
+
+.tile.disappear {
+  animation: cardVanish 0.45s ease-in forwards;
+  pointer-events: none;
+}
+@keyframes cardVanish {
+  0% { transform: scale(1); opacity: 1; }
+  40% { transform: scale(1.08); opacity: 0.8; }
+  100% { transform: scale(0.6) translateY(-20px); opacity: 0; }
+}
 .upgrade-fx {
   position: fixed; inset: 0; z-index: 9999; pointer-events: none;
   display: flex; align-items: center; justify-content: center;
@@ -3554,7 +3564,13 @@ function upgradeCard(id, branch) {
   if (r.ok) {
     save();
     showUpgradeFx(ABIL[id] && ABIL[id].name || id, r.level, r.branch, r.decomposed, r.gold);
-    if (typeof renderBuild === 'function') renderBuild();
+    // 卡片消失動畫後再刷新
+    const btn = document.querySelector('#ownedTiles .upg[data-id="' + id + '"]');
+    const tile = btn ? btn.closest('.tile') : null;
+    if (tile) {
+      tile.classList.add('disappear');
+      setTimeout(() => { if (typeof renderBuild === 'function') renderBuild(); }, 420);
+    } else if (typeof renderBuild === 'function') renderBuild();
   } else {
     alert('無法升級（材料不足或已滿級）');
   }
