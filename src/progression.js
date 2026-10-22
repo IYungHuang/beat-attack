@@ -75,17 +75,47 @@
   };
 
   
-  // 升級效果表（步驟數；16 步 = 1 小節）
+  // 升級效果表（16 步 = 1 小節）
   BA.UPGRADE_EFFECTS = {
     FOG: {
       1: { steps: 16 },
-      2: { steps: 20 },          // +4
+      2: { steps: 20 },
       3: { duration: { steps: 24 }, range: { steps: 16, extraLane: true } },
     },
     LOCK: {
       1: { steps: 16 },
       2: { steps: 20 },
       3: { lanes: { steps: 16, lanes: 2 }, duration: { steps: 24 } },
+    },
+    FORESIGHT: {
+      1: { steps: 16 },   // 4 拍
+      2: { steps: 20 },
+      3: { steps: 24 },
+    },
+    OVERDRIVE: {
+      1: { steps: 16, mult: 1.5 },
+      2: { steps: 20, mult: 1.5 },
+      3: { power: { steps: 16, mult: 1.75 }, duration: { steps: 24, mult: 1.5 } },
+    },
+    STEAL: {
+      1: { amount: 25 },
+      2: { amount: 32 },
+      3: { amount: 40 },
+    },
+    REVERSE: {
+      1: { steps: 16 },
+      2: { steps: 20 },
+      3: { steps: 24 },
+    },
+    SKIM: {
+      1: { steps: 16, pct: 0.3 },
+      2: { steps: 20, pct: 0.3 },
+      3: { rate: { steps: 16, pct: 0.4 }, duration: { steps: 24, pct: 0.3 } },
+    },
+    CLEANSE: {
+      1: { immune: 16 },
+      2: { immune: 20 },
+      3: { immune: 24 },
     },
   };
 
