@@ -49,8 +49,17 @@
       var target = m.isTarget(id);
       var AX = attExtra(id, now), AM = attMiss(id, now);
       lastDeal[id] = now;
-      if (c.joker) return; // W7a：玩家 AI 不主動拍鬼牌，只把它當共鳴萬用（避免 Tier 1 誤拍）
       var lockedNow = S.lock && S.lock.id === id && st < S.lock.until;
+      if (c.joker) { // W10a2：與 NOVA 同形狀（cfg.jokerAi）：鬼牌落下時判定一次；缺口→ hitK×p 拍，否則 wrongK×(1−p) 誤拍
+        var JK = cfg.jokerAi;
+        if (!JK || lockedNow) return;
+        var need = BA.jokerNeeded(m.harmonyInfo(S));
+        if (need) { if (R() >= pp.p * JK.hitK * AM * (fog ? FOG_MULT : 1) * (rev ? REV_MULT : 1)) return; }
+        else if (R() >= JK.wrongK * (1 - pp.p) * wm) return;
+        var rtj = rtDraw() + lat + AX + JK.extraDelay + (rev ? REV_RT : 0);
+        at(now + rtj, function (t) { if (S.tops[id] === c && !c.slapped) { if (need) lastLane = id; input({ type: 'slap', track: id }, t); } });
+        return;
+      }
       if (target) {
         stats.targets++;
         if (lockedNow) return;

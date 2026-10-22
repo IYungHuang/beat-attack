@@ -22,6 +22,12 @@
     return target === 0 ? 0 : thresholds[target - 1];
   };
 
+  // W10a2：升 n 層（TIMESTOP 結束獎勵）。計量設成「目前層數 + n」那一層的門檻值；上限＝最高層。
+  BA.layerRaise = function (meter, thresholds, n) {
+    var lv = BA.layerLevel(meter, thresholds), target = Math.min(thresholds.length, lv + (n || 1));
+    return target === 0 ? 0 : Math.max(meter, thresholds[target - 1]);
+  };
+
   // 升層量化：now 之後（含）的下一個拍點；歌曲尚未開始則為 songStart。
   BA.nextBeatTime = function (now, songStart, beat) {
     if (now <= songStart) return songStart;

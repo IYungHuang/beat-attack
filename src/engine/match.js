@@ -20,7 +20,7 @@
       score: 0, combo: 0, maxCombo: 0, energy: 40,
       hits: 0, misses: 0, wrongs: 0, traps: 0, harmonies: 0, perfects: 0, goods: 0, lates: 0,
       runDrops: [], harmonyClaimed: false, foreUntil: 0, layerMeter: 0, harmHist: [], linkOffT: -Infinity, castQ: null, immuneUntil: 0, // W6e2：疊層計量（與計分連擊分開）；共鳴寬限的頂牌歷史
-      linkUntil: 0, stopUntil: 0, overUntil: 0, doubleBar: { A: -1, S: -1, D: -1, F: -1 }, skipped: 0, // W6e1：個人化效果
+      linkUntil: 0, stopUntil: 0, stopReward: false, overUntil: 0, doubleBar: { A: -1, S: -1, D: -1, F: -1 }, skipped: 0, // W6e1：個人化效果
       fogUntil: 0, lock: null, fakeLeft: 0, shield: false, mirror: false,
       slots: { A: 0, S: 1, D: 2, F: 3 }, shiftUntil: 0, shiftDir: 1, reverseUntil: 0, decoy: false, skim: null, // W10a：版面個人化（SWAP／SHIFT／反轉都只動自己的版面，Q-H1）
       tops: { A: null, S: null, D: null, F: null }, prevs: { A: null, S: null, D: null, F: null }, nexts: { A: null, S: null, D: null, F: null },
@@ -30,7 +30,7 @@
   var RULES = {
     human: { judgeMult: true, abilityMods: true, shieldable: true },
     ai: { judgeMult: false, abilityMods: false, shieldable: false, slapBase: 100, harmBase: 500, harmComboK: 10,
-      trapPenalty: 200, wrongPenalty: 100, energyGain: { hit: 8, res: 20, harm: 18 }, hitsCountHarmony: false },
+      trapPenalty: 200, wrongPenalty: 100, jokerWrongPenalty: 150, energyGain: { hit: 8, res: 20, harm: 18 }, hitsCountHarmony: false },
   };
   BA.SIDE_RULES = RULES;
 
@@ -39,7 +39,7 @@
   function jokerParts(tops) {
     var js = 0, rest = [];
     tops.forEach(function (c) {
-      if (c.joker) { if (!c.jokerTrap && !c.slapped) js++; }
+      if (c.joker) { if (!c.slapped) js++; }
       else rest.push(c);
     });
     return { js: js, rest: rest };
@@ -61,6 +61,11 @@
       : tops.every(function (c) { return !c.joker && c.color === tops[0].color; });
     return sumOk ? 'sum' : sameOk ? 'same' : 'bad';
   }
+  // W10a2：鬼牌必要性（Tier 1）——含萬用成立、且鬼牌當空白時不成立＝鬼牌是缺口。玩家 slap 與 NOVA／playerAi 共用。
+  function jokerNeeded(info) {
+    return !!info && (info.kind === 'sum' || info.kind === 'same') && !(info.blank === 'sum' || info.blank === 'same');
+  }
+  BA.jokerNeeded = jokerNeeded;
   function harmonyInfoFor(tops, nTracks) {
     if (!tops || tops.some(function (c) { return !c; })) return null;
     var kind = harmEvalEx(tops, nTracks, true);
@@ -140,7 +145,7 @@
     function leave(prev) { tNow = prev; return outs.pop(); }
     // fast（W6d，sim 用）：不發純畫面事件（規則碼順序不變；只是不建立／不送這些事件）。
     var FAST = !!opts.fast;
-    var VISUAL = { feedback: 1, hitFx: 1, layers: 1, hud: 1, ghost: 1, fx: 1, fxTip: 1, lawNext: 1, law: 1, trackOn: 1, harmonyBurst: 1, slapped: 1, locked: 1, drop: 1, abilityDone: 1, beat: 1, hold: 1 };
+    var VISUAL = { feedback: 1, hitFx: 1, layers: 1, hud: 1, ghost: 1, fx: 1, fxTip: 1, lawNext: 1, law: 1, trackOn: 1, harmonyBurst: 1, slapped: 1, locked: 1, drop: 1, abilityDone: 1, timestopEnd: 1, beat: 1, hold: 1 };
     function emit(e) {
       if (FAST && VISUAL[e.type]) return;
       for (var i = 0; i < outs.length; i++) outs[i].push(e);
@@ -271,6 +276,7 @@
     // NOVA 結算（舊 rivalTick／rivalDeal 的計分部分）：同樣的 連擊→得分→能量 順序，數值全取自 rules（整數，不經判定倍率）。
     function aiScore(kind, card, tid) {
       var S = nova, R = S.rules, before = S.score;
+      if (kind === 'joker') kind = 'hit'; // W10a2：NOVA 拍中缺口鬼牌＝+100 基礎（同 slapBase）＋連擊項，與一般命中同規則
       if (kind === 'hit' || kind === 'harm') {
         S.combo++;
         if (kind === 'hit' || R.hitsCountHarmony) S.hits++;
@@ -282,8 +288,8 @@
         emit({ type: 'score', side: 1, score: S.score, combo: S.combo, energy: S.energy, delta: got });
         skimTake(1, got);
         return;
-      } else if (kind === 'trap' || kind === 'wrong') {
-        S.combo = 0; S.score = Math.max(0, S.score - (kind === 'trap' ? R.trapPenalty : R.wrongPenalty));
+      } else if (kind === 'trap' || kind === 'wrong' || kind === 'jokerWrong') {
+        S.combo = 0; S.score = Math.max(0, S.score - (kind === 'trap' ? R.trapPenalty : kind === 'jokerWrong' ? R.jokerWrongPenalty : R.wrongPenalty));
       } else if (kind === 'late') { S.combo = 0; S.lates++; }
       else S.combo = 0; // miss：上一張目標牌沒拍
       emit({ type: 'score', side: 1, score: S.score, combo: S.combo, energy: S.energy, delta: S.score - before });
@@ -320,11 +326,13 @@
       } else if (act.type === 'slap') {
         var q = act.p;
         if (S.tops[q.id] !== q.card || q.card.slapped) return;
+        // W10a2：NOVA 拍鬼牌——與玩家相同，在標記 slapped 之前於結算當下重算必要性
+        if (q.card.joker) q.act = jokerNeeded(harmonyInfoApi(S)) ? 'joker' : 'jokerWrong';
         q.card.slapped = true;
         // 公平規則：反應（排程時刻 t − 看到牌 t0）超過 Good 窗口＝late，與玩家相同：不得分、連擊歸零。
-        if (q.act === 'hit' && BA.judgeReaction((q.t - q.t0) * 1000) === 'late') { aiScore('late'); emit({ type: 'aiAct', side: 1, res: 'late', track: q.id }); return; }
+        if ((q.act === 'hit' || q.act === 'joker') && BA.judgeReaction((q.t - q.t0) * 1000) === 'late') { aiScore('late'); emit({ type: 'aiAct', side: 1, res: 'late', track: q.id }); return; }
         aiScore(q.act, q.card, q.id);
-        if (q.act === 'hit') q.card.flash = true;
+        if (q.act === 'hit' || q.act === 'joker') q.card.flash = true;
         emit({ type: 'aiAct', side: 1, res: q.act, track: q.id });
       } else if (act.type === 'queueCast') {
         S.energy -= cfg.abil[act.id].cost;
@@ -345,7 +353,7 @@
       emit({ type: 'slapped', side: 0, track: id, trap: !!c.trap });
       var res, grade;
       if (c.joker) {
-        var jok = jokerInfo && (jokerInfo.kind === 'sum' || jokerInfo.kind === 'same') && !(jokerInfo.blank === 'sum' || jokerInfo.blank === 'same');
+        var jok = jokerNeeded(jokerInfo);
         if (!jok) {
           mistake(id, '拍錯鬼牌', 150);
           res = 'wrong';
@@ -462,7 +470,7 @@
           if (!side.nexts[tid] && deck) { var ns = deck.nextSlotAfter(tid, st); if (ns !== null) side.nexts[tid] = cardFor('you', tid, side.tops[tid], ns); }
           emit({ type: 'ghost', side: 0, track: tid });
         });
-      } else if (id === 'TIMESTOP') side.stopUntil = st + 16;
+      } else if (id === 'TIMESTOP') { side.stopUntil = st + 16; side.stopReward = true; }
       else if (id === 'FORCELINK') side.linkUntil = Math.max(side.linkUntil, st + 32);
       else if (id === 'ABSORB') side.shield = true;
       else if (id === 'MIRROR') side.mirror = true;
@@ -710,6 +718,16 @@
           if (e.type === 'end') break;
         }
       }
+      // W10a2：TIMESTOP 結束獎勵——凍結結束那一步回升 1 層；已在最高層改 +能量（只觸發一次）
+      if (side.stopReward && curStep() >= side.stopUntil) {
+        side.stopReward = false;
+        var TS = cfg.abil.TIMESTOP, thr = cfg.layers.thresholds, lv0 = BA.layerLevel(side.layerMeter, thr), reward;
+        if (lv0 < thr.length) { side.layerMeter = BA.layerRaise(side.layerMeter, thr, TS.endLayers || 1); reward = 'layer'; }
+        else { side.energy = Math.min(100, side.energy + (TS.endEnergy || 0)); reward = 'energy'; }
+        emit({ type: 'timestopEnd', side: 0, reward: reward, level: BA.layerLevel(side.layerMeter, thr) });
+        emit({ type: 'layers', side: 0, level: BA.layerLevel(side.layerMeter, thr) });
+        emit({ type: 'hud', side: 0 });
+      }
       // 玩家排隊中的施法：到生效步（下一小節開頭）才結算（W6e2）
       if (side.castQ && env.running() && curStep() >= side.castQ.at) { var pq = side.castQ; side.castQ = null; if (rivalOn()) cast(0, 1, pq.id, false, pq.lane); }
       if (rivalOn() && ai) ai.tick(now);
@@ -745,6 +763,7 @@
       isLinked: function (now) { return isLinkedAt(curStep(now)); },
       isTarget: isTarget,
       cardIsTarget: cardIsTarget, // (card, prev) → 是否目標牌（依目前法則）；sim 統計用
+      jokerNeeded: jokerNeeded, // (info) → 鬼牌是否缺口（W10a2）
       harmonyInfo: harmonyInfoApi, // (S?, ids?) → { kind, blank, target, jokers, sum }；UI／AI 共用
       harmonyEval: harmEvalEx, // (tops, nTracks, wild) → 'sum'|'same'|'bad'|'trap'|null（測試用）
       // 教學 place()：直接擺牌（不走牌堆）
@@ -779,7 +798,7 @@
     // NOVA 控制器：只讀狀態、產生 input(1, …)。沒載入 novaAi.js 時 NOVA 不動（Node 測試可單獨載引擎）。
     if (BA.createNovaController) ai = BA.createNovaController(api, {
       erng: erng, cardFor: cardFor, curStep: function () { return curStep(); }, isLinked: function (who) { return isLinkedAt(curStep(), who); }, now: T, blocked: function (to, id, at) { return blocked(to, id, at) || skimBlocked(to, id, at); }, stepSec: function () { return env.step(); }, recordTops: function (S, at) { recordTops(S, at, activeIds()); },
-      cardIsTarget: cardIsTarget, activeIds: activeIds, harmonyInfo: harmonyInfoApi, mode: env.mode, cfg: cfg, emit: emit, trackCode: TRACK_CODE,
+      cardIsTarget: cardIsTarget, activeIds: activeIds, harmonyInfo: harmonyInfoApi, jokerNeeded: jokerNeeded, mode: env.mode, cfg: cfg, emit: emit, trackCode: TRACK_CODE,
     });
     api.ai = ai;
     return api;
