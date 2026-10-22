@@ -16,7 +16,7 @@
 | 已完成 | v0.4（搶拍判定、疊樂器層、共鳴停牌、色弱紋路、編譜工具、構築演化「設計文件」）＋選曲畫面；之後 NOVA 四級（v0.5–v0.7）、公平發牌（v0.6）、3D 場景與 11 首曲目；2026-10 施工進度見 `handoff-construction.md` |
 | 試玩 | Yung 試玩過一次：能進行對戰；**難度偏高**（普通幾乎等於困難）。尚無其他真人試玩，所有數值仍是估計 |
 | Git | 主線是 `main`（`feature/3d-scene-overhaul` 已於 PR #16 合併回 `main`）；之後每個工作包一條分支、一個 PR（見 `handoff-construction.md`）。`spike/backing-track`（背景曲實驗，不採用）仍留在 GitHub。Remote：`https://github.com/IYungHuang/beat-attack`（私有） |
-| 下一步 | 見 `docs/backlog.md`：B1 示範影片、B2 難度改 4 級、B3 選曲試聽、B4 真實卡片與圖像 |
+| 下一步 | 見 `docs/backlog.md` 的「2026-10-22 更新」表（N1–N5、B5）；B1–B4 已完成 |
 | 另有紀錄 | `docs/design/v0.4-backlog.md`（延後項與裁決）、`docs/progress-report.md`（版本進度與 P2／P3） |
 
 ## 3. 怎麼跑
