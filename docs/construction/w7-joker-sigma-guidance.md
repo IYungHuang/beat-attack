@@ -101,6 +101,7 @@
 
 - `NEXT` 預知小卡：牌面下方、軌道標頭右側；不再使用牌面上方的 `top: -238px`。
 - 戰鬥飄字：牌面下緣外，使用 `popDown` 動畫往下離場；同軌出現飄字時 `NEXT`／軌道標頭暫時讓位。
+- 功能卡（能力卡）飄字：卡名與施放結果也在牌面下方；全域能力卡文字放在所有牌面下緣外，所有軌道的 `NEXT`／軌道標頭暫時讓位。一般共鳴／系統提示仍在上方。
 - 以 `tests/browser/under-card.mjs` 檢查 SPREAD／STAGGER／DRIFT 的 card bottom、dock、`#lawRibbon` 邊界與水平不重疊。
 
 ## 6. 調參

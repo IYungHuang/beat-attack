@@ -3472,16 +3472,16 @@ function onMatchEvent(e) {
     case 'ability': {
       const a = ABIL[e.id];
       if (!e.ok) {
-        if (e.reason === 'passive') popAt(null, a.name, 'info');
-        else if (e.reason === 'noRival') popAt(null, `${a.name} ✕`, 'miss');
-        else if (e.reason === 'queued') popAt(null, `${a.name} ✕`, 'miss');
-        else if (e.reason === 'immune') popAt(null, `${a.name} ✕`, 'miss');
-        else if (e.reason === 'nothing') popAt(null, `${a.name} ✕`, 'miss'); // W10a：戰鬥中只顯示卡名
-        else if (e.reason === 'armed') popAt(null, `${a.name} ✕`, 'miss');
-        else popAt(null, `${a.name} ⚡${e.cost}`, 'miss');
+        if (e.reason === 'passive') popAbility(a.name, 'info');
+        else if (e.reason === 'noRival') popAbility(`${a.name} ✕`, 'miss');
+        else if (e.reason === 'queued') popAbility(`${a.name} ✕`, 'miss');
+        else if (e.reason === 'immune') popAbility(`${a.name} ✕`, 'miss');
+        else if (e.reason === 'nothing') popAbility(`${a.name} ✕`, 'miss'); // W10a：戰鬥中只顯示卡名
+        else if (e.reason === 'armed') popAbility(`${a.name} ✕`, 'miss');
+        else popAbility(`${a.name} ⚡${e.cost}`, 'miss');
         break;
       }
-      if (!e.hex && e.id !== 'CLEANSE') popAt(null, a.name, 'info'); // 淨化另有「淨化：清除 …」
+      if (!e.hex && e.id !== 'CLEANSE') popAbility(a.name, 'info'); // 淨化另有「淨化：清除 …」
       cardHint(e.id);
       sfx('skill');
       break;
@@ -3491,32 +3491,32 @@ function onMatchEvent(e) {
     case 'cast': {
       const a = ABIL[e.id];
       if (e.result === 'resisted') { // W6e2：生效時目標已受控／免疫 → 抵抗（施法者退一半能量）
-        if (e.to === 1) { popAt(null, `${a.name} ✕`, 'info'); rivalFeed(`NOVA 免疫【${a.name}】`, ''); }
-        else { fireFeedback('castBlocked', null, { text: `${a.name} ✕` }); rivalFeed(`你免疫了【${a.name}】`, 'good'); }
+        if (e.to === 1) { popAbility(`${a.name} ✕`, 'info'); rivalFeed(`NOVA 免疫【${a.name}】`, ''); }
+        else { fireFeedback('castBlocked', null, { text: `${a.name} ✕`, below: true }); rivalFeed(`你免疫了【${a.name}】`, 'good'); }
         renderRival();
       } else if (e.to === 1) {
-        fireFeedback('castHit', null, { text: `${e.reflected ? '↩ ' : ''}${a.name}`, id: e.id });
+        fireFeedback('castHit', null, { text: `${e.reflected ? '↩ ' : ''}${a.name}`, id: e.id, below: true });
         rivalFeed(`NOVA 中了【${a.name}】`, 'good');
         renderRival();
       } else if (e.result === 'absorbed') {
-        fireFeedback('castBlocked', null, { text: `${a.name} ✕ +15` });
+        fireFeedback('castBlocked', null, { text: `${a.name} ✕ +15`, below: true });
         rivalFeed(`你擋下了【${a.name}】`, 'good');
-      } else if (e.result === 'reflected') fireFeedback('castBlocked', null, { text: 'REFLECT' });
+      } else if (e.result === 'reflected') fireFeedback('castBlocked', null, { text: 'REFLECT', below: true });
       else if (e.result === 'decoyed') { // W10a 誘餌
-        fireFeedback('castBlocked', null, { text: "誘餌" });
+        fireFeedback('castBlocked', null, { text: "誘餌", below: true });
         rivalFeed(`NOVA 的【${a.name}】打在誘餌上`, 'good');
       } else {
         if (e.id === 'REVERSE') { applyLayout(); cardHint('REVERSE_IN'); }
         if (e.id === 'SKIM') cardHint('SKIM_IN');
-        fireFeedback('castReceived', null, { text: a.name, id: e.id });
+        fireFeedback('castReceived', null, { text: a.name, id: e.id, below: true });
         rivalFeed(`NOVA 施放【${a.name}】`, 'bad');
       }
       break;
     }
-    case 'cleansed': applyLayout(); popAt(null, '淨化', 'gold'); break;
+    case 'cleansed': applyLayout(); popAbility('淨化', 'gold'); break;
     case 'skim': // W10a 竊分：−n／+n 浮字
-      if (e.from === 0) popAt(null, `竊分 −${e.n}`, 'miss');
-      else popAt(null, `竊分 +${e.n}`, 'gold');
+      if (e.from === 0) popAbility(`竊分 −${e.n}`, 'miss');
+      else popAbility(`竊分 +${e.n}`, 'gold');
       renderRival();
       break;
     case 'deal': renderDeal(t); break;
@@ -3550,7 +3550,7 @@ function onMatchEvent(e) {
       break;
     case 'aiHarmony': rivalFeed('NOVA 跨軌共鳴！', 'bad'); break;
     case 'castQueued':
-      if (e.side === 0) { popAt(null, ABIL[e.id].name, 'info'); break; }
+      if (e.side === 0) { popAbility(ABIL[e.id].name, 'info'); break; }
       rivalFeed(`NOVA 準備施放【${ABIL[e.id].name}】${e.lane ? ` → ${e.lane} 軌` : ''}`, 'warn'); renderRival();
       if (e.id === 'REVERSE') tracks.forEach((x) => { if (TW(x).active) { x.el.classList.remove('revWarn'); void x.el.offsetWidth; x.el.classList.add('revWarn'); } }); // W10a：反轉預告＝全軌閃
       break;
@@ -3815,7 +3815,7 @@ function cardHint(id) {
   if (seen[id]) return;
   seen[id] = 1;
   try { localStorage.setItem('ba.cardHints', JSON.stringify(seen)); } catch (_) { /* file:// 無 storage 時每局提示 */ }
-  popAt(null, ABIL[id.replace(/_IN$/, '')].name, 'info'); // 戰鬥中只顯示卡名；完整規則在構築卡面 desc
+  popAbility(ABIL[id.replace(/_IN$/, '')].name, 'info'); // 戰鬥中只顯示卡名；完整規則在構築卡面 desc
 }
 function renderRival() {
   if (!NV().on) return;
@@ -4390,21 +4390,35 @@ function popText(text) {
   let s = String(text == null ? '' : text).split(/[：:]/)[0].replace(/（[^）]*）|\([^)]*\)/g, '').trim();
   return [...s].slice(0, POP_MAX).join('');
 }
-function popAt(t, text, cls) {
+function popAt(t, text, cls, opts) {
+  opts = opts || {};
   const p = centerOf(t);
   const el = document.createElement('div');
-  el.className = `pop ${cls}${t ? ' below' : ''}${REDUCED ? ' still' : ''}`;
+  const below = !!t || !!opts.below;
+  el.className = `pop ${cls}${below ? ' below' : ''}${REDUCED ? ' still' : ''}`;
   el.textContent = popText(text);
   el.dataset.slot = t ? `t:${t.id}` : 'c'; // 單一槽：同一位置（同軌／中央）新字取代舊字
   if (t) el.dataset.track = t.id;
-  // 有軌：牌框下緣外（W7a UX：戰鬥飄字移到牌面下方）；無軌（施法/共鳴/提示）仍在所有牌面上方。
+  // 有軌：牌框下緣外（W7a UX：戰鬥飄字移到牌面下方）；無軌能力卡：所有牌面下緣外。
   let y = t ? p.y + (p.h || 100) * 0.5 + 14 : p.y;
   if (t) {
     t.el.classList.add('pop-active');
     clearTimeout(t._popTimer);
     t._popTimer = setTimeout(() => t.el.classList.remove('pop-active'), 900);
-  }
-  if (!t) {
+  } else if (opts.below) {
+    const vr = viewport.getBoundingClientRect();
+    const bottoms = activeTracks().filter((x) => x.topEl).map((x) => x.topEl.getBoundingClientRect().bottom - vr.top);
+    if (bottoms.length) {
+      const dockTop = ($('#dock').getBoundingClientRect().top - vr.top);
+      y = Math.min(dockTop - 24, Math.max(...bottoms) + 30);
+    }
+    // 全域能力卡文字也在下方；先讓所有軌道標頭／NEXT 讓位，避免蓋字。
+    activeTracks().forEach((x) => {
+      x.el.classList.add('pop-active');
+      clearTimeout(x._popTimer);
+      x._popTimer = setTimeout(() => x.el.classList.remove('pop-active'), 900);
+    });
+  } else {
     const vr = viewport.getBoundingClientRect();
     const tops = activeTracks().filter((x) => x.topEl).map((x) => x.topEl.getBoundingClientRect().top - vr.top);
     if (tops.length) y = Math.max(24, Math.min(...tops) - 70);
@@ -4422,9 +4436,9 @@ function popAt(t, text, cls) {
     el.style.setProperty('--pop-x', '-100%');
     el.style.left = `${Math.min(vr.width - 8, p.x)}px`;
   }
-  // 段落橫幅（#banner）顯示中時，中央飄字讓到橫幅下方
+  // 段落橫幅（#banner）顯示中時，中央飄字讓到橫幅下方；下方能力卡文字不往上移，避免跑回牌面。
   const bn = $('#banner');
-  if (!t && bn && bn.classList.contains('show') && +getComputedStyle(bn).opacity > 0.05) {
+  if (!t && !opts.below && bn && bn.classList.contains('show') && +getComputedStyle(bn).opacity > 0.05) {
     const br = bn.getBoundingClientRect(), er = el.getBoundingClientRect();
     if (br.left < er.right && er.left < br.right && br.top < er.bottom && er.top < br.bottom) el.style.top = `${br.bottom - vr.top + er.height}px`;
   }
@@ -4438,9 +4452,11 @@ function popAt(t, text, cls) {
   });
   setTimeout(() => el.remove(), 900);
 }
+// 功能卡（能力卡）的卡名／結果統一在牌面下方；和軌道飄字一樣，暫時讓軌道標頭／NEXT 退場。
+function popAbility(text, cls) { popAt(null, text, cls, { below: true }); }
 // 回饋總入口：資料來自 BA.FEEDBACK（docs/design/feedback-matrix.md）。
 // t 可省略；audio.ctx 為 null、state.playing 為 false 都不丟錯。REDUCED 時不加 shake、無縮放/位移。
-// info：{ text } 覆寫飄字、{ id } 干擾卡別（castHit/castReceived 尾音與印章）。
+// info：{ text } 覆寫飄字、{ id } 干擾卡別（castHit/castReceived 尾音與印章）、{ below:true } 功能卡文字放牌面下方。
 function restartClass(el, cls, ms) {
   el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls);
   if (ms) setTimeout(() => el.classList.remove(cls), ms);
@@ -4451,7 +4467,7 @@ function fireFeedback(id, t, info) {
   info = info || {};
   sfx(e.sfx, info.id);
   const text = info.text !== undefined ? info.text : e.text;
-  if (text) popAt(t || null, text, e.cls);
+  if (text) popAt(t || null, text, e.cls, { below: !!info.below });
   if (t && e.ring && t.pileEl) {
     let ring = t.ringEl;
     if (!ring) { ring = t.ringEl = document.createElement('i'); ring.className = 'ring'; t.pileEl.appendChild(ring); }

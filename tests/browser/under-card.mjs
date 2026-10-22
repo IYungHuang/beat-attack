@@ -79,13 +79,47 @@ try {
     assert.equal(pop.labelOpacity, '0', `${layout}: 飄字時軌道標頭讓位`);
     assert.equal(pop.ghostOpacity, '0', `${layout}: 飄字時 NEXT 讓位`);
 
+    // 功能卡（能力卡）卡名：不在牌面上方；全域文字也落在所有牌面下緣外。
+    const ability = await page.evaluate(() => {
+      document.querySelector('#pops').innerHTML = '';
+      activeTracks().forEach((t) => { t.el.classList.remove('pop-active'); t._popTimer && clearTimeout(t._popTimer); });
+      const maxBottom = Math.max(...activeTracks().filter((t) => t.topEl).map((t) => t.topEl.getBoundingClientRect().bottom));
+      onMatchEvent({ type: 'ability', id: 'FORESIGHT', ok: true });
+      const el = document.querySelector('#pops .pop');
+      const p = el.getBoundingClientRect();
+      return {
+        maxBottom,
+        pop: { top: p.top },
+        cls: el.className,
+        activeAll: activeTracks().filter((t) => t.el.classList.contains('pop-active')).length,
+        labelOpacity: getComputedStyle(activeTracks()[0].el.querySelector('.tlabel')).opacity,
+        ghostOpacity: getComputedStyle(activeTracks()[0].ghostEl).opacity,
+      };
+    });
+    assert.ok(ability.cls.split(/\s+/).includes('below'), `${layout}: 功能卡飄字要使用 below 動畫`);
+    assert.ok(near(ability.pop.top, ability.maxBottom), `${layout}: 功能卡飄字必須在所有牌面下方（card.maxBottom=${ability.maxBottom}, pop.top=${ability.pop.top}）`);
+    assert.equal(ability.activeAll, geom.tracks.length, `${layout}: 功能卡飄字時所有軌道都讓位`);
+    assert.equal(ability.labelOpacity, '0', `${layout}: 功能卡飄字時軌道標頭讓位`);
+    assert.equal(ability.ghostOpacity, '0', `${layout}: 功能卡飄字時 NEXT 讓位`);
+    await page.waitForTimeout(950);
     await page.evaluate(() => {
       document.querySelector('#pops').innerHTML = '';
       activeTracks().forEach((t) => { t.el.classList.remove('pop-active'); t._popTimer && clearTimeout(t._popTimer); });
     });
   }
+  // 非功能卡的全域提示（例如共鳴 Σ）仍維持在牌面上方，不被這次改動影響。
+  const generic = await page.evaluate(() => {
+    document.querySelector('#pops').innerHTML = '';
+    activeTracks().forEach((t) => { t.el.classList.remove('pop-active'); t._popTimer && clearTimeout(t._popTimer); });
+    const minTop = Math.min(...activeTracks().filter((t) => t.topEl).map((t) => t.topEl.getBoundingClientRect().top));
+    popAt(null, '跨軌共鳴 Σ20', 'gold');
+    const el = document.querySelector('#pops .pop');
+    return { minTop, top: el.getBoundingClientRect().top, cls: el.className };
+  });
+  assert.ok(!generic.cls.split(/\s+/).includes('below'), '一般全域提示仍使用上方動畫');
+  assert.ok(generic.top < generic.minTop, `一般全域提示仍應在牌面上方（card.minTop=${generic.minTop}, pop.top=${generic.top}）`);
   assert.deepEqual(errors, [], `page errors:\n${errors.join('\n')}`);
-  console.log('PASS under-card: NEXT + battle popups below card in SPREAD/STAGGER/DRIFT');
+  console.log('PASS under-card: NEXT + battle/ability popups below card in SPREAD/STAGGER/DRIFT');
 } finally {
   await g.close();
 }

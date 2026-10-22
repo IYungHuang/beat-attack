@@ -38,7 +38,8 @@
 
 - `NEXT` 預知小卡移到牌面下方、軌道標頭右側；不再浮在牌的上方。
 - 戰鬥飄字移到牌面下緣外，動畫往下離場；同軌飄字出現時，NEXT／軌道標頭暫時讓位，避免文字疊在一起。
-- 三種 3D 版面（SPREAD／STAGGER／DRIFT）都檢查：NEXT 在 card bottom 之下、不壓 dock／法則提示，飄字也在牌面下方。
+- 功能卡（能力卡）的卡名與施放結果也走同一套下方規則：全域能力卡文字放在所有牌面下緣外，所有軌道的 NEXT／軌道標頭在這 0.9 秒內讓位；一般共鳴／系統提示仍維持牌面上方。
+- 三種 3D 版面（SPREAD／STAGGER／DRIFT）都檢查：NEXT 在 card bottom 之下、不壓 dock／法則提示，戰鬥與功能卡飄字也在牌面下方；全域系統提示仍在牌面上方。
 - `tests/browser/under-card.mjs` 為此新增的瀏覽器回歸。
 
 ## 共鳴提示
@@ -48,6 +49,5 @@
 
 ## 測試
 
-- `npm test`：223/223 PASS。
-- 瀏覽器：`feedback`、`personal-fx`、`full-flow`、`smoke`、`card-art`、`judge` PASS。
-- `match-golden` 7/7 PASS（重擷差異見 `w7a-golden-diff.md`）。
+- `npm test`：247/247 PASS。
+- 瀏覽器：`under-card`、`feedback`、`card-art`、`new-cards --no-shots`、`match-golden`、`deal` PASS。
