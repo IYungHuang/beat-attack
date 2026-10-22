@@ -2989,7 +2989,8 @@ document.documentElement.dataset.theme = window.__theme;
       <button class="btn-main" id="btnStart">開始對戰 NOVA</button>
       <button class="btn-ghost" id="bBack">回主選單</button>
       <span class="hint" id="buildHint"></span>
-      <span class="hint" id="growthHint" style="display:block;margin-top:4px;font-size:12px;"></span>
+      <span class="hint" id="growthHint" style="display:block;margin-top:4px;font-size:12px;position:relative;"></span>
+      <canvas id="growthParticles" style="position:absolute;pointer-events:none;z-index:5;"></canvas>
     </div>
   </div>
 </section>
@@ -7166,6 +7167,79 @@ resize();
 renderMenu();
 show('#menu');
 requestAnimationFrame(frame);
+})();
+
+// W10b：PvE 成長 3D 粒子（輕量）
+(function () {
+  const canvas = document.getElementById('growthParticles');
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  let particles = [];
+  let running = false;
+
+  function resize() {
+    const hint = document.getElementById('growthHint');
+    if (!hint) return;
+    const r = hint.getBoundingClientRect();
+    canvas.width = r.width + 80;
+    canvas.height = r.height + 40;
+    canvas.style.left = (r.left - 40) + 'px';
+    canvas.style.top = (r.top - 20) + 'px';
+  }
+
+  function spawn() {
+    const hint = document.getElementById('growthHint');
+    if (!hint || !hint.textContent) return;
+    resize();
+    for (let i = 0; i < 3; i++) {
+      particles.push({
+        x: canvas.width / 2 + (Math.random() - 0.5) * 60,
+        y: canvas.height / 2,
+        z: Math.random() * 40,
+        vx: (Math.random() - 0.5) * 1.2,
+        vy: -0.6 - Math.random() * 0.8,
+        vz: (Math.random() - 0.5) * 0.4,
+        life: 1,
+        size: 2 + Math.random() * 2,
+      });
+    }
+  }
+
+  function tick() {
+    if (!running) return;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    particles = particles.filter(p => p.life > 0);
+    particles.forEach(p => {
+      p.x += p.vx;
+      p.y += p.vy;
+      p.z += p.vz;
+      p.life -= 0.015;
+      const scale = 1 + p.z / 80;
+      const alpha = Math.max(0, p.life);
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.size * scale, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(0, 230, 255, ' + alpha + ')';
+      ctx.fill();
+    });
+    if (Math.random() < 0.4) spawn();
+    requestAnimationFrame(tick);
+  }
+
+  function start() {
+    if (running) return;
+    running = true;
+    resize();
+    tick();
+  }
+
+  // 當成長提示有內容時啟動
+  const obs = new MutationObserver(() => {
+    const hint = document.getElementById('growthHint');
+    if (hint && hint.textContent && !running) start();
+  });
+  const hint = document.getElementById('growthHint');
+  if (hint) obs.observe(hint, { childList: true, characterData: true, subtree: true });
+  addEventListener('resize', resize);
 })();
 </script>
 </body>
