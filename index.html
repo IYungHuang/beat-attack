@@ -3848,10 +3848,11 @@ window.addEventListener('resize', resize);
 // W10a：版面個人化——玩家自己的 slots（SWAP）；反轉中把啟用軌道的順序左右翻轉（只改看到的位置，按鍵仍跟軌道）。
 function slotOf(t) {
   const S = ME();
-  if (!(audio.ctx && curStep() < (S.reverseUntil || 0))) return S.slots[t.id];
+  // 位置＝在作用中軌道裡依 slots 排的名次：4 軌段落 SWAP 後 slots 會有空號（例 A=3），回到 3 軌時不能和別軌擠同一格
   const act = tracks.filter((x) => TW(x).active).sort((a, b) => S.slots[a.id] - S.slots[b.id]);
   const i = act.indexOf(t);
-  return i < 0 ? S.slots[t.id] : S.slots[act[act.length - 1 - i].id];
+  if (i < 0) return S.slots[t.id];
+  return (audio.ctx && curStep() < (S.reverseUntil || 0)) ? act.length - 1 - i : i;
 }
 function applyLayout(name) {
   if (name) state.layout = name;
