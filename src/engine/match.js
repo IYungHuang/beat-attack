@@ -210,7 +210,10 @@
     var isDouble = function (S, tid) { return !!tid && S.doubleBar[tid] >= 0 && S.doubleBar[tid] === Math.floor(curStep() / 16); };
     function mult() {
       var m = 1;
-      if (curStep() < side.overUntil) m *= cfg.abil.OVERDRIVE.mult;
+      if (curStep() < side.overUntil) {
+        var od = (window.BA && BA.cardEffect) ? BA.cardEffect('OVERDRIVE', (side.levels && side.levels.OVERDRIVE) || 1, side.branches && side.branches.OVERDRIVE) : null;
+        m *= (od && od.mult) || cfg.abil.OVERDRIVE.mult;
+      }
       if (has('FLOW') && side.combo >= 8) m *= 1.5;
       return m;
     }
@@ -298,7 +301,8 @@
     function skimTake(victim, pts) {
       var V = sides[victim], k = V.skim;
       if (!k || pts <= 0 || curStep() >= k.until) return;
-      var n = Math.round(pts * cfg.abil.SKIM.pct);
+      var sk = (window.BA && BA.cardEffect) ? BA.cardEffect('SKIM', (sides[1-victim].levels && sides[1-victim].levels.SKIM) || 1, sides[1-victim].branches && sides[1-victim].branches.SKIM) : null;
+      var n = Math.round(pts * ((sk && sk.pct) || cfg.abil.SKIM.pct));
       if (n <= 0) return;
       var C = sides[1 - victim];
       V.score -= n; C.score += n;
@@ -536,7 +540,11 @@
         if (blocked(1, id, st) || skimBlocked(1, id, st)) { resist(from, to, id, reflected); return; }
         if (isControl(id)) applyControl(D, id, st, lockId);
         else if (id === 'SKIM') D.skim = { until: st + cfg.abil.SKIM.steps };
-        else if (id === 'STEAL') { stolen = Math.min(25, D.energy); D.energy -= stolen; D.combo = 0; }
+        else if (id === 'STEAL') {
+          var stEff = (window.BA && BA.cardEffect) ? BA.cardEffect('STEAL', (side.levels && side.levels.STEAL) || 1) : null;
+          var amt = (stEff && stEff.amount) || 25;
+          stolen = Math.min(amt, D.energy); D.energy -= stolen; D.combo = 0;
+        }
         if (id === 'STEAL') addEnergy(stolen);
         emit({ type: 'cast', from: from, to: to, id: id, reflected: !!reflected, result: 'hit' });
         return;
