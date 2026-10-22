@@ -3288,9 +3288,37 @@ const CAMS = {
 // 存檔（只存在這台裝置的瀏覽器裡）
 // ======================================================================
 const SAVE_KEY = 'beat-attack-proto-v03';
+
+// W10b：存檔完整性檢查（簡單 checksum，擋隨手改）
+function computeChecksum(p) {
+  if (!p) return '0';
+  const parts = [
+    p.coins || 0,
+    p.wins || 0,
+    p.loadoutSlots || 3,
+    Object.keys(p.owned || {}).sort().join(','),
+    JSON.stringify(p.cardLevels || {}),
+    JSON.stringify(p.cardBranches || {}),
+  ];
+  const str = parts.join('|');
+  let h = 0;
+  for (let i = 0; i < str.length; i++) h = (h * 31 + str.charCodeAt(i)) | 0;
+  return (h >>> 0).toString(16);
+}
+function isSaveTampered(p) {
+  if (!p || !p._ck) return false; // 舊存檔尚未有 checksum
+  return p._ck !== computeChecksum(p);
+}
 const freshProfile = () => ({ coins: 0, owned: {}, loadout: [], starter: false, tut1: false, tut2: false, cbSafe: false, theme: 'dystopia', novaLevel: 'normal', bestScores: {}, bestByLevel: {}, lastSong: null, previewMute: false, graphicsQuality: 'high', wins: 0, cardLevels: {}, cardBranches: {}, loadoutSlots: 3 });
 let profile = freshProfile();
 try { const raw = localStorage.getItem(SAVE_KEY); if (raw) profile = Object.assign(freshProfile(), JSON.parse(raw)); } catch (e) { /* 無法讀取時用新存檔 */ }
+if (isSaveTampered(profile)) {
+  console.warn('[save] tampered');
+  profile.tampered = true;
+  // TODO(W10b-punish)：每場 2～5 次偷錢、小丑翻跟斗、首頁小偷眼罩
+} else {
+  profile.tampered = false;
+}
 if (!profile.bestByLevel || typeof profile.bestByLevel !== 'object') profile.bestByLevel = {};
 if (!profile.wins) profile.wins = 0;
 if (!profile.cardLevels || typeof profile.cardLevels !== 'object') profile.cardLevels = {};
@@ -3422,7 +3450,10 @@ function recordBest(chartId, score, level) {
   save();
   return true;
 }
-function save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(profile)); } catch (e) { /* 無痕或封鎖時略過 */ } }
+function save() {
+  profile._ck = computeChecksum(profile);
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify(profile)); } catch (e) { /* 無痕或封鎖時略過 */ }
+}
 const ownedIds = () => Object.keys(ABIL).filter((id) => profile.owned[id] > 0);
 const ownedCount = () => Object.values(profile.owned).reduce((a, b) => a + b, 0);
 // 重複的卡直接分解成金幣（金幣只能從遊玩取得，不開放儲值）
@@ -6334,6 +6365,7 @@ function finish() {
   }
   profile.coins += coins;
   if (verdict === 'win') { profile.wins = (profile.wins || 0) + 1; }
+  // TODO(W10b-punish)：若 profile.tampered，本場觸發 2～5 次偷錢 + 小丑演出
   // W10b：重新計算出戰格數
   profile.loadoutSlots = (window.BA && BA.loadoutSlots) ? BA.loadoutSlots(profile) : (profile.loadoutSlots || 3);
   const newRecord = kind === 'match' && state.chartId ? recordBest(state.chartId, ME().score, state.novaLevel) : false;
