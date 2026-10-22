@@ -1157,11 +1157,13 @@ body.cb .card.col-GOLD .face {
   color: var(--cyan);
   font-size: 11px;
   font-weight: 600;
-  animation: upgPulse 1.8s ease-in-out infinite;
+  animation: upgRise 2s ease-out infinite;
+  display: inline-block;
 }
-@keyframes upgPulse {
-  0%, 100% { opacity: 1; text-shadow: 0 0 4px var(--cyan); }
-  50% { opacity: 0.7; text-shadow: 0 0 10px var(--cyan); }
+@keyframes upgRise {
+  0% { opacity: 1; transform: translateY(0); }
+  70% { opacity: 0.6; transform: translateY(-6px); }
+  100% { opacity: 0; transform: translateY(-12px); }
 }
 .tile .cnt { position: absolute; right: 10px; bottom: 10px; font-family: var(--f-display); font-size: 12px; color: var(--dim); }
 .tile.sel { border-color: var(--good); background: rgba(77,255,176,.08); }
