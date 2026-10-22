@@ -1,6 +1,6 @@
 // Beat Attack — 對局引擎核心（W6b）：Match{ world, sides[] }，只吃輸入與音訊時間、只吐事件。
 // UMD：瀏覽器掛到 globalThis.BA；Node 以 module.exports 匯出同一物件。不碰 document／audio／window。
-// 依賴：BA.CONFIG、BA.LAWS、BA.eventRng、BA.judgeReaction、BA.layerLevel（src/config.js、deal.js、judge.js、layers.js）。
+// 依賴：BA.CONFIG、BA.LAWS、BA.eventRng、BA.judgeReaction、BA.layerLevel（src/config.js、deal.js、judge.js、layers.js）；BA.cardEffect 選用（src/progression.js，未載入時用 Lv1 數值）。
 //
 // W6b 只搬家、不改規則：本檔的函式與 index.html（main @ e1a7a40）的同名函式逐行對應，運算順序與亂數鍵都不變，
 // 對局黃金向量（tests/browser/match-golden.mjs）逐位元一致。見 docs/construction/w6b-guidance.md。
@@ -215,7 +215,7 @@
     function mult() {
       var m = 1;
       if (curStep() < side.overUntil) {
-        var od = (window.BA && BA.cardEffect) ? BA.cardEffect('OVERDRIVE', (side.levels && side.levels.OVERDRIVE) || 1, side.branches && side.branches.OVERDRIVE) : null;
+        var od = (BA.cardEffect) ? BA.cardEffect('OVERDRIVE', (side.levels && side.levels.OVERDRIVE) || 1, side.branches && side.branches.OVERDRIVE) : null;
         m *= (od && od.mult) || cfg.abil.OVERDRIVE.mult;
       }
       if (has('FLOW') && side.combo >= 8) m *= 1.5;
@@ -313,7 +313,7 @@
     function skimTake(victim, pts) {
       var V = sides[victim], k = V.skim;
       if (!k || pts <= 0 || curStep() >= k.until) return;
-      var sk = (window.BA && BA.cardEffect) ? BA.cardEffect('SKIM', (sides[1-victim].levels && sides[1-victim].levels.SKIM) || 1, sides[1-victim].branches && sides[1-victim].branches.SKIM) : null;
+      var sk = (BA.cardEffect) ? BA.cardEffect('SKIM', (sides[1-victim].levels && sides[1-victim].levels.SKIM) || 1, sides[1-victim].branches && sides[1-victim].branches.SKIM) : null;
       var n = Math.round(pts * ((sk && sk.pct) || cfg.abil.SKIM.pct));
       if (n <= 0) return;
       var C = sides[1 - victim];
@@ -480,7 +480,7 @@
       side.energy -= a.cost;
       var st = curStep();
       if (id === 'FORESIGHT') {
-        var fs = (window.BA && BA.cardEffect) ? BA.cardEffect('FORESIGHT', (side.levels && side.levels.FORESIGHT) || 1) : null;
+        var fs = (BA.cardEffect) ? BA.cardEffect('FORESIGHT', (side.levels && side.levels.FORESIGHT) || 1) : null;
         side.foreUntil = st + ((fs && fs.steps) || 16);
         activeIds().forEach(function (tid) {
           var deck = env.deck();
@@ -499,7 +499,7 @@
         if (side.fakeLeft > 0) cl.push('FAKE');
         if (st < side.reverseUntil) cl.push('REVERSE');
         side.fogUntil = 0; side.lock = null; side.fakeLeft = 0; side.reverseUntil = 0;
-        var clEff = (window.BA && BA.cardEffect) ? BA.cardEffect('CLEANSE', (side.levels && side.levels.CLEANSE) || 1) : null;
+        var clEff = (BA.cardEffect) ? BA.cardEffect('CLEANSE', (side.levels && side.levels.CLEANSE) || 1) : null;
         side.immuneUntil = st + ((clEff && clEff.immune) || immuneSteps());
         emit({ type: 'cleansed', side: 0, cleared: cl });
       }
@@ -531,7 +531,7 @@
       var caster = (D === nova) ? side : nova;
       var lv = (caster && caster.levels && caster.levels[id]) || 1;
       var branch = (caster && caster.branches && caster.branches[id]) || null;
-      var eff = (window.BA && BA.cardEffect) ? BA.cardEffect(id, lv, branch) : null;
+      var eff = (BA.cardEffect) ? BA.cardEffect(id, lv, branch) : null;
       var steps = (eff && eff.steps) || 16;
       if (id === 'FOG') D.fogUntil = st + steps;
       else if (id === 'FAKE') D.fakeLeft = 3;
@@ -555,7 +555,7 @@
         if (isControl(id)) applyControl(D, id, st, lockId);
         else if (id === 'SKIM') D.skim = { until: st + cfg.abil.SKIM.steps };
         else if (id === 'STEAL') {
-          var stEff = (window.BA && BA.cardEffect) ? BA.cardEffect('STEAL', (side.levels && side.levels.STEAL) || 1) : null;
+          var stEff = (BA.cardEffect) ? BA.cardEffect('STEAL', (side.levels && side.levels.STEAL) || 1) : null;
           var amt = (stEff && stEff.amount) || 25;
           stolen = Math.min(amt, D.energy); D.energy -= stolen; D.combo = 0;
         }

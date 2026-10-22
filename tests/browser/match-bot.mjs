@@ -2,6 +2,8 @@
 export // 在頁面內執行（字串化送進去）：回傳 { trace, final }。
 const RUN = (chartId, seed, sc) => {
   profile.loadout = sc ? sc.loadout.slice() : ['OVERDRIVE', 'FOG', 'ABSORB']; profile.novaLevel = sc ? sc.lvl : 'normal';
+  // W10b：黃金向量／NOVA 校正以無成長玩家為基準（w10b-guidance §2.7）；卡牌等級維持 Lv1（新存檔）
+  if (window.BA && BA.PROGRESSION) BA.PROGRESSION.growth = { energyMax: 0, energyRegenPct: 0, startEnergy: 0 };
   startMatch(chartId);
   if (window.__onMatch) window.__onMatch(match); // 探針（tools/nova-harm-probe.mjs）掛事件用
   newDealer(seed); // 以固定種子重建牌堆；NOVA 決策亂數同樣由此種子衍生

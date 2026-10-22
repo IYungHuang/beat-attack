@@ -44,28 +44,36 @@
     return owned >= (1 + cost.cards) && (profile.coins || 0) >= (cost.gold || 0);
   };
 
+  // 到達 level 後該保留幾張：本體 1 張＋之後各級升級所需同卡（Q-I6：重複卡優先用於升級）
+  BA.keepAtLevel = function (level) {
+    var c = BA.PROGRESSION.upgradeCost;
+    if (level <= 1) return 1 + c.to2.cards + c.to3.cards;
+    if (level === 2) return 1 + c.to3.cards;
+    return 1;
+  };
+
   BA.surplusAfterUpgrade = function (profile, id) {
     if (!profile || !profile.owned) return 0;
     var lv = BA.cardLevel(profile, id);
-    if (lv >= 3) return Math.max(0, (profile.owned[id] || 0) - 1);
+    var owned = profile.owned[id] || 0;
+    if (lv >= 3) return Math.max(0, owned - 1);
     var cost = lv === 1 ? BA.PROGRESSION.upgradeCost.to2 : BA.PROGRESSION.upgradeCost.to3;
-    return Math.max(0, (profile.owned[id] || 0) - 1 - cost.cards);
+    return Math.max(0, owned - cost.cards - BA.keepAtLevel(lv + 1));
   };
 
-  // 執行升級（消耗同卡；多餘卡自動分解成金幣）
-  BA.upgradeCard = function (profile, id, branch) {
+  // 執行升級（消耗同卡；多餘卡自動分解成金幣）。rar＝稀有度（C/R/L），決定分解金幣
+  BA.upgradeCard = function (profile, id, branch, rar) {
     if (!BA.canUpgrade(profile, id)) return { ok: false, reason: 'cannot' };
     var lv = BA.cardLevel(profile, id);
     var cost = lv === 1 ? BA.PROGRESSION.upgradeCost.to2 : BA.PROGRESSION.upgradeCost.to3;
     var owned = profile.owned[id] || 0;
     // 消耗升級所需
     var remain = owned - cost.cards;
-    // 多餘卡自動分解（保留 1 張本體）
-    var surplus = Math.max(0, remain - 1);
+    // 多餘卡自動分解（保留本體＋下一級材料）
+    var surplus = Math.max(0, remain - BA.keepAtLevel(lv + 1));
     var goldFromDup = 0;
-    if (surplus > 0 && window.BA && BA.CONFIG && BA.CONFIG.dupCoins) {
-      var rar = (root.ABIL && root.ABIL[id] && root.ABIL[id].rar) || 'C';
-      var unit = BA.CONFIG.dupCoins[rar] || 30;
+    if (surplus > 0 && BA.CONFIG && BA.CONFIG.dupCoins) {
+      var unit = BA.CONFIG.dupCoins[rar || 'C'] || 30;
       goldFromDup = surplus * unit;
       profile.coins = (profile.coins || 0) + goldFromDup;
     }
