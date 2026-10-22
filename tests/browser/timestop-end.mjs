@@ -13,12 +13,11 @@ try {
     window.__ts = null;
     match.on((e) => {
       if (e.type !== 'timestopEnd') return;
-      requestAnimationFrame(() => requestAnimationFrame(() => {
-        const R = (el) => { const r = el.getBoundingClientRect(); return { top: r.top, bottom: r.bottom, left: r.left, right: r.right }; };
-        const pops = [...document.querySelectorAll('#pops .pop')].filter((p) => p.textContent.includes(ABIL.TIMESTOP.name));
-        const cards = activeTracks().filter((t) => t.topEl && t.topEl.isConnected).map((t) => R(t.topEl));
-        window.__ts = { e, playing: state.playing, running: state.running, lanes: activeTracks().length, pop: pops.length ? R(pops[pops.length - 1]) : null, cls: pops.length ? pops[pops.length - 1].className : '', cards, dock: R(document.querySelector('#dock')) };
-      }));
+      // UI 的 match.on 監聽先註冊（startSong），所以此刻「時停」飄字已建立；同步量測（中央單一槽之後可能被別的字取代）
+      const R = (el) => { const r = el.getBoundingClientRect(); return { top: r.top, bottom: r.bottom, left: r.left, right: r.right }; };
+      const pops = [...document.querySelectorAll('#pops .pop')].filter((p) => p.textContent.includes(ABIL.TIMESTOP.name));
+      const cards = activeTracks().filter((t) => t.topEl && t.topEl.isConnected).map((t) => R(t.topEl));
+      window.__ts = { e, playing: state.playing, running: state.running, lanes: activeTracks().length, pop: pops.length ? R(pops[pops.length - 1]) : null, cls: pops.length ? pops[pops.length - 1].className : '', cards, dock: R(document.querySelector('#dock')) };
     });
   });
   // 等到 3 軌以上都有牌，再施放時停
