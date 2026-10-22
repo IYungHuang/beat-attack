@@ -1,6 +1,6 @@
 // Beat Attack — 對局引擎核心（W6b）：Match{ world, sides[] }，只吃輸入與音訊時間、只吐事件。
 // UMD：瀏覽器掛到 globalThis.BA；Node 以 module.exports 匯出同一物件。不碰 document／audio／window。
-// 依賴：BA.CONFIG、BA.LAWS、BA.eventRng、BA.judgeReaction、BA.layerLevel（src/config.js、deal.js、judge.js、layers.js）。
+// 依賴：BA.CONFIG、BA.LAWS、BA.eventRng、BA.judgeReaction、BA.layerLevel（src/config.js、deal.js、judge.js、layers.js）；BA.cardEffect 選用（src/progression.js，未載入時用 Lv1 數值）。
 //
 // W6b 只搬家、不改規則：本檔的函式與 index.html（main @ e1a7a40）的同名函式逐行對應，運算順序與亂數鍵都不變，
 // 對局黃金向量（tests/browser/match-golden.mjs）逐位元一致。見 docs/construction/w6b-guidance.md。
@@ -16,7 +16,7 @@
 
   function newSide(loadout) {
     return {
-      kind: 'human', rules: RULES.human, loadout: loadout || [],
+      kind: 'human', rules: RULES.human, loadout: loadout || [], levels: {}, branches: {},
       score: 0, combo: 0, maxCombo: 0, energy: 40,
       hits: 0, misses: 0, wrongs: 0, traps: 0, harmonies: 0, perfects: 0, goods: 0, lates: 0,
       runDrops: [], harmonyClaimed: false, foreUntil: 0, layerMeter: 0, harmHist: [], linkOffT: -Infinity, castQ: null, immuneUntil: 0, // W6e2：疊層計量（與計分連擊分開）；共鳴寬限的頂牌歷史
@@ -131,6 +131,10 @@
     var env = opts.env;
     var world = newWorld();
     var side = newSide(opts.loadout);
+    // W10b：PvE 起手能量（若有成長）
+    if (opts.init && opts.init.side && opts.init.side.growth && opts.init.side.growth.startEnergy) {
+      side.energy = Math.min(100 + (opts.init.side.growth.energyMax || 0), 40 + opts.init.side.growth.startEnergy);
+    }
     if (opts.init && opts.init.world) Object.keys(opts.init.world).forEach(function (k) { world[k] = opts.init.world[k]; });
     if (opts.init && opts.init.side) Object.keys(opts.init.side).forEach(function (k) { side[k] = opts.init.side[k]; });
     var nova = newAiSide(opts.init && opts.init.ai);
@@ -210,13 +214,24 @@
     var isDouble = function (S, tid) { return !!tid && S.doubleBar[tid] >= 0 && S.doubleBar[tid] === Math.floor(curStep() / 16); };
     function mult() {
       var m = 1;
-      if (curStep() < side.overUntil) m *= cfg.abil.OVERDRIVE.mult;
+      if (curStep() < side.overUntil) {
+        var od = (BA.cardEffect) ? BA.cardEffect('OVERDRIVE', (side.levels && side.levels.OVERDRIVE) || 1, side.branches && side.branches.OVERDRIVE) : null;
+        m *= (od && od.mult) || cfg.abil.OVERDRIVE.mult;
+      }
       if (has('FLOW') && side.combo >= 8) m *= 1.5;
       return m;
     }
     function addEnergy(n) {
       if (has('FLOW') && side.combo >= 8) n *= 1.5;
-      side.energy = Math.max(0, Math.min(100, side.energy + Math.round(n)));
+      // W10b：PvE 成長（只在對 NOVA 時）
+      var maxE = 100;
+      var regen = 1;
+      if (rivalOn() && side.growth) {
+        maxE = 100 + (side.growth.energyMax || 0);
+        regen = 1 + (side.growth.energyRegenPct || 0);
+      }
+      n = Math.round(n * regen);
+      side.energy = Math.max(0, Math.min(maxE, side.energy + n));
     }
     function scoreEv(delta) { emit({ type: 'score', side: 0, score: side.score, combo: side.combo, energy: side.energy, delta: delta }); }
     // drop：能力卡掉落的卡 id（文字「獲得【卡名】」由 index 組，卡名不進引擎）
@@ -298,7 +313,8 @@
     function skimTake(victim, pts) {
       var V = sides[victim], k = V.skim;
       if (!k || pts <= 0 || curStep() >= k.until) return;
-      var n = Math.round(pts * cfg.abil.SKIM.pct);
+      var sk = (BA.cardEffect) ? BA.cardEffect('SKIM', (sides[1-victim].levels && sides[1-victim].levels.SKIM) || 1, sides[1-victim].branches && sides[1-victim].branches.SKIM) : null;
+      var n = Math.round(pts * ((sk && sk.pct) || cfg.abil.SKIM.pct));
       if (n <= 0) return;
       var C = sides[1 - victim];
       V.score -= n; C.score += n;
@@ -464,7 +480,8 @@
       side.energy -= a.cost;
       var st = curStep();
       if (id === 'FORESIGHT') {
-        side.foreUntil = st + 16;
+        var fs = (BA.cardEffect) ? BA.cardEffect('FORESIGHT', (side.levels && side.levels.FORESIGHT) || 1) : null;
+        side.foreUntil = st + ((fs && fs.steps) || 16);
         activeIds().forEach(function (tid) {
           var deck = env.deck();
           if (!side.nexts[tid] && deck) { var ns = deck.nextSlotAfter(tid, st); if (ns !== null) side.nexts[tid] = cardFor('you', tid, side.tops[tid], ns); }
@@ -482,7 +499,8 @@
         if (side.fakeLeft > 0) cl.push('FAKE');
         if (st < side.reverseUntil) cl.push('REVERSE');
         side.fogUntil = 0; side.lock = null; side.fakeLeft = 0; side.reverseUntil = 0;
-        side.immuneUntil = st + immuneSteps();
+        var clEff = (BA.cardEffect) ? BA.cardEffect('CLEANSE', (side.levels && side.levels.CLEANSE) || 1) : null;
+        side.immuneUntil = st + ((clEff && clEff.immune) || immuneSteps());
         emit({ type: 'cleansed', side: 0, cleared: cl });
       }
       else if (id === 'OVERDRIVE') side.overUntil = st + cfg.abil.OVERDRIVE.steps;
@@ -509,11 +527,17 @@
     function skimBlocked(to, id, at) { var k = sides[to].skim; return id === 'SKIM' && !!k && at < k.until; }
     function blocked(to, id, at) { return isControl(id) && blockedAt(sides[to], at); }
     function applyControl(D, id, st, lockId) {
-      if (id === 'FOG') D.fogUntil = st + 16;
+      // W10b：依施法方卡牌等級調整持續時間（玩家 side 有 levels）
+      var caster = (D === nova) ? side : nova;
+      var lv = (caster && caster.levels && caster.levels[id]) || 1;
+      var branch = (caster && caster.branches && caster.branches[id]) || null;
+      var eff = (BA.cardEffect) ? BA.cardEffect(id, lv, branch) : null;
+      var steps = (eff && eff.steps) || 16;
+      if (id === 'FOG') D.fogUntil = st + steps;
       else if (id === 'FAKE') D.fakeLeft = 3;
-      else if (id === 'LOCK') D.lock = { id: lockId, until: st + 16 };
-      else if (id === 'REVERSE') D.reverseUntil = st + cfg.abil.REVERSE.steps;
-      if (id === 'FOG' || id === 'LOCK' || id === 'REVERSE') D.immuneUntil = st + 16 + immuneSteps();
+      else if (id === 'LOCK') D.lock = { id: lockId, until: st + steps };
+      else if (id === 'REVERSE') D.reverseUntil = st + (cfg.abil.REVERSE.steps || steps);
+      if (id === 'FOG' || id === 'LOCK' || id === 'REVERSE') D.immuneUntil = st + steps + immuneSteps();
     }
     function resist(from, to, id, reflected) {
       var C = sides[from];
@@ -530,7 +554,11 @@
         if (blocked(1, id, st) || skimBlocked(1, id, st)) { resist(from, to, id, reflected); return; }
         if (isControl(id)) applyControl(D, id, st, lockId);
         else if (id === 'SKIM') D.skim = { until: st + cfg.abil.SKIM.steps };
-        else if (id === 'STEAL') { stolen = Math.min(25, D.energy); D.energy -= stolen; D.combo = 0; }
+        else if (id === 'STEAL') {
+          var stEff = (BA.cardEffect) ? BA.cardEffect('STEAL', (side.levels && side.levels.STEAL) || 1) : null;
+          var amt = (stEff && stEff.amount) || 25;
+          stolen = Math.min(amt, D.energy); D.energy -= stolen; D.combo = 0;
+        }
         if (id === 'STEAL') addEnergy(stolen);
         emit({ type: 'cast', from: from, to: to, id: id, reflected: !!reflected, result: 'hit' });
         return;
@@ -807,3 +835,4 @@
 
   if (typeof module !== 'undefined' && module.exports) module.exports = BA;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
+

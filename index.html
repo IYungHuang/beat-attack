@@ -1152,6 +1152,63 @@ body.cb .card.col-GOLD .face {
 .tile .tp { font-size: 11px; color: var(--dim); }
 .tile .ds { font-size: 12px; color: #b6b9dd; line-height: 1.5; }
 .tile .cs { font-family: var(--f-display); font-size: 12px; color: var(--good); }
+
+
+#growthHint {
+  animation: growthGlow 2s ease-in-out infinite;
+  display: inline-block;
+}
+@keyframes growthGlow {
+  0%, 100% { opacity: 1; transform: scale(1); text-shadow: 0 0 4px var(--cyan); }
+  50% { opacity: 0.85; transform: scale(1.03); text-shadow: 0 0 14px var(--cyan); }
+}
+
+
+.tile.disappear {
+  animation: cardVanish 0.45s ease-in forwards;
+  pointer-events: none;
+}
+@keyframes cardVanish {
+  0% { transform: scale(1); opacity: 1; }
+  40% { transform: scale(1.08); opacity: 0.8; }
+  100% { transform: scale(0.6) translateY(-20px); opacity: 0; }
+}
+.upgrade-fx {
+  position: fixed; inset: 0; z-index: 9999; pointer-events: none;
+  display: flex; align-items: center; justify-content: center;
+}
+.upgrade-fx .burst {
+  width: 120px; height: 120px; border-radius: 50%;
+  background: radial-gradient(circle, rgba(0,230,255,.6), transparent 70%);
+  animation: upgBurst 0.8s ease-out forwards;
+}
+.upgrade-fx .label {
+  position: absolute; color: var(--cyan); font-weight: 900; font-size: 22px;
+  text-shadow: 0 0 12px var(--cyan); animation: upgLabel 1.2s ease-out forwards;
+}
+@keyframes upgBurst {
+  0% { transform: scale(0.3); opacity: 1; }
+  100% { transform: scale(2.2); opacity: 0; }
+}
+@keyframes upgLabel {
+  0% { transform: translateY(20px) scale(0.8); opacity: 0; }
+  30% { transform: translateY(0) scale(1.1); opacity: 1; }
+  100% { transform: translateY(-30px) scale(1); opacity: 0; }
+}
+.tile .upg-hint {
+  color: var(--cyan);
+  font-size: 11px;
+  font-weight: 600;
+  animation: upgRise 2s ease-out infinite;
+  display: inline-block;
+}
+@keyframes upgRise {
+  0% { opacity: 1; transform: translateY(0); }
+  70% { opacity: 0.6; transform: translateY(-6px); }
+  100% { opacity: 0; transform: translateY(-12px); }
+}
+.tile .tile-foot { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; margin-top: auto; padding-top: 4px; font-family: var(--f-display); font-size: 11px; line-height: 1.3; color: var(--dim); }
+.tile .tile-foot .upg { margin-left: auto; padding: 2px 8px; font-size: 11px; border-radius: 4px; border: 1px solid var(--cyan); background: transparent; color: var(--cyan); cursor: pointer; }
 .tile .cnt { position: absolute; right: 10px; bottom: 10px; font-family: var(--f-display); font-size: 12px; color: var(--dim); }
 .tile.sel { border-color: var(--good); background: rgba(77,255,176,.08); }
 .tile .slot { position: absolute; right: -8px; top: -10px; width: 24px; height: 24px; border-radius: 50%; display: none; place-items: center; background: var(--good); color: #062014; font-family: var(--f-display); font-weight: 700; font-size: 12px; }
@@ -2967,6 +3024,8 @@ document.documentElement.dataset.theme = window.__theme;
       <button class="btn-main" id="btnStart">開始對戰 NOVA</button>
       <button class="btn-ghost" id="bBack">回主選單</button>
       <span class="hint" id="buildHint"></span>
+      <span class="hint" id="growthHint" style="display:block;margin-top:4px;font-size:12px;position:relative;z-index:6;"></span>
+      <canvas id="growthParticles" style="position:fixed;pointer-events:none;z-index:5;"></canvas>
     </div>
   </div>
 </section>
@@ -2977,7 +3036,7 @@ document.documentElement.dataset.theme = window.__theme;
     <div class="title" style="font-size:32px">商城</div>
     <div class="wallet"><span>金幣</span><b id="sCoins">0</b></div>
     <p class="tutnote" id="shopNote" hidden></p>
-    <p class="hint">金幣只能從遊玩取得：對戰結算依分數發放，抽到已擁有的卡會自動分解成金幣。</p>
+    <p class="hint">金幣只能從遊玩取得：對戰結算依分數發放，抽到已擁有的卡會保留作升級材料，升級後用不到的才自動分解成金幣。</p>
     <div class="packs">
       <div class="pack">
         <h4>基本包</h4>
@@ -3125,6 +3184,8 @@ document.documentElement.dataset.theme = window.__theme;
 </section>
 
 <script src="src/config.js"></script>
+<script src="src/progression.js"></script>
+<script src="src/punish.js"></script>
 <script src="src/deal.js"></script>
 <script src="src/judge.js"></script>
 <script src="src/layers.js"></script>
@@ -3287,10 +3348,55 @@ const CAMS = {
 // 存檔（只存在這台裝置的瀏覽器裡）
 // ======================================================================
 const SAVE_KEY = 'beat-attack-proto-v03';
-const freshProfile = () => ({ coins: 0, owned: {}, loadout: [], starter: false, tut1: false, tut2: false, cbSafe: false, theme: 'dystopia', novaLevel: 'normal', bestScores: {}, bestByLevel: {}, lastSong: null, previewMute: false, graphicsQuality: 'high' });
+
+// W10b：存檔完整性檢查（簡單 checksum，擋隨手改）
+function computeChecksum(p) {
+  if (!p) return '0';
+  const owned = p.owned || {};
+  const parts = [
+    p.coins || 0,
+    p.wins || 0,
+    p.loadoutSlots || 3,
+    Object.keys(owned).sort().map((k) => k + ':' + owned[k]).join(','), // 含張數，改張數也會被抓到
+    JSON.stringify(p.cardLevels || {}),
+    JSON.stringify(p.cardBranches || {}),
+  ];
+  const str = parts.join('|');
+  let h = 0;
+  for (let i = 0; i < str.length; i++) h = (h * 31 + str.charCodeAt(i)) | 0;
+  return (h >>> 0).toString(16);
+}
+function isSaveTampered(p) {
+  if (!p) return false;
+  if (!p._ck) {
+    // W10b 前的舊存檔沒有 checksum，也沒有勝場／等級；有這些卻沒 checksum＝被刪掉了
+    const hasW10b = (p.wins || 0) > 0 || Object.keys(p.cardLevels || {}).length > 0 || Object.keys(p.cardBranches || {}).length > 0;
+    return hasW10b;
+  }
+  return p._ck !== computeChecksum(p);
+}
+const freshProfile = () => ({ coins: 0, owned: {}, loadout: [], starter: false, tut1: false, tut2: false, cbSafe: false, theme: 'dystopia', novaLevel: 'normal', bestScores: {}, bestByLevel: {}, lastSong: null, previewMute: false, graphicsQuality: 'high', wins: 0, cardLevels: {}, cardBranches: {}, loadoutSlots: 3 });
 let profile = freshProfile();
 try { const raw = localStorage.getItem(SAVE_KEY); if (raw) profile = Object.assign(freshProfile(), JSON.parse(raw)); } catch (e) { /* 無法讀取時用新存檔 */ }
+if (isSaveTampered(profile)) {
+  console.warn('[save] tampered');
+  profile.tampered = true;
+} else {
+  profile.tampered = false;
+}
+// W10b-punish：首頁眼罩
+if (window.BA && BA.punish && BA.punish.isActive(profile)) {
+  setTimeout(function () {
+    var btn = document.getElementById('btnHomeTheme') || document.querySelector('.home-theme, #mTheme');
+    if (btn) BA.punish.showMask(btn.parentNode || btn);
+  }, 300);
+}
 if (!profile.bestByLevel || typeof profile.bestByLevel !== 'object') profile.bestByLevel = {};
+if (!profile.wins) profile.wins = 0;
+if (!profile.cardLevels || typeof profile.cardLevels !== 'object') profile.cardLevels = {};
+if (!profile.cardBranches || typeof profile.cardBranches !== 'object') profile.cardBranches = {};
+if (!profile.loadoutSlots) profile.loadoutSlots = 3;
+if (window.BA && BA.loadoutSlots) profile.loadoutSlots = BA.loadoutSlots(profile);
 function setColorblind(on) {
   on = !!on;
   profile.cbSafe = on;
@@ -3416,27 +3522,80 @@ function recordBest(chartId, score, level) {
   save();
   return true;
 }
-function save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(profile)); } catch (e) { /* 無痕或封鎖時略過 */ } }
+function save() {
+  profile._ck = computeChecksum(profile);
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify(profile)); } catch (e) { /* 無痕或封鎖時略過 */ }
+}
 const ownedIds = () => Object.keys(ABIL).filter((id) => profile.owned[id] > 0);
 const ownedCount = () => Object.values(profile.owned).reduce((a, b) => a + b, 0);
-// 重複的卡直接分解成金幣（金幣只能從遊玩取得，不開放儲值）
-const DUP_COINS = BA.CONFIG.dupCoins;
-function grant(id) {
-  if (profile.owned[id] > 0) {
-    const c = DUP_COINS[ABIL[id].rar];
-    profile.coins += c;
-    save();
-    return { dup: true, coins: c };
+
+
+
+// W10b：升級效果簡短提示
+function upgradeHint(id, lv, branch) {
+  if (!window.BA || !BA.cardEffect) return '';
+  const e = BA.cardEffect(id, lv, branch);
+  if (!e) return '';
+  const parts = [];
+  if (e.steps) parts.push(e.steps + ' 步');
+  if (e.mult) parts.push('倍率 ' + e.mult);
+  if (e.amount) parts.push('偷取 ' + e.amount);
+  if (e.pct) parts.push('抽成 ' + Math.round(e.pct * 100) + '%');
+  if (e.immune) parts.push('免疫 ' + e.immune + ' 步');
+  if (e.lanes) parts.push('鎖 ' + e.lanes + ' 軌');
+  if (e.extraLane) parts.push('額外軌');
+  return parts.length ? '（' + parts.join(' · ') + '）' : '';
+}
+
+function showUpgradeFx(name, level, branch, decomposed, gold) {
+  const el = document.createElement('div');
+  el.className = 'upgrade-fx';
+  el.innerHTML = '<div class="burst"></div><div class="label">【' + name + '】Lv' + level + (branch ? ' · ' + branch : '') + '</div>';
+  document.body.appendChild(el);
+  setTimeout(() => el.remove(), 1300);
+  if (decomposed) {
+    setTimeout(() => {
+      const tip = document.createElement('div');
+      tip.className = 'upgrade-fx';
+      tip.innerHTML = '<div class="label" style="font-size:16px;">多餘 ' + decomposed + ' 張 → +' + gold + ' 金幣</div>';
+      document.body.appendChild(tip);
+      setTimeout(() => tip.remove(), 1200);
+    }, 400);
   }
-  profile.owned[id] = 1;
-  if (profile.loadout.length < 3 && (!isHex(id) || hexCount(profile.loadout) < MAX_HEX)) profile.loadout.push(id);
+}
+// W10b：升級卡牌（消耗同卡）
+function upgradeCard(id, branch) {
+  if (!window.BA || !BA.upgradeCard) return;
+  const r = BA.upgradeCard(profile, id, branch, ABIL[id] && ABIL[id].rar);
+  if (r.ok) {
+    save();
+    showUpgradeFx(ABIL[id] && ABIL[id].name || id, r.level, r.branch, r.decomposed, r.gold);
+    // 卡片消失動畫後再刷新
+    const btn = document.querySelector('#ownedTiles .upg[data-id="' + id + '"]');
+    const tile = btn ? btn.closest('.tile') : null;
+    if (tile) {
+      tile.classList.add('disappear');
+      setTimeout(() => { if (typeof renderBuild === 'function') renderBuild(); }, 420);
+    } else if (typeof renderBuild === 'function') renderBuild();
+  } else {
+    $('#buildHint').textContent = '無法升級（材料不足或已滿級）';
+  }
+}
+function grant(id) {
+  // W10b：重複卡保留給升級（Q-I1/Q-I6）；多餘才分解
+  if (!profile.owned[id]) profile.owned[id] = 0;
+  profile.owned[id] += 1;
+  const isNew = profile.owned[id] === 1;
+  if (isNew && profile.loadout.length < (profile.loadoutSlots || 3) && (!isHex(id) || hexCount(profile.loadout) < MAX_HEX)) {
+    profile.loadout.push(id);
+  }
   save();
-  return { dup: false, coins: 0 };
+  return { dup: !isNew, coins: 0, count: profile.owned[id] };
 }
 const MAX_HEX = 2;
 const isHex = (id) => !!(BA.CONFIG.abil[id] && BA.CONFIG.abil[id].hex); // W6d：干擾卡標記只讀 config
 const hexCount = (list) => list.filter(isHex).length;
-const grantText = (id, g) => g.dup ? `【${ABIL[id].name}】已擁有，分解成 ${g.coins} 金幣` : `【${ABIL[id].name}】收進卡庫`;
+const grantText = (id, g) => g.dup ? `【${ABIL[id].name}】已擁有（×${g.count}），保留作升級材料` : `【${ABIL[id].name}】收進卡庫`;
 function drawOptions(n, weights, exclude = [], rnd = Math.random) {
   const pool = Object.keys(ABIL).filter((id) => !exclude.includes(id));
   const out = [];
@@ -3689,10 +3848,11 @@ window.addEventListener('resize', resize);
 // W10a：版面個人化——玩家自己的 slots（SWAP）；反轉中把啟用軌道的順序左右翻轉（只改看到的位置，按鍵仍跟軌道）。
 function slotOf(t) {
   const S = ME();
-  if (!(audio.ctx && curStep() < (S.reverseUntil || 0))) return S.slots[t.id];
+  // 位置＝在作用中軌道裡依 slots 排的名次：4 軌段落 SWAP 後 slots 會有空號（例 A=3），回到 3 軌時不能和別軌擠同一格
   const act = tracks.filter((x) => TW(x).active).sort((a, b) => S.slots[a.id] - S.slots[b.id]);
   const i = act.indexOf(t);
-  return i < 0 ? S.slots[t.id] : S.slots[act[act.length - 1 - i].id];
+  if (i < 0) return S.slots[t.id];
+  return (audio.ctx && curStep() < (S.reverseUntil || 0)) ? act.length - 1 - i : i;
 }
 function applyLayout(name) {
   if (name) state.layout = name;
@@ -5569,7 +5729,7 @@ function openPick(title, sub, ids, onPick, opts = {}) {
       const rec = opts.recommend === id;
       b.className = `tile pickable r-${ABIL[id].rar}${owned ? '' : ' new'}${rec ? ' rec' : ''}`;
       b.dataset.id = id;
-      b.innerHTML = tileHTML(id) + (owned ? `<span class="cnt">已擁有 · 分解 +${DUP_COINS[ABIL[id].rar]} 金幣</span>` : '') + (rec ? '<span class="rec-badge">推薦</span>' : '');
+      b.innerHTML = tileHTML(id) + (owned ? `<span class="cnt">已擁有 ×${profile.owned[id]} · 可作升級材料</span>` : '') + (rec ? '<span class="rec-badge">推薦</span>' : '');
       b.addEventListener('click', () => {
         if (wrap.dataset.busy) return;
         const g = grant(id);
@@ -5712,11 +5872,34 @@ function renderBuild() {
     const idx = profile.loadout.indexOf(id);
     const b = document.createElement('button');
     b.className = `tile r-${ABIL[id].rar}${idx >= 0 ? ' sel' : ''}`;
-    b.innerHTML = tileHTML(id, `<span class="slot">${idx >= 0 ? 'QWE'[idx] : ''}</span>`) + `<span class="cnt">×${profile.owned[id]}</span>`;
+    const lv = (window.BA && BA.cardLevel) ? BA.cardLevel(profile, id) : 1;
+    const canUp = (window.BA && BA.canUpgrade) ? BA.canUpgrade(profile, id) : false;
+    const branch = (window.BA && BA.cardBranch) ? BA.cardBranch(profile, id) : null;
+    const nextHint = canUp ? upgradeHint(id, lv + 1, branch) : '';
+    const upBtn = canUp ? `<button type="button" class="upg" data-id="${id}" title="升級後：${nextHint.replace(/[（）]/g, '') || '無額外效果'}">升級</button>` : '';
+    const hint = upgradeHint(id, lv, branch);
+    // 數量／等級／升級放在卡片底部同一列（不疊在說明文字上）
+    const meta = `<span class="tile-foot">
+      <span class="lv">×${profile.owned[id]} · Lv${lv}${branch ? ' · ' + branch : ''}</span>
+      ${hint ? `<span class="upg-hint">${hint}</span>` : ''}
+      ${upBtn}
+    </span>`;
+    b.innerHTML = tileHTML(id, `<span class="slot">${idx >= 0 ? 'QWE'[idx] : ''}</span>`) + meta;
+    // 升級按鈕（阻止冒泡）
+    const up = b.querySelector('.upg');
+    if (up) up.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const branches = (window.BA && BA.availableBranches) ? BA.availableBranches(id) : [];
+      let br = null;
+      if (lv === 2 && branches.length) {
+        br = prompt('選擇進化分支：' + branches.join(' / '), branches[0]) || branches[0];
+      }
+      upgradeCard(id, br); // 內含消失動畫後刷新
+    });
     b.addEventListener('click', () => {
       const i = profile.loadout.indexOf(id);
       if (i >= 0) profile.loadout.splice(i, 1);
-      else if (profile.loadout.length >= 3) { $('#buildHint').textContent = '已選滿 3 張，先取消一張再換'; return; }
+      else if (profile.loadout.length >= (profile.loadoutSlots || 3)) { $('#buildHint').textContent = '已選滿 ' + (profile.loadoutSlots || 3) + ' 張，先取消一張再換'; return; }
       else if (isHex(id) && hexCount(profile.loadout) >= MAX_HEX) { $('#buildHint').textContent = `干擾卡最多帶 ${MAX_HEX} 張`; return; }
       else profile.loadout.push(id);
       $('#buildHint').textContent = '';
@@ -5727,6 +5910,16 @@ function renderBuild() {
   });
   $('#btnStart').disabled = profile.loadout.length === 0 || !songList().length;
   if (!profile.loadout.length) $('#buildHint').textContent = '至少選 1 張能力卡';
+  const gh = $('#growthHint');
+  if (gh && window.BA && BA.growthFor) {
+    // W10b：PvE 成長隨累積勝場分階解鎖
+    const g = BA.growthFor(profile);
+    const nx = BA.nextGrowthTier(profile);
+    const fmt = (x) => '能量上限 +' + x.energyMax + ' · 回復 +' + Math.round(x.energyRegenPct * 100) + '% · 起手 +' + x.startEnergy;
+    const toNext = nx ? '再贏 ' + (nx.wins - (profile.wins || 0)) + ' 場' : '';
+    if (!g.tier) gh.textContent = 'PvE 成長：' + toNext + '解鎖（' + fmt(nx) + '）';
+    else gh.textContent = 'PvE 成長 ' + (nx ? 'Lv' + g.tier : 'MAX') + '：' + fmt(g) + (nx ? ' ｜ ' + toNext + '升 Lv' + nx.tier : '');
+  }
 }
 function openBuild() {
   renderGoalList();
@@ -5780,7 +5973,17 @@ function buyPack(kind) {
 // ======================================================================
 // loadout／nova 省略時沿用目前的（選單返回等）；nova＝{ on, ai }，ai 省略＝NOVA_DEFAULTS（Q-D4）。
 function resetRun(loadout = match.sides[0].loadout, nova = { on: match.sides[1].on }) {
-  match = makeMatch({ side: { loadout }, world: { sec: match.world.sec }, nova: { on: !!nova.on }, ai: nova.ai || NOVA_DEFAULTS() }); // 每局一個新的對局引擎
+  // W10b：帶入卡牌等級與分支
+  const levels = {}, branches = {};
+  (loadout || []).forEach(function (id) {
+    levels[id] = (window.BA && BA.cardLevel) ? BA.cardLevel(profile, id) : 1;
+    var b = (window.BA && BA.cardBranch) ? BA.cardBranch(profile, id) : null;
+    if (b) branches[id] = b;
+  });
+  // W10b：PvE 成長（只在對 NOVA 時）
+  const g0 = (nova.on && window.BA && BA.growthFor) ? BA.growthFor(profile) : null;
+  const growth = g0 && g0.tier ? g0 : null; // 0 階＝無成長，對局與校正基準相同
+  match = makeMatch({ side: { loadout, levels, branches, growth }, world: { sec: match.world.sec }, nova: { on: !!nova.on }, ai: nova.ai || NOVA_DEFAULTS() }); // 每局一個新的對局引擎
   state.seenFx = {};
   tracks.forEach((t, i) => {
     t.topEl = null;
@@ -6328,6 +6531,17 @@ function finish() {
     rewardQueue.push('goal');
   }
   profile.coins += coins;
+  if (verdict === 'win') { profile.wins = (profile.wins || 0) + 1; }
+  // W10b-punish：本場懲罰
+  if (window.BA && BA.punish && BA.punish.isActive(profile)) {
+    BA.punish.scheduleSteal(profile, function (amt) {
+      // 佔位：飄字可之後補
+      console.warn('[punish] stole', amt);
+    });
+    BA.punish.spawnClown();
+  }
+  // W10b：重新計算出戰格數
+  profile.loadoutSlots = (window.BA && BA.loadoutSlots) ? BA.loadoutSlots(profile) : (profile.loadoutSlots || 3);
   const newRecord = kind === 'match' && state.chartId ? recordBest(state.chartId, ME().score, state.novaLevel) : false;
   save();
   $('#rRecord').hidden = !newRecord;
@@ -6383,6 +6597,8 @@ function claimNext(b) {
   }, { keepOpen: true, recommend: recommendFor(ids), progress: claim, onAuto: claim.total > 1 ? autoClaim : null });
 }
 function finishClaim() {
+  if (window.BA && BA.punish) BA.punish.removeClown();
+
   const b = claim && claim.b;
   claim = null;
   $('#pickModal').hidden = true;
@@ -7019,7 +7235,83 @@ resize();
 renderMenu();
 show('#menu');
 requestAnimationFrame(frame);
+
+// W10b：PvE 成長 3D 粒子（輕量）
+(function () {
+  const canvas = document.getElementById('growthParticles');
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  let particles = [];
+  let running = false;
+
+  function resize() {
+    const hint = document.getElementById('growthHint');
+    if (!hint) return;
+    const r = hint.getBoundingClientRect();
+    canvas.width = r.width + 80;
+    canvas.height = r.height + 60;
+    canvas.style.left = (r.left - 40) + 'px';
+    canvas.style.top = (r.top - 50) + 'px'; // 上方留 50px 給粒子往上飄
+  }
+
+  function spawn() {
+    const hint = document.getElementById('growthHint');
+    if (!hint || !hint.textContent) return;
+    resize();
+    for (let i = 0; i < 3; i++) {
+      particles.push({
+        x: 40 + Math.random() * (canvas.width - 80),
+        y: 50, // 文字上緣，往上飄、不蓋字
+        z: Math.random() * 40,
+        vx: (Math.random() - 0.5) * 1.2,
+        vy: -0.6 - Math.random() * 0.8,
+        vz: (Math.random() - 0.5) * 0.4,
+        life: 1,
+        size: 2 + Math.random() * 2,
+      });
+    }
+  }
+
+  function tick() {
+    if (!running) return;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    const hintEl = document.getElementById('growthHint');
+    if (!hintEl || !hintEl.offsetParent) { running = false; particles = []; return; } // 構築畫面關閉就停，renderBuild 改字時再啟動
+    particles = particles.filter(p => p.life > 0);
+    particles.forEach(p => {
+      p.x += p.vx;
+      p.y += p.vy;
+      p.z += p.vz;
+      p.life -= 0.015;
+      const scale = 1 + p.z / 80;
+      const alpha = Math.max(0, p.life);
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.size * scale, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(0, 230, 255, ' + alpha + ')';
+      ctx.fill();
+    });
+    if (Math.random() < 0.4) spawn();
+    requestAnimationFrame(tick);
+  }
+
+  function start() {
+    if (running) return;
+    running = true;
+    resize();
+    tick();
+  }
+
+  // 當成長提示有內容時啟動
+  const obs = new MutationObserver(() => {
+    const hint = document.getElementById('growthHint');
+    if (hint && hint.textContent && !running) start();
+  });
+  const hint = document.getElementById('growthHint');
+  if (hint) obs.observe(hint, { childList: true, characterData: true, subtree: true });
+  addEventListener('resize', resize);
+})();
 })();
 </script>
 </body>
 </html>
+

@@ -108,13 +108,18 @@ try {
     const r2 = [...document.querySelectorAll('#rGoals li')].map((l) => [l.textContent, l.classList.contains('ok')]);
     const id = Object.keys(ABIL).find((k) => ABIL[k].rar === 'C');
     profile.owned[id] = 1; const c0 = profile.coins; const gr = grant(id);
-    return { labels, menuGoals, r1, r2, dup: gr, coinDelta: profile.coins - c0 };
+    const grantDelta = profile.coins - c0;
+    // W10b：重複卡保留作升級材料；升級時超出後續所需的才按 dupCoins 分解
+    profile.owned[id] = 5; profile.cardLevels[id] = 1; const c1 = profile.coins;
+    const up = BA.upgradeCard(profile, id, null, 'C');
+    return { labels, menuGoals, r1, r2, dup: gr, grantDelta, up, upDelta: profile.coins - c1, left: profile.owned[id] };
   });
   assert.deepEqual(cfg.labels, ['分數達 100', '跨軌共鳴 1 次']);
   assert.ok(cfg.menuGoals.includes('分數達 100') && cfg.menuGoals.includes('跨軌共鳴 1 次'));
   assert.deepEqual(cfg.r1.slice(0, 2), [['分數達 100', true], ['跨軌共鳴 1 次', false]]);
   assert.deepEqual(cfg.r2.slice(0, 2), [['分數達 100', false], ['跨軌共鳴 1 次', true]]);
-  assert.equal(cfg.dup.coins, 7); assert.equal(cfg.coinDelta, 7);
+  assert.equal(cfg.dup.coins, 0); assert.equal(cfg.dup.count, 2); assert.equal(cfg.grantDelta, 0);
+  assert.equal(cfg.up.decomposed, 1); assert.equal(cfg.upDelta, 7); assert.equal(cfg.left, 3);
   assert.equal(g.errors.length, 0, 'page errors:\n' + g.errors.join('\n'));
   console.log('PASS judge');
 } finally {
