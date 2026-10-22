@@ -3334,7 +3334,7 @@ function isSaveTampered(p) {
   if (!p || !p._ck) return false; // 舊存檔尚未有 checksum
   return p._ck !== computeChecksum(p);
 }
-const freshProfile = () => ({ coins: 0, owned: {}, loadout: [], starter: false, tut1: false, tut2: false, cbSafe: false, theme: 'dystopia', novaLevel: 'normal', bestScores: {}, bestByLevel: {}, lastSong: null, previewMute: false, graphicsQuality: 'high', wins: 0, cardLevels: {}, cardBranches: {}, loadoutSlots: 3 });
+const freshProfile = () => ({ coins: 0, owned: {}, loadout: [], starter: false, tut1: false, tut2: false, cbSafe: false, theme: 'dystopia', novaLevel: 'normal', bestScores: {}, bestByLevel: {}, lastSong: null, previewMute: false, graphicsQuality: 'high', wins: 0, cardLevels: {}, cardBranches: {}, loadoutSlots: 3, unlockedDifficulty: 1 });
 let profile = freshProfile();
 try { const raw = localStorage.getItem(SAVE_KEY); if (raw) profile = Object.assign(freshProfile(), JSON.parse(raw)); } catch (e) { /* 無法讀取時用新存檔 */ }
 if (isSaveTampered(profile)) {
@@ -3355,6 +3355,7 @@ if (!profile.wins) profile.wins = 0;
 if (!profile.cardLevels || typeof profile.cardLevels !== 'object') profile.cardLevels = {};
 if (!profile.cardBranches || typeof profile.cardBranches !== 'object') profile.cardBranches = {};
 if (!profile.loadoutSlots) profile.loadoutSlots = 3;
+if (!profile.unlockedDifficulty) profile.unlockedDifficulty = 1;
 if (window.BA && BA.loadoutSlots) profile.loadoutSlots = BA.loadoutSlots(profile);
 function setColorblind(on) {
   on = !!on;
@@ -3491,6 +3492,23 @@ const ownedCount = () => Object.values(profile.owned).reduce((a, b) => a + b, 0)
 const DUP_COINS = BA.CONFIG.dupCoins;
 
 
+
+// W10b：星級解鎖（完成當前最高難度一場勝利 → 解鎖下一級）
+function checkStarUnlock() {
+  const maxD = BA.CONFIG.song.maxDifficulty || 5;
+  let unlocked = profile.unlockedDifficulty || 1;
+  // 若有勝利且已解鎖的最高難度有分數，則可解鎖下一級
+  if (profile.wins > 0 && unlocked < maxD) {
+    const hasScore = Object.keys(profile.bestByLevel || {}).some(id => {
+      const c = chartById(id);
+      return c && c.meta && (c.meta.difficulty | 0) === unlocked && profile.bestByLevel[id];
+    });
+    if (hasScore) {
+      profile.unlockedDifficulty = unlocked + 1;
+      save();
+    }
+  }
+}
 // W10b：升級效果簡短提示
 function upgradeHint(id, lv, branch) {
   if (!window.BA || !BA.cardEffect) return '';
@@ -6335,7 +6353,10 @@ function ssRender() {
     const glow = document.createElement('span'); glow.className = 'glow';
     const cover = document.createElement('div'); cover.className = 'sc-cover';
     const title = document.createElement('div'); title.className = 'sc-title'; title.textContent = c.meta.title;
-    const stars = document.createElement('div'); stars.className = 'sc-stars'; stars.textContent = '★'.repeat(d) + '☆'.repeat(maxD - d);
+    const unlocked = d <= (profile.unlockedDifficulty || 1);
+    const stars = document.createElement('div'); stars.className = 'sc-stars';
+    stars.textContent = unlocked ? ('★'.repeat(d) + '☆'.repeat(maxD - d)) : '🔒 未解鎖';
+    if (!unlocked) card.style.opacity = '0.45';
     stars.setAttribute('aria-label', `難度 ${d} / ${maxD}`);
     const meta = document.createElement('div'); meta.className = 'sc-meta';
     const dur = document.createElement('span'); dur.className = 'sc-dur';
@@ -6346,6 +6367,7 @@ function ssRender() {
     card.append(glow, cover, title, stars, meta);
     card.addEventListener('click', () => {
       if (ssSwiped) return;
+      if (!unlocked) { alert('此曲目尚未解鎖（需先完成較低難度）'); return; }
       if (ssIdx !== i) {
         ssIdx = i; ssPaint();
         const curList = songList();
@@ -6464,6 +6486,7 @@ function finish() {
   }
   profile.coins += coins;
   if (verdict === 'win') { profile.wins = (profile.wins || 0) + 1; }
+  checkStarUnlock();
   // W10b-punish：本場懲罰
   if (window.BA && BA.punish && BA.punish.isActive(profile)) {
     BA.punish.scheduleSteal(profile, function (amt) {
