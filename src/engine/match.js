@@ -468,7 +468,8 @@
       side.energy -= a.cost;
       var st = curStep();
       if (id === 'FORESIGHT') {
-        side.foreUntil = st + 16;
+        var fs = (window.BA && BA.cardEffect) ? BA.cardEffect('FORESIGHT', (side.levels && side.levels.FORESIGHT) || 1) : null;
+        side.foreUntil = st + ((fs && fs.steps) || 16);
         activeIds().forEach(function (tid) {
           var deck = env.deck();
           if (!side.nexts[tid] && deck) { var ns = deck.nextSlotAfter(tid, st); if (ns !== null) side.nexts[tid] = cardFor('you', tid, side.tops[tid], ns); }
@@ -486,7 +487,8 @@
         if (side.fakeLeft > 0) cl.push('FAKE');
         if (st < side.reverseUntil) cl.push('REVERSE');
         side.fogUntil = 0; side.lock = null; side.fakeLeft = 0; side.reverseUntil = 0;
-        side.immuneUntil = st + immuneSteps();
+        var clEff = (window.BA && BA.cardEffect) ? BA.cardEffect('CLEANSE', (side.levels && side.levels.CLEANSE) || 1) : null;
+        side.immuneUntil = st + ((clEff && clEff.immune) || immuneSteps());
         emit({ type: 'cleansed', side: 0, cleared: cl });
       }
       else if (id === 'OVERDRIVE') side.overUntil = st + cfg.abil.OVERDRIVE.steps;
