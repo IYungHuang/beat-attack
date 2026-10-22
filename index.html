@@ -5769,7 +5769,23 @@ function renderBuild() {
     const idx = profile.loadout.indexOf(id);
     const b = document.createElement('button');
     b.className = `tile r-${ABIL[id].rar}${idx >= 0 ? ' sel' : ''}`;
-    b.innerHTML = tileHTML(id, `<span class="slot">${idx >= 0 ? 'QWE'[idx] : ''}</span>`) + `<span class="cnt">×${profile.owned[id]}</span>`;
+    const lv = (window.BA && BA.cardLevel) ? BA.cardLevel(profile, id) : 1;
+    const canUp = (window.BA && BA.canUpgrade) ? BA.canUpgrade(profile, id) : false;
+    const branch = (window.BA && BA.cardBranch) ? BA.cardBranch(profile, id) : null;
+    const upBtn = canUp ? `<button type="button" class="upg" data-id="${id}" style="margin-left:4px;padding:2px 6px;font-size:11px;border-radius:4px;border:1px solid var(--cyan);background:transparent;color:var(--cyan);cursor:pointer;">升級</button>` : '';
+    b.innerHTML = tileHTML(id, `<span class="slot">${idx >= 0 ? 'QWE'[idx] : ''}</span>`) + `<span class="cnt">×${profile.owned[id]} Lv${lv}${branch ? '·' + branch : ''}</span>` + upBtn;
+    // 升級按鈕（阻止冒泡）
+    const up = b.querySelector('.upg');
+    if (up) up.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const branches = (window.BA && BA.availableBranches) ? BA.availableBranches(id) : [];
+      let br = null;
+      if (lv === 2 && branches.length) {
+        br = prompt('選擇進化分支：' + branches.join(' / '), branches[0]) || branches[0];
+      }
+      upgradeCard(id, br);
+      renderBuild();
+    });
     b.addEventListener('click', () => {
       const i = profile.loadout.indexOf(id);
       if (i >= 0) profile.loadout.splice(i, 1);
