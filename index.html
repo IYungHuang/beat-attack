@@ -3230,13 +3230,19 @@ function setSong(chart) {
 const secOfBar = (bar) => { for (let i = song.length - 1; i >= 0; i--) if (bar >= song[i].start) return song[i]; return song[0]; };
 
 const LAYOUTS = {
-  SPREAD:   { 3: [[-330, 0, -60, 20], [0, -14, 70, 0], [330, 0, -60, -20]],
+  // 2 軌段落（目前都是 A/S）另給置中版型，不要沿用 3 軌的 -330/0。
+  SPREAD:   { 2: [[-150, -8, 40, 12], [150, -8, 40, -12]],
+              3: [[-330, 0, -60, 20], [0, -14, 70, 0], [330, 0, -60, -20]],
               4: [[-400, 10, -60, 22], [-135, -26, 70, 6], [135, -26, 70, -6], [400, 10, -60, -22]] },
-  STAGGER:  { 3: [[-300, -56, -300, 14], [0, 28, 70, 0], [300, -56, -300, -14]] },
-  CONVERGE: { 3: [[-235, 16, 20, 9], [0, -40, -170, 0], [235, 16, 20, -9]] },
-  DRIFT:    { 3: [[-400, -70, -440, 28], [0, -96, -580, 0], [400, -70, -440, -28]],
+  STAGGER:  { 2: [[-170, -30, -180, 14], [170, -30, -180, -14]],
+              3: [[-300, -56, -300, 14], [0, 28, 70, 0], [300, -56, -300, -14]] },
+  CONVERGE: { 2: [[-140, 20, 20, 8], [140, 20, 20, -8]],
+              3: [[-235, 16, 20, 9], [0, -40, -170, 0], [235, 16, 20, -9]] },
+  DRIFT:    { 2: [[-220, -80, -480, 24], [220, -80, -480, -24]],
+              3: [[-400, -70, -440, 28], [0, -96, -580, 0], [400, -70, -440, -28]],
               4: [[-480, -70, -440, 30], [-160, -96, -580, 8], [160, -96, -580, -8], [480, -70, -440, -30]] },
-  FOUR:     { 4: [[-400, 10, -60, 22], [-135, -26, 70, 6], [135, -26, 70, -6], [400, 10, -60, -22]] },
+  FOUR:     { 2: [[-150, -8, 40, 12], [150, -8, 40, -12]],
+              4: [[-400, 10, -60, 22], [-135, -26, 70, 6], [135, -26, 70, -6], [400, 10, -60, -22]] },
 };
 const CAMS = {
   SPREAD:   { tilt: 9,  zoom: 0,    sway: 0, floor: 1 },
@@ -3455,6 +3461,7 @@ function onMatchEvent(e) {
     case 'layers': syncLayers(); break;
     case 'hud': updateHud(); break;
     case 'hitFx':
+      flushDeals(); // 直接呼叫引擎的測試／工具可能還沒經過 advanceRules，先補畫這軌的牌
       t.topEl.classList.add('hit');
       t.pileEl.classList.remove('bump'); void t.pileEl.offsetWidth; t.pileEl.classList.add('bump');
       burst(t, '#4dffb0');
@@ -3462,6 +3469,7 @@ function onMatchEvent(e) {
     case 'harmonyBurst': e.tracks.forEach((id) => burst(trackById(id), '#ffd75e')); break;
     case 'locked': popAt(t, '鎖軌中', 'miss'); break;
     case 'slapped': {
+      flushDeals();
       t.topEl.classList.add('slapped');
       if (e.trap) { const tm = t.topEl.querySelector('.trapmark'); if (tm) tm.style.display = 'block'; }
       break;
@@ -3519,7 +3527,7 @@ function onMatchEvent(e) {
       else popAbility(`竊分 +${e.n}`, 'gold');
       renderRival();
       break;
-    case 'deal': renderDeal(t); break;
+    case 'deal': queueDeal(t, e.at); break;
     case 'fxTip': if (!state.seenFx[e.fx]) { state.seenFx[e.fx] = true; coachSay(FX[e.fx].tip); } break;
     case 'fx':
       if (e.fx === 'SWAP') { applyLayout(); popAt(t, '⇄ 換位', 'info'); sfx('whoosh'); }
@@ -3734,12 +3742,36 @@ function cardEl(c) {
   </div>`;
   return el;
 }
-function renderDeal(t) {
+// 一幀內可能補消化多個逾期落點（例如切分頁、掉幀或音訊解碼造成主執行緒卡住）。
+// 規則仍照時間追上，但畫面只畫每軌最後一張；超過 DEAL_RENDER_SLACK 的逾期牌直接定位，不再播放 .34s 入場動畫，
+// 避免玩家看到 2～3 張牌在 300ms 內連續閃換。
+const DEAL_RENDER_SLACK = 0.2;
+const pendingDealAt = new Map();
+function queueDeal(t, at) {
+  if (!t) return;
+  pendingDealAt.set(t.id, Number.isFinite(at) ? at : clockNow());
+}
+function flushDeals() {
+  if (!pendingDealAt.size) return;
+  const now = audio.ctx ? clockNow() : 0;
+  for (const [id, at] of pendingDealAt) {
+    const t = trackById(id);
+    if (!t || !ME().tops[id]) continue;
+    renderDeal(t, { instant: now - at > DEAL_RENDER_SLACK });
+  }
+  pendingDealAt.clear();
+}
+function renderDeal(t, opts = {}) {
+  const instant = !!opts.instant;
   t.pileEl.querySelectorAll('.card.prev').forEach((e) => e.remove());
   const old = t.pileEl.querySelector('.card.top');
-  if (old) { old.classList.remove('top', 'enter', 'hit'); old.classList.add('prev'); }
+  if (old) {
+    if (instant) old.remove();
+    else { old.classList.remove('top', 'enter', 'hit'); old.classList.add('prev'); }
+  }
   const el = cardEl(ME().tops[t.id]);
-  el.classList.add('top', 'enter');
+  el.classList.add('top');
+  if (!instant) el.classList.add('enter');
   t.pileEl.appendChild(el);
   t.topEl = el;
   const top = ME().tops[t.id];
@@ -4579,6 +4611,7 @@ let lastRivalRender = 0;
 function advanceRules(now) {
   if (!audio.ctx) return;
   match.advance(now);
+  flushDeals();
 }
 function frame() {
   requestAnimationFrame(frame);
@@ -5683,6 +5716,7 @@ function resetRun(loadout = match.sides[0].loadout, nova = { on: match.sides[1].
   });
   particles.length = 0; lastPills = '';
   deck = null; dealSeed = null; dealCfg = null;
+  pendingDealAt.clear();
   $('#pills').innerHTML = '';
   $('#btnHarmony').classList.remove('live');
   renderDockAbilities();

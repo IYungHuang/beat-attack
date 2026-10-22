@@ -47,7 +47,14 @@
 - 3 軌顯示 `Σ = 10`；4 軌顯示 `Σ = 10／20`。
 - 即時 Σ chip 仍只在連線時顯示；和聲計算機才顯示目標與鬼牌補點。
 
+## 換牌可讀性（掉幀補牌／兩軌版面）
+
+- 兩軌段落不再沿用三軌版面的 `-330／0` 位置，改用置中的 `-150／+150`（SPREAD／FOUR），STAGGER／CONVERGE／DRIFT 也補上兩軌位置。
+- 主執行緒掉幀或切分頁回來時，排程可能一次補消化多個逾期落點。現在同一幀只保留每軌最後一張；事件時間超過 200ms 的逾期牌直接定位，不播 `.34s` 入場動畫，避免 2～3 張牌在 300ms 內連續閃換。
+- 正常換牌仍保留原本的入場／前牌退場動畫；不動譜面、密度、判定或平衡。
+- `tests/browser/deal-catchup.mjs` 為此新增的瀏覽器回歸。
+
 ## 測試
 
 - `npm test`：247/247 PASS。
-- 瀏覽器：`under-card`、`feedback`、`card-art`、`new-cards --no-shots`、`match-golden`、`deal` PASS。
+- 瀏覽器：`deal-catchup`、`under-card`、`feedback`、`card-art`、`new-cards --no-shots`、`match-golden`、`deal`、`bpm`、`music-golden`、`track-buffer` PASS。
