@@ -6,7 +6,7 @@
 > **本包有意改規則**：卡牌升級效果進引擎；出戰格數、解鎖、數值成長影響存檔與 UI。  
 > **不改**：不做新卡（第二批新卡若有另定）、天賦樹（W10c）、天梯／賽季（W10c）、多人數值成長（W8/W9 使用標準化配裝）、不改變 NOVA 難度校正基準（仍以無成長玩家為準）。  
 > **裁決**：2026-10-22 製作人確認。Q-I3 改為累積勝利 8 場或收齊 8 張不同卡；其餘依引建議。  
-> **進度（2026-10-22）**：`src/progression.js` 已提供格數解鎖、等級查詢、`canUpgrade` / `surplusAfterUpgrade`；單元測試 `tests/progression.test.mjs` 已加入。`index.html` 存檔整合尚未推上（大檔工具限制），下一步再接。
+> **進度（2026-10-22）**：`src/progression.js` 已提供格數解鎖、等級查詢、`canUpgrade` / `surplusAfterUpgrade`；單元測試 `tests/progression.test.mjs` 已加入。`index.html` 已整合存檔（wins、cardLevels、動態格數）並加上 checksum 偵測（`profile.tampered`）；懲罰動畫（偷錢、小丑、小偷眼罩）已預留 TODO，留待後續實作。
 
 ## 0. 目標與非目標
 **目標**
