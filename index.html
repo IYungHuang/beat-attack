@@ -5853,7 +5853,14 @@ function buyPack(kind) {
 // ======================================================================
 // loadout／nova 省略時沿用目前的（選單返回等）；nova＝{ on, ai }，ai 省略＝NOVA_DEFAULTS（Q-D4）。
 function resetRun(loadout = match.sides[0].loadout, nova = { on: match.sides[1].on }) {
-  match = makeMatch({ side: { loadout }, world: { sec: match.world.sec }, nova: { on: !!nova.on }, ai: nova.ai || NOVA_DEFAULTS() }); // 每局一個新的對局引擎
+  // W10b：帶入卡牌等級與分支
+  const levels = {}, branches = {};
+  (loadout || []).forEach(function (id) {
+    levels[id] = (window.BA && BA.cardLevel) ? BA.cardLevel(profile, id) : 1;
+    var b = (window.BA && BA.cardBranch) ? BA.cardBranch(profile, id) : null;
+    if (b) branches[id] = b;
+  });
+  match = makeMatch({ side: { loadout, levels, branches }, world: { sec: match.world.sec }, nova: { on: !!nova.on }, ai: nova.ai || NOVA_DEFAULTS() }); // 每局一個新的對局引擎
   state.seenFx = {};
   tracks.forEach((t, i) => {
     t.topEl = null;
