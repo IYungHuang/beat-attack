@@ -34,9 +34,9 @@
     //   hard.skill 0.59（原 0.56）是為了在新共鳴公式下維持約 40%。各曲軌道數不變，無追趕機制。
     nova: {
       easy:   { skill: 0.40, castChance: 0.08, harmChance: 0.15, delayMin: 0.35, delayMax: 0.80, laneGapMs: 1500, maxEmptyMs: 2000 },
-      normal: { skill: 0.41, castChance: 0.25, harmChance: 0.3, delayMin: 0.35, delayMax: 0.70, laneGapMs: 1250, maxEmptyMs: 1750 }, // W6e1 Q9：0.47→0.45（個人化效果後 full normal 72.9%→78.0%，§14 目標 77.7%）；W6e2 Q-F14：0.45→0.46（施法量化＋控制免疫＋共鳴寬限後 80.9%→77.5%）；W10a×W7a 合併：鬼牌＋Σ10/20 讓 NOVA 共鳴變多（full/none 93.5/68.8/28.0/12.0）→ easy 0.44→0.40、normal 0.46→0.41、hard 0.60→0.52、hell 0.65→0.57
-      hard:   { skill: 0.52, castChance: 0.29, harmChance: 0.4, delayMin: 0.25, delayMax: 0.50, laneGapMs: 1250, maxEmptyMs: 1750 },
-      hell:   { skill: 0.57, castChance: 0.40, harmChance: 0.5, delayMin: 0.12, delayMax: 0.30, laneGapMs: 1250, maxEmptyMs: 1750 },
+      normal: { skill: 0.41, castChance: 0.25, harmChance: 0.3, delayMin: 0.35, delayMax: 0.70, laneGapMs: 1250, maxEmptyMs: 1750 }, // W6e1 Q9：0.47→0.45（個人化效果後 full normal 72.9%→78.0%，§14 目標 77.7%）；W6e2 Q-F14：0.45→0.46（施法量化＋控制免疫＋共鳴寬限後 80.9%→77.5%）；W10a×W7a 合併：鬼牌＋Σ10/20 讓 NOVA 共鳴變多（full/none 93.5/68.8/28.0/12.0）→ easy 0.44→0.40、normal 0.46→0.41、hard 0.60→0.52、hell 0.65→0.57；W10a2：NOVA／玩家都會拍鬼牌＋時停結束獎勵（full/none 估計 95.7/77.0/43.5/23.5）→ hard 0.52→0.54、hell 0.57→0.585
+      hard:   { skill: 0.54, castChance: 0.29, harmChance: 0.4, delayMin: 0.25, delayMax: 0.50, laneGapMs: 1250, maxEmptyMs: 1750 },
+      hell:   { skill: 0.585, castChance: 0.40, harmChance: 0.5, delayMin: 0.12, delayMax: 0.30, laneGapMs: 1250, maxEmptyMs: 1750 },
     },
     // v0.6 公平發牌（src/deal.js）。機率皆為「每張牌」：
     //   twinRate＝與殘影雙生；ruleRate＝直接做成法則目標（v0.5 為 0.11，改由保底補足）；trapRate＝陷阱；
@@ -62,8 +62,10 @@
     songSelect: { slideMs: 420, tiltDeg: 38, selectedScale: 1.18, glow: true },
     // 能力卡費用（能量）。NOVA 施法（index.html）與 tools/sim-nova.mjs 共用；被動卡（GLITCHSIGHT、FLOW）沒有費用。
     // OVERDRIVE：mult＝得分倍率、steps＝持續步數（16 步＝1 小節）。
+    // W10a2：NOVA 與 playerAi 共用的拍鬼牌決策（鏡像公平；只在鬼牌落下時判定一次；不看比分）
+    jokerAi: { hitK: 0.6, wrongK: 0.08, extraDelay: 0.15 },
     abil: {
-      FORESIGHT: { cost: 25 }, FORCELINK: { cost: 30 }, TIMESTOP: { cost: 20 }, ABSORB: { cost: 20 }, MIRROR: { cost: 30 },
+      FORESIGHT: { cost: 25 }, FORCELINK: { cost: 30 }, TIMESTOP: { cost: 20, endLayers: 1, endEnergy: 10 } /* W10a2：結束回升 1 層；最高層改 +10 能量 */, ABSORB: { cost: 20 }, MIRROR: { cost: 30 },
       OVERDRIVE: { cost: 30, mult: 1.5, steps: 16 },
       FOG: { cost: 25, hex: true }, FAKE: { cost: 30, hex: true }, LOCK: { cost: 35, hex: true }, STEAL: { cost: 40, hex: true },
       // W10a 新卡（Q-H9）：淨化、誘餌（反制，非干擾）；反轉（干擾、控制效果）；竊分（干擾、非控制：生效後 steps 步內抽成 pct）

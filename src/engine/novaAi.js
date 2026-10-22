@@ -36,8 +36,16 @@
         else if (c.trap && r() < (fog ? 0.5 : 0.18)) act = 'trap';
         else if (!target && !c.trap && !c.joker && r() < 0.04 + (rev ? RV.novaWrong : 0)) act = 'wrong';
       }
+      // W10a2：拍鬼牌（與 playerAi 同形狀，只差 skill）——只在鬼牌落下時判定一次；鬼牌是缺口→ hitK×skill 拍，否則 wrongK×(1−skill) 誤拍。不看比分。
+      var JK = x.cfg.jokerAi, jx = 0;
+      if (!locked && !act && c.joker && JK && x.jokerNeeded) {
+        var need = x.jokerNeeded(x.harmonyInfo(S));
+        if (need) { if (r() < (fog ? 0.35 : A.skill) * JK.hitK * (rev ? RV.novaHit : 1)) act = 'hit'; }
+        else if (r() < JK.wrongK * (1 - A.skill)) act = 'wrong';
+        if (act) jx = JK.extraDelay;
+      }
       // t0＝NOVA 看到這張牌的時刻；結算時以 (t − t0) 套用與玩家相同的 judge.goodMs late 規則。
-      if (act) S.pending.push({ t: at + A.delayMin + r() * (A.delayMax - A.delayMin), t0: at, id: id, card: c, act: act });
+      if (act) S.pending.push({ t: at + A.delayMin + r() * (A.delayMax - A.delayMin) + jx, t0: at, id: id, card: c, act: act });
       if (x.isLinked(1)) harmRoll(x.erng('nova-harm', x.trackCode[id], st0), at, fog, 'deal');
       x.emit({ type: 'aiDeal', side: 1, track: id, step: st0 });
     }

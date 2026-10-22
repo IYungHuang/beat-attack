@@ -197,10 +197,17 @@ body:not(.in-game) #viewport {
   color: var(--link);
   font-family: var(--f-display); font-size: 15px; font-weight: 900; letter-spacing: .06em;
   box-shadow: 0 0 18px rgba(255,215,94,.2);
-  animation: lawBreathe 3s ease-in-out infinite;
+  transform-origin: 50% 50%;
+  animation: lawBreathe 2.4s ease-in-out infinite;
 }
-#lawRibbon.changed { animation: lawPulse .6s ease-out, lawBreathe 3s ease-in-out infinite; }
-@keyframes lawBreathe { 0%, 100% { opacity: .72; box-shadow: 0 0 12px rgba(255,215,94,.14); } 50% { opacity: 1; box-shadow: 0 0 24px rgba(255,215,94,.38); } }
+#lawRibbon.changed { animation: lawPulse .6s ease-out, lawBreathe 2.4s ease-in-out infinite; }
+/* W10a2：細緻呼吸（opacity .85↔1、scale 1↔1.03、光暈 10↔22px）；以中心縮放，不漂移 */
+@keyframes lawBreathe { 0%, 100% { opacity: .85; transform: translateX(-50%) scale(1); box-shadow: 0 0 10px rgba(255,215,94,.14); } 50% { opacity: 1; transform: translateX(-50%) scale(1.03); box-shadow: 0 0 22px rgba(255,215,94,.36); } }
+/* 減少動態（系統設定與遊戲內設定）：只動 opacity 的慢脈動；換法則只變邊框色 */
+@keyframes lawBreatheSoft { 0%, 100% { opacity: .85; } 50% { opacity: 1; } }
+@keyframes lawPulseSoft { 0% { border-color: #fff; } 100% { border-color: rgba(255,215,94,.5); } }
+body.reduced-motion #lawRibbon { animation: lawBreatheSoft 4s ease-in-out infinite; }
+body.reduced-motion #lawRibbon.changed { animation: lawPulseSoft .6s ease-out, lawBreatheSoft 4s ease-in-out infinite; }
 @keyframes lawPulse { 0% { transform: translateX(-50%) scale(.94); border-color: #fff; } 100% { transform: translateX(-50%) scale(1); } }
 /* 主題切換：UI 顏色與 3D 粒子轉場同步柔和過渡（避免閃白／閃黑） */
 body.theme-xfade, body.theme-xfade * { transition: background-color .9s ease, color .9s ease, border-color .9s ease, fill .9s ease, stroke .9s ease, box-shadow .9s ease, text-shadow .9s ease !important; }
@@ -884,6 +891,11 @@ body:not(.in-game) #skimHandLayer { display: none; }
 .pip.on.glow { box-shadow: 0 0 10px var(--link); }
 .pip.afterglow { background: rgba(150,155,170,.5); border-color: rgba(150,155,170,.6); }
 #pips.still .pip { transition: none; }
+/* W10a2：TIMESTOP 結束獎勵——層燈冰藍閃光（減少動態：靜態外框） */
+#pips.ts-end { animation: tsEnd .9s ease-out; border-radius: 6px; }
+@keyframes tsEnd { 0% { box-shadow: 0 0 0 0 rgba(143,227,255,0); } 30% { box-shadow: 0 0 0 4px rgba(143,227,255,.55), 0 0 18px #8fe3ff; } 100% { box-shadow: 0 0 0 0 rgba(143,227,255,0); } }
+body.reduced-motion #pips.ts-end { animation: none; outline: 2px solid #8fe3ff; }
+@media (prefers-reduced-motion: reduce) { #pips.ts-end { animation: none; outline: 2px solid #8fe3ff; } }
 /* HUD 連擊 */
 #combo { transition: color .2s; transform-origin: left center; }
 #combo.rainbow { background: linear-gradient(90deg, #ff5e7e, #ffd75e, #4dffb0, #5aa9ff, #c58bff); -webkit-background-clip: text; background-clip: text; color: transparent !important; text-shadow: none; }
@@ -903,7 +915,8 @@ body:not(.in-game) #skimHandLayer { display: none; }
   .floor { animation: none; }
   .card.enter .face { animation-duration: .01s; }
   #viewport.shake { animation: none; }
-  #lawRibbon, #lawRibbon.changed { animation: none; }
+  #lawRibbon { animation: lawBreatheSoft 4s ease-in-out infinite; }
+  #lawRibbon.changed { animation: lawPulseSoft .6s ease-out, lawBreatheSoft 4s ease-in-out infinite; }
   .card.hit .face { animation: none; }
   .pile.bump, .pile.bad { animation: none; }
   .pop { animation: popFade .9s ease-out forwards; transform: translate(var(--pop-x), -50%); }
@@ -1163,6 +1176,22 @@ body.cb .card.col-GOLD .face {
 .verdict.win { color: var(--good); } .verdict.lose { color: var(--bad); } .verdict.draw { color: var(--link); }
 .linkbtn { background: none; border: none; color: var(--dim); font-size: 12px; text-decoration: underline; cursor: pointer; padding: 0; align-self: flex-start; }
 #pickModal { z-index: 30; }
+/* W10a2：連續領取——進度條、推薦標、換輪淡入淡出 */
+.pk-progress { display: flex; align-items: center; gap: 10px; margin: 0 0 12px; }
+.pk-progress[hidden] { display: none; }
+.pk-icons { display: flex; gap: 6px; }
+.pk-slot { width: 30px; height: 30px; border-radius: 6px; border: 1px dashed rgba(255,255,255,.3); display: grid; place-items: center; }
+.pk-slot.done { border: 1px solid var(--link); background: rgba(255,215,94,.12); }
+.pk-slot svg { width: 24px; height: 24px; }
+.pk-count { font-family: var(--f-display); font-weight: 900; font-variant-numeric: tabular-nums; }
+.pk-auto { margin-left: auto; }
+.pk-auto[hidden] { display: none; }
+#pkTiles { transition: opacity .12s ease-out; }
+#pkTiles.pk-out { opacity: 0; transition: opacity .08s ease-in; }
+body.reduced-motion #pkTiles, body.reduced-motion #pkTiles.pk-out { transition: none; }
+@media (prefers-reduced-motion: reduce) { #pkTiles, #pkTiles.pk-out { transition: none; } }
+.tile.rec { box-shadow: 0 0 0 2px var(--link), 0 0 16px rgba(255,215,94,.35); }
+.tile .rec-badge { position: absolute; top: 6px; right: 6px; padding: 1px 8px; border-radius: 999px; background: var(--link); color: #111; font-size: 11px; font-weight: 900; }
 #demoModal { z-index: 60; display: flex; align-items: center; justify-content: center; }
 #demoModal[hidden] { display: none; }
 .demo-wrap {
@@ -2972,6 +3001,7 @@ document.documentElement.dataset.theme = window.__theme;
   <div class="wrap">
     <div class="title" style="font-size:30px" id="pkTitle">選一張</div>
     <p class="lead" id="pkSub"></p>
+    <div class="pk-progress" id="pkProgress" hidden><div class="pk-icons" id="pkIcons"></div><span class="pk-count" id="pkCount">0/0</span><button class="btn-ghost pk-auto" id="pkAuto" type="button">自動選推薦</button></div>
     <div class="tiles" id="pkTiles"></div>
   </div>
 </section>
@@ -3098,6 +3128,7 @@ document.documentElement.dataset.theme = window.__theme;
 <script src="src/deal.js"></script>
 <script src="src/judge.js"></script>
 <script src="src/layers.js"></script>
+<script src="src/reward.js"></script>
 <script src="src/latency.js"></script>
 <script src="src/feedback.js"></script>
 <script src="src/chart.js"></script>
@@ -3158,7 +3189,7 @@ const RARITY = { C: '普通', R: '稀有', L: '傳說' };
 const ABIL = {
   FORESIGHT:   { name: '預知視界', type: '預知', rar: 'C', cost: BA.CONFIG.abil.FORESIGHT.cost, desc: '4 拍內，每條軌道上方顯示下一張將落下的牌。' },
   FORCELINK:   { name: '強制電弧', type: '操控', rar: 'C', cost: BA.CONFIG.abil.FORCELINK.cost, desc: '立刻讓你的軌道連線 2 小節，隨時可發動跨軌共鳴（只對你，不會停牌）。' },
-  TIMESTOP:    { name: '時停', type: '操控', rar: 'R', cost: BA.CONFIG.abil.TIMESTOP.cost, desc: '凍結你的牌面 1 小節：不落新牌、不算漏拍，可慢慢拍現有牌；NOVA 照常。' },
+  TIMESTOP:    { name: '時停', type: '操控', rar: 'R', cost: BA.CONFIG.abil.TIMESTOP.cost, desc: '凍結你的牌面 1 小節：不落新牌、不算漏拍，可慢慢拍現有牌；NOVA 照常。結束時回升 1 層（已在最高層則 +10 能量）。' },
   ABSORB:      { name: '干擾吸收', type: '反制', rar: 'C', cost: BA.CONFIG.abil.ABSORB.cost, desc: '擋下下一次拍錯、踩陷阱或對手干擾，改為 +15 能量。' },
   MIRROR:      { name: '反射鏡', type: '反制', rar: 'R', cost: BA.CONFIG.abil.MIRROR.cost, desc: '下一次對手的干擾反彈回對手身上。' },
   GLITCHSIGHT: { name: '故障視覺', type: '反制', rar: 'R', passive: true, desc: '常駐：陷阱牌直接標示出來。' },
@@ -3522,6 +3553,7 @@ function onMatchEvent(e) {
       break;
     }
     case 'cleansed': applyLayout(); popAbility('淨化', 'gold'); break;
+    case 'timestopEnd': popAbility(ABIL.TIMESTOP.name, 'gold'); syncLayers(); tsEndFx(e.reward); break; // W10a2：只顯示能力名＋升層光效
     case 'skim': // W10a 竊分：−n／+n 浮字
       if (e.from === 0) popAbility(`竊分 −${e.n}`, 'miss');
       else popAbility(`竊分 +${e.n}`, 'gold');
@@ -3553,6 +3585,8 @@ function onMatchEvent(e) {
       if (e.res === 'late') rivalFeed(`NOVA 慢了一拍（${e.track} 軌）`, 'good');
       else if (e.res === 'hit') rivalFeed(`NOVA 拍中 ${e.track} 軌`, '');
       else if (e.res === 'trap') rivalFeed('NOVA 踩到陷阱 −200', 'good');
+      else if (e.res === 'joker') rivalFeed(`NOVA 拍中鬼牌 +100（${e.track} 軌）`, 'bad'); // W10a2
+      else if (e.res === 'jokerWrong') rivalFeed('NOVA 拍錯鬼牌 −150', 'good');
       else rivalFeed('NOVA 拍錯 −100', 'good');
       renderRival();
       break;
@@ -4271,6 +4305,12 @@ function syncLayers() {
   renderPips(level);
   if (down.length) fireFeedback('layerDown'); // 只在真的有層被抽掉時（0 層不發聲）
   if (at >= 0) fireFeedback('layerUp');
+}
+// W10a2：TIMESTOP 結束獎勵的視覺（只有能力名飄字＋層燈光效，不寫規則句）
+function tsEndFx() {
+  renderPips(BA.layerLevel(ME().layerMeter, BA.CONFIG.layers.thresholds));
+  const p = $('#pips');
+  if (p) { p.classList.remove('ts-end'); void p.offsetWidth; p.classList.add('ts-end'); setTimeout(() => p.classList.remove('ts-end'), 900); }
 }
 // HUD 層燈：亮 = 開著的層；抽層時由上往下依序熄滅，各留 300ms 灰色殘影（REDUCED：直接熄滅無殘影）。
 function renderPips(level, instant) {
@@ -5514,21 +5554,55 @@ function tileHTML(id, extra = '') {
     <span class="ds">${a.desc}</span>
     <span class="cs">${a.passive ? '常駐被動' : `消耗 ${a.cost} 能量`}</span>`;
 }
-function openPick(title, sub, ids, onPick) {
-  $('#pkTitle').textContent = title;
-  $('#pkSub').textContent = sub;
+function openPick(title, sub, ids, onPick, opts = {}) {
+  // W10a2：opts.keepOpen＝連續領取時不關閉、只換卡（80ms 淡出／120ms 淡入；減少動態＝直接換）；
+  // opts.recommend＝推薦卡 id（金框＋「推薦」）；opts.progress＝{ picked, total }；opts.onAuto＝「自動選推薦」。
   const wrap = $('#pkTiles');
-  wrap.innerHTML = '';
-  ids.forEach((id) => {
-    const b = document.createElement('button');
-    const owned = profile.owned[id] > 0;
-    b.className = `tile pickable r-${ABIL[id].rar}${owned ? '' : ' new'}`;
-    b.innerHTML = tileHTML(id) + (owned ? `<span class="cnt">已擁有 · 分解 +${DUP_COINS[ABIL[id].rar]} 金幣</span>` : '');
-    b.addEventListener('click', () => { const g = grant(id); $('#pickModal').hidden = true; onPick(id, g); });
-    wrap.appendChild(b);
-  });
+  const wasOpen = !$('#pickModal').hidden;
+  const fill = () => {
+    $('#pkTitle').textContent = title;
+    $('#pkSub').textContent = sub;
+    wrap.innerHTML = '';
+    ids.forEach((id) => {
+      const b = document.createElement('button');
+      const owned = profile.owned[id] > 0;
+      const rec = opts.recommend === id;
+      b.className = `tile pickable r-${ABIL[id].rar}${owned ? '' : ' new'}${rec ? ' rec' : ''}`;
+      b.dataset.id = id;
+      b.innerHTML = tileHTML(id) + (owned ? `<span class="cnt">已擁有 · 分解 +${DUP_COINS[ABIL[id].rar]} 金幣</span>` : '') + (rec ? '<span class="rec-badge">推薦</span>' : '');
+      b.addEventListener('click', () => {
+        if (wrap.dataset.busy) return;
+        const g = grant(id);
+        if (!opts.keepOpen) $('#pickModal').hidden = true;
+        onPick(id, g);
+      });
+      wrap.appendChild(b);
+    });
+    renderPickProgress(opts.progress || null, opts.onAuto || null);
+  };
+  delete wrap.dataset.busy;
+  if (opts.keepOpen && wasOpen && !isReducedMotion()) {
+    wrap.classList.add('pk-out');
+    wrap.dataset.busy = '1';
+    setTimeout(() => { fill(); delete wrap.dataset.busy; wrap.classList.remove('pk-out'); }, 80);
+  } else fill();
   $('#pickModal').hidden = false;
 }
+const isReducedMotion = () => REDUCED || document.body.classList.contains('reduced-motion');
+function renderPickProgress(pr, onAuto) {
+  const box = $('#pkProgress');
+  if (!pr || pr.total < 2) { box.hidden = true; return; }
+  box.hidden = false;
+  $('#pkIcons').innerHTML = Array.from({ length: pr.total }, (_, i) => {
+    const id = pr.picked[i];
+    return id ? `<span class="pk-slot done" title="${ABIL[id].name}">${window.BA && BA.art ? BA.art.abilitySvg(id, { size: 24 }) : ''}</span>` : '<span class="pk-slot"></span>';
+  }).join('');
+  $('#pkCount').textContent = `${pr.picked.length}/${pr.total}`;
+  const auto = $('#pkAuto');
+  auto.hidden = !onAuto || pr.picked.length >= pr.total;
+  auto.onclick = onAuto;
+}
+const recommendFor = (ids) => BA.recommendPick(ids, { owned: profile.owned, loadout: profile.loadout, rar: (id) => ABIL[id].rar, isHex, maxHex: MAX_HEX });
 
 function renderMenu() {
   if ($('#mCoins')) $('#mCoins').textContent = profile.coins;
@@ -6290,17 +6364,47 @@ function finish() {
   $('#coach').hidden = true;
   show('#results');
 }
+// W10a2：連續領取——一輪一個 3 選 1，換輪不關視窗；進度條顯示已選卡＋n/N；「自動選推薦」一次領完剩下的輪。
+let claim = null;
 function claimNext(b) {
   if (!rewardQueue.length) return;
+  if (!claim) claim = { picked: [], total: rewardQueue.length, b, ids: null };
   const left = rewardQueue.length;
   rewardQueue.shift();
   // 多個目標達標時，連續開下一輪 3 選 1；全部領完才回到結算。
   const title = left > 1 ? `目標達成 · 3 選 1（剩 ${left} 次）` : '目標達成 · 3 選 1';
-  openPick(title, '來源 2：每達成一個目標，從 3 張裡選 1 張。', drawOptions(3, WEIGHTS.goal), () => {
+  const ids = drawOptions(3, WEIGHTS.goal);
+  claim.ids = ids;
+  openPick(title, '來源 2：每達成一個目標，從 3 張裡選 1 張。', ids, (id) => {
+    claim.picked.push(id);
     if (rewardQueue.length) { claimNext(b); return; }
-    if (b) b.remove();
-    show('#results');
-  });
+    renderPickProgress(claim, null);
+    finishClaim();
+  }, { keepOpen: true, recommend: recommendFor(ids), progress: claim, onAuto: claim.total > 1 ? autoClaim : null });
+}
+function finishClaim() {
+  const b = claim && claim.b;
+  claim = null;
+  $('#pickModal').hidden = true;
+  $('#pkProgress').hidden = true;
+  if (b) b.remove();
+  show('#results');
+}
+function autoClaim() {
+  if (!claim || $('#pkTiles').dataset.busy) return;
+  const wrap = $('#pkTiles');
+  wrap.dataset.busy = '1';
+  $('#pkAuto').hidden = true;
+  const picks = [recommendFor(claim.ids)];
+  grant(picks[0]);
+  while (rewardQueue.length) { rewardQueue.shift(); const ids = drawOptions(3, WEIGHTS.goal); const id = recommendFor(ids); grant(id); picks.push(id); }
+  const step = isReducedMotion() ? 0 : 60;
+  picks.forEach((id, i) => setTimeout(() => {
+    if (!claim) return;
+    claim.picked.push(id);
+    renderPickProgress(claim, null);
+    if (i === picks.length - 1) setTimeout(() => { delete wrap.dataset.busy; finishClaim(); }, step ? 240 : 0);
+  }, step * (i + 1)));
 }
 let shopTutorial = false;
 
