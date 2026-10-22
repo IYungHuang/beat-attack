@@ -16,7 +16,7 @@
 
   function newSide(loadout) {
     return {
-      kind: 'human', rules: RULES.human, loadout: loadout || [],
+      kind: 'human', rules: RULES.human, loadout: loadout || [], levels: {}, branches: {},
       score: 0, combo: 0, maxCombo: 0, energy: 40,
       hits: 0, misses: 0, wrongs: 0, traps: 0, harmonies: 0, perfects: 0, goods: 0, lates: 0,
       runDrops: [], harmonyClaimed: false, foreUntil: 0, layerMeter: 0, harmHist: [], linkOffT: -Infinity, castQ: null, immuneUntil: 0, // W6e2：疊層計量（與計分連擊分開）；共鳴寬限的頂牌歷史
@@ -509,11 +509,17 @@
     function skimBlocked(to, id, at) { var k = sides[to].skim; return id === 'SKIM' && !!k && at < k.until; }
     function blocked(to, id, at) { return isControl(id) && blockedAt(sides[to], at); }
     function applyControl(D, id, st, lockId) {
-      if (id === 'FOG') D.fogUntil = st + 16;
+      // W10b：依施法方卡牌等級調整持續時間（玩家 side 有 levels）
+      var caster = (D === nova) ? side : nova;
+      var lv = (caster && caster.levels && caster.levels[id]) || 1;
+      var branch = (caster && caster.branches && caster.branches[id]) || null;
+      var eff = (window.BA && BA.cardEffect) ? BA.cardEffect(id, lv, branch) : null;
+      var steps = (eff && eff.steps) || 16;
+      if (id === 'FOG') D.fogUntil = st + steps;
       else if (id === 'FAKE') D.fakeLeft = 3;
-      else if (id === 'LOCK') D.lock = { id: lockId, until: st + 16 };
-      else if (id === 'REVERSE') D.reverseUntil = st + cfg.abil.REVERSE.steps;
-      if (id === 'FOG' || id === 'LOCK' || id === 'REVERSE') D.immuneUntil = st + 16 + immuneSteps();
+      else if (id === 'LOCK') D.lock = { id: lockId, until: st + steps };
+      else if (id === 'REVERSE') D.reverseUntil = st + (cfg.abil.REVERSE.steps || steps);
+      if (id === 'FOG' || id === 'LOCK' || id === 'REVERSE') D.immuneUntil = st + steps + immuneSteps();
     }
     function resist(from, to, id, reflected) {
       var C = sides[from];
@@ -807,3 +813,4 @@
 
   if (typeof module !== 'undefined' && module.exports) module.exports = BA;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
+
