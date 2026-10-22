@@ -74,5 +74,28 @@
     return (BA.PROGRESSION.branches && BA.PROGRESSION.branches[id]) || [];
   };
 
+  
+  // 升級效果表（步驟數；16 步 = 1 小節）
+  BA.UPGRADE_EFFECTS = {
+    FOG: {
+      1: { steps: 16 },
+      2: { steps: 20 },          // +4
+      3: { duration: { steps: 24 }, range: { steps: 16, extraLane: true } },
+    },
+    LOCK: {
+      1: { steps: 16 },
+      2: { steps: 20 },
+      3: { lanes: { steps: 16, lanes: 2 }, duration: { steps: 24 } },
+    },
+  };
+
+  BA.cardEffect = function (id, level, branch) {
+    var t = BA.UPGRADE_EFFECTS[id];
+    if (!t) return null;
+    var e = t[level] || t[1];
+    if (level === 3 && branch && e[branch]) return e[branch];
+    return e.steps ? e : (e.duration || e);
+  };
+
   if (typeof module !== 'undefined' && module.exports) module.exports = BA;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
