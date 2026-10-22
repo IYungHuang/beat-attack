@@ -3473,13 +3473,14 @@ function upgradeHint(id, lv, branch) {
   const e = BA.cardEffect(id, lv, branch);
   if (!e) return '';
   const parts = [];
-  if (e.steps) parts.push(e.steps + '步');
-  if (e.mult) parts.push('×' + e.mult);
-  if (e.amount) parts.push('偷' + e.amount);
-  if (e.pct) parts.push(Math.round(e.pct * 100) + '%');
-  if (e.immune) parts.push('免疫' + e.immune);
-  if (e.lanes) parts.push(e.lanes + '軌');
-  return parts.length ? ' [' + parts.join(' ') + ']' : '';
+  if (e.steps) parts.push(e.steps + ' 步');
+  if (e.mult) parts.push('倍率 ' + e.mult);
+  if (e.amount) parts.push('偷取 ' + e.amount);
+  if (e.pct) parts.push('抽成 ' + Math.round(e.pct * 100) + '%');
+  if (e.immune) parts.push('免疫 ' + e.immune + ' 步');
+  if (e.lanes) parts.push('鎖 ' + e.lanes + ' 軌');
+  if (e.extraLane) parts.push('額外軌');
+  return parts.length ? '（' + parts.join(' · ') + '）' : '';
 }
 // W10b：升級卡牌（消耗同卡）
 function upgradeCard(id, branch) {
@@ -5788,7 +5789,7 @@ function renderBuild() {
     const canUp = (window.BA && BA.canUpgrade) ? BA.canUpgrade(profile, id) : false;
     const branch = (window.BA && BA.cardBranch) ? BA.cardBranch(profile, id) : null;
     const nextHint = canUp ? upgradeHint(id, lv + 1, branch) : '';
-    const upBtn = canUp ? `<button type="button" class="upg" data-id="${id}" title="升級後${nextHint}" style="margin-left:4px;padding:2px 6px;font-size:11px;border-radius:4px;border:1px solid var(--cyan);background:transparent;color:var(--cyan);cursor:pointer;">升級${nextHint}</button>` : '';
+    const upBtn = canUp ? `<button type="button" class="upg" data-id="${id}" title="升級後${nextHint}" style="margin-left:4px;padding:2px 6px;font-size:11px;border-radius:4px;border:1px solid var(--cyan);background:transparent;color:var(--cyan);cursor:pointer;">升級</button>` : '';
     const hint = upgradeHint(id, lv, branch);
     b.innerHTML = tileHTML(id, `<span class="slot">${idx >= 0 ? 'QWE'[idx] : ''}</span>`) + `<span class="cnt">×${profile.owned[id]} Lv${lv}${branch ? '·' + branch : ''}${hint}</span>` + upBtn;
     // 升級按鈕（阻止冒泡）
