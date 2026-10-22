@@ -5,16 +5,12 @@
   var BA = root.BA = root.BA || {};
 
   BA.PROGRESSION = {
-    // 出戰格數解鎖（Q-I3）
     slotUnlock: { wins: 8, uniqueCards: 8 },
-    // PvE 小幅成長上限（Q-I4）
     growth: { energyMax: 15, energyRegenPct: 0.08, startEnergy: 10 },
-    // 升級材料（同卡為主，Q-I1）
     upgradeCost: {
       to2: { cards: 1, gold: 0 },
       to3: { cards: 2, gold: 0 },
     },
-    // 進化分支選項（Lv3 時可選；不可逆轉，Q-I2）
     branches: {
       FOG: ['duration', 'range'],
       LOCK: ['lanes', 'duration'],
@@ -45,7 +41,7 @@
     if (lv >= 3) return false;
     var cost = lv === 1 ? BA.PROGRESSION.upgradeCost.to2 : BA.PROGRESSION.upgradeCost.to3;
     var owned = profile.owned[id] || 0;
-    return owned >= (1 + cost.cards);
+    return owned >= (1 + cost.cards) && (profile.coins || 0) >= (cost.gold || 0);
   };
 
   BA.surplusAfterUpgrade = function (profile, id) {
@@ -54,6 +50,28 @@
     if (lv >= 3) return Math.max(0, (profile.owned[id] || 0) - 1);
     var cost = lv === 1 ? BA.PROGRESSION.upgradeCost.to2 : BA.PROGRESSION.upgradeCost.to3;
     return Math.max(0, (profile.owned[id] || 0) - 1 - cost.cards);
+  };
+
+  // 執行升級（消耗同卡 + 可選金幣）
+  BA.upgradeCard = function (profile, id, branch) {
+    if (!BA.canUpgrade(profile, id)) return { ok: false, reason: 'cannot' };
+    var lv = BA.cardLevel(profile, id);
+    var cost = lv === 1 ? BA.PROGRESSION.upgradeCost.to2 : BA.PROGRESSION.upgradeCost.to3;
+    profile.owned[id] = (profile.owned[id] || 0) - cost.cards;
+    if (cost.gold) profile.coins = Math.max(0, (profile.coins || 0) - cost.gold);
+    profile.cardLevels = profile.cardLevels || {};
+    profile.cardLevels[id] = lv + 1;
+    // Lv3 時可選分支（不可逆轉）
+    if (lv + 1 === 3 && branch) {
+      profile.cardBranches = profile.cardBranches || {};
+      profile.cardBranches[id] = branch;
+    }
+    return { ok: true, level: profile.cardLevels[id], branch: profile.cardBranches && profile.cardBranches[id] };
+  };
+
+  // 可選的進化分支列表
+  BA.availableBranches = function (id) {
+    return (BA.PROGRESSION.branches && BA.PROGRESSION.branches[id]) || [];
   };
 
   if (typeof module !== 'undefined' && module.exports) module.exports = BA;
