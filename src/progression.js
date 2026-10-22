@@ -52,21 +52,32 @@
     return Math.max(0, (profile.owned[id] || 0) - 1 - cost.cards);
   };
 
-  // 執行升級（消耗同卡 + 可選金幣）
+  // 執行升級（消耗同卡；多餘卡自動分解成金幣）
   BA.upgradeCard = function (profile, id, branch) {
     if (!BA.canUpgrade(profile, id)) return { ok: false, reason: 'cannot' };
     var lv = BA.cardLevel(profile, id);
     var cost = lv === 1 ? BA.PROGRESSION.upgradeCost.to2 : BA.PROGRESSION.upgradeCost.to3;
-    profile.owned[id] = (profile.owned[id] || 0) - cost.cards;
+    var owned = profile.owned[id] || 0;
+    // 消耗升級所需
+    var remain = owned - cost.cards;
+    // 多餘卡自動分解（保留 1 張本體）
+    var surplus = Math.max(0, remain - 1);
+    var goldFromDup = 0;
+    if (surplus > 0 && window.BA && BA.CONFIG && BA.CONFIG.dupCoins) {
+      var rar = (root.ABIL && root.ABIL[id] && root.ABIL[id].rar) || 'C';
+      var unit = BA.CONFIG.dupCoins[rar] || 30;
+      goldFromDup = surplus * unit;
+      profile.coins = (profile.coins || 0) + goldFromDup;
+    }
+    profile.owned[id] = remain - surplus; // 只留本體
     if (cost.gold) profile.coins = Math.max(0, (profile.coins || 0) - cost.gold);
     profile.cardLevels = profile.cardLevels || {};
     profile.cardLevels[id] = lv + 1;
-    // Lv3 時可選分支（不可逆轉）
     if (lv + 1 === 3 && branch) {
       profile.cardBranches = profile.cardBranches || {};
       profile.cardBranches[id] = branch;
     }
-    return { ok: true, level: profile.cardLevels[id], branch: profile.cardBranches && profile.cardBranches[id] };
+    return { ok: true, level: profile.cardLevels[id], branch: profile.cardBranches && profile.cardBranches[id], decomposed: surplus, gold: goldFromDup };
   };
 
   // 可選的進化分支列表
