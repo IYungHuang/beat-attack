@@ -2980,6 +2980,7 @@ document.documentElement.dataset.theme = window.__theme;
       <button class="btn-main" id="btnStart">開始對戰 NOVA</button>
       <button class="btn-ghost" id="bBack">回主選單</button>
       <span class="hint" id="buildHint"></span>
+      <span class="hint" id="growthHint" style="display:block;margin-top:4px;color:var(--cyan);font-size:12px;"></span>
     </div>
   </div>
 </section>
@@ -5837,6 +5838,11 @@ function renderBuild() {
   });
   $('#btnStart').disabled = profile.loadout.length === 0 || !songList().length;
   if (!profile.loadout.length) $('#buildHint').textContent = '至少選 1 張能力卡';
+  const gh = $('#growthHint');
+  if (gh && window.BA && BA.PROGRESSION) {
+    const g = BA.PROGRESSION.growth;
+    gh.textContent = 'PvE 成長：能量上限 +' + g.energyMax + ' · 回復 +' + Math.round(g.energyRegenPct * 100) + '% · 起手 +' + g.startEnergy;
+  }
 }
 function openBuild() {
   renderGoalList();
