@@ -62,7 +62,7 @@
           for (var b = 0; b < g.buttons.length; b++) {
             now[b] = pressed(g.buttons[b]);
             if (!now[b] || was[b]) continue;
-            if (b === I.PAD_PAUSE) { out.push({ pad: i, pid: assign[i], type: 'pause' }); continue; }
+            if (b === I.PAD_PAUSE) { if (assign[i] !== undefined) out.push({ pad: i, pid: assign[i], type: 'pause' }); continue; }
             var a = I.PAD[b];
             if (a && assign[i] !== undefined) out.push({ pad: i, pid: assign[i], type: a.type, track: a.track, i: a.i });
           }

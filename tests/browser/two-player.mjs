@@ -97,12 +97,13 @@ try {
     const btn = { A: 2, S: 0, D: 1, F: 3 }[id.id];
     const mk = (down) => ({ buttons: Array.from({ length: 17 }, (_, b) => ({ pressed: down && b === btn, value: down && b === btn ? 1 : 0 })) });
     let down = false;
+    const p2Top = match.sides[1].tops[id.id], p2Was = !!(p2Top && p2Top.slapped); // P2 這軌可能早已被前面步驟拍過；只檢查手把沒動到它
     navigator.getGamepads = () => [mk(down)];
     await new Promise((r) => setTimeout(r, 80)); // 先讀到「沒按」
     down = true;
     await new Promise((r) => setTimeout(r, 80));
     navigator.getGamepads = () => [];
-    return match.sides[0].tops[id.id].slapped === true && match.sides[1].tops[id.id].slapped === false ? 'ok' : 'not slapped';
+    return match.sides[0].tops[id.id].slapped === true && match.sides[1].tops[id.id] === p2Top && !!(p2Top && p2Top.slapped) === p2Was ? 'ok' : 'not slapped';
   });
   assert.equal(padOk, 'ok', 'gamepad face button slaps P1 track');
 

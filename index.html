@@ -4020,7 +4020,9 @@ let xf = 1, baseScale = 1;
 function resize() {
   const r = viewport.getBoundingClientRect();
   // W8：雙人局每方只有半個畫面（左右分割＝半寬、上下分割＝半高）
-  const W = twoP() && state.split !== 'tb' ? r.width / 2 : r.width, H = twoP() && state.split === 'tb' ? r.height / 2 : r.height;
+  // 以畫面上的 two-p class 為準（不看 match）：離開雙人局時 match 可能還沒換掉
+  const split2 = document.body.classList.contains('two-p');
+  const W = split2 && state.split !== 'tb' ? r.width / 2 : r.width, H = split2 && state.split === 'tb' ? r.height / 2 : r.height;
   xf = W < 640 ? 0.6 : 1;
   const needW = 2 * (400 * xf + 100);
   baseScale = Math.max(0.3, Math.min(W / needW, H / 560, 1.15));
@@ -6377,7 +6379,7 @@ function tpKey(e) { // 回傳 true＝已處理（準備畫面開著時）
   if ($('#twoP').hidden) return false;
   if (e.type === 'keyup') { tp.held.delete(e.code); renderTp(); return true; }
   if (e.key === 'Escape') { e.preventDefault(); clearInterval(tp.timer); toMenu(); return true; }
-  if (e.target && e.target.tagName === 'SELECT' && (e.code === 'Space' || e.code === 'Enter')) return false; // 下拉選單自己用；按鈕上的 Space／Enter 仍算準備
+  if (e.target && (e.target.tagName === 'SELECT' || e.target.tagName === 'BUTTON') && (e.code === 'Space' || e.code === 'Enter')) return false; // 下拉選單、按鈕自己用（鍵盤可啟動按鈕）
   tp.held.add(e.code);
   const a = BA.input.fromKey(e.code);
   if (a && a.type === 'harmony' && !e.repeat) { e.preventDefault(); tpReady(a.pid); return true; }
@@ -7531,6 +7533,8 @@ $('#btnHarmony').addEventListener('pointerdown', (e) => { e.preventDefault(); ha
 [0, 1, 2].forEach((i) => $(`#ab${i}`).addEventListener('pointerdown', (e) => { e.preventDefault(); useAbility(i); }));
 
 window.addEventListener('keyup', (e) => { tpKey(e); });
+// 準備畫面：滑鼠點完按鈕就放掉焦點，之後的 Space／Enter 仍算準備（鍵盤 Tab 到按鈕時才由按鈕接手）
+$('#twoP').addEventListener('click', (e) => { if (e.detail > 0 && e.target.closest('button')) e.target.closest('button').blur(); });
 window.addEventListener('keydown', (e) => {
   if (tpKey(e)) return; // W8：雙人準備畫面（按鍵測試、準備）
   if (ssKey(e)) return;
