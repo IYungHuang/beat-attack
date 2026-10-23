@@ -400,10 +400,10 @@ W2／W3 與 W4 互不衝突，可並行；W6 開工前 W1 與 W4 必須已合併
 - 行動裝置記憶體：解碼後整首 30–85 MB；上 Android 前評估串流或分段。（W1）
 - 舊版 Safari 只支援回呼形式的 `decodeAudioData`，目前未處理。（W1）
 - `tools/audio-onsets.mjs --suggest --link-quiet`：若前一段最後一張 A 離 link 段第 0 步不到 15 步，A 會被同軌間隔擋掉而造成空窗（工具會在「空窗超限」列出；tempest 未遇到）。（W2）
-- README「目前內建五份」等譜面描述已過時（W4 一併更新）。（W2）
-- `docs/design/feedback-matrix.md:9` 的判定窗口仍寫 300／600 ms（現行 960／1920）。（W4）
+- ~~README「目前內建五份」等譜面描述已過時（W4 一併更新）。（W2）~~ 2026-10-23 已修（#61）。
+- ~~`docs/design/feedback-matrix.md:9` 的判定窗口仍寫 300／600 ms（現行 960／1920）。（W4）~~ 2026-10-23 已修（#61）。
 - 弱新手模擬參數（目前用 `--players 0.6:0.7:0.3`）需正式定義在 balance 文件。（W4）
-- W6 實作退層規則後，README、HANDOFF 的疊層描述要再改。（W4）
+- ~~W6 實作退層規則後，README、HANDOFF 的疊層描述要再改。（W4）~~ README 已是 W6e2 版；feedback-matrix 的失誤／疊層段落 2026-10-23 已加註（#61）。
 - W10 重算成長循環的金幣收支（新公式每場約 162–342）。（W4）
 - tempest 的非連線段正拍 54%、小節頭 26%，落點略偏後；製作人已驗收，暫不重做，onsets-dp 合併後可選擇性重產。（W3）
 - goal 的第 0 步只有 6 張、落點偏後；onsets-dp 合併後可選擇性重產。（W3）
