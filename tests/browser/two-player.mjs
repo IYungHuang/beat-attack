@@ -1,7 +1,7 @@
 // W8：本地雙人（A 型）——準備畫面（按鍵測試、準備）、開局、鏡像發牌、P1／P2 鍵位、互放干擾卡、
 // 左右／上下分割、手把、雙人結算不寫存檔、回到單人局後一切照舊。截圖：/tmp/w8-*.png（或 W8_SHOT_DIR）。
 import assert from 'node:assert/strict';
-import { launchGame, DESKTOP } from './helpers.mjs';
+import { launchGame, DESKTOP, T } from './helpers.mjs';
 
 const SHOT = process.env.W8_SHOT_DIR || '/tmp';
 const g = await launchGame(DESKTOP);
@@ -91,20 +91,22 @@ try {
   assert.equal(hud2.score, hud2.s, 'P2 HUD shows P2 score'); assert.equal(hud2.abil, 3);
 
   // ---- 手把：一支手把＝P1（單一手把時依序分配） ----
-  const padOk = await page.evaluate(async () => {
+  const padOk = await page.evaluate(async (limitMs) => {
     const id = activeTracks(0).find((t) => match.sides[0].tops[t.id] && !match.sides[0].tops[t.id].slapped);
     if (!id) return 'no card';
     const btn = { A: 2, S: 0, D: 1, F: 3 }[id.id];
-    const mk = (down) => ({ buttons: Array.from({ length: 17 }, (_, b) => ({ pressed: down && b === btn, value: down && b === btn ? 1 : 0 })) });
-    let down = false;
-    const p2Top = match.sides[1].tops[id.id], p2Was = !!(p2Top && p2Top.slapped); // P2 這軌可能早已被前面步驟拍過；只檢查手把沒動到它
-    navigator.getGamepads = () => [mk(down)];
-    await new Promise((r) => setTimeout(r, 80)); // 先讀到「沒按」
-    down = true;
-    await new Promise((r) => setTimeout(r, 80));
+    const mk = () => ({ buttons: Array.from({ length: 17 }, (_, b) => ({ pressed: b === btn, value: b === btn ? 1 : 0 })) });
+    // 拍牌計數（不含漏拍：漏拍會在發牌時自己增加）。手把只該增加 P1 的，P2 的不能動。
+    const cnt = (S) => S.hits + S.wrongs + S.traps + S.lates;
+    const c1 = cnt(match.sides[0]), c2 = cnt(match.sides[1]);
+    navigator.getGamepads = () => [mk()];
+    // 手把由 25 ms 的計時器輪詢；低幀率環境不保證 80 ms 內輪到，改成等到 P1 的計數增加（有逾時）
+    const t0 = performance.now();
+    while (cnt(match.sides[0]) === c1 && performance.now() - t0 < limitMs) await new Promise((r) => setTimeout(r, 20));
     navigator.getGamepads = () => [];
-    return match.sides[0].tops[id.id].slapped === true && match.sides[1].tops[id.id] === p2Top && !!(p2Top && p2Top.slapped) === p2Was ? 'ok' : 'not slapped';
-  });
+    const d1 = cnt(match.sides[0]) - c1, d2 = cnt(match.sides[1]) - c2;
+    return d1 === 1 && d2 === 0 ? 'ok' : `P1 +${d1}, P2 +${d2}`;
+  }, T(5000));
   assert.equal(padOk, 'ok', 'gamepad face button slaps P1 track');
 
   // ---- 上下分割：P1 在上、P2 在下 ----
