@@ -64,6 +64,7 @@ body:not(.in-game) #pops,
 body:not(.in-game) #edge,
 body:not(.in-game) #pills,
 body:not(.in-game) #rival,
+body:not(.in-game) #half2,
 body:not(.in-game) #banner,
 body:not(.in-game) #coach,
 body:not(.in-game) #lawRibbon,
@@ -1013,6 +1014,59 @@ body.cb .card.col-GOLD .face {
 @keyframes revWarn { 0%, 40% { box-shadow: 0 0 0 3px #c9a6ff, 0 0 28px #c9a6ff; } 100% { box-shadow: none; } }
 @media (prefers-reduced-motion: reduce) { .track.revWarn { animation: none; outline: 2px solid #c9a6ff; } }
 
+/* ---------- W8 本地雙人 ---------- */
+#half2 { position: absolute; inset: 0 0 0 50%; perspective: 1100px; perspective-origin: 50% 36%; pointer-events: none; z-index: 2; }
+#half2 .track { pointer-events: auto; }
+#scaler2 { position: absolute; left: 50%; top: 54%; width: 0; height: 0; transform-style: preserve-3d; }
+#camera2 { position: absolute; transform-style: preserve-3d; }
+body.two-p.split-lr #viewport { perspective-origin: 25% 36%; }
+body.two-p.split-lr #scaler { left: 25%; }
+body.two-p.split-lr #half2 { border-left: 1px solid rgba(255,255,255,.12); }
+body.two-p.split-tb #viewport { perspective-origin: 50% 16%; }
+body.two-p.split-tb #scaler { top: 30%; }
+body.two-p.split-tb #half2 { inset: 50% 0 0 0; perspective-origin: 50% 30%; border-top: 1px solid rgba(255,255,255,.12); }
+body.two-p.split-tb #scaler2 { top: 60%; }
+body.two-p #rival { display: none; }
+body.two-p #lawRibbon { bottom: auto; top: 8px; }
+body.two-p.split-tb #banner { top: calc(50% - 44px); z-index: 3; } /* 上下分割：段落橫幅放在分隔線上，不蓋任一方的牌 */
+#pills2 { position: absolute; left: 12px; top: 12px; display: flex; flex-direction: column; gap: 6px; pointer-events: none; }
+#p2hud {
+  position: absolute; right: max(12px, env(safe-area-inset-right, 0px)); top: 12px; width: 190px;
+  padding: 8px 10px; border-radius: 12px; border: 1px solid rgba(55,232,255,.45);
+  background: rgba(14, 9, 28, .86); display: flex; flex-direction: column; gap: 5px; pointer-events: none;
+}
+.p2-head { display: flex; justify-content: space-between; align-items: baseline; }
+.p2-head b { font-family: var(--f-display); font-size: 16px; letter-spacing: .12em; color: var(--cyan, #37e8ff); }
+.p2-head span { font-family: var(--f-display); font-variant-numeric: tabular-nums; }
+.p2-score { font-family: var(--f-display); font-size: 24px; font-variant-numeric: tabular-nums; }
+.p2-abil { display: flex; flex-direction: column; gap: 3px; font-size: 12px; }
+.p2-abil .ab { display: flex; justify-content: space-between; gap: 6px; }
+.p2-abil .ab.dim { opacity: .45; }
+.p2-harm { font-size: 12px; color: var(--dim); }
+.p2-harm.live { color: var(--link); animation: blink .5s steps(2) infinite; }
+#p2hud.blocked { outline: 2px solid var(--good); outline-offset: -2px; }
+body.two-p #hud .hud-l::before { content: 'P1'; font-family: var(--f-display); font-weight: 900; letter-spacing: .12em; color: var(--gold, #ffd75e); margin-right: 10px; align-self: center; }
+/* 雙人入口：和「對戰 NOVA」同寬同結構，但降一級（細框、較暗底、青色標籤），主線仍是對戰 NOVA */
+.btn-hero-2p { margin-top: 10px; border-width: 1px; background: linear-gradient(135deg, rgba(55,232,255,.10) 0%, rgba(130,90,255,.14) 100%), rgba(16,12,36,.92); box-shadow: 0 0 14px rgba(55,232,255,.14), inset 0 0 10px rgba(55,232,255,.06); }
+.btn-hero-2p .hero-title { font-size: 18px; }
+.btn-hero-2p .tag-2p { background: var(--cyan); color: #07060f; box-shadow: 0 0 8px rgba(55,232,255,.5); }
+.tp-row { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
+.tp-row select { margin-left: 6px; padding: 6px 8px; background: #120d24; color: #fff; border: 1px solid rgba(255,255,255,.2); border-radius: 8px; }
+.tp-split { display: flex; gap: 6px; }
+.tp-split button[aria-pressed="true"] { border-color: var(--link); color: var(--link); }
+.tp-players { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
+.tp-p { padding: 12px 14px; border-radius: 12px; border: 1px solid rgba(255,255,255,.14); }
+.tp-p h3 { margin: 0 0 8px; font-family: var(--f-display); letter-spacing: .1em; }
+.tp-p.ready { border-color: var(--good); box-shadow: 0 0 18px rgba(77,255,176,.18); }
+.tp-keys { display: flex; flex-wrap: wrap; gap: 6px; }
+.tp-keys .k { min-width: 38px; padding: 4px 6px; text-align: center; border-radius: 6px; border: 1px solid rgba(255,255,255,.2); font-size: 12px; }
+.tp-keys .k small { display: block; color: var(--dim); font-size: 10px; }
+.tp-keys .k.on { border-color: var(--good); background: rgba(77,255,176,.15); }
+.tp-deck { font-size: 12px; color: var(--dim); margin: 8px 0 0; }
+.tp-ready { font-size: 13px; margin: 6px 0 0; }
+.r2-table { border-collapse: collapse; width: 100%; max-width: 520px; font-variant-numeric: tabular-nums; }
+.r2-table th, .r2-table td { padding: 6px 10px; border-bottom: 1px solid rgba(255,255,255,.1); text-align: right; }
+.r2-table th:first-child, .r2-table td:first-child { text-align: left; color: var(--dim); }
 #rival {
   position: absolute;
   right: max(16px, env(safe-area-inset-right, 0px));
@@ -2654,6 +2708,18 @@ document.documentElement.dataset.theme = window.__theme;
     <canvas id="themeFx" style="display:none"></canvas>
     <div class="horizon"></div>
     <div id="scaler"><div id="camera"><div class="floor" id="floor"></div></div></div>
+    <!-- W8 本地雙人：P2 的牌桌（單人局隱藏；左右／上下分割由 body.two-p.split-* 決定） -->
+    <div id="half2" hidden>
+      <div id="scaler2"><div id="camera2"><div class="floor"></div></div></div>
+      <div id="pills2"></div>
+      <div id="p2hud" aria-label="P2">
+        <div class="p2-head"><b>P2</b><span id="p2Combo">0</span></div>
+        <div class="p2-score" id="p2Score">0</div>
+        <div class="ebar small"><i id="p2EnFill"></i></div>
+        <div class="p2-abil" id="p2Abil"></div>
+        <div class="p2-harm" id="p2Harm">共鳴 <kbd>Enter</kbd></div>
+      </div>
+    </div>
     <canvas id="fx"></canvas>
     <canvas id="hexPhys"></canvas>
     <div id="pops"></div>
@@ -2724,6 +2790,17 @@ document.documentElement.dataset.theme = window.__theme;
         </div>
       </div>
     </button>
+    <!-- W8 本地雙人入口：沿用主按鈕的結構，次要配色（快捷鍵 2 只放在底部提示列） -->
+    <button class="btn-hero-match btn-hero-2p mbtn" id="m2P" type="button">
+      <div class="hero-left">
+        <span class="hero-lbl">LOCAL VERSUS // 同機雙人</span>
+        <b class="hero-title">本地雙人對戰</b>
+        <div class="hero-row">
+          <span class="hero-sub">兩人同一副牌，比反應與分數</span>
+          <span class="tag-live tag-2p">2P</span>
+        </div>
+      </div>
+    </button>
 
     <!-- 次要機能模組：疊放牌組（hover／點擊／Tab 展開成扇形；窄螢幕三張並排） -->
     <div class="secondary-grid home-deck" id="homeDeck" role="group" aria-label="機能牌組：機庫、商城、訓練所" data-open="false">
@@ -2768,6 +2845,7 @@ document.documentElement.dataset.theme = window.__theme;
       <span><kbd>Enter</kbd> 出擊</span>
       <span><kbd>B</kbd> 機庫</span>
       <span><kbd>S</kbd> 商城</span>
+      <span><kbd>2</kbd> 雙人</span>
       <span><kbd>T</kbd> 訓練</span>
       <span><kbd>D</kbd> 示範</span>
       <span><kbd>C</kbd> 風格</span>
@@ -3153,6 +3231,45 @@ document.documentElement.dataset.theme = window.__theme;
   </div>
 </section>
 
+<!-- W8 本地雙人：準備（選曲、分割方向、鍵位與按鍵測試） -->
+<section class="screen" id="twoP" hidden>
+  <div class="wrap">
+    <div class="title">本地雙人對戰<small style="display:block;font-size:14px;color:var(--dim);letter-spacing:.1em;margin-top:6px">同一副牌 · 比反應與分數 · 可互放干擾卡</small></div>
+    <div class="tp-row">
+      <label>曲目 <select id="tpSong"></select></label>
+      <span class="tp-split" role="group" aria-label="分割方向">
+        <button type="button" class="btn-ghost" data-split="lr">左右分割</button>
+        <button type="button" class="btn-ghost" data-split="tb">上下分割</button>
+      </span>
+    </div>
+    <div class="tp-players">
+      <div class="tp-p" id="tpP1"><h3>P1</h3><div class="tp-keys"></div><p class="tp-deck"></p><p class="tp-ready">按 <kbd>Space</kbd> 準備</p></div>
+      <div class="tp-p" id="tpP2"><h3>P2（訪客）</h3><div class="tp-keys"></div><p class="tp-deck"></p><p class="tp-ready">按 <kbd>Enter</kbd> 準備</p></div>
+    </div>
+    <p class="hint" id="tpGhost">按鍵測試：同時按住兩邊的軌道鍵，亮起的鍵就是有讀到的。沒亮的鍵代表鍵盤無法同時讀取（鬼鍵），建議改用手把。</p>
+    <p class="hint" id="tpPads">手把：未偵測到</p>
+    <p class="hint">雙人局使用標準配裝：不套用卡牌等級與 PvE 成長，不發獎勵、不寫入存檔。</p>
+    <div class="cta">
+      <button class="btn-main" id="tpStart" type="button">開始對戰</button>
+      <button class="btn-ghost" id="tpSwapPads" type="button" hidden>互換手把</button>
+      <button class="btn-ghost" id="tpBack" type="button">回主選單</button>
+    </div>
+  </div>
+</section>
+
+<!-- W8 本地雙人：結算 -->
+<section class="screen" id="result2p" hidden>
+  <div class="wrap">
+    <div class="vs" id="r2Vs"></div>
+    <table class="r2-table" id="r2Table"></table>
+    <p class="hint" id="r2Note"></p>
+    <div class="cta">
+      <button class="btn-main" id="r2Again" type="button">再來一局</button>
+      <button class="btn-ghost" id="r2Menu" type="button">回主選單</button>
+    </div>
+  </div>
+</section>
+
 <section class="screen" id="results" hidden>
   <div class="wrap">
     <div class="vs" id="rVs"></div>
@@ -3191,6 +3308,7 @@ document.documentElement.dataset.theme = window.__theme;
 <script src="src/layers.js"></script>
 <script src="src/reward.js"></script>
 <script src="src/latency.js"></script>
+<script src="src/input.js"></script>
 <script src="src/feedback.js"></script>
 <script src="src/chart.js"></script>
 <script src="src/engine/match.js"></script>
@@ -3616,7 +3734,11 @@ const state = {
   // W6d：只剩 UI／流程欄位；規則狀態在 match.sides[0]／match.world（轉接層已移除）。
   mode: 'menu', kind: null, playing: false, running: false,
   chartId: null, layout: 'SPREAD', seenFx: {},
+  // W8 本地雙人：分割方向是裝置設定（localStorage ba.split2p），不進存檔 profile
+  split: (() => { try { return localStorage.getItem('ba.split2p') || defaultSplit(); } catch (_) { return defaultSplit(); } })(),
 };
+// Q-J11：觸控裝置且直向 → 上下分割；其餘左右
+function defaultSplit() { return (matchMedia('(pointer: coarse)').matches && innerHeight > innerWidth) ? 'tb' : 'lr'; }
 const INITIAL_SEC = (songList()[0] || PRACTICE_CHART) ? (songList()[0] || PRACTICE_CHART).sections[0] : null;
 const has = (id) => match.sides[0].loadout.includes(id);
 
@@ -3641,11 +3763,26 @@ const ME = () => match.sides[0]; // 玩家（sides[0]）
 const NV = () => match.sides[1]; // NOVA（sides[1]）
 const TW = (t) => match.world.tracks[t.id]; // 軌道的規則狀態（active／slot／restBar…）
 // 引擎事件 → 畫面／音效（同步、依產生順序；每一種事件對應原本 index.html 裡的 DOM／sfx 呼叫）。
+// W8：雙人局的事件依 e.side 找那一方的牌桌；音效依 side 左右聲像（上下分割不聲像，Q-J8）。
 function onMatchEvent(e) {
-  const t = e.track ? trackById(e.track) : null;
+  if (!twoP()) { onSideEvent(e, 0); return; }
+  const sd = e.side === 1 ? 1 : 0;
+  const prevDest = audio.dest;
+  if (audio.ctx && state.split === 'lr' && (e.side === 0 || e.side === 1)) audio.dest = panBus(sd);
+  try { onSideEvent(e, sd); } finally { audio.dest = prevDest; }
+}
+function panBus(sd) {
+  if (!audio.pan) {
+    audio.pan = [-0.6, 0.6].map((v) => { const p = audio.ctx.createStereoPanner(); p.pan.value = v; p.connect(audio.master); return p; });
+  }
+  return audio.pan[sd];
+}
+function onSideEvent(e, sd) {
+  const t = e.track ? trackOf(sd, e.track) : null;
+  if (twoP() && twoPEvent(e, sd, t)) return;
   switch (e.type) {
     case 'feedback':
-      fireFeedback(e.id, t, { text: e.drop ? `★${ABIL[e.drop].name} +${e.pts}` : e.text && e.dbl ? `×2 ${e.text}` : e.text });
+      fireFeedback(e.id, t, { side: sd, text: e.drop ? `★${ABIL[e.drop].name} +${e.pts}` : e.text && e.dbl ? `×2 ${e.text}` : e.text });
       break;
     case 'skip': iceGhost(t); break; // W6e1：個人時停略過的落點
     case 'layers': syncLayers(); break;
@@ -3656,7 +3793,7 @@ function onMatchEvent(e) {
       t.pileEl.classList.remove('bump'); void t.pileEl.offsetWidth; t.pileEl.classList.add('bump');
       burst(t, '#4dffb0');
       break;
-    case 'harmonyBurst': e.tracks.forEach((id) => burst(trackById(id), '#ffd75e')); break;
+    case 'harmonyBurst': e.tracks.forEach((id) => burst(trackOf(sd, id), '#ffd75e')); break;
     case 'locked': popAt(t, '鎖軌中', 'miss'); break;
     case 'slapped': {
       flushDeals();
@@ -3759,6 +3896,47 @@ function onMatchEvent(e) {
   }
 }
 
+// W8：雙人局特有的事件畫面（回傳 true＝已處理）。文字以「P1／P2」稱呼，不提 NOVA。
+const PN = (i) => `P${i + 1}`;
+function twoPEvent(e, sd, t) {
+  switch (e.type) {
+    case 'ability': {
+      const a = ABIL[e.id];
+      if (!e.ok) { popAbility(e.reason === 'energy' ? `${a.name} ⚡${e.cost}` : e.reason === 'passive' ? a.name : `${a.name} ✕`, e.reason === 'passive' ? 'info' : 'miss', sd); return true; }
+      if (!e.hex && e.id !== 'CLEANSE') popAbility(a.name, 'info', sd);
+      sfx('skill');
+      return true;
+    }
+    case 'cast': {
+      const a = ABIL[e.id], to = e.to;
+      if (e.result === 'resisted') popAbility(`${a.name} ✕`, 'info', to);
+      else if (e.result === 'absorbed') fireFeedback('castBlocked', null, { text: `${a.name} ✕ +15`, below: true, side: to });
+      else if (e.result === 'reflected') fireFeedback('castBlocked', null, { text: 'REFLECT', below: true, side: to });
+      else if (e.result === 'decoyed') fireFeedback('castBlocked', null, { text: '誘餌', below: true, side: to });
+      else {
+        if (e.id === 'REVERSE') applyLayout();
+        fireFeedback('castReceived', null, { text: `${PN(e.from)}：${a.name}`, id: e.id, below: true, side: to });
+      }
+      updateHud();
+      return true;
+    }
+    case 'cleansed': applyLayout(); popAbility('淨化', 'gold', sd); return true;
+    case 'timestopEnd': popAbility(ABIL.TIMESTOP.name, 'gold', sd); syncLayers(); return true;
+    case 'skim': popAbility(`竊分 −${e.n}`, 'miss', e.from); popAbility(`竊分 +${e.n}`, 'gold', e.to); updateHud(); return true;
+    case 'castQueued':
+      popAbility(ABIL[e.id].name, 'info', sd);
+      if (e.id === 'REVERSE') activeTracks(e.to).forEach((x) => { x.el.classList.remove('revWarn'); void x.el.offsetWidth; x.el.classList.add('revWarn'); });
+      return true;
+    case 'link':
+      stageTracks(sd).forEach((x) => x.el.classList.toggle('linked', e.on && TW(x).active));
+      if (sd === 0) { $('#btnHarmony').classList.toggle('live', e.on); updateSumChip(); }
+      else $('#p2Harm').classList.toggle('live', e.on);
+      if (e.on) sfx('whoosh');
+      return true;
+    case 'fxTip': case 'slapResult': case 'harmonyResult': case 'abilityDone': return true; // 教學專用
+    default: return false;
+  }
+}
 
 // ======================================================================
 // 3D 舞台
@@ -3767,7 +3945,8 @@ const camera = $('#camera');
 const scaler = $('#scaler');
 const viewport = $('#viewport');
 const fx = $('#fx').getContext('2d');
-const tracks = TRACK_DEFS.map((d, i) => {
+// W8：牌桌工廠——單人局只用 sides[0] 的 tracks；本地雙人另建 tracks2（掛在 #camera2），軌道物件記住自己屬於哪一方（t.side）。
+const buildTracks = (cam, side) => TRACK_DEFS.map((d, i) => {
   const el = document.createElement('div');
   el.className = 'track off';
   el.innerHTML = `
@@ -3776,12 +3955,20 @@ const tracks = TRACK_DEFS.map((d, i) => {
     <div class="ghost"><small>NEXT</small><b></b><span></span></div>
     <div class="dbl-badge">×2</div>
     <div class="tlabel"><span class="key">${d.id}</span>${d.name}</div>`;
-  camera.appendChild(el);
-  const tr = { ...d, el, topEl: null, pileEl: el.querySelector('.pile'), shadowEl: el.querySelector('.tshadow'), ghostEl: el.querySelector('.ghost') };
-  el.addEventListener('pointerdown', (e) => { e.preventDefault(); slap(tr); });
+  cam.appendChild(el);
+  const tr = { ...d, side, el, topEl: null, pileEl: el.querySelector('.pile'), shadowEl: el.querySelector('.tshadow'), ghostEl: el.querySelector('.ghost') };
+  el.addEventListener('pointerdown', (e) => { e.preventDefault(); slapSide(side, tr); });
   return tr;
 });
+const tracks = buildTracks(camera, 0);
+const camera2 = $('#camera2'), scaler2 = $('#scaler2');
+const tracks2 = buildTracks(camera2, 1);
+tracks2.forEach((t) => { t.el.querySelector('.tlabel .key').textContent = BA.input.LABELS_2P[1].tracks[t.id]; });
 const trackById = (id) => tracks.find((t) => t.id === id);
+const stageTracks = (side) => (side === 1 ? tracks2 : tracks);
+const trackOf = (side, id) => stageTracks(side).find((t) => t.id === id);
+const SD = (t) => match.sides[(t && t.side) || 0]; // 這條軌道屬於哪一方的規則狀態
+const twoP = () => !!(match && match.twoPlayer);
 
 // ---- 干擾卡物理演出（Rapier，純視覺；載入失敗即無物理）----
 let hexPhys = null;
@@ -3795,13 +3982,13 @@ function lanesRect() {
 // 分數錨點（竊分鬼手／硬幣）：夾進 #viewport，避免在畫布外生成
 function scoreRect(who) {
   const v = viewport.getBoundingClientRect();
-  const r = rectOf(who === 'nova' ? $('#rvScore') : $('#score')) || { left: v.left + 20, top: v.top + 10, width: 60, height: 24 };
+  const r = rectOf(who === 'nova' ? (twoP() ? $('#p2Score') : $('#rvScore')) : $('#score')) || { left: v.left + 20, top: v.top + 10, width: 60, height: 24 };
   const top = Math.max(v.top + 4, Math.min(v.bottom - 40, r.top)), left = Math.max(v.left + 4, Math.min(v.right - 40, r.left));
   return { left, top, width: r.width, height: r.height };
 }
 const HEX_ANCHOR = {
   score: (who) => scoreRect(who),
-  rival: () => { const r = rectOf($('#rival')); if (r) return r; const v = viewport.getBoundingClientRect(); return { left: v.right - 220, top: v.top + 20, width: 200, height: 140 }; },
+  rival: () => { const r = rectOf(twoP() ? $('#p2hud') : $('#rival')); if (r) return r; const v = viewport.getBoundingClientRect(); return { left: v.right - 220, top: v.top + 20, width: 200, height: 140 }; },
   lanes: () => lanesRect(),
   player: () => { const r = lanesRect(); return { left: r.left + r.width * 0.35, top: r.top + r.height * 0.6, width: r.width * 0.3, height: r.height * 0.3 }; },
   shield: () => { const r = lanesRect(); return { left: r.left + r.width * 0.62, top: r.top - 20, width: 40, height: 40 }; },
@@ -3827,14 +4014,18 @@ if (BA.createHexPhysics && !/[?&]nophys\b/.test(location.search)) {
   if (document.readyState === 'complete') setTimeout(bootPhys, 0); else addEventListener('load', () => setTimeout(bootPhys, 0), { once: true });
   addEventListener('resize', () => hexPhys.resize());
 }
-const activeTracks = () => tracks.filter((t) => TW(t).active);
+const activeTracks = (side = 0) => stageTracks(side).filter((t) => TW(t).active);
 
 let xf = 1, baseScale = 1;
 function resize() {
   const r = viewport.getBoundingClientRect();
-  xf = r.width < 640 ? 0.6 : 1;
+  // W8：雙人局每方只有半個畫面（左右分割＝半寬、上下分割＝半高）
+  // 以畫面上的 two-p class 為準（不看 match）：離開雙人局時 match 可能還沒換掉
+  const split2 = document.body.classList.contains('two-p');
+  const W = split2 && state.split !== 'tb' ? r.width / 2 : r.width, H = split2 && state.split === 'tb' ? r.height / 2 : r.height;
+  xf = W < 640 ? 0.6 : 1;
   const needW = 2 * (400 * xf + 100);
-  baseScale = Math.max(0.3, Math.min(r.width / needW, r.height / 560, 1.15));
+  baseScale = Math.max(0.3, Math.min(W / needW, H / 560, 1.15));
   const cv = $('#fx');
   const dpr = Math.min(2, window.devicePixelRatio || 1);
   cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr);
@@ -3847,9 +4038,9 @@ window.addEventListener('resize', resize);
 
 // W10a：版面個人化——玩家自己的 slots（SWAP）；反轉中把啟用軌道的順序左右翻轉（只改看到的位置，按鍵仍跟軌道）。
 function slotOf(t) {
-  const S = ME();
+  const S = SD(t);
   // 位置＝在作用中軌道裡依 slots 排的名次：4 軌段落 SWAP 後 slots 會有空號（例 A=3），回到 3 軌時不能和別軌擠同一格
-  const act = tracks.filter((x) => TW(x).active).sort((a, b) => S.slots[a.id] - S.slots[b.id]);
+  const act = stageTracks(t.side).filter((x) => TW(x).active).sort((a, b) => S.slots[a.id] - S.slots[b.id]);
   const i = act.indexOf(t);
   if (i < 0) return S.slots[t.id];
   return (audio.ctx && curStep() < (S.reverseUntil || 0)) ? act.length - 1 - i : i;
@@ -3858,7 +4049,7 @@ function applyLayout(name) {
   if (name) state.layout = name;
   const n = activeTracks().length || 3;
   const L = (LAYOUTS[state.layout] && LAYOUTS[state.layout][n]) || LAYOUTS.FOUR[n] || LAYOUTS.SPREAD[n] || LAYOUTS.SPREAD[3];
-  for (const t of tracks) {
+  for (const t of (twoP() ? tracks.concat(tracks2) : tracks)) {
     if (!TW(t).active) {
       t.el.style.transform = 'translate3d(0px, -60px, -1700px)';
       t.el.classList.add('off');
@@ -3878,7 +4069,7 @@ const JOKER_IMG = 'assets/art/joker-hat.png';
 const isTwin = (c, p) => !!p && !c.joker && !p.joker && (c.num === p.num || c.sym === p.sym);
 const lawMatch = (c, p) => !!match.world.law && !c.joker && !(match.world.law === 'PAIR10' && p && p.joker) && LAWS[match.world.law].test(c, p);
 const cardIsTarget = (c, p) => !!c && !c.trap && !c.joker && (c.fx === 'RES' || c.fx === 'ABL' || isTwin(c, p) || lawMatch(c, p));
-const isTarget = (t) => cardIsTarget(ME().tops[t.id], ME().prevs[t.id]);
+const isTarget = (t) => cardIsTarget(SD(t).tops[t.id], SD(t).prevs[t.id]);
 
 // ---- 發牌（v0.6 公平發牌：src/deal.js；W6a 確定性牌堆）----
 // 每局一個種子；開局依落牌計畫一次產生整副牌（BA.buildDeck），玩家與 NOVA 依「軌道 × 步」讀同一張基礎牌（含能量牌、特效牌、能力卡）。
@@ -3943,14 +4134,13 @@ const DEAL_RENDER_SLACK = 0.2;
 const pendingDealAt = new Map();
 function queueDeal(t, at) {
   if (!t) return;
-  pendingDealAt.set(t.id, Number.isFinite(at) ? at : clockNow());
+  pendingDealAt.set(t, Number.isFinite(at) ? at : clockNow()); // W8：以軌道物件為鍵（雙人局兩方各一組）
 }
 function flushDeals() {
   if (!pendingDealAt.size) return;
   const now = audio.ctx ? clockNow() : 0;
-  for (const [id, at] of pendingDealAt) {
-    const t = trackById(id);
-    if (!t || !ME().tops[id]) continue;
+  for (const [t, at] of pendingDealAt) {
+    if (!t || !SD(t).tops[t.id]) continue;
     renderDeal(t, { instant: now - at > DEAL_RENDER_SLACK });
   }
   pendingDealAt.clear();
@@ -3963,19 +4153,19 @@ function renderDeal(t, opts = {}) {
     if (instant) old.remove();
     else { old.classList.remove('top', 'enter', 'hit'); old.classList.add('prev'); }
   }
-  const el = cardEl(ME().tops[t.id]);
+  const el = cardEl(SD(t).tops[t.id]);
   el.classList.add('top');
   if (!instant) el.classList.add('enter');
   t.pileEl.appendChild(el);
   t.topEl = el;
-  const top = ME().tops[t.id];
+  const top = SD(t).tops[t.id];
   t.shadowEl.style.setProperty('--sc', top.joker ? 'rgba(255,255,255,.5)' : COLOR_GLOW[top.color]);
   updateSumChip();
 }
 function renderGhost(t) {
   const g = t.ghostEl;
-  const nx = ME().nexts[t.id];
-  if (!nx || curStep() >= ME().foreUntil) { g.classList.remove('on'); return; }
+  const nx = SD(t).nexts[t.id];
+  if (!nx || curStep() >= SD(t).foreUntil) { g.classList.remove('on'); return; }
   const joker = !!nx.joker;
   g.className = `ghost on col-${nx.color}${joker ? ' joker' : ''}`;
   const b = g.querySelector('b');
@@ -4004,6 +4194,18 @@ function slap(t) {
   if (!state.playing || !TW(t).active) return;
   match.input(0, { type: 'slap', track: t.id }, inputNow());
 }
+// W8：雙人局的輸入（pid＝0／1）。單人局 P2 的牌桌不存在，slapSide(0, …) 等同 slap。
+function slapSide(pid, t) {
+  if (pid === 0) { slap(t); return; }
+  if (!state.playing || !twoP() || !TW(t).active) return;
+  match.input(1, { type: 'slap', track: t.id }, inputNow());
+}
+function actFor(pid, a) {
+  if (!state.playing) return;
+  if (a.type === 'slap') { const t = trackOf(pid, a.track); if (t) slapSide(pid, t); }
+  else if (pid === 0) { if (a.type === 'harmony') harmony(); else if (a.type === 'ability') useAbility(a.i); }
+  else if (twoP()) match.input(1, a.type === 'harmony' ? { type: 'harmony' } : { type: 'ability', i: a.i }, inputNow());
+}
 function harmony() {
   if (!state.playing) return;
   match.input(0, { type: 'harmony' }, inputNow());
@@ -4018,6 +4220,7 @@ function useAbility(i) {
 // AI 對手 NOVA
 // ======================================================================
 function resetRival() {
+  if (twoP()) { $('#rival').hidden = true; return; } // W8：sides[1] 是 P2，不能寫入 NOVA 欄位
   Object.assign(NV(), { score: 0, combo: 0, maxCombo: 0, energy: 40, hits: 0, lates: 0, harmonies: 0, tops: {}, prevs: {},
     fogUntil: 0, lock: null, fakeLeft: 0, pending: [], cast: null, harmKey: null });
   $('#rival').hidden = !NV().on;
@@ -4044,7 +4247,7 @@ function cardHint(id) {
   popAbility(ABIL[id.replace(/_IN$/, '')].name, 'info'); // 戰鬥中只顯示卡名；完整規則在構築卡面 desc
 }
 function renderRival() {
-  if (!NV().on) return;
+  if (!NV().on || twoP()) return; // W8：雙人局沒有 NOVA 面板
   const st = curStep();
   $('#rvScore').textContent = NV().score;
   $('#rvCombo').textContent = `${NV().combo} 連擊`;
@@ -4447,7 +4650,8 @@ function syncLayers() {
   const ctx = audio.ctx, g = audio.layerGains;
   if (!ctx || !g || g.length !== 5) return;
   const L = BA.CONFIG.layers; // thresholds / upFade / downFade / staggerBeats / onGain
-  const level = BA.layerLevel(ME().layerMeter, L.thresholds); // W6e2：疊層由計量決定（與連擊分開）
+  const meter = twoP() ? Math.max(ME().layerMeter, NV().layerMeter) : ME().layerMeter; // W8（Q-J4）：雙人局取兩人較高者
+  const level = BA.layerLevel(meter, L.thresholds); // W6e2：疊層由計量決定（與連擊分開）
   const now = ctx.currentTime, beat = STEP * 4;
   const on = audio.layerOn;
   const down = BA.layerDownPlan(on.map((x, i) => x && i >= level), beat, L.staggerBeats);
@@ -4579,6 +4783,7 @@ function tick() {
 function scheduler() {
   scheduleAhead();
   tick();
+  pollGamepads(); // W8：手把輪詢（沒有手把時立即返回）
 }
 function scheduleAhead() {
   if (!state.running || !audio.ctx || audio.ctx.state !== 'running') return;
@@ -4603,8 +4808,14 @@ const camTarget = { tilt: 9, zoom: 0, sway: 0 };
 let pulse = 0;
 const particles = [];
 
-function centerOf(t) {
+// side：沒有軌道時的錨點屬於哪一方（W8 雙人局：各自半邊的中央）
+function centerOf(t, side = 0) {
   const vr = viewport.getBoundingClientRect();
+  if (!t && twoP()) {
+    const hr = side === 1 ? $('#half2').getBoundingClientRect() : null;
+    if (hr) return { x: hr.left + hr.width / 2 - vr.left, y: hr.top + hr.height * 0.4 - vr.top };
+    return state.split === 'tb' ? { x: vr.width / 2, y: vr.height * 0.2 } : { x: vr.width / 4, y: vr.height * 0.4 };
+  }
   if (!t) return { x: vr.width / 2, y: vr.height * 0.4 };
   const r = (t.topEl || t.pileEl).getBoundingClientRect();
   return { x: r.left + r.width / 2 - vr.left, y: r.top + r.height / 2 - vr.top, h: r.height };
@@ -4624,12 +4835,13 @@ function popText(text) {
 }
 function popAt(t, text, cls, opts) {
   opts = opts || {};
-  const p = centerOf(t);
+  const side = t ? (t.side || 0) : (opts.side || 0); // W8：無軌飄字落在哪一方的半邊
+  const p = centerOf(t, side);
   const el = document.createElement('div');
   const below = !!t || !!opts.below;
   el.className = `pop ${cls}${below ? ' below' : ''}${REDUCED ? ' still' : ''}`;
   el.textContent = popText(text);
-  el.dataset.slot = t ? `t:${t.id}` : 'c'; // 單一槽：同一位置（同軌／中央）新字取代舊字
+  el.dataset.slot = (t ? `t:${t.id}` : 'c') + (side ? '@2' : ''); // 單一槽：同一位置（同軌／中央）新字取代舊字
   if (t) el.dataset.track = t.id;
   // 有軌：牌框下緣外（W7a UX：戰鬥飄字移到牌面下方）；無軌能力卡：所有牌面下緣外。
   let y = t ? p.y + (p.h || 100) * 0.5 + 14 : p.y;
@@ -4639,20 +4851,20 @@ function popAt(t, text, cls, opts) {
     t._popTimer = setTimeout(() => t.el.classList.remove('pop-active'), 900);
   } else if (opts.below) {
     const vr = viewport.getBoundingClientRect();
-    const bottoms = activeTracks().filter((x) => x.topEl).map((x) => x.topEl.getBoundingClientRect().bottom - vr.top);
+    const bottoms = activeTracks(side).filter((x) => x.topEl).map((x) => x.topEl.getBoundingClientRect().bottom - vr.top);
     if (bottoms.length) {
       const dockTop = ($('#dock').getBoundingClientRect().top - vr.top);
       y = Math.min(dockTop - 24, Math.max(...bottoms) + 30);
     }
     // 全域能力卡文字也在下方；先讓所有軌道標頭／NEXT 讓位，避免蓋字。
-    activeTracks().forEach((x) => {
+    activeTracks(side).forEach((x) => {
       x.el.classList.add('pop-active');
       clearTimeout(x._popTimer);
       x._popTimer = setTimeout(() => x.el.classList.remove('pop-active'), 900);
     });
   } else {
     const vr = viewport.getBoundingClientRect();
-    const tops = activeTracks().filter((x) => x.topEl).map((x) => x.topEl.getBoundingClientRect().top - vr.top);
+    const tops = activeTracks(side).filter((x) => x.topEl).map((x) => x.topEl.getBoundingClientRect().top - vr.top);
     if (tops.length) y = Math.max(24, Math.min(...tops) - 70);
   }
   el.style.left = `${p.x}px`;
@@ -4685,7 +4897,7 @@ function popAt(t, text, cls, opts) {
   setTimeout(() => el.remove(), 900);
 }
 // 功能卡（能力卡）的卡名／結果統一在牌面下方；和軌道飄字一樣，暫時讓軌道標頭／NEXT 退場。
-function popAbility(text, cls) { popAt(null, text, cls, { below: true }); }
+function popAbility(text, cls, side = 0) { popAt(null, text, cls, { below: true, side }); }
 // 回饋總入口：資料來自 BA.FEEDBACK（docs/design/feedback-matrix.md）。
 // t 可省略；audio.ctx 為 null、state.playing 為 false 都不丟錯。REDUCED 時不加 shake、無縮放/位移。
 // info：{ text } 覆寫飄字、{ id } 干擾卡別（castHit/castReceived 尾音與印章）、{ below:true } 功能卡文字放牌面下方。
@@ -4699,7 +4911,8 @@ function fireFeedback(id, t, info) {
   info = info || {};
   sfx(e.sfx, info.id);
   const text = info.text !== undefined ? info.text : e.text;
-  if (text) popAt(t || null, text, e.cls, { below: !!info.below });
+  const side = t ? (t.side || 0) : (info.side || 0); // W8
+  if (text) popAt(t || null, text, e.cls, { below: !!info.below, side });
   if (t && e.ring && t.pileEl) {
     let ring = t.ringEl;
     if (!ring) { ring = t.ringEl = document.createElement('i'); ring.className = 'ring'; t.pileEl.appendChild(ring); }
@@ -4714,21 +4927,22 @@ function fireFeedback(id, t, info) {
     edge.classList.toggle('still', !!REDUCED);
     restartClass(edge, e.flash, 220);
   }
-  if (id === 'comboUp' && !REDUCED) restartClass($('#combo'), 'bump', 120);
-  else if (id === 'comboDown') restartClass($('#combo'), 'dropped', 200);
+  const comboEl = side === 1 ? $('#p2Combo') : $('#combo');
+  if (id === 'comboUp' && !REDUCED) restartClass(comboEl, 'bump', 120);
+  else if (id === 'comboDown') restartClass(comboEl, 'dropped', 200);
   else if (id === 'layerUp' && !REDUCED) {
     const on = document.querySelectorAll('#pips .pip.on');
     const top = on[on.length - 1];
     if (top) restartClass(top, 'glow', 300);
   }
-  else if (id === 'castHit') {
+  else if (id === 'castHit' && !twoP()) {
     const rv = $('#rival');
     rv.classList.toggle('calm', !!REDUCED);
     restartClass(rv, 'hurt', REDUCED ? 300 : 800);
     if (info.id) { const st = $('#rvStamp'); st.textContent = info.id; restartClass(st, 'show', 800); }
   }
-  else if (id === 'castReceived') activeTracks().forEach((tr) => restartClass(tr.el, 'hdr-orange', 300));
-  else if (id === 'castBlocked') restartClass($('#dock'), 'blocked', 400);
+  else if (id === 'castReceived') activeTracks(side).forEach((tr) => restartClass(tr.el, 'hdr-orange', 300));
+  else if (id === 'castBlocked') restartClass(side === 1 ? $('#p2hud') : $('#dock'), 'blocked', 400);
 }
 function burst(t, color) {
   if (REDUCED) return;
@@ -4738,30 +4952,35 @@ function burst(t, color) {
     particles.push({ x: p.x, y: p.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 1, life: 1, color });
   }
 }
-function drawFx(linked) {
+function drawFx(linked, linked2) {
   const vr = viewport.getBoundingClientRect();
   fx.clearRect(0, 0, vr.width, vr.height);
-  if (linked) {
-    const pts = activeTracks().filter((t) => t.topEl).map(centerOf).sort((a, b) => a.x - b.x);
-    fx.save();
-    fx.shadowColor = '#ffd75e'; fx.shadowBlur = 16;
-    for (let k = 0; k < 2; k++) {
-      fx.strokeStyle = k ? 'rgba(255,255,255,.9)' : 'rgba(255,215,94,.85)';
-      fx.lineWidth = k ? 1.2 : 3.2;
-      fx.beginPath();
-      for (let i = 0; i < pts.length - 1; i++) {
-        const a = pts[i], b = pts[i + 1];
-        fx.moveTo(a.x, a.y);
-        for (let j = 1; j <= 9; j++) {
-          const f = j / 9;
-          const jit = j === 9 ? 0 : (Math.random() - 0.5) * 22;
-          fx.lineTo(a.x + (b.x - a.x) * f, a.y + (b.y - a.y) * f + jit);
-        }
+  if (linked) drawArc(activeTracks(0));
+  if (linked2) drawArc(activeTracks(1)); // W8：P2 的連線電弧
+  drawParticles();
+}
+function drawArc(trs) {
+  const pts = trs.filter((t) => t.topEl).map((t) => centerOf(t)).sort((a, b) => a.x - b.x);
+  fx.save();
+  fx.shadowColor = '#ffd75e'; fx.shadowBlur = 16;
+  for (let k = 0; k < 2; k++) {
+    fx.strokeStyle = k ? 'rgba(255,255,255,.9)' : 'rgba(255,215,94,.85)';
+    fx.lineWidth = k ? 1.2 : 3.2;
+    fx.beginPath();
+    for (let i = 0; i < pts.length - 1; i++) {
+      const a = pts[i], b = pts[i + 1];
+      fx.moveTo(a.x, a.y);
+      for (let j = 1; j <= 9; j++) {
+        const f = j / 9;
+        const jit = j === 9 ? 0 : (Math.random() - 0.5) * 22;
+        fx.lineTo(a.x + (b.x - a.x) * f, a.y + (b.y - a.y) * f + jit);
       }
-      fx.stroke();
     }
-    fx.restore();
+    fx.stroke();
   }
+  fx.restore();
+}
+function drawParticles() {
   for (let i = particles.length - 1; i >= 0; i--) {
     const p = particles[i];
     p.x += p.vx; p.y += p.vy; p.vy += 0.12; p.life -= 0.03;
@@ -4773,36 +4992,38 @@ function drawFx(linked) {
   fx.globalAlpha = 1;
 }
 
-let lastPills = '', lastRev = false;
-function updatePills(st, linked) {
+let lastPills = '', lastRev = false, lastPills2 = '', lastRev2 = false;
+// side：0＝P1（單人局的玩家），1＝雙人局的 P2（W8）。對手的預告：單人局讀 NOVA 的 cast，雙人局讀對方的 castQ。
+function updatePills(st, linked, side = 0) {
   const list = [];
-  const nc = NV().cast;
+  const S = match.sides[side], opp = twoP() ? match.sides[1 - side] : null;
+  const nc = opp ? opp.castQ : NV().cast;
   if (nc) { // W6e2：預告倒數（拍）＋ LOCK 目標軌
     const beats = Number.isFinite(nc.at) ? Math.max(1, Math.ceil((nc.at - st) / 4)) : 0;
-    list.push(['warn', `NOVA【${ABIL[nc.id].name}】${nc.lane ? ` → ${nc.lane} 軌` : ''}${beats ? ` ${beats} 拍後` : ''}`]);
+    list.push(['warn', `${opp ? PN(1 - side) : 'NOVA'}【${ABIL[nc.id].name}】${nc.lane ? ` → ${nc.lane} 軌` : ''}${beats ? ` ${beats} 拍後` : ''}`]);
   }
-  const mq = ME().castQ;
+  const mq = S.castQ;
   if (mq) list.push(['queued', `你的【${ABIL[mq.id].name}】${Math.max(1, Math.ceil((mq.at - st) / 4))} 拍後生效`]);
-  const rev = st < (ME().reverseUntil || 0);
-  if (rev !== lastRev) { lastRev = rev; applyLayout(); } // W10a：反轉開始／結束時重排版面
-  const ctl = st < ME().fogUntil || (ME().lock && st < ME().lock.until) || ME().fakeLeft > 0 || rev;
-  if (!ctl && st < (ME().immuneUntil || 0)) list.push(['immune', `控制免疫 ${Math.ceil((ME().immuneUntil - st) / 4)} 拍`]);
+  const rev = st < (S.reverseUntil || 0);
+  if (rev !== (side ? lastRev2 : lastRev)) { if (side) lastRev2 = rev; else lastRev = rev; applyLayout(); } // W10a：反轉開始／結束時重排版面
+  const ctl = st < S.fogUntil || (S.lock && st < S.lock.until) || S.fakeLeft > 0 || rev;
+  if (!ctl && st < (S.immuneUntil || 0)) list.push(['immune', `控制免疫 ${Math.ceil((S.immuneUntil - st) / 4)} 拍`]);
   if (linked) list.push(['link', '⚡ 電弧連線中']);
-  if (st < ME().fogUntil) list.push(['fog', '你被霧化']);
-  if (ME().lock && st < ME().lock.until) list.push(['lock', `${ME().lock.id} 軌被鎖住`]);
-  if (ME().fakeLeft > 0) list.push(['fake', `偽訊號 ×${ME().fakeLeft}`]);
-  if (st < ME().stopUntil) list.push(['stop', `❄ 時停（只有你）· 剩 ${Math.max(1, Math.ceil((ME().stopUntil - st) / 4))} 拍`]);
-  if (st < ME().overUntil) list.push(['over', '超頻 ×' + BA.CONFIG.abil.OVERDRIVE.mult]);
-  if (st < ME().foreUntil) list.push(['fore', '預知']);
-  if (ME().shield) list.push(['shield', '干擾吸收待命']);
-  if (ME().mirror) list.push(['mirror', '反射鏡待命']);
-  if (ME().decoy) list.push(['decoy', '誘餌待命']);
-  if (rev) list.push(['rev', `反轉中 ${Math.ceil((ME().reverseUntil - st) / 4)} 拍`]);
-  if (ME().skim && st < ME().skim.until) list.push(['skim', '被抽成 30%']);
+  if (st < S.fogUntil) list.push(['fog', '你被霧化']);
+  if (S.lock && st < S.lock.until) list.push(['lock', `${S.lock.id} 軌被鎖住`]);
+  if (S.fakeLeft > 0) list.push(['fake', `偽訊號 ×${S.fakeLeft}`]);
+  if (st < S.stopUntil) list.push(['stop', `❄ 時停（只有你）· 剩 ${Math.max(1, Math.ceil((S.stopUntil - st) / 4))} 拍`]);
+  if (st < S.overUntil) list.push(['over', '超頻 ×' + BA.CONFIG.abil.OVERDRIVE.mult]);
+  if (st < S.foreUntil) list.push(['fore', '預知']);
+  if (S.shield) list.push(['shield', '干擾吸收待命']);
+  if (S.mirror) list.push(['mirror', '反射鏡待命']);
+  if (S.decoy) list.push(['decoy', '誘餌待命']);
+  if (rev) list.push(['rev', `反轉中 ${Math.ceil((S.reverseUntil - st) / 4)} 拍`]);
+  if (S.skim && st < S.skim.until) list.push(['skim', '被抽成 30%']);
   const key = list.map((l) => l[1]).join('|');
-  if (key === lastPills) return;
-  lastPills = key;
-  $('#pills').innerHTML = list.map(([c, t]) => `<span class="pill ${c}">${t}</span>`).join('');
+  if (key === (side ? lastPills2 : lastPills)) return;
+  if (side) lastPills2 = key; else lastPills = key;
+  $(side ? '#pills2' : '#pills').innerHTML = list.map(([c, t]) => `<span class="pill ${c}">${t}</span>`).join('');
 }
 
 // W6b：停牌補發、事件消化、連線邊緣搬到引擎（match.advance）。以下保留舊名的薄包裝（frame、測試、對局黃金向量使用）。
@@ -4813,10 +5034,21 @@ function advanceRules(now) {
   match.advance(now);
   flushDeals();
 }
+// 每一方牌桌的狀態樣式（時停、×2、霧化、鎖軌、預知、對手施法預告的目標軌）。W8：雙人局 P2 用 #camera2／tracks2。
+function stageFrame(side, st) {
+  const S = match.sides[side], cam = side ? camera2 : camera, trs = stageTracks(side);
+  cam.classList.toggle('frozen', st < S.stopUntil);
+  trs.forEach((t) => { const db = S.doubleBar[t.id], b = st >> 4; t.el.classList.toggle('dbl', db === b); t.el.classList.toggle('dbl-armed', db === b + 1); });
+  cam.classList.toggle('fogged', st < S.fogUntil);
+  trs.forEach((t) => t.el.classList.toggle('locked', !!S.lock && S.lock.id === t.id && st < S.lock.until));
+  if (st >= S.foreUntil) trs.forEach((t) => { if (t.ghostEl.classList.contains('on')) t.ghostEl.classList.remove('on'); });
+  const ncT = twoP() ? match.sides[1 - side].castQ : NV().cast; // W6e2：對手施法預告的目標軌閃爍（LOCK＝那一軌；FOG／FAKE＝所有軌）
+  trs.forEach((t) => t.el.classList.toggle('cast-target', !!ncT && (ncT.lane ? ncT.lane === t.id : TW(t).active)));
+}
 function frame() {
   requestAnimationFrame(frame);
   const ctx = audio.ctx;
-  let linked = false;
+  let linked = false, linked2 = false;
   if (ctx && (state.running || state.mode === 'tut')) {
     tick(); // Q-G1：渲染前補推進一次（規則正確性只依賴 scheduler）
     const st = curStep();
@@ -4824,16 +5056,11 @@ function frame() {
       const prog = Math.max(0, Math.min(1, (ctx.currentTime - songStart) / (TOTAL_STEPS * STEP)));
       $('#head').style.left = `${prog * 100}%`;
     }
-    if (NV().on && ctx.currentTime - lastRivalRender > 0.25) { lastRivalRender = ctx.currentTime; renderRival(); }
+    if (NV().on && !twoP() && ctx.currentTime - lastRivalRender > 0.25) { lastRivalRender = ctx.currentTime; renderRival(); }
     linked = isLinked();
-    camera.classList.toggle('frozen', st < ME().stopUntil);
-    tracks.forEach((t) => { const db = ME().doubleBar[t.id], b = st >> 4; t.el.classList.toggle('dbl', db === b); t.el.classList.toggle('dbl-armed', db === b + 1); });
-    camera.classList.toggle('fogged', st < ME().fogUntil);
-    tracks.forEach((t) => t.el.classList.toggle('locked', !!ME().lock && ME().lock.id === t.id && st < ME().lock.until));
-    if (st >= ME().foreUntil) tracks.forEach((t) => { if (t.ghostEl.classList.contains('on')) t.ghostEl.classList.remove('on'); });
-    const ncT = NV().cast; // W6e2：NOVA 施法預告的目標軌閃爍（LOCK＝那一軌；FOG／FAKE＝所有軌）
-    tracks.forEach((t) => t.el.classList.toggle('cast-target', !!ncT && (ncT.lane ? ncT.lane === t.id : TW(t).active)));
+    stageFrame(0, st);
     updatePills(st, linked);
+    if (twoP()) { linked2 = !!NV().linkedVis; stageFrame(1, st); updatePills(st, linked2, 1); }
   }
   const t = ctx ? ctx.currentTime : performance.now() / 1000;
   const inGame = (state.running || state.mode === 'tut');
@@ -4847,7 +5074,12 @@ function frame() {
   camera.style.transform = `translateZ(${cam.zoom.toFixed(1)}px) rotateX(${(-cam.tilt).toFixed(2)}deg) rotateY(${cam.yaw.toFixed(2)}deg)`;
   pulse *= 0.88;
   scaler.style.transform = `scale(${(baseScale * (1 + (REDUCED ? 0 : pulse * 0.022))).toFixed(4)})`;
-  drawFx(linked);
+  if (twoP()) { // W8：P2 牌桌共用鏡頭搖擺，偏轉（SHIFT）看 P2 自己的
+    const shift2 = ctx && curStep() < NV().shiftUntil ? NV().shiftDir * 26 : 0;
+    camera2.style.transform = `translateZ(${cam.zoom.toFixed(1)}px) rotateX(${(-cam.tilt).toFixed(2)}deg) rotateY(${(sway + shift2).toFixed(2)}deg)`;
+    scaler2.style.transform = scaler.style.transform;
+  }
+  drawFx(linked, linked2);
   if (bg3d) {
     bg3d.updateParallax(sway + shift, cam.tilt);
     if (bg3d.pulse) bg3d.pulse(pulse);
@@ -4870,6 +5102,21 @@ function updateHud() {
     $(`#ab${i}`).classList.toggle('dim', !a || (!a.passive && ME().energy < a.cost));
   });
   updateSumChip();
+  if (twoP()) updateHud2();
+}
+// W8：P2 的精簡 HUD（分數、連擊、能量、三張能力卡與鍵位）
+function updateHud2() {
+  const S = NV(), keys = BA.input.LABELS_2P[1].abil;
+  $('#p2Score').textContent = S.score;
+  $('#p2Combo').textContent = S.combo;
+  $('#p2Combo').style.color = BA.comboColor(S.combo);
+  $('#p2EnFill').style.width = `${S.energy}%`;
+  $('#p2Abil').innerHTML = [0, 1, 2].map((i) => {
+    const a = ABIL[S.loadout[i]];
+    if (!a) return `<div class="ab dim"><span>空欄位</span><kbd>${keys[i]}</kbd></div>`;
+    const dim = !a.passive && S.energy < a.cost;
+    return `<div class="ab${dim ? ' dim' : ''}"><span>${a.name}</span><span>${a.passive ? '常駐' : a.cost + '⚡'} <kbd>${keys[i]}</kbd></span></div>`;
+  }).join('');
 }
 // W7a：共鳴按鈕上的即時 Σ。基準只顯示原始 Σ；和聲計算機才顯示目標／鬼牌點數。
 function updateSumChip() {
@@ -5149,7 +5396,7 @@ function stopMenuBgm(fadeOut = false) {
 // ======================================================================
 // 畫面切換
 // ======================================================================
-const SCREENS = ['#menu', '#songSelect', '#build', '#shop', '#pickModal', '#pause', '#results', '#demoModal'];
+const SCREENS = ['#menu', '#songSelect', '#build', '#shop', '#pickModal', '#pause', '#results', '#demoModal', '#twoP', '#result2p'];
 function show(sel) {
   closeDemo();
   closeSettings();
@@ -5860,6 +6107,7 @@ function stopAll() {
   resetLayers();
   NV().on = false;
   $('#rival').hidden = true;
+  setTwoPMode(false);
 }
 
 function renderBuild() {
@@ -5972,7 +6220,8 @@ function buyPack(kind) {
 // 曲目流程
 // ======================================================================
 // loadout／nova 省略時沿用目前的（選單返回等）；nova＝{ on, ai }，ai 省略＝NOVA_DEFAULTS（Q-D4）。
-function resetRun(loadout = match.sides[0].loadout, nova = { on: match.sides[1].on }) {
+// twoPOpts（W8）：{ p2: P2 的卡組 } 時建本地雙人對局（兩方都不帶等級／成長，Q-J10）。
+function resetRun(loadout = match.sides[0].loadout, nova = { on: match.sides[1].on }, twoPOpts = null) {
   // W10b：帶入卡牌等級與分支
   const levels = {}, branches = {};
   (loadout || []).forEach(function (id) {
@@ -5983,15 +6232,19 @@ function resetRun(loadout = match.sides[0].loadout, nova = { on: match.sides[1].
   // W10b：PvE 成長（只在對 NOVA 時）
   const g0 = (nova.on && window.BA && BA.growthFor) ? BA.growthFor(profile) : null;
   const growth = g0 && g0.tier ? g0 : null; // 0 階＝無成長，對局與校正基準相同
-  match = makeMatch({ side: { loadout, levels, branches, growth }, world: { sec: match.world.sec }, nova: { on: !!nova.on }, ai: nova.ai || NOVA_DEFAULTS() }); // 每局一個新的對局引擎
+  match = twoPOpts
+    ? makeMatch({ side: { loadout }, world: { sec: match.world.sec }, p2: { loadout: twoPOpts.p2 } })
+    : makeMatch({ side: { loadout, levels, branches, growth }, world: { sec: match.world.sec }, nova: { on: !!nova.on }, ai: nova.ai || NOVA_DEFAULTS() }); // 每局一個新的對局引擎
+  setTwoPMode(!!twoPOpts);
   state.seenFx = {};
-  tracks.forEach((t, i) => {
+  tracks.concat(tracks2).forEach((t, i) => {
     t.topEl = null;
     t.pileEl.querySelectorAll('.card').forEach((e) => e.remove());
     t.ghostEl.classList.remove('on');
     t.el.classList.remove('linked', 'locked');
   });
-  particles.length = 0; lastPills = '';
+  particles.length = 0; lastPills = ''; lastPills2 = '';
+  $('#pills2').innerHTML = '';
   deck = null; dealSeed = null; dealCfg = null;
   pendingDealAt.clear();
   $('#pills').innerHTML = '';
@@ -6011,7 +6264,7 @@ function startSong(def, opts) {
   state.mode = 'song';
   resetRun(opts.loadout.slice(0, 3), { on: !!opts.rival, ai: {
     skill: opts.skill || 0.78, castChance: opts.castChance || 0.35, harmChance: opts.harmChance != null ? opts.harmChance : 0.5,
-    delayMin: opts.delayMin != null ? opts.delayMin : 0.25, delayMax: opts.delayMax != null ? opts.delayMax : 0.65 } });
+    delayMin: opts.delayMin != null ? opts.delayMin : 0.25, delayMax: opts.delayMax != null ? opts.delayMax : 0.65 } }, opts.twoP ? { p2: opts.p2Loadout.slice(0, 3) } : null);
   if (opts.energy) ME().energy = opts.energy;
   newDealer(opts.seed); // 每局新種子（或 ?seed=／opts.seed）；牌堆在下面落牌計畫決定後才建
   setSong(def);
@@ -6045,6 +6298,122 @@ function startMatch(chartId) {
   const lvl = BA.novaLevelKey(profile.novaLevel);
   const np = BA.novaProfile(lvl);
   startSong(chart, { kind: 'match', loadout: profile.loadout, rival: true, novaLevel: lvl, skill: np.skill, castChance: np.castChance, harmChance: np.harmChance, delayMin: np.delayMin, delayMax: np.delayMax, laneGapMs: np.laneGapMs, maxEmptyMs: np.maxEmptyMs });
+}
+
+// ======================================================================
+// W8 本地雙人（A 型鏡像競速）：同一副牌、各自計分、可互放干擾卡。沒有 NOVA、不發獎勵、不寫存檔（Q-J2、Q-J9）。
+// ======================================================================
+const P1_DECK = () => (profile.loadout.length ? profile.loadout : STARTERS).slice(0, 3); // P1：自己的構築（不帶等級）
+const P2_DECK = () => STARTERS.slice(0, 3); // P2：訪客，固定預設構築（Q-J10）
+function setTwoPMode(on) {
+  const was = document.body.classList.contains('two-p');
+  document.body.classList.toggle('two-p', on);
+  document.body.classList.toggle('split-lr', on && state.split !== 'tb');
+  document.body.classList.toggle('split-tb', on && state.split === 'tb');
+  $('#half2').hidden = !on;
+  if (on) updateHud2();
+  if (was !== on) resize(); // 半寬／半高縮放（只在切換時重算；開機時不會呼叫）
+}
+function start2P(chartId) {
+  const songs = songList();
+  if (!songs.length) return;
+  const chart = songs.find((c) => c.id === chartId) || songs[0];
+  const np = BA.novaProfile('normal'); // 落牌節奏（同軌間隔、最長空窗）沿用普通難度的設定
+  $('#coach').hidden = true;
+  startSong(chart, { kind: 'pvp', loadout: P1_DECK(), rival: false, twoP: true, p2Loadout: P2_DECK(), laneGapMs: np.laneGapMs, maxEmptyMs: np.maxEmptyMs });
+}
+// 準備畫面：選曲、分割方向、鍵位與按鍵測試（必經但可直接按開始，Q-J12）
+const tp = { held: new Set(), ready: [false, false], timer: null, pads: BA.input.createPadPoller() };
+function keyCaps(pid) {
+  const L = BA.input.LABELS_2P[pid];
+  const codes = Object.entries(BA.input.KEYS_2P).filter(([, a]) => a.pid === pid);
+  const label = (a) => (a.type === 'slap' ? `${a.track} 軌` : a.type === 'harmony' ? '共鳴' : `能力 ${a.i + 1}`);
+  const cap = (a) => (a.type === 'slap' ? L.tracks[a.track] : a.type === 'harmony' ? L.harmony : L.abil[a.i]);
+  return codes.filter(([c]) => c !== 'NumpadEnter').map(([c, a]) => `<span class="k" data-code="${c}">${cap(a)}<small>${label(a)}</small></span>`).join('');
+}
+function open2P() {
+  stopAll();
+  const list = songList();
+  $('#tpSong').innerHTML = list.map((c) => `<option value="${c.id}">${(c.meta && c.meta.title) || c.id}${c.meta && c.meta.difficulty ? ' ' + '★'.repeat(c.meta.difficulty) : ''}</option>`).join('');
+  if (profile.lastSong && list.some((c) => c.id === profile.lastSong)) $('#tpSong').value = profile.lastSong;
+  $('#tpP1 .tp-keys').innerHTML = keyCaps(0);
+  $('#tpP2 .tp-keys').innerHTML = keyCaps(1);
+  $('#tpP1 .tp-deck').textContent = '卡組：' + P1_DECK().map((id) => ABIL[id].name).join('、');
+  $('#tpP2 .tp-deck').textContent = '卡組：' + P2_DECK().map((id) => ABIL[id].name).join('、');
+  tp.held.clear(); tp.ready = [false, false];
+  renderTp();
+  show('#twoP');
+  clearInterval(tp.timer);
+  tp.timer = setInterval(pollTpPads, 100);
+}
+function renderTp() {
+  document.querySelectorAll('#twoP .tp-split button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.split === state.split)));
+  document.querySelectorAll('#twoP .tp-keys .k').forEach((k) => k.classList.toggle('on', tp.held.has(k.dataset.code)));
+  $('#tpP1').classList.toggle('ready', tp.ready[0]);
+  $('#tpP2').classList.toggle('ready', tp.ready[1]);
+}
+function setSplit(v) {
+  state.split = v === 'tb' ? 'tb' : 'lr';
+  try { localStorage.setItem('ba.split2p', state.split); } catch (_) { /* 只在本次生效 */ }
+  renderTp();
+}
+function pollTpPads() {
+  if ($('#twoP').hidden) { clearInterval(tp.timer); return; }
+  const pads = navigator.getGamepads ? [...navigator.getGamepads()] : [];
+  const as = tp.pads.autoAssign(pads, 2);
+  const n = Object.keys(as).length;
+  $('#tpPads').textContent = n ? `手把：${Object.entries(as).map(([i, pid]) => `#${+i + 1} → P${pid + 1}`).join('、')}` : '手把：未偵測到';
+  $('#tpSwapPads').hidden = n === 0;
+  tp.pads.poll(pads).forEach((a) => { if (a.type === 'harmony' && a.pid !== undefined) tpReady(a.pid); });
+}
+function tpReady(pid) {
+  tp.ready[pid] = true;
+  renderTp();
+  if (tp.ready[0] && tp.ready[1]) tpStart();
+}
+function tpStart() {
+  clearInterval(tp.timer);
+  start2P($('#tpSong').value); // 不寫 profile.lastSong：雙人局不碰存檔
+}
+function tpKey(e) { // 回傳 true＝已處理（準備畫面開著時）
+  if ($('#twoP').hidden) return false;
+  if (e.type === 'keyup') { tp.held.delete(e.code); renderTp(); return true; }
+  if (e.key === 'Escape') { e.preventDefault(); clearInterval(tp.timer); toMenu(); return true; }
+  if (e.target && (e.target.tagName === 'SELECT' || e.target.tagName === 'BUTTON') && (e.code === 'Space' || e.code === 'Enter')) return false; // 下拉選單、按鈕自己用（鍵盤可啟動按鈕）
+  tp.held.add(e.code);
+  const a = BA.input.fromKey(e.code);
+  if (a && a.type === 'harmony' && !e.repeat) { e.preventDefault(); tpReady(a.pid); return true; }
+  if (a) e.preventDefault();
+  renderTp();
+  return true;
+}
+// 對局中的手把（雙人局或單人局都可用；單人局手把一律是 P1）
+function pollGamepads() {
+  if (!state.running || !navigator.getGamepads) return;
+  const pads = [...navigator.getGamepads()];
+  if (!pads.some(Boolean)) return;
+  tp.pads.autoAssign(pads, twoP() ? 2 : 1);
+  tp.pads.poll(pads).forEach((a) => {
+    if (a.type === 'pause') { if (!$('#pause').hidden) resumeGame(); else pauseGame(); return; }
+    if (a.pid === undefined) return;
+    actFor(twoP() ? a.pid : 0, a);
+  });
+}
+// 雙人結算：不發金幣、不加勝場、不觸發懲罰、不寫存檔（Q-J9）。平手規則：總分 → 最大連擊 → 共鳴次數（Q-J5）。
+function finish2P() {
+  const [a, b] = match.sides;
+  const keys = [['score', '總分'], ['maxCombo', '最大連擊'], ['harmonies', '共鳴']];
+  let w = -1;
+  for (const [k] of keys) { if (a[k] !== b[k]) { w = a[k] > b[k] ? 0 : 1; break; } }
+  const acc = (S) => { const n = S.hits + S.misses + S.wrongs + S.traps; return n ? Math.round((S.hits / n) * 100) + '%' : '—'; };
+  $('#r2Vs').innerHTML = `<div class="side you"><span class="lbl">P1</span><b>${a.score}</b></div>
+    <div class="verdict ${w === -1 ? 'draw' : 'win'}">${w === -1 ? '平手' : `${PN(w)} 勝利`}</div>
+    <div class="side nova"><span class="lbl">P2</span><b>${b.score}</b></div>`;
+  const rows = [['總分', 'score'], ['最大連擊', 'maxCombo'], ['共鳴', 'harmonies'], ['拍中', 'hits'], ['漏拍', 'misses'], ['拍錯', 'wrongs'], ['陷阱', 'traps']];
+  $('#r2Table').innerHTML = `<tr><th></th><th>P1</th><th>P2</th></tr>` + rows.map(([l, k]) => `<tr><td>${l}</td><td>${a[k]}</td><td>${b[k]}</td></tr>`).join('') + `<tr><td>命中率</td><td>${acc(a)}</td><td>${acc(b)}</td></tr>`;
+  const tie = w !== -1 && a.score === b.score ? `總分相同，依${keys.find(([k]) => a[k] !== b[k])[1]}判定。` : '';
+  $('#r2Note').textContent = `${tie}${deck ? `牌局種子 #${deck.seed}。` : ''}雙人局不發獎勵、不寫入存檔。`;
+  show('#result2p');
 }
 
 // ======================================================================
@@ -6486,6 +6855,7 @@ function finish() {
   state.running = false; state.playing = false;
   stopTrackAudio(0.8); // 對局結束：音樂淡出停止
   resetLayers();
+  if (state.kind === 'pvp') { finish2P(); return; } // W8：雙人局另有結算，不走獎勵流程
   const kind = state.kind;
   const total = ME().hits + ME().misses + ME().wrongs + ME().traps;
   const acc = total ? ME().hits / total : 0;
@@ -6844,6 +7214,13 @@ $('#cText').addEventListener('click', (e) => {
 $('#mTut1').addEventListener('click', () => startTutorial(1));
 $('#mTut2').addEventListener('click', () => startTutorial(2));
 $('#mMatch').addEventListener('click', openSongSelect);
+$('#m2P').addEventListener('click', open2P);
+$('#tpStart').addEventListener('click', tpStart);
+$('#tpBack').addEventListener('click', () => { clearInterval(tp.timer); toMenu(); });
+$('#tpSwapPads').addEventListener('click', () => { tp.pads.swap(); pollTpPads(); });
+document.querySelectorAll('#twoP .tp-split button').forEach((b) => b.addEventListener('click', () => setSplit(b.dataset.split)));
+$('#r2Again').addEventListener('click', () => start2P(state.chartId));
+$('#r2Menu').addEventListener('click', toMenu);
 $('#ssConfirm').addEventListener('click', ssConfirm);
 $('#ssBack').addEventListener('click', toMenu);
 $('#ssPrev').addEventListener('click', () => ssMove(-1));
@@ -7155,7 +7532,11 @@ $('#cExit').addEventListener('click', toMenu);
 $('#btnHarmony').addEventListener('pointerdown', (e) => { e.preventDefault(); harmony(); });
 [0, 1, 2].forEach((i) => $(`#ab${i}`).addEventListener('pointerdown', (e) => { e.preventDefault(); useAbility(i); }));
 
+window.addEventListener('keyup', (e) => { tpKey(e); });
+// 準備畫面：滑鼠點完按鈕就放掉焦點，之後的 Space／Enter 仍算準備（鍵盤 Tab 到按鈕時才由按鈕接手）
+$('#twoP').addEventListener('click', (e) => { if (e.detail > 0 && e.target.closest('button')) e.target.closest('button').blur(); });
 window.addEventListener('keydown', (e) => {
+  if (tpKey(e)) return; // W8：雙人準備畫面（按鍵測試、準備）
   if (ssKey(e)) return;
   if (e.repeat) return;
   const k = e.key.toLowerCase();
@@ -7182,12 +7563,18 @@ window.addEventListener('keydown', (e) => {
     if (k === 'b' && !$('#mBuild').disabled) { e.preventDefault(); openBuild(); return; }
     if (k === 's' && !$('#mShop').disabled) { e.preventDefault(); openShop(''); return; }
     if (k === 't') { e.preventDefault(); openTraining(); return; }
+    if (k === '2') { e.preventDefault(); open2P(); return; } // W8 本地雙人
     if (k === 'd') { e.preventDefault(); openDemo(); return; }
     if (k === 'o') { e.preventDefault(); openSettings(); return; }
     if (k === 'c' && !e.ctrlKey && !e.metaKey && !e.altKey && $('#settingsModal').hidden && $('#trainingModal').hidden && $('#demoModal').hidden) { e.preventDefault(); cycleTheme(e.shiftKey ? -1 : 1); return; }
     if (k === 'g' && !e.ctrlKey && !e.metaKey && !e.altKey && $('#settingsModal').hidden) { if (bg3d && bg3d._glitch) { bg3d._glitch.trigger(500); return; } }
   }
   if (!state.playing) return;
+  if (twoP()) { // W8：雙人局用 e.code 分區鍵位（P1 ASDF／Space／QWE，P2 JKL;／Enter／UIO）
+    const a = BA.input.fromKey(e.code);
+    if (a) { e.preventDefault(); actFor(a.pid, a); }
+    return;
+  }
   const t = tracks.find((x) => x.key === k);
   if (t) { slap(t); return; }
   if (e.code === 'Space') { e.preventDefault(); harmony(); return; }
