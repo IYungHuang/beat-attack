@@ -91,3 +91,43 @@
   body.in-game:not(.two-p) #dock .abil { min-height: 48px; padding: 5px 8px; justify-content: center; }
   body.in-game:not(.two-p) #lawRibbon { bottom: 6px; padding: 4px 14px; font-size: 13px; }
 }
+
+/* ===================== 手機橫向：選單類畫面 ===================== */
+/* 高度只有約 300px：縮小留白與標題，選曲改成「卡片輪播｜按鈕直欄」，結算的數值格改成 6 欄。 */
+@media (orientation: landscape) and (max-height: 500px) {
+  .screen { padding-block: max(10px, env(safe-area-inset-top, 0px)) max(10px, env(safe-area-inset-bottom, 0px)); }
+  .wrap { gap: 12px; }
+  .title { font-size: 26px; }
+  .title small { font-size: 11px; }
+
+  /* 主選單：標題縮小，三個主按鈕並排 */
+  #menu .title-stage { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 10px; align-content: start; }
+  #menu .title-stage > .title-brand,
+  #menu .title-stage > .tutnote,
+  #menu .title-stage > :not(.mbtn) { grid-column: 1 / -1; }
+  #menu .title-brand .title { font-size: 30px; }
+  #menu .btn-hero-match { margin: 0; min-height: 0; padding: 10px 12px; }
+  #menu .btn-hero-match .hero-lbl { font-size: 9px; }
+  #menu .btn-hero-match .hero-title { font-size: 17px; }
+  #menu .btn-hero-match .hero-sub { font-size: 11px; display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
+
+  /* 選曲：卡片輪播在左、按鈕直欄在右；標題與鍵盤提示收起 */
+  #songSelect { --ss-step: clamp(100px, 16vw, 140px); --ss-scale: 1; }
+  #songSelect .wrap { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px 12px; min-height: 100%; }
+  #songSelect .title, #songSelect .hint { display: none; }
+  #songSelect .cta { flex-direction: column; align-items: stretch; gap: 8px; margin: 0; }
+  #ssStage { height: calc(100dvh - 24px); min-height: 250px; }
+  /* 選中的卡會往前推（translateZ 90px，透視約放大 1.09 倍），所以卡片本身要比可用高度矮一截 */
+  .song-card { width: 150px; height: 210px; margin: -105px 0 0 -75px; padding: 7px; gap: 3px; }
+  .sc-title { font-size: 15px; min-height: 0; -webkit-line-clamp: 1; }
+  .sc-stars { font-size: 14px; }
+  .sc-meta { font-size: 11px; }
+  .ss-arrow { width: 36px; height: 52px; }
+
+  /* 結算：分數區塊並排、數值格 6 欄 */
+  #results .grade, #resultLan .grade { font-size: 56px; }
+  .results { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
+  .rs { padding: 6px 8px; }
+  .rs b { font-size: 18px; }
+  .vs .side b, .vs .verdict { font-size: 22px; }
+}
