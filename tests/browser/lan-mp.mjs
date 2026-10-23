@@ -74,6 +74,14 @@ try {
   assert.equal(res.stats.unexplained, 0, '無法解釋的不一致為 0：' + JSON.stringify(res.stats.patchLog));
   assert.equal(res.stats.castMismatch, 0);
 
+  // 試玩紀錄：瀏覽器與機器人都回報了對時與副本統計
+  for (let i = 0; i < 100 && !(runner.reports[0] && bots.every((b, k) => runner.reports[k + 1])); i++) await page.waitForTimeout(50);
+  assert.ok(runner.reports[0] && typeof runner.reports[0].rtt === 'number' && runner.reports[0].samples >= 8, '瀏覽器回報對時：' + JSON.stringify(runner.reports[0]));
+  assert.equal(typeof runner.reports[0].stats.patches, 'number');
+  assert.match(runner.reports[0].ua, /Chrome|Headless/i);
+  assert.ok(bots.every((b, k) => runner.reports[k + 1] && runner.reports[k + 1].samples >= 8), '機器人也回報');
+  console.log('# 試玩紀錄（瀏覽器）', JSON.stringify({ offset: runner.reports[0].offset, rtt: runner.reports[0].rtt, bound: runner.reports[0].bound }));
+
   // 回主選單、再開單人局照舊
   await page.click('#rlBack');
   await page.waitForSelector('#menu', { state: 'visible' });

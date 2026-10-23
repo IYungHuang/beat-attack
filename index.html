@@ -7508,6 +7508,13 @@ function lanShowResult() {
   const mine = rows.find((r) => r.seat === my);
   $('#rlVerdict').innerHTML = `<div class="verdict ${mine && mine.rank === 1 ? 'win' : 'draw'}">${mine ? `第 ${mine.rank} 名` : ''}</div>`;
   $('#rlTable').innerHTML = '<tr><th>名次</th><th></th><th>總分</th><th>最大連擊</th><th>共鳴</th></tr>' + sorted.map((r) => `<tr><td>${r.rank}</td><td>${names[r.seat].name.replace(/[<>&]/g, '')}${r.seat === my ? '（你）' : ''}</td><td>${r.score}</td><td>${r.maxCombo}</td><td>${r.harmonies}</td></tr>`).join('');
+  if (!online.reported) { // 試玩紀錄：把本機量到的對時與副本統計回報給伺服器（每場一次）
+    online.reported = true;
+    try {
+      const { patchLog, castLog, fieldMismatch, ...stats } = online.replica ? online.replica.stats : {};
+      online.net.report({ stats, ua: navigator.userAgent });
+    } catch (_) { /* 回報失敗不影響結算 */ }
+  }
   const st = online.replica ? online.replica.stats : null;
   $('#rlNote').textContent = `名次：總分 → 最大連擊 → 共鳴次數。線上局不發獎勵、不寫入存檔。${st ? `（副本與伺服器不一致 ${st.patchMismatch} 次、遲到輸入 ${st.lateInputs} 次）` : ''}`;
   $('#lanPanels').hidden = true;
@@ -7515,7 +7522,7 @@ function lanShowResult() {
 }
 function leaveOnline() {
   if (online.net) { try { online.net.close(); } catch (_) { /* 已關 */ } }
-  online.on = false; online.seat = 0; online.net = null; online.replica = null; online.prepare = null; online.shadow = null; online.room = null;
+  online.on = false; online.seat = 0; online.net = null; online.replica = null; online.prepare = null; online.shadow = null; online.room = null; online.reported = false;
   const bp = document.getElementById('btnPause'); if (bp) bp.hidden = false;
   const pn = document.getElementById('lanPanels'); if (pn) { pn.hidden = true; pn.innerHTML = ''; }
 }
