@@ -15,7 +15,11 @@ const LOG_DIR = path.join(ROOT, 'server', 'logs'); // 試玩紀錄（.gitignore�
 /** 建立伺服器（不監聽）。測試用 listen(0) 取隨機埠。 */
 export function createServer(opts = {}) {
   const lobby = createLobby({ ...opts.lobby, onStart: (r) => { r.runner = createRunner(r, { logDir: null, ...opts.runner }).start(); } });
-  const httpServer = http.createServer(createStaticHandler(opts.root || ROOT));
+  const statics = createStaticHandler(opts.root || ROOT);
+  const httpServer = http.createServer((req, res) => {
+    if (req.url === '/healthz') { res.writeHead(200, { 'Content-Type': 'text/plain' }); res.end('ok ' + lobby.cfgHash); return; } // Fly 健康檢查；附規則版本戳，部署後可確認與網頁同一版
+    statics(req, res);
+  });
   const wss = new WebSocketServer({ server: httpServer, maxPayload: 4096 });
   wss.on('connection', (ws) => {
     const conn = lobby.connect((m) => ws.send(JSON.stringify(m)));

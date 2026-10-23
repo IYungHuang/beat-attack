@@ -1,0 +1,28 @@
+# Fly.io 設定（線上伺服器）。app 名稱第一次部署時用 `fly launch --no-deploy --copy-config` 確認或改成你自己的。見 docs/deploy.md。
+app = "beat-attack"
+primary_region = "nrt" # 東京：離台灣近
+
+[build]
+
+[env]
+  PORT = "8080"
+  # 模擬落後緩衝（毫秒）；依曲速自動限制上限，見 w9b-guidance §2.2
+  BA_SIM_DELAY_MS = "250"
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  auto_stop_machines = "stop"   # 沒人連線時停機省錢；下一個人連上時自動開機（約數秒）
+  auto_start_machines = true
+  min_machines_running = 0
+
+  [[http_service.checks]]
+    grace_period = "10s"
+    interval = "30s"
+    method = "GET"
+    path = "/healthz"
+    timeout = "5s"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "512mb"

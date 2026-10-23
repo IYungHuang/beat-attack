@@ -10,7 +10,8 @@
     "test:browser": "for f in tests/browser/*.mjs; do [ \"$(basename $f)\" = helpers.mjs ] || node $f || exit 1; done",
     "record:demo": "node tools/record-demo.mjs",
     "dev": "node tools/dev-server.mjs",
-    "lan": "node server/server.mjs"
+    "lan": "node server/server.mjs",
+    "build:pages": "node tools/build-pages.mjs"
   },
   "keywords": [],
   "author": "",

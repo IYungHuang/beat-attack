@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>Beat Attack! 節拍心臟病 v0.5</title>
+<meta name="ba-server" content=""><!-- 線上伺服器位址（host[:port]）；部署到 Cloudflare Pages 時由 tools/build-pages.mjs 填入，空白＝與網頁同一台 -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700&family=Space+Mono:wght@400;700&family=Noto+Sans+TC:wght@400;700;900&display=swap">
@@ -7643,7 +7644,9 @@ const lanSongs = () => songList().concat(/practice/.test(location.search) ? [PRA
 function lanStatus(t) { $('#lanStatus').textContent = t || ''; }
 function openLan() {
   stopAll();
-  $('#lanAddr').value = lstore.get(LAN_ADDR_KEY) || location.host || 'localhost:8000';
+  // 預設伺服器：部署版寫在 <meta name="ba-server">（Fly.io）；本機或區網＝與網頁同一台；都沒有才用上次輸入的
+  const metaServer = (document.querySelector('meta[name="ba-server"]') || {}).content || '';
+  $('#lanAddr').value = metaServer || location.host || lstore.get(LAN_ADDR_KEY) || 'localhost:8000';
   $('#lanName').value = lstore.get(LAN_NAME_KEY);
   $('#lanSong').innerHTML = lanSongs().map((c) => `<option value="${c.id}">${(c.meta && c.meta.title) || c.id}</option>`).join('');
   $('#lanConn').hidden = false; $('#lanRoom').hidden = true;
