@@ -1082,6 +1082,19 @@ body.two-p #hud .hud-l::before { content: 'P1'; font-family: var(--f-display); f
 .btn-hero-2p { margin-top: 10px; border-width: 1px; background: linear-gradient(135deg, rgba(55,232,255,.10) 0%, rgba(130,90,255,.14) 100%), rgba(16,12,36,.92); box-shadow: 0 0 14px rgba(55,232,255,.14), inset 0 0 10px rgba(55,232,255,.06); }
 .btn-hero-2p .hero-title { font-size: 18px; }
 .btn-hero-2p .tag-2p { background: var(--cyan); color: #07060f; box-shadow: 0 0 8px rgba(55,232,255,.5); }
+/* W9b 區網多人 */
+.tp-row input { margin-left: 6px; padding: 6px 8px; background: #120d24; color: #fff; border: 1px solid rgba(255,255,255,.2); border-radius: 8px; width: 11em; }
+.lan-seats { list-style: none; padding: 0; margin: 12px 0; display: grid; gap: 6px; max-width: 420px; }
+.lan-seats li { display: flex; justify-content: space-between; gap: 12px; padding: 8px 12px; border-radius: 10px; background: rgba(255,255,255,.06); }
+.lan-seats li.me { outline: 1px solid var(--cyan, #2ef2ff); }
+.lan-seats li small { color: var(--dim); }
+#lanPanels { position: absolute; top: 8px; right: 8px; z-index: 6; display: grid; gap: 6px; width: 148px; pointer-events: none; font-variant-numeric: tabular-nums; }
+#lanPanels .lp { padding: 6px 10px; border-radius: 10px; background: rgba(8,5,20,.72); border: 1px solid rgba(255,255,255,.14); font-size: 12px; line-height: 1.3; }
+#lanPanels .lp b { display: block; font-size: 15px; }
+#lanPanels .lp .nm { color: var(--dim); display: flex; justify-content: space-between; gap: 6px; }
+#lanPanels .lp .bar { height: 3px; margin-top: 4px; background: rgba(255,255,255,.12); border-radius: 2px; overflow: hidden; }
+#lanPanels .lp .bar i { display: block; height: 100%; background: #ffd34d; }
+#lanPanels .lp.lead { border-color: #ffd34d; }
 .tp-row { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
 .tp-row select { margin-left: 6px; padding: 6px 8px; background: #120d24; color: #fff; border: 1px solid rgba(255,255,255,.2); border-radius: 8px; }
 .tp-split { display: flex; gap: 6px; }
@@ -2769,6 +2782,7 @@ document.documentElement.dataset.theme = window.__theme;
       <div class="rv-feed" id="rvFeed"></div>
       <div class="rv-stamp" id="rvStamp"></div>
     </div>
+    <div id="lanPanels" hidden aria-label="其他玩家"></div>
     <div id="banner"><b id="bannerT"></b><span id="bannerS"></span></div>
     <div id="coach" hidden>
       <div class="ctop"><span class="cstep" id="cStep">教學</span><button class="cskip" id="cExit">離開教學</button></div>
@@ -2842,6 +2856,17 @@ document.documentElement.dataset.theme = window.__theme;
         <div class="hero-row">
           <span class="hero-sub">兩人同一副牌，比反應與分數</span>
           <span class="tag-live tag-2p">2P</span>
+        </div>
+      </div>
+    </button>
+
+    <button class="btn-hero-match btn-hero-2p mbtn" id="mLan" type="button">
+      <div class="hero-left">
+        <span class="hero-lbl">LAN VERSUS // 區網多人</span>
+        <b class="hero-title">區網多人對戰</b>
+        <div class="hero-row">
+          <span class="hero-sub">3～4 人連同一台伺服器，比反應與分數（原型）</span>
+          <span class="tag-live tag-2p">LAN</span>
         </div>
       </div>
     </button>
@@ -3301,6 +3326,41 @@ document.documentElement.dataset.theme = window.__theme;
   </div>
 </section>
 
+<!-- W9b 區網多人：連線、房間、座位 -->
+<section class="screen" id="lan" hidden>
+  <div class="wrap">
+    <div class="title">區網多人對戰<small style="display:block;font-size:14px;color:var(--dim);letter-spacing:.1em;margin-top:6px">同一副牌 · 各自計分 · 伺服器裁決干擾卡（原型）</small></div>
+    <div class="tp-row" id="lanConn">
+      <label>伺服器 <input id="lanAddr" type="text" autocomplete="off" spellcheck="false"></label>
+      <label>名字 <input id="lanName" type="text" maxlength="12" autocomplete="off"></label>
+      <label>房號 <input id="lanCode" type="text" inputmode="numeric" maxlength="4" placeholder="留空＝開新房" autocomplete="off"></label>
+      <button class="btn-main" id="lanGo" type="button">連線</button>
+    </div>
+    <div id="lanRoom" hidden>
+      <p class="hint" id="lanRoomInfo"></p>
+      <ol class="lan-seats" id="lanSeats"></ol>
+      <div class="tp-row" id="lanHost" hidden>
+        <label>曲目 <select id="lanSong"></select></label>
+        <label>人數 <select id="lanN"><option>2</option><option>3</option><option selected>4</option></select></label>
+        <button class="btn-main" id="lanStart" type="button">開始對戰</button>
+      </div>
+    </div>
+    <p class="hint" id="lanStatus" role="status"></p>
+    <p class="hint">線上局使用標準配裝：不套用卡牌等級與 PvE 成長，不發獎勵、不寫入存檔；對局中不能暫停。空座位由機器人補滿。</p>
+    <div class="cta"><button class="btn-ghost" id="lanBack" type="button">回主選單</button></div>
+  </div>
+</section>
+
+<!-- W9b 區網多人：結算 -->
+<section class="screen" id="resultLan" hidden>
+  <div class="wrap">
+    <div class="vs" id="rlVerdict"></div>
+    <table class="r2-table" id="rlTable"></table>
+    <p class="hint" id="rlNote"></p>
+    <div class="cta"><button class="btn-main" id="rlBack" type="button">回主選單</button></div>
+  </div>
+</section>
+
 <!-- W8 本地雙人：結算 -->
 <section class="screen" id="result2p" hidden>
   <div class="wrap">
@@ -3358,6 +3418,9 @@ document.documentElement.dataset.theme = window.__theme;
 <script src="src/engine/match.js"></script>
 <script src="src/engine/novaAi.js"></script>
 <script src="src/engine/schedule.js"></script>
+<script src="src/timesync.js"></script>
+<script src="src/net.js"></script>
+<script src="src/engine/online.js"></script>
 <script src="src/music.js"></script>
 <script src="src/cover.js"></script>
 <script src="src/art-neon.js"></script>
@@ -3774,6 +3837,8 @@ function drawOptions(n, weights, exclude = [], rnd = Math.random) {
 // ======================================================================
 // 狀態
 // ======================================================================
+// W9b 線上多人：online.on 時 match 是客戶端副本（BA.createReplica）的引擎，me＝伺服器分配的座位。單人／本地雙人完全不碰（on=false、seat=0）。
+const online = { on: false, seat: 0, net: null, replica: null, prepare: null, shadow: null };
 const state = {
   // W6d：只剩 UI／流程欄位；規則狀態在 match.sides[0]／match.world（轉接層已移除）。
   mode: 'menu', kind: null, playing: false, running: false,
@@ -3784,7 +3849,7 @@ const state = {
 // Q-J11：觸控裝置且直向 → 上下分割；其餘左右
 function defaultSplit() { return (matchMedia('(pointer: coarse)').matches && innerHeight > innerWidth) ? 'tb' : 'lr'; }
 const INITIAL_SEC = (songList()[0] || PRACTICE_CHART) ? (songList()[0] || PRACTICE_CHART).sections[0] : null;
-const has = (id) => match.sides[0].loadout.includes(id);
+const has = (id) => ME().loadout.includes(id);
 
 // 規則狀態在對局引擎（src/engine/match.js，Match{world, sides[]}）；每次 resetRun() 建一個新的 match。
 const MATCH_ENV = {
@@ -3796,19 +3861,25 @@ const MATCH_ENV = {
 // 教學 2 與選單用的預設值（Q-D4）：harmChance 0＝不共鳴（原本開機後未打過對戰時是 undefined，效果相同）。
 const NOVA_DEFAULTS = () => ({ skill: 0.78, castChance: 0.35, delayMin: 0.25, delayMax: 0.65, harmChance: 0 });
 function makeMatch(init) {
-  const m = BA.createMatch({ env: MATCH_ENV, init });
+  return attachMatch(BA.createMatch({ env: MATCH_ENV, init }));
+}
+function attachMatch(m) {
   m.on(onMatchEvent);
   m.on((e) => { if (hexPhys) hexPhys.onEvent(e); }); // 純視覺：只聽 cast 事件，不回寫規則
   m.on((e) => { if (skimHand) skimHand.onEvent(e); }); // W10a 竊分鬼手：純視覺
   return m;
 }
 let match = makeMatch({ world: { sec: INITIAL_SEC }, ai: NOVA_DEFAULTS() });
-const ME = () => match.sides[0]; // 玩家（sides[0]）
-const NV = () => match.sides[1]; // NOVA（sides[1]）
+const ME = () => match.sides[online.seat]; // 玩家（單人／本地雙人＝sides[0]；線上＝伺服器分配的座位）
+// 線上沒有 NOVA：sides[1] 是另一個真人，NV().on 之類的判斷不能讀到它，所以給一個永遠 on=false 的替身（寫入被忽略）
+const NV_STUB = new Proxy({}, { get: (_, k) => (k === 'on' ? false : k === 'loadout' ? [] : typeof k === 'string' ? (/^(tops|prevs|slots|levels|branches|nexts|doubleBar)$/.test(k) ? {} : 0) : undefined), set: () => true });
+const NV = () => (online.on ? NV_STUB : match.sides[1]); // NOVA（sides[1]）
+const sideOf = (sd) => (online.on && sd === 0 ? ME() : match.sides[sd]); // 畫面的 sd（0＝我）→ 引擎座位
 const TW = (t) => match.world.tracks[t.id]; // 軌道的規則狀態（active／slot／restBar…）
 // 引擎事件 → 畫面／音效（同步、依產生順序；每一種事件對應原本 index.html 裡的 DOM／sfx 呼叫）。
 // W8：雙人局的事件依 e.side 找那一方的牌桌；音效依 side 左右聲像（上下分割不聲像，Q-J8）。
 function onMatchEvent(e) {
+  if (online.on) { onOnlineEvent(e); return; }
   if (!twoP()) { onSideEvent(e, 0); return; }
   const sd = e.side === 1 ? 1 : 0;
   const prevDest = audio.dest;
@@ -4011,7 +4082,7 @@ const trackById = (id) => tracks.find((t) => t.id === id);
 const stageTracks = (side) => (side === 1 ? tracks2 : tracks);
 const trackOf = (side, id) => stageTracks(side).find((t) => t.id === id);
 const SD = (t) => match.sides[(t && t.side) || 0]; // 這條軌道屬於哪一方的規則狀態
-const twoP = () => !!(match && match.twoPlayer);
+const twoP = () => !!(match && match.twoPlayer) && !online.on; // 線上局的引擎也是多人類局，但畫面不是本地雙人
 
 // ---- 干擾卡物理演出（Rapier，純視覺；載入失敗即無物理）----
 let hexPhys = null;
@@ -4049,7 +4120,7 @@ if (BA.createHexPhysics && !/[?&]nophys\b/.test(location.search)) {
     theme: () => profile.theme,
     reduced: () => REDUCED || !!profile.reducedMotion,
     label: (id) => (ABIL[id] ? ABIL[id].name : id),
-    lockedLane: () => (match.sides[0].lock ? match.sides[0].lock.id : null),
+    lockedLane: () => (ME().lock ? ME().lock.id : null),
     lockMs: () => 16 * STEP * 1000,
   });
   window.__hexPhys = hexPhys;
@@ -4231,7 +4302,8 @@ function renderGhost(t) {
 // ======================================================================
 // 規則碼讀時間一律走 clockNow()：測試與對局黃金向量（tests/browser/match-golden.mjs）可用 clockOverride 換成虛擬時鐘。
 let clockOverride = null;
-const clockNow = () => (clockOverride != null ? clockOverride : audio.ctx.currentTime);
+// 線上局：引擎時間軸＝歌曲時間（秒，0＝伺服器的 startAt），與伺服器、副本一致；其餘情況＝ctx 絕對時間
+const clockNow = () => (clockOverride != null ? clockOverride : online.on ? audio.ctx.currentTime - songStart : audio.ctx.currentTime);
 // W6f：輸出延遲補償（只套在輸入取時，Q-G2）。玩家在排程時刻 + 輸出延遲才聽到；按下時刻扣回。虛擬時鐘下不補償（golden 確定性）。
 const LATENCY = { ms: BA.latency.load(window.localStorage), auto: BA.latency.loadAuto(window.localStorage) };
 const inputLagSec = () => (clockOverride != null || !audio.ctx ? 0 : BA.latency.outSec(audio.ctx, LATENCY.ms, LATENCY.auto));
@@ -4242,8 +4314,13 @@ function isLinkedAt(st) { return match.isLinkedAt(st); } // W6b：引擎
 
 
 // W6b：拍牌、共鳴、能力、施法搬到引擎（match.input／match.cast）。以下是輸入的薄包裝。
+function onlinePress(act) { // 線上：本機預測＋送給伺服器（t＝歌曲時間）
+  const r = online.replica.press(inputNow(), act);
+  if (r) online.net.send({ type: 'input', t: r.t, a: r.a });
+}
 function slap(t) {
   if (!state.playing || !TW(t).active) return;
+  if (online.on) { onlinePress({ type: 'slap', track: t.id }); return; }
   match.input(0, { type: 'slap', track: t.id }, inputNow());
 }
 // W8：雙人局的輸入（pid＝0／1）。單人局 P2 的牌桌不存在，slapSide(0, …) 等同 slap。
@@ -4260,10 +4337,12 @@ function actFor(pid, a) {
 }
 function harmony() {
   if (!state.playing) return;
+  if (online.on) { onlinePress({ type: 'harmony' }); return; }
   match.input(0, { type: 'harmony' }, inputNow());
 }
 function useAbility(i) {
   if (!state.playing) return;
+  if (online.on) { onlinePress({ type: 'ability', i }); return; }
   match.input(0, { type: 'ability', i }, inputNow());
 }
 
@@ -4281,6 +4360,7 @@ function resetRival() {
 }
 let feedTimer = null;
 function rivalFeed(text, cls) {
+  if (online.on) return;
   const f = $('#rvFeed');
   f.textContent = text;
   f.className = `rv-feed ${cls || ''}`;
@@ -4299,6 +4379,7 @@ function cardHint(id) {
   popAbility(ABIL[id.replace(/_IN$/, '')].name, 'info'); // 戰鬥中只顯示卡名；完整規則在構築卡面 desc
 }
 function renderRival() {
+  if (online.on) return;
   if (!NV().on || twoP()) return; // W8：雙人局沒有 NOVA 面板
   const st = curStep();
   $('#rvScore').textContent = NV().score;
@@ -4738,7 +4819,7 @@ function renderPips(level, instant, sd = 0) {
   const musicLv = level;
   if (sd === 0 && twoP()) level = BA.layerLevel(ME().layerMeter, BA.CONFIG.layers.thresholds); // 雙人局：P1 的燈只顯示 P1 自己
   { // W6e2：疊層計量條＝目前層門檻到下一層門檻的進度
-    const th = BA.CONFIG.layers.thresholds, m = match.sides[sd].layerMeter || 0, lo = level ? th[level - 1] : 0, hi = th[level];
+    const th = BA.CONFIG.layers.thresholds, m = sideOf(sd).layerMeter || 0, lo = level ? th[level - 1] : 0, hi = th[level];
     const fill = document.querySelector(sd ? '#layerMeter2 i' : '#layerMeter i');
     if (fill) fill.style.width = `${hi == null ? 100 : Math.min(100, ((m - lo) / (hi - lo)) * 100)}%`;
   }
@@ -4833,12 +4914,15 @@ function scheduleStep(step, t) {
   if (!audio.trackPlaying) drums(sec, bi, s, t, bar);
   playLayers(step, t);
   // W6d：落點規則在 src/engine/schedule.js（sim 共用）；這裡只負責音訊。
-  BA.scheduleRules({ world: match.world, me: match.sides[0], secOfBar, step, t, novaOn: match.sides[1].on, push: (e) => match.enqueue(e), track: (id) => trackById(id),
+  // 線上：落牌事件由副本自己排程；這裡只用影子世界算「哪一步要出聲」，不推事件
+  const online_ = online.on;
+  BA.scheduleRules({ world: online_ ? online.shadow.world : match.world, me: online_ ? online.shadow.sides[0] : match.sides[0], secOfBar, step, t, novaOn: online_ ? false : match.sides[1].on, push: online_ ? () => {} : (e) => match.enqueue(e), track: (id) => trackById(id),
     sound: (id) => { if (!audio.trackPlaying) playInst(trackById(id).inst, t, bar, s); } });
 }
 // W6f：規則推進（match.advance）由 scheduler 驅動，不依賴 rAF；rAF 只渲染（渲染前補一次 tick，Q-G1，冪等）。
 function tick() {
   if (!audio.ctx || !(state.running || state.mode === 'tut')) return;
+  if (online.on) { online.replica.runTo(clockNow()); flushDeals(); return; } // 線上：副本以歌曲時間推進（含排程、輸入、伺服器施法）
   advanceRules(clockNow());
 }
 function scheduler() {
@@ -4856,7 +4940,7 @@ function scheduleAhead() {
   }
   if (stepIdx >= TOTAL_STEPS && !endQueued) {
     endQueued = true;
-    match.enqueue({ t: nextT + 0.8, type: 'end' });
+    if (!online.on) match.enqueue({ t: nextT + 0.8, type: 'end' }); // 線上：副本在曲尾自己排 end
   }
 }
 setInterval(scheduler, 25);
@@ -5057,7 +5141,7 @@ let lastPills = '', lastRev = false, lastPills2 = '', lastRev2 = false;
 // side：0＝P1（單人局的玩家），1＝雙人局的 P2（W8）。對手的預告：單人局讀 NOVA 的 cast，雙人局讀對方的 castQ。
 function updatePills(st, linked, side = 0) {
   const list = [];
-  const S = match.sides[side], opp = twoP() ? match.sides[1 - side] : null;
+  const S = sideOf(side), opp = twoP() ? match.sides[1 - side] : null;
   const nc = opp ? opp.castQ : NV().cast;
   if (nc) { // W6e2：預告倒數（拍）＋ LOCK 目標軌
     const beats = Number.isFinite(nc.at) ? Math.max(1, Math.ceil((nc.at - st) / 4)) : 0;
@@ -5097,7 +5181,7 @@ function advanceRules(now) {
 }
 // 每一方牌桌的狀態樣式（時停、×2、霧化、鎖軌、預知、對手施法預告的目標軌）。W8：雙人局 P2 用 #camera2／tracks2。
 function stageFrame(side, st) {
-  const S = match.sides[side], cam = side ? camera2 : camera, trs = stageTracks(side);
+  const S = sideOf(side), cam = side ? camera2 : camera, trs = stageTracks(side);
   cam.classList.toggle('frozen', st < S.stopUntil);
   trs.forEach((t) => { const db = S.doubleBar[t.id], b = st >> 4; t.el.classList.toggle('dbl', db === b); t.el.classList.toggle('dbl-armed', db === b + 1); });
   cam.classList.toggle('fogged', st < S.fogUntil);
@@ -5185,7 +5269,7 @@ function updateSumChip(sd = 0) {
   const chip = $(sd ? '#sumChip2' : '#sumChip');
   if (!chip) return;
   if (!state.playing) { chip.hidden = true; return; }
-  const S = match.sides[sd];
+  const S = sideOf(sd);
   const info = sd ? match.harmonyInfo(S) : match.harmonyInfo();
   if (!info) { chip.hidden = true; return; }
   chip.hidden = false;
@@ -5221,7 +5305,7 @@ function abilKeys(sd) {
   return onPad ? BA.input.PAD_LABELS.abil : BA.input.LABELS_2P[sd].abil;
 }
 function renderDock(sd) {
-  const S = match.sides[sd];
+  const S = sideOf(sd);
   abilKeys(sd).forEach((k, i) => {
     const a = ABIL[S.loadout[i]];
     const b = $(sd ? `#p2ab${i}` : `#ab${i}`);
@@ -5471,7 +5555,7 @@ function stopMenuBgm(fadeOut = false) {
 // ======================================================================
 // 畫面切換
 // ======================================================================
-const SCREENS = ['#menu', '#songSelect', '#build', '#shop', '#pickModal', '#pause', '#results', '#demoModal', '#twoP', '#result2p'];
+const SCREENS = ['#menu', '#songSelect', '#build', '#shop', '#pickModal', '#pause', '#results', '#demoModal', '#twoP', '#result2p', '#lan', '#resultLan'];
 function show(sel) {
   closeDemo();
   closeSettings();
@@ -6170,6 +6254,7 @@ function toMenu() {
   show('#menu');
 }
 function stopAll() {
+  leaveOnline();
   state.running = false; state.playing = false; state.mode = 'menu';
   clearTimeout(tut.timer);
   tut.active = false;
@@ -6296,7 +6381,7 @@ function buyPack(kind) {
 // ======================================================================
 // loadout／nova 省略時沿用目前的（選單返回等）；nova＝{ on, ai }，ai 省略＝NOVA_DEFAULTS（Q-D4）。
 // twoPOpts（W8）：{ p2: P2 的卡組 } 時建本地雙人對局（兩方都不帶等級／成長，Q-J10）。
-function resetRun(loadout = match.sides[0].loadout, nova = { on: match.sides[1].on }, twoPOpts = null) {
+function resetRun(loadout = ME().loadout, nova = { on: NV().on }, twoPOpts = null, onlineMatch = null) {
   // W10b：帶入卡牌等級與分支
   const levels = {}, branches = {};
   (loadout || []).forEach(function (id) {
@@ -6307,7 +6392,7 @@ function resetRun(loadout = match.sides[0].loadout, nova = { on: match.sides[1].
   // W10b：PvE 成長（只在對 NOVA 時）
   const g0 = (nova.on && window.BA && BA.growthFor) ? BA.growthFor(profile) : null;
   const growth = g0 && g0.tier ? g0 : null; // 0 階＝無成長，對局與校正基準相同
-  match = twoPOpts
+  match = onlineMatch ? attachMatch(onlineMatch) : twoPOpts
     ? makeMatch({ side: { loadout }, world: { sec: match.world.sec }, p2: { loadout: twoPOpts.p2 } })
     : makeMatch({ side: { loadout, levels, branches, growth }, world: { sec: match.world.sec }, nova: { on: !!nova.on }, ai: nova.ai || NOVA_DEFAULTS() }); // 每局一個新的對局引擎
   setTwoPMode(!!twoPOpts);
@@ -6933,6 +7018,7 @@ function finish() {
   state.running = false; state.playing = false;
   stopTrackAudio(0.8); // 對局結束：音樂淡出停止
   resetLayers();
+  if (online.on) { lanShowResult(); return; } // 線上：名次由伺服器結算
   if (state.kind === 'pvp') { finish2P(); return; } // W8：雙人局另有結算，不走獎勵流程
   const kind = state.kind;
   const total = ME().hits + ME().misses + ME().wrongs + ME().traps;
@@ -7073,7 +7159,7 @@ function autoClaim() {
 let shopTutorial = false;
 
 function pauseGame() {
-  if (state.mode === 'menu' || !state.playing) return;
+  if (state.mode === 'menu' || !state.playing || online.on) return; // 線上不能暫停（w9b-guidance §2.5b）
   state.playing = false;
   if (state.running) {
     if (audio.ctx) audio.ctx.suspend();
@@ -7292,6 +7378,153 @@ $('#cText').addEventListener('click', (e) => {
 $('#mTut1').addEventListener('click', () => startTutorial(1));
 $('#mTut2').addEventListener('click', () => startTutorial(2));
 $('#mMatch').addEventListener('click', openSongSelect);
+
+// ======================================================================
+// W9b 區網多人（原型）：大廳 → 房間 → 對局（副本引擎＋伺服器裁決）→ 結算。規格：docs/construction/w9b-guidance.md
+// 網路層 src/net.js、副本 BA.createReplica（src/engine/online.js）；這裡只接 UI。
+// ======================================================================
+const CFG_HASH = BA.cfgHash(); // 載入時取一次（之後 CONFIG 若被執行期改動，不影響版本戳）
+const LAN_NAME_KEY = 'ba.lanName', LAN_ADDR_KEY = 'ba.lanAddr';
+const lstore = { get: (k) => { try { return localStorage.getItem(k) || ''; } catch (_) { return ''; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (_) { /* 只在本次生效 */ } } };
+const lanSongs = () => songList().concat(/practice/.test(location.search) ? [PRACTICE_CHART] : []).filter(Boolean);
+function lanStatus(t) { $('#lanStatus').textContent = t || ''; }
+function openLan() {
+  stopAll();
+  $('#lanAddr').value = lstore.get(LAN_ADDR_KEY) || location.host || 'localhost:8000';
+  $('#lanName').value = lstore.get(LAN_NAME_KEY);
+  $('#lanSong').innerHTML = lanSongs().map((c) => `<option value="${c.id}">${(c.meta && c.meta.title) || c.id}</option>`).join('');
+  $('#lanConn').hidden = false; $('#lanRoom').hidden = true;
+  lanStatus('');
+  show('#lan');
+}
+function lanConnect() {
+  initAudio(); audio.ctx.resume(); // 使用者手勢內恢復 AudioContext（iOS）
+  const addr = $('#lanAddr').value.trim(), name = $('#lanName').value.trim(), code = $('#lanCode').value.trim();
+  lstore.set(LAN_ADDR_KEY, addr); lstore.set(LAN_NAME_KEY, name);
+  leaveOnline();
+  let ws;
+  try { ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + addr); } catch (_) { lanStatus('位址不正確'); return; }
+  lanStatus('連線中…');
+  const net = BA.createNetClient({ ws, name, cfgHash: CFG_HASH, handlers: {
+    prepare: lanPrepare, start: lanStart, message: lanMessage, tick: () => {},
+    close: () => { if (online.net === net && !online.on) { lanStatus('連線中斷'); $('#lanConn').hidden = false; $('#lanRoom').hidden = true; } },
+  } });
+  online.net = net;
+  ws.onopen = () => net.hello();
+  ws.addEventListener('error', () => lanStatus('連不上伺服器（位址、防火牆，或伺服器沒啟動）'));
+  online.pendingJoin = code;
+}
+function lanMessage(m) {
+  if (online.replica) online.replica.onServer(m);
+  switch (m.type) {
+    case 'welcome': online.net.join(online.pendingJoin); lanStatus('已連線，加入房間…'); break;
+    case 'room': renderLanRoom(m); break;
+    case 'error': lanStatus(({ 'cfg-mismatch': '遊戲規則版本與伺服器不同，請重新整理頁面', 'no-such-room': '沒有這個房號', 'room-full': '房間已滿', 'in-progress': '這個房間已經開打', 'bad-n': '人數不能少於真人數' })[m.code] || '錯誤：' + m.code); break;
+    case 'seat': renderLanPanels(); break;
+    case 'ranking': if (!state.running) lanShowResult(); break;
+    default:
+  }
+}
+function renderLanRoom(m) {
+  online.room = m;
+  if (online.on) return; // 對局中的座位更新（斷線等）不切換畫面
+  $('#lanConn').hidden = true; $('#lanRoom').hidden = false;
+  const host = m.seat === 0;
+  $('#lanRoomInfo').textContent = `房號 ${m.code}（把這 4 碼告訴同區網的朋友）`;
+  $('#lanSeats').innerHTML = m.seats.map((x) => `<li class="${x.i === m.seat ? 'me' : ''}"><span>${x.i === 0 ? '👑 ' : ''}${x.name.replace(/[<>&]/g, '')}${x.i === m.seat ? '（你）' : ''}</span><small>${x.bot ? '機器人' : x.connected ? '真人' : '離線'}</small></li>`).join('');
+  $('#lanHost').hidden = !host;
+  if (host) { $('#lanN').value = String(m.n); if (m.chartId && [...$('#lanSong').options].some((o) => o.value === m.chartId)) $('#lanSong').value = m.chartId; }
+  lanStatus(host ? '你是房主：選好曲目與人數後按「開始對戰」' : '等房主開始…');
+  show('#lan');
+}
+// 房主按開始：先送設定，再送開始
+function lanHostStart() {
+  online.net.send({ type: 'setup', n: +$('#lanN').value, chartId: $('#lanSong').value });
+  online.net.send({ type: 'start' });
+}
+// 伺服器通知準備：建副本、載入音檔，載好才回報 ready
+function lanPrepare(m) {
+  const def = lanSongs().find((c) => c.id === m.chartId);
+  if (!def) { lanStatus('找不到曲目 ' + m.chartId); return; }
+  lanStatus('載入曲目…');
+  online.prepare = m;
+  online.replica = BA.createReplica({ chartId: m.chartId, seed: m.seed, loadouts: m.loadouts, seat: m.seat });
+  initAudio();
+  const url = chartAudioOf(def).url;
+  const loaded = url ? Promise.resolve(preloadTrack(url)).catch(() => null) : Promise.resolve();
+  Promise.all([audio.ctx.resume(), loaded]).then(() => { lanStatus('等其他人準備好…'); online.net.ready(); });
+}
+// 全員 ready：伺服器時鐘 startAt 換算成本機 AudioContext 時間，進入對局
+function lanStart(m) {
+  const def = lanSongs().find((c) => c.id === online.prepare.chartId);
+  const st = online.net.st;
+  const wait = (m.startAt - (Date.now() + st.offset)) / 1000;
+  stopPreview(); stopTrackAudio(); hideScreens();
+  online.on = true; online.seat = online.prepare.seat;
+  state.kind = 'online'; state.chartId = def.id; state.mode = 'song';
+  resetRun(online.replica.sim.sides[online.seat].loadout, { on: false }, null, online.replica.sim.match);
+  dealSeed = online.prepare.seed; deck = online.replica.sim.deck;
+  setSong(def);
+  // 影子世界：只給 scheduleStep 判斷「哪一步要出聲」用，不進引擎
+  online.shadow = BA.createMatch({ env: BA.matchEnvFromChart(def, { songStart: 0, seed: online.prepare.seed }), init: { world: { dealPlan: online.replica.sim.plan }, humans: [{ loadout: [] }] } });
+  applyLayout('SPREAD');
+  songStart = audio.ctx.currentTime + Math.max(0.2, wait);
+  nextT = songStart; stepIdx = 0; endQueued = false;
+  resetLayers();
+  state.running = true; state.playing = true;
+  lanStatus('');
+  $('#lanPanels').hidden = false;
+  $('#btnPause').hidden = true; // 線上不能暫停
+  updateHud();
+  const ta = chartAudioOf(def);
+  if (ta.url) playTrackAudio(ta.url, songStart, ta.offset);
+  renderLanPanels();
+}
+// 事件：自己的座位與世界事件照單人畫面處理；座位號換成「自己＝0、其他人＝1」讓既有的處理器（e.to === 0 是我被打…）直接可用
+function onOnlineEvent(e) {
+  const my = online.seat, mapS = (v) => (v === my ? 0 : v >= 0 ? 1 : v);
+  const mine = e.side === my || e.side === undefined || e.side < 0 || e.from === my || e.to === my;
+  if (!mine) return;
+  const m = Object.assign({}, e);
+  if ('side' in m) m.side = mapS(m.side);
+  if ('from' in m) m.from = mapS(m.from);
+  if ('to' in m) m.to = mapS(m.to);
+  onSideEvent(m, 0);
+}
+function renderLanPanels() {
+  if (!online.on || !online.replica) return;
+  const sides = online.replica.sim.sides, others = online.replica.others, seats = online.prepare.seats;
+  const best = Math.max(...sides.map((s, i) => (i === online.seat ? s.score : (others[i] ? others[i].score : 0))));
+  $('#lanPanels').innerHTML = seats.filter((x) => x.i !== online.seat).map((x) => {
+    const o = others[x.i] || { score: 0, combo: 0, energy: 40 };
+    return `<div class="lp${o.score === best && best > 0 ? ' lead' : ''}"><span class="nm"><span>${x.name.replace(/[<>&]/g, '')}</span><span>${x.bot ? 'BOT' : ''}</span></span><b>${o.score}</b><span>${o.combo} 連擊</span><div class="bar"><i style="width:${o.energy}%"></i></div></div>`;
+  }).join('');
+}
+function lanShowResult() {
+  const rows = online.net && online.net.st.ranking;
+  if (!rows) { lanStatus('等伺服器結算…'); return; }
+  const names = online.prepare.seats, my = online.seat;
+  const sorted = rows.slice().sort((a, b) => a.rank - b.rank || a.seat - b.seat);
+  const mine = rows.find((r) => r.seat === my);
+  $('#rlVerdict').innerHTML = `<div class="verdict ${mine && mine.rank === 1 ? 'win' : 'draw'}">${mine ? `第 ${mine.rank} 名` : ''}</div>`;
+  $('#rlTable').innerHTML = '<tr><th>名次</th><th></th><th>總分</th><th>最大連擊</th><th>共鳴</th></tr>' + sorted.map((r) => `<tr><td>${r.rank}</td><td>${names[r.seat].name.replace(/[<>&]/g, '')}${r.seat === my ? '（你）' : ''}</td><td>${r.score}</td><td>${r.maxCombo}</td><td>${r.harmonies}</td></tr>`).join('');
+  const st = online.replica ? online.replica.stats : null;
+  $('#rlNote').textContent = `名次：總分 → 最大連擊 → 共鳴次數。線上局不發獎勵、不寫入存檔。${st ? `（副本與伺服器不一致 ${st.patchMismatch} 次、遲到輸入 ${st.lateInputs} 次）` : ''}`;
+  $('#lanPanels').hidden = true;
+  show('#resultLan');
+}
+function leaveOnline() {
+  if (online.net) { try { online.net.close(); } catch (_) { /* 已關 */ } }
+  online.on = false; online.seat = 0; online.net = null; online.replica = null; online.prepare = null; online.shadow = null; online.room = null;
+  const bp = document.getElementById('btnPause'); if (bp) bp.hidden = false;
+  const pn = document.getElementById('lanPanels'); if (pn) { pn.hidden = true; pn.innerHTML = ''; }
+}
+$('#mLan').addEventListener('click', openLan);
+$('#lanGo').addEventListener('click', lanConnect);
+$('#lanStart').addEventListener('click', lanHostStart);
+$('#lanBack').addEventListener('click', toMenu);
+$('#rlBack').addEventListener('click', toMenu);
+
 $('#m2P').addEventListener('click', open2P);
 $('#tpStart').addEventListener('click', tpStart);
 $('#tpBack').addEventListener('click', () => { clearInterval(tp.timer); toMenu(); });

@@ -1,11 +1,11 @@
 // W9b 房間／座位邏輯：與傳輸層無關（每個連線只要有 send(obj)），所以不開 socket 就能測。
 // 流程：hello → join → （房主 setup）→ 房主 start → 各座 prepare → 全員 ready → start{startAt}。
 // 規格：docs/construction/w9b-guidance.md §2.3、§2.5、§2.5b。
-import crypto from 'node:crypto';
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const BA = require('../src/config.js');
 require('../charts/manifest.js');
+require('../src/timesync.js'); require('../src/net.js');
 
 export const MAX_SEATS = 4;
 export const MIN_SEATS = 2;
@@ -14,7 +14,7 @@ export const DEFAULT_LOADOUT = ['OVERDRIVE', 'FOG', 'LOCK'];
 
 /** 規則版本戳：CONFIG 與譜面清單任一不同就不能同桌。 */
 export function cfgHash() {
-  return crypto.createHash('sha1').update(JSON.stringify({ cfg: BA.CONFIG, manifest: BA.manifest })).digest('hex').slice(0, 12);
+  return BA.cfgHash();
 }
 
 const chartIds = () => BA.manifest.map((f) => f.replace(/\.js$/, ''));
