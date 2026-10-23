@@ -183,3 +183,44 @@ test('P2 的偽訊號用自己的亂數鍵（p2），與 P1 的覆蓋層互不�
   assert.ok(fakes1 >= 1, 'P2 saw fake cards');
   assert.ok(ev.filter((e) => e.type === 'deal' && e.side === 1).every((e) => e.card.side === 'p2'));
 });
+
+// W8 審閱（#56）：動態共鳴停牌與 TIMESTOP 重疊時，被停牌吃掉的牌在停牌結束時補發；
+// 單人規則下正在時停的一方這步是「略過」，補發時也不該拿到這張牌。
+function mkHeld() {
+  const plan = BA.planDeals(chart, { gapMs: 1250, maxEmptyMs: 1750, holdSteps: BA.CONFIG.linkHoldSteps });
+  const deck = BA.buildDeck({ seed: 7, chart, slots: plan.list, dropChance: 0, ablPicker: () => 'FOG' });
+  const env = BA.matchEnvFromChart(chart, { songStart: 0, seed: 7 });
+  env.deck = () => deck;
+  const m = BA.createMatch({ env, loadout: [], init: { world: { dealPlan: plan }, p2: { loadout: [] } } });
+  const S = env.step(), at = (st) => st * S + S / 2;
+  for (let step = 0; step <= 16 * 4; step++) {
+    BA.scheduleRules({ world: m.world, me: m.sides[0], secOfBar: env.secOfBar, step, t: step * S, novaOn: false, push: (e) => m.enqueue(e) });
+    m.advance(at(step));
+  }
+  const slot = plan.list.find((x) => x.step > 16 * 4 + 4 && m.world.tracks[x.id].active);
+  return { m, S, at, slot };
+}
+
+test('時停＋共鳴停牌重疊：補發時跳過正在時停的一方', () => {
+  const { m, S, at, slot } = mkHeld();
+  m.sides[0].stopUntil = slot.step + 1; // 只有 P1 在時停
+  m.world.holdUntil = slot.step + 1;
+  const ev = m.feed({ type: 'deal', tr: { id: slot.id }, step: slot.step, t: slot.step * S }, at(slot.step));
+  assert.deepEqual(ev.filter((e) => e.type === 'skip').map((e) => e.side), [0]);
+  assert.equal(ev.filter((e) => e.type === 'deal').length, 0, 'held: nobody gets it yet');
+  assert.deepEqual(m.world.heldDeal.skip, [0]);
+  m.world.lastDealtStep = -1000; // 讓「空窗超過 maxEmpty」成立，停牌結束時會補發
+  const rel = m.releaseHeld(slot.step + 1, at(slot.step + 1));
+  assert.deepEqual(rel.filter((e) => e.type === 'deal').map((e) => e.side), [1], 'only P2 gets the released card');
+  assert.equal(m.sides[0].skipped, 1);
+});
+
+test('兩方都在時停時遇到共鳴停牌：這步算處理完，不留補發', () => {
+  const { m, S, at, slot } = mkHeld();
+  m.sides[0].stopUntil = m.sides[1].stopUntil = slot.step + 1;
+  m.world.holdUntil = slot.step + 1;
+  const ev = m.feed({ type: 'deal', tr: { id: slot.id }, step: slot.step, t: slot.step * S }, at(slot.step));
+  assert.deepEqual(ev.filter((e) => e.type === 'skip').map((e) => e.side), [0, 1]);
+  assert.equal(m.world.heldDeal, null);
+  assert.equal(m.world.lastDealtStep, slot.step);
+});
