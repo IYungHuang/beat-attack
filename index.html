@@ -3965,7 +3965,7 @@ function twoPEvent(e, sd, t) {
       return true;
     }
     case 'cleansed': applyLayout(); popAbility('淨化', 'gold', sd); return true;
-    case 'timestopEnd': popAbility(ABIL.TIMESTOP.name, 'gold', sd); syncLayers(); return true;
+    case 'timestopEnd': popAbility(ABIL.TIMESTOP.name, 'gold', sd); syncLayers(); tsEndFx(e.reward); return true;
     case 'skim': popAbility(`竊分 −${e.n}`, 'miss', e.from); popAbility(`竊分 +${e.n}`, 'gold', e.to); updateHud(); return true;
     case 'castQueued':
       popAbility(ABIL[e.id].name, 'info', sd);
@@ -4702,8 +4702,7 @@ function syncLayers() {
   const ctx = audio.ctx, g = audio.layerGains;
   if (!ctx || !g || g.length !== 5) return;
   const L = BA.CONFIG.layers; // thresholds / upFade / downFade / staggerBeats / onGain
-  const meter = twoP() ? Math.max(ME().layerMeter, NV().layerMeter) : ME().layerMeter; // W8（Q-J4）：雙人局取兩人較高者
-  const level = BA.layerLevel(meter, L.thresholds); // W6e2：疊層由計量決定（與連擊分開）
+  const level = BA.layerLevel(shownMeter(), L.thresholds); // W6e2：疊層由計量決定（與連擊分開）
   const now = ctx.currentTime, beat = STEP * 4;
   const on = audio.layerOn;
   const down = BA.layerDownPlan(on.map((x, i) => x && i >= level), beat, L.staggerBeats);
@@ -4724,8 +4723,10 @@ function syncLayers() {
   if (at >= 0) fireFeedback('layerUp');
 }
 // W10a2：TIMESTOP 結束獎勵的視覺（只有能力名飄字＋層燈光效，不寫規則句）
+// 層燈與音樂疊層顯示的計量：單人局＝玩家；W8（Q-J4）雙人局取兩人較高者
+function shownMeter() { return twoP() ? Math.max(ME().layerMeter, NV().layerMeter) : ME().layerMeter; }
 function tsEndFx() {
-  renderPips(BA.layerLevel(ME().layerMeter, BA.CONFIG.layers.thresholds));
+  renderPips(BA.layerLevel(shownMeter(), BA.CONFIG.layers.thresholds));
   const p = $('#pips');
   if (p) { p.classList.remove('ts-end'); void p.offsetWidth; p.classList.add('ts-end'); setTimeout(() => p.classList.remove('ts-end'), 900); }
 }
