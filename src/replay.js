@@ -28,7 +28,7 @@
   // 固定格點推進。o: { match, S0（第 0 步的引擎時間）, step（每步秒數）, totalSteps, schedule(step, t) }
   BA.createSoloDriver = function (o) {
     var GRID = BA.REPLAY_GRID, m = o.match, S0 = o.S0, S = o.step, total = o.totalSteps;
-    var g = -1, k = 0;
+    var g = -1, k = 0, after = o.afterGrid || null; // afterGrid(g)：每推進完一個格點呼叫（回放觀看在這裡餵輸入）
     function scheduleTo(t) {
       while (k <= total && S0 + k * S <= t) {
         if (k < total) o.schedule(k, S0 + k * S);
@@ -41,7 +41,7 @@
       // 推進到時刻 now 之前（含）的每個格點
       advanceTo: function (now) {
         var target = Math.floor((now - S0) / GRID + 1e-9);
-        while (g < target) { g++; var gt = S0 + g * GRID; scheduleTo(gt); m.advance(gt); }
+        while (g < target) { g++; var gt = S0 + g * GRID; scheduleTo(gt); m.advance(gt); if (after) after(g); }
       },
       // 推進到第 gi 個格點（重播用）
       advanceToGrid: function (gi) { while (g < gi) { g++; var gt = S0 + g * GRID; scheduleTo(gt); m.advance(gt); } },
@@ -105,6 +105,39 @@
     d.advanceTo(rep.s0 + b.env.totalSteps * b.env.step() + 3);
     var S = m.sides[0], N = m.sides[1];
     return { match: m, events: events, me: { score: S.score, maxCombo: S.maxCombo, hits: S.hits, misses: S.misses, harmonies: S.harmonies }, nova: N && N.on ? { score: N.score } : null };
+  };
+
+  // ---- 分享（W10c2）：回放 → JSON → deflate-raw → base64url，放在網址 #r= 後面（不需伺服器） ----
+  // 前綴 'r1.' 表示格式版本；瀏覽器與 Node 22 都有 CompressionStream。
+  function b64url(bytes) {
+    var s = '';
+    for (var i = 0; i < bytes.length; i++) s += String.fromCharCode(bytes[i]);
+    return (typeof btoa === 'function' ? btoa(s) : Buffer.from(s, 'binary').toString('base64')).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+  function unb64url(str) {
+    var s = str.replace(/-/g, '+').replace(/_/g, '/');
+    while (s.length % 4) s += '=';
+    var bin = typeof atob === 'function' ? atob(s) : Buffer.from(s, 'base64').toString('binary');
+    var out = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  }
+  function pipe(bytes, stream) {
+    return new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer().then(function (ab) { return new Uint8Array(ab); });
+  }
+  BA.replayEncode = function (rep) {
+    var json = new TextEncoder().encode(JSON.stringify(rep));
+    return pipe(json, new CompressionStream('deflate-raw')).then(function (z) { return 'r1.' + b64url(z); });
+  };
+  BA.replayDecode = function (code) {
+    if (typeof code !== 'string' || code.indexOf('r1.') !== 0) return Promise.reject(new Error('不是回放碼'));
+    var bytes;
+    try { bytes = unb64url(code.slice(3)); } catch (e) { return Promise.reject(new Error('回放碼損毀')); }
+    return pipe(bytes, new DecompressionStream('deflate-raw')).then(function (raw) {
+      var rep = JSON.parse(new TextDecoder().decode(raw));
+      if (!rep || rep.v !== 1 || !Array.isArray(rep.inputs) || typeof rep.chart !== 'string') throw new Error('回放格式不符');
+      return rep;
+    }, function () { throw new Error('回放碼損毀'); });
   };
 
   if (typeof module !== 'undefined' && module.exports) module.exports = BA;

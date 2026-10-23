@@ -3423,7 +3423,23 @@ document.documentElement.dataset.theme = window.__theme;
       <p class="hint" id="rLoot" style="margin:10px 0 0"></p>
     </div>
     <p class="hint" id="rSeed" style="margin:8px 0 0;opacity:.75"></p>
+    <p class="hint" id="rShare" hidden></p>
     <div class="cta" id="rCta"></div>
+  </div>
+</section>
+
+<!-- W10c2 回放觀看：開啟帶 #r= 的網址或回放檔 -->
+<section class="screen" id="replayView" hidden>
+  <div class="wrap">
+    <div class="title">回放<small>REPLAY</small></div>
+    <div class="box" id="rpInfo"></div>
+    <p class="hint" id="rpStatus" role="status"></p>
+    <div class="cta">
+      <button class="btn-main" id="rpPlay" type="button">播放</button>
+      <label class="btn-ghost" id="rpFileLbl">開啟回放檔<input type="file" id="rpFile" accept=".bareplay,application/json" hidden></label>
+      <button class="btn-ghost" id="rpBack" type="button">回主選單</button>
+    </div>
+    <p class="hint">回放只重現輸入：同一個種子、同一套配裝、同樣的按鍵時間，結果會和原場一模一樣。觀看時不能操作，不發獎勵、不寫存檔。</p>
   </div>
 </section>
 
@@ -3877,7 +3893,7 @@ const has = (id) => ME().loadout.includes(id);
 
 // 規則狀態在對局引擎（src/engine/match.js，Match{world, sides[]}）；每次 resetRun() 建一個新的 match。
 const MATCH_ENV = {
-  songStart: () => songStart, step: () => STEP, secOfBar: (bar) => secOfBar(bar),
+  songStart: () => (playback ? playback.rep.s0 : songStart), step: () => STEP, secOfBar: (bar) => secOfBar(bar),
   mode: () => state.mode, kind: () => state.kind, running: () => state.running,
   seed: () => ensureSeed(), deck: () => deck, now: () => (audio.ctx ? clockNow() : songStart), // 沒有 ctx 時 curStep＝0（同舊 curStep）
 };
@@ -4328,7 +4344,7 @@ function renderGhost(t) {
 // 規則碼讀時間一律走 clockNow()：測試與對局黃金向量（tests/browser/match-golden.mjs）可用 clockOverride 換成虛擬時鐘。
 let clockOverride = null;
 // 線上局：引擎時間軸＝歌曲時間（秒，0＝伺服器的 startAt），與伺服器、副本一致；其餘情況＝ctx 絕對時間
-const clockNow = () => (clockOverride != null ? clockOverride : online.on ? audio.ctx.currentTime - songStart : audio.ctx.currentTime);
+const clockNow = () => (clockOverride != null ? clockOverride : online.on ? audio.ctx.currentTime - songStart : playback ? audio.ctx.currentTime + playback.offset : audio.ctx.currentTime);
 // W6f：輸出延遲補償（只套在輸入取時，Q-G2）。玩家在排程時刻 + 輸出延遲才聽到；按下時刻扣回。虛擬時鐘下不補償（golden 確定性）。
 const LATENCY = { ms: BA.latency.load(window.localStorage), auto: BA.latency.loadAuto(window.localStorage) };
 const inputLagSec = () => (clockOverride != null || !audio.ctx ? 0 : BA.latency.outSec(audio.ctx, LATENCY.ms, LATENCY.auto));
@@ -4341,9 +4357,19 @@ function isLinkedAt(st) { return online.on ? match.isLinkedAt(st, online.seat) :
 // W6b：拍牌、共鳴、能力、施法搬到引擎（match.input／match.cast）。以下是輸入的薄包裝。
 // W10c1：單人局輸入——時間量化到 1 ms（歌曲時間）並記下當時推進到的格點，重播時在同一個格點之後餵入
 function soloInput(act) {
+  if (playback) return; // 觀看回放時不能操作
   const ms = soloDrv.ms(inputNow());
   if (recorder) recorder.push(ms, BA.replayCode(act), soloDrv.grid);
   match.input(0, act, soloDrv.at(ms));
+}
+// W10c2：回放的輸入在「推進完第 g 個格點」之後餵入（與 BA.replaySolo 同一個順序）
+function feedPlayback(g) {
+  if (!playback) return;
+  const ins = playback.rep.inputs;
+  while (playback.i < ins.length && ins[playback.i][2] <= g) {
+    const x = ins[playback.i++];
+    match.input(0, BA.replayAct(x[1]), soloDrv.at(x[0]));
+  }
 }
 function onlinePress(act) { // 線上：本機預測＋送給伺服器（t＝歌曲時間）
   const r = online.replica.press(inputNow(), act);
@@ -4589,6 +4615,8 @@ function stopTrackAudio(fadeSec = 0) {
 }
 // W10c1：單人局（非本地雙人、非線上）以固定格點推進並記錄輸入（src/replay.js）。soloShadow＝只給音訊排程判斷「哪一步出聲」的影子世界。
 let soloDrv = null, soloShadow = null, recorder = null, lastReplay = null, runInit = null;
+// W10c2：回放觀看中＝{ rep, i（下一筆輸入）, offset（引擎時間 − ctx 時間）}；引擎時間軸沿用原場的 s0，才能逐位元重現
+let playback = null;
 let songStart = 0, nextT = 0, stepIdx = 0, endQueued = false; // W6f：事件佇列在引擎內（match.enqueue／match.queue()）
 
 function initAudio() {
@@ -5602,7 +5630,7 @@ function stopMenuBgm(fadeOut = false) {
 // ======================================================================
 // 畫面切換
 // ======================================================================
-const SCREENS = ['#menu', '#songSelect', '#build', '#shop', '#pickModal', '#pause', '#results', '#demoModal', '#twoP', '#result2p', '#lan', '#resultLan'];
+const SCREENS = ['#menu', '#songSelect', '#build', '#shop', '#pickModal', '#pause', '#results', '#demoModal', '#twoP', '#result2p', '#lan', '#resultLan', '#replayView'];
 function show(sel) {
   closeDemo();
   closeSettings();
@@ -6302,7 +6330,7 @@ function toMenu() {
 }
 function stopAll() {
   leaveOnline();
-  soloDrv = null; soloShadow = null; recorder = null; // W10c1
+  soloDrv = null; soloShadow = null; recorder = null; playback = null; // W10c1／W10c2
   state.running = false; state.playing = false; state.mode = 'menu';
   clearTimeout(tut.timer);
   tut.active = false;
@@ -6429,7 +6457,7 @@ function buyPack(kind) {
 // ======================================================================
 // loadout／nova 省略時沿用目前的（選單返回等）；nova＝{ on, ai }，ai 省略＝NOVA_DEFAULTS（Q-D4）。
 // twoPOpts（W8）：{ p2: P2 的卡組 } 時建本地雙人對局（兩方都不帶等級／成長，Q-J10）。
-function resetRun(loadout = ME().loadout, nova = { on: NV().on }, twoPOpts = null, onlineMatch = null) {
+function resetRun(loadout = ME().loadout, nova = { on: NV().on }, twoPOpts = null, onlineMatch = null, replayInit = null) {
   // W10b：帶入卡牌等級與分支
   const levels = {}, branches = {};
   (loadout || []).forEach(function (id) {
@@ -6439,7 +6467,12 @@ function resetRun(loadout = ME().loadout, nova = { on: NV().on }, twoPOpts = nul
   });
   // W10b：PvE 成長（只在對 NOVA 時）
   const g0 = (nova.on && window.BA && BA.growthFor) ? BA.growthFor(profile) : null;
-  const growth = g0 && g0.tier ? g0 : null; // 0 階＝無成長，對局與校正基準相同
+  let growth = g0 && g0.tier ? g0 : null; // 0 階＝無成長，對局與校正基準相同
+  if (replayInit) { // W10c2：回放用原場的等級、分支、成長，不讀目前的存檔
+    Object.keys(levels).forEach((k) => delete levels[k]); Object.assign(levels, replayInit.levels || {});
+    Object.keys(branches).forEach((k) => delete branches[k]); Object.assign(branches, replayInit.branches || {});
+    growth = replayInit.growth || null;
+  }
   match = onlineMatch ? attachMatch(onlineMatch) : twoPOpts
     ? makeMatch({ side: { loadout }, world: { sec: match.world.sec }, p2: { loadout: twoPOpts.p2 } })
     : makeMatch({ side: { loadout, levels, branches, growth }, world: { sec: match.world.sec }, nova: { on: !!nova.on }, ai: nova.ai || NOVA_DEFAULTS() }); // 每局一個新的對局引擎
@@ -6474,7 +6507,7 @@ function startSong(def, opts) {
   state.mode = 'song';
   resetRun(opts.loadout.slice(0, 3), { on: !!opts.rival, ai: {
     skill: opts.skill || 0.78, castChance: opts.castChance || 0.35, harmChance: opts.harmChance != null ? opts.harmChance : 0.5,
-    delayMin: opts.delayMin != null ? opts.delayMin : 0.25, delayMax: opts.delayMax != null ? opts.delayMax : 0.65 } }, opts.twoP ? { p2: opts.p2Loadout.slice(0, 3) } : null);
+    delayMin: opts.delayMin != null ? opts.delayMin : 0.25, delayMax: opts.delayMax != null ? opts.delayMax : 0.65 } }, opts.twoP ? { p2: opts.p2Loadout.slice(0, 3) } : null, null, opts.replay || null);
   if (opts.energy) ME().energy = opts.energy;
   newDealer(opts.seed); // 每局新種子（或 ?seed=／opts.seed）；牌堆在下面落牌計畫決定後才建
   setSong(def);
@@ -6490,7 +6523,12 @@ function startSong(def, opts) {
   songStart = audio.ctx.currentTime + 0.35;
   nextT = songStart; stepIdx = 0; endQueued = false;
   soloDrv = null; soloShadow = null; recorder = null; lastReplay = null;
-  if (!opts.twoP) { // W10c1：固定格點推進＋輸入紀錄（本地雙人照舊）
+  playback = opts.replay ? { rep: opts.replay, i: 0, offset: opts.replay.s0 - songStart } : null;
+  if (playback) { // W10c2：觀看回放——引擎時間軸用原場的 s0，在每個格點之後餵當時的輸入
+    soloDrv = BA.createSoloDriver({ match, S0: playback.rep.s0, step: STEP, totalSteps: TOTAL_STEPS, schedule: scheduleRulesStep, afterGrid: feedPlayback });
+    soloShadow = BA.createMatch({ env: BA.matchEnvFromChart(def, { songStart, seed: dealSeed }), init: { world: { dealPlan: match.world.dealPlan } } });
+    feedPlayback(-1);
+  } else if (!opts.twoP) { // W10c1：固定格點推進＋輸入紀錄（本地雙人照舊）
     soloDrv = BA.createSoloDriver({ match, S0: songStart, step: STEP, totalSteps: TOTAL_STEPS, schedule: scheduleRulesStep });
     soloShadow = BA.createMatch({ env: BA.matchEnvFromChart(def, { songStart, seed: dealSeed }), init: { world: { dealPlan: match.world.dealPlan } } });
     recorder = BA.createRecorder({ cfg: BA.cfgHash(), chart: def.id, seed: dealSeed, kind: opts.kind, s0: songStart, laneGapMs: opts.laneGapMs || 0, maxEmptyMs: opts.maxEmptyMs || 0,
@@ -7076,6 +7114,7 @@ function finish() {
   stopTrackAudio(0.8); // 對局結束：音樂淡出停止
   resetLayers();
   if (online.on) { lanShowResult(); return; } // 線上：名次由伺服器結算
+  if (playback) { finishPlayback(); return; } // 回放：不發獎勵、不寫存檔
   if (recorder) { // W10c1：本場回放（W10c2 起可分享）；?replaycheck 時在背景重播一次，驗證確定性
     lastReplay = recorder.done({ score: ME().score, maxCombo: ME().maxCombo, hits: ME().hits, nova: NV().on ? NV().score : null });
     if (/replaycheck/.test(location.search)) {
@@ -7170,12 +7209,86 @@ function finish() {
       const b = btn(`領取目標獎勵 ×${rewardQueue.length}`, 'btn-main', () => claimNext(b));
     }
     btn('再戰一次', rewardQueue.length ? 'btn-ghost' : 'btn-main', () => startMatch());
+    if (lastReplay) { btn('分享回放', 'btn-ghost', () => shareReplay(lastReplay)); btn('下載回放', 'btn-ghost', () => downloadReplay(lastReplay)); }
     btn('卡庫與構築', 'btn-ghost', openBuild);
     btn('回主選單', 'btn-ghost', toMenu);
   }
   $('#coach').hidden = true;
+  $('#rShare').hidden = true;
   show('#results');
 }
+
+// ======================================================================
+// W10c2 回放分享與觀看（src/replay.js：BA.replayEncode／replayDecode／replaySolo）
+// ======================================================================
+const replayUrl = (code) => location.href.split('#')[0].split('?')[0] + '#r=' + code;
+async function shareReplay(rep) {
+  const out = $('#rShare');
+  out.hidden = false; out.textContent = '產生回放連結…';
+  try {
+    const url = replayUrl(await BA.replayEncode(rep));
+    if (navigator.share) { try { await navigator.share({ title: 'Beat Attack 回放', url }); out.textContent = '已分享回放連結。'; return; } catch (_) { /* 使用者取消或不支援：改複製 */ } }
+    try { await navigator.clipboard.writeText(url); out.textContent = `回放連結已複製（${url.length} 字元），貼給朋友就能看這一場。`; }
+    catch (_) { out.textContent = '請手動複製這個連結：' + url; }
+  } catch (e) { out.textContent = '產生回放連結失敗：' + e.message + '（可改用「下載回放」）'; }
+}
+function downloadReplay(rep) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(rep)], { type: 'application/json' }));
+  a.download = `beat-attack-${rep.chart}-${rep.seed}.bareplay`;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+let viewing = null; // 回放畫面目前載入的回放
+function openReplay(rep, err) {
+  stopAll();
+  viewing = null;
+  const esc = (x) => String(x).replace(/[<>&]/g, '');
+  if (err) { $('#rpInfo').innerHTML = ''; $('#rpStatus').textContent = err; $('#rpPlay').hidden = true; show('#replayView'); return; }
+  const def = BA.charts[rep.chart];
+  const problems = [];
+  if (!def) problems.push('找不到曲目「' + esc(rep.chart) + '」');
+  if (rep.cfg && rep.cfg !== BA.cfgHash()) problems.push('遊戲規則已更新，這份回放是舊版本錄的，重播結果可能不同');
+  const title = def ? ((def.meta && def.meta.title) || def.id) : rep.chart;
+  const names = (rep.loadout || []).map((id) => (ABIL[id] ? ABIL[id].name : esc(id))).join('、');
+  const r = rep.result || {};
+  $('#rpInfo').innerHTML = `<b>${esc(title)}</b><br>對手：${rep.novaOn ? 'NOVA' + (rep.nova && BA.novaLevelMeta[rep.nova] ? ' · ' + BA.novaLevelMeta[rep.nova].name : '') : '無'} · 種子 #${esc(rep.seed)}<br>卡組：${names || '—'}<br>原場分數：${esc(r.score != null ? r.score : '—')}　最大連擊：${esc(r.maxCombo != null ? r.maxCombo : '—')}${r.nova != null ? `　NOVA：${esc(r.nova)}` : ''}<br><small>${rep.inputs.length} 筆輸入</small>`;
+  $('#rpStatus').textContent = problems.join('；');
+  $('#rpPlay').hidden = !def;
+  viewing = def ? rep : null;
+  show('#replayView');
+}
+function playReplay(rep) {
+  const def = BA.charts[rep.chart];
+  const ai = rep.ai || {};
+  $('#coach').hidden = true;
+  startSong(def, { kind: rep.kind, loadout: rep.loadout, rival: rep.novaOn, novaLevel: rep.nova, skill: ai.skill, castChance: ai.castChance, harmChance: ai.harmChance,
+    delayMin: ai.delayMin, delayMax: ai.delayMax, laneGapMs: rep.laneGapMs, maxEmptyMs: rep.maxEmptyMs, energy: rep.energy, seed: rep.seed, replay: rep });
+}
+function finishPlayback() {
+  const rep = playback.rep, r = rep.result || {};
+  const got = { score: ME().score, maxCombo: ME().maxCombo, nova: NV().on ? NV().score : null };
+  const same = r.score === got.score && r.maxCombo === got.maxCombo && (r.nova == null || r.nova === got.nova);
+  playback = null; soloDrv = null;
+  openReplay(rep);
+  $('#rpStatus').textContent = `播放完畢：分數 ${got.score}、最大連擊 ${got.maxCombo}${got.nova != null ? `、NOVA ${got.nova}` : ''}。${r.score != null ? (same ? '與原場完全相同。' : `與原場不同（原場 ${r.score}）——可能是規則已更新。`) : ''}`;
+}
+async function openReplayFromHash() {
+  const m = location.hash.match(/^#r=(.+)$/);
+  if (!m) return false;
+  try { openReplay(await BA.replayDecode(m[1])); } catch (e) { openReplay(null, '無法開啟回放：' + e.message); }
+  return true;
+}
+$('#rpPlay').addEventListener('click', () => { if (viewing) playReplay(viewing); });
+$('#rpBack').addEventListener('click', () => { history.replaceState(null, '', location.href.split('#')[0]); toMenu(); });
+$('#rpFile').addEventListener('change', async (e) => {
+  const f = e.target.files && e.target.files[0];
+  e.target.value = '';
+  if (!f) return;
+  try { const rep = JSON.parse(await f.text()); if (!rep || rep.v !== 1 || !Array.isArray(rep.inputs)) throw new Error('格式不符'); openReplay(rep); }
+  catch (err) { openReplay(null, '無法開啟回放檔：' + err.message); }
+});
+window.addEventListener('hashchange', openReplayFromHash);
 // W10a2：連續領取——一輪一個 3 選 1，換輪不關視窗；進度條顯示已選卡＋n/N；「自動選推薦」一次領完剩下的輪。
 let claim = null;
 function claimNext(b) {
@@ -8034,6 +8147,7 @@ syncBgScene();
 resize();
 renderMenu();
 show('#menu');
+openReplayFromHash(); // W10c2：網址帶 #r= 時直接開回放畫面
 requestAnimationFrame(frame);
 
 // W10b：PvE 成長 3D 粒子（輕量）

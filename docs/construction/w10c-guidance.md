@@ -111,3 +111,11 @@ W10c 原本列了五件事。依「需不需要試玩資料」與「需不需要
 - **掉落卡挑選搬到共用碼**：`BA.dropPick`＝index.html 的 `drawOptions(1, WEIGHTS.drop)`；`tests/replay.test.mjs` 解析 index.html 的 ABIL 表確認兩邊同步（改卡表時兩邊一起改）。
 - **驗證**：`tests/replay.test.mjs`（5 項：三種錄製節奏重播一致、竄改一筆輸入結果改變、規則版本不同拒絕、卡表同步、動作碼往返）；`tests/browser/replay.mjs`（真瀏覽器、真時鐘打一場 practice 對 NOVA hard、有用卡與施法 → 頁面內與 Node 重播的分數、連擊、拍中、NOVA 分數全部相同；回放約 700 bytes）。`?replaycheck`：結算後在背景重播並在 console 印出一致與否，試玩時可以抓實機的確定性問題。
 - `tests/browser/latency.mjs` 的虛擬時鐘斷言改為 1 ms 內（輸入時間量化）。
+
+## 9. W10c2 實作紀錄（2026-10-23，`feat/w10c2-replay-share`）
+
+- **編碼**：`BA.replayEncode(rep)`／`BA.replayDecode(code)`（`src/replay.js`）：JSON → `deflate-raw`（`CompressionStream`）→ base64url，前綴 `r1.`。實測一場 practice（15 筆輸入）網址 575 字元；300 筆輸入約 2.5 KB。
+- **分享**：結算畫面「分享回放」（手機用系統分享面板、電腦複製到剪貼簿、都不行就顯示連結）、「下載回放」（`.bareplay`，JSON）。
+- **觀看**：網址帶 `#r=` 時開機直接進「回放」畫面（`#replayView`：曲目、對手、種子、卡組、原場分數；規則版本不同時提醒），也可以「開啟回放檔」。播放沿用一般對局畫面：`startSong` 帶 `replay`，等級／分支／成長用回放裡的（`resetRun` 的 `replayInit`），**引擎時間軸沿用原場的 `s0`**（`clockNow`＝ctx 時間＋偏移、`MATCH_ENV.songStart`＝`s0`），輸入在固定格點推進完第 g 格之後餵入（`createSoloDriver` 的 `afterGrid`），所以與 `BA.replaySolo` 逐位元相同。觀看中玩家輸入被忽略；結束時比對原場並顯示「與原場完全相同」或差異；不發獎勵、不寫存檔。
+- **驗證**：`tests/browser/replay.mjs` 增加網址往返：頁面產生網址 → Node 解回同一份 → 重新載入頁面開回放 → 即時播放到結束 → 與原場完全相同；觀看中按鍵無效；壞碼顯示錯誤不炸。`match-golden`、`sim-consistency`、`smoke`、`two-player`、`latency`、`deal`、`lan-mp` 通過；`npm test` 342 全過。
+- **沒做**：區網局回放（Q-M2：伺服器的 `server/logs` 已有輸入，之後加轉換）；回放中途快轉／倍速。

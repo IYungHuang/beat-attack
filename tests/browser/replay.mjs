@@ -41,6 +41,31 @@ try {
   assert.deepEqual(pick({ ...node.me, nova: node.nova && node.nova.score }), want, 'Node 重播＝本場（同一份 JSON）');
   const casts = node.events.filter((e) => e.type === 'castQueued').length;
   console.log('# 本場', JSON.stringify(want), '輸入', rep.inputs.length, '施法', casts, '回放大小', JSON.stringify(rep).length, 'bytes');
-  assert.deepEqual(g.errors, []);
   console.log('PASS replay (browser record → page/Node replay identical)');
+
+  // W10c2：分享網址往返——編碼成 #r= 網址，重新載入頁面直接開回放畫面，播放到結束，結果與原場相同
+  const code = await page.evaluate(() => BA.replayEncode(lastReplay));
+  assert.match(code, /^r1\./);
+  console.log('# 回放網址長度', code.length);
+  const nodeBack = await BA.replayDecode(code);
+  assert.deepEqual(nodeBack, JSON.parse(JSON.stringify(rep)), 'Node 解得回同一份回放');
+  const base = page.url().split('#')[0];
+  await page.goto(base + '#r=' + code);
+  await page.waitForSelector('#replayView', { state: 'visible', timeout: T(10000) });
+  assert.match(await page.textContent('#rpInfo'), new RegExp('原場分數：' + rep.result.score));
+  await page.click('#rpPlay');
+  await page.waitForFunction(() => state.running && playback, null, { timeout: T(10000) });
+  // 觀看中不能操作：按鍵與點擊都不進引擎
+  const before = await page.evaluate(() => match.sides[0].hits + match.sides[0].wrongs + match.sides[0].misses * 0);
+  await page.evaluate(() => { for (const t of tracks) slap(t); harmony(); useAbility(0); });
+  assert.equal(await page.evaluate(() => match.sides[0].hits + match.sides[0].wrongs + match.sides[0].misses * 0), before, '觀看中輸入被忽略');
+  await page.waitForSelector('#replayView', { state: 'visible', timeout: T(60000) });
+  const status = await page.textContent('#rpStatus');
+  assert.match(status, /與原場完全相同/, status);
+  // 壞掉的回放碼：顯示錯誤，不炸
+  await page.goto(base + '#r=r1.notavalidcode');
+  await page.waitForSelector('#replayView', { state: 'visible', timeout: T(10000) });
+  assert.match(await page.textContent('#rpStatus'), /無法開啟回放/);
+  assert.deepEqual(g.errors, []);
+  console.log('PASS replay share (#r= URL round trip, playback identical)');
 } finally { await g.close(); }
