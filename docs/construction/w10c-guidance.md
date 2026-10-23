@@ -119,3 +119,11 @@ W10c 原本列了五件事。依「需不需要試玩資料」與「需不需要
 - **觀看**：網址帶 `#r=` 時開機直接進「回放」畫面（`#replayView`：曲目、對手、種子、卡組、原場分數；規則版本不同時提醒），也可以「開啟回放檔」。播放沿用一般對局畫面：`startSong` 帶 `replay`，等級／分支／成長用回放裡的（`resetRun` 的 `replayInit`），**引擎時間軸沿用原場的 `s0`**（`clockNow`＝ctx 時間＋偏移、`MATCH_ENV.songStart`＝`s0`），輸入在固定格點推進完第 g 格之後餵入（`createSoloDriver` 的 `afterGrid`），所以與 `BA.replaySolo` 逐位元相同。觀看中玩家輸入被忽略；結束時比對原場並顯示「與原場完全相同」或差異；不發獎勵、不寫存檔。
 - **驗證**：`tests/browser/replay.mjs` 增加網址往返：頁面產生網址 → Node 解回同一份 → 重新載入頁面開回放 → 即時播放到結束 → 與原場完全相同；觀看中按鍵無效；壞碼顯示錯誤不炸。`match-golden`、`sim-consistency`、`smoke`、`two-player`、`latency`、`deal`、`lan-mp` 通過；`npm test` 342 全過。
 - **沒做**：區網局回放（Q-M2：伺服器的 `server/logs` 已有輸入，之後加轉換）；回放中途快轉／倍速。
+
+## 10. W10c3 實作紀錄（2026-10-23，`feat/w10c3-daily`）
+
+- **規則**（`src/daily.js`）：`BA.dailyDate()`＝台灣時間（UTC+8）日期；`BA.dailyChallenge(date, charts)`：種子＝`mix(strCode('daily:' + 日期))`，曲目依日期在可選曲目（`songList()`，不含 practice）中輪替，卡組由種子從 14 張可主動使用的卡挑三張、干擾卡最多兩張，NOVA 普通。
+- **標準化**：每日挑戰沿用 `kind: 'match'` 的規則，但 `resetRun` 的 `replayInit` 給空的等級／分支、無成長（D5）；一般對戰不受影響（瀏覽器測試確認）。
+- **紀錄**：`profile.daily = { date, tries, best: { score, maxCombo, replay } }`，只留當天，跨日自動清掉；不發獎勵、不寫一般最高分。「看今日最佳回放」「分享今日最佳」沿用 W10c2。
+- **主選單**：加了「每日挑戰」後桌機主選單超出一頁，所以三個次要模式（本地雙人、區網多人、每日挑戰）改成單行按鈕（只留名稱與標籤）；手機橫向改成「左邊對戰 NOVA｜右邊三個次要模式」。
+- **驗證**：`tests/daily.test.mjs`（5 項：同日同題、11 天輪過每首曲、一年份卡組規則、台灣時間換日、格式檢查）；`tests/browser/daily.mjs`（入口、題目、標準化配裝、只記今日最佳、不發獎勵、換日清紀錄、一般對戰照常帶等級）。`match-golden`、`two-player`、`smoke`、`full-flow`、`home-theme`、`dystopia-home` 通過；`npm test` 347 全過。`home-panel` 仍是 main 上原本就有的失敗（`#mTrain clear of bottom bar`），未處理。
