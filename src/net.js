@@ -59,7 +59,7 @@
     }
     function stop() { clearInterval(timer); clearInterval(driftTimer); }
     ws.onmessage = function (e) { var m = JSON.parse(e.data); if (link && link.down) link.down.deliver(function () { onMessage(m); }); else onMessage(m); };
-    ws.onclose = function () { stop(); if (H.close) H.close(); };
+    ws.onclose = function (ev) { stop(); if (H.close) H.close(ev); };
 
     return {
       st: st, send: send, stop: stop,

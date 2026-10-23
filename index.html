@@ -1031,7 +1031,7 @@ body.two-p #rival { display: none; }
 body.two-p.split-tb #banner { top: calc(50% - 44px); z-index: 3; } /* 上下分割：段落橫幅放在分隔線上，不蓋任一方的牌 */
 /* 雙人局效能：兩塊 3400px 透視地板在 Retina 上各佔約 185MB 圖層、且每幀重畫（background-position 動畫），
    顯示卡記憶體不足時牌面會閃成空白。每半只有半個畫面，縮成 2000px；遮罩改以像素半徑淡出，在邊緣前完全透明。 */
-body.two-p .floor {
+body.two-p .floor, body.online .floor { /* 線上局（手機）同樣縮小：Retina 圖層記憶體與每幀重畫是手機卡頓的首要嫌疑 */
   width: 2000px; height: 2000px; left: -1000px; top: -1000px;
   -webkit-mask-image: radial-gradient(circle 1000px at center, #000 0, #000 33%, transparent 100%);
   mask-image: radial-gradient(circle 1000px at center, #000 0, #000 33%, transparent 100%);
@@ -5190,8 +5190,13 @@ function stageFrame(side, st) {
   const ncT = twoP() ? match.sides[1 - side].castQ : NV().cast; // W6e2：對手施法預告的目標軌閃爍（LOCK＝那一軌；FOG／FAKE＝所有軌）
   trs.forEach((t) => t.el.classList.toggle('cast-target', !!ncT && (ncT.lane ? ncT.lane === t.id : TW(t).active)));
 }
+// 線上局效能取樣（手機卡頓的診斷）：每幀間隔分桶，定期隨 report 回報給伺服器
+const onlinePerf = { last: 0, n: 0, over50: 0, over100: 0, over250: 0, maxMs: 0, sumMs: 0, hidden: 0, reset() { Object.assign(this, { last: 0, n: 0, over50: 0, over100: 0, over250: 0, maxMs: 0, sumMs: 0 }); },
+  frame(t) { if (this.last) { const d = t - this.last; this.n++; this.sumMs += d; if (d > 50) this.over50++; if (d > 100) this.over100++; if (d > 250) this.over250++; if (d > this.maxMs) this.maxMs = d; } this.last = t; },
+  snap() { return { frames: this.n, avgMs: this.n ? Math.round(this.sumMs / this.n * 10) / 10 : 0, over50: this.over50, over100: this.over100, over250: this.over250, maxMs: Math.round(this.maxMs), hidden: this.hidden }; } };
 function frame() {
   requestAnimationFrame(frame);
+  if (online.on) onlinePerf.frame(performance.now());
   const ctx = audio.ctx;
   let linked = false, linked2 = false;
   if (ctx && (state.running || state.mode === 'tut')) {
@@ -7407,7 +7412,13 @@ function lanConnect() {
   lanStatus('連線中…');
   const net = BA.createNetClient({ ws, name, cfgHash: CFG_HASH, handlers: {
     prepare: lanPrepare, start: lanStart, message: lanMessage, tick: () => {},
-    close: () => { if (online.net === net && !online.on) { lanStatus('連線中斷'); $('#lanConn').hidden = false; $('#lanRoom').hidden = true; } },
+    close: (ev) => {
+      if (online.net !== net) return;
+      const wasOn = online.on;
+      if (wasOn) { state.running = false; state.playing = false; stopTrackAudio(0.2); leaveOnline(); show('#lan'); } // 對局中斷線：結束對局，回大廳（尚無重連）
+      lanStatus(wasOn ? '連線中斷，對局已結束（伺服器看不到你的連線了：網路、螢幕休眠或瀏覽器把頁面砍掉都有可能）' : '連線中斷');
+      $('#lanConn').hidden = false; $('#lanRoom').hidden = true;
+    },
   } });
   online.net = net;
   ws.onopen = () => net.hello();
@@ -7475,6 +7486,14 @@ function lanStart(m) {
   lanStatus('');
   $('#lanPanels').hidden = false;
   $('#btnPause').hidden = true; // 線上不能暫停
+  setOnlineLite(true); // 與本地雙人相同的效能設定：關雜訊渲染、3D 背景低畫質、縮小透視地板
+  onlinePerf.reset(); onlinePerf.hidden = 0;
+  clearInterval(online.hb);
+  online.hb = setInterval(() => { // 比賽中每 10 秒回報一次效能與對時（斷線的手機也留得下最後一份）
+    if (!online.on || !online.net) return;
+    online.net.report({ perf: onlinePerf.snap(), at: Math.round(clockNow() * 10) / 10, dpr: window.devicePixelRatio || 1, mem: navigator.deviceMemory || 0, cores: navigator.hardwareConcurrency || 0, screen: innerWidth + 'x' + innerHeight, ua: navigator.userAgent });
+    onlinePerf.reset();
+  }, 10000);
   updateHud();
   const ta = chartAudioOf(def);
   if (ta.url) playTrackAudio(ta.url, songStart, ta.offset);
@@ -7520,9 +7539,21 @@ function lanShowResult() {
   $('#lanPanels').hidden = true;
   show('#resultLan');
 }
+// 線上局效能（手機卡頓的對策，沿用本地雙人 W8 的做法）：關顆粒／掃描線（CSS）、3D 背景低畫質與靜音雨絲故障、透視地板縮小
+function setOnlineLite(on) {
+  const was = document.body.classList.contains('online');
+  document.body.classList.toggle('online', on);
+  if (was !== on && bg3d) {
+    bg3d.setQuality(on ? 'low' : (profile.graphicsQuality || 'high')); if (bg3d.setCalm) bg3d.setCalm(on);
+    // 低階手機（觸控裝置）：3D 背景整個停掉，只留純色底——Android 中低階機實測連畫質 low 都撐不住（W9b 第一次試玩）
+    if (bg3d.setPaused && matchMedia('(pointer: coarse)').matches) bg3d.setPaused(on);
+  }
+}
 function leaveOnline() {
+  setOnlineLite(false);
   if (online.net) { try { online.net.close(); } catch (_) { /* 已關 */ } }
   online.on = false; online.seat = 0; online.net = null; online.replica = null; online.prepare = null; online.shadow = null; online.room = null; online.reported = false;
+  clearInterval(online.hb);
   const bp = document.getElementById('btnPause'); if (bp) bp.hidden = false;
   const pn = document.getElementById('lanPanels'); if (pn) { pn.hidden = true; pn.innerHTML = ''; }
 }
@@ -7905,6 +7936,7 @@ window.addEventListener('keydown', (e) => {
 });
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
+    if (online.on) onlinePerf.hidden++; // 線上：記錄分頁被隱藏次數（螢幕休眠、切 App）
     if (state.running) pauseGame();
     if (menuBgm.audioEl && !menuBgm.audioEl.paused) {
       menuBgm.pausedByVisibility = true;

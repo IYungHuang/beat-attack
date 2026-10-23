@@ -20,7 +20,7 @@ export function createServer(opts = {}) {
   wss.on('connection', (ws) => {
     const conn = lobby.connect((m) => ws.send(JSON.stringify(m)));
     ws.on('message', (data) => { if (conn.message(data.toString()) === 'close') ws.close(); });
-    ws.on('close', () => conn.close());
+    ws.on('close', (code) => conn.close(code));
     ws.on('error', () => ws.terminate());
   });
   return {

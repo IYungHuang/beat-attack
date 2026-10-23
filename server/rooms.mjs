@@ -53,7 +53,7 @@ export function createLobby(opts = {}) {
     return null;
   }
 
-  function leave(c) {
+  function leave(c, code) {
     const r = c.room;
     if (!r) return;
     c.room = null;
@@ -72,6 +72,7 @@ export function createLobby(opts = {}) {
     } else {
       // 比賽中（Q-L4）：座位保留，標記斷線；人都走光就結束房間
       r.members[idx].connected = false;
+      if (r.runner && r.runner.disconnect) r.runner.disconnect(idx, code); // 試玩紀錄：誰、何時、哪個關閉碼斷線
       if (!humans(r).length) { r.state = 'closed'; rooms.delete(r.code); if (r.onEmpty) r.onEmpty(); } else pushRoom(r);
     }
   }
@@ -177,7 +178,7 @@ export function createLobby(opts = {}) {
           if (m.type !== 'hello' && m.type !== 'ping' && !c.name) return err(c, 'no-hello');
           return h(c, m);
         },
-        close() { leave(c); clients.delete(c.id); },
+        close(code) { leave(c, code); clients.delete(c.id); },
       };
     },
   };
