@@ -1,0 +1,93 @@
+/* Beat Attack — 手機對局版面（2026-10-23，真機試玩後）。
+   只作用在「對局中、非本地雙人」：body.in-game:not(.two-p)。桌機（寬螢幕、橫向高度 > 500px）不受影響。
+   載入順序在主題檔（theme.css／theme-white.css）之後，同樣的選擇器以這裡為準。 */
+
+/* ===================== 手機橫向：左欄數值｜中間牌桌｜右欄按鈕 ===================== */
+/* 原本 HUD＋法則框＋段落條＋操作列直向疊起來，300px 高的畫面連一張牌都放不下。 */
+@media (orientation: landscape) and (max-height: 500px) {
+  body.in-game:not(.two-p) #app {
+    display: grid;
+    grid-template-columns: minmax(118px, 19vw) minmax(0, 1fr) minmax(132px, 21vw);
+    grid-template-rows: 6px minmax(0, 1fr);
+    grid-template-areas: "hud prog docks" "hud vp docks";
+  }
+  body.in-game:not(.two-p) #hud {
+    grid-area: hud;
+    display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start;
+    gap: 8px;
+    padding: max(8px, env(safe-area-inset-top, 0px)) 8px 8px max(8px, env(safe-area-inset-left, 0px));
+    background: rgba(7, 6, 15, .92);
+    border-bottom: 0;
+    border-right: 1px solid rgba(255, 255, 255, .12);
+    overflow: hidden;
+  }
+  body.in-game:not(.two-p) .hud-l { gap: 12px; }
+  body.in-game:not(.two-p) .stat .lbl { font-size: 9px; }
+  body.in-game:not(.two-p) .stat b { font-size: 20px; }
+  body.in-game:not(.two-p) #lawBox { order: 3; min-width: 0; padding: 4px 6px; text-align: left; }
+  body.in-game:not(.two-p) #lawBox .lbl { font-size: 9px; }
+  body.in-game:not(.two-p) #lawText { font-size: 13px; line-height: 1.25; }
+  body.in-game:not(.two-p) #lawSub { display: none; }
+  body.in-game:not(.two-p) #lawNext { font-size: 10px; }
+  body.in-game:not(.two-p) .hud-r { order: 2; flex-wrap: wrap; justify-content: space-between; gap: 6px; }
+  body.in-game:not(.two-p) .energy { width: 100%; }
+  body.in-game:not(.two-p) #btnPause { width: 30px; height: 30px; }
+  body.in-game:not(.two-p) #prog { grid-area: prog; height: 6px; margin: 0; }
+  body.in-game:not(.two-p) .seg { font-size: 0; }
+  body.in-game:not(.two-p) #viewport { grid-area: vp; }
+  body.in-game:not(.two-p) #docks { grid-area: docks; display: flex; min-height: 0; }
+  body.in-game:not(.two-p) #dock {
+    flex: 1;
+    flex-direction: column; flex-wrap: nowrap;
+    gap: 6px;
+    padding: max(8px, env(safe-area-inset-top, 0px)) max(8px, env(safe-area-inset-right, 0px)) 8px 8px;
+    border-top: 0;
+    border-left: 1px solid rgba(255, 255, 255, .12);
+  }
+  /* 共鳴鍵放最上面、最大（右手拇指最常按）；三張能力卡在下面平分 */
+  body.in-game:not(.two-p) #btnHarmony { order: -1; flex: 1.5 1 0; min-height: 52px; padding: 4px; font-size: 14px; }
+  body.in-game:not(.two-p) #btnHarmony small { display: none; }
+  body.in-game:not(.two-p) #dock .abil { flex: 1 1 0; min-height: 44px; padding: 4px 8px; justify-content: center; }
+  body.in-game:not(.two-p) #dock .abil .tp { display: none; }
+  body.in-game:not(.two-p) #dock .abil .nm { font-size: 12px; }
+  /* 牌桌上的覆蓋物縮小 */
+  body.in-game:not(.two-p) #lawRibbon { bottom: 6px; padding: 3px 12px; font-size: 12px; }
+  body.in-game:not(.two-p) #banner b { font-size: 22px; }
+  body.in-game:not(.two-p) #rival { top: 6px; right: 6px; width: 132px; padding: 6px 8px; gap: 3px; }
+  body.in-game:not(.two-p) #rival .rv-tops,
+  body.in-game:not(.two-p) #rival .rv-tags,
+  body.in-game:not(.two-p) #rival .rv-feed,
+  body.in-game:not(.two-p) #rival .rv-head .lbl { display: none; }
+  body.in-game:not(.two-p) #pills { top: 6px; left: 6px; gap: 4px; }
+  body.in-game:not(.two-p) .pill { font-size: 10px; padding: 2px 7px; }
+  body.in-game:not(.two-p) #pills .pill:nth-child(n+4) { display: none; }
+  body.in-game:not(.two-p) #lanPanels { top: 6px; right: 6px; width: 120px; gap: 4px; }
+}
+
+/* ===================== 手機直向：壓縮上下，把高度還給牌桌 ===================== */
+@media (orientation: portrait) and (max-width: 520px) {
+  body.in-game:not(.two-p) #hud { padding-block: 6px 4px; gap: 4px 8px; }
+  body.in-game:not(.two-p) .stat .lbl { font-size: 9px; }
+  body.in-game:not(.two-p) .stat b { font-size: 18px; }
+  body.in-game:not(.two-p) .energy { width: 104px; }
+  body.in-game:not(.two-p) #lawBox { padding: 3px 8px; }
+  body.in-game:not(.two-p) #lawBox .lbl { font-size: 9px; }
+  body.in-game:not(.two-p) #lawText { font-size: 14px; }
+  body.in-game:not(.two-p) #lawSub { display: none; }
+  body.in-game:not(.two-p) #prog { height: 6px; }
+  body.in-game:not(.two-p) .seg { font-size: 0; }
+  body.in-game:not(.two-p) #rival { top: 6px; right: 6px; width: 118px; padding: 6px 8px; gap: 3px; }
+  body.in-game:not(.two-p) #rival .rv-tops,
+  body.in-game:not(.two-p) #rival .rv-tags,
+  body.in-game:not(.two-p) #rival .rv-feed,
+  body.in-game:not(.two-p) #rival .rv-head .lbl { display: none; }
+  body.in-game:not(.two-p) #pills { top: 6px; left: 6px; gap: 4px; }
+  body.in-game:not(.two-p) .pill { font-size: 10px; padding: 2px 7px; }
+  body.in-game:not(.two-p) #pills .pill:nth-child(n+4) { display: none; }
+  body.in-game:not(.two-p) #lanPanels { top: 6px; right: 6px; width: 112px; gap: 4px; }
+  body.in-game:not(.two-p) #dock { gap: 6px; padding-block: 6px; }
+  body.in-game:not(.two-p) #btnHarmony { padding: 6px 0; min-height: 48px; font-size: 15px; }
+  body.in-game:not(.two-p) #btnHarmony small { display: none; }
+  body.in-game:not(.two-p) #dock .abil { min-height: 48px; padding: 5px 8px; justify-content: center; }
+  body.in-game:not(.two-p) #lawRibbon { bottom: 6px; padding: 4px 14px; font-size: 13px; }
+}
