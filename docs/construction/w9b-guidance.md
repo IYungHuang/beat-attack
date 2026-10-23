@@ -45,8 +45,8 @@
 
 ### 2.3 通訊協定（JSON over WebSocket，一個訊息一個物件）
 
-客戶端 → 伺服器：`hello{name}`、`join{room}`、`ping{c}`、`ready`（見 §2.5b）、`input{t, a}`（`t`＝歌曲時間秒，`a`＝`{type:'slap',track}｜{type:'harmony'}｜{type:'ability',i}`）。
-伺服器 → 客戶端：`welcome{id}`、`room{seats, host}`、`pong{c, s}`、`start{seed, chartId, cfgHash, startAt, seat, seats, loadouts}`、`ev{e}`（只轉發給客戶端要用的事件：`cast`、`castQueued`、`skim`、`score`、`hud`、`layers`、`link`、`end`，其餘由客戶端本機引擎自己產生）、`seat{i, …}`（該座位狀態補丁，見 §2.7）、`late{t}`（你的輸入太晚被丟棄）、`ranking{…}`、`log{…}`。
+客戶端 → 伺服器：`hello{name, cfgHash}`、`join{room}`、`setup{n, chartId}`、`start`、`ping{c}`、`ready`（見 §2.5b）、`input{t, a}`（`t`＝歌曲時間秒，`a`＝`{type:'slap',track}｜{type:'harmony'}｜{type:'ability',i}`）。
+伺服器 → 客戶端：`welcome{id}`、`room{code, state, host, n, chartId, seats, seat}`、`prepare{seed, chartId, cfgHash, seat, seats, loadouts}`（房主 start 後，客戶端據此載入譜面與音檔）、`pong{c, s}`、`start{startAt}`（全員 ready 後）、`ev{e}`（只轉發給客戶端要用的事件：`cast`、`castQueued`、`skim`、`score`、`hud`、`layers`、`link`、`end`，其餘由客戶端本機引擎自己產生）、`seat{i, …}`（該座位狀態補丁，見 §2.7）、`late{t}`（你的輸入太晚被丟棄）、`ranking{…}`、`log{…}`。
 
 事件一律以 side 索引標註，和引擎相同。`cfgHash`＝`CONFIG` 與譜面清單的雜湊，不符就拒絕加入（避免客戶端與伺服器規則不同）。
 
@@ -82,7 +82,7 @@
 ## 3. 實作步驟（建議順序，每步一個提交；前兩步完全在 Node 內，不碰 `index.html`）
 
 0. **✅ 已完成（`feat/w9a-targeting-rules`）— W9a 補強（獨立小 PR，先做）**：照製作人對 W9a 建議的同意（見 w9a-guidance §2），實作 Q-K1 同分隨機、Q-K8 跳過被擋住的目標、Q-K4 STEAL 每目標限 1 次（三人以上），只改 `targetOf`／`cast` 並附 `n-player` 測試；兩人局黃金向量不變。這樣第一場區網試玩測的是已選定的規則。
-1. **伺服器骨架**：`server/server.mjs`（http 靜態檔案**重用 `tools/dev-server.mjs` 的處理器**，不另寫一份）、房間、座位、`hello／join／ready／start`；依賴 `ws`（見待裁決 Q-L1）。
+1. **✅ 已完成（`feat/w9b-server-skeleton`）— 伺服器骨架**：`server/server.mjs`（http 靜態檔案**重用 `tools/dev-server.mjs` 的處理器**，不另寫一份）、房間、座位、`hello／join／ready／start`；依賴 `ws`（見待裁決 Q-L1）。
 2. **模擬迴圈**：載入引擎＋譜面，建立 N 席 `createMatch`；輸入佇列、落後緩衝 D、每 25 ms 推進；事件轉發；`end` 時算名次。
 3. **機器人與無頭測試**：`server/bot.mjs`＋`tests/server-*.test.mjs`：4 個機器人客戶端（行為與真客戶端相同：ping、start、送 input）打完一首，比對伺服器的最終分數與「同一份輸入直接餵引擎」的結果**逐位元一致**。
 4. **延遲注入**：測試用的 ws 中繼可設固定延遲、抖動、尖峰（例：50±30 ms、偶發 400 ms）；驗證「判定不受延遲影響」——同一份輸入在不同延遲下，每位玩家的分數相同（超過 D 的 `late-arrival` 除外，另計）。

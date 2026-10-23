@@ -68,7 +68,7 @@
 | W6 | 引擎抽出＋規則類改動 | 子包各一條分支（見 §4 W6） | W1、W4 | 3–4 週 | 🔧 W6a ✅；W6b ✅；W6c ✅；W6d ✅；W6e1 ✅（#47）；W6e2 ✅（#48）；W6f ✅（#49） |
 | W7 | 分軌疊層 | `feat/stem-layers` | W6、分軌素材 | 待估 | ⏸ 等分軌 |
 | W8 | 本地雙人（A 型） | `ccr-fa3a2a90-roglj0`（原定 `feat/local-2p`） | W6 | 2–3 週 | ✅ #56／#58／#60 已合併；實體鍵盤、手把、平板、Android 待人工驗證 |
-| W9 | 線上 2–4 人（A 型） | `feat/online-mp`（W9a `feat/w9a-n-player-engine`；W9b `feat/w9b-lan-prototype`） | W6、W8 | 5–7 週 | 🔧 W9a ✅ #62／#65（引擎支援 3–4 個人類 side＋目標規則）；W9b 區網原型指引 ✅ #63，Q-L1–Q-L5 已定，**步驟 0 ✅ #65，下一步＝步驟 1（伺服器骨架）** |
+| W9 | 線上 2–4 人（A 型） | `feat/online-mp`（W9a `feat/w9a-n-player-engine`；W9b `feat/w9b-lan-prototype`） | W6、W8 | 5–7 週 | 🔧 W9a ✅ #62／#65（引擎支援 3–4 個人類 side＋目標規則）；W9b 區網原型指引 ✅ #63，Q-L1–Q-L5 已定，**步驟 0 ✅ #65，步驟 1 ✅（伺服器骨架），下一步＝步驟 2（模擬迴圈）** |
 | W10a | 新卡第一批：淨化、反轉、誘餌、竊分＋物理演出 | `feat/w10a-cards` | W6d、W6e1、W6e2 | 待估 | ✅ #50；W10a2 ✅ #51 |
 | W10b | 卡牌升級／進化、重複卡用途、金幣經濟、出戰格數、PvE 小幅數值成長、星級與解鎖 | `feat/w10b-progression` | W10a、W5 | 待估 | ✅ #53（星級解鎖與卡片合成延後，需多難度編曲；W5 試玩數據仍待收集） |
 | W10c | 天賦樹、天梯與段位、賽季規則、每日挑戰、回放分享 | 待拆分 | W8（回放／每日挑戰可隨 W9） | 待估 | ⬜ |
@@ -463,9 +463,10 @@ W2／W3 與 W4 互不衝突，可並行；W6 開工前 W1 與 W4 必須已合併
 - 測試：`tests/two-player-golden.test.mjs`、`tests/n-player.test.mjs`；`tools/sim-2p.mjs --seats 3|4`。詳見 `docs/construction/w9a-guidance.md`；製作人 2026-10-23 同意 Q-K1～Q-K8 照建議，待區網試玩驗證。
 - 目標規則 Q-K1（同分由種子決定的隨機）、Q-K4（STEAL 每目標限 1 次，僅三個 side 以上）、Q-K8（跳過打不進去的對手）已於 #65 實作（`targetOf(from, id, now)`、`world.stolen`）；兩個 side 的路徑與快照不變。
 
-### W9b　區網多人原型（2026-10-23，`docs/construction/w9b-guidance.md`，PR #63 已合併；步驟 0 已完成〔#65〕，步驟 1 起尚未開工）
+### W9b　區網多人原型（2026-10-23，`docs/construction/w9b-guidance.md`，PR #63 已合併；步驟 0 已完成〔#65〕，步驟 1 已完成，步驟 2 起尚未開工）
 - Node＋ws 伺服器（引擎落後緩衝 D）、客戶端 N 席預測引擎、對時、機器人座位、延遲注入與客戶端副本一致性測試、區網試玩包。Q-L1～Q-L5 已於 2026-10-23 全照建議定案（新增 `ws` 依賴；D 預設 250 ms、以環境變數調整、依曲速限制上限；客戶端只做迷你面板；斷線座位暫不處理；紀錄放 `server/logs/`）。
-- **下一步（續作從這裡開始）**：步驟 1 伺服器骨架——`npm install ws`（專案第一個伺服器端依賴）、`server/server.mjs`（http 靜態檔案重用 `tools/dev-server.mjs` 的處理器）、房間／座位／`hello／join／ready／start`；接著步驟 2 模擬迴圈（落後緩衝 D、輸入依時間戳排序、太晚的輸入丟棄並計數）。**先讀** `docs/construction/w9b-guidance.md` §2.2（D 的上限：施法至少 4 步才生效，180 BPM 時約 333 ms）、§2.7（客戶端要建 N 席引擎並用伺服器座位號當自己的索引）、§4（客戶端副本一致性測試）。
+- **步驟 1 已完成**：`server/static.mjs`（靜態處理器，dev-server 與 server 共用；順手修了壞百分號編碼會讓行程崩潰、以及根目錄前綴比對過鬆）、`server/rooms.mjs`（與傳輸層無關的大廳：hello／ping／join／setup／start／ready，`cfgHash` 檢查，房主＝座位 0，開打前離開座位前移，比賽中離開只標記斷線）、`server/server.mjs`（同埠 http＋ws；`node server/server.mjs`）、`tests/server-lobby.test.mjs`（11 項，含真 ws）。與指引的差異：協定多一個 `prepare{seed, chartId, cfgHash, seat, seats, loadouts}`（`start` 之後才有 `startAt`，但客戶端要先知道譜面才能解碼音檔，所以分兩步：房主 start → 全員 `prepare` → 全員 `ready` → `start{startAt}`）；`room` 訊息帶 `seat`（收件者自己的座位）。`createLobby({ onStart })` 是步驟 2 的掛鉤，`input` 訊息目前只做狀態檢查。
+- **下一步（續作從這裡開始）**：步驟 2 模擬迴圈——`onStart(room)` 時載入引擎＋譜面，建 `createMatch({ humans: [...] })`（座位數＝`room.n`，機器人座位也是人類 side），輸入佇列、落後緩衝 D（環境變數、依曲速限上限）、每 25 ms 推進、輸入依時間戳排序、太晚的丟棄並計數；先寫「過去時間輸入」的針對性測試（指引 §5 最後一列）。**先讀** `docs/construction/w9b-guidance.md` §2.2（D 的上限：施法至少 4 步才生效，180 BPM 時約 333 ms）、§2.7（客戶端要建 N 席引擎並用伺服器座位號當自己的索引）、§4（客戶端副本一致性測試）。
 - 引擎已經是無頭的：`input(side, act, now)`、`advance(now)`、`enqueue(e)`；`tests/n-player.test.mjs` 與 `tools/sim-2p.mjs --seats N` 就是伺服器主迴圈的雛形。注意：引擎在 `input`／`advance` 之外讀時間會得到 `env.now()`（固定值），公開的 `targetOf(from, id, now)` 因此要傳 `now`。
 - 守門測試（任何引擎改動都要跑）：`npm test`（含 `two-player-golden`、`n-player`）、瀏覽器 `match-golden`、`two-player`、`smoke`。
 
