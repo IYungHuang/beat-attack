@@ -101,6 +101,20 @@ try {
   assert.ok(sym.h1.right < sym.mid && sym.h2.left > sym.mid, 'P1 stats left, P2 stats right');
   assert.deepEqual(sym.keys, ['U', 'I', 'O'], 'P2 dock shows P2 keys');
 
+  // ---- 各自的疊層燈；法則橫條一條、置中在操作列上方；雜訊類渲染關閉 ----
+  const lay = await page.evaluate(() => {
+    const th = BA.CONFIG.layers.thresholds;
+    match.sides[0].layerMeter = 0; match.sides[1].layerMeter = th[th.length - 1]; syncLayers();
+    const rb = document.getElementById('lawRibbon').getBoundingClientRect(), d = document.getElementById('dock').getBoundingClientRect(), vr = viewport.getBoundingClientRect();
+    return { p1: document.querySelectorAll('#pips .pip.on').length, p2: document.querySelectorAll('#pips2 .pip.on').length,
+      ribX: rb.left + rb.width / 2, mid: vr.left + vr.width / 2, ribBelowDock: rb.bottom <= d.top,
+      grain: getComputedStyle(document.body, '::before').display, scan: getComputedStyle(document.body, '::after').display };
+  });
+  assert.equal(lay.p1, 0, 'P1 pips show P1 layers'); assert.equal(lay.p2, 5, 'P2 pips show P2 layers');
+  assert.ok(Math.abs(lay.ribX - lay.mid) <= 2 && lay.ribBelowDock, 'law ribbon centered above the docks');
+  assert.equal(lay.grain, 'none'); assert.equal(lay.scan, 'none');
+  await page.evaluate(() => { match.sides[0].layerMeter = 0; match.sides[1].layerMeter = 0; syncLayers(); });
+
   // ---- 觸控：點 P2 的能力卡＝P2 施放（不動 P1） ----
   const tap = await page.evaluate(async () => {
     const i = match.sides[1].loadout.indexOf('FOG');
@@ -173,6 +187,7 @@ try {
   await page.click('#r2Menu');
   const back = await page.evaluate(() => ({ cls: document.body.className, half2: document.getElementById('half2').hidden }));
   assert.doesNotMatch(back.cls, /two-p/); assert.equal(back.half2, true);
+  assert.notEqual(await page.evaluate(() => getComputedStyle(document.body, '::before').display), 'none', 'grain overlay back in solo (dystopia)');
   const solo = await page.evaluate(() => { profile.loadout = ['FOG', 'ABSORB', 'FORESIGHT']; startMatch(); return { twoP: match.twoPlayer, k1: match.sides[1].kind, on: match.sides[1].on, rival: document.getElementById('rival').hidden, half2: document.getElementById('half2').hidden }; });
   assert.deepEqual(solo, { twoP: false, k1: 'ai', on: true, rival: false, half2: true });
   await wait(1500);

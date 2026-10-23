@@ -2755,6 +2755,8 @@
       _dysto: function () { return { on: dystoOn, layer: camera.layers.mask, sun: dystoGroup.visible, rows: WAVE_ROWS, fog: scene.fog ? +scene.fog.density.toFixed(5) : 0, fogColor: scene.fog ? scene.fog.color.getHexString() : '' }; },
       // 主題切換轉場用：立即重畫一幀並讀回像素（不需 preserveDrawingBuffer；同一呼叫內讀取）
       snapshot: function () { return BA.readbackFrame ? BA.readbackFrame(renderer, drawNow) : null; },
+      // W8 雙人局：關掉雨絲（與 setQuality('low') 一起用，關閉閃爍／故障）
+      setRain: function (on) { rainSystem.visible = !!on; },
       setQuality: function (q) {
         quality = q === 'low' ? 'low' : 'high';
         renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, quality === 'low' ? 1.5 : 2));

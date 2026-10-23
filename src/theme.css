@@ -44,6 +44,9 @@ body::after {
     radial-gradient(ellipse at 50% 50%, transparent 55%, rgba(0,0,0,.4) 100%);
 }
 
+/* W8 雙人局：兩張牌桌縮半，全畫面顆粒／掃描線／暗角讓牌面難讀、眼睛疲勞，先關掉（待找到不傷眼的做法） */
+body.two-p::before, body.two-p::after { display: none; }
+
 /* ---- 文字：去光暈，改硬陰影／錯位印刷 ---- */
 .stat b { color: var(--cyan); text-shadow: 2px 2px 0 #000; }
 .stat.combo b { color: var(--gold); text-shadow: 2px 2px 0 #000; }

@@ -882,7 +882,7 @@ body:not(.in-game) #skimHandLayer { display: none; }
 .lat-auto { display: block; margin-top: 8px; font-size: 12px; color: var(--dim); }
 .lat-msg { font-size: 12.5px; min-height: 1.4em; margin: 6px 0 0; }
 .lat-msg.ok { color: var(--good); } .lat-msg.bad { color: var(--bad); }
-#pips { display: flex; gap: 4px; align-items: center; pointer-events: none; }
+#pips, #pips2 { display: flex; gap: 4px; align-items: center; pointer-events: none; }
 .pip {
   width: 9px; height: 9px; border-radius: 50%;
   background: rgba(255,255,255,.12);
@@ -892,7 +892,7 @@ body:not(.in-game) #skimHandLayer { display: none; }
 .pip.on { background: var(--link); border-color: var(--link); }
 .pip.on.glow { box-shadow: 0 0 10px var(--link); }
 .pip.afterglow { background: rgba(150,155,170,.5); border-color: rgba(150,155,170,.6); }
-#pips.still .pip { transition: none; }
+#pips.still .pip, #pips2.still .pip { transition: none; }
 /* W10a2：TIMESTOP 結束獎勵——層燈冰藍閃光（減少動態：靜態外框） */
 #pips.ts-end { animation: tsEnd .9s ease-out; border-radius: 6px; }
 @keyframes tsEnd { 0% { box-shadow: 0 0 0 0 rgba(143,227,255,0); } 30% { box-shadow: 0 0 0 4px rgba(143,227,255,.55), 0 0 18px #8fe3ff; } 100% { box-shadow: 0 0 0 0 rgba(143,227,255,0); } }
@@ -1000,8 +1000,8 @@ body.cb .card.col-GOLD .face {
 .track.cast-target .tlabel .key { border-color: var(--bad); color: var(--bad); }
 .pill.immune { color: var(--good); border-style: dashed; }
 .pill.queued { color: var(--link); }
-#layerMeter { width: 74px; height: 3px; border-radius: 2px; background: rgba(255,255,255,.12); overflow: hidden; margin-top: 3px; }
-#layerMeter i { display: block; height: 100%; width: 0; background: var(--link); transition: width .15s; }
+#layerMeter, #layerMeter2 { width: 74px; height: 3px; border-radius: 2px; background: rgba(255,255,255,.12); overflow: hidden; margin-top: 3px; }
+#layerMeter i, #layerMeter2 i { display: block; height: 100%; width: 0; background: var(--link); transition: width .15s; }
 .rv-tags span.imm { border-style: dashed; }
 @media (prefers-reduced-motion: reduce) { .track.cast-target .face { animation: none; } }
 .pill.fog { color: #b9c2ff; }
@@ -1028,19 +1028,18 @@ body.two-p.split-tb #scaler { top: 17%; } /* P1 操作列貼在上半底部：�
 body.two-p.split-tb #half2 { inset: 50% 0 0 0; perspective-origin: 50% 30%; border-top: 1px solid rgba(255,255,255,.12); }
 body.two-p.split-tb #scaler2 { top: 60%; }
 body.two-p #rival { display: none; }
-body.two-p #lawRibbon { bottom: auto; top: 8px; }
 body.two-p.split-tb #banner { top: calc(50% - 44px); z-index: 3; } /* 上下分割：段落橫幅放在分隔線上，不蓋任一方的牌 */
 #pills2 { position: absolute; left: 12px; top: 12px; display: flex; flex-direction: column; gap: 6px; pointer-events: none; }
-/* 對稱 HUD：P1 數值（左）｜共用：疊層、法則、暫停（中）｜P2 數值（右，鏡像）；操作列左右各半 */
+/* 對稱 HUD：P1 數值與疊層（左）｜共用：法則、暫停（中）｜P2 數值與疊層（右，鏡像）；操作列左右各半；法則橫條一條，置中在兩條操作列交界上方 */
 #hudP2, #dock2 { display: none; }
 #docks { display: flex; min-width: 0; }
 #docks > footer { flex: 1; min-width: 0; }
-body.two-p #hud { grid-template-columns: auto auto 1fr auto auto auto 1fr auto; gap: 12px; }
+body.two-p #hud { grid-template-columns: auto auto auto 1fr auto auto 1fr auto; gap: 12px; }
 body.two-p #hud .hud-r { display: contents; }
 body.two-p #hud .hud-l, body.two-p #hud .pipwrap, body.two-p #hud #lawBox, body.two-p #hud .energy, body.two-p #btnPause, body.two-p #hudP2 { grid-row: 1; }
 body.two-p #hud .hud-l { grid-column: 1; gap: 16px; }
 body.two-p #hud .hud-r .energy { grid-column: 2; }
-body.two-p #hud .pipwrap { grid-column: 4; }
+body.two-p #hud .hud-r .pipwrap { grid-column: 3; }
 body.two-p #lawBox { grid-column: 5; min-width: 0; max-width: 340px; padding: 5px 12px; }
 body.two-p #lawSub { display: none; }
 body.two-p #btnPause { grid-column: 6; }
@@ -1060,6 +1059,12 @@ body.two-p #btnHarmony small kbd, body.two-p #btnHarmony2 small kbd { font-size:
   body.two-p #hud .stat b { font-size: 20px; }
   body.two-p #hud .energy { width: 96px; }
   body.two-p #lawText { font-size: 15px; }
+}
+@media (max-width: 900px) { /* 平板直式選左右分割：再收一點，不出現橫向捲動 */
+  body.two-p #hud { gap: 8px; }
+  body.two-p #hud .hud-l, body.two-p #hudP2 { gap: 10px; }
+  body.two-p #hud .energy { width: 70px; }
+  body.two-p #layerMeter, body.two-p #layerMeter2 { width: 56px; }
 }
 /* 上下分割：P1 操作列貼在上半的底部、P2 數值列貼在下半的頂部；--mid2p 由 resize() 設定（#app 座標） */
 body.two-p.split-tb #dock { position: absolute; left: 0; right: 0; top: var(--mid2p, 50%); transform: translateY(-100%); border-bottom: 1px solid rgba(255,255,255,.12); }
@@ -2721,6 +2726,7 @@ document.documentElement.dataset.theme = window.__theme;
     </div>
     <!-- W8 本地雙人：P2 的數值列（和 P1 左右鏡像；單人局不顯示） -->
     <div class="hud-p2" id="hudP2" aria-label="P2">
+      <div class="pipwrap"><div id="pips2" aria-hidden="true" title="P2 樂器層"><i class="pip"></i><i class="pip"></i><i class="pip"></i><i class="pip"></i><i class="pip"></i></div><div id="layerMeter2" title="P2 疊層計量"><i></i></div></div>
       <div class="energy">
         <div class="lbl"><span>Groove</span><b id="p2EnNum">40</b></div>
         <div class="ebar"><i id="p2EnFill"></i></div>
@@ -4706,6 +4712,7 @@ function syncLayers() {
     on[i] = true;
   }
   renderPips(level);
+  if (twoP()) renderPips(BA.layerLevel(NV().layerMeter, L.thresholds), false, 1); // W8：各自的疊層燈（音樂仍取兩人較高者）
   if (down.length) fireFeedback('layerDown'); // 只在真的有層被抽掉時（0 層不發聲）
   if (at >= 0) fireFeedback('layerUp');
 }
@@ -4716,15 +4723,18 @@ function tsEndFx() {
   if (p) { p.classList.remove('ts-end'); void p.offsetWidth; p.classList.add('ts-end'); setTimeout(() => p.classList.remove('ts-end'), 900); }
 }
 // HUD 層燈：亮 = 開著的層；抽層時由上往下依序熄滅，各留 300ms 灰色殘影（REDUCED：直接熄滅無殘影）。
-function renderPips(level, instant) {
+// sd＝1：P2 的層燈（#pips2）；畫面邊緣光暈只跟音樂層（sd＝0 傳入的 level）
+function renderPips(level, instant, sd = 0) {
+  const musicLv = level;
+  if (sd === 0 && twoP()) level = BA.layerLevel(ME().layerMeter, BA.CONFIG.layers.thresholds); // 雙人局：P1 的燈只顯示 P1 自己
   { // W6e2：疊層計量條＝目前層門檻到下一層門檻的進度
-    const th = BA.CONFIG.layers.thresholds, m = ME().layerMeter || 0, lo = level ? th[level - 1] : 0, hi = th[level];
-    const fill = document.querySelector('#layerMeter i');
+    const th = BA.CONFIG.layers.thresholds, m = match.sides[sd].layerMeter || 0, lo = level ? th[level - 1] : 0, hi = th[level];
+    const fill = document.querySelector(sd ? '#layerMeter2 i' : '#layerMeter i');
     if (fill) fill.style.width = `${hi == null ? 100 : Math.min(100, ((m - lo) / (hi - lo)) * 100)}%`;
   }
-  const pips = [...document.querySelectorAll('#pips .pip')];
+  const pips = [...document.querySelectorAll(sd ? '#pips2 .pip' : '#pips .pip')];
   const tm = BA.pipTiming(STEP * 4);
-  const bar = $('#pips');
+  const bar = $(sd ? '#pips2' : '#pips');
   if (bar) bar.classList.toggle('still', !!REDUCED);
   const offs = pips.filter((p, i) => i >= level && p.classList.contains('on'));
   pips.forEach((p, i) => {
@@ -4744,13 +4754,15 @@ function renderPips(level, instant) {
       }, delay + 300);
     } else if (i >= level && instant) p.classList.remove('afterglow');
   });
+  if (sd) return;
   const edge = $('#edge');
-  if (edge) edge.style.setProperty('--lv', String(level));
+  if (edge) edge.style.setProperty('--lv', String(musicLv));
 }
 function resetLayers() {
   const ctx = audio.ctx;
   audio.layerOn = [false, false, false, false, false];
   renderPips(0, true);
+  renderPips(0, true, 1);
   if (!ctx) return;
   audio.layerGains.forEach((g) => { g.gain.cancelScheduledValues(0); g.gain.setValueAtTime(0, ctx.currentTime); g.gain.value = 0; });
 }
@@ -6366,6 +6378,8 @@ function setTwoPMode(on) {
   document.body.classList.toggle('split-tb', on && state.split === 'tb');
   $('#half2').hidden = !on;
   if (on) updateHud2();
+  // W8：雙人局關掉雜訊類渲染（顆粒、掃描線由 CSS 關；3D 背景的雨絲、招牌／窗戶閃爍、故障）；離開時還原畫質設定
+  if (was !== on && bg3d) { bg3d.setQuality(on ? 'low' : (profile.graphicsQuality || 'high')); if (bg3d.setRain) bg3d.setRain(!on); }
   if (was !== on) resize(); // 半寬／半高縮放（只在切換時重算；開機時不會呼叫）
 }
 function start2P(chartId) {
