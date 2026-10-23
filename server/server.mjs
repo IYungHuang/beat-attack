@@ -14,13 +14,13 @@ const LOG_DIR = path.join(ROOT, 'server', 'logs'); // 試玩紀錄（.gitignore�
 
 /** 建立伺服器（不監聽）。測試用 listen(0) 取隨機埠。 */
 export function createServer(opts = {}) {
-  const lobby = createLobby({ ...opts.lobby, onStart: (r) => { r.runner = createRunner(r, { logDir: LOG_DIR, ...opts.runner }).start(); } });
+  const lobby = createLobby({ ...opts.lobby, onStart: (r) => { r.runner = createRunner(r, { logDir: null, ...opts.runner }).start(); } });
   const httpServer = http.createServer(createStaticHandler(opts.root || ROOT));
   const wss = new WebSocketServer({ server: httpServer, maxPayload: 4096 });
   wss.on('connection', (ws) => {
     const conn = lobby.connect((m) => ws.send(JSON.stringify(m)));
     ws.on('message', (data) => { if (conn.message(data.toString()) === 'close') ws.close(); });
-    ws.on('close', () => conn.close());
+    ws.on('close', (code) => conn.close(code));
     ws.on('error', () => ws.terminate());
   });
   return {
@@ -38,7 +38,7 @@ export function createServer(opts = {}) {
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const port = process.env.PORT ? parseInt(process.env.PORT, 10) : 8000;
-  const srv = createServer();
+  const srv = createServer({ runner: { logDir: LOG_DIR } }); // 只有直接執行（npm run lan）才寫試玩紀錄；測試用 createServer() 預設不寫檔
   srv.wss.on('error', () => {}); // ws 會轉發 http 伺服器的錯誤；由下面統一處理
   srv.httpServer.on('error', (e) => { console.error(e.code === 'EADDRINUSE' ? `埠 ${port} 已被占用：換一個埠（例如 PORT=8001 npm run lan），或先關掉占用它的程式（常見是 npm run dev）。` : e.message); process.exit(1); });
   srv.listen(port).then((p) => {

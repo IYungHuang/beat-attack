@@ -45,7 +45,7 @@ body::after {
 }
 
 /* W8 雙人局：兩張牌桌縮半，全畫面顆粒／掃描線／暗角讓牌面難讀、眼睛疲勞，先關掉（待找到不傷眼的做法） */
-body.two-p::before, body.two-p::after { display: none; }
+body.two-p::before, body.two-p::after, body.online::before, body.online::after { display: none; }
 
 /* ---- 文字：去光暈，改硬陰影／錯位印刷 ---- */
 .stat b { color: var(--cyan); text-shadow: 2px 2px 0 #000; }

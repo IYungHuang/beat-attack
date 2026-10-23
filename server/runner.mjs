@@ -21,6 +21,7 @@ export function createRunner(room, opts = {}) {
   for (let i = room.members.length; i < n; i++) bots.push(createBot(sim, i, room.seed, opts.bot));
   const inputs = [];           // 套用或丟棄的所有人類輸入（試玩紀錄與回放驗證用）
   const lastPatch = [];
+  const disconnects = [];      // 比賽中斷線紀錄：{ seat, simTime, code }
   const reports = [];          // 各座位客戶端回報的對時／副本統計（試玩紀錄，步驟 8）
   let logFile = null;
   let timer = null, done = false, maxLag = 0;
@@ -65,7 +66,7 @@ export function createRunner(room, opts = {}) {
       fs.mkdirSync(logDir, { recursive: true });
       if (!logFile) logFile = path.join(logDir, `${new Date(now()).toISOString().replace(/[:.]/g, '-')}-${room.code}.json`);
       const rec = { room: room.code, chartId: room.chartId, seed: room.seed, n, humans: room.members.length, dMs, tickMs, maxLagSec: maxLag,
-        ranking: sim.ranking(), late: sim.stats.late, rejected: sim.stats.rejected, applied: sim.stats.applied, reports, inputs };
+        ranking: sim.ranking(), late: sim.stats.late, rejected: sim.stats.rejected, applied: sim.stats.applied, reports, disconnects, inputs };
       fs.writeFileSync(logFile, JSON.stringify(rec, null, 1));
     } catch (e) { console.error('[runner] 寫紀錄失敗', e.message); }
   }
@@ -74,21 +75,26 @@ export function createRunner(room, opts = {}) {
     const o = { offset: num(m.offset), rtt: num(m.rtt), bound: num(m.bound), samples: num(m.samples), late: num(m.late) };
     o.drift = Array.isArray(m.drift) ? m.drift.slice(0, 30).map((d) => ({ rtt: num(d && d.rtt), drift: num(d && d.drift) })) : [];
     if (m.stats && typeof m.stats === 'object') { o.stats = {}; Object.keys(m.stats).slice(0, 20).forEach((k) => { if (num(m.stats[k]) !== null) o.stats[k] = m.stats[k]; }); }
+    if (m.perf && typeof m.perf === 'object') { o.perf = {}; Object.keys(m.perf).slice(0, 30).forEach((k) => { if (num(m.perf[k]) !== null) o.perf[k] = m.perf[k]; }); }
+    ['dpr', 'mem', 'cores', 'at'].forEach((k) => { if (num(m[k]) !== null) o[k] = m[k]; });
+    if (typeof m.screen === 'string') o.screen = m.screen.slice(0, 20);
     if (typeof m.ua === 'string') o.ua = m.ua.slice(0, 160);
     return o;
   }
 
   const runner = {
-    sim, dMs, bots, inputs, reports,
+    sim, dMs, bots, inputs, reports, disconnects,
     tick,
     start() { if (!timer) timer = setInterval(tick, tickMs); return runner; },
     stop() { done = true; clearInterval(timer); },
     get done() { return done; },
+    /** 斷線（比賽中）。 */
+    disconnect(seat, code) { disconnects.push({ seat, simTime: Math.round(sim.time * 100) / 100, code: num(code) }); writeLog(); },
     /** 客戶端回報（試玩紀錄）；比賽結束前後都收，每收一份就重寫紀錄檔。 */
     report(seat, msg) {
       if (seat < 0 || seat >= n) return;
-      reports[seat] = cleanReport(msg);
-      if (done) writeLog();
+      reports[seat] = cleanReport(msg); // 每次回報（含比賽中的定期回報）都覆蓋該座位的最新一份並重寫紀錄檔
+      writeLog();
     },
     /** 收到 input{t, a}；seat＝座位索引。 */
     input(seat, msg) {

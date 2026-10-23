@@ -235,14 +235,56 @@ test('真 ws 整局：2 真人＋2 機器人打完 practice，收到 seat 補丁
     const rec = JSON.parse(fs.readFileSync(path.join(logDir, files[0]), 'utf8'));
     assert.equal(rec.n, 4); assert.equal(rec.humans, 2); assert.equal(rec.chartId, 'practice');
     // 試玩紀錄：客戶端回報的對時／統計寫進同一份紀錄（白名單：不認得的欄位、非數字被丟掉）
-    a.send({ type: 'report', offset: 1.5, rtt: 20, bound: 10, samples: 8, late: 0, drift: [{ rtt: 20, drift: 0.5 }, 'junk'], stats: { patches: 3, evil: 'x', nested: { a: 1 } }, ua: 'test-agent' });
+    a.send({ type: 'report', offset: 1.5, rtt: 20, bound: 10, samples: 8, late: 0, drift: [{ rtt: 20, drift: 0.5 }, 'junk'], stats: { patches: 3, evil: 'x', nested: { a: 1 } }, perf: { frames: 600, over100: 12, evil: 'x' }, dpr: 2.75, mem: 4, cores: 8, screen: '412x915', ua: 'test-agent' });
     let rec2 = null;
     for (let i = 0; i < 100 && !(rec2 && rec2.reports && rec2.reports[0]); i++) { await new Promise((r) => setTimeout(r, 20)); rec2 = JSON.parse(fs.readFileSync(path.join(logDir, files[0]), 'utf8')); }
     assert.equal(rec2.reports[0].offset, 1.5);
     assert.deepEqual(rec2.reports[0].stats, { patches: 3 });
     assert.deepEqual(rec2.reports[0].drift[1], { rtt: null, drift: null });
     assert.equal(rec2.reports[0].ua, 'test-agent');
+    assert.deepEqual(rec2.reports[0].perf, { frames: 600, over100: 12 });
+    assert.equal(rec2.reports[0].screen, '412x915'); assert.equal(rec2.reports[0].dpr, 2.75);
     assert.equal(rec2.reports[1], undefined, '沒回報的座位沒有紀錄');
     a.ws.close(); b.ws.close();
+  } finally { await srv.close(); fs.rmSync(logDir, { recursive: true, force: true }); }
+});
+
+test('比賽中斷線：伺服器紀錄誰、什麼時候、哪個關閉碼，其餘玩家照常打完', async () => {
+  const fs = await import('node:fs');
+  const os = await import('node:os');
+  const path = await import('node:path');
+  const logDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ba-logs-'));
+  const t0 = Date.now(), SPEED = 25;
+  const fast = () => t0 + (Date.now() - t0) * SPEED;
+  const srv = createServer({ lobby: { now: fast }, runner: { now: fast, tickMs: 2, logDir } });
+  const port = await srv.listen(0, '127.0.0.1');
+  try {
+    const open = (name) => new Promise((resolve) => {
+      const ws = new WebSocket(`ws://127.0.0.1:${port}`);
+      const box = [];
+      const api = { ws, box, send: (m) => ws.send(JSON.stringify(m)), waitFor: async (type, ms = 8000) => { const end = Date.now() + ms; while (Date.now() < end) { const m = box.find((x) => x.type === type); if (m) return m; await new Promise((r) => setTimeout(r, 5)); } throw new Error('timeout waiting ' + type); } };
+      ws.onmessage = (e) => box.push(JSON.parse(e.data));
+      ws.onopen = () => { api.send({ type: 'hello', name, cfgHash: srv.lobby.cfgHash }); resolve(api); };
+    });
+    const a = await open('A'), b = await open('B');
+    await a.waitFor('welcome'); await b.waitFor('welcome');
+    a.send({ type: 'join' });
+    const code = (await a.waitFor('room')).code;
+    b.send({ type: 'join', room: code });
+    a.send({ type: 'setup', n: 2, chartId: 'practice' });
+    a.send({ type: 'start' });
+    await a.waitFor('prepare'); await b.waitFor('prepare');
+    a.send({ type: 'ready' }); b.send({ type: 'ready' });
+    await a.waitFor('start');
+    await new Promise((r) => setTimeout(r, 200));
+    b.ws.close(4001, 'test');
+    await a.waitFor('ranking', 15000);
+    const files = fs.readdirSync(logDir);
+    const rec = JSON.parse(fs.readFileSync(path.join(logDir, files[0]), 'utf8'));
+    assert.equal(rec.disconnects.length, 1);
+    assert.equal(rec.disconnects[0].seat, 1);
+    assert.equal(rec.disconnects[0].code, 4001);
+    assert.ok(rec.disconnects[0].simTime > 0);
+    a.ws.close();
   } finally { await srv.close(); fs.rmSync(logDir, { recursive: true, force: true }); }
 });
