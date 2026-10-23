@@ -79,15 +79,70 @@ test('各自計分：第 3 席拍中只加第 3 席的分數，事件標 side 2'
   assert.equal(sides[0].tops[id].slapped, false);
 });
 
-test('targetOf：兩個 side＝對面；三個以上＝分數最高的對手（同分取座位小者、不打自己）', () => {
+test('targetOf：兩個 side＝對面；三個以上＝分數最高的對手（不打自己）', () => {
   const two = mk({ seats: [L('FOG')] });
   assert.equal(two.m.targetOf(0), 1); assert.equal(two.m.targetOf(1), 0);
   const { m, sides } = mk({ seats: [L('FOG'), L('FOG'), L('FOG')] });
-  assert.deepEqual([0, 1, 2, 3].map((i) => m.targetOf(i)), [1, 0, 0, 0], '全部同分：座位最小的對手');
   sides[2].score = 500; sides[1].score = 300;
   assert.deepEqual([0, 1, 2, 3].map((i) => m.targetOf(i)), [2, 2, 1, 2], '第 3 席領先：別人都打它；它自己打第 2 名');
   sides[0].score = 900;
   assert.deepEqual([0, 1, 2, 3].map((i) => m.targetOf(i)), [2, 0, 0, 0], '第 1 席領先');
+});
+
+test('Q-K1 同分：由種子決定的隨機，可重播；不同步數會分散到各個同分對手', () => {
+  const a = mk({ seats: [L('FOG'), L('FOG'), L('FOG')] }), b = mk({ seats: [L('FOG'), L('FOG'), L('FOG')] });
+  const picks = (x, from) => { const out = []; for (let st = 0; st < 200; st += 4) { x.run(st); out.push(x.m.targetOf(from, undefined, x.at(st))); } return out; };
+  assert.deepEqual(picks(a, 0), picks(b, 0), '同一種子、同一步數：結果相同');
+  const set = new Set(picks(mk({ seats: [L('FOG'), L('FOG'), L('FOG')] }), 0));
+  assert.deepEqual([...set].sort(), [1, 2, 3], '三個同分對手都有機會被選到');
+  const other = mk({ seats: [L('FOG'), L('FOG'), L('FOG')], seed: 8 });
+  assert.notDeepEqual(picks(other, 0), picks(mk({ seats: [L('FOG'), L('FOG'), L('FOG')] }), 0), '不同種子：序列不同');
+  const x = mk({ seats: [L('FOG'), L('FOG'), L('FOG')] });
+  for (let st = 0; st < 100; st += 4) { x.run(st); assert.notEqual(x.m.targetOf(2, undefined, x.at(st)), 2); }
+});
+
+test('Q-K8 領先者被控制後，控制卡改打沒被擋住的最高分對手；全部被擋住才拒絕且不扣能量', () => {
+  const { m, sides, run, at } = mk({ l1: ['FOG'], seats: [L('FOG'), L('FOG')] });
+  run(16 * 2 + 2);
+  sides[3 - 1].score = 900; sides[1].score = 600; sides[2].score = 900; // 第 3 席領先
+  m.cast(1, 2, 'FOG', at(16 * 2 + 2)); // 第 2 席先霧化領先者
+  assert.ok(sides[2].fogUntil > 16 * 2);
+  assert.equal(m.targetOf(0), 2, '沒帶卡 id：只看名次，仍是領先者');
+  assert.equal(m.targetOf(0, 'FOG'), 1, '帶控制卡：跳過被擋住的領先者，打第 2 名');
+  sides[0].energy = 80;
+  const q = m.input(0, { type: 'ability', i: 0 }, at(16 * 2 + 3)).find((e) => e.type === 'castQueued');
+  assert.equal(q.to, 1);
+  // 全部被擋住：第 2 席也被控制 → 拒絕、不扣能量
+  sides[0].castQ = null; sides[0].energy = 80;
+  m.cast(2, 1, 'FOG', at(16 * 2 + 4));
+  const ev = m.input(0, { type: 'ability', i: 0 }, at(16 * 2 + 5));
+  assert.deepEqual(ev.filter((e) => e.type === 'ability').map((e) => [e.ok, e.reason]), [[false, 'immune']]);
+  assert.equal(sides[0].energy, 80);
+});
+
+test('Q-K4 STEAL 每個目標每場限 1 次（三個以上）：用過的目標被跳過，全部用過就拒絕', () => {
+  const { m, sides, at } = mk({ l1: ['STEAL'], seats: [L('STEAL'), L('FOG')] });
+  sides[2].score = 900; sides[1].score = 500;
+  assert.equal(m.targetOf(0, 'STEAL'), 2);
+  sides.forEach((x) => { x.energy = 80; });
+  assert.deepEqual(castRes(m.cast(0, 2, 'STEAL', at(16))), [[0, 2, 'STEAL', 'hit']]);
+  assert.equal(m.targetOf(0, 'STEAL'), 1, '第 3 席已被偷過：改打第 2 席');
+  assert.equal(m.targetOf(1, 'STEAL'), 0, '另一個人打 STEAL 也不能再偷第 3 席');
+  assert.deepEqual(castRes(m.cast(1, 2, 'STEAL', at(17))), [[1, 2, 'STEAL', 'resisted']], '排隊後才發現已被偷過：抵抗、退一半能量');
+  assert.equal(sides[1].energy, 80 + Math.floor(A.STEAL.cost / 2));
+  m.cast(0, 1, 'STEAL', at(18));
+  sides[0].energy = 80;
+  const ev = m.input(0, { type: 'ability', i: 0 }, at(19));
+  assert.deepEqual(ev.filter((e) => e.type === 'ability').map((e) => [e.ok, e.reason]), [[false, 'stealUsed']]);
+  assert.equal(sides[0].energy, 80, '不扣能量');
+  assert.equal(m.targetOf(0), 2, '不帶卡 id：只看名次');
+});
+
+test('兩個 side 時 STEAL 不受每場限 1 次的影響（兩人局規則不變）', () => {
+  const { m, sides, at } = mk({ seats: [L('STEAL')] });
+  sides[0].energy = 0; sides[1].energy = 100;
+  m.cast(0, 1, 'STEAL', at(16)); m.cast(0, 1, 'STEAL', at(17));
+  assert.equal(sides[0].energy, 50); assert.equal(m.world.stolen, undefined);
 });
 
 test('施法在排隊當下決定目標；之後名次變了也照排隊時的目標結算', () => {
