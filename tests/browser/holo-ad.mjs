@@ -1,7 +1,7 @@
 // 霓虹主題巨型全息廣告（src/holoAd.js）：只在 neon＋主選單啟用、姿態輪播與粒子轉場、轉頭、低畫質簡化、對局暫停、行動裝置停用
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { launchGame, DESKTOP, MOBILE } from './helpers.mjs';
+import { launchGame, DESKTOP, MOBILE, T } from './helpers.mjs';
 
 const g = await launchGame(DESKTOP);
 const { page, errors } = g;
@@ -9,12 +9,12 @@ try {
   await page.evaluate(() => localStorage.clear()); await page.reload();
   assert.ok(await page.evaluate(() => !!(bg3d && bg3d._holo)), 'hologram created on desktop');
   // 預設 dystopia：不顯示，但閒置時已預取線稿（切到 neon 不必再等 400KB）
-  await page.waitForFunction(() => bg3d._holo.stats().loaded, null, { timeout: 15000 });
+  await page.waitForFunction(() => bg3d._holo.stats().loaded, null, { timeout: T(15000) });
   let s = await page.evaluate(() => bg3d._holo.stats());
   assert.equal(s.visible, false, 'hidden outside neon theme');
   assert.equal(s.ready, false, 'no GPU build before neon');
   await page.evaluate(() => setTheme('neon'));
-  await page.waitForFunction(() => bg3d._holo.isReady(), null, { timeout: 3000 });
+  await page.waitForFunction(() => bg3d._holo.isReady(), null, { timeout: T(3000) });
   s = await page.evaluate(() => bg3d._holo.stats());
   assert.ok(s.visible && s.appear < 0.9 && s.phase === 'in', 'fades in and assembles on first show: ' + JSON.stringify(s));
   await page.waitForTimeout(300);
@@ -33,7 +33,8 @@ try {
   assert.ok(dSpin > 0.02 && dSpin < 0.4, 'slow turntable rotation: ' + dSpin);
   // 姿態輪播：HOLD → OUT（拆解、粒子出現）→ IN（換姿態）
   await page.evaluate(() => bg3d._holo.force({ phase: 'hold', t: 999 }));
-  await page.waitForTimeout(1500);
+  // 動畫依幀數推進，固定等 1.5 秒在低幀率環境（約 7 fps）只走到 t≈0.2；改成等進度達標（逾時才算失敗）
+  await page.waitForFunction(() => { const q = bg3d._holo.stats(); return q.phase === 'out' && q.dis > 0.05; }, null, { timeout: T(15000) });
   s = await page.evaluate(() => bg3d._holo.stats());
   assert.equal(s.phase, 'out', 'hold ends with disassembly');
   assert.ok(s.dis > 0.05 && s.pts, 'particles scatter during transition: ' + JSON.stringify(s));
