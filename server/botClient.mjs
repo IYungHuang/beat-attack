@@ -1,0 +1,75 @@
+// W9b 步驟 3：經 WebSocket 連線的機器人客戶端。行為與真客戶端相同——hello、join、對時 ping、prepare→本機建引擎→ready、
+// start 後依本機時鐘算歌曲時間、把輸入（帶歌曲時間）送給伺服器。測試與 CI 用它代替真人。
+// 本機引擎目前只吃自己的輸入（尚未套用伺服器事件），所以干擾發生後本機看到的牌可能和伺服器不同；
+// 套用伺服器事件與一致性量測是步驟 6／4 的事。伺服器的分數永遠是權威。
+import { createSim, GRID } from './sim.mjs';
+import { createBot } from './bot.mjs';
+
+export function createBotClient({ url, name = 'bot', now = Date.now, tickMs = 25, pings = 8, bot: botOpts, cfgHash }) {
+  const ws = new WebSocket(url);
+  const box = [];
+  const waiters = [];
+  const st = { id: null, seat: -1, room: null, offset: 0, rtt: Infinity, offsets: [], late: 0, errors: [], ranking: null, seats: [], startAt: 0, prepare: null };
+  let sim = null, bot = null, timer = null, pingN = 0;
+  const send = (m) => ws.send(JSON.stringify(m));
+  const wake = () => waiters.splice(0).forEach((w) => w());
+  const wait = async (pred, ms = 20000) => {
+    const end = Date.now() + ms;
+    for (;;) {
+      const v = pred();
+      if (v) return v;
+      if (Date.now() > end) throw new Error('botClient timeout');
+      await new Promise((r) => { waiters.push(r); setTimeout(r, 50); });
+    }
+  };
+  const ping = () => { st.pingSent = now(); send({ type: 'ping', c: ++pingN }); };
+  
+
+  function onMessage(m) {
+    box.push(m);
+    switch (m.type) {
+      case 'welcome': st.id = m.id; st.welcome = m; ping(); break;
+      case 'pong': { // NTP 式：offset = s − (c0 + rtt/2)，取往返最短者
+        const c1 = now(), c0 = st.pingSent, rtt = c1 - c0;
+        st.offsets.push({ rtt, offset: m.s - (c0 + rtt / 2) });
+        if (rtt < st.rtt) { st.rtt = rtt; st.offset = m.s - (c0 + rtt / 2); }
+        if (st.offsets.length < pings) { ping(); } else st.synced = true;
+        break;
+      }
+      case 'room': st.room = m; st.seat = m.seat; break;
+      case 'prepare': {
+        st.prepare = m; st.seat = m.seat;
+        sim = createSim({ chartId: m.chartId, seed: m.seed, loadouts: m.loadouts });
+        bot = createBot(sim, m.seat, m.seed, { ...botOpts, feed: (s, t, a) => { sim.feed(s, t, a); send({ type: 'input', t, a }); } });
+        wait(() => st.synced).then(() => send({ type: 'ready' }));
+        break;
+      }
+      case 'start':
+        st.startAt = m.startAt;
+        timer = setInterval(() => {
+          const T = (now() + st.offset - st.startAt) / 1000;
+          if (T < 0) return;
+          bot.think(sim.runTo(T));
+        }, tickMs);
+        break;
+      case 'late': st.late++; break;
+      case 'error': st.errors.push(m.code); break;
+      case 'seat': st.seats[m.i] = m; break;
+      case 'ranking': st.ranking = m.rows; clearInterval(timer); break;
+      default:
+    }
+    wake();
+  }
+  ws.onmessage = (e) => onMessage(JSON.parse(e.data));
+  const opened = new Promise((resolve, reject) => { ws.onopen = resolve; ws.onerror = () => reject(new Error('ws error')); });
+
+  const api = {
+    st, box, send, wait,
+    get sim() { return sim; },
+    async hello() { await opened; send({ type: 'hello', name, cfgHash }); await wait(() => st.id); return api; },
+    async join(room) { send({ type: 'join', room }); await wait(() => st.room); return st.room; },
+    async finished(ms) { await wait(() => st.ranking, ms); return st.ranking; },
+    close() { clearInterval(timer); try { ws.close(); } catch (_) { /* 已關 */ } },
+  };
+  return api;
+}
