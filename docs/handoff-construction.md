@@ -67,10 +67,10 @@
 | W5 | 試玩 #1 | — | W1–W4 | 1 週 | ⏸ 製作人安排 |
 | W6 | 引擎抽出＋規則類改動 | 子包各一條分支（見 §4 W6） | W1、W4 | 3–4 週 | 🔧 W6a ✅；W6b ✅；W6c ✅；W6d ✅；W6e1 ✅（#47）；W6e2 ✅（#48）；W6f ✅（#49） |
 | W7 | 分軌疊層 | `feat/stem-layers` | W6、分軌素材 | 待估 | ⏸ 等分軌 |
-| W8 | 本地雙人（A 型） | `ccr-fa3a2a90-roglj0`（原定 `feat/local-2p`） | W6 | 2–3 週 | 🔍 |
+| W8 | 本地雙人（A 型） | `ccr-fa3a2a90-roglj0`（原定 `feat/local-2p`） | W6 | 2–3 週 | ✅ #56／#58／#60 已合併；實體鍵盤、手把、平板、Android 待人工驗證 |
 | W9 | 線上 2–4 人（A 型） | `feat/online-mp` | W6、W8 | 5–7 週 | ⬜ |
-| W10a | 新卡第一批：淨化、反轉、誘餌、竊分＋物理演出 | `feat/w10a-cards` | W6d、W6e1、W6e2 | 待估 | ⬜（排在 W5 試玩前） |
-| W10b | 卡牌升級／進化、重複卡用途、金幣經濟、出戰格數、PvE 小幅數值成長、星級與解鎖 | 待拆分 | W10a、W5 | 待估 | ⬜ |
+| W10a | 新卡第一批：淨化、反轉、誘餌、竊分＋物理演出 | `feat/w10a-cards` | W6d、W6e1、W6e2 | 待估 | ✅ #50；W10a2 ✅ #51 |
+| W10b | 卡牌升級／進化、重複卡用途、金幣經濟、出戰格數、PvE 小幅數值成長、星級與解鎖 | `feat/w10b-progression` | W10a、W5 | 待估 | ✅ #53（星級解鎖與卡片合成延後，需多難度編曲；W5 試玩數據仍待收集） |
 | W10c | 天賦樹、天梯與段位、賽季規則、每日挑戰、回放分享 | 待拆分 | W8（回放／每日挑戰可隨 W9） | 待估 | ⬜ |
 
 W2／W3 與 W4 互不衝突，可並行；W6 開工前 W1 與 W4 必須已合併。
@@ -400,10 +400,10 @@ W2／W3 與 W4 互不衝突，可並行；W6 開工前 W1 與 W4 必須已合併
 - 行動裝置記憶體：解碼後整首 30–85 MB；上 Android 前評估串流或分段。（W1）
 - 舊版 Safari 只支援回呼形式的 `decodeAudioData`，目前未處理。（W1）
 - `tools/audio-onsets.mjs --suggest --link-quiet`：若前一段最後一張 A 離 link 段第 0 步不到 15 步，A 會被同軌間隔擋掉而造成空窗（工具會在「空窗超限」列出；tempest 未遇到）。（W2）
-- README「目前內建五份」等譜面描述已過時（W4 一併更新）。（W2）
-- `docs/design/feedback-matrix.md:9` 的判定窗口仍寫 300／600 ms（現行 960／1920）。（W4）
+- ~~README「目前內建五份」等譜面描述已過時（W4 一併更新）。（W2）~~ 2026-10-23 已修（#61）。
+- ~~`docs/design/feedback-matrix.md:9` 的判定窗口仍寫 300／600 ms（現行 960／1920）。（W4）~~ 2026-10-23 已修（#61）。
 - 弱新手模擬參數（目前用 `--players 0.6:0.7:0.3`）需正式定義在 balance 文件。（W4）
-- W6 實作退層規則後，README、HANDOFF 的疊層描述要再改。（W4）
+- ~~W6 實作退層規則後，README、HANDOFF 的疊層描述要再改。（W4）~~ README 已是 W6e2 版；feedback-matrix 的失誤／疊層段落 2026-10-23 已加註（#61）。
 - W10 重算成長循環的金幣收支（新公式每場約 162–342）。（W4）
 - tempest 的非連線段正拍 54%、小節頭 26%，落點略偏後；製作人已驗收，暫不重做，onsets-dp 合併後可選擇性重產。（W3）
 - goal 的第 0 步只有 6 張、落點偏後；onsets-dp 合併後可選擇性重產。（W3）
@@ -441,18 +441,27 @@ W2／W3 與 W4 互不衝突，可並行；W6 開工前 W1 與 W4 必須已合併
 - 遺留：SWAP／SHIFT 個人化（Q-G9，另開小包）；曲間難度差（Q-G10，W5／W10）；畫面不延後對齊聲音（Q-G3，試玩後再議）；`e.timeStamp`（Q-G13）。
 
 
-### W8　本地雙人 A 型（2026-10-22，`ccr-fa3a2a90-roglj0`，PR 待審）
+### W8　本地雙人 A 型（2026-10-22，`ccr-fa3a2a90-roglj0`，PR #56 已合併；後續 #58 對稱 HUD、#60 審閱遺留 2026-10-23 合併）
 - 裁決：A 型；Q-J1～Q-J12 照 `docs/construction/w8-guidance.md` §6 建議。
 - 引擎：`init.p2` 讓 `sides[1]` 成為人類；`withSide(i, fn)` 在 `sides[i]` 視角跑人類規則；鏡像牌堆同一步發給兩方，TIMESTOP 只讓自己略過；P2 的偽訊號亂數鍵 `'p2'`；雙人局沒有 NOVA 控制器。單人局 match-golden、sim-consistency 逐位元不變。
 - 畫面：左右／上下分割（`ba.split2p`），P2 牌桌 `#half2`、對稱 HUD（P2 數值列 `#hudP2`、操作列 `#dock2`）、各自的狀態標籤與飄字、疊層取兩人較高者、左右分割時音效聲像。
 - 輸入：`src/input.js`；雙人局 P1 `ASDF／Space／QWE`、P2 `JKL;／Enter／UIO`（`e.code`）；手把（面鍵＝軌道、RT＝共鳴、LB／RB／LT＝能力、Start＝暫停）；準備畫面有按鍵測試。
 - 結算：平手比最大連擊、再比共鳴；不發獎勵、不加勝場、不觸發懲罰、不寫存檔。
 - 測試：`tests/two-player.test.mjs`、`tests/input.test.mjs`、`tests/browser/two-player.mjs`。
-- 差異與遺留：見指引 §9（只支援 2 人、上下分割未做面對面旋轉）。
+- 後續（2026-10-23）：HUD 改為左右對稱（#58）——P2 有自己的數值列、操作列、疊層燈，法則橫條一條置中，P2 的能力卡與共鳴鍵可觸控；雙人局關閉雜訊類渲染（顆粒、掃描線、雨絲、閃爍、10 秒故障）並縮小透視地板（Retina 下兩塊 3400px 地板造成顯示卡記憶體不足、牌面閃成空白）；審閱修正：離開雙人局的縮放、準備畫面按鈕可用鍵盤、未分配手把不能暫停；#60：停牌補發跳過時停中的一方、雙人局時停結束光效。
+- 差異與遺留：見指引 §9（只支援 2 人、上下分割未做面對面旋轉）。實體鍵盤、手把、平板、Android 待人工驗證。
 
-### W10a　新卡第一批（2026-10-21，`feat/w10a-cards`，PR #50 draft）
+### W10a　新卡第一批（2026-10-21，`feat/w10a-cards`，PR #50 已合併）
 - 規則（Q-H1～Q-H15）：淨化 C20、誘餌 C15、反轉 R30（控制）、竊分 R35（非控制、30%／1 小節）；反制待命互斥（MIRROR→DECOY→ABSORB）；NOVA 卡池加反轉／竊分；版面個人化（SWAP／SHIFT／反轉只動收到的一方）。
 - golden：三次重錄，差異見 `docs/acceptance-reports/w10a-golden-diff.md`；新 fixture deck-cleanse、deck-skim；music-golden 不變。
 - sim：hard.skill 0.60、hell.skill 0.65；full／none 95.8／79.9／40.4／20.7（`balance-v0.4.md` W10a 節）。
 - 測試：`tests/new-cards.test.mjs`、`tests/layout-personal.test.mjs`、`tests/browser/new-cards.mjs`（截圖 /workspace/h-*.png、h-cards.webm）；hex-physics、cast-warning 加新卡案例。
 - 待辦：試玩見 acceptance-tests W10a；deck-skim 沒有覆蓋「NOVA 竊分被 MIRROR 反射」（Node 測試有）。
+
+### W10a2　法則脈動、鬼牌、時停結束獎勵（2026-10-22，`feat/w10a2`，PR #51 已合併）
+- 法則提示細緻呼吸、連續領取優化、NOVA 與玩家都會拍鬼牌、jokerTrap 清理、時停結束獎勵（回升 1 層；已在最高層改 +10 能量，`CONFIG.abil.TIMESTOP.endLayers／endEnergy`）。
+- 校正：hard.skill 0.52→0.54、hell.skill 0.57→0.585（full／none 估計 95.7／77.0／43.5／23.5，見 `CONFIG.nova` 註解與 `docs/acceptance-reports/w10a2-golden-diff.md`）。詳見 `docs/construction/w10a2-guidance.md`。
+
+### W10b　卡牌成長與經濟（2026-10-22，`feat/w10b-progression`，PR #53 已合併）
+- 卡牌 Lv1–3、Lv3 進化分支；多餘卡自動分解成金幣；出戰格數 3→4（累積 8 勝或收齊 8 種卡）；PvE 成長隨累積勝場分階解鎖（2／5／8 勝；`BA.PROGRESSION.growthTiers`），只在對 NOVA 時生效，NOVA 校正仍以無成長玩家為準；存檔 checksum 偵測；懲罰動畫骨架已預留。
+- 延後：星級解鎖與卡片合成（需多難度編曲）。W5 試玩數據仍待收集，金幣收支與成長幅度要等試玩後校正。詳見 `docs/construction/w10b-guidance.md`。
