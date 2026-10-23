@@ -101,3 +101,13 @@ W10c 原本列了五件事。依「需不需要試玩資料」與「需不需要
 - 回放網址可以貼到聊天軟體、在手機與電腦上打開觀看；
 - 每日挑戰同一天所有人同一題，配裝標準化；
 - 上述測試與既有黃金向量全過。
+
+## 8. W10c1 實作紀錄（2026-10-23，`feat/w10c1-replay`）
+
+- **步驟 1 量測結果**：同一份單人局輸入（含 NOVA）在不同推進節奏下重播，**結果會不同**（night／種子 11：每 25 ms 推進 8836 分、隨機 5～40 ms 推進 8791 分；另一場分數相同但事件流不同）。依 Q-M1 改為固定格點。
+- **單人局推進改為固定格點**（`BA.createSoloDriver`，`src/replay.js`）：只在 `S0 + g × 10 ms` 推進；譜面步在推進到它的時刻才排進佇列（與 `match-golden`、sim 工具相同），不再提前 0.12 s；音訊排程仍提前，但改用影子世界（`soloShadow`），不影響規則。本地雙人與線上局不變。`match-golden`、`sim-consistency`、`two-player` 逐位元不變。
+- **輸入紀錄**：`[歌曲時間毫秒, 動作碼, 當時已推進的格點]`。時間量化到 1 ms，直播與重播用同一個式子 `S0 + ms / 1000` 算出同一個浮點數；記下格點，重播時在同一個格點之後餵入（輸入延遲補償會讓時間戳早於已推進的時刻，只記時間不夠）。
+- **回放格式**比 §2.1 多了重建同一場需要的欄位：`s0`、`kind`、`laneGapMs`、`maxEmptyMs`、`dropChance`、`novaOn`、`ai`（NOVA 參數）、`energy`（開局能量）、`result`（本場結果，供驗證）。
+- **掉落卡挑選搬到共用碼**：`BA.dropPick`＝index.html 的 `drawOptions(1, WEIGHTS.drop)`；`tests/replay.test.mjs` 解析 index.html 的 ABIL 表確認兩邊同步（改卡表時兩邊一起改）。
+- **驗證**：`tests/replay.test.mjs`（5 項：三種錄製節奏重播一致、竄改一筆輸入結果改變、規則版本不同拒絕、卡表同步、動作碼往返）；`tests/browser/replay.mjs`（真瀏覽器、真時鐘打一場 practice 對 NOVA hard、有用卡與施法 → 頁面內與 Node 重播的分數、連擊、拍中、NOVA 分數全部相同；回放約 700 bytes）。`?replaycheck`：結算後在背景重播並在 console 印出一致與否，試玩時可以抓實機的確定性問題。
+- `tests/browser/latency.mjs` 的虛擬時鐘斷言改為 1 ms 內（輸入時間量化）。

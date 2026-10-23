@@ -1,0 +1,111 @@
+// Beat Attack W10c1 — 單人局回放：固定格點推進、輸入紀錄、無頭重播。
+// UMD：瀏覽器掛到 globalThis.BA；Node 以 module.exports 匯出。需要 config、chart、deal、judge、layers、engine/{match,schedule,novaAi} 先載入。
+//
+// 為什麼要固定格點：引擎的排隊施法結算與 NOVA 出手都發生在「推進」的那一刻。單人局原本每幀／每 25 ms 推進一次，
+// 同一份輸入在不同幀率下重播會得到不同結果（W10c1 實測：同一場 8836 分 vs 8791 分）。
+// 改成只在 S0 + g × GRID 的格點上推進（線上局 BA.createOnlineSim 同樣的規則），結果只取決於種子、配裝與輸入。
+// 譜面步在「推進到它的時刻」才排進佇列（與 tests/browser/match-golden.mjs、sim 工具相同），不再提前 0.12 s。
+(function (root) {
+  'use strict';
+  var BA = root.BA = root.BA || {};
+
+  BA.REPLAY_GRID = 0.01;
+
+  // 掉落能力卡的挑選：與 index.html 的 drawOptions(1, WEIGHTS.drop, [], rnd) 相同（卡表順序、稀有度、權重都要一致；
+  // tests/replay.test.mjs 會解析 index.html 的 ABIL 表比對，改卡表時兩邊一起改）。
+  BA.ABIL_RARITY = [['FORESIGHT', 'C'], ['FORCELINK', 'C'], ['TIMESTOP', 'R'], ['ABSORB', 'C'], ['MIRROR', 'R'], ['GLITCHSIGHT', 'R'],
+    ['FLOW', 'R'], ['HARMONYCALC', 'R'], ['OVERDRIVE', 'C'], ['FOG', 'C'], ['FAKE', 'C'], ['LOCK', 'R'], ['STEAL', 'L'],
+    ['CLEANSE', 'C'], ['DECOY', 'C'], ['REVERSE', 'R'], ['SKIM', 'R']];
+  BA.DROP_WEIGHTS = { C: 70, R: 25, L: 5 };
+  BA.dropPick = function (rnd) {
+    var pool = BA.ABIL_RARITY, w = BA.DROP_WEIGHTS, tot = 0, i;
+    for (i = 0; i < pool.length; i++) tot += w[pool[i][1]];
+    var r = rnd() * tot;
+    for (i = 0; i < pool.length; i++) { r -= w[pool[i][1]]; if (r <= 0) break; }
+    return pool[Math.min(i, pool.length - 1)][0];
+  };
+
+  // 固定格點推進。o: { match, S0（第 0 步的引擎時間）, step（每步秒數）, totalSteps, schedule(step, t) }
+  BA.createSoloDriver = function (o) {
+    var GRID = BA.REPLAY_GRID, m = o.match, S0 = o.S0, S = o.step, total = o.totalSteps;
+    var g = -1, k = 0;
+    function scheduleTo(t) {
+      while (k <= total && S0 + k * S <= t) {
+        if (k < total) o.schedule(k, S0 + k * S);
+        else m.enqueue({ t: S0 + total * S + 0.8, type: 'end' });
+        k++;
+      }
+    }
+    return {
+      get grid() { return g; },
+      // 推進到時刻 now 之前（含）的每個格點
+      advanceTo: function (now) {
+        var target = Math.floor((now - S0) / GRID + 1e-9);
+        while (g < target) { g++; var gt = S0 + g * GRID; scheduleTo(gt); m.advance(gt); }
+      },
+      // 推進到第 gi 個格點（重播用）
+      advanceToGrid: function (gi) { while (g < gi) { g++; var gt = S0 + g * GRID; scheduleTo(gt); m.advance(gt); } },
+      // 輸入時間量化到 1 ms（歌曲時間），直播與重播用同一個式子算出同一個浮點數
+      ms: function (t) { return Math.round((t - S0) * 1000); },
+      at: function (ms) { return S0 + ms / 1000; },
+    };
+  };
+
+  // 動作碼：A／S／D／F＝拍該軌、H＝共鳴、0／1／2＝能力
+  BA.replayCode = function (act) { return act.type === 'slap' ? act.track : act.type === 'harmony' ? 'H' : String(act.i); };
+  BA.replayAct = function (code) { return code === 'H' ? { type: 'harmony' } : /^[0-2]$/.test(code) ? { type: 'ability', i: +code } : { type: 'slap', track: code }; };
+
+  // 一場單人局的設定（開局時記下）＋輸入。meta 欄位見 docs/construction/w10c-guidance.md §2.1。
+  BA.createRecorder = function (meta) {
+    var inputs = [];
+    return {
+      inputs: inputs,
+      push: function (ms, code, grid) { inputs.push([ms, code, grid]); },
+      done: function (result) {
+        var o = { v: 1 };
+        Object.keys(meta).forEach(function (k) { o[k] = meta[k]; });
+        o.inputs = inputs.slice();
+        if (result) o.result = result;
+        return o;
+      },
+    };
+  };
+
+  // 建立與 index.html startSong 相同的單人局（不含畫面）。回傳 { match, env, driver }。
+  BA.buildSoloMatch = function (rep, extra) {
+    var chart = BA.charts[rep.chart];
+    if (!chart) throw new Error('replay: unknown chart ' + rep.chart);
+    var cfg = BA.CONFIG;
+    var plan = rep.laneGapMs > 0 ? BA.planDeals(chart, { gapMs: rep.laneGapMs, maxEmptyMs: rep.maxEmptyMs, holdSteps: cfg.linkHoldSteps }) : null;
+    var slots = (plan || BA.planDeals(chart, { holdSteps: cfg.linkHoldSteps })).list;
+    var deck = BA.buildDeck({ seed: rep.seed, chart: chart, slots: slots, dropChance: rep.dropChance, ablPicker: BA.dropPick });
+    var env = BA.matchEnvFromChart(chart, { songStart: rep.s0, seed: rep.seed, mode: 'song', kind: rep.kind });
+    env.deck = function () { return deck; };
+    var m = BA.createMatch({ env: env, init: { side: { loadout: rep.loadout.slice(), levels: rep.levels || {}, branches: rep.branches || {}, growth: rep.growth || null },
+      world: { sec: env.secOfBar(0) }, nova: { on: !!rep.novaOn }, ai: rep.ai } });
+    if (rep.energy) m.sides[0].energy = rep.energy; // 開局能量（index：opts.energy）
+    m.world.laneGapSteps = rep.laneGapMs > 0 ? Math.ceil(rep.laneGapMs / 1000 / env.step() - 1e-9) : 0;
+    m.world.dealPlan = plan;
+    if (extra && extra.onMatch) extra.onMatch(m);
+    var driver = BA.createSoloDriver({ match: m, S0: rep.s0, step: env.step(), totalSteps: env.totalSteps,
+      schedule: function (step, t) { BA.scheduleRules({ world: m.world, me: m.sides[0], secOfBar: env.secOfBar, step: step, t: t, novaOn: m.sides[1].on, push: function (e) { m.enqueue(e); } }); } });
+    return { match: m, env: env, driver: driver, deck: deck };
+  };
+
+  // 無頭重播：依紀錄的格點與時間餵輸入，推進到曲尾。回傳最終狀態與事件。
+  BA.replaySolo = function (rep, extra) {
+    if (rep.cfg && BA.cfgHash && rep.cfg !== BA.cfgHash()) throw new Error('replay: 規則版本不同（cfg ' + rep.cfg + ' ≠ ' + BA.cfgHash() + '）');
+    var b = BA.buildSoloMatch(rep, extra), m = b.match, d = b.driver;
+    var events = [];
+    m.on(function (e) { events.push(e); });
+    rep.inputs.forEach(function (x) {
+      d.advanceToGrid(x[2]);
+      m.input(0, BA.replayAct(x[1]), d.at(x[0]));
+    });
+    d.advanceTo(rep.s0 + b.env.totalSteps * b.env.step() + 3);
+    var S = m.sides[0], N = m.sides[1];
+    return { match: m, events: events, me: { score: S.score, maxCombo: S.maxCombo, hits: S.hits, misses: S.misses, harmonies: S.harmonies }, nova: N && N.on ? { score: N.score } : null };
+  };
+
+  if (typeof module !== 'undefined' && module.exports) module.exports = BA;
+})(typeof globalThis !== 'undefined' ? globalThis : this);

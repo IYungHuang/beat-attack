@@ -26,7 +26,8 @@ try {
     return { lag1: c0 - seen[0], lag1b: c1 - seen[0], virt: seen[1], lag3: c2 - seen[2], dev };
   });
   assert.ok(inp.lag1 > 0.19 && inp.lag1b < 0.26, `manual 200 ms subtracted: ${JSON.stringify(inp)}`);
-  assert.equal(inp.virt, 123.456, 'clockOverride: no compensation (golden determinism)');
+  // W10c1 起單人局輸入時間量化到 1 ms（回放要逐位元重現），所以比較到 1 ms 內
+  assert.ok(Math.abs(inp.virt - 123.456) < 0.0006, `clockOverride: no compensation (golden determinism): ${inp.virt}`);
   assert.ok(inp.lag3 > inp.dev + 0.19 && inp.lag3 < inp.dev + 0.26, `auto + manual: ${JSON.stringify(inp)}`);
   await p.evaluate(() => { state.running = false; state.playing = false; stopTrackAudio(); showMenu && showMenu(); }).catch(() => {});
 

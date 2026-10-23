@@ -3444,6 +3444,7 @@ document.documentElement.dataset.theme = window.__theme;
 <script src="src/timesync.js"></script>
 <script src="src/net.js"></script>
 <script src="src/engine/online.js"></script>
+<script src="src/replay.js"></script>
 <script src="src/music.js"></script>
 <script src="src/cover.js"></script>
 <script src="src/art-neon.js"></script>
@@ -4338,6 +4339,12 @@ function isLinkedAt(st) { return online.on ? match.isLinkedAt(st, online.seat) :
 
 
 // W6b：拍牌、共鳴、能力、施法搬到引擎（match.input／match.cast）。以下是輸入的薄包裝。
+// W10c1：單人局輸入——時間量化到 1 ms（歌曲時間）並記下當時推進到的格點，重播時在同一個格點之後餵入
+function soloInput(act) {
+  const ms = soloDrv.ms(inputNow());
+  if (recorder) recorder.push(ms, BA.replayCode(act), soloDrv.grid);
+  match.input(0, act, soloDrv.at(ms));
+}
 function onlinePress(act) { // 線上：本機預測＋送給伺服器（t＝歌曲時間）
   const r = online.replica.press(inputNow(), act);
   if (r) online.net.send({ type: 'input', t: r.t, a: r.a });
@@ -4345,6 +4352,7 @@ function onlinePress(act) { // 線上：本機預測＋送給伺服器（t＝歌
 function slap(t) {
   if (!state.playing || !TW(t).active) return;
   if (online.on) { onlinePress({ type: 'slap', track: t.id }); return; }
+  if (soloDrv) { soloInput({ type: 'slap', track: t.id }); return; }
   match.input(0, { type: 'slap', track: t.id }, inputNow());
 }
 // W8：雙人局的輸入（pid＝0／1）。單人局 P2 的牌桌不存在，slapSide(0, …) 等同 slap。
@@ -4362,11 +4370,13 @@ function actFor(pid, a) {
 function harmony() {
   if (!state.playing) return;
   if (online.on) { onlinePress({ type: 'harmony' }); return; }
+  if (soloDrv) { soloInput({ type: 'harmony' }); return; }
   match.input(0, { type: 'harmony' }, inputNow());
 }
 function useAbility(i) {
   if (!state.playing) return;
   if (online.on) { onlinePress({ type: 'ability', i }); return; }
+  if (soloDrv) { soloInput({ type: 'ability', i }); return; }
   match.input(0, { type: 'ability', i }, inputNow());
 }
 
@@ -4577,6 +4587,8 @@ function stopTrackAudio(fadeSec = 0) {
   }
   audio.trackPlaying = false;
 }
+// W10c1：單人局（非本地雙人、非線上）以固定格點推進並記錄輸入（src/replay.js）。soloShadow＝只給音訊排程判斷「哪一步出聲」的影子世界。
+let soloDrv = null, soloShadow = null, recorder = null, lastReplay = null, runInit = null;
 let songStart = 0, nextT = 0, stepIdx = 0, endQueued = false; // W6f：事件佇列在引擎內（match.enqueue／match.queue()）
 
 function initAudio() {
@@ -4928,7 +4940,7 @@ function sfx(type, arg) {
   else if (type === 'whoosh') { noiseHit(t, 0.4, 0.12, 'bandpass', 900, 0.8); }
 }
 
-function scheduleStep(step, t) {
+function scheduleStep(step, t, audioOnly = false) {
   const bar = step >> 4, s = step & 15;
   const sec = secOfBar(bar), bi = bar - sec.start;
   if (s === 0 && !audio.trackPlaying) {
@@ -4939,14 +4951,20 @@ function scheduleStep(step, t) {
   playLayers(step, t);
   // W6d：落點規則在 src/engine/schedule.js（sim 共用）；這裡只負責音訊。
   // 線上：落牌事件由副本自己排程；這裡只用影子世界算「哪一步要出聲」，不推事件
-  const online_ = online.on;
-  BA.scheduleRules({ world: online_ ? online.shadow.world : match.world, me: online_ ? online.shadow.sides[0] : match.sides[0], secOfBar, step, t, novaOn: online_ ? false : match.sides[1].on, push: online_ ? () => {} : (e) => match.enqueue(e), track: (id) => trackById(id),
+  // W10c1：單人局的規則排程改由固定格點推進（scheduleRulesStep）；audioOnly 時同樣只用影子世界
+  const shadow = online.on ? online.shadow : audioOnly ? soloShadow : null;
+  BA.scheduleRules({ world: shadow ? shadow.world : match.world, me: shadow ? shadow.sides[0] : match.sides[0], secOfBar, step, t, novaOn: shadow ? false : match.sides[1].on, push: shadow ? () => {} : (e) => match.enqueue(e), track: (id) => trackById(id),
     sound: (id) => { if (!audio.trackPlaying) playInst(trackById(id).inst, t, bar, s); } });
+}
+// W10c1：規則排程（不出聲）——固定格點推進到第 step 步的時刻才呼叫，與重播（BA.replaySolo）同一個順序
+function scheduleRulesStep(step, t) {
+  BA.scheduleRules({ world: match.world, me: match.sides[0], secOfBar, step, t, novaOn: match.sides[1].on, push: (e) => match.enqueue(e), track: (id) => trackById(id) });
 }
 // W6f：規則推進（match.advance）由 scheduler 驅動，不依賴 rAF；rAF 只渲染（渲染前補一次 tick，Q-G1，冪等）。
 function tick() {
   if (!audio.ctx || !(state.running || state.mode === 'tut')) return;
   if (online.on) { online.replica.runTo(clockNow()); flushDeals(); return; } // 線上：副本以歌曲時間推進（含排程、輸入、伺服器施法）
+  if (soloDrv) { soloDrv.advanceTo(clockNow()); flushDeals(); return; } // W10c1：單人局固定格點
   advanceRules(clockNow());
 }
 function scheduler() {
@@ -4957,14 +4975,14 @@ function scheduler() {
 function scheduleAhead() {
   if (!state.running || !audio.ctx || audio.ctx.state !== 'running') return;
   while (nextT < audio.ctx.currentTime + 0.12 && stepIdx < TOTAL_STEPS) {
-    scheduleStep(stepIdx, nextT);
+    scheduleStep(stepIdx, nextT, !!soloDrv);
     if (bgWhite && (stepIdx & 15) === 0 && profile.theme === 'white') bgWhite.bar({ bpm: BPM }); // 靜謐主題：小節邊界同步
     stepIdx++;
     nextT += STEP;
   }
   if (stepIdx >= TOTAL_STEPS && !endQueued) {
     endQueued = true;
-    if (!online.on) match.enqueue({ t: nextT + 0.8, type: 'end' }); // 線上：副本在曲尾自己排 end
+    if (!online.on && !soloDrv) match.enqueue({ t: nextT + 0.8, type: 'end' }); // 線上：副本在曲尾自己排 end；單人局：固定格點推進自己排
   }
 }
 setInterval(scheduler, 25);
@@ -6284,6 +6302,7 @@ function toMenu() {
 }
 function stopAll() {
   leaveOnline();
+  soloDrv = null; soloShadow = null; recorder = null; // W10c1
   state.running = false; state.playing = false; state.mode = 'menu';
   clearTimeout(tut.timer);
   tut.active = false;
@@ -6424,6 +6443,7 @@ function resetRun(loadout = ME().loadout, nova = { on: NV().on }, twoPOpts = nul
   match = onlineMatch ? attachMatch(onlineMatch) : twoPOpts
     ? makeMatch({ side: { loadout }, world: { sec: match.world.sec }, p2: { loadout: twoPOpts.p2 } })
     : makeMatch({ side: { loadout, levels, branches, growth }, world: { sec: match.world.sec }, nova: { on: !!nova.on }, ai: nova.ai || NOVA_DEFAULTS() }); // 每局一個新的對局引擎
+  runInit = { levels, branches, growth, novaOn: !!nova.on, ai: nova.ai || NOVA_DEFAULTS() }; // W10c1：回放要重建同一場
   setTwoPMode(!!twoPOpts);
   state.seenFx = {};
   tracks.concat(tracks2).forEach((t, i) => {
@@ -6469,6 +6489,14 @@ function startSong(def, opts) {
   applyLayout('SPREAD');
   songStart = audio.ctx.currentTime + 0.35;
   nextT = songStart; stepIdx = 0; endQueued = false;
+  soloDrv = null; soloShadow = null; recorder = null; lastReplay = null;
+  if (!opts.twoP) { // W10c1：固定格點推進＋輸入紀錄（本地雙人照舊）
+    soloDrv = BA.createSoloDriver({ match, S0: songStart, step: STEP, totalSteps: TOTAL_STEPS, schedule: scheduleRulesStep });
+    soloShadow = BA.createMatch({ env: BA.matchEnvFromChart(def, { songStart, seed: dealSeed }), init: { world: { dealPlan: match.world.dealPlan } } });
+    recorder = BA.createRecorder({ cfg: BA.cfgHash(), chart: def.id, seed: dealSeed, kind: opts.kind, s0: songStart, laneGapMs: opts.laneGapMs || 0, maxEmptyMs: opts.maxEmptyMs || 0,
+      dropChance: dealCfg.dropChance, loadout: ME().loadout.slice(), levels: runInit.levels, branches: runInit.branches, growth: runInit.growth,
+      novaOn: runInit.novaOn, ai: runInit.ai, nova: state.novaLevel, energy: opts.energy || 0 });
+  }
   resetLayers();
   state.running = true; state.playing = true;
   updateHud();
@@ -7048,6 +7076,13 @@ function finish() {
   stopTrackAudio(0.8); // 對局結束：音樂淡出停止
   resetLayers();
   if (online.on) { lanShowResult(); return; } // 線上：名次由伺服器結算
+  if (recorder) { // W10c1：本場回放（W10c2 起可分享）；?replaycheck 時在背景重播一次，驗證確定性
+    lastReplay = recorder.done({ score: ME().score, maxCombo: ME().maxCombo, hits: ME().hits, nova: NV().on ? NV().score : null });
+    if (/replaycheck/.test(location.search)) {
+      try { const r = BA.replaySolo(lastReplay); const ok = r.me.score === lastReplay.result.score && r.me.maxCombo === lastReplay.result.maxCombo && r.me.hits === lastReplay.result.hits && (!r.nova || r.nova.score === lastReplay.result.nova);
+        console.log(`[replaycheck] ${ok ? '一致' : '不一致'}：本場 ${JSON.stringify(lastReplay.result)} 重播 ${JSON.stringify({ ...r.me, nova: r.nova && r.nova.score })}`); } catch (e) { console.warn('[replaycheck] 失敗', e.message); }
+    }
+  }
   if (state.kind === 'pvp') { finish2P(); return; } // W8：雙人局另有結算，不走獎勵流程
   const kind = state.kind;
   const total = ME().hits + ME().misses + ME().wrongs + ME().traps;
