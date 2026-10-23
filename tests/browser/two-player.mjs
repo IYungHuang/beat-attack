@@ -87,8 +87,30 @@ try {
   await wait(100);
   assert.equal(await page.evaluate(() => camera2.classList.contains('fogged')), true, 'P2 camera fogged');
   assert.match(await page.evaluate(() => document.getElementById('pills2').textContent), /霧化/);
-  const hud2 = await page.evaluate(() => ({ score: +document.getElementById('p2Score').textContent, s: match.sides[1].score, abil: document.querySelectorAll('#p2Abil .ab').length }));
+  const hud2 = await page.evaluate(() => ({ score: +document.getElementById('p2Score').textContent, s: match.sides[1].score, abil: document.querySelectorAll('#dock2 .abil').length }));
   assert.equal(hud2.score, hud2.s, 'P2 HUD shows P2 score'); assert.equal(hud2.abil, 3);
+
+  // ---- 對稱 HUD（左右分割）：兩條操作列等寬、各在中線一側；數值列 P1 在左、P2 在右 ----
+  const sym = await page.evaluate(() => {
+    const R = (s) => document.querySelector(s).getBoundingClientRect(), mid = viewport.getBoundingClientRect().left + viewport.getBoundingClientRect().width / 2;
+    return { d1: R('#dock'), d2: R('#dock2'), h1: R('#hud .hud-l'), h2: R('#hudP2'), mid, keys: [...document.querySelectorAll('#dock2 .abil kbd')].map((k) => k.textContent) };
+  });
+  assert.ok(Math.abs(sym.d1.width - sym.d2.width) <= 2, `docks same width: ${sym.d1.width} vs ${sym.d2.width}`);
+  assert.ok(sym.d1.right <= sym.mid + 1 && sym.d2.left >= sym.mid - 1, 'P1 dock left of midline, P2 dock right');
+  assert.equal(Math.round(sym.d1.top), Math.round(sym.d2.top), 'docks on the same row');
+  assert.ok(sym.h1.right < sym.mid && sym.h2.left > sym.mid, 'P1 stats left, P2 stats right');
+  assert.deepEqual(sym.keys, ['U', 'I', 'O'], 'P2 dock shows P2 keys');
+
+  // ---- 觸控：點 P2 的能力卡＝P2 施放（不動 P1） ----
+  const tap = await page.evaluate(async () => {
+    const i = match.sides[1].loadout.indexOf('FOG');
+    match.sides[0].energy = 100; match.sides[1].energy = 100; match.sides[0].castQ = null;
+    const e1 = match.sides[0].energy;
+    document.getElementById(`p2ab${i}`).dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true }));
+    return { q2: match.sides[1].castQ && match.sides[1].castQ.id, q1: match.sides[0].castQ, e1: match.sides[0].energy === e1 };
+  });
+  assert.equal(tap.q2, 'FOG', 'tapping P2 card queues P2 cast'); assert.equal(tap.q1, null); assert.equal(tap.e1, true);
+  await page.waitForFunction(() => !match.sides[1].castQ, null, { timeout: 10000 });
 
   // ---- 手把：一支手把＝P1（單一手把時依序分配） ----
   const padOk = await page.evaluate(async () => {
@@ -118,6 +140,17 @@ try {
   assert.match(tb.cls, /split-tb/);
   assert.ok(tb.p1.every((y) => y < tb.mid), `P1 on top: ${tb.p1} < ${tb.mid}`);
   assert.ok(tb.p2.every((y) => y > tb.mid), `P2 at bottom: ${tb.p2} > ${tb.mid}`);
+  // 上下分割：P1 操作列在中線上方（不蓋 P1 的牌）、P2 數值列在中線下方、P2 操作列在最下方
+  const tbBars = await page.evaluate(async () => {
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); // HUD 高度變動後的中線在下一幀前由 ResizeObserver 更新
+    const vr = viewport.getBoundingClientRect(), mid = vr.top + vr.height / 2, R = (s) => document.querySelector(s).getBoundingClientRect();
+    const p1Bottom = Math.max(...activeTracks(0).filter((t) => t.topEl).map((t) => t.topEl.getBoundingClientRect().bottom));
+    return { mid, d1: R('#dock'), h2: R('#hudP2'), d2: R('#dock2'), p1Bottom };
+  });
+  assert.ok(Math.abs(tbBars.d1.bottom - tbBars.mid) <= 2, `P1 dock ends at midline: ${tbBars.d1.bottom} vs ${tbBars.mid}`);
+  assert.ok(Math.abs(tbBars.h2.top - tbBars.mid) <= 2, `P2 stats start at midline: ${tbBars.h2.top} vs ${tbBars.mid}`);
+  assert.ok(tbBars.p1Bottom <= tbBars.d1.top, `P1 cards above P1 dock: ${tbBars.p1Bottom} <= ${tbBars.d1.top}`);
+  assert.ok(tbBars.d2.top >= tbBars.mid, 'P2 dock in bottom half');
   await page.screenshot({ path: `${SHOT}/w8-tb.png` });
   await page.evaluate(() => { state.split = 'lr'; try { localStorage.setItem('ba.split2p', 'lr'); } catch (_) {} });
 
