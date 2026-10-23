@@ -108,11 +108,13 @@ try {
     const rb = document.getElementById('lawRibbon').getBoundingClientRect(), d = document.getElementById('dock').getBoundingClientRect(), vr = viewport.getBoundingClientRect();
     return { p1: document.querySelectorAll('#pips .pip.on').length, p2: document.querySelectorAll('#pips2 .pip.on').length,
       ribX: rb.left + rb.width / 2, mid: vr.left + vr.width / 2, ribBelowDock: rb.bottom <= d.top,
-      grain: getComputedStyle(document.body, '::before').display, scan: getComputedStyle(document.body, '::after').display };
+      grain: getComputedStyle(document.body, '::before').display, scan: getComputedStyle(document.body, '::after').display,
+      calm: bg3d && bg3d._glitch ? bg3d._glitch.state().calm : 'no-bg3d' };
   });
   assert.equal(lay.p1, 0, 'P1 pips show P1 layers'); assert.equal(lay.p2, 5, 'P2 pips show P2 layers');
   assert.ok(Math.abs(lay.ribX - lay.mid) <= 2 && lay.ribBelowDock, 'law ribbon centered above the docks');
   assert.equal(lay.grain, 'none'); assert.equal(lay.scan, 'none');
+  if (lay.calm !== 'no-bg3d') assert.equal(lay.calm, true, '10 s full-screen glitch off in 2P');
   await page.evaluate(() => { match.sides[0].layerMeter = 0; match.sides[1].layerMeter = 0; syncLayers(); });
 
   // ---- 觸控：點 P2 的能力卡＝P2 施放（不動 P1） ----
@@ -188,6 +190,7 @@ try {
   const back = await page.evaluate(() => ({ cls: document.body.className, half2: document.getElementById('half2').hidden }));
   assert.doesNotMatch(back.cls, /two-p/); assert.equal(back.half2, true);
   assert.notEqual(await page.evaluate(() => getComputedStyle(document.body, '::before').display), 'none', 'grain overlay back in solo (dystopia)');
+  assert.notEqual(await page.evaluate(() => (bg3d && bg3d._glitch ? bg3d._glitch.state().calm : 'no-bg3d')), true, '10 s glitch back in solo');
   const solo = await page.evaluate(() => { profile.loadout = ['FOG', 'ABSORB', 'FORESIGHT']; startMatch(); return { twoP: match.twoPlayer, k1: match.sides[1].kind, on: match.sides[1].on, rival: document.getElementById('rival').hidden, half2: document.getElementById('half2').hidden }; });
   assert.deepEqual(solo, { twoP: false, k1: 'ai', on: true, rival: false, half2: true });
   await wait(1500);

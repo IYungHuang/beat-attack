@@ -2324,10 +2324,11 @@
     glitchQuad.frustumCulled = false;
     glitchScene.add(glitchQuad);
 
-    let glitchForce = -1, curGlitch = 0;
+    let glitchForce = -1, curGlitch = 0, calm = false;
     // 10 秒週期：在週期 9.55~10.00 秒觸發（450ms 雙峰抖動）
     function glitchAt(tSec) {
       if (glitchForce >= 0) return glitchForce;
+      if (calm) return 0.0; // W8 雙人局：不跑 10 秒一次的全螢幕故障
       const cycle = tSec % 10.0;
       if (cycle < 9.55) return 0.0;
       const u = (cycle - 9.55) / 0.45;
@@ -2744,7 +2745,7 @@
         surgeAt: surgeAt,
       },
       _glitch: {
-        state: function () { return { on: curTheme === 'dystopia' && !reducedMotion(), intensity: +curGlitch.toFixed(3), cycle: +(curTSec % 10.0).toFixed(2), tex: glitchTex ? [glitchTex.image.width, glitchTex.image.height] : null, warm: glitchWarm }; },
+        state: function () { return { on: curTheme === 'dystopia' && !reducedMotion(), intensity: +curGlitch.toFixed(3), cycle: +(curTSec % 10.0).toFixed(2), tex: glitchTex ? [glitchTex.image.width, glitchTex.image.height] : null, warm: glitchWarm, calm: calm }; },
         stats: function () { return Object.assign({}, glitchStats); },
         force: function (v) { glitchForce = typeof v === 'number' ? v : -1; },
         trigger: function (ms) {
@@ -2755,8 +2756,8 @@
       _dysto: function () { return { on: dystoOn, layer: camera.layers.mask, sun: dystoGroup.visible, rows: WAVE_ROWS, fog: scene.fog ? +scene.fog.density.toFixed(5) : 0, fogColor: scene.fog ? scene.fog.color.getHexString() : '' }; },
       // 主題切換轉場用：立即重畫一幀並讀回像素（不需 preserveDrawingBuffer；同一呼叫內讀取）
       snapshot: function () { return BA.readbackFrame ? BA.readbackFrame(renderer, drawNow) : null; },
-      // W8 雙人局：關掉雨絲（與 setQuality('low') 一起用，關閉閃爍／故障）
-      setRain: function (on) { rainSystem.visible = !!on; },
+      // W8 雙人局：關掉雨絲與 10 秒一次的全螢幕故障（與 setQuality('low') 一起用，關閉招牌／窗戶閃爍）
+      setCalm: function (on) { calm = !!on; rainSystem.visible = !calm; },
       setQuality: function (q) {
         quality = q === 'low' ? 'low' : 'high';
         renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, quality === 'low' ? 1.5 : 2));

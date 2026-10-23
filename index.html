@@ -6378,8 +6378,8 @@ function setTwoPMode(on) {
   document.body.classList.toggle('split-tb', on && state.split === 'tb');
   $('#half2').hidden = !on;
   if (on) updateHud2();
-  // W8：雙人局關掉雜訊類渲染（顆粒、掃描線由 CSS 關；3D 背景的雨絲、招牌／窗戶閃爍、故障）；離開時還原畫質設定
-  if (was !== on && bg3d) { bg3d.setQuality(on ? 'low' : (profile.graphicsQuality || 'high')); if (bg3d.setRain) bg3d.setRain(!on); }
+  // W8：雙人局關掉雜訊類渲染（顆粒、掃描線由 CSS 關；3D 背景的雨絲、招牌／窗戶閃爍、10 秒一次的全螢幕故障）；離開時還原畫質設定
+  if (was !== on && bg3d) { bg3d.setQuality(on ? 'low' : (profile.graphicsQuality || 'high')); if (bg3d.setCalm) bg3d.setCalm(on); }
   if (was !== on) resize(); // 半寬／半高縮放（只在切換時重算；開機時不會呼叫）
 }
 function start2P(chartId) {
