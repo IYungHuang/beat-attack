@@ -46,10 +46,11 @@ const JUDGE_SRC = `window.__J = (() => {
 })();`;
 export const MOBILE = { width: 390, height: 780 };
 
-export async function launchGame(viewport = DESKTOP, { beforeGoto, contextOptions, url } = {}) {
+export async function launchGame(viewport = DESKTOP, { beforeGoto, contextOptions, url, chromiumArgs } = {}) {
   // --disable-audio-output: Chromium uses a fake output stream, so the AudioContext clock advances
   // even when the host audio device is busy/stuck (observed: ctx.currentTime frozen while 'running').
-  const browser = await chromium.launch(launchOptions());
+  const lo = launchOptions();
+  const browser = await chromium.launch(chromiumArgs ? { ...lo, args: [...lo.args, ...chromiumArgs] } : lo); // chromiumArgs：例如 lan-mp 需要關掉本機網路存取檢查才能連 ws
   const context = await browser.newContext({ viewport, ...contextOptions });
   // W6d：match.debug 移除後，測試用「擺牌＋input」重現判定結果（不碰內部函式）。__J.hit(id, grade)／late／wrong／trap 走拍牌，
   // __J.miss(id) 走落牌（上一張目標牌沒拍）。時間一律 MATCH_ENV.now()（沒有 ctx 時＝songStart）。

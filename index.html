@@ -3874,6 +3874,7 @@ const ME = () => match.sides[online.seat]; // 玩家（單人／本地雙人＝s
 // 線上沒有 NOVA：sides[1] 是另一個真人，NV().on 之類的判斷不能讀到它，所以給一個永遠 on=false 的替身（寫入被忽略）
 const NV_STUB = new Proxy({}, { get: (_, k) => (k === 'on' ? false : k === 'loadout' ? [] : typeof k === 'string' ? (/^(tops|prevs|slots|levels|branches|nexts|doubleBar)$/.test(k) ? {} : 0) : undefined), set: () => true });
 const NV = () => (online.on ? NV_STUB : match.sides[1]); // NOVA（sides[1]）
+const sideOf = (sd) => (online.on && sd === 0 ? ME() : match.sides[sd]); // 畫面的 sd（0＝我）→ 引擎座位
 const TW = (t) => match.world.tracks[t.id]; // 軌道的規則狀態（active／slot／restBar…）
 // 引擎事件 → 畫面／音效（同步、依產生順序；每一種事件對應原本 index.html 裡的 DOM／sfx 呼叫）。
 // W8：雙人局的事件依 e.side 找那一方的牌桌；音效依 side 左右聲像（上下分割不聲像，Q-J8）。
@@ -4119,7 +4120,7 @@ if (BA.createHexPhysics && !/[?&]nophys\b/.test(location.search)) {
     theme: () => profile.theme,
     reduced: () => REDUCED || !!profile.reducedMotion,
     label: (id) => (ABIL[id] ? ABIL[id].name : id),
-    lockedLane: () => (match.sides[0].lock ? match.sides[0].lock.id : null),
+    lockedLane: () => (ME().lock ? ME().lock.id : null),
     lockMs: () => 16 * STEP * 1000,
   });
   window.__hexPhys = hexPhys;
@@ -4818,7 +4819,7 @@ function renderPips(level, instant, sd = 0) {
   const musicLv = level;
   if (sd === 0 && twoP()) level = BA.layerLevel(ME().layerMeter, BA.CONFIG.layers.thresholds); // 雙人局：P1 的燈只顯示 P1 自己
   { // W6e2：疊層計量條＝目前層門檻到下一層門檻的進度
-    const th = BA.CONFIG.layers.thresholds, m = match.sides[sd].layerMeter || 0, lo = level ? th[level - 1] : 0, hi = th[level];
+    const th = BA.CONFIG.layers.thresholds, m = sideOf(sd).layerMeter || 0, lo = level ? th[level - 1] : 0, hi = th[level];
     const fill = document.querySelector(sd ? '#layerMeter2 i' : '#layerMeter i');
     if (fill) fill.style.width = `${hi == null ? 100 : Math.min(100, ((m - lo) / (hi - lo)) * 100)}%`;
   }
@@ -4921,7 +4922,7 @@ function scheduleStep(step, t) {
 // W6f：規則推進（match.advance）由 scheduler 驅動，不依賴 rAF；rAF 只渲染（渲染前補一次 tick，Q-G1，冪等）。
 function tick() {
   if (!audio.ctx || !(state.running || state.mode === 'tut')) return;
-  if (online.on) { online.replica.runTo(clockNow()); return; } // 線上：副本以歌曲時間推進（含排程、輸入、伺服器施法）
+  if (online.on) { online.replica.runTo(clockNow()); flushDeals(); return; } // 線上：副本以歌曲時間推進（含排程、輸入、伺服器施法）
   advanceRules(clockNow());
 }
 function scheduler() {
@@ -5140,7 +5141,7 @@ let lastPills = '', lastRev = false, lastPills2 = '', lastRev2 = false;
 // side：0＝P1（單人局的玩家），1＝雙人局的 P2（W8）。對手的預告：單人局讀 NOVA 的 cast，雙人局讀對方的 castQ。
 function updatePills(st, linked, side = 0) {
   const list = [];
-  const S = match.sides[side], opp = twoP() ? match.sides[1 - side] : null;
+  const S = sideOf(side), opp = twoP() ? match.sides[1 - side] : null;
   const nc = opp ? opp.castQ : NV().cast;
   if (nc) { // W6e2：預告倒數（拍）＋ LOCK 目標軌
     const beats = Number.isFinite(nc.at) ? Math.max(1, Math.ceil((nc.at - st) / 4)) : 0;
@@ -5180,7 +5181,7 @@ function advanceRules(now) {
 }
 // 每一方牌桌的狀態樣式（時停、×2、霧化、鎖軌、預知、對手施法預告的目標軌）。W8：雙人局 P2 用 #camera2／tracks2。
 function stageFrame(side, st) {
-  const S = match.sides[side], cam = side ? camera2 : camera, trs = stageTracks(side);
+  const S = sideOf(side), cam = side ? camera2 : camera, trs = stageTracks(side);
   cam.classList.toggle('frozen', st < S.stopUntil);
   trs.forEach((t) => { const db = S.doubleBar[t.id], b = st >> 4; t.el.classList.toggle('dbl', db === b); t.el.classList.toggle('dbl-armed', db === b + 1); });
   cam.classList.toggle('fogged', st < S.fogUntil);
@@ -5268,7 +5269,7 @@ function updateSumChip(sd = 0) {
   const chip = $(sd ? '#sumChip2' : '#sumChip');
   if (!chip) return;
   if (!state.playing) { chip.hidden = true; return; }
-  const S = match.sides[sd];
+  const S = sideOf(sd);
   const info = sd ? match.harmonyInfo(S) : match.harmonyInfo();
   if (!info) { chip.hidden = true; return; }
   chip.hidden = false;
@@ -5304,7 +5305,7 @@ function abilKeys(sd) {
   return onPad ? BA.input.PAD_LABELS.abil : BA.input.LABELS_2P[sd].abil;
 }
 function renderDock(sd) {
-  const S = match.sides[sd];
+  const S = sideOf(sd);
   abilKeys(sd).forEach((k, i) => {
     const a = ABIL[S.loadout[i]];
     const b = $(sd ? `#p2ab${i}` : `#ab${i}`);
@@ -7473,6 +7474,7 @@ function lanStart(m) {
   state.running = true; state.playing = true;
   lanStatus('');
   $('#lanPanels').hidden = false;
+  $('#btnPause').hidden = true; // 線上不能暫停
   updateHud();
   const ta = chartAudioOf(def);
   if (ta.url) playTrackAudio(ta.url, songStart, ta.offset);
@@ -7514,6 +7516,7 @@ function lanShowResult() {
 function leaveOnline() {
   if (online.net) { try { online.net.close(); } catch (_) { /* 已關 */ } }
   online.on = false; online.seat = 0; online.net = null; online.replica = null; online.prepare = null; online.shadow = null; online.room = null;
+  const bp = document.getElementById('btnPause'); if (bp) bp.hidden = false;
   const pn = document.getElementById('lanPanels'); if (pn) { pn.hidden = true; pn.innerHTML = ''; }
 }
 $('#mLan').addEventListener('click', openLan);
