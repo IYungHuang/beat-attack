@@ -2,7 +2,7 @@
 
 > 基準：`origin/main` @ 9e8625b（W9b 區網原型與手機適配合併之後）。
 > 範圍：`docs/handoff-construction.md` §3 W10c；`docs/design/card-diversity-and-progression.md` §5（競爭與社群）、§6、D5（對等對戰一律標準化配裝）。
-> **本文件只做拆分與第一批（W10c1～W10c3）的施工指引**，待製作人裁決 §6 的 Q-M 後開工。
+> **本文件只做拆分與第一批（W10c1～W10c3）的施工指引。** 2026-10-23 製作人裁決：Q-M1～Q-M6 全部照建議。
 > **不改規則**：回放與每日挑戰都只「記錄、重播、比較」，不動計分與卡牌效果；`match-golden`、`two-player-golden`、`sim-consistency` 必須逐位元不變。
 
 ## 0. 拆分
