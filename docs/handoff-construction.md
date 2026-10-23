@@ -68,7 +68,7 @@
 | W6 | 引擎抽出＋規則類改動 | 子包各一條分支（見 §4 W6） | W1、W4 | 3–4 週 | 🔧 W6a ✅；W6b ✅；W6c ✅；W6d ✅；W6e1 ✅（#47）；W6e2 ✅（#48）；W6f ✅（#49） |
 | W7 | 分軌疊層 | `feat/stem-layers` | W6、分軌素材 | 待估 | ⏸ 等分軌 |
 | W8 | 本地雙人（A 型） | `ccr-fa3a2a90-roglj0`（原定 `feat/local-2p`） | W6 | 2–3 週 | ✅ #56／#58／#60 已合併；實體鍵盤、手把、平板、Android 待人工驗證 |
-| W9 | 線上 2–4 人（A 型） | `feat/online-mp`（W9a `feat/w9a-n-player-engine`；W9b `feat/w9b-lan-prototype`） | W6、W8 | 5–7 週 | 🔧 W9a ✅ #62（引擎支援 3–4 個人類 side）；W9b 區網原型指引 ✅ #63，待你裁決 Q-L1–Q-L5 後開工 |
+| W9 | 線上 2–4 人（A 型） | `feat/online-mp`（W9a `feat/w9a-n-player-engine`；W9b `feat/w9b-lan-prototype`） | W6、W8 | 5–7 週 | 🔧 W9a ✅ #62／#65（引擎支援 3–4 個人類 side＋目標規則）；W9b 區網原型指引 ✅ #63，Q-L1–Q-L5 已定，**步驟 0 ✅ #65，下一步＝步驟 1（伺服器骨架）** |
 | W10a | 新卡第一批：淨化、反轉、誘餌、竊分＋物理演出 | `feat/w10a-cards` | W6d、W6e1、W6e2 | 待估 | ✅ #50；W10a2 ✅ #51 |
 | W10b | 卡牌升級／進化、重複卡用途、金幣經濟、出戰格數、PvE 小幅數值成長、星級與解鎖 | `feat/w10b-progression` | W10a、W5 | 待估 | ✅ #53（星級解鎖與卡片合成延後，需多難度編曲；W5 試玩數據仍待收集） |
 | W10c | 天賦樹、天梯與段位、賽季規則、每日挑戰、回放分享 | 待拆分 | W8（回放／每日挑戰可隨 W9） | 待估 | ⬜ |
@@ -461,10 +461,13 @@ W2／W3 與 W4 互不衝突，可並行；W6 開工前 W1 與 W4 必須已合併
 ### W9a　引擎支援 3～4 個人類 side（2026-10-23，`feat/w9a-n-player-engine`，PR #62 已合併）
 - `init.humans`（座位 1 起最多 3 個，超過丟錯；`init.p2` 是簡寫）；干擾目標改走 `targetOf(from)`（兩個 side＝對面，三個以上＝分數最高的對手）；排隊施法在排隊當下決定目標；竊分記施放者；`sideKey` 新增 `'p3'`／`'p4'`。單人與兩人局逐位元不變（新增雙人黃金向量，於重構前的引擎擷取）。
 - 測試：`tests/two-player-golden.test.mjs`、`tests/n-player.test.mjs`；`tools/sim-2p.mjs --seats 3|4`。詳見 `docs/construction/w9a-guidance.md`；製作人 2026-10-23 同意 Q-K1～Q-K8 照建議，待區網試玩驗證。
-- 未做：Q-K1（同分隨機）、Q-K4（STEAL 每目標限 1 次）、Q-K8（跳過被擋住的目標）的實作——W9b 步驟 0。
+- 目標規則 Q-K1（同分由種子決定的隨機）、Q-K4（STEAL 每目標限 1 次，僅三個 side 以上）、Q-K8（跳過打不進去的對手）已於 #65 實作（`targetOf(from, id, now)`、`world.stolen`）；兩個 side 的路徑與快照不變。
 
-### W9b　區網多人原型（2026-10-23，`docs/construction/w9b-guidance.md`，PR #63 已合併；尚未開工）
-- Node＋ws 伺服器（引擎落後緩衝 D）、客戶端 N 席預測引擎、對時、機器人座位、延遲注入與客戶端副本一致性測試、區網試玩包。待裁決 Q-L1～Q-L5。
+### W9b　區網多人原型（2026-10-23，`docs/construction/w9b-guidance.md`，PR #63 已合併；步驟 0 已完成〔#65〕，步驟 1 起尚未開工）
+- Node＋ws 伺服器（引擎落後緩衝 D）、客戶端 N 席預測引擎、對時、機器人座位、延遲注入與客戶端副本一致性測試、區網試玩包。Q-L1～Q-L5 已於 2026-10-23 全照建議定案（新增 `ws` 依賴；D 預設 250 ms、以環境變數調整、依曲速限制上限；客戶端只做迷你面板；斷線座位暫不處理；紀錄放 `server/logs/`）。
+- **下一步（續作從這裡開始）**：步驟 1 伺服器骨架——`npm install ws`（專案第一個伺服器端依賴）、`server/server.mjs`（http 靜態檔案重用 `tools/dev-server.mjs` 的處理器）、房間／座位／`hello／join／ready／start`；接著步驟 2 模擬迴圈（落後緩衝 D、輸入依時間戳排序、太晚的輸入丟棄並計數）。**先讀** `docs/construction/w9b-guidance.md` §2.2（D 的上限：施法至少 4 步才生效，180 BPM 時約 333 ms）、§2.7（客戶端要建 N 席引擎並用伺服器座位號當自己的索引）、§4（客戶端副本一致性測試）。
+- 引擎已經是無頭的：`input(side, act, now)`、`advance(now)`、`enqueue(e)`；`tests/n-player.test.mjs` 與 `tools/sim-2p.mjs --seats N` 就是伺服器主迴圈的雛形。注意：引擎在 `input`／`advance` 之外讀時間會得到 `env.now()`（固定值），公開的 `targetOf(from, id, now)` 因此要傳 `now`。
+- 守門測試（任何引擎改動都要跑）：`npm test`（含 `two-player-golden`、`n-player`）、瀏覽器 `match-golden`、`two-player`、`smoke`。
 
 ### W10a2　法則脈動、鬼牌、時停結束獎勵（2026-10-22，`feat/w10a2`，PR #51 已合併）
 - 法則提示細緻呼吸、連續領取優化、NOVA 與玩家都會拍鬼牌、jokerTrap 清理、時停結束獎勵（回升 1 層；已在最高層改 +10 能量，`CONFIG.abil.TIMESTOP.endLayers／endEnergy`）。
