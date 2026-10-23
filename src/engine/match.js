@@ -873,7 +873,7 @@
       enqueue: function (e) { if (qFilter && !qFilter(e)) return; Q.push(e); },
       queue: function () { return Q; }, // 唯讀檢視（測試／除錯）；改動請走 enqueue
       filter: function (fn) { qFilter = fn || null; }, // 測試專用鉤子（W6f Q-G6）：入佇列前過濾，正式碼不用
-      cast: function (from, to, id, now) { var p = enter(now); try { cast(from, to, id); } finally { var ev = leave(p); } return ev; },
+      cast: function (from, to, id, now, lane) { var p = enter(now); try { cast(from, to, id, false, lane); } finally { var ev = leave(p); } return ev; }, // lane＝LOCK 鎖的軌（排隊時決定；線上客戶端副本用）
       cardFor: function (sideKey, trackId, prevView, step) { return cardFor(sideKey, trackId, prevView, step); },
       curStep: function (now) { return curStep(now); },
       isLinkedAt: isLinkedAt,
