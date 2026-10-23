@@ -68,7 +68,7 @@
 | W6 | 引擎抽出＋規則類改動 | 子包各一條分支（見 §4 W6） | W1、W4 | 3–4 週 | 🔧 W6a ✅；W6b ✅；W6c ✅；W6d ✅；W6e1 ✅（#47）；W6e2 ✅（#48）；W6f ✅（#49） |
 | W7 | 分軌疊層 | `feat/stem-layers` | W6、分軌素材 | 待估 | ⏸ 等分軌 |
 | W8 | 本地雙人（A 型） | `ccr-fa3a2a90-roglj0`（原定 `feat/local-2p`） | W6 | 2–3 週 | ✅ #56／#58／#60 已合併；實體鍵盤、手把、平板、Android 待人工驗證 |
-| W9 | 線上 2–4 人（A 型） | `feat/online-mp` | W6、W8 | 5–7 週 | ⬜ |
+| W9 | 線上 2–4 人（A 型） | `feat/online-mp`（W9a `feat/w9a-n-player-engine`；W9b `feat/w9b-lan-prototype`） | W6、W8 | 5–7 週 | 🔧 W9a ✅ #62（引擎支援 3–4 個人類 side）；W9b 區網原型指引 ✅ #63，待你裁決 Q-L1–Q-L5 後開工 |
 | W10a | 新卡第一批：淨化、反轉、誘餌、竊分＋物理演出 | `feat/w10a-cards` | W6d、W6e1、W6e2 | 待估 | ✅ #50；W10a2 ✅ #51 |
 | W10b | 卡牌升級／進化、重複卡用途、金幣經濟、出戰格數、PvE 小幅數值成長、星級與解鎖 | `feat/w10b-progression` | W10a、W5 | 待估 | ✅ #53（星級解鎖與卡片合成延後，需多難度編曲；W5 試玩數據仍待收集） |
 | W10c | 天賦樹、天梯與段位、賽季規則、每日挑戰、回放分享 | 待拆分 | W8（回放／每日挑戰可隨 W9） | 待估 | ⬜ |
@@ -457,6 +457,14 @@ W2／W3 與 W4 互不衝突，可並行；W6 開工前 W1 與 W4 必須已合併
 - sim：hard.skill 0.60、hell.skill 0.65；full／none 95.8／79.9／40.4／20.7（`balance-v0.4.md` W10a 節）。
 - 測試：`tests/new-cards.test.mjs`、`tests/layout-personal.test.mjs`、`tests/browser/new-cards.mjs`（截圖 /workspace/h-*.png、h-cards.webm）；hex-physics、cast-warning 加新卡案例。
 - 待辦：試玩見 acceptance-tests W10a；deck-skim 沒有覆蓋「NOVA 竊分被 MIRROR 反射」（Node 測試有）。
+
+### W9a　引擎支援 3～4 個人類 side（2026-10-23，`feat/w9a-n-player-engine`，PR #62 已合併）
+- `init.humans`（座位 1 起最多 3 個，超過丟錯；`init.p2` 是簡寫）；干擾目標改走 `targetOf(from)`（兩個 side＝對面，三個以上＝分數最高的對手）；排隊施法在排隊當下決定目標；竊分記施放者；`sideKey` 新增 `'p3'`／`'p4'`。單人與兩人局逐位元不變（新增雙人黃金向量，於重構前的引擎擷取）。
+- 測試：`tests/two-player-golden.test.mjs`、`tests/n-player.test.mjs`；`tools/sim-2p.mjs --seats 3|4`。詳見 `docs/construction/w9a-guidance.md`；製作人 2026-10-23 同意 Q-K1～Q-K8 照建議，待區網試玩驗證。
+- 未做：Q-K1（同分隨機）、Q-K4（STEAL 每目標限 1 次）、Q-K8（跳過被擋住的目標）的實作——W9b 步驟 0。
+
+### W9b　區網多人原型（2026-10-23，`docs/construction/w9b-guidance.md`，PR #63 已合併；尚未開工）
+- Node＋ws 伺服器（引擎落後緩衝 D）、客戶端 N 席預測引擎、對時、機器人座位、延遲注入與客戶端副本一致性測試、區網試玩包。待裁決 Q-L1～Q-L5。
 
 ### W10a2　法則脈動、鬼牌、時停結束獎勵（2026-10-22，`feat/w10a2`，PR #51 已合併）
 - 法則提示細緻呼吸、連續領取優化、NOVA 與玩家都會拍鬼牌、jokerTrap 清理、時停結束獎勵（回升 1 層；已在最高層改 +10 能量，`CONFIG.abil.TIMESTOP.endLayers／endEnergy`）。
