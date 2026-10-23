@@ -116,6 +116,9 @@ try {
   assert.equal(lay.grain, 'none'); assert.equal(lay.scan, 'none');
   if (lay.calm !== 'no-bg3d') assert.equal(lay.calm, true, '10 s full-screen glitch off in 2P');
   await page.evaluate(() => { match.sides[0].layerMeter = 0; match.sides[1].layerMeter = 0; syncLayers(); });
+  // P2 的時停結束：光效閃 P2 自己的層燈，不閃 P1 的
+  const ts = await page.evaluate(() => { twoPEvent({ type: 'timestopEnd', side: 1 }, 1); return { p2: document.getElementById('pips2').classList.contains('ts-end'), p1: document.getElementById('pips').classList.contains('ts-end') }; });
+  assert.deepEqual(ts, { p2: true, p1: false }, 'P2 timestop end flashes P2 pips only');
 
   // ---- 觸控：點 P2 的能力卡＝P2 施放（不動 P1） ----
   const tap = await page.evaluate(async () => {

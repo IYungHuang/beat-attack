@@ -894,10 +894,10 @@ body:not(.in-game) #skimHandLayer { display: none; }
 .pip.afterglow { background: rgba(150,155,170,.5); border-color: rgba(150,155,170,.6); }
 #pips.still .pip, #pips2.still .pip { transition: none; }
 /* W10a2：TIMESTOP 結束獎勵——層燈冰藍閃光（減少動態：靜態外框） */
-#pips.ts-end { animation: tsEnd .9s ease-out; border-radius: 6px; }
+#pips.ts-end, #pips2.ts-end { animation: tsEnd .9s ease-out; border-radius: 6px; }
 @keyframes tsEnd { 0% { box-shadow: 0 0 0 0 rgba(143,227,255,0); } 30% { box-shadow: 0 0 0 4px rgba(143,227,255,.55), 0 0 18px #8fe3ff; } 100% { box-shadow: 0 0 0 0 rgba(143,227,255,0); } }
-body.reduced-motion #pips.ts-end { animation: none; outline: 2px solid #8fe3ff; }
-@media (prefers-reduced-motion: reduce) { #pips.ts-end { animation: none; outline: 2px solid #8fe3ff; } }
+body.reduced-motion #pips.ts-end, body.reduced-motion #pips2.ts-end { animation: none; outline: 2px solid #8fe3ff; }
+@media (prefers-reduced-motion: reduce) { #pips.ts-end, #pips2.ts-end { animation: none; outline: 2px solid #8fe3ff; } }
 /* HUD 連擊 */
 #combo, #p2Combo { transition: color .2s; transform-origin: left center; }
 #combo.rainbow, #p2Combo.rainbow { background: linear-gradient(90deg, #ff5e7e, #ffd75e, #4dffb0, #5aa9ff, #c58bff); -webkit-background-clip: text; background-clip: text; color: transparent !important; text-shadow: none; }
@@ -3893,7 +3893,7 @@ function onSideEvent(e, sd) {
       break;
     }
     case 'cleansed': applyLayout(); popAbility('淨化', 'gold'); break;
-    case 'timestopEnd': popAbility(ABIL.TIMESTOP.name, 'gold'); syncLayers(); tsEndFx(e.reward); break; // W10a2：只顯示能力名＋升層光效
+    case 'timestopEnd': popAbility(ABIL.TIMESTOP.name, 'gold'); syncLayers(); tsEndFx(); break; // W10a2：只顯示能力名＋升層光效
     case 'skim': // W10a 竊分：−n／+n 浮字
       if (e.from === 0) popAbility(`竊分 −${e.n}`, 'miss');
       else popAbility(`竊分 +${e.n}`, 'gold');
@@ -3965,7 +3965,7 @@ function twoPEvent(e, sd, t) {
       return true;
     }
     case 'cleansed': applyLayout(); popAbility('淨化', 'gold', sd); return true;
-    case 'timestopEnd': popAbility(ABIL.TIMESTOP.name, 'gold', sd); syncLayers(); tsEndFx(e.reward); return true;
+    case 'timestopEnd': popAbility(ABIL.TIMESTOP.name, 'gold', sd); syncLayers(); tsEndFx(sd); return true;
     case 'skim': popAbility(`竊分 −${e.n}`, 'miss', e.from); popAbility(`竊分 +${e.n}`, 'gold', e.to); updateHud(); return true;
     case 'castQueued':
       popAbility(ABIL[e.id].name, 'info', sd);
@@ -4725,9 +4725,11 @@ function syncLayers() {
 // W10a2：TIMESTOP 結束獎勵的視覺（只有能力名飄字＋層燈光效，不寫規則句）
 // 層燈與音樂疊層顯示的計量：單人局＝玩家；W8（Q-J4）雙人局取兩人較高者
 function shownMeter() { return twoP() ? Math.max(ME().layerMeter, NV().layerMeter) : ME().layerMeter; }
-function tsEndFx() {
-  renderPips(BA.layerLevel(shownMeter(), BA.CONFIG.layers.thresholds));
-  const p = $('#pips');
+// sd＝時停結束的一方：雙人局閃那一方自己的層燈（P2＝#pips2）
+function tsEndFx(sd = 0) {
+  if (sd) renderPips(BA.layerLevel(NV().layerMeter, BA.CONFIG.layers.thresholds), false, 1);
+  else renderPips(BA.layerLevel(shownMeter(), BA.CONFIG.layers.thresholds));
+  const p = $(sd ? '#pips2' : '#pips');
   if (p) { p.classList.remove('ts-end'); void p.offsetWidth; p.classList.add('ts-end'); setTimeout(() => p.classList.remove('ts-end'), 900); }
 }
 // HUD 層燈：亮 = 開著的層；抽層時由上往下依序熄滅，各留 300ms 灰色殘影（REDUCED：直接熄滅無殘影）。
