@@ -5,13 +5,16 @@
 import { createSim, GRID } from './sim.mjs';
 import { createBot } from './bot.mjs';
 
-export function createBotClient({ url, name = 'bot', now = Date.now, tickMs = 25, pings = 8, bot: botOpts, cfgHash }) {
+// link：{ up, down }（server/netsim.mjs 的 createLink）模擬上行／下行延遲。
+// script：[{ t, a }]——不用機器人決策，改成「到歌曲時間 t 才送出這筆輸入」，用來在不同延遲下重播同一份輸入。
+export function createBotClient({ url, name = 'bot', now = Date.now, tickMs = 25, pings = 8, bot: botOpts, cfgHash, link, script }) {
   const ws = new WebSocket(url);
   const box = [];
   const waiters = [];
   const st = { id: null, seat: -1, room: null, offset: 0, rtt: Infinity, offsets: [], late: 0, errors: [], ranking: null, seats: [], startAt: 0, prepare: null };
-  let sim = null, bot = null, timer = null, pingN = 0;
-  const send = (m) => ws.send(JSON.stringify(m));
+  let sim = null, bot = null, timer = null, pingN = 0, si = 0;
+  const raw = (m) => ws.send(JSON.stringify(m));
+  const send = (m) => (link && link.up ? link.up.deliver(() => raw(m)) : raw(m));
   const wake = () => waiters.splice(0).forEach((w) => w());
   const wait = async (pred, ms = 20000) => {
     const end = Date.now() + ms;
@@ -40,7 +43,7 @@ export function createBotClient({ url, name = 'bot', now = Date.now, tickMs = 25
       case 'prepare': {
         st.prepare = m; st.seat = m.seat;
         sim = createSim({ chartId: m.chartId, seed: m.seed, loadouts: m.loadouts });
-        bot = createBot(sim, m.seat, m.seed, { ...botOpts, feed: (s, t, a) => { sim.feed(s, t, a); send({ type: 'input', t, a }); } });
+        if (!script) bot = createBot(sim, m.seat, m.seed, { ...botOpts, feed: (s, t, a) => { sim.feed(s, t, a); send({ type: 'input', t, a }); } });
         wait(() => st.synced).then(() => send({ type: 'ready' }));
         break;
       }
@@ -49,7 +52,7 @@ export function createBotClient({ url, name = 'bot', now = Date.now, tickMs = 25
         timer = setInterval(() => {
           const T = (now() + st.offset - st.startAt) / 1000;
           if (T < 0) return;
-          bot.think(sim.runTo(T));
+          if (script) { while (si < script.length && script[si].t <= T) { send({ type: 'input', t: script[si].t, a: script[si].a }); si++; } } else bot.think(sim.runTo(T));
         }, tickMs);
         break;
       case 'late': st.late++; break;
@@ -60,7 +63,7 @@ export function createBotClient({ url, name = 'bot', now = Date.now, tickMs = 25
     }
     wake();
   }
-  ws.onmessage = (e) => onMessage(JSON.parse(e.data));
+  ws.onmessage = (e) => { const m = JSON.parse(e.data); if (link && link.down) link.down.deliver(() => onMessage(m)); else onMessage(m); };
   const opened = new Promise((resolve, reject) => { ws.onopen = resolve; ws.onerror = () => reject(new Error('ws error')); });
 
   const api = {
