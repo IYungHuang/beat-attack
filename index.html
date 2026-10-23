@@ -252,8 +252,22 @@ body.theme-xfade, body.theme-xfade * { transition: background-color .9s ease, co
   background-size: 90px 90px;
   -webkit-mask-image: radial-gradient(circle at center, #000 0, #000 18%, transparent 55%);
   mask-image: radial-gradient(circle at center, #000 0, #000 18%, transparent 55%);
-  animation: floorScroll var(--floor-dur, 1s) linear infinite;
   pointer-events: none;
+  /* 格線畫在 ::before，本體只留尺寸、遮罩與主題的格線顏色（background-size 0＝本體不畫） */
+  background-size: 0 0;
+  overflow: hidden;
+}
+/* 地格捲動：改用 transform 位移一格（90px），不再動 background-position。
+   舊寫法每幀重畫整片 3400px 遮罩圖層；Mali-G57（OPPO 中低階）實測對局只剩 5～6 fps，改成 transform 後 45～60 fps。
+   格線圖樣與顏色沿用 .floor（主題檔覆寫的是 .floor 的 background-image，這裡 inherit）。 */
+.floor::before {
+  content: '';
+  position: absolute;
+  left: 0; right: 0; top: -90px; bottom: 0;
+  background-image: inherit;
+  background-size: 90px 90px;
+  animation: floorScroll var(--floor-dur, 1s) linear infinite;
+  will-change: transform;
 }
 
 .track {
@@ -789,7 +803,7 @@ body:not(.in-game) #skimHandLayer { display: none; }
 }
 [hidden] { display: none !important; }
 
-@keyframes floorScroll { to { background-position: 0 90px, 0 0; } }
+@keyframes floorScroll { to { transform: translateY(90px); } }
 @keyframes dropIn {
   0% { transform: translate3d(0, -80px, -560px) rotateX(-60deg); opacity: 0; }
   70% { opacity: 1; }
@@ -914,7 +928,7 @@ body.reduced-motion #pips.ts-end, body.reduced-motion #pips2.ts-end { animation:
 @keyframes stampIn { 0% { opacity: 0; } 12% { opacity: 1; } 80% { opacity: 1; } 100% { opacity: 0; } }
 
 @media (prefers-reduced-motion: reduce) {
-  .floor { animation: none; }
+  .floor::before { animation: none; }
   .card.enter .face { animation-duration: .01s; }
   #viewport.shake { animation: none; }
   #lawRibbon { animation: lawBreatheSoft 4s ease-in-out infinite; }
@@ -1031,10 +1045,18 @@ body.two-p #rival { display: none; }
 body.two-p.split-tb #banner { top: calc(50% - 44px); z-index: 3; } /* 上下分割：段落橫幅放在分隔線上，不蓋任一方的牌 */
 /* 雙人局效能：兩塊 3400px 透視地板在 Retina 上各佔約 185MB 圖層、且每幀重畫（background-position 動畫），
    顯示卡記憶體不足時牌面會閃成空白。每半只有半個畫面，縮成 2000px；遮罩改以像素半徑淡出，在邊緣前完全透明。 */
-body.two-p .floor, body.online .floor { /* 線上局（手機）同樣縮小：Retina 圖層記憶體與每幀重畫是手機卡頓的首要嫌疑 */
+body.two-p .floor, body.online .floor { /* 線上局同樣縮小 */
   width: 2000px; height: 2000px; left: -1000px; top: -1000px;
   -webkit-mask-image: radial-gradient(circle 1000px at center, #000 0, #000 33%, transparent 100%);
   mask-image: radial-gradient(circle 1000px at center, #000 0, #000 33%, transparent 100%);
+}
+/* 觸控裝置（手機、平板）一律縮小地格：畫面小，2000px 已足夠；Mali-G57 實測 3400px 約 43 fps、2000px 約 60 fps */
+@media (pointer: coarse) {
+  .floor {
+    width: 2000px; height: 2000px; left: -1000px; top: -1000px;
+    -webkit-mask-image: radial-gradient(circle 1000px at center, #000 0, #000 33%, transparent 100%);
+    mask-image: radial-gradient(circle 1000px at center, #000 0, #000 33%, transparent 100%);
+  }
 }
 #pills2 { position: absolute; left: 12px; top: 12px; display: flex; flex-direction: column; gap: 6px; pointer-events: none; }
 /* 對稱 HUD：P1 數值與疊層（左）｜共用：法則、暫停（中）｜P2 數值與疊層（右，鏡像）；操作列左右各半；法則橫條一條，置中在兩條操作列交界上方 */
