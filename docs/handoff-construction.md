@@ -68,7 +68,7 @@
 | W6 | 引擎抽出＋規則類改動 | 子包各一條分支（見 §4 W6） | W1、W4 | 3–4 週 | 🔧 W6a ✅；W6b ✅；W6c ✅；W6d ✅；W6e1 ✅（#47）；W6e2 ✅（#48）；W6f ✅（#49） |
 | W7 | 分軌疊層 | `feat/stem-layers` | W6、分軌素材 | 待估 | ⏸ 等分軌 |
 | W8 | 本地雙人（A 型） | `ccr-fa3a2a90-roglj0`（原定 `feat/local-2p`） | W6 | 2–3 週 | ✅ #56／#58／#60 已合併；實體鍵盤、手把、平板、Android 待人工驗證 |
-| W9 | 線上 2–4 人（A 型） | `feat/online-mp`（W9a `feat/w9a-n-player-engine`；W9b `feat/w9b-lan-prototype`） | W6、W8 | 5–7 週 | 🔧 W9a ✅ #62／#65（引擎支援 3–4 個人類 side＋目標規則）；W9b 區網原型指引 ✅ #63，Q-L1–Q-L5 已定，**步驟 0 ✅ #65，步驟 1 ✅ #67（伺服器骨架），步驟 2 ✅ #68（模擬迴圈），步驟 3 ✅（機器人客戶端），下一步＝步驟 4（延遲注入）** |
+| W9 | 線上 2–4 人（A 型） | `feat/online-mp`（W9a `feat/w9a-n-player-engine`；W9b `feat/w9b-lan-prototype`） | W6、W8 | 5–7 週 | 🔧 W9a ✅ #62／#65（引擎支援 3–4 個人類 side＋目標規則）；W9b 區網原型指引 ✅ #63，Q-L1–Q-L5 已定，**步驟 0 ✅ #65，步驟 1 ✅ #67（伺服器骨架），步驟 2 ✅ #68（模擬迴圈），步驟 3 ✅ #69（機器人客戶端），步驟 4 ✅（延遲注入），下一步＝步驟 5（對時）** |
 | W10a | 新卡第一批：淨化、反轉、誘餌、竊分＋物理演出 | `feat/w10a-cards` | W6d、W6e1、W6e2 | 待估 | ✅ #50；W10a2 ✅ #51 |
 | W10b | 卡牌升級／進化、重複卡用途、金幣經濟、出戰格數、PvE 小幅數值成長、星級與解鎖 | `feat/w10b-progression` | W10a、W5 | 待估 | ✅ #53（星級解鎖與卡片合成延後，需多難度編曲；W5 試玩數據仍待收集） |
 | W10c | 天賦樹、天梯與段位、賽季規則、每日挑戰、回放分享 | 待拆分 | W8（回放／每日挑戰可隨 W9） | 待估 | ⬜ |
@@ -463,12 +463,13 @@ W2／W3 與 W4 互不衝突，可並行；W6 開工前 W1 與 W4 必須已合併
 - 測試：`tests/two-player-golden.test.mjs`、`tests/n-player.test.mjs`；`tools/sim-2p.mjs --seats 3|4`。詳見 `docs/construction/w9a-guidance.md`；製作人 2026-10-23 同意 Q-K1～Q-K8 照建議，待區網試玩驗證。
 - 目標規則 Q-K1（同分由種子決定的隨機）、Q-K4（STEAL 每目標限 1 次，僅三個 side 以上）、Q-K8（跳過打不進去的對手）已於 #65 實作（`targetOf(from, id, now)`、`world.stolen`）；兩個 side 的路徑與快照不變。
 
-### W9b　區網多人原型（2026-10-23，`docs/construction/w9b-guidance.md`，PR #63 已合併；步驟 0 已完成〔#65〕，步驟 1 已完成〔#67〕，步驟 2 已完成〔#68〕，步驟 3 已完成，步驟 4 起尚未開工）
+### W9b　區網多人原型（2026-10-23，`docs/construction/w9b-guidance.md`，PR #63 已合併；步驟 0 已完成〔#65〕，步驟 1 已完成〔#67〕，步驟 2 已完成〔#68〕，步驟 3 已完成〔#69〕，步驟 4 已完成，步驟 5 起尚未開工）
 - Node＋ws 伺服器（引擎落後緩衝 D）、客戶端 N 席預測引擎、對時、機器人座位、延遲注入與客戶端副本一致性測試、區網試玩包。Q-L1～Q-L5 已於 2026-10-23 全照建議定案（新增 `ws` 依賴；D 預設 250 ms、以環境變數調整、依曲速限制上限；客戶端只做迷你面板；斷線座位暫不處理；紀錄放 `server/logs/`）。
 - **步驟 1 已完成**：`server/static.mjs`（靜態處理器，dev-server 與 server 共用；順手修了壞百分號編碼會讓行程崩潰、以及根目錄前綴比對過鬆）、`server/rooms.mjs`（與傳輸層無關的大廳：hello／ping／join／setup／start／ready，`cfgHash` 檢查，房主＝座位 0，開打前離開座位前移，比賽中離開只標記斷線）、`server/server.mjs`（同埠 http＋ws；`node server/server.mjs`）、`tests/server-lobby.test.mjs`（11 項，含真 ws）。與指引的差異：協定多一個 `prepare{seed, chartId, cfgHash, seat, seats, loadouts}`（`start` 之後才有 `startAt`，但客戶端要先知道譜面才能解碼音檔，所以分兩步：房主 start → 全員 `prepare` → 全員 `ready` → `start{startAt}`）；`room` 訊息帶 `seat`（收件者自己的座位）。`createLobby({ onStart })` 是步驟 2 的掛鉤，`input` 訊息目前只做狀態檢查。
 - **步驟 2 已完成**：`server/sim.mjs`（純邏輯、無計時器：引擎只在固定 10 ms 格點與輸入時間戳上推進，輸入依 (時間戳, 座位, 到達序) 排序；已處理過的時間〔t ≤ 已處理格點〕＝遲到，丟棄並記入 `stats.late`；`effectiveD` 依曲速限制 D；`ranking` 為 Q-K5 順序）、`server/runner.mjs`（時鐘＋網路：模擬時間＝伺服器時鐘 − D，每 25 ms 推進，轉發跨玩家事件、座位狀態補丁 `seat`、`late`、`ranking`，結束寫 `server/logs/*.json`）、`server/bot.mjs`（沿用 sim-2p 拍牌策略＋定期施法＋共鳴；亂數由〔種子, 座位〕衍生）、`src/engine/online.js`（`BA.onlineDeal(chart, seed)`：伺服器與客戶端共用的牌堆／落牌計畫，dropChance 0、無同軌間隔——**步驟 6 的客戶端必須用它建牌堆**，index.html 的 `rebuildDeck` 用的是別的設定）。測試：`tests/server-sim.test.mjs`（10 項：節奏無關〔7／25／100 ms 與一次跑完逐位元相同〕、到達順序無關、同刻輸入、遲到不影響結果、邊界、名次）、`server-lobby.test.mjs` 增一項真 ws 整局（加速時鐘）。
 - **步驟 3 已完成**：`server/botClient.mjs`（經 ws 的機器人客戶端：hello／join／ping 8 次取 RTT 最短者估偏移／prepare 建本機引擎／ready／依本機時鐘算歌曲時間送 `input`）、`tests/server-bots.test.mjs`（4 個機器人打完 practice：全員收到同一份名次，且伺服器結果＝把 `runner.inputs` 中被採用的輸入直接餵新的 `createSim`，逐位元一致；另一項客戶端時鐘偏差 2 s 的對時＋輸入採用率測試）。**限制**：機器人客戶端的本機引擎目前只吃自己的輸入、不套用伺服器事件，干擾後本機看到的牌可能與伺服器不同——這正是步驟 6／§4「客戶端副本一致性」要量的；伺服器分數仍是權威。測試用加速時鐘（5×）與 D=400 ms；加速時鐘會放大事件迴圈抖動，所以比對只用被採用（`ok`）的輸入，遲到者兩邊都不算。
-- **下一步（續作從這裡開始）**：步驟 4 延遲注入——測試用 ws 中繼（`tests/helpers` 或 `server/relay.mjs`），可設固定延遲、抖動、尖峰（50±30 ms、偶發 400 ms）；驗證同一份輸入在不同延遲下，每位玩家分數相同（超過 D 的 `late` 另計）。注意：延遲注入要用真時鐘（不加速），一場 practice 約 24 s；加速時鐘的抖動放大會讓 late 數失真。
+- **步驟 4 已完成**：`server/netsim.mjs`（單向延遲模擬：固定延遲＋抖動＋偶發尖峰，先進先出像 TCP，尖峰會拖住後面的訊息）、`botClient` 新增 `link{up,down}` 與 `script`（到歌曲時間 t 才送出指定輸入，用來在不同延遲下重播同一份按鍵紀錄）、`tests/server-latency.test.mjs`（真時鐘；零延遲／50±30 ms／50±30 ms＋150 ms 尖峰三場同時開：無遲到、輸入全數採用、結果與直接餵引擎逐位元一致；另一場玩家 2 上行有 1.2 s 尖峰〔> D〕：遲到只發生在玩家 2、玩家 2 收到對應 `late`、其餘不受影響）。**這個檔跑約 65 秒**（真時鐘，practice 約 24 s ×3 輪），是 `npm test` 最慢的一項。連跑 4 次通過；曾有 1 次在第一項出現 `botClient timeout`，原因未查明（之後 3 次沒重現）——若再出現，先看是哪個 `wait`（hello／join／finished）逾時。
+- **下一步（續作從這裡開始）**：步驟 5 對時——`tests/server-time.test.mjs`：模擬時鐘偏移 ±2 s、RTT 20～300 ms 的 ping 序列，偏移估計誤差要在 ±30 ms 內（把 `botClient` 內的 NTP 估計抽成可單測的函式，例如 `server/timesync.mjs`；非對稱延遲是主要誤差來源，要寫進報告）；比賽中每 10 秒再 ping 一次只記錄漂移。步驟 4 的 `link` 可直接拿來做網路條件。
 - 引擎已經是無頭的：`input(side, act, now)`、`advance(now)`、`enqueue(e)`；`tests/n-player.test.mjs` 與 `tools/sim-2p.mjs --seats N` 就是伺服器主迴圈的雛形。注意：引擎在 `input`／`advance` 之外讀時間會得到 `env.now()`（固定值），公開的 `targetOf(from, id, now)` 因此要傳 `now`。
 - 守門測試（任何引擎改動都要跑）：`npm test`（含 `two-player-golden`、`n-player`）、瀏覽器 `match-golden`、`two-player`、`smoke`。
 
