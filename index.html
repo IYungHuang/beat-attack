@@ -2736,6 +2736,7 @@ body.reduced-motion .home-deck.is-open > .sub-btn::after { animation: none !impo
 </style>
 <link rel="stylesheet" href="src/theme.css" id="themeCss">
 <link rel="stylesheet" href="src/theme-white.css" id="themeWhiteCss">
+<link rel="stylesheet" href="src/mobile.css"><!-- 手機對局版面（直向壓縮、橫向三欄）；放在主題檔之後 -->
 <script>
 /* 介面主題：在畫面繪製前套用，避免閃爍。neon＝霓虹（原版）、dystopia＝躁動（預設）、white＝靜謐（原型） */
 try { var __p = JSON.parse(localStorage.getItem('beat-attack-proto-v03') || '{}'); window.__theme = (__p.theme === 'neon' || __p.theme === 'white') ? __p.theme : 'dystopia'; } catch (e) { window.__theme = 'dystopia'; }
@@ -4179,7 +4180,8 @@ function resize() {
 }
 window.addEventListener('resize', resize);
 // 上下分割的中線跟著 #viewport 走：法則框換行等讓 HUD 變高時，視窗大小沒變也要重算
-if (window.ResizeObserver) new ResizeObserver(() => { if (document.body.classList.contains('split-tb')) resize(); }).observe(viewport);
+// 手機橫向：進入對局時版面換成三欄（src/mobile.css），#viewport 尺寸改變但視窗沒變，也要重算牌桌縮放
+if (window.ResizeObserver) new ResizeObserver(() => { if (document.body.classList.contains('split-tb') || document.body.classList.contains('in-game')) resize(); }).observe(viewport);
 
 // W10a：版面個人化——玩家自己的 slots（SWAP）；反轉中把啟用軌道的順序左右翻轉（只改看到的位置，按鍵仍跟軌道）。
 function slotOf(t) {
