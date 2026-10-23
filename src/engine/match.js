@@ -156,6 +156,7 @@
       sides.push(novaSide);
     }
     var nova = sides[1];
+    if (sides.length > 2) world.stolen = {}; // Q-K4：三個以上時，被 STEAL 偷過的座位（兩個 side 時不存，狀態快照不變）
     var P1 = side; // 固定的 sides[0]；side 是「目前作用中的人類 side」（W8，見 withSide）
     var me = 0;    // side 的索引；事件的 side 欄位用它
     // 在 sides[i] 的視角執行人類規則（slap／harmony／ability／deal…）。單人局永遠是 sides[0]，行為不變。
@@ -168,14 +169,27 @@
     // cardFor／deck.view 的亂數鍵名：單人局與雙人局不變（'you'、'p2'、'nova'），第 3、4 席是 'p3'、'p4'
     var sideKey = function (i) { return i === 0 ? 'you' : !P2 ? 'nova' : i === 1 ? 'p2' : 'p' + (i + 1); };
     var sideOfKey = function (k) { return k === 'you' ? 0 : k === 'nova' || k === 'p2' ? 1 : /^p[34]$/.test(k) ? +k.charAt(1) - 1 : -1; };
-    // 干擾目標（W9a）：兩個 side 時就是對面（1 - from，單人局、雙人局不變）；三個以上預設打目前分數最高的對手（同分取座位小者）。
-    // 「打第一名」見 reviews 00-pm-report §多人干擾規則；手動選目標、同分與自己領先時怎麼選等細節待裁決（w9a-guidance Q-K*）。
-    var targetOf = function (from) {
+    // 干擾目標（W9a）：兩個 side 時就是對面（1 - from，單人局、雙人局不變）。
+    // 三個以上（製作人 2026-10-23 同意，w9a-guidance §2）：打目前分數最高的對手（Q-K2 看總分）；
+    //   Q-K1 同分由種子決定的隨機（(種子, 施法者, 步數)，可重播）；
+    //   Q-K8 先排除「這張卡現在打不進去」的對手（控制／竊分被擋住、STEAL 已偷過），都打不進去才退回最高分者，由施法檢查拒絕（不扣能量）。
+    // id＝要施放的卡（可省略：只看名次）。
+    var targetOf = function (from, id) {
       if (sides.length === 2) return 1 - from;
-      var best = -1;
-      sides.forEach(function (x, i) { if (i !== from && (best < 0 || x.score > sides[best].score)) best = i; });
-      return best;
+      var at = nextCastStep(curStep());
+      var pickTop = function (idxs) {
+        var top = -Infinity, tied = [];
+        idxs.forEach(function (i) { var sc = sides[i].score; if (sc > top) { top = sc; tied = [i]; } else if (sc === top) tied.push(i); });
+        return tied.length === 1 ? tied[0] : epick(tied, 'target', from, curStep());
+      };
+      var opp = [];
+      sides.forEach(function (x, i) { if (i !== from) opp.push(i); });
+      var open = id ? opp.filter(function (i) { return !castBlockedAt(i, id, at); }) : opp;
+      return pickTop(open.length ? open : opp);
     };
+    // 這張卡在 at 步是否打不進去（Q-K4：三個以上時 STEAL 對同一目標每場限 1 次）
+    function castBlockedAt(to, id, at) { return blocked(to, id, at) || skimBlocked(to, id, at) || stealUsed(to, id); }
+    function stealUsed(to, id) { return id === 'STEAL' && !!world.stolen && !!world.stolen[to]; }
     var listeners = [];
     var started = false;
     var outs = [];
@@ -512,7 +526,7 @@
       if ((id === 'ABSORB' || id === 'MIRROR' || id === 'DECOY') && (side.shield || side.mirror || side.decoy)) { emit({ type: 'ability', side: me, id: id, ok: false, reason: 'armed' }); return; }
       if (id === 'CLEANSE' && !controlledAt(side, curStep())) { emit({ type: 'ability', side: me, id: id, ok: false, reason: 'nothing' }); return; }
       if (a.hex && !rivalOn()) { emit({ type: 'ability', side: me, id: id, ok: false, reason: 'noRival' }); return; }
-      if (a.hex && rivalOn() && (blocked(targetOf(me), id, nextCastStep(curStep())) || skimBlocked(targetOf(me), id, nextCastStep(curStep())))) { emit({ type: 'ability', side: me, id: id, ok: false, reason: 'immune' }); return; } // 排隊時就能預知：拒絕、不扣能量（Q-F7）
+      if (a.hex && rivalOn()) { var tg = targetOf(me, id); if (castBlockedAt(tg, id, nextCastStep(curStep()))) { emit({ type: 'ability', side: me, id: id, ok: false, reason: stealUsed(tg, id) ? 'stealUsed' : 'immune' }); return; } } // 排隊時就能預知：拒絕、不扣能量（Q-F7）
       if (a.hex && side.castQ) { emit({ type: 'ability', side: me, id: id, ok: false, reason: 'queued' }); return; } // 每方同時最多 1 個排隊中的施法
       if (side.energy < a.cost) { emit({ type: 'ability', side: me, id: id, ok: false, reason: 'energy', cost: a.cost }); return; }
       side.energy -= a.cost;
@@ -544,7 +558,7 @@
       else if (id === 'OVERDRIVE') side.overUntil = st + cfg.abil.OVERDRIVE.steps;
       else if (a.hex) { // W6e2（Q6、Q-F9）：排入下一小節開頭（距離不足 1 拍就再下一小節），生效時才結算
         var atStep = nextCastStep(st);
-        var castTo = targetOf(me); // 施法時就決定目標（名次在排隊當下），生效時照排隊時的目標結算
+        var castTo = targetOf(me, id); // 施法時就決定目標（名次在排隊當下），生效時照排隊時的目標結算
         side.castQ = { id: id, at: atStep, lane: id === 'LOCK' ? epick(activeIds(), 'lock', 1, atStep) : null };
         if (sides.length > 2) side.castQ.to = castTo; // 兩個 side 時目標固定是對面，不另存（狀態快照不變）
         emit({ type: 'castQueued', side: me, from: me, to: castTo, id: id, at: atStep, t: env.songStart() + atStep * env.step(), lane: side.castQ.lane });
@@ -628,10 +642,10 @@
       }
       st = curStep();
       var hadCombo = D.combo > 0;
-      if (blocked(to, id, st) || skimBlocked(to, id, st)) { resist(from, to, id); return; }
+      if (castBlockedAt(to, id, st)) { resist(from, to, id); return; } // Q-K4：排隊後別人先偷了同一目標，也算被抵抗（退一半能量）
       if (isControl(id)) applyControl(D, id, st, id === 'LOCK' ? (lane || epick(activeIds(), 'lock', 2, st)) : null, from);
       else if (id === 'SKIM') D.skim = skimOf(from, st);
-      else if (id === 'STEAL') { D.energy = Math.max(0, D.energy - 25); D.combo = 0; D.layerMeter = BA.layerDrop(D.layerMeter, cfg.layers.thresholds, 2); sides[from].energy = Math.min(100, sides[from].energy + 25); }
+      else if (id === 'STEAL') { D.energy = Math.max(0, D.energy - 25); D.combo = 0; D.layerMeter = BA.layerDrop(D.layerMeter, cfg.layers.thresholds, 2); sides[from].energy = Math.min(100, sides[from].energy + 25); if (world.stolen) world.stolen[to] = true; }
       emit({ type: 'cast', from: from, to: to, id: id, result: 'hit' });
       if (id === 'STEAL' && hadCombo) emit({ type: 'feedback', side: to, id: 'comboDown', track: null }); // STEAL 歸零連擊並退 2 層（W6e2）；其餘卡不抽層
       emit({ type: 'layers', side: to, level: BA.layerLevel(D.layerMeter, cfg.layers.thresholds) });
@@ -840,7 +854,7 @@
     }
     var api = {
       world: world, sides: sides, twoPlayer: P2, humans: humanIdx.length, // twoPlayer＝多人類局旗標（名稱沿用）；humans＝人類 side 數
-      targetOf: targetOf, // 干擾目標（W9a）：(from) → side 索引
+      targetOf: function (from, id, now) { var p = enter(now); try { return targetOf(from, id); } finally { leave(p); } }, // 干擾目標（W9a）：(from, id?, now?) → side 索引；now＝決定當下的時刻（同分隨機與擋住判斷依它）
       on: function (fn) { listeners.push(fn); return function () { var i = listeners.indexOf(fn); if (i >= 0) listeners.splice(i, 1); }; },
       // input(sideIdx, {type:'slap', track}|{type:'harmony'}|{type:'ability', i}, now) → events[]
       input: function (sideIdx, act, now) {
