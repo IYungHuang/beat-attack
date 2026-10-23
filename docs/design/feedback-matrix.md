@@ -6,7 +6,7 @@
 ## 0. 共用前提
 
 - **事件 ID（後續任務共用，拼字不得更動）：** `perfect, good, late, miss, wrong, trap, comboUp, comboDown, layerUp, layerDown, harmony, castHit, castReceived, castBlocked`
-- **判定：** perfect = 反應 ≤300ms；good = ≤600ms；late = 拍對目標牌但 >600ms，算漏拍（等同 miss：0 分、連擊歸零、漏拍數 +1；spec §4、plan Task 4）。ms 值以 B 的設定物件為準，本表只引用名稱。
+- **判定：** perfect = 反應 ≤960ms；good = ≤1920ms（2026-10-23 與 `CONFIG.judge` 對齊；原稿寫 300／600，W4 起放寬）；late = 拍對目標牌但 >1920ms，算漏拍（等同 miss：0 分、連擊歸零、漏拍數 +1；spec §4、plan Task 4）。ms 值以 B 的設定物件為準，本表只引用名稱。
 - **五個疊層（由下往上）與開層門檻：** shimmer@連擊 2、counter@4、strings@6、choir@9、sparkle@13（v0.8 起，D1；原 4/8/14/22/32）。軌道分軌（驅動落牌的底層）永遠播放，不在本表增減範圍。
 - **失誤 = 連擊歸零 = 全部疊層依序淡出：** 失分事件（late / miss / wrong / trap）一律把連擊歸零（沿用 v0.3 `miss()`/`mistake()`；疊層數純由 `layerLevel(state.combo)` 算出，plan Task 4/5）。連鎖觸發 comboDown → layerDown，整條連鎖只執行一次「全部抽層」：目前開著的層由上往下（sparkle→choir→strings→counter→shimmer）錯開淡出，每層間隔約 1/5 拍、每層淡出 200ms，總長約一拍，讓玩家聽得出「樂器一層層離開」。只抽層，絕不改落牌密度；之後從連擊 2 重新開 shimmer。【Controller 裁定】
 - **反目標（每格都已遵守）：** 任何事件都不改落牌密度、不改 BPM；特效不蓋住牌面；失分只用「抽層」表達，不加刺耳懲罰音。
