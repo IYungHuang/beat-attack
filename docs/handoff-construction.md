@@ -394,7 +394,7 @@ W2／W3 與 W4 互不衝突，可並行；W6 開工前 W1 與 W4 必須已合併
 
 ## 6. 待辦池（施工中發現、不屬於當前工作包的事）
 
-- `tests/browser/songselect.mjs` 的 `card transform did not settle` 在本環境（軟體 GL）時序不穩，`main` 上也會失敗（W1 覆核發現，與 W1 無關）。
+- ~~`tests/browser/songselect.mjs` 的 `card transform did not settle` 在本環境（軟體 GL）時序不穩~~ 2026-10-23 在雲端 session 連跑 5 次都通過，記載已不成立。
 - 邊界情況：http 下解碼失敗、且玩家正好在等待解碼時暫停，HTMLAudio 退路的 setTimeout 被 `!state.playing` 擋下，繼續後 `resumeGame` 從 0 秒開始播、不會對齊。機率極低。（W1）
 - 行動裝置記憶體：解碼後整首 30–85 MB；上 Android 前評估串流或分段。（W1）
 - 舊版 Safari 只支援回呼形式的 `decodeAudioData`，目前未處理。（W1）
@@ -424,6 +424,7 @@ W2／W3 與 W4 互不衝突，可並行；W6 開工前 W1 與 W4 必須已合併
 - W10／PM：W6c 後 shells 對 normal 以上仍偏高（93／67／45%）、overclock 與 night hell 偏低，依 W3 裁決留到 W6e 校正後再看。（W6c）
 - ~~W6d：`rival` 轉接檢視、`NOVA_AI`、包裝移除~~（W6d 完成）；LOCK 狀態形狀（玩家 `lock{id,until}` vs NOVA `lockTrack／lockUntil`）W6e2 統一（Q-C4）。（W6c）
 - 本雲端環境的 Playwright 1.64 需要 chromium_headless_shell-1248，環境只裝了 1194；目前以容器內符號連結暫時解決（不在 repo 內）。若要穩定，可在環境設定或 `helpers.mjs` 指定 `executablePath`。W6f 起可設環境變數 `PW_CHROMIUM=<執行檔路徑>`（`helpers.mjs` 的 `launchOptions()`）。
+- **瀏覽器測試在低幀率環境的修正（2026-10-23，`fix/browser-test-env`）**：無頭＋軟體繪圖下首頁約 7 fps，許多測試的固定等待／逾時／零餘裕斷言會誤判。修法：`helpers.mjs` 新增 `OUT_DIR`（輸出資料夾不再寫死 `/workspace`）、`SLOW`／`T()`（`BA_SLOW` 逾時倍率，預設 1）；`latency` 改用可控時鐘；`home-panel`、`holo-ad`、`hex-physics`、`new-cards` 改成等條件達成；`cast-warning`、`glitch-ingame` 的門檻在 `BA_SLOW>1` 時放寬。一般機器行為與斷言不變。ffmpeg 要指到系統的 VP9 版（見 README 測試與腳本）。
 
 ### W6e2　疊層／共鳴寬限／施法預告（2026-10-21，`rules/w6e2-layers-harmony-cast`，PR #48 已合併）
 - 引擎：`layerMeter` 與計分連擊分開，失誤／共鳴失敗降一層、STEAL 降兩層（`BA.layerDrop`）；`harmonyGraceMs: 400`（雙方，以按下時刻計）；NOVA 在第 4 拍決策、下一小節開頭生效，玩家施法排入下一小節（<1 拍再延）、每方最多 1 個排隊、曲尾退能量；`CONFIG.controlFx`＝FOG/LOCK/FAKE，同時最多 1 個＋16 步免疫（排隊時可預知→拒絕不扣能量；生效時才抵抗→退半；STEAL 不受限）。
