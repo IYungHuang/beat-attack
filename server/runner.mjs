@@ -77,6 +77,7 @@ export function createRunner(room, opts = {}) {
     if (m.stats && typeof m.stats === 'object') { o.stats = {}; Object.keys(m.stats).slice(0, 20).forEach((k) => { if (num(m.stats[k]) !== null) o.stats[k] = m.stats[k]; }); }
     if (m.perf && typeof m.perf === 'object') { o.perf = {}; Object.keys(m.perf).slice(0, 30).forEach((k) => { if (num(m.perf[k]) !== null) o.perf[k] = m.perf[k]; }); }
     ['dpr', 'mem', 'cores', 'at'].forEach((k) => { if (num(m[k]) !== null) o[k] = m[k]; });
+    if (m.audio && typeof m.audio === 'object') { o.audio = {}; ['base', 'out', 'lagMs', 'userMs'].forEach((k) => { if (num(m.audio[k]) !== null) o.audio[k] = m.audio[k]; }); }
     if (typeof m.screen === 'string') o.screen = m.screen.slice(0, 20);
     if (typeof m.ua === 'string') o.ua = m.ua.slice(0, 160);
     return o;
@@ -93,7 +94,10 @@ export function createRunner(room, opts = {}) {
     /** 客戶端回報（試玩紀錄）；比賽結束前後都收，每收一份就重寫紀錄檔。 */
     report(seat, msg) {
       if (seat < 0 || seat >= n) return;
-      reports[seat] = cleanReport(msg); // 每次回報（含比賽中的定期回報）都覆蓋該座位的最新一份並重寫紀錄檔
+      // 合併：比賽中的定期回報（perf）不能蓋掉結算時的統計；perf 每 10 秒一窗，保留歷史（最多 60 窗）
+      const prev = reports[seat] || {}, cur = cleanReport(msg);
+      const perfHist = (prev.perfHist || []).concat(cur.perf ? [{ at: cur.at, ...cur.perf }] : []).slice(-60);
+      reports[seat] = { ...prev, ...cur, stats: cur.stats || prev.stats, perfHist };
       writeLog();
     },
     /** 收到 input{t, a}；seat＝座位索引。 */
