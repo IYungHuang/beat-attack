@@ -1029,6 +1029,13 @@ body.two-p.split-tb #half2 { inset: 50% 0 0 0; perspective-origin: 50% 30%; bord
 body.two-p.split-tb #scaler2 { top: 60%; }
 body.two-p #rival { display: none; }
 body.two-p.split-tb #banner { top: calc(50% - 44px); z-index: 3; } /* 上下分割：段落橫幅放在分隔線上，不蓋任一方的牌 */
+/* 雙人局效能：兩塊 3400px 透視地板在 Retina 上各佔約 185MB 圖層、且每幀重畫（background-position 動畫），
+   顯示卡記憶體不足時牌面會閃成空白。每半只有半個畫面，縮成 2000px；遮罩改以像素半徑淡出，在邊緣前完全透明。 */
+body.two-p .floor {
+  width: 2000px; height: 2000px; left: -1000px; top: -1000px;
+  -webkit-mask-image: radial-gradient(circle 1000px at center, #000 0, #000 33%, transparent 100%);
+  mask-image: radial-gradient(circle 1000px at center, #000 0, #000 33%, transparent 100%);
+}
 #pills2 { position: absolute; left: 12px; top: 12px; display: flex; flex-direction: column; gap: 6px; pointer-events: none; }
 /* 對稱 HUD：P1 數值與疊層（左）｜共用：法則、暫停（中）｜P2 數值與疊層（右，鏡像）；操作列左右各半；法則橫條一條，置中在兩條操作列交界上方 */
 #hudP2, #dock2 { display: none; }
