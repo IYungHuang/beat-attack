@@ -45,7 +45,7 @@ test('4 個機器人經 ws 打完一首：全員收到同一份名次；伺服�
     ref.runTo(ref.totalSteps * ref.stepSec + 3);
     assert.equal(digest(ref), digest(runner.sim), '逐位元一致');
     // 紀錄：每位的偏移（同一時鐘＝接近 0）與 RTT 都有量到
-    clients.forEach((c) => { assert.ok(c.st.offsets.length >= 8); assert.ok(Number.isFinite(c.st.rtt)); });
+    clients.forEach((c) => { assert.ok(c.st.samples.length >= 8); assert.ok(Number.isFinite(c.st.rtt)); });
   } finally { clients.forEach((c) => c.close()); await srv.close(); }
 });
 

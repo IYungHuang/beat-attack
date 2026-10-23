@@ -42,7 +42,7 @@ export function createRunner(room, opts = {}) {
       const key = p.join(',');
       if (lastPatch[i] === key) return;
       lastPatch[i] = key;
-      const o = { type: 'seat', i }; PATCH.forEach((k, j) => { o[k] = p[j]; });
+      const o = { type: 'seat', i, T: sim.time }; PATCH.forEach((k, j) => { o[k] = p[j]; });
       send(o);
     });
     if (sim.ended) finish();
