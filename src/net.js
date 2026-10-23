@@ -6,6 +6,14 @@
   'use strict';
   var BA = root.BA = root.BA || {};
 
+  // 規則版本戳：CONFIG 與譜面清單的雜湊（同步、非密碼學的 FNV-1a；瀏覽器在 http://區網位址 不是安全情境，沒有 crypto.subtle）。
+  // 伺服器與客戶端用同一個函式；CONFIG 在載入後如果被執行期改動，請在載入時就取一次（BA.cfgHash 每次都重算）。
+  BA.cfgHash = function () {
+    var s = JSON.stringify({ cfg: BA.CONFIG, manifest: BA.manifest }), h = 0x811c9dc5;
+    for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
+    return ('00000000' + h.toString(16)).slice(-8);
+  };
+
   // o: { ws（已建立的 WebSocket 或同介面物件）, now（毫秒時鐘，預設 Date.now）, name, cfgHash,
   //      pings（開局前次數，預設 8）, driftEveryMs（比賽中，預設 10000，0＝不做）, tickMs（預設 25）,
   //      link: { up, down }（測試用，server/netsim.mjs 的 createLink）, handlers: { prepare, start, tick, message, close } }
