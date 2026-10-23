@@ -146,8 +146,12 @@ export function createLobby(opts = {}) {
       if (humans(r).every((m) => m.ready)) startMatch(r);
       else pushRoom(r);
     },
-    // 步驟 2 起由模擬迴圈處理；骨架階段先收下並忽略，不當成錯誤
-    input(c) { if (!c.room || c.room.state !== 'playing') return err(c, 'not-playing'); },
+    input(c, m) {
+      const r = c.room;
+      if (!r || r.state !== 'playing' || !r.runner) return err(c, 'not-playing');
+      const res = r.runner.input(r.members.findIndex((x) => x.client === c), m);
+      if (res === 'bad') err(c, 'bad-input');
+    },
   };
 
   return {

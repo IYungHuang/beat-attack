@@ -192,3 +192,48 @@ test('真 ws：同一個埠提供 index.html 與 WebSocket；兩個客戶端完�
     a.ws.close(); b.ws.close();
   } finally { await srv.close(); }
 });
+
+test('真 ws 整局：2 真人＋2 機器人打完 practice，收到 seat 補丁、ranking；遲到輸入收到 late；寫出紀錄', async () => {
+  const fs = await import('node:fs');
+  const os = await import('node:os');
+  const path = await import('node:path');
+  const logDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ba-logs-'));
+  const t0 = Date.now(), SPEED = 25;
+  const fast = () => t0 + (Date.now() - t0) * SPEED; // 加速時鐘：24 秒的歌約 1 秒跑完
+  const srv = createServer({ lobby: { now: fast }, runner: { now: fast, tickMs: 2, logDir } });
+  const port = await srv.listen(0, '127.0.0.1');
+  try {
+    const open = (name) => new Promise((resolve) => {
+      const ws = new WebSocket(`ws://127.0.0.1:${port}`);
+      const box = [];
+      const api = { ws, box, send: (m) => ws.send(JSON.stringify(m)), find: (type) => box.filter((x) => x.type === type), waitFor: async (type, ms = 8000) => { const end = Date.now() + ms; while (Date.now() < end) { const m = box.find((x) => x.type === type); if (m) return m; await new Promise((r) => setTimeout(r, 5)); } throw new Error('timeout waiting ' + type); } };
+      ws.onmessage = (e) => box.push(JSON.parse(e.data));
+      ws.onopen = () => { api.send({ type: 'hello', name, cfgHash: srv.lobby.cfgHash }); resolve(api); };
+    });
+    const a = await open('A'), b = await open('B');
+    await a.waitFor('welcome'); await b.waitFor('welcome');
+    a.send({ type: 'join' });
+    const code = (await a.waitFor('room')).code;
+    b.send({ type: 'join', room: code });
+    a.send({ type: 'setup', n: 4, chartId: 'practice' });
+    a.send({ type: 'start' });
+    await a.waitFor('prepare'); await b.waitFor('prepare');
+    a.send({ type: 'ready' }); b.send({ type: 'ready' });
+    await a.waitFor('start');
+    a.send({ type: 'input', t: -5, a: { type: 'harmony' } }); // 負的歌曲時間＝一定在已處理格點之前＝遲到
+    a.send({ type: 'input', t: 1, a: { type: 'nope' } });
+    assert.equal((await a.waitFor('late')).t, -5);
+    assert.equal((await a.waitFor('error')).code, 'bad-input');
+    const r = await a.waitFor('ranking', 15000);
+    assert.equal(r.rows.length, 4);
+    assert.ok(r.rows.every((x) => x.rank >= 1 && x.rank <= 4));
+    assert.ok(a.find('seat').length > 0, '有座位補丁');
+    assert.ok(r.rows.some((x) => x.score > 0), '機器人有得分');
+    assert.deepEqual(b.find('ranking')[0] ? b.find('ranking')[0].rows : null, r.rows, '兩位真人收到同一份名次');
+    const files = fs.readdirSync(logDir);
+    assert.equal(files.length, 1);
+    const rec = JSON.parse(fs.readFileSync(path.join(logDir, files[0]), 'utf8'));
+    assert.equal(rec.n, 4); assert.equal(rec.humans, 2); assert.equal(rec.chartId, 'practice');
+    a.ws.close(); b.ws.close();
+  } finally { await srv.close(); fs.rmSync(logDir, { recursive: true, force: true }); }
+});
