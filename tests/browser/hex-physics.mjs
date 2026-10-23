@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { launchGame, DESKTOP } from './helpers.mjs';
+import { launchGame, DESKTOP, T } from './helpers.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 // 與 match-golden 同一份驅動程式（W6c 起放在 match-bot.mjs）
@@ -24,7 +24,7 @@ try {
   assert.equal(await p.evaluate(() => __hexPhys.failed), null);
   const s0 = await stats(p);
   console.log(`rapier load ${s0.loadMs} ms, load+init ${s0.initMs} ms`);
-  await p.evaluate(() => { profile.loadout = ['STEAL', 'LOCK', 'FOG']; startMatch('full'); });
+  await p.evaluate(() => { profile.loadout = ['STEAL', 'LOCK', 'FOG']; startMatch('full'); match.sides[1].ai.castChance = 0; }); // 逐案驗證期間 NOVA 不自行施法（否則它的施法會混進效果記錄，慢環境下尤其常發生）
   await p.waitForTimeout(300);
   const cases = [];
   for (const id of ['STEAL', 'LOCK', 'FOG', 'FAKE']) {
@@ -53,6 +53,8 @@ try {
     // W6e2：同一目標同時最多 1 個控制效果＋16 步免疫；這裡逐案驗剛體，先清掉前一案留下的控制／免疫
     await p.evaluate(() => match.sides.forEach((S) => { S.fogUntil = 0; S.lock = null; S.fakeLeft = 0; S.immuneUntil = 0; S.reverseUntil = 0; S.skim = null; S.decoy = false; }));
     await p.evaluate(js);
+    // 有些演出延遲生成剛體（例如竊分鬼手 100 ms 後才出硬幣）；固定等 150 ms 在低幀率環境不夠，改成等到生成（逾時才算失敗）
+    await p.waitForFunction(([i, b]) => (__hexPhys.stats.effects[i] || 0) > b, [id, before], { timeout: T(5000) }).catch(() => {});
     await p.waitForTimeout(150);
     const st = await stats(p);
     assert.ok((st.effects[id] || 0) > before, `${name}: no bodies spawned`);
