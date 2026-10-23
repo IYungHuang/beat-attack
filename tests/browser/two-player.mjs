@@ -87,8 +87,49 @@ try {
   await wait(100);
   assert.equal(await page.evaluate(() => camera2.classList.contains('fogged')), true, 'P2 camera fogged');
   assert.match(await page.evaluate(() => document.getElementById('pills2').textContent), /霧化/);
-  const hud2 = await page.evaluate(() => ({ score: +document.getElementById('p2Score').textContent, s: match.sides[1].score, abil: document.querySelectorAll('#p2Abil .ab').length }));
+  const hud2 = await page.evaluate(() => ({ score: +document.getElementById('p2Score').textContent, s: match.sides[1].score, abil: document.querySelectorAll('#dock2 .abil').length }));
   assert.equal(hud2.score, hud2.s, 'P2 HUD shows P2 score'); assert.equal(hud2.abil, 3);
+
+  // ---- 對稱 HUD（左右分割）：兩條操作列等寬、各在中線一側；數值列 P1 在左、P2 在右 ----
+  const sym = await page.evaluate(() => {
+    const R = (s) => document.querySelector(s).getBoundingClientRect(), mid = viewport.getBoundingClientRect().left + viewport.getBoundingClientRect().width / 2;
+    return { d1: R('#dock'), d2: R('#dock2'), h1: R('#hud .hud-l'), h2: R('#hudP2'), mid, keys: [...document.querySelectorAll('#dock2 .abil kbd')].map((k) => k.textContent) };
+  });
+  assert.ok(Math.abs(sym.d1.width - sym.d2.width) <= 2, `docks same width: ${sym.d1.width} vs ${sym.d2.width}`);
+  assert.ok(sym.d1.right <= sym.mid + 1 && sym.d2.left >= sym.mid - 1, 'P1 dock left of midline, P2 dock right');
+  assert.equal(Math.round(sym.d1.top), Math.round(sym.d2.top), 'docks on the same row');
+  assert.ok(sym.h1.right < sym.mid && sym.h2.left > sym.mid, 'P1 stats left, P2 stats right');
+  assert.deepEqual(sym.keys, ['U', 'I', 'O'], 'P2 dock shows P2 keys');
+
+  // ---- 各自的疊層燈；法則橫條一條、置中在操作列上方；雜訊類渲染關閉 ----
+  const lay = await page.evaluate(() => {
+    const th = BA.CONFIG.layers.thresholds;
+    match.sides[0].layerMeter = 0; match.sides[1].layerMeter = th[th.length - 1]; syncLayers();
+    const rb = document.getElementById('lawRibbon').getBoundingClientRect(), d = document.getElementById('dock').getBoundingClientRect(), vr = viewport.getBoundingClientRect();
+    return { p1: document.querySelectorAll('#pips .pip.on').length, p2: document.querySelectorAll('#pips2 .pip.on').length,
+      ribX: rb.left + rb.width / 2, mid: vr.left + vr.width / 2, ribBelowDock: rb.bottom <= d.top,
+      grain: getComputedStyle(document.body, '::before').display, scan: getComputedStyle(document.body, '::after').display,
+      calm: bg3d && bg3d._glitch ? bg3d._glitch.state().calm : 'no-bg3d' };
+  });
+  assert.equal(lay.p1, 0, 'P1 pips show P1 layers'); assert.equal(lay.p2, 5, 'P2 pips show P2 layers');
+  assert.ok(Math.abs(lay.ribX - lay.mid) <= 2 && lay.ribBelowDock, 'law ribbon centered above the docks');
+  assert.equal(lay.grain, 'none'); assert.equal(lay.scan, 'none');
+  if (lay.calm !== 'no-bg3d') assert.equal(lay.calm, true, '10 s full-screen glitch off in 2P');
+  await page.evaluate(() => { match.sides[0].layerMeter = 0; match.sides[1].layerMeter = 0; syncLayers(); });
+  // P2 的時停結束：光效閃 P2 自己的層燈，不閃 P1 的
+  const ts = await page.evaluate(() => { twoPEvent({ type: 'timestopEnd', side: 1 }, 1); return { p2: document.getElementById('pips2').classList.contains('ts-end'), p1: document.getElementById('pips').classList.contains('ts-end') }; });
+  assert.deepEqual(ts, { p2: true, p1: false }, 'P2 timestop end flashes P2 pips only');
+
+  // ---- 觸控：點 P2 的能力卡＝P2 施放（不動 P1） ----
+  const tap = await page.evaluate(async () => {
+    const i = match.sides[1].loadout.indexOf('FOG');
+    match.sides[0].energy = 100; match.sides[1].energy = 100; match.sides[0].castQ = null;
+    const e1 = match.sides[0].energy;
+    document.getElementById(`p2ab${i}`).dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true }));
+    return { q2: match.sides[1].castQ && match.sides[1].castQ.id, q1: match.sides[0].castQ, e1: match.sides[0].energy === e1 };
+  });
+  assert.equal(tap.q2, 'FOG', 'tapping P2 card queues P2 cast'); assert.equal(tap.q1, null); assert.equal(tap.e1, true);
+  await page.waitForFunction(() => !match.sides[1].castQ, null, { timeout: 10000 });
 
   // ---- 手把：一支手把＝P1（單一手把時依序分配） ----
   const padOk = await page.evaluate(async () => {
@@ -118,6 +159,17 @@ try {
   assert.match(tb.cls, /split-tb/);
   assert.ok(tb.p1.every((y) => y < tb.mid), `P1 on top: ${tb.p1} < ${tb.mid}`);
   assert.ok(tb.p2.every((y) => y > tb.mid), `P2 at bottom: ${tb.p2} > ${tb.mid}`);
+  // 上下分割：P1 操作列在中線上方（不蓋 P1 的牌）、P2 數值列在中線下方、P2 操作列在最下方
+  const tbBars = await page.evaluate(async () => {
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); // HUD 高度變動後的中線在下一幀前由 ResizeObserver 更新
+    const vr = viewport.getBoundingClientRect(), mid = vr.top + vr.height / 2, R = (s) => document.querySelector(s).getBoundingClientRect();
+    const p1Bottom = Math.max(...activeTracks(0).filter((t) => t.topEl).map((t) => t.topEl.getBoundingClientRect().bottom));
+    return { mid, d1: R('#dock'), h2: R('#hudP2'), d2: R('#dock2'), p1Bottom };
+  });
+  assert.ok(Math.abs(tbBars.d1.bottom - tbBars.mid) <= 2, `P1 dock ends at midline: ${tbBars.d1.bottom} vs ${tbBars.mid}`);
+  assert.ok(Math.abs(tbBars.h2.top - tbBars.mid) <= 2, `P2 stats start at midline: ${tbBars.h2.top} vs ${tbBars.mid}`);
+  assert.ok(tbBars.p1Bottom <= tbBars.d1.top, `P1 cards above P1 dock: ${tbBars.p1Bottom} <= ${tbBars.d1.top}`);
+  assert.ok(tbBars.d2.top >= tbBars.mid, 'P2 dock in bottom half');
   await page.screenshot({ path: `${SHOT}/w8-tb.png` });
   await page.evaluate(() => { state.split = 'lr'; try { localStorage.setItem('ba.split2p', 'lr'); } catch (_) {} });
 
@@ -140,6 +192,8 @@ try {
   await page.click('#r2Menu');
   const back = await page.evaluate(() => ({ cls: document.body.className, half2: document.getElementById('half2').hidden }));
   assert.doesNotMatch(back.cls, /two-p/); assert.equal(back.half2, true);
+  assert.notEqual(await page.evaluate(() => getComputedStyle(document.body, '::before').display), 'none', 'grain overlay back in solo (dystopia)');
+  assert.notEqual(await page.evaluate(() => (bg3d && bg3d._glitch ? bg3d._glitch.state().calm : 'no-bg3d')), true, '10 s glitch back in solo');
   const solo = await page.evaluate(() => { profile.loadout = ['FOG', 'ABSORB', 'FORESIGHT']; startMatch(); return { twoP: match.twoPlayer, k1: match.sides[1].kind, on: match.sides[1].on, rival: document.getElementById('rival').hidden, half2: document.getElementById('half2').hidden }; });
   assert.deepEqual(solo, { twoP: false, k1: 'ai', on: true, rival: false, half2: true });
   await wait(1500);

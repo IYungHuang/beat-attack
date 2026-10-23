@@ -59,6 +59,7 @@ kbd {
 body:not(.in-game) #hud,
 body:not(.in-game) #prog,
 body:not(.in-game) #dock,
+body:not(.in-game) #dock2,
 body:not(.in-game) #scaler,
 body:not(.in-game) #pops,
 body:not(.in-game) #edge,
@@ -593,7 +594,7 @@ body:not(.in-game) #skimHandLayer { display: none; }
 .pill.fore { color: #c9a6ff; }
 
 /* ---------- 操作列 ---------- */
-#dock {
+#dock, #dock2 {
   display: flex;
   gap: 10px;
   align-items: stretch;
@@ -626,7 +627,7 @@ body:not(.in-game) #skimHandLayer { display: none; }
 .abil.passive .nm { color: #c9a6ff; }
 .abil.dim { opacity: .42; }
 .abil.on { border-color: var(--good); box-shadow: 0 0 16px rgba(77,255,176,.35); }
-#btnHarmony {
+#btnHarmony, #btnHarmony2 {
   flex: 1.4;
   min-width: 0;
   border-radius: 12px;
@@ -639,12 +640,12 @@ body:not(.in-game) #skimHandLayer { display: none; }
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
   transition: box-shadow .2s, border-color .2s, transform .1s;
 }
-#btnHarmony small { font-size: 11px; font-weight: 400; color: var(--dim); letter-spacing: 0; }
-#sumChip { font-family: var(--f-display); font-size: 13px; font-weight: 700; color: var(--dim); letter-spacing: .04em; line-height: 1.1; }
-#sumChip.ok { color: var(--good); text-shadow: 0 0 10px rgba(77,255,176,.5); }
-#sumChip.bad { color: var(--dim); opacity: .7; }
-#btnHarmony.live { border-color: var(--link); box-shadow: 0 0 26px rgba(255,215,94,.5); }
-#btnHarmony:active, .abil:active { transform: scale(.97); }
+#btnHarmony small, #btnHarmony2 small { font-size: 11px; font-weight: 400; color: var(--dim); letter-spacing: 0; }
+#sumChip, #sumChip2 { font-family: var(--f-display); font-size: 13px; font-weight: 700; color: var(--dim); letter-spacing: .04em; line-height: 1.1; }
+#sumChip.ok, #sumChip2.ok { color: var(--good); text-shadow: 0 0 10px rgba(77,255,176,.5); }
+#sumChip.bad, #sumChip2.bad { color: var(--dim); opacity: .7; }
+#btnHarmony.live, #btnHarmony2.live { border-color: var(--link); box-shadow: 0 0 26px rgba(255,215,94,.5); }
+#btnHarmony:active, #btnHarmony2:active, .abil:active { transform: scale(.97); }
 
 /* ---------- 覆蓋畫面 ---------- */
 .screen {
@@ -881,7 +882,7 @@ body:not(.in-game) #skimHandLayer { display: none; }
 .lat-auto { display: block; margin-top: 8px; font-size: 12px; color: var(--dim); }
 .lat-msg { font-size: 12.5px; min-height: 1.4em; margin: 6px 0 0; }
 .lat-msg.ok { color: var(--good); } .lat-msg.bad { color: var(--bad); }
-#pips { display: flex; gap: 4px; align-items: center; pointer-events: none; }
+#pips, #pips2 { display: flex; gap: 4px; align-items: center; pointer-events: none; }
 .pip {
   width: 9px; height: 9px; border-radius: 50%;
   background: rgba(255,255,255,.12);
@@ -891,19 +892,19 @@ body:not(.in-game) #skimHandLayer { display: none; }
 .pip.on { background: var(--link); border-color: var(--link); }
 .pip.on.glow { box-shadow: 0 0 10px var(--link); }
 .pip.afterglow { background: rgba(150,155,170,.5); border-color: rgba(150,155,170,.6); }
-#pips.still .pip { transition: none; }
+#pips.still .pip, #pips2.still .pip { transition: none; }
 /* W10a2：TIMESTOP 結束獎勵——層燈冰藍閃光（減少動態：靜態外框） */
-#pips.ts-end { animation: tsEnd .9s ease-out; border-radius: 6px; }
+#pips.ts-end, #pips2.ts-end { animation: tsEnd .9s ease-out; border-radius: 6px; }
 @keyframes tsEnd { 0% { box-shadow: 0 0 0 0 rgba(143,227,255,0); } 30% { box-shadow: 0 0 0 4px rgba(143,227,255,.55), 0 0 18px #8fe3ff; } 100% { box-shadow: 0 0 0 0 rgba(143,227,255,0); } }
-body.reduced-motion #pips.ts-end { animation: none; outline: 2px solid #8fe3ff; }
-@media (prefers-reduced-motion: reduce) { #pips.ts-end { animation: none; outline: 2px solid #8fe3ff; } }
+body.reduced-motion #pips.ts-end, body.reduced-motion #pips2.ts-end { animation: none; outline: 2px solid #8fe3ff; }
+@media (prefers-reduced-motion: reduce) { #pips.ts-end, #pips2.ts-end { animation: none; outline: 2px solid #8fe3ff; } }
 /* HUD 連擊 */
-#combo { transition: color .2s; transform-origin: left center; }
-#combo.rainbow { background: linear-gradient(90deg, #ff5e7e, #ffd75e, #4dffb0, #5aa9ff, #c58bff); -webkit-background-clip: text; background-clip: text; color: transparent !important; text-shadow: none; }
-#combo.bump { animation: comboBump .1s ease-out; }
-#combo.dropped { outline: 2px solid #a3243c; outline-offset: 2px; border-radius: 4px; }
+#combo, #p2Combo { transition: color .2s; transform-origin: left center; }
+#combo.rainbow, #p2Combo.rainbow { background: linear-gradient(90deg, #ff5e7e, #ffd75e, #4dffb0, #5aa9ff, #c58bff); -webkit-background-clip: text; background-clip: text; color: transparent !important; text-shadow: none; }
+#combo.bump, #p2Combo.bump { animation: comboBump .1s ease-out; }
+#combo.dropped, #p2Combo.dropped { outline: 2px solid #a3243c; outline-offset: 2px; border-radius: 4px; }
 @keyframes comboBump { 50% { transform: scale(1.15); } }
-#dock.blocked { outline: 2px solid var(--good); outline-offset: -2px; }
+#dock.blocked, #dock2.blocked { outline: 2px solid var(--good); outline-offset: -2px; }
 /* NOVA 受擊 */
 #NV().hurt { animation: rivalHurt .45s ease-out; border-color: #ff3d6e; box-shadow: 0 0 26px rgba(255,61,110,.8), inset 0 0 18px rgba(255,61,110,.45); }
 #NV().hurt.calm { animation: none; }
@@ -922,7 +923,7 @@ body.reduced-motion #pips.ts-end { animation: none; outline: 2px solid #8fe3ff; 
   .pile.bump, .pile.bad { animation: none; }
   .pop { animation: popFade .9s ease-out forwards; transform: translate(var(--pop-x), -50%); }
   #NV().hurt { animation: none; }
-  #combo.bump { animation: none; }
+  #combo.bump, #p2Combo.bump { animation: none; }
   .rv-stamp { transform: none; }
   .pip, #edge { transition: none; }
 }
@@ -999,8 +1000,8 @@ body.cb .card.col-GOLD .face {
 .track.cast-target .tlabel .key { border-color: var(--bad); color: var(--bad); }
 .pill.immune { color: var(--good); border-style: dashed; }
 .pill.queued { color: var(--link); }
-#layerMeter { width: 74px; height: 3px; border-radius: 2px; background: rgba(255,255,255,.12); overflow: hidden; margin-top: 3px; }
-#layerMeter i { display: block; height: 100%; width: 0; background: var(--link); transition: width .15s; }
+#layerMeter, #layerMeter2 { width: 74px; height: 3px; border-radius: 2px; background: rgba(255,255,255,.12); overflow: hidden; margin-top: 3px; }
+#layerMeter i, #layerMeter2 i { display: block; height: 100%; width: 0; background: var(--link); transition: width .15s; }
 .rv-tags span.imm { border-style: dashed; }
 @media (prefers-reduced-motion: reduce) { .track.cast-target .face { animation: none; } }
 .pill.fog { color: #b9c2ff; }
@@ -1023,28 +1024,59 @@ body.two-p.split-lr #viewport { perspective-origin: 25% 36%; }
 body.two-p.split-lr #scaler { left: 25%; }
 body.two-p.split-lr #half2 { border-left: 1px solid rgba(255,255,255,.12); }
 body.two-p.split-tb #viewport { perspective-origin: 50% 16%; }
-body.two-p.split-tb #scaler { top: 30%; }
+body.two-p.split-tb #scaler { top: 17%; } /* P1 操作列貼在上半底部：牌桌往上移，牌落在「HUD 底～操作列頂」之間 */
 body.two-p.split-tb #half2 { inset: 50% 0 0 0; perspective-origin: 50% 30%; border-top: 1px solid rgba(255,255,255,.12); }
 body.two-p.split-tb #scaler2 { top: 60%; }
 body.two-p #rival { display: none; }
-body.two-p #lawRibbon { bottom: auto; top: 8px; }
 body.two-p.split-tb #banner { top: calc(50% - 44px); z-index: 3; } /* 上下分割：段落橫幅放在分隔線上，不蓋任一方的牌 */
-#pills2 { position: absolute; left: 12px; top: 12px; display: flex; flex-direction: column; gap: 6px; pointer-events: none; }
-#p2hud {
-  position: absolute; right: max(12px, env(safe-area-inset-right, 0px)); top: 12px; width: 190px;
-  padding: 8px 10px; border-radius: 12px; border: 1px solid rgba(55,232,255,.45);
-  background: rgba(14, 9, 28, .86); display: flex; flex-direction: column; gap: 5px; pointer-events: none;
+/* 雙人局效能：兩塊 3400px 透視地板在 Retina 上各佔約 185MB 圖層、且每幀重畫（background-position 動畫），
+   顯示卡記憶體不足時牌面會閃成空白。每半只有半個畫面，縮成 2000px；遮罩改以像素半徑淡出，在邊緣前完全透明。 */
+body.two-p .floor {
+  width: 2000px; height: 2000px; left: -1000px; top: -1000px;
+  -webkit-mask-image: radial-gradient(circle 1000px at center, #000 0, #000 33%, transparent 100%);
+  mask-image: radial-gradient(circle 1000px at center, #000 0, #000 33%, transparent 100%);
 }
-.p2-head { display: flex; justify-content: space-between; align-items: baseline; }
-.p2-head b { font-family: var(--f-display); font-size: 16px; letter-spacing: .12em; color: var(--cyan, #37e8ff); }
-.p2-head span { font-family: var(--f-display); font-variant-numeric: tabular-nums; }
-.p2-score { font-family: var(--f-display); font-size: 24px; font-variant-numeric: tabular-nums; }
-.p2-abil { display: flex; flex-direction: column; gap: 3px; font-size: 12px; }
-.p2-abil .ab { display: flex; justify-content: space-between; gap: 6px; }
-.p2-abil .ab.dim { opacity: .45; }
-.p2-harm { font-size: 12px; color: var(--dim); }
-.p2-harm.live { color: var(--link); animation: blink .5s steps(2) infinite; }
-#p2hud.blocked { outline: 2px solid var(--good); outline-offset: -2px; }
+#pills2 { position: absolute; left: 12px; top: 12px; display: flex; flex-direction: column; gap: 6px; pointer-events: none; }
+/* 對稱 HUD：P1 數值與疊層（左）｜共用：法則、暫停（中）｜P2 數值與疊層（右，鏡像）；操作列左右各半；法則橫條一條，置中在兩條操作列交界上方 */
+#hudP2, #dock2 { display: none; }
+#docks { display: flex; min-width: 0; }
+#docks > footer { flex: 1; min-width: 0; }
+body.two-p #hud { grid-template-columns: auto auto auto 1fr auto auto 1fr auto; gap: 12px; }
+body.two-p #hud .hud-r { display: contents; }
+body.two-p #hud .hud-l, body.two-p #hud .pipwrap, body.two-p #hud #lawBox, body.two-p #hud .energy, body.two-p #btnPause, body.two-p #hudP2 { grid-row: 1; }
+body.two-p #hud .hud-l { grid-column: 1; gap: 16px; }
+body.two-p #hud .hud-r .energy { grid-column: 2; }
+body.two-p #hud .hud-r .pipwrap { grid-column: 3; }
+body.two-p #lawBox { grid-column: 5; min-width: 0; max-width: 340px; padding: 5px 12px; }
+body.two-p #lawSub { display: none; }
+body.two-p #btnPause { grid-column: 6; }
+body.two-p #hudP2 { grid-column: 8; display: flex; gap: 16px; align-items: center; justify-content: flex-end; text-align: right; }
+body.two-p #hudP2::after { content: 'P2'; font-family: var(--f-display); font-weight: 900; letter-spacing: .12em; color: var(--cyan, #37e8ff); margin-left: 10px; align-self: center; }
+body.two-p #hud .energy { width: 130px; }
+body.two-p #hudP2 .energy .lbl { flex-direction: row-reverse; }
+body.two-p #dock2 { display: flex; }
+body.two-p.split-lr #dock { border-right: 1px solid rgba(255,255,255,.12); }
+/* 雙人：每半只有一半寬，能力卡省略副標；再窄就只留圖示＋鍵帽＋費用（平板直式） */
+body.two-p .abil .tp { display: none; }
+body.two-p #btnHarmony small, body.two-p #btnHarmony2 small { font-size: 0; }
+body.two-p #btnHarmony small kbd, body.two-p #btnHarmony2 small kbd { font-size: 11px; }
+@media (max-width: 1100px) {
+  body.two-p.split-lr .abil .nm { display: none; }
+  body.two-p.split-lr .abil { padding: 7px 8px; }
+  body.two-p #hud .stat b { font-size: 20px; }
+  body.two-p #hud .energy { width: 96px; }
+  body.two-p #lawText { font-size: 15px; }
+}
+@media (max-width: 900px) { /* 平板直式選左右分割：再收一點，不出現橫向捲動 */
+  body.two-p #hud { gap: 8px; }
+  body.two-p #hud .hud-l, body.two-p #hudP2 { gap: 10px; }
+  body.two-p #hud .energy { width: 70px; }
+  body.two-p #layerMeter, body.two-p #layerMeter2 { width: 56px; }
+}
+/* 上下分割：P1 操作列貼在上半的底部、P2 數值列貼在下半的頂部；--mid2p 由 resize() 設定（#app 座標） */
+body.two-p.split-tb #dock { position: absolute; left: 0; right: 0; top: var(--mid2p, 50%); transform: translateY(-100%); border-bottom: 1px solid rgba(255,255,255,.12); }
+body.two-p.split-tb #hudP2 { position: absolute; left: 0; right: 0; top: var(--mid2p, 50%); z-index: 5; padding: 6px max(16px, env(safe-area-inset-right, 0px)) 6px 16px; background: linear-gradient(180deg, rgba(7,6,15,.95), rgba(7,6,15,.55)); }
+body.two-p.split-tb #pills2 { top: 64px; }
 body.two-p #hud .hud-l::before { content: 'P1'; font-family: var(--f-display); font-weight: 900; letter-spacing: .12em; color: var(--gold, #ffd75e); margin-right: 10px; align-self: center; }
 /* 雙人入口：和「對戰 NOVA」同寬同結構，但降一級（細框、較暗底、青色標籤），主線仍是對戰 NOVA */
 .btn-hero-2p { margin-top: 10px; border-width: 1px; background: linear-gradient(135deg, rgba(55,232,255,.10) 0%, rgba(130,90,255,.14) 100%), rgba(16,12,36,.92); box-shadow: 0 0 14px rgba(55,232,255,.14), inset 0 0 10px rgba(55,232,255,.06); }
@@ -2699,6 +2731,16 @@ document.documentElement.dataset.theme = window.__theme;
       </div>
       <button id="btnPause" aria-label="暫停">Ⅱ</button>
     </div>
+    <!-- W8 本地雙人：P2 的數值列（和 P1 左右鏡像；單人局不顯示） -->
+    <div class="hud-p2" id="hudP2" aria-label="P2">
+      <div class="pipwrap"><div id="pips2" aria-hidden="true" title="P2 樂器層"><i class="pip"></i><i class="pip"></i><i class="pip"></i><i class="pip"></i><i class="pip"></i></div><div id="layerMeter2" title="P2 疊層計量"><i></i></div></div>
+      <div class="energy">
+        <div class="lbl"><span>Groove</span><b id="p2EnNum">40</b></div>
+        <div class="ebar"><i id="p2EnFill"></i></div>
+      </div>
+      <div class="stat combo"><span class="lbl">Combo</span><b id="p2Combo">0</b></div>
+      <div class="stat"><span class="lbl">Score</span><b id="p2Score">0</b></div>
+    </div>
   </header>
   <div id="prog"><i id="head"></i></div>
 
@@ -2712,13 +2754,6 @@ document.documentElement.dataset.theme = window.__theme;
     <div id="half2" hidden>
       <div id="scaler2"><div id="camera2"><div class="floor"></div></div></div>
       <div id="pills2"></div>
-      <div id="p2hud" aria-label="P2">
-        <div class="p2-head"><b>P2</b><span id="p2Combo">0</span></div>
-        <div class="p2-score" id="p2Score">0</div>
-        <div class="ebar small"><i id="p2EnFill"></i></div>
-        <div class="p2-abil" id="p2Abil"></div>
-        <div class="p2-harm" id="p2Harm">共鳴 <kbd>Enter</kbd></div>
-      </div>
     </div>
     <canvas id="fx"></canvas>
     <canvas id="hexPhys"></canvas>
@@ -2744,12 +2779,21 @@ document.documentElement.dataset.theme = window.__theme;
     <div id="lawRibbon"><span id="lawRibbonText">雙生即拍</span></div>
   </main>
 
+  <div id="docks">
   <footer id="dock">
     <button class="abil" data-i="0" id="ab0"></button>
     <button class="abil" data-i="1" id="ab1"></button>
     <button id="btnHarmony">⚡ 跨軌共鳴 <span id="sumChip" hidden>Σ--</span><small>電弧連線時：<span id="harmonyRule">Σ = 10</span> 或全同色 · <kbd>Space</kbd></small></button>
     <button class="abil" data-i="2" id="ab2"></button>
   </footer>
+  <!-- W8 本地雙人：P2 的操作列（和 P1 同結構；單人局不顯示） -->
+  <footer id="dock2" aria-label="P2">
+    <button class="abil" data-i="0" id="p2ab0"></button>
+    <button class="abil" data-i="1" id="p2ab1"></button>
+    <button id="btnHarmony2">⚡ 跨軌共鳴 <span id="sumChip2" hidden>Σ--</span><small>電弧連線時：<span id="harmonyRule2">Σ = 10</span> 或全同色 · <kbd>Enter</kbd></small></button>
+    <button class="abil" data-i="2" id="p2ab2"></button>
+  </footer>
+  </div>
 </div>
 
 <!-- 主選單 / 電影級首頁 (Title Screen) -->
@@ -3849,7 +3893,7 @@ function onSideEvent(e, sd) {
       break;
     }
     case 'cleansed': applyLayout(); popAbility('淨化', 'gold'); break;
-    case 'timestopEnd': popAbility(ABIL.TIMESTOP.name, 'gold'); syncLayers(); tsEndFx(e.reward); break; // W10a2：只顯示能力名＋升層光效
+    case 'timestopEnd': popAbility(ABIL.TIMESTOP.name, 'gold'); syncLayers(); tsEndFx(); break; // W10a2：只顯示能力名＋升層光效
     case 'skim': // W10a 竊分：−n／+n 浮字
       if (e.from === 0) popAbility(`竊分 −${e.n}`, 'miss');
       else popAbility(`竊分 +${e.n}`, 'gold');
@@ -3921,7 +3965,7 @@ function twoPEvent(e, sd, t) {
       return true;
     }
     case 'cleansed': applyLayout(); popAbility('淨化', 'gold', sd); return true;
-    case 'timestopEnd': popAbility(ABIL.TIMESTOP.name, 'gold', sd); syncLayers(); tsEndFx(e.reward); return true;
+    case 'timestopEnd': popAbility(ABIL.TIMESTOP.name, 'gold', sd); syncLayers(); tsEndFx(sd); return true;
     case 'skim': popAbility(`竊分 −${e.n}`, 'miss', e.from); popAbility(`竊分 +${e.n}`, 'gold', e.to); updateHud(); return true;
     case 'castQueued':
       popAbility(ABIL[e.id].name, 'info', sd);
@@ -3929,8 +3973,7 @@ function twoPEvent(e, sd, t) {
       return true;
     case 'link':
       stageTracks(sd).forEach((x) => x.el.classList.toggle('linked', e.on && TW(x).active));
-      if (sd === 0) { $('#btnHarmony').classList.toggle('live', e.on); updateSumChip(); }
-      else $('#p2Harm').classList.toggle('live', e.on);
+      $(sd ? '#btnHarmony2' : '#btnHarmony').classList.toggle('live', e.on); updateSumChip(sd);
       if (e.on) sfx('whoosh');
       return true;
     case 'fxTip': case 'slapResult': case 'harmonyResult': case 'abilityDone': return true; // 教學專用
@@ -3988,7 +4031,7 @@ function scoreRect(who) {
 }
 const HEX_ANCHOR = {
   score: (who) => scoreRect(who),
-  rival: () => { const r = rectOf(twoP() ? $('#p2hud') : $('#rival')); if (r) return r; const v = viewport.getBoundingClientRect(); return { left: v.right - 220, top: v.top + 20, width: 200, height: 140 }; },
+  rival: () => { const r = rectOf(twoP() ? $('#hudP2') : $('#rival')); if (r) return r; const v = viewport.getBoundingClientRect(); return { left: v.right - 220, top: v.top + 20, width: 200, height: 140 }; },
   lanes: () => lanesRect(),
   player: () => { const r = lanesRect(); return { left: r.left + r.width * 0.35, top: r.top + r.height * 0.6, width: r.width * 0.3, height: r.height * 0.3 }; },
   shield: () => { const r = lanesRect(); return { left: r.left + r.width * 0.62, top: r.top - 20, width: 40, height: 40 }; },
@@ -4022,7 +4065,14 @@ function resize() {
   // W8：雙人局每方只有半個畫面（左右分割＝半寬、上下分割＝半高）
   // 以畫面上的 two-p class 為準（不看 match）：離開雙人局時 match 可能還沒換掉
   const split2 = document.body.classList.contains('two-p');
-  const W = split2 && state.split !== 'tb' ? r.width / 2 : r.width, H = split2 && state.split === 'tb' ? r.height / 2 : r.height;
+  const tb = split2 && state.split === 'tb';
+  // 上下分割：中線（P1 操作列貼在上方、P2 數值列貼在下方）以 #app 座標交給 CSS；每半扣掉貼上去的那條
+  let bars = 0;
+  if (tb) {
+    $('#app').style.setProperty('--mid2p', `${Math.round(r.top - $('#app').getBoundingClientRect().top + r.height / 2)}px`);
+    bars = Math.max($('#dock').offsetHeight, $('#hudP2').offsetHeight);
+  }
+  const W = split2 && !tb ? r.width / 2 : r.width, H = tb ? r.height / 2 - bars : r.height;
   xf = W < 640 ? 0.6 : 1;
   const needW = 2 * (400 * xf + 100);
   baseScale = Math.max(0.3, Math.min(W / needW, H / 560, 1.15));
@@ -4035,6 +4085,8 @@ function resize() {
   if (bgWhite) bgWhite.resize(r.width, r.height);
 }
 window.addEventListener('resize', resize);
+// 上下分割的中線跟著 #viewport 走：法則框換行等讓 HUD 變高時，視窗大小沒變也要重算
+if (window.ResizeObserver) new ResizeObserver(() => { if (document.body.classList.contains('split-tb')) resize(); }).observe(viewport);
 
 // W10a：版面個人化——玩家自己的 slots（SWAP）；反轉中把啟用軌道的順序左右翻轉（只改看到的位置，按鍵仍跟軌道）。
 function slotOf(t) {
@@ -4666,27 +4718,33 @@ function syncLayers() {
     on[i] = true;
   }
   renderPips(level);
+  if (twoP()) renderPips(BA.layerLevel(NV().layerMeter, L.thresholds), false, 1); // W8：各自的疊層燈（音樂仍取兩人較高者）
   if (down.length) fireFeedback('layerDown'); // 只在真的有層被抽掉時（0 層不發聲）
   if (at >= 0) fireFeedback('layerUp');
 }
 // W10a2：TIMESTOP 結束獎勵的視覺（只有能力名飄字＋層燈光效，不寫規則句）
 // 層燈與音樂疊層顯示的計量：單人局＝玩家；W8（Q-J4）雙人局取兩人較高者
 function shownMeter() { return twoP() ? Math.max(ME().layerMeter, NV().layerMeter) : ME().layerMeter; }
-function tsEndFx() {
-  renderPips(BA.layerLevel(shownMeter(), BA.CONFIG.layers.thresholds));
-  const p = $('#pips');
+// sd＝時停結束的一方：雙人局閃那一方自己的層燈（P2＝#pips2）
+function tsEndFx(sd = 0) {
+  if (sd) renderPips(BA.layerLevel(NV().layerMeter, BA.CONFIG.layers.thresholds), false, 1);
+  else renderPips(BA.layerLevel(shownMeter(), BA.CONFIG.layers.thresholds));
+  const p = $(sd ? '#pips2' : '#pips');
   if (p) { p.classList.remove('ts-end'); void p.offsetWidth; p.classList.add('ts-end'); setTimeout(() => p.classList.remove('ts-end'), 900); }
 }
 // HUD 層燈：亮 = 開著的層；抽層時由上往下依序熄滅，各留 300ms 灰色殘影（REDUCED：直接熄滅無殘影）。
-function renderPips(level, instant) {
+// sd＝1：P2 的層燈（#pips2）；畫面邊緣光暈只跟音樂層（sd＝0 傳入的 level）
+function renderPips(level, instant, sd = 0) {
+  const musicLv = level;
+  if (sd === 0 && twoP()) level = BA.layerLevel(ME().layerMeter, BA.CONFIG.layers.thresholds); // 雙人局：P1 的燈只顯示 P1 自己
   { // W6e2：疊層計量條＝目前層門檻到下一層門檻的進度
-    const th = BA.CONFIG.layers.thresholds, m = ME().layerMeter || 0, lo = level ? th[level - 1] : 0, hi = th[level];
-    const fill = document.querySelector('#layerMeter i');
+    const th = BA.CONFIG.layers.thresholds, m = match.sides[sd].layerMeter || 0, lo = level ? th[level - 1] : 0, hi = th[level];
+    const fill = document.querySelector(sd ? '#layerMeter2 i' : '#layerMeter i');
     if (fill) fill.style.width = `${hi == null ? 100 : Math.min(100, ((m - lo) / (hi - lo)) * 100)}%`;
   }
-  const pips = [...document.querySelectorAll('#pips .pip')];
+  const pips = [...document.querySelectorAll(sd ? '#pips2 .pip' : '#pips .pip')];
   const tm = BA.pipTiming(STEP * 4);
-  const bar = $('#pips');
+  const bar = $(sd ? '#pips2' : '#pips');
   if (bar) bar.classList.toggle('still', !!REDUCED);
   const offs = pips.filter((p, i) => i >= level && p.classList.contains('on'));
   pips.forEach((p, i) => {
@@ -4706,13 +4764,15 @@ function renderPips(level, instant) {
       }, delay + 300);
     } else if (i >= level && instant) p.classList.remove('afterglow');
   });
+  if (sd) return;
   const edge = $('#edge');
-  if (edge) edge.style.setProperty('--lv', String(level));
+  if (edge) edge.style.setProperty('--lv', String(musicLv));
 }
 function resetLayers() {
   const ctx = audio.ctx;
   audio.layerOn = [false, false, false, false, false];
   renderPips(0, true);
+  renderPips(0, true, 1);
   if (!ctx) return;
   audio.layerGains.forEach((g) => { g.gain.cancelScheduledValues(0); g.gain.setValueAtTime(0, ctx.currentTime); g.gain.value = 0; });
 }
@@ -4854,7 +4914,7 @@ function popAt(t, text, cls, opts) {
     const vr = viewport.getBoundingClientRect();
     const bottoms = activeTracks(side).filter((x) => x.topEl).map((x) => x.topEl.getBoundingClientRect().bottom - vr.top);
     if (bottoms.length) {
-      const dockTop = ($('#dock').getBoundingClientRect().top - vr.top);
+      const dockTop = ($(side === 1 ? '#dock2' : '#dock').getBoundingClientRect().top - vr.top);
       y = Math.min(dockTop - 24, Math.max(...bottoms) + 30);
     }
     // 全域能力卡文字也在下方；先讓所有軌道標頭／NEXT 讓位，避免蓋字。
@@ -4943,7 +5003,7 @@ function fireFeedback(id, t, info) {
     if (info.id) { const st = $('#rvStamp'); st.textContent = info.id; restartClass(st, 'show', 800); }
   }
   else if (id === 'castReceived') activeTracks(side).forEach((tr) => restartClass(tr.el, 'hdr-orange', 300));
-  else if (id === 'castBlocked') restartClass(side === 1 ? $('#p2hud') : $('#dock'), 'blocked', 400);
+  else if (id === 'castBlocked') restartClass(side === 1 ? $('#dock2') : $('#dock'), 'blocked', 400);
 }
 function burst(t, color) {
   if (REDUCED) return;
@@ -5105,31 +5165,33 @@ function updateHud() {
   updateSumChip();
   if (twoP()) updateHud2();
 }
-// W8：P2 的精簡 HUD（分數、連擊、能量、三張能力卡與鍵位）
+// W8：P2 的數值列與操作列（和 updateHud 同一套，寫進 P2 的元素）
 function updateHud2() {
-  const S = NV(), keys = BA.input.LABELS_2P[1].abil;
+  const S = NV();
   $('#p2Score').textContent = S.score;
   $('#p2Combo').textContent = S.combo;
   $('#p2Combo').style.color = BA.comboColor(S.combo);
+  $('#p2Combo').classList.toggle('rainbow', BA.layerLevel(S.layerMeter, BA.CONFIG.layers.thresholds) >= 5);
+  $('#p2EnNum').textContent = S.energy;
   $('#p2EnFill').style.width = `${S.energy}%`;
-  $('#p2Abil').innerHTML = [0, 1, 2].map((i) => {
+  [0, 1, 2].forEach((i) => {
     const a = ABIL[S.loadout[i]];
-    if (!a) return `<div class="ab dim"><span>空欄位</span><kbd>${keys[i]}</kbd></div>`;
-    const dim = !a.passive && S.energy < a.cost;
-    return `<div class="ab${dim ? ' dim' : ''}"><span>${a.name}</span><span>${a.passive ? '常駐' : a.cost + '⚡'} <kbd>${keys[i]}</kbd></span></div>`;
-  }).join('');
+    $(`#p2ab${i}`).classList.toggle('dim', !a || (!a.passive && S.energy < a.cost));
+  });
+  updateSumChip(1);
 }
 // W7a：共鳴按鈕上的即時 Σ。基準只顯示原始 Σ；和聲計算機才顯示目標／鬼牌點數。
-function updateSumChip() {
-  const chip = $('#sumChip');
+function updateSumChip(sd = 0) {
+  const chip = $(sd ? '#sumChip2' : '#sumChip');
   if (!chip) return;
   if (!state.playing) { chip.hidden = true; return; }
-  const info = match.harmonyInfo();
+  const S = match.sides[sd];
+  const info = sd ? match.harmonyInfo(S) : match.harmonyInfo();
   if (!info) { chip.hidden = true; return; }
   chip.hidden = false;
-  const calc = has('HARMONYCALC');
-  const rule = $('#harmonyRule');
-  if (rule) rule.textContent = activeTracks().length === 4 ? 'Σ = 10／20' : 'Σ = 10';
+  const calc = S.loadout.includes('HARMONYCALC');
+  const rule = $(sd ? '#harmonyRule2' : '#harmonyRule');
+  if (rule) rule.textContent = activeTracks(sd).length === 4 ? 'Σ = 10／20' : 'Σ = 10';
   // 鬼牌的內部哨兵 num=0 不能外洩。全鬼牌時原始 Σ 確實是 0，但顯示成「Σ0」
   // 會和「鬼牌是 0 點」的錯誤印象混淆；這種情況只顯示鬼牌數，讓目標／補點接手。
   const jokerTag = info.jokers ? `★${info.jokers > 1 ? '×' + info.jokers : ''}` : '';
@@ -5147,20 +5209,32 @@ function updateSumChip() {
   chip.classList.toggle('bad', info.kind === 'bad' || info.kind === 'trap');
 }
 function renderDockAbilities() {
-  ['Q', 'W', 'E'].forEach((k, i) => {
-    const a = ABIL[ME().loadout[i]];
-    const b = $(`#ab${i}`);
+  renderDock(0);
+  if (twoP()) renderDock(1);
+  document.body.classList.toggle('sight', has('GLITCHSIGHT'));
+}
+// 能力卡：sd＝0 寫 P1 的 #ab0..2、sd＝1 寫 P2 的 #p2ab0..2（雙人局鍵帽依各自鍵位；接手把時顯示手把鍵）
+function abilKeys(sd) {
+  if (!twoP()) return ['Q', 'W', 'E'];
+  const pads = navigator.getGamepads ? [...navigator.getGamepads()] : [];
+  const onPad = Object.keys(tp.pads.assign).some((k) => pads[k] && tp.pads.assign[k] === sd);
+  return onPad ? BA.input.PAD_LABELS.abil : BA.input.LABELS_2P[sd].abil;
+}
+function renderDock(sd) {
+  const S = match.sides[sd];
+  abilKeys(sd).forEach((k, i) => {
+    const a = ABIL[S.loadout[i]];
+    const b = $(sd ? `#p2ab${i}` : `#ab${i}`);
     if (!a) {
       b.className = 'abil passive dim';
       b.innerHTML = `<span class="row"><span class="nm" style="color:var(--dim)">空欄位</span><kbd>${k}</kbd></span><span class="row"><span class="tp">卡庫裡還沒有卡</span></span>`;
       return;
     }
-    const ico = window.BA && BA.art ? BA.art.abilitySvg(ME().loadout[i], { size: 18 }) : '';
+    const ico = window.BA && BA.art ? BA.art.abilitySvg(S.loadout[i], { size: 18 }) : '';
     b.className = `abil${a.passive ? ' passive' : ''}`;
     b.innerHTML = `<span class="row"><span class="ico-nm">${ico}<span class="nm">${a.name}</span></span><kbd>${k}</kbd></span>
       <span class="row"><span class="tp">${a.type}</span><span class="cost">${a.passive ? '常駐' : a.cost + ' ⚡'}</span></span>`;
   });
-  document.body.classList.toggle('sight', has('GLITCHSIGHT'));
 }
 function buildProgress() {
   const p = $('#prog');
@@ -6250,6 +6324,7 @@ function resetRun(loadout = match.sides[0].loadout, nova = { on: match.sides[1].
   pendingDealAt.clear();
   $('#pills').innerHTML = '';
   $('#btnHarmony').classList.remove('live');
+  $('#btnHarmony2').classList.remove('live');
   renderDockAbilities();
   updateHud();
 }
@@ -6313,6 +6388,8 @@ function setTwoPMode(on) {
   document.body.classList.toggle('split-tb', on && state.split === 'tb');
   $('#half2').hidden = !on;
   if (on) updateHud2();
+  // W8：雙人局關掉雜訊類渲染（顆粒、掃描線由 CSS 關；3D 背景的雨絲、招牌／窗戶閃爍、10 秒一次的全螢幕故障）；離開時還原畫質設定
+  if (was !== on && bg3d) { bg3d.setQuality(on ? 'low' : (profile.graphicsQuality || 'high')); if (bg3d.setCalm) bg3d.setCalm(on); }
   if (was !== on) resize(); // 半寬／半高縮放（只在切換時重算；開機時不會呼叫）
 }
 function start2P(chartId) {
@@ -7532,6 +7609,9 @@ $('#cNext').addEventListener('click', coachNext);
 $('#cExit').addEventListener('click', toMenu);
 $('#btnHarmony').addEventListener('pointerdown', (e) => { e.preventDefault(); harmony(); });
 [0, 1, 2].forEach((i) => $(`#ab${i}`).addEventListener('pointerdown', (e) => { e.preventDefault(); useAbility(i); }));
+// W8：P2 的操作列（觸控）
+[0, 1, 2].forEach((i) => $(`#p2ab${i}`).addEventListener('pointerdown', (e) => { e.preventDefault(); actFor(1, { type: 'ability', i }); }));
+$('#btnHarmony2').addEventListener('pointerdown', (e) => { e.preventDefault(); actFor(1, { type: 'harmony' }); });
 
 window.addEventListener('keyup', (e) => { tpKey(e); });
 // 準備畫面：滑鼠點完按鈕就放掉焦點，之後的 Space／Enter 仍算準備（鍵盤 Tab 到按鈕時才由按鈕接手）
