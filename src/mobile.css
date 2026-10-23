@@ -100,8 +100,13 @@
   .title { font-size: 26px; }
   .title small { font-size: 11px; }
 
-  /* 主選單：標題縮小，三個主按鈕並排 */
-  #menu .title-stage { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 10px; align-content: start; }
+  /* 主選單：標題縮小；左邊主按鈕（對戰 NOVA），右邊三個單行的次要模式 */
+  #menu .title-stage { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 6px 10px; align-content: start; }
+  #menu #mMatch { grid-row: span 3; }
+  #menu .btn-hero-2p { margin: 0; padding-block: 6px; }
+  #menu .btn-hero-match.btn-hero-2p .hero-sub, #menu .btn-hero-match.btn-hero-2p .hero-lbl { display: none; }
+  #menu .btn-hero-match.btn-hero-2p .hero-title { font-size: 14px; }
+  #menu .btn-hero-match.btn-hero-2p .tag-live { font-size: 10px; padding: 2px 6px; }
   #menu .title-stage > .title-brand,
   #menu .title-stage > .tutnote,
   #menu .title-stage > :not(.mbtn) { grid-column: 1 / -1; }
