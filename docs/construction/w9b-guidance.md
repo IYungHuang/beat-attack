@@ -83,7 +83,7 @@
 
 0. **✅ 已完成（`feat/w9a-targeting-rules`）— W9a 補強（獨立小 PR，先做）**：照製作人對 W9a 建議的同意（見 w9a-guidance §2），實作 Q-K1 同分隨機、Q-K8 跳過被擋住的目標、Q-K4 STEAL 每目標限 1 次（三人以上），只改 `targetOf`／`cast` 並附 `n-player` 測試；兩人局黃金向量不變。這樣第一場區網試玩測的是已選定的規則。
 1. **✅ 已完成（`feat/w9b-server-skeleton`）— 伺服器骨架**：`server/server.mjs`（http 靜態檔案**重用 `tools/dev-server.mjs` 的處理器**，不另寫一份）、房間、座位、`hello／join／ready／start`；依賴 `ws`（見待裁決 Q-L1）。
-2. **模擬迴圈**：載入引擎＋譜面，建立 N 席 `createMatch`；輸入佇列、落後緩衝 D、每 25 ms 推進；事件轉發；`end` 時算名次。
+2. **✅ 已完成（`feat/w9b-sim-loop`）— 模擬迴圈**：載入引擎＋譜面，建立 N 席 `createMatch`；輸入佇列、落後緩衝 D、每 25 ms 推進；事件轉發；`end` 時算名次。
 3. **機器人與無頭測試**：`server/bot.mjs`＋`tests/server-*.test.mjs`：4 個機器人客戶端（行為與真客戶端相同：ping、start、送 input）打完一首，比對伺服器的最終分數與「同一份輸入直接餵引擎」的結果**逐位元一致**。
 4. **延遲注入**：測試用的 ws 中繼可設固定延遲、抖動、尖峰（例：50±30 ms、偶發 400 ms）；驗證「判定不受延遲影響」——同一份輸入在不同延遲下，每位玩家的分數相同（超過 D 的 `late-arrival` 除外，另計）。
 5. **對時**：ping 與偏移估計＋測試（模擬時鐘偏移 ±2 s、RTT 20～300 ms，估計誤差要在 ±30 ms 內）。
@@ -133,3 +133,10 @@
 - 對時誤差、RTT、`late-arrival` 次數有紀錄；
 - `npm test`、`match-golden`、`two-player-golden`、`sim-consistency`、`two-player.mjs`、`smoke` 全過；
 - 試玩後的 Q-K 結論寫回 W9a 指引。
+
+## 9. 步驟 2 實作備註
+
+- 確定性規則：引擎只在固定 10 ms 格點（`GRID`）與輸入時間戳上被推進；輸入依 (時間戳, 座位, 到達序) 排序。結果只取決於種子、譜面、輸入，與 `runTo` 呼叫頻率和到達順序無關（`tests/server-sim.test.mjs`）。
+- 「遲到」＝`t ≤ 已處理格點`。原型不補算，丟棄並通知（`late{t}`）。
+- 線上牌堆設定集中在 `BA.onlineDeal`（`src/engine/online.js`）：`dropChance 0`、落牌計畫不帶同軌間隔。與單人／本地雙人的 `rebuildDeck`（掉能力卡、NOVA 間隔）不同，所以線上局牌堆**不能**沿用 index.html 的建法。
+- 事件轉發白名單在 `runner.mjs` 的 `FORWARD`；是否足夠要等步驟 6 的客戶端副本一致性測試驗證。
