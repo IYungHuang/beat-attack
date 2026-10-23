@@ -4081,7 +4081,7 @@ tracks2.forEach((t) => { t.el.querySelector('.tlabel .key').textContent = BA.inp
 const trackById = (id) => tracks.find((t) => t.id === id);
 const stageTracks = (side) => (side === 1 ? tracks2 : tracks);
 const trackOf = (side, id) => stageTracks(side).find((t) => t.id === id);
-const SD = (t) => match.sides[(t && t.side) || 0]; // 這條軌道屬於哪一方的規則狀態
+const SD = (t) => sideOf((t && t.side) || 0); // 這條軌道屬於哪一方的規則狀態（線上：畫面的 0＝我的座位）
 const twoP = () => !!(match && match.twoPlayer) && !online.on; // 線上局的引擎也是多人類局，但畫面不是本地雙人
 
 // ---- 干擾卡物理演出（Rapier，純視覺；載入失敗即無物理）----
@@ -4310,7 +4310,7 @@ const inputLagSec = () => (clockOverride != null || !audio.ctx ? 0 : BA.latency.
 const inputNow = () => (audio.ctx ? clockNow() - inputLagSec() : songStart);
 function curStep() { return audio.ctx ? match.curStep(clockNow()) : 0; }
 function isLinked() { return isLinkedAt(curStep()); }
-function isLinkedAt(st) { return match.isLinkedAt(st); } // W6b：引擎
+function isLinkedAt(st) { return online.on ? match.isLinkedAt(st, online.seat) : match.isLinkedAt(st); } // W6b：引擎（線上：我的座位的個人連線）
 
 
 // W6b：拍牌、共鳴、能力、施法搬到引擎（match.input／match.cast）。以下是輸入的薄包裝。
@@ -5275,7 +5275,7 @@ function updateSumChip(sd = 0) {
   if (!chip) return;
   if (!state.playing) { chip.hidden = true; return; }
   const S = sideOf(sd);
-  const info = sd ? match.harmonyInfo(S) : match.harmonyInfo();
+  const info = (sd || online.on) ? match.harmonyInfo(S) : match.harmonyInfo();
   if (!info) { chip.hidden = true; return; }
   chip.hidden = false;
   const calc = S.loadout.includes('HARMONYCALC');
@@ -7491,7 +7491,8 @@ function lanStart(m) {
   clearInterval(online.hb);
   online.hb = setInterval(() => { // 比賽中每 10 秒回報一次效能與對時（斷線的手機也留得下最後一份）
     if (!online.on || !online.net) return;
-    online.net.report({ perf: onlinePerf.snap(), at: Math.round(clockNow() * 10) / 10, dpr: window.devicePixelRatio || 1, mem: navigator.deviceMemory || 0, cores: navigator.hardwareConcurrency || 0, screen: innerWidth + 'x' + innerHeight, ua: navigator.userAgent });
+    online.net.report({ perf: onlinePerf.snap(), at: Math.round(clockNow() * 10) / 10, dpr: window.devicePixelRatio || 1, mem: navigator.deviceMemory || 0, cores: navigator.hardwareConcurrency || 0, screen: innerWidth + 'x' + innerHeight, ua: navigator.userAgent,
+      audio: { base: Math.round((audio.ctx.baseLatency || 0) * 1000), out: Math.round((audio.ctx.outputLatency || 0) * 1000), lagMs: Math.round(inputLagSec() * 1000), userMs: LATENCY.ms || 0 } });
     onlinePerf.reset();
   }, 10000);
   updateHud();
