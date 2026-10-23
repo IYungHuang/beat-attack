@@ -65,6 +65,12 @@
       st: st, send: send, stop: stop,
       hello: function () { send({ type: 'hello', name: o.name, cfgHash: o.cfgHash }); },
       join: function (room) { send({ type: 'join', room: room }); },
+      // 試玩紀錄：把本機量到的對時偏移／往返／漂移與（可選的）副本統計回報給伺服器，寫進同一份紀錄（步驟 8）
+      report: function (extra) {
+        var d = st.drift.slice(-30).map(function (x) { return { rtt: Math.round(x.rtt), drift: Math.round(x.drift * 10) / 10 }; });
+        send(Object.assign({ type: 'report', offset: st.est ? Math.round(st.est.offset * 10) / 10 : null, rtt: st.est ? Math.round(st.est.rtt * 10) / 10 : null,
+          bound: st.est ? Math.round(st.est.bound * 10) / 10 : null, samples: st.samples.length, drift: d, late: st.late }, extra || {}));
+      },
       // 本機已載入音檔並恢復 AudioContext 後呼叫；對時完成才會真的送出
       ready: function () { readyWanted = true; maybeReady(); },
       close: function () { stop(); try { ws.close(); } catch (e) { /* 已關 */ } },

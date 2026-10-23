@@ -89,7 +89,7 @@
 5. **✅ 已完成（`feat/w9b-timesync`）— 對時**：ping 與偏移估計＋測試（模擬時鐘偏移 ±2 s、RTT 20～300 ms，估計誤差要在 ±30 ms 內）。
 6. **✅ 已完成（`feat/w9b-replica`；網路層、副本與一致性量測，介面在步驟 7）— 客戶端 `src/net.js`**：連線、對時、送輸入、收事件；單元測試用假 ws。
 7. **✅ 已完成（`feat/w9b-browser`）— 瀏覽器整合**：主選單入口、房間畫面、迷你面板、結算；Playwright 測試：一個伺服器＋一個真瀏覽器＋三個機器人。
-8. **區網試玩包**：`npm run lan` 印出本機區網位址與 QR code（文字即可）；試玩紀錄表（每場輸出 JSON：偏移、RTT、late-arrival 數、各席分數與名次）；`docs/acceptance-tests.md` 加試玩項目。
+8. **✅ 已完成（`feat/w9b-trial-kit`）— 區網試玩包**：`npm run lan` 印出本機區網位址與 QR code（文字即可）；試玩紀錄表（每場輸出 JSON：偏移、RTT、late-arrival 數、各席分數與名次）；`docs/acceptance-tests.md` 加試玩項目。
 
 ## 4. 測試計畫
 

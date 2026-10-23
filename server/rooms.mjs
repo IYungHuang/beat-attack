@@ -146,6 +146,12 @@ export function createLobby(opts = {}) {
       if (humans(r).every((m) => m.ready)) startMatch(r);
       else pushRoom(r);
     },
+    // 試玩紀錄（步驟 8）：開打後客戶端回報自己量到的對時與副本統計；伺服器只收白名單欄位
+    report(c, m) {
+      const r = c.room;
+      if (!r || !r.runner) return err(c, 'not-playing');
+      r.runner.report(r.members.findIndex((x) => x.client === c), m);
+    },
     input(c, m) {
       const r = c.room;
       if (!r || r.state !== 'playing' || !r.runner) return err(c, 'not-playing');

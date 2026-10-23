@@ -1,6 +1,7 @@
 // W9b 區網多人伺服器：同一個埠提供 index.html（靜態檔案）與 WebSocket。
 // 啟動：node server/server.mjs（PORT 預設 8000）。規格：docs/construction/w9b-guidance.md。
 import http from 'node:http';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
@@ -37,5 +38,15 @@ export function createServer(opts = {}) {
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const port = process.env.PORT ? parseInt(process.env.PORT, 10) : 8000;
-  createServer().listen(port).then((p) => console.log(`[BEAT-ATTACK] LAN server at http://localhost:${p}/ (ws on the same port)`));
+  const srv = createServer();
+  srv.wss.on('error', () => {}); // ws 會轉發 http 伺服器的錯誤；由下面統一處理
+  srv.httpServer.on('error', (e) => { console.error(e.code === 'EADDRINUSE' ? `埠 ${port} 已被占用：換一個埠（例如 PORT=8001 npm run lan），或先關掉占用它的程式（常見是 npm run dev）。` : e.message); process.exit(1); });
+  srv.listen(port).then((p) => {
+    console.log(`[BEAT-ATTACK] 區網多人伺服器已啟動（網頁與 WebSocket 同一個埠 ${p}）`);
+    console.log(`  本機：        http://localhost:${p}/`);
+    const nets = Object.values(os.networkInterfaces()).flat().filter((i) => i && i.family === 'IPv4' && !i.internal);
+    if (!nets.length) console.log('  （沒有偵測到區網位址：請確認已連上 Wi-Fi）');
+    nets.forEach((i) => console.log(`  區網（給其他裝置）：http://${i.address}:${p}/`));
+    console.log('  手機／平板請開上面的區網網址，主選單按「區網多人對戰」；試玩紀錄寫在 server/logs/。');
+  });
 }

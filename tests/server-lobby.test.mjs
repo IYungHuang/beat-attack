@@ -234,6 +234,15 @@ test('真 ws 整局：2 真人＋2 機器人打完 practice，收到 seat 補丁
     assert.equal(files.length, 1);
     const rec = JSON.parse(fs.readFileSync(path.join(logDir, files[0]), 'utf8'));
     assert.equal(rec.n, 4); assert.equal(rec.humans, 2); assert.equal(rec.chartId, 'practice');
+    // 試玩紀錄：客戶端回報的對時／統計寫進同一份紀錄（白名單：不認得的欄位、非數字被丟掉）
+    a.send({ type: 'report', offset: 1.5, rtt: 20, bound: 10, samples: 8, late: 0, drift: [{ rtt: 20, drift: 0.5 }, 'junk'], stats: { patches: 3, evil: 'x', nested: { a: 1 } }, ua: 'test-agent' });
+    let rec2 = null;
+    for (let i = 0; i < 100 && !(rec2 && rec2.reports && rec2.reports[0]); i++) { await new Promise((r) => setTimeout(r, 20)); rec2 = JSON.parse(fs.readFileSync(path.join(logDir, files[0]), 'utf8')); }
+    assert.equal(rec2.reports[0].offset, 1.5);
+    assert.deepEqual(rec2.reports[0].stats, { patches: 3 });
+    assert.deepEqual(rec2.reports[0].drift[1], { rtt: null, drift: null });
+    assert.equal(rec2.reports[0].ua, 'test-agent');
+    assert.equal(rec2.reports[1], undefined, '沒回報的座位沒有紀錄');
     a.ws.close(); b.ws.close();
   } finally { await srv.close(); fs.rmSync(logDir, { recursive: true, force: true }); }
 });

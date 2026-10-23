@@ -27,7 +27,8 @@ export function createBotClient({ url, name = 'bot', now = Date.now, tickMs = 25
         if (script) { while (si < script.length && script[si].t <= T) { const x = script[si++]; replica.sim.feed(replica.seat, x.t, x.a); net.send({ type: 'input', t: x.t, a: x.a }); } replica.runTo(T); }
         else bot.think(replica.runTo(T));
       },
-      message(m) { box.push(m); if (replica) replica.onServer(m.type === 'ev' ? m.e : m); wake(); },
+      message(m) { if (m.type === 'ranking' && replica) { const { patchLog, castLog, ...stats } = replica.stats; net.report({ stats: { ...stats, fieldMismatch: undefined } }); }
+        box.push(m); if (replica) replica.onServer(m.type === 'ev' ? m.e : m); wake(); },
     },
   });
   const st = net.st;

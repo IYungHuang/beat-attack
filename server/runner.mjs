@@ -21,6 +21,8 @@ export function createRunner(room, opts = {}) {
   for (let i = room.members.length; i < n; i++) bots.push(createBot(sim, i, room.seed, opts.bot));
   const inputs = [];           // 套用或丟棄的所有人類輸入（試玩紀錄與回放驗證用）
   const lastPatch = [];
+  const reports = [];          // 各座位客戶端回報的對時／副本統計（試玩紀錄，步驟 8）
+  let logFile = null;
   let timer = null, done = false, maxLag = 0;
 
   const send = (m) => room.members.forEach((x) => { if (x.connected) { try { x.client.send(m); } catch (_) { /* 連線已死 */ } } });
@@ -54,22 +56,40 @@ export function createRunner(room, opts = {}) {
     room.state = 'finished';
     const ranking = sim.ranking();
     send({ type: 'ranking', rows: ranking });
-    if (logDir) {
-      try {
-        fs.mkdirSync(logDir, { recursive: true });
-        const rec = { room: room.code, chartId: room.chartId, seed: room.seed, n, humans: room.members.length, dMs, tickMs, maxLagSec: maxLag,
-          ranking, late: sim.stats.late, rejected: sim.stats.rejected, applied: sim.stats.applied, inputs };
-        fs.writeFileSync(path.join(logDir, `${new Date(now()).toISOString().replace(/[:.]/g, '-')}-${room.code}.json`), JSON.stringify(rec, null, 1));
-      } catch (e) { console.error('[runner] 寫紀錄失敗', e.message); }
-    }
+    writeLog();
+  }
+
+  function writeLog() {
+    if (!logDir) return;
+    try {
+      fs.mkdirSync(logDir, { recursive: true });
+      if (!logFile) logFile = path.join(logDir, `${new Date(now()).toISOString().replace(/[:.]/g, '-')}-${room.code}.json`);
+      const rec = { room: room.code, chartId: room.chartId, seed: room.seed, n, humans: room.members.length, dMs, tickMs, maxLagSec: maxLag,
+        ranking: sim.ranking(), late: sim.stats.late, rejected: sim.stats.rejected, applied: sim.stats.applied, reports, inputs };
+      fs.writeFileSync(logFile, JSON.stringify(rec, null, 1));
+    } catch (e) { console.error('[runner] 寫紀錄失敗', e.message); }
+  }
+  const num = (v) => (typeof v === 'number' && isFinite(v) ? v : null);
+  function cleanReport(m) { // 白名單＋長度限制：紀錄由客戶端提供，不信任
+    const o = { offset: num(m.offset), rtt: num(m.rtt), bound: num(m.bound), samples: num(m.samples), late: num(m.late) };
+    o.drift = Array.isArray(m.drift) ? m.drift.slice(0, 30).map((d) => ({ rtt: num(d && d.rtt), drift: num(d && d.drift) })) : [];
+    if (m.stats && typeof m.stats === 'object') { o.stats = {}; Object.keys(m.stats).slice(0, 20).forEach((k) => { if (num(m.stats[k]) !== null) o.stats[k] = m.stats[k]; }); }
+    if (typeof m.ua === 'string') o.ua = m.ua.slice(0, 160);
+    return o;
   }
 
   const runner = {
-    sim, dMs, bots, inputs,
+    sim, dMs, bots, inputs, reports,
     tick,
     start() { if (!timer) timer = setInterval(tick, tickMs); return runner; },
     stop() { done = true; clearInterval(timer); },
     get done() { return done; },
+    /** 客戶端回報（試玩紀錄）；比賽結束前後都收，每收一份就重寫紀錄檔。 */
+    report(seat, msg) {
+      if (seat < 0 || seat >= n) return;
+      reports[seat] = cleanReport(msg);
+      if (done) writeLog();
+    },
     /** 收到 input{t, a}；seat＝座位索引。 */
     input(seat, msg) {
       if (done || typeof msg.t !== 'number') return 'bad';
