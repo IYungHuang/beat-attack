@@ -1,9 +1,9 @@
 // W6e2：施法預告（≥1 拍、倒數、LOCK 目標軌閃爍）、玩家施法排入下一小節、控制免疫顯示、疊層計量條、NOVA 面板 ×2／個人連線。
-// 用真實對局（full，NOVA 地獄級）等自然發生的狀態；截圖到 /workspace/e2-*.png（環境變數 E2_SHOTS=0 可關閉）。
+// 用真實對局（full，NOVA 地獄級）等自然發生的狀態；截圖到 <輸出資料夾>/e2-*.png（環境變數 E2_SHOTS=0 可關閉）。
 import assert from 'node:assert/strict';
-import { launchGame, DESKTOP } from './helpers.mjs';
+import { launchGame, DESKTOP, OUT_DIR } from './helpers.mjs';
 const SHOTS = process.env.E2_SHOTS !== '0';
-const shot = async (p, name) => { if (SHOTS) await p.screenshot({ path: `/workspace/e2-${name}.png` }); };
+const shot = async (p, name) => { if (SHOTS) await p.screenshot({ path: `${OUT_DIR}/e2-${name}.png` }); };
 const g = await launchGame(DESKTOP);
 try {
   const p = g.page;

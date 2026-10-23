@@ -1,12 +1,12 @@
 // W10a 反轉／淨化／誘餌 俏皮物理演出（src/hexPhysics.js）：三主題 × 三卡都有剛體、無頁面錯誤，戰鬥飄字只出卡名。
-// 截圖 /workspace/h-vfx-{reverse,cleanse,decoy}-{neon,dystopia,white}.png、錄影 /workspace/h-vfx.webm（--no-shots 略過）。
+// 截圖 <輸出資料夾>/h-vfx-{reverse,cleanse,decoy}-{neon,dystopia,white}.png、錄影 <輸出資料夾>/h-vfx.webm（--no-shots 略過；輸出資料夾見 helpers.mjs 的 OUT_DIR）。
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { launchGame, DESKTOP } from './helpers.mjs';
+import { launchGame, DESKTOP, OUT_DIR } from './helpers.mjs';
 
 const SHOTS = !process.argv.includes('--no-shots');
-const OUT = '/workspace';
+const OUT = OUT_DIR;
 const vidDir = fs.mkdtempSync('/tmp/h-vfx-vid-');
 const g = await launchGame(DESKTOP, SHOTS ? { contextOptions: { recordVideo: { dir: vidDir, size: DESKTOP } } } : {});
 try {
@@ -48,6 +48,6 @@ try {
 } finally {
   const vid = SHOTS && g.page.video ? g.page.video() : null;
   await g.close();
-  if (vid) { fs.copyFileSync(await vid.path(), path.join(OUT, 'h-vfx.webm')); console.log('video → /workspace/h-vfx.webm'); }
+  if (vid) { fs.copyFileSync(await vid.path(), path.join(OUT, 'h-vfx.webm')); console.log(`video → ${OUT}/h-vfx.webm`); }
 }
 console.log('PASS card-vfx');

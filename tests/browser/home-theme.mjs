@@ -1,6 +1,6 @@
 // 首頁介面風格快捷：顯示目前風格、選單切換觸發粒子轉場、C 鍵循環、與設定面板同步並保存、鍵盤操作、對局中隱藏、手機版不溢出
 import assert from 'node:assert/strict';
-import { launchGame, DESKTOP, MOBILE } from './helpers.mjs';
+import { launchGame, DESKTOP, MOBILE, OUT_DIR } from './helpers.mjs';
 
 const shots = process.env.SWITCH_SHOTS === '1';
 const g = await launchGame(DESKTOP);
@@ -29,7 +29,7 @@ try {
   // 不與設定按鈕重疊
   const [a, b] = await page.evaluate(() => ['#btnHomeTheme', '#btnOpenSettings'].map((q) => { const r = document.querySelector(q).getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom }; }));
   assert.ok(a.r <= b.l, 'theme button left of settings button');
-  if (shots) await page.screenshot({ path: '/workspace/switch-01.png' });
+  if (shots) await page.screenshot({ path: `${OUT_DIR}/switch-01.png` });
   // 滑鼠：打開選單 → 選霓虹 → 粒子轉場
   await page.click('#btnHomeTheme');
   let s = await st(); assert.equal(s.open, true); assert.equal(s.expanded, 'true');
@@ -39,14 +39,14 @@ try {
   assert.ok(s.fx && s.fx.active && s.fx.runs === runs0 + 1, 'menu triggers particle transition ' + JSON.stringify(s.fx));
   await idle();
   await page.click('#btnHomeTheme');
-  if (shots) await page.screenshot({ path: '/workspace/switch-02.png' });
+  if (shots) await page.screenshot({ path: `${OUT_DIR}/switch-02.png` });
   // 點選單外關閉
   await page.mouse.click(640, 700); assert.equal((await st()).open, false);
   // C 鍵循環：neon → white，Shift+C 反向
   await page.keyboard.press('c'); synced(await st(), 'white');
   await page.waitForFunction(() => bgWhite && bgWhite.isReady(), null, { timeout: 60000 }); await idle();
   await page.click('#btnHomeTheme');
-  if (shots) await page.screenshot({ path: '/workspace/switch-03.png' });
+  if (shots) await page.screenshot({ path: `${OUT_DIR}/switch-03.png` });
   await page.keyboard.press('Escape');
   s = await st(); assert.equal(s.open, false); assert.equal(await page.evaluate(() => document.getElementById('settingsModal').hidden), true, 'Esc closes menu, not opens settings');
   assert.equal(await page.evaluate(() => document.activeElement.id), 'btnHomeTheme');

@@ -1,12 +1,12 @@
 // W10a 竊分鬼手：三主題素材（file:// 載入）、升起→抓→硬幣（Rapier 純視覺）→縮回淡出、唯一文字「竊分」、降低動態＝只淡入淡出。
-// 截圖 /workspace/h-skim-hand-{neon,dystopia,white}.png、錄影 /workspace/h-skim-hand.webm（--no-shots 略過）。
+// 截圖 <輸出資料夾>/h-skim-hand-{neon,dystopia,white}.png、錄影 <輸出資料夾>/h-skim-hand.webm（--no-shots 略過；輸出資料夾見 helpers.mjs 的 OUT_DIR）。
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { launchGame, DESKTOP } from './helpers.mjs';
+import { launchGame, DESKTOP, OUT_DIR } from './helpers.mjs';
 
 const SHOTS = !process.argv.includes('--no-shots');
-const OUT = '/workspace';
+const OUT = OUT_DIR;
 const vidDir = fs.mkdtempSync('/tmp/h-skim-vid-');
 const g = await launchGame(DESKTOP, SHOTS ? { contextOptions: { recordVideo: { dir: vidDir, size: DESKTOP } } } : {});
 try {
@@ -52,7 +52,7 @@ try {
 } finally {
   const vid = SHOTS && g.page.video ? g.page.video() : null;
   await g.close();
-  if (vid) { fs.copyFileSync(await vid.path(), path.join(OUT, 'h-skim-hand.webm')); console.log('video → /workspace/h-skim-hand.webm'); }
+  if (vid) { fs.copyFileSync(await vid.path(), path.join(OUT, 'h-skim-hand.webm')); console.log(`video → ${OUT}/h-skim-hand.webm`); }
 }
 // 降低動態：只淡入淡出（.still），無剛體
 {
