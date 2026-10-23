@@ -40,7 +40,9 @@ try {
   assert.match(r1.pops, /(^|\|)反轉(\||$)/, 'first-hit = name only');
 
   // 2. 淨化：清掉反轉、版面復原、16 步免疫；沒狀態時拒絕
-  await p.evaluate(() => { ME().energy = 100; useAbility(0); });
+  // 規則（免疫約 16 步）在施放瞬間驗；之後把免疫拉長只為了讓下面的標籤檢查不被慢環境的截圖時間吃掉（比照反轉那段）
+  const imm0 = await p.evaluate(() => { ME().energy = 100; useAbility(0); const d = ME().immuneUntil - curStep(); ME().immuneUntil = curStep() + 64; return d; });
+  assert.ok(imm0 >= 14 && imm0 <= 16, `CLEANSE grants ~16 steps of control immunity: ${imm0}`);
   await p.waitForTimeout(140); await shot('cleanse');
   await p.waitForTimeout(600);
   assert.equal(await order(), normal, 'layout restored after CLEANSE');
