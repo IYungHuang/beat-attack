@@ -1,10 +1,10 @@
 // W6f：輸出延遲補償（只套輸入取時）＋延遲校正畫面（設定 > 音訊主控；localStorage ba.latencyMs，不進 profile）。
-// 截圖到 /workspace/f-*.png（F_SHOTS=0 關閉）。最後以純 file://（不經 helpers 路由改寫）確認校正模組載入、無錯誤。
+// 截圖到 <輸出資料夾>/f-*.png（F_SHOTS=0 關閉）。最後以純 file://（不經 helpers 路由改寫）確認校正模組載入、無錯誤。
 import assert from 'node:assert/strict';
-import { launchGame, DESKTOP, GAME_URL, launchOptions } from './helpers.mjs';
+import { launchGame, DESKTOP, GAME_URL, launchOptions, OUT_DIR } from './helpers.mjs';
 import { chromium } from 'playwright';
 const SHOTS = process.env.F_SHOTS !== '0';
-const shot = async (p, name) => { if (SHOTS) await p.screenshot({ path: `/workspace/f-${name}.png` }); };
+const shot = async (p, name) => { if (SHOTS) await p.screenshot({ path: `${OUT_DIR}/f-${name}.png` }); };
 const g = await launchGame(DESKTOP);
 try {
   const p = g.page;
@@ -36,11 +36,25 @@ try {
   await shot(p, 'latency-settings');
   await p.click('#latStart');
   const beats = await p.evaluate(() => latCal.beats.slice());
-  for (let i = 0; i < beats.length; i++) {
-    await p.waitForFunction((t) => audio.ctx.currentTime >= t, beats[i] + 0.12, { polling: 5, timeout: 5000 });
-    await p.keyboard.press('Space');
-    if (i === 9) await shot(p, 'latency-calibrating');
-  }
+  // 真實鍵盤事件路徑：按下 Space 會被記為一次校正按鍵（這次按在第 0 拍之前，校正計算會丟掉）
+  await p.keyboard.press('Space');
+  assert.equal(await p.evaluate(() => latCal.presses.length), 1, 'real Space key reaches latPress');
+  // 按下時刻用可控的時鐘：只覆寫頁面讀到的 audio.ctx.currentTime，節拍排程、Space 處理、校正計算、存檔都照舊。
+  // 無頭環境（--disable-audio-output 的假輸出）的音訊時鐘推進很粗、頁面內等待又會被長任務拖慢，
+  // 之前不管用 Playwright 按鍵或頁面內計時，每次的校正值都不一樣（−169～+220 ms）；這個測試要驗證的是校正計算。
+  await p.evaluate(async (bs) => {
+    const real = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(audio.ctx), 'currentTime');
+    let fake = null;
+    Object.defineProperty(audio.ctx, 'currentTime', { configurable: true, get() { return fake == null ? real.get.call(audio.ctx) : fake; } });
+    for (const b of bs) {
+      fake = b + 0.12;
+      window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Space', key: ' ', bubbles: true, cancelable: true }));
+    }
+    fake = bs[bs.length - 1] + 1.5; // 讓 UI 計時器判定校正結束
+    await new Promise((r) => setTimeout(r, 200));
+    delete audio.ctx.currentTime; // 還原成真實時鐘
+  }, beats);
+  await shot(p, 'latency-calibrating');
   await p.waitForFunction(() => !latCal.on, null, { timeout: 5000 });
   const r = await p.evaluate(() => ({ ms: LATENCY.ms, key: localStorage.getItem('ba.latencyMs'), msg: $('#latMsg').textContent, dev: BA.latency.deviceSec(audio.ctx) * 1000, prof: 'latencyMs' in profile, hits: document.querySelectorAll('#latBeats i.hit').length }));
   await shot(p, 'latency-done');

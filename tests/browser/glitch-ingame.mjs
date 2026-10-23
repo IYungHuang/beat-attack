@@ -2,7 +2,7 @@
 // 檢查：預配置（主題切換即配置、觸發時不再配置）、預熱、對局中真的有畫出故障、每次觸發的主執行緒成本有上限、減少動態仍關閉。
 // 用法：node tests/browser/glitch-ingame.mjs
 import assert from 'node:assert/strict';
-import { launchGame } from './helpers.mjs';
+import { launchGame, SLOW } from './helpers.mjs';
 
 const g = await launchGame({ width: 640, height: 400 });
 const { page, errors } = g;
@@ -41,7 +41,8 @@ try {
   assert.ok(out.stats.calls >= 3 && out.stats.maxMs < 25, 'bounded main-thread cost per glitch frame: ' + out.stats.maxMs.toFixed(2) + 'ms');
   // 慢機（SwiftShader）上整體偏慢，只要求故障幀不比一般幀多出 40ms 以上、且沒有 >150ms 的長任務
   assert.ok(out.gAvg < out.nAvg + 40, `glitch frames not much slower: ${out.gAvg.toFixed(1)} vs ${out.nAvg.toFixed(1)}ms`);
-  assert.ok(out.lt.every((d) => d < 150), 'no huge long task: ' + JSON.stringify(out.lt));
+  const LT_MAX = 150 * Math.min(SLOW, 2); // 慢環境（BA_SLOW>1）放寬到 2 倍：軟體繪圖下正常長任務就會落在 100～155 ms，150 太貼邊；仍能抓到真正的卡頓
+  assert.ok(out.lt.every((d) => d < LT_MAX), `no huge long task (>${LT_MAX} ms): ` + JSON.stringify(out.lt));
   // 減少動態：照舊不跑故障
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.waitForTimeout(200);

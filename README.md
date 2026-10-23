@@ -62,7 +62,13 @@ npm run test:browser     # 瀏覽器測試（Playwright，執行 tests/browser/*
 npm run record:demo      # 以 Playwright 自動化實戰腳本重新錄製 assets/demo.webm
 PW_CHROMIUM=/path/to/chrome npm run test:browser   # 指定 Chromium 執行檔（Playwright 瀏覽器版本不符時，W6f）
 node tests/browser/full-flow.mjs   # 只跑完整流程；桌機與手機各約 3 分鐘（真實時間打完一場，另外兩首各試跑 20 秒）
+BA_SLOW=5 npm run test:browser     # 低幀率環境（無頭＋軟體繪圖，首頁約 7 fps）：「等動畫／載入」類的等待放寬 5 倍；預設 1，一般機器不需要
+BA_OUT_DIR=/tmp/shots npm run test:browser   # 截圖與錄影的輸出資料夾；預設 /workspace，沒有就用系統暫存資料夾
 ```
+
+低幀率環境另外要注意兩件事（雲端 session 實測）：
+- 錄影（`card-vfx`、`new-cards`、`skim-hand`）需要 Playwright 找得到支援 VP9 的 ffmpeg；Playwright 1.64 找 `/opt/pw-browsers/ffmpeg-1013/ffmpeg-linux`，環境只裝了舊版 1011（只有 VP8，ffmpeg 一啟動就以 exit 8 結束）。可把該路徑指向系統的 `/usr/bin/ffmpeg`（需有 libvpx-vp9）。這是環境設定，不在 repo 內。
+- `full-flow` 在這種環境要跑約 9 分鐘（真實時間打完一場）；跑批次時請把單支測試的上限設在 10 分鐘以上。
 
 NOVA 模擬（W6d 起跑在對局引擎上，規則與遊戲同一份）：
 

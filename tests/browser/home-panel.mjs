@@ -2,7 +2,7 @@
 // 涵蓋 hover／點擊展開、hover intent 收合、外部點擊、Esc（不誤開設定）、鍵盤 Tab／方向鍵／Enter、
 // 熱鍵 B/S/T 直達、觸控兩段式點擊、窄螢幕三張並排、減少動態、三種主題、與主卡／底部列／主題按鈕不重疊
 import assert from 'node:assert/strict';
-import { launchGame, DESKTOP, MOBILE } from './helpers.mjs';
+import { launchGame, DESKTOP, MOBILE, T } from './helpers.mjs';
 
 const rect = (page, q) => page.evaluate((q) => { const r = document.querySelector(q).getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom, w: r.width, h: r.height }; }, q);
 const isOpen = (page) => page.evaluate(() => document.getElementById('homeDeck').classList.contains('is-open'));
@@ -51,11 +51,18 @@ async function desktopSuite(vp) {
       assert.ok(r.l >= 0 && r.r <= vp.width, `${id} on screen`);
     }
     // 離開 → 0.4s 內仍展開，之後收合
+    // 剛收合時按 Esc 不該開設定（程式有 450 ms 寬限）。Playwright 的每次呼叫在慢環境要數十～數百毫秒，
+    // 收合後才去按 Esc 會超過寬限，所以先在頁面內裝觀察器，deck 一收合就在同一個工作內送出 Esc。
+    await page.evaluate(() => { window.__escProbe = new Promise((res) => {
+      const el = document.getElementById('homeDeck');
+      const mo = new MutationObserver(() => { if (!el.classList.contains('is-open')) { mo.disconnect(); window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true, cancelable: true })); res(true); } });
+      mo.observe(el, { attributes: true, attributeFilter: ['class'] });
+    }); });
     await page.mouse.move(900, 120);
     await page.waitForTimeout(200); assert.equal(await isOpen(page), true, 'hover intent keeps open');
-    await page.waitForTimeout(450); assert.equal(await isOpen(page), false, 'collapses after 0.4s');
-    // 剛收合時 Esc 不開設定
-    await page.keyboard.press('Escape');
+    // 收合計時器是 setTimeout，慢環境會被長任務延後；不用固定時間斷言，改等到收合（逾時才算失敗）
+    await page.waitForFunction(() => !document.getElementById('homeDeck').classList.contains('is-open'), null, { timeout: T(10000) });
+    await page.evaluate(() => window.__escProbe);
     assert.equal(await page.isHidden('#settingsModal'), true, 'Esc during collapse does not open settings');
     await page.waitForTimeout(500);
 
@@ -69,8 +76,9 @@ async function desktopSuite(vp) {
     await page.mouse.move(...await center(page, '#mTrain')); await page.waitForTimeout(300); await settle(page);
     await page.keyboard.press('Escape');
     assert.equal(await isOpen(page), false); assert.equal(await page.isHidden('#settingsModal'), true, 'Esc closes deck not settings');
-    await page.mouse.move(900, 120); await page.waitForTimeout(900);
-    // 牌組關著時 Esc 仍開設定
+    // 牌組關著時 Esc 仍開設定（前提「牌組已閒置」＝收合計時與 450 ms 寬限都過了；等到條件成立，不用固定時間）
+    await page.mouse.move(900, 120);
+    await page.waitForFunction(() => !deckOwnsEsc(), null, { timeout: T(10000) });
     await page.keyboard.press('Escape');
     assert.equal(await page.isHidden('#settingsModal'), false, 'Esc opens settings when deck idle');
     await page.keyboard.press('Escape'); await page.waitForTimeout(100);
@@ -115,7 +123,8 @@ async function desktopSuite(vp) {
       const s = await page.evaluate(() => { const c = getComputedStyle(document.getElementById('mShop')); return { hot: document.getElementById('mShop').classList.contains('is-hot'), bc: c.borderTopColor, sh: c.boxShadow, other: +getComputedStyle(document.getElementById('mBuild')).opacity }; });
       assert.ok(s.hot, `${t} shop hot`); assert.ok(s.other < 1, `${t} others dimmed`);
       if (t === 'white') assert.ok(!/0px 0px \d+px/.test(s.sh.replace(/rgba?\([^)]*\)/g, '')), 'white: no glow');
-      await page.mouse.move(900, 120); await page.waitForTimeout(900);
+      await page.mouse.move(900, 120);
+      await page.waitForFunction(() => !document.getElementById('homeDeck').classList.contains('is-open'), null, { timeout: T(15000) }).catch(() => {});
       assert.equal(await isOpen(page), false, `${t} collapses`);
     }
     assert.deepEqual(errors, []);

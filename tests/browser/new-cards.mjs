@@ -1,12 +1,12 @@
-// W10a 新卡（淨化／誘餌／反轉／竊分）：實戰中的 UI 標籤、反轉版面、竊分飄字、物理演出＋截圖（/workspace/h-*.png）與錄影（/workspace/h-cards.webm）。
+// W10a 新卡（淨化／誘餌／反轉／竊分）：實戰中的 UI 標籤、反轉版面、竊分飄字、物理演出＋截圖（<輸出資料夾>/h-*.png）與錄影（<輸出資料夾>/h-cards.webm；見 helpers.mjs 的 OUT_DIR）。
 // 用法：node tests/browser/new-cards.mjs [--no-shots]
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { launchGame, DESKTOP } from './helpers.mjs';
+import { launchGame, DESKTOP, OUT_DIR } from './helpers.mjs';
 
 const SHOTS = !process.argv.includes('--no-shots');
-const OUT = '/workspace';
+const OUT = OUT_DIR;
 const vidDir = fs.mkdtempSync('/tmp/h-vid-');
 const g = await launchGame(DESKTOP, SHOTS ? { contextOptions: { recordVideo: { dir: vidDir, size: DESKTOP } } } : {});
 const shot = async (name) => { if (SHOTS) await g.page.screenshot({ path: path.join(OUT, `h-${name}.png`) }); };
@@ -29,7 +29,8 @@ try {
   const normal = await order();
 
   // 1. NOVA 反轉你：預告全軌閃 → 生效後版面左右顛倒、狀態「反轉中」、第一次中招提示
-  await p.evaluate(() => match.cast(1, 0, 'REVERSE'));
+  // 反轉只持續 16 步（約 2 秒）；軟體繪圖的截圖要數百毫秒，等到檢查時反轉可能已結束。測試把效果拉長，只放寬時間、不改規則（比照 0faa60c）。
+  await p.evaluate(() => { match.cast(1, 0, 'REVERSE'); ME().reverseUntil = curStep() + 64; });
   await p.waitForTimeout(260); await shot('reverse');
   await p.waitForTimeout(500);
   const rev = await order();
@@ -39,7 +40,9 @@ try {
   assert.match(r1.pops, /(^|\|)反轉(\||$)/, 'first-hit = name only');
 
   // 2. 淨化：清掉反轉、版面復原、16 步免疫；沒狀態時拒絕
-  await p.evaluate(() => { ME().energy = 100; useAbility(0); });
+  // 規則（免疫約 16 步）在施放瞬間驗；之後把免疫拉長只為了讓下面的標籤檢查不被慢環境的截圖時間吃掉（比照反轉那段）
+  const imm0 = await p.evaluate(() => { ME().energy = 100; useAbility(0); const d = ME().immuneUntil - curStep(); ME().immuneUntil = curStep() + 64; return d; });
+  assert.ok(imm0 >= 14 && imm0 <= 16, `CLEANSE grants ~16 steps of control immunity: ${imm0}`);
   await p.waitForTimeout(140); await shot('cleanse');
   await p.waitForTimeout(600);
   assert.equal(await order(), normal, 'layout restored after CLEANSE');
@@ -86,7 +89,7 @@ try {
   if (SHOTS) await g.page.screenshot({ path: path.join(OUT, 'h-skim-name.png') });
   await p.waitForFunction(() => /被抽成 30%/.test($('#pills').textContent), null, { timeout: 2000 }).catch(() => {});
   assert.match(await p.evaluate(() => $('#pills').textContent), /被抽成 30%/);
-  // 戰鬥飄字＝最多卡名：竊分中招只閃「竊分」，截圖 /workspace/h-skim-name.png
+  // 戰鬥飄字＝最多卡名：竊分中招只閃「竊分」，截圖 <輸出資料夾>/h-skim-name.png
   assert.match(await p.evaluate(() => __pops.join('|')), /(^|\|)竊分(\||$)/);
   // 不重疊＋長度上限：同時塞一堆飄字（中央＋各軌＋竊分事件），存活的 .pop 兩兩不相交
   const ov = await p.evaluate(() => {
@@ -111,7 +114,7 @@ try {
 } finally {
   const vid = SHOTS && g.page.video ? g.page.video() : null;
   await g.close();
-  if (vid) { const src = await vid.path(); fs.copyFileSync(src, path.join(OUT, 'h-cards.webm')); console.log('video → /workspace/h-cards.webm'); }
+  if (vid) { const src = await vid.path(); fs.copyFileSync(src, path.join(OUT, 'h-cards.webm')); console.log(`video → ${OUT}/h-cards.webm`); }
 }
 
 // 降低動態：規則照常、不生剛體

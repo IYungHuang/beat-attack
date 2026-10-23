@@ -2,10 +2,22 @@ import { chromium } from 'playwright';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import path from 'node:path';
 import fs from 'node:fs';
+import os from 'node:os';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 export const GAME_URL = pathToFileURL(path.join(root, 'index.html')).href;
 export const DESKTOP = { width: 1280, height: 800 };
+// 逾時倍率：BA_SLOW=3 讓「等動畫／載入」類的等待放寬 3 倍（預設 1，一般機器行為不變）。
+// 無頭＋軟體繪圖的環境首頁只有約 7 fps，粒子轉場（依幀數推進，每幀最多 0.05 s）要 20 秒以上，會超過固定逾時。
+export const SLOW = Math.max(1, Number(process.env.BA_SLOW) || 1);
+export const T = (ms) => Math.round(ms * SLOW);
+// 截圖／錄影的輸出資料夾：BA_OUT_DIR 優先；否則用 /workspace（有就用，沿用舊習慣）；都沒有就用系統暫存資料夾。會自動建立。
+// 之前各測試把 '/workspace' 寫死，沒有那個資料夾的環境（例如雲端 session）截圖、錄影一律失敗。
+export const OUT_DIR = (() => {
+  const dir = process.env.BA_OUT_DIR || (fs.existsSync('/workspace') ? '/workspace' : path.join(os.tmpdir(), 'ba-shots'));
+  fs.mkdirSync(dir, { recursive: true });
+  return dir;
+})();
 // W6f Q-G11：PW_CHROMIUM＝自訂 Chromium／headless shell 執行檔路徑（環境裝的 Playwright 瀏覽器版本不符時用）；未設定時行為不變。
 export const launchOptions = (extra = {}) => ({ args: ['--autoplay-policy=no-user-gesture-required', '--disable-audio-output'],
   ...(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {}), ...extra });
