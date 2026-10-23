@@ -17,6 +17,8 @@ const FIXTURE = new URL('./fixtures/match-golden-2p.json', import.meta.url);
 const SCENARIOS = [
   { id: 'full-mix', chart: 'full', seed: 4242, l1: ['OVERDRIVE', 'FOG', 'LOCK'], l2: ['TIMESTOP', 'MIRROR', 'FAKE'], every: 4 },
   { id: 'night-steal', chart: 'night', seed: 99, l1: ['STEAL', 'REVERSE', 'CLEANSE'], l2: ['SKIM', 'DECOY', 'FOG'], every: 3 },
+  // STEAL 與 ABSORB 真的命中：P1 偷、P2 吸收；P2 反過來 STEAL、P1 ABSORB（上面兩個情境裡 STEAL 被誘餌擋掉、ABSORB 沒被打到）
+  { id: 'full-steal-absorb', chart: 'full', seed: 31, l1: ['STEAL', 'ABSORB', 'MIRROR'], l2: ['ABSORB', 'STEAL', 'FOG'], every: 5 },
 ];
 const RT = [0.45, 0.70, 1.10, 2.10]; // 反應時間（秒），同 match-golden 的 bot
 

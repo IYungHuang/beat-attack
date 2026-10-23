@@ -138,11 +138,24 @@
     if (opts.init && opts.init.world) Object.keys(opts.init.world).forEach(function (k) { world[k] = opts.init.world[k]; });
     if (opts.init && opts.init.side) Object.keys(opts.init.side).forEach(function (k) { side[k] = opts.init.side[k]; });
     // W8：init.p2＝{ loadout, … } 時 sides[1] 是人類（本地雙人，沒有 NOVA）；否則照舊是 NOVA。變數名 nova 沿用＝sides[1]。
-    var P2 = !!(opts.init && opts.init.p2);
-    var nova = P2 ? newSide(opts.init.p2.loadout) : newAiSide(opts.init && opts.init.ai);
-    if (P2) { nova.on = true; nova.linkedVis = false; Object.keys(opts.init.p2).forEach(function (k) { if (k !== 'loadout') nova[k] = opts.init.p2[k]; }); }
-    else if (opts.init && opts.init.nova) Object.keys(opts.init.nova).forEach(function (k) { nova[k] = opts.init.nova[k]; });
-    var sides = [side, nova];
+    // W9a：init.humans＝[{ loadout, … }, …]（座位 1 起的人類 side，最多 3 個）；init.p2 是 humans＝[p2] 的簡寫。有人類同桌時沒有 NOVA。
+    var seats = opts.init && (opts.init.humans || (opts.init.p2 ? [opts.init.p2] : null));
+    var P2 = !!(seats && seats.length); // 多人類局（本地雙人以上）；名稱沿用，api.twoPlayer 也是這個旗標
+    if (seats && seats.length > 3) throw new Error('createMatch: init.humans 最多 3 個（共 4 個人類 side）');
+    var sides = [side];
+    if (P2) {
+      seats.forEach(function (o) {
+        var h = newSide(o.loadout);
+        h.on = true; h.linkedVis = false;
+        Object.keys(o).forEach(function (k) { if (k !== 'loadout') h[k] = o[k]; });
+        sides.push(h);
+      });
+    } else {
+      var novaSide = newAiSide(opts.init && opts.init.ai);
+      if (opts.init && opts.init.nova) Object.keys(opts.init.nova).forEach(function (k) { novaSide[k] = opts.init.nova[k]; });
+      sides.push(novaSide);
+    }
+    var nova = sides[1];
     var P1 = side; // 固定的 sides[0]；side 是「目前作用中的人類 side」（W8，見 withSide）
     var me = 0;    // side 的索引；事件的 side 欄位用它
     // 在 sides[i] 的視角執行人類規則（slap／harmony／ability／deal…）。單人局永遠是 sides[0]，行為不變。
@@ -151,8 +164,18 @@
       side = sides[i]; me = i;
       try { return fn(); } finally { side = ps; me = pm; }
     }
-    var humanIdx = P2 ? [0, 1] : [0];
-    var sideKey = function (i) { return i === 0 ? 'you' : P2 ? 'p2' : 'nova'; }; // cardFor／deck.view 的亂數鍵名：單人局不變
+    var humanIdx = P2 ? sides.map(function (x, i) { return i; }) : [0];
+    // cardFor／deck.view 的亂數鍵名：單人局與雙人局不變（'you'、'p2'、'nova'），第 3、4 席是 'p3'、'p4'
+    var sideKey = function (i) { return i === 0 ? 'you' : !P2 ? 'nova' : i === 1 ? 'p2' : 'p' + (i + 1); };
+    var sideOfKey = function (k) { return k === 'you' ? 0 : k === 'nova' || k === 'p2' ? 1 : /^p[34]$/.test(k) ? +k.charAt(1) - 1 : -1; };
+    // 干擾目標（W9a）：兩個 side 時就是對面（1 - from，單人局、雙人局不變）；三個以上預設打目前分數最高的對手（同分取座位小者）。
+    // 「打第一名」見 reviews 00-pm-report §多人干擾規則；手動選目標、同分與自己領先時怎麼選等細節待裁決（w9a-guidance Q-K*）。
+    var targetOf = function (from) {
+      if (sides.length === 2) return 1 - from;
+      var best = -1;
+      sides.forEach(function (x, i) { if (i !== from && (best < 0 || x.score > sides[best].score)) best = i; });
+      return best;
+    };
     var listeners = [];
     var started = false;
     var outs = [];
@@ -184,7 +207,7 @@
     // who：0＝玩家、1＝NOVA。個人連線（FORCELINK、LINK 牌）只看自己的 linkUntil。
     function isLinkedAt(st, who) {
       if (env.mode() === 'tut') return world.tutLink;
-      if (st < (who === 1 ? nova : side).linkUntil) return true;
+      if (st < (who >= 1 ? sides[who] : side).linkUntil) return true;
       return isChartLinkAt(st);
     }
     function isLinked() { return isLinkedAt(curStep()); }
@@ -217,7 +240,7 @@
       }
       var fake = false;
       if (base.fx !== 'ABL' && !base.joker) {
-        var FS = sideKey === 'you' ? P1 : (sideKey === 'nova' || sideKey === 'p2') ? nova : null;
+        var fsIdx = sideOfKey(sideKey), FS = fsIdx >= 0 ? sides[fsIdx] : null;
         if (FS && FS.fakeLeft > 0) { FS.fakeLeft--; fake = true; if (FS.fakeLeft === 0) FS.immuneUntil = Math.max(FS.immuneUntil, st + immuneSteps()); } // FAKE 用完＝控制結束
       }
       return deck.view(base, prevView, sideKey, trackId, st, fake);
@@ -323,17 +346,19 @@
       emit({ type: 'score', side: 1, score: S.score, combo: S.combo, energy: S.energy, delta: S.score - before });
     }
     // W10a 竊分（Q-H9）：victim 身上有竊分時，這次得分（最終分數，含 ×2／OVERDRIVE／FLOW）的 pct 轉給另一方；不給連擊、不給能量。
+    function skimOf(from, st) { var k = { until: st + cfg.abil.SKIM.steps }; if (sides.length > 2) k.by = from; return k; }
     function skimTake(victim, pts) {
       var V = sides[victim], k = V.skim;
       if (!k || pts <= 0 || curStep() >= k.until) return;
-      var sk = (BA.cardEffect) ? BA.cardEffect('SKIM', (sides[1-victim].levels && sides[1-victim].levels.SKIM) || 1, sides[1-victim].branches && sides[1-victim].branches.SKIM) : null;
+      var to = k.by !== undefined ? k.by : 1 - victim; // 施放竊分的一方（兩個 side 時就是對面）
+      var sk = (BA.cardEffect) ? BA.cardEffect('SKIM', (sides[to].levels && sides[to].levels.SKIM) || 1, sides[to].branches && sides[to].branches.SKIM) : null;
       var n = Math.round(pts * ((sk && sk.pct) || cfg.abil.SKIM.pct));
       if (n <= 0) return;
-      var C = sides[1 - victim];
+      var C = sides[to];
       V.score -= n; C.score += n;
-      emit({ type: 'skim', from: victim, to: 1 - victim, n: n });
+      emit({ type: 'skim', from: victim, to: to, n: n });
       emit({ type: 'score', side: victim, score: V.score, combo: V.combo, energy: V.energy, delta: -n });
-      emit({ type: 'score', side: 1 - victim, score: C.score, combo: C.combo, energy: C.energy, delta: n });
+      emit({ type: 'score', side: to, score: C.score, combo: C.combo, energy: C.energy, delta: n });
       emit({ type: 'hud', side: me });
     }
     // NOVA 的輸入（控制器 novaAi.js 產生）：slap＝結算一個到期的拍牌決策；harmony＝快照仍相符才得分；queueCast／cast＝施法。
@@ -487,7 +512,7 @@
       if ((id === 'ABSORB' || id === 'MIRROR' || id === 'DECOY') && (side.shield || side.mirror || side.decoy)) { emit({ type: 'ability', side: me, id: id, ok: false, reason: 'armed' }); return; }
       if (id === 'CLEANSE' && !controlledAt(side, curStep())) { emit({ type: 'ability', side: me, id: id, ok: false, reason: 'nothing' }); return; }
       if (a.hex && !rivalOn()) { emit({ type: 'ability', side: me, id: id, ok: false, reason: 'noRival' }); return; }
-      if (a.hex && rivalOn() && (blocked(1 - me, id, nextCastStep(curStep())) || skimBlocked(1 - me, id, nextCastStep(curStep())))) { emit({ type: 'ability', side: me, id: id, ok: false, reason: 'immune' }); return; } // 排隊時就能預知：拒絕、不扣能量（Q-F7）
+      if (a.hex && rivalOn() && (blocked(targetOf(me), id, nextCastStep(curStep())) || skimBlocked(targetOf(me), id, nextCastStep(curStep())))) { emit({ type: 'ability', side: me, id: id, ok: false, reason: 'immune' }); return; } // 排隊時就能預知：拒絕、不扣能量（Q-F7）
       if (a.hex && side.castQ) { emit({ type: 'ability', side: me, id: id, ok: false, reason: 'queued' }); return; } // 每方同時最多 1 個排隊中的施法
       if (side.energy < a.cost) { emit({ type: 'ability', side: me, id: id, ok: false, reason: 'energy', cost: a.cost }); return; }
       side.energy -= a.cost;
@@ -519,8 +544,10 @@
       else if (id === 'OVERDRIVE') side.overUntil = st + cfg.abil.OVERDRIVE.steps;
       else if (a.hex) { // W6e2（Q6、Q-F9）：排入下一小節開頭（距離不足 1 拍就再下一小節），生效時才結算
         var atStep = nextCastStep(st);
+        var castTo = targetOf(me); // 施法時就決定目標（名次在排隊當下），生效時照排隊時的目標結算
         side.castQ = { id: id, at: atStep, lane: id === 'LOCK' ? epick(activeIds(), 'lock', 1, atStep) : null };
-        emit({ type: 'castQueued', side: me, from: me, to: 1 - me, id: id, at: atStep, t: env.songStart() + atStep * env.step(), lane: side.castQ.lane });
+        if (sides.length > 2) side.castQ.to = castTo; // 兩個 side 時目標固定是對面，不另存（狀態快照不變）
+        emit({ type: 'castQueued', side: me, from: me, to: castTo, id: id, at: atStep, t: env.songStart() + atStep * env.step(), lane: side.castQ.lane });
       }
       emit({ type: 'ability', side: me, id: id, ok: true, hex: !!a.hex });
       emit({ type: 'hud', side: me });
@@ -539,9 +566,9 @@
     // 竊分：同一目標同時只能 1 個（重疊＝抵抗、退一半）
     function skimBlocked(to, id, at) { var k = sides[to].skim; return id === 'SKIM' && !!k && at < k.until; }
     function blocked(to, id, at) { return isControl(id) && blockedAt(sides[to], at); }
-    function applyControl(D, id, st, lockId) {
+    function applyControl(D, id, st, lockId, from) {
       // W10b：依施法方卡牌等級調整持續時間（玩家 side 有 levels）
-      var caster = (D === nova) ? P1 : nova;
+      var caster = from !== undefined ? sides[from] : (D === nova) ? P1 : nova;
       var lv = (caster && caster.levels && caster.levels[id]) || 1;
       var branch = (caster && caster.branches && caster.branches[id]) || null;
       var eff = (BA.cardEffect) ? BA.cardEffect(id, lv, branch) : null;
@@ -566,9 +593,9 @@
         st = curStep();
         var lockId = id === 'LOCK' ? (lane || epick(activeIds(), 'lock', 1, st)) : null;
         var stolen = 0;
-        if (blocked(1, id, st) || skimBlocked(1, id, st)) { resist(from, to, id, reflected); return; }
-        if (isControl(id)) applyControl(D, id, st, lockId);
-        else if (id === 'SKIM') D.skim = { until: st + cfg.abil.SKIM.steps };
+        if (blocked(to, id, st) || skimBlocked(to, id, st)) { resist(from, to, id, reflected); return; }
+        if (isControl(id)) applyControl(D, id, st, lockId, from);
+        else if (id === 'SKIM') D.skim = skimOf(from, st);
         else if (id === 'STEAL') {
           var CS = sides[from], stEff = (BA.cardEffect) ? BA.cardEffect('STEAL', (CS.levels && CS.levels.STEAL) || 1) : null;
           var amt = (stEff && stEff.amount) || 25;
@@ -602,8 +629,8 @@
       st = curStep();
       var hadCombo = D.combo > 0;
       if (blocked(to, id, st) || skimBlocked(to, id, st)) { resist(from, to, id); return; }
-      if (isControl(id)) applyControl(D, id, st, id === 'LOCK' ? (lane || epick(activeIds(), 'lock', 2, st)) : null);
-      else if (id === 'SKIM') D.skim = { until: st + cfg.abil.SKIM.steps };
+      if (isControl(id)) applyControl(D, id, st, id === 'LOCK' ? (lane || epick(activeIds(), 'lock', 2, st)) : null, from);
+      else if (id === 'SKIM') D.skim = skimOf(from, st);
       else if (id === 'STEAL') { D.energy = Math.max(0, D.energy - 25); D.combo = 0; D.layerMeter = BA.layerDrop(D.layerMeter, cfg.layers.thresholds, 2); sides[from].energy = Math.min(100, sides[from].energy + 25); }
       emit({ type: 'cast', from: from, to: to, id: id, result: 'hit' });
       if (id === 'STEAL' && hadCombo) emit({ type: 'feedback', side: to, id: 'comboDown', track: null }); // STEAL 歸零連擊並退 2 層（W6e2）；其餘卡不抽層
@@ -767,13 +794,15 @@
         side.harmonyClaimed = false;
         emit({ type: 'link', side: -1, on: linked, step: st, holdUntil: world.holdUntil });
       }
-      if (P2) { // W8：P2 自己的連線邊緣（個人連線 FORCELINK／LINK 牌只算自己的）
-        var l2 = isLinkedAt(st, 1);
-        if (l2 !== nova.linkedVis) {
-          nova.linkedVis = l2;
-          if (l2) recordTops(nova, T(), activeIds()); else nova.linkOffT = T();
-          nova.harmonyClaimed = false;
-          emit({ type: 'link', side: 1, on: l2, step: st, holdUntil: world.holdUntil });
+      if (P2) { // W8：其他人類 side 自己的連線邊緣（個人連線 FORCELINK／LINK 牌只算自己的）
+        for (var li = 1; li < sides.length; li++) {
+          var LS = sides[li], l2 = isLinkedAt(st, li);
+          if (l2 !== LS.linkedVis) {
+            LS.linkedVis = l2;
+            if (l2) recordTops(LS, T(), activeIds()); else LS.linkOffT = T();
+            LS.harmonyClaimed = false;
+            emit({ type: 'link', side: li, on: l2, step: st, holdUntil: world.holdUntil });
+          }
         }
       }
       if (env.running()) {
@@ -801,7 +830,7 @@
         emit({ type: 'hud', side: me });
       }
       // 玩家排隊中的施法：到生效步（下一小節開頭）才結算（W6e2）
-      if (side.castQ && env.running() && curStep() >= side.castQ.at) { var pq = side.castQ; side.castQ = null; if (rivalOn()) cast(me, 1 - me, pq.id, false, pq.lane); }
+      if (side.castQ && env.running() && curStep() >= side.castQ.at) { var pq = side.castQ; side.castQ = null; if (rivalOn()) cast(me, pq.to !== undefined ? pq.to : targetOf(me), pq.id, false, pq.lane); }
     }
 
     function harmonyInfoApi(S, ids) {
@@ -810,7 +839,8 @@
       return harmonyInfoFor(ids.map(function (k) { return S.tops[k]; }), ids.length);
     }
     var api = {
-      world: world, sides: sides, twoPlayer: P2,
+      world: world, sides: sides, twoPlayer: P2, humans: humanIdx.length, // twoPlayer＝多人類局旗標（名稱沿用）；humans＝人類 side 數
+      targetOf: targetOf, // 干擾目標（W9a）：(from) → side 索引
       on: function (fn) { listeners.push(fn); return function () { var i = listeners.indexOf(fn); if (i >= 0) listeners.splice(i, 1); }; },
       // input(sideIdx, {type:'slap', track}|{type:'harmony'}|{type:'ability', i}, now) → events[]
       input: function (sideIdx, act, now) {
