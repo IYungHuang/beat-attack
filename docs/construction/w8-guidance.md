@@ -3,7 +3,8 @@
 > 基準：`main` @ d50f4b9（W10a、W10b #53、本指引 #54 已合併）。`檔案:行` 與次數已於 2026-10-22 對照此提交重新查證；開工前請再對照一次。
 > 分支：`feat/local-2p`（`docs/handoff-construction.md` §3 W8 列）。
 > 範圍：handoff §3 W8、§4 W8；D3（A 型分割畫面先做）、D4（左右、上下都做原型）；評審 `docs/reviews/2026-10-20/03-architect.md` §4、`04-engineer.md` L 項。
-> **狀態：草案，待 PM／製作人裁決 Q-J1～Q-J12。** 本文件的數字（人日、幀率門檻）為估計，標【推測】。
+> **裁決（2026-10-22 製作人）**：雙人第一版走 A 型；Q-J1～Q-J12 全部照 §6 建議。
+> **進度（2026-10-22）**：引擎一般化、輸入動作層、分割畫面、P2 HUD、雙人流程與結算已實作（分支 `ccr-fa3a2a90-roglj0`，PR 待審）。與本指引的差異見 §9。本文件的數字（人日、幀率門檻）為估計，標【推測】。
 > **本包有意改規則**：引擎從「1 個玩家＋1 個 NOVA」一般化為「N 個人類 side（本包 N≤2）＋0～1 個 AI side」。單人對戰的 golden 必須逐位元不變。
 > **不改**：牌堆生成（兩人仍是同一副鏡像牌堆）、譜面、軌數、NOVA 難度參數、不引入打包工具（file:// 必須可玩）、**不做** B 型搶拍／C 型合作（另包）、**不做**線上（W9）、**不做**數值成長（雙人一律標準配裝，見 §2.7）。
 
@@ -146,7 +147,7 @@
 | 手把輸入時刻不準（輪詢 vs 事件時間戳） | 中 | Q-J7；先用輪詢＋`requestAnimationFrame` 外的 scheduler tick，驗證與鍵盤差距。 |
 | P2 誤寫存檔造成經濟漏洞 | 低 | 雙人局整體不寫 profile（單一開關，測試覆蓋）。 |
 
-## 6. 待裁決問題（PM／製作人）
+## 6. 待裁決問題（PM／製作人）——2026-10-22 全部照建議
 
 | # | 問題 | 建議 |
 |---|---|---|
@@ -184,3 +185,23 @@
 - 左右、上下兩種分割皆可用，可切換。
 - 鍵盤雙區與手把可用，按鍵測試畫面可偵測鬼鍵。
 - `docs/acceptance-tests.md` 有 W8 試玩項目；`handoff-construction.md` §5 追加施工紀錄；Q-J1～Q-J12 結論寫回本文件 §6。
+
+## 9. 實作紀錄與差異（2026-10-22）
+
+**和本指引不同的地方**
+- **引擎一般化的寫法（§2.1-1）**：沒有把 `side.` 約 157 處改成函式參數，改用「目前作用中的人類 side」指標 `withSide(i, fn)`（`src/engine/match.js`）：`input(i, …)`／`dealNow`／發牌／每步推進進入時指向 `sides[i]`，結束時還原。單人局永遠是 `sides[0]`，所以行為與 golden 逐位元不變。理由：改動面小、與既有 `enter()`／`leave()` 時間管理同一種寫法。
+- **Q-J1 只做到 2 人**：建議是「`sides[]` 通用、只開 2」，實作是固定兩個 side（`init.p2` 旗標，`sides[1]` 為人類），干擾目標寫成 `1 - me`。N 人（W9）時仍需再一般化：目標選擇、`humanIdx`、`cardFor` 鍵名。列入 handoff 待辦池。
+- **上下分割沒有做「面對面」旋轉**：P2 牌桌與 HUD 不旋轉 180°；P2 的飄字在共用的 `#pops` 圖層，旋轉會讓座標與文字方向不一致。留待平板實測後再決定（Q-J11 只定預設方向）。
+- **HUD 不對稱**：P1 沿用原本頂部 HUD＋底部能力列（Q／W／E），P2 是右上角精簡面板（分數、連擊、能量、三張卡與 U／I／O）。
+- **雙人局不掉能力卡**（`dropChance` 0）、落牌節奏沿用普通難度的同軌間隔與最長空窗；P1 用自己的卡組（不帶等級），P1 卡組為空時用 `STARTERS`。
+- **曲目選擇不寫 `profile.lastSong`**：整個雙人流程不寫存檔（瀏覽器測試會比對存檔前後完全相同）。
+
+**檔案**
+- 引擎：`src/engine/match.js`（`init.p2`、`withSide`、`humanIdx`、`sideKey`、`twoPlayer`）。
+- 輸入：`src/input.js`（`KEYS_2P`、`createPadPoller`、`ghostCheck`）。
+- 畫面：`index.html`（`buildTracks`／`tracks2`、`SD(t)`、`trackOf`、`twoPEvent`、`stageFrame`、`updateHud2`、`setTwoPMode`、`open2P`、`start2P`、`finish2P`、`pollGamepads`、`panBus`）。
+- 測試：`tests/two-player.test.mjs`（12）、`tests/input.test.mjs`（6）、`tests/browser/two-player.mjs`。
+
+**對稱性檢查（§3 步驟 4，模擬估計）**：`node tools/sim-2p.mjs --songs full,night,shells --seeds 400`，兩方同一套策略（目標牌 80% 出手、反應 0.55±0.18 s）、亂數各自獨立。P1 勝率 full 46.8%、night 49.5%、shells 49.3%，平均分差 22／19／−4（單局分數約 5000–10000）。400 局的 95% 信賴區間約 ±4.9%，沒有看到先後手偏差。註：這不是 `playerAi`（它寫死 `sides[0]`），只用來檢查引擎。
+
+**還沒驗證（需要人）**：實體鍵盤雙人同按的鬼鍵、兩支實體手把、平板上下分割、Android 60 fps、雙人局的實際手感與平衡（P1 用自己卡組 vs P2 預設卡組是否明顯不公平）。

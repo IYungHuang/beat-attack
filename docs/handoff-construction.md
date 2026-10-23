@@ -67,7 +67,7 @@
 | W5 | 試玩 #1 | — | W1–W4 | 1 週 | ⏸ 製作人安排 |
 | W6 | 引擎抽出＋規則類改動 | 子包各一條分支（見 §4 W6） | W1、W4 | 3–4 週 | 🔧 W6a ✅；W6b ✅；W6c ✅；W6d ✅；W6e1 ✅（#47）；W6e2 ✅（#48）；W6f ✅（#49） |
 | W7 | 分軌疊層 | `feat/stem-layers` | W6、分軌素材 | 待估 | ⏸ 等分軌 |
-| W8 | 本地雙人（A 型） | `feat/local-2p` | W6 | 2–3 週 | ⬜ |
+| W8 | 本地雙人（A 型） | `ccr-fa3a2a90-roglj0`（原定 `feat/local-2p`） | W6 | 2–3 週 | 🔍 |
 | W9 | 線上 2–4 人（A 型） | `feat/online-mp` | W6、W8 | 5–7 週 | ⬜ |
 | W10a | 新卡第一批：淨化、反轉、誘餌、竊分＋物理演出 | `feat/w10a-cards` | W6d、W6e1、W6e2 | 待估 | ⬜（排在 W5 試玩前） |
 | W10b | 卡牌升級／進化、重複卡用途、金幣經濟、出戰格數、PvE 小幅數值成長、星級與解鎖 | 待拆分 | W10a、W5 | 待估 | ⬜ |
@@ -394,6 +394,7 @@ W2／W3 與 W4 互不衝突，可並行；W6 開工前 W1 與 W4 必須已合併
 
 ## 6. 待辦池（施工中發現、不屬於當前工作包的事）
 
+- W8 遺留：引擎只支援 2 個 side（`init.p2`、干擾目標 `1 - me`）；W9 四人前要一般化目標選擇與 `humanIdx`。上下分割「面對面」旋轉未做（P2 飄字在共用圖層）。P1／P2 HUD 不對稱。手把輸入時刻用輪詢（Q-J7），尚未量測偏差。（W8）
 - ~~`tests/browser/songselect.mjs` 的 `card transform did not settle` 在本環境（軟體 GL）時序不穩~~ 2026-10-23 在雲端 session 連跑 5 次都通過，記載已不成立。
 - 邊界情況：http 下解碼失敗、且玩家正好在等待解碼時暫停，HTMLAudio 退路的 setTimeout 被 `!state.playing` 擋下，繼續後 `resumeGame` 從 0 秒開始播、不會對齊。機率極低。（W1）
 - 行動裝置記憶體：解碼後整首 30–85 MB；上 Android 前評估串流或分段。（W1）
@@ -439,6 +440,15 @@ W2／W3 與 W4 互不衝突，可並行；W6 開工前 W1 與 W4 必須已合併
 - golden（match＋music）全程逐位元不變；sim full／none 與 W6e2 完全相同（94.8／77.5／38.6／20.8，模擬估計）。
 - 遺留：SWAP／SHIFT 個人化（Q-G9，另開小包）；曲間難度差（Q-G10，W5／W10）；畫面不延後對齊聲音（Q-G3，試玩後再議）；`e.timeStamp`（Q-G13）。
 
+
+### W8　本地雙人 A 型（2026-10-22，`ccr-fa3a2a90-roglj0`，PR 待審）
+- 裁決：A 型；Q-J1～Q-J12 照 `docs/construction/w8-guidance.md` §6 建議。
+- 引擎：`init.p2` 讓 `sides[1]` 成為人類；`withSide(i, fn)` 在 `sides[i]` 視角跑人類規則；鏡像牌堆同一步發給兩方，TIMESTOP 只讓自己略過；P2 的偽訊號亂數鍵 `'p2'`；雙人局沒有 NOVA 控制器。單人局 match-golden、sim-consistency 逐位元不變。
+- 畫面：左右／上下分割（`ba.split2p`），P2 牌桌 `#half2`、P2 精簡 HUD、各自的狀態標籤與飄字、疊層取兩人較高者、左右分割時音效聲像。
+- 輸入：`src/input.js`；雙人局 P1 `ASDF／Space／QWE`、P2 `JKL;／Enter／UIO`（`e.code`）；手把（面鍵＝軌道、RT＝共鳴、LB／RB／LT＝能力、Start＝暫停）；準備畫面有按鍵測試。
+- 結算：平手比最大連擊、再比共鳴；不發獎勵、不加勝場、不觸發懲罰、不寫存檔。
+- 測試：`tests/two-player.test.mjs`、`tests/input.test.mjs`、`tests/browser/two-player.mjs`。
+- 差異與遺留：見指引 §9（只支援 2 人、上下分割未做面對面旋轉、HUD 不對稱）。
 
 ### W10a　新卡第一批（2026-10-21，`feat/w10a-cards`，PR #50 draft）
 - 規則（Q-H1～Q-H15）：淨化 C20、誘餌 C15、反轉 R30（控制）、竊分 R35（非控制、30%／1 小節）；反制待命互斥（MIRROR→DECOY→ABSORB）；NOVA 卡池加反轉／竊分；版面個人化（SWAP／SHIFT／反轉只動收到的一方）。
