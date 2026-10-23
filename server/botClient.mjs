@@ -4,15 +4,16 @@
 // 套用伺服器事件與一致性量測是步驟 6／4 的事。伺服器的分數永遠是權威。
 import { createSim, GRID } from './sim.mjs';
 import { createBot } from './bot.mjs';
+import { sample, estimate, driftOf } from './timesync.mjs';
 
 // link：{ up, down }（server/netsim.mjs 的 createLink）模擬上行／下行延遲。
 // script：[{ t, a }]——不用機器人決策，改成「到歌曲時間 t 才送出這筆輸入」，用來在不同延遲下重播同一份輸入。
-export function createBotClient({ url, name = 'bot', now = Date.now, tickMs = 25, pings = 8, bot: botOpts, cfgHash, link, script }) {
+export function createBotClient({ url, name = 'bot', now = Date.now, tickMs = 25, pings = 8, driftEveryMs = 10000, bot: botOpts, cfgHash, link, script }) {
   const ws = new WebSocket(url);
   const box = [];
   const waiters = [];
-  const st = { id: null, seat: -1, room: null, offset: 0, rtt: Infinity, offsets: [], late: 0, errors: [], ranking: null, seats: [], startAt: 0, prepare: null };
-  let sim = null, bot = null, timer = null, pingN = 0, si = 0;
+  const st = { id: null, seat: -1, room: null, offset: 0, rtt: Infinity, offsets: [], drift: [], est: null, late: 0, errors: [], ranking: null, seats: [], startAt: 0, prepare: null };
+  let sim = null, bot = null, timer = null, driftTimer = null, pingN = 0, si = 0;
   const raw = (m) => ws.send(JSON.stringify(m));
   const send = (m) => (link && link.up ? link.up.deliver(() => raw(m)) : raw(m));
   const wake = () => waiters.splice(0).forEach((w) => w());
@@ -32,11 +33,13 @@ export function createBotClient({ url, name = 'bot', now = Date.now, tickMs = 25
     box.push(m);
     switch (m.type) {
       case 'welcome': st.id = m.id; st.welcome = m; ping(); break;
-      case 'pong': { // NTP 式：offset = s − (c0 + rtt/2)，取往返最短者
-        const c1 = now(), c0 = st.pingSent, rtt = c1 - c0;
-        st.offsets.push({ rtt, offset: m.s - (c0 + rtt / 2) });
-        if (rtt < st.rtt) { st.rtt = rtt; st.offset = m.s - (c0 + rtt / 2); }
-        if (st.offsets.length < pings) { ping(); } else st.synced = true;
+      case 'pong': {
+        const sm = sample(st.pingSent, now(), m.s);
+        if (st.startAt) { st.drift.push({ rtt: sm.rtt, drift: driftOf(st.est, sm) }); break; } // 比賽中：只記錄，不調整
+        st.offsets.push(sm);
+        st.est = estimate(st.offsets);
+        st.offset = st.est.offset; st.rtt = st.est.rtt;
+        if (st.offsets.length < pings) ping(); else st.synced = true;
         break;
       }
       case 'room': st.room = m; st.seat = m.seat; break;
@@ -49,6 +52,7 @@ export function createBotClient({ url, name = 'bot', now = Date.now, tickMs = 25
       }
       case 'start':
         st.startAt = m.startAt;
+        if (driftEveryMs) driftTimer = setInterval(ping, driftEveryMs);
         timer = setInterval(() => {
           const T = (now() + st.offset - st.startAt) / 1000;
           if (T < 0) return;
@@ -58,7 +62,7 @@ export function createBotClient({ url, name = 'bot', now = Date.now, tickMs = 25
       case 'late': st.late++; break;
       case 'error': st.errors.push(m.code); break;
       case 'seat': st.seats[m.i] = m; break;
-      case 'ranking': st.ranking = m.rows; clearInterval(timer); break;
+      case 'ranking': st.ranking = m.rows; clearInterval(timer); clearInterval(driftTimer); break;
       default:
     }
     wake();
@@ -72,7 +76,7 @@ export function createBotClient({ url, name = 'bot', now = Date.now, tickMs = 25
     async hello() { await opened; send({ type: 'hello', name, cfgHash }); await wait(() => st.id); return api; },
     async join(room) { send({ type: 'join', room }); await wait(() => st.room); return st.room; },
     async finished(ms) { await wait(() => st.ranking, ms); return st.ranking; },
-    close() { clearInterval(timer); try { ws.close(); } catch (_) { /* 已關 */ } },
+    close() { clearInterval(timer); clearInterval(driftTimer); try { ws.close(); } catch (_) { /* 已關 */ } },
   };
   return api;
 }
