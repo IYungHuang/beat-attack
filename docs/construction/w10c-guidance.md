@@ -126,4 +126,4 @@ W10c 原本列了五件事。依「需不需要試玩資料」與「需不需要
 - **標準化**：每日挑戰沿用 `kind: 'match'` 的規則，但 `resetRun` 的 `replayInit` 給空的等級／分支、無成長（D5）；一般對戰不受影響（瀏覽器測試確認）。
 - **紀錄**：`profile.daily = { date, tries, best: { score, maxCombo, replay } }`，只留當天，跨日自動清掉；不發獎勵、不寫一般最高分。「看今日最佳回放」「分享今日最佳」沿用 W10c2。
 - **主選單**：加了「每日挑戰」後桌機主選單超出一頁，所以三個次要模式（本地雙人、區網多人、每日挑戰）改成單行按鈕（只留名稱與標籤）；手機橫向改成「左邊對戰 NOVA｜右邊三個次要模式」。
-- **驗證**：`tests/daily.test.mjs`（5 項：同日同題、11 天輪過每首曲、一年份卡組規則、台灣時間換日、格式檢查）；`tests/browser/daily.mjs`（入口、題目、標準化配裝、只記今日最佳、不發獎勵、換日清紀錄、一般對戰照常帶等級）。`match-golden`、`two-player`、`smoke`、`full-flow`、`home-theme`、`dystopia-home` 通過；`npm test` 347 全過。`home-panel` 仍是 main 上原本就有的失敗（`#mTrain clear of bottom bar`），未處理。
+- **驗證**：`tests/daily.test.mjs`（5 項：同日同題、11 天輪過每首曲、一年份卡組規則、台灣時間換日、格式檢查）；`tests/browser/daily.mjs`（入口、題目、標準化配裝、只記今日最佳、不發獎勵、換日清紀錄、一般對戰照常帶等級）。`match-golden`、`two-player`、`smoke`、`full-flow`、`home-theme`、`dystopia-home` 通過；`npm test` 347 全過。`home-panel` 原本就有的失敗已另外修好（`fix/home-panel-test`：次要模式按鈕間距收緊，牌組展開時不再壓到底部列；鍵盤測試改從最後一個模式按鈕 Tab 進牌組）。

@@ -91,7 +91,8 @@ async function desktopSuite(vp) {
 
     // 鍵盤：解鎖後 Tab 進入自動展開、方向鍵移動、Enter 啟動
     await fresh(page, true);
-    await page.focus('#mMatch'); await page.keyboard.press('Tab');
+    // 主卡之後依序是本地雙人、區網多人、每日挑戰（W8／W9b／W10c3 加入），從最後一個模式按鈕 Tab 進牌組
+    await page.focus('#mDaily'); await page.keyboard.press('Tab');
     assert.equal(await page.evaluate(() => document.activeElement.id), 'mBuild');
     assert.equal(await isOpen(page), true, 'Tab into deck expands');
     await page.keyboard.press('ArrowRight');
