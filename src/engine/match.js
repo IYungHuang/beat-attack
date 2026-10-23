@@ -552,6 +552,8 @@
       else if (id === 'REVERSE') D.reverseUntil = st + (cfg.abil.REVERSE.steps || steps);
       if (id === 'FOG' || id === 'LOCK' || id === 'REVERSE') D.immuneUntil = st + steps + immuneSteps();
     }
+    // HUD 事件用 me：被抵抗時退能量的是施法者，而施法一律在施法者的 withSide 內結算（me＝from）；反射回來的不退能量。
+    // 畫面上 'hud' 會重畫雙方，side 欄位不影響顯示；不改成 from 是為了單人局事件逐位元不變（NOVA 被抵抗時 me＝0）。
     function resist(from, to, id, reflected) {
       var C = sides[from];
       if (!reflected) C.energy = Math.min(100, C.energy + Math.floor(cfg.abil[id].cost / 2)); // 排隊後才被抵抗：退一半能量（Q-F7）
@@ -697,7 +699,8 @@
       var at = env.songStart() + st * env.step();
       var tid = trId(h.tr);
       emit({ type: 'heldRelease', side: -1, track: tid, step: h.step, atStep: st });
-      humanIdx.forEach(function (i) { withSide(i, function () { deal(tid, h.step, at); }); }); if (ai) ai.onDeal(tid, h.step, at);
+      // W8：停牌時正在時停的一方，這張牌在單人規則下是略過的，補發時也不給它（h.skip；單人局不會有這個欄位）
+      humanIdx.forEach(function (i) { if (h.skip && h.skip.indexOf(i) >= 0) return; withSide(i, function () { deal(tid, h.step, at); }); }); if (ai) ai.onDeal(tid, h.step, at);
       world.lastDealtStep = st;
       var wt = world.tracks[tid];
       wt.lastDealStep = Math.max(wt.lastDealStep || 0, st);
@@ -723,14 +726,17 @@
           if (!held) { deal(trId(e.tr), e.step, e.t); world.lastDealtStep = e.step; world.heldDeal = null; }
           else if (world.dealPlan) world.heldDeal = { tr: e.tr, step: e.step };
         } else { // W8：鏡像牌堆，同一步發給每個人類 side；各自的 TIMESTOP 只讓自己略過
+          var skip = [];
           humanIdx.forEach(function (i) {
             withSide(i, function () {
-              if (e.step < side.stopUntil) { side.skipped++; emit({ type: 'skip', side: me, track: tid0, step: e.step }); }
+              if (e.step < side.stopUntil) { side.skipped++; skip.push(i); emit({ type: 'skip', side: me, track: tid0, step: e.step }); }
               else if (!held) deal(tid0, e.step, e.t);
             });
           });
-          if (!held) { world.lastDealtStep = e.step; world.heldDeal = null; }
-          else if (world.dealPlan) world.heldDeal = { tr: e.tr, step: e.step };
+          // 與單人局一致：沒被停牌擋住、或每一方都在時停（這步對誰都是略過）→ 這步算處理完；
+          // 否則留給停牌結束時補發，並記下哪幾方在時停（補發時跳過它們）
+          if (!held || skip.length === humanIdx.length) { world.lastDealtStep = e.step; world.heldDeal = null; }
+          else if (world.dealPlan) world.heldDeal = { tr: e.tr, step: e.step, skip: skip };
         }
       }
       else if (e.type === 'rdeal') { if (!held && ai) ai.onDeal(e.id, e.step, e.t); }

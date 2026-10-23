@@ -44,6 +44,9 @@ body::after {
     radial-gradient(ellipse at 50% 50%, transparent 55%, rgba(0,0,0,.4) 100%);
 }
 
+/* W8 雙人局：兩張牌桌縮半，全畫面顆粒／掃描線／暗角讓牌面難讀、眼睛疲勞，先關掉（待找到不傷眼的做法） */
+body.two-p::before, body.two-p::after { display: none; }
+
 /* ---- 文字：去光暈，改硬陰影／錯位印刷 ---- */
 .stat b { color: var(--cyan); text-shadow: 2px 2px 0 #000; }
 .stat.combo b { color: var(--gold); text-shadow: 2px 2px 0 #000; }
@@ -62,7 +65,7 @@ body::after {
 .title small::before { content: "▌"; color: var(--red); margin-right: .5em; }
 .lbl { letter-spacing: .18em; }
 .grade { color: var(--gold); text-shadow: 4px 4px 0 var(--red), 8px 8px 0 #000; }
-#combo.rainbow { background: none; -webkit-background-clip: initial; background-clip: initial; color: var(--gold) !important; text-shadow: 3px 3px 0 var(--red); }
+#combo.rainbow, #p2Combo.rainbow { background: none; -webkit-background-clip: initial; background-clip: initial; color: var(--gold) !important; text-shadow: 3px 3px 0 var(--red); }
 
 /* ---- 面板：直角、紙色細框、硬陰影 ---- */
 #hud { background: linear-gradient(180deg, #000, rgba(11,11,10,.7)); border-bottom: 2px solid var(--paper); }
@@ -200,7 +203,7 @@ kbd { border-radius: 0; border-color: var(--paper-dim); }
 .tshadow { opacity: .45; }
 
 /* ---- 底部 Dock：能力卡＝配給票券、共鳴鍵＝警示按鈕 ---- */
-#dock { background: #000; border-top: 2px solid var(--paper); }
+#dock, #dock2 { background: #000; border-top: 2px solid var(--paper); }
 .abil {
   border-radius: 0; border: 1.5px solid var(--paper);
   background: var(--ink-1); box-shadow: 3px 3px 0 #000;
@@ -208,14 +211,14 @@ kbd { border-radius: 0; border-color: var(--paper-dim); }
 .abil .ico-nm svg { filter: drop-shadow(1px 1px 0 #000); }
 .abil.passive .nm { color: var(--paper); }
 .abil.on { border-color: var(--cyan); box-shadow: 3px 3px 0 var(--cyan); }
-#btnHarmony {
+#btnHarmony, #btnHarmony2 {
   border-radius: 0; border: 2px solid var(--gold);
   background: repeating-linear-gradient(45deg, rgba(242,184,36,.14) 0 10px, rgba(0,0,0,.35) 10px 20px), var(--ink-1);
   box-shadow: 4px 4px 0 #000;
   font-family: var(--f-display); text-transform: uppercase;
 }
-#btnHarmony.live { border-color: var(--gold); box-shadow: 4px 4px 0 var(--red); background: var(--gold); color: #000; }
-#btnHarmony.live small { color: #000; }
+#btnHarmony.live, #btnHarmony2.live { border-color: var(--gold); box-shadow: 4px 4px 0 var(--red); background: var(--gold); color: #000; }
+#btnHarmony.live small, #btnHarmony2.live small { color: #000; }
 
 /* ---- 選曲畫面：單色印刷底、檔案卡片、取消發光 ---- */
 #songSelect .ss-bgs i { filter: grayscale(1) sepia(.7) brightness(.38) contrast(1.1); mix-blend-mode: normal; }
