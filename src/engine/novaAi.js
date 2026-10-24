@@ -27,7 +27,7 @@
       else if (c.fx === 'DOUBLE') S.doubleBar[id] = Math.floor(st0 / 16) + 1;
       var st = x.curStep();
       var fog = st < S.fogUntil;
-      var locked = !!S.lock && st < S.lock.until && S.lock.id === id;
+      var locked = !!S.lock && st < S.lock.until && (S.lock.id === id || S.lock.id2 === id);
       var target = x.cardIsTarget(c, prev);
       var RV = x.cfg.abil.REVERSE, rev = st < (S.reverseUntil || 0); // W10a 反轉（Q-H9）：命中 ×0.75、誤拍 +0.1、共鳴 ×0.7
       var FG = x.cfg.abil.FOG; // W10d（Q-N6）：霧化＝命中 skill × novaHit、共鳴 × novaHarm；陷阱維持 0.5

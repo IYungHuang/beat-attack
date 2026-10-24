@@ -4227,7 +4227,7 @@ if (BA.createHexPhysics && !/[?&]nophys\b/.test(location.search)) {
     theme: () => profile.theme,
     reduced: () => REDUCED || !!profile.reducedMotion,
     label: (id) => (ABIL[id] ? ABIL[id].name : id),
-    lockedLane: () => (ME().lock ? ME().lock.id : null),
+    lockedLanes: () => { const l = ME().lock; return l ? [l.id, l.id2].filter(Boolean) : []; },
     lockMs: () => 16 * STEP * 1000,
   });
   window.__hexPhys = hexPhys;
@@ -4516,7 +4516,7 @@ function renderRival() {
   const ids = activeTracks().map((t) => t.id);
   $('#rvTops').innerHTML = ids.map((id) => {
     const c = NV().tops[id];
-    const lk = NV().lock && st < NV().lock.until && NV().lock.id === id ? ' lockd' : '';
+    const lk = NV().lock && st < NV().lock.until && (NV().lock.id === id || NV().lock.id2 === id) ? ' lockd' : '';
     if (!c) return `<div class="chip${lk}"><b>–</b><i>${id}</i></div>`;
     if (c.joker) {
       const ico = `<img class="joker-img" src="${JOKER_IMG}" alt="" draggable="false">`;
@@ -4527,7 +4527,7 @@ function renderRival() {
   const tags = [];
   if (st < NV().fogUntil) tags.push('<span style="color:#b9c2ff">霧化中</span>');
   if (NV().fakeLeft > 0) tags.push(`<span style="color:var(--red)">偽訊號 ×${NV().fakeLeft}</span>`);
-  if (NV().lock && st < NV().lock.until) tags.push(`<span style="color:var(--bad)">${NV().lock.id} 軌鎖住</span>`);
+  if (NV().lock && st < NV().lock.until) tags.push(`<span style="color:var(--bad)">${[NV().lock.id, NV().lock.id2].filter(Boolean).join('／')} 軌鎖住</span>`);
   // W6e2：NOVA 自己的 ×2 與個人連線（同一副牌，但效果各算各的）、控制免疫
   const dbl = ids.filter((id) => NV().doubleBar && NV().doubleBar[id] === (st >> 4));
   if (dbl.length) tags.push(`<span style="color:var(--link)">×2 ${dbl.join('')}</span>`);
@@ -5294,7 +5294,7 @@ function updatePills(st, linked, side = 0) {
   if (!ctl && st < (S.immuneUntil || 0)) list.push(['immune', `控制免疫 ${Math.ceil((S.immuneUntil - st) / 4)} 拍`]);
   if (linked) list.push(['link', '⚡ 電弧連線中']);
   if (st < S.fogUntil) list.push(['fog', '你被霧化']);
-  if (S.lock && st < S.lock.until) list.push(['lock', `${S.lock.id} 軌被鎖住`]);
+  if (S.lock && st < S.lock.until) list.push(['lock', `${[S.lock.id, S.lock.id2].filter(Boolean).join('／')} 軌被鎖住`]);
   if (S.fakeLeft > 0) list.push(['fake', `偽訊號 ×${S.fakeLeft}`]);
   if (st < S.stopUntil) list.push(['stop', `❄ 時停（只有你）· 剩 ${Math.max(1, Math.ceil((S.stopUntil - st) / 4))} 拍`]);
   if (st < S.overUntil) list.push(['over', '超頻 ×' + BA.CONFIG.abil.OVERDRIVE.mult]);
@@ -5324,7 +5324,7 @@ function stageFrame(side, st) {
   cam.classList.toggle('frozen', st < S.stopUntil);
   trs.forEach((t) => { const db = S.doubleBar[t.id], b = st >> 4; t.el.classList.toggle('dbl', db === b); t.el.classList.toggle('dbl-armed', db === b + 1); });
   cam.classList.toggle('fogged', st < S.fogUntil);
-  trs.forEach((t) => t.el.classList.toggle('locked', !!S.lock && S.lock.id === t.id && st < S.lock.until));
+  trs.forEach((t) => t.el.classList.toggle('locked', !!S.lock && (S.lock.id === t.id || S.lock.id2 === t.id) && st < S.lock.until));
   if (st >= S.foreUntil) trs.forEach((t) => { if (t.ghostEl.classList.contains('on')) t.ghostEl.classList.remove('on'); });
   const ncT = twoP() ? match.sides[1 - side].castQ : NV().cast; // W6e2：對手施法預告的目標軌閃爍（LOCK＝那一軌；FOG／FAKE＝所有軌）
   trs.forEach((t) => t.el.classList.toggle('cast-target', !!ncT && (ncT.lane ? ncT.lane === t.id : TW(t).active)));

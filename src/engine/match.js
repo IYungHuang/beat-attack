@@ -427,7 +427,7 @@
       if (!world.tracks[id] || !world.tracks[id].active) return;
       var c = side.tops[id];
       if (!c || c.slapped) return;
-      if (side.lock && side.lock.id === id && curStep() < side.lock.until) { emit({ type: 'locked', side: me, track: id }); return; }
+      if (side.lock && (side.lock.id === id || side.lock.id2 === id) && curStep() < side.lock.until) { emit({ type: 'locked', side: me, track: id }); return; }
       // 鬼牌：在標記 slapped 之前算，否則它會把自己排除在萬用之外（Tier 1 必要性）。
       var jokerInfo = null;
       if (c.joker) { var jids = activeIds(); jokerInfo = harmonyInfoFor(jids.map(function (k) { return side.tops[k]; }), jids.length); }
@@ -609,7 +609,15 @@
       if (k !== 1) steps = Math.max(1, Math.round(steps * k));
       if (id === 'FOG') D.fogUntil = st + steps;
       else if (id === 'FAKE') D.fakeLeft = 3;
-      else if (id === 'LOCK') D.lock = { id: lockId, until: st + steps };
+      else if (id === 'LOCK') {
+        // W10d 步驟 3（Q-N5）：Lv3「lanes」分支鎖 2 軌；id2 取 id 之後的下一條啟用軌（循環），不新增亂數。
+        // 其餘等級維持舊形狀 { id, until }，狀態快照與 golden 逐位元不變。
+        if (eff && eff.lanes === 2) {
+          var lids = activeIds(), li = lids.indexOf(lockId), lock2 = null;
+          if (li >= 0 && lids.length > 1) lock2 = lids[(li + 1) % lids.length];
+          D.lock = { id: lockId, id2: lock2, until: st + steps };
+        } else D.lock = { id: lockId, until: st + steps };
+      }
       else if (id === 'REVERSE') D.reverseUntil = st + (k !== 1 ? Math.max(1, Math.round((cfg.abil.REVERSE.steps || steps) * k)) : (cfg.abil.REVERSE.steps || steps));
       if (id === 'FOG' || id === 'LOCK' || id === 'REVERSE') D.immuneUntil = st + steps + immuneSteps();
     }

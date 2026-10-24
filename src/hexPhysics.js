@@ -554,7 +554,15 @@
       var label = host.label ? host.label(id) : id;
       var victim = toNova ? pt('rival') : pt('player'), caster = toNova ? pt('player') : pt('rival');
       if (id === 'STEAL') fxSteal(victim, caster, label);
-      else if (id === 'LOCK') fxLock(toNova ? pt('rival') : pt('lane', host.lockedLane ? host.lockedLane() : null), host.lockMs ? host.lockMs() : 4000, toNova);
+      else if (id === 'LOCK') {
+        var ms = host.lockMs ? host.lockMs() : 4000;
+        if (toNova) fxLock(pt('rival'), ms, true);
+        else {
+          // W10d 步驟 3：Lv3 可能同時鎖兩軌；host 回傳實際被鎖的軌（沒有狀態時退回整排）。
+          var ls = host.lockedLanes ? host.lockedLanes() : [];
+          (ls.length ? ls : [null]).forEach(function (l) { fxLock(pt('lane', l), ms, false); });
+        }
+      }
       else if (id === 'FOG') fxFog(toNova ? pt('rival') : pt('lanes'));
       else if (id === 'FAKE') fxFake(toNova ? pt('rival') : pt('lanes'), label);
       else if (id === 'REVERSE') fxReverse(toNova ? pt('rival') : pt('lanes'));

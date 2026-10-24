@@ -53,7 +53,7 @@
       var AM = fore && pp.foreAtt ? 1 : attMiss(id, now);
       var FR = fore ? (pp.foreRt || 0) : 0;
       lastDeal[id] = now;
-      var lockedNow = S.lock && S.lock.id === id && st < S.lock.until;
+      var lockedNow = S.lock && (S.lock.id === id || S.lock.id2 === id) && st < S.lock.until;
       if (c.joker) { // W10a2：與 NOVA 同形狀（cfg.jokerAi）：鬼牌落下時判定一次；缺口→ hitK×p 拍，否則 wrongK×(1−p) 誤拍
         var JK = cfg.jokerAi;
         if (!JK || lockedNow) return;

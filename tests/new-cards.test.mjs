@@ -5,6 +5,7 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 require('../src/config.js'); require('../src/chart.js'); require('../src/deal.js'); require('../src/judge.js'); require('../src/layers.js');
 require('../src/engine/match.js');
+require('../src/progression.js'); // W10d 步驟 3：BA.cardEffect（LOCK Lv3 lanes 分支）
 const BA = require('../src/engine/novaAi.js');
 require('../charts/full.js');
 const chart = BA.charts.full;
@@ -188,4 +189,84 @@ test('W10d FOG：NOVA 被霧化時命中＝skill × 0.75、共鳴 × 0.7、陷�
   const clearHarm = count(10000, (i) => { N.harmKey = null; m.ai.onDeal('A', i, 0); });
   assert.ok(Math.abs(clearHarm - 1) < 0.01, `無霧共鳴 ${clearHarm} ≈ 1`);
   assert.ok(Math.abs(fogHarm - 0.7) < 0.02, `霧化共鳴 ${fogHarm} ≈ 0.7`);
+});
+
+// ---- W10d 步驟 3：LOCK Lv3「鎖 2 軌」（Q-N5）----
+const lockCard = () => ({ num: 1, color: 'r', sym: 'a', trap: false, fx: null, joker: false, slapped: false });
+function lockTracks(m, ids = ['A', 'S', 'D']) { ids.forEach((id) => { m.world.tracks[id].active = true; }); }
+
+test('LOCK Lv3（lanes）：玩家鎖 NOVA 2 軌，id2 取下一條啟用軌', () => {
+  const { m, P, N, at } = mk();
+  lockTracks(m);
+  P.levels = { LOCK: 3 }; P.branches = { LOCK: 'lanes' };
+  assert.deepEqual(castRes(m.cast(0, 1, 'LOCK', at(16), 'A')), [[0, 1, 'LOCK', 'hit']]);
+  assert.deepEqual(N.lock, { id: 'A', id2: 'S', until: 32 });
+});
+
+test('LOCK Lv3：NOVA 鎖玩家 2 軌，兩軌都不能拍；CLEANSE 一次解兩軌', () => {
+  const { m, P, N, at } = mk();
+  lockTracks(m);
+  N.levels = { LOCK: 3 }; N.branches = { LOCK: 'lanes' };
+  m.cast(1, 0, 'LOCK', at(16), 'A');
+  assert.deepEqual(P.lock, { id: 'A', id2: 'S', until: 32 });
+  for (const id of ['A', 'S']) {
+    P.tops[id] = lockCard();
+    const ev = m.input(0, { type: 'slap', track: id }, at(17));
+    assert.ok(ev.some((e) => e.type === 'locked' && e.track === id), `${id} 軌應被鎖`);
+    assert.equal(P.tops[id].slapped, false);
+  }
+  P.energy = 50;
+  const ev = use(m, 0, at(18));
+  assert.deepEqual(ev.find((e) => e.type === 'cleansed').cleared, ['LOCK']);
+  assert.equal(P.lock, null);
+});
+
+test('LOCK Lv3：NOVA 兩條被鎖的軌都不拍，第三條照常拍', () => {
+  const { m, env, P, N, at } = mk();
+  lockTracks(m);
+  P.levels = { LOCK: 3 }; P.branches = { LOCK: 'lanes' };
+  m.cast(0, 1, 'LOCK', at(16), 'A');
+  assert.deepEqual(N.lock, { id: 'A', id2: 'S', until: 32 });
+  const c = lockCard(); c.fx = 'RES'; // 一定是目標牌
+  env.deck = () => ({ cardAt: () => Object.assign({}, c), nextSlotAfter: () => 0, view: (b) => Object.assign({}, b) });
+  N.ai.skill = 1; N.fogUntil = 0;
+  const n0 = N.pending.length;
+  m.ai.onDeal('A', 17, 0);
+  m.ai.onDeal('S', 18, 0);
+  assert.equal(N.pending.length, n0, '被鎖的兩軌不應排拍牌');
+  m.ai.onDeal('D', 19, 0);
+  assert.equal(N.pending.length, n0 + 1, '未鎖的軌照常拍');
+});
+
+test('LOCK Lv3：只剩 1 條啟用軌時 id2 = null', () => {
+  const { m, P, N, at } = mk();
+  lockTracks(m, ['A']);
+  P.levels = { LOCK: 3 }; P.branches = { LOCK: 'lanes' };
+  m.cast(0, 1, 'LOCK', at(16), 'A');
+  assert.equal(N.lock.id, 'A');
+  assert.equal(N.lock.id2, null);
+});
+
+test('LOCK Lv1／Lv2／Lv3-duration：維持單軌形狀，狀態逐位元不變', () => {
+  for (const [lv, branch, until] of [[1, null, 32], [2, null, 36], [3, null, 40], [3, 'duration', 40]]) {
+    const { m, P, N, at } = mk();
+    lockTracks(m);
+    P.levels = { LOCK: lv }; if (branch) P.branches = { LOCK: branch };
+    m.cast(0, 1, 'LOCK', at(16), 'A');
+    assert.deepEqual(N.lock, { id: 'A', until }, `Lv${lv}${branch ? '/' + branch : ''}`);
+    assert.equal('id2' in N.lock, false);
+  }
+});
+
+test('LOCK Lv3 雙副本：相同 lane 與等級 → 兩份引擎推出相同 id2', () => {
+  const setup = () => {
+    const g = mk();
+    lockTracks(g.m);
+    g.P.levels = { LOCK: 3 }; g.P.branches = { LOCK: 'lanes' };
+    g.m.cast(0, 1, 'LOCK', g.at(16), 'S');
+    return g.N.lock;
+  };
+  const a = setup(), b = setup();
+  assert.deepEqual(a, { id: 'S', id2: 'D', until: 32 });
+  assert.deepEqual(a, b);
 });
