@@ -97,10 +97,26 @@
     }
     // 用卡策略（Q-D7：預設 none）
     var abil = function (i) { var id = S.loadout[i]; return id && cfg.abil[id] ? { id: id, a: cfg.abil[id] } : null; };
+    // smart＋hexRotate：干擾卡輪流施放——輪到最久沒放成功的那張，能量不夠就存著（不改放較便宜的干擾卡）；
+    // 引擎有扣能量才算放成功（被免疫／排隊拒絕不算）。不新增亂數抽取。
+    var hexLast = {};
     function useCards(now, why) {
       if (!pp.cards || pp.cards === 'none') return;
+      var rot = pp.cards === 'smart' && pp.hexRotate;
+      if (rot && N.on && W.sec && W.sec.hex) {
+        var pick = -1, pt = Infinity;
+        for (var h = 0; h < S.loadout.length; h++) {
+          var y = abil(h); if (!y || !y.a.hex) continue;
+          var lt = hexLast[y.id] === undefined ? -Infinity : hexLast[y.id];
+          if (lt < pt) { pick = h; pt = lt; }
+        }
+        if (pick >= 0) { // 費用交給引擎判斷（天賦「施法效率」會降干擾卡費用）
+          var e0 = S.energy; input({ type: 'ability', i: pick }, now);
+          if (S.energy < e0) { hexLast[S.loadout[pick]] = now; return; }
+        }
+      }
       for (var i = 0; i < S.loadout.length; i++) {
-        var x = abil(i); if (!x || S.energy < x.a.cost) continue;
+        var x = abil(i); if (!x || S.energy < x.a.cost || (rot && x.a.hex)) continue;
         var id = x.id, ok;
         if (pp.cards === 'greedy') ok = !x.a.hex || N.on;
         else { // smart
