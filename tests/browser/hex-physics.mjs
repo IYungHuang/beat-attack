@@ -151,6 +151,8 @@ try {
   const q = await launchGame(DESKTOP, {
     beforeGoto: (page) => {
       page.addInitScript(() => {
+        // 在 load 事件施法：Rapier 在 load 之後才 boot，此時一定還沒就緒；
+        // 不能在腳本執行時就施法——頁面載入超過 2.5 秒時，排隊項目會被 drainPending 當成過期丟掉
         let fired = false;
         Object.defineProperty(window, '__hexPhys', {
           configurable: true,
@@ -158,7 +160,7 @@ try {
             window.___hexPhys = v;
             if (!fired) {
               fired = true;
-              v.play('FOG', false);
+              addEventListener('load', () => { window.__preReady = !v.ready; v.play('FOG', false); }, { once: true });
             }
           },
           get() { return window.___hexPhys; },
@@ -168,6 +170,7 @@ try {
   });
   try {
     await ready(q.page);
+    assert.ok(await q.page.evaluate(() => window.__preReady), 'pending queue: cast must happen before rapier is ready');
     await q.page.waitForTimeout(200);
     const spawned = await q.page.evaluate(() => __hexPhys.stats.spawned);
     assert.ok(spawned > 0, 'pending queue: cast before ready should spawn bodies upon init');

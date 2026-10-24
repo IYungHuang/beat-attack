@@ -14,7 +14,8 @@ try {
   assert.equal(s.visible, false, 'hidden outside neon theme');
   assert.equal(s.ready, false, 'no GPU build before neon');
   await page.evaluate(() => setTheme('neon'));
-  await page.waitForFunction(() => bg3d._holo.isReady(), null, { timeout: T(3000) });
+  // 軟體 GL（headless）切 neon 後第一幀會卡約 4 秒（建線稿＋編譯），3 秒內輪詢不到；與上下等待一致放寬
+  await page.waitForFunction(() => bg3d._holo.isReady(), null, { timeout: T(15000) });
   s = await page.evaluate(() => bg3d._holo.stats());
   assert.ok(s.visible && s.appear < 0.9 && s.phase === 'in', 'fades in and assembles on first show: ' + JSON.stringify(s));
   await page.waitForTimeout(300);
