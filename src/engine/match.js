@@ -357,7 +357,7 @@
       var S = nova, R = S.rules, before = S.score;
       // W10d 步驟 4（Q-N2）：人類對 NOVA 的 TIMESTOP 凍結期間，NOVA 不加分也不扣分；
       // 連擊、能量、命中數、共鳴數照算（只擋分數）。多人類局（Q-N7）不套用。
-      var frozen = !P2 && rivalOn() && curStep() < sides[0].stopUntil;
+      var frozen = !P2 && rivalOn() && sides[0].stopUntil > 0 && curStep() < sides[0].stopUntil;
       if (kind === 'joker') kind = 'hit'; // W10a2：NOVA 拍中缺口鬼牌＝+100 基礎（同 slapBase）＋連擊項，與一般命中同規則
       if (kind === 'hit' || kind === 'harm') {
         S.combo++;
