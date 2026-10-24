@@ -638,6 +638,7 @@ body:not(.in-game) #skimHandLayer { display: none; }
 .abil .nm { font-weight: 900; font-size: 14px; color: var(--cyan); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .abil .tp { font-size: 11px; color: var(--dim); }
 .abil .cost { font-family: var(--f-display); font-size: 12px; color: var(--good); }
+.abil .cost.used { color: var(--dim); }
 .abil.passive { border-style: dashed; cursor: default; }
 .abil.passive .nm { color: #c9a6ff; }
 .abil.dim { opacity: .42; }
@@ -1156,9 +1157,24 @@ body.two-p #hud .hud-l::before { content: 'P1'; font-family: var(--f-display); f
 }
 .rv-head { display: flex; justify-content: space-between; align-items: baseline; }
 .rv-head b { font-family: var(--f-display); font-size: 16px; letter-spacing: .12em; color: var(--red); }
-.rv-score { display: flex; justify-content: space-between; align-items: baseline; }
+.rv-score { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; column-gap: 6px; row-gap: 2px; }
 .rv-score b { font-family: var(--f-display); font-size: 22px; font-variant-numeric: tabular-nums; }
+.rv-score b.frozen { color: #9fe8ff; }
 .rv-score span { font-size: 12px; color: var(--gold); font-variant-numeric: tabular-nums; }
+/* W10d 步驟 5：TIMESTOP 凍結中的靜態標籤（不飄字、不動畫；減少動態也一樣） */
+.rv-frozen {
+  flex: 0 0 auto;
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: .1em;
+  line-height: 1.4;
+  padding: 1px 5px;
+  border: 1px solid #7fd8ff;
+  border-radius: 3px;
+  color: #9fe8ff;
+  background: rgba(60, 160, 220, .14);
+  white-space: nowrap;
+}
 .ebar.small { height: 6px; margin-top: 0; }
 .ebar.small i { background: linear-gradient(90deg, var(--red), var(--gold)); box-shadow: none; }
 .rv-tops { display: flex; gap: 6px; }
@@ -2819,7 +2835,7 @@ document.documentElement.dataset.theme = window.__theme;
     <div id="pills"></div>
     <div id="rival" hidden>
       <div class="rv-head"><b>NOVA</b><span class="lbl">AI 對手</span></div>
-      <div class="rv-score"><b id="rvScore">0</b><span id="rvCombo">0 連擊</span></div>
+      <div class="rv-score"><b id="rvScore">0</b><span id="rvFrozen" class="rv-frozen" hidden>FROZEN</span><span id="rvCombo">0 連擊</span></div>
       <div class="ebar small"><i id="rvEn"></i></div>
       <div class="rv-tops" id="rvTops"></div>
       <div class="rv-tags" id="rvTags"></div>
@@ -3582,7 +3598,7 @@ const RARITY = { C: '普通', R: '稀有', L: '傳說' };
 const ABIL = {
   FORESIGHT:   { name: '預知視界', type: '預知', rar: 'C', cost: BA.CONFIG.abil.FORESIGHT.cost, desc: '4 拍內，每條軌道上方顯示下一張將落下的牌。' },
   FORCELINK:   { name: '強制電弧', type: '操控', rar: 'C', cost: BA.CONFIG.abil.FORCELINK.cost, desc: '立刻讓你的軌道連線 2 小節，隨時可發動跨軌共鳴（只對你，不會停牌）。' },
-  TIMESTOP:    { name: '時停', type: '操控', rar: 'R', cost: BA.CONFIG.abil.TIMESTOP.cost, desc: '凍結你的牌面 1 小節：不落新牌、不算漏拍，可慢慢拍現有牌；NOVA 照常。結束時回升 1 層（已在最高層則 +10 能量）。' },
+  TIMESTOP:    { name: '時停', type: '操控', rar: 'R', cost: BA.CONFIG.abil.TIMESTOP.cost, maxUses: BA.CONFIG.abil.TIMESTOP.maxUses, desc: '凍結雙方的得分 1 小節：你不落新牌、不算漏拍，可慢慢拍現有牌；NOVA 這段時間的命中不加分。每場最多 3 次；結束時回升 1 層（已在最高層則 +10 能量）。', desc2p: '凍結你的牌面 1 小節：不落新牌、不算漏拍，可慢慢拍現有牌；對手照常。每場最多 3 次；結束時回升 1 層（已在最高層則 +10 能量）。' },
   ABSORB:      { name: '干擾吸收', type: '反制', rar: 'C', cost: BA.CONFIG.abil.ABSORB.cost, desc: '擋下下一次拍錯、踩陷阱或對手干擾，改為 +15 能量。' },
   MIRROR:      { name: '反射鏡', type: '反制', rar: 'R', cost: BA.CONFIG.abil.MIRROR.cost, desc: '下一次對手的干擾反彈回對手身上。' },
   GLITCHSIGHT: { name: '故障視覺', type: '反制', rar: 'R', passive: true, desc: '常駐：陷阱牌直接標示出來。' },
@@ -4035,10 +4051,13 @@ function onSideEvent(e, sd) {
         else if (e.reason === 'immune') popAbility(`${a.name} ✕`, 'miss');
         else if (e.reason === 'nothing') popAbility(`${a.name} ✕`, 'miss'); // W10a：戰鬥中只顯示卡名
         else if (e.reason === 'armed') popAbility(`${a.name} ✕`, 'miss');
+        // W10d 步驟 5：TIMESTOP 次數用完——沿用 castBlocked 的 shield 拒絕音，卡格顯示 0/3
+        else if (e.reason === 'limit') { fireFeedback('timestopLimit', null, { text: `${a.name} ✕ 0/${a.maxUses || 3}` }); renderDock(0); }
         else popAbility(`${a.name} ⚡${e.cost}`, 'miss');
         break;
       }
       if (!e.hex && e.id !== 'CLEANSE') popAbility(a.name, 'info'); // 淨化另有「淨化：清除 …」
+      if (e.id === 'TIMESTOP') renderDock(0); // W10d 步驟 5：更新剩餘次數（用完顯示 0/3）
       cardHint(e.id);
       sfx('skill');
       break;
@@ -4124,8 +4143,13 @@ function twoPEvent(e, sd, t) {
   switch (e.type) {
     case 'ability': {
       const a = ABIL[e.id];
-      if (!e.ok) { popAbility(e.reason === 'energy' ? `${a.name} ⚡${e.cost}` : e.reason === 'passive' ? a.name : `${a.name} ✕`, e.reason === 'passive' ? 'info' : 'miss', sd); return true; }
+      if (!e.ok) {
+        popAbility(e.reason === 'energy' ? `${a.name} ⚡${a.cost}` : e.reason === 'passive' ? a.name : e.reason === 'limit' ? `${a.name} ✕ 0/${a.maxUses || 3}` : `${a.name} ✕`, e.reason === 'passive' ? 'info' : 'miss', sd);
+        if (e.reason === 'limit') { fireFeedback('timestopLimit', null, { text: `${a.name} ✕ 0/${a.maxUses || 3}`, side: sd }); renderDock(sd); } // W10d 步驟 5
+        return true;
+      }
       if (!e.hex && e.id !== 'CLEANSE') popAbility(a.name, 'info', sd);
+      if (e.id === 'TIMESTOP') renderDock(sd); // W10d 步驟 5：更新剩餘次數
       sfx('skill');
       return true;
     }
@@ -4510,6 +4534,10 @@ function renderRival() {
   if (!NV().on || twoP()) return; // W8：雙人局沒有 NOVA 面板
   const st = curStep();
   $('#rvScore').textContent = NV().score;
+  // W10d 步驟 5：TIMESTOP 凍結中（單人對 NOVA）在分數旁顯示靜態 FROZEN；不做飄字與動畫。
+  const frozen = st >= 0 && st < (ME().stopUntil || 0) && !twoP() && NV().on;
+  $('#rvFrozen').hidden = !frozen;
+  $('#rvScore').classList.toggle('frozen', frozen);
   $('#rvCombo').textContent = `${NV().combo} 連擊`;
   $('#rvEn').style.width = `${NV().energy}%`;
   $('#rival').classList.toggle('fog', st < NV().fogUntil);
@@ -5226,7 +5254,7 @@ function fireFeedback(id, t, info) {
     if (info.id) { const st = $('#rvStamp'); st.textContent = info.id; restartClass(st, 'show', 800); }
   }
   else if (id === 'castReceived') activeTracks(side).forEach((tr) => restartClass(tr.el, 'hdr-orange', 300));
-  else if (id === 'castBlocked') restartClass(side === 1 ? $('#dock2') : $('#dock'), 'blocked', 400);
+  else if (id === 'castBlocked' || id === 'timestopLimit') restartClass(side === 1 ? $('#dock2') : $('#dock'), 'blocked', 400); // W10d：次數用完沿用盾的外框
 }
 function burst(t, color) {
   if (REDUCED) return;
@@ -5388,7 +5416,8 @@ function updateHud() {
   $('#enFill').style.width = `${ME().energy}%`;
   [0, 1, 2].forEach((i) => {
     const a = ABIL[ME().loadout[i]];
-    $(`#ab${i}`).classList.toggle('dim', !a || (!a.passive && ME().energy < a.cost));
+    const spent = !!a && !!a.maxUses && (ME().stopUses || 0) >= a.maxUses;
+    $(`#ab${i}`).classList.toggle('dim', !a || spent || (!a.passive && ME().energy < a.cost));
   });
   updateSumChip();
   if (twoP()) updateHud2();
@@ -5404,7 +5433,8 @@ function updateHud2() {
   $('#p2EnFill').style.width = `${S.energy}%`;
   [0, 1, 2].forEach((i) => {
     const a = ABIL[S.loadout[i]];
-    $(`#p2ab${i}`).classList.toggle('dim', !a || (!a.passive && S.energy < a.cost));
+    const spent = !!a && !!a.maxUses && (S.stopUses || 0) >= a.maxUses;
+    $(`#p2ab${i}`).classList.toggle('dim', !a || spent || (!a.passive && S.energy < a.cost));
   });
   updateSumChip(1);
 }
@@ -5451,17 +5481,20 @@ function abilKeys(sd) {
 function renderDock(sd) {
   const S = sideOf(sd);
   abilKeys(sd).forEach((k, i) => {
-    const a = ABIL[S.loadout[i]];
+    const id = S.loadout[i];
+    const a = ABIL[id];
     const b = $(sd ? `#p2ab${i}` : `#ab${i}`);
     if (!a) {
       b.className = 'abil passive dim';
       b.innerHTML = `<span class="row"><span class="nm" style="color:var(--dim)">空欄位</span><kbd>${k}</kbd></span><span class="row"><span class="tp">卡庫裡還沒有卡</span></span>`;
       return;
     }
-    const ico = window.BA && BA.art ? BA.art.abilitySvg(S.loadout[i], { size: 18 }) : '';
-    b.className = `abil${a.passive ? ' passive' : ''}`;
+    // W10d 步驟 5：TIMESTOP 用完 maxUses 次 → 卡格變灰並顯示 0/3（引擎仍會擋，這裡只是顯示）
+    const spent = !!a.maxUses && (S.stopUses || 0) >= a.maxUses;
+    const ico = window.BA && BA.art ? BA.art.abilitySvg(id, { size: 18 }) : '';
+    b.className = `abil${a.passive ? ' passive' : ''}${spent ? ' dim spent' : ''}`;
     b.innerHTML = `<span class="row"><span class="ico-nm">${ico}<span class="nm">${a.name}</span></span><kbd>${k}</kbd></span>
-      <span class="row"><span class="tp">${a.type}</span><span class="cost">${a.passive ? '常駐' : a.cost + ' ⚡'}</span></span>`;
+      <span class="row"><span class="tp">${a.type}</span><span class="cost${spent ? ' used' : ''}">${spent ? `0/${a.maxUses}` : a.passive ? '常駐' : a.cost + ' ⚡'}</span></span>`;
   });
 }
 function buildProgress() {
@@ -6256,12 +6289,14 @@ function closeDemo() {
 window.openDemo = openDemo;
 window.closeDemo = closeDemo;
 
+// W10d 步驟 5：雙人局沒有 NOVA，TIMESTOP 的卡面說明改用 desc2p（「NOVA 這段時間的命中不加分」→「對手照常」）。
+const abilDesc = (a) => (twoP() && a.desc2p ? a.desc2p : a.desc);
 function tileHTML(id, extra = '') {
   const a = ABIL[id];
   const artSvg = window.BA && BA.art ? BA.art.abilitySvg(id, { size: 52 }) : '';
   return `${extra}<div class="tile-art r-${a.rar}">${artSvg}</div><span class="row"><span class="nm">${a.name}</span><span class="rar">${RARITY[a.rar]}</span></span>
     <span class="tp">${a.type}${isHex(id) ? ' · 只對對手有效' : ''}</span>
-    <span class="ds">${a.desc}</span>
+    <span class="ds">${abilDesc(a)}</span>
     <span class="cs">${a.passive ? '常駐被動' : `消耗 ${a.cost} 能量`}</span>`;
 }
 function openPick(title, sub, ids, onPick, opts = {}) {
