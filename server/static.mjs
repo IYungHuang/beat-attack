@@ -18,7 +18,12 @@ const MIME_TYPES = {
   '.ico': 'image/x-icon',
 };
 
-export function createStaticHandler(root) {
+// opts.allow：只開放這些「最上層項目」（檔名或資料夾名）。沒給＝不限制（開發用 dev-server）。
+// 不論有沒有給，任何路徑片段以 . 開頭（.git、.env…）一律 404，且不洩漏它是否存在。
+// 正式環境一定要給 allow：否則伺服器原始碼、package.json、試玩紀錄（server/logs）都能被下載（W9b 審查發現）。
+export function createStaticHandler(root, opts = {}) {
+  const allow = opts.allow ? new Set(opts.allow) : null;
+  const notFound = (res) => { res.writeHead(404, { 'Content-Type': 'text/plain' }); res.end('404 Not Found'); };
   return (req, res) => {
     let reqPath;
     try { reqPath = decodeURIComponent(req.url.split('?')[0]); } catch (_) { reqPath = null; }
@@ -40,10 +45,13 @@ export function createStaticHandler(root) {
       return;
     }
 
+    // 以「正規化後、相對於根目錄」的片段檢查（%2e%2e、/./、重複斜線都已被 path.join 處理掉）
+    const segs = path.relative(root, filePath).split(path.sep);
+    if (segs.some((s) => s.startsWith('.')) || (allow && !allow.has(segs[0]))) { notFound(res); return; }
+
     fs.stat(filePath, (err, stats) => {
       if (err || !stats.isFile()) {
-        res.writeHead(404, { 'Content-Type': 'text/plain' });
-        res.end('404 Not Found');
+        notFound(res);
         return;
       }
 

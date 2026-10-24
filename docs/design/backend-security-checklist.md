@@ -17,6 +17,12 @@
 - **網頁部署內容**（`tools/build-pages.mjs`）：只複製 git 追蹤的 `index.html`、`src/`、`charts/`、`assets/`、`vendor/`；`tests/`、`docs/`、`tools/`、`server/` 不會上去。**部署出去的網頁本來就等於公開**：任何人用瀏覽器就能下載全部程式、譜面和音檔。
 - **伺服器映像**（`Dockerfile`、`.dockerignore`）：含 `server/`、`src/`、`charts/`、`index.html`；排除 `assets`、`vendor`、`docs`、`tests`、`tools`、`server/logs`。
 - **伺服器**（`server/server.mjs`、`server/rooms.mjs`）：WebSocket `maxPayload` 4096 位元組、每房最多 4 人（`MAX_SEATS`）、規則版本戳（`cfgHash`）不符就拒絕加入。**用關鍵字（origin、rate、limit、token、auth、cors）搜尋，沒有找到來源檢查、限流或帳號驗證的程式**（這是關鍵字搜尋，不是完整審查）。
+- **伺服器加固（2026-10-24 審查後已修）**：
+  - 靜態檔案改白名單（`index.html`、`src`、`charts`、`assets`、`vendor`），任何 `.` 開頭的路徑一律 404；`server/` 原始碼、`package.json`、`Dockerfile`、`fly.toml`、`docs/`、`.git`、試玩紀錄都不能被下載（`server/static.mjs`、`server/server.mjs`；審查前實測這些都回 200）。
+  - 試玩紀錄：`NODE_ENV=production`（Dockerfile 已設）預設不寫；要寫就設 `BA_LOG_DIR`，且路徑要在白名單之外。
+  - `report`：寫檔節流（最多每 0.5 秒一次，結算與停止時寫完整版）；`input`：每席速率上限（容量 120、每秒 60），超過直接丟棄不回應；紀錄最多留 20000 筆輸入，且只存清理過的動作（`server/runner.mjs`）。
+  - 測試：`tests/server-hardening.test.mjs`（10 項；把每項修正拿掉，對應測試都會失敗）。
+  - **還沒修**：連線數與訊息速率限制、心跳與背壓、4 位數房間碼太短且可枚舉（`Math.random`）、訊息處理沒有 try/catch 保險、容器以 root 執行與浮動基底映像、`.gitignore` 沒擋 `.env*`／`*.pem`／`*.key`、`vendor/` 沒有來源與雜湊紀錄。見下方 §4 與 §4A。
 - **傳輸加密（TLS）**：網頁由 Cloudflare Pages 提供，HTTPS 憑證自動；線上伺服器 `fly.toml` 設 `force_https = true`，TLS 在 Fly 的邊緣代理結束，Node 伺服器只講純 HTTP／WebSocket（內部埠 8080），**程式與 repo 裡沒有任何憑證或私鑰**。客戶端在 HTTPS 網頁上自動用 `wss://`（`index.html`：`location.protocol === 'https:'`）。網頁 `_headers` 目前只設快取，**沒有安全標頭**（HSTS、CSP 等）。詳見 §4A。
 - **存檔**：在玩家本機（localStorage），有校驗碼，只能擋隨手修改。金幣、解鎖、勝場（W10b）都存在這裡。
 - **授權**：`package.json` 的 `license` 寫 **ISC**（非常寬鬆，允許他人自由複製使用），repo 裡**沒有 LICENSE 檔**，也沒有版權聲明。
@@ -50,7 +56,7 @@
 | --- | --- | --- |
 | 訊息大小上限 | 有（4096） | 維持 |
 | 來源（Origin）檢查 | 未見 | WebSocket 握手時只接受自己的網域（商店版另列例外） |
-| 連線與訊息限流（每 IP、每連線） | 未見 | 加上，超過就斷線。**取 IP 的方式要對**：伺服器前面有 Fly 代理，直接用 socket 位址會是代理的位址（所有人共用一個額度）；改讀 `Fly-Client-IP`（見 §4A-3）。 |
+| 連線與訊息限流（每 IP、每連線） | 未見（只有 `input` 在 runner 有每席速率上限，2026-10-24） | 加上，超過就斷線。**取 IP 的方式要對**：伺服器前面有 Fly 代理，直接用 socket 位址會是代理的位址（所有人共用一個額度）；改讀 `Fly-Client-IP`（見 §4A-3）。 |
 | 房間數與每 IP 連線上限 | 每房 4 人；總房間數未見 | 加上限，避免有人開滿記憶體 |
 | 輸入合理性檢查 | 規劃中（架構師定稿 §5：`d ≤ st ≤ serverSongNow + RTT/2 + 250 ms`） | 實作並加測試（含惡意送出過早、過晚、重複的輸入） |
 | 重播驗證 | 規劃中 | 結算時一定做，不一致就不計 |
