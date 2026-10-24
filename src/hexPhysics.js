@@ -239,15 +239,24 @@
     }
 
     // LOCK：鎖鏈從一側甩出橫跨軌道（環節＝剛體＋球關節，兩端固定），中央掛鎖頭；鎖結束時關節全斷、碎落。
-    function fxLock(lane, ms, isNova) {
+    // 測試用：跟隨中的鎖鏈（兩端錨點中點 vs 該軌目前中心，世界座標）
+    var lockFollows = [];
+    api.lockAnchors = function () {
+      lockFollows = lockFollows.filter(function (r) { return !r.a.dead && !r.b.dead && now() < r.end; });
+      return lockFollows.map(function (r) { var a = r.a.body.translation(), b = r.b.body.translation(); return { lane: r.lane, mid: (a.x + b.x) / 2, laneX: pt('lane', r.lane).x }; });
+    };
+    // laneId：鎖住的是哪一軌（玩家側才有）。換軌（SWAP／SHIFT／REVERSE）會移動軌道，兩端錨點每幀跟著該軌的目前位置走。
+    function fxLock(lane, ms, isNova, laneId) {
       var p = pal();
       // 若是 NOVA 目標，寬度固定在 NOVA 面板內（避免超出兩側邊界），節數縮為 7；一般軌道為 11 節
       var halfSpan = isNova ? Math.min(lane.w * 0.44, 1.35) : Math.max(1.4, lane.w * 0.8);
       var N = isNova ? 7 : 11;
       var x0 = lane.x - halfSpan, x1 = lane.x + halfSpan, y = lane.y;
       var span = (x1 - x0), L = span / N;
-      var anchorA = addPart(R.RigidBodyDesc.fixed().setTranslation(x0, y, 0), null, new THREE.Mesh(geo('bolt', function () { return new THREE.CylinderGeometry(0.07, 0.07, 0.06, 10).rotateX(Math.PI / 2); }), mat(p.a, { metalness: 0.7, roughness: 0.3 })), ms / 1000 + 3, 'LOCK');
-      var anchorB = addPart(R.RigidBodyDesc.fixed().setTranslation(x1, y, 0), null, new THREE.Mesh(geo('bolt'), anchorA.mesh.material), ms / 1000 + 3, 'LOCK');
+      var follow = !isNova && !!laneId;
+      var anchorDesc = function (x) { return (follow ? R.RigidBodyDesc.kinematicPositionBased() : R.RigidBodyDesc.fixed()).setTranslation(x, y, 0); };
+      var anchorA = addPart(anchorDesc(x0), null, new THREE.Mesh(geo('bolt', function () { return new THREE.CylinderGeometry(0.07, 0.07, 0.06, 10).rotateX(Math.PI / 2); }), mat(p.a, { metalness: 0.7, roughness: 0.3 })), ms / 1000 + 3, 'LOCK');
+      var anchorB = addPart(anchorDesc(x1), null, new THREE.Mesh(geo('bolt'), anchorA.mesh.material), ms / 1000 + 3, 'LOCK');
       var links = [], joints = [], prev = anchorA, linkMat = mat(p.chain, { metalness: 0.85, roughness: 0.28, emissive: p.glow, emissiveIntensity: 0.12 });
       for (var i = 0; i < N; i++) {
         var lx = x0 + L * (i + 0.5);
@@ -270,6 +279,19 @@
       joints.push(joint(R.JointData.spherical({ x: 0, y: -0.04, z: 0 }, { x: 0, y: 0.2, z: 0 }), mid, pad));
       var shackle = new THREE.Mesh(geo('shackle', function () { return new THREE.TorusGeometry(0.09, 0.025, 6, 12, Math.PI); }), pad.mesh.material);
       shackle.position.y = 0.13; pad.mesh.add(shackle);
+      if (follow) {
+        var tEnd = now() + ms, ox = lane.x;
+        lockFollows.push({ lane: laneId, a: anchorA, b: anchorB, end: tEnd });
+        fxs.push({ update: function (t) {
+          if (t >= tEnd || anchorA.dead || anchorB.dead) return false; // 鎖結束（斷鏈）或被回收：停止跟隨
+          var cur = pt('lane', laneId);
+          if (Math.abs(cur.x - ox) < 1e-3 && Math.abs(cur.y - y) < 1e-3) return;
+          ox = cur.x; y = cur.y;
+          anchorA.body.setNextKinematicTranslation({ x: cur.x - halfSpan, y: cur.y, z: 0 });
+          anchorB.body.setNextKinematicTranslation({ x: cur.x + halfSpan, y: cur.y, z: 0 });
+          links.concat([pad]).forEach(function (l) { if (!l.dead) l.body.wakeUp(); }); // 靜止後會休眠，錨點移動時要叫醒鏈節
+        } });
+      }
       later(ms, function () { // 鎖結束：斷鏈、炸開
         joints.forEach(unjoint);
         links.concat([pad]).forEach(function (l) {
@@ -560,7 +582,7 @@
         else {
           // W10d 步驟 3：Lv3 可能同時鎖兩軌；host 回傳實際被鎖的軌（沒有狀態時退回整排）。
           var ls = host.lockedLanes ? host.lockedLanes() : [];
-          (ls.length ? ls : [null]).forEach(function (l) { fxLock(pt('lane', l), ms, false); });
+          (ls.length ? ls : [null]).forEach(function (l) { fxLock(pt('lane', l), ms, false, l); });
         }
       }
       else if (id === 'FOG') fxFog(toNova ? pt('rival') : pt('lanes'));

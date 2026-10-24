@@ -77,6 +77,26 @@ try {
   await p.waitForTimeout(400);
   const strTo = await p.evaluate(() => { __hexPhys.log.length = 0; __hexPhys.onEvent({ type: 'cast', from: 0, to: 'nova', id: 'FOG', result: 'hit' }); __hexPhys.onEvent({ type: 'cast', from: 0, to: 1, id: 'FOG', result: 'hit' }); return __hexPhys.log.slice(); });
   assert.ok(strTo.some((x) => x[1] === 'nova') && strTo.filter((x) => x[1] === 'nova').length === 1, 'only numeric to:1 lands on NOVA: ' + JSON.stringify(strTo));
+  // 換軌（SWAP／SHIFT／REVERSE）會移動軌道：鎖鏈兩端要跟著被鎖的那一軌走（製作人 2026-10-24 回報鎖鏈留在原地）
+  await p.waitForTimeout(400);
+  const lk = await p.evaluate(() => {
+    match.sides.forEach((S) => { S.lock = null; S.immuneUntil = 0; S.mirror = false; S.shield = false; S.decoy = false; });
+    const ids = activeTracks().map((t) => t.id); window.__lkA = ids[0]; window.__lkB = ids[ids.length - 1];
+    match.sides[0].lock = { id: __lkA, until: curStep() + 64 };
+    __hexPhys.onEvent({ type: 'cast', from: 1, to: 0, id: 'LOCK', result: 'hit' });
+    return [__lkA, __lkB];
+  });
+  await p.waitForFunction((id) => __hexPhys.lockAnchors().some((r) => r.lane === id), lk[0], { timeout: T(3000) });
+  const lk0 = await p.evaluate((id) => __hexPhys.lockAnchors().find((r) => r.lane === id), lk[0]);
+  assert.ok(Math.abs(lk0.mid - lk0.laneX) < 0.05, 'lock chain starts centred on its lane: ' + JSON.stringify(lk0));
+  await p.evaluate(([a, b]) => setSlots({ [a]: ME().slots[b], [b]: ME().slots[a] }), lk);
+  await p.waitForTimeout(500);
+  const lk1 = await p.evaluate((id) => __hexPhys.lockAnchors().find((r) => r.lane === id), lk[0]);
+  assert.ok(lk1, 'lock chain still alive after the swap');
+  assert.ok(Math.abs(lk1.laneX - lk0.laneX) > 0.5, 'swap really moved the locked lane: ' + JSON.stringify([lk0, lk1]));
+  assert.ok(Math.abs(lk1.mid - lk1.laneX) < 0.1, 'lock chain follows the locked lane after the swap: ' + JSON.stringify(lk1));
+  await p.evaluate(([a, b]) => { setSlots({ [a]: ME().slots[b], [b]: ME().slots[a] }); match.sides[0].lock = null; }, lk);
+  console.log(`  LOCK 跟隨換軌：${lk[0]} 軌中心 ${lk0.laneX.toFixed(2)} → ${lk1.laneX.toFixed(2)}，鎖鏈中點 ${lk1.mid.toFixed(2)}`);
   // W10a：竊分轉移是 'skim' 事件、淨化是 'cleansed' 事件；被抵抗的仍不生剛體
   assert.equal(await p.evaluate(() => { const n = __hexPhys.log.length; __hexPhys.onEvent({ type: 'cast', from: 1, to: 0, id: 'REVERSE', result: 'resisted' }); return __hexPhys.log.length - n; }), 0, 'resisted REVERSE spawns nothing');
   // 鎖鏈存續＝16 步，等它斷鏈並全部回收
