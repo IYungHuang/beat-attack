@@ -2884,6 +2884,11 @@ document.documentElement.dataset.theme = window.__theme;
         <button type="button" role="menuitemradio" data-theme="white" aria-checked="false" tabindex="-1"><span class="ht-dot" aria-hidden="true"></span>靜謐</button>
       </div>
     </div>
+    <!-- 開啟下載的 .bareplay 回放檔（回放畫面原本只能從 #r= 網址或每日挑戰進入） -->
+    <button class="btn-hud-gear" id="btnOpenReplay" type="button" aria-label="開啟回放檔" title="開啟回放檔（.bareplay）">
+      <span>▶ 回放檔</span>
+    </button>
+    <input type="file" id="mReplayFile" accept=".bareplay,application/json" hidden>
     <button class="btn-hud-gear" id="btnOpenSettings" type="button" aria-label="系統設定" title="設定 (ESC / O)">
       <span>⚙️ 設定</span> <kbd>ESC</kbd>
     </button>
@@ -7397,13 +7402,16 @@ async function openReplayFromHash() {
 }
 $('#rpPlay').addEventListener('click', () => { if (viewing) playReplay(viewing); });
 $('#rpBack').addEventListener('click', () => { history.replaceState(null, '', location.href.split('#')[0]); toMenu(); });
-$('#rpFile').addEventListener('change', async (e) => {
+async function openReplayFile(e) {
   const f = e.target.files && e.target.files[0];
   e.target.value = '';
   if (!f) return;
   try { const rep = JSON.parse(await f.text()); if (!rep || rep.v !== 1 || !Array.isArray(rep.inputs)) throw new Error('格式不符'); openReplay(rep); }
   catch (err) { openReplay(null, '無法開啟回放檔：' + err.message); }
-});
+}
+$('#rpFile').addEventListener('change', openReplayFile);
+$('#mReplayFile').addEventListener('change', openReplayFile); // 主選單右上「▶ 回放檔」
+$('#btnOpenReplay').addEventListener('click', () => $('#mReplayFile').click());
 window.addEventListener('hashchange', openReplayFromHash);
 
 // ======================================================================

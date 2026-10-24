@@ -62,6 +62,14 @@ try {
   await page.waitForSelector('#replayView', { state: 'visible', timeout: T(60000) });
   const status = await page.textContent('#rpStatus');
   assert.match(status, /與原場完全相同/, status);
+  // 主選單右上「▶ 回放檔」：選 .bareplay 檔直接進回放畫面
+  await page.goto(base);
+  await page.waitForSelector('#btnOpenReplay', { state: 'visible', timeout: T(10000) });
+  const [chooser] = await Promise.all([page.waitForEvent('filechooser', { timeout: T(10000) }), page.click('#btnOpenReplay')]);
+  await chooser.setFiles({ name: `beat-attack-${rep.chart}-${rep.seed}.bareplay`, mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(rep)) });
+  await page.waitForSelector('#replayView', { state: 'visible', timeout: T(10000) });
+  assert.match(await page.textContent('#rpInfo'), new RegExp('原場分數：' + rep.result.score));
+  assert.equal(await page.isVisible('#rpPlay'), true, '回放檔可以播放');
   // 壞掉的回放碼：顯示錯誤，不炸
   await page.goto(base + '#r=r1.notavalidcode');
   await page.waitForSelector('#replayView', { state: 'visible', timeout: T(10000) });
