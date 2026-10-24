@@ -1233,6 +1233,20 @@ body.two-p #hud .hud-l::before { content: 'P1'; font-family: var(--f-display); f
 .wallet span { font-size: 12px; color: var(--dim); }
 
 .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
+.tl-cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 760px) { .tl-cols { grid-template-columns: 1fr; } }
+.tl-col { border: 1px solid var(--faint); border-radius: 10px; padding: 12px; background: rgba(16,12,36,.7); }
+.tl-col.rec { border-color: var(--link); box-shadow: 0 0 14px rgba(255,215,94,.25); }
+.tl-col h3 { margin: 0 0 4px; }
+.tl-col .tl-blurb, .tl-col .tl-cards { font-size: 12px; color: var(--dim); margin: 0 0 8px; }
+.tl-nodes { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; }
+.tl-nodes li { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 8px; background: rgba(255,255,255,.04); font-size: 13px; }
+.tl-nodes li.on { background: rgba(77,255,176,.12); }
+.tl-nodes li.on b::before { content: '✓ '; color: var(--good); }
+.tl-nodes li.locked { opacity: .5; }
+.tl-nodes li small { display: block; color: var(--dim); font-size: 11px; }
+.tl-nodes button { flex: none; padding: 4px 10px; }
+.tile .tl-badge { position: absolute; top: 6px; right: 6px; font-size: 10px; padding: 2px 6px; border-radius: 6px; background: var(--link); color: #07060f; font-weight: 700; }
 .tile {
   position: relative;
   text-align: left;
@@ -3210,6 +3224,7 @@ document.documentElement.dataset.theme = window.__theme;
     </div>
     <div class="cta">
       <button class="btn-main" id="btnStart">開始對戰 NOVA</button>
+      <button class="btn-ghost" id="bTalents" type="button" hidden>天賦樹</button>
       <button class="btn-ghost" id="bBack">回主選單</button>
       <span class="hint" id="buildHint"></span>
       <span class="hint" id="growthHint" style="display:block;margin-top:4px;font-size:12px;position:relative;z-index:6;"></span>
@@ -3446,6 +3461,22 @@ document.documentElement.dataset.theme = window.__theme;
   </div>
 </section>
 
+<!-- W10c5 天賦樹（骨架：效果數值都是 0，等 W5 試玩後填） -->
+<section class="screen" id="talents" hidden>
+  <div class="wrap">
+    <div class="title">天賦樹<small>TALENTS</small></div>
+    <div class="box" id="tlIntro" hidden></div>
+    <p class="hint" id="tlPoints"></p>
+    <div class="tl-cols" id="tlCols"></div>
+    <p class="hint" id="tlStatus" role="status"></p>
+    <div class="cta">
+      <button class="btn-ghost" id="tlReset" type="button">重置天賦</button>
+      <button class="btn-ghost" id="tlBack" type="button">返回</button>
+    </div>
+    <p class="hint">打贏 NOVA 拿天賦點：第一次贏給 1 點，之後每 3 勝 1 點，最多 7 點。同一條路線要依序點，7 點可以點滿一條再加另一條的前 2 點。天賦只在對戰 NOVA 時生效；本地雙人、區網多人、每日挑戰一律不套用。<b>目前所有天賦效果都還是 0（等試玩後調整），點了不會改變遊戲結果。</b></p>
+  </div>
+</section>
+
 <!-- W10c3 每日挑戰 -->
 <section class="screen" id="daily" hidden>
   <div class="wrap">
@@ -3496,6 +3527,7 @@ document.documentElement.dataset.theme = window.__theme;
 <script src="src/engine/online.js"></script>
 <script src="src/replay.js"></script>
 <script src="src/daily.js"></script>
+<script src="src/talents.js"></script>
 <script src="src/music.js"></script>
 <script src="src/cover.js"></script>
 <script src="src/art-neon.js"></script>
@@ -5667,7 +5699,7 @@ function stopMenuBgm(fadeOut = false) {
 // ======================================================================
 // 畫面切換
 // ======================================================================
-const SCREENS = ['#menu', '#songSelect', '#build', '#shop', '#pickModal', '#pause', '#results', '#demoModal', '#twoP', '#result2p', '#lan', '#resultLan', '#replayView', '#daily'];
+const SCREENS = ['#menu', '#songSelect', '#build', '#shop', '#pickModal', '#pause', '#results', '#demoModal', '#twoP', '#result2p', '#lan', '#resultLan', '#replayView', '#daily', '#talents'];
 function show(sel) {
   closeDemo();
   closeSettings();
@@ -6405,7 +6437,9 @@ function renderBuild() {
       ${hint ? `<span class="upg-hint">${hint}</span>` : ''}
       ${upBtn}
     </span>`;
-    b.innerHTML = tileHTML(id, `<span class="slot">${idx >= 0 ? 'QWE'[idx] : ''}</span>`) + meta;
+    const mainSchool = BA.talentMain ? BA.talentMain(profile.talents) : null; // W10c5：主修流派的對應卡掛徽章（只提示、不限制）
+    const badge = mainSchool && BA.TALENTS.find((x) => x.id === mainSchool).cards.includes(id) ? `<span class="tl-badge">${BA.TALENTS.find((x) => x.id === mainSchool).name}加成</span>` : '';
+    b.innerHTML = tileHTML(id, `<span class="slot">${idx >= 0 ? 'QWE'[idx] : ''}</span>`) + meta + badge;
     // 升級按鈕（阻止冒泡）
     const up = b.querySelector('.upg');
     if (up) up.addEventListener('click', (e) => {
@@ -6443,6 +6477,7 @@ function renderBuild() {
   }
 }
 function openBuild() {
+  $('#bTalents').hidden = !(BA.talentPoints && BA.talentPoints(profile) > 0); // W10c5：解鎖後才出現
   renderGoalList();
   { const c = goalChart(); $('#buildSong').textContent = c && c.meta ? '曲目：' + c.meta.title : ''; }
   stopAll();
@@ -6505,6 +6540,8 @@ function resetRun(loadout = ME().loadout, nova = { on: NV().on }, twoPOpts = nul
   // W10b：PvE 成長（只在對 NOVA 時）
   const g0 = (nova.on && window.BA && BA.growthFor) ? BA.growthFor(profile) : null;
   let growth = g0 && g0.tier ? g0 : null; // 0 階＝無成長，對局與校正基準相同
+  // W10c5：天賦（只在對 NOVA 時）放進 growth.talent；全部為 0 時結果與沒有天賦相同
+  if (nova.on && !twoPOpts && !onlineMatch && BA.talentSpent && BA.talentSpent(profile.talents) > 0) growth = { ...(growth || {}), talent: BA.talentEffects(profile.talents) };
   if (replayInit) { // W10c2：回放用原場的等級、分支、成長，不讀目前的存檔
     Object.keys(levels).forEach((k) => delete levels[k]); Object.assign(levels, replayInit.levels || {});
     Object.keys(branches).forEach((k) => delete branches[k]); Object.assign(branches, replayInit.branches || {});
@@ -7207,7 +7244,10 @@ function finish() {
     rewardQueue.push('goal');
   }
   profile.coins += coins;
+  const talentBefore = BA.talentPoints(profile);
   if (verdict === 'win') { profile.wins = (profile.wins || 0) + 1; }
+  talentGain = BA.talentPoints(profile) - talentBefore; // W10c5：這場有沒有拿到天賦點
+  talentStatsLast = { wrongs: ME().wrongs, traps: ME().traps, hits: ME().hits, casts: lastReplay ? lastReplay.inputs.filter((x) => /^[0-2]$/.test(x[1])).length : 0 };
   // W10b-punish：本場懲罰
   if (window.BA && BA.punish && BA.punish.isActive(profile)) {
     BA.punish.scheduleSteal(profile, function (amt) {
@@ -7250,6 +7290,8 @@ function finish() {
     btn('再戰一次', rewardQueue.length ? 'btn-ghost' : 'btn-main', () => startMatch());
     if (lastReplay) { btn('分享回放', 'btn-ghost', () => shareReplay(lastReplay)); btn('下載回放', 'btn-ghost', () => downloadReplay(lastReplay)); }
     btn('卡庫與構築', 'btn-ghost', openBuild);
+    const free = BA.talentPoints(profile) - BA.talentSpent(profile.talents);
+    if (free > 0) btn(!profile.talentIntroSeen ? '天賦樹已解鎖！' : `天賦樹 · ${free} 點可用`, talentGain > 0 ? 'btn-main' : 'btn-ghost', () => openTalents(() => show('#results')));
     btn('回主選單', 'btn-ghost', toMenu);
   }
   $('#coach').hidden = true;
@@ -7362,6 +7404,61 @@ function finishDaily() {
   openDaily(`本次 ${score} 分（最大連擊 ${maxCombo}）${better ? '——今日新紀錄！' : `，今日最佳 ${rec.best.score} 分`}`);
 }
 $('#mDaily').addEventListener('click', () => openDaily());
+
+// ======================================================================
+// W10c5 天賦樹（src/talents.js；骨架：效果數值都是 0）
+// ======================================================================
+let talentGain = 0, talentStatsLast = null, talentBack = null, talentResetArmed = false;
+function openTalents(back) {
+  talentBack = back || toMenu;
+  talentResetArmed = false;
+  const pts = BA.talentPoints(profile);
+  const intro = $('#tlIntro');
+  if (pts > 0 && !profile.talentIntroSeen) { // 第一次解鎖：介紹三個流派，依打法推薦一個（只推薦，不強制；第一次重置免費）
+    profile.talentIntroSeen = true; save();
+    const rec = BA.talentRecommend(talentStatsLast || {});
+    intro.innerHTML = `<b>天賦樹解鎖了！</b>你有 ${pts} 點可以分配。三條路線各有 5 個節點，要依序點；第一次重置免費，選錯了可以重來。<br>依你剛才的打法，推薦 <b>${BA.TALENTS.find((x) => x.id === rec).name}</b>（只是建議）。`;
+    intro.hidden = false;
+    intro.dataset.rec = rec;
+  } else { intro.hidden = true; delete intro.dataset.rec; }
+  renderTalents();
+  $('#tlStatus').textContent = '';
+  show('#talents');
+}
+function renderTalents() {
+  const t = BA.talentNorm(profile.talents), pts = BA.talentPoints(profile), spent = BA.talentSpent(t);
+  const rec = $('#tlIntro').dataset.rec;
+  $('#tlPoints').textContent = pts ? `天賦點：已用 ${spent}／${pts}（上限 ${BA.TALENT_MAX_POINTS}）` : '打贏 NOVA 一次就會解鎖天賦樹。';
+  $('#tlCols').innerHTML = BA.TALENTS.map((sc) => `<div class="tl-col${rec === sc.id ? ' rec' : ''}"><h3>${sc.name}${rec === sc.id ? '　<small>推薦</small>' : ''}</h3>
+    <p class="tl-blurb">${sc.blurb}</p><p class="tl-cards">搭配：${sc.cards.map((id) => ABIL[id].name).join('、')}</p>
+    <ol class="tl-nodes">${sc.nodes.map((n, i) => {
+      const on = i < t[sc.id], next = i === t[sc.id];
+      const can = next && BA.talentCanLearn(profile, sc.id);
+      return `<li class="${on ? 'on' : next ? 'next' : 'locked'}"><span><b>${n.name}</b><small>${n.desc}</small></span>${can ? `<button class="btn-ghost" type="button" data-learn="${sc.id}">點這個</button>` : ''}</li>`;
+    }).join('')}</ol></div>`).join('');
+  const cost = BA.talentResetCost(profile);
+  $('#tlReset').hidden = spent === 0;
+  $('#tlReset').textContent = talentResetArmed ? `確認重置（${cost ? cost + ' 金幣' : '免費'}）` : `重置天賦（${cost ? cost + ' 金幣' : '第一次免費'}）`;
+}
+$('#tlCols').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-learn]');
+  if (!b) return;
+  const t = BA.talentLearn(profile, b.dataset.learn);
+  if (!t) return;
+  profile.talents = t; save();
+  talentResetArmed = false;
+  renderTalents();
+});
+$('#tlReset').addEventListener('click', () => {
+  const cost = BA.talentResetCost(profile);
+  if (!talentResetArmed) { talentResetArmed = true; renderTalents(); $('#tlStatus').textContent = '再按一次確認重置。'; return; }
+  if (profile.coins < cost) { $('#tlStatus').textContent = `金幣不足（需要 ${cost}）。`; talentResetArmed = false; renderTalents(); return; }
+  profile.coins -= cost; profile.talentResets = (profile.talentResets || 0) + 1; profile.talents = BA.talentNorm({}); save();
+  talentResetArmed = false; renderTalents();
+  $('#tlStatus').textContent = cost ? `已重置（花費 ${cost} 金幣）。` : '已重置（第一次免費）。';
+});
+$('#tlBack').addEventListener('click', () => (talentBack || toMenu)());
+$('#bTalents').addEventListener('click', () => openTalents(openBuild));
 $('#dlStart').addEventListener('click', startDaily);
 $('#dlBack').addEventListener('click', toMenu);
 $('#dlWatch').addEventListener('click', () => { const r = profile.daily && profile.daily.best && profile.daily.best.replay; if (r) playReplay(r); });

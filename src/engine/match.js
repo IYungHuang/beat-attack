@@ -271,6 +271,10 @@
       if (has('FLOW') && side.combo >= 8) m *= 1.5;
       return m;
     }
+    // W10c5 天賦：只在對 NOVA 時生效（rivalOn）且只有帶 growth 的人類 side（PvE）；值 0／false＝無效果，結果與沒有天賦逐位元相同。
+    function talOf(S, key) { var t = rivalOn() && S && S.growth && S.growth.talent; return (t && t[key]) || 0; }
+    function secKey() { return env.secOfBar(Math.max(0, curStep()) >> 4).start; } // 「每段一次」的段落鍵
+    var COUNTER_CARDS = { ABSORB: 1, MIRROR: 1, DECOY: 1, CLEANSE: 1 };
     function addEnergy(n) {
       if (has('FLOW') && side.combo >= 8) n *= 1.5;
       // W10b：PvE 成長（只在對 NOVA 時）
@@ -286,13 +290,17 @@
     function scoreEv(delta) { emit({ type: 'score', side: me, score: side.score, combo: side.combo, energy: side.energy, delta: delta }); }
     // drop：能力卡掉落的卡 id（文字「獲得【卡名】」由 index 組，卡名不進引擎）
     function hit(tr, label, base, en, grade, drop) {
-      side.combo++; side.hits++; side.layerMeter++;
+      side.combo++; side.hits++; side.layerMeter += 1 + talOf(side, 'layerGain');
       side.maxCombo = Math.max(side.maxCombo, side.combo);
       var gm = grade === 'perfect' ? cfg.judge.perfectMult : grade === 'good' ? cfg.judge.goodMult : 1;
       var dbl = isDouble(side, tr) ? 2 : 1; // DOUBLE（W6e1）：該軌下一小節拍中 ×2；共鳴（tr＝null）不加倍
-      var pts = Math.round((base + Math.min(side.combo, 25) * 10) * mult() * gm * dbl);
+      var tm = 1; // W10c5 天賦倍率：心流（最高層）、壓制（NOVA 受控中）、共鳴共振（共鳴）
+      if (talOf(side, 'flowMult') && BA.layerLevel(side.layerMeter, cfg.layers.thresholds) >= cfg.layers.thresholds.length) tm += talOf(side, 'flowMult');
+      if (talOf(side, 'suppressMult') && nova && controlledAt(nova, curStep())) tm += talOf(side, 'suppressMult');
+      if (!tr && talOf(side, 'harmonyScore')) tm += talOf(side, 'harmonyScore');
+      var pts = Math.round((base + Math.min(side.combo, 25) * 10) * mult() * gm * dbl * tm);
       side.score += pts;
-      addEnergy(en);
+      addEnergy(en + (grade === 'perfect' ? talOf(side, 'perfectEnergy') : 0));
       scoreEv(pts);
       skimTake(me, pts);
       var custom = env.mode() === 'tut' || !!drop; // 教學／能力卡掉落：維持原文字
@@ -314,7 +322,10 @@
         return;
       }
       var hadCombo = side.combo > 0;
-      side.combo = 0; side.layerMeter = BA.layerDrop(side.layerMeter, cfg.layers.thresholds, 1); // 退 1 層（D1）
+      side.combo = 0;
+      if (talOf(side, 'layerKeep') && side.talKeepSec !== secKey()) side.talKeepSec = secKey(); // 天賦「韌性」：每段第一次失誤不退層
+      else side.layerMeter = BA.layerDrop(side.layerMeter, cfg.layers.thresholds, 1); // 退 1 層（D1）
+      if (talOf(side, 'wrongPenaltyPct')) penalty = Math.round(penalty * (1 - talOf(side, 'wrongPenaltyPct'))); // 天賦「冷靜」
       var before = side.score;
       if (env.mode() !== 'tut') {
         if (isTrap) side.traps++; else side.wrongs++;
@@ -331,7 +342,10 @@
       side.misses++;
       var hadCombo = side.combo > 0;
       emit({ type: 'feedback', side: me, id: id, track: tr, text: env.mode() === 'tut' && id === 'miss' ? '漏拍' : undefined });
-      side.combo = 0; side.layerMeter = BA.layerDrop(side.layerMeter, cfg.layers.thresholds, 1);
+      if (talOf(side, 'comboGuard') && hadCombo && side.talGuardSec !== secKey()) { side.talGuardSec = secKey(); hadCombo = false; } // 天賦「連擊護身」
+      else side.combo = 0;
+      if (talOf(side, 'layerKeep') && side.talKeepSec !== secKey()) side.talKeepSec = secKey();
+      else side.layerMeter = BA.layerDrop(side.layerMeter, cfg.layers.thresholds, 1);
       scoreEv(0);
       if (hadCombo) emit({ type: 'feedback', side: me, id: 'comboDown', track: null });
       emit({ type: 'layers', side: me, level: BA.layerLevel(side.layerMeter, cfg.layers.thresholds) });
@@ -528,8 +542,11 @@
       if (a.hex && !rivalOn()) { emit({ type: 'ability', side: me, id: id, ok: false, reason: 'noRival' }); return; }
       if (a.hex && rivalOn()) { var tg = targetOf(me, id); if (castBlockedAt(tg, id, nextCastStep(curStep()))) { emit({ type: 'ability', side: me, id: id, ok: false, reason: stealUsed(tg, id) ? 'stealUsed' : 'immune' }); return; } } // 排隊時就能預知：拒絕、不扣能量（Q-F7）
       if (a.hex && side.castQ) { emit({ type: 'ability', side: me, id: id, ok: false, reason: 'queued' }); return; } // 每方同時最多 1 個排隊中的施法
-      if (side.energy < a.cost) { emit({ type: 'ability', side: me, id: id, ok: false, reason: 'energy', cost: a.cost }); return; }
-      side.energy -= a.cost;
+      var cost = a.cost; // W10c5 天賦：施法效率（干擾卡）、反制強化（反制卡）
+      if (a.hex && talOf(side, 'hexCostPct')) cost = Math.round(cost * (1 - talOf(side, 'hexCostPct')));
+      else if (COUNTER_CARDS[id] && talOf(side, 'counterCostPct')) cost = Math.round(cost * (1 - talOf(side, 'counterCostPct')));
+      if (side.energy < cost) { emit({ type: 'ability', side: me, id: id, ok: false, reason: 'energy', cost: cost }); return; }
+      side.energy -= cost;
       var st = curStep();
       if (id === 'FORESIGHT') {
         var fs = (BA.cardEffect) ? BA.cardEffect('FORESIGHT', (side.levels && side.levels.FORESIGHT) || 1) : null;
@@ -587,10 +604,13 @@
       var branch = (caster && caster.branches && caster.branches[id]) || null;
       var eff = (BA.cardEffect) ? BA.cardEffect(id, lv, branch) : null;
       var steps = (eff && eff.steps) || 16;
+      // W10c5 天賦：延長控制（施法者）、抗性（被控制的人類）；係數 1＝不變
+      var k = (1 + talOf(caster, 'hexDurPct')) * (1 - talOf(D, 'controlResistPct'));
+      if (k !== 1) steps = Math.max(1, Math.round(steps * k));
       if (id === 'FOG') D.fogUntil = st + steps;
       else if (id === 'FAKE') D.fakeLeft = 3;
       else if (id === 'LOCK') D.lock = { id: lockId, until: st + steps };
-      else if (id === 'REVERSE') D.reverseUntil = st + (cfg.abil.REVERSE.steps || steps);
+      else if (id === 'REVERSE') D.reverseUntil = st + (k !== 1 ? Math.max(1, Math.round((cfg.abil.REVERSE.steps || steps) * k)) : (cfg.abil.REVERSE.steps || steps));
       if (id === 'FOG' || id === 'LOCK' || id === 'REVERSE') D.immuneUntil = st + steps + immuneSteps();
     }
     // HUD 事件用 me：被抵抗時退能量的是施法者，而施法一律在施法者的 withSide 內結算（me＝from）；反射回來的不退能量。
@@ -613,10 +633,19 @@
         else if (id === 'STEAL') {
           var CS = sides[from], stEff = (BA.cardEffect) ? BA.cardEffect('STEAL', (CS.levels && CS.levels.STEAL) || 1) : null;
           var amt = (stEff && stEff.amount) || 25;
+          if (talOf(CS, 'stealPct')) amt = Math.round(amt * (1 + talOf(CS, 'stealPct'))); // 天賦「掠奪」
           stolen = Math.min(amt, D.energy); D.energy -= stolen; D.combo = 0;
         }
         if (id === 'STEAL') withSide(from, function () { addEnergy(stolen); });
+        if (!reflected && talOf(sides[from], 'hexRefund')) withSide(from, function () { addEnergy(talOf(side, 'hexRefund')); }); // 天賦「連鎖」
         emit({ type: 'cast', from: from, to: to, id: id, reflected: !!reflected, result: 'hit' });
+        return;
+      }
+      // W10c5 天賦「鐵壁」：每段開頭第一次 NOVA 的干擾自動擋下（不給能量、不給免疫）
+      if (sides[from].kind === 'ai' && talOf(D, 'ironWall') && D.talWallSec !== secKey()) {
+        D.talWallSec = secKey();
+        emit({ type: 'cast', from: from, to: to, id: id, result: 'ironWall' });
+        emit({ type: 'hud', side: to });
         return;
       }
       // 反制優先序（Q-H9）：MIRROR → DECOY → ABSORB（一次只會有一張待命）
