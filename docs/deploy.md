@@ -1,0 +1,71 @@
+# 部署：Cloudflare Pages（遊戲網頁）＋ Fly.io（線上伺服器）
+
+> 2026-10-24 起。架構：玩家開 Cloudflare Pages 上的網頁（免費、HTTPS、全球快取，含 40 MB 音檔與模型）；
+> 「區網多人」畫面預設連 Fly.io 東京的 Node 伺服器（`server/server.mjs`：房間、對時、權威引擎，`wss://`）。
+> 之後的每日挑戰排行榜（W10c4）也放在同一台 Fly 伺服器。
+> **網頁與伺服器必須從同一個 commit 部署**：兩邊的規則版本戳（cfgHash）不同時，伺服器會拒絕加入（畫面會說「遊戲規則版本與伺服器不同」）。
+
+## 1. 一次性準備（要製作人本人）
+
+1. **Fly.io**：到 fly.io 註冊並綁信用卡。安裝命令列工具並登入：
+   ```
+   brew install flyctl
+   fly auth login
+   ```
+2. **Cloudflare**：到 cloudflare.com 註冊（免費方案即可）。登入命令列工具（會開瀏覽器授權）：
+   ```
+   npx wrangler login
+   ```
+3. **決定 Fly 的 app 名稱**（全球唯一，會變成網址 `<名稱>.fly.dev`）。`fly.toml` 預設 `beat-attack`；被別人用掉就改一個，例如 `beat-attack-gavin`。
+
+## 2. 部署線上伺服器（Fly.io）
+
+第一次：
+```
+fly launch --no-deploy --copy-config --name <app 名稱>   # 依 fly.toml 建立 app（地區 nrt＝東京）
+fly deploy                                               # 在 Fly 的遠端主機建置 Dockerfile 並上線
+curl https://<app 名稱>.fly.dev/healthz                   # 應回 "ok <cfgHash>"
+```
+之後更新只要 `fly deploy`。
+
+- 映像只含 `server/`、`src/`、`charts/`、`index.html`（見 `.dockerignore`）；音檔不放這裡。
+- 沒人連線時自動停機（`auto_stop_machines`），下一個人連上時自動開機，第一次連線會慢幾秒。比賽中的房間只存在記憶體，停機或重新部署都會中斷進行中的對局。
+- 伺服器日誌：`fly logs`。試玩紀錄（`server/logs/*.json`）寫在機器的暫存空間，重新部署或停機就會消失；要長期保存需要掛 Fly Volume（之後再加）。
+- 模擬落後緩衝 D 在 `fly.toml` 的 `BA_SIM_DELAY_MS`（預設 250 ms，會依曲速自動限制上限）。
+
+## 3. 部署遊戲網頁（Cloudflare Pages）
+
+```
+BA_SERVER=<app 名稱>.fly.dev npm run build:pages        # 產生 dist/pages，並把伺服器位址寫進網頁
+npx wrangler pages project create beat-attack --production-branch main   # 只有第一次
+npx wrangler pages deploy dist/pages --project-name beat-attack
+```
+完成後網址是 `https://beat-attack.pages.dev`（名稱被用掉就換一個）。
+
+- `tools/build-pages.mjs` 只複製 git 追蹤的 `index.html`、`src/`、`charts/`、`assets/`、`vendor/`（約 40 MB、79 個檔），並寫 `_headers`：`assets/` 快取一天，其餘每次檢查新版本。
+- 單檔上限 25 MB（Cloudflare Pages 的限制），超過時建置會直接失敗。
+
+## 4. 確認版本一致
+
+- `curl https://<app>.fly.dev/healthz` 回傳的版本戳，要等於網頁 console 裡 `BA.cfgHash()` 的值（或直接進「區網多人」連線，不符時畫面會提示）。
+- 改了 `src/config.js` 或譜面清單後，**兩邊都要重新部署**。
+
+## 5. 費用（大概，以官網為準）
+
+- Cloudflare Pages：免費方案即可（靜態網站、流量不計費）。
+- Fly.io：一台 shared-cpu-1x／512 MB，用多少付多少；沒人連線時停機不收運算費。實際金額看 Fly 的帳單頁。
+
+## 6. 之後
+
+- W10c4 每日挑戰排行榜：加在同一台 Fly 伺服器（送成績附回放、伺服器重播驗證）。
+- 自訂網域：Cloudflare Pages 與 Fly 都可以綁；買網域可在 Cloudflare 買。
+- 試玩紀錄長期保存：Fly Volume 或寫到資料庫。
+
+## 7. 上架 Steam／Google Play 之後
+
+同一台伺服器可以繼續用：Steam 版（Electron 或 Tauri 包網頁）與 Android 版（TWA 或 Capacitor 包網頁）都是同一份遊戲程式，連線方式一樣是 `wss://<app>.fly.dev`。差別與要先想好的事：
+
+- **網頁檔案**：商店版把網頁與音檔打包在 App 裡，不需要 Cloudflare Pages；`ba-server` 一樣填 Fly 的位址。
+- **版本相容**：商店版更新比網頁慢（審核、玩家沒更新），而目前伺服器遇到規則版本不同就直接拒絕。上架前要改成「伺服器同時支援數個版本」或「版本太舊時提示更新」，否則每次調數值都會把沒更新的玩家擋在外面。
+- **帳號**：Steam 有 Steamworks 登入憑證、Google 有 Play Games 登入；伺服器驗證憑證後對應到同一個玩家帳號。之後做帳號系統（天梯 W10c6 會需要）時要設計成可接多種登入方式。
+- **規模**：目前一台機器、房間存在記憶體。玩家變多時加機器或加地區（Fly 可以），但要讓同一房間的玩家連到同一台（Fly 的 `fly-replay` 可以轉送），這是之後的工作。

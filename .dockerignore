@@ -1,0 +1,10 @@
+node_modules
+assets
+vendor
+docs
+tests
+tools
+dist
+server/logs
+.git
+*.wav

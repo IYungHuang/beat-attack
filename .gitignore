@@ -3,3 +3,4 @@ node_modules/
 *-clicks.wav
 .playwright-mcp/
 server/logs/
+dist/
