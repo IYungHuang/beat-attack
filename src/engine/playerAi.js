@@ -53,7 +53,7 @@
       var AM = fore && pp.foreAtt ? 1 : attMiss(id, now);
       var FR = fore ? (pp.foreRt || 0) : 0;
       lastDeal[id] = now;
-      var lockedNow = S.lock && S.lock.id === id && st < S.lock.until;
+      var lockedNow = S.lock && (S.lock.id === id || S.lock.id2 === id) && st < S.lock.until;
       if (c.joker) { // W10a2：與 NOVA 同形狀（cfg.jokerAi）：鬼牌落下時判定一次；缺口→ hitK×p 拍，否則 wrongK×(1−p) 誤拍
         var JK = cfg.jokerAi;
         if (!JK || lockedNow) return;
@@ -127,7 +127,7 @@
           else if (id === 'FORCELINK') ok = !m.isLinked(now);
           else if (id === 'OVERDRIVE') ok = (pp.odAny || S.combo >= 8) && st >= S.overUntil; // odAny：不等連擊 8（卡面沒有這個條件）
           else if (id === 'FORESIGHT') ok = st >= S.foreUntil;
-          else if (id === 'TIMESTOP') ok = st >= S.stopUntil && (S.fogUntil > st || (S.lock && S.lock.until > st));
+          else if (id === 'TIMESTOP') ok = st >= S.stopUntil && (S.stopUses || 0) < (x.a.maxUses || 3) && (S.fogUntil > st || (S.lock && S.lock.until > st));
           else ok = false;
         }
         if (ok) { input({ type: 'ability', i: i }, now); return; }

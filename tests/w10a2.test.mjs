@@ -128,7 +128,7 @@ test('TIMESTOP 結束：已在最高層改 +10 能量', () => {
   const e = r.ev.find((x) => x.type === 'timestopEnd');
   assert.equal(e.reward, 'energy');
   assert.equal(BA.CONFIG.abil.TIMESTOP.endEnergy, 10);
-  assert.equal(BA.CONFIG.abil.TIMESTOP.cost, 20);
+  assert.equal(BA.CONFIG.abil.TIMESTOP.cost, 25);
   assert.ok(en !== null);
 });
 
@@ -149,4 +149,71 @@ test('recommendPick：自動選 N 輪會清空佇列、每輪 grant 一次（模
   while (q.length) { q.shift(); const id = BA.recommendPick(pools[grants.length], ctx({ owned })); owned[id] = (owned[id] || 0) + 1; grants.push(id); }
   assert.deepEqual(grants, ['c', 'd', 'b']);
   assert.equal(q.length, 0);
+});
+
+// ---- W10d 步驟 4：TIMESTOP 費用 25、每場最多 3 次、凍結期間 NOVA 不得分 ----
+function mkT(init) {
+  const env = BA.matchEnvFromChart(C, { songStart: 0, seed: 3 });
+  const m = BA.createMatch({ env, loadout: ['TIMESTOP'], init: init || { nova: { on: true }, ai: { skill: 1, castChance: 0, delayMin: 0.1, delayMax: 0.1, harmChance: 0 } } });
+  ['A', 'S', 'D'].forEach((id) => { m.world.tracks[id].active = true; });
+  return m;
+}
+
+test('TIMESTOP：凍結期間 NOVA 不得分，連擊、能量、命中照算', () => {
+  assert.deepEqual([BA.CONFIG.abil.TIMESTOP.cost, BA.CONFIG.abil.TIMESTOP.maxUses], [25, 3]);
+  const m = mkT(), P = m.sides[0], N = m.sides[1];
+  P.energy = 100;
+  assert.equal(m.input(0, { type: 'ability', i: 0 }, 0.1).find((e) => e.type === 'ability').ok, true);
+  assert.equal(P.stopUntil, 16);
+  const c = card(1, 'RED', { fx: 'RES', t0: 1 });
+  N.tops.A = c;
+  const ev = m.input(1, { type: 'slap', p: { t: 1.1, t0: 1, id: 'A', card: c, act: 'hit' } }, 1.1);
+  assert.equal(ev.find((e) => e.type === 'score').delta, 0);
+  assert.deepEqual([N.score, N.combo, N.hits], [0, 1, 1]);
+  assert.equal(N.energy, 40 + N.rules.energyGain.res); // fx RES 的能量較高
+  // 凍結結束後照常得分
+  const c2 = card(2, 'CYAN', { fx: 'RES', t0: 2 });
+  N.tops.A = c2;
+  m.input(1, { type: 'slap', p: { t: 2.1, t0: 2, id: 'A', card: c2, act: 'hit' } }, 2.1);
+  assert.ok(N.score > 0);
+  assert.equal(N.combo, 2);
+});
+
+test('TIMESTOP：凍結期間 NOVA 共鳴次數照算但不加分', () => {
+  const m = mkT(), P = m.sides[0], N = m.sides[1];
+  P.energy = 100;
+  m.input(0, { type: 'ability', i: 0 }, 0.1);
+  N.tops.A = card(1); N.tops.S = card(2, 'CYAN'); N.tops.D = card(7, 'BLUE');
+  const snap = [N.tops.A, N.tops.S, N.tops.D];
+  m.input(1, { type: 'harmony', p: { snap } }, 0.5);
+  assert.deepEqual([N.score, N.harmonies], [0, 1]);
+});
+
+test('TIMESTOP：每場最多 3 次，第 4 次拒絕且不扣能量；新局歸零', () => {
+  const m = mkT(), P = m.sides[0];
+  P.energy = 100;
+  for (let k = 0; k < 3; k++) assert.equal(m.input(0, { type: 'ability', i: 0 }, k * 0.5).find((e) => e.type === 'ability').ok, true);
+  assert.equal(P.stopUses, 3);
+  P.energy = 100;
+  const ev = m.input(0, { type: 'ability', i: 0 }, 2);
+  const ab = ev.find((e) => e.type === 'ability');
+  assert.equal(ab.ok, false);
+  assert.equal(ab.reason, 'limit');
+  assert.equal(P.energy, 100);
+  assert.equal(P.stopUntil, 24, '第 4 次不應改變凍結時間');
+  assert.equal(mkT().sides[0].stopUses, 0);
+});
+
+test('TIMESTOP：雙人局只凍結自己，不擋對手得分', () => {
+  const env = BA.matchEnvFromChart(C, { songStart: 0, seed: 3 });
+  const m = BA.createMatch({ env, loadout: ['TIMESTOP'], init: { p2: { loadout: [] } } });
+  ['A', 'S', 'D'].forEach((id) => { m.world.tracks[id].active = true; });
+  const P1 = m.sides[0], P2 = m.sides[1];
+  P1.energy = 100;
+  m.input(0, { type: 'ability', i: 0 }, 0.1);
+  assert.equal(P1.stopUntil, 16);
+  const c = card(1, 'RED', { fx: 'RES', t0: 1 });
+  P2.tops.A = c;
+  m.input(1, { type: 'slap', track: 'A' }, 1.1);
+  assert.ok(P2.score > 0);
 });

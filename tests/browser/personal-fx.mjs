@@ -34,7 +34,7 @@ try {
   assert.equal(r.novaChanged, true, 'NOVA kept receiving cards');
   assert.equal(r.after, false, 'unfrozen afterwards');
   assert.equal(r.badge, 'block', '×2 badge shown in the DOUBLE bar');
-  assert.match(r.txt[0], /NOVA 照常/); assert.doesNotMatch(r.txt[1], /落牌加倍/); assert.match(r.txt[2], /不會停牌/); assert.match(r.txt[3], /得分 ×2/);
+  assert.match(r.txt[0], /NOVA 這段時間的命中不加分/); assert.doesNotMatch(r.txt[1], /落牌加倍/); assert.match(r.txt[2], /不會停牌/); assert.match(r.txt[3], /得分 ×2/);
   assert.equal(g.errors.length, 0, g.errors.join('\n'));
   console.log('PASS personal-fx');
 } finally { await g.close(); }

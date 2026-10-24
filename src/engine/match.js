@@ -20,7 +20,7 @@
       score: 0, combo: 0, maxCombo: 0, energy: 40,
       hits: 0, misses: 0, wrongs: 0, traps: 0, harmonies: 0, perfects: 0, goods: 0, lates: 0,
       runDrops: [], harmonyClaimed: false, foreUntil: 0, layerMeter: 0, harmHist: [], linkOffT: -Infinity, castQ: null, immuneUntil: 0, // W6e2：疊層計量（與計分連擊分開）；共鳴寬限的頂牌歷史
-      linkUntil: 0, stopUntil: 0, stopReward: false, overUntil: 0, doubleBar: { A: -1, S: -1, D: -1, F: -1 }, skipped: 0, // W6e1：個人化效果
+      linkUntil: 0, stopUntil: 0, stopReward: false, stopUses: 0, overUntil: 0, doubleBar: { A: -1, S: -1, D: -1, F: -1 }, skipped: 0, // W6e1：個人化效果；W10d：TIMESTOP 已用次數
       fogUntil: 0, lock: null, fakeLeft: 0, shield: false, mirror: false,
       slots: { A: 0, S: 1, D: 2, F: 3 }, shiftUntil: 0, shiftDir: 1, reverseUntil: 0, decoy: false, skim: null, // W10a：版面個人化（SWAP／SHIFT／反轉都只動自己的版面，Q-H1）
       tops: { A: null, S: null, D: null, F: null }, prevs: { A: null, S: null, D: null, F: null }, nexts: { A: null, S: null, D: null, F: null },
@@ -355,20 +355,24 @@
     // NOVA 結算（舊 rivalTick／rivalDeal 的計分部分）：同樣的 連擊→得分→能量 順序，數值全取自 rules（整數，不經判定倍率）。
     function aiScore(kind, card, tid) {
       var S = nova, R = S.rules, before = S.score;
+      // W10d 步驟 4（Q-N2）：人類對 NOVA 的 TIMESTOP 凍結期間，NOVA 不加分也不扣分；
+      // 連擊、能量、命中數、共鳴數照算（只擋分數）。多人類局（Q-N7）不套用。
+      var frozen = !P2 && rivalOn() && sides[0].stopUntil > 0 && curStep() < sides[0].stopUntil;
       if (kind === 'joker') kind = 'hit'; // W10a2：NOVA 拍中缺口鬼牌＝+100 基礎（同 slapBase）＋連擊項，與一般命中同規則
       if (kind === 'hit' || kind === 'harm') {
         S.combo++;
         if (kind === 'hit' || R.hitsCountHarmony) S.hits++;
         if (kind === 'harm') S.harmonies++;
         S.maxCombo = Math.max(S.maxCombo, S.combo);
-        S.score += ((kind === 'hit' ? R.slapBase : R.harmBase) + Math.min(S.combo, 25) * R.harmComboK) * (kind === 'hit' && isDouble(S, tid) ? 2 : 1);
+        if (!frozen) S.score += ((kind === 'hit' ? R.slapBase : R.harmBase) + Math.min(S.combo, 25) * R.harmComboK) * (kind === 'hit' && isDouble(S, tid) ? 2 : 1);
         S.energy = Math.min(100, S.energy + (kind === 'harm' ? R.energyGain.harm : card.fx === 'RES' ? R.energyGain.res : R.energyGain.hit));
         var got = S.score - before;
         emit({ type: 'score', side: 1, score: S.score, combo: S.combo, energy: S.energy, delta: got });
         skimTake(1, got);
         return;
       } else if (kind === 'trap' || kind === 'wrong' || kind === 'jokerWrong') {
-        S.combo = 0; S.score = Math.max(0, S.score - (kind === 'trap' ? R.trapPenalty : kind === 'jokerWrong' ? R.jokerWrongPenalty : R.wrongPenalty));
+        S.combo = 0;
+        if (!frozen) S.score = Math.max(0, S.score - (kind === 'trap' ? R.trapPenalty : kind === 'jokerWrong' ? R.jokerWrongPenalty : R.wrongPenalty));
       } else if (kind === 'late') { S.combo = 0; S.lates++; }
       else S.combo = 0; // miss：上一張目標牌沒拍
       emit({ type: 'score', side: 1, score: S.score, combo: S.combo, energy: S.energy, delta: S.score - before });
@@ -427,7 +431,7 @@
       if (!world.tracks[id] || !world.tracks[id].active) return;
       var c = side.tops[id];
       if (!c || c.slapped) return;
-      if (side.lock && side.lock.id === id && curStep() < side.lock.until) { emit({ type: 'locked', side: me, track: id }); return; }
+      if (side.lock && (side.lock.id === id || side.lock.id2 === id) && curStep() < side.lock.until) { emit({ type: 'locked', side: me, track: id }); return; }
       // 鬼牌：在標記 slapped 之前算，否則它會把自己排除在萬用之外（Tier 1 必要性）。
       var jokerInfo = null;
       if (c.joker) { var jids = activeIds(); jokerInfo = harmonyInfoFor(jids.map(function (k) { return side.tops[k]; }), jids.length); }
@@ -545,6 +549,7 @@
       var cost = a.cost; // W10c5 天賦：施法效率（干擾卡）、反制強化（反制卡）
       if (a.hex && talOf(side, 'hexCostPct')) cost = Math.round(cost * (1 - talOf(side, 'hexCostPct')));
       else if (COUNTER_CARDS[id] && talOf(side, 'counterCostPct')) cost = Math.round(cost * (1 - talOf(side, 'counterCostPct')));
+      if (id === 'TIMESTOP' && (side.stopUses || 0) >= (a.maxUses || 3)) { emit({ type: 'ability', side: me, id: id, ok: false, reason: 'limit' }); return; } // W10d 步驟 4：每場最多 3 次，拒絕不扣能量
       if (side.energy < cost) { emit({ type: 'ability', side: me, id: id, ok: false, reason: 'energy', cost: cost }); return; }
       side.energy -= cost;
       var st = curStep();
@@ -556,7 +561,7 @@
           if (!side.nexts[tid] && deck) { var ns = deck.nextSlotAfter(tid, st); if (ns !== null) side.nexts[tid] = cardFor(sideKey(me), tid, side.tops[tid], ns); }
           emit({ type: 'ghost', side: me, track: tid });
         });
-      } else if (id === 'TIMESTOP') { side.stopUntil = st + 16; side.stopReward = true; }
+      } else if (id === 'TIMESTOP') { side.stopUntil = st + 16; side.stopReward = true; side.stopUses = (side.stopUses || 0) + 1; }
       else if (id === 'FORCELINK') side.linkUntil = Math.max(side.linkUntil, st + 32);
       else if (id === 'ABSORB') side.shield = true;
       else if (id === 'MIRROR') side.mirror = true;
@@ -609,7 +614,15 @@
       if (k !== 1) steps = Math.max(1, Math.round(steps * k));
       if (id === 'FOG') D.fogUntil = st + steps;
       else if (id === 'FAKE') D.fakeLeft = 3;
-      else if (id === 'LOCK') D.lock = { id: lockId, until: st + steps };
+      else if (id === 'LOCK') {
+        // W10d 步驟 3（Q-N5）：Lv3「lanes」分支鎖 2 軌；id2 取 id 之後的下一條啟用軌（循環），不新增亂數。
+        // 其餘等級維持舊形狀 { id, until }，狀態快照與 golden 逐位元不變。
+        if (eff && eff.lanes === 2) {
+          var lids = activeIds(), li = lids.indexOf(lockId), lock2 = null;
+          if (li >= 0 && lids.length > 1) lock2 = lids[(li + 1) % lids.length];
+          D.lock = { id: lockId, id2: lock2, until: st + steps };
+        } else D.lock = { id: lockId, until: st + steps };
+      }
       else if (id === 'REVERSE') D.reverseUntil = st + (k !== 1 ? Math.max(1, Math.round((cfg.abil.REVERSE.steps || steps) * k)) : (cfg.abil.REVERSE.steps || steps));
       if (id === 'FOG' || id === 'LOCK' || id === 'REVERSE') D.immuneUntil = st + steps + immuneSteps();
     }
