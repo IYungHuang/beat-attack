@@ -219,6 +219,15 @@ test('TIMESTOP：凍結中再放會被拒絕（active），不扣能量、不計
   assert.equal(P.stopUses, 2);
 });
 
+test('BA.abilUses／abilSpent：只有設定 maxUses 的卡會計次與擋下', () => {
+  const m = mkT(), P = m.sides[0];
+  assert.deepEqual([BA.abilUses(P, 'TIMESTOP'), BA.abilSpent(P, 'TIMESTOP')], [0, false]);
+  P.stopUses = BA.CONFIG.abil.TIMESTOP.maxUses;
+  assert.deepEqual([BA.abilUses(P, 'TIMESTOP'), BA.abilSpent(P, 'TIMESTOP')], [3, true]);
+  assert.deepEqual([BA.abilUses(P, 'FOG'), BA.abilSpent(P, 'FOG')], [0, false]);
+  assert.equal(BA.abilSpent(P, 'NOPE'), false);
+});
+
 test('TIMESTOP：雙人局只凍結自己，不擋對手得分', () => {
   const env = BA.matchEnvFromChart(C, { songStart: 0, seed: 3 });
   const m = BA.createMatch({ env, loadout: ['TIMESTOP'], init: { p2: { loadout: [] } } });

@@ -3598,7 +3598,7 @@ const RARITY = { C: '普通', R: '稀有', L: '傳說' };
 const ABIL = {
   FORESIGHT:   { name: '預知視界', type: '預知', rar: 'C', cost: BA.CONFIG.abil.FORESIGHT.cost, desc: '4 拍內，每條軌道上方顯示下一張將落下的牌。' },
   FORCELINK:   { name: '強制電弧', type: '操控', rar: 'C', cost: BA.CONFIG.abil.FORCELINK.cost, desc: '立刻讓你的軌道連線 2 小節，隨時可發動跨軌共鳴（只對你，不會停牌）。' },
-  TIMESTOP:    { name: '時停', type: '操控', rar: 'R', cost: BA.CONFIG.abil.TIMESTOP.cost, maxUses: BA.CONFIG.abil.TIMESTOP.maxUses, desc: '凍結雙方的得分 1 小節：你不落新牌、不算漏拍，可慢慢拍現有牌；NOVA 這段時間的命中不加分。每場最多 3 次；結束時回升 1 層（已在最高層則 +10 能量）。', desc2p: '凍結你的牌面 1 小節：不落新牌、不算漏拍，可慢慢拍現有牌；對手照常。每場最多 3 次；結束時回升 1 層（已在最高層則 +10 能量）。' },
+  TIMESTOP:    { name: '時停', type: '操控', rar: 'R', cost: BA.CONFIG.abil.TIMESTOP.cost, maxUses: BA.CONFIG.abil.TIMESTOP.maxUses, desc: `凍結雙方的得分 1 小節：你不落新牌、不算漏拍，可慢慢拍現有牌；NOVA 這段時間的命中不加分。每場最多 ${BA.CONFIG.abil.TIMESTOP.maxUses} 次；結束時回升 ${BA.CONFIG.abil.TIMESTOP.endLayers} 層（已在最高層則 +${BA.CONFIG.abil.TIMESTOP.endEnergy} 能量）。`, desc2p: `凍結你的牌面 1 小節：不落新牌、不算漏拍，可慢慢拍現有牌；對手照常。每場最多 ${BA.CONFIG.abil.TIMESTOP.maxUses} 次；結束時回升 ${BA.CONFIG.abil.TIMESTOP.endLayers} 層（已在最高層則 +${BA.CONFIG.abil.TIMESTOP.endEnergy} 能量）。` },
   ABSORB:      { name: '干擾吸收', type: '反制', rar: 'C', cost: BA.CONFIG.abil.ABSORB.cost, desc: '擋下下一次拍錯、踩陷阱或對手干擾，改為 +15 能量。' },
   MIRROR:      { name: '反射鏡', type: '反制', rar: 'R', cost: BA.CONFIG.abil.MIRROR.cost, desc: '下一次對手的干擾反彈回對手身上。' },
   GLITCHSIGHT: { name: '故障視覺', type: '反制', rar: 'R', passive: true, desc: '常駐：陷阱牌直接標示出來。' },
@@ -4053,7 +4053,7 @@ function onSideEvent(e, sd) {
         else if (e.reason === 'armed') popAbility(`${a.name} ✕`, 'miss');
         else if (e.reason === 'active') popAbility(`${a.name} ✕`, 'miss'); // W10d 覆核：TIMESTOP 凍結中
         // W10d 步驟 5：TIMESTOP 次數用完——沿用 castBlocked 的 shield 拒絕音，卡格顯示 0/3
-        else if (e.reason === 'limit') { fireFeedback('timestopLimit', null, { text: `${a.name} ✕ 0/${a.maxUses || 3}` }); renderDock(0); }
+        else if (e.reason === 'limit') { fireFeedback('timestopLimit', null, { text: `${a.name} ✕ 0/${a.maxUses}` }); renderDock(0); }
         else popAbility(`${a.name} ⚡${e.cost}`, 'miss');
         break;
       }
@@ -4145,8 +4145,8 @@ function twoPEvent(e, sd, t) {
     case 'ability': {
       const a = ABIL[e.id];
       if (!e.ok) {
-        popAbility(e.reason === 'energy' ? `${a.name} ⚡${e.cost}` : e.reason === 'passive' ? a.name : e.reason === 'limit' ? `${a.name} ✕ 0/${a.maxUses || 3}` : `${a.name} ✕`, e.reason === 'passive' ? 'info' : 'miss', sd);
-        if (e.reason === 'limit') { fireFeedback('timestopLimit', null, { text: `${a.name} ✕ 0/${a.maxUses || 3}`, side: sd }); renderDock(sd); } // W10d 步驟 5
+        popAbility(e.reason === 'energy' ? `${a.name} ⚡${e.cost}` : e.reason === 'passive' ? a.name : e.reason === 'limit' ? `${a.name} ✕ 0/${a.maxUses}` : `${a.name} ✕`, e.reason === 'passive' ? 'info' : 'miss', sd);
+        if (e.reason === 'limit') { fireFeedback('timestopLimit', null, { text: `${a.name} ✕ 0/${a.maxUses}`, side: sd }); renderDock(sd); } // W10d 步驟 5
         return true;
       }
       if (!e.hex && e.id !== 'CLEANSE') popAbility(a.name, 'info', sd);
@@ -5417,7 +5417,7 @@ function updateHud() {
   $('#enFill').style.width = `${ME().energy}%`;
   [0, 1, 2].forEach((i) => {
     const a = ABIL[ME().loadout[i]];
-    const spent = !!a && !!a.maxUses && (ME().stopUses || 0) >= a.maxUses;
+    const spent = !!a && BA.abilSpent(ME(), ME().loadout[i]);
     $(`#ab${i}`).classList.toggle('dim', !a || spent || (!a.passive && ME().energy < a.cost));
   });
   updateSumChip();
@@ -5434,7 +5434,7 @@ function updateHud2() {
   $('#p2EnFill').style.width = `${S.energy}%`;
   [0, 1, 2].forEach((i) => {
     const a = ABIL[S.loadout[i]];
-    const spent = !!a && !!a.maxUses && (S.stopUses || 0) >= a.maxUses;
+    const spent = !!a && BA.abilSpent(S, S.loadout[i]);
     $(`#p2ab${i}`).classList.toggle('dim', !a || spent || (!a.passive && S.energy < a.cost));
   });
   updateSumChip(1);
@@ -5490,8 +5490,8 @@ function renderDock(sd) {
       b.innerHTML = `<span class="row"><span class="nm" style="color:var(--dim)">空欄位</span><kbd>${k}</kbd></span><span class="row"><span class="tp">卡庫裡還沒有卡</span></span>`;
       return;
     }
-    // W10d 步驟 5：TIMESTOP 用完 maxUses 次 → 卡格變灰並顯示 0/3（引擎仍會擋，這裡只是顯示）
-    const spent = !!a.maxUses && (S.stopUses || 0) >= a.maxUses;
+    // W10d 步驟 5：用完每場次數上限（maxUses）→ 卡格變灰並顯示 0/N（引擎仍會擋，這裡只是顯示）
+    const spent = BA.abilSpent(S, id);
     const ico = window.BA && BA.art ? BA.art.abilitySvg(id, { size: 18 }) : '';
     b.className = `abil${a.passive ? ' passive' : ''}${spent ? ' dim spent' : ''}`;
     b.innerHTML = `<span class="row"><span class="ico-nm">${ico}<span class="nm">${a.name}</span></span><kbd>${k}</kbd></span>

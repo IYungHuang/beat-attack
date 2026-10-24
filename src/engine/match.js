@@ -66,6 +66,11 @@
     return !!info && (info.kind === 'sum' || info.kind === 'same') && !(info.blank === 'sum' || info.blank === 'same');
   }
   BA.jokerNeeded = jokerNeeded;
+  // 每場次數上限（CONFIG.abil[id].maxUses）的計數欄位。欄位名沿用 W10d 的 stopUses（改名會讓狀態快照與雙人 golden 改變）；
+  // 之後別張卡加上限時在這裡加一行。引擎、playerAi、畫面都用 BA.abilUses 讀次數。
+  var USE_KEYS = { TIMESTOP: 'stopUses' };
+  BA.abilUses = function (S, id) { var k = USE_KEYS[id]; return k && S ? (S[k] || 0) : 0; };
+  BA.abilSpent = function (S, id) { var a = BA.CONFIG.abil[id]; return !!(a && a.maxUses && USE_KEYS[id]) && BA.abilUses(S, id) >= a.maxUses; };
   function harmonyInfoFor(tops, nTracks) {
     if (!tops || tops.some(function (c) { return !c; })) return null;
     var kind = harmEvalEx(tops, nTracks, true);
@@ -549,10 +554,11 @@
       var cost = a.cost; // W10c5 天賦：施法效率（干擾卡）、反制強化（反制卡）
       if (a.hex && talOf(side, 'hexCostPct')) cost = Math.round(cost * (1 - talOf(side, 'hexCostPct')));
       else if (COUNTER_CARDS[id] && talOf(side, 'counterCostPct')) cost = Math.round(cost * (1 - talOf(side, 'counterCostPct')));
-      if (id === 'TIMESTOP' && (side.stopUses || 0) >= (a.maxUses || 3)) { emit({ type: 'ability', side: me, id: id, ok: false, reason: 'limit' }); return; } // W10d 步驟 4：每場最多 3 次，拒絕不扣能量
+      if (BA.abilSpent(side, id)) { emit({ type: 'ability', side: me, id: id, ok: false, reason: 'limit' }); return; } // W10d 步驟 4：每場次數上限（maxUses），拒絕不扣能量
       if (id === 'TIMESTOP' && side.stopUntil > 0 && curStep() < side.stopUntil) { emit({ type: 'ability', side: me, id: id, ok: false, reason: 'active' }); return; } // W10d 覆核：凍結中再放會浪費次數，拒絕、不扣能量、不計次
       if (side.energy < cost) { emit({ type: 'ability', side: me, id: id, ok: false, reason: 'energy', cost: cost }); return; }
       side.energy -= cost;
+      if (a.maxUses && USE_KEYS[id]) side[USE_KEYS[id]] = BA.abilUses(side, id) + 1;
       var st = curStep();
       if (id === 'FORESIGHT') {
         var fs = (BA.cardEffect) ? BA.cardEffect('FORESIGHT', (side.levels && side.levels.FORESIGHT) || 1) : null;
@@ -562,7 +568,7 @@
           if (!side.nexts[tid] && deck) { var ns = deck.nextSlotAfter(tid, st); if (ns !== null) side.nexts[tid] = cardFor(sideKey(me), tid, side.tops[tid], ns); }
           emit({ type: 'ghost', side: me, track: tid });
         });
-      } else if (id === 'TIMESTOP') { side.stopUntil = st + 16; side.stopReward = true; side.stopUses = (side.stopUses || 0) + 1; }
+      } else if (id === 'TIMESTOP') { side.stopUntil = st + 16; side.stopReward = true; }
       else if (id === 'FORCELINK') side.linkUntil = Math.max(side.linkUntil, st + 32);
       else if (id === 'ABSORB') side.shield = true;
       else if (id === 'MIRROR') side.mirror = true;

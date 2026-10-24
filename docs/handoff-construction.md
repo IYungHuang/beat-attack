@@ -535,6 +535,7 @@ W2／W3 與 W4 互不衝突，可並行；W6 開工前 W1 與 W4 必須已合併
   - 單人對 NOVA 的狀態列改為「❄ 時停（NOVA 不得分）」，雙人局維持「只有你」。
   - 雙人局能量不足的提示改回引擎回傳的 `e.cost`（與單人局一致）。
   - 文件更正：shells／night 相對 W10a 的變化不是 W10d 造成的（見上表與 `balance-v0.4.md`）。
+  - 次數上限改成共用寫法（`fix/maxuses-generic`）：`BA.abilUses`／`BA.abilSpent`（`match.js`，對照表 `USE_KEYS`，欄位名沿用 `stopUses`，快照與 golden 不變）；引擎、`playerAi`、畫面都改讀它；卡面文字的次數與結束獎勵改讀 `CONFIG.abil.TIMESTOP`，不再寫死 3。
   - 已驗證：凍結期間 NOVA 照常收牌、照常拍中但不加分（sim 計數 800 場：凍結中 NOVA 拍中 710 次、得分加總 72，全場 285 萬）；deck-tempo 的 NOVA 分數不變是因為那三個凍結小節 NOVA 剛好沒拍中。
 
 ### W10b　卡牌成長與經濟（2026-10-22，`feat/w10b-progression`，PR #53 已合併）
