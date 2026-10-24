@@ -127,7 +127,7 @@
           else if (id === 'FORCELINK') ok = !m.isLinked(now);
           else if (id === 'OVERDRIVE') ok = (pp.odAny || S.combo >= 8) && st >= S.overUntil; // odAny：不等連擊 8（卡面沒有這個條件）
           else if (id === 'FORESIGHT') ok = st >= S.foreUntil;
-          else if (id === 'TIMESTOP') ok = st >= S.stopUntil && (S.fogUntil > st || (S.lock && S.lock.until > st));
+          else if (id === 'TIMESTOP') ok = st >= S.stopUntil && (S.stopUses || 0) < (x.a.maxUses || 3) && (S.fogUntil > st || (S.lock && S.lock.until > st));
           else ok = false;
         }
         if (ok) { input({ type: 'ability', i: i }, now); return; }

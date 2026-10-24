@@ -65,7 +65,7 @@
     // W10a2：NOVA 與 playerAi 共用的拍鬼牌決策（鏡像公平；只在鬼牌落下時判定一次；不看比分）
     jokerAi: { hitK: 0.6, wrongK: 0.08, extraDelay: 0.15 },
     abil: {
-      FORESIGHT: { cost: 25 }, FORCELINK: { cost: 30 }, TIMESTOP: { cost: 20, endLayers: 1, endEnergy: 10 } /* W10a2：結束回升 1 層；最高層改 +10 能量 */, ABSORB: { cost: 20 }, MIRROR: { cost: 30 },
+      FORESIGHT: { cost: 25 }, FORCELINK: { cost: 30 }, TIMESTOP: { cost: 25, maxUses: 3, endLayers: 1, endEnergy: 10 } /* W10d 步驟 4：費用 25、每場最多 3 次；W10a2：結束回升 1 層；最高層改 +10 能量 */, ABSORB: { cost: 20 }, MIRROR: { cost: 30 },
       OVERDRIVE: { cost: 30, mult: 1.5, steps: 16 },
       // W10d（Q-N6）：NOVA 被霧化時命中率改為 skill × novaHit、共鳴 × novaHarm；陷阱 0.5 不變。
       FOG: { cost: 25, hex: true, novaHit: 0.75, novaHarm: 0.7 }, FAKE: { cost: 30, hex: true }, LOCK: { cost: 30, hex: true }, STEAL: { cost: 40, hex: true },
