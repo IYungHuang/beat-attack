@@ -1,5 +1,7 @@
 # 部署：Cloudflare Pages（遊戲網頁）＋ Fly.io（線上伺服器）
 
+> **正式上線前，先過一遍 [`design/backend-security-checklist.md`](design/backend-security-checklist.md)**（防逆向、反作弊、授權、素材保護）。網頁部署出去就等於公開，哪些東西不該放上去、哪些結果必須由伺服器決定，都寫在那裡。
+
 > 2026-10-24 起。架構：玩家開 Cloudflare Pages 上的網頁（免費、HTTPS、全球快取，含 40 MB 音檔與模型）；
 > 「區網多人」畫面預設連 Fly.io 東京的 Node 伺服器（`server/server.mjs`：房間、對時、權威引擎，`wss://`）。
 > 之後的每日挑戰排行榜（W10c4）也放在同一台 Fly 伺服器。
