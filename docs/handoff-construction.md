@@ -174,6 +174,7 @@ W2／W3 與 W4 互不衝突，可並行；W6 開工前 W1 與 W4 必須已合併
 ### W9　線上 2–4 人（A 型）
 - Node＋ws 房間與大廳、對時、伺服器即時跑無頭引擎、ActionLog 重播驗證、四人 UI、重連與 AI 代打、獎勵由伺服器發放、bot＋延遲 CI、部署。
 - **參考**：報告 §4.2–§4.3；`03-architect.md` 定稿 §5；`04-engineer.md` 定稿 N 項。
+- **開工與上線前必讀**：[`docs/design/backend-security-checklist.md`](design/backend-security-checklist.md)（哪些結果必須由伺服器決定、金鑰與素材怎麼處理、授權與浮水印；製作人 2026-10-24 要求不可漏掉）。
 
 ### W10　成長系統
 - 曲目星級與解鎖、每日種子挑戰、演化簡化版（Lv1–3、2 個組合技）、新卡 4–8 張、NOVA 原型。開工前另拆工作包。
