@@ -276,6 +276,16 @@ npm run dev
 
 ---
 
+### W10e　參考玩家與 NOVA 一次性校正（2026-10-24，`feat/w10e-reference-player`）
+
+NOVA 四個難度的命中率都調低（easy 0.34、normal 0.36、hard 0.43、hell 0.50）。目標是像製作人這樣打過幾場的玩家：easy 約 8 成、normal 約 5 成、hard 約 2.5 成、hell 約 1 成勝率（各曲中位數）。
+
+| # | 操作 | 預期 |
+| --- | --- | --- |
+| 1 | 用平常的卡組打 shells、full 各 2 場 normal | NOVA 明顯比以前弱；full 勝負大約各半，shells 偏易 |
+| 2 | 打 redline 與 overclock（或 full）各 1～2 場 normal，結算時按「下載回放」 | 回放檔交給 PM，用來驗證多軌密集與共鳴多的曲子（曲目差距） |
+| 3 | 開舊的回放檔 | 顯示「規則已更新」警告，仍可播放，結果與原場相同 |
+
 ## D. 回報格式
 
 ```

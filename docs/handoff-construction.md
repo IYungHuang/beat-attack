@@ -27,6 +27,7 @@
 **規則**
 - 一個工作包一條分支、一個 PR；不在別的工作包分支上疊加。
 - 不改動與工作包無關的檔案；發現其他問題記到 §6「待辦池」。
+- **數值校正規則（W10e，製作人 2026-10-24 同意，一律照做）**：① 模擬玩家參數一律來自真人回放（`.bareplay`），更新時附回放與擬合紀錄；不得拿未驗證的機器人模型當平衡依據。② 校正看 `tools/sim-suite.mjs` 的全部曲目中位數，不只看 full。③ 只在工作包結束時校正一次，中途只回報 sim 變化。④ 中位數在目標 ±5 內就不動。⑤ 用真人回放驗證模型前，不新增調整參數（例如逐曲係數）。詳見 `docs/construction/w10e-guidance.md` §3。
 - 不跳過、不停用測試；改到音樂引擎時 `tests/browser/music-golden.mjs` 必須通過（或在紀錄中說明為何更新黃金檔）。
 - 規則類改動（會改變玩法判定的）只在 W6 引擎抽出時做；W1–W4 只動資料、設定與播放層。
 
@@ -72,6 +73,7 @@
 | W10a | 新卡第一批：淨化、反轉、誘餌、竊分＋物理演出 | `feat/w10a-cards` | W6d、W6e1、W6e2 | 待估 | ✅ #50；W10a2 ✅ #51 |
 | W10b | 卡牌升級／進化、重複卡用途、金幣經濟、出戰格數、PvE 小幅數值成長、星級與解鎖 | `feat/w10b-progression` | W10a、W5 | 待估 | ✅ #53（星級解鎖與卡片合成延後，需多難度編曲；W5 試玩數據仍待收集） |
 | W10c | 天賦樹、天梯與段位、賽季規則、每日挑戰、回放分享 | 拆成 W10c1～c6（`docs/construction/w10c-guidance.md`） | W8（回放／每日挑戰可隨 W9） | c1～c3 約 7～10 人日【推測】 | 🔧 指引 #81（Q-M1～Q-M6 照建議）；**c1 ✅ #82（單人局固定格點＋回放紀錄＋無頭重播）、c2 ✅ #83（回放網址分享＋觀看）、c3 ✅（每日挑戰，本機紀錄）**；c5 骨架 ✅ #87（三條路線 15 個節點＋引擎掛鉤，只在對 NOVA 時生效，全 0 時逐位元不變；數值待 W5 試玩），sim `--talent` 試算 ✅ #89；c4 排行榜等線上伺服器，c6 天梯等 W9 線上 |
+| W10e | 參考玩家（真人回放擬合）與 NOVA 一次性校正 | `feat/w10e-reference-player` | W10d | S～M【推測】 | 🔍 PR 待合併（`docs/construction/w10e-guidance.md`）；曲目差距等 redline／overclock 回放 |
 | W10d | 卡牌平衡第一批：TIMESTOP、LOCK、FOG | `feat/w10d-card-balance` | W10a、W10b、#90／#91 模擬器修正 | S～M 共 6 步【推測】 | ✅ **#95 已合併**（2026-10-24；6 步 commit `f3bab12`、`41b0d0b`／`a918c3f`、`01d7e56`、`a16319e`／`aa1a934`＋修正 `17ee4d4`、`498de6d`、`21ce709`）；`npm test` 364/364、golden 全過。Q-N7～Q-N10 待裁決（Q-N8 先照建議接受） |
 
 W2／W3 與 W4 互不衝突，可並行；W6 開工前 W1 與 W4 必須已合併。
@@ -419,7 +421,7 @@ W2／W3 與 W4 互不衝突，可並行；W6 開工前 W1 與 W4 必須已合併
 - NOVA 面板尚未顯示 NOVA 自己的 ×2／個人連線（只有規則生效）。（W6e1）
 - ~~預知牌被丟棄時偽訊號計數 `fakeLeft` 會多扣一次（罕見），W6c 前順手處理。（W6a）~~ 已修（`fix/foresight-fakeleft`）：丟棄時退回該次偽訊號；只有 deck-tempo fixture 改變。
 - `docs/design/balance-v0.4.md` 補一節 W6a 前後 sim 對照（§14 未動）。（W6a）
-- W10：NOVA 強度是否依曲目星級調整、曲長正規化（金幣或星級），等 W6c／W6e 後的 sim 再裁決。（W3）
+- ~~W10：NOVA 強度是否依曲目星級調整~~ W10e 改為全曲中位數校正；逐曲差距見下方「曲目差距待回放」。曲長正規化（金幣或星級）仍未裁決。（W3）
 - ~~干擾卡標記有兩份（`ABIL[id].hex` 與 `CONFIG.abil[id].hex`），目前靠 config.test 鎖住；W6d 時 index 改讀 config。（W6b）~~（W6d 完成）
 - ~~W6c 開工前：match-golden 擴充成多卡組情境（MIRROR、LOCK、STEAL、FORESIGHT、TIMESTOP、FORCELINK、FAKE），以 W6b 擷取 fixture，作為 NOVA 搬家的安全網。（W6b）~~ 已完成：`test/match-golden-multideck` 新增 deck-tempo／deck-counter／deck-fake／deck-mix 四個情境（含 NOVA 施法、MIRROR 反射）。
 - ~~W6f：事件佇列與 `env` 全域 getter 收進引擎；layers／gaps 攔截 `events.push` 的做法一併改掉。（W6b）~~（W6f 完成：`match.enqueue`／`match.queue()`／`match.filter`）
@@ -427,7 +429,7 @@ W2／W3 與 W4 互不衝突，可並行；W6 開工前 W1 與 W4 必須已合併
 - W10／PM：W6c 後 shells 對 normal 以上仍偏高（93／67／45%）、overclock 與 night hell 偏低，依 W3 裁決留到 W6e 校正後再看。（W6c）
 - ~~W6d：`rival` 轉接檢視、`NOVA_AI`、包裝移除~~（W6d 完成）；LOCK 狀態形狀（玩家 `lock{id,until}` vs NOVA `lockTrack／lockUntil`）W6e2 統一（Q-C4）。（W6c）
 - 本雲端環境的 Playwright 1.64 需要 chromium_headless_shell-1248，環境只裝了 1194；目前以容器內符號連結暫時解決（不在 repo 內）。若要穩定，可在環境設定或 `helpers.mjs` 指定 `executablePath`。W6f 起可設環境變數 `PW_CHROMIUM=<執行檔路徑>`（`helpers.mjs` 的 `launchOptions()`）。
-- shells 不帶卡偏易（W10d 前已是 hard 77.8、hell 59.1；W10a 紀錄 71.4／47.7），night normal 從 W10a 的 62.5 降到 57.9；變化發生在 W10a 之後、W10d 之前，原因未追查。（W10d 覆核）
+- **曲目差距待回放**（W10e）：參考玩家下 normal 約從 overclock 17% 到 shells 76%。成因已查到：W7a 合併（`bd7662d`）時只用 full 校正 NOVA；且差距取決於兩個未驗證的模型假設（多軌密集的注意力成本、共鳴多的曲子 NOVA 佔優勢）。**請製作人錄 redline 與 overclock（或 full）各 1～2 場 normal 回放**，驗證後再決定用一條規則或逐曲處理。星級維持 D14（勝率與密度無關，照勝率改星級會讓 night 變 ★5）。
 - golden 沒有情境實際測到「玩家放 FOG 打 NOVA」與「凍結期間 NOVA 拍中」，目前靠 `new-cards`／`w10a2` 單元測試把關；之後新增 deck 情境時補上。（W10d 覆核）
 - `npm test` 偶發 1 項失敗（2026-10-24，#90 合併前連跑四次中一次 352/353，失敗項目名稱沒有留下，之後未重現）。下次遇到請保存完整輸出。（模擬器修正）
 - 今天量到的預設卡組勝率（FOG、ABSORB、OVERDRIVE，full：85.8／59.4／41.7，normal／hard／hell）比 W10a 紀錄（88.8／61.6／44.3）低 2～3 個百分點，原因未追查；已於 W10d 驗收時更新基準（見 W10d 的模擬估計表）。（模擬器修正）
@@ -537,6 +539,14 @@ W2／W3 與 W4 互不衝突，可並行；W6 開工前 W1 與 W4 必須已合併
   - 文件更正：shells／night 相對 W10a 的變化不是 W10d 造成的（見上表與 `balance-v0.4.md`）。
   - 次數上限改成共用寫法（`fix/maxuses-generic`）：`BA.abilUses`／`BA.abilSpent`（`match.js`，對照表 `USE_KEYS`，欄位名沿用 `stopUses`，快照與 golden 不變）；引擎、`playerAi`、畫面都改讀它；卡面文字的次數與結束獎勵改讀 `CONFIG.abil.TIMESTOP`，不再寫死 3。
   - 已驗證：凍結期間 NOVA 照常收牌、照常拍中但不加分（sim 計數 800 場：凍結中 NOVA 拍中 710 次、得分加總 72，全場 285 萬）；deck-tempo 的 NOVA 分數不變是因為那三個凍結小節 NOVA 剛好沒拍中。
+
+### W10e　參考玩家與 NOVA 一次性校正（2026-10-24，`feat/w10e-reference-player`）
+- 起因：NOVA skill 5 天改了 16 次，每次只對 full、只對未驗證的「校正玩家」；製作人要求不能再用機器人模擬當數字依據。另一個放棄的方案（每曲每難度 44 個係數）沒有提交。
+- 參考玩家：製作人 4 場 shells normal 回放（2 勝 2 敗、命中 53%、Perfect 64%）擬合為 p 0.6、反應 0.50 s／0.45、誤拍 ×2、共鳴延遲 0.8 s（`sim-nova --ref`）；新增 `tools/sim-suite.mjs` 全曲校正表。不加 `--ref` 時 sim 輸出與改前逐字相同。
+- 校正：目標 easy 80／normal 50／hard 25／hell 10（11 首中位數，±5），只動 skill 0.40／0.41／0.54／0.585 → 0.34／0.36／0.43／0.50；2000 場中位數 82.0／52.2／27.5／8.8。
+- golden：9 個 match-golden 重擷（`docs/acceptance-reports/w10e-golden-diff.md`）；雙人與音樂 golden 不變。`npm test` 366/366；55 支瀏覽器測試通過（two-player 一次 3px 版面偶發，重跑皆過）。
+- W10d 卡牌用參考玩家重量（只記錄）：OVERDRIVE +9、STEAL +6、FOG +5、TIMESTOP +4、LOCK 與 FORESIGHT 約 0（hell 中位數差）；見 `balance-v0.4.md` §15。
+- 未處理：曲目差距（normal 約 17%～76%），等 redline 與 overclock／full 的真人回放（見 §6）。
 
 ### W10b　卡牌成長與經濟（2026-10-22，`feat/w10b-progression`，PR #53 已合併）
 - 卡牌 Lv1–3、Lv3 進化分支；多餘卡自動分解成金幣；出戰格數 3→4（累積 8 勝或收齊 8 種卡）；PvE 成長隨累積勝場分階解鎖（2／5／8 勝；`BA.PROGRESSION.growthTiers`），只在對 NOVA 時生效，NOVA 校正仍以無成長玩家為準；存檔 checksum 偵測；懲罰動畫骨架已預留。
