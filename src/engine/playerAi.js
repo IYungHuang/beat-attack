@@ -47,7 +47,11 @@
     function sees(id, c, now) {
       var st = m.curStep(now), fog = st < S.fogUntil, rev = st < (S.reverseUntil || 0);
       var target = m.isTarget(id);
-      var AX = attExtra(id, now), AM = attMiss(id, now);
+      // 預知（模擬假設）：牌已在軌道上方預告過 → 不需掃描／換軌注意力、不因同時落牌分心、反應快 foreRt 秒（不新增亂數抽取）
+      var fore = st < (S.foreUntil || 0);
+      var AX = fore && pp.foreAtt ? (pp.ruleCost && ruleT !== undefined && now - ruleT < pp.ruleDur ? pp.ruleCost : 0) : attExtra(id, now);
+      var AM = fore && pp.foreAtt ? 1 : attMiss(id, now);
+      var FR = fore ? (pp.foreRt || 0) : 0;
       lastDeal[id] = now;
       var lockedNow = S.lock && S.lock.id === id && st < S.lock.until;
       if (c.joker) { // W10a2：與 NOVA 同形狀（cfg.jokerAi）：鬼牌落下時判定一次；缺口→ hitK×p 拍，否則 wrongK×(1−p) 誤拍
@@ -64,7 +68,7 @@
         stats.targets++;
         if (lockedNow) return;
         if (R() >= pp.p * AM * (fog ? FOG_MULT : 1) * (rev ? REV_MULT : 1)) return;
-        var rt = rtDraw() + lat + AX + (rev ? REV_RT : 0);
+        var rt = Math.max(RT_MIN, rtDraw() - FR) + lat + AX + (rev ? REV_RT : 0);
         at(now + rt, function (t) { if (S.tops[id] === c && !c.slapped) { lastLane = id; input({ type: 'slap', track: id }, t); } });
       } else {
         var pr = c.trap ? trapRate() * (fog ? 1.5 : 1) : wrongRate();
@@ -80,7 +84,8 @@
       if (!info || (info.kind !== 'sum' && info.kind !== 'same')) return;
       stats.harmOpps++;
       if (R() >= harmRate()) return;
-      var rt = rtDraw(pp.harmExtra || 0) + lat + (pp.attLane || 0) * Math.max(0, ids.length - 1);
+      var fore = m.curStep(now) < (S.foreUntil || 0); // 預知：看得到下一張，較能判斷牌面會不會變（共鳴額外延遲減 foreHarm 秒）
+      var rt = rtDraw(Math.max(0, (pp.harmExtra || 0) - (fore ? pp.foreHarm || 0 : 0))) + lat + (fore && pp.foreAtt ? 0 : (pp.attLane || 0) * Math.max(0, ids.length - 1));
       at(now + rt, function (t) {
         var g = (cfg.harmonyGraceMs || 0) / 1000;
         if (S.harmonyClaimed || !(m.isLinked(t) || m.isLinked(t - g))) return;
