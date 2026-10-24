@@ -73,7 +73,7 @@
 | W10a | 新卡第一批：淨化、反轉、誘餌、竊分＋物理演出 | `feat/w10a-cards` | W6d、W6e1、W6e2 | 待估 | ✅ #50；W10a2 ✅ #51 |
 | W10b | 卡牌升級／進化、重複卡用途、金幣經濟、出戰格數、PvE 小幅數值成長、星級與解鎖 | `feat/w10b-progression` | W10a、W5 | 待估 | ✅ #53（星級解鎖與卡片合成延後，需多難度編曲；W5 試玩數據仍待收集） |
 | W10c | 天賦樹、天梯與段位、賽季規則、每日挑戰、回放分享 | 拆成 W10c1～c6（`docs/construction/w10c-guidance.md`） | W8（回放／每日挑戰可隨 W9） | c1～c3 約 7～10 人日【推測】 | 🔧 指引 #81（Q-M1～Q-M6 照建議）；**c1 ✅ #82（單人局固定格點＋回放紀錄＋無頭重播）、c2 ✅ #83（回放網址分享＋觀看）、c3 ✅（每日挑戰，本機紀錄）**；c5 骨架 ✅ #87（三條路線 15 個節點＋引擎掛鉤，只在對 NOVA 時生效，全 0 時逐位元不變；數值待 W5 試玩），sim `--talent` 試算 ✅ #89；c4 排行榜等線上伺服器，c6 天梯等 W9 線上 |
-| W10e | 參考玩家（真人回放擬合）與 NOVA 一次性校正 | `feat/w10e-reference-player` | W10d | S～M【推測】 | 🔍 PR 待合併（`docs/construction/w10e-guidance.md`）；曲目差距等 redline／overclock 回放 |
+| W10e | 參考玩家（真人回放擬合）與 NOVA 一次性校正 | `feat/w10e-reference-player` | W10d | S～M【推測】 | ✅ **#102 已合併**（2026-10-24，`7028b4d`；指引 `docs/construction/w10e-guidance.md`）；曲目差距等 redline／overclock 回放 |
 | W10d | 卡牌平衡第一批：TIMESTOP、LOCK、FOG | `feat/w10d-card-balance` | W10a、W10b、#90／#91 模擬器修正 | S～M 共 6 步【推測】 | ✅ **#95 已合併**（2026-10-24；6 步 commit `f3bab12`、`41b0d0b`／`a918c3f`、`01d7e56`、`a16319e`／`aa1a934`＋修正 `17ee4d4`、`498de6d`、`21ce709`）；`npm test` 364/364、golden 全過。Q-N7～Q-N10 待裁決（Q-N8 先照建議接受） |
 
 W2／W3 與 W4 互不衝突，可並行；W6 開工前 W1 與 W4 必須已合併。
@@ -547,6 +547,8 @@ W2／W3 與 W4 互不衝突，可並行；W6 開工前 W1 與 W4 必須已合併
 - golden：9 個 match-golden 重擷（`docs/acceptance-reports/w10e-golden-diff.md`）；雙人與音樂 golden 不變。`npm test` 366/366；55 支瀏覽器測試通過（two-player 一次 3px 版面偶發，重跑皆過）。
 - W10d 卡牌用參考玩家重量（只記錄）：OVERDRIVE +9、STEAL +6、FOG +5、TIMESTOP +4、LOCK 與 FORESIGHT 約 0（hell 中位數差）；見 `balance-v0.4.md` §15。
 - 未處理：曲目差距（normal 約 17%～76%），等 redline 與 overclock／full 的真人回放（見 §6）。
+- 已合併：PR #102（2026-10-24），merge commit `7028b4d`。
+- 同日另修（PR #101，`eb2bc4e`）：玩家被 LOCK 時，換軌（SWAP／SHIFT／REVERSE）移動軌道，鎖鏈不再留在原地——兩端錨點改為每幀跟隨該軌（`hexPhysics.js`），`hex-physics.mjs` 加跟隨測試。
 
 ### W10b　卡牌成長與經濟（2026-10-22，`feat/w10b-progression`，PR #53 已合併）
 - 卡牌 Lv1–3、Lv3 進化分支；多餘卡自動分解成金幣；出戰格數 3→4（累積 8 勝或收齊 8 種卡）；PvE 成長隨累積勝場分階解鎖（2／5／8 勝；`BA.PROGRESSION.growthTiers`），只在對 NOVA 時生效，NOVA 校正仍以無成長玩家為準；存檔 checksum 偵測；懲罰動畫骨架已預留。
