@@ -15,6 +15,7 @@
 //   node tools/sim-nova.mjs --nova-harm-beat 0    # 別名：CONFIG.novaHarmBeat=false（W6c 前的 NOVA 共鳴評估）
 //   node tools/sim-nova.mjs --player-cards smart --loadout FOG,ABSORB,OVERDRIVE   # 會用卡的玩家（none｜greedy｜smart；預設 none）
 //   node tools/sim-nova.mjs --no-fast             # 引擎發出全部畫面事件（預設 fast：只發規則／AI 需要的事件；結果相同）
+//   node tools/sim-nova.mjs --talent perfectEnergy=2,comboGuard=1   # W10c5 試算：玩家帶天賦效果（鍵見 src/talents.js；布林用 1／0），只在對 NOVA 時生效
 //   node tools/sim-nova.mjs --mirror              # 仍接受（W6d 起唯一模式：雙方同一副鏡像牌堆）
 // W6d 移除（最後可用提交 2246fd3）：不加 --mirror 的 v0.5 genCard 模式、--fair、--legacy-player、--nova-judge、--no-nova-late。
 // 玩家 AI 的亂數（mulberry32，依 --seed 與格子衍生）與牌堆／NOVA 的 eventRng(seed) 分開；每場的牌堆種子取自玩家 AI 的亂數流。
@@ -56,6 +57,7 @@ args.forEach((a, i) => {
   const [lvl, key] = path.split('.');
   NOVA[lvl][key] = Number(v);
 });
+const TALENT = argVal('--talent', '') ? Object.fromEntries(argVal('--talent').split(',').map((kv) => { const [k, v] = kv.split('='); return [k, Number(v)]; })) : null;
 const CARDS = argVal('--player-cards', 'none');
 const LOADOUT = argVal('--loadout', CARDS === 'none' ? '' : 'FOG,ABSORB,OVERDRIVE').split(',').filter(Boolean);
 
@@ -124,7 +126,7 @@ function simMatch(player, nova) {
   const deck = BA.buildDeck({ seed, chart: CHART, slots: (plan || STATIC_PLAN).list, dropChance: CFG.dropChance, ablPicker });
   const env = BA.matchEnvFromChart(CHART, { seed, mode: 'song', kind: 'match' });
   env.deck = () => deck;
-  const m = BA.createMatch({ env, cfg: CFG, loadout: LOADOUT.slice(), fast: FAST, init: {
+  const m = BA.createMatch({ env, cfg: CFG, loadout: LOADOUT.slice(), fast: FAST, init: { ...(TALENT ? { side: { growth: { talent: TALENT } } } : {}),
     nova: { on: true }, ai: { skill: nova.skill, castChance: nova.castChance, harmChance: nova.harmChance, delayMin: nova.delayMin, delayMax: nova.delayMax } } });
   m.world.dealPlan = plan; m.world.laneGapSteps = gapSteps;
   const pl = BA.createPlayerAi(m, { p: player.p, rtMu: player.rtMu, rtSd: player.rtSd, logn: player.logn, lat: LAT, harmExtra: HARM_EXTRA,
@@ -180,7 +182,7 @@ PLAYERS.forEach((pl, pi) => LEVELS.forEach((lv, li) => {
 
 const out = [];
 out.push(`seed=${SEED} runs=${RUNS} song=${CHART_ID} ${TOTAL_STEPS / 16} bars @ ${BPM} BPM (${(TOTAL_STEPS * STEP).toFixed(0)} s)`);
-out.push(`engine=W6d (src/engine) deal=mirror (shared seeded deck) fast=${FAST ? 'on' : 'off'} player-cards=${CARDS}${LOADOUT.length ? ' loadout=' + LOADOUT.join(',') : ''}`);
+out.push(`engine=W6d (src/engine) deal=mirror (shared seeded deck) fast=${FAST ? 'on' : 'off'} player-cards=${CARDS}${LOADOUT.length ? ' loadout=' + LOADOUT.join(',') : ''}${TALENT ? ' talent=' + JSON.stringify(TALENT) : ''}`);
 out.push(`player model=realistic (late > goodMs = miss) input latency=${LAT}s harmony extra delay=${HARM_EXTRA}s judge=${CFG.judge.perfectMs}/${CFG.judge.goodMs}ms`);
 if (HUMAN || PL_ARG) out.push(`human model: lognormal RT; att-lane=${ATT_LANE}s att-recent=${ATT_W}s×${ATT_K} rule-cost=${RULE_COST}s/${RULE_DUR}s scan=${SCAN}s wrong-mult=${WRONG_MULT}`);
 out.push(`nova harmony eval: ${HARM_BEAT ? 'each beat + on deal, one roll per top-set (W6c)' : 'on deal only (pre-W6c)'}`);
