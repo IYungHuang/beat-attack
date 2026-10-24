@@ -18,7 +18,7 @@ function mk(loadout = ['CLEANSE', 'DECOY', 'REVERSE']) {
   const m = BA.createMatch({ env, loadout, init: { ai: { skill: 1, castChance: 1, delayMin: 0.1, delayMax: 0.1, harmChance: 1 }, nova: { on: true } } });
   const S = env.step();
   const at = (st) => st * S + S / 2; // 第 st 步中間的時刻
-  return { m, P: m.sides[0], N: m.sides[1], at };
+  return { m, env, P: m.sides[0], N: m.sides[1], at };
 }
 const use = (m, i, t) => m.input(0, { type: 'ability', i }, t);
 const abEv = (ev) => ev.filter((e) => e.type === 'ability')[0];
@@ -149,4 +149,43 @@ test('NOVA 卡池：同一 nova-cast 流只出 FOG／FAKE／LOCK／REVERSE／STE
   assert.match(src, /'STEAL' : 'SKIM'/);
   assert.match(src, /\['FOG', 'FAKE', 'LOCK', 'REVERSE'\]/);
   assert.doesNotMatch(src, /'DECOY'|'CLEANSE'/);
+});
+
+test('W10d FOG：NOVA 被霧化時命中＝skill × 0.75、共鳴 × 0.7、陷阱 0.5 不變', () => {
+  assert.deepEqual([A.FOG.novaHit, A.FOG.novaHarm], [0.75, 0.7]);
+  const { m, env, N } = mk();
+  const plain = (o = {}) => Object.assign({ num: 1, color: 'r', sym: 'a', trap: false, fx: null, joker: false }, o);
+  let cur = plain({ fx: 'RES' });
+  // 固定牌堆：只回一張牌，讓 onDeal 每次都走同一條判定；亂數仍由 nova-deal 流決定。
+  env.deck = () => ({ cardAt: () => Object.assign({}, cur), nextSlotAfter: () => 0, view: (b) => Object.assign({}, b) });
+  const count = (n, fn) => {
+    let c = 0;
+    for (let i = 0; i < n; i++) { const before = N.pending.length; fn(i); if (N.pending.length > before) c++; }
+    return c / n;
+  };
+  N.ai.skill = 0.6;
+  N.fogUntil = 1e9;
+  const fogHit = count(10000, (i) => m.ai.onDeal('A', i, 0));
+  N.fogUntil = 0;
+  const clearHit = count(10000, (i) => m.ai.onDeal('A', i, 0));
+  assert.ok(Math.abs(clearHit - 0.6) < 0.02, `無霧命中 ${clearHit} ≈ skill 0.6`);
+  assert.ok(Math.abs(fogHit - 0.45) < 0.02, `霧化命中 ${fogHit} ≈ 0.6 × 0.75`);
+
+  cur = plain({ trap: true });
+  N.fogUntil = 1e9;
+  const fogTrap = count(10000, (i) => m.ai.onDeal('A', i, 0));
+  assert.ok(Math.abs(fogTrap - 0.5) < 0.02, `霧化陷阱 ${fogTrap} ≈ 0.5（不變）`);
+
+  // 共鳴：三條啟用軌同色，連線中每張牌都擲一次；霧化後 harmChance 1 × 0.7。
+  N.ai.skill = 0;
+  N.linkUntil = 1e9;
+  ['A', 'S', 'D'].forEach((id) => { m.world.tracks[id].active = true; });
+  const same = plain({ num: 2, color: 'b', sym: 'z' });
+  N.tops.S = Object.assign({}, same); N.tops.D = Object.assign({}, same);
+  cur = same;
+  const fogHarm = count(10000, (i) => { N.harmKey = null; m.ai.onDeal('A', i, 0); });
+  N.fogUntil = 0;
+  const clearHarm = count(10000, (i) => { N.harmKey = null; m.ai.onDeal('A', i, 0); });
+  assert.ok(Math.abs(clearHarm - 1) < 0.01, `無霧共鳴 ${clearHarm} ≈ 1`);
+  assert.ok(Math.abs(fogHarm - 0.7) < 0.02, `霧化共鳴 ${fogHarm} ≈ 0.7`);
 });
