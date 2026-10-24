@@ -71,7 +71,8 @@
 | W9 | 線上 2–4 人（A 型） | `feat/online-mp`（W9a `feat/w9a-n-player-engine`；W9b `feat/w9b-lan-prototype`） | W6、W8 | 5–7 週 | 🔧 W9a ✅ #62／#65（引擎支援 3–4 個人類 side＋目標規則）；W9b 區網原型指引 ✅ #63，Q-L1–Q-L5 已定，**步驟 0 ✅ #65，步驟 1 ✅ #67（伺服器骨架），步驟 2 ✅ #68（模擬迴圈），步驟 3 ✅ #69（機器人客戶端），步驟 4 ✅ #70（延遲注入），步驟 5 ✅ #71（對時），步驟 6 ✅ #72（net.js＋客戶端副本＋一致性量測），步驟 7 ✅ #73（瀏覽器整合），步驟 8 ✅（區網試玩包），**程式面完成，下一步＝真機試玩** |
 | W10a | 新卡第一批：淨化、反轉、誘餌、竊分＋物理演出 | `feat/w10a-cards` | W6d、W6e1、W6e2 | 待估 | ✅ #50；W10a2 ✅ #51 |
 | W10b | 卡牌升級／進化、重複卡用途、金幣經濟、出戰格數、PvE 小幅數值成長、星級與解鎖 | `feat/w10b-progression` | W10a、W5 | 待估 | ✅ #53（星級解鎖與卡片合成延後，需多難度編曲；W5 試玩數據仍待收集） |
-| W10c | 天賦樹、天梯與段位、賽季規則、每日挑戰、回放分享 | 拆成 W10c1～c6（`docs/construction/w10c-guidance.md`） | W8（回放／每日挑戰可隨 W9） | c1～c3 約 7～10 人日【推測】 | 🔧 指引 #81（Q-M1～Q-M6 照建議）；**c1 ✅ #82（單人局固定格點＋回放紀錄＋無頭重播）、c2 ✅ #83（回放網址分享＋觀看）、c3 ✅（每日挑戰，本機紀錄）**；c4 排行榜等線上伺服器，c5 天賦樹等 W5 試玩資料，c6 天梯等 W9 線上；c4～c6 等試玩與線上 |
+| W10c | 天賦樹、天梯與段位、賽季規則、每日挑戰、回放分享 | 拆成 W10c1～c6（`docs/construction/w10c-guidance.md`） | W8（回放／每日挑戰可隨 W9） | c1～c3 約 7～10 人日【推測】 | 🔧 指引 #81（Q-M1～Q-M6 照建議）；**c1 ✅ #82（單人局固定格點＋回放紀錄＋無頭重播）、c2 ✅ #83（回放網址分享＋觀看）、c3 ✅（每日挑戰，本機紀錄）**；c5 骨架 ✅ #87（三條路線 15 個節點＋引擎掛鉤，只在對 NOVA 時生效，全 0 時逐位元不變；數值待 W5 試玩），sim `--talent` 試算 ✅ #89；c4 排行榜等線上伺服器，c6 天梯等 W9 線上 |
+| W10d | 卡牌平衡第一批：TIMESTOP、LOCK、FOG | `feat/w10d-card-balance`（未開） | W10a、W10b、#90／#91 模擬器修正 | S～M 共 6 步【推測】 | ⬜ 指引已寫（`docs/construction/w10d-guidance.md`，Q-N1～Q-N6 照建議），**未動工**；Q-N7～Q-N10 待裁決 |
 
 W2／W3 與 W4 互不衝突，可並行；W6 開工前 W1 與 W4 必須已合併。
 
@@ -425,6 +426,10 @@ W2／W3 與 W4 互不衝突，可並行；W6 開工前 W1 與 W4 必須已合併
 - W10／PM：W6c 後 shells 對 normal 以上仍偏高（93／67／45%）、overclock 與 night hell 偏低，依 W3 裁決留到 W6e 校正後再看。（W6c）
 - ~~W6d：`rival` 轉接檢視、`NOVA_AI`、包裝移除~~（W6d 完成）；LOCK 狀態形狀（玩家 `lock{id,until}` vs NOVA `lockTrack／lockUntil`）W6e2 統一（Q-C4）。（W6c）
 - 本雲端環境的 Playwright 1.64 需要 chromium_headless_shell-1248，環境只裝了 1194；目前以容器內符號連結暫時解決（不在 repo 內）。若要穩定，可在環境設定或 `helpers.mjs` 指定 `executablePath`。W6f 起可設環境變數 `PW_CHROMIUM=<執行檔路徑>`（`helpers.mjs` 的 `launchOptions()`）。
+- `npm test` 偶發 1 項失敗（2026-10-24，#90 合併前連跑四次中一次 352/353，失敗項目名稱沒有留下，之後未重現）。下次遇到請保存完整輸出。（模擬器修正）
+- 今天量到的預設卡組勝率（FOG、ABSORB、OVERDRIVE，full：85.8／59.4／41.7，normal／hard／hell）比 W10a 紀錄（88.8／61.6／44.3）低 2～3 個百分點，原因未追查；W10d 驗收時一併更新基準。（模擬器修正）
+- W10c5 天賦網格中「干擾」路線的數字是在 `--hex-rotate` 之前量的（只測到 FOG），要用 `--hex-rotate` 重跑；「節奏」路線要等 W10d 完成後重跑。（模擬器修正）
+- FORESIGHT 的價值取決於 `--fore-att` 假設（hell +1 對 +11），W5 試玩時觀察被預知時玩家是否明顯輕鬆。（模擬器修正）
 - **瀏覽器測試在低幀率環境的修正（2026-10-23，`fix/browser-test-env`）**：無頭＋軟體繪圖下首頁約 7 fps，許多測試的固定等待／逾時／零餘裕斷言會誤判。修法：`helpers.mjs` 新增 `OUT_DIR`（輸出資料夾不再寫死 `/workspace`）、`SLOW`／`T()`（`BA_SLOW` 逾時倍率，預設 1）；`latency` 改用可控時鐘；`home-panel`、`holo-ad`、`hex-physics`、`new-cards` 改成等條件達成；`cast-warning`、`glitch-ingame` 的門檻在 `BA_SLOW>1` 時放寬。一般機器行為與斷言不變。ffmpeg 要指到系統的 VP9 版（見 README 測試與腳本）。
 
 ### W6e2　疊層／共鳴寬限／施法預告（2026-10-21，`rules/w6e2-layers-harmony-cast`，PR #48 已合併）
@@ -485,6 +490,23 @@ W2／W3 與 W4 互不衝突，可並行；W6 開工前 W1 與 W4 必須已合併
 ### W10a2　法則脈動、鬼牌、時停結束獎勵（2026-10-22，`feat/w10a2`，PR #51 已合併）
 - 法則提示細緻呼吸、連續領取優化、NOVA 與玩家都會拍鬼牌、jokerTrap 清理、時停結束獎勵（回升 1 層；已在最高層改 +10 能量，`CONFIG.abil.TIMESTOP.endLayers／endEnergy`）。
 - 校正：hard.skill 0.52→0.54、hell.skill 0.57→0.585（full／none 估計 95.7／77.0／43.5／23.5，見 `CONFIG.nova` 註解與 `docs/acceptance-reports/w10a2-golden-diff.md`）。詳見 `docs/construction/w10a2-guidance.md`。
+
+### 模擬器修正：FORESIGHT 假設、干擾卡輪流施放、OVERDRIVE 出卡條件（2026-10-24，PR #90、#91 已合併）
+- 起因：天賦網格裡節奏與干擾兩條路線偏弱，先查是不是模擬器沒算到卡的好處。三個新旗標都預設關，不新增亂數抽取；關閉時 none／預設／節奏／FOG,LOCK,STEAL／OVERDRIVE 的 sim 輸出與改動前逐字相同；不改 `src/config.js`、golden 不變。
+  - `--fore-rt`／`--fore-att`／`--fore-harm`（#90）：預知期間的玩家模擬假設。效果幾乎全來自 `--fore-att 1`（免掃描、換軌注意力成本）：FORESIGHT 單帶 hell +1 → +11。這是對真人的猜測，**要靠試玩確認**，所以預設 0。
+  - `--hex-rotate`（#90）：smart 玩家輪流放干擾卡。原本帶 FOG 時 LOCK、STEAL 從不施放，「干擾卡組」與掠奪天賦實際只測到 FOG。附帶修正：干擾卡被引擎拒絕時，非干擾卡（例如 ABSORB）也有機會施放。
+  - `--cast-log`（#90）：輸出最後附上玩家每場平均成功施放各卡的次數。
+  - `--od-any`（#91，Q-N1）：smart 玩家不等連擊 8 就放 OVERDRIVE（卡面沒有這個條件）。OVERDRIVE 單帶 hell +0 → +11。預設卡組開這個旗標反而變差（hell +23 → +20，搶 FOG／ABSORB 的能量），所以維持預設關。
+- 各卡單帶（full、2000 場、校正玩家，hell 比不帶卡多出的勝率百分點）：FOG +18、STEAL +12、OVERDRIVE +11（`--od-any`）、LOCK +3、FORESIGHT +1、TIMESTOP −5。後續 card-design-review 與試算見 W10d 指引。
+- 發現：疊層只影響音樂與畫面、不影響得分（天賦 `flowMult` 例外），所以 W10a2 的 TIMESTOP 結束獎勵對勝負沒有作用。
+- 測試：`npm test` 353/353；`sim-consistency` ok。#90 合併前連跑四次，其中一次 352/353（失敗項目名稱沒留下，之後未重現，見 §6）。
+
+### W10d　卡牌平衡第一批（2026-10-24，指引 `docs/construction/w10d-guidance.md`，**未施工**）
+- 製作人裁決 Q-N1～Q-N6 照建議：TIMESTOP 凍結期間 NOVA 不得分（只在對 NOVA 時）、費用 25、每場最多 3 次；LOCK 費用 30、補實作 Lv3「鎖 2 軌」；FOG 打 NOVA 改成命中 ×0.75、共鳴 ×0.7（NOVA 放 FOG 打玩家不變）。OVERDRIVE、FORESIGHT 不改。
+- 試算（hell）：FOG +18 → +9、TIMESTOP −5 → +6、LOCK +3 → +5；預設卡組 +23 → 約 +16；LOCK 降價讓 full/none hell −2.3（±3 內）。
+- 施工順序：FOG → LOCK 費用 → LOCK Lv3 → TIMESTOP → UI → 重校驗收（指引 §5）。golden 重錄獨立提交，附 `docs/acceptance-reports/w10d-golden-diff.md`。
+- 待裁決：Q-N7（多個人類對 NOVA 時 TIMESTOP 擋不擋 NOVA 得分）、Q-N8（LOCK Lv3 只剩 2 條啟用軌時鎖滿盤面）、Q-N9（FOG 與 REVERSE 打 NOVA 的數字相同）、Q-N10（節奏卡組三張搶能量，TIMESTOP 放不出來）。
+- 試算用的變體在當時 session 的 scratchpad 裡（複製 `src`／`tools`／`charts` 後改檔），沒有進 repo；施工時以指引 §4～§5 的規格為準重新量測。
 
 ### W10b　卡牌成長與經濟（2026-10-22，`feat/w10b-progression`，PR #53 已合併）
 - 卡牌 Lv1–3、Lv3 進化分支；多餘卡自動分解成金幣；出戰格數 3→4（累積 8 勝或收齊 8 種卡）；PvE 成長隨累積勝場分階解鎖（2／5／8 勝；`BA.PROGRESSION.growthTiers`），只在對 NOVA 時生效，NOVA 校正仍以無成長玩家為準；存檔 checksum 偵測；懲罰動畫骨架已預留。
