@@ -29,7 +29,7 @@ try {
       txt: [ABIL.TIMESTOP.desc, ABIL.OVERDRIVE.desc, ABIL.FORCELINK.desc, FX.DOUBLE.tip] };
   });
   assert.equal(r.frozen, true, 'camera frozen during my TIMESTOP');
-  assert.match(r.pill, /時停（只有你）/);
+  assert.match(r.pill, /時停（NOVA 不得分）/); // W10d 覆核：單人對 NOVA 時 NOVA 也不得分
   assert.ok(r.skipped > 0 && r.ghosts === r.skipped, `ice ghosts ${r.ghosts} = skipped ${r.skipped}`);
   assert.equal(r.novaChanged, true, 'NOVA kept receiving cards');
   assert.equal(r.after, false, 'unfrozen afterwards');

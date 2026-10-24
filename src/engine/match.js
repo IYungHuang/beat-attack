@@ -550,6 +550,7 @@
       if (a.hex && talOf(side, 'hexCostPct')) cost = Math.round(cost * (1 - talOf(side, 'hexCostPct')));
       else if (COUNTER_CARDS[id] && talOf(side, 'counterCostPct')) cost = Math.round(cost * (1 - talOf(side, 'counterCostPct')));
       if (id === 'TIMESTOP' && (side.stopUses || 0) >= (a.maxUses || 3)) { emit({ type: 'ability', side: me, id: id, ok: false, reason: 'limit' }); return; } // W10d 步驟 4：每場最多 3 次，拒絕不扣能量
+      if (id === 'TIMESTOP' && side.stopUntil > 0 && curStep() < side.stopUntil) { emit({ type: 'ability', side: me, id: id, ok: false, reason: 'active' }); return; } // W10d 覆核：凍結中再放會浪費次數，拒絕、不扣能量、不計次
       if (side.energy < cost) { emit({ type: 'ability', side: me, id: id, ok: false, reason: 'energy', cost: cost }); return; }
       side.energy -= cost;
       var st = curStep();

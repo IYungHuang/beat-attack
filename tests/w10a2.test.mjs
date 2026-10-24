@@ -192,16 +192,31 @@ test('TIMESTOP：凍結期間 NOVA 共鳴次數照算但不加分', () => {
 test('TIMESTOP：每場最多 3 次，第 4 次拒絕且不扣能量；新局歸零', () => {
   const m = mkT(), P = m.sides[0];
   P.energy = 100;
-  for (let k = 0; k < 3; k++) assert.equal(m.input(0, { type: 'ability', i: 0 }, k * 0.5).find((e) => e.type === 'ability').ok, true);
+  const bar = 16 * STEP; // 每次都等上一段凍結結束再放（凍結中再放會被拒絕，見下一個測試）
+  for (let k = 0; k < 3; k++) assert.equal(m.input(0, { type: 'ability', i: 0 }, 0.1 + k * (bar + 0.2)).find((e) => e.type === 'ability').ok, true);
   assert.equal(P.stopUses, 3);
+  const until = P.stopUntil;
   P.energy = 100;
-  const ev = m.input(0, { type: 'ability', i: 0 }, 2);
+  const ev = m.input(0, { type: 'ability', i: 0 }, 0.1 + 3 * (bar + 0.2));
   const ab = ev.find((e) => e.type === 'ability');
   assert.equal(ab.ok, false);
   assert.equal(ab.reason, 'limit');
   assert.equal(P.energy, 100);
-  assert.equal(P.stopUntil, 24, '第 4 次不應改變凍結時間');
+  assert.equal(P.stopUntil, until, '第 4 次不應改變凍結時間');
   assert.equal(mkT().sides[0].stopUses, 0);
+});
+
+test('TIMESTOP：凍結中再放會被拒絕（active），不扣能量、不計次、不改凍結時間', () => {
+  const m = mkT(), P = m.sides[0];
+  P.energy = 100;
+  assert.equal(m.input(0, { type: 'ability', i: 0 }, 0.1).find((e) => e.type === 'ability').ok, true);
+  const until = P.stopUntil, en = P.energy;
+  const ab = m.input(0, { type: 'ability', i: 0 }, 0.5).find((e) => e.type === 'ability');
+  assert.deepEqual([ab.ok, ab.reason], [false, 'active']);
+  assert.deepEqual([P.energy, P.stopUses, P.stopUntil], [en, 1, until]);
+  // 凍結結束後可以再放
+  assert.equal(m.input(0, { type: 'ability', i: 0 }, 16 * STEP + 0.2).find((e) => e.type === 'ability').ok, true);
+  assert.equal(P.stopUses, 2);
 });
 
 test('TIMESTOP：雙人局只凍結自己，不擋對手得分', () => {
