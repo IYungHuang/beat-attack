@@ -8,6 +8,7 @@
 //   node tools/sim-nova.mjs --harm-extra 0        # 玩家共鳴反應額外延遲（預設 0.25 s）敏感度
 //   node tools/sim-nova.mjs --lat 0.10            # 玩家輸入＋顯示延遲（秒，預設 0.05＝桌機；手機約 0.10）
 //   node tools/sim-nova.mjs --judge 300,600       # 試算覆寫判定窗口（perfectMs,goodMs）
+//   node tools/sim-nova.mjs --ref                 # W10e 參考玩家：由製作人真人回放擬合（docs/construction/w10e-guidance.md §1）；隱含 --human，個別旗標仍可覆寫
 //   node tools/sim-nova.mjs --human               # v0.7 分散注意力玩家模型（§12；預設參數＝校正值，可用下列旗標個別覆寫）
 //     --players "p:median:sigma,..."                 # 對數常態反應時間的玩家；--human 預設 0.7:0.6:0.3 等四種
 //     --att-lane 0.1 --att-recent 1:0.2 --rule-cost 0.3:4 --scan 0.1 --wrong-mult 2
@@ -72,15 +73,19 @@ const PLAYERS = [
   { p: 0.8, rtMu: 0.55, rtSd: 0.12 },
   { p: 0.9, rtMu: 0.40, rtSd: 0.12 },
 ];
-const HUMAN = args.includes('--human');
-const PL_ARG = argVal('--players', HUMAN ? '0.7:0.6:0.3,0.7:0.5:0.3,0.7:0.7:0.3,0.8:0.45:0.3' : null);
+// W10e 參考玩家（2026-10-24，製作人 4 場 shells normal 回放擬合：命中 52%、Perfect 65%、分數約 3050）。
+// 注意力成本沿用 --human 預設（尚未用多軌回放驗證）。更新這組數字時要附回放與擬合紀錄。
+const REF = args.includes('--ref');
+const REF_PLAYER = '0.6:0.5:0.45', REF_WRONG_MULT = 2, REF_HARM_EXTRA = 0.8;
+const HUMAN = REF || args.includes('--human');
+const PL_ARG = argVal('--players', REF ? REF_PLAYER : HUMAN ? '0.7:0.6:0.3,0.7:0.5:0.3,0.7:0.7:0.3,0.8:0.45:0.3' : null);
 if (PL_ARG) { PLAYERS.length = 0; for (const t of PL_ARG.split(',')) { const [p, med, sig] = t.split(':').map(Number); PLAYERS.push({ p, rtMu: med, rtSd: sig, logn: true }); } }
 const ATT_LANE = Number(argVal('--att-lane', HUMAN ? 0.1 : 0));
 const [ATT_W, ATT_K] = argVal('--att-recent', HUMAN ? '1:0.2' : '1:0').split(':').map(Number);
 const [RULE_COST, RULE_DUR] = argVal('--rule-cost', HUMAN ? '0.3:4' : '0:0').split(':').map(Number);
 const SCAN = Number(argVal('--scan', HUMAN ? 0.1 : 0));
-const WRONG_MULT = Number(argVal('--wrong-mult', 1));
-const HARM_EXTRA = Number(argVal('--harm-extra', 0.25));
+const WRONG_MULT = Number(argVal('--wrong-mult', REF ? REF_WRONG_MULT : 1));
+const HARM_EXTRA = Number(argVal('--harm-extra', REF ? REF_HARM_EXTRA : 0.25));
 // 預知（FORESIGHT）的模擬假設：--fore-rt 反應減少秒數、--fore-att 1＝免掃描／換軌注意力成本、--fore-harm 共鳴額外延遲減少秒數（預設皆 0＝舊行為）
 const FORE_RT = Number(argVal('--fore-rt', 0)), FORE_ATT = argVal('--fore-att', '0') === '1', FORE_HARM = Number(argVal('--fore-harm', 0));
 const HEX_ROTATE = args.includes('--hex-rotate'), OD_ANY = args.includes('--od-any');
@@ -194,6 +199,7 @@ const out = [];
 out.push(`seed=${SEED} runs=${RUNS} song=${CHART_ID} ${TOTAL_STEPS / 16} bars @ ${BPM} BPM (${(TOTAL_STEPS * STEP).toFixed(0)} s)`);
 out.push(`engine=W6d (src/engine) deal=mirror (shared seeded deck) fast=${FAST ? 'on' : 'off'} player-cards=${CARDS}${LOADOUT.length ? ' loadout=' + LOADOUT.join(',') : ''}${TALENT ? ' talent=' + JSON.stringify(TALENT) : ''}${HEX_ROTATE ? ' hex-rotate' : ''}${OD_ANY ? ' od-any' : ''}`);
 out.push(`player model=realistic (late > goodMs = miss) input latency=${LAT}s harmony extra delay=${HARM_EXTRA}s${FORE_RT || FORE_ATT || FORE_HARM ? ` foresight=rt-${FORE_RT}s att${FORE_ATT ? 'Off' : 'On'} harm-${FORE_HARM}s` : ''} judge=${CFG.judge.perfectMs}/${CFG.judge.goodMs}ms`);
+if (REF) out.push(`reference player (W10e, from producer replays): ${PL_ARG} wrong-mult=${WRONG_MULT} harmony extra delay=${HARM_EXTRA}s`);
 if (HUMAN || PL_ARG) out.push(`human model: lognormal RT; att-lane=${ATT_LANE}s att-recent=${ATT_W}s×${ATT_K} rule-cost=${RULE_COST}s/${RULE_DUR}s scan=${SCAN}s wrong-mult=${WRONG_MULT}`);
 out.push(`nova harmony eval: ${HARM_BEAT ? 'each beat + on deal, one roll per top-set (W6c)' : 'on deal only (pre-W6c)'}`);
 out.push(`lane gap: ${LANE_GAP ? LEVELS.map((l) => `${l}=${NOVA[l].laneGapMs || 0}ms`).join(' ') : 'off'}`);
