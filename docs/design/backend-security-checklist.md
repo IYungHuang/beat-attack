@@ -17,6 +17,7 @@
 - **網頁部署內容**（`tools/build-pages.mjs`）：只複製 git 追蹤的 `index.html`、`src/`、`charts/`、`assets/`、`vendor/`；`tests/`、`docs/`、`tools/`、`server/` 不會上去。**部署出去的網頁本來就等於公開**：任何人用瀏覽器就能下載全部程式、譜面和音檔。
 - **伺服器映像**（`Dockerfile`、`.dockerignore`）：含 `server/`、`src/`、`charts/`、`index.html`；排除 `assets`、`vendor`、`docs`、`tests`、`tools`、`server/logs`。
 - **伺服器**（`server/server.mjs`、`server/rooms.mjs`）：WebSocket `maxPayload` 4096 位元組、每房最多 4 人（`MAX_SEATS`）、規則版本戳（`cfgHash`）不符就拒絕加入。**用關鍵字（origin、rate、limit、token、auth、cors）搜尋，沒有找到來源檢查、限流或帳號驗證的程式**（這是關鍵字搜尋，不是完整審查）。
+- **傳輸加密（TLS）**：網頁由 Cloudflare Pages 提供，HTTPS 憑證自動；線上伺服器 `fly.toml` 設 `force_https = true`，TLS 在 Fly 的邊緣代理結束，Node 伺服器只講純 HTTP／WebSocket（內部埠 8080），**程式與 repo 裡沒有任何憑證或私鑰**。客戶端在 HTTPS 網頁上自動用 `wss://`（`index.html`：`location.protocol === 'https:'`）。網頁 `_headers` 目前只設快取，**沒有安全標頭**（HSTS、CSP 等）。詳見 §4A。
 - **存檔**：在玩家本機（localStorage），有校驗碼，只能擋隨手修改。金幣、解鎖、勝場（W10b）都存在這裡。
 - **授權**：`package.json` 的 `license` 寫 **ISC**（非常寬鬆，允許他人自由複製使用），repo 裡**沒有 LICENSE 檔**，也沒有版權聲明。
 
@@ -49,12 +50,40 @@
 | --- | --- | --- |
 | 訊息大小上限 | 有（4096） | 維持 |
 | 來源（Origin）檢查 | 未見 | WebSocket 握手時只接受自己的網域（商店版另列例外） |
-| 連線與訊息限流（每 IP、每連線） | 未見 | 加上，超過就斷線 |
+| 連線與訊息限流（每 IP、每連線） | 未見 | 加上，超過就斷線。**取 IP 的方式要對**：伺服器前面有 Fly 代理，直接用 socket 位址會是代理的位址（所有人共用一個額度）；改讀 `Fly-Client-IP`（見 §4A-3）。 |
 | 房間數與每 IP 連線上限 | 每房 4 人；總房間數未見 | 加上限，避免有人開滿記憶體 |
 | 輸入合理性檢查 | 規劃中（架構師定稿 §5：`d ≤ st ≤ serverSongNow + RTT/2 + 250 ms`） | 實作並加測試（含惡意送出過早、過晚、重複的輸入） |
 | 重播驗證 | 規劃中 | 結算時一定做，不一致就不計 |
 | 日誌 | 試玩紀錄寫暫存空間 | 不記個資；要長期保存時再決定 |
 | 錯誤訊息 | — | 不洩漏內部路徑或堆疊 |
+
+## 4A. 傳輸加密（TLS）與憑證
+
+> TLS 只保護「傳輸過程不被偷看、不被竄改」，**不證明對面這個玩家是誰**。身分驗證（帳號或權杖）仍要另外做（§2、§4）。
+
+**1. 目前的做法是對的，維持**
+- 憑證與續期交給平台（Cloudflare、Fly 都用自動憑證），**自己不放憑證檔、不碰私鑰**。要寫進規則：憑證與私鑰永遠不進 repo、不進映像。
+- 伺服器維持純 HTTP／WS，TLS 在平台邊緣結束。不要在 Node 裡自己做 TLS。
+- HTTPS 網頁只能連 `wss://`（連 `ws://` 會被瀏覽器直接擋掉），目前客戶端的寫法已正確。
+
+**2. 上線前要補的**
+- **安全標頭**（`tools/build-pages.mjs` 產生 `_headers`，目前只有快取）：`Strict-Transport-Security`（HSTS）、`X-Content-Type-Options: nosniff`、`Content-Security-Policy`（`connect-src` 只允許自己的伺服器位址與 `wss:`）、`Referrer-Policy`。CSP 預設會擋掉行內腳本，**這個專案是單檔 HTML，整個遊戲就是一個很大的行內腳本區塊（`index.html` 共 3 個行內 `<script>`），不能直接禁用 `unsafe-inline`**；要先用 `Content-Security-Policy-Report-Only` 觀察，再決定改用 nonce／hash 或把腳本拆成檔案。
+- **自訂網域**：Fly 與 Cloudflare Pages 都會自動申請並續期憑證。啟用 HSTS；最低 TLS 版本設 1.2；設定 CAA 記錄（限制誰能替網域簽憑證）；可用憑證透明度紀錄（如 crt.sh）監看有沒有人替你的網域偷簽憑證。
+- **用 Cloudflare 代理 Fly 的網域時，SSL 模式一定要選 Full (strict)**。Flexible 代表 Cloudflare 到伺服器之間是明文，等於白加密。
+
+**3. 取真實客戶端 IP（限流、封鎖、日誌都要用）**
+- 只有 Fly 當邊緣：`Fly-Client-IP` 是 Fly 代理看到的客戶端位址（依 [Fly 文件](https://fly.io/docs/networking/request-headers/)）。
+- **前面還有別的代理（例如 Cloudflare）：`Fly-Client-IP` 會變成那個代理的位址**，真實 IP 要看 Cloudflare 的標頭（`CF-Connecting-IP`），並且**只在請求確實來自 Cloudflare 時才信任它**，否則任何人都能自己塞這個標頭來偽造。
+- `X-Forwarded-For` 可被偽造；要用就從右邊往左，只信任已知的代理。
+- 這個選擇要在決定「網頁和伺服器是否都經過 Cloudflare」之後才能定案，並加測試（偽造標頭不能繞過限流）。
+- 目前伺服器沒有讀任何這類標頭。
+
+**4. 區網模式（W9b）與商店版**
+- 區網是純 `ws://`，在內網合理，但 `http://區網IP` 下部分瀏覽器 API 會受限（例如手把這類要求安全環境的功能）。**這個遊戲用到的功能在 `http://區網IP` 下是否全部正常，還沒有測過。**
+- **商店版預設禁止明文連線**：Android 9 以上預設擋 `http`／`ws`，iOS 也有類似限制。商店版如果還要支援區網，要另外設定例外（只放行私有位址），否則連不上。
+
+**5. 憑證綁定（certificate pinning）：目前不做**
+網頁做不到；原生 App 做得到，但憑證每 60～90 天更換，綁錯會讓整批玩家連不上，維護風險遠大於好處。除非有很具體的威脅，先不做；若要做，綁公鑰（SPKI）並預備備用金鑰。
 
 ## 5. 素材與內容
 
@@ -102,6 +131,11 @@
 - [ ] 部署內容（`dist/pages`、Docker 映像）只有該公開的東西；掃過金鑰字串。
 - [ ] 所有有價值、要可信的結果由伺服器決定；離線結果不上傳天梯。
 - [ ] 伺服器：Origin 檢查、限流、房間總數上限、輸入合理性檢查、重播驗證。
+- [ ] 憑證與私鑰不在 repo、不在映像；TLS 由平台處理。
+- [ ] 安全標頭已加（HSTS、`nosniff`、CSP、Referrer-Policy），CSP 先用 Report-Only 試過。
+- [ ] 自訂網域：HSTS、最低 TLS 1.2、CAA；Cloudflare 代理時 SSL 模式是 Full (strict)。
+- [ ] 限流使用正確的客戶端 IP 來源（`Fly-Client-IP`，或經 Cloudflare 時用 `CF-Connecting-IP` 並驗證來源），偽造標頭的測試通過。
+- [ ] 區網模式與商店版的明文連線限制已評估（Android／iOS 例外設定）。
 - [ ] 付費或限定內容驗證後才下發。
 - [ ] LICENSE、版權聲明已補；`package.json` 的授權已改；ToS 與隱私權政策就緒。
 - [ ] 第三方與 AI 生成素材的授權清單齊全。
@@ -115,3 +149,4 @@
 2. 有沒有付費或限定內容、怎麼賣（決定 §5 要做多少）。
 3. 帳號系統（天梯 W10c6 之前）的過渡方案：沒有帳號時，線上成績如何歸屬。
 4. 是否要對外公開 repo（影響 §8 的時機）。
+5. 網頁與伺服器是否都經過 Cloudflare 代理？這個決定會影響 §4A 的取客戶端 IP 方式與 SSL 模式（Full strict）；沒決定前，限流無法定案。
