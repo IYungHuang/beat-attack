@@ -60,6 +60,8 @@ test('v0.8: abil costs cover every ability card with positive integer cost; OVER
   // W10a（Q-H9）
   assert.deepEqual([CONFIG.abil.CLEANSE.cost, CONFIG.abil.DECOY.cost, CONFIG.abil.REVERSE.cost, CONFIG.abil.SKIM.cost], [20, 15, 30, 35]);
   assert.equal(CONFIG.abil.SKIM.pct, 0.3);
+  // W10d 步驟 2（Q-N4）：LOCK 降價 35 → 30（仍鎖 1 軌 16 步）
+  assert.equal(CONFIG.abil.LOCK.cost, 30);
   assert.deepEqual(CONFIG.abilPassive, passive);
 });
 
