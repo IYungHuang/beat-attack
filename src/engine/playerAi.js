@@ -125,7 +125,7 @@
           else if (id === 'ABSORB' || id === 'MIRROR' || id === 'DECOY') ok = why === 'castQueued' && !S.shield && !S.mirror && !S.decoy;
           else if (id === 'CLEANSE') ok = st < S.fogUntil || (!!S.lock && st < S.lock.until) || S.fakeLeft > 0 || st < S.reverseUntil;
           else if (id === 'FORCELINK') ok = !m.isLinked(now);
-          else if (id === 'OVERDRIVE') ok = S.combo >= 8 && st >= S.overUntil;
+          else if (id === 'OVERDRIVE') ok = (pp.odAny || S.combo >= 8) && st >= S.overUntil; // odAny：不等連擊 8（卡面沒有這個條件）
           else if (id === 'FORESIGHT') ok = st >= S.foreUntil;
           else if (id === 'TIMESTOP') ok = st >= S.stopUntil && (S.fogUntil > st || (S.lock && S.lock.until > st));
           else ok = false;

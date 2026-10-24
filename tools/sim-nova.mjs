@@ -19,6 +19,7 @@
 //   node tools/sim-nova.mjs --fore-rt 0.1 --fore-att 1 --fore-harm 0.15   # 預知期間的玩家模擬假設（預設 0＝不建模）
 //   node tools/sim-nova.mjs --player-cards smart --loadout FOG,LOCK,STEAL --hex-rotate   # smart 玩家輪流放干擾卡（預設關：每次放第一張買得起的）
 //   node tools/sim-nova.mjs --player-cards smart --loadout FOG,LOCK,STEAL --cast-log     # 輸出最後附上玩家每場平均成功施放各卡的次數
+//   node tools/sim-nova.mjs --player-cards smart --loadout OVERDRIVE --od-any            # smart 玩家買得起就放 OVERDRIVE（預設關：連擊 ≥ 8 才放）
 //   node tools/sim-nova.mjs --mirror              # 仍接受（W6d 起唯一模式：雙方同一副鏡像牌堆）
 // W6d 移除（最後可用提交 2246fd3）：不加 --mirror 的 v0.5 genCard 模式、--fair、--legacy-player、--nova-judge、--no-nova-late。
 // 玩家 AI 的亂數（mulberry32，依 --seed 與格子衍生）與牌堆／NOVA 的 eventRng(seed) 分開；每場的牌堆種子取自玩家 AI 的亂數流。
@@ -82,7 +83,7 @@ const WRONG_MULT = Number(argVal('--wrong-mult', 1));
 const HARM_EXTRA = Number(argVal('--harm-extra', 0.25));
 // 預知（FORESIGHT）的模擬假設：--fore-rt 反應減少秒數、--fore-att 1＝免掃描／換軌注意力成本、--fore-harm 共鳴額外延遲減少秒數（預設皆 0＝舊行為）
 const FORE_RT = Number(argVal('--fore-rt', 0)), FORE_ATT = argVal('--fore-att', '0') === '1', FORE_HARM = Number(argVal('--fore-harm', 0));
-const HEX_ROTATE = args.includes('--hex-rotate');
+const HEX_ROTATE = args.includes('--hex-rotate'), OD_ANY = args.includes('--od-any');
 const CAST_LOG = args.includes('--cast-log'), castCount = {}; let castMatches = 0;
 const LANE_GAP = !args.includes('--no-lane-gap');
 const plLabel = (pl) => `${pl.p} / ${pl.rtMu.toFixed(2)}s${pl.logn ? ` ln${pl.rtSd}` : ''}`;
@@ -137,7 +138,7 @@ function simMatch(player, nova) {
     nova: { on: true }, ai: { skill: nova.skill, castChance: nova.castChance, harmChance: nova.harmChance, delayMin: nova.delayMin, delayMax: nova.delayMax } } });
   m.world.dealPlan = plan; m.world.laneGapSteps = gapSteps;
   const pl = BA.createPlayerAi(m, { p: player.p, rtMu: player.rtMu, rtSd: player.rtSd, logn: player.logn, lat: LAT, harmExtra: HARM_EXTRA,
-    attLane: ATT_LANE, attW: ATT_W, attK: ATT_K, ruleCost: RULE_COST, ruleDur: RULE_DUR, scan: SCAN, wrongMult: WRONG_MULT, cards: CARDS, stepSec: STEP, songStart: 0, foreRt: FORE_RT, foreAtt: FORE_ATT, foreHarm: FORE_HARM, hexRotate: HEX_ROTATE }, R);
+    attLane: ATT_LANE, attW: ATT_W, attK: ATT_K, ruleCost: RULE_COST, ruleDur: RULE_DUR, scan: SCAN, wrongMult: WRONG_MULT, cards: CARDS, stepSec: STEP, songStart: 0, foreRt: FORE_RT, foreAtt: FORE_ATT, foreHarm: FORE_HARM, hexRotate: HEX_ROTATE, odAny: OD_ANY }, R);
   const N = m.sides[1];
   let vTargets = 0, casts = 0;
   m.on((e) => {
@@ -191,7 +192,7 @@ PLAYERS.forEach((pl, pi) => LEVELS.forEach((lv, li) => {
 
 const out = [];
 out.push(`seed=${SEED} runs=${RUNS} song=${CHART_ID} ${TOTAL_STEPS / 16} bars @ ${BPM} BPM (${(TOTAL_STEPS * STEP).toFixed(0)} s)`);
-out.push(`engine=W6d (src/engine) deal=mirror (shared seeded deck) fast=${FAST ? 'on' : 'off'} player-cards=${CARDS}${LOADOUT.length ? ' loadout=' + LOADOUT.join(',') : ''}${TALENT ? ' talent=' + JSON.stringify(TALENT) : ''}${HEX_ROTATE ? ' hex-rotate' : ''}`);
+out.push(`engine=W6d (src/engine) deal=mirror (shared seeded deck) fast=${FAST ? 'on' : 'off'} player-cards=${CARDS}${LOADOUT.length ? ' loadout=' + LOADOUT.join(',') : ''}${TALENT ? ' talent=' + JSON.stringify(TALENT) : ''}${HEX_ROTATE ? ' hex-rotate' : ''}${OD_ANY ? ' od-any' : ''}`);
 out.push(`player model=realistic (late > goodMs = miss) input latency=${LAT}s harmony extra delay=${HARM_EXTRA}s${FORE_RT || FORE_ATT || FORE_HARM ? ` foresight=rt-${FORE_RT}s att${FORE_ATT ? 'Off' : 'On'} harm-${FORE_HARM}s` : ''} judge=${CFG.judge.perfectMs}/${CFG.judge.goodMs}ms`);
 if (HUMAN || PL_ARG) out.push(`human model: lognormal RT; att-lane=${ATT_LANE}s att-recent=${ATT_W}s×${ATT_K} rule-cost=${RULE_COST}s/${RULE_DUR}s scan=${SCAN}s wrong-mult=${WRONG_MULT}`);
 out.push(`nova harmony eval: ${HARM_BEAT ? 'each beat + on deal, one roll per top-set (W6c)' : 'on deal only (pre-W6c)'}`);
