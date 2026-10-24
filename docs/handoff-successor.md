@@ -1,6 +1,6 @@
 # 接手指南（給下一位 PM／AI 工作階段）
 
-> 寫於 2026-10-21，`main` @ 77739c0 之後。讀完這份就能接手本輪施工：知道現在在哪、怎麼派工、怎麼避坑、下一步做什麼。
+> 寫於 2026-10-21，`main` @ 77739c0 之後；**§2、§5、§7 於 2026-10-24 更新（`main` @ c78fdba）**。讀完這份就能接手本輪施工：知道現在在哪、怎麼派工、怎麼避坑、下一步做什麼。
 > 進度與每個工作包的細節以 [handoff-construction.md](handoff-construction.md) 為準（唯一進度來源）；本文件只講「怎麼接手」。
 > 專案總覽、怎麼跑、架構重點：[HANDOFF.md](HANDOFF.md)。驗收步驟：[acceptance-tests.md](acceptance-tests.md)。
 
@@ -18,22 +18,24 @@
 
 ---
 
-## 2. 目前狀態（2026-10-21）
+## 2. 目前狀態（2026-10-24，`main` @ c78fdba）
 
-| 工作包 | 狀態 | 備註 |
-| --- | --- | --- |
-| W0 評審文件 | ✅ | PR #17 |
-| W1 mp3 改 AudioBuffer | ✅ 已驗收 | PR #18、#21（測試修正） |
-| W2 tempest 樣板＋起音工具 | ✅ 已驗收 | PR #20、#23（★5→★4） |
-| W3 其餘 7 首 | ✅ 已驗收 | 7/7 全數試聽通過；見驗收報告 [docs/acceptance-reports/w3-all-charts-resync.md](acceptance-reports/w3-all-charts-resync.md) |
-| W3 工具改版 | ✅ | onsets-dp（PR #26）、onsets-multi（PR #29）、onsets-linkfill（PR #31） |
-| W4 數值急救 | ✅ 已驗收 | PR #22 |
-| W5 試玩 #1 | ⏸ | 製作人安排 5–8 人 |
-| W6 引擎抽出 | 🔧 W6a–W6e2 ✅；W6f 🔍（PR #49 draft） | W6f 合併後 W6 完成；見 handoff-construction §5 W6f |
-| W7 分軌疊層 | ⏸ | 等製作人提供分軌 |
-| W8 本地雙人、W9 線上、W10 成長系統 | ⬜ | W8、W9 依賴 W6 |
+細節以 handoff-construction §3 進度表為準，這裡只列重點：
 
-測試基準：`npm test` 176 pass；瀏覽器測試除 `songselect.mjs`（既有環境問題）外全綠。
+| 工作包 | 狀態 |
+| --- | --- |
+| W0–W4、W6、W8 | ✅ |
+| W5 試玩 #1 | ⏸ 製作人安排（天賦數值、金幣經濟、FORESIGHT 價值都在等） |
+| W7 分軌疊層 | ⏸ 等分軌素材 |
+| W9 線上 | W9a ✅；W9b 區網原型程式完成，等真機試玩 |
+| W10a／W10a2／W10b | ✅ |
+| W10c | c1～c3 ✅（回放、分享、每日挑戰）；c5 天賦樹骨架 ✅（數值等 W5）；c4、c6 等線上 |
+| W10d 卡牌平衡第一批 | ✅ #95，覆核修正 #98、#99 |
+| W10e 參考玩家與 NOVA 一次性校正 | ✅ #102（曲目差距等回放） |
+
+2026-10-24 這一輪另外合併：#90／#91（sim 旗標 `--fore-*`、`--hex-rotate`、`--cast-log`、`--od-any`）、#100（主選單「▶ 回放檔」）、#101（鎖鏈跟著換軌移動）。
+
+測試基準：`npm test` 366/366；55 支瀏覽器測試全過（`two-player` 偶有 2～3px 版面誤差，重跑即過）。
 
 ---
 
@@ -60,6 +62,9 @@
 - Advisor 同時只能處理一件事，訊息會排隊；多件覆核時，在訊息中寫明順序。
 - 工程師報告的數字要抽查（例如用起音工具或 sim 自己跑一次），這一輪就抓到過「共鳴 0.5%」「落點往小節尾漂」等問題。
 - 回覆製作人用繁體中文、簡短、先講結論與需要他做的事。
+- **平衡數字不能拿機器人模擬當依據**（製作人 2026-10-24 明確要求）。一律照 handoff-construction §1 的「數值校正規則」：參考玩家來自真人回放（`.bareplay`）、看 `tools/sim-suite.mjs` 全曲中位數、工作包結束時校正一次、±5 不動、驗證前不加參數。製作人很在意「一直重複調參」，提案前先通盤看過。
+- 規則或數值改動先寫施工指引（`docs/construction/*-guidance.md`），待裁決用 Q 編號附建議（已提交的文件用到 Q-N〔W10d〕；下一個新字母用 Q-O），製作人確認後才動工。
+- 製作人通常會說「好」「照建議」；開 PR、合併前仍要先問。
 
 ### 合併與分支
 - 主線是 `main`。每個工作包從最新 `main` 開分支，一包一 PR。PR 描述沒有範本，照以往格式寫（改動、數字、測試），結尾加 Claude Code 署名。
@@ -84,18 +89,18 @@
 
 ---
 
-## 5. 下一步
+## 5. 下一步（2026-10-24）
 
-### 優先：W6b（抽出引擎核心）
-- 範圍見 [construction/w6-plan.md](construction/w6-plan.md) 的 W6b，以及 handoff §4 W6 的子包表與 PM 裁決（Q1–Q9）。
-- 開工前請 Advisor 依 w6-plan 寫 **W6b 指引**（格式同 w6a-guidance），包含：`advanceRules` 內的 DOM 操作與 `sfx` 改成事件（W6a 待辦）、哪些函式搬進 `src/engine/`、事件清單、`match-golden.mjs` 必須逐位元一致。
-- W6c 範圍已加入「NOVA 在連線期間定期評估共鳴」（W3 勝率偏高的修正），會改數值，需重擷黃金向量與重跑 sim。
+### 優先：曲目差距（等製作人回放）
+- 參考玩家下 normal 勝率約從 overclock 17% 到 shells 76%（`balance-v0.4.md` §15）。原因是兩個未驗證的模型假設：多軌密集的注意力成本、共鳴多的曲子 NOVA 佔優勢。
+- 需要製作人錄 **redline**（4 軌密集）與 **overclock 或 full**（共鳴多）各 1～2 場 normal，結算時按「下載回放」（檔案在 `~/Downloads/*.bareplay`）。
+- 拿到後：照 `docs/construction/w10e-guidance.md` 的方法重建時間線（`BA.replaySolo`，記得刪掉 `cfg` 欄位避免版本檢查）、合併擬合參考玩家，再決定用一條規則還是逐曲處理。**不要先加逐曲係數。**
 
 ### 其他
-- **echo、shells 試聽**：製作人實測已確認手感通過（副歌起點維持第 33 小節），W3 正式全部結項。
-- **W5 試玩**：製作人安排後，結果回填 sim 玩家模型（`tools/sim-nova.mjs` 參數）。
-- **W7 分軌**：製作人提供分軌後開工，建在 W6 的疊層事件上（D12）。
-- **待辦池**：handoff §6，包含 songselect flake、tempest／goal 可用新工具選擇性重產、W10 的 NOVA 強度依星級與曲長正規化等。
+- 待裁決：Q-N7～Q-N10（W10d 指引 §6），其中 Q-N10 是節奏卡組三張搶能量。
+- W10d 卡牌在參考玩家下重量過（只記錄）：OVERDRIVE 最強、LOCK 與 FORESIGHT 接近 0；等曲目差距處理完再一起看。
+- W5 試玩、W9b 真機試玩、W7 分軌：等製作人。
+- 待辦池：handoff-construction §6。
 
 ---
 
@@ -107,3 +112,16 @@
 
 ### 施工工程師（Sonnet，worktree，背景執行）
 > 你是《Beat Attack!》的施工工程師，負責工作包 X。你在獨立 git worktree。開始：`git fetch origin main && git checkout -b <分支> origin/main`、`npm install`。必讀：handoff §1、§2、§4 的 X；**Advisor 指引（含 PM 裁決，照它做）**：<路徑>。規則：只改範圍內檔案；不改 handoff（PM 更新）；不跳過測試；大問題停下寫在報告「需要 Advisor 判斷」。測試：<清單>（songselect 已知不穩）。完成：提交（結尾加 Co-Authored-By 與 Claude-Session 兩行）、`git push -u origin <分支>`（網路失敗退避重試）、**不要開 PR**。報告（繁體中文、精簡）：commit、改了什麼、與指引差異、數字、測試 PASS/FAIL、需要判斷的問題、建議寫入紀錄與待辦的事。
+
+---
+
+## 7. 本機工作階段的坑（2026-10-24 補）
+
+| 坑 | 解法 |
+| --- | --- |
+| zsh 不會切開未加引號的變數（`$args`） | 參數改用陣列（`a=(...)`、`"${a[@]}"`）或 `${=var}` |
+| heredoc 沒加引號（`<<EOF`）時，內容裡的反引號會被當成指令執行 | 一律寫 `<<'EOF'`；長文件改用 Write 寫成 Python 腳本再執行 |
+| 本機開發伺服器：`npm run dev`（port 8000） | 它讀的是工作目錄，切分支就會換內容 |
+| 舊回放在新規則下開啟 | 瀏覽器只顯示「規則已更新」警告仍可播；Node 的 `replaySolo` 會因 `cfg` 不同直接拒絕，分析時先刪掉 `cfg` |
+| `gh` CLI 可用 | PR 用 `gh pr create`／`gh pr merge --merge` |
+
