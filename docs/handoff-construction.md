@@ -427,6 +427,8 @@ W2／W3 與 W4 互不衝突，可並行；W6 開工前 W1 與 W4 必須已合併
 - W10／PM：W6c 後 shells 對 normal 以上仍偏高（93／67／45%）、overclock 與 night hell 偏低，依 W3 裁決留到 W6e 校正後再看。（W6c）
 - ~~W6d：`rival` 轉接檢視、`NOVA_AI`、包裝移除~~（W6d 完成）；LOCK 狀態形狀（玩家 `lock{id,until}` vs NOVA `lockTrack／lockUntil`）W6e2 統一（Q-C4）。（W6c）
 - 本雲端環境的 Playwright 1.64 需要 chromium_headless_shell-1248，環境只裝了 1194；目前以容器內符號連結暫時解決（不在 repo 內）。若要穩定，可在環境設定或 `helpers.mjs` 指定 `executablePath`。W6f 起可設環境變數 `PW_CHROMIUM=<執行檔路徑>`（`helpers.mjs` 的 `launchOptions()`）。
+- shells 不帶卡偏易（W10d 前已是 hard 77.8、hell 59.1；W10a 紀錄 71.4／47.7），night normal 從 W10a 的 62.5 降到 57.9；變化發生在 W10a 之後、W10d 之前，原因未追查。（W10d 覆核）
+- golden 沒有情境實際測到「玩家放 FOG 打 NOVA」與「凍結期間 NOVA 拍中」，目前靠 `new-cards`／`w10a2` 單元測試把關；之後新增 deck 情境時補上。（W10d 覆核）
 - `npm test` 偶發 1 項失敗（2026-10-24，#90 合併前連跑四次中一次 352/353，失敗項目名稱沒有留下，之後未重現）。下次遇到請保存完整輸出。（模擬器修正）
 - 今天量到的預設卡組勝率（FOG、ABSORB、OVERDRIVE，full：85.8／59.4／41.7，normal／hard／hell）比 W10a 紀錄（88.8／61.6／44.3）低 2～3 個百分點，原因未追查；已於 W10d 驗收時更新基準（見 W10d 的模擬估計表）。（模擬器修正）
 - W10c5 天賦網格中「干擾」路線的數字是在 `--hex-rotate` 之前量的（只測到 FOG），要用 `--hex-rotate` 重跑；「節奏」路線要等 W10d 完成後重跑。（模擬器修正）
@@ -523,11 +525,17 @@ W2／W3 與 W4 互不衝突，可並行；W6 開工前 W1 與 W4 必須已合併
 | 只帶 LOCK（`--cast-log`） | 95.0 | 79.0 | 45.9 | 25.3 | hell +7.0（施工前 +3；指引試算 +5）；每場放 9.47 次 |
 | 只帶 TIMESTOP（`--cast-log`） | 95.8 | 79.0 | 44.0 | 23.1 | hell +4.8（施工前 −5；指引試算 +6）；每場放 2.22 次，上限 3 次幾乎不觸發 |
 | 節奏卡組 OVERDRIVE,FORESIGHT,TIMESTOP（`--od-any`） | 96.0 | 79.5 | 48.8 | 28.2 | hell +9.9；Q-N10 留待下一批重審 |
-| night／shells 不帶卡 | 90.0／99.5 | 56.7／96.4 | 22.1／78.9 | 7.9／59.4 | 逐曲基準，不套用 full 的 ±3 |
+| night／shells 不帶卡 | 90.0／99.5 | 56.7／96.4 | 22.1／78.9 | 7.9／59.4 | 逐曲基準，不套用 full 的 ±3。W10d 前（`b82da9d`）night 90.1／57.9／19.9／9.0、shells 99.6／96.3／77.8／59.1，W10d 本身的影響在 ±2.2 內（覆核更正） |
 
 - 判讀：full／none 四級都在 ±3 內，NOVA `skill` 不用動。FOG 仍是單卡增益最大的一張（hell +12），但已從 +18 收斂；LOCK 降價後比試算強一點（+7 vs +5），TIMESTOP 從負值轉正（+4.8）。三張都不到需要立刻再改費用的程度，等試玩後再定。
 - 待裁決：Q-N7（多個人類對 NOVA 時 TIMESTOP 擋不擋 NOVA 得分）、Q-N8（LOCK Lv3 只剩 2 條啟用軌時鎖滿盤面，先照建議接受）、Q-N9（FOG 與 REVERSE 打 NOVA 的數字相同）、Q-N10（節奏卡組三張搶能量，`--od-any` 時 TIMESTOP 每場 0 次）。
 - 已合併：PR #95（2026-10-24），merge commit `7153dab`。
+- 覆核（2026-10-24，`fix/w10d-review`）：
+  - 規則：TIMESTOP 凍結中再放改為拒絕（`reason: 'active'`），不扣能量、不計次、不改凍結時間（製作人同意）。原本會浪費 1 次次數與 25 能量，並把凍結時間重新起算。`playerAi` smart 本來就會避開；greedy 的 sim 數字會略變。
+  - 單人對 NOVA 的狀態列改為「❄ 時停（NOVA 不得分）」，雙人局維持「只有你」。
+  - 雙人局能量不足的提示改回引擎回傳的 `e.cost`（與單人局一致）。
+  - 文件更正：shells／night 相對 W10a 的變化不是 W10d 造成的（見上表與 `balance-v0.4.md`）。
+  - 已驗證：凍結期間 NOVA 照常收牌、照常拍中但不加分（sim 計數 800 場：凍結中 NOVA 拍中 710 次、得分加總 72，全場 285 萬）；deck-tempo 的 NOVA 分數不變是因為那三個凍結小節 NOVA 剛好沒拍中。
 
 ### W10b　卡牌成長與經濟（2026-10-22，`feat/w10b-progression`，PR #53 已合併）
 - 卡牌 Lv1–3、Lv3 進化分支；多餘卡自動分解成金幣；出戰格數 3→4（累積 8 勝或收齊 8 種卡）；PvE 成長隨累積勝場分階解鎖（2／5／8 勝；`BA.PROGRESSION.growthTiers`），只在對 NOVA 時生效，NOVA 校正仍以無成長玩家為準；存檔 checksum 偵測；懲罰動畫骨架已預留。

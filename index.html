@@ -4051,6 +4051,7 @@ function onSideEvent(e, sd) {
         else if (e.reason === 'immune') popAbility(`${a.name} ✕`, 'miss');
         else if (e.reason === 'nothing') popAbility(`${a.name} ✕`, 'miss'); // W10a：戰鬥中只顯示卡名
         else if (e.reason === 'armed') popAbility(`${a.name} ✕`, 'miss');
+        else if (e.reason === 'active') popAbility(`${a.name} ✕`, 'miss'); // W10d 覆核：TIMESTOP 凍結中
         // W10d 步驟 5：TIMESTOP 次數用完——沿用 castBlocked 的 shield 拒絕音，卡格顯示 0/3
         else if (e.reason === 'limit') { fireFeedback('timestopLimit', null, { text: `${a.name} ✕ 0/${a.maxUses || 3}` }); renderDock(0); }
         else popAbility(`${a.name} ⚡${e.cost}`, 'miss');
@@ -4144,7 +4145,7 @@ function twoPEvent(e, sd, t) {
     case 'ability': {
       const a = ABIL[e.id];
       if (!e.ok) {
-        popAbility(e.reason === 'energy' ? `${a.name} ⚡${a.cost}` : e.reason === 'passive' ? a.name : e.reason === 'limit' ? `${a.name} ✕ 0/${a.maxUses || 3}` : `${a.name} ✕`, e.reason === 'passive' ? 'info' : 'miss', sd);
+        popAbility(e.reason === 'energy' ? `${a.name} ⚡${e.cost}` : e.reason === 'passive' ? a.name : e.reason === 'limit' ? `${a.name} ✕ 0/${a.maxUses || 3}` : `${a.name} ✕`, e.reason === 'passive' ? 'info' : 'miss', sd);
         if (e.reason === 'limit') { fireFeedback('timestopLimit', null, { text: `${a.name} ✕ 0/${a.maxUses || 3}`, side: sd }); renderDock(sd); } // W10d 步驟 5
         return true;
       }
@@ -5324,7 +5325,7 @@ function updatePills(st, linked, side = 0) {
   if (st < S.fogUntil) list.push(['fog', '你被霧化']);
   if (S.lock && st < S.lock.until) list.push(['lock', `${[S.lock.id, S.lock.id2].filter(Boolean).join('／')} 軌被鎖住`]);
   if (S.fakeLeft > 0) list.push(['fake', `偽訊號 ×${S.fakeLeft}`]);
-  if (st < S.stopUntil) list.push(['stop', `❄ 時停（只有你）· 剩 ${Math.max(1, Math.ceil((S.stopUntil - st) / 4))} 拍`]);
+  if (st < S.stopUntil) list.push(['stop', `❄ 時停（${twoP() ? '只有你' : 'NOVA 不得分'}）· 剩 ${Math.max(1, Math.ceil((S.stopUntil - st) / 4))} 拍`]);
   if (st < S.overUntil) list.push(['over', '超頻 ×' + BA.CONFIG.abil.OVERDRIVE.mult]);
   if (st < S.foreUntil) list.push(['fore', '預知']);
   if (S.shield) list.push(['shield', '干擾吸收待命']);

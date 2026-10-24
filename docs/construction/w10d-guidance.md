@@ -54,6 +54,7 @@
    - 雙人／線上對戰：維持 Q1，只凍結自己，不影響對手。
 2. **費用 25**（`CONFIG.abil.TIMESTOP.cost`）。
 3. **每場最多 3 次**：`CONFIG.abil.TIMESTOP.maxUses: 3`；side 狀態加 `stopUses`（`match.js` L23 初始化為 0）。第 4 次施放時拒絕、不扣能量，事件 `{ type: 'ability', ok: false, reason: 'limit' }`。所有模式都套用（含雙人），規則單純。
+   - **覆核追加（2026-10-24，製作人同意）**：凍結中（`stopUntil > 0 && curStep() < stopUntil`）再放 TIMESTOP 一律拒絕，`reason: 'active'`，不扣能量、不計次、不改凍結時間。檢查順序：次數上限（`limit`）優先，其次 `active`，最後才是能量。
 4. 結束獎勵（回升 1 層／+10 能量）**保留不變**。它雖然不影響勝負，但有音樂回饋；移除會讓 golden 多出無意義的差異。
 
 ### 2.3 為什麼有效，以及要知道的性質
