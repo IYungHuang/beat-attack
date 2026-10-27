@@ -134,3 +134,55 @@ test('同一個 init 可重現：寵物狀態只由規則推進改變', () => {
   a.cast(1, 0, 'FOG', 0); b.cast(1, 0, 'FOG', 0);
   assert.deepEqual(a.snapshot().sides[0].pet, b.snapshot().sides[0].pet);
 });
+
+// ---- W12：宵（NOCT，吸能量型）----
+test('宵：每 32 步吸 NOVA 18 能量，6 次用完', () => {
+  const m = make({ pet: 'NOCT' });
+  m.sides[1].energy = 100;
+  const ev = eventsOf(m);
+  for (const s of [0, 31, 32, 63, 64, 96, 128, 160, 192, 224]) m.advance(at(s));
+  const acts = ev.filter((e) => e.type === 'petAct');
+  assert.equal(acts.length, 6);
+  assert.deepEqual(acts.map((a) => a.amount), [18, 18, 18, 18, 18, 10]); // 第 6 次只剩 10
+  assert.deepEqual(acts.map((a) => a.cleared), ['ENERGY', 'ENERGY', 'ENERGY', 'ENERGY', 'ENERGY', 'ENERGY']);
+  assert.equal(m.sides[1].energy, 0);
+  assert.deepEqual(m.sides[0].pet, { id: 'NOCT', cdUntil: 0, uses: 6, nextAt: 224 });
+});
+
+test('宵：不會解除控制，流明也不會吸能量', () => {
+  const n = make({ pet: 'NOCT' });
+  n.cast(1, 0, 'FOG', 0);
+  assert.equal(n.sides[0].fogUntil, 16);
+  assert.equal(n.sides[0].pet.uses, 0);
+
+  const l = make({ pet: 'LUME' });
+  const ev = eventsOf(l);
+  l.advance(at(32));
+  assert.equal(l.sides[1].energy, 40);
+  assert.equal(ev.some((e) => e.type === 'petAct'), false);
+});
+
+test('宵：沒裝備或雙人局不吸能量', () => {
+  const none = make();
+  none.advance(at(32));
+  assert.equal(none.sides[1].energy, 40);
+
+  const p2 = make({ pet: 'NOCT', p2: true });
+  const ev = eventsOf(p2);
+  p2.advance(at(32));
+  assert.equal(ev.some((e) => e.type === 'petAct'), false);
+});
+
+test('宵：NOVA 沒能量時不扣次數，等下一個間隔', () => {
+  const m = make({ pet: 'NOCT' });
+  m.sides[1].energy = 0;
+  const ev = eventsOf(m);
+  m.advance(at(32));
+  assert.equal(m.sides[0].pet.uses, 0);
+  assert.equal(m.sides[0].pet.nextAt, 64);
+  m.sides[1].energy = 20;
+  m.advance(at(64));
+  assert.equal(m.sides[0].pet.uses, 1);
+  assert.equal(m.sides[1].energy, 2);
+  assert.equal(ev.filter((e) => e.type === 'petAct').length, 1);
+});

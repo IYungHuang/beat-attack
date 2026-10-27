@@ -8,7 +8,7 @@ const BA = require('../src/pets.js');
 
 test('第一隻寵物是流明（解除型），數值符合 w11-guidance', () => {
   const list = BA.petList();
-  assert.equal(list.length, 1);
+  assert.equal(list.length, 2);
   const p = list[0];
   assert.equal(p.id, 'LUME');
   assert.equal(p.name, '流明');
@@ -19,6 +19,19 @@ test('第一隻寵物是流明（解除型），數值符合 w11-guidance', () =
   assert.equal(p.minSteps, 4);
   assert.equal(p.pveOnly, true);
   assert.equal(p.unlockWins, 2); // W12：第二場 PvE 勝利後獲得
+});
+
+test('第二隻寵物是宵（干擾型），數值符合 w12-guidance 初稿', () => {
+  const p = BA.petById('NOCT');
+  assert.equal(p.name, '宵');
+  assert.equal(p.role, 'drain');
+  assert.equal(p.drain, 18);
+  assert.equal(p.interval, 32);
+  assert.equal(p.firstAt, 32);
+  assert.equal(p.uses, 6);
+  assert.equal(p.pveOnly, true);
+  assert.equal(p.unlockWins, 6);
+  assert.equal(BA.PET_ROLE_LABEL.drain, '干擾');
 });
 
 test('petById 只認得已定義的 id', () => {
@@ -52,6 +65,7 @@ test('存檔有未知寵物或未擁有寵物時卸下', () => {
 
 test('圖示只給已定義的寵物，內容是內嵌 SVG', () => {
   assert.match(BA.petIconSvg('LUME'), /^<svg /);
+  assert.match(BA.petIconSvg('NOCT'), /^<svg /);
   assert.equal(BA.petIconSvg('NOPE'), '');
 });
 
@@ -69,6 +83,20 @@ test('解鎖：第二場勝利才獲得流明，只寫一次', () => {
   assert.equal(def.id, 'LUME');
   assert.equal(p2.pets.LUME, true);
   assert.equal(BA.petUnlockCheck(p2), null); // 已擁有：不重複揭示
+});
+
+test('解鎖：第二隻宵要 6 勝，且流明已擁有', () => {
+  const p = { wins: 5, pets: { LUME: true, NOCT: false } };
+  assert.equal(BA.petUnlockCheck(p), null);
+  p.wins = 6;
+  const def = BA.petUnlockCheck(p);
+  assert.equal(def.id, 'NOCT');
+  assert.equal(p.pets.NOCT, true);
+  assert.equal(BA.petUnlockCheck(p), null);
+  // 兩隻都還沒擁有時，先發流明；下一次檢查才發宵。
+  const both = { wins: 6, pets: { LUME: false, NOCT: false } };
+  assert.equal(BA.petUnlockCheck(both).id, 'LUME');
+  assert.equal(BA.petUnlockCheck(both).id, 'NOCT');
 });
 
 test('解鎖：舊存檔缺 pets 時先正規化，不會重複發放', () => {

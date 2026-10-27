@@ -87,7 +87,8 @@ async function run(name, viewport) {
     });
     assert.equal(second.wins, 2);
     assert.equal(second.owned, true, `${name}: 第二勝解鎖流明`);
-    assert.deepEqual(second.saved, { LUME: true }, `${name}: 解鎖立刻存檔`);
+    assert.equal(second.saved.LUME, true, `${name}: 解鎖立刻存檔`);
+    assert.equal(second.saved.NOCT, false, `${name}: 宵仍保持未解鎖`);
     assert.equal(second.hidden, false, `${name}: 第二勝要顯示揭示視窗`);
     assert.equal(second.petId, 'LUME');
     assert.match(second.title, /獲得搭檔/);
@@ -175,7 +176,7 @@ async function run(name, viewport) {
     assert.equal(laterDone.hidden, true);
     assert.equal(laterDone.owned, true, `${name}: 之後再說仍算已獲得`);
     assert.equal(laterDone.pet, null, `${name}: 之後再說不自動裝備`);
-    assert.deepEqual(laterDone.saved, { LUME: true });
+    assert.equal(laterDone.saved.LUME, true);
     assert.equal(laterDone.btn, '裝備');
 
     // ---- 7. 舊存檔（沒有 pets）：視為已擁有，不重複發放 ----

@@ -617,24 +617,32 @@
     // ---- W11：寵物助手（流明，解除型）----
     // 只在對 NOVA 的單人 PvE 生效。資料在 src/pets.js；沒載入時用流明的固定值（Node 測試可只載引擎）。
     // 注意：這個函式在 createMatch 開頭（init 套用時）就會被呼叫，不能依賴後面才賦值的 var。
-    function petFallback() { return { id: 'LUME', uses: 1, cooldown: 32, minSteps: 4 }; }
+    function petFallback() { return { id: 'LUME', role: 'cleanse', uses: 1, cooldown: 32, minSteps: 4 }; }
+    function petFallbackById(id) {
+      if (id === 'LUME') return petFallback();
+      if (id === 'NOCT') return { id: 'NOCT', role: 'drain', uses: 6, interval: 32, firstAt: 32, drain: 18 };
+      return null;
+    }
     function petDefOf(P) {
       var id = typeof P === 'string' ? P : (P && P.id);
       if (!id) return null;
-      return (BA.petById && BA.petById(id)) || (id === 'LUME' ? petFallback() : null);
+      return (BA.petById && BA.petById(id)) || petFallbackById(id);
     }
     function normalizePet(P) {
       var def = petDefOf(P);
       if (!def) return null;
       var o = typeof P === 'string' ? {} : P;
-      return { id: def.id, cdUntil: Math.max(0, (o.cdUntil || 0) | 0), uses: Math.max(0, (o.uses || 0) | 0) };
+      var st = { id: def.id, cdUntil: Math.max(0, (o.cdUntil || 0) | 0), uses: Math.max(0, (o.uses || 0) | 0) };
+      // W12：吸能量型多一個 nextAt；只在這類寵物上加欄位，流明的狀態快照與既有 golden 不變。
+      if (def.role === 'drain') st.nextAt = Math.max(0, (o.nextAt != null ? o.nextAt : (def.firstAt || def.interval || 32)) | 0);
+      return st;
     }
     // NOVA 的控制命中玩家後呼叫：依 FOG → LOCK → REVERSE → FAKE 解除 1 個。
     // 不改 immuneUntil、不改分數／能量／連擊／疊層，也不新增亂數。
     function petReact(D, id, st, to) {
       var P = D.pet, def = petDefOf(P);
       // P2 的人類 side 也有 on=true（畫面用），所以不能只靠 rivalOn()；多人類局一律停用。
-      if (!def || P2 || !rivalOn() || !isControl(id)) return null;
+      if (!def || def.role !== 'cleanse' || P2 || !rivalOn() || !isControl(id)) return null;
       if ((P.uses || 0) >= def.uses) return null;
       if (st < (P.cdUntil || 0)) return null;
       var target = null;
@@ -656,6 +664,24 @@
       P.cdUntil = st + (def.cooldown || 32);
       emit({ type: 'petAct', side: to, id: def.id, cleared: target, uses: P.uses, left: Math.max(0, def.uses - P.uses) });
       return target;
+    }
+    // W12：宵（吸能量型）。每 interval 步吸 NOVA 一次，次數用完就停。
+    // 不改分數／牌堆／控制；NOVA 沒能量時不扣次數，等下一個間隔再試。
+    function petTick(D) {
+      var P = D.pet, def = petDefOf(P);
+      if (!def || def.role !== 'drain' || P2 || !rivalOn()) return null;
+      if ((P.uses || 0) >= def.uses) return null;
+      var st = curStep();
+      if (st < (P.nextAt || 0)) return null;
+      var interval = def.interval || 32;
+      var amt = Math.min(nova.energy || 0, def.drain || 6);
+      if (amt <= 0) { P.nextAt = st + interval; return null; } // 沒能量：不浪費次數
+      nova.energy -= amt;
+      P.uses = (P.uses || 0) + 1;
+      P.nextAt = st + interval;
+      emit({ type: 'petAct', side: me, id: def.id, cleared: 'ENERGY', amount: amt, uses: P.uses, left: Math.max(0, def.uses - P.uses) });
+      emit({ type: 'hud', side: me });
+      return amt;
     }
     function applyControl(D, id, st, lockId, from) {
       // W10b：依施法方卡牌等級調整持續時間（玩家 side 有 levels）
@@ -943,6 +969,8 @@
       }
       // 玩家排隊中的施法：到生效步（下一小節開頭）才結算（W6e2）
       if (side.castQ && env.running() && curStep() >= side.castQ.at) { var pq = side.castQ; side.castQ = null; if (rivalOn()) cast(me, pq.to !== undefined ? pq.to : targetOf(me), pq.id, false, pq.lane); }
+      // W12：吸能量型寵物（宵）按間隔觸發；只在單人 PvE，沒裝備時 side.pet 不存在。
+      if (side.pet && env.running()) petTick(side);
     }
 
     function harmonyInfoApi(S, ids) {

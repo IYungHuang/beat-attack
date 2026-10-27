@@ -1484,6 +1484,38 @@ body.reduced-motion .pet-get, body.reduced-motion .pet-get-card, body.reduced-mo
 @media (prefers-reduced-motion: reduce) {
   .pet-get, .pet-get-card, .pet-get-icon { transition: none; animation: none; }
 }
+/* W12：搭檔收藏 */
+.pet-dex-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.pet-dex-card {
+  display: flex; flex-direction: column; gap: 10px;
+  padding: 16px; border-radius: 14px;
+  border: 1px solid rgba(55,232,255,.18);
+  background: linear-gradient(180deg, rgba(16,14,36,.9), rgba(8,7,20,.9));
+}
+.pet-dex-card.equipped { border-color: rgba(255,215,94,.55); box-shadow: 0 0 26px rgba(255,215,94,.14); }
+.pet-dex-card.locked { opacity: .8; }
+.pet-dex-top { display: flex; align-items: center; gap: 12px; }
+.pet-dex-icon { width: 52px; height: 52px; flex: none; color: var(--dim); }
+.pet-dex-icon svg { width: 100%; height: 100%; display: block; }
+.pet-dex-card.equipped .pet-dex-icon { color: var(--gold); filter: drop-shadow(0 0 8px rgba(255,215,94,.55)); animation: petIdle 3.4s ease-in-out infinite; transform-origin: 50% 50%; }
+.pet-dex-card.locked .pet-dex-icon { opacity: .5; position: relative; }
+.pet-dex-card.locked .pet-dex-icon svg { filter: grayscale(1); }
+.pet-dex-card.locked .pet-dex-icon::after {
+  content: "?"; position: absolute; right: 0; bottom: 0;
+  width: 18px; height: 18px; border-radius: 50%;
+  display: grid; place-items: center;
+  background: rgba(10,8,24,.95); border: 1px solid rgba(198,201,236,.35);
+  color: #c6c9ec; font: 700 12px/1 var(--f-display);
+}
+.pet-dex-role { font-size: 10.5px; letter-spacing: .18em; color: var(--cyan); }
+.pet-dex-name { font-family: var(--f-display); font-size: 20px; line-height: 1.15; color: #fff; }
+.pet-dex-desc { margin: 0; font-size: 12.5px; line-height: 1.6; color: #c6c9ec; min-height: 3.2em; }
+.pet-dex-meta { font-size: 11.5px; color: var(--dim); }
+.pet-dex-card .cta { margin-top: auto; }
+.pet-dex-card .btn-ghost:disabled { opacity: .4; cursor: not-allowed; }
+@media (max-width: 680px) { .pet-dex-grid { grid-template-columns: 1fr; } }
+body.reduced-motion .pet-dex-card.equipped .pet-dex-icon { animation: none; }
+@media (prefers-reduced-motion: reduce) { .pet-dex-card.equipped .pet-dex-icon { animation: none; } }
 .packs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; max-width: 720px; }
 .pack { border-radius: 14px; border: 1px solid var(--faint); padding: 18px; background: rgba(16,12,36,.8); display: flex; flex-direction: column; gap: 8px; }
 .pack h4 { margin: 0; font-size: 18px; }
@@ -3363,6 +3395,7 @@ document.documentElement.dataset.theme = window.__theme;
           <h3>搭檔 · <span id="petName">流明</span></h3>
           <p class="pet-desc" id="petDesc"></p>
         </div>
+        <button class="btn-ghost" id="petDexBtn" type="button">收藏</button>
         <button class="btn-ghost" id="petEquip" type="button" aria-pressed="false">裝備</button>
       </div>
       <p class="hint" id="petNote">只在對 NOVA 時生效；雙人、線上、每日挑戰不套用。</p>
@@ -3621,6 +3654,18 @@ document.documentElement.dataset.theme = window.__theme;
   </div>
 </div>
 
+<!-- W12：搭檔收藏 -->
+<section class="screen" id="petDex" hidden>
+  <div class="wrap">
+    <div class="title" style="font-size:32px">搭檔收藏<small>PETS</small></div>
+    <p class="lead">每場只能帶 1 隻。寵物只在對 NOVA 的單人 PvE 生效；雙人、線上、每日挑戰不套用。</p>
+    <div class="pet-dex-grid" id="petDexGrid"></div>
+    <div class="cta">
+      <button class="btn-ghost" id="petDexBack" type="button">回構築</button>
+    </div>
+  </div>
+</section>
+
 <!-- W10c5 天賦樹（骨架：效果數值都是 0，等 W5 試玩後填） -->
 <section class="screen" id="talents" hidden>
   <div class="wrap">
@@ -3868,7 +3913,7 @@ function isSaveTampered(p) {
   }
   return p._ck !== computeChecksum(p);
 }
-const freshProfile = () => ({ coins: 0, owned: {}, loadout: [], starter: false, tut1: false, tut2: false, cbSafe: false, theme: 'dystopia', novaLevel: 'normal', bestScores: {}, bestByLevel: {}, lastSong: null, previewMute: false, graphicsQuality: 'high', wins: 0, cardLevels: {}, cardBranches: {}, loadoutSlots: 3, pet: null, pets: { LUME: false } });
+const freshProfile = () => ({ coins: 0, owned: {}, loadout: [], starter: false, tut1: false, tut2: false, cbSafe: false, theme: 'dystopia', novaLevel: 'normal', bestScores: {}, bestByLevel: {}, lastSong: null, previewMute: false, graphicsQuality: 'high', wins: 0, cardLevels: {}, cardBranches: {}, loadoutSlots: 3, pet: null, pets: { LUME: false, NOCT: false } });
 // W12：讀檔／匯入時，沒有 pets 欄位的舊存檔視為已擁有流明（不剝奪既有玩家）。
 // freshProfile 會給新存檔 false，Object.assign 也會補上 false，所以必須看合併前的原始資料。
 function adoptSavedProfile(data) {
@@ -4244,10 +4289,13 @@ function onSideEvent(e, sd) {
       break;
     }
     case 'cleansed': applyLayout(); popAbility('淨化', 'gold'); break;
-    case 'petAct': { // W11：流明自動解除 NOVA 的控制
+    case 'petAct': { // W11：流明自動解除 NOVA 的控制；W12：宵吸能量
       const def = (window.BA && BA.petById) ? BA.petById(e.id) : null;
-      const label = (window.BA && BA.PET_CONTROL_LABEL && BA.PET_CONTROL_LABEL[e.cleared]) || e.cleared;
-      fireFeedback('petAct', null, { text: `${def ? def.name : e.id} 解除 ${label}`, below: true, side: sd });
+      const energy = e.cleared === 'ENERGY';
+      const label = energy
+        ? `吸取 ${e.amount || 0} 能量`
+        : `解除 ${(window.BA && BA.PET_CONTROL_LABEL && BA.PET_CONTROL_LABEL[e.cleared]) || e.cleared}`;
+      fireFeedback('petAct', null, { text: `${def ? def.name : e.id} ${label}`, below: true, side: sd });
       const chip = $('#petChip');
       if (chip && !chip.hidden) {
         chip.classList.remove('act');
@@ -5621,19 +5669,20 @@ function updatePetChip() {
   const show = !!def && state.playing && !twoP() && !online.on && NV().on;
   chip.hidden = !show;
   if (!show) return;
-  if (!chip.dataset.icon) { $('#petChipIcon').innerHTML = BA.petIconSvg(def.id); chip.dataset.icon = '1'; }
+  if (chip.dataset.icon !== def.id) { $('#petChipIcon').innerHTML = BA.petIconSvg(def.id); chip.dataset.icon = def.id; }
   $('#petChipName').textContent = def.name;
   const max = def.uses, uses = Math.min(max, S.pet.uses || 0), left = Math.max(0, max - uses);
   $('#petChipUses').textContent = `${left}/${max}`;
   const st = Math.max(0, match.curStep(clockOverride != null ? clockOverride : (audio.ctx ? clockNow() : 0))); // 前導期間步數是負的，不算冷卻
-  const cooling = left > 0 && (S.pet.cdUntil || 0) > st;
+  const readyAt = def.role === 'drain' ? (S.pet.nextAt || 0) : (S.pet.cdUntil || 0);
+  const cooling = left > 0 && readyAt > st;
   chip.classList.toggle('ready', left > 0 && !cooling);
   chip.classList.toggle('cooling', cooling);
   chip.classList.toggle('spent', left === 0);
   chip.title = left === 0
     ? `${def.name}：本場次數已用完`
     : cooling
-      ? `${def.name}：冷卻中（${(S.pet.cdUntil || 0) - st} 步）`
+      ? `${def.name}：下一次 ${readyAt - st} 步後`
       : `${def.name}：可用 ${left} 次`;
 }
 // W8：P2 的數值列與操作列（和 updateHud 同一套，寫進 P2 的元素）
@@ -5946,7 +5995,7 @@ function stopMenuBgm(fadeOut = false) {
 // ======================================================================
 // 畫面切換
 // ======================================================================
-const SCREENS = ['#menu', '#songSelect', '#build', '#shop', '#pickModal', '#pause', '#results', '#demoModal', '#twoP', '#result2p', '#lan', '#resultLan', '#replayView', '#daily', '#talents'];
+const SCREENS = ['#menu', '#songSelect', '#build', '#shop', '#pickModal', '#pause', '#results', '#demoModal', '#twoP', '#result2p', '#lan', '#resultLan', '#replayView', '#daily', '#talents', '#petDex'];
 function show(sel) {
   closeDemo();
   closeSettings();
@@ -6664,11 +6713,18 @@ function stopAll() {
   setTwoPMode(false);
 }
 
-// W11：構築頁的搭檔（本批只有流明，之後多隻再擴充選擇器）
+// W12：目前要顯示的搭檔＝已裝備 > 第一隻已擁有 > 第一隻（鎖定預覽）
+function activePetDef() {
+  if (!window.BA || !BA.petList) return null;
+  const eq = BA.petEquipped(profile);
+  if (eq) return BA.petById(eq);
+  const list = BA.petList();
+  return list.find((p) => BA.petOwned(profile, p.id)) || list[0] || null;
+}
 function renderPetBox() {
   const box = $('#petBox');
   if (!box || !window.BA || !BA.petList) return;
-  const def = BA.petList()[0];
+  const def = activePetDef();
   if (!def) { box.hidden = true; return; }
   box.hidden = false;
   const owned = BA.petOwned(profile, def.id);
@@ -6691,6 +6747,38 @@ function renderPetBox() {
     : on
       ? '已裝備：只在對 NOVA 時生效；雙人、線上、每日挑戰不套用。'
       : '只在對 NOVA 時生效；雙人、線上、每日挑戰不套用。';
+}
+// W12：收藏頁。卡片順序照 BA.PETS；一次只能裝備 1 隻。
+function renderPetDex() {
+  const grid = $('#petDexGrid');
+  if (!grid || !window.BA || !BA.petList) return;
+  grid.innerHTML = '';
+  BA.petList().forEach((def) => {
+    const owned = BA.petOwned(profile, def.id);
+    const on = profile.pet === def.id && owned;
+    const need = def.unlockWins ? Math.max(0, def.unlockWins - (profile.wins || 0)) : 0;
+    const role = (BA.PET_ROLE_LABEL && BA.PET_ROLE_LABEL[def.role]) || def.role;
+    const card = document.createElement('div');
+    card.className = 'pet-dex-card' + (on ? ' equipped' : '') + (owned ? '' : ' locked');
+    card.dataset.pet = def.id;
+    card.innerHTML = `<div class="pet-dex-top">
+        <div class="pet-dex-icon" aria-hidden="true">${BA.petIconSvg(def.id)}</div>
+        <div><div class="pet-dex-role">${role}</div><div class="pet-dex-name">${owned ? def.name : '？？？'}</div></div>
+      </div>
+      <p class="pet-dex-desc">${owned ? def.desc : (need > 0 ? `再贏 ${need} 場 PvE 勝利後揭曉能力。` : '完成 PvE 勝利後揭曉能力。')}</p>
+      <div class="pet-dex-meta">${owned ? (on ? '已裝備 · 每場只能帶 1 隻' : '已擁有 · 尚未裝備') : `尚未擁有 · 第 ${def.unlockWins || '?'} 場 PvE 勝利後獲得`}</div>
+      <div class="cta"><button class="${on ? 'btn-ghost' : 'btn-main'}" type="button" ${owned ? '' : 'disabled'}>${on ? '卸下' : '裝備'}</button></div>`;
+    const b = card.querySelector('button');
+    b.setAttribute('aria-pressed', String(on));
+    b.addEventListener('click', () => {
+      if (!BA.petOwned(profile, def.id)) return;
+      profile.pet = profile.pet === def.id ? null : def.id;
+      save();
+      renderPetDex();
+      renderPetBox();
+    });
+    grid.appendChild(card);
+  });
 }
 
 // W12：獲得搭檔的揭示視窗。petUnlockCheck 只寫擁有表；這裡負責存檔、重繪與裝備。
@@ -8537,12 +8625,15 @@ $('#mReset').addEventListener('click', () => {
 $('#btnStart').addEventListener('click', () => startMatch(profile.lastSong));
 // W11：裝備／卸下搭檔（只寫存檔；對局建立時才讀 profile.pet）
 $('#petEquip').addEventListener('click', () => {
-  const def = window.BA && BA.petList ? BA.petList()[0] : null;
+  const def = activePetDef();
   if (!def || !BA.petOwned(profile, def.id)) return;
   profile.pet = profile.pet === def.id ? null : def.id;
   save();
   renderPetBox();
 });
+// W12：搭檔收藏
+$('#petDexBtn').addEventListener('click', () => { renderPetDex(); show('#petDex'); });
+$('#petDexBack').addEventListener('click', () => { renderBuild(); show('#build'); });
 // W12：獲得搭檔的揭示視窗（第二場 PvE 勝利後）
 $('#petGetEquip').addEventListener('click', () => {
   const id = $('#petGet').dataset.pet;

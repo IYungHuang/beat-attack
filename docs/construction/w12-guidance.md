@@ -7,7 +7,7 @@
 > | 段 | 內容 | 狀態 |
 > | --- | --- | --- |
 > | W12a | 發現／解鎖：第二場 PvE 勝利後才獲得流明 | ✅ 施工完成（本文件 §2） |
-> | W12b | 收藏頁＋第二隻寵物「宵」（吸能量） | 🔧 施工中（§3） |
+> | W12b | 收藏頁＋第二隻寵物「宵」（吸能量） | ✅ 施工完成（§3） |
 > | W12c | 養成／羈絆等級 | ⬜ 待 W12b 與 sim（§4） |
 > | W12d | Blender 3D 模型與正式美術 | ⬜ 待模型（§5） |
 >
@@ -84,23 +84,32 @@ pets: { LUME: true }   // adoptSavedProfile() 在合併 freshProfile 前先看�
 
 ### 3.1 宵（NOCT，吸能量）
 
-| 欄位 | 值（初稿，待 sim） |
+| 欄位 | 值（**已由 sim 校正**） |
 | --- | --- |
 | id | `NOCT` |
 | 名稱 | 宵 |
 | 定位 | 干擾型（吸能量） |
-| 效果 | 每 2 小節吸走 NOVA 6 點能量 |
-| 每場次數 | 4 |
+| 效果 | 每 2 小節吸走 NOVA 18 點能量（NOVA 剩餘不足時只吸剩下的） |
+| 每場次數 | 6 |
 | 間隔 | 32 步（2 小節） |
+| 首次 | 第 32 步（開局 2 小節後） |
 | 觸發 | 自動；只在對 NOVA 的單人 PvE |
 | 不做事項 | 不造成控制、不觸發免疫、不改分數／牌堆／難度 |
 | 解鎖 | `unlockWins: 6`（暫定；第二隻要有份量，但不拖太久） |
 
-- 引擎：在 `humanTick()`（每次 `advance`）檢查 `side.pet` 是 `NOCT`、`rivalOn()`、非多人類局、`uses < 4`、`curStep() >= nextAt`。
-- 觸發時：`nova.energy = max(0, nova.energy - drain)`；`uses++`；`nextAt = st + 32`；發 `petAct` 事件（`cleared: 'ENERGY'`, `amount: 6`）。
+- 引擎：在 `humanTick()`（每次 `advance`）檢查 `side.pet` 是 `NOCT`、`rivalOn()`、非多人類局、`uses < 6`、`curStep() >= nextAt`。
+- 觸發時：`nova.energy = max(0, nova.energy - drain)`；`uses++`；`nextAt = st + 32`；發 `petAct` 事件（`cleared: 'ENERGY'`, `amount`）。NOVA 能量為 0 時只把 `nextAt` 往後推，不扣次數。
 - 沒有裝備時 side 沒有 `pet`，既有 golden 不變。
 - 回放：`pet` 欄位照 W11；舊回放沒有就停用。
-- sim：`--pet NOCT`；`sim-suite --pet NOCT`。目標 normal 中位數 +2～4 pp；超過 +5 pp 先降次數或吸能量。
+- sim 校正（參考玩家、11 首、每首 2000 場，`sim-suite --pet NOCT`）：
+
+| 版本 | easy | normal | hard | hell |
+| --- | --- | --- | --- | --- |
+| 無寵物（基準） | 82.0 | 52.2 | 27.5 | 8.8 |
+| 6 能量／4 次 | 81.6 | 50.4 | 28.3 | 9.4 |
+| 18 能量／6 次（採用） | 82.9 | 54.4 | 29.5 | 11.7 |
+
+- 初稿 6／4 幾乎沒有體感（normal 甚至略低於基準）。往 20／6 走時 hard 中位數 30.9（+3.4、超出絕對目標 25±5 的上緣），退回 18／6 後 normal +2.2 pp、hard +2.0 pp、hell +2.9 pp，四個難度絕對值都在目標 ±5 內。NOCT 的價值主要在拉長 NOVA 的施法間隔，對 hard／hell 的影響比 easy 明顯。
 
 ### 3.2 收藏頁
 
@@ -127,10 +136,11 @@ pets: { LUME: true }   // adoptSavedProfile() 在合併 freshProfile 前先看�
 ### 3.4 測試
 
 - `tests/pets.test.mjs`：NOCT 資料、`unlockWins`、`petUnlockCheck` 依序解鎖、一次只裝備一隻。
-- `tests/pet.test.mjs`：NOCT 每 32 步吸能量、4 次用完、沒有 NOCT 不變、雙人停用、不觸發免疫。
+- `tests/pet.test.mjs`：NOCT 每 32 步吸 18 能量、6 次用完、NOVA 沒能量不扣次數、沒有 NOCT 不變、雙人停用、不觸發免疫。
 - `tests/browser/pet-dex.mjs`（新）：收藏頁兩張卡、鎖定狀態、裝備切換、手機不溢出。
-- `pet-ui.mjs`：HUD 晶片要能顯示 NOCT（名稱／次數）；NOCT 觸發時飄字「宵 吸取 6 能量」。
-- Golden：既有 fixture 不重錄；新增 `deck-noct`。
+- `pet-ui.mjs`：HUD 晶片要能顯示 NOCT（名稱／次數）；NOCT 觸發時飄字「宵 吸取 18 能量」。
+- Golden：既有 fixture 不重錄；新增 `deck-noct`（117 trace rows，6 次吸取）。
+- 實測：`npm test` 391/391、`pet-dex`／`pet-ui`／`pet-unlock` 桌機＋手機 PASS、`match-golden` 11/11 PASS。
 
 ---
 
@@ -203,6 +213,6 @@ pets: { LUME: true }   // adoptSavedProfile() 在合併 freshProfile 前先看�
 | 編號 | 問題 | 建議 |
 | --- | --- | --- |
 | Q-P18 | 第二隻解鎖門檻 6 勝？ | 先 6 勝；若試玩覺得太久改 4 勝 |
-| Q-P19 | 宵的吸能量數值？ | 6／4 次／32 步；以 sim 為準 |
+| Q-P19 | 宵的吸能量數值？ | **已定案：18 能量／6 次／32 步**（sim：normal +2.2 pp，四難度絕對值都在 ±5 內） |
 | Q-P20 | 羈絆要不要影響戰鬥？ | 要，但只給小效果（能量），不增加解除次數 |
 | Q-P21 | 收藏頁入口只在構築頁？ | 是；主選單入口等有更多寵物再加 |
