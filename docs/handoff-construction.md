@@ -75,6 +75,7 @@
 | W10c | 天賦樹、天梯與段位、賽季規則、每日挑戰、回放分享 | 拆成 W10c1～c6（`docs/construction/w10c-guidance.md`） | W8（回放／每日挑戰可隨 W9） | c1～c3 約 7～10 人日【推測】 | 🔧 指引 #81（Q-M1～Q-M6 照建議）；**c1 ✅ #82（單人局固定格點＋回放紀錄＋無頭重播）、c2 ✅ #83（回放網址分享＋觀看）、c3 ✅（每日挑戰，本機紀錄）**；c5 骨架 ✅ #87（三條路線 15 個節點＋引擎掛鉤，只在對 NOVA 時生效，全 0 時逐位元不變；數值待 W5 試玩），sim `--talent` 試算 ✅ #89；c4 排行榜等線上伺服器，c6 天梯等 W9 線上 |
 | W10e | 參考玩家（真人回放擬合）與 NOVA 一次性校正 | `feat/w10e-reference-player` | W10d | S～M【推測】 | ✅ **#102 已合併**（2026-10-24，`7028b4d`；指引 `docs/construction/w10e-guidance.md`）；曲目差距等 redline／overclock 回放 |
 | W10d | 卡牌平衡第一批：TIMESTOP、LOCK、FOG | `feat/w10d-card-balance` | W10a、W10b、#90／#91 模擬器修正 | S～M 共 6 步【推測】 | ✅ **#95 已合併**（2026-10-24；6 步 commit `f3bab12`、`41b0d0b`／`a918c3f`、`01d7e56`、`a16319e`／`aa1a934`＋修正 `17ee4d4`、`498de6d`、`21ce709`）；`npm test` 364/364、golden 全過。Q-N7～Q-N10 待裁決（Q-N8 先照建議接受） |
+| W11 | 寵物助手第一批：流明（解除型） | `feat/w11-pet-assistant` | W10a、W10b、W10e | S～M 共 5 步【推測】 | 🔧 施工完成，待製作人試玩；`npm test` 383/383、golden 10/10、sim 校正 normal +2.4 pp；未開 PR |
 
 W2／W3 與 W4 互不衝突，可並行；W6 開工前 W1 與 W4 必須已合併。
 
@@ -435,6 +436,7 @@ W2／W3 與 W4 互不衝突，可並行；W6 開工前 W1 與 W4 必須已合併
 - 今天量到的預設卡組勝率（FOG、ABSORB、OVERDRIVE，full：85.8／59.4／41.7，normal／hard／hell）比 W10a 紀錄（88.8／61.6／44.3）低 2～3 個百分點，原因未追查；已於 W10d 驗收時更新基準（見 W10d 的模擬估計表）。（模擬器修正）
 - W10c5 天賦網格中「干擾」路線的數字是在 `--hex-rotate` 之前量的（只測到 FOG），要用 `--hex-rotate` 重跑；「節奏」路線要等 W10d 完成後重跑。（模擬器修正）
 - FORESIGHT 的價值取決於 `--fore-att` 假設（hell +1 對 +11），W5 試玩時觀察被預知時玩家是否明顯輕鬆。（模擬器修正）
+- **W11 寵物順延項**：本批只做流明（解除型，每場 1 次）。養成／升級／獲得、干擾型（吸能量）、攔截型、多隻收藏頁、PvP／線上／每日的標準化、NOVA 寵物、專屬美術都未做（`w11-guidance` §11）。若試玩覺得 1 次太無感，回到 2 次要接受 normal 約 +7 pp；若要 2 次又不想變強，得另定較弱的解除規則。
 - **瀏覽器測試在低幀率環境的修正（2026-10-23，`fix/browser-test-env`）**：無頭＋軟體繪圖下首頁約 7 fps，許多測試的固定等待／逾時／零餘裕斷言會誤判。修法：`helpers.mjs` 新增 `OUT_DIR`（輸出資料夾不再寫死 `/workspace`）、`SLOW`／`T()`（`BA_SLOW` 逾時倍率，預設 1）；`latency` 改用可控時鐘；`home-panel`、`holo-ad`、`hex-physics`、`new-cards` 改成等條件達成；`cast-warning`、`glitch-ingame` 的門檻在 `BA_SLOW>1` 時放寬。一般機器行為與斷言不變。ffmpeg 要指到系統的 VP9 版（見 README 測試與腳本）。
 
 ### W6e2　疊層／共鳴寬限／施法預告（2026-10-21，`rules/w6e2-layers-harmony-cast`，PR #48 已合併）
@@ -549,6 +551,19 @@ W2／W3 與 W4 互不衝突，可並行；W6 開工前 W1 與 W4 必須已合併
 - 未處理：曲目差距（normal 約 17%～76%），等 redline 與 overclock／full 的真人回放（見 §6）。
 - 已合併：PR #102（2026-10-24），merge commit `7028b4d`。
 - 同日另修（PR #101，`eb2bc4e`）：玩家被 LOCK 時，換軌（SWAP／SHIFT／REVERSE）移動軌道，鎖鏈不再留在原地——兩端錨點改為每幀跟隨該軌（`hexPhysics.js`），`hex-physics.mjs` 加跟隨測試。
+
+### W11　寵物助手第一批：流明（解除型，2026-10-27，`feat/w11-pet-assistant`）
+- 方向：Q-P1 採 A——寵物只解除 NOVA 放在玩家身上的負面控制（FOG／LOCK／FAKE／REVERSE），不碰節拍、不加分、不給能量、不改牌堆。只在對 NOVA 的單人 PvE 生效；雙人、線上、每日、教學、練習一律停用。指引見 `docs/construction/w11-guidance.md`。
+- 規則：NOVA 的控制命中並套用後，流明自動解除 1 個，優先序 FOG → LOCK → REVERSE → FAKE；不改 `immuneUntil`、不給額外免疫、不清 SKIM／STEAL／shield／mirror／decoy；剩餘 ≤4 步（1 拍）不浪費次數（FAKE 只看 `fakeLeft`）。`side.pet` 只在裝備時建立，未裝備時狀態快照與既有 golden 逐位元不變。
+- 數值：原規劃每場 2 次／冷卻 32 步。`sim-suite`（11 首、2000 場、參考玩家）2 次讓 normal 中位數 +7.3 pp（52.2→59.5），超出 +2～4 pp 目標；冷卻 48／64 仍有 +5～6 pp（NOVA 施法間隔長，冷卻幾乎不綁）。依指引先降次數：**每場 1 次**，normal +2.4、hard +2.5、hell +2.4、easy +1.0。冷卻 32 步保留在資料中（單次用不到），供未來多次寵物。NOVA `skill` 未動。
+- 存檔與 UI：`profile.pet = null`、`profile.pets = { LUME: true }`；讀檔與匯入存檔都跑 `BA.normalizePets`（未知／未擁有就卸下）。構築頁新增「搭檔」區塊（圖示、說明、裝備／卸下），戰鬥 HUD 新增晶片（剩餘次數；可用外框、冷卻、用完變灰；手機只留圖示＋次數），觸發時晶片閃一次＋牌面下方飄字「流明 解除 <效果>」。
+- 回饋：新增事件 `petAct`（`docs/design/feedback-matrix.md` 第 16 列；音效沿用 `cleansed` 的 skill 音）。
+- 回放／模擬：回放 meta 記錄 `pet`，`BA.buildSoloMatch` 依此重建；沒有 `pet` 的舊回放照舊。`tools/sim-nova.mjs --pet LUME`（`sim-suite` 也通）。
+- 施工中修正：① HUD 晶片在歌曲前導（步數為負）誤判冷卻——步數夾到 0。② 引擎的流明備援資料原本是 `var`，在 `createMatch` 開頭正規化寵物時尚未賦值，導致只載引擎的 Node 測試拿不到備援——改成函式。③ 本地雙人的 P2 人類 side 也有 `on = true`（畫面用），`petReact` 需明確檢查多人類局旗標，不能只靠 `rivalOn()`。
+- Golden：既有 9 個 fixture 不重錄、逐位元不變；新增 `deck-pet`（full、種子 4244、hell、每 4 小節用卡、`pet: 'LUME'`），實際記錄到第 240 步解除 FAKE。原本想帶 CLEANSE 當對照，但流明會先清掉控制，CLEANSE 永遠沒機會施放，改為 DECOY／REVERSE／OVERDRIVE。
+- 測試：`npm test` 383/383；`match-golden` 10/10、`music-golden`、`sim-consistency` pass；瀏覽器 `pet-ui`（新）、`replay`、`pve-growth`、`timestop-ui` pass。
+- 待製作人：試玩「每場 1 次」是否太無感；若要 2 次，需接受 normal +7 pp（或另定較弱的解除規則）。養成／升級／獲得、干擾型、PvP 標準化、NOVA 寵物、美術都順延（指引 §11）。
+- 未開 PR、未合併（等製作人試玩與指示）。
 
 ### W10b　卡牌成長與經濟（2026-10-22，`feat/w10b-progression`，PR #53 已合併）
 - 卡牌 Lv1–3、Lv3 進化分支；多餘卡自動分解成金幣；出戰格數 3→4（累積 8 勝或收齊 8 種卡）；PvE 成長隨累積勝場分階解鎖（2／5／8 勝；`BA.PROGRESSION.growthTiers`），只在對 NOVA 時生效，NOVA 校正仍以無成長玩家為準；存檔 checksum 偵測；懲罰動畫骨架已預留。

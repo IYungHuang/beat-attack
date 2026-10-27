@@ -286,6 +286,27 @@ NOVA 四個難度的命中率都調低（easy 0.34、normal 0.36、hard 0.43、h
 | 2 | 打 redline 與 overclock（或 full）各 1～2 場 normal，結算時按「下載回放」 | 回放檔交給 PM，用來驗證多軌密集與共鳴多的曲子（曲目差距） |
 | 3 | 開舊的回放檔 | 顯示「規則已更新」警告，仍可播放，結果與原場相同 |
 
+### W11　寵物助手第一批：流明（2026-10-27，`feat/w11-pet-assistant`）
+
+**自動測試**
+- `npm test`（含 `tests/pets.test.mjs`、`tests/pet.test.mjs`、`tests/replay.test.mjs` 的寵物回放）。
+- `node tests/browser/pet-ui.mjs`、`match-golden.mjs`（10 個 fixture，含新增 `deck-pet`）、`music-golden.mjs`、`sim-consistency.mjs`、`replay.mjs`、`pve-growth.mjs`、`timestop-ui.mjs`。
+
+**製作人試玩**（`npm run dev`）
+
+| # | 操作 | 預期 |
+| --- | --- | --- |
+| 1 | 構築頁看「搭檔 · 流明」，按「裝備」後回主選單再進來 | 按鈕變「卸下」、圖示亮起；重整頁面後仍裝備 |
+| 2 | 裝備流明，開始對 NOVA 的對局 | 分數／連擊旁出現「流明 1/1」晶片；可用時外框亮起 |
+| 3 | 讓 NOVA 放 FOG／LOCK／FAKE／REVERSE | 流明自動解除（優先序 FOG→LOCK→REVERSE→FAKE），牌面下方飄字「流明 解除 …」，晶片閃一次並變灰 `0/1`；分數、能量、連擊、疊層不變 |
+| 4 | 用完 1 次後再被控制 | 不再解除，效果照常；晶片維持 `0/1` |
+| 5 | 對 SKIM／STEAL | 流明不解除（跟淨化卡一致） |
+| 6 | 本地雙人、區網／線上、每日挑戰、教學、練習 | 沒有流明晶片，也不會解除 |
+| 7 | 播放沒有寵物的舊回放 | 照舊播放，結果與原場相同；有寵物的回放會重建流明 |
+| 8 | 減少動態模式、手機 viewport | 只有靜態文字與晶片色閃；晶片不遮牌軌、分數、連擊或能力列 |
+
+---
+
 ## D. 回報格式
 
 ```
