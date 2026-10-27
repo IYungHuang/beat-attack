@@ -10,10 +10,10 @@ require('../src/layers.js');
 const EVENT_IDS = [
   'perfect', 'good', 'late', 'miss', 'wrong', 'trap',
   'comboUp', 'comboDown', 'layerUp', 'layerDown',
-  'harmony', 'castHit', 'castReceived', 'castBlocked', 'timestopLimit',
+  'harmony', 'castHit', 'castReceived', 'castBlocked', 'timestopLimit', 'petAct',
 ];
 
-test('FEEDBACK keys equal the 15 matrix event ids', () => {
+test('FEEDBACK keys equal the 16 matrix event ids', () => {
   assert.deepEqual(Object.keys(BA.FEEDBACK).sort(), [...EVENT_IDS].sort());
 });
 

@@ -142,6 +142,11 @@
     }
     if (opts.init && opts.init.world) Object.keys(opts.init.world).forEach(function (k) { world[k] = opts.init.world[k]; });
     if (opts.init && opts.init.side) Object.keys(opts.init.side).forEach(function (k) { side[k] = opts.init.side[k]; });
+    // W11：寵物只在 init.side.pet 有值時建立；沒裝備時 side 沒有這個欄位（既有狀態快照與 golden 不變）。
+    if (side.pet) {
+      var pet0 = normalizePet(side.pet);
+      if (pet0) side.pet = pet0; else delete side.pet;
+    }
     // W8：init.p2＝{ loadout, … } 時 sides[1] 是人類（本地雙人，沒有 NOVA）；否則照舊是 NOVA。變數名 nova 沿用＝sides[1]。
     // W9a：init.humans＝[{ loadout, … }, …]（座位 1 起的人類 side，最多 3 個）；init.p2 是 humans＝[p2] 的簡寫。有人類同桌時沒有 NOVA。
     var seats = opts.init && (opts.init.humans || (opts.init.p2 ? [opts.init.p2] : null));
@@ -609,6 +614,49 @@
     // 竊分：同一目標同時只能 1 個（重疊＝抵抗、退一半）
     function skimBlocked(to, id, at) { var k = sides[to].skim; return id === 'SKIM' && !!k && at < k.until; }
     function blocked(to, id, at) { return isControl(id) && blockedAt(sides[to], at); }
+    // ---- W11：寵物助手（流明，解除型）----
+    // 只在對 NOVA 的單人 PvE 生效。資料在 src/pets.js；沒載入時用流明的固定值（Node 測試可只載引擎）。
+    // 注意：這個函式在 createMatch 開頭（init 套用時）就會被呼叫，不能依賴後面才賦值的 var。
+    function petFallback() { return { id: 'LUME', uses: 1, cooldown: 32, minSteps: 4 }; }
+    function petDefOf(P) {
+      var id = typeof P === 'string' ? P : (P && P.id);
+      if (!id) return null;
+      return (BA.petById && BA.petById(id)) || (id === 'LUME' ? petFallback() : null);
+    }
+    function normalizePet(P) {
+      var def = petDefOf(P);
+      if (!def) return null;
+      var o = typeof P === 'string' ? {} : P;
+      return { id: def.id, cdUntil: Math.max(0, (o.cdUntil || 0) | 0), uses: Math.max(0, (o.uses || 0) | 0) };
+    }
+    // NOVA 的控制命中玩家後呼叫：依 FOG → LOCK → REVERSE → FAKE 解除 1 個。
+    // 不改 immuneUntil、不改分數／能量／連擊／疊層，也不新增亂數。
+    function petReact(D, id, st, to) {
+      var P = D.pet, def = petDefOf(P);
+      // P2 的人類 side 也有 on=true（畫面用），所以不能只靠 rivalOn()；多人類局一律停用。
+      if (!def || P2 || !rivalOn() || !isControl(id)) return null;
+      if ((P.uses || 0) >= def.uses) return null;
+      if (st < (P.cdUntil || 0)) return null;
+      var target = null;
+      if (st < D.fogUntil) target = 'FOG';
+      else if (D.lock && st < D.lock.until) target = 'LOCK';
+      else if (st < (D.reverseUntil || 0)) target = 'REVERSE';
+      else if (D.fakeLeft > 0) target = 'FAKE';
+      if (!target) return null;
+      // 剩不到 1 拍（4 步）就不浪費次數；FAKE 只看還有沒有假牌（fakeLeft 是張數，不是步數）。
+      if (target !== 'FAKE') {
+        var left = target === 'FOG' ? D.fogUntil - st : target === 'LOCK' ? D.lock.until - st : D.reverseUntil - st;
+        if (left <= (def.minSteps || 4)) return null;
+      }
+      if (target === 'FOG') D.fogUntil = 0;
+      else if (target === 'LOCK') D.lock = null;
+      else if (target === 'REVERSE') D.reverseUntil = 0;
+      else D.fakeLeft = 0;
+      P.uses = (P.uses || 0) + 1;
+      P.cdUntil = st + (def.cooldown || 32);
+      emit({ type: 'petAct', side: to, id: def.id, cleared: target, uses: P.uses, left: Math.max(0, def.uses - P.uses) });
+      return target;
+    }
     function applyControl(D, id, st, lockId, from) {
       // W10b：依施法方卡牌等級調整持續時間（玩家 side 有 levels）
       var caster = from !== undefined ? sides[from] : (D === nova) ? P1 : nova;
@@ -696,6 +744,7 @@
       else if (id === 'SKIM') D.skim = skimOf(from, st);
       else if (id === 'STEAL') { D.energy = Math.max(0, D.energy - 25); D.combo = 0; D.layerMeter = BA.layerDrop(D.layerMeter, cfg.layers.thresholds, 2); sides[from].energy = Math.min(100, sides[from].energy + 25); if (world.stolen) world.stolen[to] = true; }
       emit({ type: 'cast', from: from, to: to, id: id, result: 'hit' });
+      if (isControl(id)) petReact(D, id, st, to); // W11：流明在 cast 之後、hud 之前解除
       if (id === 'STEAL' && hadCombo) emit({ type: 'feedback', side: to, id: 'comboDown', track: null }); // STEAL 歸零連擊並退 2 層（W6e2）；其餘卡不抽層
       emit({ type: 'layers', side: to, level: BA.layerLevel(D.layerMeter, cfg.layers.thresholds) });
       emit({ type: 'hud', side: to });
