@@ -1448,6 +1448,10 @@ body.reduced-motion .pet-box.equipped .pet-icon { animation: none; }
 .pet-main h3 { margin-bottom: 3px; }
 .pet-desc { margin: 0; font-size: 12.5px; line-height: 1.5; color: #c6c9ec; }
 .pet-box .hint { margin: 8px 0 0; }
+.pet-lv { font-family: var(--f-display); font-size: 10.5px; letter-spacing: .08em; color: var(--cyan); vertical-align: middle; }
+.pet-dex-lv { margin-top: 2px; font-size: 11px; color: var(--cyan); letter-spacing: .06em; }
+.pet-dex-perk { margin: 0; font-size: 11.5px; line-height: 1.5; color: var(--dim); }
+#rPet { color: var(--cyan); }
 .pet-box #petEquip { flex: none; }
 .pet-box #petEquip:disabled { opacity: .4; cursor: not-allowed; }
 .pet-box.equipped #petEquip { border-color: rgba(255,215,94,.55); color: var(--gold); }
@@ -3392,7 +3396,7 @@ document.documentElement.dataset.theme = window.__theme;
       <div class="pet-head">
         <div class="pet-icon" id="petIcon" aria-hidden="true"></div>
         <div class="pet-main">
-          <h3>搭檔 · <span id="petName">流明</span></h3>
+          <h3>搭檔 · <span id="petName">流明</span> <span class="pet-lv" id="petLv"></span></h3>
           <p class="pet-desc" id="petDesc"></p>
         </div>
         <button class="btn-ghost" id="petDexBtn" type="button">收藏</button>
@@ -3613,7 +3617,7 @@ document.documentElement.dataset.theme = window.__theme;
     <div class="vs" id="rVs"></div>
     <div class="cta" style="gap:24px">
       <div class="grade" id="rGrade">A</div>
-      <div><div class="title" style="font-size:26px" id="rTitle">曲終</div><div class="hint" id="rLoadout"></div><div class="hint" id="rRecord" hidden style="color:var(--gold,#ffd34d);font-weight:700">新紀錄</div></div>
+      <div><div class="title" style="font-size:26px" id="rTitle">曲終</div><div class="hint" id="rLoadout"></div><div class="hint" id="rPet" hidden></div><div class="hint" id="rRecord" hidden style="color:var(--gold,#ffd34d);font-weight:700">新紀錄</div></div>
     </div>
     <div class="results">
       <div class="rs"><span class="lbl">Score</span><b id="rScore">0</b></div>
@@ -3913,7 +3917,7 @@ function isSaveTampered(p) {
   }
   return p._ck !== computeChecksum(p);
 }
-const freshProfile = () => ({ coins: 0, owned: {}, loadout: [], starter: false, tut1: false, tut2: false, cbSafe: false, theme: 'dystopia', novaLevel: 'normal', bestScores: {}, bestByLevel: {}, lastSong: null, previewMute: false, graphicsQuality: 'high', wins: 0, cardLevels: {}, cardBranches: {}, loadoutSlots: 3, pet: null, pets: { LUME: false, NOCT: false } });
+const freshProfile = () => ({ coins: 0, owned: {}, loadout: [], starter: false, tut1: false, tut2: false, cbSafe: false, theme: 'dystopia', novaLevel: 'normal', bestScores: {}, bestByLevel: {}, lastSong: null, previewMute: false, graphicsQuality: 'high', wins: 0, cardLevels: {}, cardBranches: {}, loadoutSlots: 3, pet: null, pets: { LUME: false, NOCT: false }, petBond: {} });
 // W12：讀檔／匯入時，沒有 pets 欄位的舊存檔視為已擁有流明（不剝奪既有玩家）。
 // freshProfile 會給新存檔 false，Object.assign 也會補上 false，所以必須看合併前的原始資料。
 function adoptSavedProfile(data) {
@@ -6734,6 +6738,11 @@ function renderPetBox() {
   box.classList.toggle('locked', !owned); // W12：未獲得前只顯示剪影與提示，不提前破梗
   $('#petIcon').innerHTML = BA.petIconSvg(def.id);
   $('#petName').textContent = owned ? def.name : '？？？';
+  const bond = owned ? BA.petBond(profile, def.id) : 0;
+  const lv = owned ? BA.petBondLevel(bond) : 0;
+  const bondCap = (BA.PET_BOND_STEPS && BA.PET_BOND_STEPS[1]) || 8;
+  const bondNeed = lv ? BA.petBondNeed(lv) : null;
+  $('#petLv').textContent = owned ? `Lv${lv} · ${bond}/${bondNeed || bondCap}` : '';
   $('#petDesc').textContent = owned
     ? def.desc
     : (need > 0 ? `再贏 ${need} 場 PvE 勝利後揭曉能力。` : '完成 PvE 勝利後揭曉能力。');
@@ -6758,14 +6767,21 @@ function renderPetDex() {
     const on = profile.pet === def.id && owned;
     const need = def.unlockWins ? Math.max(0, def.unlockWins - (profile.wins || 0)) : 0;
     const role = (BA.PET_ROLE_LABEL && BA.PET_ROLE_LABEL[def.role]) || def.role;
+    const bond = owned ? BA.petBond(profile, def.id) : 0;
+    const lv = owned ? BA.petBondLevel(bond) : 0;
+    const bondCap = (BA.PET_BOND_STEPS && BA.PET_BOND_STEPS[1]) || 8;
+    const bondNeed = lv ? BA.petBondNeed(lv) : null;
+    const perk = owned && def.perk ? `Lv2 ${def.perk[2]} · Lv3 ${def.perk[3]}` : '';
     const card = document.createElement('div');
     card.className = 'pet-dex-card' + (on ? ' equipped' : '') + (owned ? '' : ' locked');
     card.dataset.pet = def.id;
     card.innerHTML = `<div class="pet-dex-top">
         <div class="pet-dex-icon" aria-hidden="true">${BA.petIconSvg(def.id)}</div>
-        <div><div class="pet-dex-role">${role}</div><div class="pet-dex-name">${owned ? def.name : '？？？'}</div></div>
+        <div><div class="pet-dex-role">${role}</div><div class="pet-dex-name">${owned ? def.name : '？？？'}</div>
+          <div class="pet-dex-lv">${owned ? `Lv${lv} · ${bond}/${bondNeed || bondCap}` : ''}</div></div>
       </div>
       <p class="pet-dex-desc">${owned ? def.desc : (need > 0 ? `再贏 ${need} 場 PvE 勝利後揭曉能力。` : '完成 PvE 勝利後揭曉能力。')}</p>
+      ${perk ? `<p class="pet-dex-perk">${perk}</p>` : ''}
       <div class="pet-dex-meta">${owned ? (on ? '已裝備 · 每場只能帶 1 隻' : '已擁有 · 尚未裝備') : `尚未擁有 · 第 ${def.unlockWins || '?'} 場 PvE 勝利後獲得`}</div>
       <div class="cta"><button class="${on ? 'btn-ghost' : 'btn-main'}" type="button" ${owned ? '' : 'disabled'}>${on ? '卸下' : '裝備'}</button></div>`;
     const b = card.querySelector('button');
@@ -6944,13 +6960,18 @@ function resetRun(loadout = ME().loadout, nova = { on: NV().on }, twoPOpts = nul
     petId = replayInit.pet || null;
   }
   // W11：寵物只在對 NOVA 的單人 PvE 帶入；雙人、線上、每日、教學、練習都不傳。
-  const usePet = petId && !twoPOpts && !onlineMatch && nova.on ? petId : null;
+  // W12c：連同目前的羈絆等級一起帶入；回放沿用原場的 pet 物件（舊回放是字串）。
+  let petInit = null;
+  if (petId) petInit = typeof petId === 'string'
+    ? { id: petId, level: replayInit ? 1 : ((window.BA && BA.petLevel) ? BA.petLevel(profile, petId) : 1) }
+    : petId;
+  if (twoPOpts || onlineMatch || !nova.on) petInit = null;
   const sideInit = { loadout, levels, branches, growth };
-  if (usePet) sideInit.pet = usePet;
+  if (petInit) sideInit.pet = petInit;
   match = onlineMatch ? attachMatch(onlineMatch) : twoPOpts
     ? makeMatch({ side: { loadout }, world: { sec: match.world.sec }, p2: { loadout: twoPOpts.p2 } })
     : makeMatch({ side: sideInit, world: { sec: match.world.sec }, nova: { on: !!nova.on }, ai: nova.ai || NOVA_DEFAULTS() }); // 每局一個新的對局引擎
-  runInit = { levels, branches, growth, novaOn: !!nova.on, ai: nova.ai || NOVA_DEFAULTS(), pet: usePet || null }; // W10c1：回放要重建同一場
+  runInit = { levels, branches, growth, novaOn: !!nova.on, ai: nova.ai || NOVA_DEFAULTS(), pet: petInit || null }; // W10c1：回放要重建同一場
   setTwoPMode(!!twoPOpts);
   state.seenFx = {};
   tracks.concat(tracks2).forEach((t, i) => {
@@ -7646,6 +7667,19 @@ function finish() {
   profile.coins += coins;
   const talentBefore = BA.talentPoints(profile);
   if (verdict === 'win') { profile.wins = (profile.wins || 0) + 1; }
+  // W12c：裝備中的寵物在 PvE 勝利時羈絆 +1（輸局、雙人、線上、每日、回放都不計）。
+  let bondMsg = '';
+  if (verdict === 'win' && runInit && runInit.pet && window.BA && BA.petBondAdd) {
+    const pid = typeof runInit.pet === 'string' ? runInit.pet : runInit.pet.id;
+    const gained = BA.petBondAdd(profile, pid), pdef = BA.petById(pid);
+    if (gained && pdef) {
+      const cap = (BA.PET_BOND_STEPS && BA.PET_BOND_STEPS[1]) || 8;
+      const next = BA.petBondNeed(gained.levelAfter) || cap;
+      bondMsg = gained.leveled
+        ? `${pdef.name} 的羈絆提升到 Lv${gained.levelAfter}！${pdef.perk && pdef.perk[gained.levelAfter] ? '（' + pdef.perk[gained.levelAfter] + '）' : ''}`
+        : `${pdef.name} 羈絆 +1（Lv${gained.levelAfter} · ${gained.after}/${next}）`;
+    }
+  }
   talentGain = BA.talentPoints(profile) - talentBefore; // W10c5：這場有沒有拿到天賦點
   talentStatsLast = { wrongs: ME().wrongs, traps: ME().traps, hits: ME().hits, casts: lastReplay ? lastReplay.inputs.filter((x) => /^[0-2]$/.test(x[1])).length : 0 };
   // W10b-punish：本場懲罰
@@ -7661,6 +7695,8 @@ function finish() {
   const newRecord = kind === 'match' && state.chartId ? recordBest(state.chartId, ME().score, state.novaLevel) : false;
   save();
   $('#rRecord').hidden = !newRecord;
+  $('#rPet').hidden = !bondMsg;
+  $('#rPet').textContent = bondMsg;
   $('#rRewards').hidden = kind === 'tut1';
   $('#rGoals').innerHTML = goals.map(([g, ok]) => `<li class="${ok ? 'ok' : ''}">${g}</li>`).join('');
   $('#rLoot').textContent = [coins ? `金幣 +${coins}` : '', drops ? `局內掉落：${drops}` : (kind !== 'tut1' ? '這局沒拍到能力卡' : '')].filter(Boolean).join(' · ');

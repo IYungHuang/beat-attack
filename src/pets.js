@@ -24,19 +24,23 @@
       minSteps: 4, // 控制剩餘 ≤ 4 步（1 拍）就不浪費次數
       pveOnly: true,
       unlockWins: 2, // W12：第二場 PvE 勝利後獲得（新存檔一開始沒有）
+      refund: [0, 0, 4, 8], // W12c：Lv2／Lv3 解除時回復的能量
+      perk: { 2: '解除時回復 4 能量', 3: '解除時回復 8 能量' },
     },
     {
       id: 'NOCT',
       name: '宵',
       role: 'drain',
-      desc: '每 2 小節吸走 NOVA 18 點能量，每場最多 6 次。不造成控制、不觸發免疫，也不影響分數與牌堆。',
-      short: '每 2 小節吸 NOVA 18 能量；每場 6 次。',
-      drain: 18,
+      desc: '每 2 小節吸走 NOVA 16 點能量，每場最多 6 次。不造成控制、不觸發免疫，也不影響分數與牌堆。',
+      short: '每 2 小節吸 NOVA 16 能量；每場 6 次。',
+      drain: 16,
       interval: 32, // 步；32 步＝2 小節
       firstAt: 32, // 開局 2 小節後第一次
       uses: 6,
       pveOnly: true,
       unlockWins: 6, // 暫定：第二隻要有份量，但不拖太久（w12-guidance Q-P18）
+      drainBonus: [0, 0, 1, 2], // W12c：Lv2／Lv3 每次多吸的能量
+      perk: { 2: '吸取量 +1', 3: '吸取量 +2' },
     },
   ];
 
@@ -48,6 +52,30 @@
   BA.petEquipped = function (profile) {
     var id = profile && profile.pet;
     return id && BA.petById(id) && BA.petOwned(profile, id) ? id : null;
+  };
+
+  // W12c：羈絆（每隻寵物獨立）。裝備該寵物並在 PvE 勝利時 +1；Lv2＝3 點、Lv3＝8 點，上限 Lv3。
+  var BOND_STEPS = [3, 8]; // 升上 Lv2／Lv3 的門檻
+  BA.PET_BOND_STEPS = BOND_STEPS;
+  BA.petBond = function (profile, id) {
+    var b = profile && profile.petBond && profile.petBond[id];
+    return Math.max(0, (b || 0) | 0);
+  };
+  BA.petBondLevel = function (bond) {
+    var b = Math.max(0, (bond || 0) | 0);
+    return b >= BOND_STEPS[1] ? 3 : b >= BOND_STEPS[0] ? 2 : 1;
+  };
+  BA.petLevel = function (profile, id) { return BA.petBondLevel(BA.petBond(profile, id)); };
+  // 目前等級的下一道門檻；Lv3 回傳 null（已滿）。
+  BA.petBondNeed = function (level) { return level >= 3 ? null : BOND_STEPS[Math.max(0, (level || 1) - 1)]; };
+  // 勝利時呼叫：回傳 { id, before, after, levelBefore, levelAfter, leveled }；未定義的寵物回傳 null。
+  BA.petBondAdd = function (profile, id) {
+    if (!profile || !BA.petById(id)) return null;
+    if (!profile.petBond || typeof profile.petBond !== 'object') profile.petBond = {};
+    var before = BA.petBond(profile, id), levelBefore = BA.petBondLevel(before);
+    var after = before + 1, levelAfter = BA.petBondLevel(after);
+    profile.petBond[id] = after;
+    return { id: id, before: before, after: after, levelBefore: levelBefore, levelAfter: levelAfter, leveled: levelAfter > levelBefore };
   };
   // 舊存檔／匯入存檔正規化：只補欄位、不新增存檔 key。
   // 沒有 pets 的舊存檔視為已擁有流明（不剝奪既有玩家）；新存檔由 freshProfile 明確給 false。

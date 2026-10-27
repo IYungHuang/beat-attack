@@ -65,6 +65,7 @@ args.forEach((a, i) => {
 });
 const TALENT = argVal('--talent', '') ? Object.fromEntries(argVal('--talent').split(',').map((kv) => { const [k, v] = kv.split('='); return [k, Number(v)]; })) : null;
 const PET = argVal('--pet', '') || null;
+const PET_LEVEL = Math.max(1, Math.min(3, Number(argVal('--pet-level', '1')) || 1)); // W12c：羈絆等級（1～3）
 if (PET && !BA.petById(PET)) { console.error(`--pet ${PET}：沒有這隻寵物`); process.exit(2); }
 const CARDS = argVal('--player-cards', 'none');
 const LOADOUT = argVal('--loadout', CARDS === 'none' ? '' : 'FOG,ABSORB,OVERDRIVE').split(',').filter(Boolean);
@@ -144,7 +145,7 @@ function simMatch(player, nova) {
   env.deck = () => deck;
   const sideInit = {};
   if (TALENT) sideInit.growth = { talent: TALENT };
-  if (PET) sideInit.pet = PET; // W11：只在有 --pet 時建立 side.pet
+  if (PET) sideInit.pet = PET_LEVEL > 1 ? { id: PET, level: PET_LEVEL } : PET; // W11：只在有 --pet 時建立 side.pet
   const m = BA.createMatch({ env, cfg: CFG, loadout: LOADOUT.slice(), fast: FAST, init: { ...(Object.keys(sideInit).length ? { side: sideInit } : {}),
     nova: { on: true }, ai: { skill: nova.skill, castChance: nova.castChance, harmChance: nova.harmChance, delayMin: nova.delayMin, delayMax: nova.delayMax } } });
   m.world.dealPlan = plan; m.world.laneGapSteps = gapSteps;
@@ -203,7 +204,7 @@ PLAYERS.forEach((pl, pi) => LEVELS.forEach((lv, li) => {
 
 const out = [];
 out.push(`seed=${SEED} runs=${RUNS} song=${CHART_ID} ${TOTAL_STEPS / 16} bars @ ${BPM} BPM (${(TOTAL_STEPS * STEP).toFixed(0)} s)`);
-out.push(`engine=W6d (src/engine) deal=mirror (shared seeded deck) fast=${FAST ? 'on' : 'off'} player-cards=${CARDS}${LOADOUT.length ? ' loadout=' + LOADOUT.join(',') : ''}${TALENT ? ' talent=' + JSON.stringify(TALENT) : ''}${PET ? ' pet=' + PET : ''}${HEX_ROTATE ? ' hex-rotate' : ''}${OD_ANY ? ' od-any' : ''}`);
+out.push(`engine=W6d (src/engine) deal=mirror (shared seeded deck) fast=${FAST ? 'on' : 'off'} player-cards=${CARDS}${LOADOUT.length ? ' loadout=' + LOADOUT.join(',') : ''}${TALENT ? ' talent=' + JSON.stringify(TALENT) : ''}${PET ? ' pet=' + PET + (PET_LEVEL > 1 ? '-lv' + PET_LEVEL : '') : ''}${HEX_ROTATE ? ' hex-rotate' : ''}${OD_ANY ? ' od-any' : ''}`);
 out.push(`player model=realistic (late > goodMs = miss) input latency=${LAT}s harmony extra delay=${HARM_EXTRA}s${FORE_RT || FORE_ATT || FORE_HARM ? ` foresight=rt-${FORE_RT}s att${FORE_ATT ? 'Off' : 'On'} harm-${FORE_HARM}s` : ''} judge=${CFG.judge.perfectMs}/${CFG.judge.goodMs}ms`);
 if (REF) out.push(`reference player (W10e, from producer replays): ${PL_ARG} wrong-mult=${WRONG_MULT} harmony extra delay=${HARM_EXTRA}s`);
 if (HUMAN || PL_ARG) out.push(`human model: lognormal RT; att-lane=${ATT_LANE}s att-recent=${ATT_W}s×${ATT_K} rule-cost=${RULE_COST}s/${RULE_DUR}s scan=${SCAN}s wrong-mult=${WRONG_MULT}`);

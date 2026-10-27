@@ -135,17 +135,61 @@ test('同一個 init 可重現：寵物狀態只由規則推進改變', () => {
   assert.deepEqual(a.snapshot().sides[0].pet, b.snapshot().sides[0].pet);
 });
 
+// ---- W12c：羈絆等級 ----
+test('流明 Lv2／Lv3：解除時回復 4／8 能量，不增加次數', () => {
+  for (const [level, refund] of [[2, 4], [3, 8]]) {
+    const m = make({ pet: { id: 'LUME', level } });
+    const ev = eventsOf(m);
+    m.sides[0].energy = 40;
+    m.cast(1, 0, 'FOG', 0);
+    assert.equal(m.sides[0].energy, 40 + refund, `Lv${level}`);
+    const act = ev.find((e) => e.type === 'petAct');
+    assert.equal(act.refund, refund);
+    assert.equal(m.sides[0].pet.uses, 1, `Lv${level}: 次數不變`);
+    assert.equal(m.sides[0].pet.level, level);
+  }
+});
+
+test('流明 Lv3：回復能量不超過上限', () => {
+  const m = make({ pet: { id: 'LUME', level: 3 } });
+  m.sides[0].energy = 98;
+  m.cast(1, 0, 'FOG', 0);
+  assert.equal(m.sides[0].energy, 100);
+});
+
+test('流明 Lv1：事件與狀態不多帶欄位（既有 golden 不變）', () => {
+  const m = make({ pet: 'LUME' });
+  const ev = eventsOf(m);
+  m.cast(1, 0, 'FOG', 0);
+  assert.equal(m.sides[0].energy, 40);
+  assert.deepEqual(m.sides[0].pet, { id: 'LUME', cdUntil: 32, uses: 1 });
+  assert.equal('refund' in ev.find((e) => e.type === 'petAct'), false);
+});
+
+test('宵 Lv2／Lv3：每次多吸 2／4 能量', () => {
+  for (const [level, amount] of [[2, 17], [3, 18]]) {
+    const m = make({ pet: { id: 'NOCT', level } });
+    m.sides[1].energy = 100;
+    const ev = eventsOf(m);
+    m.advance(at(32));
+    const act = ev.find((e) => e.type === 'petAct');
+    assert.equal(act.amount, amount, `Lv${level}`);
+    assert.equal(m.sides[1].energy, 100 - amount);
+    assert.equal(m.sides[0].pet.level, level);
+  }
+});
+
 // ---- W12：宵（NOCT，吸能量型）----
-test('宵：每 32 步吸 NOVA 18 能量，6 次用完', () => {
+test('宵：每 32 步吸 NOVA 16 能量，6 次用完', () => {
   const m = make({ pet: 'NOCT' });
   m.sides[1].energy = 100;
   const ev = eventsOf(m);
   for (const s of [0, 31, 32, 63, 64, 96, 128, 160, 192, 224]) m.advance(at(s));
   const acts = ev.filter((e) => e.type === 'petAct');
   assert.equal(acts.length, 6);
-  assert.deepEqual(acts.map((a) => a.amount), [18, 18, 18, 18, 18, 10]); // 第 6 次只剩 10
+  assert.deepEqual(acts.map((a) => a.amount), [16, 16, 16, 16, 16, 16]);
   assert.deepEqual(acts.map((a) => a.cleared), ['ENERGY', 'ENERGY', 'ENERGY', 'ENERGY', 'ENERGY', 'ENERGY']);
-  assert.equal(m.sides[1].energy, 0);
+  assert.equal(m.sides[1].energy, 4);
   assert.deepEqual(m.sides[0].pet, { id: 'NOCT', cdUntil: 0, uses: 6, nextAt: 224 });
 });
 
@@ -183,6 +227,6 @@ test('宵：NOVA 沒能量時不扣次數，等下一個間隔', () => {
   m.sides[1].energy = 20;
   m.advance(at(64));
   assert.equal(m.sides[0].pet.uses, 1);
-  assert.equal(m.sides[1].energy, 2);
+  assert.equal(m.sides[1].energy, 4);
   assert.equal(ev.filter((e) => e.type === 'petAct').length, 1);
 });

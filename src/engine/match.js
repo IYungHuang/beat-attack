@@ -617,10 +617,10 @@
     // ---- W11：寵物助手（流明，解除型）----
     // 只在對 NOVA 的單人 PvE 生效。資料在 src/pets.js；沒載入時用流明的固定值（Node 測試可只載引擎）。
     // 注意：這個函式在 createMatch 開頭（init 套用時）就會被呼叫，不能依賴後面才賦值的 var。
-    function petFallback() { return { id: 'LUME', role: 'cleanse', uses: 1, cooldown: 32, minSteps: 4 }; }
+    function petFallback() { return { id: 'LUME', role: 'cleanse', uses: 1, cooldown: 32, minSteps: 4, refund: [0, 0, 4, 8] }; }
     function petFallbackById(id) {
       if (id === 'LUME') return petFallback();
-      if (id === 'NOCT') return { id: 'NOCT', role: 'drain', uses: 6, interval: 32, firstAt: 32, drain: 18 };
+      if (id === 'NOCT') return { id: 'NOCT', role: 'drain', uses: 6, interval: 32, firstAt: 32, drain: 16, drainBonus: [0, 0, 1, 2] };
       return null;
     }
     function petDefOf(P) {
@@ -633,6 +633,9 @@
       if (!def) return null;
       var o = typeof P === 'string' ? {} : P;
       var st = { id: def.id, cdUntil: Math.max(0, (o.cdUntil || 0) | 0), uses: Math.max(0, (o.uses || 0) | 0) };
+      // W12c：羈絆等級。Lv1 不寫欄位，讓既有 golden 的狀態快照逐位元不變。
+      var lv = Math.max(1, Math.min(3, (o.level || 1) | 0));
+      if (lv > 1) st.level = lv;
       // W12：吸能量型多一個 nextAt；只在這類寵物上加欄位，流明的狀態快照與既有 golden 不變。
       if (def.role === 'drain') st.nextAt = Math.max(0, (o.nextAt != null ? o.nextAt : (def.firstAt || def.interval || 32)) | 0);
       return st;
@@ -662,7 +665,15 @@
       else D.fakeLeft = 0;
       P.uses = (P.uses || 0) + 1;
       P.cdUntil = st + (def.cooldown || 32);
-      emit({ type: 'petAct', side: to, id: def.id, cleared: target, uses: P.uses, left: Math.max(0, def.uses - P.uses) });
+      // W12c：Lv2／Lv3 解除時回復玩家能量（不增加解除次數）。
+      var refund = (def.refund && def.refund[P.level || 1]) || 0;
+      if (refund > 0) {
+        var maxE = 100 + (rivalOn() && D.growth ? (D.growth.energyMax || 0) : 0);
+        D.energy = Math.max(0, Math.min(maxE, (D.energy || 0) + refund));
+      }
+      var ev = { type: 'petAct', side: to, id: def.id, cleared: target, uses: P.uses, left: Math.max(0, def.uses - P.uses) };
+      if (refund > 0) ev.refund = refund; // Lv1 不帶欄位：既有事件與 golden 不變
+      emit(ev);
       return target;
     }
     // W12：宵（吸能量型）。每 interval 步吸 NOVA 一次，次數用完就停。
@@ -674,7 +685,8 @@
       var st = curStep();
       if (st < (P.nextAt || 0)) return null;
       var interval = def.interval || 32;
-      var amt = Math.min(nova.energy || 0, def.drain || 6);
+      var drain = (def.drain || 6) + ((def.drainBonus && def.drainBonus[P.level || 1]) || 0);
+      var amt = Math.min(nova.energy || 0, drain);
       if (amt <= 0) { P.nextAt = st + interval; return null; } // 沒能量：不浪費次數
       nova.energy -= amt;
       P.uses = (P.uses || 0) + 1;

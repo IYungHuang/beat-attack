@@ -76,6 +76,18 @@ test('W11：帶流明的回放會重建同一隻寵物，解除事件與錄製�
   assert.equal(r2.events.some((e) => e.type === 'petAct'), false);
 });
 
+test('W12c：帶等級的寵物回放會保留等級與升級效果', () => {
+  const rep = record({ seed: 31, pet: { id: 'LUME', level: 3 } });
+  assert.deepEqual(rep.pet, { id: 'LUME', level: 3 });
+  const r = BA.replaySolo(JSON.parse(JSON.stringify(rep)));
+  assert.deepEqual(pick(r), rep.result);
+  assert.equal(r.match.sides[0].pet.id, 'LUME');
+  assert.equal(r.match.sides[0].pet.level, 3);
+  const acts = r.events.filter((e) => e.type === 'petAct');
+  assert.ok(acts.length > 0, 'LUME 要在回放中觸發');
+  assert.ok(acts.every((e) => e.refund === 8), 'Lv3 每次解除回 8 能量');
+});
+
 test('竄改一筆輸入（時間或動作），重播結果就不同', () => {
   const rep = record({ seed: 21 });
   const hit = rep.inputs.findIndex((x) => /^[ASDF]$/.test(x[1]));

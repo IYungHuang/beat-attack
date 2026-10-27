@@ -44,7 +44,7 @@ async function run(name, viewport) {
     assert.match(dex.cards[0].icon, /<svg /);
     assert.equal(dex.cards[1].name, '宵');
     assert.equal(dex.cards[1].role, '干擾');
-    assert.match(dex.cards[1].desc, /吸走 NOVA 18 點能量/);
+    assert.match(dex.cards[1].desc, /吸走 NOVA 16 點能量/);
     assert.match(dex.cards[1].meta, /尚未裝備/);
     assert.equal(dex.cards[1].btn, '裝備');
     assert.equal(dex.cards[1].pressed, 'false');
@@ -154,10 +154,10 @@ async function run(name, viewport) {
     assert.match(hud.before.icon, /<svg /);
     assert.equal(hud.before.ready, false, `${name}: 開局 2 小節內尚未可用`);
     assert.equal(hud.after.uses, '5/6', `${name}: 吸一次後剩 5 次`);
-    assert.equal(hud.after.energy, 22, `${name}: NOVA 少 18 能量`);
+    assert.equal(hud.after.energy, 24, `${name}: NOVA 少 16 能量`);
     assert.equal(hud.after.petUses, 1);
     assert.ok(hud.after.nextAt >= 64 && hud.after.nextAt <= 65, `${name}: 下一次間隔約 32 步（${hud.after.nextAt}）`);
-    assert.ok(hud.after.pops.some((t) => t.includes('宵') && t.includes('吸取 18 能量')), `${name}: 飄字要顯示吸取能量（${hud.after.pops.join('｜')}）`);
+    assert.ok(hud.after.pops.some((t) => t.includes('宵') && t.includes('吸取 16 能量')), `${name}: 飄字要顯示吸取能量（${hud.after.pops.join('｜')}）`);
 
     // 宵不解除控制
     const noCleanse = await page.evaluate(() => {
@@ -170,7 +170,7 @@ async function run(name, viewport) {
     assert.equal(noCleanse.petActs, 0);
 
     assert.deepEqual(errors, [], `${name}: page errors:\n${errors.join('\n')}`);
-    console.log(`PASS pet-dex (${name}): two cards, equip switch, locked state, NOCT 6/6, drain 18, no cleanse${name === 'mobile' ? ', one column' : ''}`);
+    console.log(`PASS pet-dex (${name}): two cards, equip switch, locked state, NOCT 6/6, drain 16, no cleanse${name === 'mobile' ? ', one column' : ''}`);
   } finally {
     await g.close();
   }

@@ -76,7 +76,7 @@
 | W10e | 參考玩家（真人回放擬合）與 NOVA 一次性校正 | `feat/w10e-reference-player` | W10d | S～M【推測】 | ✅ **#102 已合併**（2026-10-24，`7028b4d`；指引 `docs/construction/w10e-guidance.md`）；曲目差距等 redline／overclock 回放 |
 | W10d | 卡牌平衡第一批：TIMESTOP、LOCK、FOG | `feat/w10d-card-balance` | W10a、W10b、#90／#91 模擬器修正 | S～M 共 6 步【推測】 | ✅ **#95 已合併**（2026-10-24；6 步 commit `f3bab12`、`41b0d0b`／`a918c3f`、`01d7e56`、`a16319e`／`aa1a934`＋修正 `17ee4d4`、`498de6d`、`21ce709`）；`npm test` 364/364、golden 全過。Q-N7～Q-N10 待裁決（Q-N8 先照建議接受） |
 | W11 | 寵物助手第一批：流明（解除型） | `feat/w11-pet-assistant` | W10a、W10b、W10e | S～M 共 5 步【推測】 | 🔧 施工完成，待製作人試玩；`npm test` 383/383、golden 10/10、sim 校正 normal +2.4 pp；未開 PR |
-| W12 | 寵物系統第二批：發現、收藏、第二隻、養成、美術 | `feat/w11-pet-assistant`（延續） | W11 | 待估 | 🔧 W12a 解鎖／揭示 ✅、W12b 收藏＋宵 ✅（`npm test` 391/391、golden 11/11、sim normal +2.2 pp）；W12c 羈絆、W12d Blender 美術待做；指引 `docs/construction/w12-guidance.md` |
+| W12 | 寵物系統第二批：發現、收藏、第二隻、養成、美術 | `feat/w11-pet-assistant`（延續） | W11 | 待估 | 🔧 W12a 解鎖／揭示 ✅、W12b 收藏＋宵 ✅（`npm test` 391/391、golden 11/11）、W12c 羈絆 ✅（`npm test` 398/398、`pet-bond` PASS、golden 11/11、宵基礎 18→16）；W12d Blender 美術待做；指引 `docs/construction/w12-guidance.md` |
 
 W2／W3 與 W4 互不衝突，可並行；W6 開工前 W1 與 W4 必須已合併。
 
@@ -579,7 +579,14 @@ W2／W3 與 W4 互不衝突，可並行；W6 開工前 W1 與 W4 必須已合併
 - 引擎：`normalizePet` 只對 `role === 'drain'` 加 `nextAt`；流明的狀態快照與既有 golden 逐位元不變。`petReact` 加 `role === 'cleanse'` 守門，宵不會解除控制。
 - HUD：晶片依寵物顯示名稱與次數；宵顯示「下一次 N 步後」，觸發飄字「宵 吸取 18 能量」。
 - 測試：`tests/pets.test.mjs`（NOCT 資料、6 勝解鎖、依序解鎖）、`tests/pet.test.mjs`（18／6、沒能量不扣次數、不解除控制、雙人停用）、`tests/browser/pet-dex.mjs`（新，收藏頁＋裝備切換＋鎖定＋HUD）、`match-golden` 新增 `deck-noct`（117 trace rows）。`npm test` 391/391、`pet-dex`／`pet-ui`／`pet-unlock` 桌機＋手機 PASS、`match-golden` 11/11 PASS。
-- **W12c–d**：待做。
+- **W12c（✅）**：羈絆等級。每隻寵物獨立 `profile.petBond[id]`；**裝備該寵物並在 PvE 勝利**時 +1（輸局、雙人、線上、每日、回放不計）。Lv1（0）→ Lv2（3 點）→ Lv3（8 點），上限 Lv3。
+- 效果（只加小地方，不增加次數、不改間隔）：流明 Lv2／Lv3 解除時回復 4／8 能量（受能量上限限制）；宵基礎吸能量由 W12b 的 18 降為 **16**，Lv2／Lv3 各 +1／+2（最高回到 18）。降基礎是因為 18／6 已吃掉 hard 的容許上限（29.5，目標 25±5），16／6 量測 82.8／54.4／29.6／11.5，與 18／6 在誤差內，升級後不會超過原本校正過的強度。20／6 的 hard 30.9 超出上緣，不採用。
+- 引擎：`normalizePet` 加 `level`，但 **Lv1 不寫欄位**，既有 golden 的狀態快照與事件逐位元不變；`petReact` 依等級回能量、`petTick` 依等級加吸能量，`petAct` 只在有回能量時才帶 `refund`。回放 `pet` 可以是字串（舊／Lv1）或 `{ id, level }`，錄製與重播都保留等級。
+- 存檔：`freshProfile().petBond = {}`；舊存檔缺欄位視為 0、不追溯，第一次增加時才建立。`BA.petBond`／`petBondLevel`／`petBondNeed`／`petBondAdd` 是唯一入口。
+- 顯示：構築頁搭檔標題「流明 Lv2 · 3/8」；收藏頁卡片顯示等級、羈絆進度與 Lv2／Lv3 效果（未擁有不顯示）；結算勝利時多一行「宵 羈絆 +1（Lv1 · 1/3）」，升級時「宵 的羈絆提升到 Lv2！（吸取量 +1）」。
+- 測試：`tests/pets.test.mjs`（門檻、每隻分開、升級只回報一次、舊存檔補 0）、`tests/pet.test.mjs`（流明回 4／8 含上限、Lv1 不多帶欄位、宵 17／18）、`tests/replay.test.mjs`（等級與回復量重播一致）、`tests/browser/pet-bond.mjs`（新，構築／收藏顯示、勝利 +1 與升級、輸局不加、Lv3 真的進對局、舊存檔從 0 開始、桌機＋手機）。
+- sim：`tools/sim-nova.mjs --pet-level 1..3`。宵 Lv3 回到 18／6（82.9／54.4／29.5／11.7）。流明在參考玩家（不用卡）下沒有可測差異（83.0／54.6／30.0／11.2）；改用 5 首、每首 1000 場、`--player-cards smart` 比較 Lv1 與 Lv3：76.1／47.3／22.7／8.7 對 77.5／47.8／19.7／9.3，在模擬誤差內。
+- **W12d**：待做（Blender 模型＋three.js 檢視器）。
 
 ### W10b　卡牌成長與經濟（2026-10-22，`feat/w10b-progression`，PR #53 已合併）
 - 卡牌 Lv1–3、Lv3 進化分支；多餘卡自動分解成金幣；出戰格數 3→4（累積 8 勝或收齊 8 種卡）；PvE 成長隨累積勝場分階解鎖（2／5／8 勝；`BA.PROGRESSION.growthTiers`），只在對 NOVA 時生效，NOVA 校正仍以無成長玩家為準；存檔 checksum 偵測；懲罰動畫骨架已預留。

@@ -25,7 +25,7 @@ test('第二隻寵物是宵（干擾型），數值符合 w12-guidance 初稿', 
   const p = BA.petById('NOCT');
   assert.equal(p.name, '宵');
   assert.equal(p.role, 'drain');
-  assert.equal(p.drain, 18);
+  assert.equal(p.drain, 16);
   assert.equal(p.interval, 32);
   assert.equal(p.firstAt, 32);
   assert.equal(p.uses, 6);
@@ -61,6 +61,38 @@ test('存檔有未知寵物或未擁有寵物時卸下', () => {
   assert.equal(BA.normalizePets({ pet: 'NOPE', pets: { LUME: true } }).pet, null);
   assert.equal(BA.normalizePets({ pet: 'LUME', pets: {} }).pet, null);
   assert.equal(BA.normalizePets({ pet: 'LUME', pets: { LUME: true } }).pet, 'LUME');
+});
+
+test('羈絆：Lv2＝3 點、Lv3＝8 點，上限 Lv3', () => {
+  assert.equal(BA.petBondLevel(0), 1);
+  assert.equal(BA.petBondLevel(2), 1);
+  assert.equal(BA.petBondLevel(3), 2);
+  assert.equal(BA.petBondLevel(7), 2);
+  assert.equal(BA.petBondLevel(8), 3);
+  assert.equal(BA.petBondLevel(99), 3);
+  assert.equal(BA.petBondNeed(1), 3);
+  assert.equal(BA.petBondNeed(2), 8);
+  assert.equal(BA.petBondNeed(3), null);
+  assert.deepEqual(BA.PET_BOND_STEPS, [3, 8]);
+});
+
+test('羈絆：每隻寵物分開累積，升級只回報一次', () => {
+  const p = { petBond: {} };
+  assert.equal(BA.petBond(p, 'LUME'), 0);
+  const a = BA.petBondAdd(p, 'LUME');
+  assert.deepEqual(a, { id: 'LUME', before: 0, after: 1, levelBefore: 1, levelAfter: 1, leveled: false });
+  BA.petBondAdd(p, 'LUME');
+  const third = BA.petBondAdd(p, 'LUME');
+  assert.equal(third.after, 3);
+  assert.equal(third.leveled, true);
+  assert.equal(third.levelAfter, 2);
+  assert.equal(BA.petBond(p, 'NOCT'), 0, '另一隻不受影響');
+  assert.equal(BA.petBondAdd(p, 'NOPE'), null);
+  assert.equal(BA.petBond(null, 'LUME'), 0);
+  // 沒有 petBond 的舊存檔：第一次增加時才建立
+  const legacy = {};
+  BA.petBondAdd(legacy, 'NOCT');
+  assert.deepEqual(legacy.petBond, { NOCT: 1 });
 });
 
 test('圖示只給已定義的寵物，內容是內嵌 SVG', () => {
