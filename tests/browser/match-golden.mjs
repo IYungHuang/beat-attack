@@ -24,7 +24,9 @@ const SONGS = [['full', 'full', 4242], ['night', 'night', 4242], ['overclock', '
   ['deck-mix', 'overclock', 99, { loadout: ['STEAL', 'FORCELINK', 'LOCK'], lvl: 'hell', every: 4 }],
   // W10a 新卡情境
   ['deck-cleanse', 'full', 4243, { loadout: ['CLEANSE', 'DECOY', 'REVERSE'], lvl: 'hell', every: 4 }],
-  ['deck-skim', 'overclock', 4242, { loadout: ['SKIM', 'MIRROR', 'OVERDRIVE'], lvl: 'hard', every: 4 }]];
+  ['deck-skim', 'overclock', 4242, { loadout: ['SKIM', 'MIRROR', 'OVERDRIVE'], lvl: 'hard', every: 4 }],
+  // W11 寵物情境：流明要在 NOVA 放控制時真的觸發
+  ['deck-pet', 'full', 4244, { loadout: ['DECOY', 'REVERSE', 'OVERDRIVE'], lvl: 'hell', every: 4, pet: 'LUME' }]];
 const ONLY = (process.argv.find((a) => a.startsWith('--only=')) || '').slice(7).split(',').filter(Boolean);
 
 
@@ -60,6 +62,7 @@ try {
       assert.ok(a.final.extra.casts.some((x) => x[1] === 'nova'), `${id}: NOVA never cast`);
       if (id === 'deck-cleanse') assert.ok(a.final.extra.casts.some((x) => x[4] === 'decoyed'), `${id}: DECOY never ate a cast`); // W10a
       if (id === 'deck-skim') assert.ok(a.final.extra.casts.some((x) => x[3] === 'SKIM' && x[2] === 'nova' && x[4] === 'hit'), `${id}: SKIM never landed`);
+      if (id === 'deck-pet') assert.ok(a.final.extra.pet.length > 0, `${id}: LUME never triggered`);
     }
     const got = JSON.parse(JSON.stringify(sc ? { id, chart: chartId, seed, scenario: sc, ...a } : { id, seed, ...a })); // 與 fixture 同一種 JSON 往返
     if (capture) {
