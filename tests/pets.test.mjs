@@ -18,6 +18,7 @@ test('第一隻寵物是流明（解除型），數值符合 w11-guidance', () =
   assert.equal(p.cooldown, 32);
   assert.equal(p.minSteps, 4);
   assert.equal(p.pveOnly, true);
+  assert.equal(p.unlockWins, 2); // W12：第二場 PvE 勝利後獲得
 });
 
 test('petById 只認得已定義的 id', () => {
@@ -52,4 +53,29 @@ test('存檔有未知寵物或未擁有寵物時卸下', () => {
 test('圖示只給已定義的寵物，內容是內嵌 SVG', () => {
   assert.match(BA.petIconSvg('LUME'), /^<svg /);
   assert.equal(BA.petIconSvg('NOPE'), '');
+});
+
+test('解鎖：第二場勝利才獲得流明，只寫一次', () => {
+  const p0 = { wins: 0, pets: { LUME: false } };
+  assert.equal(BA.petUnlockCheck(p0), null);
+  assert.equal(p0.pets.LUME, false);
+
+  const p1 = { wins: 1, pets: { LUME: false } };
+  assert.equal(BA.petUnlockCheck(p1), null);
+  assert.equal(p1.pets.LUME, false);
+
+  const p2 = { wins: 2, pets: { LUME: false } };
+  const def = BA.petUnlockCheck(p2);
+  assert.equal(def.id, 'LUME');
+  assert.equal(p2.pets.LUME, true);
+  assert.equal(BA.petUnlockCheck(p2), null); // 已擁有：不重複揭示
+});
+
+test('解鎖：舊存檔缺 pets 時先正規化，不會重複發放', () => {
+  const legacy = { wins: 5 };
+  BA.normalizePets(legacy);
+  assert.equal(legacy.pets.LUME, true);
+  assert.equal(BA.petUnlockCheck(legacy), null);
+  assert.equal(BA.petUnlockCheck(null), null);
+  assert.equal(BA.petUnlockCheck({ wins: 9 }), null); // 沒有 pets 表：不憑空解鎖
 });

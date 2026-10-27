@@ -76,6 +76,7 @@
 | W10e | 參考玩家（真人回放擬合）與 NOVA 一次性校正 | `feat/w10e-reference-player` | W10d | S～M【推測】 | ✅ **#102 已合併**（2026-10-24，`7028b4d`；指引 `docs/construction/w10e-guidance.md`）；曲目差距等 redline／overclock 回放 |
 | W10d | 卡牌平衡第一批：TIMESTOP、LOCK、FOG | `feat/w10d-card-balance` | W10a、W10b、#90／#91 模擬器修正 | S～M 共 6 步【推測】 | ✅ **#95 已合併**（2026-10-24；6 步 commit `f3bab12`、`41b0d0b`／`a918c3f`、`01d7e56`、`a16319e`／`aa1a934`＋修正 `17ee4d4`、`498de6d`、`21ce709`）；`npm test` 364/364、golden 全過。Q-N7～Q-N10 待裁決（Q-N8 先照建議接受） |
 | W11 | 寵物助手第一批：流明（解除型） | `feat/w11-pet-assistant` | W10a、W10b、W10e | S～M 共 5 步【推測】 | 🔧 施工完成，待製作人試玩；`npm test` 383/383、golden 10/10、sim 校正 normal +2.4 pp；未開 PR |
+| W12 | 寵物系統第二批：發現、收藏、第二隻、養成、美術 | `feat/w11-pet-assistant`（延續） | W11 | 待估 | 🔧 W12a 解鎖／揭示 ✅；W12b 收藏＋宵、W12c 羈絆、W12d Blender 美術施工中；指引 `docs/construction/w12-guidance.md` |
 
 W2／W3 與 W4 互不衝突，可並行；W6 開工前 W1 與 W4 必須已合併。
 
@@ -565,6 +566,13 @@ W2／W3 與 W4 互不衝突，可並行；W6 開工前 W1 與 W4 必須已合併
 - 測試：`npm test` 383/383；`match-golden` 10/10、`music-golden`、`sim-consistency` pass；瀏覽器 `pet-ui`（新；含待機呼吸、金環／光暈、減少動態、手機光暈不出界）、`replay`、`pve-growth`、`timestop-ui` pass。
 - 待製作人：試玩「每場 1 次」是否太無感；若要 2 次，需接受 normal +7 pp（或另定較弱的解除規則）。養成／升級／獲得、干擾型、PvP 標準化、NOVA 寵物、正式美術都順延（指引 §11）。
 - 未開 PR、未合併（等製作人試玩與指示）。
+
+### W12　寵物系統第二批（2026-10-27，`feat/w11-pet-assistant` 延續）
+- 指引：`docs/construction/w12-guidance.md`。分四段：W12a 發現／解鎖、W12b 收藏頁＋第二隻「宵」（吸能量）、W12c 羈絆等級、W12d Blender 正式美術。
+- **W12a（✅）**：新存檔 `pets: { LUME: false }`；第二場 PvE 勝利後由 `BA.petUnlockCheck` 寫入擁有表，`finish()` 延遲 700ms 顯示揭示視窗 `#petGet`。未擁有時構築頁只顯示灰階剪影、「？？？」與「再贏 N 場」，不提前破梗。舊存檔沒有 `pets` 欄位者透過 `adoptSavedProfile()` 在合併 `freshProfile()` 前判定，視為已擁有；匯入存檔同一條路徑。揭示可「裝備並繼續」或「之後再說」，Esc／點背景只關閉，擁有狀態已存檔。
+- 修正：原本讀檔 `Object.assign(freshProfile(), raw)` 會先補上 `pets.LUME = false`，讓 `normalizePets` 的舊存檔寬容永遠不成立；改在合併前檢查原始資料。
+- 測試：`tests/pets.test.mjs` 新增解鎖邊界；`tests/browser/pet-unlock.mjs`（新）涵蓋新存檔鎖定、第一勝進度、第二勝揭示、裝備／之後再說、重整、舊存檔寬容、桌機與手機不出界。`npm test` 385/385、`pet-ui` 與 `match-golden` 10/10 全過。
+- **W12b–d**：施工中，完成後補紀錄。
 
 ### W10b　卡牌成長與經濟（2026-10-22，`feat/w10b-progression`，PR #53 已合併）
 - 卡牌 Lv1–3、Lv3 進化分支；多餘卡自動分解成金幣；出戰格數 3→4（累積 8 勝或收齊 8 種卡）；PvE 成長隨累積勝場分階解鎖（2／5／8 勝；`BA.PROGRESSION.growthTiers`），只在對 NOVA 時生效，NOVA 校正仍以無成長玩家為準；存檔 checksum 偵測；懲罰動畫骨架已預留。

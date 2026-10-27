@@ -22,6 +22,7 @@
       cooldown: 32, // 步（16 分音符）；32 步＝2 小節
       minSteps: 4, // 控制剩餘 ≤ 4 步（1 拍）就不浪費次數
       pveOnly: true,
+      unlockWins: 2, // W12：第二場 PvE 勝利後獲得（新存檔一開始沒有）
     },
   ];
 
@@ -35,13 +36,28 @@
     return id && BA.petById(id) && BA.petOwned(profile, id) ? id : null;
   };
   // 舊存檔／匯入存檔正規化：只補欄位、不新增存檔 key。
-  // 擁有表缺漏時給第一隻（本批只有流明）；裝備中的寵物必須存在且已擁有，否則卸下。
+  // 沒有 pets 的舊存檔視為已擁有流明（不剝奪既有玩家）；新存檔由 freshProfile 明確給 false。
+  // 裝備中的寵物必須存在且已擁有，否則卸下。
   BA.normalizePets = function (profile) {
     if (!profile) return profile;
     if (!profile.pets || typeof profile.pets !== 'object') profile.pets = { LUME: true };
     if (profile.pet && (!BA.petById(profile.pet) || !BA.petOwned(profile, profile.pet))) profile.pet = null;
     if (profile.pet == null) profile.pet = null;
     return profile;
+  };
+
+  // W12：檢查解鎖條件（目前只有流明的第二場勝利）。符合時直接寫入擁有表並回傳定義，
+  // 由畫面負責存檔與顯示「獲得搭檔」；不符合回傳 null。
+  BA.petUnlockCheck = function (profile) {
+    if (!profile || !profile.pets) return null;
+    for (var i = 0; i < BA.PETS.length; i++) {
+      var p = BA.PETS[i];
+      if (p.unlockWins && !BA.petOwned(profile, p.id) && (profile.wins || 0) >= p.unlockWins) {
+        profile.pets[p.id] = true;
+        return p;
+      }
+    }
+    return null;
   };
 
   // 構築頁與 HUD 用的簡單幾何圖示（不用外部檔案；顏色跟 currentColor）。
