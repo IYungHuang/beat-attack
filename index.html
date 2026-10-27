@@ -1473,11 +1473,12 @@ body.reduced-motion .pet-box.equipped .pet-icon { animation: none; }
 }
 .pet-get.show .pet-get-card { transform: none; }
 .pet-get-icon {
-  width: 84px; height: 84px; margin: 0 auto 12px; color: var(--gold);
+  width: 150px; height: 150px; margin: 0 auto 12px; color: var(--gold);
   filter: drop-shadow(0 0 14px rgba(255,215,94,.65));
   animation: petIdle 3.4s ease-in-out infinite;
 }
 .pet-get-icon svg { width: 100%; height: 100%; display: block; }
+.pet-get-icon canvas { display: block; width: 100%; height: 100%; }
 .pet-get .lbl { font-size: 11px; letter-spacing: .3em; color: var(--cyan); }
 .pet-get h2 { margin: 6px 0 10px; font-family: var(--f-display); font-size: 26px; color: #fff; }
 .pet-get h2 span { color: var(--gold); }
@@ -1498,15 +1499,23 @@ body.reduced-motion .pet-get, body.reduced-motion .pet-get-card, body.reduced-mo
 }
 .pet-dex-card.equipped { border-color: rgba(255,215,94,.55); box-shadow: 0 0 26px rgba(255,215,94,.14); }
 .pet-dex-card.locked { opacity: .8; }
-.pet-dex-top { display: flex; align-items: center; gap: 12px; }
+.pet-dex-top { display: flex; align-items: center; gap: 14px; }
+/* W12d：收藏頁的 3D 圖騰舞台（掛不上 WebGL 時裡面是 SVG） */
+.pet-dex-art {
+  width: 104px; height: 104px; flex: none; position: relative;
+  border-radius: 12px;
+  background: radial-gradient(circle at 50% 46%, rgba(55,232,255,.09), rgba(8,7,20,0) 72%);
+}
+.pet-dex-art canvas { display: block; width: 100%; height: 100%; }
 .pet-dex-icon { width: 52px; height: 52px; flex: none; color: var(--dim); }
+.pet-dex-art > .pet-dex-icon { width: 100%; height: 100%; display: grid; place-items: center; }
 .pet-dex-icon svg { width: 100%; height: 100%; display: block; }
 .pet-dex-card.equipped .pet-dex-icon { color: var(--gold); filter: drop-shadow(0 0 8px rgba(255,215,94,.55)); animation: petIdle 3.4s ease-in-out infinite; transform-origin: 50% 50%; }
-.pet-dex-card.locked .pet-dex-icon { opacity: .5; position: relative; }
+.pet-dex-card.locked .pet-dex-icon { opacity: .5; }
 .pet-dex-card.locked .pet-dex-icon svg { filter: grayscale(1); }
-.pet-dex-card.locked .pet-dex-icon::after {
-  content: "?"; position: absolute; right: 0; bottom: 0;
-  width: 18px; height: 18px; border-radius: 50%;
+.pet-dex-card.locked .pet-dex-art::after {
+  content: "?"; position: absolute; right: 2px; bottom: 2px;
+  width: 20px; height: 20px; border-radius: 50%;
   display: grid; place-items: center;
   background: rgba(10,8,24,.95); border: 1px solid rgba(198,201,236,.35);
   color: #c6c9ec; font: 700 12px/1 var(--f-display);
@@ -1517,7 +1526,7 @@ body.reduced-motion .pet-get, body.reduced-motion .pet-get-card, body.reduced-mo
 .pet-dex-meta { font-size: 11.5px; color: var(--dim); }
 .pet-dex-card .cta { margin-top: auto; }
 .pet-dex-card .btn-ghost:disabled { opacity: .4; cursor: not-allowed; }
-@media (max-width: 680px) { .pet-dex-grid { grid-template-columns: 1fr; } }
+@media (max-width: 680px) { .pet-dex-grid { grid-template-columns: 1fr; } .pet-dex-art { width: 88px; height: 88px; } }
 body.reduced-motion .pet-dex-card.equipped .pet-dex-icon { animation: none; }
 @media (prefers-reduced-motion: reduce) { .pet-dex-card.equipped .pet-dex-icon { animation: none; } }
 .packs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; max-width: 720px; }
@@ -3719,6 +3728,8 @@ document.documentElement.dataset.theme = window.__theme;
 
 <script src="src/config.js"></script>
 <script src="src/pets.js"></script>
+<script src="assets/models/pet-lume.js"></script>
+<script src="assets/models/pet-noct.js"></script>
 <script src="src/progression.js"></script>
 <script src="src/punish.js"></script>
 <script src="src/deal.js"></script>
@@ -3744,6 +3755,7 @@ document.documentElement.dataset.theme = window.__theme;
 <script src="src/art.js"></script>
 <script src="vendor/three.min.js"></script>
 <script src="vendor/three-postprocessing.min.js"></script>
+<script src="src/petArt.js"></script>
 <script src="src/figMotion.js"></script>
 <script src="src/holoAd.js"></script>
 <script src="src/bg3d.js"></script>
@@ -6761,6 +6773,8 @@ function renderPetBox() {
 function renderPetDex() {
   const grid = $('#petDexGrid');
   if (!grid || !window.BA || !BA.petList) return;
+  // 重繪前先釋放上一輪的 3D 檢視器（收藏頁可能反覆開關）
+  grid.querySelectorAll('.pet-dex-art').forEach((el) => { if (BA.petArt) BA.petArt.unmount(el); });
   grid.innerHTML = '';
   BA.petList().forEach((def) => {
     const owned = BA.petOwned(profile, def.id);
@@ -6775,8 +6789,9 @@ function renderPetDex() {
     const card = document.createElement('div');
     card.className = 'pet-dex-card' + (on ? ' equipped' : '') + (owned ? '' : ' locked');
     card.dataset.pet = def.id;
+    // 已擁有：先放 SVG，3D 掛得上去就覆蓋；未擁有：灰階剪影
     card.innerHTML = `<div class="pet-dex-top">
-        <div class="pet-dex-icon" aria-hidden="true">${BA.petIconSvg(def.id)}</div>
+        <div class="pet-dex-art" data-pet-art="${def.id}" aria-hidden="true"><div class="pet-dex-icon">${BA.petIconSvg(def.id)}</div></div>
         <div><div class="pet-dex-role">${role}</div><div class="pet-dex-name">${owned ? def.name : '？？？'}</div>
           <div class="pet-dex-lv">${owned ? `Lv${lv} · ${bond}/${bondNeed || bondCap}` : ''}</div></div>
       </div>
@@ -6794,24 +6809,33 @@ function renderPetDex() {
       renderPetBox();
     });
     grid.appendChild(card);
+    if (owned && BA.petArt) {
+      const stage = card.querySelector('.pet-dex-art');
+      BA.petArt.mount(stage, def.id, { size: 104 }); // 掛不上時保留裡面的 SVG
+    }
   });
 }
 
 // W12：獲得搭檔的揭示視窗。petUnlockCheck 只寫擁有表；這裡負責存檔、重繪與裝備。
 function showPetGet(def) {
   if (!def || !window.BA) return;
-  $('#petGetIcon').innerHTML = BA.petIconSvg(def.id);
+  const icon = $('#petGetIcon');
+  if (BA.petArt) BA.petArt.unmount(icon);
+  icon.innerHTML = BA.petIconSvg(def.id);
   $('#petGetName').textContent = def.name;
   $('#petGetDesc').textContent = def.desc;
   const modal = $('#petGet');
   modal.dataset.pet = def.id;
   modal.hidden = false;
+  // 顯示後才有尺寸；掛 3D 登場（由小放大），失敗時留著 SVG
+  if (BA.petArt) BA.petArt.mount(icon, def.id, { size: 150, intro: true });
   requestAnimationFrame(() => modal.classList.add('show'));
   $('#petGetEquip').focus({ preventScroll: true });
 }
 function hidePetGet() {
   const modal = $('#petGet');
   if (!modal || modal.hidden) return;
+  if (BA.petArt) BA.petArt.unmount($('#petGetIcon'));
   modal.classList.remove('show');
   modal.hidden = true;
   delete modal.dataset.pet;

@@ -181,28 +181,35 @@ pets: { LUME: true }   // adoptSavedProfile() 在合併 freshProfile 前先看�
 
 ---
 
-## 5. W12d：Blender 正式美術
+## 5. W12d：Blender 正式美術（✅）
 
 ### 5.1 目標
 
 - 流明與宵各一個低多邊形、可辨識的 3D 圖騰（不是人形）；金色發光線框＋半透明核心，符合遊戲霓虹／靜謐主題。
 - 用途：
-  1. 構築頁／收藏頁的寵物圖示區（即時 3D，待機旋轉與呼吸）。
-  2. 揭示視窗（W12a）播放一次登場動畫。
+  1. 收藏頁的寵物圖示區（104px，待機擺動與呼吸）。
+  2. 揭示視窗（W12a）播放一次登場動畫（150px）。
   3. 戰鬥 HUD 仍用 SVG（效能與可讀性），不塞 3D。
+  4. **構築頁的搭檔框維持 SVG**（38px）：每個 renderer 都是一個 WebGL context，為了 38px 的圖示多開一個不划算，而且小尺寸下線框 SVG 反而更清楚。這是 W12d 的偏離項，若之後搭檔框放大到 80px 以上再評估。
 
 ### 5.2 管線
 
-1. Blender 建立獨立 collection（不動 `HeavyOni_Armature`），相機與燈光另建；渲染預覽確認輪廓。
-2. 匯出網格：位置、索引、法線（可選頂點色）→ 量化 → base64 → `assets/models/pet-<id>.js`（掛 `BA.petModels`）。
-3. `index.html` 用 three.js 建立小型 renderer（`preserveDrawingBuffer: false`、`antialias: true`、DPR 上限 2），只在收藏頁／揭示視窗可見時渲染。
-4. 材質：`MeshStandardMaterial` 或自訂 shader；金色 emissive＋線框疊層；減少動態時停止旋轉、只顯示靜態。
+1. Blender 建立獨立 collection（`PetArt`，不動 `HeavyOni_Armature`），相機與燈光另建；渲染預覽確認輪廓。建模腳本：`tools/pet-art.py`。
+2. 匯出網格：位置、索引 → 量化（bbox 置中、int16 位置＋uint16 索引）→ base64 → `assets/models/pet-<id>.js`（掛 `BA.petModels`）。轉檔工具：`tools/build-pet-models.mjs`；中間 JSON 與預覽圖放 `.tmp-pet-art/`（gitignore）。
+3. `index.html` 用 three.js 建立小型 renderer（`antialias: true`、DPR 上限 2），只在收藏頁／揭示視窗可見時渲染。
+4. 材質：`MeshStandardMaterial`；`core` 發光、`frame` 金屬、`shard` 碎光，另加霓虹 `LineSegments` 疊層與背後柔光 sprite。減少動態時停止旋轉、只顯示靜態。
 5. 載入失敗或 WebGL 不可用：退回現有 SVG 圖示（`BA.petIconSvg`），不可空白。
+
+**座標與尺寸（實作裁決）：**
+
+- Blender 是 Z 軸向上、three 是 Y 軸向上。**在解碼時換軸**（`x, z, -y`）而不是靠 group 旋轉：這是純旋轉（det = +1，三角形繞向不變），group 的 rotation 就全部留給待機動畫，不必再分內外兩層。沒換軸的話模型會「躺平」（up 軸變成景深）。
+- 模型原始高度 1.42～1.55，相機（`z=3.3`、`fov 28`）可視高約 1.65，直接畫會被撐滿裁切。統一縮到 **1.2 / max(size)**（LUME 0.774、NOCT 0.845），柔光 sprite 同步乘上 fit。
 
 ### 5.3 效能與測試
 
-- 手機：模型面數上限約 3k 三角面；renderer 尺寸不超過 220×220；只在可見時 `requestAnimationFrame`。
-- 測試：`pet-art.mjs` 驗證模型 JS 可載入、幾何頂點數 > 0、SVG 後備存在、減動態不旋轉。
+- 手機：模型面數上限約 3k 三角面（實際 LUME 1974 頂點／3912 三角面、NOCT 1164／2308）；renderer 尺寸不超過 220×220；只在可見時 `requestAnimationFrame`，`document.hidden` 時跳過，卸載即 `dispose()` 幾何／材質／貼圖。
+- 內嵌體積：`pet-lume.js` 46.7 KB、`pet-noct.js` 27.8 KB（base64），不新增外部請求，`file://` 直開可載入。
+- 測試：`tests/browser/pet-art.mjs`（desktop＋mobile）驗證模型可載入且頂點 > 0、轉軸後直立且縮放落在 1.2、收藏頁掛 canvas／鎖定留 SVG、揭示視窗 intro 由小放大到 fit、關閉即卸載、減少動態固定角度不轉、版面不溢出。
 - 不影響既有 `bgWhite`／`holoAd` 模型與首頁 3D。
 
 ---

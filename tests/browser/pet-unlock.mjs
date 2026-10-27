@@ -94,7 +94,8 @@ async function run(name, viewport) {
     assert.match(second.title, /獲得搭檔/);
     assert.match(second.title, /流明/);
     assert.match(second.desc, /自動解除 1 個/);
-    assert.match(second.icon, /<svg /);
+    // W12d：揭示視窗改用 three.js canvas 登場（WebGL 不可用時才退回 SVG）
+    assert.match(second.icon, /<(svg|canvas) /);
     assert.equal(second.equipLabel, '裝備並繼續');
     assert.equal(second.laterLabel, '之後再說');
     assert.equal(second.results, true, `${name}: 揭示時結算仍在下面`);

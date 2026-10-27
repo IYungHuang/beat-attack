@@ -27,7 +27,8 @@ async function run(name, viewport) {
         btn: c.querySelector('button').textContent,
         disabled: c.querySelector('button').disabled,
         pressed: c.querySelector('button').getAttribute('aria-pressed'),
-        icon: c.querySelector('.pet-dex-icon').innerHTML,
+        // W12d：已擁有者由 petArt 換成 three.js canvas（WebGL 不可用時才是 .pet-dex-icon 的 SVG）
+        icon: c.querySelector('.pet-dex-art').innerHTML,
       }));
       return { hidden: document.querySelector('#petDex').hidden, cards, pet: profile.pet };
     });
@@ -41,7 +42,7 @@ async function run(name, viewport) {
     assert.equal(dex.cards[0].btn, '卸下');
     assert.equal(dex.cards[0].pressed, 'true');
     assert.equal(dex.cards[0].disabled, false);
-    assert.match(dex.cards[0].icon, /<svg /);
+    assert.match(dex.cards[0].icon, /<(svg|canvas) /);
     assert.equal(dex.cards[1].name, '宵');
     assert.equal(dex.cards[1].role, '干擾');
     assert.match(dex.cards[1].desc, /吸走 NOVA 16 點能量/);

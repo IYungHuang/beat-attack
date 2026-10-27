@@ -76,7 +76,7 @@
 | W10e | 參考玩家（真人回放擬合）與 NOVA 一次性校正 | `feat/w10e-reference-player` | W10d | S～M【推測】 | ✅ **#102 已合併**（2026-10-24，`7028b4d`；指引 `docs/construction/w10e-guidance.md`）；曲目差距等 redline／overclock 回放 |
 | W10d | 卡牌平衡第一批：TIMESTOP、LOCK、FOG | `feat/w10d-card-balance` | W10a、W10b、#90／#91 模擬器修正 | S～M 共 6 步【推測】 | ✅ **#95 已合併**（2026-10-24；6 步 commit `f3bab12`、`41b0d0b`／`a918c3f`、`01d7e56`、`a16319e`／`aa1a934`＋修正 `17ee4d4`、`498de6d`、`21ce709`）；`npm test` 364/364、golden 全過。Q-N7～Q-N10 待裁決（Q-N8 先照建議接受） |
 | W11 | 寵物助手第一批：流明（解除型） | `feat/w11-pet-assistant` | W10a、W10b、W10e | S～M 共 5 步【推測】 | 🔧 施工完成，待製作人試玩；`npm test` 383/383、golden 10/10、sim 校正 normal +2.4 pp；未開 PR |
-| W12 | 寵物系統第二批：發現、收藏、第二隻、養成、美術 | `feat/w11-pet-assistant`（延續） | W11 | 待估 | 🔧 W12a 解鎖／揭示 ✅、W12b 收藏＋宵 ✅（`npm test` 391/391、golden 11/11）、W12c 羈絆 ✅（`npm test` 398/398、`pet-bond` PASS、golden 11/11、宵基礎 18→16）；W12d Blender 美術待做；指引 `docs/construction/w12-guidance.md` |
+| W12 | 寵物系統第二批：發現、收藏、第二隻、養成、美術 | `feat/w11-pet-assistant`（延續） | W11 | 待估 | 🔧 W12a 解鎖／揭示 ✅、W12b 收藏＋宵 ✅（`npm test` 391/391、golden 11/11）、W12c 羈絆 ✅（`npm test` 398/398、`pet-bond` PASS、golden 11/11、宵基礎 18→16）；W12d Blender 美術 ✅（`pet-art` 桌機＋手機 PASS、`npm test` 398/398、golden 11/11）；指引 `docs/construction/w12-guidance.md` |
 
 W2／W3 與 W4 互不衝突，可並行；W6 開工前 W1 與 W4 必須已合併。
 
@@ -586,7 +586,13 @@ W2／W3 與 W4 互不衝突，可並行；W6 開工前 W1 與 W4 必須已合併
 - 顯示：構築頁搭檔標題「流明 Lv2 · 3/8」；收藏頁卡片顯示等級、羈絆進度與 Lv2／Lv3 效果（未擁有不顯示）；結算勝利時多一行「宵 羈絆 +1（Lv1 · 1/3）」，升級時「宵 的羈絆提升到 Lv2！（吸取量 +1）」。
 - 測試：`tests/pets.test.mjs`（門檻、每隻分開、升級只回報一次、舊存檔補 0）、`tests/pet.test.mjs`（流明回 4／8 含上限、Lv1 不多帶欄位、宵 17／18）、`tests/replay.test.mjs`（等級與回復量重播一致）、`tests/browser/pet-bond.mjs`（新，構築／收藏顯示、勝利 +1 與升級、輸局不加、Lv3 真的進對局、舊存檔從 0 開始、桌機＋手機）。
 - sim：`tools/sim-nova.mjs --pet-level 1..3`。宵 Lv3 回到 18／6（82.9／54.4／29.5／11.7）。流明在參考玩家（不用卡）下沒有可測差異（83.0／54.6／30.0／11.2）；改用 5 首、每首 1000 場、`--player-cards smart` 比較 Lv1 與 Lv3：76.1／47.3／22.7／8.7 對 77.5／47.8／19.7／9.3，在模擬誤差內。
-- **W12d**：待做（Blender 模型＋three.js 檢視器）。
+- **W12d（✅）**：正式美術。Blender 建模腳本 `tools/pet-art.py`（collection `PetArt`，不動 `HeavyOni_Armature`）產出兩個低多邊形圖騰：流明＝金色渾天儀（1974 頂點／3912 三角面），宵＝紫羅蘭月牙球（1164／2308）。轉檔 `tools/build-pet-models.mjs`：bbox 置中量化成 int16 位置＋uint16 索引、base64 內嵌為 `assets/models/pet-<id>.js`（掛 `BA.petModels`，46.7 KB／27.8 KB），`file://` 直開可載入、不新增外部請求。
+- 檢視器 `src/petArt.js`（`BA.petArt`）：three.js 小型 renderer（`antialias`、DPR 上限 2），`core` 發光／`frame` 金屬／`shard` 碎光三種 `MeshStandardMaterial`＋霓虹 `LineSegments`＋背後柔光 sprite；待機只左右擺動 ±0.3 弧度（整圈旋轉會讓環與月牙在側面變成一條線），揭示視窗用 `intro` 由小放大 0.7 秒。只在可見時 `requestAnimationFrame`、`document.hidden` 跳過、卸載即 `dispose()`。
+- **座標與尺寸（本段真正的坑）**：Blender 是 Z 軸向上、three 是 Y 軸向上，匯出的 `size` 是 `[寬, 深, 高]`，直接畫會「躺平」。解法是在**解碼時換軸**（`x, z, -y`；純旋轉、det = +1，三角形繞向不變），不靠 group 旋轉，group 的 rotation 才留給動畫。相機（`z=3.3`、`fov 28`）可視高約 1.65，而模型高 1.42～1.55，因此統一縮到 `1.2 / max(size)`（流明 0.774、宵 0.845），柔光同步乘 fit。
+- 退回：沒有 three、沒有模型、WebGL 不可用，`BA.petArt.mount()` 回傳 null，畫面保留原本的 SVG（`BA.petIconSvg`）；未擁有的寵物不掛 3D，維持灰階剪影。戰鬥 HUD 仍用 SVG。
+- 偏離指引：構築頁搭檔框（38px）維持 SVG，不掛 3D——每個 renderer 都是一個 WebGL context，為 38px 多開一個不划算，小尺寸下線框 SVG 也更清楚。收藏頁（104px）與揭示視窗（150px）才用 3D。
+- 測試：新增 `tests/browser/pet-art.mjs`（桌機＋手機）驗證模型可載入且頂點 > 0、換軸後直立且高度落在 1.2、收藏頁掛 canvas／鎖定留 SVG、揭示視窗 intro 收斂到 fit、關閉即卸載、減少動態固定 0.42 弧度不轉、版面不溢出。`pet-dex.mjs`／`pet-unlock.mjs` 的圖示斷言改為接受 `svg|canvas`（3D 掛上後 `.pet-dex-icon` 會被 canvas 取代）。`npm test` 398/398、`pet-art`／`pet-dex`／`pet-ui`／`pet-unlock`／`pet-bond` 桌機＋手機 PASS、`match-golden` 11/11 PASS。
+- 待辦：`B6`（存檔篡改懲罰的 🤡 誤判與演出外洩）已記錄在 `docs/backlog.md`，尚未修；不影響 W12d。
 
 ### W10b　卡牌成長與經濟（2026-10-22，`feat/w10b-progression`，PR #53 已合併）
 - 卡牌 Lv1–3、Lv3 進化分支；多餘卡自動分解成金幣；出戰格數 3→4（累積 8 勝或收齊 8 種卡）；PvE 成長隨累積勝場分階解鎖（2／5／8 勝；`BA.PROGRESSION.growthTiers`），只在對 NOVA 時生效，NOVA 校正仍以無成長玩家為準；存檔 checksum 偵測；懲罰動畫骨架已預留。
