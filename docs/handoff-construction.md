@@ -556,13 +556,14 @@ W2／W3 與 W4 互不衝突，可並行；W6 開工前 W1 與 W4 必須已合併
 - 方向：Q-P1 採 A——寵物只解除 NOVA 放在玩家身上的負面控制（FOG／LOCK／FAKE／REVERSE），不碰節拍、不加分、不給能量、不改牌堆。只在對 NOVA 的單人 PvE 生效；雙人、線上、每日、教學、練習一律停用。指引見 `docs/construction/w11-guidance.md`。
 - 規則：NOVA 的控制命中並套用後，流明自動解除 1 個，優先序 FOG → LOCK → REVERSE → FAKE；不改 `immuneUntil`、不給額外免疫、不清 SKIM／STEAL／shield／mirror／decoy；剩餘 ≤4 步（1 拍）不浪費次數（FAKE 只看 `fakeLeft`）。`side.pet` 只在裝備時建立，未裝備時狀態快照與既有 golden 逐位元不變。
 - 數值：原規劃每場 2 次／冷卻 32 步。`sim-suite`（11 首、2000 場、參考玩家）2 次讓 normal 中位數 +7.3 pp（52.2→59.5），超出 +2～4 pp 目標；冷卻 48／64 仍有 +5～6 pp（NOVA 施法間隔長，冷卻幾乎不綁）。依指引先降次數：**每場 1 次**，normal +2.4、hard +2.5、hell +2.4、easy +1.0。冷卻 32 步保留在資料中（單次用不到），供未來多次寵物。NOVA `skill` 未動。
-- 存檔與 UI：`profile.pet = null`、`profile.pets = { LUME: true }`；讀檔與匯入存檔都跑 `BA.normalizePets`（未知／未擁有就卸下）。構築頁新增「搭檔」區塊（圖示、說明、裝備／卸下），戰鬥 HUD 新增晶片（剩餘次數；可用外框、冷卻、用完變灰；手機只留圖示＋次數），觸發時晶片閃一次＋牌面下方飄字「流明 解除 <效果>」。
+- 存檔與 UI：`profile.pet = null`、`profile.pets = { LUME: true }`；讀檔與匯入存檔都跑 `BA.normalizePets`（未知／未擁有就卸下）。構築頁新增「搭檔」區塊（圖示、說明、裝備／卸下），戰鬥 HUD 新增晶片（剩餘次數；可用外框、冷卻、用完變灰；手機只留圖示＋次數），觸發時晶片閃一次＋外擴金環＋牌面短光暈＋牌面下方飄字「流明 解除 <效果>」。
+- 無素材動畫：裝備後構築頁圖示待機呼吸光（3.4s）；觸發時晶片 `::after` 金環（600ms）與 `#pops` 內的牌面光暈（600ms，夾在能力列上方、同時只留一個）。全部 CSS／DOM，不碰引擎、golden、sim；減少動態（OS 設定或 `profile.reducedMotion`）只留靜態文字與晶片色閃。
 - 回饋：新增事件 `petAct`（`docs/design/feedback-matrix.md` 第 16 列；音效沿用 `cleansed` 的 skill 音）。
 - 回放／模擬：回放 meta 記錄 `pet`，`BA.buildSoloMatch` 依此重建；沒有 `pet` 的舊回放照舊。`tools/sim-nova.mjs --pet LUME`（`sim-suite` 也通）。
 - 施工中修正：① HUD 晶片在歌曲前導（步數為負）誤判冷卻——步數夾到 0。② 引擎的流明備援資料原本是 `var`，在 `createMatch` 開頭正規化寵物時尚未賦值，導致只載引擎的 Node 測試拿不到備援——改成函式。③ 本地雙人的 P2 人類 side 也有 `on = true`（畫面用），`petReact` 需明確檢查多人類局旗標，不能只靠 `rivalOn()`。
 - Golden：既有 9 個 fixture 不重錄、逐位元不變；新增 `deck-pet`（full、種子 4244、hell、每 4 小節用卡、`pet: 'LUME'`），實際記錄到第 240 步解除 FAKE。原本想帶 CLEANSE 當對照，但流明會先清掉控制，CLEANSE 永遠沒機會施放，改為 DECOY／REVERSE／OVERDRIVE。
-- 測試：`npm test` 383/383；`match-golden` 10/10、`music-golden`、`sim-consistency` pass；瀏覽器 `pet-ui`（新）、`replay`、`pve-growth`、`timestop-ui` pass。
-- 待製作人：試玩「每場 1 次」是否太無感；若要 2 次，需接受 normal +7 pp（或另定較弱的解除規則）。養成／升級／獲得、干擾型、PvP 標準化、NOVA 寵物、美術都順延（指引 §11）。
+- 測試：`npm test` 383/383；`match-golden` 10/10、`music-golden`、`sim-consistency` pass；瀏覽器 `pet-ui`（新；含待機呼吸、金環／光暈、減少動態、手機光暈不出界）、`replay`、`pve-growth`、`timestop-ui` pass。
+- 待製作人：試玩「每場 1 次」是否太無感；若要 2 次，需接受 normal +7 pp（或另定較弱的解除規則）。養成／升級／獲得、干擾型、PvP 標準化、NOVA 寵物、正式美術都順延（指引 §11）。
 - 未開 PR、未合併（等製作人試玩與指示）。
 
 ### W10b　卡牌成長與經濟（2026-10-22，`feat/w10b-progression`，PR #53 已合併）

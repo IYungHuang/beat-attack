@@ -105,6 +105,7 @@ body:not(.in-game) #viewport {
 .stat.combo b { color: var(--gold); text-shadow: 0 0 12px rgba(255,201,74,.4); }
 /* W11：戰鬥中的搭檔晶片（只在對 NOVA 時顯示；雙人／線上／每日隱藏） */
 .pet-chip {
+  position: relative;
   display: flex; align-items: center; gap: 6px;
   padding: 4px 9px 4px 7px; border-radius: 999px;
   border: 1px solid rgba(255,255,255,.18);
@@ -120,7 +121,28 @@ body:not(.in-game) #viewport {
 .pet-chip.cooling { color: var(--dim); }
 .pet-chip.spent { opacity: .55; }
 .pet-chip.act { border-color: #fff; background: rgba(255,215,94,.22); }
+/* W11：觸發時晶片外擴一圈金環；減少動態只留底色 */
+.pet-chip.act::after {
+  content: ''; position: absolute; inset: -3px; border-radius: 999px;
+  border: 2px solid rgba(255,215,94,.85); pointer-events: none;
+  animation: petRing .6s ease-out forwards;
+}
+@keyframes petRing { 0% { opacity: .9; transform: scale(1); } 100% { opacity: 0; transform: scale(1.3); } }
+/* W11：牌面區域的短光暈（JS 建立到 #pops；減少動態時不建立） */
+.pet-burst {
+  position: absolute; width: 220px; height: 220px;
+  transform: translate(-50%, -50%);
+  border-radius: 50%; pointer-events: none;
+  background: radial-gradient(closest-side, rgba(255,242,196,.55), rgba(255,215,94,.26) 46%, transparent 72%);
+  animation: petBurst .6s ease-out forwards;
+}
+@keyframes petBurst { 0% { opacity: 0; transform: translate(-50%, -50%) scale(.5); } 25% { opacity: .7; } 100% { opacity: 0; transform: translate(-50%, -50%) scale(1.15); } }
 body.reduced-motion .pet-chip.act { background: rgba(255,215,94,.16); }
+body.reduced-motion .pet-chip.act::after { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  .pet-box.equipped .pet-icon { animation: none; }
+  .pet-chip.act::after { display: none; }
+}
 #lawBox {
   min-width: 300px;
   text-align: center;
@@ -1403,7 +1425,13 @@ body.two-p #hud .hud-l::before { content: 'P1'; font-family: var(--f-display); f
 .pet-head { display: flex; align-items: center; gap: 12px; }
 .pet-icon { width: 38px; height: 38px; flex: none; color: var(--dim); }
 .pet-icon svg { width: 100%; height: 100%; display: block; }
-.pet-box.equipped .pet-icon { color: var(--gold); filter: drop-shadow(0 0 6px rgba(255,215,94,.45)); }
+.pet-box.equipped .pet-icon { color: var(--gold); filter: drop-shadow(0 0 6px rgba(255,215,94,.45)); animation: petIdle 3.4s ease-in-out infinite; transform-origin: 50% 50%; }
+/* W11：裝備後的待機呼吸光（無素材；減少動態時靜止） */
+@keyframes petIdle {
+  0%, 100% { transform: scale(1); filter: drop-shadow(0 0 5px rgba(255,215,94,.35)); }
+  50% { transform: scale(1.05); filter: drop-shadow(0 0 11px rgba(255,215,94,.7)); }
+}
+body.reduced-motion .pet-box.equipped .pet-icon { animation: none; }
 .pet-main { min-width: 0; flex: 1; }
 .pet-main h3 { margin-bottom: 3px; }
 .pet-desc { margin: 0; font-size: 12.5px; line-height: 1.5; color: #c6c9ec; }
@@ -4159,6 +4187,7 @@ function onSideEvent(e, sd) {
         chip.classList.add('act');
         setTimeout(() => chip.classList.remove('act'), 700);
       }
+      petBurst(sd);
       updateHud();
       break;
     }
@@ -5282,6 +5311,26 @@ function popAt(t, text, cls, opts) {
 }
 // 功能卡（能力卡）的卡名／結果統一在牌面下方；和軌道飄字一樣，暫時讓軌道標頭／NEXT 退場。
 function popAbility(text, cls, side = 0) { popAt(null, text, cls, { below: true, side }); }
+// W11：流明施放時的短光暈，落在該方牌面中央、夾在能力列上方；同時只留一個，減少動態時不建立。
+function petBurst(side = 0) {
+  if (isReducedMotion()) return;
+  const pops = $('#pops');
+  if (!pops) return;
+  const vr = viewport.getBoundingClientRect();
+  const p = centerOf(null, side);
+  const dock = $(side === 1 ? '#dock2' : '#dock');
+  const dockTop = dock ? dock.getBoundingClientRect().top - vr.top : vr.height;
+  const half = 110; // 光暈半徑（含外擴前的留白）
+  const x = Math.min(vr.width - half, Math.max(half, p.x));
+  const y = Math.max(half * 0.6, Math.min(dockTop - half - 6, p.y));
+  pops.querySelectorAll('.pet-burst').forEach((o) => o.remove());
+  const el = document.createElement('i');
+  el.className = 'pet-burst';
+  el.style.left = `${x}px`;
+  el.style.top = `${y}px`;
+  pops.prepend(el);
+  setTimeout(() => el.remove(), 700);
+}
 // 回饋總入口：資料來自 BA.FEEDBACK（docs/design/feedback-matrix.md）。
 // t 可省略；audio.ctx 為 null、state.playing 為 false 都不丟錯。REDUCED 時不加 shake、無縮放/位移。
 // info：{ text } 覆寫飄字、{ id } 干擾卡別（castHit/castReceived 尾音與印章）、{ below:true } 功能卡文字放牌面下方。

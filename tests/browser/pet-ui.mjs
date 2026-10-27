@@ -46,6 +46,15 @@ async function run(name, viewport) {
     assert.equal(equipped.pressed, 'true');
     assert.equal(equipped.saved, 'LUME');
 
+    // 裝備後圖示待機呼吸（CSS 動畫，無素材）
+    const idle = await page.evaluate(() => {
+      const cs = getComputedStyle(document.querySelector('#petIcon'));
+      return { name: cs.animationName, dur: cs.animationDuration, equipped: document.querySelector('#petBox').classList.contains('equipped') };
+    });
+    assert.equal(idle.equipped, true, `${name}: 裝備後搭檔區塊標記 equipped`);
+    assert.match(idle.name, /petIdle/, `${name}: 裝備後圖示要有待機呼吸`);
+    assert.notEqual(idle.dur, '0s', `${name}: 待機動畫要有時長`);
+
     // 重整後仍在（存檔正規化）
     await page.reload();
     const reloaded = await page.evaluate(() => ({ pet: profile.pet, owned: profile.pets.LUME }));
@@ -83,10 +92,24 @@ async function run(name, viewport) {
         fog: ME().fogUntil,
         uses: ME().pet.uses,
         cd: ME().pet.cdUntil,
+        step: match.curStep(songStart + 16 * STEP),
         chipUses: document.querySelector('#petChipUses').textContent,
         cooling: chip.classList.contains('cooling'),
         spent: chip.classList.contains('spent'),
         act: chip.classList.contains('act'),
+        ring: getComputedStyle(chip, '::after').animationName,
+        popsDisplay: getComputedStyle(document.querySelector('#pops')).display,
+        burstCount: document.querySelectorAll('#pops .pet-burst').length,
+        burstSize: (() => { const b = document.querySelector('#pops .pet-burst'); return b ? { w: b.offsetWidth, h: b.offsetHeight } : null; })(),
+        burst: (() => {
+          const b = document.querySelector('#pops .pet-burst');
+          if (!b) return null;
+          const r = b.getBoundingClientRect(), vr = viewport.getBoundingClientRect();
+          const dock = document.querySelector('#dock').getBoundingClientRect();
+          const c = chip.getBoundingClientRect();
+          return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, vw: vr.width, vh: vr.height, dockTop: dock.top,
+            chip: { left: c.left, right: c.right, top: c.top, bottom: c.bottom } };
+        })(),
         pop: [...document.querySelectorAll('#pops .pop')].map((p) => p.textContent),
         popCls: [...document.querySelectorAll('#pops .pop')].map((p) => p.className),
       };
@@ -94,13 +117,51 @@ async function run(name, viewport) {
     assert.deepEqual(acted.pet, { type: 'petAct', side: 0, id: 'LUME', cleared: 'FOG', uses: 1, left: 0 });
     assert.equal(acted.fog, 0, `${name}: FOG 被解除`);
     assert.equal(acted.uses, 1);
-    assert.equal(acted.cd, 48);
+    assert.equal(acted.cd, acted.step + 32, `${name}: 冷卻從觸發步數起算 32 步`);
     assert.equal(acted.chipUses, '0/1');
     assert.equal(acted.cooling, false, `${name}: 次數用完後不再顯示冷卻`);
     assert.equal(acted.spent, true, `${name}: 次數用完後晶片變灰`);
     assert.equal(acted.act, true, `${name}: 觸發時晶片閃一次`);
     assert.ok(acted.pop.some((t) => t.includes('流明') && t.includes('霧化')), `${name}: 飄字要顯示流明解除霧化（${acted.pop.join('｜')}）`);
     assert.ok(acted.popCls.some((c) => c.includes('still') || c.includes('gold')), `${name}: 飄字用 gold 樣式`);
+    assert.match(acted.ring, /petRing/, `${name}: 觸發時晶片外擴金環`);
+    assert.equal(acted.burstCount, 1, `${name}: 觸發時建立一個牌面光暈`);
+    assert.equal(acted.popsDisplay, 'block', `${name}: 牌面圖層要可見`);
+    assert.deepEqual(acted.burstSize, { w: 220, h: 220 }, `${name}: 光暈要有實際尺寸`);
+    assert.ok(acted.burst, `${name}: 找不到 .pet-burst`);
+    assert.ok(acted.burst.left >= -0.5 && acted.burst.right <= acted.burst.vw + 0.5, `${name}: 光暈不可超出畫面左右`);
+    assert.ok(acted.burst.bottom <= acted.burst.dockTop + 0.5, `${name}: 光暈不可蓋到能力列`);
+    assert.ok(!hit(acted.burst, acted.burst.chip), `${name}: 光暈不可蓋到晶片`);
+
+    // 光暈會自行移除；重複觸發時只留一個
+    await page.waitForTimeout(800);
+    const burstAfter = await page.evaluate(() => {
+      const gone = document.querySelectorAll('#pops .pet-burst').length;
+      petBurst(0); petBurst(0);
+      return { gone, dedupe: document.querySelectorAll('#pops .pet-burst').length };
+    });
+    assert.equal(burstAfter.gone, 0, `${name}: 光暈要自行移除`);
+    assert.equal(burstAfter.dedupe, 1, `${name}: 同時間只留一個光暈`);
+
+    // 減少動態：不建立光暈、不播金環、待機圖示靜止
+    const reduced = await page.evaluate(() => {
+      document.body.classList.add('reduced-motion');
+      document.querySelectorAll('#pops .pet-burst').forEach((o) => o.remove());
+      petBurst(0);
+      const chip = document.querySelector('#petChip');
+      chip.classList.add('act');
+      const out = {
+        bursts: document.querySelectorAll('#pops .pet-burst').length,
+        ring: getComputedStyle(chip, '::after').display,
+        idle: getComputedStyle(document.querySelector('#petIcon')).animationName,
+      };
+      chip.classList.remove('act');
+      document.body.classList.remove('reduced-motion');
+      return out;
+    });
+    assert.equal(reduced.bursts, 0, `${name}: 減少動態不建立光暈`);
+    assert.equal(reduced.ring, 'none', `${name}: 減少動態不播金環`);
+    assert.equal(reduced.idle, 'none', `${name}: 減少動態待機圖示靜止`);
 
     // ---- 雙人局：不顯示、也不帶寵物 ----
     const twoP = await page.evaluate(() => {
@@ -137,7 +198,7 @@ async function run(name, viewport) {
     }
 
     assert.deepEqual(errors, [], `${name}: page errors:\n${errors.join('\n')}`);
-    console.log(`PASS pet-ui (${name}): build equip/save, HUD 1/1, petAct cleanse, 0/1, two-P hidden${name === 'mobile' ? ', mobile no-overlap' : ''}`);
+    console.log(`PASS pet-ui (${name}): build equip/save, HUD 1/1, petAct cleanse, 0/1, two-P hidden, idle/ring/burst${name === 'mobile' ? ', mobile no-overlap' : ''}`);
   } finally {
     await g.close();
   }
