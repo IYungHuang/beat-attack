@@ -5597,6 +5597,7 @@ function scheduleRulesStep(step, t) {
 // W6f：規則推進（match.advance）由 scheduler 驅動，不依賴 rAF；rAF 只渲染（渲染前補一次 tick，Q-G1，冪等）。
 function tick() {
   if (!audio.ctx || !(state.running || state.mode === 'tut')) return;
+  guardLead(); // rAF 也會先呼叫 tick：固定格點推進前先確認前導
   if (online.on) { online.replica.runTo(clockNow()); flushDeals(); return; } // 線上：副本以歌曲時間推進（含排程、輸入、伺服器施法）
   if (soloDrv) { soloDrv.advanceTo(clockNow()); flushDeals(); return; } // W10c1：單人局固定格點
   advanceRules(clockNow());
@@ -5606,8 +5607,40 @@ function scheduler() {
   tick();
   pollGamepads(); // W8：手把輪詢（沒有手把時立即返回）
 }
+// B7①：前導保護。startSong 把第 0 步錨在「按下開始」當下 + 0.35 s；若之後主執行緒被卡住（換頁重繪、回主選單後馬上重開），
+// 第一次排程跑到時第 0 步已經過去，會一次補好幾步（牌一起跳、第 0 拍判定窗被吃掉）。第 0 步還沒排、引擎也還沒推進／沒有輸入時，
+// 發現剩下的前導 < LEAD_MIN，就把整條時間軸平移到「現在 + LEAD_RESET」。只改起點，不改任何規則／判定（golden 不受影響：虛擬時鐘下不啟用）。
+const LEAD_MIN = 0.07, LEAD_RESET = 0.15;
+let lead = null; // { def, track }：本局的前導還沒結束（第 0 步還沒排）；track＝延後起播的音軌
+function guardLead() {
+  if (!lead) return;
+  if (!state.running) { lead = null; return; }
+  if (stepIdx > 0 || online.on || clockOverride != null) { releaseLead(); return; }
+  if (!audio.ctx) return; // 只看 currentTime（不看 ctx.state：resume() 還沒 resolve 時 state 仍是 suspended，時鐘卻可能已在走）；暫停中時鐘凍結，前導也跟著停
+  const now = audio.ctx.currentTime;
+  if (songStart - now >= LEAD_MIN) return;
+  if ((soloDrv && soloDrv.grid >= 0) || (recorder && recorder.inputs.length) || match.queue().length) { releaseLead(); return; } // 已推進／已有輸入或事件：不動
+  shiftLead(now + LEAD_RESET - songStart);
+}
+function shiftLead(delta) {
+  const { def } = lead;
+  songStart += delta; nextT = songStart;
+  if (playback) playback.offset -= delta; // 回放：引擎時間軸（rep.s0）不動，只改 ctx 對應
+  else if (soloDrv) {
+    soloDrv = BA.createSoloDriver({ match, S0: songStart, step: STEP, totalSteps: TOTAL_STEPS, schedule: scheduleRulesStep });
+    if (recorder) recorder.meta.s0 = songStart;
+  }
+  if (soloShadow) soloShadow = BA.createMatch({ env: BA.matchEnvFromChart(def, { songStart, seed: dealSeed }), init: { world: { dealPlan: match.world.dealPlan } } });
+}
+function releaseLead() { // 前導結束：延後的音軌在這裡起播（只一次）
+  const ta = lead && lead.track;
+  lead = null;
+  if (ta && state.running) playTrackAudio(ta.url, songStart, ta.offset);
+}
 function scheduleAhead() {
+  guardLead();
   if (!state.running || !audio.ctx || audio.ctx.state !== 'running') return;
+  if (lead && nextT < audio.ctx.currentTime + 0.12) releaseLead(); // 第 0 步這一輪就要排：前導定案，音軌跟著最終起點起播（平移不會重開 source）
   while (nextT < audio.ctx.currentTime + 0.12 && stepIdx < TOTAL_STEPS) {
     scheduleStep(stepIdx, nextT, !!soloDrv);
     if (bgWhite && (stepIdx & 15) === 0 && profile.theme === 'white') bgWhite.bar({ bpm: BPM }); // 靜謐主題：小節邊界同步
@@ -7001,7 +7034,7 @@ function toMenu() {
 }
 function stopAll() {
   leaveOnline();
-  soloDrv = null; soloShadow = null; recorder = null; playback = null; dailyRun = null; // W10c1／W10c2／W10c3
+  soloDrv = null; soloShadow = null; recorder = null; playback = null; dailyRun = null; lead = null; // W10c1／W10c2／W10c3；B7①
   state.running = false; state.playing = false; state.mode = 'menu';
   clearTimeout(tut.timer);
   tut.active = false;
@@ -7672,7 +7705,11 @@ function startSong(def, opts) {
   if (petFx) { if (ME().pet && NV().on && !twoP() && !online.on) petFx.prepare(ME().pet.id, profile.theme, ME().pet.level || 1); else petFx.dispose(); }
 
   const ta = chartAudioOf(def);
-  if (ta.url) playTrackAudio(ta.url, songStart, ta.offset);
+  // B7①：單人即時時鐘下，音軌延到第 0 步要排的那一輪才起播（前導若被平移，音軌跟著新起點，只起播一次）；虛擬時鐘照舊立刻起播
+  const defer = !!ta.url && clockOverride == null && !online.on;
+  if (ta.url && !defer) playTrackAudio(ta.url, songStart, ta.offset);
+  if (defer) { audio.trackPlaying = true; preloadTrack(ta.url); } // 跟 playTrackAudio 一樣同步設起來：前導期間不冒出合成鼓；解碼照舊從現在開始
+  lead = { def, track: defer ? ta : null };
 }
 function startMatch(chartId) {
   if (!profile.loadout.length) return;

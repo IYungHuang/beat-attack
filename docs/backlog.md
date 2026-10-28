@@ -163,6 +163,27 @@
 | B6 | 存檔篡改懲罰（🤡）誤判與演出外洩 | ✅ 已施工，待合併（PR #107） | Q-S1～Q-S11 已裁決（方案 B：`_tf` 黏著標記＋🎭 說明，移除小丑與偷錢）；checksum v2 `src/saveguard.js`；回歸 `tests/saveguard.test.mjs`、`tests/browser/save-guard.mjs`；見 [`b6-guidance.md`](construction/b6-guidance.md) §10 |
 | N7 | W13 寵物生效演出與升級演出 | ✅ 已合併（#106） | Q-P22～Q-P47 全部裁決（照建議）；見 `docs/construction/w13-guidance.md` |
 | N8 | W14 寵物形態、Lv3 目標任務＋材料、特殊奧義 | 待辦（W13 ✅；依賴 B6 第 1～2 項＝B6a／B6b，鍵位待確認） | 骨架 `docs/construction/w14-guidance.md`；W14a→b→c；奧義須 sim；鍵位 `E` 衝突，建議 `R` |
+| B7 | 重開／退出後開場追趕多步；寵物裝備快速雙擊 SFX 疊音 | ① ✅ 已修，待合併（PR 草稿 `fix/audio-restart-catchup-sfx-overlap`）；② 無法重現 | 來源：模擬試玩報告（Agent 執行，非真人）；回歸 `tests/browser/restart-catchup.mjs`、`tests/browser/pet-equip-sfx.mjs`；見下方 B7 |
+
+## B7　重開／退出後開場追趕多步；寵物裝備快速雙擊 SFX 疊音［① 已修待合併 · ② 無法重現 · 2026-10-28 記錄］
+
+**來源：** 模擬試玩報告（Agent 執行，非真人），視為線索，先重現再修。
+
+### ① 重開／退出 ~500ms 內開新局，排程器一次補 3～4 步（卡牌跳格、第一拍判定被吃）
+
+**重現：** `tests/browser/restart-catchup.mjs`（桌機＋手機）：開局後於 0／60／150／300／450／500ms 以「回首頁／暫停→退出／直接重開」三種方式離開，再開新局，並以同步忙等 400ms 模擬換畫面卡頓（實測 SwiftShader 退出→重開：選單重繪 ~110ms、前兩幀 63＋123ms、long task 最長 390ms）。修正前第一次 `scheduleAhead` 補 2～3 步（4× CPU 節流下 3～4 步），第 0 步已晚 0.13～0.23s。
+
+**根因：** 時間軸重置本身沒問題（無殘留佇列事件、S0／recorder s0 一致、無殘留計時器）。問題是 `startSong` 在點擊當下把第 0 步錨定在 `ctx.currentTime + 0.35`，之後主執行緒卡頓吃掉這段前導，第一次排程時第 0 步已經過去，於是一次補多步。暫停→退出還會留下尚未完成的 `ctx.suspend()`：下一局 `ctx.state` 仍為 `'suspended'` 但 `currentTime` 已在走，同時 rAF 的 `tick()` 先推進 `soloDrv`。
+
+**修正：** `index.html` 新增 `guardLead()`（`scheduleAhead()` 開頭與 `tick()` 呼叫）：開局後尚未排出第 0 步、且距第 0 步不足 70ms 時，把整條時間軸（`songStart`、`nextT`、`soloDrv`、recorder `meta.s0`、`soloShadow`、回放 offset）整體往後平移到 `now + 150ms`。音軌改在「第 0 步要排的那一輪」才起播（解碼仍在按下開始時啟動），所以平移不會重開 source，一局仍只起播一次。只看 `currentTime`，不看 `ctx.state`。連線模式、`clockOverride`（黃金向量）、已有輸入或已排步後一律不介入，黃金向量逐位元一致、無數值變動。`src/replay.js` recorder 回傳物件多露出 `meta`。修正後兩個視窗第一次排程都只排 1 步、第 0 步提前 0.07～0.12s。
+
+### ② 收藏／詳情頁快速雙擊裝備／卸下，SFX 疊音爆音——無法重現
+
+**調查：** 收藏卡片 `.cta button`、詳情頁 `#pdEquip`、主選單 `#petEquip` 三個裝備鈕都只切換 `profile.pet`、存檔、重繪，**沒有任何音效呼叫**。全檔音訊路徑只有對戰 `sfx()`（回饋矩陣）、`tone`／`noiseHit`／`kick`／`pad`、選曲試聽、延遲校正 `latClick`、音軌／試聽／選單 BGM（只在 `#menu` 播）。`src/petArt`、`petFx` 也沒有音訊。
+
+**實測證據：** `tests/browser/pet-equip-sfx.mjs`（桌機＋手機）攔截 `AudioScheduledSourceNode.start` 與 `HTMLMediaElement.play`，兩隻搭檔交替快速雙擊收藏卡片與詳情頁 `#pdEquip`（含進化動畫播放中）：新建音源 0 個、同時最多 0 個、媒體播放 0 次；每次點擊的狀態切換都正確（雙擊＝切換兩次），最後 `profile.pet` 與按鈕文字／`aria-pressed` 一致。
+
+**處置：** 不憑空加修正。這支測試留作護欄：同時在響的 UI 音源必須 ≤ 1，日後若替裝備加音效，須自帶限音（打斷或壓低前一個），且不能吞掉狀態切換。若真人試玩仍聽到疊音，請附錄影與裝置／瀏覽器資訊再查（可能是系統或其他分頁的聲音）。
 
 ## B6　存檔篡改懲罰（🤡）誤判與演出外洩［✅ 已施工，待合併 PR #107 · 2026-10-27 記錄］
 
