@@ -181,7 +181,7 @@
     var view = {
       el: el, id: id, size: size, fit: fit, renderer: renderer, scene: scene, camera: camera, group: group,
       geos: geos, mats: mats, texs: texs, t0: (opts.t0 != null ? opts.t0 : (root.performance ? root.performance.now() : Date.now())),
-      intro: !!opts.intro, paused: false,
+      intro: !!opts.intro, introMs: Math.max(100, opts.introMs || 700), paused: false, form: opts.form || null,
       dispose: function () {
         var i = VIEWS.indexOf(view);
         if (i >= 0) VIEWS.splice(i, 1);
@@ -218,7 +218,7 @@
       view.group.rotation.y = 0.45 + Math.sin(t * 0.55) * 0.3;
       view.group.rotation.x = Math.sin(t * 0.42) * 0.05;
       view.group.position.y = Math.sin(t * 0.9) * 0.035;
-      var k = view.intro ? Math.min(1, t / 0.7) : 1;
+      var k = view.intro ? Math.min(1, t * 1000 / view.introMs) : 1; // W13b 升級卡用 introMs: 400
       var e = 1 - Math.pow(1 - k, 3); // ease-out：揭示時由小放大
       view.group.scale.setScalar(view.fit * (0.55 + 0.45 * e));
     }
