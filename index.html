@@ -1488,7 +1488,9 @@ body.reduced-motion .pet-box.equipped .pet-icon { animation: none; }
 #rPet .plv-old, #rPet .plv-new { display: inline-block; backface-visibility: hidden; }
 #rPet .plv-old { position: absolute; left: 0; top: 0; animation: plvOut .25s ease-in .4s 1 both; }
 #rPet .plv-new { animation: plvIn .25s ease-out .65s 1 both; }
-#rPet .plv-perk { margin-top: 4px; font-size: 13px; color: var(--cyan); animation: plvFade .3s ease-out .9s 1 both; }
+/* W14a：形態名「Lv2・流明環」在變身定格時（.7s）淡入，新效果字往後挪到 1.0s；全長 1.3s */
+#rPet .plv-form { margin-top: 4px; font-weight: 700; font-size: 14px; letter-spacing: .08em; color: var(--gold); animation: plvFade .3s ease-out .7s 1 both; }
+#rPet .plv-perk { margin-top: 4px; font-size: 13px; color: var(--cyan); animation: plvFade .3s ease-out 1s 1 both; }
 @keyframes plvRing { 0% { opacity: .95; transform: scale(.7); } 100% { opacity: 0; transform: scale(1.15); } }
 @keyframes plvOut { 0% { transform: rotateX(0); opacity: 1; } 100% { transform: rotateX(90deg); opacity: 0; } }
 @keyframes plvIn { 0% { transform: rotateX(-90deg); opacity: 0; } 100% { transform: none; opacity: 1; } }
@@ -1507,7 +1509,8 @@ body.reduced-motion .pet-box.equipped .pet-icon { animation: none; }
 [data-theme="white"] #rPet.plv-rm { animation-name: plvFlashW; }
 #rPet.plv-rm .plv-ring { display: none; }
 #rPet.plv-rm .plv-old { display: none; }
-#rPet.plv-rm .plv-new, #rPet.plv-rm .plv-perk { animation: none; opacity: 1; transform: none; }
+#rPet.plv-rm .plv-new, #rPet.plv-rm .plv-perk, #rPet.plv-rm .plv-form { animation: none; opacity: 1; transform: none; }
+[data-theme="white"] #rPet .plv-form { color: #9a6a00; }
 @media (max-width: 520px) {
   #rPet.plv { padding: 6px 10px 6px 6px; }
 }
@@ -1583,6 +1586,18 @@ body.reduced-motion .pet-get, body.reduced-motion .pet-get-card, body.reduced-mo
 .pet-dex-card.equipped .pet-dex-icon { color: var(--gold); filter: drop-shadow(0 0 8px rgba(255,215,94,.55)); animation: petIdle 3.4s ease-in-out infinite; transform-origin: 50% 50%; }
 .pet-dex-card.locked .pet-dex-icon { opacity: .5; }
 .pet-dex-card.locked .pet-dex-icon svg { filter: grayscale(1); }
+/* W14a：收藏頁形態預覽（Lv1～Lv3）。未達成的形態＝剪影＋「LvN 解鎖」 */
+.pet-forms { display: flex; gap: 4px; margin-top: 6px; flex-wrap: wrap; }
+.pet-form-btn { min-height: 28px; padding: 3px 8px; border-radius: 6px; border: 1px solid rgba(127,127,160,.35); background: transparent; color: var(--dim); font: inherit; font-size: 11px; cursor: pointer; }
+.pet-form-btn[aria-pressed="true"] { border-color: var(--cyan); color: var(--cyan); background: rgba(55,232,255,.08); }
+.pet-form-btn.is-locked { opacity: .75; }
+.pet-form-btn:focus-visible { outline: 2px solid var(--cyan); outline-offset: 1px; }
+.pet-dex-art.is-silhouette canvas { filter: brightness(0) drop-shadow(0 0 1px rgba(200,210,255,.85)) drop-shadow(0 0 6px rgba(120,140,255,.45)); }
+.pet-dex-art .pet-form-lock { position: absolute; left: 0; right: 0; bottom: 2px; text-align: center; font-size: 10px; letter-spacing: .06em; color: var(--dim); pointer-events: none; }
+[data-theme="white"] .pet-form-btn { border-color: rgba(60,72,90,.3); color: #4a5266; }
+[data-theme="white"] .pet-form-btn[aria-pressed="true"] { border-color: #2a6fb0; color: #1f5a92; background: rgba(42,111,176,.08); }
+[data-theme="white"] .pet-dex-art.is-silhouette canvas { filter: brightness(0) opacity(.55) drop-shadow(0 0 1px rgba(60,72,90,.6)); }
+[data-theme="neon"] .pet-dex-art.is-silhouette canvas { filter: brightness(0) drop-shadow(0 0 1px #37e8ff) drop-shadow(0 0 7px rgba(55,232,255,.6)); }
 .pet-dex-card.locked .pet-dex-art::after {
   content: "?"; position: absolute; right: 2px; bottom: 2px;
   width: 20px; height: 20px; border-radius: 50%;
@@ -3836,6 +3851,8 @@ document.documentElement.dataset.theme = window.__theme;
 <script src="src/pets.js"></script>
 <script src="assets/models/pet-lume.js"></script>
 <script src="assets/models/pet-noct.js"></script>
+<script src="assets/models/pet-lume-f3.js"></script>
+<script src="assets/models/pet-noct-f3.js"></script>
 <script src="src/progression.js"></script>
 <script src="src/saveguard.js"></script>
 <script src="src/punish.js"></script>
@@ -6923,13 +6940,14 @@ function renderPetDex(opts) {
     card.innerHTML = `<div class="pet-dex-top">
         <div class="pet-dex-art" data-pet-art="${def.id}" aria-hidden="true"><div class="pet-dex-icon">${BA.petIconSvg(def.id)}</div></div>
         <div><div class="pet-dex-role">${role}</div><div class="pet-dex-name">${owned ? def.name : '？？？'}</div>
-          <div class="pet-dex-lv">${owned ? `Lv${lv} · ${bond}/${bondNeed || bondCap}` : ''}</div>${owned && fresh[def.id] ? '<span class="pet-new">新</span>' : ''}</div>
+          <div class="pet-dex-lv">${owned ? `Lv${lv} ${BA.petFormName ? BA.petFormName(def.id, lv) : ''} · ${bond}/${bondNeed || bondCap}` : ''}</div>${owned && fresh[def.id] ? '<span class="pet-new">新</span>' : ''}</div>
       </div>
       <p class="pet-dex-desc">${owned ? def.desc : (need > 0 ? `再贏 ${need} 場 PvE 勝利後揭曉能力。` : '完成 PvE 勝利後揭曉能力。')}</p>
       ${perk ? `<p class="pet-dex-perk">${perk}</p>` : ''}
+      ${owned && BA.petFormName ? `<div class="pet-forms" role="group" aria-label="${def.name} 形態預覽">${[1, 2, 3].map((f) => `<button type="button" class="pet-form-btn${f > lv ? ' is-locked' : ''}" data-form="${f}" aria-pressed="${f === lv}">Lv${f} ${BA.petFormName(def.id, f)}</button>`).join('')}</div>` : ''}
       <div class="pet-dex-meta">${owned ? (on ? '已裝備 · 每場只能帶 1 隻' : '已擁有 · 尚未裝備') : `尚未擁有 · 第 ${def.unlockWins || '?'} 場 PvE 勝利後獲得`}</div>
       <div class="cta"><button class="${on ? 'btn-ghost' : 'btn-main'}" type="button" ${owned ? '' : 'disabled'}>${on ? '卸下' : '裝備'}</button></div>`;
-    const b = card.querySelector('button');
+    const b = card.querySelector('.cta button');
     b.setAttribute('aria-pressed', String(on));
     b.addEventListener('click', () => {
       if (!BA.petOwned(profile, def.id)) return;
@@ -6941,8 +6959,22 @@ function renderPetDex(opts) {
     grid.appendChild(card);
     if (owned && BA.petArt) {
       const stage = card.querySelector('.pet-dex-art');
-      BA.petArt.mount(stage, def.id, { size: 104 }); // 掛不上時保留裡面的 SVG
+      BA.petArt.mount(stage, def.id, { size: 104, form: lv, theme: profile.theme }); // 掛不上時保留裡面的 SVG
     }
+    // W14a：形態預覽。預設＝目前等級；未達成的形態也能看，但以剪影＋「LvN 解鎖」顯示
+    card.querySelectorAll('.pet-form-btn').forEach((fb) => fb.addEventListener('click', () => {
+      const f = +fb.dataset.form;
+      card.querySelectorAll('.pet-form-btn').forEach((x) => x.setAttribute('aria-pressed', String(x === fb)));
+      const stage = card.querySelector('.pet-dex-art');
+      const v = stage && stage.__petArt;
+      if (v && v.setForm) v.setForm(f);
+      stage.classList.toggle('is-silhouette', f > lv);
+      let tag = stage.querySelector('.pet-form-lock');
+      if (f > lv) {
+        if (!tag) { tag = document.createElement('span'); tag.className = 'pet-form-lock'; stage.appendChild(tag); }
+        tag.textContent = `Lv${f} 解鎖`;
+      } else if (tag) tag.remove();
+    }));
   });
 }
 
@@ -6959,13 +6991,13 @@ function releaseResultPet() {
 function remountResultPet() {
   const box = $('#rPet'), el = box && box.querySelector('.plv-art');
   if (!el || el.__petArt || box.hidden || !window.BA || !BA.petArt || !box.dataset.pet) return;
-  BA.petArt.mount(el, box.dataset.pet, { size: 150, theme: profile.theme });
+  BA.petArt.mount(el, box.dataset.pet, { size: 150, theme: profile.theme, form: +box.dataset.form || 1 });
 }
 function renderResultPet(msg, info) {
   const box = $('#rPet');
   releaseResultPet();
   box.classList.remove('plv', 'plv-rm');
-  delete box.dataset.pet; box.removeAttribute('role');
+  delete box.dataset.pet; delete box.dataset.form; box.removeAttribute('role');
   box.hidden = !msg;
   box.textContent = msg;
   if (!msg || !info) return;
@@ -6984,14 +7016,17 @@ function renderResultPet(msg, info) {
   box.innerHTML = `<div class="plv-art" aria-hidden="true"><div class="plv-icon">${BA.petIconSvg(def.id)}</div></div><i class="plv-ring" aria-hidden="true"></i>
     <div class="plv-body"><div class="plv-title"></div>
       <div class="plv-lv" aria-hidden="true">Lv<span class="plv-from">${gained.levelBefore}</span><span class="plv-arrow">→</span>Lv<span class="plv-flip"><span class="plv-old">${gained.levelBefore}</span><b class="plv-new">${gained.levelAfter}</b></span></div>
-      ${perk ? '<div class="plv-perk"></div>' : ''}</div>`;
+      <div class="plv-form"></div>${perk ? '<div class="plv-perk"></div>' : ''}</div>`;
   box.querySelector('.plv-title').textContent = `${def.name} 的羈絆提升到 Lv${gained.levelAfter}！`;
+  box.querySelector('.plv-form').textContent = `Lv${gained.levelAfter}・${BA.petFormName ? BA.petFormName(def.id, gained.levelAfter) : ''}`; // W14a：新形態名
+  box.dataset.form = String(gained.levelAfter);
   if (perk) box.querySelector('.plv-perk').textContent = perk;
   box.setAttribute('role', 'status');
   // 掛 3D（減少動態：不 intro，直接定格）；掛不上就留 SVG
   if (BA.petArt) {
     const art = box.querySelector('.plv-art');
-    BA.petArt.mount(art, def.id, { size: 150, intro: !rm, introMs: 400, theme: profile.theme, form: gained.levelAfter });
+    // W14a：變身（舊形態 → 白光包覆＋脈衝 → 新形態轉一圈定格）；減少動態直接顯示新形態
+    BA.petArt.mount(art, def.id, { size: 150, intro: !rm, introMs: 400, theme: profile.theme, form: gained.levelAfter, morph: rm ? null : { from: gained.levelBefore, to: gained.levelAfter } });
   }
 }
 
@@ -7254,7 +7289,7 @@ function startSong(def, opts) {
   state.running = true; state.playing = true;
   updateHud();
   // W13a：開局（0.35 s 前導期間）建好搭檔演出物件並預編譯 shader；觸發時不再建立任何 GPU 資源
-  if (petFx) { if (ME().pet && NV().on && !twoP() && !online.on) petFx.prepare(ME().pet.id, profile.theme); else petFx.dispose(); }
+  if (petFx) { if (ME().pet && NV().on && !twoP() && !online.on) petFx.prepare(ME().pet.id, profile.theme, ME().pet.level || 1); else petFx.dispose(); }
 
   const ta = chartAudioOf(def);
   if (ta.url) playTrackAudio(ta.url, songStart, ta.offset);

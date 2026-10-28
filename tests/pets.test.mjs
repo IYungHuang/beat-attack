@@ -172,3 +172,19 @@ test('W13b petSeen：升級標「新」，看過後清除，只補播一次', ()
   // 未擁有不算新
   assert.equal(BA.petIsNew({ pets: {}, petSeen: { NOCT: 1 }, petBond: { NOCT: 3 } }, 'NOCT'), false);
 });
+
+// W14a：外觀形態跟著羈絆等級走（不另存欄位）
+test('W14a：每隻寵物三個形態名，petForm＝目前等級、未擁有＝1', () => {
+  assert.deepEqual([1, 2, 3].map((f) => BA.petFormName('LUME', f)), ['微光', '流明環', '曙光']);
+  assert.deepEqual([1, 2, 3].map((f) => BA.petFormName('NOCT', f)), ['新月', '弦月', '蝕月']);
+  assert.equal(BA.petFormName('LUME', 9), '曙光', '超出範圍夾到 Lv3');
+  assert.equal(BA.petFormName('NOPE', 1), '');
+  for (const [bond, form] of [[0, 1], [2, 1], [3, 2], [7, 2], [8, 3], [20, 3]]) {
+    const prof = { pets: { LUME: true }, petBond: { LUME: bond } };
+    assert.equal(BA.petForm(prof, 'LUME'), form, `bond ${bond}`);
+  }
+  assert.equal(BA.petForm({ pets: {}, petBond: { NOCT: 9 } }, 'NOCT'), 1, '未擁有一律 Lv1 外觀');
+  const prof = { pets: { LUME: true }, petBond: { LUME: 3 } };
+  BA.petForm(prof, 'LUME');
+  assert.deepEqual(Object.keys(prof).sort(), ['petBond', 'pets'], '不寫任何存檔欄位');
+});

@@ -3,7 +3,8 @@
 // ② petSeen 記下升級前等級、不進 checksum（不會被判篡改）
 // ③ 構築頁只有「新」徽章；第一次開收藏頁播 600ms 短版＋「新」，再開一次不播、徽章消失
 // ④ 離開結算頁 petArt._views 為空（WebGL 釋放）；一般 +1 是一行字＋進度條
-// ⑤ 減少動態：沒有 intro、沒有翻牌／光環，只有一次色閃
+// ⑤ 減少動態：沒有 intro、沒有翻牌／光環，只有一次色閃；直接顯示新形態（不變身）
+// ⑥ W14a 變身：舊形態→白光包覆＋脈衝→新形態轉一圈定格（≤1.6s），「Lv2・流明環」
 // 截圖：OUT_DIR/w13-levelup-{theme}-{desktop|mobile}.png（BA_SHOTS=0 關閉）
 // 用法：node tests/browser/pet-levelup.mjs
 import assert from 'node:assert/strict';
@@ -29,6 +30,10 @@ async function winOnce(page, { theme = 'dystopia', bond = 2, fresh = true } = {}
     ME().score = 5000; match.sides[1].score = 0;
     window.__lvT0 = performance.now();
     finish();
+    // W14a：變身取樣（每幀記形態／縮放／白光），2 秒
+    window.__morphS = [];
+    const v = BA.petArt._views().find((x) => x.el.closest('#rPet'));
+    if (v) (function tick() { const t = performance.now() - window.__lvT0; window.__morphS.push({ t, f: v.form, ud: v.group.userData.form, s: v.group.scale.x / v.fit, fl: v.flash && v.flash.visible ? v.flash.material.opacity : 0, ry: v.group.rotation.y }); if (t < 2000) requestAnimationFrame(tick); })();
     return true;
   }, { theme, bond, fresh });
 }
@@ -43,7 +48,7 @@ const READ = () => {
   return {
     hidden: box.hidden, plv: box.classList.contains('plv'), rm: box.classList.contains('plv-rm'), pet: box.dataset.pet,
     text: box.textContent, from: box.querySelector('.plv-from')?.textContent, to: box.querySelector('.plv-new')?.textContent,
-    perk: box.querySelector('.plv-perk')?.textContent, canvas: !!box.querySelector('.plv-art canvas'), svg: !!box.querySelector('.plv-art svg'),
+    perk: box.querySelector('.plv-perk')?.textContent, form: box.querySelector('.plv-form')?.textContent, vform: v[0] ? v[0].form : null, morph: v[0] ? !!v[0].morph : null, hasFlash: v[0] ? !!v[0].flash : null, canvas: !!box.querySelector('.plv-art canvas'), svg: !!box.querySelector('.plv-art svg'),
     views: v.length, intro: v[0] ? v[0].intro : null, introMs: v[0] ? v[0].introMs : null, size: v[0] ? v[0].size : null,
     anims, bar: box.querySelector('.plv-bar i')?.style.width || null,
     seen: profile.petSeen, savedSeen: JSON.parse(localStorage.getItem(SAVE_KEY)).petSeen, tampered: isSaveTampered(profile),
@@ -74,7 +79,7 @@ async function layout(page) {
     const r = document.querySelector('#rPet').getBoundingClientRect();
     const sw = document.documentElement.scrollWidth;
     // 卡片內部：文字不可超出卡片
-    const kids = [...document.querySelectorAll('#rPet .plv-art, #rPet .plv-body, #rPet .plv-title, #rPet .plv-lv, #rPet .plv-perk')].map((e) => e.getBoundingClientRect());
+    const kids = [...document.querySelectorAll('#rPet .plv-art, #rPet .plv-body, #rPet .plv-title, #rPet .plv-lv, #rPet .plv-form, #rPet .plv-perk')].map((e) => e.getBoundingClientRect());
     const inside = kids.every((k) => k.left >= r.left - 0.5 && k.right <= r.right + 0.5);
     return { left: r.left, right: r.right, w: innerWidth, sw, inside };
   });
@@ -102,7 +107,19 @@ async function run(name, viewport) {
     assert.equal(a.tampered, false, `${name}: petSeen 不可讓存檔被判篡改`);
     const ck = await page.evaluate(() => { const c = computeChecksum(profile); profile.petSeen.LUME = 3; const d = computeChecksum(profile); profile.petSeen.LUME = 1; return c === d; });
     assert.equal(ck, true, `${name}: petSeen 不列入 checksum`);
+    assert.equal(a.form, 'Lv2・流明環', `${name}: 形態名文字`);
+    assert.ok(a.anims.some((x) => x.name === 'plvFade' && x.end >= 1000), `${name}: perk 延到 1.0s 之後`);
     await page.waitForTimeout(T(1300));
+    // W14a：變身——前段是舊形態（Lv1）、中段白光＋脈衝、1.6s 內換成 Lv2 定格
+    const ms = await page.evaluate(() => window.__morphS);
+    const early = ms.filter((x) => x.t < 500), late = ms.filter((x) => x.t > 1600);
+    if (early.length) assert.ok(early.every((x) => x.f === 1), `${name}: 換形前要是舊形態 ${JSON.stringify(early.slice(0, 3))}`);
+    const sw = ms.find((x) => x.f === 2);
+    assert.ok(sw && sw.t <= 1600, `${name}: 1.6s 內要換成新形態 ${sw && sw.t}`);
+    assert.ok(late.length && late.every((x) => x.f === 2 && x.ud === 2 && Math.abs(x.s - 1) < 0.02 && x.fl === 0), `${name}: 1.6s 後定格在 Lv2 ${JSON.stringify(late.slice(0, 2))}`);
+    assert.ok(ms.some((x) => x.fl > 0.3), `${name}: 要有白光包覆`);
+    const after = await page.evaluate(READ);
+    assert.equal(after.vform, 2); assert.equal(after.morph, true); assert.equal(after.hasFlash, true);
     const lay = await layout(page);
     assert.ok(lay.left >= -0.5 && lay.right <= lay.w + 0.5 && lay.sw <= lay.w + 1, `${name}: 升級卡溢出 ${JSON.stringify(lay)}`);
     assert.ok(lay.inside, `${name}: 卡片內文字溢出`);
@@ -143,7 +160,7 @@ async function run(name, viewport) {
     assert.deepEqual(d1.seen, { LUME: 2 }, '看過就記成目前等級');
     if (SHOTS) await page.screenshot({ path: path.join(OUT_DIR, `w13-levelup-dex-${name}.png`) });
     // 收藏頁內裝備／卸下重繪：保留徽章但不再播
-    await page.click('#petDexGrid .pet-dex-card[data-pet="LUME"] button');
+    await page.click('#petDexGrid .pet-dex-card[data-pet="LUME"] .cta button');
     const d1b = await page.evaluate(() => { const c = document.querySelector('#petDexGrid .pet-dex-card[data-pet="LUME"]'); return { replay: c.classList.contains('replay'), badge: !!c.querySelector('.pet-new') }; });
     assert.deepEqual(d1b, { replay: false, badge: true });
     const d2 = await page.evaluate(() => {
@@ -162,7 +179,7 @@ async function run(name, viewport) {
     assert.equal(n.views, 0, '一般 +1 不掛 3D');
     await page.evaluate(() => show('#menu'));
     assert.deepEqual(errors, [], `${name}: errors:\n${errors.join('\n')}`);
-    console.log(`PASS pet-levelup (${name}): 升級卡 ≤${end}ms、#rCta ${Math.round(cta.dt)}ms 可點、新徽章／短版一次、views 釋放、+1 進度條`);
+    console.log(`PASS pet-levelup (${name}): 升級卡 ≤${end}ms、變身 Lv1→Lv2 @${sw.t | 0}ms＋白光、#rCta ${Math.round(cta.dt)}ms 可點、新徽章／短版一次、views 釋放、+1 進度條`);
   } finally {
     await g.close();
   }
@@ -178,18 +195,23 @@ async function runReduced(name, viewport) {
     const a = await page.evaluate(READ);
     assert.equal(a.plv, true); assert.equal(a.rm, true, `${name}: 減少動態 class`);
     assert.equal(a.to, '2'); assert.equal(a.perk, '解除時回復 4 能量');
-    if (a.views) assert.equal(a.intro, false, `${name}: 減少動態不播 intro`);
+    if (a.views) {
+      assert.equal(a.intro, false, `${name}: 減少動態不播 intro`);
+      assert.equal(a.vform, 2, `${name}: 減少動態直接顯示新形態`);
+      assert.equal(a.morph, false, `${name}: 減少動態不變身`); assert.equal(a.hasFlash, false);
+    }
+    assert.equal(a.form, 'Lv2・流明環');
     const names = a.anims.map((x) => x.name);
     assert.deepEqual(names, ['plvFlash'], `${name}: 只有一次色閃 ${JSON.stringify(a.anims)}`);
-    const vis = await page.evaluate(() => ({ old: getComputedStyle(document.querySelector('#rPet .plv-old')).display, newOp: getComputedStyle(document.querySelector('#rPet .plv-new')).opacity, perkOp: getComputedStyle(document.querySelector('#rPet .plv-perk')).opacity }));
-    assert.deepEqual(vis, { old: 'none', newOp: '1', perkOp: '1' }, '直接最終狀態');
+    const vis = await page.evaluate(() => ({ old: getComputedStyle(document.querySelector('#rPet .plv-old')).display, newOp: getComputedStyle(document.querySelector('#rPet .plv-new')).opacity, perkOp: getComputedStyle(document.querySelector('#rPet .plv-perk')).opacity, formOp: getComputedStyle(document.querySelector('#rPet .plv-form')).opacity }));
+    assert.deepEqual(vis, { old: 'none', newOp: '1', perkOp: '1', formOp: '1' }, '直接最終狀態');
     await page.evaluate(() => { show('#menu'); renderBuild(); show('#build'); document.querySelector('#petDexBtn').click(); });
     const d = await page.evaluate(() => { const c = document.querySelector('#petDexGrid .pet-dex-card[data-pet="LUME"]'); return { badge: !!c.querySelector('.pet-new'), anims: document.getAnimations().filter((x) => x.effect && c.contains(x.effect.target)).map((x) => x.animationName) }; });
     assert.equal(d.badge, true); assert.ok(!d.anims.includes('dexLvPop') && !d.anims.includes('plvRing'), `${name}: 減少動態收藏不播 ${d.anims}`);
     await page.evaluate(() => show('#menu'));
     assert.equal(await page.evaluate(() => BA.petArt._views().filter((v) => v.el.closest('#rPet')).length), 0);
     assert.deepEqual(errors, [], `${name}: errors:\n${errors.join('\n')}`);
-    console.log(`PASS pet-levelup reduced (${name}): 無 intro／翻牌，只有色閃`);
+    console.log(`PASS pet-levelup reduced (${name}): 無 intro／翻牌／變身，直接 Lv2，只有色閃`);
   } finally {
     await g.close();
   }

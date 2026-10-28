@@ -97,7 +97,7 @@
     var S = {}; // 取樣暫存
     var P = { x: 0, y: 0 };
     var api = { mode: 'none', ready: false, stats: { plays: 0, last: null, frameMaxMs: 0, playMaxMs: 0 }, log: [] };
-    var cur = { id: null, theme: null, name: '', role: null };
+    var cur = { id: null, theme: null, form: 1, name: '', role: null };
     var g3 = null; // 3D 物件
     var L = null;
     var dom2 = null; // SVG 退路
@@ -207,8 +207,9 @@
       img.src = url;
       return { tex: tex, ready: p };
     }
-    function build3d(id, theme) {
-      var T = L.THREE, totem = BA.petArt && BA.petArt.buildTotem ? BA.petArt.buildTotem(id, { theme: theme }) : null;
+    function build3d(id, theme, form) {
+      // W14a：圖騰用目前羈絆等級的形態（Lv1/Lv2/Lv3）
+      var T = L.THREE, totem = BA.petArt && BA.petArt.buildTotem ? BA.petArt.buildTotem(id, { theme: theme, form: form }) : null;
       if (!totem) return null;
       var tx = BA.PET_FX_TEX || {};
       var tSoft = loadTex(tx.soft), tCrack = loadTex(tx.crack), tInk = loadTex(tx.ink);
@@ -284,17 +285,18 @@
     }
     var unhook = null;
     // 開局（倒數期間）：建物件＋預編譯。同一隻、同主題就沿用。
-    api.prepare = function (id, theme) {
+    api.prepare = function (id, theme, form) {
       var def = id && BA.petById ? BA.petById(id) : null;
       if (!def) { api.dispose(); return Promise.resolve(false); }
       cur.name = def.name; cur.role = def.role;
       theme = theme || 'dystopia';
+      form = Math.max(1, Math.min(3, Math.floor(+form) || 1));
       L = getLayer ? getLayer() : null;
-      if (L && cur.id === id && cur.theme === theme && g3) { applyTheme(); return api._warm || Promise.resolve(true); }
+      if (L && cur.id === id && cur.theme === theme && cur.form === form && g3) { applyTheme(); return api._warm || Promise.resolve(true); }
       dispose3d();
-      cur.id = id; cur.theme = theme;
+      cur.id = id; cur.theme = theme; cur.form = form;
       api.ready = false;
-      if (L) g3 = build3d(id, theme);
+      if (L) g3 = build3d(id, theme, form);
       api.mode = g3 ? '3d' : '2d';
       if (!g3) { build2d(); api.ready = true; api._warm = Promise.resolve(true); return api._warm; }
       if (!unhook && L.onClear) unhook = L.onClear(function () { fxQueued = false; finishNow(); });
@@ -471,6 +473,7 @@
       // 圖騰待機擺動（同收藏頁）
       g3.totem.group.rotation.y = 0.45 + Math.sin(tf * 3) * 0.3;
       g3.totem.group.rotation.x = Math.sin(tf * 2.2) * 0.05;
+      if (g3.totem.update) g3.totem.update(tf); // Lv2 衛星環（只改 rotation）
       L.wake(60);
     }
     // 粒子位置寫進 P、回傳大小（0＝不顯示）。which 0＝流明碎光（從落點往外散）、1＝宵能量流（貝茲）
@@ -530,13 +533,14 @@
     api.hold = function (ms) { hold = ms == null ? null : +ms; holdTag(hold != null); };
     api.release = function () { hold = null; holdTag(false); if (tagPending) hideTag(); };
     api.objects = function () { return g3 ? g3.objs : []; };
+    api.totemForm = function () { return g3 && g3.totem ? g3.totem.form : 0; }; // W14a：測試／除錯用
     api.visibleNames = function () { return api.objects().filter(function (o) { return o.visible && o.parent; }).map(function (o) { return o.name; }); };
     api.dispose = function () {
       hold = null; holdTag(false);
       finishNow();
       stop();
       dispose3d();
-      cur.id = null; cur.theme = null; api.ready = false; api.mode = 'none'; api._warm = null;
+      cur.id = null; cur.theme = null; cur.form = 1; api.ready = false; api.mode = 'none'; api._warm = null;
       hideTag();
       if (dom2 && dom2.parentNode) dom2.parentNode.removeChild(dom2);
       dom2 = null;
