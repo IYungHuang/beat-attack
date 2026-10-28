@@ -116,7 +116,7 @@
 
 - **流明／LUME**：`src/pets.js` `unlockWins: 2`。新存檔沒有寵物；`profile.wins ≥ 2` 時由 `petUnlockCheck` 揭示（`index.html` 約 7446–7472 行）。
 - **宵／NOCT**：`unlockWins: 6`。
-- **怎麼算勝場**：`profile.wins` 在任何 `verdict === 'win'` 都 +1（約 8342 行），包含 **tut2**。
+- **怎麼算勝場**：`profile.wins` 在任何 `verdict === 'win'` 都 +1（約 8342 行），包含 **tut2**。（施工時補查：沒有對手的 **tut1** 只要得分也判勝、+1；所以舊流程其實是「tut1＋tut2」就給流明。W15b 起兩者都不計，見 §11.1。）
 - tut2 的設定：practice 譜面、NOVA skill 0.65、castChance 0.5、能量 70（約 8806 行）。
 - 所以最快的路徑是「tut2 贏＋1 場 PvE 勝」。休閒層如果 tut2 輸、easy 勝率約 20%，**平均要約 10 場才拿到流明**【推測】。在預設的 normal 下，幾乎拿不到。
 - **新存檔預設 `novaLevel: 'normal'`**（`freshProfile`，約 4190 行）。難度在設定面板的「遊戲難度」分頁切換（約 4299 行）。
@@ -259,7 +259,7 @@
 | 宵 | 6 勝 | 不變 |
 
 - 這些都是**存檔預設值與 UI**，不改對局規則：golden 和 sim 都不變。
-- 例外是測試：`tests/browser/full-flow.mjs` 目前用「tut2 實際勝場 ≥ 2」判斷流明揭示，要改成「tut2 完成就揭示」。
+- 例外是測試：`tests/browser/full-flow.mjs` 原本用「教學實際勝場 ≥ 2」判斷流明揭示；依裁決改成「教學結束勝場一律 0、不揭示流明」。
 
 ---
 
@@ -295,7 +295,7 @@
   - `tests/chart-stars.test.js`：星級＝密度帶；推薦表與工具輸出一致；practice 排除。
   - `tests/sim-profile.test.js`：`--profile casual` 等於明確寫出的 `--players`，同 seed 結果相同。
 - **修改**：
-  - `tests/browser/full-flow.mjs`：tut2 完成就揭示流明；新存檔難度是 easy。
+  - `tests/browser/full-flow.mjs`：教學結束勝場 0、不揭示流明（Q-T9／Q-T10）；新存檔難度是 easy；預設曲＝推薦第一首。
   - 單元測試覆蓋 `freshProfile().novaLevel === 'easy'`。
   - 舊存檔不改：已經有 `novaLevel` 的不動。
 - **既有測試**：`npm test` 全過；`config.test` 不受影響。
@@ -305,7 +305,7 @@
 | 段 | 內容 | 影響平衡 | 估計 |
 | --- | --- | --- | --- |
 | W15a | S1／S2／S4 工具＋`chart-stars` 測試＋S3 拆解報告 | 否 | 1～1.5 人日 |
-| W15b | 新存檔預設 easy、新手推薦標籤與預設曲、流明在 tut2 完成時給 | 否（只改存檔預設值與 UI） | 1～1.5 人日 |
+| W15b | 新存檔預設 easy＋3 勝提示 normal、新手推薦標籤與預設曲、教學勝利不計勝場（Q-T10） | 否（只改存檔預設值與 UI） | 1～1.5 人日 |
 | W15c | （選做，需裁決）修 night／overclock／full 譜面，或啟用 `castMultByStar`；收真人新手回放；一次性校正 | **是** | 2～3 人日＋回放收集 |
 
 ## 9. 不做
@@ -345,7 +345,7 @@
 | Q-T2 | 照建議：agent 試玩只當報告；×0.8 只用在 agent 數字 | 不寫進工具 |
 | Q-T3 | 照建議：D14 密度帶、只看 dN；工具＋測試守門；允許明確覆寫 | W15a：`src/stars.js`、`tools/chart-stars.mjs`、`meta.difficultyOverride`（非空字串＝理由）、`tests/stars.test.mjs` |
 | Q-T4 | 照建議：鐘形分佈不當測試；工具提示下一首星級 | W15a：`chart-stars.mjs` 印分佈與「下一首建議」 |
-| Q-T5 | 照建議：新手推薦看參考玩家實測勝率 | W15a：`tools/song-hints.mjs` 產生 `charts/song-hints.js`；W15b：選曲「新手推薦」標籤與預設曲 |
+| Q-T5 | 照建議：新手推薦看參考玩家實測勝率 | W15a：`tools/song-hints.mjs` 產生 `src/songHints.js`；W15b：選曲「新手推薦」標籤與預設曲 |
 | Q-T6 | 照建議：新存檔預設 easy；3 勝後提示 normal，不自動切；舊存檔不動 | W15b |
 | Q-T7 | 照建議：不啟用；只加預設全 1 的倍率表 | W15a：`CONFIG.novaCastMultByStar`、`BA.novaCastMult`、`--cast-mult-star` |
 | Q-T8 | 照建議：先拆解，修舊譜面，不加逐曲係數 | **W15c，等 PM** |
@@ -354,13 +354,40 @@
 | Q-T11 | 照建議 | W15a：`--profile casual|regular|pro|all` |
 | Q-T12 | 照建議：W15a／b golden 逐位元不變；W15c 結束時一次校正 | 見 §12 測試紀錄 |
 
-**Q-T9＋Q-T10 合併效果**：新手要 **2 場真正的 PvE 勝利**（對 NOVA 的單人對戰）才拿到流明；教學不再幫忙。搭配 Q-T6（預設 easy）與 Q-T5（推薦曲），休閒層在推薦曲 easy 的 sim 勝率約 97～99%【推測】，所以平均約 2 場就有流明（agent 試玩的 easy 20% 若屬實，約 10 場；見 Q-T2 要收真人回放）。
+**Q-T9＋Q-T10 合併效果**：新手要 **2 場真正的 PvE 勝利**（對 NOVA 的單人對戰）才拿到流明；教學不再幫忙。搭配 Q-T6（預設 easy）與 Q-T5（推薦曲），休閒層在推薦曲 easy 的 sim 勝率約 90～99%（shells 97.3、echo 98.9、goal 89.9，2000 場）【推測】，所以平均約 2～2.2 場就有流明（agent 試玩的 easy 20% 若屬實，約 10 場；見 Q-T2 要收真人回放）。
 
 ### 11.1 Q-T10 的舊存檔規則
 
-- **只影響變更之後打的 tut2**：結算時 `kind === 'tut2'` 不加 `profile.wins`；其他全部不變。
+- **只影響變更之後打的教學**：結算時 `kind === 'tut2'` 不加 `profile.wins`。
+  - **施工時一併排除 `tut1`**：原碼 tut1 沒有對手（NOVA 分數 0），只要有得分就判「勝」並加 1 勝；若只排除 tut2，新手仍只需 1 場真正勝利，不符合「2 場真正的 PvE 勝利」。這是對 Q-T10 字面的擴大解釋，PM 若不同意，改回只排除 tut2 即可（一行）。
+  - 每日挑戰、雙人局本來就不計勝場；不變。
 - **已記錄的勝場不扣**：舊存檔裡曾因 tut2 勝利而得的 1 勝保留（存檔沒有記錄哪一勝來自教學，也不追溯）。
 - **已解鎖的寵物不收回**：`profile.pets` 只增不減；`petUnlockCheck` 只會新增擁有。
 - **由勝場推導的數值不下降**：天賦點（`BA.talentPoints`＝f(wins)）、出戰格數等，舊存檔都照舊算。
 - tut2 本來就不帶寵物（`startSong` 沒傳 `pet`），所以也沒有羈絆；不變。
-- 重玩 tut2（主選單「教學 2」）：之後一律不計勝場。
+- 重玩教學（主選單「教學 1／2」）：之後一律不計勝場。
+
+### 11.2 W15b 施工細節（施工時決定）
+
+- **normal 提示**（Q-T6）：條件＝單人對 NOVA（`kind === 'match'`，排除每日挑戰）、本場 easy、存檔 easy、`wins ≥ 3`、還沒提示過。結算頁出現「試試普通難度？」框，兩顆按鈕「改為普通」「先維持簡單」；**只提示一次**（`profile.normalHintSeen`），按「改為普通」才呼叫 `setNovaLevel('normal')`，不自動切換。之後仍可在設定改回。
+- **舊存檔**：`adoptSavedProfile` 遇到沒有 `novaLevel` 的存檔一律補 `normal`（維持舊行為）；有值的照舊。新存檔（`freshProfile`）是 `easy`。
+- **新手推薦**（Q-T5）：`BA.songHints.newbie`（參考玩家 easy＋normal 平均勝率前 3 名：shells、echo、goal）。`wins < 3` 時這 3 張卡顯示「新手推薦」標籤；預設曲＝上次選的曲，否則推薦第一首（shells），都沒有才退回 manifest 第一首。與星級無關。
+- `src/songHints.js` 放在 `src/` 而不是 `charts/`：`tests/songs.test` 會把 `charts/` 底下每個檔當譜面檢查。重產：`node tools/song-hints.mjs`（約 25 秒；`--check` 只印不寫）。
+
+## 12. 測試紀錄（W15a／W15b，2026-10-28）
+
+- `npm test`：全過（含新增 `tests/stars.test.mjs`、`tests/sim-profile.test.mjs`、`tests/song-hints.test.mjs`、`tests/config.test.mjs` 倍率表）。
+- `node tools/chart-stars.mjs`：11 曲星級＝密度帶，沒有不符；分佈 ★1–★5＝1/2/4/3/1，下一首建議 ★2。
+- 新增 `tests/browser/newbie-curve.mjs`（桌面＋手機）：新存檔 easy／舊存檔 normal；★ 倍率 1；tut1／tut2 勝不加勝場、舊勝場保留、不揭示流明；推薦標籤＝`songHints.newbie`、預設曲 shells、3 勝後標籤消失；第 3 勝提示一次、不自動切換、按了才改。
+- `tests/browser/full-flow.mjs` 依裁決更新（見 §7）。
+- golden（music／match／two-player／sim-consistency／replay）逐位元不變：所有倍率＝1，`novaProfile` 無星級參數時與舊版相同。
+- `node tools/sim-suite.mjs --profile all`（每曲 2000 場）中位數【推測】：
+
+| 層 | easy | normal | hard | hell | 最低（easy／normal） |
+| --- | --- | --- | --- | --- | --- |
+| casual | 91.8 | 71.4 | 45.9 | 22.0 | 72.4（overclock）／36.4（night） |
+| regular | 100.0 | 99.5 | 97.2 | 89.7 | 99.7／94.8 |
+| pro | 100.0 | 100.0 | 100.0 | 99.8 | 100.0／100.0 |
+
+  - 觀察：Q-T11 的三層參數在 sim 裡偏強（casual 已高於參考玩家；regular／pro 幾乎全勝），和 agent 試玩的「easy 約 20%」落差很大。這只是報告，不是閘門（Q-T2）；要用真人新手回放校正 casual 參數（W15c）。
+
