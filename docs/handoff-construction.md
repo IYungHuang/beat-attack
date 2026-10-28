@@ -80,6 +80,7 @@
 | W13 | 寵物生效演出（流明光束打碎控制、宵抽 NOVA 能量）與升級演出 | `docs/w13-pet-vfx`（PR #106，指引＋施工同一分支） | W12（W12d 3D 圖騰）、W10a hexPhysics | W13a 3～4、W13b 1～1.5 人日【推測】 | ✅ **#106 已合併**（2026-10-28，`50159bb`）：Q-P22～Q-P47 全部裁決（照建議）；W13a ✅、W13b ✅；W14 只含設計；指引 `docs/construction/w13-guidance.md` |
 | W14 | 寵物形態（每階段）、Lv3 目標任務＋材料、特殊奧義 | 待開（W14a → W14b → W14c） | W13、B6 第 1～2 項 | 6.5～9 人日【推測】 | ⏸ 等製作人：奧義鍵 `E` 與第 3 張能力卡衝突，建議改 `R`，待確認；設計已裁決（w13 §5），骨架 `docs/construction/w14-guidance.md`；W14b 前須先完成 B6a／B6b（[b6-guidance.md](construction/b6-guidance.md)）；W14c 影響平衡，必跑 sim |
 | B6 | 存檔篡改判定與懲罰（🤡）修正：演出外洩、checksum v2（`_ckv: 2`）、懲罰語意 | ✅ 已施工，待合併（PR #107，draft） | — | 2～3.25 人日【推測】 | Q-S1～Q-S11 已裁決（方案 B）；`src/saveguard.js`、🎭 說明＋重置存檔、移除小丑與偷錢；R1～R8 回歸（單元＋瀏覽器桌機／手機）；施工紀錄 [b6-guidance.md](construction/b6-guidance.md) §10；W14b 發材料前呼叫 `BA.punish.canEarnProgress` |
+| W15 | 新手難度曲線：曲目星級自動計算（D14 密度帶）、新手推薦、新存檔預設 easy、流明提早 | `feat/w15-difficulty-curve`（指引 `docs/construction/w15-guidance.md`） | W10e、W12 | W15a／b 2～3 人日、W15c 2～3 人日【推測】 | 📝 指引 draft PR，⏸ 等製作人裁決 Q-T1～Q-T12 |
 
 W2／W3 與 W4 互不衝突，可並行；W6 開工前 W1 與 W4 必須已合併。
 

@@ -284,7 +284,7 @@
 | S2 | `sim-suite --profile …`：每曲表＋中位數／最低值；照樣帶 `--pet`、`--set` | `tools/sim-suite.mjs` |
 | S3 | 每曲落差拆解：同曲比較「不施法」「不共鳴（`harmChance` 0）」「目標牌數」，找出 night／overclock／full 難贏的來源 | 只跑 sim，結果寫進本文 §3 |
 | S4 | `tools/chart-stars.mjs`：dN、建議星級、分佈、下一首建議 | 新檔 |
-| S5 | （W15c，需裁決）真人新手回放 3～5 份 → 擬合 `--casual`（照 W10e 擬合流程） | `tools/fit-ref.mjs` 已有的流程 |
+| S5 | （W15c，需裁決）真人新手回放 3～5 份 → 擬合 `--casual`（照 W10e §2 網格擬合流程：p × 反應中位數 × σ × 誤拍倍率 × 共鳴延遲） | `tools/sim-nova.mjs` 新增 `--casual` |
 
 - S1～S4 都只輸出報告，不改遊戲數值。
 
