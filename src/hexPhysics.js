@@ -209,7 +209,7 @@
     var live = [], curNova = false, dispelledAt = {};
     function regLive(kind, at, ms, fn) {
       if (curNova) return;
-      live.push({ kind: kind, at: { x: at.x, y: at.y }, until: now() + ms, fn: fn, done: false });
+      live.push({ kind: kind, at: { x: at.x, y: at.y, h: at.h || 0 }, until: now() + ms, fn: fn, done: false });
     }
     function mat(color, o) {
       return new THREE.MeshStandardMaterial(Object.assign({ color: color, roughness: 0.55, metalness: 0.15, transparent: true }, o || {}));
@@ -788,6 +788,12 @@
       }
       if (hit) api.log.push(['DISPEL', kind]); else dispelledAt[kind] = t;
       return hit;
+    };
+    // 最新一個還在播的同種效果的世界座標（petFx 用來決定光束落點；不收尾）
+    api.liveAt = function (kind) {
+      var t = now();
+      for (var i = live.length - 1; i >= 0; i--) { var l = live[i]; if (l.kind === kind && !l.done && l.until > t) return l.at; }
+      return null;
     };
     // 目前可被 dispel 的效果（測試用）
     api.liveFx = function (kind) { var t = now(); return live.filter(function (l) { return !l.done && l.until > t && (!kind || l.kind === kind); }).length; };
