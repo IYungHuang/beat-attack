@@ -27,6 +27,12 @@
       refund: [0, 0, 4, 8], // W12c：Lv2／Lv3 解除時回復的能量
       perk: { 2: '解除時回復 4 能量', 3: '解除時回復 8 能量' },
       forms: { 1: '微光', 2: '流明環', 3: '曙光' }, // W14a：外觀形態名（Q-P34 暫名；只影響畫面）
+      // W14d：圖鑑詳情頁風味文（Q-P51 暫稿，每階 ≤ 40 字；只影響畫面）
+      lore: {
+        1: '在雜訊裡醒來的一點光，會替你擋下第一道干擾。',
+        2: '光繞成了環，每擋一次，就把能量還給你。',
+        3: '長出光冠與羽翼的流明，是 NOVA 最怕看見的黎明。',
+      },
     },
     {
       id: 'NOCT',
@@ -43,6 +49,11 @@
       drainBonus: [0, 0, 1, 2], // W12c：Lv2／Lv3 每次多吸的能量
       perk: { 2: '吸取量 +1', 3: '吸取量 +2' },
       forms: { 1: '新月', 2: '弦月', 3: '蝕月' },
+      lore: {
+        1: '從 NOVA 的影子裡剝下來的一彎月，安靜地偷走它的能量。',
+        2: '星屑繞著弦月轉，吸得更深，也更安靜。',
+        3: '黑核吞下月光，日冕在邊緣燃燒——NOVA 的能量無處可逃。',
+      },
     },
   ];
 
@@ -74,6 +85,47 @@
     var def = byId[id];
     var f = Math.max(1, Math.min(3, (form || 1) | 0));
     return (def && def.forms && def.forms[f]) || '';
+  };
+  // W14d：圖鑑詳情頁每一階的資料（文字與數值都由上面的定義產生，不手寫數字，避免與平衡漂移）
+  //   { lv, name, lore, rules, perk, stats: [{ key, label, value, unit }], unlock: { type, need, text } }
+  function bars(steps) { return steps % 16 === 0 ? (steps / 16) + ' 小節' : steps + ' 步'; }
+  BA.petStatRows = function (id, lv) {
+    var def = byId[id];
+    if (!def) return [];
+    var L = Math.max(1, Math.min(3, (lv || 1) | 0));
+    if (def.role === 'cleanse') {
+      return [
+        { key: 'uses', label: '每場次數', value: def.uses, unit: '次' },
+        { key: 'cooldown', label: '冷卻', value: bars(def.cooldown), unit: '' },
+        { key: 'refund', label: '解除時回復能量', value: (def.refund && def.refund[L]) || 0, unit: '' },
+      ];
+    }
+    if (def.role === 'drain') {
+      return [
+        { key: 'drain', label: '每次吸取能量', value: def.drain + ((def.drainBonus && def.drainBonus[L]) || 0), unit: '' },
+        { key: 'interval', label: '間隔', value: bars(def.interval), unit: '' },
+        { key: 'uses', label: '每場次數', value: def.uses, unit: '次' },
+      ];
+    }
+    return [];
+  };
+  BA.petStageInfo = function (id, lv) {
+    var def = byId[id];
+    if (!def) return null;
+    var L = Math.max(1, Math.min(3, (lv || 1) | 0));
+    var perk = (def.perk && def.perk[L]) || '';
+    var unlock = L === 1
+      ? { type: 'wins', need: def.unlockWins || 0, text: def.unlockWins ? '對 NOVA 勝利 ' + def.unlockWins + ' 場' : '初始搭檔' }
+      : { type: 'bond', need: BOND_STEPS[L - 2], text: '羈絆 ' + BOND_STEPS[L - 2] };
+    return {
+      lv: L,
+      name: BA.petFormName(id, L),
+      lore: (def.lore && def.lore[L]) || '',
+      rules: def.desc + (perk ? '（Lv' + L + '：' + perk + '）' : ''),
+      perk: perk,
+      stats: BA.petStatRows(id, L),
+      unlock: unlock,
+    };
   };
   // 目前等級的下一道門檻；Lv3 回傳 null（已滿）。
   BA.petBondNeed = function (level) { return level >= 3 ? null : BOND_STEPS[Math.max(0, (level || 1) - 1)]; };
