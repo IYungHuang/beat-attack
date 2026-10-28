@@ -202,8 +202,38 @@ async function run(name, viewport) {
     assert.equal(legacyLoaded.modalHidden, true, `${name}: 舊存檔不重複揭示`);
     assert.equal(legacyLoaded.name, '流明');
 
+    // ---- 8. 回歸：揭示不可蓋住選卡視窗或進行中的對局（結算 700ms 內就離開時要延後） ----
+    const base = { coins: 0, wins: 1, starter: true, tut1: true, tut2: true, owned: { FORESIGHT: 1 }, loadout: ['FORESIGHT'], pets: { LUME: false, NOCT: false }, pet: null };
+    const winNow = 'startSong(BA.charts.practice, { kind: "match", loadout: ["FORESIGHT"], rival: true, castChance: 0.0001, skill: 0.0001 }); ME().score = 5000; match.sides[1].score = 0; finish();';
+    const fastLeave = {
+      claim: ["document.querySelector('#rCta .btn-main').click()", 'finishClaim()'],
+      rematch: ['startSong(BA.charts.practice, { kind: "match", loadout: ["FORESIGHT"], rival: true, castChance: 0.0001, skill: 0.0001 })', 'toMenu()'],
+    };
+    for (const [label, [leave, back]] of Object.entries(fastLeave)) {
+      await seedProfile(page, base);
+      await page.reload();
+      const r = await page.evaluate(async ({ winNow, leave, back }) => {
+        const wait = (ms) => new Promise((res) => setTimeout(res, ms));
+        const up = () => !document.querySelector('#petGet').hidden;
+        eval(winNow); eval(leave);                   // 結算後立刻離開（早於 700ms 的揭示計時）
+        await wait(1200);
+        const during = { up: up(), pick: !document.querySelector('#pickModal').hidden, running: state.running, owned: profile.pets.LUME,
+          saved: JSON.parse(localStorage.getItem(SAVE_KEY)).pets.LUME };
+        eval(back);                                  // 回到結算頁／主選單 → 補上揭示
+        await wait(100);
+        return { during, after: up(), pet: document.querySelector('#petGet').dataset.pet };
+      }, { winNow, leave, back });
+      assert.equal(r.during.up, false, `${name}/${label}: 揭示不蓋住${label === 'claim' ? '選卡視窗' : '進行中的對局'}`);
+      assert.equal(label === 'claim' ? r.during.pick : r.during.running, true, `${name}/${label}: 確實在選卡／對局中`);
+      assert.equal(r.during.owned, true, `${name}/${label}: 延後揭示期間已擁有流明`);
+      assert.equal(r.during.saved, true, `${name}/${label}: 延後揭示期間已存檔`);
+      assert.equal(r.after, true, `${name}/${label}: 回到結算頁／主選單後補上揭示`);
+      assert.equal(r.pet, 'LUME');
+      await page.click('#petGetLater');
+    }
+
     assert.deepEqual(errors, [], `${name}: page errors:\n${errors.join('\n')}`);
-    console.log(`PASS pet-unlock (${name}): fresh locked, 1st win progress, 2nd win reveal, equip/save, reload, later, legacy grandfathered`);
+    console.log(`PASS pet-unlock (${name}): fresh locked, 1st win progress, 2nd win reveal, equip/save, reload, later, legacy grandfathered, deferred reveal (pick/match)`);
   } finally {
     await g.close();
   }
