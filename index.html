@@ -1614,6 +1614,126 @@ body.reduced-motion .pet-get, body.reduced-motion .pet-get-card, body.reduced-mo
 @media (max-width: 680px) { .pet-dex-grid { grid-template-columns: 1fr; } .pet-dex-art { width: 88px; height: 88px; } }
 body.reduced-motion .pet-dex-card.equipped .pet-dex-icon { animation: none; }
 @media (prefers-reduced-motion: reduce) { .pet-dex-card.equipped .pet-dex-icon { animation: none; } }
+/* W14d：搭檔詳情頁（展示頁）。一隻寵物一頁：大 3D 舞台＋進化鏈＋形態名／風味文／能力／數值／羈絆。整頁只用一個 WebGL renderer */
+#petDetail { --pd-c: 255,201,74; --pd-c2: 255,171,31; }
+#petDetail[data-pet="NOCT"] { --pd-c: 157,107,255; --pd-c2: 122,60,255; }
+#petDetail .wrap { gap: 16px; }
+.pd-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.pd-head .pd-back { flex: none; }
+.pd-title { display: flex; align-items: baseline; gap: 10px; flex: 1 1 auto; min-width: 0; flex-wrap: wrap; }
+.pd-name { font: 700 30px/1.1 var(--f-display); color: var(--ink, #fff); }
+.pd-en { font: 700 12px/1 var(--f-display); letter-spacing: .3em; color: var(--dim); }
+.pd-role { padding: 2px 8px; border-radius: 999px; border: 1px solid rgba(var(--pd-c), .55); color: rgb(var(--pd-c)); font-size: 11.5px; letter-spacing: .12em; }
+.pd-chip { flex: none; font-size: 12.5px; color: var(--dim); }
+.pd-chip.on { color: var(--gold); }
+.pd-main { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; }
+@media (min-width: 900px) { .pd-main { grid-template-columns: 420px minmax(0, 1fr); align-items: start; } }
+.pd-stage-col { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.pd-stage { position: relative; width: 420px; max-width: 100%; aspect-ratio: 1; border-radius: 18px; overflow: hidden; isolation: isolate;
+  background: radial-gradient(circle at 50% 44%, rgba(var(--pd-c), .30), rgba(var(--pd-c2), .08) 42%, rgba(8,7,20,0) 70%), rgba(10,9,24,.6);
+  border: 1px solid rgba(var(--pd-c), .28); }
+.pd-stage::before { content: ''; position: absolute; left: 18%; right: 18%; bottom: 9%; height: 14%; border-radius: 50%; z-index: 0; pointer-events: none;
+  background: radial-gradient(ellipse at center, rgba(var(--pd-c), .38), rgba(var(--pd-c), 0) 70%); border: 1px solid rgba(var(--pd-c), .35);
+  transform-origin: 50% 50%; animation: pdRing .6s ease-out 1 both; }
+.pd-stage canvas { position: relative; z-index: 1; display: block; width: 100%; height: 100%; }
+.pd-stage > .pet-dex-icon { position: relative; z-index: 1; width: 60%; height: 60%; margin: 20%; color: rgb(var(--pd-c)); }
+.pd-stage.is-silhouette canvas, .pd-stage.is-silhouette > .pet-dex-icon { filter: brightness(0) drop-shadow(0 0 1px rgba(200,210,255,.85)) drop-shadow(0 0 10px rgba(var(--pd-c), .5)); }
+.pd-lock { position: absolute; left: 0; right: 0; bottom: 4%; z-index: 2; text-align: center; font-size: 13px; letter-spacing: .06em; color: var(--ink, #fff); pointer-events: none; text-shadow: 0 1px 4px rgba(0,0,0,.6); }
+.pd-hint { font-size: 11.5px; color: var(--dim); letter-spacing: .06em; min-height: 1.4em; }
+@keyframes pdRing { 0% { opacity: 0; transform: scale(.6); } 100% { opacity: 1; transform: none; } }
+@keyframes pdFlash { 0% { box-shadow: inset 0 0 0 999px rgba(var(--pd-c), .45); } 100% { box-shadow: inset 0 0 0 999px rgba(var(--pd-c), 0); } }
+.pd-stage.pd-rm { animation: pdFlash .45s ease-out 1; }
+.pd-info { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.pd-form { font: 700 22px/1.2 var(--f-display); letter-spacing: .06em; color: rgb(var(--pd-c)); }
+.pd-form small { margin-left: 8px; font-size: 12px; color: var(--dim); letter-spacing: .04em; }
+.pd-lore { margin: 0; font-size: 15px; line-height: 1.7; color: var(--ink, #eef); }
+.pd-fade { animation: pdFade .35s ease-out 1 both; }
+@keyframes pdFade { 0% { opacity: 0; transform: translateY(4px); } 100% { opacity: 1; transform: none; } }
+.pd-sec { margin: 6px 0 0; font-size: 11px; letter-spacing: .3em; color: var(--dim); display: flex; align-items: center; gap: 8px; }
+.pd-sec::after { content: ''; flex: 1; height: 1px; background: var(--faint, rgba(127,127,160,.25)); }
+.pd-rules { margin: 0; font-size: 13.5px; line-height: 1.7; color: var(--ink, #dde); }
+.pd-late { transition: opacity .3s ease-out; }
+#petDetail.is-playing .pd-late { opacity: 0; }
+.pd-stats { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+.pd-stats th, .pd-stats td { padding: 5px 6px; text-align: center; border-bottom: 1px solid var(--faint, rgba(127,127,160,.2)); }
+.pd-stats th:first-child, .pd-stats td:first-child { text-align: left; color: var(--dim); font-weight: 400; }
+.pd-stats thead th { font: 700 12px/1 var(--f-display); color: var(--dim); letter-spacing: .08em; }
+.pd-stats .cur { color: rgb(var(--pd-c)); font-weight: 700; background: rgba(var(--pd-c), .08); }
+.pd-stats .unk { color: var(--dim); opacity: .7; }
+.pd-bond { display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--ink, #dde); flex-wrap: wrap; }
+.pd-bar { flex: 1 1 160px; max-width: 280px; height: 6px; border-radius: 3px; background: rgba(127,127,160,.25); overflow: hidden; }
+.pd-bar i { display: block; height: 100%; background: rgb(var(--pd-c)); border-radius: inherit; }
+.pd-chain { display: flex; align-items: center; justify-content: center; gap: 6px; flex-wrap: nowrap; }
+.pd-node { flex: 0 1 132px; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 6px; border-radius: 12px; cursor: pointer;
+  border: 1px solid var(--faint, rgba(127,127,160,.3)); background: rgba(10,9,24,.35); color: var(--dim); font: inherit; font-size: 12px; transition: border-color .25s, box-shadow .25s, color .25s; }
+.pd-node .pd-thumb { width: 72px; height: 72px; display: grid; place-items: center; }
+.pd-node .pd-thumb img, .pd-node .pd-thumb svg { width: 100%; height: 100%; display: block; }
+.pd-node .pd-thumb .pd-q { font: 700 30px/1 var(--f-display); color: var(--dim); }
+.pd-node.is-locked .pd-thumb img, .pd-node.is-locked .pd-thumb svg { filter: brightness(0) drop-shadow(0 0 1px rgba(200,210,255,.8)) drop-shadow(0 0 5px rgba(var(--pd-c), .45)); }
+.pd-node .pd-nlv { font: 700 11px/1 var(--f-display); letter-spacing: .08em; }
+.pd-node .pd-nname { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.pd-node.lit { color: var(--ink, #fff); border-color: rgba(var(--pd-c), .5); }
+.pd-node[aria-pressed="true"] { border-color: rgb(var(--pd-c)); box-shadow: 0 0 16px rgba(var(--pd-c), .35); color: rgb(var(--pd-c)); }
+.pd-node:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
+.pd-arrow { flex: 0 1 88px; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 2px; color: var(--dim); font-size: 11px; text-align: center; transition: color .25s; }
+.pd-arrow b { font-size: 18px; line-height: 1; }
+.pd-arrow.lit { color: rgb(var(--pd-c)); }
+.pd-actions { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+.pd-actions .btn-main, .pd-actions .btn-ghost { min-width: 120px; }
+.pd-actions [hidden] { display: none; }
+/* 三主題 */
+[data-theme="dystopia"] .pd-stage { border-radius: 2px; }
+[data-theme="dystopia"] .pd-stage::after { content: ''; position: absolute; inset: 0; z-index: 3; pointer-events: none;
+  background: repeating-linear-gradient(0deg, rgba(0,0,0,.16) 0 1px, rgba(0,0,0,0) 1px 3px); }
+[data-theme="dystopia"] .pd-node { border-radius: 2px; }
+[data-theme="dystopia"] .pd-arrow.lit, [data-theme="dystopia"] .pd-node[aria-pressed="true"] { color: var(--gold); }
+[data-theme="dystopia"] .pd-node[aria-pressed="true"] { border-color: var(--gold); box-shadow: 0 0 14px rgba(242,184,36,.35); }
+[data-theme="neon"] .pd-stage { background: radial-gradient(circle at 34% 40%, rgba(255,60,200,.22), rgba(255,60,200,0) 52%), radial-gradient(circle at 66% 58%, rgba(55,232,255,.22), rgba(55,232,255,0) 54%),
+  radial-gradient(circle at 50% 46%, rgba(var(--pd-c), .2), rgba(8,7,20,0) 66%), rgba(8,6,22,.7); border-color: rgba(55,232,255,.4); box-shadow: 0 0 24px rgba(55,232,255,.15); }
+[data-theme="neon"] .pd-stage::before { border: 2px solid rgba(55,232,255,.7); box-shadow: 0 0 14px rgba(55,232,255,.6), inset 0 0 10px rgba(255,60,200,.4); background: none; }
+[data-theme="neon"] .pd-arrow.lit { color: #37e8ff; text-shadow: 0 0 8px #37e8ff; }
+[data-theme="neon"] .pd-node[aria-pressed="true"] { border-color: #37e8ff; color: #37e8ff; box-shadow: 0 0 16px rgba(55,232,255,.5); }
+[data-theme="neon"] .pd-stage.is-silhouette canvas, [data-theme="neon"] .pd-node.is-locked .pd-thumb img { filter: brightness(0) drop-shadow(0 0 1px #37e8ff) drop-shadow(0 0 8px rgba(55,232,255,.6)); }
+/* white：不用加法光暈；淺紙底＋寵物色淡暈＋灰地台陰影 */
+[data-theme="white"] .pd-stage { background: radial-gradient(circle at 50% 44%, rgba(var(--pd-c), .20), rgba(var(--pd-c), 0) 62%), #f7f7f5; border-color: var(--w-line, rgba(60,72,90,.16)); box-shadow: var(--w-shadow); }
+[data-theme="white"] .pd-stage::before { background: radial-gradient(ellipse at center, rgba(60,72,90,.22), rgba(60,72,90,0) 70%); border-color: transparent; }
+[data-theme="white"] .pd-node { background: rgba(255,255,255,.75); border-color: var(--w-line, rgba(60,72,90,.16)); }
+[data-theme="white"] .pd-node[aria-pressed="true"] { box-shadow: none; border-width: 2px; padding: 7px 5px; }
+[data-theme="white"] #petDetail[data-pet="LUME"] .pd-form, [data-theme="white"] #petDetail[data-pet="LUME"] .pd-node[aria-pressed="true"], [data-theme="white"] #petDetail[data-pet="LUME"] .pd-arrow.lit, [data-theme="white"] #petDetail[data-pet="LUME"] .pd-role, [data-theme="white"] #petDetail[data-pet="LUME"] .pd-stats .cur { color: #8a6200; }
+[data-theme="white"] #petDetail[data-pet="NOCT"] .pd-form, [data-theme="white"] #petDetail[data-pet="NOCT"] .pd-node[aria-pressed="true"], [data-theme="white"] #petDetail[data-pet="NOCT"] .pd-arrow.lit, [data-theme="white"] #petDetail[data-pet="NOCT"] .pd-role, [data-theme="white"] #petDetail[data-pet="NOCT"] .pd-stats .cur { color: #5a3cb8; }
+[data-theme="white"] .pd-stage.is-silhouette canvas, [data-theme="white"] .pd-node.is-locked .pd-thumb img { filter: brightness(0) opacity(.55) drop-shadow(0 0 1px rgba(60,72,90,.6)); }
+[data-theme="white"] .pd-lock { color: #23272e; text-shadow: 0 1px 3px rgba(255,255,255,.9); }
+/* 手機：單欄，舞台 min(78vw, 46vh)，進化鏈縮小，底部固定裝備／回收藏 */
+@media (max-width: 639px) {
+  .pd-name { font-size: 24px; }
+  /* 順序：標題列 → 舞台 → 進化鏈 → 形態名／風味文／能力／數值／羈絆 → 底部按鈕 */
+  #petDetail .pd-main { display: contents; }
+  #petDetail .pd-stage-col { order: 1; }
+  #petDetail .pd-chain { order: 2; }
+  #petDetail .pd-info { order: 3; }
+  #petDetail .pd-actions { order: 4; }
+  .pd-stage { width: min(78vw, 46vh); }
+  .pd-chain { gap: 2px; }
+  .pd-node { flex-basis: 92px; padding: 6px 2px; font-size: 11px; }
+  .pd-node .pd-thumb { width: 54px; height: 54px; }
+  .pd-arrow { flex-basis: 44px; font-size: 10px; }
+  .pd-arrow .pd-cond-long { display: none; }
+  .pd-actions { position: sticky; bottom: calc(-1 * max(28px, env(safe-area-inset-bottom, 0px))); z-index: 4; margin: 0 -16px; padding: 10px 16px max(12px, env(safe-area-inset-bottom, 0px));
+    background: rgba(10,9,24,.96); border-top: 1px solid var(--faint, rgba(127,127,160,.25)); backdrop-filter: blur(8px); }
+  [data-theme="white"] .pd-actions { background: rgba(250,250,249,.97); }
+  .pd-actions .btn-main, .pd-actions .btn-ghost { min-width: 0; flex: 1 1 0; padding-inline: 10px; }
+}
+/* 減少動態：不放地台光環／淡入（舞台的換形另由 petArt 直接換） */
+body.reduced-motion .pd-stage::before, body.reduced-motion .pd-fade { animation: none; }
+body.reduced-motion .pd-late, body.reduced-motion .pd-node, body.reduced-motion .pd-arrow { transition: none; }
+@media (prefers-reduced-motion: reduce) { .pd-stage::before, .pd-fade { animation: none; } .pd-late, .pd-node, .pd-arrow { transition: none; } }
+/* 收藏頁卡片：圖與名字可點進詳情 */
+.pet-dex-art.pd-open { cursor: pointer; }
+button.pet-dex-name { padding: 0; border: 0; background: none; font: inherit; font-family: var(--f-display); font-size: 20px; line-height: 1.15; cursor: pointer; text-align: left; }
+button.pet-dex-name:hover { text-decoration: underline; text-underline-offset: 3px; }
+button.pet-dex-name:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
+.pet-dex-more { font-size: 11px; color: var(--dim); margin-left: 6px; }
+.pd-stage.pd-norings::before { animation: none; }
 .packs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; max-width: 720px; }
 .pack { border-radius: 14px; border: 1px solid var(--faint); padding: 18px; background: rgba(16,12,36,.8); display: flex; flex-direction: column; gap: 8px; }
 .pack h4 { margin: 0; font-size: 18px; }
@@ -3800,6 +3920,40 @@ document.documentElement.dataset.theme = window.__theme;
   </div>
 </section>
 
+<!-- W14d：搭檔詳情頁（從收藏頁點卡片的圖或名字進來） -->
+<section class="screen" id="petDetail" hidden>
+  <div class="wrap">
+    <div class="pd-head">
+      <button class="btn-ghost pd-back" id="petDetailBack" type="button">← 收藏</button>
+      <div class="pd-title"><span class="pd-name" id="pdName"></span><span class="pd-en" id="pdEn"></span><span class="pd-role" id="pdRole"></span></div>
+      <div class="pd-chip" id="pdChip"></div>
+    </div>
+    <div class="pd-main">
+      <div class="pd-stage-col">
+        <div class="pd-stage" id="pdStage" role="img" aria-label=""></div>
+        <div class="pd-hint" id="pdHint" aria-live="polite"></div>
+      </div>
+      <div class="pd-info">
+        <div class="pd-form" id="pdForm" aria-live="polite"></div>
+        <p class="pd-lore" id="pdLore"></p>
+        <div class="pd-late">
+          <h4 class="pd-sec">能力</h4>
+          <p class="pd-rules" id="pdRules"></p>
+          <h4 class="pd-sec">數值</h4>
+          <table class="pd-stats" id="pdStats"></table>
+          <h4 class="pd-sec">羈絆</h4>
+          <div class="pd-bond" id="pdBond"></div>
+        </div>
+      </div>
+    </div>
+    <div class="pd-chain" id="pdChain" role="group" aria-label="進化鏈"></div>
+    <div class="pd-actions">
+      <button class="btn-ghost" id="pdReplay" type="button" hidden>▶ 重播進化</button>
+      <button class="btn-main" id="pdEquip" type="button">裝備</button>
+    </div>
+  </div>
+</section>
+
 <!-- W10c5 天賦樹（骨架：效果數值都是 0，等 W5 試玩後填） -->
 <section class="screen" id="talents" hidden>
   <div class="wrap">
@@ -4084,6 +4238,7 @@ function setTheme(t) {
   document.querySelectorAll('#mTheme [data-theme]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.theme === t)));
   syncHomeTheme();
   save();
+  if (petDetail && petDetail.id && !$('#petDetail').hidden) renderPetDetail(petDetail.id); // W14d：換主題＝重繪（不重播進化）
 }
 // 首頁介面風格快捷：按鈕顯示目前風格，選單／C 鍵循環；與設定面板共用 switchTheme（連點時最後一次生效）
 const THEME_ORDER = ['dystopia', 'neon', 'white'];
@@ -6111,12 +6266,13 @@ function stopMenuBgm(fadeOut = false) {
 // ======================================================================
 // 畫面切換
 // ======================================================================
-const SCREENS = ['#menu', '#songSelect', '#build', '#shop', '#pickModal', '#pause', '#results', '#demoModal', '#twoP', '#result2p', '#lan', '#resultLan', '#replayView', '#daily', '#talents', '#petDex'];
+const SCREENS = ['#menu', '#songSelect', '#build', '#shop', '#pickModal', '#pause', '#results', '#demoModal', '#twoP', '#result2p', '#lan', '#resultLan', '#replayView', '#daily', '#talents', '#petDex', '#petDetail'];
 function show(sel) {
   closeDemo();
   closeSettings();
   closeTraining();
   SCREENS.forEach((s) => { $(s).hidden = s !== sel; });
+  if (sel !== '#petDetail') releasePetDetail(); // W14d：離開詳情頁就釋放舞台的 WebGL context
   if (sel !== '#results') releaseResultPet(); // W13b：離開結算頁就釋放升級卡的 WebGL context
   else requestAnimationFrame(remountResultPet);
   setHomeThemeMenu(false);
@@ -6137,6 +6293,7 @@ function hideScreens() {
   closeTraining();
   SCREENS.forEach((s) => { $(s).hidden = true; });
   releaseResultPet();
+  releasePetDetail();
   setHomeThemeMenu(false);
   document.body.classList.add('in-game');
   if (themeFx && themeFx.active()) themeFx.cancel(); // 對局中不跑主題轉場（避免與遊戲爭搶 GPU）
@@ -6938,8 +7095,8 @@ function renderPetDex(opts) {
     card.dataset.pet = def.id;
     // 已擁有：先放 SVG，3D 掛得上去就覆蓋；未擁有：灰階剪影
     card.innerHTML = `<div class="pet-dex-top">
-        <div class="pet-dex-art" data-pet-art="${def.id}" aria-hidden="true"><div class="pet-dex-icon">${BA.petIconSvg(def.id)}</div></div>
-        <div><div class="pet-dex-role">${role}</div><div class="pet-dex-name">${owned ? def.name : '？？？'}</div>
+        <div class="pet-dex-art pd-open" data-pet-art="${def.id}" aria-hidden="true"><div class="pet-dex-icon">${BA.petIconSvg(def.id)}</div></div>
+        <div><div class="pet-dex-role">${role}</div><button type="button" class="pet-dex-name pd-open" aria-label="${owned ? def.name : '未知搭檔'}：查看詳情">${owned ? def.name : '？？？'}</button>
           <div class="pet-dex-lv">${owned ? `Lv${lv} ${BA.petFormName ? BA.petFormName(def.id, lv) : ''} · ${bond}/${bondNeed || bondCap}` : ''}</div>${owned && fresh[def.id] ? '<span class="pet-new">新</span>' : ''}</div>
       </div>
       <p class="pet-dex-desc">${owned ? def.desc : (need > 0 ? `再贏 ${need} 場 PvE 勝利後揭曉能力。` : '完成 PvE 勝利後揭曉能力。')}</p>
@@ -6956,6 +7113,8 @@ function renderPetDex(opts) {
       renderPetDex();
       renderPetBox();
     });
+    // W14d：點卡片的圖或名字 → 詳情頁（裝備鈕照舊）
+    card.querySelectorAll('.pd-open').forEach((el) => el.addEventListener('click', () => openPetDetail(def.id)));
     grid.appendChild(card);
     if (owned && BA.petArt) {
       const stage = card.querySelector('.pet-dex-art');
@@ -6976,6 +7135,226 @@ function renderPetDex(opts) {
       } else if (tag) tag.remove();
     }));
   });
+}
+
+// ======================================================================
+// W14d：搭檔詳情頁（w14-guidance §4／§4.10）
+//   - 整頁只有一個 WebGL renderer：大舞台＝一個 petArt view；進化鏈縮圖用同一個 renderer 的 snapshot() 出 <img>，以 (id, form, theme) 快取
+//   - Q-P52：從收藏頁點進來＝一次「進入」→ 自動播 Lv1→目前等級（可跳過、可重播）；頁內切換形態／主題／重繪不重播；減少動態直接最終狀態
+// ======================================================================
+var petDetail = { id: null, sel: 1, lv: 0, owned: false, view: null, playing: false, shown: 1, thumbs: {}, thumbTimer: 0 }; // var：setTheme()／show() 可能在這行之前就被呼叫
+function petDetailRm() { return isReducedMotion() || !!profile.reducedMotion; }
+function petDetailStageView() { const el = $('#pdStage'); return el && el.__petArt; }
+function releasePetDetail() {
+  const el = $('#pdStage');
+  if (!petDetail) return;
+  clearTimeout(petDetail.thumbTimer);
+  if (el && el.__petArt && window.BA && BA.petArt) BA.petArt.unmount(el);
+  petDetail.view = null;
+  petDetail.playing = false;
+  $('#petDetail').classList.remove('is-playing');
+}
+function openPetDetail(id) {
+  if (!window.BA || !BA.petById || !BA.petById(id)) return;
+  // 收藏頁卡片的 3D 先釋放（整頁只留一個 WebGL context），回收藏時 renderPetDex() 再掛
+  $('#petDexGrid').querySelectorAll('.pet-dex-art').forEach((el) => { if (BA.petArt) BA.petArt.unmount(el); });
+  show('#petDetail');
+  renderPetDetail(id, { entry: true });
+}
+function closePetDetail() {
+  releasePetDetail();
+  renderPetDex();
+  show('#petDex');
+  renderPetBox();
+}
+function petDetailCond(s) {
+  // 未達成階的條件文字＋目前進度
+  const def = BA.petById(petDetail.id), info = BA.petStageInfo(def.id, s);
+  if (info.unlock.type === 'wins') return `${info.unlock.text}（目前 ${Math.min(profile.wins || 0, info.unlock.need)}）`;
+  return `${info.unlock.text} 解鎖（目前 ${BA.petBond(profile, def.id)}）`;
+}
+// 舞台＋右側文字：顯示第 f 階（late＝能力／數值也一起換；動畫中只換標題與風味文）
+function paintPetDetailText(f, late) {
+  const def = BA.petById(petDetail.id);
+  const { owned, lv } = petDetail;
+  const reached = owned && f <= lv;
+  const info = BA.petStageInfo(def.id, f);
+  const name = owned ? info.name : '？？？';
+  const form = $('#pdForm');
+  form.innerHTML = `Lv${f}・${name}${reached ? '' : `<small>${owned ? '未解鎖' : '尚未擁有'}</small>`}`;
+  const lore = $('#pdLore');
+  const loreText = reached ? `「${info.lore}」` : '？？？';
+  if (lore.textContent !== loreText) {
+    lore.textContent = loreText;
+    lore.classList.remove('pd-fade'); void lore.offsetWidth; lore.classList.add('pd-fade');
+  }
+  const stage = $('#pdStage');
+  stage.classList.toggle('is-silhouette', !reached);
+  let tag = stage.querySelector('.pd-lock');
+  if (!reached) {
+    if (!tag) { tag = document.createElement('div'); tag.className = 'pd-lock'; stage.appendChild(tag); }
+    tag.textContent = petDetailCond(f);
+  } else if (tag) tag.remove();
+  stage.setAttribute('aria-label', `${owned ? def.name : '未知搭檔'} Lv${f} ${reached ? info.name : '剪影'}`);
+  petDetail.shown = f;
+  paintPetDetailChain();
+  if (!late) return;
+  $('#pdRules').textContent = reached ? info.rules : '？？？';
+  // 數值：三階對照表（資料產生），未達成格「？」
+  const rows = BA.petStatRows(def.id, 1);
+  const cols = [1, 2, 3].map((s) => ({ s, ok: owned && s <= lv, rows: BA.petStatRows(def.id, s) }));
+  $('#pdStats').innerHTML = `<thead><tr><th scope="col"></th>${cols.map((c) => `<th scope="col" class="${c.s === f ? 'cur' : ''}">Lv${c.s}</th>`).join('')}</tr></thead><tbody>${
+    rows.map((r, i) => `<tr><th scope="row">${r.label}</th>${cols.map((c) => `<td class="${c.s === f ? 'cur' : ''}${c.ok ? '' : ' unk'}">${c.ok ? `${c.rows[i].value}${c.rows[i].unit ? ' ' + c.rows[i].unit : ''}` : '？'}</td>`).join('')}</tr>`).join('')}</tbody>`;
+  const bond = owned ? BA.petBond(profile, def.id) : 0;
+  const need = owned ? BA.petBondNeed(lv) : null;
+  const cap = (BA.PET_BOND_STEPS && BA.PET_BOND_STEPS[1]) || 8;
+  $('#pdBond').innerHTML = owned
+    ? `<span class="pd-bar" role="progressbar" aria-valuemin="0" aria-valuemax="${need || cap}" aria-valuenow="${Math.min(bond, need || cap)}"><i style="width:${Math.round(100 * Math.min(1, bond / (need || cap)))}%"></i></span><span>${need ? `${bond} / ${need} · 再 ${need - bond} 場升 Lv${lv + 1}` : `${bond} · 已滿級`}</span>`
+    : `<span>尚未擁有 · ${petDetailCond(1)}</span>`;
+}
+function paintPetDetailChain() {
+  const { owned, lv, sel, shown, playing } = petDetail;
+  const litTo = playing ? shown : (owned ? lv : 0);
+  $('#pdChain').querySelectorAll('.pd-node').forEach((n) => {
+    const s = +n.dataset.form;
+    n.classList.toggle('lit', s <= litTo);
+    n.setAttribute('aria-pressed', String(s === (playing ? shown : sel)));
+  });
+  $('#pdChain').querySelectorAll('.pd-arrow').forEach((a) => a.classList.toggle('lit', +a.dataset.to <= litTo));
+}
+function petDetailThumbs() {
+  // 縮圖：同一個 renderer 每個 task 出一張，避免一次擠成 long task
+  const v = petDetailStageView();
+  if (!v || !v.snapshot) return;
+  const theme = profile.theme;
+  const todo = [...$('#pdChain').querySelectorAll('.pd-node[data-thumb="1"]')].filter((n) => !n.querySelector('img'));
+  if (!todo.length) return;
+  const n = todo[0], f = +n.dataset.form, key = `${petDetail.id}|${f}|${theme}`;
+  let url = petDetail.thumbs[key];
+  if (!url) { url = v.snapshot(f); if (url) petDetail.thumbs[key] = url; }
+  if (url) n.querySelector('.pd-thumb').innerHTML = `<img alt="" src="${url}">`;
+  else n.dataset.thumb = '0';
+  petDetail.thumbTimer = setTimeout(petDetailThumbs, 0);
+}
+function petDetailFinish() {
+  petDetail.playing = false;
+  $('#petDetail').classList.remove('is-playing');
+  $('#pdHint').textContent = (petDetailStageView() ? '拖曳旋轉' : '');
+  paintPetDetailText(petDetail.sel, true);
+}
+function renderPetDetail(id, opts) {
+  const def = BA.petById(id);
+  if (!def) return;
+  const entry = !!(opts && opts.entry);
+  const same = petDetail.id === id;
+  releasePetDetail();
+  const owned = BA.petOwned(profile, id);
+  const lv = owned ? BA.petLevel(profile, id) : 0;
+  Object.assign(petDetail, { id, owned, lv });
+  if (entry || !same) petDetail.sel = owned ? lv : 1;
+  const sel = petDetail.sel = Math.max(1, Math.min(3, petDetail.sel));
+  const sec = $('#petDetail');
+  sec.dataset.pet = id;
+  const role = (BA.PET_ROLE_LABEL && BA.PET_ROLE_LABEL[def.role]) || def.role;
+  $('#pdName').textContent = owned ? def.name : '？？？';
+  $('#pdEn').textContent = id;
+  $('#pdRole').textContent = role;
+  // 進化鏈：三節點（Q-P53），箭頭上寫條件
+  $('#pdChain').innerHTML = [1, 2, 3].map((s) => {
+    const info = BA.petStageInfo(id, s);
+    const known = owned || s === 1;
+    const node = `<button type="button" class="pd-node${owned && s <= lv ? '' : ' is-locked'}" data-form="${s}" data-thumb="${known ? 1 : 0}" aria-pressed="false" aria-label="Lv${s} ${owned ? info.name : '？'}">
+      <span class="pd-thumb">${known ? `<span class="pet-dex-icon" style="color:rgb(var(--pd-c))">${BA.petIconSvg(id)}</span>` : '<span class="pd-q">？</span>'}</span>
+      <span class="pd-nlv">Lv${s}</span><span class="pd-nname">${owned ? info.name : '？'}</span></button>`;
+    if (s === 1) return node;
+    return `<div class="pd-arrow" data-to="${s}" aria-hidden="true"><b>${'▶'}</b><span>${owned ? info.unlock.text : '？'}</span></div>${node}`;
+  }).join('');
+  $('#pdChain').querySelectorAll('.pd-node').forEach((n) => n.addEventListener('click', () => petDetailSelect(+n.dataset.form)));
+  const rm = petDetailRm();
+  const autoplay = entry && owned && lv >= 2 && !rm;
+  petDetail.playing = autoplay;
+  sec.classList.toggle('is-playing', autoplay);
+  $('#pdReplay').hidden = !(owned && lv >= 2);
+  syncPetDetailEquip();
+  // 舞台：先放 SVG，3D 掛得上就覆蓋
+  const stage = $('#pdStage');
+  stage.classList.remove('pd-rm');
+  stage.innerHTML = `<div class="pet-dex-icon">${BA.petIconSvg(id)}</div>`;
+  stage.classList.toggle('pd-norings', !entry); // 地台光環只在進入時展開（重繪不重放）
+  let view = null;
+  if (BA.petArt) {
+    const size = Math.round(stage.clientWidth || 420);
+    view = BA.petArt.mount(stage, id, {
+      size, theme: profile.theme, drag: true, spin: rm ? 0 : 0.25,
+      form: autoplay ? 1 : sel,
+      chain: autoplay ? [1, 2, 3].slice(0, lv) : null,
+      intro: entry && !rm,
+      forms: owned ? [1, 2, 3] : [1],
+      onForm: (f) => { if (petDetail.playing) paintPetDetailText(f, false); },
+      onDone: () => { if (petDetail.playing) { petDetail.sel = petDetail.lv; petDetailFinish(); } },
+      onPrep: () => { petDetail.thumbTimer = setTimeout(petDetailThumbs, 0); },
+    });
+    if (view && view.prepped) petDetail.thumbTimer = setTimeout(petDetailThumbs, 0);
+  }
+  petDetail.view = view;
+  if (view && !view.playing && autoplay) { petDetail.playing = false; sec.classList.remove('is-playing'); }
+  if (autoplay && view) {
+    paintPetDetailText(lv, true); // 能力／數值先填最終階但藏起來（.is-playing .pd-late），標題從 Lv1 開始
+    paintPetDetailText(1, false);
+    $('#pdHint').textContent = '點舞台或按 Esc 跳過';
+  } else {
+    petDetail.playing = false;
+    sec.classList.remove('is-playing');
+    paintPetDetailText(sel, true);
+    $('#pdHint').textContent = view ? '拖曳旋轉' : '';
+  }
+}
+function syncPetDetailEquip() {
+  const id = petDetail.id, owned = petDetail.owned, on = owned && profile.pet === id;
+  const b = $('#pdEquip');
+  b.disabled = !owned;
+  b.textContent = on ? '卸下' : '裝備';
+  b.className = on ? 'btn-ghost' : 'btn-main';
+  b.setAttribute('aria-pressed', String(on));
+  const chip = $('#pdChip');
+  chip.textContent = owned ? (on ? '裝備中 ✓' : '已擁有') : '尚未擁有';
+  chip.classList.toggle('on', on);
+}
+function petDetailSkip() {
+  const v = petDetailStageView();
+  if (!petDetail.playing) return false;
+  if (v && v.skip && v.skip()) return true; // onDone → petDetailFinish
+  petDetail.sel = petDetail.lv; petDetailFinish();
+  return true;
+}
+function petDetailSelect(f) {
+  f = Math.max(1, Math.min(3, f | 0));
+  if (!petDetail.owned && f > 1) f = 1; // 未擁有：只有 Lv1 剪影
+  petDetailSkip();
+  petDetail.sel = f;
+  const v = petDetailStageView();
+  if (v && v.setForm) v.setForm(f);
+  paintPetDetailText(f, true);
+}
+function petDetailReplay() {
+  const { owned, lv } = petDetail;
+  if (!owned || lv < 2) return;
+  petDetailSkip();
+  petDetail.sel = lv;
+  const v = petDetailStageView();
+  const stage = $('#pdStage');
+  if (petDetailRm() || !v || !v.play) {
+    // 減少動態：直接換形＋一次色閃（沿用 W13b plv-rm 的做法）
+    if (v && v.setForm) v.setForm(lv);
+    stage.classList.remove('pd-rm'); void stage.offsetWidth; stage.classList.add('pd-rm');
+    paintPetDetailText(lv, true);
+    return;
+  }
+  petDetail.playing = true;
+  $('#petDetail').classList.add('is-playing');
+  $('#pdHint').textContent = '點舞台或按 Esc 跳過';
+  paintPetDetailText(1, false);
+  if (!v.play([1, 2, 3].slice(0, lv))) petDetailFinish();
 }
 
 // W13b：結算頁羈絆。升級＝升級卡（150px 3D 登場＋等級翻牌＋新效果，≤1.6s，不擋按鈕）；一般 +1＝一行字＋進度條。
@@ -8945,6 +9324,32 @@ $('#petEquip').addEventListener('click', () => {
 // W12：搭檔收藏
 $('#petDexBtn').addEventListener('click', () => { renderPetDex({ open: true }); show('#petDex'); renderPetBox(); });
 $('#petDexBack').addEventListener('click', () => { renderBuild(); show('#build'); });
+// W14d：搭檔詳情頁
+$('#petDetailBack').addEventListener('click', closePetDetail);
+$('#pdReplay').addEventListener('click', petDetailReplay);
+$('#pdEquip').addEventListener('click', () => {
+  const id = petDetail.id;
+  if (!id || !BA.petOwned(profile, id)) return;
+  profile.pet = profile.pet === id ? null : id;
+  save();
+  syncPetDetailEquip();
+  renderPetBox();
+});
+$('#pdStage').addEventListener('click', () => { petDetailSkip(); }); // 3D 掛不上（SVG）時也能點舞台跳過
+document.addEventListener('keydown', (e) => {
+  if ($('#petDetail').hidden) return;
+  if (petDetail.playing && (e.key === 'Escape' || e.key === 'Enter' || e.code === 'Space')) {
+    e.preventDefault(); e.stopPropagation(); petDetailSkip(); return;
+  }
+  const node = e.target && e.target.closest && e.target.closest('.pd-node');
+  if (node && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
+    e.preventDefault(); e.stopPropagation();
+    const max = petDetail.owned ? 3 : 1;
+    const f = Math.max(1, Math.min(max, petDetail.sel + (e.key === 'ArrowRight' ? 1 : -1)));
+    petDetailSelect(f);
+    const nb = $('#pdChain').querySelector(`.pd-node[data-form="${f}"]`); if (nb) nb.focus();
+  }
+}, true);
 // W12：獲得搭檔的揭示視窗（第二場 PvE 勝利後）
 $('#petGetEquip').addEventListener('click', () => {
   const id = $('#petGet').dataset.pet;
