@@ -6112,6 +6112,7 @@ function show(sel) {
     stopMenuBgm(true);
   }
   resize();
+  if (petRevealPending) setTimeout(tryPetReveal, 0); // W12a：延後的搭檔揭示
 }
 function hideScreens() {
   closeDemo();
@@ -6710,6 +6711,7 @@ function openPick(title, sub, ids, onPick, opts = {}) {
         const g = grant(id);
         if (!opts.keepOpen) $('#pickModal').hidden = true;
         onPick(id, g);
+        if (petRevealPending) setTimeout(tryPetReveal, 0);
       });
       wrap.appendChild(b);
     });
@@ -7023,8 +7025,24 @@ function checkPetUnlock() {
   if (!def) return null;
   save();
   renderPetBox();
-  showPetGet(def);
+  petRevealPending = def;
+  tryPetReveal();
   return def;
+}
+// 揭示視窗只在「結算頁或主選單、沒有選卡視窗、不在對局中」時跳出；
+// 否則先記著，等玩家回到結算頁／主選單再揭示（避免蓋住選卡、商店或進行中的對局）。
+var petRevealPending = null; // var：show() 可能在此行之前就被呼叫
+function petRevealIdle() {
+  if (state.running || state.playing) return false;
+  if (!$('#pickModal').hidden) return false;
+  return !$('#results').hidden || !$('#menu').hidden;
+}
+function tryPetReveal() {
+  if (!petRevealPending || !$('#petGet').hidden || !petRevealIdle()) return false;
+  const def = petRevealPending;
+  petRevealPending = null;
+  showPetGet(def);
+  return true;
 }
 function renderBuild() {
   const wrap = $('#ownedTiles');

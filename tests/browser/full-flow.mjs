@@ -97,14 +97,41 @@ async function run(name, viewport) {
     await page.click('#rCta .btn-main');                       // 前往教學 2
     // ---- tutorial 2 ----
     await waitFor(page, resultsUp('tut2'), 'tutorial 2 results');
+    // W12a：教學 1 勝＋教學 2 勝＝第二場 PvE 勝利 → 獲得流明。揭示視窗只在結算頁／主選單閒置時跳出；
+    // 若玩家（bot）在 700ms 內就按了領取，揭示會延後到回主選單，絕不蓋住選卡或商店。
+    const petGetUp = () => page.evaluate(() => !document.querySelector('#petGet').hidden && document.querySelector('#petGet').dataset.pet);
+    let petSeen = 0;
+    const dismissPetGet = async (where) => {
+      assert.equal(await petGetUp(), 'LUME', `LUME reveal ${where}`);
+      assert.ok(await page.evaluate(() => !!(profile.pets && profile.pets.LUME)), 'LUME owned when revealed');
+      await page.click('#petGetLater');
+      await page.waitForSelector('#petGet', { state: 'hidden' });
+      petSeen++;
+    };
+    if (await petGetUp()) await dismissPetGet('on tut2 results');
     await page.click('#rCta .btn-main');                       // 領取目標獎勵 (bot picks the card)
     await waitFor(page, () => !document.querySelector('#shop').hidden, 'shop after goal pick', 15000);
+    assert.equal(await petGetUp(), false, 'pet reveal never covers the shop');
     await page.click('#buyBasic');                              // 教學送 150 金幣
     await waitFor(page, () => profile.tut2 === true, 'tut2 flag after pack pick', 15000);
     assert.equal(await page.evaluate(() => profile.tut1 && profile.tut2), true);
+    assert.equal(await petGetUp(), false, 'pet reveal never covers the pack pick');
 
     // ---- build ----
     await page.click('#sBack');
+    // 教學是否「勝過 NOVA」取決於 bot 的分數（慢機器／行動版可能輸），所以依實際勝場判斷是否該揭示
+    const tutWins = await page.evaluate(() => profile.wins || 0);
+    if (tutWins >= 2) {
+      if (!petSeen) {
+        await waitFor(page, () => !document.querySelector('#petGet').hidden, 'deferred LUME reveal on menu', 5000);
+        await dismissPetGet('deferred to menu');
+      }
+      assert.equal(petSeen, 1, 'LUME revealed exactly once');
+    } else {
+      await page.waitForTimeout(300);
+      assert.equal(petSeen + (await petGetUp() ? 1 : 0), 0, `no LUME reveal with only ${tutWins} tutorial win(s)`);
+    }
+    console.log(`  tutorial wins=${tutWins}, LUME reveal ${petSeen ? 'shown + dismissed' : 'not due'}`);
     await clickHomeCard(page, '#mBuild');
     await page.waitForSelector('#ownedTiles .tile');
     await page.click('#ownedTiles .tile');
@@ -145,12 +172,23 @@ async function run(name, viewport) {
     assert.equal(typeof out.best, 'number', 'profile.bestScores.night is a number');
 
     // ---- results -> claim goals (pick modal handled by bot) -> menu -> shop ----
+    // 若教學沒拿到第二勝，這場勝利才會揭示流明：出現就關掉（且必須是在結算頁／主選單，不在選卡中）
+    const lateReveal = async (where, ms = 100) => {
+      await page.waitForTimeout(ms);                             // 結算後的揭示計時是 700ms
+      if (!(await petGetUp())) return;
+      assert.ok(await page.evaluate(() => document.querySelector('#pickModal').hidden && (!document.querySelector('#results').hidden || !document.querySelector('#menu').hidden)), `reveal only when idle (${where})`);
+      await dismissPetGet(where);
+    };
     const claim = await page.$('#rCta .btn-main');
+    await lateReveal('match results', 900);
     if (claim && /領取/.test(await claim.textContent())) {
       await claim.click();
       await waitFor(page, () => !document.querySelector('#results').hidden && document.querySelector('#pickModal').hidden, 'claim done', 15000);
+      await lateReveal('after claim');
     }
     await page.evaluate(() => toMenu());
+    await lateReveal('menu after match');
+    assert.equal(petSeen, (await page.evaluate(() => profile.wins || 0)) >= 2 ? 1 : 0, 'LUME revealed exactly once iff wins >= 2');
     await clickHomeCard(page, '#mShop');
     assert.equal(await page.evaluate(() => !document.querySelector('#shop').hidden), true, 'shop open');
     await page.click('#sBack');
