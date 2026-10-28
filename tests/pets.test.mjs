@@ -188,3 +188,42 @@ test('W14a：每隻寵物三個形態名，petForm＝目前等級、未擁有＝
   BA.petForm(prof, 'LUME');
   assert.deepEqual(Object.keys(prof).sort(), ['petBond', 'pets'], '不寫任何存檔欄位');
 });
+
+// W14d：圖鑑詳情頁資料（§4.4：文字與數值由資料產生）
+test('petStageInfo：三階名稱／風味文／規則／數值都來自資料', () => {
+  for (const def of BA.petList()) {
+    for (const lv of [1, 2, 3]) {
+      const s = BA.petStageInfo(def.id, lv);
+      assert.equal(s.lv, lv);
+      assert.equal(s.name, def.forms[lv]);
+      assert.ok(s.lore && [...s.lore].length <= 40, `${def.id} Lv${lv} lore ≤ 40 字`);
+      assert.ok(s.rules.startsWith(def.desc));
+      if (lv >= 2) assert.ok(s.rules.includes(def.perk[lv]));
+      else assert.equal(s.perk, '');
+      const v = Object.fromEntries(s.stats.map((r) => [r.key, r.value]));
+      if (def.role === 'cleanse') {
+        assert.equal(v.refund, def.refund[lv]);
+        assert.equal(v.uses, def.uses);
+        assert.equal(v.cooldown, `${def.cooldown / 16} 小節`);
+        // 規則文字裡的回復量＝資料
+        if (lv >= 2) assert.ok(s.rules.includes(String(def.refund[lv])));
+      } else {
+        assert.equal(v.drain, def.drain + def.drainBonus[lv]);
+        assert.equal(v.uses, def.uses);
+        assert.equal(v.interval, `${def.interval / 16} 小節`);
+        assert.ok(s.rules.includes(String(def.drain)) && s.rules.includes(String(def.uses)));
+        if (lv >= 2) assert.ok(s.rules.includes('+' + def.drainBonus[lv]));
+      }
+      if (lv === 1) assert.ok(s.unlock.text.includes(String(def.unlockWins)) && s.unlock.need === def.unlockWins);
+      else assert.deepEqual([s.unlock.type, s.unlock.need], ['bond', BA.PET_BOND_STEPS[lv - 2]]);
+    }
+  }
+  assert.equal(BA.petStageInfo('NOPE', 1), null);
+  assert.deepEqual(BA.petStatRows('NOPE', 1), []);
+});
+
+test('lore：兩隻 × 三階都有，且每段 ≤ 40 字', () => {
+  let n = 0;
+  for (const def of BA.petList()) for (const lv of [1, 2, 3]) { assert.ok(def.lore[lv]); assert.ok([...def.lore[lv]].length <= 40); n++; }
+  assert.equal(n, 6);
+});

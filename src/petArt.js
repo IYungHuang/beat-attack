@@ -38,6 +38,38 @@
     for (var j in tint) out[j] = tint[j];
     return out;
   }
+  function now() { return root.performance ? root.performance.now() : Date.now(); }
+  // W14d：拖曳旋轉（pointer；touch-action pan-y 讓手機直向捲動照常）。動畫中按下＝跳過。
+  function attachDrag(view) {
+    var c = view.renderer.domElement, px = 0, pt = 0, down = false, moved = 0;
+    c.style.touchAction = 'pan-y';
+    c.style.cursor = 'grab';
+    c.style.pointerEvents = 'auto';
+    c.addEventListener('pointerdown', function (e) {
+      if (view.playing) { view.skip(); return; }
+      down = true; moved = 0; px = e.clientX; pt = now();
+      view.dragging = true; view.vel = 0;
+      c.style.cursor = 'grabbing';
+      try { c.setPointerCapture(e.pointerId); } catch (er) { /* 舊瀏覽器 */ }
+    });
+    c.addEventListener('pointermove', function (e) {
+      if (!down) return;
+      var dx = e.clientX - px, t = now(), dt = Math.max(1, t - pt);
+      px = e.clientX; pt = t; moved += Math.abs(dx);
+      var d = dx * 0.012;
+      view.yaw += d;
+      view.vel = d / (dt / 1000);
+    });
+    function up() {
+      if (!down) return;
+      down = false; view.dragging = false; c.style.cursor = 'grab';
+      if (moved < 4) view.vel = 0;
+      view.vel = Math.max(-8, Math.min(8, view.vel));
+    }
+    c.addEventListener('pointerup', up);
+    c.addEventListener('pointercancel', up);
+    c.addEventListener('lostpointercapture', up);
+  }
   function clampForm(f) { return Math.max(1, Math.min(3, (f || 1) | 0)); }
 
   function reduced() {
@@ -230,6 +262,9 @@
 
   // W14a 升級卡變身時間軸（ms，從掛載起算）：舊形態登場 → 白光包覆＋縮放脈衝（亮到頂時換形態）→ 新形態轉一圈定格
   var MORPH = { intro: 400, wrap: [400, 700], swap: 550, spin: [700, 1000] };
+  // W14d 展示頁：鏈式變身（Lv1→Lv2→Lv3）兩段之間的停頓；第二段起不再播登場放大，直接從白光開始
+  var CHAIN_GAP = 250;
+  var REPLAY_LEAD = 150; // 重播：按下後 150 ms 開始第一段白光
 
   function makeView(el, id, opts) {
     var THREE = root.THREE;
@@ -269,9 +304,25 @@
 
     // 每個形態一個 totem（同一個 renderer／場景），切換只改 visible
     var totems = {};
-    var morph = opts.morph && !reduced() ? { from: clampForm(opts.morph.from), to: clampForm(opts.morph.to) } : null;
-    if (morph && morph.from === morph.to) morph = null;
-    var startForm = clampForm(morph ? morph.from : (opts.morph ? opts.morph.to : opts.form));
+    // W14d：opts.chain＝[1,2,3] 之類的形態序列 → 依序變身（每段一個 morph，其餘排隊）
+    var chain = Array.isArray(opts.chain) ? opts.chain.map(clampForm) : null;
+    var segs = chain ? chain.slice(1).map(function (f, i) { return { from: chain[i], to: f }; }).filter(function (sg) { return sg.from !== sg.to; }) : [];
+    var morph = null, queue = [];
+    if (chain) {
+      if (segs.length && !reduced()) { morph = segs[0]; queue = segs.slice(1); }
+    } else {
+      morph = opts.morph && !reduced() ? { from: clampForm(opts.morph.from), to: clampForm(opts.morph.to) } : null;
+      if (morph && morph.from === morph.to) morph = null;
+    }
+    var startForm = clampForm(chain ? (morph ? morph.from : chain[chain.length - 1]) : morph ? morph.from : (opts.morph ? opts.morph.to : opts.form));
+    // 預建清單：變身用到的形態＋opts.forms（展示頁縮圖要三個都有）
+    var prewarm = [];
+    function want(f) { f = clampForm(f); if (prewarm.indexOf(f) < 0) prewarm.push(f); }
+    if (morph) { want(morph.from); want(morph.to); }
+    queue.forEach(function (sg) { want(sg.to); });
+    segs.forEach(function (sg) { want(sg.from); want(sg.to); });
+    (opts.forms || []).forEach(want);
+    var needFlash = !!morph || segs.length > 0;
     function ensure(f) {
       if (totems[f]) return totems[f];
       var t = buildTotem(id, { theme: opts.theme, form: f });
@@ -295,7 +346,7 @@
     }
 
     var flash = null;
-    if (morph) {
+    if (needFlash) {
       // 白光包覆：一張預先建好的柔光 Sprite（白主題用一般混合＋暖白，避免白底上看不見）
       var white = opts.theme === 'white';
       var ftex = glowTexture(THREE, white ? 0xffe2a0 : 0xffffff);
@@ -313,10 +364,70 @@
       t0: (opts.t0 != null ? opts.t0 : (root.performance ? root.performance.now() : Date.now())),
       intro: !!opts.intro || !!morph, introMs: morph ? MORPH.intro : Math.max(100, opts.introMs || 700), paused: false,
       morph: morph, flash: flash, swapped: false,
+      // W14d：鏈式變身狀態。mt0＝目前這段 morph 的時間原點；playing＝鏈還沒播完
+      mt0: null, queue: queue, chain: !!chain, playing: !!(chain && morph), segIntro: true,
+      onForm: opts.onForm || null, onDone: opts.onDone || null,
+      spin: opts.spin || 0, yaw: 0, vel: 0, dragging: false, lastNow: 0,
       // W14a 收藏頁預覽：切換形態（第一次切到才建，之後沿用）
-      setForm: function (f) { view.morph = null; show(clampForm(f)); paint(view, root.performance ? root.performance.now() : Date.now(), true); return view.form; },
-      _show: function (f) { if (view.morph && !view.prepped) prep(); return show(f); },
-      prepped: !morph,
+      setForm: function (f) { view.morph = null; view.queue = []; view.playing = false; view.intro = false; show(clampForm(f)); paint(view, now(), true); return view.form; },
+      _show: function (f) { if (!view.prepped) prep(); return show(f); },
+      prepped: !prewarm.length || (prewarm.length === 1 && !needFlash),
+      // W14d：跳過（點舞台／按鍵）：立刻到最終形態，白光關掉，回呼 onForm／onDone
+      skip: function () {
+        if (!view.playing) return false;
+        var last = view.queue.length ? view.queue[view.queue.length - 1].to : view.morph ? view.morph.to : view.form;
+        view.queue = []; view.morph = null; view.playing = false; view.intro = false; view.swapped = true;
+        show(last);
+        if (flash) flash.visible = false;
+        if (view.onForm) view.onForm(view.form);
+        if (view.onDone) view.onDone(true);
+        paint(view, now(), true);
+        return true;
+      },
+      // W14d：重播鏈（forms 例如 [1,2,3]）；減少動態時直接最終形態
+      play: function (forms) {
+        var list = (forms || []).map(clampForm);
+        var ss = list.slice(1).map(function (f, i) { return { from: list[i], to: f }; }).filter(function (sg) { return sg.from !== sg.to; });
+        if (!ss.length || !flash || reduced()) {
+          view.morph = null; view.queue = []; view.playing = false;
+          show(list.length ? list[list.length - 1] : view.form);
+          if (view.onForm) view.onForm(view.form);
+          if (view.onDone) view.onDone(false);
+          paint(view, now(), true);
+          return false;
+        }
+        if (!view.prepped) prep();
+        ss.forEach(function (sg) { ensure(sg.to); });
+        view.morph = ss[0]; view.queue = ss.slice(1); view.playing = true; view.swapped = false;
+        view.intro = false; view.segIntro = false;
+        view.mt0 = now() + REPLAY_LEAD - MORPH.wrap[0];
+        show(ss[0].from);
+        if (view.onForm) view.onForm(view.form);
+        return true;
+      },
+      // W14d：同一個 renderer 出某形態的靜態縮圖（dataURL）；畫完馬上用目前狀態重畫，畫面不會閃到別的形態
+      snapshot: function (f) {
+        var cur = view.form, t = ensure(clampForm(f));
+        if (!t) return null;
+        show(t.form);
+        var fv = flash && flash.visible;
+        if (flash) flash.visible = false;
+        t.group.rotation.set(0.04, 0.42, 0); t.group.position.y = 0; t.group.scale.setScalar(t.fit);
+        t.update(0);
+        renderer.render(scene, camera);
+        var url = null;
+        try {
+          // 縮到 thumb px 再編碼（比整張大畫布 toDataURL 快、字串小）
+          var tw = Math.max(48, opts.thumb || 192), cv = root.document.createElement('canvas');
+          cv.width = tw; cv.height = tw;
+          cv.getContext('2d').drawImage(renderer.domElement, 0, 0, tw, tw);
+          url = cv.toDataURL('image/png');
+        } catch (e) { url = null; }
+        show(cur);
+        if (flash) flash.visible = fv;
+        paint(view, now(), true);
+        return url;
+      },
       dispose: function () {
         var i = VIEWS.indexOf(view);
         if (i >= 0) VIEWS.splice(i, 1);
@@ -328,18 +439,20 @@
       },
     };
     function prep() {
-      // 預編譯：新舊形態＋白光一起編一次（compile 只看 visible 的物件），之後變身只改 visible／transform
-      if (view.prepped || !morph || !VIEWS.includes(view)) return;
+      // 預編譯：所有預建形態＋白光一起編一次（compile 只看 visible 的物件），之後變身只改 visible／transform
+      if (view.prepped || !VIEWS.includes(view)) return;
       view.prepped = true;
-      ensure(morph.to);
-      var cur = view.form, fv = flash.visible;
+      prewarm.forEach(ensure);
+      var cur = view.form, fv = flash && flash.visible;
       Object.keys(totems).forEach(function (k) { totems[k].group.visible = true; if (totems[k].glow) totems[k].glow.visible = true; });
-      flash.visible = true;
+      if (flash) flash.visible = true;
       try { renderer.compile(scene, camera); } catch (e) { /* 編不了就第一幀再編 */ }
-      flash.visible = fv;
+      if (flash) flash.visible = fv;
       show(cur);
+      if (opts.onPrep) opts.onPrep(view);
     }
-    if (morph) root.setTimeout(prep, 0); // 掛載這一拍只建舊形態（第一幀照常編）；新形態＋白光下一個 task 再建＋編
+    if (!view.prepped) root.setTimeout(prep, 0); // 掛載這一拍只建起始形態（第一幀照常編）；其他形態＋白光下一個 task 再建＋編
+    if (opts.drag) attachDrag(view);
     show(startForm);
     VIEWS.push(view);
     paint(view, root.performance ? root.performance.now() : Date.now(), true);
@@ -354,7 +467,21 @@
     return el.getClientRects().length > 0;
   }
 
-  function sway(view, t) {
+  function sway(view, t, nowMs) {
+    if (view.spin || view.yaw || view.vel) {
+      // W14d 展示頁：自動慢轉（view.spin 圈／秒）＋拖曳的 yaw；放手後慣性衰減回自動轉
+      var dt = view.lastNow ? Math.min(0.1, Math.max(0, (nowMs - view.lastNow) / 1000)) : 0;
+      view.lastNow = nowMs;
+      if (!view.dragging) {
+        view.yaw += (view.spin * Math.PI * 2 + view.vel) * dt;
+        view.vel *= Math.exp(-dt * 3);
+        if (Math.abs(view.vel) < 0.01) view.vel = 0;
+      }
+      view.group.rotation.y = 0.45 + view.yaw;
+      view.group.rotation.x = Math.sin(t * 0.42) * 0.05;
+      view.group.position.y = Math.sin(t * 0.9) * 0.035;
+      return;
+    }
     // 只左右擺動 ±0.3 弧度：整圈旋轉會在側面時把環與月牙看成一條線
     view.group.rotation.y = 0.45 + Math.sin(t * 0.55) * 0.3;
     view.group.rotation.x = Math.sin(t * 0.42) * 0.05;
@@ -367,17 +494,21 @@
     var ms = t * 1000;
     if (reduced()) {
       if (view.morph && !view.swapped) { view.swapped = true; showForm(view, view.morph.to); }
-      view.group.rotation.set(0.04, 0.42, 0);
+      if (view.playing) { view.skip(); return; }
+      view.group.rotation.set(0.04, 0.42 + view.yaw, 0); // 減少動態：不自動轉，拖曳仍可
+      view.lastNow = now;
       view.group.position.y = 0;
       view.group.scale.setScalar(view.fit);
       if (view.flash) view.flash.visible = false;
       if (view.totem) view.totem.update(0);
-    } else if (view.morph && ms < MORPH.spin[1] + 40) {
+    } else if (view.morph && (view.mt0 == null ? ms : now - view.mt0) < MORPH.spin[1] + 40) {
       var m = view.morph;
-      if (!view.prepped && ms >= MORPH.wrap[0] - 150) prep(); // 保險：timer 被延遲時，白光開始前一定建好
-      if (!view.swapped && ms >= MORPH.swap) { view.swapped = true; showForm(view, m.to); }
-      sway(view, t);
-      var k = Math.min(1, ms / MORPH.intro), e = 1 - Math.pow(1 - k, 3);
+      var mms = view.mt0 == null ? ms : now - view.mt0;
+      if (!view.prepped && mms >= MORPH.wrap[0] - 150) prep(); // 保險：timer 被延遲時，白光開始前一定建好
+      if (!view.swapped && mms >= MORPH.swap) { view.swapped = true; showForm(view, m.to); if (view.onForm) view.onForm(view.form); }
+      ms = mms;
+      sway(view, t, now);
+      var k = view.segIntro ? Math.min(1, ms / MORPH.intro) : 1, e = 1 - Math.pow(1 - k, 3);
       var pulse = 1, fl = 0;
       if (ms >= MORPH.wrap[0] && ms < MORPH.wrap[1]) {
         var p = (ms - MORPH.wrap[0]) / (MORPH.wrap[1] - MORPH.wrap[0]);
@@ -394,14 +525,22 @@
       view.flash.scale.setScalar(view.fit * (0.7 + 0.8 * fl)); // 留在畫布內（不會切出方邊）
       view.totem.update(t);
     } else {
-      if (view.morph && !view.swapped) { view.swapped = true; showForm(view, view.morph.to); }
+      if (view.morph && !view.swapped) { view.swapped = true; showForm(view, view.morph.to); if (view.onForm) view.onForm(view.form); }
       if (view.flash && view.flash.visible) view.flash.visible = false;
-      sway(view, t);
+      if (view.chain && view.morph && view.queue.length) {
+        // 下一段：CHAIN_GAP 後直接從白光開始（不再播登場放大）
+        view.morph = view.queue.shift(); view.swapped = false; view.segIntro = false; view.intro = false;
+        view.mt0 = now + CHAIN_GAP - MORPH.wrap[0];
+        return paint(view, now, force);
+      }
+      if (view.playing) { view.playing = false; view.morph = null; view.intro = false; if (view.onDone) view.onDone(false); }
+      sway(view, t, now);
       var k2 = view.intro ? Math.min(1, t * 1000 / view.introMs) : 1; // W13b 升級卡用 introMs: 400
       var e2 = 1 - Math.pow(1 - k2, 3); // ease-out：揭示時由小放大
       view.group.scale.setScalar(view.fit * (0.55 + 0.45 * e2));
       view.totem.update(t);
     }
+    view.lastNow = now;
     view.renderer.render(view.scene, view.camera);
   }
   function showForm(view, f) { view._show(f); }
@@ -455,5 +594,6 @@
     buildTotem: function (id, opts) { return BA.petArt.available(id) ? buildTotem(id, opts) : null; },
     palette: PALETTE,
     MORPH: MORPH,
+    CHAIN_GAP: CHAIN_GAP,
   };
 })(typeof window !== 'undefined' ? window : globalThis);
