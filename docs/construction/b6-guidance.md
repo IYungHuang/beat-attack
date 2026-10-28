@@ -1,16 +1,16 @@
 # B6：存檔篡改判定與懲罰（🤡）修正（施工指引）
 
-> 狀態：**Q-S1～Q-S11 已裁決（2026-10-28），施工中**（分支 `docs/b6-save-tamper`，PR #107）。
+> 狀態：**Q-S1～Q-S11 已裁決（2026-10-28）；B6a～B6d 已施工完成，待合併**（分支 `docs/b6-save-tamper`，PR #107，draft）。施工紀錄見 §10。
 > 來源：`docs/backlog.md` B6（2026-10-27 Yung 回報對戰中出現 🤡）；W13 指引 §5.6／Q-P46（checksum v2）。
 > 下游：**W14b（Lv3 目標任務＋材料）施工前必須先完成 B6a、B6b**（`w14-guidance.md` §1）。
 > 本批分四段，每段可獨立提交：
 >
 > | 段 | 內容 | 是否需裁決 | 狀態 |
 > | --- | --- | --- | --- |
-> | B6a | 演出外洩：小丑與偷錢計時器在離開結算時一律清掉；教學不觸發 | 否（純 bug；教學豁免見 Q-S6） | ⬜（§3） |
-> | B6b | checksum v2：`_ckv: 2`、覆蓋欄位擴充、v1→v2 靜默改簽、沒有 `_ck` 不再誤判、`tampered` 不寫進存檔 | Q-S2～Q-S5 | ⬜（§4、§5） |
-> | B6c | 懲罰語意改版（標記＋停發進度獎勵，取代偷錢與小丑） | ✅ Q-S1＝方案 B | ⬜（§6） |
-> | B6d | 測試與工具：抽出 `src/saveguard.js`、測試用簽章 helper、`npm test` 在 Node 20 的問題 | Q-S9～Q-S11 | ⬜（§7、§8） |
+> | B6a | 演出外洩：小丑與偷錢計時器在離開結算時一律清掉；教學不觸發 | 否（純 bug；教學豁免見 Q-S6） | ✅ 方案 B 下小丑與偷錢整段移除（§10） |
+> | B6b | checksum v2：`_ckv: 2`、覆蓋欄位擴充、v1→v2 靜默改簽、沒有 `_ck` 不再誤判、`tampered` 不寫進存檔 | Q-S2～Q-S5 | ✅ `src/saveguard.js`（§10） |
+> | B6c | 懲罰語意改版（標記＋停發進度獎勵，取代偷錢與小丑） | ✅ Q-S1＝方案 B | ✅ `_tf`＋🎭 說明＋重置存檔（§10） |
+> | B6d | 測試與工具：抽出 `src/saveguard.js`、測試用簽章 helper、`npm test` 在 Node 20 的問題 | Q-S9～Q-S11 | ✅ `seedProfile()`、`package.json`、`?dev`（§10） |
 >
 > 原則：**寧可漏抓，不可誤判。** 這是單機、存檔在本機 localStorage 的原型，checksum 只擋「隨手改數字」，原始碼公開可讀，不是安全機制。任何正常玩家的存檔（W10b 前的舊檔、沒有 `_ck`、v1 簽章、W13 新增 `petSeen`）都不能被判成篡改。
 
@@ -223,3 +223,37 @@ profile.tampered = (verdict === 'tampered')   // 只在記憶體
 | Q-S9 | `package.json` 測試指令 | ✅ 改成 `node --experimental-websocket --test tests/*.test.mjs`（不加引號）；須實測 Node 20 會跑到全部測試。 |
 | Q-S10 | 測試 helper | ✅ 新增 `seedProfile()`，`pet-bond`／`pet-unlock` 改用它。 |
 | Q-S11 | 開發注入入口 | ✅ `?dev` 時掛 `BA.dev.patchProfile()`（內部走 `save()`）。 |
+
+---
+
+## 10. 施工紀錄（2026-10-28，`docs/b6-save-tamper`）
+
+### 10.1 做了什麼
+
+| 段 | 檔案 | 內容 |
+| --- | --- | --- |
+| B6b | `src/saveguard.js`（新，`BA.saveguard`，UMD） | `v1Checksum`（與 W10b `computeChecksum` 逐位元相容，單元測試用 `origin/main` 算出的 3 組 fixture 鎖住）、`v2Checksum`（`h31('v2|'+欄位=穩定序列化值)`，欄位依 Q-S4，缺欄位＝空值）、`verifySave(raw)` → `empty`／`unsigned`／`migrate`／`ok`／`unknown`／`tampered`，`tampered = status==='tampered' \|\| !!raw._tf`、`sign()`、`toSaved()`（去掉 `tampered`、篡改中加 `_tf: 1`、簽 v2） |
+| B6b | `index.html` 讀檔 | 判定改看 `JSON.parse` 的原始物件（R8）；`unsigned`／`migrate`／`unknown`／`tampered` 在正規化後立刻 `save()`（靜默改簽 v2、`_tf` 落地）。`computeChecksum()`／`isSaveTampered()` 保留為包裝（`pet-levelup.mjs` 用到） |
+| B6b | `index.html` `save()`／匯出／匯入 | `save()` 與匯出都走 `toSaved()`，存檔與匯出 JSON 不再有 `tampered`；匯入先 `verifySave(data)`，再以判定結果覆寫 `profile.tampered`（Q-S3：簽章錯照樣匯入但標記；檔案裡的 `tampered` 忽略） |
+| B6a／B6c | `src/punish.js` 改寫、`index.html` | 刪除 `scheduleSteal`／`spawnClown`／`removeClown`／`showMask`／`hideMask`；`finish()` 的懲罰區塊與 `finishClaim()` 的 `removeClown()` 移除。新 API：`isActive`、`canEarnProgress`（W14b 發材料／`petQuest` 前必呼叫）、`canUpload`（W10c4 排行榜）、`INFO`（說明文字） |
+| B6c | `index.html` UI | 首頁 HUD 靜態按鈕 `#punish-mask`（🎭，只在篡改時顯示）→ 點開 `#tamperInfo`（`role=dialog`、`aria-modal`，Esc／✕／「知道了」／點背景關閉，開著時遊戲快捷鍵不穿透）；內含「重置存檔…」（`confirm` → `removeItem(SAVE_KEY)` → 重新整理），是清除標記的唯一方式（Q-S8） |
+| B6d | `package.json` | `"test": "node --experimental-websocket --test tests/*.test.mjs"`；Node 20.19.2 實測跑到 54 個檔、425 項 |
+| B6d | `tests/browser/helpers.mjs` | `seedProfile(page, obj, { version: 2 \| 1 \| 'unsigned' })`：在頁面內用 `BA.saveguard` 簽章後寫入 |
+| B6d | `pet-bond.mjs`／`pet-unlock.mjs` | 「舊存檔」情境改用 `seedProfile(..., { version: 1 })`（真正的 v1 舊檔），並斷言讀檔後不判篡改、`_ckv === 2` |
+| B6d | `index.html` `?dev` | `BA.dev.patchProfile(patch)`：合併欄位 → `normalizePets` → `save()`，回傳寫入的存檔；**不清除既有篡改標記**（`?dev` 任何人都能開） |
+
+### 10.2 測試
+
+- 單元：`tests/saveguard.test.mjs` 10 項（v1 fixture、不誤判清單、v2 每個欄位竄改、R5／R6a／R7／R8、穩定序列化、`_tf` 黏著、Q-S5）。
+- 瀏覽器：`tests/browser/save-guard.mjs`（桌機＋手機）：R1（🎭＋說明在畫面內、焦點、Esc 只關說明）、R2／R2′（輸一場無小丑、不偷錢、存檔與記憶體金幣一致、重新整理仍黏著、`canEarnProgress`／`canUpload` 為 false）、R3（教學 2）、重置存檔（取消不變／確定清空）、R4、v1 遷移欄位不變、R8、R5、R7、R6a／R6b 匯入、匯出、`?dev`。截圖 `b6-mask-*.png`、`b6-tamper-info-*.png`。
+
+### 10.3 與指引的差異（施工時決定）
+
+- **§3 的 `BA.punish.clear()` 沒做**：方案 B 已經沒有任何會殘留的演出或計時器，整段刪除比加清理更乾淨；R2／R3 由 `save-guard.mjs` 斷言「不存在 `#punish-clown`」守住。
+- **重置存檔放在 🎭 說明裡，不放設定頁**：repo 原本沒有重置功能；只有被標記的存檔需要它，放在說明對話框裡可避免一般玩家誤按。之後若要通用的重置，可再加到設定頁。
+- **天賦點不停發**：§6 方案 B 原文寫「不再獲得…天賦點」，但裁決只列材料／任務進度／排行榜；停發天賦點等於改平衡，故未做。說明文字也只寫材料、任務進度、排行榜。
+- **材料／任務進度的「停發」目前沒有可接的程式**：W14b 尚未施工，只提供 `BA.punish.canEarnProgress(profile)`，W14b 發放時必須呼叫（已寫進 `w14-guidance.md`）。
+- **R5 仍是已知漏洞**（Q-S2 接受）：同時刪掉 `_ck` 與 `_tf` 的存檔視為未簽章舊檔，一律放行。
+- **v1 存檔的 R8**：v1 簽章包含 `loadoutSlots`，有效 v1 存檔若被刪掉 `loadoutSlots` 仍會判篡改（正常流程寫不出這種檔）；v2 已不含此欄位。
+- 匯入一份簽章正確、沒有 `_tf` 的存檔會清除標記（等於換成另一份正常存檔），符合 Q-S3「同一個判定」。
+

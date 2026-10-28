@@ -15,7 +15,7 @@
 ## 2. 施工前必查
 
 - **鍵位衝突（Q-P42 施工前檢查結果）**：單人局 `q`／`w`／`e` 已是能力卡 1～3（`index.html` keydown 約 8771 行），雙人 P1 也是 `KeyQ/W/E`（`src/input.js`）。**`E` 不能用**。建議改用 **`R`**（單人局與雙人 P1 區都未使用、在 QWE 旁邊）；手機照裁決點寵物晶片。需製作人確認 `R`。
-- 存檔 checksum v2（Q-P46）：`_ckv: 2`、納入 `petBond`／`petQuest`，舊 `_ck` 對得上就靜默改簽；先修 B6 第 1～2 項（＝B6a／B6b，施工指引 [b6-guidance.md](b6-guidance.md)）。
+- 存檔 checksum v2（Q-P46）：`_ckv: 2`、納入 `petBond`／`petQuest`，舊 `_ck` 對得上就靜默改簽；先修 B6 第 1～2 項（＝B6a／B6b，施工指引 [b6-guidance.md](b6-guidance.md)）。B6 已施工（PR #107）：v2 已含 `petQuest`；**W14b 發材料與 `petQuest` 進度前必須檢查 `BA.punish.canEarnProgress(profile)`**（Q-S1 方案 B：篡改存檔不發）。
 - 奧義 sim（Q-P44）：`tools/sim-nova.mjs` 加 `--pet-ult`、`--ult-policy first|smart`；Lv3＋奧義（smart）下校正玩家四難度維持 94.5／77.7／40.6／20.5 ±3；所有數字實測前標【估計】。
 - golden：既有 fixture 逐位元不變；另加奧義 fixture。
 

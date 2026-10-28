@@ -79,7 +79,7 @@
 | W12 | 寵物系統第二批：發現、收藏、第二隻、養成、美術 | `feat/w11-pet-assistant`（延續） | W11 | 待估 | ✅ **#105 已合併**（2026-10-28，`57462f0`）：W12a 解鎖／揭示 ✅、W12b 收藏＋宵 ✅（`npm test` 391/391、golden 11/11）、W12c 羈絆 ✅（`npm test` 398/398、`pet-bond` PASS、golden 11/11、宵基礎 18→16）；W12d Blender 美術 ✅（`pet-art` 桌機＋手機 PASS、`npm test` 398/398、golden 11/11）；指引 `docs/construction/w12-guidance.md` |
 | W13 | 寵物生效演出（流明光束打碎控制、宵抽 NOVA 能量）與升級演出 | `docs/w13-pet-vfx`（PR #106，指引＋施工同一分支） | W12（W12d 3D 圖騰）、W10a hexPhysics | W13a 3～4、W13b 1～1.5 人日【推測】 | ✅ **#106 已合併**（2026-10-28，`50159bb`）：Q-P22～Q-P47 全部裁決（照建議）；W13a ✅、W13b ✅；W14 只含設計；指引 `docs/construction/w13-guidance.md` |
 | W14 | 寵物形態（每階段）、Lv3 目標任務＋材料、特殊奧義 | 待開（W14a → W14b → W14c） | W13、B6 第 1～2 項 | 6.5～9 人日【推測】 | ⏸ 等製作人：奧義鍵 `E` 與第 3 張能力卡衝突，建議改 `R`，待確認；設計已裁決（w13 §5），骨架 `docs/construction/w14-guidance.md`；W14b 前須先完成 B6a／B6b（[b6-guidance.md](construction/b6-guidance.md)）；W14c 影響平衡，必跑 sim |
-| B6 | 存檔篡改判定與懲罰（🤡）修正：演出外洩、checksum v2（`_ckv: 2`）、懲罰語意 | 待開（B6a → B6b → B6c → B6d） | — | 2～3.25 人日【推測】 | 📝 指引 [b6-guidance.md](construction/b6-guidance.md)（`docs/b6-save-tamper`）；R1～R8 已重現；Q-S1 懲罰語意待製作人裁決；W14b 只需等 B6a／B6b |
+| B6 | 存檔篡改判定與懲罰（🤡）修正：演出外洩、checksum v2（`_ckv: 2`）、懲罰語意 | ✅ 已施工，待合併（PR #107，draft） | — | 2～3.25 人日【推測】 | Q-S1～Q-S11 已裁決（方案 B）；`src/saveguard.js`、🎭 說明＋重置存檔、移除小丑與偷錢；R1～R8 回歸（單元＋瀏覽器桌機／手機）；施工紀錄 [b6-guidance.md](construction/b6-guidance.md) §10；W14b 發材料前呼叫 `BA.punish.canEarnProgress` |
 
 W2／W3 與 W4 互不衝突，可並行；W6 開工前 W1 與 W4 必須已合併。
 
@@ -595,7 +595,7 @@ W2／W3 與 W4 互不衝突，可並行；W6 開工前 W1 與 W4 必須已合併
 - 退回：沒有 three、沒有模型、WebGL 不可用，`BA.petArt.mount()` 回傳 null，畫面保留原本的 SVG（`BA.petIconSvg`）；未擁有的寵物不掛 3D，維持灰階剪影。戰鬥 HUD 仍用 SVG。
 - 偏離指引：構築頁搭檔框（38px）維持 SVG，不掛 3D——每個 renderer 都是一個 WebGL context，為 38px 多開一個不划算，小尺寸下線框 SVG 也更清楚。收藏頁（104px）與揭示視窗（150px）才用 3D。
 - 測試：新增 `tests/browser/pet-art.mjs`（桌機＋手機）驗證模型可載入且頂點 > 0、換軸後直立且高度落在 1.2、收藏頁掛 canvas／鎖定留 SVG、揭示視窗 intro 收斂到 fit、關閉即卸載、減少動態固定 0.42 弧度不轉、版面不溢出。`pet-dex.mjs`／`pet-unlock.mjs` 的圖示斷言改為接受 `svg|canvas`（3D 掛上後 `.pet-dex-icon` 會被 canvas 取代）。`npm test` 398/398、`pet-art`／`pet-dex`／`pet-ui`／`pet-unlock`／`pet-bond` 桌機＋手機 PASS、`match-golden` 11/11 PASS。
-- 待辦：`B6`（存檔篡改懲罰的 🤡 誤判與演出外洩）已記錄在 `docs/backlog.md`，尚未修；不影響 W12d。2026-10-28 已寫施工指引 `docs/construction/b6-guidance.md`（重現 R1～R8、checksum v2、Q-S1～Q-S11），懲罰語意待製作人裁決。
+- 待辦：`B6`（存檔篡改懲罰的 🤡 誤判與演出外洩）已記錄在 `docs/backlog.md`，不影響 W12d。2026-10-28 已寫施工指引 `docs/construction/b6-guidance.md`，同日裁決方案 B 並施工完成（PR #107，待合併）。
 
 ### W10b　卡牌成長與經濟（2026-10-22，`feat/w10b-progression`，PR #53 已合併）
 - 卡牌 Lv1–3、Lv3 進化分支；多餘卡自動分解成金幣；出戰格數 3→4（累積 8 勝或收齊 8 種卡）；PvE 成長隨累積勝場分階解鎖（2／5／8 勝；`BA.PROGRESSION.growthTiers`），只在對 NOVA 時生效，NOVA 校正仍以無成長玩家為準；存檔 checksum 偵測；懲罰動畫骨架已預留。

@@ -160,12 +160,13 @@
 | N5 | 全息投影人物走路 | 等素材 | 需要有骨架的模型 |
 | N6 | W7 分軌疊層（8 首 mp3 曲改用真實分軌升降層） | 等分軌 | 規格見 `docs/design/music-requirements.md`；未提供前維持合成疊層 |
 | B5 | 外部美術載入機制 | 等素材 | 見上 |
-| B6 | 存檔篡改懲罰（🤡）誤判與演出外洩 | 指引完成，未施工 | 施工指引 [`docs/construction/b6-guidance.md`](construction/b6-guidance.md)（重現 R1～R8、checksum v2、Q-S1～Q-S11）；懲罰語意 Q-S1 需製作人裁決；W14b 前須先完成 B6a／B6b |
+| B6 | 存檔篡改懲罰（🤡）誤判與演出外洩 | ✅ 已施工，待合併（PR #107） | Q-S1～Q-S11 已裁決（方案 B：`_tf` 黏著標記＋🎭 說明，移除小丑與偷錢）；checksum v2 `src/saveguard.js`；回歸 `tests/saveguard.test.mjs`、`tests/browser/save-guard.mjs`；見 [`b6-guidance.md`](construction/b6-guidance.md) §10 |
 | N7 | W13 寵物生效演出與升級演出 | ✅ 已合併（#106） | Q-P22～Q-P47 全部裁決（照建議）；見 `docs/construction/w13-guidance.md` |
 | N8 | W14 寵物形態、Lv3 目標任務＋材料、特殊奧義 | 待辦（W13 ✅；依賴 B6 第 1～2 項＝B6a／B6b，鍵位待確認） | 骨架 `docs/construction/w14-guidance.md`；W14a→b→c；奧義須 sim；鍵位 `E` 衝突，建議 `R` |
 
-## B6　存檔篡改懲罰（🤡）誤判與演出外洩［待辦 · 2026-10-27 記錄］
+## B6　存檔篡改懲罰（🤡）誤判與演出外洩［✅ 已施工，待合併 PR #107 · 2026-10-27 記錄］
 
+> 2026-10-28 施工：方案 B（小丑與偷錢已移除），詳見指引 §10。
 > 2026-10-28：施工指引見 [`docs/construction/b6-guidance.md`](construction/b6-guidance.md)。下列三項已重現（R2、R3、R4），另發現匯入洗白、`tampered` 被寫進存檔／匯出、存一次檔即洗白等問題，詳見指引 §2。
 
 **現象【Yung 回報】：** 對戰中畫面右側出現一個 🤡 沿螢幕邊緣左右走動（螢幕錄影 2026-10-27 22:25）。Yung 表示當下並沒有改過存檔。
