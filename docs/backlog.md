@@ -175,7 +175,7 @@
 
 **根因：** 時間軸重置本身沒問題（無殘留佇列事件、S0／recorder s0 一致、無殘留計時器）。問題是 `startSong` 在點擊當下把第 0 步錨定在 `ctx.currentTime + 0.35`，之後主執行緒卡頓吃掉這段前導，第一次排程時第 0 步已經過去，於是一次補多步。暫停→退出還會留下尚未完成的 `ctx.suspend()`：下一局 `ctx.state` 仍為 `'suspended'` 但 `currentTime` 已在走，同時 rAF 的 `tick()` 先推進 `soloDrv`。
 
-**修正：** `index.html` 新增 `guardLead()`（`scheduleAhead()` 開頭與 `tick()` 呼叫）：開局後尚未排出第 0 步、且距第 0 步不足 70ms 時，把整條時間軸（`songStart`、`nextT`、`soloDrv`、recorder `meta.s0`、`soloShadow`、回放 offset、音軌起點）整體往後平移到 `now + 150ms`。只看 `currentTime`，不看 `ctx.state`。連線模式、`clockOverride`（黃金向量）、已有輸入或已排步後一律不介入，黃金向量逐位元一致、無數值變動。`src/replay.js` recorder 回傳物件多露出 `meta`。修正後兩個視窗第一次排程都只排 1 步、第 0 步提前 0.07～0.12s。
+**修正：** `index.html` 新增 `guardLead()`（`scheduleAhead()` 開頭與 `tick()` 呼叫）：開局後尚未排出第 0 步、且距第 0 步不足 70ms 時，把整條時間軸（`songStart`、`nextT`、`soloDrv`、recorder `meta.s0`、`soloShadow`、回放 offset）整體往後平移到 `now + 150ms`。音軌改在「第 0 步要排的那一輪」才起播（解碼仍在按下開始時啟動），所以平移不會重開 source，一局仍只起播一次。只看 `currentTime`，不看 `ctx.state`。連線模式、`clockOverride`（黃金向量）、已有輸入或已排步後一律不介入，黃金向量逐位元一致、無數值變動。`src/replay.js` recorder 回傳物件多露出 `meta`。修正後兩個視窗第一次排程都只排 1 步、第 0 步提前 0.07～0.12s。
 
 ### ② 收藏／詳情頁快速雙擊裝備／卸下，SFX 疊音爆音——無法重現
 
