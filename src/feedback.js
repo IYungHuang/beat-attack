@@ -37,7 +37,7 @@
     castReceived: { sfx: 'castReceived', cls: 'bad',     flash: null,   ring: null,      text: null,      shake: false },
     castBlocked:  { sfx: 'shield',       cls: 'good',    flash: null,   ring: null,      text: 'BLOCKED', shake: false },
     timestopLimit: { sfx: 'shield',      cls: 'miss',    flash: null,   ring: null,      text: null,      shake: false }, // W10d：TIMESTOP 次數用完（拒絕音沿用 castBlocked 的 shield）
-    petAct:       { sfx: 'skill',       cls: 'gold',    flash: null,   ring: null,      text: null,      shake: false }, // W11：流明解除控制（沿用 skill 音）
+    petAct:       { sfx: 'skill',       cls: 'gold',    flash: null,   ring: null,      text: null,      shake: false }, // W11：寵物生效（沿用 skill 音）；W13a 起畫面由 petFx 負責、文字只在 #petTag 寫名字
   };
 
   // 連擊數字顏色：每個「開著的層數」0..5 一格（矩陣 5 段「白→藍→綠→金→彩虹」對 6 種狀態：

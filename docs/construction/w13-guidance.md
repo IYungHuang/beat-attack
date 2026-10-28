@@ -376,3 +376,52 @@ W14a 可以先上：不動平衡，又能直接回應「每個階段都要有外
 | Q-P45 | 存檔欄位？ | ✅ 裁決 2026-10-28（照建議）：`petSeen`（W13b）＋`petQuest: { id: { mats, step, ult } }`（W14）；缺欄位＝未開始；不要 `petForm` |
 | Q-P46 | 和存檔篡改懲罰怎麼配合？ | ✅ 裁決 2026-10-28（照建議）：checksum 改成有版本（`_ckv: 2`），把 `petBond` 與 `petQuest` 納入；舊版對得上就靜默改簽。W14b 前先修 B6 第 1～2 項。被判篡改的存檔不加新懲罰，但不發材料、不推進任務 |
 | Q-P47 | 奧義在其他模式？ | ✅ 裁決 2026-10-28（照建議）：只在對 NOVA 單人 PvE；雙人、線上、每日挑戰不生效；回放照紀錄重現 |
+
+---
+
+## 10. 施工紀錄（2026-10-28，W13a＋W13b 完成；W14 未動）
+
+### 10.1 實作摘要
+
+| 部分 | 檔案 | 說明 |
+| --- | --- | --- |
+| hexPhysics | `src/hexPhysics.js` | renderer 與 Rapier 脫鉤；`layer()`、`prewarm()`、`dispel(kind)`、`liveAt()`；LOCK 在收到 `cast` 當下快照被鎖的軌（`host.lockedLanes()`），流明解除後只在目標軌閃 250ms 就碎，排隊重播不再退回整排 |
+| 圖騰 | `src/petArt.js` | `buildTotem(id,{form})` 抽出，收藏頁與戰鬥共用模型／材質；`mount` 新增 `introMs`、`form`（W14 預留） |
+| 演出 | `src/petFx.js`、`src/petFxTex.js` | 流明驅散／宵吸能時間軸、預建物件、LCG 粒子；3 張內嵌灰階 PNG 遮罩（裂紋／柔光點／墨點，各 ≤ 20 KB，color type 0）放在獨立檔 `petFxTex.js` |
+| 接線 | `index.html` | petAct → `petFx.play(e)`；`#petTag`（role=status、只寫名字）；`#rvEn` 能量殘影；開局 `prepare`、結束 `dispose`；WebGL 不可用 → 2D 退路（晶片閃＋SVG） |
+| 升級卡 | `index.html` | `renderResultPet()`：升級＝`.plv` 卡（150px 3D intro 400ms＋Lv 翻牌＋新效果）；一般 +1＝一行字＋`role=progressbar` 進度條；離開結算頁 `releaseResultPet()` 釋放 WebGL，回到結算頁 `remountResultPet()`（不重播 intro） |
+| 收藏頁／構築頁 | `index.html` | 構築頁 `#petNew`「新」徽章（無動畫）；`#petDexBtn` 打開時對新升級卡片補播 600ms 短版（`.replay`），並標記已看過 |
+| 存檔 | `src/pets.js` | `petSeen`：`normalizePets` 清洗（非物件→{}、未知 id／非數字／<1 刪除、上限 3）；`petIsNew`／`petMarkLeveled`／`petMarkSeen`。缺欄位＝已看過；不在 checksum 內 |
+
+### 10.2 實測（headless Chrome＋SwiftShader）
+
+- 流明：beam 命中後 dispel 約 456～488ms；鎖鏈消失 762～921ms；宵：NOVA −16 殘影 856～890ms。
+- `play()` 1.8～2.4ms、每幀 1.2ms；觸發前後 WebGL programs 20→20（無新 shader 編譯）；排程器補跑 ≤ 2 步（基準 1）。
+- 升級卡全部動畫 ≤ 1.2s；`#rCta` 第一顆按鈕在結算後 224～310ms 內可點且未被蓋住（頁內 `elementFromPoint` 量，不用 Playwright trial click——headless 下它光捲動＋等穩定就要 ~1.7s，沒有升級卡時一樣）。
+- **long task 注意**：headless SwiftShader 下 compositor Commit 本身就有 55～158ms 的 long task，沒有寵物時也有。`pet-vfx-perf` 因此和「無寵物、同一發 LOCK」對照組比較：桌機 基準 61／對照 113／宵 156／流明 140ms；手機 0／58／105／94ms。宵在桌機比對照多約 40ms（原因未定位，推測是能量殘影的 DOM 合成【推測】），在測試門檻內；真機 GPU 上需再量。`BA_STRICT_LT=1` 可改成嚴格 ≤ 50ms。
+- 流明那段 geometries 10→14 來自 NOVA 的 W10 LOCK 鎖鏈本身，不是寵物；所以 geometries 只對宵檢查。
+
+### 10.3 與指引的差異
+
+1. **預編譯不夠**：three r186 `compileAsync` 只編 shader，貼圖、頂點緩衝與 MeshStandardMaterial 內部查表要真的畫一次才上傳 → `prewarm()` 額外對 1×1 離屏 RenderTarget 畫一幀；petFx 另有 `uploadTex`。「零配置」指觸發時零 GPU 配置（JS 物件仍有少量）。
+2. 圖騰出生點：晶片正下方，但水平以晶片中心再往內偏移，避免手機貼邊被裁。
+3. Lv2／Lv3 回能量的光點用 DOM（`.pet-refund`），不在 overlay 畫——玩家能量條在 overlay 範圍外。
+4. 光束終點是目標控制物件的上緣，不是中心（避免蓋住被打碎的部件）。
+5. REVERSE 被解除時是 250ms 的「翻回」，不重播整段反轉動畫。
+6. `#petTag` 在命中（dispel／吸取）時出現，不在觸發 t=0；`hold()／release()` 會連 CSS 淡出一起停住（測試截圖用）。
+7. §3.3 寫「目標軌資訊在 `cast` 事件的 `lane`」不正確：`cast` 事件沒有 lane；改成收到 `cast` 時從玩家狀態 `lock.id／id2` 快照。
+8. 升級卡實際總長 1.2s（指引上限 1.6s）。
+9. 若同一場同時解鎖新寵物（`#petGet` 視窗）又升級，畫面上會短暫有兩個 petArt WebGL context；離開結算頁都會釋放。
+10. 收藏頁補播只在由 `#petDexBtn` 打開時發生；在收藏頁內裝備／重繪會保留「新」徽章但不重播。
+11. 截圖時每張都開新的一場（流明解除後 NOVA 有免疫，同一場不能連拍）。
+12. 測試調整：`pet-ui`、`pet-dex` 原本檢查「流明 解除…」「宵 吸取 N 能量」飄字，改成檢查 `#petTag` 只寫名字。
+
+### 10.4 W14 相關（未實作）
+
+- Q-P42 奧義鍵由 `E` 改建議 `R`：`E` 已是第 3 張能力卡（單人 `q/w/e`、雙人 `KeyQ/W/E`），用 `E` 會在第 3 張卡與奧義之間衝突；`R` 目前沒有綁定，且在左手 Q/W/E 旁邊。待製作人確認，W13 未綁任何新鍵。
+
+### 10.5 測試
+
+- Node：`tests/pet-fx.test.mjs`（新）、`tests/pets.test.mjs`（+petSeen）。
+- Browser：`pet-vfx`、`pet-vfx-reduced`、`pet-vfx-perf`、`pet-levelup`（新；桌機＋手機＋減少動態），並回歸 `pet-ui`、`pet-dex`、`pet-bond`、`pet-art`、`pet-unlock`、`card-vfx`、`match-golden`（逐位元不變）、`deal-catchup`、`feedback`、`hex-physics`。
+- 截圖：`/workspace/w13-lume-dispel-*`、`w13-noct-drain-*`、`w13-levelup-*`（三主題 × 桌機／手機）。
