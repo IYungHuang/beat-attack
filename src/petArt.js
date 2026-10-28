@@ -85,16 +85,62 @@
     return tex;
   }
 
-  function makeView(el, id, opts) {
+  // W13a：圖騰建構抽出來，收藏頁 makeView 與戰鬥 petFx（hexPhys overlay）共用同一份模型／材質。
+  // opts.theme：'white' 時柔光改一般混合（白底加法會發髒）；opts.form：W14 外觀階段的保留參數（目前只記在 userData）；
+  // opts.glow === false 不建柔光。回傳 { group, glow, fit, geos, mats, texs, dispose }；柔光 glow 不在 group 裡（不跟著擺動），由呼叫端加到場景。
+  function buildTotem(id, opts) {
     var THREE = root.THREE;
     var model = BA.petModels && BA.petModels[id];
     var pal = PALETTE[id];
     if (!THREE || !model || !pal) return null;
-
+    opts = opts || {};
     // 模型原始尺寸在 1.3～1.6 之間（Blender 單位），統一縮到畫面高度約 1.2，
     // 否則相機（z=3.3、fov 28 → 可視高約 1.65）會被模型撐滿、邊角被裁掉。
     var span = Math.max.apply(null, (model.size || [1, 1, 1])) || 1;
     var fit = 1.2 / span;
+    var group = new THREE.Group();
+    group.userData.form = opts.form || 1;
+    var geos = [], mats = [], texs = [];
+    model.parts.forEach(function (part) {
+      var g = geometry(part, model);
+      var m = material(THREE, pal, part.mat);
+      geos.push(g); mats.push(m);
+      group.add(new THREE.Mesh(g, m));
+      // 霓虹線框：讓小尺寸也讀得出輪廓
+      var edges = new THREE.EdgesGeometry(g, 28);
+      geos.push(edges);
+      var lm = new THREE.LineBasicMaterial({ color: pal.frameGlow, transparent: true, opacity: part.mat === 'frame' ? 0.55 : 0.28 });
+      mats.push(lm);
+      group.add(new THREE.LineSegments(edges, lm));
+    });
+    var glow = null;
+    if (opts.glow !== false) {
+      // 背後的柔光：小尺寸時補足「發光圖騰」的氛圍
+      var glowTex = glowTexture(THREE, pal.coreGlow);
+      texs.push(glowTex);
+      var white = opts.theme === 'white';
+      var glowMat = new THREE.SpriteMaterial({ map: glowTex, color: pal.coreGlow, transparent: true, opacity: white ? 0.35 : 0.55, depthWrite: false, blending: white ? THREE.NormalBlending : THREE.AdditiveBlending });
+      mats.push(glowMat);
+      glow = new THREE.Sprite(glowMat);
+      glow.scale.setScalar(1.7 * fit);
+      glow.position.z = -0.5;
+    }
+    return {
+      group: group, glow: glow, fit: fit, pal: pal, geos: geos, mats: mats, texs: texs,
+      dispose: function () {
+        if (group.parent) group.parent.remove(group);
+        if (glow && glow.parent) glow.parent.remove(glow);
+        geos.forEach(function (g) { g.dispose(); });
+        mats.forEach(function (m) { m.dispose(); });
+        texs.forEach(function (t) { t.dispose(); });
+      },
+    };
+  }
+
+  function makeView(el, id, opts) {
+    var THREE = root.THREE;
+    var pal = PALETTE[id];
+    if (!THREE || !(BA.petModels && BA.petModels[id]) || !pal) return null;
 
     var size = Math.max(48, Math.round(opts.size || el.clientWidth || 96));
     var renderer;
@@ -118,31 +164,10 @@
     camera.position.set(0, 0, 3.3);
     camera.lookAt(0, 0, 0);
 
-    var group = new THREE.Group();
+    var totem = buildTotem(id, { theme: opts.theme, form: opts.form });
+    var group = totem.group, fit = totem.fit, geos = totem.geos, mats = totem.mats, texs = totem.texs;
     scene.add(group);
-    var geos = [], mats = [], texs = [];
-    model.parts.forEach(function (part) {
-      var g = geometry(part, model);
-      var m = material(THREE, pal, part.mat);
-      geos.push(g); mats.push(m);
-      group.add(new THREE.Mesh(g, m));
-      // 霓虹線框：讓小尺寸也讀得出輪廓
-      var edges = new THREE.EdgesGeometry(g, 28);
-      geos.push(edges);
-      var lm = new THREE.LineBasicMaterial({ color: pal.frameGlow, transparent: true, opacity: part.mat === 'frame' ? 0.55 : 0.28 });
-      mats.push(lm);
-      group.add(new THREE.LineSegments(edges, lm));
-    });
-
-    // 背後的柔光：小尺寸時補足「發光圖騰」的氛圍
-    var glowTex = glowTexture(THREE, pal.coreGlow);
-    texs.push(glowTex);
-    var glowMat = new THREE.SpriteMaterial({ map: glowTex, color: pal.coreGlow, transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending });
-    mats.push(glowMat);
-    var glow = new THREE.Sprite(glowMat);
-    glow.scale.setScalar(1.7 * fit);
-    glow.position.z = -0.5;
-    scene.add(glow);
+    if (totem.glow) scene.add(totem.glow);
 
     var ambient = new THREE.AmbientLight(0xffffff, 0.8);
     var key = new THREE.DirectionalLight(pal.key, 1.9);
@@ -244,5 +269,7 @@
       el.__petArt = null;
     },
     _views: function () { return VIEWS.slice(); },
+    buildTotem: function (id, opts) { return BA.petArt.available(id) ? buildTotem(id, opts) : null; },
+    palette: PALETTE,
   };
 })(typeof window !== 'undefined' ? window : globalThis);
