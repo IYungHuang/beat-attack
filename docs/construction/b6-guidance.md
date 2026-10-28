@@ -1,6 +1,6 @@
 # B6：存檔篡改判定與懲罰（🤡）修正（施工指引）
 
-> 狀態：**指引完成，未施工**（2026-10-28，分支 `docs/b6-save-tamper`，本 PR 只有文件）。
+> 狀態：**Q-S1～Q-S11 已裁決（2026-10-28），施工中**（分支 `docs/b6-save-tamper`，PR #107）。
 > 來源：`docs/backlog.md` B6（2026-10-27 Yung 回報對戰中出現 🤡）；W13 指引 §5.6／Q-P46（checksum v2）。
 > 下游：**W14b（Lv3 目標任務＋材料）施工前必須先完成 B6a、B6b**（`w14-guidance.md` §1）。
 > 本批分四段，每段可獨立提交：
@@ -9,7 +9,7 @@
 > | --- | --- | --- | --- |
 > | B6a | 演出外洩：小丑與偷錢計時器在離開結算時一律清掉；教學不觸發 | 否（純 bug；教學豁免見 Q-S6） | ⬜（§3） |
 > | B6b | checksum v2：`_ckv: 2`、覆蓋欄位擴充、v1→v2 靜默改簽、沒有 `_ck` 不再誤判、`tampered` 不寫進存檔 | Q-S2～Q-S5 | ⬜（§4、§5） |
-> | B6c | 懲罰語意改版（標記＋停發進度獎勵，取代偷錢與小丑） | **需製作人裁決 Q-S1** | ⬜（§6） |
+> | B6c | 懲罰語意改版（標記＋停發進度獎勵，取代偷錢與小丑） | ✅ Q-S1＝方案 B | ⬜（§6） |
 > | B6d | 測試與工具：抽出 `src/saveguard.js`、測試用簽章 helper、`npm test` 在 Node 20 的問題 | Q-S9～Q-S11 | ⬜（§7、§8） |
 >
 > 原則：**寧可漏抓，不可誤判。** 這是單機、存檔在本機 localStorage 的原型，checksum 只擋「隨手改數字」，原始碼公開可讀，不是安全機制。任何正常玩家的存檔（W10b 前的舊檔、沒有 `_ck`、v1 簽章、W13 新增 `petSeen`）都不能被判成篡改。
@@ -164,7 +164,7 @@ profile.tampered = (verdict === 'tampered')   // 只在記憶體
 | C 回滾 | 判篡改時退回上一份已知正確快照（需另存備份） | 直接抵銷竄改 | 要多一份存檔與備份邏輯；誤判時會吃掉玩家真實進度，風險最高 |
 | D 不懲罰 | 判篡改只記 `console.info`，重簽 | 零誤傷 | W14b 材料無保護（與 Q-P46 衝突） |
 
-建議 **B**；若製作人仍想保留小丑的幽默感，可在 B 之上只在**結算畫面**顯示小丑（離開即清，B6a 已保證），不偷錢。
+建議 **B**。✅ **裁決（2026-10-28）：方案 B，完全移除小丑與偷錢。**
 
 ---
 
@@ -208,18 +208,18 @@ profile.tampered = (verdict === 'tampered')   // 只在記憶體
 
 ---
 
-## 9. 待確認（Q-S 系列）
+## 9. 裁決（Q-S 系列，製作人 2026-10-28）
 
-| 編號 | 問題 | 建議 |
+| 編號 | 問題 | 裁決 |
 | --- | --- | --- |
-| Q-S1 | **懲罰語意**：維持偷錢＋小丑、改成「標記＋停發進度」、回滾，還是不懲罰？（**需製作人裁決**） | **方案 B**：黏著標記（`_tf` 納入簽章）＋可點說明＋停發材料／任務進度（Q-P46）＋未來不上傳排行榜；取消偷錢與小丑（要保留小丑就只在結算畫面出現）。 |
-| Q-S2 | 沒有 `_ck` 的存檔怎麼辦？（目前有勝場就判篡改） | 一律視為未簽章的正常存檔，**靜默簽 v2、不懲罰**。無法區分「舊檔」與「刻意刪 `_ck`」，依「寧可漏抓」原則放行。 |
-| Q-S3 | 匯入存檔要不要驗證？ | 要：走同一個 `verifySave()`，簽章錯就匯入但標記 `tampered`；無簽章照 Q-S2 放行。忽略匯入檔裡的 `tampered` 欄位。 |
-| Q-S4 | v2 除了 Q-P46 的 `petBond`／`petQuest`，還要涵蓋哪些？ | 加 `pets`、`talents`、`talentResets`；**拿掉** `loadoutSlots`（讀檔時重算）；`petSeen`、`bestScores`／`bestByLevel`、設定欄位不納入。 |
-| Q-S5 | 新版存檔（`_ckv` 比程式新）被舊版打開，或 v2 存檔被 B6 前的程式打開？ | `_ckv` 比程式新：不判篡改、照常讀（存檔時會降成目前版本）。B6 前的程式讀 v2 會誤判——原型沒有發佈通道，接受，不額外保留 `_ck1`。 |
-| Q-S6 | 教學（`tut1`／`tut2`）要不要觸發懲罰？ | 豁免。教學是新手引導，篡改存檔的玩家也不該在教學看到懲罰演出。 |
-| Q-S7 | 若保留偷錢：要不要畫面回饋、要不要立即存檔、在哪個畫面發生？ | 若 Q-S1 選 B 則刪除。若保留（方案 A）：只在結算畫面、每次飄字「🤡 −N」、偷完立即 `save()`。 |
-| Q-S8 | 判篡改的效果要持續多久？（現在存一次檔就洗白） | 黏著到玩家「重置存檔」為止（方案 B 的 `_tf`）；不做自動解除。 |
-| Q-S9 | `npm test` 在 Node 20 跑不起來：引號內的 `tests/*.test.mjs` 要 Node 21+ 才會自己展開，而 npm 仍回傳 0（看起來像通過）；`server-bots`／`server-latency`／`server-lobby` 共 7 項需要全域 `WebSocket`（Node 20 要 `--experimental-websocket`，Node 22+ 內建），沒有旗標會失敗且整個測試程序掛住不結束。要不要改 `package.json`？ | 本 PR 只寫進 `HANDOFF.md` §3。建議另開小 PR：在 `package.json` 加 `"engines": { "node": ">=22" }`，或把 `test` 改成 `node --experimental-websocket --test tests/*.test.mjs`（去掉引號，交給 shell 展開；Windows 需另驗）。屬程式／設定改動，需同意。 |
-| Q-S10 | 瀏覽器測試直接 `setItem` 改存檔（`pet-bond`、`pet-unlock`）會讓測試跑在篡改狀態下 | 在 `tests/browser/helpers.mjs` 加 `seedProfile(page, patch)`，在頁面內透過 `BA.saveguard.sign()` 簽章後寫入；兩支測試改用它，並在 `save-guard.mjs` 斷言種子存檔不被判篡改。 |
-| Q-S11 | 開發／驗收時要注入狀態（勝場、羈絆）沒有正規管道，才會有 R9 | 加開發用入口（例如網址帶 `?dev` 時掛 `BA.dev.patchProfile(patch)`，內部走 `save()`），並在 handoff 註明「不要直接改 localStorage」。正式版不顯示。 |
+| Q-S1 | 懲罰語意 | ✅ **方案 B**：篡改標記 `_tf` 納入簽章（存檔洗不掉）；首頁 🎭 可點、顯示說明；依 Q-P46 停發材料／任務進度，未來排行榜不上傳；**完全移除小丑與偷錢**。 |
+| Q-S2 | 沒有 `_ck` 的存檔 | ✅ 照建議：靜默簽 v2、不懲罰。 |
+| Q-S3 | 匯入要不要驗證 | ✅ 照建議：走同一個 `verifySave()`；簽章錯 → 照樣匯入但標記篡改；忽略檔案裡的 `tampered` 欄位。 |
+| Q-S4 | v2 覆蓋欄位 | ✅ 照建議：`coins`、`wins`、`owned`、`cardLevels`、`cardBranches`、`petBond`、`petQuest`、`pets`、`talents`、`talentResets`（＋`_tf`）；拿掉 `loadoutSlots`；`petSeen`、最高分、設定不納入。 |
+| Q-S5 | 版本相容 | ✅ 照建議：`_ckv` 比程式新 → 不判篡改；B6 前的程式讀 v2 會誤判，接受，不保留 `_ck1`。 |
+| Q-S6 | 教學 | ✅ 豁免。（方案 B 下已沒有任何對戰／結算懲罰，教學自然不受影響。） |
+| Q-S7 | 偷錢回饋 | ✅ 照建議：方案 B 下刪除偷錢。 |
+| Q-S8 | 持續多久 | ✅ 黏著到玩家重置存檔為止。 |
+| Q-S9 | `package.json` 測試指令 | ✅ 改成 `node --experimental-websocket --test tests/*.test.mjs`（不加引號）；須實測 Node 20 會跑到全部測試。 |
+| Q-S10 | 測試 helper | ✅ 新增 `seedProfile()`，`pet-bond`／`pet-unlock` 改用它。 |
+| Q-S11 | 開發注入入口 | ✅ `?dev` 時掛 `BA.dev.patchProfile()`（內部走 `save()`）。 |
