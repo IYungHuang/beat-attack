@@ -82,3 +82,19 @@ export async function clickHomeCard(page, sel) {
     && [...document.querySelectorAll('#homeDeck > .sub-btn')].every((c) => !c.getAnimations().some((a) => a.transitionProperty === 'transform')), null, { timeout: 10000 });
   await page.click(sel);
 }
+
+// B6 Q-S10：把存檔「合法地」寫進 localStorage（在頁面裡用 BA.saveguard 簽章），取代直接 setItem 改過的物件。
+// profileObj：完整存檔物件（不含 `tampered`）。opts.version：2（預設，現行簽章）｜1（舊版 v1 簽章，模擬升級前的存檔）｜'unsigned'（沒有 _ck）。
+// 寫入後要 page.reload() 才會被遊戲讀進來。回傳實際寫入的物件。
+export async function seedProfile(page, profileObj, { version = 2 } = {}) {
+  return page.evaluate(({ obj, version }) => {
+    const G = BA.saveguard;
+    const out = JSON.parse(JSON.stringify(obj));
+    delete out.tampered; delete out._ck; delete out._ckv; delete out._tf;
+    if (version === 1) out._ck = G.v1Checksum(out);
+    else if (version === 2) Object.assign(out, G.sign(out));
+    else if (version !== 'unsigned') throw new Error('seedProfile: bad version ' + version);
+    localStorage.setItem(SAVE_KEY, JSON.stringify(out));
+    return out;
+  }, { obj: profileObj, version });
+}
