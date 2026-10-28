@@ -1,6 +1,8 @@
 // W12d：把 Blender 匯出的寵物網格（JSON）轉成執行期可用的 base64 內嵌 JS。
-// 用法：node tools/build-pet-models.mjs <lume.json> <noct.json>
+// 用法：node tools/build-pet-models.mjs <lume.json> <noct.json> [lume-f3.json noct-f3.json …]
 // 產出：assets/models/pet-lume.js、assets/models/pet-noct.js（掛 BA.petModels）
+// W14a：吃任意個 json；檔名 <id>[-f<N>].json → assets/models/pet-<id>[-f<N>].js、BA.petModels.<ID>[_F<N>]。
+//       每檔上限 50 KB（超過就報錯退出）。
 //
 // 格式（與 assets/models/figure-*.js 同一套思路，但更小）：
 //   BA.petModels.LUME = { verts, tris, off: [x,y,z], scale, size: [w,h,d], parts: [{ mat, pos, idx, verts, tris }] }
@@ -68,14 +70,20 @@ ${body}
   return { file, bytes: Buffer.byteLength(js) };
 }
 
-const [, , lumePath, noctPath] = process.argv;
-if (!lumePath || !noctPath) {
-  console.error('用法：node tools/build-pet-models.mjs <lume.json> <noct.json>');
+const MAX_BYTES = 50 * 1024;
+const srcs = process.argv.slice(2);
+if (!srcs.length) {
+  console.error('用法：node tools/build-pet-models.mjs <lume.json> <noct.json> [lume-f3.json noct-f3.json …]');
   process.exit(2);
 }
-for (const [src, name, file] of [[lumePath, 'LUME', 'pet-lume.js'], [noctPath, 'NOCT', 'pet-noct.js']]) {
+for (const src of srcs) {
+  const m = /^([a-z]+)(?:-f(\d))?\.json$/.exec(path.basename(src));
+  if (!m) throw new Error(`${src}: 檔名要是 <id>.json 或 <id>-f<N>.json`);
+  const name = m[1].toUpperCase() + (m[2] ? `_F${m[2]}` : '');
+  const file = `pet-${m[1]}${m[2] ? `-f${m[2]}` : ''}.js`;
   const model = quantize(JSON.parse(fs.readFileSync(src, 'utf8')));
   if (model.name !== name) throw new Error(`${src}: 預期 ${name}，得到 ${model.name}`);
   const r = emit(model, file);
   console.log(`${r.file}: ${model.verts} verts / ${model.tris} tris, ${(r.bytes / 1024).toFixed(1)} KB`);
+  if (r.bytes > MAX_BYTES) { console.error(`${r.file} 超過 50 KB`); process.exit(1); }
 }
