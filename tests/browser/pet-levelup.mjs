@@ -143,7 +143,7 @@ async function run(name, viewport) {
     assert.deepEqual(d1.seen, { LUME: 2 }, '看過就記成目前等級');
     if (SHOTS) await page.screenshot({ path: path.join(OUT_DIR, `w13-levelup-dex-${name}.png`) });
     // 收藏頁內裝備／卸下重繪：保留徽章但不再播
-    await page.click('#petDexGrid .pet-dex-card[data-pet="LUME"] button');
+    await page.click('#petDexGrid .pet-dex-card[data-pet="LUME"] .cta button');
     const d1b = await page.evaluate(() => { const c = document.querySelector('#petDexGrid .pet-dex-card[data-pet="LUME"]'); return { replay: c.classList.contains('replay'), badge: !!c.querySelector('.pet-new') }; });
     assert.deepEqual(d1b, { replay: false, badge: true });
     const d2 = await page.evaluate(() => {

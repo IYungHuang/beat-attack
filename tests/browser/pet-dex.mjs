@@ -24,9 +24,9 @@ async function run(name, viewport) {
         role: c.querySelector('.pet-dex-role').textContent,
         desc: c.querySelector('.pet-dex-desc').textContent,
         meta: c.querySelector('.pet-dex-meta').textContent,
-        btn: c.querySelector('button').textContent,
-        disabled: c.querySelector('button').disabled,
-        pressed: c.querySelector('button').getAttribute('aria-pressed'),
+        btn: c.querySelector('.cta button').textContent,
+        disabled: c.querySelector('.cta button').disabled,
+        pressed: c.querySelector('.cta button').getAttribute('aria-pressed'),
         // W12d：已擁有者由 petArt 換成 three.js canvas（WebGL 不可用時才是 .pet-dex-icon 的 SVG）
         icon: c.querySelector('.pet-dex-art').innerHTML,
       }));
@@ -63,11 +63,11 @@ async function run(name, viewport) {
     else assert.equal(layout.cols, 1, 'mobile: 一欄');
 
     // ---- 切換裝備：一次只能一隻 ----
-    await page.evaluate(() => document.querySelector('#petDexGrid .pet-dex-card[data-pet="NOCT"] button').click());
+    await page.evaluate(() => document.querySelector('#petDexGrid .pet-dex-card[data-pet="NOCT"] .cta button').click());
     const switched = await page.evaluate(() => ({
       pet: profile.pet,
       saved: JSON.parse(localStorage.getItem(SAVE_KEY)).pet,
-      cards: [...document.querySelectorAll('#petDexGrid .pet-dex-card')].map((c) => ({ pet: c.dataset.pet, equipped: c.classList.contains('equipped'), btn: c.querySelector('button').textContent })),
+      cards: [...document.querySelectorAll('#petDexGrid .pet-dex-card')].map((c) => ({ pet: c.dataset.pet, equipped: c.classList.contains('equipped'), btn: c.querySelector('.cta button').textContent })),
       boxName: document.querySelector('#petName').textContent,
       boxBtn: document.querySelector('#petEquip').textContent,
     }));
@@ -103,8 +103,8 @@ async function run(name, viewport) {
         name: c.querySelector('.pet-dex-name').textContent,
         desc: c.querySelector('.pet-dex-desc').textContent,
         meta: c.querySelector('.pet-dex-meta').textContent,
-        btn: c.querySelector('button').textContent,
-        disabled: c.querySelector('button').disabled,
+        btn: c.querySelector('.cta button').textContent,
+        disabled: c.querySelector('.cta button').disabled,
         locked: c.classList.contains('locked'),
         boxName: document.querySelector('#petName').textContent,
       };

@@ -27,10 +27,10 @@ async function run(name, viewport) {
       return { build, cards };
     });
     assert.equal(shown.build, 'Lv1 · 2/3', `${name}: 構築頁顯示 Lv1 與進度`);
-    assert.equal(shown.cards[0].lv, 'Lv1 · 2/3');
+    assert.equal(shown.cards[0].lv, 'Lv1 微光 · 2/3');
     assert.match(shown.cards[0].perk, /Lv2 解除時回復 4 能量/);
     assert.match(shown.cards[0].perk, /Lv3 解除時回復 8 能量/);
-    assert.equal(shown.cards[1].lv, 'Lv3 · 8/8', `${name}: Lv3 顯示滿`);
+    assert.equal(shown.cards[1].lv, 'Lv3 蝕月 · 8/8', `${name}: Lv3 顯示滿`);
     assert.match(shown.cards[1].perk, /Lv2 吸取量 \+1/);
     assert.match(shown.cards[1].perk, /Lv3 吸取量 \+2/);
 
