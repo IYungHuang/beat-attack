@@ -135,3 +135,17 @@ test('v0.7: laneGapMs per level (easy widest), NOVA delays inside the Good windo
   assert.ok(BA.novaDescribe('easy').includes('同軌落牌間隔至少 1.50s'));
   assert.ok(BA.novaDescribe('hell').includes('同軌落牌間隔至少 1.25s'));
 });
+
+test('W15 Q-T7: per-star cast multiplier table defaults to 1 (balance unchanged)', () => {
+  assert.deepEqual(CONFIG.novaCastMultByStar, { 1: 1, 2: 1, 3: 1, 4: 1, 5: 1 });
+  for (let s = 1; s <= CONFIG.song.maxDifficulty; s++) {
+    assert.equal(BA.novaCastMult(s), 1);
+    for (const l of LEVELS) assert.deepEqual(novaProfile(l, s), novaProfile(l), l + ' ★' + s);
+  }
+  assert.equal(BA.novaCastMult(9), 1, 'missing star → 1');
+  assert.equal(BA.novaCastMult(undefined), 1);
+  const cfg = { novaCastMultByStar: { 1: 0.5, 2: -1, 3: NaN, 4: '2' } };
+  assert.equal(BA.novaCastMult(1, cfg), 0.5);
+  for (const s of [2, 3, 4, 5]) assert.equal(BA.novaCastMult(s, cfg), 1, 'invalid ★' + s + ' → 1');
+  assert.deepEqual(CONFIG.starBands, [1.20, 1.45, 1.70, 1.95]);
+});

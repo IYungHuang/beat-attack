@@ -22,6 +22,8 @@
 //   node tools/sim-nova.mjs --player-cards smart --loadout FOG,LOCK,STEAL --cast-log     # 輸出最後附上玩家每場平均成功施放各卡的次數
 //   node tools/sim-nova.mjs --player-cards smart --loadout OVERDRIVE --od-any            # smart 玩家買得起就放 OVERDRIVE（預設關：連擊 ≥ 8 才放）
 //   node tools/sim-nova.mjs --pet LUME            # W11：玩家帶流明（解除型寵物；只在對 NOVA 時生效）
+//   node tools/sim-nova.mjs shells --profile all # W15（Q-T11）：新手三層玩家 casual／regular／pro（隱含 --human、不帶卡；可單選 casual|regular|pro）
+//   node tools/sim-nova.mjs night --cast-mult-star "1:0.6,2:0.8"   # W15（Q-T7）試算：依曲目星級把 NOVA castChance 乘上倍率（預設取 CONFIG.novaCastMultByStar＝全 1）
 //   node tools/sim-nova.mjs --mirror              # 仍接受（W6d 起唯一模式：雙方同一副鏡像牌堆）
 // W6d 移除（最後可用提交 2246fd3）：不加 --mirror 的 v0.5 genCard 模式、--fair、--legacy-player、--nova-judge、--no-nova-late。
 // 玩家 AI 的亂數（mulberry32，依 --seed 與格子衍生）與牌堆／NOVA 的 eventRng(seed) 分開；每場的牌堆種子取自玩家 AI 的亂數流。
@@ -80,10 +82,17 @@ const PLAYERS = [
 // W10e 參考玩家（2026-10-24，製作人 4 場 shells normal 回放擬合：命中 52%、Perfect 65%、分數約 3050）。
 // 注意力成本沿用 --human 預設（尚未用多軌回放驗證）。更新這組數字時要附回放與擬合紀錄。
 const REF = args.includes('--ref');
+// W15（Q-T11，2026-10-28 裁決照建議）：新手難度曲線用的三層玩家（p:中位反應秒:sigma）。由 W15 §1.1 agent 試玩三層對應；
+//   未經真人回放驗證（Q-T2），數字一律標【推測】。--profile 隱含 --human，與 --ref／--players 互斥。
+const PROFILES = { casual: '0.6:0.65:0.3', regular: '0.8:0.48:0.3', pro: '0.95:0.32:0.3' };
+const PROFILE = argVal('--profile', null);
+if (PROFILE !== null && PROFILE !== 'all' && !PROFILES[PROFILE]) { console.error(`--profile ${PROFILE}：只能是 casual｜regular｜pro｜all`); process.exit(2); }
+if (PROFILE !== null && (REF || args.includes('--players'))) { console.error('--profile 不能和 --ref／--players 一起用'); process.exit(2); }
+const PROFILE_NAMES = PROFILE === null ? [] : PROFILE === 'all' ? Object.keys(PROFILES) : [PROFILE];
 const REF_PLAYER = '0.6:0.5:0.45', REF_WRONG_MULT = 2, REF_HARM_EXTRA = 0.8;
-const HUMAN = REF || args.includes('--human');
-const PL_ARG = argVal('--players', REF ? REF_PLAYER : HUMAN ? '0.7:0.6:0.3,0.7:0.5:0.3,0.7:0.7:0.3,0.8:0.45:0.3' : null);
-if (PL_ARG) { PLAYERS.length = 0; for (const t of PL_ARG.split(',')) { const [p, med, sig] = t.split(':').map(Number); PLAYERS.push({ p, rtMu: med, rtSd: sig, logn: true }); } }
+const HUMAN = REF || PROFILE !== null || args.includes('--human');
+const PL_ARG = PROFILE !== null ? PROFILE_NAMES.map((n) => PROFILES[n]).join(',') : argVal('--players', REF ? REF_PLAYER : HUMAN ? '0.7:0.6:0.3,0.7:0.5:0.3,0.7:0.7:0.3,0.8:0.45:0.3' : null);
+if (PL_ARG) { PLAYERS.length = 0; PL_ARG.split(',').forEach((t, i) => { const [p, med, sig] = t.split(':').map(Number); PLAYERS.push({ p, rtMu: med, rtSd: sig, logn: true, name: PROFILE_NAMES[i] }); }); }
 const ATT_LANE = Number(argVal('--att-lane', HUMAN ? 0.1 : 0));
 const [ATT_W, ATT_K] = argVal('--att-recent', HUMAN ? '1:0.2' : '1:0').split(':').map(Number);
 const [RULE_COST, RULE_DUR] = argVal('--rule-cost', HUMAN ? '0.3:4' : '0:0').split(':').map(Number);
@@ -95,7 +104,7 @@ const FORE_RT = Number(argVal('--fore-rt', 0)), FORE_ATT = argVal('--fore-att', 
 const HEX_ROTATE = args.includes('--hex-rotate'), OD_ANY = args.includes('--od-any');
 const CAST_LOG = args.includes('--cast-log'), castCount = {}; let castMatches = 0;
 const LANE_GAP = !args.includes('--no-lane-gap');
-const plLabel = (pl) => `${pl.p} / ${pl.rtMu.toFixed(2)}s${pl.logn ? ` ln${pl.rtSd}` : ''}`;
+const plLabel = (pl) => `${pl.name ? pl.name + ' ' : ''}${pl.p} / ${pl.rtMu.toFixed(2)}s${pl.logn ? ` ln${pl.rtSd}` : ''}`;
 
 // ---------------------------------------------------------------- RNG（玩家 AI 用）
 function mulberry32(a) {
@@ -117,6 +126,12 @@ const CHART = (() => {
   if (errs.length) throw new Error(errs.join('\n'));
   return c;
 })();
+// W15（Q-T7）：星級施法倍率。--set 先套用，再乘倍率（與遊戲 BA.novaProfile(level, star) 同序）。倍率＝1 時完全不動。
+const STAR = CHART.meta ? CHART.meta.difficulty : undefined;
+const CAST_TABLE = { ...CFG.novaCastMultByStar };
+if (argVal('--cast-mult-star', null)) for (const kv of argVal('--cast-mult-star').split(',')) { const [k, v] = kv.split(':'); CAST_TABLE[k] = Number(v); }
+const CAST_MULT = BA.novaCastMult(STAR, { novaCastMultByStar: CAST_TABLE });
+if (CAST_MULT !== 1) for (const l of LEVELS) NOVA[l].castChance *= CAST_MULT;
 const BPM = CHART.bpm, STEP = 60 / BPM / 4;
 const GOAL = (() => {
   const g = argVal('--goal', null);
@@ -209,6 +224,8 @@ out.push(`player model=realistic (late > goodMs = miss) input latency=${LAT}s ha
 if (REF) out.push(`reference player (W10e, from producer replays): ${PL_ARG} wrong-mult=${WRONG_MULT} harmony extra delay=${HARM_EXTRA}s`);
 if (HUMAN || PL_ARG) out.push(`human model: lognormal RT; att-lane=${ATT_LANE}s att-recent=${ATT_W}s×${ATT_K} rule-cost=${RULE_COST}s/${RULE_DUR}s scan=${SCAN}s wrong-mult=${WRONG_MULT}`);
 out.push(`nova harmony eval: ${HARM_BEAT ? 'each beat + on deal, one roll per top-set (W6c)' : 'on deal only (pre-W6c)'}`);
+if (CAST_MULT !== 1) out.push(`cast mult (W15 Q-T7): ★${STAR} × ${CAST_MULT}`);
+if (PROFILE !== null) out.push(`W15 profiles (Q-T11, 【推測】 not replay-validated): ${PROFILE_NAMES.map((n) => n + '=' + PROFILES[n]).join(' ')}`);
 out.push(`lane gap: ${LANE_GAP ? LEVELS.map((l) => `${l}=${NOVA[l].laneGapMs || 0}ms`).join(' ') : 'off'}`);
 out.push(`NOVA: ${LEVELS.map((l) => `${l} skill=${NOVA[l].skill} cast=${NOVA[l].castChance} delay=${NOVA[l].delayMin}-${NOVA[l].delayMax}`).join(' | ')}`);
 out.push('');

@@ -7721,7 +7721,7 @@ function startMatch(chartId) {
   save();
   $('#coach').hidden = true;
   const lvl = BA.novaLevelKey(profile.novaLevel);
-  const np = BA.novaProfile(lvl);
+  const np = BA.novaProfile(lvl, chart.meta && chart.meta.difficulty); // W15 Q-T7：星級施法倍率（預設全 1）
   startSong(chart, { kind: 'match', loadout: profile.loadout, rival: true, novaLevel: lvl, skill: np.skill, castChance: np.castChance, harmChance: np.harmChance, delayMin: np.delayMin, delayMax: np.delayMax, laneGapMs: np.laneGapMs, maxEmptyMs: np.maxEmptyMs, pet: profile.pet });
 }
 
@@ -8494,7 +8494,7 @@ function openDaily(status) {
   show('#daily');
 }
 function startDaily() {
-  const d = todayDaily(), np = BA.novaProfile('normal');
+  const d = todayDaily(), dm = BA.charts[d.chart] && BA.charts[d.chart].meta, np = BA.novaProfile('normal', dm && dm.difficulty); // W15 Q-T7
   $('#coach').hidden = true;
   startSong(BA.charts[d.chart], { kind: 'match', loadout: d.loadout, rival: true, novaLevel: 'normal', skill: np.skill, castChance: np.castChance, harmChance: np.harmChance,
     delayMin: np.delayMin, delayMax: np.delayMax, laneGapMs: np.laneGapMs, maxEmptyMs: np.maxEmptyMs, seed: d.seed, daily: d });
