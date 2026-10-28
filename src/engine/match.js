@@ -142,6 +142,11 @@
     }
     if (opts.init && opts.init.world) Object.keys(opts.init.world).forEach(function (k) { world[k] = opts.init.world[k]; });
     if (opts.init && opts.init.side) Object.keys(opts.init.side).forEach(function (k) { side[k] = opts.init.side[k]; });
+    // W11：寵物只在 init.side.pet 有值時建立；沒裝備時 side 沒有這個欄位（既有狀態快照與 golden 不變）。
+    if (side.pet) {
+      var pet0 = normalizePet(side.pet);
+      if (pet0) side.pet = pet0; else delete side.pet;
+    }
     // W8：init.p2＝{ loadout, … } 時 sides[1] 是人類（本地雙人，沒有 NOVA）；否則照舊是 NOVA。變數名 nova 沿用＝sides[1]。
     // W9a：init.humans＝[{ loadout, … }, …]（座位 1 起的人類 side，最多 3 個）；init.p2 是 humans＝[p2] 的簡寫。有人類同桌時沒有 NOVA。
     var seats = opts.init && (opts.init.humans || (opts.init.p2 ? [opts.init.p2] : null));
@@ -609,6 +614,87 @@
     // 竊分：同一目標同時只能 1 個（重疊＝抵抗、退一半）
     function skimBlocked(to, id, at) { var k = sides[to].skim; return id === 'SKIM' && !!k && at < k.until; }
     function blocked(to, id, at) { return isControl(id) && blockedAt(sides[to], at); }
+    // ---- W11：寵物助手（流明，解除型）----
+    // 只在對 NOVA 的單人 PvE 生效。資料在 src/pets.js；沒載入時用流明的固定值（Node 測試可只載引擎）。
+    // 注意：這個函式在 createMatch 開頭（init 套用時）就會被呼叫，不能依賴後面才賦值的 var。
+    function petFallback() { return { id: 'LUME', role: 'cleanse', uses: 1, cooldown: 32, minSteps: 4, refund: [0, 0, 4, 8] }; }
+    function petFallbackById(id) {
+      if (id === 'LUME') return petFallback();
+      if (id === 'NOCT') return { id: 'NOCT', role: 'drain', uses: 6, interval: 32, firstAt: 32, drain: 16, drainBonus: [0, 0, 1, 2] };
+      return null;
+    }
+    function petDefOf(P) {
+      var id = typeof P === 'string' ? P : (P && P.id);
+      if (!id) return null;
+      return (BA.petById && BA.petById(id)) || petFallbackById(id);
+    }
+    function normalizePet(P) {
+      var def = petDefOf(P);
+      if (!def) return null;
+      var o = typeof P === 'string' ? {} : P;
+      var st = { id: def.id, cdUntil: Math.max(0, (o.cdUntil || 0) | 0), uses: Math.max(0, (o.uses || 0) | 0) };
+      // W12c：羈絆等級。Lv1 不寫欄位，讓既有 golden 的狀態快照逐位元不變。
+      var lv = Math.max(1, Math.min(3, (o.level || 1) | 0));
+      if (lv > 1) st.level = lv;
+      // W12：吸能量型多一個 nextAt；只在這類寵物上加欄位，流明的狀態快照與既有 golden 不變。
+      if (def.role === 'drain') st.nextAt = Math.max(0, (o.nextAt != null ? o.nextAt : (def.firstAt || def.interval || 32)) | 0);
+      return st;
+    }
+    // NOVA 的控制命中玩家後呼叫：依 FOG → LOCK → REVERSE → FAKE 解除 1 個。
+    // 不改 immuneUntil、不改分數／能量／連擊／疊層，也不新增亂數。
+    function petReact(D, id, st, to) {
+      var P = D.pet, def = petDefOf(P);
+      // P2 的人類 side 也有 on=true（畫面用），所以不能只靠 rivalOn()；多人類局一律停用。
+      if (!def || def.role !== 'cleanse' || P2 || !rivalOn() || !isControl(id)) return null;
+      if ((P.uses || 0) >= def.uses) return null;
+      if (st < (P.cdUntil || 0)) return null;
+      var target = null;
+      if (st < D.fogUntil) target = 'FOG';
+      else if (D.lock && st < D.lock.until) target = 'LOCK';
+      else if (st < (D.reverseUntil || 0)) target = 'REVERSE';
+      else if (D.fakeLeft > 0) target = 'FAKE';
+      if (!target) return null;
+      // 剩不到 1 拍（4 步）就不浪費次數；FAKE 只看還有沒有假牌（fakeLeft 是張數，不是步數）。
+      if (target !== 'FAKE') {
+        var left = target === 'FOG' ? D.fogUntil - st : target === 'LOCK' ? D.lock.until - st : D.reverseUntil - st;
+        if (left <= (def.minSteps || 4)) return null;
+      }
+      if (target === 'FOG') D.fogUntil = 0;
+      else if (target === 'LOCK') D.lock = null;
+      else if (target === 'REVERSE') D.reverseUntil = 0;
+      else D.fakeLeft = 0;
+      P.uses = (P.uses || 0) + 1;
+      P.cdUntil = st + (def.cooldown || 32);
+      // W12c：Lv2／Lv3 解除時回復玩家能量（不增加解除次數）。
+      var refund = (def.refund && def.refund[P.level || 1]) || 0;
+      if (refund > 0) {
+        var maxE = 100 + (rivalOn() && D.growth ? (D.growth.energyMax || 0) : 0);
+        D.energy = Math.max(0, Math.min(maxE, (D.energy || 0) + refund));
+      }
+      var ev = { type: 'petAct', side: to, id: def.id, cleared: target, uses: P.uses, left: Math.max(0, def.uses - P.uses) };
+      if (refund > 0) ev.refund = refund; // Lv1 不帶欄位：既有事件與 golden 不變
+      emit(ev);
+      return target;
+    }
+    // W12：宵（吸能量型）。每 interval 步吸 NOVA 一次，次數用完就停。
+    // 不改分數／牌堆／控制；NOVA 沒能量時不扣次數，等下一個間隔再試。
+    function petTick(D) {
+      var P = D.pet, def = petDefOf(P);
+      if (!def || def.role !== 'drain' || P2 || !rivalOn()) return null;
+      if ((P.uses || 0) >= def.uses) return null;
+      var st = curStep();
+      if (st < (P.nextAt || 0)) return null;
+      var interval = def.interval || 32;
+      var drain = (def.drain || 6) + ((def.drainBonus && def.drainBonus[P.level || 1]) || 0);
+      var amt = Math.min(nova.energy || 0, drain);
+      if (amt <= 0) { P.nextAt = st + interval; return null; } // 沒能量：不浪費次數
+      nova.energy -= amt;
+      P.uses = (P.uses || 0) + 1;
+      P.nextAt = st + interval;
+      emit({ type: 'petAct', side: me, id: def.id, cleared: 'ENERGY', amount: amt, uses: P.uses, left: Math.max(0, def.uses - P.uses) });
+      emit({ type: 'hud', side: me });
+      return amt;
+    }
     function applyControl(D, id, st, lockId, from) {
       // W10b：依施法方卡牌等級調整持續時間（玩家 side 有 levels）
       var caster = from !== undefined ? sides[from] : (D === nova) ? P1 : nova;
@@ -696,6 +782,7 @@
       else if (id === 'SKIM') D.skim = skimOf(from, st);
       else if (id === 'STEAL') { D.energy = Math.max(0, D.energy - 25); D.combo = 0; D.layerMeter = BA.layerDrop(D.layerMeter, cfg.layers.thresholds, 2); sides[from].energy = Math.min(100, sides[from].energy + 25); if (world.stolen) world.stolen[to] = true; }
       emit({ type: 'cast', from: from, to: to, id: id, result: 'hit' });
+      if (isControl(id)) petReact(D, id, st, to); // W11：流明在 cast 之後、hud 之前解除
       if (id === 'STEAL' && hadCombo) emit({ type: 'feedback', side: to, id: 'comboDown', track: null }); // STEAL 歸零連擊並退 2 層（W6e2）；其餘卡不抽層
       emit({ type: 'layers', side: to, level: BA.layerLevel(D.layerMeter, cfg.layers.thresholds) });
       emit({ type: 'hud', side: to });
@@ -894,6 +981,8 @@
       }
       // 玩家排隊中的施法：到生效步（下一小節開頭）才結算（W6e2）
       if (side.castQ && env.running() && curStep() >= side.castQ.at) { var pq = side.castQ; side.castQ = null; if (rivalOn()) cast(me, pq.to !== undefined ? pq.to : targetOf(me), pq.id, false, pq.lane); }
+      // W12：吸能量型寵物（宵）按間隔觸發；只在單人 PvE，沒裝備時 side.pet 不存在。
+      if (side.pet && env.running()) petTick(side);
     }
 
     function harmonyInfoApi(S, ids) {

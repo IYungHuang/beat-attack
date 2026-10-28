@@ -5,7 +5,7 @@
 
 ## 0. 共用前提
 
-- **事件 ID（後續任務共用，拼字不得更動）：** `perfect, good, late, miss, wrong, trap, comboUp, comboDown, layerUp, layerDown, harmony, castHit, castReceived, castBlocked, timestopLimit`
+- **事件 ID（後續任務共用，拼字不得更動）：** `perfect, good, late, miss, wrong, trap, comboUp, comboDown, layerUp, layerDown, harmony, castHit, castReceived, castBlocked, timestopLimit, petAct`
 - **判定：** perfect = 反應 ≤960ms；good = ≤1920ms（2026-10-23 與 `CONFIG.judge` 對齊；原稿寫 300／600，W4 起放寬）；late = 拍對目標牌但 >1920ms，算漏拍（等同 miss：0 分、連擊歸零、漏拍數 +1；spec §4、plan Task 4）。ms 值以 B 的設定物件為準，本表只引用名稱。
 - **五個疊層（由下往上）與開層門檻：** shimmer@連擊 2、counter@4、strings@6、choir@9、sparkle@13（v0.8 起，D1；原 4/8/14/22/32）。軌道分軌（驅動落牌的底層）永遠播放，不在本表增減範圍。
 - **失誤 = 連擊歸零；疊層只降一層（W6e2 起改為，2026-10-23 註記）：** 下面這段是 v0.4 原裁定（失誤＝全部疊層依序淡出、疊層由連擊算出、之後從連擊 2 重新開 shimmer）。W6e2 起疊層由獨立的「疊層計量」`layerMeter` 決定（與計分連擊分開），失誤只降一層（STEAL 降兩層，`BA.layerDrop`），門檻見 `CONFIG.layers.thresholds`；下方事件表 `late／miss／wrong／trap` 列已是新規則。原文保留供對照：失分事件（late / miss / wrong / trap）一律把連擊歸零（沿用 v0.3 `miss()`/`mistake()`；疊層數純由 `layerLevel(state.combo)` 算出，plan Task 4/5）。連鎖觸發 comboDown → layerDown，整條連鎖只執行一次「全部抽層」：目前開著的層由上往下（sparkle→choir→strings→counter→shimmer）錯開淡出，每層間隔約 1/5 拍、每層淡出 200ms，總長約一拍，讓玩家聽得出「樂器一層層離開」。只抽層，絕不改落牌密度；之後從連擊 2 重新開 shimmer。【Controller 裁定】
@@ -35,6 +35,7 @@
 | `decoyed`（W10a） | 與 castBlocked 同一「叮」聲 | 浮字「誘餌吃掉了 NOVA 的【卡名】」；Rapier：灰綠空心假卡被彈打中碎成 9 塊；預告前待命標籤「誘餌待命」 | 無 | prefers-reduced-motion／?nophys：只有浮字與標籤，不生剛體 |
 | `skim`（W10a） | 無另加音效（沿用得分音） | 受害方浮字「被抽成 −n」、施法方「竊分 +n」；狀態標籤／NOVA 面板「被抽成 30%」；Rapier：金色籌碼從受害方飛向施法方（同時 ≤ 12） | 無（不給連擊／能量，不動層） | prefers-reduced-motion：只有浮字與標籤 |
 | `cleansed`（W10a） | 沿用 skill 音 | 浮字「淨化：清除 …」；Rapier：狀態碎片被放射衝量吹散＋擴散光環（≤ 20 剛體） | 無 | prefers-reduced-motion：只有浮字 |
+| `petAct` | 沿用 `cleansed` 的 skill 音（不另做） | 搭檔晶片閃一次＋牌面下方浮字「流明 解除 霧化／鎖軌／偽訊號／反轉」；只動 HUD 晶片與牌面下方文字，不蓋牌面 | 無 | prefers-reduced-motion：只有靜態文字與晶片色閃，不新增動畫 |
 | 反轉（W10a，`cast` id REVERSE） | 沿用 castReceived | 預告時全部軌道閃紫框；生效時版面左右顛倒（按鍵跟字母）、標籤「反轉中 n 拍」；Rapier：鏡面掃過、標頭碎片翻面落下（≤ 24 剛體） | 無 | prefers-reduced-motion：閃框改靜態外框，不生剛體 |
 
 ## 2. 給後續任務的備註

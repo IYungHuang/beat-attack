@@ -21,11 +21,12 @@ test('掉落卡表與 index.html 的 ABIL（順序、稀有度）一致、權重
 });
 
 // 用固定格點推進「錄」一場（bot 看牌拍牌、定期用卡，輸入時刻與推進節奏刻意不對齊），回傳回放
-function record({ chart = 'night', seed = 11, nova = 'hard', cadence = () => 0.025, s0 = 3.217 } = {}) {
+function record({ chart = 'night', seed = 11, nova = 'hard', cadence = () => 0.025, s0 = 3.217, pet = null } = {}) {
   const np = BA.novaProfile(nova);
   const rep = { v: 1, cfg: BA.cfgHash(), chart, seed, kind: 'match', s0, laneGapMs: np.laneGapMs, maxEmptyMs: np.maxEmptyMs, dropChance: BA.CONFIG.dropChance,
     loadout: ['OVERDRIVE', 'FOG', 'LOCK'], levels: {}, branches: {}, growth: null, novaOn: true,
     ai: { skill: np.skill, castChance: np.castChance, harmChance: np.harmChance, delayMin: np.delayMin, delayMax: np.delayMax }, nova, energy: 100, inputs: [] };
+  if (pet) rep.pet = pet; // W11：只有帶寵物的回放才有這個欄位
   const b = BA.buildSoloMatch(rep), m = b.match, d = b.driver, S = b.env.step();
   const end = s0 + b.env.totalSteps * S + 3;
   let a = seed >>> 0; const rnd = () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
@@ -57,6 +58,34 @@ test('錄製與重播逐位元一致（含 NOVA、施法、不同推進節奏錄
     assert.deepEqual(pick(r), rep.result, `${chart}/${seed}`);
     assert.ok(r.events.some((e) => e.type === 'castQueued'), '有施法');
   }
+});
+
+test('W11：帶流明的回放會重建同一隻寵物，解除事件與錄製時一致', () => {
+  const rep = record({ seed: 31, pet: 'LUME' });
+  assert.equal(rep.pet, 'LUME');
+  const r = BA.replaySolo(JSON.parse(JSON.stringify(rep)));
+  assert.deepEqual(pick(r), rep.result);
+  const acts = r.events.filter((e) => e.type === 'petAct');
+  assert.ok(acts.length > 0, 'LUME 要在回放中觸發');
+  assert.equal(r.match.sides[0].pet.id, 'LUME');
+  assert.deepEqual(r.match.sides[0].pet.uses, acts.length); // 每次解除都計次
+  // 沒有 pet 欄位的舊回放：不建立 side.pet，也不會出現 petAct
+  const old = JSON.parse(JSON.stringify(rep)); delete old.pet;
+  const r2 = BA.replaySolo(old);
+  assert.equal('pet' in r2.match.sides[0], false);
+  assert.equal(r2.events.some((e) => e.type === 'petAct'), false);
+});
+
+test('W12c：帶等級的寵物回放會保留等級與升級效果', () => {
+  const rep = record({ seed: 31, pet: { id: 'LUME', level: 3 } });
+  assert.deepEqual(rep.pet, { id: 'LUME', level: 3 });
+  const r = BA.replaySolo(JSON.parse(JSON.stringify(rep)));
+  assert.deepEqual(pick(r), rep.result);
+  assert.equal(r.match.sides[0].pet.id, 'LUME');
+  assert.equal(r.match.sides[0].pet.level, 3);
+  const acts = r.events.filter((e) => e.type === 'petAct');
+  assert.ok(acts.length > 0, 'LUME 要在回放中觸發');
+  assert.ok(acts.every((e) => e.refund === 8), 'Lv3 每次解除回 8 能量');
 });
 
 test('竄改一筆輸入（時間或動作），重播結果就不同', () => {

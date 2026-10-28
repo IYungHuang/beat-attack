@@ -10,7 +10,7 @@ const MATRIX = process.env.MATRIX_PATH
 const EVENT_IDS = [
   'perfect', 'good', 'late', 'miss', 'wrong', 'trap',
   'comboUp', 'comboDown', 'layerUp', 'layerDown',
-  'harmony', 'castHit', 'castReceived', 'castBlocked',
+  'harmony', 'castHit', 'castReceived', 'castBlocked', 'petAct',
 ];
 const HEADER = ['事件', '音效', '視覺', '樂器層變化', '減弱動態條件'];
 const LOSS_EVENTS = ['miss', 'wrong', 'trap', 'comboDown', 'late'];

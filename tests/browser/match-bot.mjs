@@ -2,6 +2,7 @@
 export // 在頁面內執行（字串化送進去）：回傳 { trace, final }。
 const RUN = (chartId, seed, sc) => {
   profile.loadout = sc ? sc.loadout.slice() : ['OVERDRIVE', 'FOG', 'ABSORB']; profile.novaLevel = sc ? sc.lvl : 'normal';
+  profile.pet = sc && sc.pet ? sc.pet : null; // W11：沒有 sc.pet 的既有情境明確不帶寵物（golden 不變）
   // W10b：黃金向量／NOVA 校正以無成長玩家為基準（w10b-guidance §2.7）；卡牌等級維持 Lv1（新存檔）
   profile.wins = 0; // 0 勝＝PvE 成長 0 階
   startMatch(chartId);
@@ -18,6 +19,7 @@ const RUN = (chartId, seed, sc) => {
   // 玩家讀 match.sides[0]／match.world；NOVA 讀 match.sides[1]。
   const S = match.sides[0], W = match.world, N = match.sides[1];
   const extra = { casts: [], abilities: [] }; // 只有多卡組情境寫進 fixture
+  if (sc && sc.pet) extra.pet = []; // W11：只有寵物情境記錄；既有 fixture 不受影響
   // 逐事件（Q-B6）：玩家每次計分變動 ['s', 步, 細分, delta] 與每次拍牌／共鳴結果 ['r', 步, 細分, res, grade]
   const perEvent = [], at = { step: -1, k: 0 };
   match.on((e) => {
@@ -29,6 +31,7 @@ const RUN = (chartId, seed, sc) => {
   if (sc) match.on((e) => {
     if (e.type === 'cast') extra.casts.push([match.curStep(clockOverride), nv(e.from), nv(e.to), e.id, e.result]);
     else if (e.type === 'ability' && e.ok) extra.abilities.push([match.curStep(clockOverride), e.id]);
+    else if (sc.pet && e.type === 'petAct') extra.pet.push([match.curStep(clockOverride), e.id, e.cleared, e.uses]);
   });
   const vec = () => [S.score, S.combo, S.energy, S.hits, S.misses, N.score, N.combo, N.energy,
     BA.layerLevel(S.combo, BA.CONFIG.layers.thresholds)];

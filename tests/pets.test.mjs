@@ -1,0 +1,141 @@
+// W11：寵物資料與存檔正規化（src/pets.js）。規則在 tests/pet.test.mjs。
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+
+const require = createRequire(import.meta.url);
+const BA = require('../src/pets.js');
+
+test('第一隻寵物是流明（解除型），數值符合 w11-guidance', () => {
+  const list = BA.petList();
+  assert.equal(list.length, 2);
+  const p = list[0];
+  assert.equal(p.id, 'LUME');
+  assert.equal(p.name, '流明');
+  assert.equal(p.role, 'cleanse');
+  assert.deepEqual(p.clears, ['FOG', 'LOCK', 'REVERSE', 'FAKE']); // 優先序
+  assert.equal(p.uses, 1); // 模擬校正：2 次 → +7.3 pp（normal），1 次 → +2.4 pp
+  assert.equal(p.cooldown, 32);
+  assert.equal(p.minSteps, 4);
+  assert.equal(p.pveOnly, true);
+  assert.equal(p.unlockWins, 2); // W12：第二場 PvE 勝利後獲得
+});
+
+test('第二隻寵物是宵（干擾型），數值符合 w12-guidance 初稿', () => {
+  const p = BA.petById('NOCT');
+  assert.equal(p.name, '宵');
+  assert.equal(p.role, 'drain');
+  assert.equal(p.drain, 16);
+  assert.equal(p.interval, 32);
+  assert.equal(p.firstAt, 32);
+  assert.equal(p.uses, 6);
+  assert.equal(p.pveOnly, true);
+  assert.equal(p.unlockWins, 6);
+  assert.equal(BA.PET_ROLE_LABEL.drain, '干擾');
+});
+
+test('petById 只認得已定義的 id', () => {
+  assert.equal(BA.petById('LUME').name, '流明');
+  assert.equal(BA.petById('NOPE'), null);
+  assert.equal(BA.petById(''), null);
+  assert.equal(BA.petById(null), null);
+});
+
+test('擁有與裝備：必須擁有才能裝備', () => {
+  assert.equal(BA.petOwned({ pets: { LUME: true } }, 'LUME'), true);
+  assert.equal(BA.petOwned({ pets: {} }, 'LUME'), false);
+  assert.equal(BA.petOwned(null, 'LUME'), false);
+  assert.equal(BA.petEquipped({ pet: 'LUME', pets: { LUME: true } }), 'LUME');
+  assert.equal(BA.petEquipped({ pet: 'LUME', pets: {} }), null);
+  assert.equal(BA.petEquipped({ pet: null, pets: { LUME: true } }), null);
+});
+
+test('舊存檔沒有 pets 時補流明；沒有 pet 時維持不帶', () => {
+  const old = { coins: 12, owned: {}, loadout: [] };
+  BA.normalizePets(old);
+  assert.deepEqual(old.pets, { LUME: true });
+  assert.equal(old.pet, null);
+});
+
+test('存檔有未知寵物或未擁有寵物時卸下', () => {
+  assert.equal(BA.normalizePets({ pet: 'NOPE', pets: { LUME: true } }).pet, null);
+  assert.equal(BA.normalizePets({ pet: 'LUME', pets: {} }).pet, null);
+  assert.equal(BA.normalizePets({ pet: 'LUME', pets: { LUME: true } }).pet, 'LUME');
+});
+
+test('羈絆：Lv2＝3 點、Lv3＝8 點，上限 Lv3', () => {
+  assert.equal(BA.petBondLevel(0), 1);
+  assert.equal(BA.petBondLevel(2), 1);
+  assert.equal(BA.petBondLevel(3), 2);
+  assert.equal(BA.petBondLevel(7), 2);
+  assert.equal(BA.petBondLevel(8), 3);
+  assert.equal(BA.petBondLevel(99), 3);
+  assert.equal(BA.petBondNeed(1), 3);
+  assert.equal(BA.petBondNeed(2), 8);
+  assert.equal(BA.petBondNeed(3), null);
+  assert.deepEqual(BA.PET_BOND_STEPS, [3, 8]);
+});
+
+test('羈絆：每隻寵物分開累積，升級只回報一次', () => {
+  const p = { petBond: {} };
+  assert.equal(BA.petBond(p, 'LUME'), 0);
+  const a = BA.petBondAdd(p, 'LUME');
+  assert.deepEqual(a, { id: 'LUME', before: 0, after: 1, levelBefore: 1, levelAfter: 1, leveled: false });
+  BA.petBondAdd(p, 'LUME');
+  const third = BA.petBondAdd(p, 'LUME');
+  assert.equal(third.after, 3);
+  assert.equal(third.leveled, true);
+  assert.equal(third.levelAfter, 2);
+  assert.equal(BA.petBond(p, 'NOCT'), 0, '另一隻不受影響');
+  assert.equal(BA.petBondAdd(p, 'NOPE'), null);
+  assert.equal(BA.petBond(null, 'LUME'), 0);
+  // 沒有 petBond 的舊存檔：第一次增加時才建立
+  const legacy = {};
+  BA.petBondAdd(legacy, 'NOCT');
+  assert.deepEqual(legacy.petBond, { NOCT: 1 });
+});
+
+test('圖示只給已定義的寵物，內容是內嵌 SVG', () => {
+  assert.match(BA.petIconSvg('LUME'), /^<svg /);
+  assert.match(BA.petIconSvg('NOCT'), /^<svg /);
+  assert.equal(BA.petIconSvg('NOPE'), '');
+});
+
+test('解鎖：第二場勝利才獲得流明，只寫一次', () => {
+  const p0 = { wins: 0, pets: { LUME: false } };
+  assert.equal(BA.petUnlockCheck(p0), null);
+  assert.equal(p0.pets.LUME, false);
+
+  const p1 = { wins: 1, pets: { LUME: false } };
+  assert.equal(BA.petUnlockCheck(p1), null);
+  assert.equal(p1.pets.LUME, false);
+
+  const p2 = { wins: 2, pets: { LUME: false } };
+  const def = BA.petUnlockCheck(p2);
+  assert.equal(def.id, 'LUME');
+  assert.equal(p2.pets.LUME, true);
+  assert.equal(BA.petUnlockCheck(p2), null); // 已擁有：不重複揭示
+});
+
+test('解鎖：第二隻宵要 6 勝，且流明已擁有', () => {
+  const p = { wins: 5, pets: { LUME: true, NOCT: false } };
+  assert.equal(BA.petUnlockCheck(p), null);
+  p.wins = 6;
+  const def = BA.petUnlockCheck(p);
+  assert.equal(def.id, 'NOCT');
+  assert.equal(p.pets.NOCT, true);
+  assert.equal(BA.petUnlockCheck(p), null);
+  // 兩隻都還沒擁有時，先發流明；下一次檢查才發宵。
+  const both = { wins: 6, pets: { LUME: false, NOCT: false } };
+  assert.equal(BA.petUnlockCheck(both).id, 'LUME');
+  assert.equal(BA.petUnlockCheck(both).id, 'NOCT');
+});
+
+test('解鎖：舊存檔缺 pets 時先正規化，不會重複發放', () => {
+  const legacy = { wins: 5 };
+  BA.normalizePets(legacy);
+  assert.equal(legacy.pets.LUME, true);
+  assert.equal(BA.petUnlockCheck(legacy), null);
+  assert.equal(BA.petUnlockCheck(null), null);
+  assert.equal(BA.petUnlockCheck({ wins: 9 }), null); // 沒有 pets 表：不憑空解鎖
+});

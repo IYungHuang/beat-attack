@@ -4,3 +4,4 @@ node_modules/
 .playwright-mcp/
 server/logs/
 dist/
+.tmp-pet-art/

@@ -21,6 +21,7 @@
 //   node tools/sim-nova.mjs --player-cards smart --loadout FOG,LOCK,STEAL --hex-rotate   # smart 玩家輪流放干擾卡（預設關：每次放第一張買得起的）
 //   node tools/sim-nova.mjs --player-cards smart --loadout FOG,LOCK,STEAL --cast-log     # 輸出最後附上玩家每場平均成功施放各卡的次數
 //   node tools/sim-nova.mjs --player-cards smart --loadout OVERDRIVE --od-any            # smart 玩家買得起就放 OVERDRIVE（預設關：連擊 ≥ 8 才放）
+//   node tools/sim-nova.mjs --pet LUME            # W11：玩家帶流明（解除型寵物；只在對 NOVA 時生效）
 //   node tools/sim-nova.mjs --mirror              # 仍接受（W6d 起唯一模式：雙方同一副鏡像牌堆）
 // W6d 移除（最後可用提交 2246fd3）：不加 --mirror 的 v0.5 genCard 模式、--fair、--legacy-player、--nova-judge、--no-nova-late。
 // 玩家 AI 的亂數（mulberry32，依 --seed 與格子衍生）與牌堆／NOVA 的 eventRng(seed) 分開；每場的牌堆種子取自玩家 AI 的亂數流。
@@ -28,7 +29,7 @@ import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
 const BA = require('../src/config.js');
-['chart', 'deal', 'judge', 'layers', 'music'].forEach((m) => require(`../src/${m}.js`));
+['chart', 'deal', 'judge', 'layers', 'music', 'pets'].forEach((m) => require(`../src/${m}.js`));
 ['match', 'schedule', 'novaAi', 'playerAi'].forEach((m) => require(`../src/engine/${m}.js`));
 const CFG = JSON.parse(JSON.stringify(BA.CONFIG)); // 試算覆寫只動副本
 BA.CONFIG = Object.assign(BA.CONFIG, {}); // （引擎讀 opts.cfg；judgeReaction 讀 BA.CONFIG.judge，見下）
@@ -63,6 +64,9 @@ args.forEach((a, i) => {
   NOVA[lvl][key] = Number(v);
 });
 const TALENT = argVal('--talent', '') ? Object.fromEntries(argVal('--talent').split(',').map((kv) => { const [k, v] = kv.split('='); return [k, Number(v)]; })) : null;
+const PET = argVal('--pet', '') || null;
+const PET_LEVEL = Math.max(1, Math.min(3, Number(argVal('--pet-level', '1')) || 1)); // W12c：羈絆等級（1～3）
+if (PET && !BA.petById(PET)) { console.error(`--pet ${PET}：沒有這隻寵物`); process.exit(2); }
 const CARDS = argVal('--player-cards', 'none');
 const LOADOUT = argVal('--loadout', CARDS === 'none' ? '' : 'FOG,ABSORB,OVERDRIVE').split(',').filter(Boolean);
 
@@ -139,7 +143,10 @@ function simMatch(player, nova) {
   const deck = BA.buildDeck({ seed, chart: CHART, slots: (plan || STATIC_PLAN).list, dropChance: CFG.dropChance, ablPicker });
   const env = BA.matchEnvFromChart(CHART, { seed, mode: 'song', kind: 'match' });
   env.deck = () => deck;
-  const m = BA.createMatch({ env, cfg: CFG, loadout: LOADOUT.slice(), fast: FAST, init: { ...(TALENT ? { side: { growth: { talent: TALENT } } } : {}),
+  const sideInit = {};
+  if (TALENT) sideInit.growth = { talent: TALENT };
+  if (PET) sideInit.pet = PET_LEVEL > 1 ? { id: PET, level: PET_LEVEL } : PET; // W11：只在有 --pet 時建立 side.pet
+  const m = BA.createMatch({ env, cfg: CFG, loadout: LOADOUT.slice(), fast: FAST, init: { ...(Object.keys(sideInit).length ? { side: sideInit } : {}),
     nova: { on: true }, ai: { skill: nova.skill, castChance: nova.castChance, harmChance: nova.harmChance, delayMin: nova.delayMin, delayMax: nova.delayMax } } });
   m.world.dealPlan = plan; m.world.laneGapSteps = gapSteps;
   const pl = BA.createPlayerAi(m, { p: player.p, rtMu: player.rtMu, rtSd: player.rtSd, logn: player.logn, lat: LAT, harmExtra: HARM_EXTRA,
@@ -197,7 +204,7 @@ PLAYERS.forEach((pl, pi) => LEVELS.forEach((lv, li) => {
 
 const out = [];
 out.push(`seed=${SEED} runs=${RUNS} song=${CHART_ID} ${TOTAL_STEPS / 16} bars @ ${BPM} BPM (${(TOTAL_STEPS * STEP).toFixed(0)} s)`);
-out.push(`engine=W6d (src/engine) deal=mirror (shared seeded deck) fast=${FAST ? 'on' : 'off'} player-cards=${CARDS}${LOADOUT.length ? ' loadout=' + LOADOUT.join(',') : ''}${TALENT ? ' talent=' + JSON.stringify(TALENT) : ''}${HEX_ROTATE ? ' hex-rotate' : ''}${OD_ANY ? ' od-any' : ''}`);
+out.push(`engine=W6d (src/engine) deal=mirror (shared seeded deck) fast=${FAST ? 'on' : 'off'} player-cards=${CARDS}${LOADOUT.length ? ' loadout=' + LOADOUT.join(',') : ''}${TALENT ? ' talent=' + JSON.stringify(TALENT) : ''}${PET ? ' pet=' + PET + (PET_LEVEL > 1 ? '-lv' + PET_LEVEL : '') : ''}${HEX_ROTATE ? ' hex-rotate' : ''}${OD_ANY ? ' od-any' : ''}`);
 out.push(`player model=realistic (late > goodMs = miss) input latency=${LAT}s harmony extra delay=${HARM_EXTRA}s${FORE_RT || FORE_ATT || FORE_HARM ? ` foresight=rt-${FORE_RT}s att${FORE_ATT ? 'Off' : 'On'} harm-${FORE_HARM}s` : ''} judge=${CFG.judge.perfectMs}/${CFG.judge.goodMs}ms`);
 if (REF) out.push(`reference player (W10e, from producer replays): ${PL_ARG} wrong-mult=${WRONG_MULT} harmony extra delay=${HARM_EXTRA}s`);
 if (HUMAN || PL_ARG) out.push(`human model: lognormal RT; att-lane=${ATT_LANE}s att-recent=${ATT_W}s×${ATT_K} rule-cost=${RULE_COST}s/${RULE_DUR}s scan=${SCAN}s wrong-mult=${WRONG_MULT}`);
