@@ -9340,7 +9340,10 @@ $('#pdStage').addEventListener('click', () => { petDetailSkip(); }); // 3D 掛�
 document.addEventListener('keydown', (e) => {
   if ($('#petDetail').hidden) return;
   if (petDetail.playing && (e.key === 'Escape' || e.key === 'Enter' || e.code === 'Space')) {
-    e.preventDefault(); e.stopPropagation(); petDetailSkip(); return;
+    // 焦點在按鈕上按 Enter／Space：照常觸發按鈕（裝備等），同時跳過動畫
+    const onBtn = e.key !== 'Escape' && e.target && e.target.closest && e.target.closest('button');
+    if (!onBtn) { e.preventDefault(); e.stopPropagation(); }
+    petDetailSkip(); return;
   }
   const node = e.target && e.target.closest && e.target.closest('.pd-node');
   if (node && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {

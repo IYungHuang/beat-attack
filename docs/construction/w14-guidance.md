@@ -147,7 +147,7 @@ W14a 的擴充：
 - 除錯掛鉤：`BA.petArt._paintAt(view, ms)`（截圖／逐格驗證用）、`petFx.totemForm()`、`BA.petArt.MORPH`（時間軸常數）。
 - 已知：`pet-vfx-perf` 的 long task 寬鬆門檻（基準 + 60 ms）在本機 SwiftShader 上**連 main 也會偶發失敗**（main 2 跑 1 敗；本分支 Lv1 設定 2 跑 1 敗）；單幀 render 量測 Lv1／Lv2／Lv3 差 ≤ 0.3 ms，非形態造成。嚴格項（programs 不增、play／每幀 < 8 ms、補跑 ≤ 2 步）都通過。
 
-## 4. 寵物圖鑑展示頁（進化型態＋說明）——**已裁決，未施工**（W14d，#109 合併後另開分支）
+## 4. 寵物圖鑑展示頁（進化型態＋說明）——**已裁決，已施工**（W14d，PR #110；差異見 §4.11）
 
 > 來源：製作人追加需求（2026-10-28）：「像寶可夢一樣華麗的展示進化型態與說明的頁面」。設計選擇列為 §4.9 Q-P49～Q-P56，**2026-10-28 製作人已裁決**：Q-P52 改為「進頁自動播」，其餘照建議（細節見 §4.10）。暫定段名 **W14d**（不影響平衡）。
 
@@ -254,7 +254,7 @@ W14a 的擴充：
 | Q-P56 排程 | 照建議：W14d，#109 合併後另開分支／PR，排在 W14b 之前 |
 
 **Q-P52 自動播放細節（施工者決定）**：
-1. **播什麼**：從 Lv1 依序播到**目前等級**（Lv2＝一段 1→2；Lv3＝1→2 再 2→3，兩段之間停 250 ms，總長約 2.9 s）；目前 Lv1 或未擁有＝不播，只播進場放大。進化鏈的箭頭與節點跟著動畫依序點亮。
+1. **播什麼**：從 Lv1 依序播到**目前等級**（Lv2＝一段 1→2；Lv3＝1→2 再 2→3，兩段之間停 250 ms，總長約 2.9 s；實作約 2.1 s，見 §4.11）；目前 Lv1 或未擁有＝不播，只播進場放大。進化鏈的箭頭與節點跟著動畫依序點亮。
 2. **頻率**：**每次進入詳情頁播一次**（從收藏頁點進來才算進入）；在頁內切換舞台形態、切換主題、重繪時不重播；不寫存檔。
 3. **可跳過**：動畫期間點／按舞台、或按任意鍵（Space／Enter／Esc）→ 立刻跳到最終狀態（目前形態、白光關閉、文字全部顯示）。跳過不阻擋其他按鈕：裝備／回收藏／進化鏈在動畫中照樣可點，點進化鏈＝跳過並切到那一階。
 4. **重播**：保留「▶ 重播進化」鈕（目前 ≥ Lv2 才顯示），按了照第 1 點從 Lv1 再播一次。
@@ -262,6 +262,19 @@ W14a 的擴充：
 6. **效能**：同 §4.6，進頁下一個 task 建好三個形態＋預編譯；自動播放開始前若還沒建好，在第一段白光前同步補做（W14a `prep()` 的保險）。動畫期間只改 visible／transform，不新編 shader。
 7. **文字**：每段換形時，右側標題同步換成「Lv2・流明環」→「Lv3・曙光」，風味文跟著淡入；能力／數值表在動畫結束（或跳過）後才顯示最終階，避免中途閃爍。
 8. **測試追加**：`pet-detail.mjs` 驗：進頁自動播（Lv3 時依序出現 form 1→2→3）、只播一次（頁內切換不重播、回收藏再進來才重播）、點舞台／按 Esc 跳到最終狀態、動畫中裝備鈕可點、重播鈕重播、減少動態直接最終狀態、`programs` 在動畫中不增。
+
+### 4.11 施工筆記（與上文的差異）
+
+- **API 名稱**：§4.7 的 `view.playMorph(from, to)` 改成 `makeView(opts.chain = [1, 2, 3])`（掛載即播）＋ `view.play(forms)`（重播）＋ `view.skip()`（跳到最終形態、關白光、回呼 `onForm`／`onDone(true)`）＋ `view.setForm(f)`（切階，清掉佇列）。其他新選項：`opts.drag`、`opts.spin`（rev/s，減少動態＝0）、`opts.forms`（要預建的形態）、`opts.intro`、`opts.thumb`、`onForm`／`onDone`／`onPrep`；常數 `BA.petArt.CHAIN_GAP = 250`。升級卡的 W14a morph 行為不變。
+- **長度**：每段沿用 W14a 的 morph 時間軸（白光 → 換形 → 收光），兩段之間 250 ms；Lv3 實測約 2.1 s（SwiftShader，從點擊到 `playing=false` 1.7～2.2 s），不是 §4.10 估的 2.9 s。重播前留 150 ms（`REPLAY_LEAD`）。
+- **WebGL**：進詳情頁先把收藏卡片的 3D 全部 unmount，整頁只有 1 個 renderer；回收藏時 `renderPetDex()` 重掛。進化鏈縮圖用同一個 renderer 的 `view.snapshot(f)`（2D canvas → dataURL，每個 task 一張，快取 key＝`id|form|theme`），不另開 context。
+- **預建**：`prep()` 在掛載後的下一個 task 建好 `forms`（擁有＝1/2/3，未擁有＝1）＋白光並 `renderer.compile`；動畫前後 `renderer.info.programs` 不變（`pet-detail` 驗）。
+- **跳過**：點舞台（canvas `pointerdown`，沒有 3D 時 `#pdStage` click）、Esc／Enter／Space **只在播放中**有效；焦點在按鈕上按 Enter／Space 時照常觸發按鈕並同時跳過。點進化鏈節點＝跳過＋切階。←／→ 在節點上切階（未擁有固定 Lv1）。
+- **減少動態**：`isReducedMotion()` 或設定 `profile.reducedMotion` 任一成立 → 不自動播、不自轉（仍可拖曳）、重播＝直接換形＋ `.pd-rm` 色閃（不另用 `plv-rm` class，效果相同）。
+- **換主題**：`setTheme()` 會重繪詳情頁（保留選中階、不重播、地台光環不重展開）。
+- **手機**：單欄，順序 標題列 → 舞台 → 進化鏈 → 文字；「重播／裝備」鈕 sticky 在底部。
+- **入口**：收藏卡片的名字改成 `<button class="pet-dex-name">`（aria-label「…：查看詳情」），3D 圖也可點；卡片裝備鈕保留。
+- 測試：`tests/browser/pet-detail.mjs`（桌機＋手機＋減少動態，截圖 `w14d-*.png`）；單元 `tests/pets.test.mjs` 加 `petStageInfo`／`lore` 兩項。
 
 ## 5. W14b／W14c 待補
 

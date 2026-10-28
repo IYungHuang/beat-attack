@@ -171,6 +171,13 @@ async function run(name, viewport) {
     assert.equal(eq.pet, null, `${name}: 動畫中卸下`); assert.equal(eq.saved, null); assert.equal(eq.txt, '裝備'); assert.equal(eq.chip, '已擁有');
     await page.click('#pdEquip');
     eq = await page.evaluate(() => profile.pet); assert.equal(eq, 'LUME', `${name}: 再裝備`);
+    // 動畫中焦點在裝備鈕按 Enter：跳過＋卸下（不吃掉按鈕）
+    await back(page); await enter(page, 'LUME');
+    await page.waitForTimeout(200);
+    await page.focus('#pdEquip'); await page.keyboard.press('Enter');
+    s = await state(page); eq = await page.evaluate(() => profile.pet);
+    assert.equal(s.playing, false, `${name}: Enter 跳過`); assert.equal(eq, null, `${name}: Enter 仍觸發裝備鈕`);
+    await page.click('#pdEquip');
     // 動畫中點節點＝跳過＋切階
     await back(page); await enter(page, 'LUME');
     await page.waitForTimeout(200);
