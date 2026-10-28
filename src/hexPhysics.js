@@ -11,10 +11,12 @@
   var grp = function (member, filter) { return (member << 16) | filter; };
 
   var PALETTE = {
-    dystopia: { a: 0xe8432f, b: 0xf0e6c8, ink: '#1a1410', face: '#f0e6c8', edge: '#e8432f', fog: 0x9a8f7a, chain: 0x3a3430, glow: 0xe8432f },
-    neon:     { a: 0xff3fd8, b: 0x37e8ff, ink: '#0a0620', face: '#140a30', edge: '#37e8ff', fog: 0x8f7bff, chain: 0x7a8cff, glow: 0x37e8ff },
-    white:    { a: 0x3c485a, b: 0x8fb4ff, ink: '#2a3342', face: '#ffffff', edge: '#3c485a', fog: 0xc9d3e2, chain: 0x8a95a8, glow: 0x6f9bff },
+    // W13a：beam＝流明光束芯色、beamEdge＝光束外緣、drain＝宵能量流色；additive＝是否用加法混合（白主題不用，避免白底發髒）
+    dystopia: { a: 0xe8432f, b: 0xf0e6c8, ink: '#1a1410', face: '#f0e6c8', edge: '#e8432f', fog: 0x9a8f7a, chain: 0x3a3430, glow: 0xe8432f, beam: 0xf0e6c8, beamEdge: 0xe8432f, drain: 0xe8432f, drain2: 0xf2b84b, additive: true },
+    neon:     { a: 0xff3fd8, b: 0x37e8ff, ink: '#0a0620', face: '#140a30', edge: '#37e8ff', fog: 0x8f7bff, chain: 0x7a8cff, glow: 0x37e8ff, beam: 0x37e8ff, beamEdge: 0xff3fd8, drain: 0xff3fd8, drain2: 0x37e8ff, additive: true },
+    white:    { a: 0x3c485a, b: 0x8fb4ff, ink: '#2a3342', face: '#ffffff', edge: '#3c485a', fog: 0xc9d3e2, chain: 0x8a95a8, glow: 0x6f9bff, beam: 0x8fb4ff, beamEdge: 0x6f9bff, drain: 0x8fb4ff, drain2: 0x6f9bff, additive: false },
   };
+  BA.HEX_PALETTE = PALETTE; // W13a：petFx 共用同一套主題色（不另立一套）
 
   BA.createHexPhysics = function (host) {
     host = host || {};
@@ -41,6 +43,7 @@
     // ---------- 載入 ----------
     api.boot = function (src) {
       var t0 = now();
+      initGfx(); // W13a：renderer 與 Rapier 脫鉤——Rapier 失敗時 layer() 仍可用（寵物演出不依賴物理）
       return new Promise(function (res, rej) {
         if (root.RAPIER) return res();
         var s = document.createElement('script');
@@ -74,22 +77,40 @@
       while (pending.length) {
         var item = pending.shift();
         if (nowMs - item.t < 2500) {
-          if (item.e) dispatchEvent(item.e);
+          if (item.e) dispatchEvent(item.e, item.snap);
           else if (item.play) play(item.play.id, item.play.toNova);
         }
       }
     }
 
+    // renderer／scene／camera：與 Rapier 無關，boot() 一開始就建立（失敗＝layer() 回 null，petFx 退回 2D）
+    function initGfx() {
+      if (renderer || api.gfxFailed) return !!renderer;
+      try {
+        if (!THREE || !canvas) throw new Error('THREE/canvas missing');
+        renderer = new THREE.WebGLRenderer({ canvas: canvas, alpha: true, antialias: true, powerPreference: 'low-power' });
+        if (!renderer.getContext()) throw new Error('no WebGL context');
+        renderer.setPixelRatio(isMobile ? 1.0 : Math.min(root.devicePixelRatio || 1, 1.5));
+        scene = new THREE.Scene();
+        cam = new THREE.PerspectiveCamera(FOV, 1, 0.5, 100);
+        scene.add(new THREE.HemisphereLight(0xffffff, 0x404050, 1.6));
+        var dl = new THREE.DirectionalLight(0xffffff, 1.8); dl.position.set(-3, 5, 8); scene.add(dl);
+        resize();
+        lastT = now();
+        if (!raf) raf = requestAnimationFrame(loop);
+        return true;
+      } catch (e) {
+        renderer = null; scene = null; cam = null;
+        api.gfxFailed = String(e && e.message || e);
+        console.warn('[hexPhysics] overlay disabled:', api.gfxFailed);
+        return false;
+      }
+    }
     function setup() {
+      if (!initGfx()) throw new Error('overlay renderer unavailable');
       world = new R.World({ x: 0, y: -14, z: 0 });
       world.timestep = DT;
       eventQueue = new R.EventQueue(true);
-      renderer = new THREE.WebGLRenderer({ canvas: canvas, alpha: true, antialias: true, powerPreference: 'low-power' });
-      renderer.setPixelRatio(isMobile ? 1.0 : Math.min(root.devicePixelRatio || 1, 1.5));
-      scene = new THREE.Scene();
-      cam = new THREE.PerspectiveCamera(FOV, 1, 0.5, 100);
-      scene.add(new THREE.HemisphereLight(0xffffff, 0x404050, 1.6));
-      var dl = new THREE.DirectionalLight(0xffffff, 1.8); dl.position.set(-3, 5, 8); scene.add(dl);
       resize();
       // 地板（畫面底）與前後牆（把物體夾在薄板內，微透視下維持桌面空間感）
       var fb = world.createRigidBody(R.RigidBodyDesc.fixed());
@@ -97,7 +118,7 @@
       world.createCollider(R.ColliderDesc.cuboid(200, 200, 0.1).setTranslation(0, 0, -1.2).setCollisionGroups(grp(G_FLOOR, 0xffff)), fb);
       world.createCollider(R.ColliderDesc.cuboid(200, 200, 0.1).setTranslation(0, 0, 1.2).setCollisionGroups(grp(G_FLOOR, 0xffff)), fb);
       lastT = now();
-      raf = requestAnimationFrame(loop);
+      if (!raf) raf = requestAnimationFrame(loop);
     }
     function resize() {
       var r = canvas.getBoundingClientRect();
@@ -113,7 +134,7 @@
       cam.updateProjectionMatrix();
       if (api._floor) api._floor.setTranslation({ x: 0, y: -H / 2 / PX - 0.5 + 0.35, z: 0 });
     }
-    api.resize = function () { if (api.ready) resize(); };
+    api.resize = function () { if (renderer) resize(); };
 
     // DOM rect（相對 canvas）→ 世界座標
     function toWorld(rect) {
@@ -184,6 +205,12 @@
     function joint(data, a, b) { return { j: world.createImpulseJoint(data, a.body, b.body, true), a: a, b: b }; }
     function unjoint(w) { if (w && !w.a.dead && !w.b.dead && !w.gone) { w.gone = true; world.removeImpulseJoint(w.j, true); } }
     function later(ms, fn) { timers.push([now() + ms, fn]); }
+    // W13a：可被流明提早收尾的控制效果（只記玩家側；dispel 只動畫面部件，不讀也不改規則狀態）
+    var live = [], curNova = false, dispelledAt = {};
+    function regLive(kind, at, ms, fn) {
+      if (curNova) return;
+      live.push({ kind: kind, at: { x: at.x, y: at.y, h: at.h || 0 }, until: now() + ms, fn: fn, done: false });
+    }
     function mat(color, o) {
       return new THREE.MeshStandardMaterial(Object.assign({ color: color, roughness: 0.55, metalness: 0.15, transparent: true }, o || {}));
     }
@@ -292,17 +319,24 @@
           links.concat([pad]).forEach(function (l) { if (!l.dead) l.body.wakeUp(); }); // 靜止後會休眠，錨點移動時要叫醒鏈節
         } });
       }
-      later(ms, function () { // 鎖結束：斷鏈、炸開
+      // 鎖結束：斷鏈、炸開。W13a 抽成 breakLock：流明 dispel 時立即呼叫（quick＝0.28 s 內淡出），原本的 later 變成 no-op。
+      var broken = false;
+      var breakLock = function (quick) {
+        if (broken) return;
+        broken = true;
+        lockFollows.forEach(function (r) { if (r.a === anchorA) r.end = 0; });
         joints.forEach(unjoint);
         links.concat([pad]).forEach(function (l) {
           if (l.dead) return;
           l.body.setLinearDamping(0.05);
           l.body.applyImpulse({ x: rr(-0.25, 0.25), y: rr(0.15, 0.45), z: 0 }, true);
           l.body.applyTorqueImpulse({ x: rr(-0.02, 0.02), y: rr(-0.02, 0.02), z: rr(-0.02, 0.02) }, true);
-          l.life = (now() - l.born) / 1000 + 1.6; l.fade = true;
+          l.life = (now() - l.born) / 1000 + (quick ? 0.28 : 1.6); l.fade = true;
         });
         [anchorA, anchorB].forEach(recycle);
-      });
+      };
+      later(ms, function () { breakLock(false); });
+      if (!isNova) regLive('LOCK', lane, ms, function () { breakLock(true); });
     }
 
     // FOG：在軌道前方爆出一團碎片，懸浮遮擋約 1.3 s，然後被一陣風推離畫面。
@@ -323,9 +357,26 @@
           R.ColliderDesc.cuboid(0.08, 0.08, 0.02).setCollisionGroups(grp(G_SHARD, G_FLOOR)), m, 3.4, 'FOG');
         list.push(sh);
       }
+      var blown = false;
       later(1300, function () { // 風：往畫面右上吹走
+        if (blown) return;
+        blown = true;
         list.forEach(function (s) { if (s.dead) return; s.body.setLinearDamping(0.2); s.body.setGravityScale(0, true); s.body.applyImpulse({ x: rr(0.012, 0.03), y: rr(0.002, 0.012), z: 0 }, true); s.fade = true; });
         later(400, function () { shardMat.opacity = 0.5; });
+      });
+      // W13a：流明的光吹散——方向從光束落點往外，0.35 s 內淡出
+      regLive('FOG', at, 1300, function (opt) {
+        if (blown) return;
+        blown = true;
+        var o = (opt && opt.from) || at;
+        list.forEach(function (s) {
+          if (s.dead) return;
+          var q = s.body.translation(), dx = q.x - o.x, dy = q.y - o.y, d = Math.hypot(dx, dy) || 1;
+          s.body.setLinearDamping(0.4); s.body.setGravityScale(0, true);
+          s.body.applyImpulse({ x: dx / d * rr(0.02, 0.04), y: dy / d * rr(0.02, 0.04), z: 0 }, true);
+          s.fade = true; s.life = (now() - s.born) / 1000 + 0.35;
+        });
+        shardMat.opacity = 0.6;
       });
       later(3600, function () { shardMat.dispose(); });
     }
@@ -345,10 +396,11 @@
         tl.ox = ox; tl.oy = oy; tiles.push(tl);
         joints.push(joint(R.JointData.fixed({ x: ox, y: oy, z: 0 }, { w: 1, x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 0 }, { w: 1, x: 0, y: 0, z: 0 }), pin, tl));
       }
-      var t0 = now(), broke = false;
+      var t0 = now(), broke = false, forced = false;
+      regLive('FAKE', at, 900, function () { forced = true; }); // W13a：流明 dispel → 下一幀立即裂開
       fxs.push({ update: function (t) {
         var e = (t - t0) / 1000;
-        if (!broke && !pin.dead) {
+        if (!broke && !forced && !pin.dead) {
           pin.body.setNextKinematicRotation(quat(Math.sin(e * 23) * 0.12 * e, Math.sin(e * 9) * 0.5, Math.sin(e * 31) * 0.18 * (1 + e)));
           pin.body.setNextKinematicTranslation({ x: at.x + (rnd() < 0.2 ? rr(-0.08, 0.08) : 0), y: at.y + 0.43, z: 0 });
           tiles.forEach(function (tl) { // 故障：隨機塊位移＋閃爍（只動網格，不動剛體）
@@ -357,7 +409,7 @@
             tl.mesh.material[4].emissive.setHex(rnd() < 0.1 ? p.a : 0x000000);
           });
         }
-        if (!broke && e > 0.9) {
+        if (!broke && (e > 0.9 || forced)) {
           broke = true;
           joints.forEach(unjoint);
           tiles.forEach(function (tl) {
@@ -367,6 +419,7 @@
             tl.body.applyImpulse({ x: tl.ox * 0.02 + rr(-0.004, 0.004), y: rr(0, 0.006), z: rr(-0.003, 0.003) }, true);
             tl.body.applyTorqueImpulse({ x: rr(-1e-4, 1e-4), y: rr(-1e-4, 1e-4), z: rr(-1e-4, 1e-4) }, true);
             tl.fade = true;
+            if (forced) tl.life = (t - tl.born) / 1000 + 0.45; // 被流明打碎：較快淡出
           });
           recycle(pin);
           return false;
@@ -450,9 +503,26 @@
         // 外側先跳：|x−中心| 越大越早
         sh.x0 = x; sh.tx = tx; sh.delay = (1 - Math.abs(x - at.x) / halfW) * 0.35; sh.up = 2.2 + 0.9 * (Math.abs(x - at.x) / halfW); list.push(sh);
       }
-      var t0 = now();
+      var t0 = now(), back = 0;
+      // W13a：流明 dispel → 每張從目前位置「翻回」原位（0.25 s，只翻一次，不重播整段），落地淡出
+      regLive('REVERSE', at, 1200, function () {
+        back = now();
+        list.forEach(function (sh) { if (sh.dead) return; var q = sh.body.translation(); sh.bx = q.x; sh.by = q.y; sh.landed = false; sh.fade = false; });
+      });
       fxs.push({ update: function (t) {
         var e = (t - t0) / 1000, alive = false;
+        if (back) {
+          var kb = Math.min(1, (t - back) / 250);
+          list.forEach(function (sh) {
+            if (sh.dead) return;
+            alive = true;
+            if (sh.landed) return;
+            sh.body.setNextKinematicTranslation({ x: sh.bx + (sh.x0 - sh.bx) * kb, y: sh.by + (y0 - sh.by) * kb + 0.35 * Math.sin(Math.PI * kb), z: 0 });
+            sh.body.setNextKinematicRotation(quat(0, Math.PI * (1 + kb), 0));
+            if (kb >= 1) { sh.landed = true; sh.fade = true; sh.life = (t - sh.born) / 1000 + 0.3; }
+          });
+          return alive;
+        }
         list.forEach(function (sh) {
           if (sh.dead) return;
           var k = (e - sh.delay) / T;
@@ -571,7 +641,7 @@
 
     // ---------- 引擎事件 → 演出 ----------
     function play(id, toNova, opt) {
-      opt = opt || {}; group++;
+      opt = opt || {}; group++; curNova = !!toNova;
       api.log.push([id, toNova ? 'nova' : 'player']);
       var label = host.label ? host.label(id) : id;
       var victim = toNova ? pt('rival') : pt('player'), caster = toNova ? pt('player') : pt('rival');
@@ -581,7 +651,10 @@
         if (toNova) fxLock(pt('rival'), ms, true);
         else {
           // W10d 步驟 3：Lv3 可能同時鎖兩軌；host 回傳實際被鎖的軌（沒有狀態時退回整排）。
-          var ls = host.lockedLanes ? host.lockedLanes() : [];
+          // W13a：被鎖的軌在收到 cast 當下就快照（opt.lanes），排隊重播時不會因為鎖已被流明解除而退回整排。
+          var ls = opt.lanes || (host.lockedLanes ? host.lockedLanes() : []);
+          // 流明在 hexPhys 就緒前就解除了這發 LOCK：鎖鏈只在目標軌出現 250ms 就碎（不再掛滿 16 步）
+          if (dispelledAt.LOCK && now() - dispelledAt.LOCK < 2500) { ms = 250; dispelledAt.LOCK = 0; }
           (ls.length ? ls : [null]).forEach(function (l) { fxLock(pt('lane', l), ms, false, l); });
         }
       }
@@ -593,7 +666,7 @@
         fxSkim(pt('score', toNova ? 'nova' : 'you'), pt('score', toNova ? 'you' : 'nova'), 10, { delay: 100, span: bar * 0.55 });
       }
     }
-    function dispatchEvent(e) {
+    function dispatchEvent(e, snap) {
       try {
         // W6c 起 from／to 是 side 索引（0＝玩家、1＝NOVA）；舊版 to 為 'nova'，兩者都接受。
         var toNova = e.type === 'cast' && e.to === 1; // cast 事件的 from／to 是 side 索引（W6c 起；W6d 移除 'nova' 字串相容）
@@ -605,17 +678,20 @@
         else if (e.type === 'skim') group++, api.log.push(['SKIM+', e.to === 1 ? 'nova' : 'player']), fxSkim(e.from === 1 ? pt('rival') : pt('player'), e.to === 1 ? pt('rival') : pt('player'), 3);
         else if (e.result === 'decoyed') group++, api.log.push(['DECOY', 'player']), fxDecoy(pt('rival'), pt('shield'));
         else if (e.result === 'absorbed') group++, api.log.push(['ABSORB', 'player']), fxShield(pt('rival'), pt('shield'), 'absorbed');
-        else play(e.id, false);
+        else play(e.id, false, snap);
       } catch (err) { console.warn('[hexPhysics] effect failed', err); }
+      curNova = false;
     }
     api.onEvent = function (e) {
       if (!api.enabled || reduced() || !e || (e.type !== 'cast' && e.type !== 'cleansed' && e.type !== 'skim')) return; // W10a：淨化、竊分轉移也有演出
       if (e.result === 'resisted') return; // W6e2：被控制上限／免疫抵抗的施法不生剛體（UI 另有「免疫」提示）
+      // W13a：玩家被 LOCK 時，當下就記下被鎖的軌（引擎先發 cast、再由流明解除；排隊重播時狀態已不在）
+      var snap = (e.type === 'cast' && e.id === 'LOCK' && e.to !== 1 && host.lockedLanes) ? { lanes: host.lockedLanes() } : null;
       if (!api.ready) {
-        if (!api.failed && pending.length < 10) pending.push({ e: e, t: now() });
+        if (!api.failed && pending.length < 10) pending.push({ e: e, snap: snap, t: now() });
         return;
       }
-      dispatchEvent(e);
+      dispatchEvent(e, snap);
     };
     api.play = function (id, toNova) {
       if (!api.enabled || reduced()) return;
@@ -630,13 +706,13 @@
     function loop() {
       raf = requestAnimationFrame(loop);
       var t = now(), dt = Math.min(0.1, (t - lastT) / 1000); lastT = t;
-      var busy = parts.length || fxs.length || timers.length;
+      var busy = parts.length || fxs.length || timers.length || woke > t;
       if (!busy) { if (api._drawn) { renderer.clear(); api._drawn = false; } acc = 0; return; }
       for (var i = timers.length - 1; i >= 0; i--) if (timers[i][0] <= t) { var fn = timers[i][1]; timers.splice(i, 1); group++; fn(); }
       fxs = fxs.filter(function (f) { return f.update(t) !== false; });
       acc += dt;
       var n = 0;
-      while (acc >= DT && n < 4) {
+      while (world && acc >= DT && n < 4) {
         var s0 = now();
         if (eventQueue) {
           world.step(eventQueue);
@@ -676,9 +752,88 @@
       parts.slice().forEach(recycle);
       fxs = [];
       timers = [];
+      live = []; dispelledAt = {};
+      clearHooks.forEach(function (fn) { try { fn(); } catch (_) {} });
+    };
+
+    // ---------- W13a：寵物演出用的 overlay 介面（不依賴 Rapier） ----------
+    var woke = 0, clearHooks = [];
+    // 給 petFx：同一個 renderer／scene／camera；addFx 掛到 fxs（update(t) 回傳 false 結束）；wake 讓 idle 迴圈多渲染 ms 毫秒
+    api.layer = function () {
+      if (!renderer && !initGfx()) return null;
+      if (!api.enabled) return null;
+      var r = canvas.getBoundingClientRect(); // 開機時 canvas 可能還沒排版（0×0）：尺寸不同才重設
+      if (r.width > 1 && r.height > 1 && (Math.abs(r.width - W) > 0.5 || Math.abs(r.height - H) > 0.5)) resize();
+      return {
+        THREE: THREE, scene: scene, camera: cam, renderer: renderer, PX: PX, isMobile: isMobile,
+        toWorld: toWorld, pt: pt, pal: pal,
+        addFx: function (f) { fxs.push(typeof f === 'function' ? { update: f } : f); woke = Math.max(woke, now() + 50); },
+        wake: function (ms) { woke = Math.max(woke, now() + (ms || 50)); },
+        onClear: function (fn) { clearHooks.push(fn); return function () { var i = clearHooks.indexOf(fn); if (i >= 0) clearHooks.splice(i, 1); }; },
+        prewarm: function (objs) { return api.prewarm(objs); },
+      };
+    };
+    // 流明解除：把玩家側同種控制效果提早收尾。回傳效果的世界座標（光束落點）；沒有部件時回 null，並記下時間
+    // （hexPhys 還在排隊時，之後重播的 LOCK 只顯示 250ms）。純畫面：不讀也不改規則狀態。
+    api.dispel = function (kind, opt) {
+      var t = now(), hit = null;
+      live = live.filter(function (l) { return !l.done && l.until > t; });
+      for (var i = live.length - 1; i >= 0; i--) {
+        var l = live[i];
+        if (l.kind !== kind) continue;
+        l.done = true;
+        if (!hit) hit = l.at;
+        group++;
+        try { l.fn(opt || {}); } catch (err) { console.warn('[hexPhysics] dispel failed', err); }
+      }
+      if (hit) api.log.push(['DISPEL', kind]); else dispelledAt[kind] = t;
+      return hit;
+    };
+    // 最新一個還在播的同種效果的世界座標（petFx 用來決定光束落點；不收尾）
+    api.liveAt = function (kind) {
+      var t = now();
+      for (var i = live.length - 1; i >= 0; i--) { var l = live[i]; if (l.kind === kind && !l.done && l.until > t) return l.at; }
+      return null;
+    };
+    // 目前可被 dispel 的效果（測試用）
+    api.liveFx = function (kind) { var t = now(); return live.filter(function (l) { return !l.done && l.until > t && (!kind || l.kind === kind); }).length; };
+    api.countFx = function (kind) { return parts.filter(function (q) { return q.fx === kind; }).length; };
+    // 預編譯：每種 fx 會用到的材質組合（標準／貼圖／雙面／Basic）各一個樣本 → compileAsync（沒有就 compile）。
+    // objs：額外要一起編的物件（petFx 的圖騰／光束／粒子），編完放回原 parent、恢復 visible。
+    // 用 targetScene＝overlay scene，讓 shader 的燈光設定與實際渲染一致（程式快取才會命中）。
+    var warmScene = null, warmTex = null;
+    api.prewarm = function (objs) {
+      if (!renderer && !initGfx()) return Promise.resolve(false);
+      var t0 = now();
+      if (!warmScene) {
+        warmScene = new THREE.Scene();
+        var g = new THREE.BoxGeometry(0.1, 0.1, 0.1), p = pal();
+        if (!warmTex) { var cv = document.createElement('canvas'); cv.width = cv.height = 4; warmTex = new THREE.CanvasTexture(cv); warmTex.colorSpace = THREE.SRGBColorSpace; }
+        [mat(p.a), mat(0xffffff, { map: warmTex }), mat(p.fog, { opacity: 0.78, roughness: 0.9, side: THREE.DoubleSide }), mat(p.chain, { metalness: 0.85, emissive: p.glow, emissiveIntensity: 0.12 }),
+          new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.8, side: THREE.DoubleSide, depthWrite: false })]
+          .forEach(function (m) { warmScene.add(new THREE.Mesh(g, m)); });
+      }
+      var moved = [];
+      (objs || []).forEach(function (o) { if (!o) return; moved.push([o, o.parent, o.visible]); o.visible = true; warmScene.add(o); });
+      var restore = function () {
+        // compile 只編 shader：貼圖、頂點緩衝與 three 內部的查表貼圖（MeshStandardMaterial 第一次畫才建）要真的畫一次才上傳。
+        // 畫進 1×1 的離屏目標，畫面不受影響；觸發當下第一幀就不會再配置 GPU 資源。
+        try {
+          var rt = new THREE.WebGLRenderTarget(1, 1), prev = renderer.getRenderTarget();
+          renderer.setRenderTarget(rt); renderer.render(warmScene, cam); renderer.setRenderTarget(prev); rt.dispose();
+        } catch (err) { console.warn('[hexPhysics] prewarm render failed', err); }
+        moved.forEach(function (m) { var o = m[0]; warmScene.remove(o); if (m[1]) m[1].add(o); o.visible = m[2]; });
+        api.stats.prewarmMs = Math.round(now() - t0);
+        return true;
+      };
+      try {
+        if (renderer.compileAsync) return renderer.compileAsync(warmScene, cam, scene).then(restore, function (e) { console.warn('[hexPhysics] prewarm failed', e); return restore(); });
+        renderer.compile(warmScene, cam, scene);
+      } catch (e) { console.warn('[hexPhysics] prewarm failed', e); }
+      return Promise.resolve(restore());
     };
     api.destroy = function () {
-      cancelAnimationFrame(raf);
+      cancelAnimationFrame(raf); raf = 0;
       api.clear();
       if (eventQueue && eventQueue.free) {
         try { eventQueue.free(); } catch (_) {}

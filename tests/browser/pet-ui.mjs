@@ -1,7 +1,7 @@
-// W11：流明的構築頁裝備／卸下、PvE HUD 晶片、petAct 飄字、雙人隱藏、手機不重疊。
+// W11：流明的構築頁裝備／卸下、PvE HUD 晶片、petAct 名牌（W13a 起改 #petTag）、雙人隱藏、手機不重疊。
 // 用法：node tests/browser/pet-ui.mjs
 import assert from 'node:assert/strict';
-import { launchGame, DESKTOP, MOBILE } from './helpers.mjs';
+import { launchGame, DESKTOP, MOBILE, T } from './helpers.mjs';
 
 const hit = (a, b) => a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5;
 const R = (el) => { const r = el.getBoundingClientRect(); return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width, height: r.height }; };
@@ -83,6 +83,7 @@ async function run(name, viewport) {
     assert.equal(hud0.ready, true);
     assert.equal(hud0.cooling, false);
 
+    // W13a：飄字與 .pet-burst 光暈已移除；戰鬥中只在 #petTag 寫名字，晶片 .act＋金環保留（由 petFx 依時間軸觸發）
     const acted = await page.evaluate(() => {
       document.querySelector('#pops').innerHTML = '';
       const ev = match.cast(1, 0, 'FOG', songStart + 16 * STEP);
@@ -96,22 +97,9 @@ async function run(name, viewport) {
         chipUses: document.querySelector('#petChipUses').textContent,
         cooling: chip.classList.contains('cooling'),
         spent: chip.classList.contains('spent'),
-        act: chip.classList.contains('act'),
-        ring: getComputedStyle(chip, '::after').animationName,
-        popsDisplay: getComputedStyle(document.querySelector('#pops')).display,
-        burstCount: document.querySelectorAll('#pops .pet-burst').length,
-        burstSize: (() => { const b = document.querySelector('#pops .pet-burst'); return b ? { w: b.offsetWidth, h: b.offsetHeight } : null; })(),
-        burst: (() => {
-          const b = document.querySelector('#pops .pet-burst');
-          if (!b) return null;
-          const r = b.getBoundingClientRect(), vr = viewport.getBoundingClientRect();
-          const dock = document.querySelector('#dock').getBoundingClientRect();
-          const c = chip.getBoundingClientRect();
-          return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, vw: vr.width, vh: vr.height, dockTop: dock.top,
-            chip: { left: c.left, right: c.right, top: c.top, bottom: c.bottom } };
-        })(),
         pop: [...document.querySelectorAll('#pops .pop')].map((p) => p.textContent),
-        popCls: [...document.querySelectorAll('#pops .pop')].map((p) => p.className),
+        bursts: document.querySelectorAll('.pet-burst').length,
+        noBurstFn: typeof window.petBurst === 'undefined',
       };
     });
     assert.deepEqual(acted.pet, { type: 'petAct', side: 0, id: 'LUME', cleared: 'FOG', uses: 1, left: 0 });
@@ -121,37 +109,24 @@ async function run(name, viewport) {
     assert.equal(acted.chipUses, '0/1');
     assert.equal(acted.cooling, false, `${name}: 次數用完後不再顯示冷卻`);
     assert.equal(acted.spent, true, `${name}: 次數用完後晶片變灰`);
-    assert.equal(acted.act, true, `${name}: 觸發時晶片閃一次`);
-    assert.ok(acted.pop.some((t) => t.includes('流明') && t.includes('霧化')), `${name}: 飄字要顯示流明解除霧化（${acted.pop.join('｜')}）`);
-    assert.ok(acted.popCls.some((c) => c.includes('still') || c.includes('gold')), `${name}: 飄字用 gold 樣式`);
-    assert.match(acted.ring, /petRing/, `${name}: 觸發時晶片外擴金環`);
-    assert.equal(acted.burstCount, 1, `${name}: 觸發時建立一個牌面光暈`);
-    assert.equal(acted.popsDisplay, 'block', `${name}: 牌面圖層要可見`);
-    assert.deepEqual(acted.burstSize, { w: 220, h: 220 }, `${name}: 光暈要有實際尺寸`);
-    assert.ok(acted.burst, `${name}: 找不到 .pet-burst`);
-    assert.ok(acted.burst.left >= -0.5 && acted.burst.right <= acted.burst.vw + 0.5, `${name}: 光暈不可超出畫面左右`);
-    assert.ok(acted.burst.bottom <= acted.burst.dockTop + 0.5, `${name}: 光暈不可蓋到能力列`);
-    assert.ok(!hit(acted.burst, acted.burst.chip), `${name}: 光暈不可蓋到晶片`);
+    assert.ok(!acted.pop.some((t) => t.includes('流明')), `${name}: 不再有寵物飄字（NOVA 施放的「霧化」浮字不算；${acted.pop.join('｜')}）`);
+    assert.equal(acted.bursts, 0, `${name}: 不再建立 .pet-burst`);
+    assert.equal(acted.noBurstFn, true, `${name}: petBurst() 已移除`);
+    // 晶片閃一次＋金環（時間軸 120ms），名牌在命中（450ms）出現、只寫名字
+    await page.waitForFunction(() => document.querySelector('#petChip').classList.contains('act'), null, { timeout: T(3000) });
+    const ring = await page.evaluate(() => getComputedStyle(document.querySelector('#petChip'), '::after').animationName);
+    assert.match(ring, /petRing/, `${name}: 觸發時晶片外擴金環`);
+    await page.waitForFunction(() => !document.querySelector('#petTag').hidden, null, { timeout: T(3000) });
+    const tag = await page.evaluate(() => { const t = document.querySelector('#petTag'); return { text: t.textContent, role: t.getAttribute('role'), live: t.getAttribute('aria-live') }; });
+    assert.deepEqual(tag, { text: '流明', role: 'status', live: 'polite' }, `${name}: #petTag 只寫名字`);
+    await page.waitForFunction(() => document.querySelector('#petTag').hidden, null, { timeout: T(4000) });
 
-    // 光暈會自行移除；重複觸發時只留一個
-    await page.waitForTimeout(800);
-    const burstAfter = await page.evaluate(() => {
-      const gone = document.querySelectorAll('#pops .pet-burst').length;
-      petBurst(0); petBurst(0);
-      return { gone, dedupe: document.querySelectorAll('#pops .pet-burst').length };
-    });
-    assert.equal(burstAfter.gone, 0, `${name}: 光暈要自行移除`);
-    assert.equal(burstAfter.dedupe, 1, `${name}: 同時間只留一個光暈`);
-
-    // 減少動態：不建立光暈、不播金環、待機圖示靜止
+    // 減少動態：不播金環、待機圖示靜止
     const reduced = await page.evaluate(() => {
       document.body.classList.add('reduced-motion');
-      document.querySelectorAll('#pops .pet-burst').forEach((o) => o.remove());
-      petBurst(0);
       const chip = document.querySelector('#petChip');
       chip.classList.add('act');
       const out = {
-        bursts: document.querySelectorAll('#pops .pet-burst').length,
         ring: getComputedStyle(chip, '::after').display,
         idle: getComputedStyle(document.querySelector('#petIcon')).animationName,
       };
@@ -159,7 +134,6 @@ async function run(name, viewport) {
       document.body.classList.remove('reduced-motion');
       return out;
     });
-    assert.equal(reduced.bursts, 0, `${name}: 減少動態不建立光暈`);
     assert.equal(reduced.ring, 'none', `${name}: 減少動態不播金環`);
     assert.equal(reduced.idle, 'none', `${name}: 減少動態待機圖示靜止`);
 
@@ -198,7 +172,7 @@ async function run(name, viewport) {
     }
 
     assert.deepEqual(errors, [], `${name}: page errors:\n${errors.join('\n')}`);
-    console.log(`PASS pet-ui (${name}): build equip/save, HUD 1/1, petAct cleanse, 0/1, two-P hidden, idle/ring/burst${name === 'mobile' ? ', mobile no-overlap' : ''}`);
+    console.log(`PASS pet-ui (${name}): build equip/save, HUD 1/1, petAct cleanse, 0/1, two-P hidden, idle/ring/#petTag${name === 'mobile' ? ', mobile no-overlap' : ''}`);
   } finally {
     await g.close();
   }

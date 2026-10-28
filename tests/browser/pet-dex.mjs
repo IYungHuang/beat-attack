@@ -1,7 +1,7 @@
 // W12：搭檔收藏頁、第二隻「宵」的裝備切換與 HUD／吸能量回饋。
 // 用法：node tests/browser/pet-dex.mjs
 import assert from 'node:assert/strict';
-import { launchGame, DESKTOP, MOBILE } from './helpers.mjs';
+import { launchGame, DESKTOP, MOBILE, T } from './helpers.mjs';
 
 async function run(name, viewport) {
   const g = await launchGame(viewport);
@@ -158,7 +158,9 @@ async function run(name, viewport) {
     assert.equal(hud.after.energy, 24, `${name}: NOVA 少 16 能量`);
     assert.equal(hud.after.petUses, 1);
     assert.ok(hud.after.nextAt >= 64 && hud.after.nextAt <= 65, `${name}: 下一次間隔約 32 步（${hud.after.nextAt}）`);
-    assert.ok(hud.after.pops.some((t) => t.includes('宵') && t.includes('吸取 16 能量')), `${name}: 飄字要顯示吸取能量（${hud.after.pops.join('｜')}）`);
+    // W13a：戰鬥中文字只寫名字——不再飄「宵 吸取 16 能量」，改成 #petTag「宵」（在吸取命中時出現）
+    assert.ok(!hud.after.pops.some((t) => t.includes('吸取')), `${name}: 不再飄動作文字（${hud.after.pops.join('｜')}）`);
+    await page.waitForFunction(() => { const t = document.querySelector('#petTag'); return t && !t.hidden && t.textContent === '宵'; }, null, { timeout: T(3000) });
 
     // 宵不解除控制
     const noCleanse = await page.evaluate(() => {

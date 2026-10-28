@@ -35,7 +35,7 @@
 | `decoyed`（W10a） | 與 castBlocked 同一「叮」聲 | 浮字「誘餌吃掉了 NOVA 的【卡名】」；Rapier：灰綠空心假卡被彈打中碎成 9 塊；預告前待命標籤「誘餌待命」 | 無 | prefers-reduced-motion／?nophys：只有浮字與標籤，不生剛體 |
 | `skim`（W10a） | 無另加音效（沿用得分音） | 受害方浮字「被抽成 −n」、施法方「竊分 +n」；狀態標籤／NOVA 面板「被抽成 30%」；Rapier：金色籌碼從受害方飛向施法方（同時 ≤ 12） | 無（不給連擊／能量，不動層） | prefers-reduced-motion：只有浮字與標籤 |
 | `cleansed`（W10a） | 沿用 skill 音 | 浮字「淨化：清除 …」；Rapier：狀態碎片被放射衝量吹散＋擴散光環（≤ 20 剛體） | 無 | prefers-reduced-motion：只有浮字 |
-| `petAct` | 沿用 `cleansed` 的 skill 音（不另做） | 搭檔晶片閃一次＋牌面下方浮字「流明 解除 霧化／鎖軌／偽訊號／反轉」；只動 HUD 晶片與牌面下方文字，不蓋牌面 | 無 | prefers-reduced-motion：只有靜態文字與晶片色閃，不新增動畫 |
+| `petAct` | 沿用 `cleansed` 的 skill 音（不另做） | W13a：3D 圖騰從晶片出擊（`src/petFx.js`，畫在 `#hexPhys` overlay）——流明光束打碎被擋的控制、宵從 NOVA 能量條吸走一段（`#rvEn` 殘影）；牌面下方 `#petTag` 只寫名字「流明」／「宵」；晶片 `.act` 金環保留；WebGL 不可用時只有晶片閃＋名牌 | 無 | prefers-reduced-motion：只有晶片色閃＋靜態名牌，能量直接跳，不建 3D 物件 |
 | 反轉（W10a，`cast` id REVERSE） | 沿用 castReceived | 預告時全部軌道閃紫框；生效時版面左右顛倒（按鍵跟字母）、標籤「反轉中 n 拍」；Rapier：鏡面掃過、標頭碎片翻面落下（≤ 24 剛體） | 無 | prefers-reduced-motion：閃框改靜態外框，不生剛體 |
 
 ## 2. 給後續任務的備註

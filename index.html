@@ -128,17 +128,33 @@ body:not(.in-game) #viewport {
   animation: petRing .6s ease-out forwards;
 }
 @keyframes petRing { 0% { opacity: .9; transform: scale(1); } 100% { opacity: 0; transform: scale(1.3); } }
-/* W11：牌面區域的短光暈（JS 建立到 #pops；減少動態時不建立） */
-.pet-burst {
-  position: absolute; width: 220px; height: 220px;
-  transform: translate(-50%, -50%);
-  border-radius: 50%; pointer-events: none;
-  border: 2px solid rgba(255,232,160,.9);
-  background: radial-gradient(closest-side, rgba(255,248,220,.5), rgba(255,215,94,.24) 52%, transparent 74%);
-  box-shadow: 0 0 26px rgba(255,215,94,.55), inset 0 0 28px rgba(255,215,94,.35);
-  animation: petBurst .6s ease-out forwards;
+/* W13a：搭檔名牌（#viewport 左上、晶片正下方；只寫名字）。不走 #pops 浮字列，避免和判定字／能力名／#pills 疊在一起 */
+#petTag {
+  position: absolute; z-index: 7; top: 8px; left: 0; pointer-events: none;
+  padding: 3px 10px; border-radius: 999px; white-space: nowrap;
+  font: 700 13px/1.2 var(--f-display, sans-serif); letter-spacing: .08em;
+  color: var(--gold); background: rgba(16,12,36,.78); border: 1px solid rgba(255,215,94,.6);
+  box-shadow: 0 0 12px rgba(255,215,94,.25);
 }
-@keyframes petBurst { 0% { opacity: 0; transform: translate(-50%, -50%) scale(.4); } 22% { opacity: .92; } 100% { opacity: 0; transform: translate(-50%, -50%) scale(1.18); } }
+#petTag.on { animation: petTagIn .9s ease-out forwards; }
+#petTag.still, #petTag.on.still, #petTag.held { animation: none; opacity: 1; }
+@keyframes petTagIn { 0% { opacity: 0; transform: translateY(-4px); } 15% { opacity: 1; transform: none; } 80% { opacity: 1; } 100% { opacity: 0; } }
+/* W13a：宵吸能量——NOVA 能量條立即下降，舊值區段留殘影 */
+.ebar.small { position: relative; }
+.ebar .drain { position: absolute; top: 0; bottom: 0; display: block; pointer-events: none; background: #fff; box-shadow: 0 0 8px var(--red, #e8432f); opacity: 0; }
+.ebar .drain.go { animation: drainGhost .8s ease-out forwards; }
+@keyframes drainGhost { 0% { opacity: .95; } 100% { opacity: 0; transform: scaleY(.4); } }
+.ebar.jump i { transition: none !important; }
+/* W13a：流明回能量的小光點（fixed；WAAPI 移動） */
+.pet-refund { position: fixed; left: 0; top: 0; z-index: 40; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50%; pointer-events: none;
+  background: #fff; box-shadow: 0 0 10px var(--gold), 0 0 4px #fff; opacity: 0; }
+/* W13a：沒有 WebGL 的退路——SVG 圖示從晶片滑出、CSS 細線代替光束 */
+.pet-fx2d { position: absolute; inset: 0; z-index: 6; pointer-events: none; overflow: hidden; }
+.pet-fx2d .pf-ico { position: absolute; left: 0; top: 0; width: 56px; height: 56px; opacity: 0; filter: drop-shadow(0 0 8px rgba(255,215,94,.7)); }
+.pet-fx2d .pf-ico svg { width: 100%; height: 100%; display: block; }
+.pet-fx2d .pf-beam { position: absolute; width: 2px; opacity: 0; background: linear-gradient(var(--gold), rgba(255,215,94,0)); box-shadow: 0 0 6px var(--gold); }
+.pet-fx2d.drain .pf-ico { filter: drop-shadow(0 0 8px rgba(157,107,255,.8)); }
+@media (max-width: 680px) { .pet-fx2d .pf-ico { width: 40px; height: 40px; } }
 body.reduced-motion .pet-chip.act { background: rgba(255,215,94,.16); }
 body.reduced-motion .pet-chip.act::after { display: none; }
 @media (prefers-reduced-motion: reduce) {
@@ -1452,6 +1468,60 @@ body.reduced-motion .pet-box.equipped .pet-icon { animation: none; }
 .pet-dex-lv { margin-top: 2px; font-size: 11px; color: var(--cyan); letter-spacing: .06em; }
 .pet-dex-perk { margin: 0; font-size: 11.5px; line-height: 1.5; color: var(--dim); }
 #rPet { color: var(--cyan); }
+/* W13b：結算頁羈絆。一般 +1：一行字＋進度條；升級：升級卡（150px 3D 登場 0～400ms、400～900ms 等級翻牌＋光環一次、900ms 起新效果淡入，全長 1.2s） */
+#rPet .plv-line { display: block; }
+#rPet .plv-bar { display: block; width: min(220px, 100%); height: 5px; margin-top: 5px; border-radius: 3px; background: rgba(127,127,160,.25); overflow: hidden; }
+#rPet .plv-bar i { display: block; height: 100%; background: var(--cyan); border-radius: inherit; }
+#rPet.plv { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin-top: 8px; padding: 8px 14px 8px 8px; max-width: 100%;
+  border: 1px solid rgba(255,215,94,.45); border-radius: 12px; background: rgba(16,12,36,.55); color: var(--text, #eef); }
+#rPet.plv[hidden] { display: none; }
+#rPet .plv-art { position: relative; flex: none; width: 150px; height: 150px; display: grid; place-items: center; }
+#rPet .plv-icon { width: 96px; height: 96px; color: var(--gold); }
+#rPet .plv-icon svg { width: 100%; height: 100%; }
+#rPet .plv-ring { position: absolute; left: 8px; top: 8px; width: 150px; height: 150px; border-radius: 50%; pointer-events: none;
+  border: 2px solid var(--gold); opacity: 0; animation: plvRing .5s ease-out .4s 1 both; }
+#rPet .plv-body { min-width: 140px; flex: 1 1 140px; }
+#rPet .plv-title { font-weight: 700; color: var(--gold); }
+#rPet .plv-lv { margin-top: 4px; font: 700 22px/1.1 var(--f-display, sans-serif); letter-spacing: .04em; color: var(--cyan); }
+#rPet .plv-arrow { margin: 0 6px; opacity: .7; }
+#rPet .plv-flip { position: relative; display: inline-block; min-width: .7em; perspective: 200px; }
+#rPet .plv-old, #rPet .plv-new { display: inline-block; backface-visibility: hidden; }
+#rPet .plv-old { position: absolute; left: 0; top: 0; animation: plvOut .25s ease-in .4s 1 both; }
+#rPet .plv-new { animation: plvIn .25s ease-out .65s 1 both; }
+#rPet .plv-perk { margin-top: 4px; font-size: 13px; color: var(--cyan); animation: plvFade .3s ease-out .9s 1 both; }
+@keyframes plvRing { 0% { opacity: .95; transform: scale(.7); } 100% { opacity: 0; transform: scale(1.15); } }
+@keyframes plvOut { 0% { transform: rotateX(0); opacity: 1; } 100% { transform: rotateX(90deg); opacity: 0; } }
+@keyframes plvIn { 0% { transform: rotateX(-90deg); opacity: 0; } 100% { transform: none; opacity: 1; } }
+@keyframes plvFade { 0% { opacity: 0; transform: translateY(4px); } 100% { opacity: 1; transform: none; } }
+@keyframes plvFlash { 0% { background-color: rgba(255,215,94,.45); } 100% { background-color: rgba(16,12,36,.55); } }
+[data-theme="neon"] #rPet.plv { border-color: rgba(55,232,255,.5); box-shadow: 0 0 18px rgba(55,232,255,.18); }
+[data-theme="neon"] #rPet .plv-ring { border-color: var(--cyan); box-shadow: 0 0 14px var(--cyan); }
+[data-theme="dystopia"] #rPet.plv { border-radius: 2px; }
+/* white：不用加法發光／陰影，改實色邊框 */
+[data-theme="white"] #rPet.plv { background: rgba(255,255,255,.9); border-color: rgba(60,72,90,.3); color: #1d2333; }
+[data-theme="white"] #rPet .plv-title { color: #9a6a00; }
+[data-theme="white"] #rPet .plv-ring { border-color: #c48a00; box-shadow: none; }
+@keyframes plvFlashW { 0% { background-color: rgba(255,215,94,.6); } 100% { background-color: rgba(255,255,255,.9); } }
+/* 減少動態：不翻牌、不放光環，直接最終狀態＋一次色閃 */
+#rPet.plv-rm { animation: plvFlash .45s ease-out 1; }
+[data-theme="white"] #rPet.plv-rm { animation-name: plvFlashW; }
+#rPet.plv-rm .plv-ring { display: none; }
+#rPet.plv-rm .plv-old { display: none; }
+#rPet.plv-rm .plv-new, #rPet.plv-rm .plv-perk { animation: none; opacity: 1; transform: none; }
+@media (max-width: 520px) {
+  #rPet.plv { padding: 6px 10px 6px 6px; }
+}
+/* W13b：收藏頁「新」＋600ms 短版（光環＋等級徽章跳一下）；構築頁只有「新」徽章 */
+.pet-new { display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 999px; font: 700 10.5px/1.6 var(--f-display, sans-serif);
+  letter-spacing: .06em; color: #1a1205; background: var(--gold); vertical-align: middle; }
+.pet-dex-card { position: relative; }
+.pet-dex-card.replay .pet-dex-art { position: relative; }
+.pet-dex-card.replay .pet-dex-art::before { content: ''; position: absolute; inset: 0; border-radius: 50%; border: 2px solid var(--gold); pointer-events: none;
+  animation: plvRing .6s ease-out 1 both; z-index: 1; }
+.pet-dex-card.replay .pet-dex-lv { display: inline-block; animation: dexLvPop .6s ease-out 1; }
+@keyframes dexLvPop { 0% { transform: none; } 35% { transform: translateY(-4px) scale(1.12); } 70% { transform: translateY(0) scale(.98); } 100% { transform: none; } }
+body.reduced-motion .pet-dex-card.replay .pet-dex-art::before, body.reduced-motion .pet-dex-card.replay .pet-dex-lv { animation: none; }
+@media (prefers-reduced-motion: reduce) { .pet-dex-card.replay .pet-dex-art::before, .pet-dex-card.replay .pet-dex-lv { animation: none; } }
 .pet-box #petEquip { flex: none; }
 .pet-box #petEquip:disabled { opacity: .4; cursor: not-allowed; }
 .pet-box.equipped #petEquip { border-color: rgba(255,215,94,.55); color: var(--gold); }
@@ -3000,6 +3070,7 @@ document.documentElement.dataset.theme = window.__theme;
       <div class="rv-feed" id="rvFeed"></div>
       <div class="rv-stamp" id="rvStamp"></div>
     </div>
+    <div id="petTag" role="status" aria-live="polite" hidden></div>
     <div id="lanPanels" hidden aria-label="其他玩家"></div>
     <div id="banner"><b id="bannerT"></b><span id="bannerS"></span></div>
     <div id="coach" hidden>
@@ -3762,6 +3833,8 @@ document.documentElement.dataset.theme = window.__theme;
 <script src="src/bgWhite.js"></script>
 <script src="src/themeFx.js"></script>
 <script src="src/hexPhysics.js"></script>
+<script src="src/petFxTex.js"></script>
+<script src="src/petFx.js"></script>
 <script src="src/skimHand.js"></script>
 <script src="charts/manifest.js"></script>
 <script>
@@ -3929,7 +4002,7 @@ function isSaveTampered(p) {
   }
   return p._ck !== computeChecksum(p);
 }
-const freshProfile = () => ({ coins: 0, owned: {}, loadout: [], starter: false, tut1: false, tut2: false, cbSafe: false, theme: 'dystopia', novaLevel: 'normal', bestScores: {}, bestByLevel: {}, lastSong: null, previewMute: false, graphicsQuality: 'high', wins: 0, cardLevels: {}, cardBranches: {}, loadoutSlots: 3, pet: null, pets: { LUME: false, NOCT: false }, petBond: {} });
+const freshProfile = () => ({ coins: 0, owned: {}, loadout: [], starter: false, tut1: false, tut2: false, cbSafe: false, theme: 'dystopia', novaLevel: 'normal', bestScores: {}, bestByLevel: {}, lastSong: null, previewMute: false, graphicsQuality: 'high', wins: 0, cardLevels: {}, cardBranches: {}, loadoutSlots: 3, pet: null, pets: { LUME: false, NOCT: false }, petBond: {}, petSeen: {} });
 // W12：讀檔／匯入時，沒有 pets 欄位的舊存檔視為已擁有流明（不剝奪既有玩家）。
 // freshProfile 會給新存檔 false，Object.assign 也會補上 false，所以必須看合併前的原始資料。
 function adoptSavedProfile(data) {
@@ -4305,22 +4378,12 @@ function onSideEvent(e, sd) {
       break;
     }
     case 'cleansed': applyLayout(); popAbility('淨化', 'gold'); break;
-    case 'petAct': { // W11：流明自動解除 NOVA 的控制；W12：宵吸能量
-      const def = (window.BA && BA.petById) ? BA.petById(e.id) : null;
-      const energy = e.cleared === 'ENERGY';
-      const label = energy
-        ? `吸取 ${e.amount || 0} 能量`
-        : `解除 ${(window.BA && BA.PET_CONTROL_LABEL && BA.PET_CONTROL_LABEL[e.cleared]) || e.cleared}`;
-      fireFeedback('petAct', null, { text: `${def ? def.name : e.id} ${label}`, below: true, side: sd });
-      const chip = $('#petChip');
-      if (chip && !chip.hidden) {
-        chip.classList.remove('act');
-        void chip.offsetWidth;
-        chip.classList.add('act');
-        setTimeout(() => chip.classList.remove('act'), 700);
-      }
-      petBurst(sd);
+    case 'petAct': { // W11：流明自動解除 NOVA 的控制；W12：宵吸能量；W13a：3D 圖騰演出（src/petFx.js）
+      // 戰鬥中只寫名字（#petTag，晶片下方）；fireFeedback 只留音效（text ''＝不出牌面浮字）
+      fireFeedback('petAct', null, { text: '', side: sd });
       updateHud();
+      if (petFx) petFx.play(e); // 晶片 .act、名牌、宵的能量條立即下降＋殘影都由 petFx 依時間軸處理
+      else if (e.cleared === 'ENERGY') renderRival();
       break;
     }
     case 'timestopEnd': popAbility(ABIL.TIMESTOP.name, 'gold'); syncLayers(); tsEndFx(); break; // W10a2：只顯示能力名＋升層光效
@@ -4471,6 +4534,11 @@ const HEX_ANCHOR = {
   player: () => { const r = lanesRect(); return { left: r.left + r.width * 0.35, top: r.top + r.height * 0.6, width: r.width * 0.3, height: r.height * 0.3 }; },
   shield: () => { const r = lanesRect(); return { left: r.left + r.width * 0.62, top: r.top - 20, width: 40, height: 40 }; },
   lane: (id) => { const t = id && trackById(id); return t ? t.el.getBoundingClientRect() : lanesRect(); },
+  // W13a：搭檔圖騰的起點（晶片中心 x、viewport 頂端 +28px）、NOVA 能量條、viewport、自己的能量條（流明回能量）
+  pet: () => { const v = viewport.getBoundingClientRect(), c = rectOf($('#petChip')); const x = c ? c.left + c.width / 2 : v.left + 120; return { left: x - 1, top: v.top + 27, width: 2, height: 2 }; },
+  novaEnergy: () => rectOf($('#rvEn') && $('#rvEn').parentNode) || HEX_ANCHOR.rival(),
+  viewport: () => viewport.getBoundingClientRect(),
+  playerEnergy: () => rectOf($('#enFill')) || rectOf($('#score')),
 };
 let skimHand = null;
 if (BA.createSkimHand) {
@@ -4491,6 +4559,33 @@ if (BA.createHexPhysics && !/[?&]nophys\b/.test(location.search)) {
   const bootPhys = () => hexPhys.boot('vendor/rapier3d-compat.min.js');
   if (document.readyState === 'complete') setTimeout(bootPhys, 0); else addEventListener('load', () => setTimeout(bootPhys, 0), { once: true });
   addEventListener('resize', () => hexPhys.resize());
+}
+// W13a：搭檔演出。3D 借 hexPhys overlay（不另開 WebGL context）；沒有就退回 SVG DOM 版。純視覺。
+let petFx = null;
+if (BA.createPetFx) {
+  petFx = BA.createPetFx(() => (hexPhys && hexPhys.layer ? hexPhys.layer() : null), {
+    rect: (k) => HEX_ANCHOR[k](),
+    viewport,
+    chip: () => $('#petChip'),
+    tag: () => $('#petTag'),
+    rvEn: () => $('#rvEn'),
+    theme: () => profile.theme,
+    reduced: () => isReducedMotion() || !!profile.reducedMotion,
+    isMobile: () => matchMedia('(max-width: 680px)').matches,
+    liveAt: (k) => (hexPhys && hexPhys.liveAt ? hexPhys.liveAt(k) : null),
+    dispel: (k, o) => (hexPhys && hexPhys.dispel ? hexPhys.dispel(k, o) : null),
+    onDrain: () => renderRival(),
+    // 名牌要避開的區域：狀態膠囊、NOVA 面板、判定浮字、牌面
+    tagAvoid: () => {
+      const out = [];
+      const add = (el, pill) => { const r = el.getBoundingClientRect(); if (r.width > 0 && r.height > 0) out.push({ left: r.left, top: r.top, right: r.right, bottom: r.bottom, pill }); };
+      document.querySelectorAll('#pills .pill').forEach((el) => add(el, true));
+      const rv = $('#rival'); if (rv && !rv.hidden) add(rv, false);
+      document.querySelectorAll('#pops .pop, .track .pile').forEach((el) => add(el, false));
+      return out;
+    },
+  });
+  window.__petFx = petFx;
 }
 const activeTracks = (side = 0) => stageTracks(side).filter((t) => TW(t).active);
 
@@ -5443,26 +5538,6 @@ function popAt(t, text, cls, opts) {
 }
 // 功能卡（能力卡）的卡名／結果統一在牌面下方；和軌道飄字一樣，暫時讓軌道標頭／NEXT 退場。
 function popAbility(text, cls, side = 0) { popAt(null, text, cls, { below: true, side }); }
-// W11：流明施放時的短光暈，落在該方牌面中央、夾在能力列上方；同時只留一個，減少動態時不建立。
-function petBurst(side = 0) {
-  if (isReducedMotion()) return;
-  const pops = $('#pops');
-  if (!pops) return;
-  const vr = viewport.getBoundingClientRect();
-  const p = centerOf(null, side);
-  const dock = $(side === 1 ? '#dock2' : '#dock');
-  const dockTop = dock ? dock.getBoundingClientRect().top - vr.top : vr.height;
-  const half = 110; // 光暈半徑（含外擴前的留白）
-  const x = Math.min(vr.width - half, Math.max(half, p.x));
-  const y = Math.max(half * 0.6, Math.min(dockTop - half - 6, p.y));
-  pops.querySelectorAll('.pet-burst').forEach((o) => o.remove());
-  const el = document.createElement('i');
-  el.className = 'pet-burst';
-  el.style.left = `${x}px`;
-  el.style.top = `${y}px`;
-  pops.prepend(el);
-  setTimeout(() => el.remove(), 700);
-}
 // 回饋總入口：資料來自 BA.FEEDBACK（docs/design/feedback-matrix.md）。
 // t 可省略；audio.ctx 為 null、state.playing 為 false 都不丟錯。REDUCED 時不加 shake、無縮放/位移。
 // info：{ text } 覆寫飄字、{ id } 干擾卡別（castHit/castReceived 尾音與印章）、{ below:true } 功能卡文字放牌面下方。
@@ -6017,6 +6092,8 @@ function show(sel) {
   closeSettings();
   closeTraining();
   SCREENS.forEach((s) => { $(s).hidden = s !== sel; });
+  if (sel !== '#results') releaseResultPet(); // W13b：離開結算頁就釋放升級卡的 WebGL context
+  else requestAnimationFrame(remountResultPet);
   setHomeThemeMenu(false);
   if (sel !== '#pause') {
     document.body.classList.remove('in-game');
@@ -6033,6 +6110,7 @@ function hideScreens() {
   closeSettings();
   closeTraining();
   SCREENS.forEach((s) => { $(s).hidden = true; });
+  releaseResultPet();
   setHomeThemeMenu(false);
   document.body.classList.add('in-game');
   if (themeFx && themeFx.active()) themeFx.cancel(); // 對局中不跑主題轉場（避免與遊戲爭搶 GPU）
@@ -6724,6 +6802,7 @@ function stopAll() {
   if (audio.ctx && audio.ctx.state === 'suspended') audio.ctx.resume();
   match.queue().length = 0;
   resetLayers();
+  if (petFx) petFx.dispose(); // W13a：離開對局即釋放搭檔演出資源
   NV().on = false;
   $('#rival').hidden = true;
   setTwoPMode(false);
@@ -6750,6 +6829,11 @@ function renderPetBox() {
   box.classList.toggle('locked', !owned); // W12：未獲得前只顯示剪影與提示，不提前破梗
   $('#petIcon').innerHTML = BA.petIconSvg(def.id);
   $('#petName').textContent = owned ? def.name : '？？？';
+  // W13b：升級後還沒在收藏頁看過＝「新」小徽章（不播動畫）
+  let nb = $('#petNew');
+  const fresh = owned && BA.petIsNew && BA.petIsNew(profile, def.id);
+  if (fresh && !nb) { nb = document.createElement('span'); nb.id = 'petNew'; nb.className = 'pet-new'; nb.textContent = '新'; nb.title = '升級了，到收藏看看'; $('#petLv').after(nb); }
+  if (nb) nb.hidden = !fresh;
   const bond = owned ? BA.petBond(profile, def.id) : 0;
   const lv = owned ? BA.petBondLevel(bond) : 0;
   const bondCap = (BA.PET_BOND_STEPS && BA.PET_BOND_STEPS[1]) || 8;
@@ -6770,9 +6854,20 @@ function renderPetBox() {
       : '只在對 NOVA 時生效；雙人、線上、每日挑戰不套用。';
 }
 // W12：收藏頁。卡片順序照 BA.PETS；一次只能裝備 1 隻。
-function renderPetDex() {
+// opts.open：玩家打開收藏頁（不是裝備後重繪）。升級後第一次打開＝該卡片播 600ms 短版並標「新」，然後記成已看過。
+function renderPetDex(opts) {
   const grid = $('#petDexGrid');
   if (!grid || !window.BA || !BA.petList) return;
+  const open = !!(opts && opts.open);
+  const fresh = {};
+  if (open) {
+    let dirty = false;
+    BA.petList().forEach((def) => { if (BA.petIsNew && BA.petIsNew(profile, def.id)) { fresh[def.id] = true; dirty = BA.petMarkSeen(profile, def.id) || dirty; } });
+    if (dirty) save();
+  } else {
+    // 重繪（例如裝備）時保留這次打開時的「新」徽章，但不再播
+    grid.querySelectorAll('.pet-dex-card.is-new').forEach((c) => { fresh[c.dataset.pet] = 'keep'; });
+  }
   // 重繪前先釋放上一輪的 3D 檢視器（收藏頁可能反覆開關）
   grid.querySelectorAll('.pet-dex-art').forEach((el) => { if (BA.petArt) BA.petArt.unmount(el); });
   grid.innerHTML = '';
@@ -6787,13 +6882,13 @@ function renderPetDex() {
     const bondNeed = lv ? BA.petBondNeed(lv) : null;
     const perk = owned && def.perk ? `Lv2 ${def.perk[2]} · Lv3 ${def.perk[3]}` : '';
     const card = document.createElement('div');
-    card.className = 'pet-dex-card' + (on ? ' equipped' : '') + (owned ? '' : ' locked');
+    card.className = 'pet-dex-card' + (on ? ' equipped' : '') + (owned ? '' : ' locked') + (owned && fresh[def.id] ? ' is-new' : '') + (owned && fresh[def.id] === true ? ' replay' : '');
     card.dataset.pet = def.id;
     // 已擁有：先放 SVG，3D 掛得上去就覆蓋；未擁有：灰階剪影
     card.innerHTML = `<div class="pet-dex-top">
         <div class="pet-dex-art" data-pet-art="${def.id}" aria-hidden="true"><div class="pet-dex-icon">${BA.petIconSvg(def.id)}</div></div>
         <div><div class="pet-dex-role">${role}</div><div class="pet-dex-name">${owned ? def.name : '？？？'}</div>
-          <div class="pet-dex-lv">${owned ? `Lv${lv} · ${bond}/${bondNeed || bondCap}` : ''}</div></div>
+          <div class="pet-dex-lv">${owned ? `Lv${lv} · ${bond}/${bondNeed || bondCap}` : ''}</div>${owned && fresh[def.id] ? '<span class="pet-new">新</span>' : ''}</div>
       </div>
       <p class="pet-dex-desc">${owned ? def.desc : (need > 0 ? `再贏 ${need} 場 PvE 勝利後揭曉能力。` : '完成 PvE 勝利後揭曉能力。')}</p>
       ${perk ? `<p class="pet-dex-perk">${perk}</p>` : ''}
@@ -6814,6 +6909,55 @@ function renderPetDex() {
       BA.petArt.mount(stage, def.id, { size: 104 }); // 掛不上時保留裡面的 SVG
     }
   });
+}
+
+// W13b：結算頁羈絆。升級＝升級卡（150px 3D 登場＋等級翻牌＋新效果，≤1.6s，不擋按鈕）；一般 +1＝一行字＋進度條。
+// 文字內容沿用 W12c（textContent 仍含「流明 的羈絆提升到 Lv2！」與新效果）。離開結算頁時 releaseResultPet() 釋放 WebGL。
+function releaseResultPet() {
+  const el = document.querySelector('#rPet .plv-art');
+  if (!el || !el.__petArt || !window.BA || !BA.petArt) return;
+  BA.petArt.unmount(el);
+  const id = $('#rPet').dataset.pet;
+  el.innerHTML = `<div class="plv-icon">${id ? BA.petIconSvg(id) : ''}</div>`; // 回來（天賦樹→結算）時先有 SVG
+}
+// 從天賦樹等處回到結算頁：重新掛 3D（不再播登場）
+function remountResultPet() {
+  const box = $('#rPet'), el = box && box.querySelector('.plv-art');
+  if (!el || el.__petArt || box.hidden || !window.BA || !BA.petArt || !box.dataset.pet) return;
+  BA.petArt.mount(el, box.dataset.pet, { size: 150, theme: profile.theme });
+}
+function renderResultPet(msg, info) {
+  const box = $('#rPet');
+  releaseResultPet();
+  box.classList.remove('plv', 'plv-rm');
+  delete box.dataset.pet; box.removeAttribute('role');
+  box.hidden = !msg;
+  box.textContent = msg;
+  if (!msg || !info) return;
+  const { def, gained, next } = info;
+  const rm = isReducedMotion() || !!profile.reducedMotion;
+  if (!gained.leveled) {
+    const pct = Math.max(0, Math.min(100, Math.round(gained.after / next * 100)));
+    box.innerHTML = `<span class="plv-line"></span><span class="plv-bar" role="progressbar" aria-label="羈絆進度" aria-valuemin="0" aria-valuemax="${next}" aria-valuenow="${gained.after}"><i style="width:${pct}%"></i></span>`;
+    box.querySelector('.plv-line').textContent = msg;
+    return;
+  }
+  const perk = (def.perk && def.perk[gained.levelAfter]) || '';
+  box.classList.add('plv');
+  box.classList.toggle('plv-rm', rm);
+  box.dataset.pet = def.id;
+  box.innerHTML = `<div class="plv-art" aria-hidden="true"><div class="plv-icon">${BA.petIconSvg(def.id)}</div></div><i class="plv-ring" aria-hidden="true"></i>
+    <div class="plv-body"><div class="plv-title"></div>
+      <div class="plv-lv" aria-hidden="true">Lv<span class="plv-from">${gained.levelBefore}</span><span class="plv-arrow">→</span>Lv<span class="plv-flip"><span class="plv-old">${gained.levelBefore}</span><b class="plv-new">${gained.levelAfter}</b></span></div>
+      ${perk ? '<div class="plv-perk"></div>' : ''}</div>`;
+  box.querySelector('.plv-title').textContent = `${def.name} 的羈絆提升到 Lv${gained.levelAfter}！`;
+  if (perk) box.querySelector('.plv-perk').textContent = perk;
+  box.setAttribute('role', 'status');
+  // 掛 3D（減少動態：不 intro，直接定格）；掛不上就留 SVG
+  if (BA.petArt) {
+    const art = box.querySelector('.plv-art');
+    BA.petArt.mount(art, def.id, { size: 150, intro: !rm, introMs: 400, theme: profile.theme, form: gained.levelAfter });
+  }
 }
 
 // W12：獲得搭檔的揭示視窗。petUnlockCheck 只寫擁有表；這裡負責存檔、重繪與裝備。
@@ -7058,6 +7202,8 @@ function startSong(def, opts) {
   resetLayers();
   state.running = true; state.playing = true;
   updateHud();
+  // W13a：開局（0.35 s 前導期間）建好搭檔演出物件並預編譯 shader；觸發時不再建立任何 GPU 資源
+  if (petFx) { if (ME().pet && NV().on && !twoP() && !online.on) petFx.prepare(ME().pet.id, profile.theme); else petFx.dispose(); }
 
   const ta = chartAudioOf(def);
   if (ta.url) playTrackAudio(ta.url, songStart, ta.offset);
@@ -7692,7 +7838,7 @@ function finish() {
   const talentBefore = BA.talentPoints(profile);
   if (verdict === 'win') { profile.wins = (profile.wins || 0) + 1; }
   // W12c：裝備中的寵物在 PvE 勝利時羈絆 +1（輸局、雙人、線上、每日、回放都不計）。
-  let bondMsg = '';
+  let bondMsg = '', bondInfo = null;
   if (verdict === 'win' && runInit && runInit.pet && window.BA && BA.petBondAdd) {
     const pid = typeof runInit.pet === 'string' ? runInit.pet : runInit.pet.id;
     const gained = BA.petBondAdd(profile, pid), pdef = BA.petById(pid);
@@ -7702,6 +7848,8 @@ function finish() {
       bondMsg = gained.leveled
         ? `${pdef.name} 的羈絆提升到 Lv${gained.levelAfter}！${pdef.perk && pdef.perk[gained.levelAfter] ? '（' + pdef.perk[gained.levelAfter] + '）' : ''}`
         : `${pdef.name} 羈絆 +1（Lv${gained.levelAfter} · ${gained.after}/${next}）`;
+      bondInfo = { def: pdef, gained, next };
+      if (gained.leveled && BA.petMarkLeveled) BA.petMarkLeveled(profile, pid, gained.levelBefore); // W13b：收藏頁補播用
     }
   }
   talentGain = BA.talentPoints(profile) - talentBefore; // W10c5：這場有沒有拿到天賦點
@@ -7719,8 +7867,7 @@ function finish() {
   const newRecord = kind === 'match' && state.chartId ? recordBest(state.chartId, ME().score, state.novaLevel) : false;
   save();
   $('#rRecord').hidden = !newRecord;
-  $('#rPet').hidden = !bondMsg;
-  $('#rPet').textContent = bondMsg;
+  renderResultPet(bondMsg, bondInfo);
   $('#rRewards').hidden = kind === 'tut1';
   $('#rGoals').innerHTML = goals.map(([g, ok]) => `<li class="${ok ? 'ok' : ''}">${g}</li>`).join('');
   $('#rLoot').textContent = [coins ? `金幣 +${coins}` : '', drops ? `局內掉落：${drops}` : (kind !== 'tut1' ? '這局沒拍到能力卡' : '')].filter(Boolean).join(' · ');
@@ -8692,7 +8839,7 @@ $('#petEquip').addEventListener('click', () => {
   renderPetBox();
 });
 // W12：搭檔收藏
-$('#petDexBtn').addEventListener('click', () => { renderPetDex(); show('#petDex'); });
+$('#petDexBtn').addEventListener('click', () => { renderPetDex({ open: true }); show('#petDex'); renderPetBox(); });
 $('#petDexBack').addEventListener('click', () => { renderBuild(); show('#build'); });
 // W12：獲得搭檔的揭示視窗（第二場 PvE 勝利後）
 $('#petGetEquip').addEventListener('click', () => {
