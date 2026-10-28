@@ -2,7 +2,7 @@
 // 邏輯都在 sim.mjs；這裡只管計時器、轉發事件、座位狀態補丁、遲到通知、結算與試玩紀錄。
 import fs from 'node:fs';
 import path from 'node:path';
-import { createSim, effectiveD } from './sim.mjs';
+import { createSim, effectiveD, cleanAct } from './sim.mjs';
 import { createBot } from './bot.mjs';
 
 // 轉發給客戶端的事件（跨玩家、客戶端本機引擎自己算不出來的）；其餘由客戶端自己的引擎產生
@@ -10,10 +10,17 @@ const FORWARD = new Set(['cast', 'castQueued', 'skim', 'ability', 'abilityDone',
 const PATCH = ['score', 'combo', 'maxCombo', 'energy', 'layerMeter', 'hits', 'misses', 'wrongs', 'harmonies'];
 const strip = (k, v) => (k === 'base' || k === 'sec' || k === 'dealPlan' || k === 'tr' ? undefined : v);
 
+// 資源上限（W9b 審查：客戶端可以用大量 input／report 讓伺服器忙到掛掉）
+const LOG_MIN_INTERVAL_MS = 500;                // 紀錄檔最多每 0.5 秒寫一次（真實時間）；結束與停止時一定寫完整版
+const MAX_LOGGED_INPUTS = 20000;                // 紀錄最多留這麼多筆輸入（一場正常比賽約數千筆）
+const INPUT_BUCKET = { cap: 120, perSec: 60 };  // 每席輸入速率：容量 120、每秒補 60（真人連打也遠低於此）；超過的直接丟棄、不回應
+
 export function createRunner(room, opts = {}) {
   const now = opts.now || Date.now;
   const tickMs = opts.tickMs || 25;
   const logDir = opts.logDir === undefined ? null : opts.logDir;
+  const maxInputs = opts.maxLoggedInputs == null ? MAX_LOGGED_INPUTS : opts.maxLoggedInputs; // 測試可覆寫
+  const bucketCfg = opts.inputBucket || INPUT_BUCKET;
   const n = room.n;
   const sim = createSim({ chartId: room.chartId, seed: room.seed, loadouts: Array.from({ length: n }, () => room.loadout.slice()) });
   const dMs = effectiveD(sim.chart.bpm, opts.dMs == null ? Number(process.env.BA_SIM_DELAY_MS) || 250 : opts.dMs);
@@ -25,6 +32,8 @@ export function createRunner(room, opts = {}) {
   const reports = [];          // 各座位客戶端回報的對時／副本統計（試玩紀錄，步驟 8）
   let logFile = null;
   let timer = null, done = false, maxLag = 0;
+  let lastWrite = 0, writeTimer = null, logWrites = 0, droppedInputs = 0, inputsTruncated = false;
+  const buckets = [];          // 每席的輸入速率桶
 
   const send = (m) => room.members.forEach((x) => { if (x.connected) { try { x.client.send(m); } catch (_) { /* 連線已死 */ } } });
   const toSeat = (i, m) => { const x = room.members[i]; if (x && x.connected) { try { x.client.send(m); } catch (_) { /* 同上 */ } } };
@@ -57,18 +66,40 @@ export function createRunner(room, opts = {}) {
     room.state = 'finished';
     const ranking = sim.ranking();
     send({ type: 'ranking', rows: ranking });
-    writeLog();
+    writeLog(true);
   }
 
-  function writeLog() {
+  // 寫紀錄會重寫整個檔案（同步），客戶端可以一直送 report／斷線：節流成最多每 LOG_MIN_INTERVAL_MS 一次，
+  // 期間的更新合併成一次尾端寫入；force（結算）與 stop() 一定寫出最新內容。
+  function writeLog(force) {
     if (!logDir) return;
+    const t = Date.now();
+    if (!force && t - lastWrite < LOG_MIN_INTERVAL_MS) {
+      if (!writeTimer) { writeTimer = setTimeout(writeLogNow, LOG_MIN_INTERVAL_MS - (t - lastWrite)); if (writeTimer.unref) writeTimer.unref(); }
+      return;
+    }
+    writeLogNow();
+  }
+  function writeLogNow() {
+    if (!logDir) return;
+    if (writeTimer) { clearTimeout(writeTimer); writeTimer = null; }
+    lastWrite = Date.now(); logWrites++;
     try {
       fs.mkdirSync(logDir, { recursive: true });
       if (!logFile) logFile = path.join(logDir, `${new Date(now()).toISOString().replace(/[:.]/g, '-')}-${room.code}.json`);
       const rec = { room: room.code, chartId: room.chartId, seed: room.seed, n, humans: room.members.length, dMs, tickMs, maxLagSec: maxLag,
-        ranking: sim.ranking(), late: sim.stats.late, rejected: sim.stats.rejected, applied: sim.stats.applied, reports, disconnects, inputs };
+        ranking: sim.ranking(), late: sim.stats.late, rejected: sim.stats.rejected, applied: sim.stats.applied, reports, disconnects, inputs, droppedInputs, inputsTruncated };
       fs.writeFileSync(logFile, JSON.stringify(rec, null, 1));
     } catch (e) { console.error('[runner] 寫紀錄失敗', e.message); }
+  }
+  function takeInput(seat) {
+    const t = Date.now();
+    const b = buckets[seat] || (buckets[seat] = { tokens: bucketCfg.cap, at: t });
+    b.tokens = Math.min(bucketCfg.cap, b.tokens + ((t - b.at) / 1000) * bucketCfg.perSec);
+    b.at = t;
+    if (b.tokens < 1) return false;
+    b.tokens -= 1;
+    return true;
   }
   const num = (v) => (typeof v === 'number' && isFinite(v) ? v : null);
   function cleanReport(m) { // 白名單＋長度限制：紀錄由客戶端提供，不信任
@@ -85,9 +116,11 @@ export function createRunner(room, opts = {}) {
 
   const runner = {
     sim, dMs, bots, inputs, reports, disconnects,
+    /** 測試與除錯用：實際寫檔次數、因速率丟棄的輸入數、紀錄是否被截斷。 */
+    get limits() { return { logWrites, droppedInputs, inputsTruncated }; },
     tick,
     start() { if (!timer) timer = setInterval(tick, tickMs); return runner; },
-    stop() { done = true; clearInterval(timer); },
+    stop() { done = true; clearInterval(timer); if (writeTimer) writeLogNow(); },
     get done() { return done; },
     /** 斷線（比賽中）。 */
     disconnect(seat, code) { disconnects.push({ seat, simTime: Math.round(sim.time * 100) / 100, code: num(code) }); writeLog(); },
@@ -103,8 +136,11 @@ export function createRunner(room, opts = {}) {
     /** 收到 input{t, a}；seat＝座位索引。 */
     input(seat, msg) {
       if (done || typeof msg.t !== 'number') return 'bad';
+      if (!takeInput(seat)) { droppedInputs++; return 'drop'; } // 超過速率：丟棄、不回應（回應只會放大流量）
       const r = sim.feed(seat, msg.t, msg.a);
-      inputs.push({ seat, t: msg.t, a: msg.a, result: r });
+      // 只記清理過的動作（原樣存會讓客戶端塞任意內容進紀錄），且最多 MAX_LOGGED_INPUTS 筆
+      if (inputs.length < maxInputs) inputs.push({ seat, t: msg.t, a: cleanAct(msg.a), result: r });
+      else inputsTruncated = true;
       if (r === 'late') toSeat(seat, { type: 'late', t: msg.t });
       return r;
     },
