@@ -118,8 +118,8 @@
   function addFormAccessories(THREE, id, group, pal, geos, mats) {
     var lume = id === 'LUME';
     var spec = lume
-      ? { R: 0.70, tube: 0.014, n: 8, gem: 0.05, tilt: [1.18, 0.3, 0], speed: 0.55, inner: null }
-      : { R: 0.62, tube: 0.008, n: 14, gem: 0.028, tilt: [1.24, -0.36, 0], speed: 0.32, inner: 0.30 };
+      ? { R: 0.70, tube: 0.014, n: 8, gem: 0.05, tilt: [0.92, 0, 0.32], speed: 0.55, inner: null }
+      : { R: 0.62, tube: 0.008, n: 14, gem: 0.028, tilt: [1.08, 0, -0.38], speed: 0.32, inner: 0.30 };
     var holder = new THREE.Group();
     holder.name = 'petFormAcc';
     holder.rotation.set(spec.tilt[0], spec.tilt[1], spec.tilt[2]);

@@ -7,6 +7,7 @@
 //    headless SwiftShader 下 compositor Commit／GPUTask 本身就常 55～150ms（沒有寵物時一樣，見基準），
 //    所以預設改比對照：另開一局「沒有寵物」讓 NOVA 放同一張 LOCK（W10 鎖鏈本身的畫面負載），
 //    觸發期間最大值 ≤ max(閒置基準, 對照, 50)＋60ms，且 ≤ 對照＋基準以外的絕對上限 200ms×min(BA_SLOW,2)。
+// W14a：宵以 Lv2（弦月）、流明以 Lv3（曙光）跑，順便驗圖騰形態＝目前等級。
 // 用法：node tests/browser/pet-vfx-perf.mjs
 import assert from 'node:assert/strict';
 import { launchGame, DESKTOP, MOBILE, T, SLOW } from './helpers.mjs';
@@ -27,10 +28,12 @@ const PROBE = `window.__perf = (() => {
 async function begin(page, pet) {
   await page.evaluate(async (pet) => {
     profile.pets = { LUME: true, NOCT: true }; profile.pet = pet; profile.loadout = ['FORESIGHT'];
+    profile.petBond = { NOCT: 4, LUME: 8 }; // W14a：宵 Lv2（弦月：衛星環）、流明 Lv3（曙光：新模型）——形態不能讓觸發時編 shader
     startMatch('echo');
     while (!(audio.ctx && state.running && audio.ctx.currentTime > songStart + 1.0)) await new Promise((r) => setTimeout(r, 10));
   }, pet);
   if (pet) await page.waitForFunction(() => window.__petFx && __petFx.ready, null, { timeout: T(15000) });
+  if (pet) assert.equal(await page.evaluate(() => __petFx.totemForm()), pet === 'NOCT' ? 2 : 3, `${pet}: 圖騰要用目前等級的形態`);
   await page.waitForTimeout(T(600));
 }
 
