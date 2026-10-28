@@ -128,17 +128,33 @@ body:not(.in-game) #viewport {
   animation: petRing .6s ease-out forwards;
 }
 @keyframes petRing { 0% { opacity: .9; transform: scale(1); } 100% { opacity: 0; transform: scale(1.3); } }
-/* W11：牌面區域的短光暈（JS 建立到 #pops；減少動態時不建立） */
-.pet-burst {
-  position: absolute; width: 220px; height: 220px;
-  transform: translate(-50%, -50%);
-  border-radius: 50%; pointer-events: none;
-  border: 2px solid rgba(255,232,160,.9);
-  background: radial-gradient(closest-side, rgba(255,248,220,.5), rgba(255,215,94,.24) 52%, transparent 74%);
-  box-shadow: 0 0 26px rgba(255,215,94,.55), inset 0 0 28px rgba(255,215,94,.35);
-  animation: petBurst .6s ease-out forwards;
+/* W13a：搭檔名牌（#viewport 左上、晶片正下方；只寫名字）。不走 #pops 浮字列，避免和判定字／能力名／#pills 疊在一起 */
+#petTag {
+  position: absolute; z-index: 7; top: 8px; left: 0; pointer-events: none;
+  padding: 3px 10px; border-radius: 999px; white-space: nowrap;
+  font: 700 13px/1.2 var(--f-display, sans-serif); letter-spacing: .08em;
+  color: var(--gold); background: rgba(16,12,36,.78); border: 1px solid rgba(255,215,94,.6);
+  box-shadow: 0 0 12px rgba(255,215,94,.25);
 }
-@keyframes petBurst { 0% { opacity: 0; transform: translate(-50%, -50%) scale(.4); } 22% { opacity: .92; } 100% { opacity: 0; transform: translate(-50%, -50%) scale(1.18); } }
+#petTag.on { animation: petTagIn .9s ease-out forwards; }
+#petTag.still, #petTag.on.still, #petTag.held { animation: none; opacity: 1; }
+@keyframes petTagIn { 0% { opacity: 0; transform: translateY(-4px); } 15% { opacity: 1; transform: none; } 80% { opacity: 1; } 100% { opacity: 0; } }
+/* W13a：宵吸能量——NOVA 能量條立即下降，舊值區段留殘影 */
+.ebar.small { position: relative; }
+.ebar .drain { position: absolute; top: 0; bottom: 0; display: block; pointer-events: none; background: #fff; box-shadow: 0 0 8px var(--red, #e8432f); opacity: 0; }
+.ebar .drain.go { animation: drainGhost .8s ease-out forwards; }
+@keyframes drainGhost { 0% { opacity: .95; } 100% { opacity: 0; transform: scaleY(.4); } }
+.ebar.jump i { transition: none !important; }
+/* W13a：流明回能量的小光點（fixed；WAAPI 移動） */
+.pet-refund { position: fixed; left: 0; top: 0; z-index: 40; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50%; pointer-events: none;
+  background: #fff; box-shadow: 0 0 10px var(--gold), 0 0 4px #fff; opacity: 0; }
+/* W13a：沒有 WebGL 的退路——SVG 圖示從晶片滑出、CSS 細線代替光束 */
+.pet-fx2d { position: absolute; inset: 0; z-index: 6; pointer-events: none; overflow: hidden; }
+.pet-fx2d .pf-ico { position: absolute; left: 0; top: 0; width: 56px; height: 56px; opacity: 0; filter: drop-shadow(0 0 8px rgba(255,215,94,.7)); }
+.pet-fx2d .pf-ico svg { width: 100%; height: 100%; display: block; }
+.pet-fx2d .pf-beam { position: absolute; width: 2px; opacity: 0; background: linear-gradient(var(--gold), rgba(255,215,94,0)); box-shadow: 0 0 6px var(--gold); }
+.pet-fx2d.drain .pf-ico { filter: drop-shadow(0 0 8px rgba(157,107,255,.8)); }
+@media (max-width: 680px) { .pet-fx2d .pf-ico { width: 40px; height: 40px; } }
 body.reduced-motion .pet-chip.act { background: rgba(255,215,94,.16); }
 body.reduced-motion .pet-chip.act::after { display: none; }
 @media (prefers-reduced-motion: reduce) {
@@ -3000,6 +3016,7 @@ document.documentElement.dataset.theme = window.__theme;
       <div class="rv-feed" id="rvFeed"></div>
       <div class="rv-stamp" id="rvStamp"></div>
     </div>
+    <div id="petTag" role="status" aria-live="polite" hidden></div>
     <div id="lanPanels" hidden aria-label="其他玩家"></div>
     <div id="banner"><b id="bannerT"></b><span id="bannerS"></span></div>
     <div id="coach" hidden>
@@ -3762,6 +3779,8 @@ document.documentElement.dataset.theme = window.__theme;
 <script src="src/bgWhite.js"></script>
 <script src="src/themeFx.js"></script>
 <script src="src/hexPhysics.js"></script>
+<script src="src/petFxTex.js"></script>
+<script src="src/petFx.js"></script>
 <script src="src/skimHand.js"></script>
 <script src="charts/manifest.js"></script>
 <script>
@@ -4305,22 +4324,12 @@ function onSideEvent(e, sd) {
       break;
     }
     case 'cleansed': applyLayout(); popAbility('淨化', 'gold'); break;
-    case 'petAct': { // W11：流明自動解除 NOVA 的控制；W12：宵吸能量
-      const def = (window.BA && BA.petById) ? BA.petById(e.id) : null;
-      const energy = e.cleared === 'ENERGY';
-      const label = energy
-        ? `吸取 ${e.amount || 0} 能量`
-        : `解除 ${(window.BA && BA.PET_CONTROL_LABEL && BA.PET_CONTROL_LABEL[e.cleared]) || e.cleared}`;
-      fireFeedback('petAct', null, { text: `${def ? def.name : e.id} ${label}`, below: true, side: sd });
-      const chip = $('#petChip');
-      if (chip && !chip.hidden) {
-        chip.classList.remove('act');
-        void chip.offsetWidth;
-        chip.classList.add('act');
-        setTimeout(() => chip.classList.remove('act'), 700);
-      }
-      petBurst(sd);
+    case 'petAct': { // W11：流明自動解除 NOVA 的控制；W12：宵吸能量；W13a：3D 圖騰演出（src/petFx.js）
+      // 戰鬥中只寫名字（#petTag，晶片下方）；fireFeedback 只留音效（text ''＝不出牌面浮字）
+      fireFeedback('petAct', null, { text: '', side: sd });
       updateHud();
+      if (petFx) petFx.play(e); // 晶片 .act、名牌、宵的能量條立即下降＋殘影都由 petFx 依時間軸處理
+      else if (e.cleared === 'ENERGY') renderRival();
       break;
     }
     case 'timestopEnd': popAbility(ABIL.TIMESTOP.name, 'gold'); syncLayers(); tsEndFx(); break; // W10a2：只顯示能力名＋升層光效
@@ -4471,6 +4480,11 @@ const HEX_ANCHOR = {
   player: () => { const r = lanesRect(); return { left: r.left + r.width * 0.35, top: r.top + r.height * 0.6, width: r.width * 0.3, height: r.height * 0.3 }; },
   shield: () => { const r = lanesRect(); return { left: r.left + r.width * 0.62, top: r.top - 20, width: 40, height: 40 }; },
   lane: (id) => { const t = id && trackById(id); return t ? t.el.getBoundingClientRect() : lanesRect(); },
+  // W13a：搭檔圖騰的起點（晶片中心 x、viewport 頂端 +28px）、NOVA 能量條、viewport、自己的能量條（流明回能量）
+  pet: () => { const v = viewport.getBoundingClientRect(), c = rectOf($('#petChip')); const x = c ? c.left + c.width / 2 : v.left + 120; return { left: x - 1, top: v.top + 27, width: 2, height: 2 }; },
+  novaEnergy: () => rectOf($('#rvEn') && $('#rvEn').parentNode) || HEX_ANCHOR.rival(),
+  viewport: () => viewport.getBoundingClientRect(),
+  playerEnergy: () => rectOf($('#enFill')) || rectOf($('#score')),
 };
 let skimHand = null;
 if (BA.createSkimHand) {
@@ -4491,6 +4505,33 @@ if (BA.createHexPhysics && !/[?&]nophys\b/.test(location.search)) {
   const bootPhys = () => hexPhys.boot('vendor/rapier3d-compat.min.js');
   if (document.readyState === 'complete') setTimeout(bootPhys, 0); else addEventListener('load', () => setTimeout(bootPhys, 0), { once: true });
   addEventListener('resize', () => hexPhys.resize());
+}
+// W13a：搭檔演出。3D 借 hexPhys overlay（不另開 WebGL context）；沒有就退回 SVG DOM 版。純視覺。
+let petFx = null;
+if (BA.createPetFx) {
+  petFx = BA.createPetFx(() => (hexPhys && hexPhys.layer ? hexPhys.layer() : null), {
+    rect: (k) => HEX_ANCHOR[k](),
+    viewport,
+    chip: () => $('#petChip'),
+    tag: () => $('#petTag'),
+    rvEn: () => $('#rvEn'),
+    theme: () => profile.theme,
+    reduced: () => isReducedMotion() || !!profile.reducedMotion,
+    isMobile: () => matchMedia('(max-width: 680px)').matches,
+    liveAt: (k) => (hexPhys && hexPhys.liveAt ? hexPhys.liveAt(k) : null),
+    dispel: (k, o) => (hexPhys && hexPhys.dispel ? hexPhys.dispel(k, o) : null),
+    onDrain: () => renderRival(),
+    // 名牌要避開的區域：狀態膠囊、NOVA 面板、判定浮字、牌面
+    tagAvoid: () => {
+      const out = [];
+      const add = (el, pill) => { const r = el.getBoundingClientRect(); if (r.width > 0 && r.height > 0) out.push({ left: r.left, top: r.top, right: r.right, bottom: r.bottom, pill }); };
+      document.querySelectorAll('#pills .pill').forEach((el) => add(el, true));
+      const rv = $('#rival'); if (rv && !rv.hidden) add(rv, false);
+      document.querySelectorAll('#pops .pop, .track .pile').forEach((el) => add(el, false));
+      return out;
+    },
+  });
+  window.__petFx = petFx;
 }
 const activeTracks = (side = 0) => stageTracks(side).filter((t) => TW(t).active);
 
@@ -5443,26 +5484,6 @@ function popAt(t, text, cls, opts) {
 }
 // 功能卡（能力卡）的卡名／結果統一在牌面下方；和軌道飄字一樣，暫時讓軌道標頭／NEXT 退場。
 function popAbility(text, cls, side = 0) { popAt(null, text, cls, { below: true, side }); }
-// W11：流明施放時的短光暈，落在該方牌面中央、夾在能力列上方；同時只留一個，減少動態時不建立。
-function petBurst(side = 0) {
-  if (isReducedMotion()) return;
-  const pops = $('#pops');
-  if (!pops) return;
-  const vr = viewport.getBoundingClientRect();
-  const p = centerOf(null, side);
-  const dock = $(side === 1 ? '#dock2' : '#dock');
-  const dockTop = dock ? dock.getBoundingClientRect().top - vr.top : vr.height;
-  const half = 110; // 光暈半徑（含外擴前的留白）
-  const x = Math.min(vr.width - half, Math.max(half, p.x));
-  const y = Math.max(half * 0.6, Math.min(dockTop - half - 6, p.y));
-  pops.querySelectorAll('.pet-burst').forEach((o) => o.remove());
-  const el = document.createElement('i');
-  el.className = 'pet-burst';
-  el.style.left = `${x}px`;
-  el.style.top = `${y}px`;
-  pops.prepend(el);
-  setTimeout(() => el.remove(), 700);
-}
 // 回饋總入口：資料來自 BA.FEEDBACK（docs/design/feedback-matrix.md）。
 // t 可省略；audio.ctx 為 null、state.playing 為 false 都不丟錯。REDUCED 時不加 shake、無縮放/位移。
 // info：{ text } 覆寫飄字、{ id } 干擾卡別（castHit/castReceived 尾音與印章）、{ below:true } 功能卡文字放牌面下方。
@@ -6724,6 +6745,7 @@ function stopAll() {
   if (audio.ctx && audio.ctx.state === 'suspended') audio.ctx.resume();
   match.queue().length = 0;
   resetLayers();
+  if (petFx) petFx.dispose(); // W13a：離開對局即釋放搭檔演出資源
   NV().on = false;
   $('#rival').hidden = true;
   setTwoPMode(false);
@@ -7058,6 +7080,8 @@ function startSong(def, opts) {
   resetLayers();
   state.running = true; state.playing = true;
   updateHud();
+  // W13a：開局（0.35 s 前導期間）建好搭檔演出物件並預編譯 shader；觸發時不再建立任何 GPU 資源
+  if (petFx) { if (ME().pet && NV().on && !twoP() && !online.on) petFx.prepare(ME().pet.id, profile.theme); else petFx.dispose(); }
 
   const ta = chartAudioOf(def);
   if (ta.url) playTrackAudio(ta.url, songStart, ta.offset);
