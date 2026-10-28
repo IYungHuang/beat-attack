@@ -840,6 +840,8 @@ body:not(.in-game) #skimHandLayer { display: none; }
 .sc-cover img { width: 100%; height: 100%; display: block; object-fit: cover; }
 .sc-title { font-family: var(--f-display); font-size: 20px; font-weight: 800; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; min-height: 2.5em; }
 .sc-stars { color: var(--link); font-size: 20px; letter-spacing: .12em; }
+/* W15（Q-T5）：新手推薦（依參考玩家實測勝率，不依星級；勝場 < 3 才顯示） */
+.sc-newbie { position: absolute; top: 18px; left: 18px; z-index: 2; padding: 3px 9px; border-radius: 999px; font-size: 12px; font-weight: 800; letter-spacing: .06em; color: #0b0a1a; background: #7dffb2; box-shadow: 0 0 0 1px rgba(0,0,0,.35), 0 2px 10px rgba(0,0,0,.35); pointer-events: none; }
 .sc-meta { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; color: #c6c9ec; margin-top: auto; }
 .sc-meta i { font-style: normal; color: var(--dim); margin-right: 4px; }
 .sc-meta b { color: #fff; font-variant-numeric: tabular-nums; }
@@ -3888,6 +3890,11 @@ document.documentElement.dataset.theme = window.__theme;
       <ul class="goals" id="rGoals"></ul>
       <p class="hint" id="rLoot" style="margin:10px 0 0"></p>
     </div>
+    <div class="box" id="rLevelHint" hidden>
+      <h3>試試普通難度？</h3>
+      <p class="hint" id="rLevelHintText" style="margin:0 0 10px"></p>
+      <div class="cta" id="rLevelHintCta" style="margin:0"></div>
+    </div>
     <p class="hint" id="rSeed" style="margin:8px 0 0;opacity:.75"></p>
     <p class="hint" id="rShare" hidden></p>
     <div class="cta" id="rCta"></div>
@@ -4019,6 +4026,7 @@ document.documentElement.dataset.theme = window.__theme;
 <script src="src/input.js"></script>
 <script src="src/feedback.js"></script>
 <script src="src/chart.js"></script>
+<script src="src/songHints.js"></script>
 <script src="src/engine/match.js"></script>
 <script src="src/engine/novaAi.js"></script>
 <script src="src/engine/schedule.js"></script>
@@ -4187,12 +4195,14 @@ const SAVE_KEY = 'beat-attack-proto-v03';
 // B6：存檔完整性檢查（src/saveguard.js；v1 相容、v2 `_ckv: 2`、篡改標記 `_tf` 黏著）。以下兩個名稱保留給測試與舊程式碼。
 function computeChecksum(p) { return BA.saveguard.v2Checksum(p); }
 function isSaveTampered(p) { return BA.saveguard.verifySave(p).tampered; }
-const freshProfile = () => ({ coins: 0, owned: {}, loadout: [], starter: false, tut1: false, tut2: false, cbSafe: false, theme: 'dystopia', novaLevel: 'normal', bestScores: {}, bestByLevel: {}, lastSong: null, previewMute: false, graphicsQuality: 'high', wins: 0, cardLevels: {}, cardBranches: {}, loadoutSlots: 3, pet: null, pets: { LUME: false, NOCT: false }, petBond: {}, petSeen: {} });
+const freshProfile = () => ({ coins: 0, owned: {}, loadout: [], starter: false, tut1: false, tut2: false, cbSafe: false, theme: 'dystopia', novaLevel: 'easy', bestScores: {}, bestByLevel: {}, lastSong: null, previewMute: false, graphicsQuality: 'high', wins: 0, cardLevels: {}, cardBranches: {}, loadoutSlots: 3, pet: null, pets: { LUME: false, NOCT: false }, petBond: {}, petSeen: {} });
 // W12：讀檔／匯入時，沒有 pets 欄位的舊存檔視為已擁有流明（不剝奪既有玩家）。
 // freshProfile 會給新存檔 false，Object.assign 也會補上 false，所以必須看合併前的原始資料。
 function adoptSavedProfile(data) {
   const p = Object.assign(freshProfile(), data || {});
   if (!data || !data.pets || typeof data.pets !== 'object') p.pets = { LUME: true };
+  // W15（Q-T6）：新存檔預設 easy；已存在的存檔沒有 novaLevel 時仍是 normal（舊存檔不動）。
+  if (data && data.novaLevel === undefined) p.novaLevel = 'normal';
   return p;
 }
 let profile = freshProfile();
@@ -6993,7 +7003,7 @@ function renderMenu() {
 
   const songs = songList();
   if (songs.length) {
-    const lastId = profile.lastSong || songs[0].id;
+    const lastId = defaultSongId(); // W15：新存檔預設第一首新手推薦
     const curSong = songs.find((s) => s.id === lastId) || songs[0];
     const heroTrack = $('#mHeroTrack');
     if (heroTrack && curSong) {
@@ -7715,7 +7725,7 @@ function startMatch(chartId) {
   if (!profile.loadout.length) return;
   const songs = songList();
   if (!songs.length) return;
-  const id = typeof chartId === 'string' ? chartId : profile.lastSong;
+  const id = typeof chartId === 'string' ? chartId : defaultSongId(); // W15：新存檔預設第一首新手推薦
   const chart = songs.find((c) => c.id === id) || songs[0];
   profile.lastSong = chart.id;
   save();
@@ -8181,6 +8191,19 @@ function ssMove(d) {
   ssIdx = to; ssVel = 0; ssCoasting = false; ssBounceTarget = null; ssPaint();
   if (list[ssIdx]) startPreview(list[ssIdx]);
 }
+// W15（Q-T5）：新手推薦曲＝src/songHints.js 的 newbie（參考玩家實測勝率最高的幾首）；勝場 < BA.SONG_NEWBIE_WINS 才顯示。
+function newbieSongs() {
+  const h = window.BA && BA.songHints, ids = songList().map((c) => c.id);
+  return h && Array.isArray(h.newbie) ? h.newbie.filter((id) => ids.includes(id)) : [];
+}
+const isNewbieSong = (id) => (profile.wins || 0) < ((window.BA && BA.SONG_NEWBIE_WINS) || 3) && newbieSongs().includes(id);
+// 沒選過曲（新存檔）時的預設曲：第一首新手推薦；沒有推薦資料就用曲單第一首。
+function defaultSongId() {
+  const songs = songList();
+  if (profile.lastSong && songs.some((c) => c.id === profile.lastSong)) return profile.lastSong;
+  const nb = newbieSongs();
+  return nb.length ? nb[0] : (songs[0] && songs[0].id);
+}
 function ssRender() {
   const list = songList(), box = $('#ssList'), bgs = $('#ssBgs');
   box.innerHTML = ''; bgs.innerHTML = '';
@@ -8208,6 +8231,11 @@ function ssRender() {
     bs.innerHTML = '<i>最高分</i><b></b>'; bs.querySelector('b').textContent = best ? Number(best).toLocaleString('en-US') : '—';
     meta.append(dur, bs);
     card.append(glow, cover, title, stars, meta);
+    if (isNewbieSong(c.id)) {
+      const nb = document.createElement('span'); nb.className = 'sc-newbie'; nb.textContent = '新手推薦';
+      nb.title = '模擬中最容易贏的曲子（依實測勝率，不是星級）';
+      card.appendChild(nb); card.dataset.newbie = '1';
+    }
     card.addEventListener('click', () => {
       if (ssSwiped) return;
       if (ssIdx !== i) {
@@ -8239,7 +8267,7 @@ function openSongSelect() {
   ssRender();
   $('#ssEmpty').hidden = !empty; $('#ssList').hidden = empty;
   $('#ssConfirm').disabled = empty;
-  const at = list.findIndex((c) => c.id === profile.lastSong);
+  const at = list.findIndex((c) => c.id === defaultSongId()); // W15：新存檔預設第一首新手推薦
   ssIdx = Math.max(0, at);
   show('#songSelect');
   ssCovers();
@@ -8339,7 +8367,9 @@ function finish() {
   }
   profile.coins += coins;
   const talentBefore = BA.talentPoints(profile);
-  if (verdict === 'win') { profile.wins = (profile.wins || 0) + 1; }
+  // W15（Q-T10）：教學（tut1 沒有對手、tut2 是教學實戰）打贏不再計入勝場——流明要 2 場真正的 PvE 勝利。
+  // 已記錄的勝場、寵物、天賦都不追溯（w15-guidance §11.1）。
+  if (verdict === 'win' && kind !== 'tut1' && kind !== 'tut2') { profile.wins = (profile.wins || 0) + 1; }
   // W12c：裝備中的寵物在 PvE 勝利時羈絆 +1（輸局、雙人、線上、每日、回放都不計）。
   let bondMsg = '', bondInfo = null;
   if (verdict === 'win' && runInit && runInit.pet && window.BA && BA.petBondAdd) {
@@ -8396,10 +8426,29 @@ function finish() {
     if (free > 0) btn(!profile.talentIntroSeen ? '天賦樹已解鎖！' : `天賦樹 · ${free} 點可用`, talentGain > 0 ? 'btn-main' : 'btn-ghost', () => openTalents(() => show('#results')));
     btn('回主選單', 'btn-ghost', toMenu);
   }
+  renderLevelHint(kind);
   $('#coach').hidden = true;
   $('#rShare').hidden = true;
   show('#results');
   setTimeout(checkPetUnlock, 700); // W12：先讓結算的勝負進場，再揭示搭檔
+}
+
+// W15（Q-T6）：在簡單難度贏滿 3 場後，結算畫面提示一次改成普通（不自動切換；只顯示一次，之後仍可在設定頁改）。
+const NORMAL_HINT_WINS = 3;
+function renderLevelHint(kind) {
+  const box = $('#rLevelHint');
+  if (!box) return;
+  const show = kind === 'match' && !dailyRun && state.novaLevel === 'easy' && BA.novaLevelKey(profile.novaLevel) === 'easy'
+    && (profile.wins || 0) >= NORMAL_HINT_WINS && !profile.normalHintSeen;
+  box.hidden = !show;
+  if (!show) return;
+  profile.normalHintSeen = true; save();
+  $('#rLevelHintText').textContent = `你已經贏了 ${profile.wins} 場。普通難度的 NOVA 出手更快、施法更多，獎勵金幣也更多。要改成普通嗎？（隨時可以在設定裡改回來）`;
+  const cta = $('#rLevelHintCta');
+  cta.innerHTML = '';
+  const mk = (txt, cls, fn) => { const b = document.createElement('button'); b.className = cls; b.textContent = txt; b.addEventListener('click', fn); cta.appendChild(b); return b; };
+  mk('改為普通', 'btn-main', () => { setNovaLevel('normal'); $('#rLevelHintText').textContent = '已改為普通難度，下一場開始生效。'; cta.innerHTML = ''; });
+  mk('先維持簡單', 'btn-ghost', () => { box.hidden = true; });
 }
 
 // ======================================================================
