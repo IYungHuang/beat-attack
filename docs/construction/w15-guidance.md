@@ -380,6 +380,7 @@
 - `node tools/chart-stars.mjs`：11 曲星級＝密度帶，沒有不符；分佈 ★1–★5＝1/2/4/3/1，下一首建議 ★2。
 - 新增 `tests/browser/newbie-curve.mjs`（桌面＋手機）：新存檔 easy／舊存檔 normal；★ 倍率 1；tut1／tut2 勝不加勝場、舊勝場保留、不揭示流明；推薦標籤＝`songHints.newbie`、預設曲 shells、3 勝後標籤消失；第 3 勝提示一次、不自動切換、按了才改。
 - `tests/browser/full-flow.mjs` 依裁決更新（見 §7）。
+- `songselect`／`redline`／`manifest` 的瀏覽器測試：預設曲改為推薦曲後，原本「第一張卡 full」的版面斷言改成明確設 `lastSong='full'`（songselect 另設 `novaLevel='normal'`，因舊格式 `bestScores` 視為 normal 成績）；manifest 的退回值改為 `songHints.newbie[0]`。
 - golden（music／match／two-player／sim-consistency／replay）逐位元不變：所有倍率＝1，`novaProfile` 無星級參數時與舊版相同。
 - `node tools/sim-suite.mjs --profile all`（每曲 2000 場）中位數【推測】：
 
