@@ -60,6 +60,7 @@
     var inputs = [];
     return {
       inputs: inputs,
+      meta: meta, // B7①：前導平移時更新 s0（還沒有任何輸入時）
       push: function (ms, code, grid) { inputs.push([ms, code, grid]); },
       done: function (result) {
         var o = { v: 1 };
