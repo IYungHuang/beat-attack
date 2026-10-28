@@ -1,7 +1,7 @@
 # Beat Attack! 接手文件（Handoff）
 
 > 寫給接手的人（或下一個 AI 工作階段）。目標：讀完這一份就能跑起來、改得動、知道哪些坑與哪些事還沒決定。
-> 最後更新：2026-10-21（W4 更新過時內容）· 狀態基準：`main`（已推送）
+> 最後更新：2026-10-28（§2 下一步、§3 Node 版本與測試指令、§10 測試數）· 狀態基準：`main`（已推送）
 >
 > **接手本輪施工請先讀 [handoff-successor.md](handoff-successor.md)**；**2026-10-21 起的施工排程與進度請看 [handoff-construction.md](handoff-construction.md)**；本文件部分內容已過時，將於該排程的 W4 更新。
 
@@ -16,16 +16,21 @@
 | 已完成 | v0.4（搶拍判定、疊樂器層、共鳴停牌、色弱紋路、編譜工具、構築演化「設計文件」）＋選曲畫面；之後 NOVA 四級（v0.5–v0.7）、公平發牌（v0.6）、3D 場景與 11 首曲目；2026-10 施工進度見 `handoff-construction.md` |
 | 試玩 | Yung 試玩過一次：能進行對戰；**難度偏高**（普通幾乎等於困難）。尚無其他真人試玩，所有數值仍是估計 |
 | Git | 主線是 `main`（`feature/3d-scene-overhaul` 已於 PR #16 合併回 `main`）；之後每個工作包一條分支、一個 PR（見 `handoff-construction.md`）。`spike/backing-track`（背景曲實驗，不採用）仍留在 GitHub。Remote：`https://github.com/IYungHuang/beat-attack`（私有） |
-| 下一步 | 見 `docs/backlog.md` 的「2026-10-22 更新」表（N1–N5、B5）；B1–B4 已完成 |
+| 下一步 | 以 `docs/handoff-construction.md` §3 總表為準（2026-10-28：W11～W13 已合併 #105／#106；W9 伺服器加固 #96 已合併，下一步真機試玩；W14 等製作人確認奧義鍵 `R`；B6 指引 `docs/construction/b6-guidance.md` 待裁決 Q-S1，W14b 前須先修）。待辦清單見 `docs/backlog.md`「2026-10-22 更新」表（N1、N2、N4～N8、B5、B6）；B1–B4、N3（W10b #53）、N7（W13 #106）已完成 |
 | 另有紀錄 | `docs/design/v0.4-backlog.md`（延後項與裁決）、`docs/progress-report.md`（版本進度與 P2／P3） |
 
 ## 3. 怎麼跑
 
 - 執行：用瀏覽器直接開 `index.html`（`file://`，無需伺服器；已用 Chrome 驗證，其他瀏覽器沒測過）。
 - 要玩對戰須先完成教學 1、教學 2（`對戰／構築／商城` 在完成前是灰的，這是設計）。
-- 單元測試：`npm test`（約 1 秒）。
+- 單元測試：`npm test`（含 `server-*` 伺服器測試，約 1 分鐘）。**Node 版本注意**：
+  - **Node 22+**：`npm test` 直接可用。
+  - **Node 20**：`npm test` 的引號 glob（`"tests/*.test.mjs"`）要 Node 21+ 才會展開，Node 20 會回報找不到檔案、**但 npm 仍以 0 結束**（看起來像通過）；而且 `server-bots`／`server-latency`／`server-lobby` 需要全域 `WebSocket`。請改用
+    `node --experimental-websocket --test tests/*.test.mjs`（不加引號，交給 shell 展開）。沒加旗標會有 7 項失敗且測試程序掛住不結束。
+  - 是否改 `package.json`（`engines` 或 `test` 指令）列為待決 Q-S9（`docs/construction/b6-guidance.md`）。
 - 瀏覽器測試（Playwright／Chromium）：逐檔執行 `node tests/browser/<name>.mjs`。`npm run test:browser` 會跑全部，含約 6–10 分鐘的 `full-flow.mjs`（教學→構築→整場對戰→結算→商城），平常**不要整套跑**。
-- 首次使用：`npm install`，再 `npx playwright install chromium`。
+- 首次使用：`npm install`，再 `npx playwright install chromium`。若無法下載瀏覽器，可設 `PW_CHROMIUM=<Chrome 執行檔路徑>`（例如 `/usr/bin/google-chrome`；見 `tests/browser/helpers.mjs`）。
+- 不要直接改 localStorage 存檔（會被判成篡改，見 B6）；測試或驗收要注入狀態時，改完記得重算 `_ck`。
 - 編譜工具：用瀏覽器開 `tools/chart-editor.html`。
 - NOVA 數值模擬：`node tools/sim-nova.mjs [曲目 id]`。
 
@@ -105,7 +110,7 @@ docs/               HANDOFF.md、backlog.md、progress-report.md、design/、sup
 ## 10. 快速檢查清單（接手第一天）
 
 1. `git log --oneline | head`、`git branch -vv`：確認你在哪個分支、是否已推送。
-2. `npm install`、`npm test`（應為 71 項通過）。
+2. `npm install`、`npm test`（2026-10-28 為 415 項通過；Node 20 請照 §3 的指令跑）。
 3. 開 `index.html`，走一遍教學 → 構築 → 選曲 → 對戰。
 4. 跑 `node tests/browser/songselect.mjs`、`music-golden.mjs`、`real-file.mjs` 確認瀏覽器環境正常。
 5. 讀 `docs/backlog.md`，與 Yung 確認 B1–B4 的優先序與「要先決定的事」。
