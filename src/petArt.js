@@ -305,7 +305,7 @@
       flash.position.z = 0.4;
       flash.userData.tex = ftex;
       scene.add(flash);
-      ensure(morph.to); // 兩個形態都在掛載時建好
+      // 新形態不在掛載這一拍建（避免掛載＋建兩份＋編譯擠成一個 long task）：下一個 task 再建＋預編譯，換形前一定完成
     }
 
     var view = {
@@ -315,7 +315,8 @@
       morph: morph, flash: flash, swapped: false,
       // W14a 收藏頁預覽：切換形態（第一次切到才建，之後沿用）
       setForm: function (f) { view.morph = null; show(clampForm(f)); paint(view, root.performance ? root.performance.now() : Date.now(), true); return view.form; },
-      _show: function (f) { return show(f); },
+      _show: function (f) { if (view.morph && !view.prepped) prep(); return show(f); },
+      prepped: !morph,
       dispose: function () {
         var i = VIEWS.indexOf(view);
         if (i >= 0) VIEWS.splice(i, 1);
@@ -326,11 +327,19 @@
         if (!VIEWS.length && raf) { root.cancelAnimationFrame(raf); raf = 0; }
       },
     };
-    if (morph) {
+    function prep() {
       // 預編譯：新舊形態＋白光一起編一次（compile 只看 visible 的物件），之後變身只改 visible／transform
+      if (view.prepped || !morph || !VIEWS.includes(view)) return;
+      view.prepped = true;
+      ensure(morph.to);
+      var cur = view.form, fv = flash.visible;
       Object.keys(totems).forEach(function (k) { totems[k].group.visible = true; if (totems[k].glow) totems[k].glow.visible = true; });
+      flash.visible = true;
       try { renderer.compile(scene, camera); } catch (e) { /* 編不了就第一幀再編 */ }
+      flash.visible = fv;
+      show(cur);
     }
+    if (morph) root.setTimeout(prep, 0); // 掛載這一拍只建舊形態（第一幀照常編）；新形態＋白光下一個 task 再建＋編
     show(startForm);
     VIEWS.push(view);
     paint(view, root.performance ? root.performance.now() : Date.now(), true);
@@ -365,6 +374,7 @@
       if (view.totem) view.totem.update(0);
     } else if (view.morph && ms < MORPH.spin[1] + 40) {
       var m = view.morph;
+      if (!view.prepped && ms >= MORPH.wrap[0] - 150) prep(); // 保險：timer 被延遲時，白光開始前一定建好
       if (!view.swapped && ms >= MORPH.swap) { view.swapped = true; showForm(view, m.to); }
       sway(view, t);
       var k = Math.min(1, ms / MORPH.intro), e = 1 - Math.pow(1 - k, 3);
@@ -381,7 +391,7 @@
       view.group.scale.setScalar(view.fit * (0.55 + 0.45 * e) * pulse);
       view.flash.visible = fl > 0.001;
       view.flash.material.opacity = 0.95 * fl;
-      view.flash.scale.setScalar(view.fit * (0.6 + 1.5 * fl));
+      view.flash.scale.setScalar(view.fit * (0.7 + 0.8 * fl)); // 留在畫布內（不會切出方邊）
       view.totem.update(t);
     } else {
       if (view.morph && !view.swapped) { view.swapped = true; showForm(view, view.morph.to); }
@@ -440,6 +450,8 @@
       el.__petArt = null;
     },
     _views: function () { return VIEWS.slice(); },
+    // 測試／截圖用：把 view 畫在掛載後 ms 毫秒的狀態（會先暫停 loop 對它的更新）
+    _paintAt: function (view, ms) { view.paused = false; paint(view, view.t0 + ms, true); view.paused = true; },
     buildTotem: function (id, opts) { return BA.petArt.available(id) ? buildTotem(id, opts) : null; },
     palette: PALETTE,
     MORPH: MORPH,

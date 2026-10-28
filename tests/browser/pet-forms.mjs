@@ -2,7 +2,8 @@
 // ① 2 隻 × 3 形態 × 3 主題：都掛得上、userData.form 對、本體直立＋縮放 1.2（Lv2 衛星環不算本體）、無錯誤
 // ② 收藏頁形態預覽：3 顆按鈕、預設＝目前等級、未達成＝剪影＋「LvN 解鎖」、切回來剪影消失、手機版不溢出
 // ③ 戰鬥圖騰 petFx.prepare(id, theme, form)：形態跟著等級、同形態沿用快取、換形態重建
-// ④ 截圖：/workspace/w14a-forms-<theme>.png（3 主題）、w14a-dex-<desktop|mobile>.png
+// ④ 變身預編譯：換形前後 renderer.info.programs 不變
+// ⑤ 截圖：/workspace/w14a-forms-<theme>.png（3 主題）、w14a-dex-<desktop|mobile>.png
 // 用法：node tests/browser/pet-forms.mjs
 import assert from 'node:assert/strict';
 import path from 'node:path';
@@ -144,8 +145,30 @@ async function run(name, viewport) {
     }
     assert.equal(fx.same, true, `${name}: 同一隻／主題／形態要沿用`);
 
+    // ---- ④ 變身不在換形當下編 shader：掛載後下一個 task 就把新形態＋白光編好，之後 programs 不再增加 ----
+    const mp = await page.evaluate(async () => {
+      const h = document.createElement('div'); h.style.cssText = 'width:150px;height:150px;position:fixed;left:0;top:0'; document.body.appendChild(h);
+      const out = [];
+      for (const [id, a, b] of [['LUME', 1, 2], ['LUME', 2, 3], ['NOCT', 1, 2], ['NOCT', 2, 3]]) {
+        const v = BA.petArt.mount(h, id, { size: 150, intro: true, form: b, morph: { from: a, to: b } });
+        const f0 = v.form;
+        await new Promise((r) => setTimeout(r, 60));
+        const p1 = v.renderer.info.programs.length, prepped = v.prepped;
+        await new Promise((r) => setTimeout(r, 1300));
+        out.push({ id, a, b, f0, prepped, p1, p2: v.renderer.info.programs.length, f: v.form });
+        BA.petArt.unmount(h);
+      }
+      h.remove();
+      return out;
+    });
+    for (const m of mp) {
+      const tag = `${name}: 變身 ${m.id} ${m.a}→${m.b}`;
+      assert.equal(m.f0, m.a, `${tag}: 起始是舊形態`); assert.equal(m.f, m.b, `${tag}: 結束是新形態`);
+      assert.equal(m.prepped, true, `${tag}: 60ms 內要預建好`);
+      assert.equal(m.p2, m.p1, `${tag}: 換形時編了新 shader（${m.p1}→${m.p2}）`);
+    }
     assert.deepEqual(errors, [], `${name}: errors:\n${errors.join('\n')}`);
-    console.log(`PASS pet-forms (${name}): 2 隻 × 3 形態 × 3 主題直立＋fit、收藏頁預覽（剪影／LvN 解鎖）、petFx 形態 ${fx.out.map((x) => `${x.id}${x.form}`).join('/')}（${fx.out[0].mode}）`);
+    console.log(`PASS pet-forms (${name}): 2 隻 × 3 形態 × 3 主題直立＋fit、收藏頁預覽（剪影／LvN 解鎖）、變身 programs 不變、petFx 形態 ${fx.out.map((x) => `${x.id}${x.form}`).join('/')}（${fx.out[0].mode}）`);
   } finally {
     await g.close();
   }
