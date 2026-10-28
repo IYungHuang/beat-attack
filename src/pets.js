@@ -26,6 +26,7 @@
       unlockWins: 2, // W12：第二場 PvE 勝利後獲得（新存檔一開始沒有）
       refund: [0, 0, 4, 8], // W12c：Lv2／Lv3 解除時回復的能量
       perk: { 2: '解除時回復 4 能量', 3: '解除時回復 8 能量' },
+      forms: { 1: '微光', 2: '流明環', 3: '曙光' }, // W14a：外觀形態名（Q-P34 暫名；只影響畫面）
     },
     {
       id: 'NOCT',
@@ -41,6 +42,7 @@
       unlockWins: 6, // 暫定：第二隻要有份量，但不拖太久（w12-guidance Q-P18）
       drainBonus: [0, 0, 1, 2], // W12c：Lv2／Lv3 每次多吸的能量
       perk: { 2: '吸取量 +1', 3: '吸取量 +2' },
+      forms: { 1: '新月', 2: '弦月', 3: '蝕月' },
     },
   ];
 
@@ -66,6 +68,13 @@
     return b >= BOND_STEPS[1] ? 3 : b >= BOND_STEPS[0] ? 2 : 1;
   };
   BA.petLevel = function (profile, id) { return BA.petBondLevel(BA.petBond(profile, id)); };
+  // W14a：外觀形態＝目前羈絆等級（不另存欄位）；未擁有一律 1。
+  BA.petForm = function (profile, id) { return BA.petOwned(profile, id) ? BA.petLevel(profile, id) : 1; };
+  BA.petFormName = function (id, form) {
+    var def = byId[id];
+    var f = Math.max(1, Math.min(3, (form || 1) | 0));
+    return (def && def.forms && def.forms[f]) || '';
+  };
   // 目前等級的下一道門檻；Lv3 回傳 null（已滿）。
   BA.petBondNeed = function (level) { return level >= 3 ? null : BOND_STEPS[Math.max(0, (level || 1) - 1)]; };
   // 勝利時呼叫：回傳 { id, before, after, levelBefore, levelAfter, leveled }；未定義的寵物回傳 null。
