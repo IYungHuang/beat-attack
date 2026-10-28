@@ -265,8 +265,9 @@ try {
   assert.deepEqual(rs.before, { cb: true, btn: '開', lvl: 'hard' });
   assert.equal(rs.cb, false, 'body.cb removed on reset');
   assert.equal(rs.btn, '關'); assert.equal(rs.pressed, 'false');
-  assert.deepEqual(rs.sel, ['normal']);
-  assert.equal(rs.skill, exp.normal.skill, 'next match uses normal skill');
+  // W15 Q-T6：重置＝全新存檔 → 預設 easy
+  assert.deepEqual(rs.sel, ['easy']);
+  assert.equal(rs.skill, exp.easy.skill, 'next match uses easy skill (fresh save after reset)');
 
   assert.equal(g.errors.length, 0, g.errors.join('\n'));
   console.log('nova ok');

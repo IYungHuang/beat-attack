@@ -11,6 +11,7 @@ try {
     profile.starter = true;
     profile.owned = { FOG: 1, SHIELD: 1 };
     profile.loadout = ['FOG', 'SHIELD'];
+    profile.lastSong = 'full'; // W15 Q-T5：預設曲改成新手推薦；固定從第一張卡開始走到 redline
     save();
     renderMenu();
   });

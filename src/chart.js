@@ -32,6 +32,7 @@
       if (MOTIFS.indexOf(th.motif) < 0) e.push(p + 'meta.theme.motif 必須是 pulse／night／bolt（目前 ' + th.motif + '）');
     }
     if (meta.cover !== undefined && typeof meta.cover !== 'string') e.push(p + 'meta.cover 必須是字串');
+    if (meta.difficultyOverride !== undefined && (typeof meta.difficultyOverride !== 'string' || !meta.difficultyOverride.trim())) e.push(p + 'meta.difficultyOverride 必須是非空字串（覆寫星級的理由，W15 Q-T3）');
     if (meta.goal !== undefined) {
       if (!isObj(meta.goal)) { e.push(p + 'meta.goal 必須是物件'); }
       else {

@@ -61,6 +61,11 @@
     goal: { score: 2600, harmonies: 1 },
     // 歌曲選擇：meta.difficulty 上限（1..maxDifficulty）。
     song: { maxDifficulty: 5 },
+    // W15（Q-T7）：曲目星級 × NOVA 每小節施法機率的倍率（castChance × 倍率）。預設全 1＝不啟用；
+    //   改任何一格都會改平衡，要 PM 裁決並跑 tools/sim-suite.mjs 重校（docs/construction/w15-guidance.md §11）。
+    novaCastMultByStar: { 1: 1, 2: 1, 3: 1, 4: 1, 5: 1 },
+    // W15（Q-T3，D14）：曲目星級密度帶。dN＝普通級稀疏後的落牌數 ÷ 曲長（秒）；依序是 ★2／★3／★4／★5 的下限。
+    starBands: [1.20, 1.45, 1.70, 1.95],
     // 選曲畫面動畫：slideMs＝卡片切換時間；tiltDeg＝鄰近卡片內傾角；selectedScale＝選中卡片放大倍率；glow＝選中卡片光暈。
     songSelect: { slideMs: 420, tiltDeg: 38, selectedScale: 1.18, glow: true },
     // 能力卡費用（能量）。NOVA 施法（index.html）與 tools/sim-nova.mjs 共用；被動卡（GLITCHSIGHT、FLOW）沒有費用。
@@ -90,11 +95,19 @@
     return Math.round((c.base + Math.round(c.scale * Math.min(c.cap, Math.max(0, score) / goalScore))) * m) + (win ? c.win : 0);
   };
 
-  BA.novaProfile = function (level) {
+  // W15（Q-T7）：星級施法倍率；表裡沒有或不是有限非負數就回 1。
+  BA.novaCastMult = function (star, cfg) {
+    var t = (cfg || BA.CONFIG).novaCastMultByStar, m = t ? t[star] : undefined;
+    return (typeof m === 'number' && isFinite(m) && m >= 0) ? m : 1;
+  };
+
+  // star（選填）＝曲目星級；有給就把 castChance 乘上 BA.novaCastMult(star)（預設 1，數值不變）。
+  BA.novaProfile = function (level, star) {
     var nova = BA.CONFIG.nova;
     var key = Object.prototype.hasOwnProperty.call(nova, level) ? level : 'normal';
     var p = nova[key];
-    return { skill: p.skill, castChance: p.castChance, harmChance: p.harmChance, delayMin: p.delayMin, delayMax: p.delayMax, laneGapMs: p.laneGapMs, maxEmptyMs: p.maxEmptyMs };
+    var cast = star === undefined ? p.castChance : p.castChance * BA.novaCastMult(star);
+    return { skill: p.skill, castChance: cast, harmChance: p.harmChance, delayMin: p.delayMin, delayMax: p.delayMax, laneGapMs: p.laneGapMs, maxEmptyMs: p.maxEmptyMs };
   };
 
   // NOVA 難度的顯示文字：設定頁按鈕標籤與 ENEMY BEHAVIOR PROFILE 一律由 BA.CONFIG.nova 產生，數字不會與實際參數不一致。
