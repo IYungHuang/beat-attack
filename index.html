@@ -1729,6 +1729,7 @@ body.reduced-motion .pd-late, body.reduced-motion .pd-node, body.reduced-motion 
 @media (prefers-reduced-motion: reduce) { .pd-stage::before, .pd-fade { animation: none; } .pd-late, .pd-node, .pd-arrow { transition: none; } }
 /* 收藏頁卡片：圖與名字可點進詳情 */
 .pet-dex-art.pd-open { cursor: pointer; }
+#pdEquip:disabled { opacity: .42; cursor: not-allowed; filter: grayscale(.6); }
 button.pet-dex-name { padding: 0; border: 0; background: none; font: inherit; font-family: var(--f-display); font-size: 20px; line-height: 1.15; cursor: pointer; text-align: left; }
 button.pet-dex-name:hover { text-decoration: underline; text-underline-offset: 3px; }
 button.pet-dex-name:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
