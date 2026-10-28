@@ -82,7 +82,8 @@ await run('bogus lastSong falls back; lastSong used', {}, async (g) => {
     startMatch('overclock'); const c = [state.chartId, profile.lastSong]; state.running = false;
     return { a, b, c };
   });
-  assert.deepEqual(r, { a: 'full', b: 'night', c: ['overclock', 'overclock'] });
+  // W15 Q-T5：沒有（有效的）lastSong 時退回新手推薦第一首（BA.songHints.newbie[0]），不是 manifest 第一首
+  assert.deepEqual(r, { a: await g.page.evaluate(() => BA.songHints.newbie[0]), b: 'night', c: ['overclock', 'overclock'] });
   assert.deepEqual(pageErrors(g), []);
 });
 

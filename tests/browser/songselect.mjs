@@ -5,7 +5,9 @@ import { launchGame, DESKTOP, MOBILE } from './helpers.mjs';
 const SETUP = () => {
   profile.tut1 = true; profile.tut2 = true; profile.starter = true;
   profile.owned = { FOG: 1 }; profile.loadout = ['FOG'];
-  profile.bestScores = { full: 4820 }; profile.lastSong = null;
+  // W15 Q-T5：沒選過曲時預設＝新手推薦第一首（newbie-curve.mjs 測）；這裡固定從第一張卡 full 開始，沿用原本的版面斷言
+  profile.bestScores = { full: 4820 }; profile.lastSong = 'full';
+  profile.novaLevel = 'normal'; // 舊格式 bestScores 視為 normal 成績；新存檔預設 easy（W15 Q-T6），這裡明確用 normal
   save(); renderMenu();
 };
 const sel = (page) => page.evaluate(() => [...document.querySelectorAll('#songSelect .song-card')].findIndex((c) => c.getAttribute('aria-selected') === 'true'));
