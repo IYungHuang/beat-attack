@@ -2877,6 +2877,22 @@ body.reduced-motion .home-deck.is-open > .sub-btn::after { animation: none !impo
   padding: 16px;
 }
 .modal-overlay[hidden] { display: none !important; }
+/* B6：存檔異常說明 */
+#tamperInfo { z-index: 70; }
+.tamper-mask { font-size: 18px; min-width: 40px; justify-content: center; }
+.tamper-mask[hidden] { display: none !important; }
+.tamper-dialog {
+  width: min(520px, 94vw); max-height: 86vh; overflow-y: auto;
+  background: var(--panel); border: 1px solid rgba(255, 90, 90, .5); border-radius: 12px;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, .8), 0 0 30px rgba(255, 90, 90, .2);
+  display: flex; flex-direction: column;
+}
+.tamper-body { padding: 16px 22px 4px; color: var(--ink); font-size: 15px; line-height: 1.7; }
+.tamper-body p { margin: 0 0 10px; overflow-wrap: anywhere; }
+.tamper-actions { display: flex; flex-wrap: wrap; gap: 10px; justify-content: flex-end; padding: 10px 22px 18px; }
+.tamper-actions .btn-ghost { color: var(--ink); padding: 10px 22px; }
+.tamper-ok { border-color: rgba(55, 232, 255, .6) !important; }
+.tamper-actions .tamper-reset { color: var(--red); border-color: rgba(255, 90, 90, .5); }
 
 .settings-dialog {
   width: min(880px, 94vw);
@@ -3113,6 +3129,8 @@ document.documentElement.dataset.theme = window.__theme;
         <button type="button" role="menuitemradio" data-theme="white" aria-checked="false" tabindex="-1"><span class="ht-dot" aria-hidden="true"></span>靜謐</button>
       </div>
     </div>
+    <!-- B6：存檔被判篡改時才顯示；點開看說明（Q-S1 方案 B） -->
+    <button class="btn-hud-gear tamper-mask" id="punish-mask" type="button" aria-haspopup="dialog" aria-controls="tamperInfo" aria-label="存檔異常：點此查看說明" title="存檔異常" hidden>🎭</button>
     <!-- 開啟下載的 .bareplay 回放檔（回放畫面原本只能從 #r= 網址或每日挑戰進入） -->
     <button class="btn-hud-gear" id="btnOpenReplay" type="button" aria-label="開啟回放檔" title="開啟回放檔（.bareplay）">
       <span>▶ 回放檔</span>
@@ -3229,6 +3247,23 @@ document.documentElement.dataset.theme = window.__theme;
 </section>
 
 <!-- 獨立系統設定彈窗 (Settings Modal) -->
+<!-- B6：存檔異常說明（Q-S1 方案 B；文字在 src/punish.js BA.punish.INFO） -->
+<section class="modal-overlay" id="tamperInfo" hidden>
+  <div class="tamper-dialog" role="dialog" aria-modal="true" aria-labelledby="tamperTitle">
+    <header class="dialog-header">
+      <div class="dialog-title-box">
+        <span class="lbl">SAVE INTEGRITY // NOTICE</span>
+        <h2 id="tamperTitle">🎭 存檔異常</h2>
+      </div>
+      <button class="btn-dialog-close" id="tamperClose" type="button" aria-label="關閉說明 (ESC)">✕</button>
+    </header>
+    <div class="tamper-body" id="tamperBody"></div>
+    <footer class="tamper-actions">
+      <button class="btn-ghost tamper-reset" id="tamperReset" type="button">重置存檔…</button>
+      <button class="btn-ghost tamper-ok" id="tamperOk" type="button">知道了</button>
+    </footer>
+  </div>
+</section>
 <section class="modal-overlay" id="settingsModal" hidden>
   <div class="settings-dialog" role="dialog" aria-modal="true" aria-labelledby="stgTitle">
     <header class="dialog-header">
@@ -3802,6 +3837,7 @@ document.documentElement.dataset.theme = window.__theme;
 <script src="assets/models/pet-lume.js"></script>
 <script src="assets/models/pet-noct.js"></script>
 <script src="src/progression.js"></script>
+<script src="src/saveguard.js"></script>
 <script src="src/punish.js"></script>
 <script src="src/deal.js"></script>
 <script src="src/judge.js"></script>
@@ -3976,32 +4012,9 @@ const CAMS = {
 // ======================================================================
 const SAVE_KEY = 'beat-attack-proto-v03';
 
-// W10b：存檔完整性檢查（簡單 checksum，擋隨手改）
-function computeChecksum(p) {
-  if (!p) return '0';
-  const owned = p.owned || {};
-  const parts = [
-    p.coins || 0,
-    p.wins || 0,
-    p.loadoutSlots || 3,
-    Object.keys(owned).sort().map((k) => k + ':' + owned[k]).join(','), // 含張數，改張數也會被抓到
-    JSON.stringify(p.cardLevels || {}),
-    JSON.stringify(p.cardBranches || {}),
-  ];
-  const str = parts.join('|');
-  let h = 0;
-  for (let i = 0; i < str.length; i++) h = (h * 31 + str.charCodeAt(i)) | 0;
-  return (h >>> 0).toString(16);
-}
-function isSaveTampered(p) {
-  if (!p) return false;
-  if (!p._ck) {
-    // W10b 前的舊存檔沒有 checksum，也沒有勝場／等級；有這些卻沒 checksum＝被刪掉了
-    const hasW10b = (p.wins || 0) > 0 || Object.keys(p.cardLevels || {}).length > 0 || Object.keys(p.cardBranches || {}).length > 0;
-    return hasW10b;
-  }
-  return p._ck !== computeChecksum(p);
-}
+// B6：存檔完整性檢查（src/saveguard.js；v1 相容、v2 `_ckv: 2`、篡改標記 `_tf` 黏著）。以下兩個名稱保留給測試與舊程式碼。
+function computeChecksum(p) { return BA.saveguard.v2Checksum(p); }
+function isSaveTampered(p) { return BA.saveguard.verifySave(p).tampered; }
 const freshProfile = () => ({ coins: 0, owned: {}, loadout: [], starter: false, tut1: false, tut2: false, cbSafe: false, theme: 'dystopia', novaLevel: 'normal', bestScores: {}, bestByLevel: {}, lastSong: null, previewMute: false, graphicsQuality: 'high', wins: 0, cardLevels: {}, cardBranches: {}, loadoutSlots: 3, pet: null, pets: { LUME: false, NOCT: false }, petBond: {}, petSeen: {} });
 // W12：讀檔／匯入時，沒有 pets 欄位的舊存檔視為已擁有流明（不剝奪既有玩家）。
 // freshProfile 會給新存檔 false，Object.assign 也會補上 false，所以必須看合併前的原始資料。
@@ -4011,20 +4024,11 @@ function adoptSavedProfile(data) {
   return p;
 }
 let profile = freshProfile();
-try { const raw = localStorage.getItem(SAVE_KEY); if (raw) profile = adoptSavedProfile(JSON.parse(raw)); } catch (e) { /* 無法讀取時用新存檔 */ }
-if (isSaveTampered(profile)) {
-  console.warn('[save] tampered');
-  profile.tampered = true;
-} else {
-  profile.tampered = false;
-}
-// W10b-punish：首頁眼罩
-if (window.BA && BA.punish && BA.punish.isActive(profile)) {
-  setTimeout(function () {
-    var btn = document.getElementById('btnHomeTheme') || document.querySelector('.home-theme, #mTheme');
-    if (btn) BA.punish.showMask(btn.parentNode || btn);
-  }, 300);
-}
+// B6：判定看 JSON.parse 出來的原始資料（不看合併預設值後的物件）；`tampered` 只存在記憶體，存檔裡的同名欄位一律忽略。
+let saveVerdict = { status: 'empty', tampered: false };
+try { const raw = localStorage.getItem(SAVE_KEY); if (raw) { const data = JSON.parse(raw); saveVerdict = BA.saveguard.verifySave(data); profile = adoptSavedProfile(data); } } catch (e) { /* 無法讀取時用新存檔 */ }
+profile.tampered = saveVerdict.tampered;
+if (profile.tampered) console.warn('[save] tampered (' + saveVerdict.status + ')');
 if (!profile.bestByLevel || typeof profile.bestByLevel !== 'object') profile.bestByLevel = {};
 if (!profile.wins) profile.wins = 0;
 if (!profile.cardLevels || typeof profile.cardLevels !== 'object') profile.cardLevels = {};
@@ -4032,6 +4036,8 @@ if (!profile.cardBranches || typeof profile.cardBranches !== 'object') profile.c
 if (!profile.loadoutSlots) profile.loadoutSlots = 3;
 if (window.BA && BA.loadoutSlots) profile.loadoutSlots = BA.loadoutSlots(profile);
 if (window.BA && BA.normalizePets) BA.normalizePets(profile); // W11：寵物裝備／擁有表（舊存檔補預設）
+// B6：未簽章（Q-S2）、v1（Q-P46）、新版（Q-S5）一律靜默改簽 v2；篡改則寫入黏著標記 `_tf`（Q-S1）。
+if (saveVerdict.status !== 'ok' && saveVerdict.status !== 'empty') save();
 function setColorblind(on) {
   on = !!on;
   profile.cbSafe = on;
@@ -4158,8 +4164,10 @@ function recordBest(chartId, score, level) {
   return true;
 }
 function save() {
-  profile._ck = computeChecksum(profile);
-  try { localStorage.setItem(SAVE_KEY, JSON.stringify(profile)); } catch (e) { /* 無痕或封鎖時略過 */ }
+  const out = BA.saveguard.toSaved(profile); // 不寫 `tampered`；篡改中帶 `_tf: 1`；v2 簽章
+  profile._ck = out._ck; profile._ckv = out._ckv;
+  if (out._tf) profile._tf = out._tf;
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify(out)); } catch (e) { /* 無痕或封鎖時略過 */ }
 }
 const ownedIds = () => Object.keys(ABIL).filter((id) => profile.owned[id] > 0);
 const ownedCount = () => Object.values(profile.owned).reduce((a, b) => a + b, 0);
@@ -6131,6 +6139,31 @@ function closeSettings() {
   }
 }
 
+// B6：🎭 存檔異常（Q-S1 方案 B）——不偷錢、不放小丑；只顯示說明，並提供重置存檔（Q-S8 唯一清除方式）
+function updateTamperUI() {
+  const on = !!(window.BA && BA.punish && BA.punish.isActive(profile));
+  $('#punish-mask').hidden = !on;
+  if (!on) $('#tamperInfo').hidden = true;
+}
+function openTamperInfo() {
+  const info = BA.punish.INFO;
+  const body = $('#tamperBody');
+  body.textContent = '';
+  for (const line of info.lines) { const p = document.createElement('p'); p.textContent = line; body.appendChild(p); }
+  $('#tamperInfo').hidden = false;
+  $('#tamperOk').focus();
+}
+function closeTamperInfo() {
+  if ($('#tamperInfo').hidden) return;
+  $('#tamperInfo').hidden = true;
+  if (!$('#punish-mask').hidden) $('#punish-mask').focus();
+}
+function resetSave() {
+  if (!confirm('確定要重置存檔嗎？\n所有金幣、卡牌、寵物、天賦與紀錄都會清空，無法復原。')) return;
+  try { localStorage.removeItem(SAVE_KEY); } catch (e) { /* 無痕或封鎖時略過 */ }
+  location.reload();
+}
+
 function openTraining() {
   closeSettings();
   closeDemo();
@@ -7854,14 +7887,6 @@ function finish() {
   }
   talentGain = BA.talentPoints(profile) - talentBefore; // W10c5：這場有沒有拿到天賦點
   talentStatsLast = { wrongs: ME().wrongs, traps: ME().traps, hits: ME().hits, casts: lastReplay ? lastReplay.inputs.filter((x) => /^[0-2]$/.test(x[1])).length : 0 };
-  // W10b-punish：本場懲罰
-  if (window.BA && BA.punish && BA.punish.isActive(profile)) {
-    BA.punish.scheduleSteal(profile, function (amt) {
-      // 佔位：飄字可之後補
-      console.warn('[punish] stole', amt);
-    });
-    BA.punish.spawnClown();
-  }
   // W10b：重新計算出戰格數
   profile.loadoutSlots = (window.BA && BA.loadoutSlots) ? BA.loadoutSlots(profile) : (profile.loadoutSlots || 3);
   const newRecord = kind === 'match' && state.chartId ? recordBest(state.chartId, ME().score, state.novaLevel) : false;
@@ -8093,8 +8118,6 @@ function claimNext(b) {
   }, { keepOpen: true, recommend: recommendFor(ids), progress: claim, onAuto: claim.total > 1 ? autoClaim : null });
 }
 function finishClaim() {
-  if (window.BA && BA.punish) BA.punish.removeClown();
-
   const b = claim && claim.b;
   claim = null;
   $('#pickModal').hidden = true;
@@ -8751,6 +8774,30 @@ $('#tabAudio').addEventListener('click', renderLatency);
 renderLatency();
 
 $('#settingsModal').addEventListener('click', (e) => { if (e.target === $('#settingsModal')) closeSettings(); });
+// B6：🎭 說明
+$('#punish-mask').addEventListener('click', openTamperInfo);
+$('#tamperClose').addEventListener('click', closeTamperInfo);
+$('#tamperOk').addEventListener('click', closeTamperInfo);
+$('#tamperReset').addEventListener('click', resetSave);
+$('#tamperInfo').addEventListener('click', (e) => { if (e.target === $('#tamperInfo')) closeTamperInfo(); });
+// 說明開著時鍵盤只給對話框用（Esc 關閉；Tab／Enter／Space 照常操作按鈕），不讓遊戲快捷鍵穿透
+window.addEventListener('keydown', (e) => {
+  if ($('#tamperInfo').hidden) return;
+  e.stopImmediatePropagation();
+  if (e.key === 'Escape') { e.preventDefault(); closeTamperInfo(); }
+}, true);
+updateTamperUI();
+// B6 Q-S11：?dev 時提供 BA.dev.patchProfile(patch)——改欄位後照正常 save() 重新簽章（改完不會因此被判篡改；原有篡改標記保留），測試／除錯用
+if (new URLSearchParams(location.search).has('dev')) {
+  BA.dev = BA.dev || {};
+  BA.dev.patchProfile = (patch) => {
+    Object.assign(profile, patch || {});
+    // 不清除篡改標記：?dev 任何人都能開，不能拿來洗 `_tf`（Q-S8）
+    if (BA.normalizePets) BA.normalizePets(profile);
+    save(); updateTamperUI();
+    return JSON.parse(localStorage.getItem(SAVE_KEY));
+  };
+}
 document.querySelectorAll('.stg-tab').forEach((b) => b.addEventListener('click', () => switchSettingsTab(b.dataset.tab)));
 $('#mReducedMotion').addEventListener('click', () => {
   profile.reducedMotion = !profile.reducedMotion;
@@ -8763,7 +8810,7 @@ $('#mAudioPreview').addEventListener('click', () => {
   updateSettingsUI();
 });
 $('#btnExportSave').addEventListener('click', () => {
-  const json = JSON.stringify(profile, null, 2);
+  const json = JSON.stringify(BA.saveguard.toSaved(profile), null, 2); // B6：匯出不含 `tampered`
   if (navigator.clipboard && navigator.clipboard.writeText) {
     navigator.clipboard.writeText(json).then(() => alert('存檔代碼已複製到剪貼簿！')).catch(() => prompt('請複製以下存檔代碼：', json));
   } else {
@@ -8776,9 +8823,13 @@ $('#btnImportSave').addEventListener('click', () => {
   try {
     const data = JSON.parse(raw);
     if (typeof data.coins === 'number' && typeof data.owned === 'object') {
+      // B6 Q-S3：匯入走同一個判定；簽章錯照樣匯入但標記篡改；檔案裡的 `tampered` 欄位忽略
+      const verdict = BA.saveguard.verifySave(data);
       profile = adoptSavedProfile(data);
+      profile.tampered = verdict.tampered;
       if (window.BA && BA.normalizePets) BA.normalizePets(profile); // W11：匯入存檔也要正規化寵物欄位
       save();
+      updateTamperUI();
       setColorblind(profile.cbSafe);
       { const nt = profile.theme; profile.theme = document.documentElement.dataset.theme || nt; switchTheme(nt); }
       setNovaLevel(profile.novaLevel);

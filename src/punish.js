@@ -1,85 +1,29 @@
-// W10b：存檔篡改懲罰骨架（視覺留後細修）
+// B6（Q-S1 方案 B，2026-10-28 裁決）：存檔篡改的後果。
 // UMD：瀏覽器掛到 globalThis.BA；Node 以 module.exports 匯出。
+//
+// 不偷錢、不放小丑（W10b 骨架已移除）。被判篡改的存檔：
+//   · 首頁顯示可點的 🎭，點開看說明（畫面在 index.html #tamperInfo）；
+//   · 不再獲得寵物材料／目標任務進度（Q-P46；W14b 發放前必須呼叫 canEarnProgress）；
+//   · 之後的排行榜不上傳（W10c4 上線時呼叫 canUpload）。
+// 標記 `_tf` 寫在簽章內（src/saveguard.js），存檔洗不掉；只有「重置存檔」能清除（Q-S8）。
 (function (root) {
   'use strict';
   var BA = root.BA = root.BA || {};
 
-  var stealTimers = [];
-  var clownEl = null;
-
   BA.punish = {
-    isActive: function (profile) {
-      return !!(profile && profile.tampered);
-    },
-
-    // 本場安排 2～5 次偷錢（佔位：直接扣金幣 + console）
-    scheduleSteal: function (profile, onSteal) {
-      if (!BA.punish.isActive(profile)) return;
-      stealTimers.forEach(clearTimeout);
-      stealTimers = [];
-      var n = 2 + Math.floor(Math.random() * 4); // 2～5
-      for (var i = 0; i < n; i++) {
-        var delay = 2000 + Math.random() * 8000;
-        stealTimers.push(setTimeout(function () {
-          var amount = 10 + Math.floor(Math.random() * 21); // 10～30
-          if (profile.coins > 0) {
-            profile.coins = Math.max(0, profile.coins - amount);
-            if (typeof onSteal === 'function') onSteal(amount);
-            else console.warn('[punish] stole', amount);
-          }
-        }, delay));
-      }
-    },
-
-    // 對戰中小丑（佔位：純色方塊來回跑）
-    spawnClown: function () {
-      if (clownEl) return;
-      clownEl = document.createElement('div');
-      clownEl.id = 'punish-clown';
-      clownEl.textContent = '🤡';
-      clownEl.style.cssText = [
-        'position:fixed', 'z-index:9999', 'font-size:48px',
-        'pointer-events:none', 'transition:transform 1.2s linear',
-        'left:10px', 'top:40%'
-      ].join(';');
-      document.body.appendChild(clownEl);
-      var dir = 1;
-      var pos = 10;
-      var timer = setInterval(function () {
-        if (!clownEl) { clearInterval(timer); return; }
-        pos += dir * 8;
-        if (pos > window.innerWidth - 60 || pos < 10) dir *= -1;
-        clownEl.style.left = pos + 'px';
-        clownEl.style.transform = dir > 0 ? 'scaleX(1)' : 'scaleX(-1)';
-      }, 50);
-      clownEl._timer = timer;
-    },
-
-    removeClown: function () {
-      if (!clownEl) return;
-      if (clownEl._timer) clearInterval(clownEl._timer);
-      clownEl.remove();
-      clownEl = null;
-    },
-
-    // 首頁小偷眼罩（佔位）
-    showMask: function (container) {
-      if (!container) return;
-      var mask = document.getElementById('punish-mask');
-      if (mask) return;
-      mask = document.createElement('span');
-      mask.id = 'punish-mask';
-      mask.textContent = '🎭';
-      mask.title = '存檔異常';
-      mask.style.cssText = 'margin-left:6px;font-size:18px;';
-      container.appendChild(mask);
-    },
-
-    hideMask: function () {
-      var mask = document.getElementById('punish-mask');
-      if (mask) mask.remove();
+    isActive: function (profile) { return !!(profile && profile.tampered); },
+    canEarnProgress: function (profile) { return !BA.punish.isActive(profile); },
+    canUpload: function (profile) { return !BA.punish.isActive(profile); },
+    INFO: {
+      title: '存檔異常',
+      lines: [
+        '這份存檔的內容和簽章對不上，代表它曾在遊戲外被修改過（例如直接改瀏覽器的 localStorage，或匯入了改過的存檔代碼）。',
+        '你仍然可以照常遊玩、購買、升級；金幣與卡牌不會被扣除。',
+        '但這份存檔之後不會再獲得寵物材料與目標任務進度，未來的排行榜也不會上傳成績。',
+        '這個標記會一直保留，直到你重置存檔（所有進度會清空，無法復原）。',
+      ],
     },
   };
 
-  if (typeof module !== 'undefined' && module.exports) module.exports = BA;
+  if (typeof module !== 'undefined' && module.exports) module.exports = BA.punish;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
