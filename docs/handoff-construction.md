@@ -77,7 +77,7 @@
 | W10d | 卡牌平衡第一批：TIMESTOP、LOCK、FOG | `feat/w10d-card-balance` | W10a、W10b、#90／#91 模擬器修正 | S～M 共 6 步【推測】 | ✅ **#95 已合併**（2026-10-24；6 步 commit `f3bab12`、`41b0d0b`／`a918c3f`、`01d7e56`、`a16319e`／`aa1a934`＋修正 `17ee4d4`、`498de6d`、`21ce709`）；`npm test` 364/364、golden 全過。Q-N7～Q-N10 待裁決（Q-N8 先照建議接受） |
 | W11 | 寵物助手第一批：流明（解除型） | `feat/w11-pet-assistant` | W10a、W10b、W10e | S～M 共 5 步【推測】 | 🔧 施工完成，待製作人試玩；`npm test` 383/383、golden 10/10、sim 校正 normal +2.4 pp；未開 PR |
 | W12 | 寵物系統第二批：發現、收藏、第二隻、養成、美術 | `feat/w11-pet-assistant`（延續） | W11 | 待估 | 🔧 W12a 解鎖／揭示 ✅、W12b 收藏＋宵 ✅（`npm test` 391/391、golden 11/11）、W12c 羈絆 ✅（`npm test` 398/398、`pet-bond` PASS、golden 11/11、宵基礎 18→16）；W12d Blender 美術 ✅（`pet-art` 桌機＋手機 PASS、`npm test` 398/398、golden 11/11）；指引 `docs/construction/w12-guidance.md` |
-| W13 | 寵物生效演出（流明光束打碎控制、宵抽 NOVA 能量）與升級演出；Lv3 之後養成只出設計 | 指引 `docs/w13-pet-vfx`；施工另開 `feat/w13-pet-vfx` | W12（W12d 3D 圖騰）、W10a hexPhysics | W13a 3～4、W13b 1～1.5 人日【推測】 | 📝 指引草案 `docs/construction/w13-guidance.md`（Q-P22～Q-P31 待裁決）；純畫面，golden 須逐位元不變 |
+| W13 | 寵物生效演出（流明光束打碎控制、宵抽 NOVA 能量）與升級演出；W13c 每階段形態＋Lv3 目標任務／材料＋特殊奧義只出設計（建議另開 W14） | 指引 `docs/w13-pet-vfx`；施工另開 `feat/w13-pet-vfx` | W12（W12d 3D 圖騰）、W10a hexPhysics | W13a 3～4、W13b 1～1.5 人日【推測】 | 📝 指引草案 `docs/construction/w13-guidance.md`（Q-P22 已裁決：每階段形態、Lv3 最後一階、Lv3 任務解鎖奧義；Q-P23～Q-P47 待裁決）；純畫面，golden 須逐位元不變 |
 
 W2／W3 與 W4 互不衝突，可並行；W6 開工前 W1 與 W4 必須已合併。
 
