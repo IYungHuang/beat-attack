@@ -1,7 +1,7 @@
 // W12c：羈絆等級。勝利 +1、升級門檻、構築／收藏顯示、等級真的帶進對局效果。
 // 用法：node tests/browser/pet-bond.mjs
 import assert from 'node:assert/strict';
-import { launchGame, DESKTOP, MOBILE } from './helpers.mjs';
+import { launchGame, DESKTOP, MOBILE, seedProfile } from './helpers.mjs';
 
 async function run(name, viewport) {
   const g = await launchGame(viewport);
@@ -108,13 +108,10 @@ async function run(name, viewport) {
     assert.equal(noct.uses, 1);
 
     // ---- 6. 舊存檔沒有 petBond：視為 0，不報錯 ----
-    const legacy = await page.evaluate(() => {
-      const old = JSON.parse(JSON.stringify(profile));
-      delete old.petBond; old.pet = 'LUME'; old.wins = 10;
-      localStorage.setItem(SAVE_KEY, JSON.stringify(old));
-      return true;
-    });
-    assert.equal(legacy, true);
+    // B6 Q-S10：用 seedProfile 寫成 v1 簽章的舊存檔（升級前沒有 petBond），走正常遷移，不會被判篡改
+    const old = await page.evaluate(() => JSON.parse(JSON.stringify(profile)));
+    delete old.petBond; old.pet = 'LUME'; old.wins = 10;
+    await seedProfile(page, old, { version: 1 });
     await page.reload();
     const loaded = await page.evaluate(() => ({
       bond: BA.petBond(profile, 'LUME'),
@@ -123,6 +120,7 @@ async function run(name, viewport) {
       build: (() => { renderBuild(); return document.querySelector('#petLv').textContent; })(),
     }));
     assert.equal(loaded.bond, 0, `${name}: 舊存檔羈絆從 0 開始`);
+    assert.deepEqual(await page.evaluate(() => [profile.tampered, JSON.parse(localStorage.getItem(SAVE_KEY))._ckv]), [false, 2], `${name}: v1 舊存檔不判篡改，讀檔後改簽 v2`);
     assert.equal(loaded.level, 1);
     assert.equal(loaded.build, 'Lv1 · 0/3');
     assert.deepEqual(loaded.petBond, {}, `${name}: 舊存檔不追溯`);

@@ -2,7 +2,7 @@
 // 另外驗證舊存檔（沒有 pets 欄位）不會被剝奪流明。
 // 用法：node tests/browser/pet-unlock.mjs
 import assert from 'node:assert/strict';
-import { launchGame, DESKTOP, MOBILE } from './helpers.mjs';
+import { launchGame, DESKTOP, MOBILE, seedProfile } from './helpers.mjs';
 
 async function run(name, viewport) {
   const g = await launchGame(viewport);
@@ -181,15 +181,12 @@ async function run(name, viewport) {
     assert.equal(laterDone.btn, '裝備');
 
     // ---- 7. 舊存檔（沒有 pets）：視為已擁有，不重複發放 ----
-    const legacy = await page.evaluate(() => {
-      const old = JSON.parse(JSON.stringify(profile));
-      delete old.pets;
-      old.pet = null;
-      old.wins = 4;
-      localStorage.setItem(SAVE_KEY, JSON.stringify(old));
-      return true;
-    });
-    assert.equal(legacy, true);
+    // B6 Q-S10：用 seedProfile 寫成 v1 簽章的舊存檔（升級前沒有 pets），走正常遷移，不會被判篡改
+    const old = await page.evaluate(() => JSON.parse(JSON.stringify(profile)));
+    delete old.pets;
+    old.pet = null;
+    old.wins = 4;
+    await seedProfile(page, old, { version: 1 });
     await page.reload();
     const legacyLoaded = await page.evaluate(() => ({
       owned: profile.pets && profile.pets.LUME,
@@ -198,6 +195,7 @@ async function run(name, viewport) {
       modalHidden: document.querySelector('#petGet').hidden,
       name: (() => { renderBuild(); return document.querySelector('#petName').textContent; })(),
     }));
+    assert.deepEqual(await page.evaluate(() => [profile.tampered, JSON.parse(localStorage.getItem(SAVE_KEY))._ckv]), [false, 2], `${name}: v1 舊存檔不判篡改，讀檔後改簽 v2`);
     assert.equal(legacyLoaded.owned, true, `${name}: 舊存檔視為已擁有流明`);
     assert.equal(legacyLoaded.pet, null);
     assert.equal(legacyLoaded.wins, 4);
