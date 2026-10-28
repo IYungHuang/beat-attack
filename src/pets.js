@@ -77,7 +77,7 @@
     profile.petBond[id] = after;
     return { id: id, before: before, after: after, levelBefore: levelBefore, levelAfter: levelAfter, leveled: levelAfter > levelBefore };
   };
-  // 舊存檔／匯入存檔正規化：只補欄位、不新增存檔 key。
+  // 舊存檔／匯入存檔正規化：只補欄位（W13b 起多補 petSeen，Q-P27）。
   // 沒有 pets 的舊存檔視為已擁有流明（不剝奪既有玩家）；新存檔由 freshProfile 明確給 false。
   // 裝備中的寵物必須存在且已擁有，否則卸下。
   BA.normalizePets = function (profile) {
@@ -85,7 +85,37 @@
     if (!profile.pets || typeof profile.pets !== 'object') profile.pets = { LUME: true };
     if (profile.pet && (!BA.petById(profile.pet) || !BA.petOwned(profile, profile.pet))) profile.pet = null;
     if (profile.pet == null) profile.pet = null;
+    // W13b：已看過的升級等級（收藏頁補播用）。缺欄位／缺該寵物＝已看過，舊存檔不會一次跳出一堆「新」。
+    // 只留正整數；不列入存檔 checksum（純畫面標記，不是進度）。
+    if (!profile.petSeen || typeof profile.petSeen !== 'object' || Array.isArray(profile.petSeen)) profile.petSeen = {};
+    Object.keys(profile.petSeen).forEach(function (k) {
+      var v = profile.petSeen[k];
+      if (!BA.petById(k) || typeof v !== 'number' || !(v >= 1)) delete profile.petSeen[k];
+      else profile.petSeen[k] = Math.min(3, v | 0);
+    });
     return profile;
+  };
+
+  // W13b：升級後還沒在收藏頁看過＝「新」。缺紀錄＝已看過。
+  BA.petIsNew = function (profile, id) {
+    if (!profile || !BA.petOwned(profile, id)) return false;
+    var seen = profile.petSeen && profile.petSeen[id];
+    if (typeof seen !== 'number') return false;
+    return seen < BA.petLevel(profile, id);
+  };
+  // 升級當下呼叫：記下升級前的等級（只在沒有更舊的未看紀錄時寫，連升兩級也只補播一次到最新等級）
+  BA.petMarkLeveled = function (profile, id, levelBefore) {
+    if (!profile || !BA.petById(id)) return;
+    if (!profile.petSeen || typeof profile.petSeen !== 'object') profile.petSeen = {};
+    var cur = profile.petSeen[id];
+    if (typeof cur !== 'number' || cur > levelBefore) profile.petSeen[id] = Math.max(1, levelBefore | 0);
+  };
+  // 收藏頁看過：記成目前等級（之後不再播、不再標「新」）
+  BA.petMarkSeen = function (profile, id) {
+    if (!profile || !BA.petById(id)) return false;
+    if (!BA.petIsNew(profile, id)) return false;
+    profile.petSeen[id] = BA.petLevel(profile, id);
+    return true;
   };
 
   // W12：檢查解鎖條件（流明 2 勝、宵 6 勝），依 BA.PETS 順序一次只發一隻。

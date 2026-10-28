@@ -139,3 +139,36 @@ test('解鎖：舊存檔缺 pets 時先正規化，不會重複發放', () => {
   assert.equal(BA.petUnlockCheck(null), null);
   assert.equal(BA.petUnlockCheck({ wins: 9 }), null); // 沒有 pets 表：不憑空解鎖
 });
+
+test('W13b petSeen：舊存檔缺欄位＝已看過，不顯示「新」', () => {
+  const old = BA.normalizePets({ pets: { LUME: true }, petBond: { LUME: 5 } });
+  assert.deepEqual(old.petSeen, {});
+  assert.equal(BA.petIsNew(old, 'LUME'), false);
+  // 壞值清掉、未定義寵物清掉、超過 3 夾住；既有欄位不動
+  const bad = BA.normalizePets({ pets: { LUME: true }, pet: 'LUME', petBond: { LUME: 3 }, petSeen: { LUME: 'x', NOCT: 0, BOGUS: 1 } });
+  assert.deepEqual(bad.petSeen, {});
+  assert.equal(bad.pet, 'LUME');
+  assert.deepEqual(bad.petBond, { LUME: 3 });
+  assert.deepEqual(BA.normalizePets({ pets: { LUME: true }, petSeen: { LUME: 9 } }).petSeen, { LUME: 3 });
+  assert.deepEqual(BA.normalizePets({ pets: { LUME: true }, petSeen: [1] }).petSeen, {});
+});
+
+test('W13b petSeen：升級標「新」，看過後清除，只補播一次', () => {
+  const p = BA.normalizePets({ pets: { LUME: true, NOCT: true }, petBond: { LUME: 2 }, petSeen: {} });
+  const g = BA.petBondAdd(p, 'LUME');
+  assert.equal(g.leveled, true);
+  BA.petMarkLeveled(p, 'LUME', g.levelBefore);
+  assert.deepEqual(p.petSeen, { LUME: 1 });
+  assert.equal(BA.petIsNew(p, 'LUME'), true);
+  assert.equal(BA.petIsNew(p, 'NOCT'), false, '沒升級的不受影響');
+  // 還沒看就再升一級：保留最舊的未看紀錄
+  p.petBond.LUME = 7; const g2 = BA.petBondAdd(p, 'LUME');
+  BA.petMarkLeveled(p, 'LUME', g2.levelBefore);
+  assert.deepEqual(p.petSeen, { LUME: 1 });
+  assert.equal(BA.petMarkSeen(p, 'LUME'), true);
+  assert.deepEqual(p.petSeen, { LUME: 3 });
+  assert.equal(BA.petIsNew(p, 'LUME'), false);
+  assert.equal(BA.petMarkSeen(p, 'LUME'), false, '第二次看不再播');
+  // 未擁有不算新
+  assert.equal(BA.petIsNew({ pets: {}, petSeen: { NOCT: 1 }, petBond: { NOCT: 3 } }, 'NOCT'), false);
+});
