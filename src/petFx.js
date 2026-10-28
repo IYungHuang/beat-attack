@@ -96,14 +96,15 @@
     var now = function () { return root.performance ? root.performance.now() : Date.now(); };
     var S = {}; // 取樣暫存
     var P = { x: 0, y: 0 };
-    var api = { mode: 'none', ready: false, stats: { plays: 0, last: null }, log: [] };
+    var api = { mode: 'none', ready: false, stats: { plays: 0, last: null, frameMaxMs: 0, playMaxMs: 0 }, log: [] };
     var cur = { id: null, theme: null, name: '', role: null };
     var g3 = null; // 3D 物件
     var L = null;
     var dom2 = null; // SVG 退路
     var run = { on: false, t0: 0, plan: null, si: 0, kind: null, e: null, home: { x: 0, y: 0 }, aim: { x: 0, y: 0 }, hit: { x: 0, y: 0 }, src: { x0: 0, x1: 0, y: 0 }, ctrl: { x: 0, y: 0 }, size: 1, top: 0 };
     var fxQueued = false;
-    var fxObj = { update: function (t) { var r = tick(t); if (!r) fxQueued = false; return r; } };
+    // 每幀成本（只算 petFx 自己的 JS，不含 renderer.render）：給 perf 測試看最大值
+    var fxObj = { update: function (t) { var a = now(), r = tick(t); var d = now() - a; if (d > api.stats.frameMaxMs) api.stats.frameMaxMs = d; if (!r) fxQueued = false; return r; } };
     var rafId = 0;
     var tagTimer = 0, chipTimer = 0, ghostTimer = 0, jumpTimer = 0;
     var N_PART = 32;
@@ -258,6 +259,19 @@
       if (g3.parts.material !== want) g3.parts.material = want;
       g3.white = !p.additive;
     }
+    function uploadTex(objs, extra) {
+      var R = L && L.renderer, seen = [];
+      if (!R || !R.initTexture) return;
+      var add = function (t) { if (t && t.isTexture && t.image && seen.indexOf(t) < 0) seen.push(t); };
+      (extra || []).forEach(add);
+      objs.forEach(function (o) {
+        o.traverse(function (c) {
+          var ms = c.material ? (Array.isArray(c.material) ? c.material : [c.material]) : [];
+          ms.forEach(function (m) { for (var k in m) if (m[k] && m[k].isTexture) add(m[k]); });
+        });
+      });
+      seen.forEach(function (t) { try { R.initTexture(t); } catch (_) {} });
+    }
     function dispose3d() {
       if (!g3) return;
       g3.objs.forEach(function (o) { if (o.parent) o.parent.remove(o); });
@@ -295,6 +309,7 @@
         g3.parts.count = 1;
         return L.prewarm(objs).then(function () {
           if (twin.parent) twin.parent.remove(twin);
+          if (g3) uploadTex(objs.concat([]), g3.texs); // compile 不會上傳貼圖：這裡先上傳，觸發時第一幀才不會 texStorage2D
           if (g3) { g3.parts.material = keep; g3.parts.count = 0; g3.objs.forEach(function (o) { o.visible = false; }); }
           api.ready = true; api.stats.prepareMs = Math.round(now() - t0);
           return true;
@@ -485,7 +500,10 @@
       g3.parts.visible = used > 0;
     }
 
-    api.play = function (e) {
+    api.play = function (e) { // 觸發當下（engine emit 同步）的成本記到 stats.playMaxMs
+      var a = now(); play(e); var d = now() - a; if (d > api.stats.playMaxMs) api.stats.playMaxMs = d;
+    };
+    function play(e) {
       if (!e || e.type !== 'petAct') return;
       if (run.on) finishNow(); // 前一段還沒播完：立刻收尾（同一時間只播一段）
       if (cur.id !== e.id) { var def = BA.petById ? BA.petById(e.id) : null; cur.name = def ? def.name : e.id; cur.role = def ? def.role : null; }
@@ -504,7 +522,7 @@
         rafId = root.requestAnimationFrame(rafLoop);
       }
       tick(run.t0); // 0ms 的步驟（能量條、殘影）同步做掉
-    };
+    }
     api.running = function () { return run.on; };
     // 測試／截圖專用：把目前這段演出停在 ms（之後的步驟不會觸發），release() 從該點繼續
     var hold = null, tagPending = false;

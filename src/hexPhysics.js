@@ -816,6 +816,12 @@
       var moved = [];
       (objs || []).forEach(function (o) { if (!o) return; moved.push([o, o.parent, o.visible]); o.visible = true; warmScene.add(o); });
       var restore = function () {
+        // compile 只編 shader：貼圖、頂點緩衝與 three 內部的查表貼圖（MeshStandardMaterial 第一次畫才建）要真的畫一次才上傳。
+        // 畫進 1×1 的離屏目標，畫面不受影響；觸發當下第一幀就不會再配置 GPU 資源。
+        try {
+          var rt = new THREE.WebGLRenderTarget(1, 1), prev = renderer.getRenderTarget();
+          renderer.setRenderTarget(rt); renderer.render(warmScene, cam); renderer.setRenderTarget(prev); rt.dispose();
+        } catch (err) { console.warn('[hexPhysics] prewarm render failed', err); }
         moved.forEach(function (m) { var o = m[0]; warmScene.remove(o); if (m[1]) m[1].add(o); o.visible = m[2]; });
         api.stats.prewarmMs = Math.round(now() - t0);
         return true;
