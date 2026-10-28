@@ -97,8 +97,8 @@ async function run(name, viewport) {
     await page.click('#rCta .btn-main');                       // 前往教學 2
     // ---- tutorial 2 ----
     await waitFor(page, resultsUp('tut2'), 'tutorial 2 results');
-    // W12a：教學 1 勝＋教學 2 勝＝第二場 PvE 勝利 → 獲得流明。揭示視窗只在結算頁／主選單閒置時跳出；
-    // 若玩家（bot）在 700ms 內就按了領取，揭示會延後到回主選單，絕不蓋住選卡或商店。
+    // W15（Q-T9＋Q-T10）：教學勝利不計勝場，流明要 2 場真正的 PvE 勝利 → 教學結束時絕不揭示。
+    // 揭示視窗只在結算頁／主選單閒置時跳出；若玩家（bot）在 700ms 內就按了領取，揭示會延後到回主選單，絕不蓋住選卡或商店。
     const petGetUp = () => page.evaluate(() => !document.querySelector('#petGet').hidden && document.querySelector('#petGet').dataset.pet);
     let petSeen = 0;
     const dismissPetGet = async (where) => {
@@ -119,42 +119,40 @@ async function run(name, viewport) {
 
     // ---- build ----
     await page.click('#sBack');
-    // 教學是否「勝過 NOVA」取決於 bot 的分數（慢機器／行動版可能輸），所以依實際勝場判斷是否該揭示
+    // W15 Q-T10：不論 bot 在教學贏或輸，勝場都還是 0、也不揭示流明
     const tutWins = await page.evaluate(() => profile.wins || 0);
-    if (tutWins >= 2) {
-      if (!petSeen) {
-        await waitFor(page, () => !document.querySelector('#petGet').hidden, 'deferred LUME reveal on menu', 5000);
-        await dismissPetGet('deferred to menu');
-      }
-      assert.equal(petSeen, 1, 'LUME revealed exactly once');
-    } else {
-      await page.waitForTimeout(300);
-      assert.equal(petSeen + (await petGetUp() ? 1 : 0), 0, `no LUME reveal with only ${tutWins} tutorial win(s)`);
-    }
-    console.log(`  tutorial wins=${tutWins}, LUME reveal ${petSeen ? 'shown + dismissed' : 'not due'}`);
+    assert.equal(tutWins, 0, 'tutorial wins do not count (Q-T10)');
+    await page.waitForTimeout(900);
+    assert.equal(petSeen + (await petGetUp() ? 1 : 0), 0, 'no LUME reveal after the tutorial');
+    console.log(`  tutorial wins=${tutWins}, LUME reveal not due`);
     await clickHomeCard(page, '#mBuild');
     await page.waitForSelector('#ownedTiles .tile');
     await page.click('#ownedTiles .tile');
     assert.ok(await page.evaluate(() => profile.loadout.length >= 1), 'loadout chosen');
-    assert.equal(await page.evaluate(() => profile.novaLevel), 'normal');
+    assert.equal(await page.evaluate(() => profile.novaLevel), 'easy', 'new save defaults to easy (W15 Q-T6)');
     await page.evaluate(() => toMenu());
 
-    // ---- song select -> build (night, the second card) -> match vs NOVA normal ----
+    // ---- song select -> build (night) -> match vs NOVA easy（新存檔預設） ----
     await page.click('#mMatch');
     await page.waitForSelector('#songSelect:not([hidden])');
     assert.equal(await page.locator('#songSelect .song-card').count(), 11, 'eleven song cards');
-    assert.equal(await page.evaluate(() => document.querySelector('#songSelect .song-card[aria-selected="true"]').dataset.id), 'full', 'first card selected by default');
-    await page.keyboard.press('ArrowRight');                     // second card = night
+    const ssInfo = await page.evaluate(() => ({ sel: document.querySelector('#songSelect .song-card[aria-selected="true"]').dataset.id,
+      ids: [...document.querySelectorAll('#songSelect .song-card')].map((c) => c.dataset.id),
+      badges: [...document.querySelectorAll('#songSelect .sc-newbie')].map((b) => b.closest('.song-card').dataset.id), newbie: BA.songHints.newbie }));
+    assert.equal(ssInfo.sel, ssInfo.newbie[0], 'first newbie recommendation selected by default (W15 Q-T5)');
+    assert.deepEqual(ssInfo.badges.slice().sort(), ssInfo.newbie.slice().sort(), '新手推薦 badges on the recommended songs');
+    { const d = ssInfo.ids.indexOf('night') - ssInfo.ids.indexOf(ssInfo.sel);   // 用方向鍵走到 night
+      for (let i = 0; i < Math.abs(d); i++) await page.keyboard.press(d > 0 ? 'ArrowRight' : 'ArrowLeft'); }
     assert.equal(await page.evaluate(() => document.querySelector('#songSelect .song-card[aria-selected="true"]').dataset.id), 'night');
     await page.click('#ssConfirm');
     await page.waitForSelector('#build:not([hidden])');
     assert.ok((await page.textContent('#buildSong')).includes('夜行'), 'build title shows 夜行');
     await page.click('#btnStart');
-    const rs = await page.evaluate(() => ({ kind: state.kind, skill: match.sides[1].ai.skill, exp: BA.novaProfile('normal').skill, on: match.sides[1].on, chartId: state.chartId }));
+    const rs = await page.evaluate(() => ({ kind: state.kind, skill: match.sides[1].ai.skill, exp: BA.novaProfile('easy').skill, on: match.sides[1].on, chartId: state.chartId }));
     assert.equal(rs.kind, 'match');
     assert.equal(rs.chartId, 'night', 'state.chartId is the selected song');
     assert.equal(rs.on, true);
-    assert.equal(rs.skill, rs.exp, 'NOVA normal honoured');
+    assert.equal(rs.skill, rs.exp, 'NOVA easy honoured');
     await waitFor(page, resultsUp('match'), 'match results', 240000);
 
     const out = await page.evaluate(() => ({
