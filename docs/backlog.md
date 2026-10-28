@@ -160,12 +160,13 @@
 | N5 | 全息投影人物走路 | 等素材 | 需要有骨架的模型 |
 | N6 | W7 分軌疊層（8 首 mp3 曲改用真實分軌升降層） | 等分軌 | 規格見 `docs/design/music-requirements.md`；未提供前維持合成疊層 |
 | B5 | 外部美術載入機制 | 等素材 | 見上 |
-| B6 | 存檔篡改懲罰（🤡）誤判與演出外洩 | ✅ 已施工，待合併（PR #107） | Q-S1～Q-S11 已裁決（方案 B：`_tf` 黏著標記＋🎭 說明，移除小丑與偷錢）；checksum v2 `src/saveguard.js`；回歸 `tests/saveguard.test.mjs`、`tests/browser/save-guard.mjs`；見 [`b6-guidance.md`](construction/b6-guidance.md) §10 |
+| B6 | 存檔篡改懲罰（🤡）誤判與演出外洩 | ✅ 已合併（#107） | Q-S1～Q-S11 已裁決（方案 B：`_tf` 黏著標記＋🎭 說明，移除小丑與偷錢）；checksum v2 `src/saveguard.js`；回歸 `tests/saveguard.test.mjs`、`tests/browser/save-guard.mjs`；見 [`b6-guidance.md`](construction/b6-guidance.md) §10 |
 | N7 | W13 寵物生效演出與升級演出 | ✅ 已合併（#106） | Q-P22～Q-P47 全部裁決（照建議）；見 `docs/construction/w13-guidance.md` |
-| N8 | W14 寵物形態、Lv3 目標任務＋材料、特殊奧義 | 待辦（W13 ✅；依賴 B6 第 1～2 項＝B6a／B6b，鍵位待確認） | 骨架 `docs/construction/w14-guidance.md`；W14a→b→c；奧義須 sim；鍵位 `E` 衝突，建議 `R` |
-| B7 | 重開／退出後開場追趕多步；寵物裝備快速雙擊 SFX 疊音 | ① ✅ 已修，待合併（PR 草稿 `fix/audio-restart-catchup-sfx-overlap`）；② 無法重現 | 來源：模擬試玩報告（Agent 執行，非真人）；回歸 `tests/browser/restart-catchup.mjs`、`tests/browser/pet-equip-sfx.mjs`；見下方 B7 |
+| N8 | W14 寵物形態、Lv3 目標任務＋材料、特殊奧義 | W14a ✅ #109、W14d ✅ #110；W14b／W14c 等真人試玩 | 指引 `docs/construction/w14-guidance.md`；W14b 發材料前必須呼叫 `BA.punish.canEarnProgress`；W14c 奧義鍵 `R` 待確認、必跑 sim |
+| B7 | 重開／退出後開場追趕多步；寵物裝備快速雙擊 SFX 疊音 | ✅ 已合併（#111）：① 已修；② 無法重現，只留限音護欄 | 來源：模擬試玩報告（Agent 執行，非真人）；回歸 `tests/browser/restart-catchup.mjs`、`tests/browser/pet-equip-sfx.mjs`；見下方 B7 |
+| N9 | W15 新手難度曲線（星級、推薦、預設 easy、教學不計勝場） | W15a ✅、W15b ✅（#112）；W15c 等真人回放 | W15c 是平衡工作：修 night／overclock／full 譜面＋3～5 份真人新手回放校正；見 `docs/construction/w15-guidance.md` |
 
-## B7　重開／退出後開場追趕多步；寵物裝備快速雙擊 SFX 疊音［① 已修待合併 · ② 無法重現 · 2026-10-28 記錄］
+## B7　重開／退出後開場追趕多步；寵物裝備快速雙擊 SFX 疊音［✅ 已合併 #111 · ① 已修 · ② 無法重現 · 2026-10-28 記錄］
 
 **來源：** 模擬試玩報告（Agent 執行，非真人），視為線索，先重現再修。
 
@@ -185,9 +186,9 @@
 
 **處置：** 不憑空加修正。這支測試留作護欄：同時在響的 UI 音源必須 ≤ 1，日後若替裝備加音效，須自帶限音（打斷或壓低前一個），且不能吞掉狀態切換。若真人試玩仍聽到疊音，請附錄影與裝置／瀏覽器資訊再查（可能是系統或其他分頁的聲音）。
 
-## B6　存檔篡改懲罰（🤡）誤判與演出外洩［✅ 已施工，待合併 PR #107 · 2026-10-27 記錄］
+## B6　存檔篡改懲罰（🤡）誤判與演出外洩［✅ 已合併 #107 · 2026-10-27 記錄］
 
-> 2026-10-28 施工：方案 B（小丑與偷錢已移除），詳見指引 §10。
+> 2026-10-28 已合併（PR #107，`b817a33`）：方案 B（小丑與偷錢已移除），詳見指引 §10。
 > 2026-10-28：施工指引見 [`docs/construction/b6-guidance.md`](construction/b6-guidance.md)。下列三項已重現（R2、R3、R4），另發現匯入洗白、`tampered` 被寫進存檔／匯出、存一次檔即洗白等問題，詳見指引 §2。
 
 **現象【Yung 回報】：** 對戰中畫面右側出現一個 🤡 沿螢幕邊緣左右走動（螢幕錄影 2026-10-27 22:25）。Yung 表示當下並沒有改過存檔。

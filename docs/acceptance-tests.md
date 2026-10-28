@@ -32,7 +32,7 @@ npx playwright install chromium
 npm test
 ```
 
-預期：`# pass N`、`# fail 0`（2026-10-21 時 N＝121）。
+預期：`# pass N`、`# fail 0`（2026-10-28 `main` `d178d79` 時 N＝446）。
 
 ### A.3 瀏覽器測試（Playwright，無頭 Chromium）
 
@@ -50,6 +50,8 @@ node tests/browser/full-flow.mjs        # 最久，約 6–10 分鐘
 ```
 
 要一次跑全部可用 `npm run test:browser`（約 10–15 分鐘；遇到第一個失敗就會停止，所以建議逐支跑）。
+
+> 2026-10-22 之後新增的工作包各有專屬瀏覽器測試（`match-golden`、`sim-consistency`、`replay`、`pet-*`、`save-guard`、`newbie-curve` 等），逐包清單見 §C；全套 `npm run test:browser` 已包含它們。
 
 ### A.4 已知不穩的測試
 
@@ -390,6 +392,125 @@ NOVA 四個難度的命中率都調低（easy 0.34、normal 0.36、hard 0.43、h
 | 7 | 手機 viewport | 圖騰縮成 88px 仍看得出是環／月牙，卡片不橫向捲動 |
 | 8 | 對戰中 HUD | 仍是 SVG 晶片（沒有 3D），不影響幀率 |
 | 9 | 用 `file://` 直開 `index.html` | 模型照常載入（base64 內嵌），Console 無錯誤 |
+
+---
+
+### W13　寵物生效演出與升級演出（2026-10-28，`docs/w13-pet-vfx`，PR #106 已合併）
+
+**自動測試**
+- `npm test`（446 項）。
+- `node tests/browser/pet-vfx.mjs`、`pet-vfx-reduced.mjs`、`pet-levelup.mjs`、`match-golden.mjs`、`music-golden.mjs`。
+- `node tests/browser/pet-vfx-perf.mjs`：**無頭 SwiftShader 下連 `main` 也會偶發失敗，屬環境問題**；實機量測由 gavin 在 M1 上做，失敗不列入驗收。
+
+**製作人試玩**（`npm run dev`）
+
+| # | 操作 | 預期 |
+| --- | --- | --- |
+| 1 | 裝備流明，讓 NOVA 放 FOG／LOCK／FAKE／REVERSE | 晶片閃 → 圖騰飛出 → 光束命中控制 → 碎裂 → 回位；控制確實解除，分數／能量／連擊不變 |
+| 2 | 裝備宵，等 NOVA 有能量 | 能量流從 NOVA 沿弧線回圖騰，`#rvEn` 立即下降並留殘影；每 2 小節一次、每場最多 6 次 |
+| 3 | 三種主題各看一次 | 演出顏色跟著主題，不遮牌軌、分數、連擊或能力列 |
+| 4 | 系統開啟「減少動態」 | 只留靜態名牌與晶片色閃，沒有光束、粒子、飛行 |
+| 5 | 用 `?nophys` 或 WebGL 不可用 | 走 2D 退路（SVG 沿路徑移動＋CSS 線條），功能一致 |
+| 6 | 手機 viewport | 晶片只留圖示＋次數；演出不溢出、不擋操作 |
+| 7 | 升級到 Lv2／Lv3 | 結算頁升級卡播變身（≤1.6 秒、不擋「繼續」）；收藏頁補播一次短版 |
+
+---
+
+### W14a　寵物每階段形態（2026-10-28，`feat/w14a-pet-forms`，PR #109 已合併）
+
+**自動測試**
+- `npm test`。
+- `node tests/browser/pet-forms.mjs`、`pet-art.mjs`、`pet-levelup.mjs`、`pet-models.mjs`、`match-golden.mjs`。
+
+**製作人試玩**（`npm run dev`）
+
+| # | 操作 | 預期 |
+| --- | --- | --- |
+| 1 | 流明羈絆 Lv1／Lv2／Lv3 | 形態依序為「微光／流明環／曙光」；Lv2 是程式配件＋調色，Lv3 是 Blender 新輪廓 |
+| 2 | 宵羈絆 Lv1／Lv2／Lv3 | 形態依序為「新月／弦月／蝕月」 |
+| 3 | 收藏頁點三顆形態鈕 | 圖騰即時切換，不殘留第二個 canvas |
+| 4 | 升級瞬間 | 舊形 → 白光 → 新形，≤1.6 秒；減少動態時直接換形 |
+| 5 | 對戰中 HUD 與 3D 圖騰 | 形態跟著羈絆等級，不影響幀率與判定 |
+| 6 | 用 `file://` 直開 | Lv3 模型（base64 內嵌）照常載入，Console 無錯誤 |
+
+---
+
+### W14d　寵物圖鑑展示頁（2026-10-28，`feat/w14d-pet-showcase`，PR #110 已合併）
+
+**自動測試**
+- `npm test`。
+- `node tests/browser/pet-detail.mjs`（桌機＋手機＋三主題＋減少動態）、`pet-forms.mjs`、`pet-levelup.mjs`。
+
+**製作人試玩**（`npm run dev`）
+
+| # | 操作 | 預期 |
+| --- | --- | --- |
+| 1 | 收藏頁點寵物卡（圖或名字） | 進入詳情頁：大 3D 舞台、進化鏈、風味文、完整規則、三階數值、羈絆 |
+| 2 | 進頁後 | 自動播一次進化（Lv1→Lv2→Lv3，約 1.3 秒）；可跳過、可重播 |
+| 3 | 點進化鏈任一格 | 舞台切換到該形態，`aria-pressed` 正確 |
+| 4 | 未達成的階段 | 剪影＋名稱＋條件；風味文與能力依 Q-P50 顯示「？？？」 |
+| 5 | 拖曳舞台 | 可旋轉；放手後回到自動慢轉（減少動態時不自動轉） |
+| 6 | 三種主題、手機 viewport | 不溢出、不重疊；整頁只有 1 個 WebGL context；離開頁面即釋放 |
+| 7 | 底部「裝備／回收藏」 | 裝備狀態與收藏頁同步 |
+
+---
+
+### B6　存檔篡改判定與懲罰修正（2026-10-28，`docs/b6-save-tamper`，PR #107 已合併）
+
+**自動測試**
+- `npm test`（含 `tests/saveguard.test.mjs`）。
+- `node tests/browser/save-guard.mjs`（桌機＋手機 R1～R8）、`match-golden.mjs`。
+
+**製作人試玩**（`npm run dev`）
+
+| # | 操作 | 預期 |
+| --- | --- | --- |
+| 1 | 正常玩、正常存檔、重開 | 不判篡改、首頁沒有 🎭；舊存檔（無 `_ck`／v1）靜默改簽 v2 |
+| 2 | 用開發工具把存檔數字改大後重載 | 首頁出現可點的 🎭「存檔異常」說明；不再出現小丑或偷錢 |
+| 3 | 被標記後贏一場 | 不發 W14b 材料、不給任務進度；一般金幣與卡牌照常 |
+| 4 | 被標記後重新存檔／匯出再匯入 | `_tf` 黏著，不會洗白 |
+| 5 | 設定頁「重置存檔」 | 清除標記，回到全新存檔 |
+| 6 | 教學關 | 不受標記影響 |
+
+---
+
+### B7　重開追趕與寵物裝備 SFX（2026-10-28，`fix/audio-restart-catchup-sfx-overlap`，PR #111 已合併）
+
+**自動測試**
+- `node tests/browser/restart-catchup.mjs`（桌機＋手機）、`track-buffer.mjs`、`pet-equip-sfx.mjs`。
+- `npm test`。
+
+**製作人試玩**（`npm run dev`）
+
+| # | 操作 | 預期 |
+| --- | --- | --- |
+| 1 | 開局後 0～500ms 內回首頁／退出，立刻再開新局 | 第一拍不被吃掉、牌不跳格；一局音軌只起播一次 |
+| 2 | 連續快速重開 3 次 | 每次都只排 1 步，沒有一次補 3～4 步 |
+| 3 | 收藏／詳情頁快速雙擊裝備／卸下 | 狀態正確切換；同時最多 1 個 UI 音源（目前沒有音效，留護欄） |
+
+---
+
+### W15　新手難度曲線（2026-10-28，`feat/w15-difficulty-curve`，PR #112 已合併）
+
+**自動測試**
+- `npm test`（含 `stars`、`sim-profile`、`song-hints`）。
+- `node tests/browser/newbie-curve.mjs`（桌機＋手機）、`songselect.mjs`、`redline.mjs`、`manifest.mjs`、`full-flow.mjs`。
+- `node tools/sim-suite.mjs --profile all`（報告用，不是閘門；數字一律【推測】）。
+- golden（music／match／two-player／sim-consistency／replay）逐位元不變。
+
+**製作人試玩**（`npm run dev`；建議先重置存檔）
+
+| # | 操作 | 預期 |
+| --- | --- | --- |
+| 1 | 重置存檔後開設定 | NOVA 難度預設 **easy** |
+| 2 | 進選曲 | 勝場 < 3 時，shells／echo／goal 顯示「新手推薦」；預設停在推薦曲 |
+| 3 | 用 easy 贏 3 場 | 第 3 場結算提示一次「試試普通難度？」；按「先維持簡單」後不再提示 |
+| 4 | 打教學 1／教學 2 | 勝利不增加 `profile.wins`；重玩也不計 |
+| 5 | 教學後贏 2 場真正的 PvE | 流明才解鎖（不是 tut2 完成就給） |
+| 6 | 舊存檔 | 難度與勝場照舊，不回溯扣勝場、不收回已解鎖寵物 |
+| 7 | 星級與推薦 | 星級＝D14 密度帶；推薦依參考玩家勝率，不只看星級（night 是 ★1 但不再被推薦） |
+
+> **W15c 尚未施工**：night／overclock／full 的勝率修正與 `--casual` 校正屬平衡工作，等 3～5 份真人新手回放，驗收項目屆時追加。
 
 ---
 

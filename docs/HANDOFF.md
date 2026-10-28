@@ -15,8 +15,8 @@
 | --- | --- |
 | 已完成 | v0.4（搶拍判定、疊樂器層、共鳴停牌、色弱紋路、編譜工具、構築演化「設計文件」）＋選曲畫面；之後 NOVA 四級（v0.5–v0.7）、公平發牌（v0.6）、3D 場景與 11 首曲目；2026-10 施工進度見 `handoff-construction.md` |
 | 試玩 | Yung 試玩過一次：能進行對戰；**難度偏高**（普通幾乎等於困難）。尚無其他真人試玩，所有數值仍是估計 |
-| Git | 主線是 `main`（`feature/3d-scene-overhaul` 已於 PR #16 合併回 `main`）；之後每個工作包一條分支、一個 PR（見 `handoff-construction.md`）。`spike/backing-track`（背景曲實驗，不採用）仍留在 GitHub。Remote：`https://github.com/IYungHuang/beat-attack`（私有） |
-| 下一步 | 以 `docs/handoff-construction.md` §3 總表為準（2026-10-28：W11～W13 已合併 #105／#106；W9 伺服器加固 #96 已合併，下一步真機試玩；W14 等製作人確認奧義鍵 `R`；B6 已裁決方案 B 並施工完成，PR #107 待合併，W14b 前須先合併）。待辦清單見 `docs/backlog.md`「2026-10-22 更新」表（N1、N2、N4～N8、B5、B6）；B1–B4、N3（W10b #53）、N7（W13 #106）已完成 |
+| Git | 主線是 `main`；每個工作包一條分支、一個 PR（見 `handoff-construction.md`）。2026-10-28 已合併 #106（W13）、#107（B6）、#109（W14a）、#110（W14d）、#111（B7）、#112（W15a／b），`main` 為 `d178d79`。`spike/backing-track`（背景曲實驗，不採用）與本地 `backup/training-modal-ia`（標題／訓練彈窗備份）**都先保留**，不刪。Remote：`https://github.com/IYungHuang/beat-attack`（私有） |
+| 下一步 | 以 `docs/handoff-construction.md` §3 總表為準（2026-10-28：W13、B6、B7、W14a、W14d、W15a／b 已合併）。**W14b／W14c 等真人試玩**（W14c 另等奧義鍵 `R` 裁決）；**W15c 是平衡工作，等 3～5 份真人新手回放**；`pet-vfx-perf` 實機量測待 gavin。待辦清單見 `docs/backlog.md`「2026-10-22 更新」表（N1、N2、N4～N9、B5） |
 | 另有紀錄 | `docs/design/v0.4-backlog.md`（延後項與裁決）、`docs/progress-report.md`（版本進度與 P2／P3） |
 
 ## 3. 怎麼跑
@@ -90,7 +90,7 @@ docs/               HANDOFF.md、backlog.md、progress-report.md、design/、sup
 
 ## 8. 待決與風險
 
-1. **難度太高**（Yung 回饋）：普通幾乎等於困難；見 `docs/backlog.md` B2（改 4 級）。另有判定窗口 600 ms、三連共鳴目標（命中率 0.8 的玩家只有約 4–8% 達成）兩個旋鈕待指定。
+1. **難度與曲目落差**（Yung 回饋）：W15a／W15b 已把新存檔預設改為 easy、加入新手推薦並讓教學勝利不計勝場；**W15c（night／overclock／full 勝率偏低）屬平衡工作，等 3～5 份真人新手回放**，不能只憑 agent 模擬調數值。判定窗口與三連共鳴仍是待指定旋鈕。
 2. 四項新需求（B1–B4）都有「要先決定的事」，需 Yung 回答。
 3. 低階 Android 的 CSS 3D 效能沒測過；手機直向牌桌版面（牌小、面板遮牌）是 P3 項目。
 4. 進度只存在瀏覽器；伺服器存檔、帳號、真人連線、遊玩數據紀錄、5–8 人內部試玩都未做（進度報告的 P2／P3）。
@@ -106,7 +106,7 @@ docs/               HANDOFF.md、backlog.md、progress-report.md、design/、sup
 ## 10. 快速檢查清單（接手第一天）
 
 1. `git log --oneline | head`、`git branch -vv`：確認你在哪個分支、是否已推送。
-2. `npm install`、`npm test`（B6 分支 2026-10-28 為 425 項通過）。
+2. `npm install`、`npm test`（2026-10-28 `main` `d178d79` 為 **446 項通過**）。
 3. 開 `index.html`，走一遍教學 → 構築 → 選曲 → 對戰。
 4. 跑 `node tests/browser/songselect.mjs`、`music-golden.mjs`、`real-file.mjs` 確認瀏覽器環境正常。
 5. 讀 `docs/backlog.md`，與 Yung 確認 B1–B4 的優先序與「要先決定的事」。

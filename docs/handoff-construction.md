@@ -78,9 +78,10 @@
 | W11 | 寵物助手第一批：流明（解除型） | `feat/w11-pet-assistant` | W10a、W10b、W10e | S～M 共 5 步【推測】 | ✅ **#105 已合併**（2026-10-28，`57462f0`，與 W12 同一個 PR）；`npm test` 383/383、golden 10/10、sim 校正 normal +2.4 pp；真機手感仍待製作人試玩 |
 | W12 | 寵物系統第二批：發現、收藏、第二隻、養成、美術 | `feat/w11-pet-assistant`（延續） | W11 | 待估 | ✅ **#105 已合併**（2026-10-28，`57462f0`）：W12a 解鎖／揭示 ✅、W12b 收藏＋宵 ✅（`npm test` 391/391、golden 11/11）、W12c 羈絆 ✅（`npm test` 398/398、`pet-bond` PASS、golden 11/11、宵基礎 18→16）；W12d Blender 美術 ✅（`pet-art` 桌機＋手機 PASS、`npm test` 398/398、golden 11/11）；指引 `docs/construction/w12-guidance.md` |
 | W13 | 寵物生效演出（流明光束打碎控制、宵抽 NOVA 能量）與升級演出 | `docs/w13-pet-vfx`（PR #106，指引＋施工同一分支） | W12（W12d 3D 圖騰）、W10a hexPhysics | W13a 3～4、W13b 1～1.5 人日【推測】 | ✅ **#106 已合併**（2026-10-28，`50159bb`）：Q-P22～Q-P47 全部裁決（照建議）；W13a ✅、W13b ✅；W14 只含設計；指引 `docs/construction/w13-guidance.md` |
-| W14 | 寵物形態（每階段）、Lv3 目標任務＋材料、特殊奧義 | 待開（W14a → W14b → W14c） | W13、B6 第 1～2 項 | 6.5～9 人日【推測】 | ⏸ 等製作人：奧義鍵 `E` 與第 3 張能力卡衝突，建議改 `R`，待確認；設計已裁決（w13 §5），骨架 `docs/construction/w14-guidance.md`；W14b 前須先完成 B6a／B6b（[b6-guidance.md](construction/b6-guidance.md)）；W14c 影響平衡，必跑 sim |
-| B6 | 存檔篡改判定與懲罰（🤡）修正：演出外洩、checksum v2（`_ckv: 2`）、懲罰語意 | ✅ 已施工，待合併（PR #107，draft） | — | 2～3.25 人日【推測】 | Q-S1～Q-S11 已裁決（方案 B）；`src/saveguard.js`、🎭 說明＋重置存檔、移除小丑與偷錢；R1～R8 回歸（單元＋瀏覽器桌機／手機）；施工紀錄 [b6-guidance.md](construction/b6-guidance.md) §10；W14b 發材料前呼叫 `BA.punish.canEarnProgress` |
-| W15 | 新手難度曲線：曲目星級自動計算（D14 密度帶）、新手推薦、新存檔預設 easy、流明提早 | `feat/w15-difficulty-curve`（指引 `docs/construction/w15-guidance.md`） | W10e、W12 | W15a／b 2～3 人日、W15c 2～3 人日【推測】 | 📝 指引 draft PR，⏸ 等製作人裁決 Q-T1～Q-T12 |
+| W14 | 寵物形態（每階段）、Lv3 目標任務＋材料、特殊奧義 | `feat/w14a-pet-forms`（#109）、`feat/w14d-pet-showcase`（#110）；W14b／c 待開 | W13、B6（已合併） | 6.5～9 人日【推測】 | 🔧 **W14a ✅ #109（`cae92c0`）、W14d ✅ #110（`77eb391`）**；W14b／W14c 設計已裁決、**等真人試玩**；W14c 另等奧義鍵 `R` 裁決；W14b 發材料前必須呼叫 `BA.punish.canEarnProgress`（B6 已合併）；W14c 影響平衡，必跑 sim |
+| B6 | 存檔篡改判定與懲罰（🤡）修正：演出外洩、checksum v2（`_ckv: 2`）、懲罰語意 | `docs/b6-save-tamper` | — | 2～3.25 人日【推測】 | ✅ **#107 已合併**（2026-10-28，`b817a33`）：Q-S1～Q-S11 方案 B；`src/saveguard.js`、🎭 說明＋重置存檔、移除小丑與偷錢；R1～R8 回歸；施工紀錄 [b6-guidance.md](construction/b6-guidance.md) §10 |
+| B7 | 重開／退出後開場追趕多步；寵物裝備快速雙擊 SFX 疊音 | `fix/audio-restart-catchup-sfx-overlap` | — | — | ✅ **#111 已合併**（2026-10-28，`7037aff`）：① 已修（`guardLead()`＋第 0 步才起播音軌）；② 無法重現，只留限音護欄；見 [backlog.md](backlog.md) B7 |
+| W15 | 新手難度曲線：曲目星級自動計算（D14 密度帶）、新手推薦、新存檔預設 easy、流明提早 | `feat/w15-difficulty-curve`（指引 `docs/construction/w15-guidance.md`） | W10e、W12 | W15a／b 2～3 人日、W15c 2～3 人日【推測】 | ✅ **#112 已合併**（2026-10-28，`d178d79`）：W15a ✅、W15b ✅；W15c（譜面／平衡）⏸ 等 PM 確認與 3～5 份真人新手回放 |
 
 W2／W3 與 W4 互不衝突，可並行；W6 開工前 W1 與 W4 必須已合併。
 
@@ -596,7 +597,40 @@ W2／W3 與 W4 互不衝突，可並行；W6 開工前 W1 與 W4 必須已合併
 - 退回：沒有 three、沒有模型、WebGL 不可用，`BA.petArt.mount()` 回傳 null，畫面保留原本的 SVG（`BA.petIconSvg`）；未擁有的寵物不掛 3D，維持灰階剪影。戰鬥 HUD 仍用 SVG。
 - 偏離指引：構築頁搭檔框（38px）維持 SVG，不掛 3D——每個 renderer 都是一個 WebGL context，為 38px 多開一個不划算，小尺寸下線框 SVG 也更清楚。收藏頁（104px）與揭示視窗（150px）才用 3D。
 - 測試：新增 `tests/browser/pet-art.mjs`（桌機＋手機）驗證模型可載入且頂點 > 0、換軸後直立且高度落在 1.2、收藏頁掛 canvas／鎖定留 SVG、揭示視窗 intro 收斂到 fit、關閉即卸載、減少動態固定 0.42 弧度不轉、版面不溢出。`pet-dex.mjs`／`pet-unlock.mjs` 的圖示斷言改為接受 `svg|canvas`（3D 掛上後 `.pet-dex-icon` 會被 canvas 取代）。`npm test` 398/398、`pet-art`／`pet-dex`／`pet-ui`／`pet-unlock`／`pet-bond` 桌機＋手機 PASS、`match-golden` 11/11 PASS。
-- 待辦：`B6`（存檔篡改懲罰的 🤡 誤判與演出外洩）已記錄在 `docs/backlog.md`，不影響 W12d。2026-10-28 已寫施工指引 `docs/construction/b6-guidance.md`，同日裁決方案 B 並施工完成（PR #107，待合併）。
+- 待辦：`B6`（存檔篡改懲罰的 🤡 誤判與演出外洩）已記錄在 `docs/backlog.md`，不影響 W12d。2026-10-28 已寫施工指引 `docs/construction/b6-guidance.md`，同日裁決方案 B、施工完成並合併（PR #107，`b817a33`）。
+
+### W13　寵物生效演出與升級演出（2026-10-28，`docs/w13-pet-vfx`，PR #106 已合併）
+- 分支 `docs/w13-pet-vfx`，merge `50159bb`；指引與施工同一分支（`docs/construction/w13-guidance.md`），Q-P22～Q-P47 全部照建議裁決。
+- **W13a**：新增 `src/petFx.js`（時間軸、3D 圖騰、光束／碎裂／能量流）、`src/petFxTex.js`（灰階遮罩）；`#petTag` 只寫寵物名，不走 `#pops` 浮字列。流明四拍：晶片閃 → 圖騰飛出 → 光束命中控制 → 碎裂 → 回位；宵：`#rvEn` 立即下降＋殘影 → 粒子沿弧線回圖騰。三主題、減少動態（只色閃＋靜態名牌）、`?nophys` 2D 退路。
+- **W13b**：結算頁升級卡（≤1.6s、不擋 `#rCta`）、收藏頁補播一次短版；`profile.petSeen` 只記已看過的等級，不進 checksum。
+- 測試：`pet-vfx`、`pet-vfx-reduced`、`pet-vfx-perf`、`pet-levelup`（桌機＋手機）；`match-golden` 11/11、`music-golden` 逐位元不變。
+- 已知：`pet-vfx-perf` 的 long task 門檻在無頭 SwiftShader 上連 `main` 也會偶發失敗，屬環境問題；實機量測留給 gavin（M1）。
+
+### W14a　寵物每階段形態（2026-10-28，`feat/w14a-pet-forms`，PR #109 已合併）
+- merge `cae92c0`；形態跟著羈絆等級自動切換，不新增存檔欄位。Lv1＝W12d 模型、Lv2＝程式化配件＋調色、Lv3＝Blender 新輪廓（`pet-lume-f3.js`／`pet-noct-f3.js`，≤50 KB）。
+- `src/pets.js` 加 `forms`／`BA.petFormName`／`BA.petForm`；`src/petArt.js` `buildTotem(id,{form})`、`makeView` morph；收藏頁三顆形態鈕、升級卡變身（舊→白光→新，≤1.6s）。
+- 測試：`pet-forms`、`pet-art`、`pet-levelup`、`pet-models`；`match-golden` 逐位元不變。
+
+### W14d　寵物圖鑑展示頁（2026-10-28，`feat/w14d-pet-showcase`，PR #110 已合併）
+- merge `77eb391`；新增 `#petDetail`：大 3D 舞台、進化鏈、風味文、完整規則、三階數值、羈絆；進頁自動播一次進化（可跳過、可重播），減少動態直接顯示最終形態。
+- `src/petArt.js` 加 `chain`／`play`／`skip`／`setForm`／`snapshot`／`drag`；`src/pets.js` 加 `lore`／`BA.petStageInfo`。整頁只用 1 個 WebGL renderer，離開即釋放。
+- 測試：`pet-detail`（桌機＋手機＋減少動態）；`pet-forms`、`pet-levelup` 回歸。
+
+### B6　存檔篡改判定與懲罰修正（2026-10-28，`docs/b6-save-tamper`，PR #107 已合併）
+- merge `b817a33`；`src/saveguard.js`（v1 逐位元相容、v2 `_ckv: 2`、`verifySave`、`_tf` 黏著）、移除小丑與偷錢、首頁 🎭 可點說明＋重置存檔；`BA.punish.canEarnProgress`／`canUpload` 給 W14b／排行榜用。
+- 不誤判：無 `_ck`／v1／`_ckv` 較新／`petSeen` 都不判篡改；正常存檔靜默改簽 v2。R5（同時刪 `_ck` 與 `_tf`）仍是已知漏洞，Q-S2 接受。
+- 測試：`tests/saveguard.test.mjs` 10 項、`tests/browser/save-guard.mjs`（桌機＋手機 R1～R8）；施工時 425 項，現行 `npm test` 446/446。
+
+### B7　重開追趕與寵物裝備 SFX（2026-10-28，`fix/audio-restart-catchup-sfx-overlap`，PR #111 已合併）
+- merge `7037aff`；① 開局前導被吃掉時，`guardLead()` 把時間軸整體平移到 `now + 150ms`，音軌改在第 0 步排程那一輪才起播，避免一次補 3～4 步；② 裝備雙擊 SFX 無法重現，只留 `pet-equip-sfx` 限音護欄。
+- 測試：`restart-catchup`、`track-buffer`（一局只起播一次）、`pet-equip-sfx`；golden 不變。
+
+### W15　新手難度曲線（2026-10-28，`feat/w15-difficulty-curve`，PR #112 已合併）
+- merge `d178d79`；指引 `docs/construction/w15-guidance.md`，Q-T1～Q-T12 已裁決。
+- **W15a**：`src/stars.js`（D14 密度帶）、`tools/chart-stars.mjs`、`src/songHints.js`＋`tools/song-hints.mjs`；`sim-nova`／`sim-suite` 加 `--profile casual|regular|pro|all`；`CONFIG.novaCastMultByStar` 預設全 1（不啟用）。
+- **W15b**：新存檔預設 `easy`、3 勝後提示一次改 `normal`（不自動切）；`wins < 3` 顯示新手推薦與預設推薦曲；tut1／tut2 勝利不再計入 `profile.wins`（舊勝場保留）。
+- 測試：`stars`、`sim-profile`、`song-hints`、`newbie-curve`（桌機＋手機）、`full-flow` 更新；`npm test` 446/446，golden 逐位元不變。
+- **W15c 未施工**：修 night／overclock／full 譜面＋3～5 份真人新手回放校正 `--casual`；屬平衡工作，等 PM 確認與回放。
 
 ### W10b　卡牌成長與經濟（2026-10-22，`feat/w10b-progression`，PR #53 已合併）
 - 卡牌 Lv1–3、Lv3 進化分支；多餘卡自動分解成金幣；出戰格數 3→4（累積 8 勝或收齊 8 種卡）；PvE 成長隨累積勝場分階解鎖（2／5／8 勝；`BA.PROGRESSION.growthTiers`），只在對 NOVA 時生效，NOVA 校正仍以無成長玩家為準；存檔 checksum 偵測；懲罰動畫骨架已預留。
