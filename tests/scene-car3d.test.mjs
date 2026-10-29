@@ -73,3 +73,27 @@ test('車離開（car = null）後特效會自然消失', () => {
   for (let i = 0; i < 60 * 5; i++) sim.step(null, 1 / 60);
   assert.equal(sim.alive(), false);
 });
+
+test('尾燈光帶的最前端每幀都跟著車（高更新率也一樣），長度不隨幀率變', () => {
+  for (const hz of [60, 120, 240]) {
+    const sim = BA.carFxSim(9);
+    let prev = -Infinity;
+    for (let i = 0; i < 2 * hz; i++) {
+      sim.step({ x: i * 600 / hz, z: 0, ang: 0, slip: 0, len: 600, lights: 1 }, 1 / hz);
+      const head = sim.trail[0][0].x;
+      assert.ok(head > prev, `${hz}Hz 第 ${i} 幀光帶前端沒有前進`);
+      prev = head;
+    }
+    const tr = sim.trail[0], span = tr[0].x - tr[tr.length - 1].x;
+    assert.ok(tr.length <= 40 && span > 0.6 * 600 * 0.85 && span < 0.75 * 600, `${hz}Hz 光帶長 ${span}`);
+  }
+});
+
+test('胎痕存在時間不隨幀率變（約 1.6 秒）', () => {
+  for (const hz of [60, 120, 240]) {
+    const sim = BA.carFxSim(9);
+    for (let i = 0; i < 3 * hz; i++) sim.step({ x: i * 300 / hz, z: 0, ang: 0, slip: 0.7, len: 600, lights: 1 }, 1 / hz);
+    const sk = sim.skids[0], span = sk[sk.length - 1].x - sk[0].x;
+    assert.ok(sk.length <= 128 && span > 300 * 1.45 && span < 300 * 1.65, `${hz}Hz 胎痕長 ${span}`);
+  }
+});

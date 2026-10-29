@@ -18,6 +18,7 @@
   var MIN_LEN = 360, MAX_LEN = 900, LEN_MARGIN = 12;
   var SMOKE_MAX = 90, SPARK_MAX = 160, TRAIL_N = 40, SKID_MAX = 128, RING_MAX = 6, FLASH_MAX = 4;
   var SKID_LIFE = 1.6, TRAIL_LIFE = 0.7;
+  var TRAIL_DT = TRAIL_LIFE / (TRAIL_N - 1), SKID_DT = SKID_LIFE / (SKID_MAX - 8);   // 取樣間隔（秒）
   var U = 1 / 4.6;        // 試看頁面的車長約 4.6 單位：特效參數以「試看單位 × U × 車長」換算成 px
 
   // 模型座標（車長 1、車頭 +X、Y 向上、車寬沿 Z）上的幾個點（由模型頂點分佈量得）
@@ -42,7 +43,7 @@
     var rr = function (a, b) { return a + (b - a) * rnd(); };
     var S = {
       smoke: [], sparks: [], rings: [], flashes: [], trail: [[], []], skids: [[], []],
-      lastLen: 600, acc: 0, t: 0,
+      lastLen: 600, acc: 0, t: 0, trailAcc: 0, skidAcc: 0,
     };
 
     // 車身座標 (lx, lz)（px）→ 地板 (x, z)
@@ -91,11 +92,16 @@
 
       var L = car.len; S.lastLen = L;
       var aslip = Math.abs(car.slip || 0);
-      // 尾燈光帶：每幀在最前面加一點（左右各一條）
+      // 尾燈光帶（左右各一條）：trail[0] 永遠是目前的尾燈位置；每隔 TRAIL_DT 秒把它「留下」成一個取樣點。
+      // 以時間取樣，光帶長度與幀率無關（120Hz 螢幕不會把新點擠掉）。
+      S.trailAcc += dt;
+      var commit = S.trail[0].length === 0 || S.trailAcc >= TRAIL_DT;
+      if (commit) S.trailAcc = Math.max(0, Math.min(S.trailAcc - TRAIL_DT, TRAIL_DT));
       for (k = 0; k < 2; k++) {
-        var tz = (k ? 1 : -1) * TAIL.z * L, f = toFloor(car, TAIL.x * L, tz);
-        S.trail[k].unshift({ x: f[0], h: TAIL.y * L, z: f[1], age: 0 });
-        cap(S.trail[k], TRAIL_N);
+        var tz = (k ? 1 : -1) * TAIL.z * L, f = toFloor(car, TAIL.x * L, tz), trk = S.trail[k];
+        if (commit || !trk.length) trk.unshift({ x: f[0], h: TAIL.y * L, z: f[1], age: 0 });
+        else { trk[0].x = f[0]; trk[0].h = TAIL.y * L; trk[0].z = f[1]; trk[0].age = 0; }
+        while (trk.length > TRAIL_N) trk.pop();
       }
       // 甩尾：後輪冒煙、留胎痕（煙量隨甩尾角度）
       if (aslip > 0.2) {
@@ -110,13 +116,18 @@
             puff(w[0], 0.04 * L, w[1], o[0] + rr(-0.5, 0.5) * U * L, rr(0.15, 0.45) * U * L, o[1] + rr(-0.5, 0.5) * U * L, L, rr(1.2, 1.7));
           }
         }
-        for (k = 0; k < 2; k++) {
-          var wz = (k ? 1 : -1) * WHEEL_Z * L, g = toFloor(car, REAR_WHEEL_X * L, wz), sk2 = S.skids[k];
-          var last = sk2[sk2.length - 1];
-          sk2.push({ x: g[0], z: g[1], age: 0, br: !last || last.age > 0.12, a: clamp((aslip - 0.2) * 2.5, 0.25, 1) });
-          cap(sk2, SKID_MAX);
+        // 胎痕：每隔 SKID_DT 秒取一點（與幀率無關），1.6 秒淡出
+        S.skidAcc += dt;
+        if (S.skidAcc >= SKID_DT || !S.skids[0].length) {
+          S.skidAcc = Math.max(0, Math.min(S.skidAcc - SKID_DT, SKID_DT));
+          for (k = 0; k < 2; k++) {
+            var wz = (k ? 1 : -1) * WHEEL_Z * L, g = toFloor(car, REAR_WHEEL_X * L, wz), sk2 = S.skids[k];
+            var last = sk2[sk2.length - 1];
+            sk2.push({ x: g[0], z: g[1], age: 0, br: !last || last.age > 0.12, a: clamp((aslip - 0.2) * 2.5, 0.25, 1) });
+            cap(sk2, SKID_MAX);
+          }
         }
-      } else S.acc = 0;
+      } else { S.acc = 0; S.skidAcc = SKID_DT; }
     }
 
     // 撞擊：dir = 車行進方向（弧度，同 ang）。hit：火花 26 顆＋大衝擊波＋地面閃光＋一團煙；否則只有小衝擊波。
@@ -145,7 +156,7 @@
     function clear() {
       S.smoke.length = 0; S.sparks.length = 0; S.rings.length = 0; S.flashes.length = 0;
       S.trail[0].length = 0; S.trail[1].length = 0; S.skids[0].length = 0; S.skids[1].length = 0;
-      S.acc = 0; S.t = 0; seed = (seed0 >>> 0) || 1;
+      S.acc = 0; S.t = 0; S.trailAcc = 0; S.skidAcc = 0; seed = (seed0 >>> 0) || 1;
     }
     function snapshot() { return { smoke: S.smoke, sparks: S.sparks, rings: S.rings, flashes: S.flashes, trail: S.trail, skids: S.skids, seed: seed }; }
 
