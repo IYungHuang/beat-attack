@@ -79,6 +79,32 @@ test('W6c: cast(from,to,id) — STEAL both ways, mirror reflects back to NOVA', 
   assert.equal(N.fogUntil, 16);
 });
 
+test('W16a: NOISE 的共鳴干擾是有效乘數，不是 NaN（回歸）', () => {
+  const nh = BA.CONFIG.abil.NOISE.novaHarm;
+  assert.equal(typeof nh, 'number');
+  assert.ok(Number.isFinite(nh) && nh > 0 && nh < 1, `NOISE.novaHarm 應在 0–1：${nh}`);
+  // 同一組種子／拍點，比較「沒有雜訊」與「有雜訊」的共鳴成功率；NaN 會讓後者變成 0。
+  const rate = (noise) => {
+    const { m } = mk(3);
+    const N = m.sides[1];
+    ['A', 'S', 'D'].forEach((id) => { m.world.tracks[id].active = true; });
+    N.linkUntil = 1e9;
+    if (noise) N.noise = { id: 'A', until: 1e9 };
+    let ok = 0, n = 0;
+    m.on((e) => { if (e.type === 'aiHarmRoll') { n++; if (e.ok) ok++; } });
+    for (let i = 0; i < 200; i++) {
+      // 每輪換新物件（和 10）；harmKey 比參照，才不會被去重
+      N.tops = { A: card({ num: 1 }), S: card({ num: 3 }), D: card({ num: 6 }) };
+      m.ai.onBeat(i * 0.5, i * 4 + 1); // 避開 step&15===12 的施法決策拍
+    }
+    assert.equal(n, 200);
+    return ok / n;
+  };
+  assert.equal(rate(false), 1); // harmChance = 1、無干擾 → 必成功
+  const got = rate(true);
+  assert.ok(got > nh - 0.15 && got < nh + 0.15, `NOISE 共鳴成功率應接近 ${nh}：${got}`);
+});
+
 test('W6c: controller decisions are deterministic per (seed, track, step)', () => {
   const runOnce = () => {
     const { m, plan } = mk(11);

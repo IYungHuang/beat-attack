@@ -641,6 +641,7 @@ W2／W3 與 W4 互不衝突，可並行；W6 開工前 W1 與 W4 必須已合併
 - 測試：`npm test` 454/454；`new-cards` 32/32；golden 11 個 fixture 差異**只在 `final.runDrops`**（掉落池 17→23 張），`2p`／`night` 無差異。
 - 模擬【推測】：基線 FOG,ABSORB,OVERDRIVE 98.8／89.8／72.1／51.1%；EMBER,CHARGE,FINALE 97.9／84.7／64.1／40.1%；WARD,NOISE,GAMBLE 98.4／89.5／69.9／46.5%（full、2000 場、種子 20261018、參考玩家 0.7／0.60s）。
 - 待裁決：NOISE 30 費／`novaHit` 0.9 在 PvE 比 FOG 弱，等 W15c 一起看。
+- 修正（2026-10-29，`fix/w16a-noise-novaharm`）：`NOISE.novaHarm` 漏設，`NaN` 讓 NOVA 在雜訊期間永不共鳴；已補 0.7 並加回歸測試（`npm test` 455/455、golden 不變）。
 
 ### W10b　卡牌成長與經濟（2026-10-22，`feat/w10b-progression`，PR #53 已合併）
 - 卡牌 Lv1–3、Lv3 進化分支；多餘卡自動分解成金幣；出戰格數 3→4（累積 8 勝或收齊 8 種卡）；PvE 成長隨累積勝場分階解鎖（2／5／8 勝；`BA.PROGRESSION.growthTiers`），只在對 NOVA 時生效，NOVA 校正仍以無成長玩家為準；存檔 checksum 偵測；懲罰動畫骨架已預留。

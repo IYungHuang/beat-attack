@@ -218,6 +218,8 @@
 
 平均每場成功施放：EMBER 5.3／CHARGE 3.1／FINALE 3.2；WARD 1.6／NOISE 8.4／GAMBLE 0.02（smart 的 GAMBLE 只在 `p ≥ 0.8` 且連擊 ≥ 8 時使用，參考玩家不會放）。
 
+**修正（2026-10-29，`fix/w16a-noise-novaharm`）**：`NOISE` 漏了 `novaHarm` 欄位，`novaAi` 相乘後變成 `NaN`，實機等於「NOVA 在雜訊期間永不共鳴」。已補 `novaHarm: 0.7` 並加回歸測試（`tests/nova-ai.test.mjs`：無雜訊 100%、有雜訊 ≈70%）。golden 不變（fixture 沒有 NOISE）。
+
 **已知副作用（待裁決）**：NOISE 在 PvE 的數值比 FOG 弱（30 費 vs 25 費、命中 ×0.9 vs ×0.75）。是否改成 25 費或把 `novaHit` 調成 0.85，等 W15c 一起看。
 
 ---
