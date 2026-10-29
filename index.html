@@ -1157,10 +1157,10 @@ body.pve-split #sceneBar { left: 35%; }
 #sceneFxCv { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 4; pointer-events: none; }
 /* W18a 3D 車：在牌桌（#scaler z 2）之上、HUD 之下；大小由 sceneCar3d.resize 寫入（等於 #viewport） */
 #sceneCar3d { position: absolute; left: 0; top: 0; z-index: 3; pointer-events: none; }
-#pills, #rival { z-index: 5; } /* 狀態膠囊、NOVA 面板蓋在 3D 車之上（pve-split 的 #rival 另有 z 3，DOM 在車之後） */
+/* 狀態膠囊、NOVA 面板蓋在 3D 車之上；只在 3D 車存在時（body.scene-car）。pve-split 的 #rival 維持 z 3（DOM 在車之後，已在車上面） */
+body.scene-car #pills, body.scene-car:not(.pve-split) #rival { z-index: 5; }
 #sceneBar.res { border-color: #ffd75e; color: #ffd75e; box-shadow: 0 0 16px rgba(255, 215, 94, .45); }
 #sceneBar { z-index: 5; }
-}
 /* 雙人局效能：兩塊 3400px 透視地板在 Retina 上各佔約 185MB 圖層、且每幀重畫（background-position 動畫），
    顯示卡記憶體不足時牌面會閃成空白。每半只有半個畫面，縮成 2000px；遮罩改以像素半徑淡出，在邊緣前完全透明。 */
 body.two-p .floor, body.online .floor { /* 線上局同樣縮小 */
