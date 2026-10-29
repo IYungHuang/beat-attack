@@ -110,7 +110,7 @@ test('同種子跑兩次：事件序列逐項相同（含場景事件）', () =>
   assert.ok(a.events.some((e) => e.type === 'sceneSweep' || e.type === 'scenePreview'));
 });
 
-test('預告先於撞牌：每個 sceneSweep 的小節都有同小節、同軌的 scenePreview 在前', () => {
+test('預告先於撞牌（整個小節前）：每個 sceneSweep 的小節都有同小節、同軌的 scenePreview 在前', () => {
   const { events } = drive(4242, BA.charts.full, { scene: true });
   const previews = events.filter((e) => e.type === 'scenePreview');
   assert.ok(previews.length >= 3 && previews.length <= 4, `預告 ${previews.length} 次`);
@@ -118,6 +118,7 @@ test('預告先於撞牌：每個 sceneSweep 的小節都有同小節、同軌�
     const pi = events.indexOf(p);
     const sweepsAfter = events.slice(pi).filter((e) => e.type === 'sceneSweep' && e.bar === p.bar);
     assert.ok(events.slice(pi + 1).some((e) => e.type === 'bar' && e.bar === p.bar), `小節 ${p.bar} 的 bar 事件在預告之後`);
+    assert.equal(events.slice(0, pi).filter((e) => e.type === 'bar').pop().bar, p.bar - 1, '預告發生在前一小節（開頭）');
     sweepsAfter.forEach((s) => assert.ok(p.tracks.includes(s.track), `撞的軌 ${s.track} 在預告的 ${p.tracks}`));
   }
 });
@@ -155,11 +156,14 @@ test('撞牌：已停留 ≥ 2 拍（8 步）且未被拍 → 頂牌清成 null�
   assert.equal(P.prevs.A, a0, '殘影保留'); assert.equal(N.prevs.A, n0);
   assert.deepEqual([P.combo, P.score, N.combo, N.score], [5, 1000, 3, 800], '不給分、不動連擊');
   assert.deepEqual(events.filter((e) => e.type === 'sceneSweep').map((e) => [e.side, e.track]), [[0, 'A'], [1, 'A']]);
+  const go = events.find((e) => e.type === 'sceneGo');
+  assert.deepEqual(go.swept, { 0: ['A'], 1: ['A'] }, 'sceneGo 帶這一刻的結果（畫面據此在車經過時讓牌飛走、並告訴玩家有沒有觸發）');
+  assert.ok(events.indexOf(go) < events.findIndex((e) => e.type === 'sceneSweep'), 'sceneGo 在 sceneSweep 之前');
   assert.equal(events.filter((e) => e.type === 'feedback').length, 0, '沒有任何得失分回饋');
 });
 
-test('撞牌：停留不足 8 步、已被拍、時停中的一方、沒開的 NOVA → 不撞', () => {
-  const { m, card, sweep } = rig({ nova: false });
+test('撞牌：停留不足 8 步、已被拍、時停中的一方、沒開的 NOVA → 不撞；撞空時 sceneGo 的結果是空的', () => {
+  const { m, card, sweep, events } = rig({ nova: false });
   const P = m.sides[0];
   m.place(0, 'A', null, card(9));                 // step 16 − 9 = 7 < 8
   m.place(0, 'S', null, card(0, { slapped: true }));
@@ -167,6 +171,7 @@ test('撞牌：停留不足 8 步、已被拍、時停中的一方、沒開的 N
   sweep(1, ['A', 'S', 'D']);
   assert.ok(P.tops.A && P.tops.S, '停留不足、已被拍的都不動');
   assert.equal(P.tops.D, null, '對照：D 軌正常被撞');
+  assert.deepEqual(events.find((e) => e.type === 'sceneGo').swept, { 0: ['D'] });
   const t = rig({ nova: false });
   t.m.place(0, 'A', null, t.card(0)); t.m.sides[0].stopUntil = 99999;
   t.sweep(1, ['A']);

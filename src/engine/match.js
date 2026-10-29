@@ -999,8 +999,7 @@
     // 不呼叫 miss、不動連擊／分數／能量：只把頂牌清成 null（Q-W18-1），殘影保留（Q-W18-2）。時停中的一方不動；沒開的 NOVA 不動。
     // 預告期間把那張牌拍掉（slapped）就安全。NOVA 排好的出手在 tick 時發現 tops 已不是該牌，自動取消。
     function sceneSweep(e) {
-      var st = e.bar * 16, need = BA.SCENE_CFG.stayBeats * 4;
-      emit({ type: 'sceneGo', side: -1, bar: e.bar, tracks: e.tracks }); // 畫面：車開始掃過（不論有沒有撞到牌）
+      var st = e.bar * 16, need = BA.SCENE_CFG.stayBeats * 4, swept = {}, hits = [];
       for (var si = 0; si < sides.length; si++) {
         var S = sides[si];
         if (!S || (S.kind === 'ai' && !S.on) || st < S.stopUntil) continue;
@@ -1008,9 +1007,13 @@
           var c = S.tops[id];
           if (!c || c.slapped || !(st - c.step >= need)) return; // c.step 缺（測試直接擺牌）時不撞
           S.prevs[id] = c; S.tops[id] = null;
-          emit({ type: 'sceneSweep', side: si, track: id, bar: e.bar });
+          (swept[si] = swept[si] || []).push(id);
+          hits.push({ side: si, track: id });
         });
       }
+      // 畫面：車開始掃過（不論有沒有撞到牌），並帶上這一刻的結果（哪一方的哪幾軌被撞），讓動畫在車經過時才讓牌飛走、並明確告訴玩家有沒有觸發
+      emit({ type: 'sceneGo', side: -1, bar: e.bar, tracks: e.tracks, swept: swept });
+      hits.forEach(function (h) { emit({ type: 'sceneSweep', side: h.side, track: h.track, bar: e.bar }); });
     }
     // 排程事件（index.html scheduleStep／sim 經 match.enqueue 推入引擎自己的佇列 Q）。共鳴停牌期間不落牌（玩家 deal 與 NOVA rdeal 都跳過）。
     function consume(e) {
