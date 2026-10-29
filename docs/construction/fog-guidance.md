@@ -1,9 +1,9 @@
 # FOG 霧化加強：設計指引
 
-> 狀態：**設計稿，待 Q-F1～Q-F7 裁決**。2026-10-29 建立。
+> 狀態：**W17 已施工（PR draft，待驗收）**。2026-10-29 建立、2026-10-29 更新。
 > 基準：`main` @ `c56cc48`（W16a 已合併）。
 > 來源：Yung 2026-10-29 指示——「霧化狀態下仍看得到、能判別數字」，W16a 階段結束後要加強。
-> 這包**只改顯示**，不改判定、不改分數、不改 FOG 的費用與時長。
+> 這包**只改顯示與 `novaHit`**，不改判定、不改分數、不改 FOG 的費用與時長（Q-F6：`novaHit` 0.75→0.70）。
 
 ## 0. 一句話
 
@@ -18,7 +18,7 @@
 | `index.html:1044` | `.fogged .card .big, .fogged .card .sym, .fogged .card .corner { filter: blur(7px); }` |
 | `index.html:1272` | `#NV().fog .chip b, #NV().fog .chip i { filter: blur(4px); }`（NOVA 面板的霧化提示，不是玩家牌面） |
 | `index.html:5932` | `stageFrame()`：`cam.classList.toggle('fogged', st < S.fogUntil)`，雙人局各自套用 |
-| `src/config.js` | `FOG: { cost: 25, hex: true, novaHit: 0.75, novaHarm: 0.7 }`，預設 16 步（1 小節） |
+| `src/config.js` | `FOG: { cost: 25, hex: true, novaHit: 0.70, novaHarm: 0.7 }`，預設 16 步（1 小節） |
 
 ### 1.2 實測可辨識度
 
@@ -47,7 +47,7 @@
 
 **非目標**
 
-- 不改 FOG 的費用、時長、`novaHit`／`novaHarm`。
+- 不改 FOG 的費用、時長；`novaHarm` 不動。`novaHit` 依 Q-F6 由 0.75 降為 0.70，作為視覺變強的補償。
 - 不改 NOISE（NOISE 只換圖騰、數字保留，兩者要維持區分）。
 - 不加會影響判定的隨機或延遲。
 
@@ -130,19 +130,29 @@
 ## 6. 施工切法
 
 1. 只改 `index.html` 的 CSS（方案 A）＋新增 `tests/browser/fog-visibility.mjs`。
-2. 不動 `src/config.js`、`src/engine/*`、`src/deal.js`。
+2. `src/config.js` 只改 `FOG.novaHit`（0.75→0.70，Q-F6）；不動 `src/engine/*`、`src/deal.js` 的規則。
 3. golden 不需重擷；若意外有差異，代表動到了規則，必須退回。
 4. 文件：README 的霧化描述、`docs/acceptance-tests.md` 追加 W17 驗收、`docs/handoff-construction.md` §3／§5、`docs/backlog.md` N12 標記完成。
 
-## 7. 待決問題（Q-F1～Q-F6）
+## 7. 裁決（2026-10-29，Yung）
 
-| 編號 | 問題 | 建議 |
+| 編號 | 問題 | 裁決 |
 | --- | --- | --- |
-| Q-F1 | 霧化強度要用哪個方案？ | **A**：`blur(14px) brightness(.55) contrast(.85)`＋靜態霧層 |
-| Q-F2 | 要遮到什麼程度？ | **數字與圖騰不可辨識，顏色與輪廓保留**（顏色共鳴仍可玩） |
-| Q-F3 | 要不要加靜態霧層？低畫質怎麼辦？ | **要**，不加動畫；`graphicsQuality === 'low'` 只保留 blur、不加霧層 |
-| Q-F4 | 色弱模式 `body.cb` 怎麼處理？ | **同等對待**（公平），但驗收時確認顏色紋路仍可辨 |
-| Q-F5 | 雙人局要套用嗎？ | **照常套用**（FOG 是規則效果，不是裝飾） |
-| Q-F6 | 要不要順便調 FOG 的數值？ | **不動**（25 費、16 步、`novaHit 0.75`／`novaHarm 0.7`），等真人資料 |
+| Q-F1 | 霧化強度 | **方案 A**：`blur(14px) brightness(.55) contrast(.85)`＋靜態霧層 |
+| Q-F2 | 遮蔽範圍 | **數字＋圖騰不可辨識**，顏色與輪廓保留 |
+| Q-F3 | 霧層與低畫質 | **要霧層**；低畫質只保留 blur、不加霧層 |
+| Q-F4 | 色弱模式 | **同等對待**，驗收時確認顏色紋路仍可辨 |
+| Q-F5 | 雙人局 | **照常套用** |
+| Q-F6 | FOG 數值 | **同步放寬**：`novaHit` 0.75→**0.70**；費用與時長不動 |
 
-> 裁決後在同一分支（`docs/fog-visibility`）把狀態改為「施工中」，實作方案 A 與測試，附截圖回報。
+## 8. 施工紀錄（2026-10-29，`docs/fog-visibility`）
+
+- `index.html`：`.fogged` 的 `.big`／`.sym`／`.corner` 改為 `blur(14px) brightness(.55) contrast(.85)`；新增 `.fogged .track .pile::before` 靜態霧層（`pointer-events: none`、`translateZ(6px)`）；`body.low-q` 時移除霧層；NOVA 面板的 `.chip` 模糊由 4px 提到 8px。
+- `setGraphicsQuality()`：同步 `body.low-q`。
+- `src/config.js`：`FOG.novaHit` 0.75→0.70（Q-F6）。
+- `tests/browser/fog-visibility.mjs`：桌機、手機、`?nophys`、雙人各自套用；檢查濾鏡、霧層、低畫質與解除後恢復。
+- `tests/new-cards.test.mjs`：W10d 的 FOG 斷言同步為 0.70（命中 0.6×0.70＝0.42）。
+- 測試：`npm test` 455／455；`fog-visibility` PASS；`match-golden` PASS 且**逐位元不變**（golden 的 FOG 沒有實際打到 NOVA）。
+- 截圖（本機，不進 repo）：`test-screenshots/fog-current.png`（改前）、`fog-strong.png`（改後）。
+
+> 未做：真人可辨識度盲測、低階手機實機幀率；等 W5／實機試玩補。

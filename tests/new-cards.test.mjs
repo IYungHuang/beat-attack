@@ -152,8 +152,8 @@ test('NOVA 卡池：同一 nova-cast 流只出 FOG／FAKE／LOCK／REVERSE／STE
   assert.doesNotMatch(src, /'DECOY'|'CLEANSE'/);
 });
 
-test('W10d FOG：NOVA 被霧化時命中＝skill × 0.75、共鳴 × 0.7、陷阱 0.5 不變', () => {
-  assert.deepEqual([A.FOG.novaHit, A.FOG.novaHarm], [0.75, 0.7]);
+test('W10d／W17 FOG：NOVA 被霧化時命中＝skill × 0.70、共鳴 × 0.7、陷阱 0.5 不變', () => {
+  assert.deepEqual([A.FOG.novaHit, A.FOG.novaHarm], [0.70, 0.7]);
   const { m, env, N } = mk();
   const plain = (o = {}) => Object.assign({ num: 1, color: 'r', sym: 'a', trap: false, fx: null, joker: false }, o);
   let cur = plain({ fx: 'RES' });
@@ -170,7 +170,7 @@ test('W10d FOG：NOVA 被霧化時命中＝skill × 0.75、共鳴 × 0.7、陷�
   N.fogUntil = 0;
   const clearHit = count(10000, (i) => m.ai.onDeal('A', i, 0));
   assert.ok(Math.abs(clearHit - 0.6) < 0.02, `無霧命中 ${clearHit} ≈ skill 0.6`);
-  assert.ok(Math.abs(fogHit - 0.45) < 0.02, `霧化命中 ${fogHit} ≈ 0.6 × 0.75`);
+  assert.ok(Math.abs(fogHit - 0.42) < 0.02, `霧化命中 ${fogHit} ≈ 0.6 × 0.70`);
 
   cur = plain({ trap: true });
   N.fogUntil = 1e9;

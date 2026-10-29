@@ -1041,7 +1041,17 @@ body.reduced-motion #pips.ts-end, body.reduced-motion #pips2.ts-end { animation:
 
 /* ---------- v0.3：對手、教學、卡庫、商城 ---------- */
 :root { --rare-c: #a3aadd; --rare-r: #37e8ff; --rare-l: #ffc94a; }
-.fogged .card .big, .fogged .card .sym, .fogged .card .corner { filter: blur(7px); }
+/* W17：霧化要真的遮住資訊。數字與圖騰模糊到不可辨識，顏色與輪廓保留；霧層是靜態的，低畫質只留模糊。 */
+.fogged .card .big, .fogged .card .sym, .fogged .card .corner { filter: blur(14px) brightness(.55) contrast(.85); }
+.fogged .track .pile::before {
+  content: "";
+  position: absolute; inset: 0; z-index: 3; pointer-events: none;
+  transform: translateZ(6px);
+  background:
+    radial-gradient(120% 80% at 50% 40%, rgba(190,210,255,.06), rgba(120,140,190,.10) 70%),
+    repeating-linear-gradient(115deg, rgba(255,255,255,.02) 0 2px, transparent 2px 7px);
+}
+body.low-q .fogged .track .pile::before { content: none; }
 .track.locked .pile::after {
   content: "鎖";
   position: absolute; inset: 0;
@@ -1269,7 +1279,7 @@ body.two-p #hud .hud-l::before { content: 'P1'; font-family: var(--f-display); f
 .chip.joker { --c: #fff; background: linear-gradient(145deg, rgba(255,61,110,.18), rgba(255,201,74,.14) 32%, rgba(55,232,255,.18) 66%, rgba(168,85,247,.2)); }
 .chip.hit { box-shadow: 0 0 14px var(--good); border-color: var(--good); }
 .chip.lockd::after { content: "鎖"; position: absolute; inset: 0; display: grid; place-items: center; color: #fff; font-family: var(--f-body); font-weight: 900; background: rgba(255,77,109,.55); border-radius: 5px; }
-#NV().fog .chip b, #NV().fog .chip i { filter: blur(4px); }
+#NV().fog .chip b, #NV().fog .chip i { filter: blur(8px); }
 .rv-tags { display: flex; flex-wrap: wrap; gap: 4px; min-height: 0; }
 .rv-tags span { font-size: 10.5px; padding: 1px 7px; border-radius: 10px; border: 1px solid currentColor; }
 .rv-feed { font-size: 12px; min-height: 16px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -4315,6 +4325,7 @@ function switchTheme(t) {
 function setGraphicsQuality(q) {
   q = q === 'low' ? 'low' : 'high';
   profile.graphicsQuality = q;
+  document.body.classList.toggle('low-q', q === 'low'); // W17：低畫質的霧化只保留模糊，不加霧層
   if (bg3d) bg3d.setQuality(q);
   if (bgWhite) bgWhite.setQuality(q);
   document.querySelectorAll('#mQuality [data-quality]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.quality === q)));
