@@ -35,6 +35,15 @@
     return clamp((g + LEN_MARGIN) / heightRatio, MIN_LEN, MAX_LEN);
   };
 
+  // 車身姿態（純函式）：側傾 lean = clamp(slip × 0.18, ±0.1) 弧度，車身繞車長軸轉 rotateX(−lean)。
+  // 旋轉軸在地板高度時，彎外側的輪胎會陷進地板（約 0.02L），所以整個車身再抬高 lift，讓最低的輪胎剛好貼地
+  // （等於以外側輪胎的著地線為軸側傾）。地面貼片（陰影、光暈）不跟著側傾，見 createSceneCar3d 的 ground。
+  var WHEEL_HALF_W = 0.222;   // 輪胎最外緣（車寬方向，模型頂點量得）
+  BA.carPose = function (car) {
+    var lean = clamp((car.slip || 0) * 0.18, -0.1, 0.1);
+    return { lean: lean, lift: WHEEL_HALF_W * car.len * Math.abs(Math.sin(lean)) };
+  };
+
   // ---------------------------------------------------------------------------------------------
   // 特效模擬（不碰 three，Node 可測）。座標用地板座標 (x, z)，高度 h = 離地 px（向上為正）。
   BA.carFxSim = function (seed0) {
@@ -301,7 +310,8 @@
       var carRoot = new THREE.Group();     // 地板上的位置與航向
       var lean = new THREE.Group();        // 側傾
       var unit = new THREE.Group();        // 等比縮放：模型單位（車長 1）
-      carRoot.add(lean); lean.add(unit); scene.add(carRoot);
+      var ground = new THREE.Group();      // 地面貼片：只跟位置、航向與縮放，不側傾、不抬高（永遠貼在地板上）
+      carRoot.add(lean); lean.add(unit); carRoot.add(ground); scene.add(carRoot);
       var carMesh = new THREE.Mesh(geo, carMat); unit.add(carMesh);
       carRoot.visible = false;
 
@@ -336,10 +346,10 @@
       }
       // 接觸陰影：車底一片暗影，讓車「壓」在地板上
       var shadow = new THREE.Mesh(keep(new THREE.PlaneGeometry(1, 1)), keep(new THREE.MeshBasicMaterial({ map: glowTex, color: 0x000000, transparent: true, opacity: 0.85, depthWrite: false })));
-      shadow.rotation.x = -Math.PI / 2; shadow.position.set(-0.02, 0.001, 0); shadow.scale.set(1.22, 0.62, 1); shadow.renderOrder = 1; unit.add(shadow);
-      var pool = floorDecal(0x9feaff, 0); pool.renderOrder = 2; pool.position.set(0.95, 0.002, 0); pool.scale.set(1.5, 0.75, 1); unit.add(pool);
-      var under = floorDecal(0x22e0ff, 0.6); under.position.set(0, 0.002, 0); under.scale.set(1.45, 0.95, 1); under.renderOrder = 2; unit.add(under);
-      var tailPool = floorDecal(0xff1a30, 0.4); tailPool.renderOrder = 2; tailPool.position.set(-0.6, 0.002, 0); tailPool.scale.set(0.55, 0.6, 1); unit.add(tailPool);
+      shadow.rotation.x = -Math.PI / 2; shadow.position.set(-0.02, 0.001, 0); shadow.scale.set(1.22, 0.62, 1); shadow.renderOrder = 1; ground.add(shadow);
+      var pool = floorDecal(0x9feaff, 0); pool.renderOrder = 2; pool.position.set(0.95, 0.002, 0); pool.scale.set(1.5, 0.75, 1); ground.add(pool);
+      var under = floorDecal(0x22e0ff, 0.6); under.position.set(0, 0.002, 0); under.scale.set(1.45, 0.95, 1); under.renderOrder = 2; ground.add(under);
+      var tailPool = floorDecal(0xff1a30, 0.4); tailPool.renderOrder = 2; tailPool.position.set(-0.6, 0.002, 0); tailPool.scale.set(0.55, 0.6, 1); ground.add(tailPool);
 
       // 燈頭光點（假 bloom）
       var flareTex = keep(radialTex(THREE, [[0, 'rgba(255,255,255,1)'], [0.12, 'rgba(255,255,255,.9)'], [0.3, 'rgba(255,255,255,.25)'], [1, 'rgba(255,255,255,0)']]));
@@ -460,8 +470,9 @@
         var L = car.len;
         carRoot.position.set(car.x, -FLOOR_Y, car.z);
         carRoot.rotation.set(0, -car.ang, 0);
-        lean.rotation.set(-clamp((car.slip || 0) * 0.18, -0.1, 0.1), 0, 0);
-        unit.scale.setScalar(L);
+        var pose = BA.carPose(car);
+        lean.rotation.set(-pose.lean, 0, 0); lean.position.set(0, pose.lift, 0);
+        unit.scale.setScalar(L); ground.scale.setScalar(L);
         var li = clamp(car.lights == null ? 1 : car.lights, 0, 1);
         // 面向鏡頭（車頭朝 +z）時車頭燈更顯眼；背對時尾燈更顯眼
         var face = Math.sin(car.ang), fHead = 0.3 + 0.7 * Math.max(0, face), fTail = 0.45 + 0.55 * Math.max(0, -face);
@@ -602,7 +613,8 @@
       }
 
       var api = { resize: resize, render: render, impact: impact, carBox: carBox, clear: clear, dispose: dispose,
-        stats: { particles: 0, drawn: 0 }, texReady: function () { return texReady; }, sim: sim };
+        stats: { particles: 0, drawn: 0 }, texReady: function () { return texReady; }, sim: sim,
+        _debug: { ground: ground, lean: lean, decals: [shadow, pool, under, tailPool], wheelsMinY: function () { carRoot.updateMatrixWorld(true); var m = carMesh.matrixWorld, P = D.pos, lo = Infinity; for (var i = 0; i < P.length; i += 3) { tmpV.set(P[i], P[i + 1], P[i + 2]).applyMatrix4(m); if (tmpV.y < lo) lo = tmpV.y; } return lo + FLOOR_Y; } } };
       return api;
     }
   };

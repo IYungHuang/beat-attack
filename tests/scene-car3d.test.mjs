@@ -97,3 +97,15 @@ test('胎痕存在時間不隨幀率變（約 1.6 秒）', () => {
     assert.ok(sk.length <= 128 && span > 300 * 1.45 && span < 300 * 1.65, `${hz}Hz 胎痕長 ${span}`);
   }
 });
+
+test('carPose：側傾以外側輪胎著地為軸，最低的輪胎剛好貼地、不陷進地板', () => {
+  const HALF_W = 0.222;                       // 模型輪胎最外緣（車寬方向，車長 = 1）
+  for (const slip of [-2, -0.6, -0.3, 0, 0.3, 0.56, 0.6, 2]) {
+    const L = 650, p = BA.carPose({ slip, len: L });
+    assert.equal(p.lean, Math.max(-0.1, Math.min(0.1, slip * 0.18)));
+    // 車身座標的點 (y, z) 經 rotateX(−lean) 後再抬高 lift：兩側輪胎底 (0, ±HALF_W·L) 的高度
+    const ys = [-1, 1].map((s) => p.lift + (0 * Math.cos(-p.lean) - s * HALF_W * L * Math.sin(-p.lean)));
+    assert.ok(Math.abs(Math.min(...ys)) < 1e-9, `slip ${slip}：最低輪 ${Math.min(...ys)}`);
+    assert.ok(Math.max(...ys) >= 0);
+  }
+});
