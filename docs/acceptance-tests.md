@@ -32,7 +32,7 @@ npx playwright install chromium
 npm test
 ```
 
-預期：`# pass N`、`# fail 0`（2026-10-29 W16a 時 N＝454）。
+預期：`# pass N`、`# fail 0`（2026-10-29 W17 合併後 N＝455）。
 
 ### A.3 瀏覽器測試（Playwright，無頭 Chromium）
 
