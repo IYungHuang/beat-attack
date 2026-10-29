@@ -1,0 +1,600 @@
+// Beat Attack — 3D 跑車與特效（W18a）：用 three 在 CSS 地板上畫一台會甩尾的跑車，加上車燈光束、尾燈光帶、胎煙、胎痕、火花、衝擊波。
+// 純視覺，不碰規則；路徑、時間點、撞哪幾軌都由呼叫端（index.html，經 sceneFx）決定，這裡只負責「給一個車的狀態就畫一幀」。
+//
+// 座標：
+//   地板座標 = #camera 空間（px，x 向右、y 向下、z 朝觀者），地板是 y = 210（BA.sceneFloor.FLOOR_Y）。
+//   three 世界 W = (x, −y, z)：Y 向上的右手座標，地板在 W.y = −210。y 的翻轉放在相機（view · diag(1,−1,1)），
+//   這樣模型（Y 向上）、重力、環境貼圖、三角形繞向都照 three 的一般慣例，不用翻模型。
+//   車：car = { x, z, ang, slip, len, lights }。(x, z) 是車中心在地板上的位置；ang 是車頭方向（弧度），
+//   車頭指向地板上的 (cos ang, sin ang)（x, z），所以 ang = π/2 是車頭朝鏡頭。
+//   slip > 0 表示車頭往 ang 增加的方向轉（甩尾時車頭領先行進方向）；車身往彎外側傾 clamp(slip × 0.18, ±0.1) 弧度。
+// 時間：一切以呼叫端給的 dt（由 tau 差分而來，先夾到 [0, 0.1]）推進；dt = 0（暫停）時什麼都不動、不噴新粒子。
+// 亂數：特效自帶 xorshift（同 src/hexPhysics.js），不用 Math.random；clear() 會重設種子，截圖可重現。
+(function (root) {
+  'use strict';
+  var BA = root.BA = root.BA || {};
+
+  var FLOOR_Y = 210;
+  var MIN_LEN = 360, MAX_LEN = 900, LEN_MARGIN = 12;
+  var SMOKE_MAX = 90, SPARK_MAX = 160, TRAIL_N = 40, SKID_MAX = 128, RING_MAX = 6, FLASH_MAX = 4;
+  var SKID_LIFE = 1.6, TRAIL_LIFE = 0.7;
+  var U = 1 / 4.6;        // 試看頁面的車長約 4.6 單位：特效參數以「試看單位 × U × 車長」換算成 px
+
+  // 模型座標（車長 1、車頭 +X、Y 向上、車寬沿 Z）上的幾個點（由模型頂點分佈量得）
+  var REAR_WHEEL_X = -0.30, FRONT_WHEEL_X = 0.26, WHEEL_Z = 0.19;
+  var HEAD = { x: 0.455, y: 0.075, z: 0.135 };
+  var TAIL = { x: -0.49, y: 0.162, z: 0.155 };
+
+  function clamp(x, a, b) { return Math.max(a, Math.min(b, x)); }
+
+  // 車長（px）：車高要蓋過最大的「牌堆底緣到地板」距離，再加一點餘量；夾在 [360, 900]。
+  // gaps：各目標牌堆底緣到地板的距離（210 − (trackY + 92)）；heightRatio：模型的 車高 / 車長。
+  BA.carLength = function (gaps, heightRatio) {
+    var g = Math.max.apply(null, gaps);
+    return clamp((g + LEN_MARGIN) / heightRatio, MIN_LEN, MAX_LEN);
+  };
+
+  // ---------------------------------------------------------------------------------------------
+  // 特效模擬（不碰 three，Node 可測）。座標用地板座標 (x, z)，高度 h = 離地 px（向上為正）。
+  BA.carFxSim = function (seed0) {
+    var seed = (seed0 >>> 0) || 1;
+    var rnd = function () { seed ^= seed << 13; seed ^= seed >>> 17; seed ^= seed << 5; return ((seed >>> 0) % 100000) / 100000; };
+    var rr = function (a, b) { return a + (b - a) * rnd(); };
+    var S = {
+      smoke: [], sparks: [], rings: [], flashes: [], trail: [[], []], skids: [[], []],
+      lastLen: 600, acc: 0, t: 0,
+    };
+
+    // 車身座標 (lx, lz)（px）→ 地板 (x, z)
+    function toFloor(car, lx, lz) {
+      var c = Math.cos(car.ang), s = Math.sin(car.ang);
+      return [car.x + lx * c - lz * s, car.z + lx * s + lz * c];
+    }
+    function cap(arr, n) { while (arr.length > n) arr.shift(); }
+
+    function puff(x, h, z, vx, vh, vz, L, life) {
+      S.smoke.push({ x: x, h: h, z: z, vx: vx, vh: vh, vz: vz, age: 0, life: life, size: 0.4 * U * L * rr(0.8, 1.2),
+        grow: 1.5 * U * L * rr(0.7, 1.1), tint: rnd(), rot: rr(0, 6.283) });
+      cap(S.smoke, SMOKE_MAX);
+    }
+
+    function step(car, dt) {
+      dt = clamp(+dt || 0, 0, 0.1);
+      if (dt === 0) return;
+      S.t += dt;
+      var i, k, p;
+      for (i = S.smoke.length - 1; i >= 0; i--) {
+        p = S.smoke[i]; p.age += dt;
+        if (p.age >= p.life) { S.smoke.splice(i, 1); continue; }
+        p.x += p.vx * dt; p.h += p.vh * dt; p.z += p.vz * dt; p.size += p.grow * dt;
+        p.vx *= Math.max(0, 1 - 1.2 * dt); p.vz *= Math.max(0, 1 - 1.2 * dt);
+      }
+      for (i = S.sparks.length - 1; i >= 0; i--) {
+        p = S.sparks[i]; p.age += dt;
+        if (p.age >= p.life) { S.sparks.splice(i, 1); continue; }
+        p.px = p.x; p.ph = p.h; p.pz = p.z;
+        p.vh -= p.g * dt;
+        p.x += p.vx * dt; p.h += p.vh * dt; p.z += p.vz * dt;
+        if (p.h < 0) { p.h = -p.h * 0.3; p.vh = -p.vh * 0.32; p.vx *= 0.6; p.vz *= 0.6; } // 落地彈一下
+      }
+      for (i = S.rings.length - 1; i >= 0; i--) { S.rings[i].age += dt; if (S.rings[i].age >= S.rings[i].life) S.rings.splice(i, 1); }
+      for (i = S.flashes.length - 1; i >= 0; i--) { S.flashes[i].age += dt; if (S.flashes[i].age >= S.flashes[i].life) S.flashes.splice(i, 1); }
+      for (k = 0; k < 2; k++) {
+        var sk = S.skids[k];
+        for (i = 0; i < sk.length; i++) sk[i].age += dt;
+        while (sk.length && sk[0].age > SKID_LIFE) sk.shift();
+        var tr = S.trail[k];
+        for (i = 0; i < tr.length; i++) tr[i].age += dt;
+        while (tr.length && tr[tr.length - 1].age > TRAIL_LIFE) tr.pop();
+      }
+      if (!car) return;
+
+      var L = car.len; S.lastLen = L;
+      var aslip = Math.abs(car.slip || 0);
+      // 尾燈光帶：每幀在最前面加一點（左右各一條）
+      for (k = 0; k < 2; k++) {
+        var tz = (k ? 1 : -1) * TAIL.z * L, f = toFloor(car, TAIL.x * L, tz);
+        S.trail[k].unshift({ x: f[0], h: TAIL.y * L, z: f[1], age: 0 });
+        cap(S.trail[k], TRAIL_N);
+      }
+      // 甩尾：後輪冒煙、留胎痕（煙量隨甩尾角度）
+      if (aslip > 0.2) {
+        var out = (car.slip > 0 ? -1 : 1);       // 彎外側（車身座標的 z 方向）
+        var rate = 34 * clamp(0.35 + (aslip - 0.2) * 1.6, 0, 1.4);  // 每輪每秒
+        S.acc += rate * dt;
+        while (S.acc >= 1) {
+          S.acc -= 1;
+          for (k = 0; k < 2; k++) {
+            var w = toFloor(car, REAR_WHEEL_X * L + rr(-0.03, 0.03) * L, (k ? 1 : -1) * WHEEL_Z * L);
+            var o = toFloor({ x: 0, z: 0, ang: car.ang }, rr(-0.6, -0.1) * U * L, out * rr(0.2, 0.9) * U * L);
+            puff(w[0], 0.04 * L, w[1], o[0] + rr(-0.5, 0.5) * U * L, rr(0.15, 0.45) * U * L, o[1] + rr(-0.5, 0.5) * U * L, L, rr(1.2, 1.7));
+          }
+        }
+        for (k = 0; k < 2; k++) {
+          var wz = (k ? 1 : -1) * WHEEL_Z * L, g = toFloor(car, REAR_WHEEL_X * L, wz), sk2 = S.skids[k];
+          var last = sk2[sk2.length - 1];
+          sk2.push({ x: g[0], z: g[1], age: 0, br: !last || last.age > 0.12, a: clamp((aslip - 0.2) * 2.5, 0.25, 1) });
+          cap(sk2, SKID_MAX);
+        }
+      } else S.acc = 0;
+    }
+
+    // 撞擊：dir = 車行進方向（弧度，同 ang）。hit：火花 26 顆＋大衝擊波＋地面閃光＋一團煙；否則只有小衝擊波。
+    function impact(x, z, dir, hit) {
+      var L = S.lastLen, c = Math.cos(dir || 0), s = Math.sin(dir || 0), i;
+      S.rings.push({ x: x, z: z, age: 0, life: hit ? 0.45 : 0.32, r0: 0.18 * L, r1: hit ? 0.8 * L : 0.4 * L, hit: !!hit });
+      cap(S.rings, RING_MAX);
+      if (!hit) return;
+      S.flashes.push({ x: x, z: z, age: 0, life: 0.35, r: 0.9 * L });
+      cap(S.flashes, FLASH_MAX);
+      for (i = 0; i < 26; i++) {
+        var sp = rr(0.6, 1.2);
+        S.sparks.push({ x: x, h: rr(0.02, 0.12) * L, z: z, px: x, ph: 0, pz: z,
+          vx: (rr(-5, 5) + c * 8 * sp) * U * L, vh: rr(2, 9) * U * L, vz: (rr(-5, 5) + s * 8 * sp) * U * L,
+          g: 18 * U * L, age: 0, life: rr(0.45, 0.85), hot: rnd() });
+        cap(S.sparks, SPARK_MAX);
+      }
+      for (i = 0; i < 6; i++) puff(x + rr(-0.1, 0.1) * L, 0.05 * L, z + rr(-0.1, 0.1) * L, rr(-1, 1) * U * L, rr(0.5, 1.5) * U * L, rr(-1, 1) * U * L, L, rr(0.8, 1.3));
+    }
+
+    function counts() {
+      return { smoke: S.smoke.length, sparks: S.sparks.length, rings: S.rings.length, flashes: S.flashes.length,
+        trail: Math.max(S.trail[0].length, S.trail[1].length), skids: S.skids[0].length + S.skids[1].length };
+    }
+    function alive() { var c = counts(); return !!(c.smoke || c.sparks || c.rings || c.flashes || c.trail || c.skids); }
+    function clear() {
+      S.smoke.length = 0; S.sparks.length = 0; S.rings.length = 0; S.flashes.length = 0;
+      S.trail[0].length = 0; S.trail[1].length = 0; S.skids[0].length = 0; S.skids[1].length = 0;
+      S.acc = 0; S.t = 0; seed = (seed0 >>> 0) || 1;
+    }
+    function snapshot() { return { smoke: S.smoke, sparks: S.sparks, rings: S.rings, flashes: S.flashes, trail: S.trail, skids: S.skids, seed: seed }; }
+
+    return { step: step, impact: impact, counts: counts, alive: alive, clear: clear, snapshot: snapshot,
+      smoke: S.smoke, sparks: S.sparks, rings: S.rings, flashes: S.flashes, trail: S.trail, skids: S.skids };
+  };
+
+  // ---------------------------------------------------------------------------------------------
+  // 模型解碼：base64 → typed arrays（見 assets/models/car-predator.js 檔頭）
+  function b64(s) {
+    if (typeof atob === 'function') { var bin = atob(s), u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; }
+    var B = Buffer.from(s, 'base64'); return new Uint8Array(B.buffer, B.byteOffset, B.length);
+  }
+  function decodeModel(M) {
+    var pb = b64(M.pos), nb = b64(M.nrm), ub = b64(M.uv), ib = b64(M.idx);
+    var pv = new DataView(pb.buffer, pb.byteOffset, pb.length), uv = new DataView(ub.buffer, ub.byteOffset, ub.length), iv = new DataView(ib.buffer, ib.byteOffset, ib.length);
+    var n = pb.length / 6, s = 0.5 * Math.max(M.size[0], M.size[1], M.size[2]) / 32767, i;
+    var pos = new Float32Array(n * 3), nrm = new Float32Array(n * 3), tex = new Float32Array(n * 2), idx = new Uint16Array(ib.length / 2);
+    for (i = 0; i < n * 3; i++) pos[i] = pv.getInt16(i * 2, true) * s;
+    var ns = new Int8Array(nb.buffer, nb.byteOffset, nb.length);
+    for (i = 0; i < n * 3; i++) nrm[i] = ns[i] / 127;
+    for (i = 0; i < n * 2; i++) tex[i] = uv.getUint16(i * 2, true) / 65535;
+    for (i = 0; i < idx.length; i++) idx[i] = iv.getUint16(i * 2, true);
+    return { pos: pos, nrm: nrm, uv: tex, idx: idx };
+  }
+
+  // 霓虹城市的環境貼圖（equirect，程式繪製）：上方暗藍、地平線一圈青／洋紅色帶，加幾塊亮招牌讓車殼有清楚的高光。
+  function neonEquirect(rnd) {
+    var c = document.createElement('canvas'); c.width = 1024; c.height = 512;
+    var g = c.getContext('2d'), W = 1024, H = 512, i;
+    var sky = g.createLinearGradient(0, 0, 0, H);
+    sky.addColorStop(0, '#04060d'); sky.addColorStop(0.36, '#0b1430'); sky.addColorStop(0.49, '#1b1440');
+    sky.addColorStop(0.52, '#0a0612'); sky.addColorStop(1, '#020203');
+    g.fillStyle = sky; g.fillRect(0, 0, W, H);
+    // 地平線色帶：青、洋紅交替
+    var cols = ['rgba(40,230,255,', 'rgba(255,50,170,'];
+    for (i = 0; i < 8; i++) {
+      var x0 = i * W / 8, gr = g.createLinearGradient(0, H * 0.40, 0, H * 0.53);
+      gr.addColorStop(0, cols[i % 2] + '0)'); gr.addColorStop(0.75, cols[i % 2] + '0.55)'); gr.addColorStop(1, cols[i % 2] + '0)');
+      g.fillStyle = gr; g.fillRect(x0, H * 0.40, W / 8 + 1, H * 0.13);
+    }
+    // 招牌：小塊高亮矩形
+    var signs = ['#5ff4ff', '#ff4fc0', '#ffffff', '#8a6bff', '#ff3a6a', '#40ffd0'];
+    for (i = 0; i < 26; i++) {
+      var w = 10 + rnd() * 50, h = 4 + rnd() * 16, x = rnd() * W, y = H * (0.18 + rnd() * 0.28);
+      g.globalAlpha = 0.7 + rnd() * 0.3; g.fillStyle = signs[i % signs.length]; g.fillRect(x, y, w, h);
+    }
+    // 頭頂兩條長燈管（車頂的長條高光）
+    g.globalAlpha = 0.9; g.fillStyle = '#9ff6ff'; g.fillRect(0, H * 0.10, W * 0.42, 5);
+    g.fillStyle = '#ff7ad0'; g.fillRect(W * 0.5, H * 0.13, W * 0.4, 5);
+    g.globalAlpha = 1;
+    return c;
+  }
+
+  function radialTex(THREE, stops, size) {
+    var c = document.createElement('canvas'); c.width = c.height = size || 128;
+    var g = c.getContext('2d'), r = c.width / 2, gr = g.createRadialGradient(r, r, 0, r, r, r);
+    for (var i = 0; i < stops.length; i++) gr.addColorStop(stops[i][0], stops[i][1]);
+    g.fillStyle = gr; g.fillRect(0, 0, c.width, c.width);
+    var t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+  }
+
+  // ---------------------------------------------------------------------------------------------
+  // o: { canvas, THREE, model（BA.carModels.PREDATOR）, reduced() }。失敗回 null，不拋錯。
+  BA.createSceneCar3d = function (o) {
+    o = o || {};
+    try { if (o.reduced && o.reduced()) return null; } catch (e) { return null; }
+    var THREE = o.THREE, M = o.model, canvas = o.canvas;
+    if (!THREE || typeof THREE.WebGLRenderer !== 'function' || !M || !M.pos || !canvas || typeof canvas.getContext !== 'function') return null;
+    var floor = BA.sceneFloor;
+    if (!floor || !floor.matrices) return null;
+    var isMobile = (typeof navigator !== 'undefined' && (navigator.maxTouchPoints > 1 || /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent)));
+    var renderer, gl;
+    try {
+      gl = canvas.getContext('webgl2', { alpha: true, antialias: true, premultipliedAlpha: true, powerPreference: 'high-performance' });
+      if (!gl) return null;
+      renderer = new THREE.WebGLRenderer({ canvas: canvas, context: gl, alpha: true, antialias: true });
+    } catch (e) {
+      try { console.warn('[sceneCar3d] WebGL 失敗，退回 2D：', e && e.message || e); } catch (e2) { /* 無 console */ }
+      return null;
+    }
+    try { return build(); } catch (e) {
+      try { console.warn('[sceneCar3d] 建立失敗，退回 2D：', e && e.message || e); } catch (e2) { /* 無 console */ }
+      try { renderer.dispose(); } catch (e3) { /* 略 */ }
+      return null;
+    }
+
+    function build() {
+      var V3 = THREE.Vector3;
+      renderer.setClearColor(0x000000, 0);
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.15;
+      renderer.outputColorSpace = THREE.SRGBColorSpace;
+      var dprCap = isMobile ? 1.0 : 1.5;
+
+      var envSeed = 0x2f6e2b1;
+      var envRnd = function () { envSeed ^= envSeed << 13; envSeed ^= envSeed >>> 17; envSeed ^= envSeed << 5; return ((envSeed >>> 0) % 100000) / 100000; };
+      var sim = BA.carFxSim(0x9e3779b9);
+      var scene = new THREE.Scene();
+      var disposables = [];
+      function keep(x) { disposables.push(x); return x; }
+
+      // 相機：矩陣每幀由 BA.sceneFloor.matrices(st) 寫入（W 的 y 翻轉放在 view 右側）
+      var camera = new THREE.PerspectiveCamera();
+      camera.matrixAutoUpdate = false; camera.matrixWorldAutoUpdate = false;
+      var FY = new THREE.Matrix4().makeScale(1, -1, 1);
+
+      // 環境反射
+      var envTex = keep(new THREE.CanvasTexture(neonEquirect(envRnd)));
+      envTex.mapping = THREE.EquirectangularReflectionMapping; envTex.colorSpace = THREE.SRGBColorSpace;
+      var pmrem = new THREE.PMREMGenerator(renderer);
+      var envRT = pmrem.fromEquirectangular(envTex); pmrem.dispose();
+      scene.environment = envRT.texture;
+      scene.environmentIntensity = 1.0;
+
+      // 燈：冷色天光＋從鏡頭上方打下的主光＋兩盞霓虹邊光（跟著車走）
+      scene.add(new THREE.HemisphereLight(0x5a7cb0, 0x0a0614, 0.55));
+      var key = new THREE.DirectionalLight(0xbfe0ff, 1.1); key.position.set(-0.4, 1, 0.8); scene.add(key); scene.add(key.target);
+      var neonA = new THREE.PointLight(0xff2fa0, 0, 0, 1.6), neonB = new THREE.PointLight(0x20d8ff, 0, 0, 1.6);
+      scene.add(neonA, neonB);
+
+      // 透明的地板深度面：讓光束、火花、煙被 CSS 地板「擋住」（不畫顏色，只寫深度）
+      var depthFloor = new THREE.Mesh(keep(new THREE.PlaneGeometry(20000, 20000)), keep(new THREE.MeshBasicMaterial({ colorWrite: false })));
+      depthFloor.rotation.x = -Math.PI / 2; depthFloor.position.y = -FLOOR_Y; depthFloor.renderOrder = -1;
+      scene.add(depthFloor);
+
+      // ---- 車 ----
+      var D = decodeModel(M);
+      var geo = keep(new THREE.BufferGeometry());
+      geo.setAttribute('position', new THREE.BufferAttribute(D.pos, 3));
+      geo.setAttribute('normal', new THREE.BufferAttribute(D.nrm, 3));
+      geo.setAttribute('uv', new THREE.BufferAttribute(D.uv, 2));
+      geo.setIndex(new THREE.BufferAttribute(D.idx, 1));
+      geo.computeBoundingSphere();
+      var img = new Image(), texReady = false;
+      var carTex = keep(new THREE.Texture(img));
+      carTex.flipY = false; carTex.colorSpace = THREE.SRGBColorSpace; carTex.anisotropy = 4;
+      img.onload = function () { carTex.needsUpdate = true; texReady = true; };
+      img.src = M.tex;
+      var carMat = keep(new THREE.MeshStandardMaterial({ map: carTex, metalness: 0.75, roughness: 0.3, envMapIntensity: 1.35 }));
+
+      var carRoot = new THREE.Group();     // 地板上的位置與航向
+      var lean = new THREE.Group();        // 側傾
+      var unit = new THREE.Group();        // 等比縮放：模型單位（車長 1）
+      carRoot.add(lean); lean.add(unit); scene.add(carRoot);
+      var carMesh = new THREE.Mesh(geo, carMat); unit.add(carMesh);
+      carRoot.visible = false;
+
+      // 車燈光束：加算混色的錐，沿長度衰減，邊緣（掠射角）淡出
+      var beamLen = 11 * U, beamRad = 1.6 * U;
+      function beam() {
+        var g = new THREE.ConeGeometry(beamRad, beamLen, 32, 1, true);
+        g.translate(0, -beamLen / 2, 0); g.rotateZ(Math.PI / 2);        // 錐尖在原點，往 +X 張開
+        keep(g);
+        var m = keep(new THREE.ShaderMaterial({
+          transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+          uniforms: { c: { value: new THREE.Color(0xbfefff) }, op: { value: 0 }, len: { value: beamLen }, fy: { value: -FLOOR_Y }, soft: { value: 20 } },
+          vertexShader: 'varying float d; varying float vh; varying vec3 vN; varying vec3 vV; uniform float len; uniform float fy;' +
+            'void main(){ d = position.x/len; vh = (modelMatrix*vec4(position,1.)).y - fy; vec4 mv = modelViewMatrix*vec4(position,1.); vN = normalize(normalMatrix*normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix*mv; }',
+          fragmentShader: 'varying float d; varying float vh; varying vec3 vN; varying vec3 vV; uniform vec3 c; uniform float op; uniform float soft;' +
+            'void main(){ float e = abs(dot(normalize(vN), normalize(vV))); float a = pow(1.-clamp(d,0.,1.),2.2)*smoothstep(0.,.04,d)*op*pow(e,1.5)*smoothstep(0.,soft,vh);' +
+            ' gl_FragColor = vec4(c*a, a*.35); }',
+        }));
+        m.premultipliedAlpha = true;
+        var mesh = new THREE.Mesh(g, m); mesh.renderOrder = 3;
+        return mesh;
+      }
+      var beams = [beam(), beam()];
+      beams.forEach(function (b, i) { b.position.set(HEAD.x, HEAD.y, (i ? 1 : -1) * HEAD.z); b.rotation.z = -0.03; b.rotation.y = (i ? -1 : 1) * 0.04; b.scale.set(1, 0.45, 1); unit.add(b); });
+
+      // 地面光暈：車頭前的光池、車底的青色霓虹
+      var glowTex = keep(radialTex(THREE, [[0, 'rgba(255,255,255,1)'], [0.35, 'rgba(255,255,255,.45)'], [1, 'rgba(255,255,255,0)']]));
+      function floorDecal(color, opacity) {
+        var m = keep(new THREE.MeshBasicMaterial({ map: glowTex, color: color, transparent: true, opacity: opacity, depthWrite: false, blending: THREE.AdditiveBlending }));
+        var mesh = new THREE.Mesh(keep(new THREE.PlaneGeometry(1, 1)), m); mesh.rotation.x = -Math.PI / 2;
+        return mesh;
+      }
+      // 接觸陰影：車底一片暗影，讓車「壓」在地板上
+      var shadow = new THREE.Mesh(keep(new THREE.PlaneGeometry(1, 1)), keep(new THREE.MeshBasicMaterial({ map: glowTex, color: 0x000000, transparent: true, opacity: 0.85, depthWrite: false })));
+      shadow.rotation.x = -Math.PI / 2; shadow.position.set(-0.02, 0.001, 0); shadow.scale.set(1.22, 0.62, 1); shadow.renderOrder = 1; unit.add(shadow);
+      var pool = floorDecal(0x9feaff, 0); pool.renderOrder = 2; pool.position.set(0.95, 0.002, 0); pool.scale.set(1.5, 0.75, 1); unit.add(pool);
+      var under = floorDecal(0x22e0ff, 0.6); under.position.set(0, 0.002, 0); under.scale.set(1.45, 0.95, 1); under.renderOrder = 2; unit.add(under);
+      var tailPool = floorDecal(0xff1a30, 0.4); tailPool.renderOrder = 2; tailPool.position.set(-0.6, 0.002, 0); tailPool.scale.set(0.55, 0.6, 1); unit.add(tailPool);
+
+      // 燈頭光點（假 bloom）
+      var flareTex = keep(radialTex(THREE, [[0, 'rgba(255,255,255,1)'], [0.12, 'rgba(255,255,255,.9)'], [0.3, 'rgba(255,255,255,.25)'], [1, 'rgba(255,255,255,0)']]));
+      function flare(color) {
+        var s = new THREE.Sprite(keep(new THREE.SpriteMaterial({ map: flareTex, color: color, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide })));
+        s.renderOrder = 4; return s;
+      }
+      var headFlares = [flare(0xdff8ff), flare(0xdff8ff)], tailFlares = [flare(0xff2030), flare(0xff2030)];
+      headFlares.forEach(function (s, i) { s.position.set(HEAD.x + 0.03, HEAD.y, (i ? 1 : -1) * HEAD.z); unit.add(s); });
+      tailFlares.forEach(function (s, i) { s.position.set(TAIL.x - 0.03, TAIL.y, (i ? 1 : -1) * TAIL.z); unit.add(s); });
+      // 尾燈燈條：車尾一條橫向的紅色細光帶（朝 −X）
+      var tailBar = new THREE.Mesh(keep(new THREE.PlaneGeometry(TAIL.z * 2.25, 0.011)), keep(new THREE.MeshBasicMaterial({ color: 0xff2238, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })));
+      tailBar.rotation.y = -Math.PI / 2; tailBar.position.set(TAIL.x - 0.018, TAIL.y, 0); tailBar.renderOrder = 4; unit.add(tailBar);
+
+      // ---- 尾燈光帶：兩條直立細帶（每點 3 個頂點：上緣、中心、下緣），中心亮、邊緣淡 ----
+      var trailGeo = keep(new THREE.BufferGeometry());
+      var tPos = new Float32Array(2 * TRAIL_N * 3 * 3), tA = new Float32Array(2 * TRAIL_N * 3), tE = new Float32Array(2 * TRAIL_N * 3);
+      var tIdx = [];
+      for (var side = 0; side < 2; side++) for (var ti = 0; ti < TRAIL_N; ti++) {
+        var base = (side * TRAIL_N + ti) * 3;
+        tE[base] = 0; tE[base + 1] = 1; tE[base + 2] = 0;
+        if (ti < TRAIL_N - 1) { var a0 = base, b0 = base + 3; tIdx.push(a0, a0 + 1, b0, a0 + 1, b0 + 1, b0, a0 + 1, a0 + 2, b0 + 1, a0 + 2, b0 + 2, b0 + 1); }
+      }
+      trailGeo.setAttribute('position', new THREE.BufferAttribute(tPos, 3));
+      trailGeo.setAttribute('a', new THREE.BufferAttribute(tA, 1));
+      trailGeo.setAttribute('e', new THREE.BufferAttribute(tE, 1));
+      trailGeo.setIndex(tIdx);
+      var trailMat = keep(new THREE.ShaderMaterial({
+        transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+        vertexShader: 'attribute float a; attribute float e; varying float va; varying float ve; void main(){ va=a; ve=e; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
+        fragmentShader: 'varying float va; varying float ve; void main(){ float k = va*pow(ve,1.6); vec3 c = mix(vec3(1.,.06,.1), vec3(1.,.55,.5), pow(ve,6.)*va); gl_FragColor = vec4(c*k*1.5, k*.35); }',
+      }));
+      trailMat.premultipliedAlpha = true;
+      var trail = new THREE.Mesh(trailGeo, trailMat); trail.frustumCulled = false; trail.renderOrder = 3; scene.add(trail);
+
+      // ---- 胎痕：每個後輪一條地面細帶 ----
+      var skidMeshes = [0, 1].map(function () {
+        var g = keep(new THREE.BufferGeometry());
+        g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(SKID_MAX * 2 * 3), 3));
+        g.setAttribute('a', new THREE.BufferAttribute(new Float32Array(SKID_MAX * 2), 1));
+        g.setIndex(new THREE.BufferAttribute(new Uint16Array((SKID_MAX - 1) * 6), 1));
+        var m = keep(new THREE.ShaderMaterial({
+          transparent: true, depthWrite: false,
+          vertexShader: 'attribute float a; varying float va; void main(){ va=a; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
+          fragmentShader: 'varying float va; void main(){ gl_FragColor = vec4(.015,.015,.025, va); }',
+        }));
+        var mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.renderOrder = 1; scene.add(mesh);
+        return mesh;
+      });
+
+      // ---- 煙：Sprite 池 ----
+      var smokeTex = keep(radialTex(THREE, [[0, 'rgba(255,255,255,.85)'], [0.45, 'rgba(255,255,255,.35)'], [1, 'rgba(255,255,255,0)']], 64));
+      var smokeCols = [new THREE.Color(0x8aa6c0), new THREE.Color(0xb08ac8), new THREE.Color(0x7cc6d6)];
+      var smokeSprites = [];
+      for (var si = 0; si < SMOKE_MAX; si++) {
+        var sm = new THREE.Sprite(keep(new THREE.SpriteMaterial({ map: smokeTex, color: 0x8aa6c0, transparent: true, depthWrite: false, opacity: 0, side: THREE.DoubleSide })));
+        sm.visible = false; sm.renderOrder = 2; scene.add(sm); smokeSprites.push(sm);
+      }
+
+      // ---- 火花：光點（Points）＋拖尾（LineSegments），共用一個池 ----
+      var SPK = 6, spPos = new Float32Array(SPARK_MAX * SPK * 3), spA = new Float32Array(SPARK_MAX * SPK);
+      var sparkGeo = keep(new THREE.BufferGeometry());
+      sparkGeo.setAttribute('position', new THREE.BufferAttribute(spPos, 3));
+      sparkGeo.setAttribute('a', new THREE.BufferAttribute(spA, 1));
+      var sparkMat = keep(new THREE.ShaderMaterial({
+        transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+        uniforms: { size: { value: 10 }, halfH: { value: 400 } },
+        vertexShader: 'attribute float a; varying float va; uniform float size; uniform float halfH; void main(){ va=a; vec4 mv = modelViewMatrix*vec4(position,1.); gl_Position=projectionMatrix*mv;' +
+          ' gl_PointSize = max(1.5, size*abs(projectionMatrix[1][1])*halfH/gl_Position.w*(.5+.5*a)); }',
+        fragmentShader: 'varying float va; void main(){ vec2 q = gl_PointCoord*2.-1.; float r = dot(q,q); if (r>1.) discard; float k = (1.-r); k*=k;' +
+          ' vec3 c = mix(vec3(1.,.45,.12), vec3(1.,.95,.75), k*va); gl_FragColor = vec4(c*k*va*1.6, k*va*.3); }',
+      }));
+      sparkMat.premultipliedAlpha = true;
+      var sparkPts = new THREE.Points(sparkGeo, sparkMat); sparkPts.frustumCulled = false; sparkPts.renderOrder = 5; scene.add(sparkPts);
+      var stPos = new Float32Array(SPARK_MAX * 6), stA = new Float32Array(SPARK_MAX * 2);
+      var streakGeo = keep(new THREE.BufferGeometry());
+      streakGeo.setAttribute('position', new THREE.BufferAttribute(stPos, 3));
+      streakGeo.setAttribute('a', new THREE.BufferAttribute(stA, 1));
+      var streakMat = keep(new THREE.ShaderMaterial({
+        transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+        vertexShader: 'attribute float a; varying float va; void main(){ va=a; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
+        fragmentShader: 'varying float va; void main(){ gl_FragColor = vec4(vec3(1.,.7,.3)*va*1.4, va*.3); }',
+      }));
+      streakMat.premultipliedAlpha = true;
+      var streaks = new THREE.LineSegments(streakGeo, streakMat); streaks.frustumCulled = false; streaks.renderOrder = 5; scene.add(streaks);
+
+      // ---- 衝擊波圓環、地面閃光 ----
+      var ringGeo = keep(new THREE.RingGeometry(0.92, 1, 96));
+      var rings = [];
+      for (var ri = 0; ri < RING_MAX; ri++) {
+        var rm = new THREE.Mesh(ringGeo, keep(new THREE.MeshBasicMaterial({ color: 0x66ffff, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })));
+        rm.rotation.x = -Math.PI / 2; rm.visible = false; rm.renderOrder = 2; scene.add(rm); rings.push(rm);
+      }
+      var flashes = [];
+      for (var fi = 0; fi < FLASH_MAX; fi++) { var fm = floorDecal(0xffe6c0, 0); fm.visible = false; fm.renderOrder = 2; scene.add(fm); flashes.push(fm); }
+
+      var W = 1, H = 1, dprNow = 1, frames = 0, lastCar = null;
+      var tmpV = new V3();
+      function curLen() { return lastCar ? lastCar.len : 600; }
+
+      function resize(w, h, dpr) {
+        W = Math.max(1, w | 0); H = Math.max(1, h | 0);
+        dprNow = Math.min(dpr || 1, dprCap);
+        renderer.setPixelRatio(dprNow);
+        renderer.setSize(W, H, true);
+      }
+
+      function setCamera(st) {
+        var m = floor.matrices(st);
+        camera.matrixWorldInverse.fromArray(m.view).multiply(FY);
+        camera.matrixWorld.copy(camera.matrixWorldInverse).invert();
+        camera.matrix.copy(camera.matrixWorld);
+        camera.projectionMatrix.fromArray(m.proj);
+        camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
+      }
+
+      function placeCar(car) {
+        var L = car.len;
+        carRoot.position.set(car.x, -FLOOR_Y, car.z);
+        carRoot.rotation.set(0, -car.ang, 0);
+        lean.rotation.set(-clamp((car.slip || 0) * 0.18, -0.1, 0.1), 0, 0);
+        unit.scale.setScalar(L);
+        var li = clamp(car.lights == null ? 1 : car.lights, 0, 1);
+        // 面向鏡頭（車頭朝 +z）時車頭燈更顯眼；背對時尾燈更顯眼
+        var face = Math.sin(car.ang), fHead = 0.3 + 0.7 * Math.max(0, face), fTail = 0.45 + 0.55 * Math.max(0, -face);
+        beams.forEach(function (b) { b.material.uniforms.op.value = 0.6 * li; b.material.uniforms.soft.value = 0.05 * L; b.visible = li > 0.01; });
+        pool.material.opacity = 0.55 * li;
+        headFlares.forEach(function (s) { s.material.opacity = (0.35 + 0.65 * li) * fHead; s.scale.setScalar(0.11 + 0.07 * li * fHead); });
+        tailFlares.forEach(function (s) { s.material.opacity = 0.95 * fTail; s.scale.setScalar(0.1 + 0.05 * fTail); });
+        // 霓虹邊光：洋紅在左後上方、青色在右前上方（地板座標的固定方位，跟著車走）
+        neonA.position.set(car.x - 0.9 * L, -FLOOR_Y + 0.7 * L, car.z - 0.6 * L); neonA.intensity = 1.0 * L * L; neonA.distance = 3 * L;
+        neonB.position.set(car.x + 0.9 * L, -FLOOR_Y + 0.6 * L, car.z + 0.5 * L); neonB.intensity = 0.9 * L * L; neonB.distance = 3 * L;
+        key.target.position.set(car.x, -FLOOR_Y, car.z); key.position.set(car.x - 0.4 * L, -FLOOR_Y + 1.2 * L, car.z + 0.9 * L);
+        carRoot.visible = true;
+      }
+
+      function syncFx() {
+        var i, k, p;
+        // 尾燈光帶
+        for (k = 0; k < 2; k++) {
+          var tr = sim.trail[k], hw = 0.02 * curLen();
+          for (i = 0; i < TRAIL_N; i++) {
+            var q = tr[Math.min(i, tr.length - 1)], base = (k * TRAIL_N + i) * 3;
+            var a = 0;
+            if (q && i < tr.length) a = Math.pow(1 - i / TRAIL_N, 1.5) * (1 - q.age / TRAIL_LIFE);
+            if (!q) q = { x: 0, h: 0, z: 0 };
+            var y = -FLOOR_Y + q.h;
+            tPos.set([q.x, y + hw, q.z, q.x, y, q.z, q.x, y - hw, q.z], base * 3);
+            tA[base] = tA[base + 1] = tA[base + 2] = Math.max(0, a);
+          }
+        }
+        trailGeo.attributes.position.needsUpdate = true; trailGeo.attributes.a.needsUpdate = true;
+        trail.visible = sim.trail[0].length > 1;
+
+        // 胎痕
+        for (k = 0; k < 2; k++) {
+          var sk = sim.skids[k], g = skidMeshes[k].geometry, P = g.attributes.position.array, A = g.attributes.a.array, I = g.index.array, ni = 0;
+          var hwS = 0.022 * curLen();
+          for (i = 0; i < sk.length; i++) {
+            var cur = sk[i], nxt = sk[Math.min(i + 1, sk.length - 1)], prv = sk[Math.max(i - 1, 0)];
+            var dx = nxt.x - prv.x, dz = nxt.z - prv.z, dl = Math.hypot(dx, dz) || 1, nx = -dz / dl * hwS, nz = dx / dl * hwS;
+            var al = Math.max(0, 1 - cur.age / SKID_LIFE) * 0.55 * cur.a;
+            P.set([cur.x + nx, -FLOOR_Y + 0.6, cur.z + nz, cur.x - nx, -FLOOR_Y + 0.6, cur.z - nz], i * 6);
+            A[i * 2] = A[i * 2 + 1] = al;
+            if (i > 0 && !cur.br) { var a1 = (i - 1) * 2, b1 = i * 2; I[ni++] = a1; I[ni++] = a1 + 1; I[ni++] = b1; I[ni++] = a1 + 1; I[ni++] = b1 + 1; I[ni++] = b1; }
+          }
+          g.attributes.position.needsUpdate = true; g.attributes.a.needsUpdate = true; g.index.needsUpdate = true;
+          g.setDrawRange(0, ni); skidMeshes[k].visible = ni > 0;
+        }
+
+        // 煙
+        for (i = 0; i < SMOKE_MAX; i++) {
+          var s = smokeSprites[i]; p = sim.smoke[i];
+          if (!p) { s.visible = false; continue; }
+          var u = p.age / p.life;
+          s.visible = true; s.position.set(p.x, -FLOOR_Y + p.h, p.z); s.scale.setScalar(p.size);
+          s.material.opacity = 0.3 * (1 - u) * (1 - u * 0.5) * Math.min(1, p.age * 6);
+          s.material.color.copy(smokeCols[Math.floor(p.tint * 3) % 3]);
+          s.material.rotation = p.rot;
+        }
+
+        // 火花
+        var ns = sim.sparks.length;
+        for (i = 0; i < SPARK_MAX; i++) {
+          p = sim.sparks[i];
+          if (!p) { for (k = 0; k < SPK; k++) spA[i * SPK + k] = 0; stA[i * 2] = stA[i * 2 + 1] = 0; continue; }
+          var life = 1 - p.age / p.life;
+          for (k = 0; k < SPK; k++) {
+            var back = k * 0.005, j = (i * SPK + k);
+            spPos[j * 3] = p.x - p.vx * back; spPos[j * 3 + 1] = -FLOOR_Y + Math.max(0, p.h - p.vh * back); spPos[j * 3 + 2] = p.z - p.vz * back;
+            spA[j] = life * (1 - k / SPK);
+          }
+          var tl = 0.06;   // 拖尾長度（秒）
+          stPos.set([p.x, -FLOOR_Y + p.h, p.z, p.x - p.vx * tl, -FLOOR_Y + Math.max(0, p.h - p.vh * tl), p.z - p.vz * tl], i * 6);
+          stA[i * 2] = life; stA[i * 2 + 1] = 0;
+        }
+        sparkGeo.attributes.position.needsUpdate = true; sparkGeo.attributes.a.needsUpdate = true;
+        streakGeo.attributes.position.needsUpdate = true; streakGeo.attributes.a.needsUpdate = true;
+        sparkPts.visible = streaks.visible = ns > 0;
+        sparkMat.uniforms.size.value = 0.03 * curLen();
+        sparkMat.uniforms.halfH.value = H * dprNow / 2;
+
+        // 衝擊波
+        for (i = 0; i < RING_MAX; i++) {
+          var rm2 = rings[i], r = sim.rings[i];
+          if (!r) { rm2.visible = false; continue; }
+          var t = r.age / r.life, e = 1 - Math.pow(1 - t, 3);
+          rm2.visible = true; rm2.position.set(r.x, -FLOOR_Y + 0.8, r.z); rm2.scale.setScalar(r.r0 + (r.r1 - r.r0) * e);
+          rm2.material.opacity = (r.hit ? 0.8 : 0.5) * (1 - t) * (1 - t);
+        }
+        for (i = 0; i < FLASH_MAX; i++) {
+          var fm2 = flashes[i], f = sim.flashes[i];
+          if (!f) { fm2.visible = false; continue; }
+          var tf = f.age / f.life;
+          fm2.visible = true; fm2.position.set(f.x, -FLOOR_Y + 1, f.z); fm2.scale.set(f.r * (1 + tf), f.r * (1 + tf), 1);
+          fm2.material.opacity = 1.0 * (1 - tf) * (1 - tf);
+        }
+      }
+
+      function render(st, car, fx) {
+        var dt = clamp(fx && +fx.dt || 0, 0, 0.1);
+        if (car) { lastCar = car; placeCar(car); } else { carRoot.visible = false; }
+        sim.step(car || null, dt);
+        syncFx();
+        setCamera(st);
+        renderer.render(scene, camera);
+        frames++; api.stats.drawn = frames;
+        var c = sim.counts(); api.stats.particles = c.smoke + c.sparks;
+        return !!car || sim.alive();
+      }
+
+      function impact(x, z, dir, hit) { sim.impact(x, z, dir, hit); }
+
+      // 車身投影的畫面外框：把模型所有頂點經目前的變換投到畫面（含側傾），給 C5 測試用。
+      function carBox(st) {
+        if (!carRoot.visible) return null;
+        carRoot.updateMatrixWorld(true);
+        var m = carMesh.matrixWorld, P = D.pos, top = Infinity, bottom = -Infinity, left = Infinity, right = -Infinity;
+        for (var i = 0; i < P.length; i += 3) {
+          tmpV.set(P[i], P[i + 1], P[i + 2]).applyMatrix4(m);
+          var q = floor.project(st, tmpV.x, -tmpV.y, tmpV.z);
+          if (q.y < top) top = q.y; if (q.y > bottom) bottom = q.y; if (q.x < left) left = q.x; if (q.x > right) right = q.x;
+        }
+        return { top: top, bottom: bottom, left: left, right: right };
+      }
+
+      function clear() {
+        sim.clear(); lastCar = null; carRoot.visible = false;
+        syncFx();
+        renderer.clear();
+      }
+
+      function dispose() {
+        try {
+          scene.remove.apply(scene, scene.children.slice());
+          disposables.forEach(function (d) { try { d.dispose(); } catch (e) { /* 略 */ } });
+          envRT.dispose();
+          renderer.dispose();
+        } catch (e) { /* 略 */ }
+      }
+
+      var api = { resize: resize, render: render, impact: impact, carBox: carBox, clear: clear, dispose: dispose,
+        stats: { particles: 0, drawn: 0 }, texReady: function () { return texReady; }, sim: sim };
+      return api;
+    }
+  };
+
+  if (typeof module !== 'undefined' && module.exports) module.exports = BA;
+})(typeof globalThis !== 'undefined' ? globalThis : this);
