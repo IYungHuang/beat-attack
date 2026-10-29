@@ -20,6 +20,9 @@ async function importJson(page, obj) {
   page.off('dialog', handler);
 }
 
+// W16c：REND（12 勝）解鎖後，wins 被改成 99 的存檔載入時會跳「獲得搭檔」視窗，蓋住首頁的 🎭；本測試不驗寵物揭示，先關掉它
+const dismissPetGet = (page) => page.evaluate(() => { if (!document.querySelector('#petGet').hidden) document.querySelector('#petGetLater').click(); });
+
 async function run(name, viewport) {
   const g = await launchGame(viewport);
   const { page, errors } = g;
@@ -38,6 +41,7 @@ async function run(name, viewport) {
     assert.equal((await stored(page))._tf, 1, `${name}: 讀檔即寫入黏著標記 _tf`);
     assert.equal('tampered' in (await stored(page)), false, `${name}: 存檔不含 tampered 欄位`);
     await page.waitForTimeout(400);
+    await dismissPetGet(page);
     await page.screenshot({ path: path.join(OUT_DIR, `b6-mask-${name}.png`) });
     await page.click('#punish-mask');
     const info = await page.evaluate(() => {
