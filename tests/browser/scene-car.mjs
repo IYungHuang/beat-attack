@@ -265,9 +265,34 @@ async function runReduced() {
   } finally { await g.close(); }
 }
 
+// ---------------- 9：設定面板的素材授權標註（CC BY 4.0） ----------------
+async function runCredits() {
+  const g = await launchGame(DESKTOP, { url: GAME_URL + '?scene=neon' });
+  const { page, errors } = g;
+  try {
+    await page.evaluate(() => openSettings());
+    assert.equal(await page.locator('#creditsPanel').isVisible(), false, '9: 面板預設收合');
+    await page.locator('#creditsBtn').click();
+    assert.equal(await page.locator('#creditsPanel').isVisible(), true, '9: 點按鈕後 #creditsPanel 可見');
+    const txt = await page.locator('#creditsPanel').textContent();
+    for (const k of ['Midnight Predator', 'CC BY 4.0', 'https://creativecommons.org/licenses/by/4.0/', '<署名待製作人提供>', 'Meshy AI']) {
+      assert.ok(txt.includes(k), '9: 標註含 ' + k + '（實得：' + txt.trim() + '）');
+    }
+    for (const th of ['dystopia', 'neon', 'white']) {
+      await page.evaluate((th) => { document.documentElement.dataset.theme = th; document.body.dataset.theme = th; }, th);
+      const c = await page.evaluate(() => { const e = document.querySelector('#creditsPanel'); const cs = getComputedStyle(e); return { color: cs.color, op: cs.opacity }; });
+      assert.notEqual(c.op, '0', '9: ' + th + ' 可讀');
+    }
+    await shot(page, 'scene-car-credits.png');
+    assert.deepEqual(errors, [], '9: 無頁面錯誤');
+  } finally { await g.close(); }
+}
+
+if (process.env.BA_ONLY === 'credits') { await runCredits(); console.log('credits OK'); process.exit(0); }
 await runMain();
 await runResize();
 await runPve();
 await runNoGL();
 await runReduced();
+await runCredits();
 console.log('scene-car：全部通過；截圖在 ' + OUT_DIR);

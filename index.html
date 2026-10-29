@@ -3214,6 +3214,11 @@ body.reduced-motion .home-deck.is-open > .sub-btn::after { animation: none !impo
 }
 .danger-zone h4 { margin: 0; color: var(--bad); font-size: 14px; }
 .danger-zone p { margin: 4px 0 10px; font-size: 12px; color: var(--dim); }
+.credits-wrap { margin-top: 18px; padding-top: 10px; border-top: 1px solid rgba(128,128,128,.28); }
+.credits-panel { margin-top: 8px; padding: 10px 12px; border: 1px solid rgba(128,128,128,.4); border-radius: 8px; background: rgba(128,128,128,.08); }
+.credits-panel h4 { margin: 0 0 4px; font-size: 13px; }
+.credits-panel p { margin: 0; font-size: 12px; line-height: 1.6; color: var(--ink, inherit); word-break: break-all; }
+.credits-panel a { color: inherit; text-decoration: underline; }
 </style>
 <link rel="stylesheet" href="src/theme.css" id="themeCss">
 <link rel="stylesheet" href="src/theme-white.css" id="themeWhiteCss">
@@ -3628,6 +3633,15 @@ document.documentElement.dataset.theme = window.__theme;
             <h4>危險區域</h4>
             <p>重置進度將清除所有已獲得的金幣、卡牌及對戰最佳紀錄。</p>
             <button class="linkbtn" id="mReset" type="button">重置原型進度</button>
+          </div>
+        </div>
+
+        <!-- 素材授權（所有分頁共用，放在設定內容底部） -->
+        <div class="credits-wrap">
+          <button class="linkbtn" id="creditsBtn" type="button" aria-expanded="false" aria-controls="creditsPanel">素材授權</button>
+          <div class="credits-panel" id="creditsPanel" hidden>
+            <h4>素材授權</h4>
+            <p>跑車模型「Midnight Predator」— 作者：&lt;署名待製作人提供&gt;，以 Meshy AI 生成；授權 CC BY 4.0（<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">https://creativecommons.org/licenses/by/4.0/</a>）；本遊戲已減面、縮小貼圖並重新置中。</p>
           </div>
         </div>
       </div>
@@ -9635,6 +9649,7 @@ $('#tabAudio').addEventListener('click', renderLatency);
 renderLatency();
 
 $('#settingsModal').addEventListener('click', (e) => { if (e.target === $('#settingsModal')) closeSettings(); });
+$('#creditsBtn').addEventListener('click', () => { const p = $('#creditsPanel'); p.hidden = !p.hidden; $('#creditsBtn').setAttribute('aria-expanded', String(!p.hidden)); });
 // B6：🎭 說明
 $('#punish-mask').addEventListener('click', openTamperInfo);
 $('#tamperClose').addEventListener('click', closeTamperInfo);
