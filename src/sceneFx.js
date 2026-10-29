@@ -11,31 +11,50 @@
 
   function clamp(x, a, b) { return Math.max(a, Math.min(b, x)); }
 
-  // o: { canvas, reduced(), stepNow()（目前的步，浮點）, stepSec(), lanes(side, ids) → [{id, x, y}]（畫布座標，只含看得到的軌）,
+  // o: { canvas（2D：文字、閃光、WebGL 失敗時的 2D 車）, reduced(), stepNow()（目前的步，浮點）, stepSec(),
+  //      lanes(side, ids) → [{ id, x, z, gap, sx, sy }]（x, z：該軌在 #camera 空間的地板點；gap：牌堆底緣到地板；sx, sy：牌堆底緣中心的畫面座標；只含看得到的軌）,
+  //      floor(side) → FloorState（BA.sceneFloor；side 1 為 null）, project(st, x, y, z)（預設 BA.sceneFloor.project）,
+  //      car3d（BA.createSceneCar3d 的 api，可為 null → 2D）, carRatio（模型 車高／車長）,
   //      launchCard(side, id)（讓那張牌飛走）, shake(), sfx(kind) }
+  // 路徑在地板座標（#camera 空間的 x, z，地板 y = 210）上；3D 版由 car3d 畫，2D 版把同一條路徑投影到畫面再畫俯視輪廓車。
   BA.createSceneFx = function (o) {
     var cv = o.canvas, g = cv.getContext('2d');
     var W = 0, H = 0, dpr = 1;
-    var S = null;                       // 目前這一次：{ impact, tracks, tauStart, go, hits, cues, lastTau }
+    var S = null;                       // 目前這一次：{ impact, tracks, tauStart, go, hits, cues, lastTau, len, ext }
     var smoke = [], skids = [[], []], sparks = [], rings = [], labels = [];
     var flash = 0, font = 'sans-serif';
+    var car3d = o.car3d || null, live3d = false;   // live3d：3D 還有車或特效要畫
+    var FY = 210;
+    var project = o.project || (BA.sceneFloor && BA.sceneFloor.project);
     try { font = getComputedStyle(document.body).getPropertyValue('--f-display') || font; } catch (e) { /* 沒有就用預設 */ }
 
-    function resize(w, h, d) { W = w; H = h; dpr = d || 1; cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); g.setTransform(dpr, 0, 0, dpr, 0, 0); }
+    function resize(w, h, d) { W = w; H = h; dpr = d || 1; cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); g.setTransform(dpr, 0, 0, dpr, 0, 0); if (S) S.ext = null; }
 
-    // ---- 路徑：預告期間跑來跑去，最後對準目標軌衝過去（Hermite，切線用前後點差分，轉彎處自然帶出甩尾） ----
+    // 畫面左右邊緣在深度 z 的地板 x（投影對 x 幾乎線性，取兩點內插）
+    function edgeX(st, z, sxp) {
+      var a = project(st, 0, FY, z), b = project(st, 1000, FY, z);
+      return (sxp - a.x) / ((b.x - a.x) || 1) * 1000;
+    }
+    // 路徑用的畫面範圍（start 時算一次，視窗改變時重算；不跟著每幀的鏡頭搖擺變）
+    function extents(st, zr, zf) {
+      if (!st) return { xl: -900, xr: 900, xrf: 900 };
+      return { xl: edgeX(st, zr - 500, 0), xr: edgeX(st, zr - 500, st.vw), xrf: edgeX(st, zf, st.vw) };
+    }
+
+    // ---- 路徑：預告期間在目標軌後方（z 小 250～700）左右來回、兩次大幅轉向，最後對準目標軌衝過去 ----
+    // Hermite，切線用前後點差分，轉彎處自然帶出甩尾。點：[tau, x, z]
     function waypoints(P) {
-      var T = P.tauStart, Lr = -T, X1 = P.x1, Y = P.y;
+      var T = P.tauStart, Lr = -T, L = P.len, E = P.ext, span = E.xr - E.xl, zr = P.zr;
       return [
-        [T, -0.12 * W, 0.80 * H],
-        [T + 0.20 * Lr, 0.30 * W, 0.70 * H],
-        [T + 0.40 * Lr, 0.64 * W, 0.84 * H],
-        [T + 0.58 * Lr, 0.20 * W, 0.68 * H],
-        [-0.45, Math.max(0.06 * W, X1 - 0.24 * W), Y],
-        [0, X1, Y],
-        [0.30, P.x2, Y],
-        [0.95, 1.12 * W, Y - 0.02 * H],
-        [TAU_END + 0.4, 1.3 * W, 0.9 * H],
+        [T, E.xl - 0.7 * L, zr - 420],
+        [T + 0.20 * Lr, E.xl + 0.38 * span, zr - 560],
+        [T + 0.40 * Lr, E.xl + 0.74 * span, zr - 300],
+        [T + 0.58 * Lr, E.xl + 0.24 * span, zr - 700],
+        [-0.45, P.x1 - 0.8 * L, P.z1 + 90],
+        [0, P.x1, P.z1 + 90],
+        [0.30, P.x2, P.z2 + 90],
+        [0.95, Math.max(E.xrf, P.x2) + 0.9 * L, P.z2 + 150],
+        [TAU_END + 0.4, Math.max(E.xrf, P.x2) + 2.2 * L, P.z2 + 260],
       ];
     }
     function posAt(wp, tau) {
@@ -43,29 +62,36 @@
       if (tau <= wp[0][0]) return [wp[0][1], wp[0][2]];
       if (tau >= wp[n - 1][0]) return [wp[n - 1][1], wp[n - 1][2]];
       var i = 0; while (i < n - 2 && tau > wp[i + 1][0]) i++;
-      var a = wp[i], b = wp[i + 1], p0 = wp[Math.max(0, i - 1)], p3 = wp[Math.min(n - 1, i + 2)];
+      var a = wp[i], b = wp[i + 1];
       var dt = b[0] - a[0], u = (tau - a[0]) / dt;
-      var m = function (k) { // 切線（單位：像素／秒）
+      var m = function (k) { // 切線（單位：px／秒）
         var prev = k === 0 ? wp[0] : wp[k - 1], next = k === n - 1 ? wp[n - 1] : wp[k + 1];
         var d = next[0] - prev[0] || 1;
         return [(next[1] - prev[1]) / d, (next[2] - prev[2]) / d];
       };
-      void p0; void p3;
       var ma = m(i), mb = m(i + 1), u2 = u * u, u3 = u2 * u;
       var h00 = 2 * u3 - 3 * u2 + 1, h10 = u3 - 2 * u2 + u, h01 = -2 * u3 + 3 * u2, h11 = u3 - u2;
       return [h00 * a[1] + h10 * dt * ma[0] + h01 * b[1] + h11 * dt * mb[0], h00 * a[2] + h10 * dt * ma[1] + h01 * b[2] + h11 * dt * mb[1]];
     }
 
-    // ---- 這一幀的車：位置、行進方向、車身角度（行進方向再加上「甩尾」的偏角）、縮放 ----
-    function carAt(wp, tau) {
+    // ---- 這一幀的車（地板座標）：位置、行進方向 th、車頭方向 ang（行進方向再加甩尾偏角 slip）、車長、車燈 ----
+    function carAt(wp, tau, len) {
       var e = 0.04, p = posAt(wp, tau), a = posAt(wp, tau - e), b = posAt(wp, tau + e);
       var th = Math.atan2(b[1] - a[1], b[0] - a[0]);
       var a2 = posAt(wp, tau - 2 * e), b2 = posAt(wp, tau + 2 * e);
       var th0 = Math.atan2(a[1] - a2[1], a[0] - a2[0]), th1 = Math.atan2(b2[1] - b[1], b2[0] - b[0]);
       var dth = th1 - th0; while (dth > Math.PI) dth -= 2 * Math.PI; while (dth < -Math.PI) dth += 2 * Math.PI;
       var slip = clamp((dth / (2 * e)) * 0.30, -0.95, 0.95);
-      var sc = clamp(W / 1280, 0.6, 1.4) * (0.78 + 0.5 * clamp(p[1] / H, 0, 1));
-      return { x: p[0], y: p[1], th: th, ang: th + slip, slip: slip, sc: sc };
+      var lights = tau > -0.9 ? Math.min(1, (tau + 0.9) * 2) : 0.35;
+      return { x: p[0], z: p[1], th: th, ang: th + slip, slip: slip, len: len, lights: lights };
+    }
+
+    // 2D 版：地板上的車 → 畫面（位置、畫面上的車頭角、縮放）
+    function car2d(st, c) {
+      var p = project(st, c.x, FY, c.z), q = project(st, c.x + Math.cos(c.th) * 20, FY, c.z + Math.sin(c.th) * 20);
+      var th = Math.atan2(q.y - p.y, q.x - p.x);
+      var sc = clamp(W / 1280, 0.6, 1.4) * (0.78 + 0.5 * clamp(p.y / (H || 1), 0, 1));
+      return { x: p.x, y: p.y, ang: th + c.slip, sc: sc };
     }
 
     // ---- 車（俯視）：霓虹輪廓、擋風玻璃、四顆輪子、前燈與車燈錐 ----
@@ -99,20 +125,24 @@
       return [-0.3, 0.3].map(function (side) { var lx = -0.32 * L, ly = side * Wd * 0.62; return { x: c.x + lx * ca - ly * sa, y: c.y + lx * sa + ly * ca }; });
     }
 
-    // ---- 撞擊：火花、衝擊波、文字、閃光、震動、聲音 ----
-    function impact(side, lane, swept) {
-      var sc = clamp(W / 1280, 0.6, 1.4);
+    // ---- 撞擊：火花、衝擊波（3D 或 2D）、文字、閃光、震動、聲音 ----
+    // lane：{ side, id, x, z, sx, sy }；car：這一幀的車（地板座標）
+    function impact(side, lane, swept, car) {
+      var sc = clamp(W / 1280, 0.6, 1.4), in3d = !!car3d && side === 0;
+      if (in3d) { car3d.impact(lane.x, lane.z + 40, car ? car.th : 0, !!swept); live3d = true; }
       if (swept) {
-        for (var i = 0; i < 26; i++) { var a = Math.random() * Math.PI * 2, v = (120 + Math.random() * 360) * sc; sparks.push({ x: lane.x, y: lane.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 120 * sc, age: 0, life: 0.45 + Math.random() * 0.4, c: i % 3 ? '#8ff3ff' : (i % 2 ? '#ffffff' : '#ffd75e') }); }
-        rings.push({ x: lane.x, y: lane.y, age: 0, life: 0.5, r: 190 * sc });
-        if (side === 0) labels.push({ x: lane.x, y: lane.y - 70 * sc, text: '撞飛！', c: '#ffd75e', size: 46 * sc, age: 0 });
+        if (!in3d) {
+          for (var i = 0; i < 26; i++) { var a = Math.random() * Math.PI * 2, v = (120 + Math.random() * 360) * sc; sparks.push({ x: lane.sx, y: lane.sy, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 120 * sc, age: 0, life: 0.45 + Math.random() * 0.4, c: i % 3 ? '#8ff3ff' : (i % 2 ? '#ffffff' : '#ffd75e') }); }
+          rings.push({ x: lane.sx, y: lane.sy, age: 0, life: 0.5, r: 190 * sc * (side === 1 ? 0.5 : 1) });
+        }
+        if (side === 0) labels.push({ x: lane.sx, y: lane.sy - 150 * sc, text: '撞飛！', c: '#ffd75e', size: 46 * sc, age: 0 });
         flash = side === 0 ? 0.5 : 0.25;
         o.launchCard(side, lane.id);
         o.sfx('carCrash');
         o.shake();
       } else if (side === 0) {
-        rings.push({ x: lane.x, y: lane.y, age: 0, life: 0.4, r: 90 * sc });
-        labels.push({ x: lane.x, y: lane.y - 60 * sc, text: '躲過', c: '#37e8ff', size: 30 * sc, age: 0 });
+        if (!in3d) rings.push({ x: lane.sx, y: lane.sy, age: 0, life: 0.4, r: 90 * sc });
+        labels.push({ x: lane.sx, y: lane.sy - 140 * sc, text: '躲過', c: '#37e8ff', size: 30 * sc, age: 0 });
       }
     }
 
@@ -122,12 +152,16 @@
         cues: [{ at: -Math.max(1.0, leadSteps * sec) + 0.05, kind: 'carRev', done: false }, { at: 0, kind: null, done: false }] };
     }
 
-    // 預告開始：車出場。leadSteps＝到撞擊還有幾步
+    // 預告開始：車出場。leadSteps＝到撞擊還有幾步。車長在這裡算一次（玩家側目標軌的牌堆底緣到地板距離）
     function start(impactStep, tracks, leadSteps) {
       if (o.reduced()) return;
       S = plan(tracks, leadSteps); S.impact = impactStep;
       S.cues.push({ at: S.tauStart + 0.40 * -S.tauStart, kind: 'carDrift', done: false }, { at: S.tauStart + 0.58 * -S.tauStart, kind: 'carDrift', done: false }, { at: -0.5, kind: 'carRev', done: false });
+      var l0 = o.lanes(0, tracks), gaps = l0.map(function (l) { return l.gap; });
+      S.len = BA.carLength ? BA.carLength(gaps.length ? gaps : [144], o.carRatio || 0.2403) : 600;
+      S.ext = null;
       skids = [[], []];
+      if (car3d) car3d.clear();
     }
 
     // 撞擊時刻：swept＝{side: [軌 id…]}（引擎給的結果）
@@ -140,13 +174,7 @@
       S.go = swept;
     }
 
-    function laneHits() { // 目標軌（自己的牌桌＋分割畫面時 NOVA 的牌桌），依畫面 x 由左到右
-      var all = [];
-      [0, 1].forEach(function (sd) { o.lanes(sd, S.tracks).forEach(function (l) { all.push({ side: sd, id: l.id, x: l.x, y: l.y }); }); });
-      return all.sort(function (a, b) { return a.x - b.x; });
-    }
-
-    function update(tau, dt) {
+    function update(dt) {
       var i;
       for (i = smoke.length - 1; i >= 0; i--) { var s = smoke[i]; s.age += dt; s.x += s.vx * dt; s.y += s.vy * dt; if (s.age >= s.life) smoke.splice(i, 1); }
       for (i = sparks.length - 1; i >= 0; i--) { var p = sparks[i]; p.age += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 520 * dt; if (p.age >= p.life) sparks.splice(i, 1); }
@@ -158,47 +186,63 @@
 
     function draw() {
       if (!W) return;
-      var idle = !S && !smoke.length && !sparks.length && !rings.length && !labels.length && flash <= 0 && !skids[0].length && !skids[1].length;
-      if (idle) { if (cv._dirty) { g.clearRect(0, 0, W, H); cv._dirty = false; } return; }
+      var idle2d = !smoke.length && !sparks.length && !rings.length && !labels.length && flash <= 0 && !skids[0].length && !skids[1].length;
+      if (!S && idle2d && !live3d) { if (cv._dirty) { g.clearRect(0, 0, W, H); cv._dirty = false; } return; }
       cv._dirty = true;
       var tau = S ? (o.stepNow() - S.impact) * o.stepSec() : 0;
       var dt = 0;
       if (S) { dt = S.lastTau === null ? 0 : clamp(tau - S.lastTau, 0, 0.1); S.lastTau = tau; } else dt = 1 / 60;
-      update(tau, dt);
+      update(dt);
       g.clearRect(0, 0, W, H);
-      var car = null;
-      if (S) {
-        var hits = laneHits(), l0 = hits.filter(function (h) { return h.side === 0; });
-        var x1 = l0.length ? l0[0].x : 0.35 * W, x2 = l0.length > 1 ? l0[1].x : x1 + 0.18 * W, y = (l0.length ? l0[0].y : 0.55 * H) + 0.07 * H;
-        var wp = waypoints({ tauStart: S.tauStart, x1: x1, x2: x2, y: y });
-        car = carAt(wp, tau);
+      var st = o.floor ? o.floor(0) : null;
+      var car = null, c2 = null;
+      if (S && st) {
+        var l0 = o.lanes(0, S.tracks).sort(function (a, b) { return a.x - b.x; });
+        var l1 = o.lanes(1, S.tracks);
+        var x1 = l0.length ? l0[0].x : 0, z1 = l0.length ? l0[0].z : 0;
+        var x2 = l0.length > 1 ? l0[1].x : x1 + 0.6 * S.len, z2 = l0.length > 1 ? l0[1].z : z1;
+        if (!S.ext) S.ext = extents(st, z1, z1 + 90);
+        var wp = waypoints({ tauStart: S.tauStart, x1: x1, z1: z1, x2: x2, z2: z2, zr: z1, len: S.len, ext: S.ext });
+        car = carAt(wp, tau, S.len);
+        var carSx = project(st, car.x, FY, car.z).x;
         // 聲音提示
         S.cues.forEach(function (c) { if (!c.done && c.kind && tau >= c.at) { c.done = true; o.sfx(c.kind); } });
-        // 甩尾：煙與胎痕
-        if (Math.abs(car.slip) > 0.2 && tau < TAU_END && tau > S.tauStart) {
-          var rw = rearWheels(car);
-          rw.forEach(function (w, k) {
-            if (Math.random() < 0.7) smoke.push({ x: w.x, y: w.y, vx: (Math.random() - 0.5) * 40, vy: (Math.random() - 0.5) * 40 - 12, age: 0, life: 0.5 + Math.random() * 0.4, r: (10 + Math.random() * 10) * car.sc });
-            skids[k].push({ x: w.x, y: w.y, age: 0, br: skids[k].length === 0 || tau - (skids[k][skids[k].length - 1].t || 0) > 0.12 });
-            skids[k][skids[k].length - 1].t = tau;
-          });
+        // 2D 版的甩尾：煙與胎痕（3D 版由 car3d 依 slip 自己噴）
+        if (!car3d) {
+          c2 = car2d(st, car);
+          if (Math.abs(car.slip) > 0.2 && tau < TAU_END && tau > S.tauStart && dt > 0) {
+            rearWheels(c2).forEach(function (w, k) {
+              if (Math.random() < 0.7) smoke.push({ x: w.x, y: w.y, vx: (Math.random() - 0.5) * 40, vy: (Math.random() - 0.5) * 40 - 12, age: 0, life: 0.5 + Math.random() * 0.4, r: (10 + Math.random() * 10) * c2.sc });
+              skids[k].push({ x: w.x, y: w.y, age: 0, br: skids[k].length === 0 || tau - (skids[k][skids[k].length - 1].t || 0) > 0.12 });
+              skids[k][skids[k].length - 1].t = tau;
+            });
+          }
         }
-        // 撞擊：車經過每條目標軌的瞬間
+        // 撞擊：車經過每條目標軌的瞬間。玩家側看車中心的地板 x，NOVA 側（另一個透視）看車在畫面上的 x
         if (S.go && tau >= -0.05) {
-          if (!S.hits) { S.hits = hits.map(function (h) { return { h: h, tau: null, done: false }; }); }
+          if (!S.hits) {
+            S.hits = l0.map(function (l) { return { h: { side: 0, id: l.id }, done: false }; })
+              .concat(l1.map(function (l) { return { h: { side: 1, id: l.id }, done: false }; }));
+          }
+          var cur = { 0: l0, 1: l1 };
           S.hits.forEach(function (e) {
             if (e.done) return;
-            if (e.tau === null) { // 第一個 tau ≥ -0.05 且車中心 x 到達該軌
-              if (car.x >= e.h.x - 4) e.tau = tau; else return;
-            }
+            var l = null; cur[e.h.side].forEach(function (x) { if (x.id === e.h.id) l = x; });
+            var past = tau > TAU_END; // 保險：演出結束前一定要結算（例如該軌在畫面外）
+            if (!l && !past) return;
+            if (!past && !(e.h.side === 0 ? car.x >= l.x - 4 : carSx >= l.sx)) return;
             e.done = true;
-            var swept = (S.go[e.h.side] || []).indexOf(e.h.id) >= 0;
-            impact(e.h.side, e.h, swept);
+            var lane = l ? { side: e.h.side, id: e.h.id, x: l.x, z: l.z, sx: l.sx, sy: l.sy } : { side: e.h.side, id: e.h.id, x: car.x, z: car.z, sx: carSx, sy: H * 0.6 };
+            impact(e.h.side, lane, (S.go[e.h.side] || []).indexOf(e.h.id) >= 0, car);
           });
         }
-        if (tau > TAU_END && (!S.hits || S.hits.every(function (e) { return e.done; }))) { S = null; }
+        if (tau > TAU_END && (!S.hits || S.hits.every(function (e) { return e.done; }))) { S = null; car = null; c2 = null; }
       }
-      // ---- 繪製：胎痕 → 煙 → 衝擊波 → 車 → 火花 → 文字 → 閃光 ----
+      // ---- 3D：車、車燈、煙、胎痕、火花、衝擊波 ----
+      if (car3d && st && (car || live3d)) {
+        live3d = car3d.render(st, car ? { x: car.x, z: car.z, ang: car.ang, slip: car.slip, len: car.len, lights: car.lights } : null, { tau: tau, dt: dt }) || !!S;
+      }
+      // ---- 2D 繪製：胎痕 → 煙 → 衝擊波 → 車 → 火花 → 文字 → 閃光 ----
       g.save();
       skids.forEach(function (arr) {
         g.lineCap = 'round'; g.lineWidth = 3.2;
@@ -212,7 +256,7 @@
       });
       smoke.forEach(function (s) { var a = 0.38 * (1 - s.age / s.life); g.fillStyle = 'rgba(200,235,255,' + a + ')'; g.beginPath(); g.arc(s.x, s.y, s.r * (1 + s.age * 1.4), 0, Math.PI * 2); g.fill(); });
       rings.forEach(function (r) { var u = r.age / r.life; g.strokeStyle = 'rgba(255,255,255,' + (0.8 * (1 - u)) + ')'; g.lineWidth = 5 * (1 - u) + 1; g.beginPath(); g.arc(r.x, r.y, r.r * u, 0, Math.PI * 2); g.stroke(); });
-      if (car && S) { var lt = S.tauStart; void lt; drawCar(car, tau > -0.9 ? Math.min(1, (tau + 0.9) * 2) : 0.35); }
+      if (c2) drawCar(c2, car.lights);
       g.globalCompositeOperation = 'lighter';
       sparks.forEach(function (p) { g.fillStyle = p.c; g.globalAlpha = 1 - p.age / p.life; g.fillRect(p.x - 2, p.y - 2, 4, 4); });
       g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
@@ -226,7 +270,7 @@
       g.restore();
     }
 
-    function reset() { S = null; smoke = []; skids = [[], []]; sparks = []; rings = []; labels = []; flash = 0; if (W) { g.clearRect(0, 0, W, H); } cv._dirty = false; }
+    function reset() { S = null; smoke = []; skids = [[], []]; sparks = []; rings = []; labels = []; flash = 0; if (W) { g.clearRect(0, 0, W, H); } cv._dirty = false; if (car3d) car3d.clear(); live3d = false; }
     return { resize: resize, start: start, go: go, draw: draw, reset: reset, running: function () { return !!S; } };
   };
 

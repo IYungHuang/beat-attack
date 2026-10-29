@@ -598,7 +598,7 @@
       }
 
       function clear() {
-        sim.clear(); lastCar = null; carRoot.visible = false;
+        sim.clear(); lastCar = null; carRoot.visible = false; api.stats.particles = 0;
         syncFx();
         renderer.clear();
       }

@@ -1155,6 +1155,9 @@ body.pve-split #sceneBar { left: 35%; }
 .track.scene-target .face { outline: 3px dashed #37e8ff; outline-offset: 4px; } /* 預告的目標軌：青色虛線（不閃，與干擾卡的紅色閃爍虛線區分） */
 .track.scene-target .tlabel .key { border-color: #37e8ff; color: #37e8ff; }
 #sceneFxCv { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 4; pointer-events: none; }
+/* W18a 3D 車：在牌桌（#scaler z 2）之上、HUD 之下；大小由 sceneCar3d.resize 寫入（等於 #viewport） */
+#sceneCar3d { position: absolute; left: 0; top: 0; z-index: 3; pointer-events: none; }
+#pills, #rival { z-index: 5; } /* 狀態膠囊、NOVA 面板蓋在 3D 車之上（pve-split 的 #rival 另有 z 3，DOM 在車之後） */
 #sceneBar.res { border-color: #ffd75e; color: #ffd75e; box-shadow: 0 0 16px rgba(255, 215, 94, .45); }
 #sceneBar { z-index: 5; }
 }
@@ -3289,6 +3292,7 @@ document.documentElement.dataset.theme = window.__theme;
     <div id="pills"></div>
     <!-- W18a 場景列：預告＋倒數（霓虹・跑車）。純視覺、不攔觸控；位置在自己牌桌上緣，不與 #pills／#rival 重疊 -->
     <div id="sceneBar" hidden role="status" aria-live="polite"><span class="sc-ico" aria-hidden="true"></span><b>跑車</b><i id="sceneLanes"></i><em id="sceneBeats"></em></div>
+    <canvas id="sceneCar3d" aria-hidden="true"></canvas>
     <canvas id="sceneFxCv" aria-hidden="true"></canvas>
     <div id="rival" hidden>
       <div class="rv-head"><b>NOVA</b><span class="lbl">AI 對手</span></div>
@@ -4107,6 +4111,8 @@ document.documentElement.dataset.theme = window.__theme;
 <script src="src/chart.js"></script>
 <script src="src/scene.js"></script>
 <script src="src/sceneFloor.js"></script>
+<script src="assets/models/car-predator.js"></script>
+<script src="src/sceneCar3d.js"></script>
 <script src="src/sceneFx.js"></script>
 <script src="src/songHints.js"></script>
 <script src="src/engine/match.js"></script>
@@ -4905,6 +4911,7 @@ function resize() {
   cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr);
   fx.setTransform(dpr, 0, 0, dpr, 0, 0);
   if (sceneFx) sceneFx.resize(r.width, r.height, dpr);
+  if (sceneCar3d) sceneCar3d.resize(r.width, r.height, window.devicePixelRatio || 1); // W18a：大小等於 FloorState 的 vw／vh
   applyLayout();
   if (bg3d) bg3d.resize(r.width, r.height);
   if (bgWhite) bgWhite.resize(r.width, r.height);
@@ -6065,12 +6072,13 @@ function frame() {
   cam.tilt += (camTarget.tilt - cam.tilt) * 0.05;
   cam.zoom += (camTarget.zoom - cam.zoom) * 0.05;
   cam.yaw += (sway + shift - cam.yaw) * 0.05;
-  camera.style.transform = `translateZ(${cam.zoom.toFixed(1)}px) rotateX(${(-cam.tilt).toFixed(2)}deg) rotateY(${cam.yaw.toFixed(2)}deg)`;
+  scenePunchNow = scenePunchZ(); // W18a 撞擊縮放脈衝（≤150ms）；sceneFloorState 讀同一個值，3D 車跟著縮放
+  camera.style.transform = `translateZ(${(cam.zoom + scenePunchNow).toFixed(1)}px) rotateX(${(-cam.tilt).toFixed(2)}deg) rotateY(${cam.yaw.toFixed(2)}deg)`;
   pulse *= 0.88;
   scaler.style.transform = `scale(${(baseScale * (1 + (REDUCED ? 0 : pulse * 0.022))).toFixed(4)})`;
   if (twoP() || pveSplit()) { // W8：P2 牌桌共用鏡頭搖擺，偏轉（SHIFT）看 P2 自己的
     const shift2 = ctx && curStep() < NV().shiftUntil ? NV().shiftDir * 26 : 0;
-    camera2.style.transform = `translateZ(${cam.zoom.toFixed(1)}px) rotateX(${(-cam.tilt).toFixed(2)}deg) rotateY(${(sway + shift2).toFixed(2)}deg)`;
+    camera2.style.transform = `translateZ(${(cam.zoom + scenePunchNow).toFixed(1)}px) rotateX(${(-cam.tilt).toFixed(2)}deg) rotateY(${(sway + shift2).toFixed(2)}deg)`;
     scaler2.style.transform = pveSplit() ? `scale(${(baseScale2 * (1 + (REDUCED ? 0 : pulse * 0.022))).toFixed(4)})` : scaler.style.transform;
   }
   drawFx(linked, linked2);
@@ -7969,7 +7977,15 @@ function sceneBarRender(st) {
   const beats = left > 0 ? `${Math.ceil(left / 4)} 拍後` : '現在';
   const b = $('#sceneBeats'); if (b.textContent !== beats) b.textContent = beats;
 }
-const sceneStepNow = () => (audio.ctx ? (clockNow() - songStart) / STEP : 0);
+var sceneStepNow = () => (audio.ctx ? (clockNow() - songStart) / STEP : 0); // var：測試可改寫（控制動畫 tau）
+// W18a 撞擊縮放脈衝：加在 #camera 的 translateZ（每幀寫入），不用 WAAPI，sceneFloorState 才讀得到、3D 車才不會脫離地板
+var scenePunchT0 = -1, scenePunchNow = 0;
+function scenePunchZ() {
+  if (scenePunchT0 < 0) return 0;
+  const u = (performance.now() - scenePunchT0) / 150;
+  if (u >= 1 || u < 0) { scenePunchT0 = -1; return 0; }
+  return 46 * Math.sin(Math.PI * u) * (1 - 0.35 * u);
+}
 // W18a 3D 車：目前畫面的 CSS 透視參數（給 BA.sceneFloor.project／matrices）。side 1（NOVA 半邊）不做 3D 相機，回傳 null（設計 §5.1）。
 // 每次呼叫都即時讀 DOM 與 cam；和畫面要對齊時，請在同一幀內讀完再投影。
 function sceneFloorState(side = 0) {
@@ -7982,16 +7998,31 @@ function sceneFloorState(side = 0) {
     vw: vr.width, vh: vr.height, persp: parseFloat(getComputedStyle(viewport).perspective) || 1100,
     ox: len(po[0], vr.width), oy: len(po[1] || '50%', vr.height),
     sx: sr.left - vr.left, sy: sr.top - vr.top,
-    scale: m ? parseFloat(m[1]) : 1, zoom: cam.zoom, tilt: cam.tilt, yaw: cam.yaw,
+    scale: m ? parseFloat(m[1]) : 1, zoom: cam.zoom + scenePunchNow, tilt: cam.tilt, yaw: cam.yaw,
   };
 }
+// W18a 3D 車（three）：只在 ?scene=neon 時建立（開局前先建，車貼圖是非同步解碼，要先預載）。WebGL／模型失敗或減少動態時為 null → 2D 版。
+const sceneWanted = () => /[?&]scene=neon(&|$)/.test(location.search); // W18a 原型旗標
+var sceneCar3d = null;
+if (sceneWanted() && BA.createSceneCar3d) {
+  sceneCar3d = BA.createSceneCar3d({ canvas: $('#sceneCar3d'), THREE: window.THREE, model: BA.carModels && BA.carModels.PREDATOR, reduced: () => REDUCED });
+  if (sceneCar3d) { const r0 = viewport.getBoundingClientRect(); sceneCar3d.resize(r0.width, r0.height, window.devicePixelRatio || 1); }
+}
+window.__sceneCar3d = sceneCar3d;
+// 每軌：地板點 (x, z)（讀軌道計算後的 transform，跟著 1s 過場走）、牌堆底緣到地板距離 gap、牌堆底緣中心的畫面座標 (sx, sy)
+function sceneLane(t, vr) {
+  const m = new DOMMatrix(getComputedStyle(t.el).transform), r = t.pileEl.getBoundingClientRect();
+  return { id: t.id, x: m.m41, z: m.m43, gap: 210 - (m.m42 + 92), sx: r.left + r.width / 2 - vr.left, sy: r.bottom - vr.top };
+}
 var sceneFx = BA.createSceneFx({
-  canvas: $('#sceneFxCv'), reduced: () => REDUCED, stepNow: sceneStepNow, stepSec: () => STEP,
+  canvas: $('#sceneFxCv'), reduced: () => REDUCED, stepNow: () => sceneStepNow(), stepSec: () => STEP,
   lanes: (sd, ids) => {
     if (sd === 1 && !pveSplit()) return [];
     const vr = viewport.getBoundingClientRect();
-    return ids.map((id) => trackOf(sd, id)).filter((t) => t && TW(t).active).map((t) => { const r = t.pileEl.getBoundingClientRect(); return { id: t.id, x: r.left + r.width / 2 - vr.left, y: r.top + r.height / 2 - vr.top }; });
+    return ids.map((id) => trackOf(sd, id)).filter((t) => t && TW(t).active).map((t) => sceneLane(t, vr));
   },
+  floor: (sd) => sceneFloorState(sd), car3d: sceneCar3d,
+  carRatio: BA.carModels && BA.carModels.PREDATOR ? BA.carModels.PREDATOR.size[1] : 0.2403,
   launchCard: (sd, id) => sceneLaunchCard(sd, id),
   shake: () => sceneShake(),
   sfx: (kind) => sfx(kind),
@@ -8026,11 +8057,15 @@ function sceneLaunchCard(sd, id) {
   ], { duration: 1250, easing: 'cubic-bezier(.2,.6,.3,1)', composite: 'add', fill: 'forwards' });
   a.onfinish = () => el.remove();
 }
+// 撞擊震動（≤ 320ms）＋ #camera 縮放脈衝（≤ 150ms，見 scenePunchZ）。震動是 WAAPI 疊在 #camera 上、不在 cam 裡，
+// 所以同一組關鍵影格也套在車的 canvas（3D 或 2D 後備）上，車才會跟著地板一起晃。
 function sceneShake() {
   if (REDUCED) return;
-  [camera, camera2].forEach((c) => c.animate([{ transform: 'translate(0,0)' }, { transform: 'translate(-10px,5px)' }, { transform: 'translate(9px,-6px)' }, { transform: 'translate(-5px,3px)' }, { transform: 'translate(0,0)' }], { duration: 320, composite: 'add' }));
+  const kf = [{ transform: 'translate(0,0)' }, { transform: 'translate(-16px,9px)' }, { transform: 'translate(14px,-10px)' }, { transform: 'translate(-8px,5px)' }, { transform: 'translate(3px,-2px)' }, { transform: 'translate(0,0)' }];
+  const els = [camera, camera2, sceneCar3d ? $('#sceneCar3d') : $('#sceneFxCv')];
+  els.forEach((c) => c.animate(kf, { duration: 300, composite: 'add' }));
+  scenePunchT0 = performance.now();
 }
-const sceneWanted = () => /[?&]scene=neon(&|$)/.test(location.search); // W18a 原型旗標
 const pveSplitWanted = () => /[?&]split=pve(&|$)/.test(location.search) && matchMedia('(min-width: 900px)').matches && !matchMedia('(pointer: coarse)').matches;
 function setPveSplit(on) {
   const was = pveSplit();
