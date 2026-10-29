@@ -6,7 +6,7 @@
   var BA = root.BA = root.BA || {};
 
   // 控制效果的顯示名稱（引擎事件只帶 id；畫面與文件共用這一張表）
-  var CONTROL_LABEL = { FOG: '霧化', LOCK: '鎖軌', FAKE: '偽訊號', REVERSE: '反轉' };
+  var CONTROL_LABEL = { FOG: '霧化', LOCK: '鎖軌', FAKE: '偽訊號', REVERSE: '反轉', NOISE: '雜訊' };
   BA.PET_CONTROL_LABEL = CONTROL_LABEL;
   BA.PET_ROLE_LABEL = { cleanse: '解除', drain: '干擾', attack: '攻擊' };
 
