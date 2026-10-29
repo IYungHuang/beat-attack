@@ -1142,6 +1142,28 @@ body.pve-split .floor {
 }
 body.pve-split #rival { top: 8px; right: 8px; width: calc(30% - 16px); z-index: 3; }
 body.pve-split #rival .rv-tops { display: none; } /* 頂牌已畫在右側牌桌 */
+/* ---------- W18a 場景效果：霓虹・跑車穿越（純視覺；規則在引擎 sceneSweep） ---------- */
+#sceneBar { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); z-index: 3; display: flex; align-items: center; gap: 8px;
+  padding: 4px 12px; border: 1px solid #37e8ff; border-radius: 999px; background: rgba(8, 18, 32, .82); color: #37e8ff;
+  font-size: 13px; font-weight: 800; letter-spacing: .08em; box-shadow: 0 0 14px rgba(55, 232, 255, .35); pointer-events: none; white-space: nowrap; }
+#sceneBar[hidden] { display: none; }
+#sceneBar .sc-ico { width: 18px; height: 8px; border: 2px solid currentColor; border-radius: 3px 6px 2px 2px; position: relative; }
+#sceneBar .sc-ico::after { content: ''; position: absolute; left: 100%; top: 1px; width: 8px; height: 2px; background: currentColor; }
+#sceneBar i { font-style: normal; opacity: .85; font-variant-numeric: tabular-nums; }
+#sceneBar em { font-style: normal; color: #fff; font-variant-numeric: tabular-nums; }
+body.pve-split #sceneBar { left: 35%; }
+.track.scene-target .face { outline: 3px dashed #37e8ff; outline-offset: 4px; } /* 預告的目標軌：青色虛線（不閃，與干擾卡的紅色閃爍虛線區分） */
+.track.scene-target .tlabel .key { border-color: #37e8ff; color: #37e8ff; }
+#sceneCar { position: absolute; left: 0; top: 50%; z-index: 4; color: #37e8ff; filter: drop-shadow(0 0 8px #37e8ff); opacity: 0; transform: translateX(-220px); pointer-events: none; }
+#sceneCar.go { animation: sceneCarGo .8s cubic-bezier(.3, .1, .2, 1) forwards; }
+@keyframes sceneCarGo { 0% { opacity: 0; transform: translateX(-220px); } 12% { opacity: 1; } 88% { opacity: 1; } 100% { opacity: 0; transform: translateX(calc(100vw + 220px)); } }
+.card.swept { animation: sceneSwept .45s ease-in forwards; pointer-events: none; }
+@keyframes sceneSwept { to { opacity: 0; transform: translate3d(240px, -30px, 40px) rotateZ(18deg); } }
+@media (prefers-reduced-motion: reduce) {
+  #sceneCar.go { animation: sceneCarFlash .5s linear forwards; left: 42%; transform: none; }
+  @keyframes sceneCarFlash { 0%, 100% { opacity: 0; } 30%, 70% { opacity: 1; } }
+  .card.swept { animation: none; opacity: 0; }
+}
 /* 雙人局效能：兩塊 3400px 透視地板在 Retina 上各佔約 185MB 圖層、且每幀重畫（background-position 動畫），
    顯示卡記憶體不足時牌面會閃成空白。每半只有半個畫面，縮成 2000px；遮罩改以像素半徑淡出，在邊緣前完全透明。 */
 body.two-p .floor, body.online .floor { /* 線上局同樣縮小 */
@@ -3271,6 +3293,9 @@ document.documentElement.dataset.theme = window.__theme;
     <div id="pops"></div>
     <div id="edge"></div>
     <div id="pills"></div>
+    <!-- W18a 場景列：預告＋倒數（霓虹・跑車）。純視覺、不攔觸控；位置在自己牌桌上緣，不與 #pills／#rival 重疊 -->
+    <div id="sceneBar" hidden role="status" aria-live="polite"><span class="sc-ico" aria-hidden="true"></span><b>跑車</b><i id="sceneLanes"></i><em id="sceneBeats"></em></div>
+    <div id="sceneCar" aria-hidden="true"><svg viewBox="0 0 120 44" width="120" height="44" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"><path d="M4 30 12 18Q16 12 28 11H62Q76 11 86 19L104 22Q116 24 116 32V34H4Z"/><circle cx="30" cy="36" r="7"/><circle cx="92" cy="36" r="7"/><path d="M116 27 150 18M116 33 150 36" stroke-width="2"/></svg></div>
     <div id="rival" hidden>
       <div class="rv-head"><b>NOVA</b><span class="lbl">AI 對手</span></div>
       <div class="rv-score"><b id="rvScore">0</b><span id="rvFrozen" class="rv-frozen" hidden>FROZEN</span><span id="rvCombo">0 連擊</span></div>
@@ -4086,6 +4111,7 @@ document.documentElement.dataset.theme = window.__theme;
 <script src="src/input.js"></script>
 <script src="src/feedback.js"></script>
 <script src="src/chart.js"></script>
+<script src="src/scene.js"></script>
 <script src="src/songHints.js"></script>
 <script src="src/engine/match.js"></script>
 <script src="src/engine/novaAi.js"></script>
@@ -4672,6 +4698,9 @@ function onSideEvent(e, sd) {
       break;
     case 'beat': pulse = e.down ? 1 : 0.55; break;
     case 'end': finish(); break;
+    case 'scenePreview': sceneShow = { at: e.bar * 16, tracks: e.tracks }; sceneTargets(e.tracks, true); break; // W18a
+    case 'sceneGo': sceneGo(e); break;
+    case 'sceneSweep': sceneSweepFx(e); break;
     case 'aiDeal': renderRival(); if (pveSplit()) queueDeal(trackOf(1, e.track)); break; // renderDeal 讀 sideOf(1).tops＝NOVA 的頂牌
     case 'aiAct':
       if (pveSplit() && (e.res === 'hit' || e.res === 'late' || e.res === 'joker')) { const t2 = trackOf(1, e.track); if (t2 && t2.topEl) t2.topEl.classList.add('hit'); }
@@ -6016,6 +6045,7 @@ function frame() {
     linked = isLinked();
     stageFrame(0, st);
     updatePills(st, linked);
+    if (sceneShow) sceneBarRender(st);
     if (twoP()) { linked2 = !!NV().linkedVis; stageFrame(1, st); updatePills(st, linked2, 1); }
     else if (pveSplit()) stageFrame(1, st); // V0：不畫 NOVA 的狀態列（updatePills 文字是第二人稱）；已知限制：NOVA 被 REVERSE 時右側版面不會翻轉
   }
@@ -7816,6 +7846,7 @@ function resetRun(loadout = ME().loadout, nova = { on: NV().on }, twoPOpts = nul
   deck = null; dealSeed = null; dealCfg = null;
   pendingDealAt.clear();
   $('#pills').innerHTML = '';
+  sceneReset();
   $('#btnHarmony').classList.remove('live');
   $('#btnHarmony2').classList.remove('live');
   renderDockAbilities();
@@ -7840,6 +7871,10 @@ function startSong(def, opts) {
   // 同軌最短間隔（只在對戰，依 NOVA 難度）：毫秒 → 16 分音符步數（向上取整）
   match.world.laneGapSteps = opts.laneGapMs > 0 ? Math.ceil(opts.laneGapMs / 1000 / STEP - 1e-9) : 0;
   match.world.dealPlan = opts.laneGapMs > 0 ? BA.planDeals(def, { gapMs: opts.laneGapMs, maxEmptyMs: opts.maxEmptyMs, holdSteps: BA.CONFIG.linkHoldSteps }) : null;
+  // W18a 霓虹・跑車穿越（docs/construction/w18a-scene-fx-guidance.md）：原型期只在單人對 NOVA 且網址帶 ?scene=neon 時開；回放沿用原場的 sceneFx
+  const sceneFx = opts.replay ? (opts.replay.sceneFx || null)
+    : (opts.kind === 'match' && opts.rival && !opts.twoP && !online.on && sceneWanted() ? { scene: 'neon', bars: BA.sceneBars(def, dealSeed), seed: dealSeed } : null);
+  if (sceneFx) match.world.sceneFx = sceneFx;
   // 開局一次產生整副牌：落點全集＝有計畫（對戰）用計畫的 list；沒有計畫（教學 2 實戰、練習）用不帶間隔、只排除靜態停牌的計畫
   dealCfg = { def, slots: (match.world.dealPlan || BA.planDeals(def, { holdSteps: BA.CONFIG.linkHoldSteps })).list, dropChance: opts.kind === 'match' ? BA.CONFIG.dropChance : 0 };
   rebuildDeck();
@@ -7860,7 +7895,7 @@ function startSong(def, opts) {
     soloShadow = BA.createMatch({ env: BA.matchEnvFromChart(def, { songStart, seed: dealSeed }), init: { world: { dealPlan: match.world.dealPlan } } });
     recorder = BA.createRecorder({ cfg: BA.cfgHash(), chart: def.id, seed: dealSeed, kind: opts.kind, s0: songStart, laneGapMs: opts.laneGapMs || 0, maxEmptyMs: opts.maxEmptyMs || 0,
       dropChance: dealCfg.dropChance, loadout: ME().loadout.slice(), levels: runInit.levels, branches: runInit.branches, growth: runInit.growth,
-      novaOn: runInit.novaOn, ai: runInit.ai, nova: state.novaLevel, energy: opts.energy || 0, ...(runInit.pet ? { pet: runInit.pet } : {}), ...(runInit.pets && runInit.pets.length > 1 ? { pets: runInit.pets } : {}) });
+      novaOn: runInit.novaOn, ai: runInit.ai, nova: state.novaLevel, energy: opts.energy || 0, ...(match.world.sceneFx ? { sceneFx: match.world.sceneFx } : {}), ...(runInit.pet ? { pet: runInit.pet } : {}), ...(runInit.pets && runInit.pets.length > 1 ? { pets: runInit.pets } : {}) });
   }
   resetLayers();
   state.running = true; state.playing = true;
@@ -7897,6 +7932,40 @@ function startMatch(chartId) {
 const P1_DECK = () => (profile.loadout.length ? profile.loadout : STARTERS).slice(0, 3); // P1：自己的構築（不帶等級）
 const P2_DECK = () => STARTERS.slice(0, 3); // P2：訪客，固定預設構築（Q-J10）
 // PvE 對戰檢視 V0（docs/design/pve-split-view-proposal.md）：桌面、單人對 NOVA、且網址帶 ?split=pve 才啟用（原型期不改預設版面）
+// ---- W18a 場景效果畫面（純視覺；規則在引擎 sceneSweep）：場景列、目標軌標示、車燈掃過、被撞的牌飛走 ----
+var sceneShow = null; // { at＝生效步, tracks }；var：resetRun 可能在這行之前就被呼叫
+function sceneTargets(ids, on) {
+  [0, 1].forEach((sd) => (ids || ['A', 'S', 'D', 'F']).forEach((id) => { const t = trackOf(sd, id); if (t) t.el.classList.toggle('scene-target', !!on); }));
+}
+function sceneReset() {
+  sceneShow = null;
+  const el = $('#sceneBar'); if (el) el.hidden = true;
+  sceneTargets(null, false);
+}
+function sceneBarRender(st) {
+  const el = $('#sceneBar');
+  const left = sceneShow.at - st;
+  if (left < -6) { sceneReset(); return; }
+  if (el.hidden) { el.hidden = false; $('#sceneLanes').textContent = sceneShow.tracks.join('・') + ' 軌'; }
+  const beats = left > 0 ? `${Math.ceil(left / 4)} 拍` : '現在';
+  const b = $('#sceneBeats'); if (b.textContent !== beats) b.textContent = beats;
+}
+function sceneGo(e) {
+  sceneTargets(e.tracks, false);
+  const car = $('#sceneCar');
+  car.classList.remove('go'); void car.offsetWidth; car.classList.add('go');
+  sfx('whoosh');
+}
+function sceneSweepFx(e) {
+  if (e.side === 1 && !pveSplit()) return; // 單牌桌版面沒有 NOVA 的牌桌
+  const t = trackOf(e.side === 1 ? 1 : 0, e.track);
+  if (!t || !t.topEl) return;
+  const el = t.topEl; t.topEl = null;
+  el.classList.add('swept');
+  setTimeout(() => el.remove(), 480);
+  if (e.side === 0) popAbility('跑車', 'info'); // 被撞到才提示（≤4 字）
+}
+const sceneWanted = () => /[?&]scene=neon(&|$)/.test(location.search); // W18a 原型旗標
 const pveSplitWanted = () => /[?&]split=pve(&|$)/.test(location.search) && matchMedia('(min-width: 900px)').matches && !matchMedia('(pointer: coarse)').matches;
 function setPveSplit(on) {
   const was = pveSplit();

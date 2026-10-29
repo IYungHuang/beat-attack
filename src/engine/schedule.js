@@ -15,6 +15,12 @@
     if (s === 0) {
       o.push({ t: t, type: 'bar', bar: bar });
       if (bi === 0) o.push({ t: t, type: 'section', sec: sec });
+      // W18a：場景效果（只有開了 world.sceneFx 才有；排在 bar／section 之後、這一步的落牌之前，所以撞的是落牌前就在場上的牌）
+      var SF = W.sceneFx;
+      if (SF && SF.bars.indexOf(bar) >= 0) o.push({ t: t, type: 'sceneSweep', bar: bar, tracks: BA.sceneLanes(SF.seed, bar, sec.tracks) });
+    }
+    if (W.sceneFx && s === BA.SCENE_CFG.previewStep && W.sceneFx.bars.indexOf(bar + 1) >= 0) { // 預告：前一小節第 4 拍
+      o.push({ t: t, type: 'scenePreview', bar: bar + 1, tracks: BA.sceneLanes(W.sceneFx.seed, bar + 1, o.secOfBar(bar + 1).tracks) });
     }
     if (s % 4 === 0) o.push({ t: t, type: 'beat', down: s === 0 });
     var plan = W.dealPlan;
