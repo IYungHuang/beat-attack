@@ -4106,6 +4106,7 @@ document.documentElement.dataset.theme = window.__theme;
 <script src="src/feedback.js"></script>
 <script src="src/chart.js"></script>
 <script src="src/scene.js"></script>
+<script src="src/sceneFloor.js"></script>
 <script src="src/sceneFx.js"></script>
 <script src="src/songHints.js"></script>
 <script src="src/engine/match.js"></script>
@@ -7969,6 +7970,21 @@ function sceneBarRender(st) {
   const b = $('#sceneBeats'); if (b.textContent !== beats) b.textContent = beats;
 }
 const sceneStepNow = () => (audio.ctx ? (clockNow() - songStart) / STEP : 0);
+// W18a 3D 車：目前畫面的 CSS 透視參數（給 BA.sceneFloor.project／matrices）。side 1（NOVA 半邊）不做 3D 相機，回傳 null（設計 §5.1）。
+// 每次呼叫都即時讀 DOM 與 cam；和畫面要對齊時，請在同一幀內讀完再投影。
+function sceneFloorState(side = 0) {
+  if (side !== 0) return null;
+  const vr = viewport.getBoundingClientRect(), sr = scaler.getBoundingClientRect(); // #scaler 是 0×0，左上角就是原點
+  const po = getComputedStyle(viewport).perspectiveOrigin.split(/\s+/);
+  const len = (v, full) => (/%$/.test(v) ? parseFloat(v) / 100 * full : parseFloat(v));
+  const m = /scale\(\s*([-\d.e]+)/.exec(scaler.style.transform || '');
+  return {
+    vw: vr.width, vh: vr.height, persp: parseFloat(getComputedStyle(viewport).perspective) || 1100,
+    ox: len(po[0], vr.width), oy: len(po[1] || '50%', vr.height),
+    sx: sr.left - vr.left, sy: sr.top - vr.top,
+    scale: m ? parseFloat(m[1]) : 1, zoom: cam.zoom, tilt: cam.tilt, yaw: cam.yaw,
+  };
+}
 var sceneFx = BA.createSceneFx({
   canvas: $('#sceneFxCv'), reduced: () => REDUCED, stepNow: sceneStepNow, stepSec: () => STEP,
   lanes: (sd, ids) => {
