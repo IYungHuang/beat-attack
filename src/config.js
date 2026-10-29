@@ -83,7 +83,7 @@
       // W16a 新卡（Q-C2／Q-C3）：餘燼（連段）、充能、預警（前置反制）、雜訊（干擾、控制）、賭注（冒險）、終曲（共鳴傳說）
       EMBER: { cost: 15, steps: 16, pct: 0.5, minCost: 8 }, CHARGE: { cost: 20, steps: 16, energy: 3, maxHits: 10 },
       WARD: { cost: 25, steps: 32 },
-      NOISE: { cost: 30, hex: true, steps: 16, novaHit: 0.9, novaHarm: 0.7, noiseShare: 0.5 }, // noiseShare：一軌內被換圖騰的牌比例（可玩性護欄）；novaHarm：NOVA 讀錯圖騰，共鳴率下降
+      NOISE: { cost: 20, hex: true, steps: 16, novaHit: 0.9, novaHarm: 0.7, noiseShare: 0.5 }, // W16a：單軌、只騙圖騰、不遮數字，所以比 FOG（全場 25）便宜；noiseShare＝一軌內換圖騰的比例；novaHarm＝NOVA 讀錯圖騰，共鳴率下降
       GAMBLE: { cost: 10, steps: 16, perfect: 1.3, good: 0.5 },
       FINALE: { cost: 45, steps: 32, mult: 1.5, refund: 20, hits: 2, graceMs: 900 },
     },
