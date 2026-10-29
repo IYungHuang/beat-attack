@@ -163,7 +163,14 @@ try {
   assert.ok(tb.p2.every((y) => y > tb.mid), `P2 at bottom: ${tb.p2} > ${tb.mid}`);
   // 上下分割：P1 操作列在中線上方（不蓋 P1 的牌）、P2 數值列在中線下方、P2 操作列在最下方
   const tbBars = await page.evaluate(async () => {
-    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); // HUD 高度變動後的中線在下一幀前由 ResizeObserver 更新
+    // HUD 高度變動後的中線由 ResizeObserver 更新；切分割時 #viewport 還有 1～2px 的版面位移，固定等 2 幀會量到位移一半（間歇失敗），
+    // 所以等 #viewport 的上緣與高度連續 5 幀不變（最多 3 秒）。
+    let last = '', same = 0;
+    for (let i = 0; i < 180 && same < 5; i++) {
+      await new Promise((r) => requestAnimationFrame(r));
+      const r0 = viewport.getBoundingClientRect(), key = `${r0.top}|${r0.height}|${document.querySelector('#dock').offsetHeight}`;
+      same = key === last ? same + 1 : 0; last = key;
+    }
     const vr = viewport.getBoundingClientRect(), mid = vr.top + vr.height / 2, R = (s) => document.querySelector(s).getBoundingClientRect();
     const p1Bottom = Math.max(...activeTracks(0).filter((t) => t.topEl).map((t) => t.topEl.getBoundingClientRect().bottom));
     return { mid, d1: R('#dock'), h2: R('#hudP2'), d2: R('#dock2'), p1Bottom };

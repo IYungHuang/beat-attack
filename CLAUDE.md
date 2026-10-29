@@ -20,7 +20,7 @@ npm run build:pages             # 產生 dist/pages（Cloudflare Pages 靜態站
 npm run lan                     # server/server.mjs，線上房間伺服器
 ```
 
-瀏覽器測試環境變數：`PW_CHROMIUM`（指定 Chromium）、`BA_SLOW=5`（低幀率環境放寬等待）、`BA_OUT_DIR`（截圖輸出）。`songselect.mjs` 時序不穩，失敗可重跑最多 2 次。
+瀏覽器測試環境變數：`PW_CHROMIUM`（指定 Chromium）、`BA_SLOW=5`（低幀率環境放寬等待）、`BA_OUT_DIR`（截圖輸出）。`BA_GPU=1`：macOS 用 Metal 實機 GPU；預設無頭軟體繪圖一幀常 0.5～1.5 秒，`pet-vfx`、`pet-vfx-perf` 在預設下會失敗（本機實測），要驗證寵物演出請加 `BA_GPU=1`。`songselect.mjs` 時序不穩，失敗可重跑最多 2 次。
 
 ## 架構
 
