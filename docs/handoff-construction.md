@@ -82,7 +82,8 @@
 | B6 | 存檔篡改判定與懲罰（🤡）修正：演出外洩、checksum v2（`_ckv: 2`）、懲罰語意 | `docs/b6-save-tamper` | — | 2～3.25 人日【推測】 | ✅ **#107 已合併**（2026-10-28，`b817a33`）：Q-S1～Q-S11 方案 B；`src/saveguard.js`、🎭 說明＋重置存檔、移除小丑與偷錢；R1～R8 回歸；施工紀錄 [b6-guidance.md](construction/b6-guidance.md) §10 |
 | B7 | 重開／退出後開場追趕多步；寵物裝備快速雙擊 SFX 疊音 | `fix/audio-restart-catchup-sfx-overlap` | — | — | ✅ **#111 已合併**（2026-10-28，`7037aff`）：① 已修（`guardLead()`＋第 0 步才起播音軌）；② 無法重現，只留限音護欄；見 [backlog.md](backlog.md) B7 |
 | W15 | 新手難度曲線：曲目星級自動計算（D14 密度帶）、新手推薦、新存檔預設 easy、流明提早 | `feat/w15-difficulty-curve`（指引 `docs/construction/w15-guidance.md`） | W10e、W12 | W15a／b 2～3 人日、W15c 2～3 人日【推測】 | ✅ **#112 已合併**（2026-10-28，`d178d79`）：W15a ✅、W15b ✅；W15c（譜面／平衡）⏸ 等 PM 確認與 3～5 份真人新手回放 |
-| W16 | 卡池擴充（6 張新卡）、卡牌融合、寵物疊加、連打 | `docs/w16-cards-fusion-pets-streams`（PR #115） | W15、W10b | W16a M、W16c M、W16b L【推測】 | 🔧 **W16a 施工中**（6 張卡、`npm test` 454/454、golden 重擷只差 `runDrops`）；W16c／W16b 待施工；W16d 暫緩（backlog N11） |
+| W16 | 卡池擴充（6 張新卡）、卡牌融合、寵物疊加、連打 | `docs/w16-cards-fusion-pets-streams`（PR #115） | W15、W10b | W16a M、W16c M、W16b L【推測】 | ✅ **W16a #115 已合併**（2026-10-29，`1eecc98`）：6 張卡、`npm test` 455/455、golden 只差 `runDrops`；後續 #116 補 `NOISE.novaHarm`、#117 雜訊降為 20 費；W16c／W16b 待施工；W16d 暫緩（backlog N11） |
+| W17 | 霧化（FOG）加強：數字與圖騰不可辨識、靜態霧層、`novaHit` 0.70 | `docs/fog-visibility`（PR #118，指引＋施工同一分支） | W16a | 0.5～1 人日【推測】 | 🔧 **施工完成，待驗收**：`npm test` 455/455、`fog-visibility` PASS、golden 逐位元不變；指引 `docs/construction/fog-guidance.md` |
 
 W2／W3 與 W4 互不衝突，可並行；W6 開工前 W1 與 W4 必須已合併。
 
@@ -633,7 +634,7 @@ W2／W3 與 W4 互不衝突，可並行；W6 開工前 W1 與 W4 必須已合併
 - 測試：`stars`、`sim-profile`、`song-hints`、`newbie-curve`（桌機＋手機）、`full-flow` 更新；`npm test` 446/446，golden 逐位元不變。
 - **W15c 未施工**：修 night／overclock／full 譜面＋3～5 份真人新手回放校正 `--casual`；屬平衡工作，等 PM 確認與回放。
 
-### W16a　新卡第二批：餘燼／充能／預警／雜訊／賭注／終曲（2026-10-29，`docs/w16-cards-fusion-pets-streams`，PR #115 draft）
+### W16a　新卡第二批：餘燼／充能／預警／雜訊／賭注／終曲（2026-10-29，`docs/w16-cards-fusion-pets-streams`，PR #115 已合併）
 - 指引 `docs/construction/w16-cards-fusion-pets-streams-guidance.md`；Q-C1～Q-C8 已裁決，W16d 暫緩（backlog N11）。
 - 6 張卡：`EMBER`（半價）、`CHARGE`（PERFECT +3 能量）、`WARD`（32 步控制免疫）、`NOISE`（一軌 50% 圖騰顯示錯誤）、`GAMBLE`（PERFECT ×1.3／GOOD ×0.5）、`FINALE`（共鳴 ×1.5、寬限 900 ms、每 2 次返還 20）。
 - 與指引的差異：**NOVA 不持有 NOISE**（不動 `nova-cast`）；NOISE 只改 `view().maskSym`，`sym`／`num`／判定不動；PvE 的 NOISE 走 `novaAi` 的 `novaHit`／`novaHarm`。
@@ -642,6 +643,13 @@ W2／W3 與 W4 互不衝突，可並行；W6 開工前 W1 與 W4 必須已合併
 - 模擬【推測】：基線 FOG,ABSORB,OVERDRIVE 98.8／89.8／72.1／51.1%；EMBER,CHARGE,FINALE 97.9／84.7／64.1／40.1%；WARD,NOISE,GAMBLE 98.4／89.5／69.9／46.5%（full、2000 場、種子 20261018、參考玩家 0.7／0.60s）。
 - 定位（2026-10-29 裁決）：NOISE 是「看錯」、FOG 是「看不清楚」；NOISE 單軌、只換圖騰、數字不動，費用由 30 降為 **20**（FOG 25）。PvE 維持 `novaHit 0.9`／`novaHarm 0.7`，是否再調等 W15c。
 - 修正（2026-10-29，`fix/w16a-noise-novaharm`）：`NOISE.novaHarm` 漏設，`NaN` 讓 NOVA 在雜訊期間永不共鳴；已補 0.7 並加回歸測試（`npm test` 455/455、golden 不變）。
+
+### W17　霧化（FOG）加強（2026-10-29，`docs/fog-visibility`，PR #118 draft）
+- 指引 `docs/construction/fog-guidance.md`；Q-F1～Q-F6 已裁決（方案 A、數字＋圖騰不可辨識、霧層、色弱同等、雙人照常、`novaHit` 0.70）。
+- `index.html`：`.fogged` 的 `.big`／`.sym`／`.corner` 改為 `blur(14px) brightness(.55) contrast(.85)`；新增靜態霧層 `.fogged .track .pile::before`（`pointer-events: none`、`translateZ(6px)`）；`body.low-q` 移除霧層；NOVA 面板 chip 模糊 4→8px。
+- `src/config.js`：`FOG.novaHit` 0.75→0.70。
+- 測試：`npm test` 455／455；`tests/browser/fog-visibility.mjs` PASS（桌機／手機／`?nophys`／雙人）；golden 逐位元不變。
+- 未做：真人可辨識度盲測、低階手機實機幀率（等 W5／實機試玩）。
 
 ### W10b　卡牌成長與經濟（2026-10-22，`feat/w10b-progression`，PR #53 已合併）
 - 卡牌 Lv1–3、Lv3 進化分支；多餘卡自動分解成金幣；出戰格數 3→4（累積 8 勝或收齊 8 種卡）；PvE 成長隨累積勝場分階解鎖（2／5／8 勝；`BA.PROGRESSION.growthTiers`），只在對 NOVA 時生效，NOVA 校正仍以無成長玩家為準；存檔 checksum 偵測；懲罰動畫骨架已預留。
