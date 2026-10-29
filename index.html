@@ -4125,7 +4125,6 @@ document.documentElement.dataset.theme = window.__theme;
 <script src="src/chart.js"></script>
 <script src="src/scene.js"></script>
 <script src="src/sceneFloor.js"></script>
-<script src="assets/models/car-predator.js"></script>
 <script src="src/sceneCar3d.js"></script>
 <script src="src/sceneFx.js"></script>
 <script src="src/songHints.js"></script>
@@ -4924,6 +4923,7 @@ function resize() {
   const dpr = Math.min(2, window.devicePixelRatio || 1);
   cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr);
   fx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  sceneGeoDirty();
   if (sceneFx) sceneFx.resize(r.width, r.height, dpr);
   if (sceneCar3d) sceneCar3d.resize(r.width, r.height, window.devicePixelRatio || 1); // W18a：大小等於 FloorState 的 vw／vh
   applyLayout();
@@ -4946,6 +4946,7 @@ function slotOf(t) {
 }
 function applyLayout(name) {
   if (name) state.layout = name;
+  sceneGeoDirty(); // W18a：軌道位置要變了（含 1s 過場），跑車的軌道／地板快取這段期間每幀重讀
   const n = activeTracks().length || 3;
   const L = (LAYOUTS[state.layout] && LAYOUTS[state.layout][n]) || LAYOUTS.FOUR[n] || LAYOUTS.SPREAD[n] || LAYOUTS.SPREAD[3];
   for (const t of (twoP() || pveSplit() ? tracks.concat(tracks2) : tracks)) {
@@ -8001,47 +8002,79 @@ function scenePunchZ() {
   return 46 * Math.sin(Math.PI * u) * (1 - 0.35 * u);
 }
 // W18a 3D 車：目前畫面的 CSS 透視參數（給 BA.sceneFloor.project／matrices）。side 1（NOVA 半邊）不做 3D 相機，回傳 null（設計 §5.1）。
-// 每次呼叫都即時讀 DOM 與 cam；和畫面要對齊時，請在同一幀內讀完再投影。
+// 版面量（viewport 大小、透視、#scaler 位置）讀 DOM 會強制排版，所以快取：applyLayout／resize 後 1.2 秒內每幀重讀（涵蓋 1s 過場），
+// 之後最多每 0.5 秒重讀一次；每幀會變的（縮放脈動、cam、撞擊縮放）直接讀 JS 值。
+var sceneGeo = null, sceneGeoUntil = 0; // var：applyLayout 可能在這行之前就被呼叫
+function sceneGeoDirty() { sceneGeo = null; sceneGeoUntil = performance.now() + 1200; }
+function sceneGeoRead(now) {
+  if (sceneGeo && now >= sceneGeoUntil && now < sceneGeo.at + 500) return sceneGeo;
+  const vr = viewport.getBoundingClientRect(), sr = scaler.getBoundingClientRect(); // #scaler 是 0×0，左上角就是原點
+  const cs = getComputedStyle(viewport), po = cs.perspectiveOrigin.split(/\s+/);
+  const len = (v, full) => (/%$/.test(v) ? parseFloat(v) / 100 * full : parseFloat(v));
+  sceneGeo = { at: now, vw: vr.width, vh: vr.height, persp: parseFloat(cs.perspective) || 1100,
+    ox: len(po[0], vr.width), oy: len(po[1] || '50%', vr.height), sx: sr.left - vr.left, sy: sr.top - vr.top, vl: vr.left, vt: vr.top };
+  return sceneGeo;
+}
 function sceneFloorState(side = 0) {
   if (side !== 0) return null;
-  const vr = viewport.getBoundingClientRect(), sr = scaler.getBoundingClientRect(); // #scaler 是 0×0，左上角就是原點
-  const po = getComputedStyle(viewport).perspectiveOrigin.split(/\s+/);
-  const len = (v, full) => (/%$/.test(v) ? parseFloat(v) / 100 * full : parseFloat(v));
+  const G = sceneGeoRead(performance.now());
   const m = /scale\(\s*([-\d.e]+)/.exec(scaler.style.transform || '');
   return {
-    vw: vr.width, vh: vr.height, persp: parseFloat(getComputedStyle(viewport).perspective) || 1100,
-    ox: len(po[0], vr.width), oy: len(po[1] || '50%', vr.height),
-    sx: sr.left - vr.left, sy: sr.top - vr.top,
+    vw: G.vw, vh: G.vh, persp: G.persp, ox: G.ox, oy: G.oy, sx: G.sx, sy: G.sy,
     scale: m ? parseFloat(m[1]) : 1, zoom: cam.zoom + scenePunchNow, tilt: cam.tilt, yaw: cam.yaw,
   };
 }
-// W18a 3D 車（three）：只在 ?scene=neon 時建立（開局前先建，車貼圖是非同步解碼，要先預載）。WebGL／模型失敗或減少動態時為 null → 2D 版。
+// W18a 3D 車（three）：只在 ?scene=neon 時才動態載入模型（650 KB）並建立；WebGL／模型失敗或減少動態時為 null → 2D 版。
+// 載入完成（成功或失敗）後 window.__sceneCarSettled = true。
 const sceneWanted = () => /[?&]scene=neon(&|$)/.test(location.search); // W18a 原型旗標
+const sceneReduced = () => isReducedMotion() || !!profile.reducedMotion; // 系統設定或遊戲內「減少動態」
 var sceneCar3d = null;
-if (sceneWanted() && BA.createSceneCar3d) {
-  sceneCar3d = BA.createSceneCar3d({ canvas: $('#sceneCar3d'), THREE: window.THREE, model: BA.carModels && BA.carModels.PREDATOR, reduced: () => REDUCED });
-  if (sceneCar3d) { const r0 = viewport.getBoundingClientRect(); sceneCar3d.resize(r0.width, r0.height, window.devicePixelRatio || 1); }
+window.__sceneCar3d = null; window.__sceneCarSettled = false;
+function sceneCarLoad() {
+  const settle = () => { window.__sceneCar3d = sceneCar3d; window.__sceneCarSettled = true; };
+  if (!sceneWanted() || !BA.createSceneCar3d || sceneReduced()) { settle(); return; }
+  const s = document.createElement('script');
+  s.src = 'assets/models/car-predator.js';
+  s.onload = () => {
+    const M = BA.carModels && BA.carModels.PREDATOR;
+    sceneCar3d = M ? BA.createSceneCar3d({ canvas: $('#sceneCar3d'), THREE: window.THREE, model: M, reduced: sceneReduced }) : null;
+    if (sceneCar3d) {
+      const r0 = viewport.getBoundingClientRect(); sceneCar3d.resize(r0.width, r0.height, window.devicePixelRatio || 1);
+      sceneFx.setCar3d(sceneCar3d, M.size[1]);
+      document.body.classList.add('scene-car');
+    }
+    settle();
+  };
+  s.onerror = () => { console.warn('[sceneCar3d] 模型載入失敗，退回 2D'); settle(); };
+  document.head.appendChild(s);
 }
-window.__sceneCar3d = sceneCar3d;
-// 每軌：地板點 (x, z)（讀軌道計算後的 transform，跟著 1s 過場走）、牌堆底緣到地板距離 gap、牌堆底緣中心的畫面座標 (sx, sy)
-function sceneLane(t, vr) {
-  const m = new DOMMatrix(getComputedStyle(t.el).transform), r = t.pileEl.getBoundingClientRect();
-  return { id: t.id, x: m.m41, z: m.m43, gap: 210 - (m.m42 + 92), sx: r.left + r.width / 2 - vr.left, sy: r.bottom - vr.top };
+// 每軌：地板點 (x, z)（讀軌道計算後的 transform，跟著 1s 過場走）、牌堆底緣到地板距離 gap、牌堆底緣中心的畫面座標 (sx, sy)。
+// transform 讀 DOM 會強制排版：跟 sceneGeo 一樣快取（過場中每幀讀）。玩家側的 (sx, sy) 由地板投影算，不讀 DOM；NOVA 側沒有 3D 相機，讀 DOM。
+function sceneLane(t, sd, st, now) {
+  let c = t._sceneLane;
+  if (!c || now < sceneGeoUntil || now >= c.at + 500) {
+    const m = new DOMMatrix(getComputedStyle(t.el).transform);
+    c = t._sceneLane = { at: now, x: m.m41, y: m.m42, z: m.m43 };
+  }
+  const L = { id: t.id, x: c.x, z: c.z, gap: 210 - (c.y + 92) };
+  if (sd === 0 && st) { const q = BA.sceneFloor.project(st, c.x, c.y + 92, c.z); L.sx = q.x; L.sy = q.y; }
+  else { const vr = viewport.getBoundingClientRect(), r = t.pileEl.getBoundingClientRect(); L.sx = r.left + r.width / 2 - vr.left; L.sy = r.bottom - vr.top; }
+  return L;
 }
 var sceneFx = BA.createSceneFx({
-  canvas: $('#sceneFxCv'), reduced: () => REDUCED, stepNow: () => sceneStepNow(), stepSec: () => STEP,
+  canvas: $('#sceneFxCv'), reduced: sceneReduced, stepNow: () => sceneStepNow(), stepSec: () => STEP,
   lanes: (sd, ids) => {
     if (sd === 1 && !pveSplit()) return [];
-    const vr = viewport.getBoundingClientRect();
-    return ids.map((id) => trackOf(sd, id)).filter((t) => t && TW(t).active).map((t) => sceneLane(t, vr));
+    const now = performance.now(), st = sd === 0 ? sceneFloorState(0) : null;
+    return ids.map((id) => trackOf(sd, id)).filter((t) => t && TW(t).active).map((t) => sceneLane(t, sd, st, now));
   },
-  floor: (sd) => sceneFloorState(sd), car3d: sceneCar3d,
-  carRatio: BA.carModels && BA.carModels.PREDATOR ? BA.carModels.PREDATOR.size[1] : 0.2403,
+  floor: (sd) => sceneFloorState(sd), car3d: null,
   launchCard: (sd, id) => sceneLaunchCard(sd, id),
   shake: () => sceneShake(),
   sfx: (kind) => sfx(kind),
 });
 { const r0 = viewport.getBoundingClientRect(); sceneFx.resize(r0.width, r0.height, Math.min(2, window.devicePixelRatio || 1)); }
+sceneCarLoad();
 function scenePreview(e) {
   const at = e.bar * 16;
   sceneShow = { at, tracks: e.tracks, res: null };
@@ -8060,7 +8093,7 @@ function sceneLaunchCard(sd, id) {
   const t = trackOf(sd === 1 ? 1 : 0, id);
   if (!t || !t.topEl) return;
   const el = t.topEl; t.topEl = null;
-  if (REDUCED || !el.animate) { el.remove(); return; }
+  if (sceneReduced() || !el.animate) { el.remove(); return; }
   el.classList.add('flying'); // renderDeal 不會把它當成要換掉的頂牌
   const k = sd === 1 ? 0.6 : 1;
   const a = el.animate([
@@ -8074,7 +8107,7 @@ function sceneLaunchCard(sd, id) {
 // 撞擊震動（≤ 320ms）＋ #camera 縮放脈衝（≤ 150ms，見 scenePunchZ）。震動是 WAAPI 疊在 #camera 上、不在 cam 裡，
 // 所以同一組關鍵影格也套在車的 canvas（3D 或 2D 後備）上，車才會跟著地板一起晃。
 function sceneShake() {
-  if (REDUCED) return;
+  if (sceneReduced()) return;
   const kf = [{ transform: 'translate(0,0)' }, { transform: 'translate(-16px,9px)' }, { transform: 'translate(14px,-10px)' }, { transform: 'translate(-8px,5px)' }, { transform: 'translate(3px,-2px)' }, { transform: 'translate(0,0)' }];
   const els = [camera, camera2, sceneCar3d ? $('#sceneCar3d') : $('#sceneFxCv')];
   els.forEach((c) => c.animate(kf, { duration: 300, composite: 'add' }));

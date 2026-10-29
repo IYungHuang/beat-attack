@@ -12,12 +12,16 @@ const TARGETS = ['S', 'D'];    // 4 軌版面中間兩軌（gap 最大＝144）
 const OTHERS = ['A', 'F'];
 const shot = (page, name) => page.screenshot({ path: path.join(OUT_DIR, name) });
 
-// 開局、凍結規則、開 4 軌、擺頂牌、裝 tau 控制與撞牌紀錄
-async function setup(page, { pve = false } = {}) {
-  await page.evaluate(({ BAR }) => {
+// 3D 車的模型是動態載入：等載入結束（成功、失敗或不需要）才開始，避免演出中途從 2D 換成 3D、或 null 斷言空過
+const settled = (page) => page.waitForFunction(() => window.__sceneCarSettled === true, null, { timeout: T(20000) });
+
+// 開局、凍結規則、開 n 軌、擺頂牌、裝 tau 控制與撞牌紀錄
+async function setup(page, { pve = false, n = 4 } = {}) {
+  await settled(page);
+  await page.evaluate(({ BAR, n }) => {
     startSong(BA.charts.practice, { kind: 'match', loadout: ['FORESIGHT'], rival: true, castChance: 0.0001, skill: 0.0001 });
     state.running = false; state.playing = true; updateHud();
-    tracks.slice(0, 4).forEach((t) => { match.world.tracks[t.id].active = true; });
+    tracks.forEach((t, i) => { match.world.tracks[t.id].active = i < n; });
     applyLayout();
     window.__AT = BAR * 16;
     window.__tau = -2.5;
@@ -25,7 +29,7 @@ async function setup(page, { pve = false } = {}) {
     window.__launched = [];
     const orig = sceneLaunchCard;
     sceneLaunchCard = (sd, id) => { const t = trackOf(sd === 1 ? 1 : 0, id); window.__launched.push({ sd, id, el: t && t.topEl }); orig(sd, id); };
-  }, { BAR });
+  }, { BAR, n });
   await page.waitForTimeout(T(1500)); // 軌道 transform 有 1s 過場
   await page.evaluate(({ BAR, pve }) => {
     const C = (num, color, sym, step) => ({ num, color, sym, trap: false, fx: null, slapped: false, joker: false, step });
@@ -66,22 +70,36 @@ function drive(page, to, rate = 1) {
 
 async function setTau(page, tau, n = 3) { await page.evaluate((tau) => { window.__tau = tau; }, tau); await frames(page, n); }
 
-// C5：tau = 0 時車身上緣要碰到（蓋過）每個玩家側目標牌堆的底緣
-function c5(page) {
-  return page.evaluate((TARGETS) => {
-    const st = sceneFloorState(0), car = window.__sceneCar3d, vr = viewport.getBoundingClientRect();
-    const box = car.carBox(st);
-    const piles = TARGETS.map((id) => { const r = trackOf(0, id).pileEl.getBoundingClientRect(); return { id, bottom: r.bottom - vr.top, left: r.left - vr.left, right: r.right - vr.left }; });
-    return { box, piles, vw: st.vw, vh: st.vh };
-  }, TARGETS);
-}
-
-function assertC5(r, label) {
-  assert.ok(r.box, `${label}: tau=0 有車`);
-  for (const p of r.piles) {
-    console.log(`${label} C5 ${p.id}: carTop ${r.box.top.toFixed(1)} vs pileBottom ${p.bottom.toFixed(1)}（car x ${r.box.left.toFixed(0)}..${r.box.right.toFixed(0)}，pile x ${p.left.toFixed(0)}..${p.right.toFixed(0)}）`);
-    assert.ok(r.box.top <= p.bottom - 4, `${label}: C5 ${p.id} 車頂 ${r.box.top.toFixed(1)} 未碰到牌堆底 ${p.bottom.toFixed(1)}`);
+// C5：在每條目標軌各自的撞擊瞬間（車中心地板 x 第一次 ≥ 該軌 x − 4；第二軌約 tau 0.30），
+// 車身投影外框要蓋過該牌堆：上緣 ≤ 牌堆底緣 − 4，且 x 範圍和牌堆重疊。tau 從 from 以 0.01 前進（每步 2 幀），會觸發撞擊。
+// shotAt：經過這個 tau 時截圖。回傳各軌的量測。
+async function c5Hits(page, label, { from = -0.1, to = 0.7, shotAt = null, shotName = null } = {}) {
+  const pending = new Set(TARGETS), out = [];
+  let shot0 = false;
+  for (let tau = from; pending.size && tau <= to + 1e-9; tau = Math.round((tau + 0.01) * 100) / 100) {
+    await setTau(page, tau, 2);
+    if (shotAt !== null && !shot0 && tau >= shotAt) { shot0 = true; await shot(page, shotName); }
+    const r = await page.evaluate((ids) => {
+      const car = sceneFx.lastCar(), c3 = window.__sceneCar3d; if (!car || !c3) return null;
+      const st = sceneFloorState(0), vr = viewport.getBoundingClientRect(), box = c3.carBox(st);
+      return { carX: car.x, box, lanes: ids.map((id) => {
+        const t = trackOf(0, id), m = new DOMMatrix(getComputedStyle(t.el).transform), p = t.pileEl.getBoundingClientRect();
+        return { id, x: m.m41, bottom: p.bottom - vr.top, left: p.left - vr.left, right: p.right - vr.left };
+      }) };
+    }, [...pending]);
+    if (!r) continue;
+    for (const l of r.lanes) {
+      if (r.carX < l.x - 4) continue;
+      pending.delete(l.id);
+      const b = r.box;
+      console.log(`${label} C5 ${l.id} @tau ${tau.toFixed(2)}: carTop ${b.top.toFixed(1)} vs pileBottom ${l.bottom.toFixed(1)}；car x ${b.left.toFixed(0)}..${b.right.toFixed(0)} vs pile x ${l.left.toFixed(0)}..${l.right.toFixed(0)}`);
+      assert.ok(b.top <= l.bottom - 4, `${label}: C5 ${l.id} 車頂 ${b.top.toFixed(1)} 未碰到牌堆底 ${l.bottom.toFixed(1)}（tau ${tau}）`);
+      assert.ok(b.left < l.right && b.right > l.left, `${label}: C5 ${l.id} 車 x ${b.left.toFixed(0)}..${b.right.toFixed(0)} 和牌堆 ${l.left.toFixed(0)}..${l.right.toFixed(0)} 不重疊（tau ${tau}）`);
+      out.push({ id: l.id, tau, box: b, pile: l });
+    }
   }
+  assert.equal(pending.size, 0, `${label}: 車沒有經過 ${[...pending].join(',')}`);
+  return out;
 }
 
 const waitTex = (page) => page.waitForFunction(() => window.__sceneCar3d && window.__sceneCar3d.texReady(), null, { timeout: T(20000) });
@@ -100,7 +118,6 @@ async function hookGo(page) {
   await page.evaluate(() => { const o = sceneGo; sceneGo = (e) => { window.__goSwept = e.swept; o(e); }; });
 }
 
-const perf = [];
 
 // ---------------- 1／2／3／5：單人主流程 ----------------
 async function runMain() {
@@ -117,7 +134,7 @@ async function runMain() {
     console.log('swept', JSON.stringify(swept));
     assert.deepEqual((swept[0] || []).slice().sort(), TARGETS.slice().sort(), '引擎撞掉玩家兩條目標軌');
     // 預告：以真實秒數推進（煙、胎痕、光帶），定格在 -1.0
-    perf.push(...(await drive(page, -1.0)));
+    await drive(page, -1.0);
     await frames(page, 2);
     const pre = await page.evaluate(() => { const c = window.__sceneCar3d, st = sceneFloorState(0); return { drawn: c.stats.drawn, particles: c.stats.particles, box: c.carBox(st), vw: st.vw, vh: st.vh }; });
     console.log('tau=-1.0', JSON.stringify(pre), 'tau0', t0);
@@ -132,15 +149,11 @@ async function runMain() {
     }));
     assert.deepEqual(fr.b1, fr.b0, '5: 凍結時車不動');
     assert.ok(fr.maxP <= 250, `5: 粒子 ${fr.maxP} ≤ 250`);
-    // 2：tau = 0（C5）
-    perf.push(...(await drive(page, 0)));
-    await setTau(page, 0, 2);
-    assertC5(await c5(page), '單人');
-    // 撞擊後：推進到 0.12 截圖，再到 1.0
-    perf.push(...(await drive(page, 0.12)));
-    await frames(page, 1);
-    await shot(page, 'scene-car-impact.png');
-    perf.push(...(await drive(page, 1.0)));
+    // 2：每條目標軌各自的撞擊瞬間（C5）；經過 0.12 時截圖
+    await drive(page, -0.1);
+    const hits = await c5Hits(page, '單人', { shotAt: 0.12, shotName: 'scene-car-impact.png' });
+    assert.ok(hits[1].tau > 0.15 && hits[1].tau < 0.45, `第二軌撞擊約在 tau 0.30（實得 ${hits[1].tau}）`);
+    await drive(page, 1.0);
     await page.waitForTimeout(T(1500)); // 飛牌動畫 1.25s
     // 3：swept 內的軌頂牌被移除；非目標軌不動
     const L = await checkLaunched(page, TARGETS);
@@ -149,8 +162,6 @@ async function runMain() {
     assert.ok(L.tops.every(Boolean), '3: 被撞軌 topEl 清空');
     assert.ok(L.others.every(Boolean), '3: 非目標軌頂牌不變');
     assert.deepEqual(errors, [], '頁面錯誤');
-    const avg = perf.reduce((a, b) => a + b, 0) / perf.length;
-    console.log(`幀時間：預告到撞擊後 1 秒，平均 ${avg.toFixed(2)}ms（${perf.length} 幀，最大 ${Math.max(...perf).toFixed(1)}ms）${process.env.BA_GPU ? '（BA_GPU=1 實機 GPU）' : '（無頭軟體繪圖，不代表實機）'}`);
   } finally { await g.close(); }
 }
 
@@ -165,15 +176,13 @@ async function runResize() {
     await setTau(page, -1.5);
     await page.setViewportSize({ width: 1100, height: 760 });
     await page.waitForTimeout(T(600));
-    await setTau(page, 0, 3);
-    const r = await c5(page);
-    assert.ok(Math.abs(r.vw - 1100) < 40, `4: 視窗寬已改（${r.vw}）`);
-    assertC5(r, '1100×760');
+    const vw = await page.evaluate(() => sceneFloorState(0).vw);
+    assert.ok(Math.abs(vw - 1100) < 40, `4: 視窗寬已改（${vw}）`);
+    await c5Hits(page, '1100×760');
     const cvw = await page.evaluate(() => parseFloat(document.getElementById('sceneCar3d').style.width));
-    assert.ok(Math.abs(cvw - r.vw) < 1, `4: 3D canvas 跟著 viewport 改大小（${cvw} vs ${r.vw}）`);
+    assert.ok(Math.abs(cvw - vw) < 1, `4: 3D canvas 跟著 viewport 改大小（${cvw} vs ${vw}）`);
     // 6：演出中 sceneReset
-    await page.evaluate(() => { window.__tau = 0.1; });
-    await frames(page, 3);
+    await setTau(page, 0.1, 3);
     const rs = await page.evaluate(() => new Promise((res) => {
       sceneReset();
       const c = window.__sceneCar3d; requestAnimationFrame(() => { const d0 = c.stats.drawn; let k = 0; const f = () => (++k >= 5 ? res({ d0, d1: c.stats.drawn, p: c.stats.particles }) : requestAnimationFrame(f)); requestAnimationFrame(f); });
@@ -197,12 +206,8 @@ async function runPve() {
     await engine(page, { type: 'sceneSweep', bar: BAR, tracks: TARGETS });
     const swept = await sweptOf(page);
     assert.deepEqual((swept[1] || []).slice().sort(), TARGETS.slice().sort(), 'pve：引擎撞掉 NOVA 兩條目標軌');
-    await drive(page, 0);
-    await setTau(page, 0, 2);
-    assertC5(await c5(page), 'pve');
-    await drive(page, 0.2);
-    await frames(page, 1);
-    await shot(page, 'scene-car-split.png');
+    await drive(page, -0.1);
+    await c5Hits(page, 'pve', { shotAt: 0.2, shotName: 'scene-car-split.png' });
     await drive(page, 2.4, 2);
     await page.waitForTimeout(T(1500));
     const nova = await page.evaluate(() => window.__launched.filter((x) => x.sd === 1).map((x) => ({ id: x.id, gone: !(x.el && x.el.isConnected) })));
@@ -230,7 +235,9 @@ async function runNoGL() {
   });
   const { page, errors } = g;
   try {
+    await settled(page);
     assert.equal(await page.evaluate(() => window.__sceneCar3d), null, '7: 沒有 WebGL → __sceneCar3d === null');
+    assert.ok(await page.evaluate(() => !!(BA.carModels && BA.carModels.PREDATOR)), '7: 模型有載入（null 是因為 WebGL，不是因為還沒載完）');
     await setup(page);
     await hookGo(page);
     await engine(page, { type: 'scenePreview', bar: BAR, tracks: TARGETS });
@@ -254,6 +261,7 @@ async function runReduced() {
   const g = await launchGame(DESKTOP, { url: GAME_URL + '?scene=neon', contextOptions: { reducedMotion: 'reduce' } });
   const { page, errors } = g;
   try {
+    await settled(page);
     assert.equal(await page.evaluate(() => window.__sceneCar3d), null, '8: reduced → __sceneCar3d === null');
     await setup(page);
     await engine(page, { type: 'scenePreview', bar: BAR, tracks: TARGETS });
@@ -288,11 +296,138 @@ async function runCredits() {
   } finally { await g.close(); }
 }
 
-if (process.env.BA_ONLY === 'credits') { await runCredits(); console.log('credits OK'); process.exit(0); }
-await runMain();
-await runResize();
-await runPve();
-await runNoGL();
-await runReduced();
-await runCredits();
-console.log('scene-car：全部通過；截圖在 ' + OUT_DIR);
+// ---------------- 10／11：預告中軌道位置改變（3→4 軌、REVERSE）→ 車長、路徑重算，C5 仍成立，被撞的牌各飛一次 ----------------
+async function runLayoutChange(kind) {
+  const g = await launchGame(DESKTOP, { url: GAME_URL + '?scene=neon' });
+  const { page, errors } = g;
+  try {
+    await setup(page, { n: kind === '3to4' ? 3 : 4 });
+    await hookGo(page);
+    await engine(page, { type: 'scenePreview', bar: BAR, tracks: TARGETS });
+    await waitTex(page);
+    await engine(page, { type: 'sceneSweep', bar: BAR, tracks: TARGETS });
+    await drive(page, -1.5);
+    await page.evaluate((kind) => {
+      if (kind === '3to4') match.world.tracks.F.active = true;
+      else match.sides[0].reverseUntil = 1e9; // 玩家被 REVERSE：軌道左右顛倒
+      applyLayout();
+    }, kind);
+    await page.waitForTimeout(T(1500)); // 1s 過場（tau 凍結）
+    const order = await page.evaluate(() => activeTracks().map((t) => t.id + ':' + Math.round(new DOMMatrix(getComputedStyle(t.el).transform).m41)).join(' '));
+    console.log(`${kind}: 軌道 ${order}`);
+    await drive(page, -0.1);
+    await c5Hits(page, kind);
+    await drive(page, 2.4, 2);
+    await page.waitForTimeout(T(1500));
+    const L = await checkLaunched(page, TARGETS);
+    assert.deepEqual(L.ids, TARGETS.slice().sort(), `${kind}: 被撞的牌各飛一次（實得 ${L.ids.join(',')}）`);
+    assert.ok(L.connected.every((c) => !c), `${kind}: 被撞的頂牌元素已移除`);
+    assert.equal(await page.evaluate(() => sceneFx.running()), false, `${kind}: 演出結束`);
+    assert.deepEqual(errors, [], `${kind}: 無頁面錯誤`);
+  } finally { await g.close(); }
+}
+
+// ---------------- 12：遊戲內「減少動態」（profile，不是系統設定）→ 不畫車、不震動、牌直接消失 ----------------
+async function runProfileReduced() {
+  const g = await launchGame(DESKTOP, { url: GAME_URL + '?scene=neon' });
+  const { page, errors } = g;
+  try {
+    await setup(page);
+    assert.ok(await page.evaluate(() => !!window.__sceneCar3d), '12: 3D 車已建立（系統沒開減少動態）');
+    await page.evaluate(() => {
+      window.__anim = [];
+      const a = Element.prototype.animate;
+      Element.prototype.animate = function (...x) { window.__anim.push(this.id || this.className); return a.apply(this, x); };
+    });
+    await engine(page, { type: 'scenePreview', bar: BAR, tracks: TARGETS });
+    await waitTex(page);
+    await drive(page, -1.0);
+    const d0 = await page.evaluate(() => window.__sceneCar3d.stats.drawn);
+    assert.ok(d0 > 0, '12: 開減少動態前有畫車');
+    // 演出中途在設定裡開「減少動態」
+    await page.evaluate(() => { profile.reducedMotion = true; document.body.classList.add('reduced-motion'); });
+    await frames(page, 2);
+    const d1 = await page.evaluate(() => window.__sceneCar3d.stats.drawn);
+    await drive(page, -0.5);
+    const d2 = await page.evaluate(() => ({ drawn: window.__sceneCar3d.stats.drawn, running: sceneFx.running(), car: sceneFx.lastCar() }));
+    assert.equal(d2.drawn, d1, '12: 開減少動態後不再畫車');
+    assert.equal(d2.running, false, '12: 演出已收掉');
+    // 撞擊：牌直接消失、沒有震動、沒有飛牌動畫
+    await engine(page, { type: 'sceneSweep', bar: BAR, tracks: TARGETS });
+    const L = await checkLaunched(page, TARGETS);
+    assert.deepEqual(L.ids, TARGETS.slice().sort(), '12: 被撞的軌照樣處理');
+    assert.ok(L.connected.every((c) => !c), '12: 牌直接消失');
+    await drive(page, 0.5);
+    const an = await page.evaluate(() => window.__anim);
+    assert.deepEqual(an.filter((x) => /^(camera|camera2|sceneCar3d|sceneFxCv)$/.test(x) || /card/.test(x)), [], `12: 沒有震動或飛牌動畫（${an.join(',')}）`);
+    // 開著減少動態再來一次預告：完全不畫
+    await page.evaluate(() => { window.__tau = -2.5; });
+    await engine(page, { type: 'scenePreview', bar: BAR, tracks: TARGETS });
+    await drive(page, -1.0);
+    assert.equal(await page.evaluate(() => window.__sceneCar3d.stats.drawn), d1, '12: 減少動態時的新預告不畫車');
+    assert.deepEqual(errors, [], '12: 無頁面錯誤');
+  } finally { await g.close(); }
+}
+
+// ---------------- 13：沒有 ?scene=neon → 不載模型、不建 WebGL ----------------
+async function runNoScene() {
+  const g = await launchGame(DESKTOP, {
+    beforeGoto: (page) => page.addInitScript(() => {
+      window.__glCalls = [];
+      const gc = HTMLCanvasElement.prototype.getContext;
+      HTMLCanvasElement.prototype.getContext = function (type, ...a) { if (this.id === 'sceneCar3d') window.__glCalls.push(type); return gc.call(this, type, ...a); };
+    }),
+  });
+  const { page, errors } = g;
+  try {
+    await settled(page);
+    await page.waitForTimeout(T(1000));
+    const r = await page.evaluate(() => ({ car: window.__sceneCar3d, gl: window.__glCalls, models: typeof (BA.carModels), tag: !!document.querySelector('script[src*="car-predator"]'), cls: document.body.classList.contains('scene-car') }));
+    assert.equal(r.car, null, '13: __sceneCar3d === null');
+    assert.deepEqual(r.gl, [], '13: #sceneCar3d 沒有取 WebGL context');
+    assert.equal(r.models, 'undefined', '13: 沒有載入 car-predator.js（BA.carModels 不存在）');
+    assert.equal(r.tag, false, '13: 沒有 car-predator.js 的 <script>');
+    assert.equal(r.cls, false, '13: body 沒有 scene-car');
+    assert.deepEqual(errors, [], '13: 無頁面錯誤');
+  } finally { await g.close(); }
+}
+
+// ---------------- 效能：同一段（預告開始 → 撞擊後 1 秒，真實秒數），有場景 vs 沒有場景，1280×800 ----------------
+const stats = (iv) => {
+  const a = iv.slice(1).sort((x, y) => x - y), n = a.length, avg = a.reduce((x, y) => x + y, 0) / n;
+  return { n, avg: +avg.toFixed(2), p95: +a[Math.floor(n * 0.95)].toFixed(1), max: +a[n - 1].toFixed(1), over25: a.filter((x) => x > 25).length };
+};
+async function runPerf(scene) {
+  const g = await launchGame(DESKTOP, { url: GAME_URL + (scene ? '?scene=neon' : '') });
+  const { page, errors } = g;
+  try {
+    await setup(page);
+    if (scene) {
+      await engine(page, { type: 'scenePreview', bar: BAR, tracks: TARGETS });
+      await waitTex(page);
+      await engine(page, { type: 'sceneSweep', bar: BAR, tracks: TARGETS });
+    }
+    await page.evaluate(() => { // 主執行緒每幀花在跑車（sceneFx.draw，含 3D render 送出）的時間
+      window.__drawMs = []; const d = sceneFx.draw;
+      sceneFx.draw = function () { const t0 = performance.now(); try { return d.apply(this, arguments); } finally { window.__drawMs.push(performance.now() - t0); } };
+    });
+    await frames(page, 10);
+    const r = stats(await drive(page, 1.0));
+    const dm = await page.evaluate(() => { const a = window.__drawMs.slice().sort((x, y) => x - y); return { avg: a.reduce((x, y) => x + y, 0) / a.length, p95: a[Math.floor(a.length * 0.95)] }; });
+    r.drawAvg = +dm.avg.toFixed(2); r.drawP95 = +dm.p95.toFixed(2);
+    console.log(`幀時間（${scene ? '有' : '沒有'}場景，預告 → 撞擊後 1 秒）：平均 ${r.avg}ms、p95 ${r.p95}ms、最大 ${r.max}ms、>25ms ${r.over25} 幀／${r.n} 幀；sceneFx.draw 平均 ${r.drawAvg}ms、p95 ${r.drawP95}ms ${process.env.BA_GPU ? '（BA_GPU=1 實機 GPU）' : '（無頭軟體繪圖，不代表實機）'}`);
+    assert.deepEqual(errors, [], '效能：無頁面錯誤');
+    return r;
+  } finally { await g.close(); }
+}
+
+const RUNS = { main: runMain, resize: runResize, pve: runPve, nogl: runNoGL, reduced: runReduced, credits: runCredits,
+  layout: () => runLayoutChange('3to4'), reverse: () => runLayoutChange('reverse'), profileReduced: runProfileReduced, noscene: runNoScene,
+  perf: async () => { await runPerf(false); await runPerf(true); } };
+const only = (process.env.BA_ONLY || '').split(',').filter(Boolean);
+for (const [k, f] of Object.entries(RUNS)) {
+  if (only.length && !only.includes(k)) continue;
+  await f();
+  console.log(`${k} OK`);
+}
+console.log('scene-car：' + (only.length ? only.join(',') : '全部') + ' 通過；截圖在 ' + OUT_DIR);

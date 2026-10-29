@@ -11,10 +11,32 @@
 
   function clamp(x, a, b) { return Math.max(a, Math.min(b, x)); }
 
+  // ---- 路徑：預告期間在目標軌後方（z 小 250～700）左右來回、兩次大幅轉向，最後對準目標軌衝過去 ----
+  // Hermite，切線用前後點差分，轉彎處自然帶出甩尾。點：[tau, x, z]（tau 必須嚴格遞增）。
+  // 第 4 點（第二次轉向）原本在 T + 0.58·|T|；預告短（T 接近 −1.0）時會晚於 −0.45 的對準點，所以夾到 ≤ −0.5。
+  // P：{ tauStart, x1, z1, x2, z2, zr, len, ext: { xl, xr, xrf } }
+  var DRIFT2_MAX = -0.5;
+  function drift2At(T) { return Math.min(T + 0.58 * -T, DRIFT2_MAX); }
+  function waypoints(P) {
+    var T = P.tauStart, Lr = -T, L = P.len, E = P.ext, span = E.xr - E.xl, zr = P.zr;
+    return [
+      [T, E.xl - 0.7 * L, zr - 420],
+      [T + 0.20 * Lr, E.xl + 0.38 * span, zr - 560],
+      [T + 0.40 * Lr, E.xl + 0.74 * span, zr - 300],
+      [drift2At(T), E.xl + 0.24 * span, zr - 700],
+      [-0.45, P.x1 - 0.8 * L, P.z1 + 90],
+      [0, P.x1, P.z1 + 90],
+      [0.30, P.x2, P.z2 + 90],
+      [0.95, Math.max(E.xrf, P.x2) + 0.9 * L, P.z2 + 150],
+      [TAU_END + 0.4, Math.max(E.xrf, P.x2) + 2.2 * L, P.z2 + 260],
+    ];
+  }
+  BA.sceneCarPath = waypoints; // 給測試：檢查點的時間順序
+
   // o: { canvas（2D：文字、閃光、WebGL 失敗時的 2D 車）, reduced(), stepNow()（目前的步，浮點）, stepSec(),
-  //      lanes(side, ids) → [{ id, x, z, gap, sx, sy }]（x, z：該軌在 #camera 空間的地板點；gap：牌堆底緣到地板；sx, sy：牌堆底緣中心的畫面座標；只含看得到的軌）,
+  //      lanes(side, ids) → [{ id, x, z, gap, sx, sy }]（x, z：該軌在 #camera 空間的地板點；gap：牌堆底緣到地板；sx, sy：牌堆底緣中心的畫面座標；只含看得到的軌；每幀會呼叫，呼叫端要快取、不要每次讀 DOM）,
   //      floor(side) → FloorState（BA.sceneFloor；side 1 為 null）, project(st, x, y, z)（預設 BA.sceneFloor.project）,
-  //      car3d（BA.createSceneCar3d 的 api，可為 null → 2D）, carRatio（模型 車高／車長）,
+  //      car3d（BA.createSceneCar3d 的 api，可為 null → 2D；模型動態載入，晚到時用 setCar3d(api, ratio) 接上）, carRatio（模型 車高／車長）,
   //      launchCard(side, id)（讓那張牌飛走）, shake(), sfx(kind) }
   // 路徑在地板座標（#camera 空間的 x, z，地板 y = 210）上；3D 版由 car3d 畫，2D 版把同一條路徑投影到畫面再畫俯視輪廓車。
   BA.createSceneFx = function (o) {
@@ -24,6 +46,8 @@
     var smoke = [], skids = [[], []], sparks = [], rings = [], labels = [];
     var flash = 0, font = 'sans-serif';
     var car3d = o.car3d || null, live3d = false;   // live3d：3D 還有車或特效要畫
+    var carRatio = o.carRatio || 0.2403;            // 模型 車高／車長（3D 車載入後由 setCar3d 更新）
+    var lastKey = null, lastCar = null;             // lastKey：上次 3D render 的輸入（暫停且沒變就不重畫）；lastCar：給測試
     var FY = 210;
     var project = o.project || (BA.sceneFloor && BA.sceneFloor.project);
     try { font = getComputedStyle(document.body).getPropertyValue('--f-display') || font; } catch (e) { /* 沒有就用預設 */ }
@@ -41,22 +65,6 @@
       return { xl: edgeX(st, zr - 500, 0), xr: edgeX(st, zr - 500, st.vw), xrf: edgeX(st, zf, st.vw) };
     }
 
-    // ---- 路徑：預告期間在目標軌後方（z 小 250～700）左右來回、兩次大幅轉向，最後對準目標軌衝過去 ----
-    // Hermite，切線用前後點差分，轉彎處自然帶出甩尾。點：[tau, x, z]
-    function waypoints(P) {
-      var T = P.tauStart, Lr = -T, L = P.len, E = P.ext, span = E.xr - E.xl, zr = P.zr;
-      return [
-        [T, E.xl - 0.7 * L, zr - 420],
-        [T + 0.20 * Lr, E.xl + 0.38 * span, zr - 560],
-        [T + 0.40 * Lr, E.xl + 0.74 * span, zr - 300],
-        [T + 0.58 * Lr, E.xl + 0.24 * span, zr - 700],
-        [-0.45, P.x1 - 0.8 * L, P.z1 + 90],
-        [0, P.x1, P.z1 + 90],
-        [0.30, P.x2, P.z2 + 90],
-        [0.95, Math.max(E.xrf, P.x2) + 0.9 * L, P.z2 + 150],
-        [TAU_END + 0.4, Math.max(E.xrf, P.x2) + 2.2 * L, P.z2 + 260],
-      ];
-    }
     function posAt(wp, tau) {
       var n = wp.length;
       if (tau <= wp[0][0]) return [wp[0][1], wp[0][2]];
@@ -152,13 +160,18 @@
         cues: [{ at: -Math.max(1.0, leadSteps * sec) + 0.05, kind: 'carRev', done: false }, { at: 0, kind: null, done: false }] };
     }
 
-    // 預告開始：車出場。leadSteps＝到撞擊還有幾步。車長在這裡算一次（玩家側目標軌的牌堆底緣到地板距離）
+    // 車長：車高要蓋過目標牌堆底緣到地板的最大距離（BA.carLength）
+    function lenFor(l0) {
+      var gaps = l0.map(function (l) { return l.gap; });
+      return BA.carLength ? BA.carLength(gaps.length ? gaps : [144], carRatio) : 600;
+    }
+
+    // 預告開始：車出場。leadSteps＝到撞擊還有幾步。車長在這裡先算一次；對準目標前（tau < −0.45）軌道位置變了（軌數改變、REVERSE、視窗改變）會在 draw 重算
     function start(impactStep, tracks, leadSteps) {
       if (o.reduced()) return;
       S = plan(tracks, leadSteps); S.impact = impactStep;
-      S.cues.push({ at: S.tauStart + 0.40 * -S.tauStart, kind: 'carDrift', done: false }, { at: S.tauStart + 0.58 * -S.tauStart, kind: 'carDrift', done: false }, { at: -0.5, kind: 'carRev', done: false });
-      var l0 = o.lanes(0, tracks), gaps = l0.map(function (l) { return l.gap; });
-      S.len = BA.carLength ? BA.carLength(gaps.length ? gaps : [144], o.carRatio || 0.2403) : 600;
+      S.cues.push({ at: S.tauStart + 0.40 * -S.tauStart, kind: 'carDrift', done: false }, { at: drift2At(S.tauStart), kind: 'carDrift', done: false }, { at: -0.5, kind: 'carRev', done: false });
+      S.len = lenFor(o.lanes(0, tracks)); S.geo = null;
       S.ext = null;
       skids = [[], []];
       if (car3d) car3d.clear();
@@ -168,6 +181,7 @@
     function go(impactStep, tracks, swept) {
       var fallback = !S || o.reduced();
       if (fallback) { // 沒有預告（讀檔、回放中途）或減少動態：不演車，只讓被撞的牌直接消失
+        if (S) reset();
         [0, 1].forEach(function (sd) { (swept[sd] || []).forEach(function (id) { o.launchCard(sd, id); }); });
         return;
       }
@@ -184,8 +198,27 @@
       flash = Math.max(0, flash - dt * 2.6);
     }
 
+    // 演出中途切到減少動態：不再畫車；已經撞擊但還沒輪到的牌直接消失
+    function abortReduced() {
+      if (S && S.go) {
+        var done = {};
+        (S.hits || []).forEach(function (e) { if (e.done) done[e.h.side + ':' + e.h.id] = 1; });
+        var go = S.go;
+        [0, 1].forEach(function (sd) { (go[sd] || []).forEach(function (id) { if (!done[sd + ':' + id]) o.launchCard(sd, id); }); });
+      }
+      reset();
+    }
+
+    // 3D render 的輸入摘要：暫停（dt = 0）時鏡頭、視窗、車都沒變就不重畫
+    function renderKey(st, car) {
+      var k = [st.vw, st.vh, st.persp, st.ox, st.oy, st.sx, st.sy, st.scale, st.zoom, st.tilt, st.yaw];
+      if (car) k.push(car.x, car.z, car.ang, car.slip, car.len, car.lights);
+      return k.join(',');
+    }
+
     function draw() {
       if (!W) return;
+      if ((S || live3d) && o.reduced()) { abortReduced(); return; }
       var idle2d = !smoke.length && !sparks.length && !rings.length && !labels.length && flash <= 0 && !skids[0].length && !skids[1].length;
       if (!S && idle2d && !live3d) { if (cv._dirty) { g.clearRect(0, 0, W, H); cv._dirty = false; } return; }
       cv._dirty = true;
@@ -198,12 +231,16 @@
       var car = null, c2 = null;
       if (S && st) {
         var l0 = o.lanes(0, S.tracks).sort(function (a, b) { return a.x - b.x; });
-        var l1 = o.lanes(1, S.tracks);
+        var l1 = S.go && tau >= -0.05 ? o.lanes(1, S.tracks) : []; // NOVA 側只在撞擊判定時才讀（讀 DOM）
         var x1 = l0.length ? l0[0].x : 0, z1 = l0.length ? l0[0].z : 0;
+        if (tau < -0.45) { // 對準目標前：目標軌位置變了就重算車長與路徑範圍
+          var geo = l0.map(function (l) { return l.id + ':' + l.x.toFixed(1) + ',' + l.z.toFixed(1) + ',' + l.gap.toFixed(1); }).join(';');
+          if (geo !== S.geo) { if (S.geo !== null) { S.len = lenFor(l0); S.ext = null; } S.geo = geo; }
+        }
         var x2 = l0.length > 1 ? l0[1].x : x1 + 0.6 * S.len, z2 = l0.length > 1 ? l0[1].z : z1;
         if (!S.ext) S.ext = extents(st, z1, z1 + 90);
         var wp = waypoints({ tauStart: S.tauStart, x1: x1, z1: z1, x2: x2, z2: z2, zr: z1, len: S.len, ext: S.ext });
-        car = carAt(wp, tau, S.len);
+        car = carAt(wp, tau, S.len); lastCar = car;
         var carSx = project(st, car.x, FY, car.z).x;
         // 聲音提示
         S.cues.forEach(function (c) { if (!c.done && c.kind && tau >= c.at) { c.done = true; o.sfx(c.kind); } });
@@ -236,11 +273,15 @@
             impact(e.h.side, lane, (S.go[e.h.side] || []).indexOf(e.h.id) >= 0, car);
           });
         }
-        if (tau > TAU_END && (!S.hits || S.hits.every(function (e) { return e.done; }))) { S = null; car = null; c2 = null; }
+        if (tau > TAU_END && (!S.hits || S.hits.every(function (e) { return e.done; }))) { S = null; car = null; c2 = null; lastCar = null; }
       }
       // ---- 3D：車、車燈、煙、胎痕、火花、衝擊波 ----
       if (car3d && st && (car || live3d)) {
-        live3d = car3d.render(st, car ? { x: car.x, z: car.z, ang: car.ang, slip: car.slip, len: car.len, lights: car.lights } : null, { tau: tau, dt: dt }) || !!S;
+        var key = dt > 0 ? null : renderKey(st, car);
+        if (key === null || key !== lastKey) {
+          live3d = car3d.render(st, car ? { x: car.x, z: car.z, ang: car.ang, slip: car.slip, len: car.len, lights: car.lights } : null, { tau: tau, dt: dt }) || !!S;
+        }
+        lastKey = key;
       }
       // ---- 2D 繪製：胎痕 → 煙 → 衝擊波 → 車 → 火花 → 文字 → 閃光 ----
       g.save();
@@ -270,8 +311,16 @@
       g.restore();
     }
 
-    function reset() { S = null; smoke = []; skids = [[], []]; sparks = []; rings = []; labels = []; flash = 0; if (W) { g.clearRect(0, 0, W, H); } cv._dirty = false; if (car3d) car3d.clear(); live3d = false; }
-    return { resize: resize, start: start, go: go, draw: draw, reset: reset, running: function () { return !!S; } };
+    function reset() { S = null; smoke = []; skids = [[], []]; sparks = []; rings = []; labels = []; flash = 0; if (W) { g.clearRect(0, 0, W, H); } cv._dirty = false; if (car3d) car3d.clear(); live3d = false; lastKey = null; lastCar = null; }
+    // 3D 車晚到（模型是動態載入）：接上之後的幀改由 3D 畫；ratio＝模型 車高／車長
+    function setCar3d(api, ratio) {
+      if (car3d && car3d !== api) car3d.clear();
+      car3d = api || null; live3d = false; lastKey = null;
+      if (ratio) carRatio = ratio;
+      if (S) S.geo = ''; // 下一幀（對準前）重算車長
+    }
+    return { resize: resize, start: start, go: go, draw: draw, reset: reset, setCar3d: setCar3d, running: function () { return !!S; },
+      lastCar: function () { return lastCar; } };
   };
 
   if (typeof module !== 'undefined' && module.exports) module.exports = BA;
