@@ -82,8 +82,8 @@
 | B6 | 存檔篡改判定與懲罰（🤡）修正：演出外洩、checksum v2（`_ckv: 2`）、懲罰語意 | `docs/b6-save-tamper` | — | 2～3.25 人日【推測】 | ✅ **#107 已合併**（2026-10-28，`b817a33`）：Q-S1～Q-S11 方案 B；`src/saveguard.js`、🎭 說明＋重置存檔、移除小丑與偷錢；R1～R8 回歸；施工紀錄 [b6-guidance.md](construction/b6-guidance.md) §10 |
 | B7 | 重開／退出後開場追趕多步；寵物裝備快速雙擊 SFX 疊音 | `fix/audio-restart-catchup-sfx-overlap` | — | — | ✅ **#111 已合併**（2026-10-28，`7037aff`）：① 已修（`guardLead()`＋第 0 步才起播音軌）；② 無法重現，只留限音護欄；見 [backlog.md](backlog.md) B7 |
 | W15 | 新手難度曲線：曲目星級自動計算（D14 密度帶）、新手推薦、新存檔預設 easy、流明提早 | `feat/w15-difficulty-curve`（指引 `docs/construction/w15-guidance.md`） | W10e、W12 | W15a／b 2～3 人日、W15c 2～3 人日【推測】 | ✅ **#112 已合併**（2026-10-28，`d178d79`）：W15a ✅、W15b ✅；W15c（譜面／平衡）⏸ 等 PM 確認與 3～5 份真人新手回放 |
-| W16 | 卡池擴充（6 張新卡）、卡牌融合、寵物疊加、連打 | `docs/w16-cards-fusion-pets-streams`（PR #115） | W15、W10b | W16a M、W16c M、W16b L【推測】 | ✅ **W16a #115 已合併**（2026-10-29，`1eecc98`）：6 張卡、`npm test` 455/455、golden 只差 `runDrops`；後續 #116 補 `NOISE.novaHarm`、#117 雜訊降為 20 費；W16c／W16b 待施工；W16d 暫緩（backlog N11） |
-| W17 | 霧化（FOG）加強：數字與圖騰不可辨識、靜態霧層、`novaHit` 0.70 | `docs/fog-visibility`（PR #118） | W16a | 0.5～1 人日【推測】 | ✅ **#118 已合併**（2026-10-29，`b7845bc`）：`npm test` 455/455、`fog-visibility` PASS、golden 逐位元不變；指引 `docs/construction/fog-guidance.md` |
+| W16 | 卡池擴充（6 張新卡）、卡牌融合、寵物疊加、連打 | `docs/w16-cards-fusion-pets-streams`（PR #115）／W16c `docs/w16c-pets-2slot`（PR #120） | W15、W10b | W16a M、W16c M、W16b L【推測】 | ✅ **W16a #115 已合併**（2026-10-29，`1eecc98`）：6 張卡、`npm test` 455/455、golden 只差 `runDrops`；後續 #116 補 `NOISE.novaHarm`、#117 雜訊降為 20 費。🔧 **W16c 施工完成，PR #120 待驗收**（2 格＋`REND`／`SCORCH`、`npm test` 473/473、golden 11/11、`pet-*` 全過）；W16b 待施工；W16d 暫緩（backlog N11） |
+| W17 | 霧化（FOG）加強：數字與圖騰不可辨識、靜態霧層、`novaHit` 0.70 | `docs/fog-visibility`（PR #118，指引＋施工同一分支） | W16a | 0.5～1 人日【推測】 | ✅ **#118 已合併**（2026-10-29，`b7845bc`）：`npm test` 455/455、`fog-visibility` PASS、golden 逐位元不變；指引 `docs/construction/fog-guidance.md`；文件一致性由 #119 補齊 |
 
 W2／W3 與 W4 互不衝突，可並行；W6 開工前 W1 與 W4 必須已合併。
 
@@ -644,12 +644,22 @@ W2／W3 與 W4 互不衝突，可並行；W6 開工前 W1 與 W4 必須已合併
 - 定位（2026-10-29 裁決）：NOISE 是「看錯」、FOG 是「看不清楚」；NOISE 單軌、只換圖騰、數字不動，費用由 30 降為 **20**（FOG 25）。PvE 維持 `novaHit 0.9`／`novaHarm 0.7`，是否再調等 W15c。
 - 修正（2026-10-29，`fix/w16a-noise-novaharm`）：`NOISE.novaHarm` 漏設，`NaN` 讓 NOVA 在雜訊期間永不共鳴；已補 0.7 並加回歸測試（`npm test` 455/455、golden 不變）。
 
-### W17　霧化（FOG）加強（2026-10-29，`docs/fog-visibility`，PR #118 已合併 `b7845bc`）
+### W17　霧化（FOG）加強（2026-10-29，`docs/fog-visibility`，PR #118 draft）
 - 指引 `docs/construction/fog-guidance.md`；Q-F1～Q-F6 已裁決（方案 A、數字＋圖騰不可辨識、霧層、色弱同等、雙人照常、`novaHit` 0.70）。
 - `index.html`：`.fogged` 的 `.big`／`.sym`／`.corner` 改為 `blur(14px) brightness(.55) contrast(.85)`；新增靜態霧層 `.fogged .track .pile::before`（`pointer-events: none`、`translateZ(6px)`）；`body.low-q` 移除霧層；NOVA 面板 chip 模糊 4→8px。
 - `src/config.js`：`FOG.novaHit` 0.75→0.70。
 - 測試：`npm test` 455／455；`tests/browser/fog-visibility.mjs` PASS（桌機／手機／`?nophys`／雙人）；golden 逐位元不變。
 - 未做：真人可辨識度盲測、低階手機實機幀率（等 W5／實機試玩）。
+
+### W16c　寵物 2 格與攻擊型寵物（2026-10-29，`docs/w16c-pets-2slot`，PR #120 draft）
+- 指引 `docs/construction/w16c-pets-guidance.md`；Q-C9～Q-C16 已裁決（兩隻都做、12／16 勝、只算 PvE 勝利、×0.75＋共鳴、+0.25s／48 步／4 次、+12 能量／64 步／3 次、normal ≤ +5pp／easy ≤ +6pp、攻擊型也有 Lv2／Lv3）。
+- `src/pets.js`：`REND`／`SCORCH`、`petsEquipped`（權威）＋`pet` 鏡像、`petEquipToggle`、`petSlots`（PvE 10 勝解鎖第 2 格）、`normalizePets` 遷移、攻擊型 `petStatRows`。
+- `src/engine/match.js`：`side.pets`（1 隻仍用 `side.pet`，golden 不變）、`petMult`／`petResonates`（守＝cleanse、攻＝drain＋attack；同型 ×0.75＋共鳴 −4／返還 6）、`petTick` 攻擊型、`queueCast` 的 `castCostBonus`；`BA.PET_STACK`／`BA.PET_RESONANCE` 供 UI 讀同一組數字。
+- `src/engine/novaAi.js`：`delayBonus` 消費點（只改既有參數、不新增亂數）。
+- `index.html`：HUD 兩晶片、構築頁兩格＋同型提示、收藏頁 4 張卡、圖鑑「同型共鳴」段落、`startSong` 傳 `pets`、羈絆兩隻各 +1；`src/replay.js` 支援 `rep.pets`（舊 `rep.pet` 仍可讀）。
+- 測試：`npm test` 473/473；`tests/attack-pets.test.mjs` 13 項；新增 `tests/browser/pet-slots.mjs`（遷移／兩格鎖與解鎖／存檔重整／HUD 兩晶片／REND＋SCORCH／圖鑑共鳴／雙人）；`pet-ui`、`pet-dex`、`pet-detail`、`pet-unlock`、`pet-art`、`pet-levelup`、`pet-bond`、`pet-forms`、`pet-vfx*` 更新並 PASS；`match-golden` 11/11 逐位元不變。
+- 模擬【推測】（full、2000 場、種子 20261018、參考玩家 0.7／0.60s）：基線 98.6／90.3／73.3／50.7%；REND 98.6／90.1／72.9／50.2%；SCORCH 99.0／90.7／74.0／49.7%；REND＋SCORCH 99.0／91.6／75.8／52.6%；normal +1.3pp、easy +0.4pp，符合 ≤ +5／+6。
+- 已知：`REND`／`SCORCH` 沒有專屬 3D 模型，收藏／詳情／戰鬥沿用 SVG＋2D 退路（與既有 fallback 相同）；之後要 3D 再排美術。
 
 ### W10b　卡牌成長與經濟（2026-10-22，`feat/w10b-progression`，PR #53 已合併）
 - 卡牌 Lv1–3、Lv3 進化分支；多餘卡自動分解成金幣；出戰格數 3→4（累積 8 勝或收齊 8 種卡）；PvE 成長隨累積勝場分階解鎖（2／5／8 勝；`BA.PROGRESSION.growthTiers`），只在對 NOVA 時生效，NOVA 校正仍以無成長玩家為準；存檔 checksum 偵測；懲罰動畫骨架已預留。

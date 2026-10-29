@@ -119,7 +119,7 @@
     // ---- DOM：晶片、名牌、殘影、回能量點 ----
     function restart(el, cls) { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); }
     function chipFlash() {
-      var c = host.chip && host.chip();
+      var c = run.chipEl || (host.chip && host.chip());
       if (!c || c.hidden) return;
       restart(c, 'act');
       clearTimeout(chipTimer);
@@ -513,6 +513,7 @@
       var red = reduced();
       var plan = BA.petFxPlan(e, red);
       run.plan = plan; run.kind = plan.kind; run.e = e; run.si = 0; run.t0 = now(); run.on = true; run.beamShown = false;
+      run.chipEl = host.chip && host.chip(e.id);
       run.mode3d = !red && api.mode === '3d' && !!g3 && cur.id === e.id && !!(L = getLayer ? getLayer() : L);
       api.stats.plays++; api.stats.last = { kind: plan.kind, mode: red ? 'reduced' : run.mode3d ? '3d' : '2d', at: run.t0 };
       if (doc.hidden) { finishNow(); return; } // 分頁在背景：不播動畫，直接到結尾狀態

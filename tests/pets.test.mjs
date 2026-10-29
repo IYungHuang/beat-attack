@@ -8,7 +8,7 @@ const BA = require('../src/pets.js');
 
 test('第一隻寵物是流明（解除型），數值符合 w11-guidance', () => {
   const list = BA.petList();
-  assert.equal(list.length, 2);
+  assert.equal(list.length, 4);
   const p = list[0];
   assert.equal(p.id, 'LUME');
   assert.equal(p.name, '流明');
@@ -48,6 +48,50 @@ test('擁有與裝備：必須擁有才能裝備', () => {
   assert.equal(BA.petEquipped({ pet: 'LUME', pets: { LUME: true } }), 'LUME');
   assert.equal(BA.petEquipped({ pet: 'LUME', pets: {} }), null);
   assert.equal(BA.petEquipped({ pet: null, pets: { LUME: true } }), null);
+});
+
+// ---- W16c：兩格裝備 ----
+test('W16c 兩格：PvE 10 勝解鎖第 2 格', () => {
+  assert.equal(BA.petSlots({ wins: 9 }), 1);
+  assert.equal(BA.petSlots({ wins: 10 }), 2);
+  assert.equal(BA.petSlots(null), 1);
+  assert.equal(BA.PET_SLOT2_WINS, 10);
+});
+
+test('W16c 舊存檔遷移：profile.pet → petsEquipped[0]', () => {
+  const p = { wins: 3, pet: 'LUME', pets: { LUME: true, NOCT: true } };
+  BA.normalizePets(p);
+  assert.deepEqual(p.petsEquipped, ['LUME']);
+  assert.equal(p.pet, 'LUME');
+  // 10 勝後舊存檔仍只保留第一格
+  const q = { wins: 12, pet: 'NOCT', pets: { LUME: true, NOCT: true } };
+  BA.normalizePets(q);
+  assert.deepEqual(q.petsEquipped, ['NOCT']);
+  assert.equal(q.pet, 'NOCT');
+});
+
+test('W16c 裝備清單：過濾未知／未擁有／重複，最多 2 隻', () => {
+  const all = { wins: 20, pets: { LUME: true, NOCT: true, REND: true, SCORCH: true } };
+  assert.deepEqual(BA.petEquippedList({ ...all, petsEquipped: ['LUME', 'LUME', 'NOCT'] }), ['LUME', 'NOCT']);
+  assert.deepEqual(BA.petEquippedList({ ...all, petsEquipped: ['NOPE', 'LUME', 'NOCT', 'REND'] }), ['LUME', 'NOCT']);
+  assert.deepEqual(BA.petEquippedList({ ...all, petsEquipped: ['LUME', 'REND'], pets: { LUME: true } }), ['LUME']);
+  // 未達 10 勝：只取第一格
+  assert.deepEqual(BA.petEquippedList({ wins: 9, pets: all.pets, petsEquipped: ['LUME', 'NOCT'] }), ['LUME']);
+  // 沒有 petsEquipped 時沿用舊欄位
+  assert.deepEqual(BA.petEquippedList({ wins: 20, pets: all.pets, pet: 'NOCT' }), ['NOCT']);
+});
+
+test('W16c 切換裝備：未滿補空位、已滿替換最後一格、再點卸下', () => {
+  const p = { wins: 20, pets: { LUME: true, NOCT: true, REND: true, SCORCH: true }, petsEquipped: [] };
+  assert.deepEqual(BA.petEquipToggle(p, 'LUME').list, ['LUME']);
+  assert.deepEqual(BA.petEquipToggle(p, 'NOCT').list, ['LUME', 'NOCT']);
+  assert.equal(p.pet, 'LUME', '鏡像欄位＝第一格');
+  assert.deepEqual(BA.petEquipToggle(p, 'REND').list, ['LUME', 'REND'], '已滿替換第 2 格');
+  assert.deepEqual(BA.petEquipToggle(p, 'LUME').list, ['REND'], '再點已裝備的＝卸下');
+  assert.equal(p.pet, 'REND');
+  // 未擁有／未知不改變
+  assert.deepEqual(BA.petEquipToggle(p, 'NOPE').list, ['REND']);
+  assert.deepEqual(BA.petEquipToggle({ wins: 20, pets: {}, petsEquipped: [] }, 'LUME').list, []);
 });
 
 test('舊存檔沒有 pets 時補流明；沒有 pet 時維持不帶', () => {
@@ -140,6 +184,20 @@ test('解鎖：舊存檔缺 pets 時先正規化，不會重複發放', () => {
   assert.equal(BA.petUnlockCheck({ wins: 9 }), null); // 沒有 pets 表：不憑空解鎖
 });
 
+test('W16c 解鎖：REND 12 勝、SCORCH 16 勝', () => {
+  const p = { wins: 11, pets: { LUME: true, NOCT: true, REND: false, SCORCH: false } };
+  assert.equal(BA.petUnlockCheck(p), null);
+  p.wins = 12;
+  assert.equal(BA.petUnlockCheck(p).id, 'REND');
+  assert.equal(p.pets.REND, true);
+  assert.equal(BA.petUnlockCheck(p), null);
+  p.wins = 15;
+  assert.equal(BA.petUnlockCheck(p), null);
+  p.wins = 16;
+  assert.equal(BA.petUnlockCheck(p).id, 'SCORCH');
+  assert.equal(p.pets.SCORCH, true);
+});
+
 test('W13b petSeen：舊存檔缺欄位＝已看過，不顯示「新」', () => {
   const old = BA.normalizePets({ pets: { LUME: true }, petBond: { LUME: 5 } });
   assert.deepEqual(old.petSeen, {});
@@ -207,12 +265,18 @@ test('petStageInfo：三階名稱／風味文／規則／數值都來自資料',
         assert.equal(v.cooldown, `${def.cooldown / 16} 小節`);
         // 規則文字裡的回復量＝資料
         if (lv >= 2) assert.ok(s.rules.includes(String(def.refund[lv])));
-      } else {
+      } else if (def.role === 'drain') {
         assert.equal(v.drain, def.drain + def.drainBonus[lv]);
         assert.equal(v.uses, def.uses);
         assert.equal(v.interval, `${def.interval / 16} 小節`);
         assert.ok(s.rules.includes(String(def.drain)) && s.rules.includes(String(def.uses)));
         if (lv >= 2) assert.ok(s.rules.includes('+' + def.drainBonus[lv]));
+      } else {
+        const base = def.target === 'delay' ? def.delay : def.costBonusBase;
+        assert.equal(v.amount, Math.round((base + def.bonus[lv]) * 100) / 100);
+        assert.equal(v.uses, def.uses);
+        assert.equal(v.interval, `${def.interval / 16} 小節`);
+        if (lv >= 2) assert.ok(s.rules.includes(def.perk[lv]));
       }
       if (lv === 1) assert.ok(s.unlock.text.includes(String(def.unlockWins)) && s.unlock.need === def.unlockWins);
       else assert.deepEqual([s.unlock.type, s.unlock.need], ['bond', BA.PET_BOND_STEPS[lv - 2]]);
@@ -225,5 +289,5 @@ test('petStageInfo：三階名稱／風味文／規則／數值都來自資料',
 test('lore：兩隻 × 三階都有，且每段 ≤ 40 字', () => {
   let n = 0;
   for (const def of BA.petList()) for (const lv of [1, 2, 3]) { assert.ok(def.lore[lv]); assert.ok([...def.lore[lv]].length <= 40); n++; }
-  assert.equal(n, 6);
+  assert.equal(n, 12);
 });

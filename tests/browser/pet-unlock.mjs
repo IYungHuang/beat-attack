@@ -152,6 +152,7 @@ async function run(name, viewport) {
     const later = await page.evaluate(() => {
       profile.pets = { LUME: false };
       profile.pet = null;
+      profile.petsEquipped = []; // W16c：權威欄位也要清掉
       save();
       renderPetBox();
       const def = checkPetUnlock();

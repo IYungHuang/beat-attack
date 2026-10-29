@@ -165,9 +165,9 @@
 | N8 | W14 寵物形態、Lv3 目標任務＋材料、特殊奧義 | W14a ✅ #109、W14d ✅ #110；W14b／W14c 等真人試玩 | 指引 `docs/construction/w14-guidance.md`；W14b 發材料前必須呼叫 `BA.punish.canEarnProgress`；W14c 奧義鍵 `R` 待確認、必跑 sim |
 | B7 | 重開／退出後開場追趕多步；寵物裝備快速雙擊 SFX 疊音 | ✅ 已合併（#111）：① 已修；② 無法重現，只留限音護欄 | 來源：模擬試玩報告（Agent 執行，非真人）；回歸 `tests/browser/restart-catchup.mjs`、`tests/browser/pet-equip-sfx.mjs`；見下方 B7 |
 | N9 | W15 新手難度曲線（星級、推薦、預設 easy、教學不計勝場） | W15a ✅、W15b ✅（#112）；W15c 等真人回放 | W15c 是平衡工作：修 night／overclock／full 譜面＋3～5 份真人新手回放校正；見 `docs/construction/w15-guidance.md` |
-| N10 | W16 卡池擴充、融合、寵物疊加 | W16a ✅ #115（＋#116／#117）；W16c／W16b 待施工 | 順序 a → c → b；W16a 已實作 6 張卡，見 `docs/construction/w16-cards-fusion-pets-streams-guidance.md` §3.4 |
+| N10 | W16 卡池擴充、融合、寵物疊加 | W16a ✅ #115（＋#116／#117）；W16c 施工完成（PR #120 待驗收）；W16b 待施工 | 順序 a → c → b；W16a 已實作 6 張卡（`w16-cards-fusion-pets-streams-guidance.md` §3.4）；W16c 見 `docs/construction/w16c-pets-guidance.md` |
 | N11 | W16d 太鼓式連打 | **暫緩，設計邏輯未定** | 見下方「N11」；現有三個模型都無法回答「新增了什麼玩家動作」 |
-| N12 | 霧化（FOG）效果加強 | ✅ **已合併（PR #118，`b7845bc`）** | 方案 A（`blur 14px`＋靜態霧層）、`novaHit 0.70`；指引 `docs/construction/fog-guidance.md` |
+| N12 | 霧化（FOG）效果加強 | ✅ **#118 已合併**（`b7845bc`） | 方案 A（`blur 14px`＋靜態霧層）、`novaHit 0.70`；指引 `docs/construction/fog-guidance.md`；文件一致性由 #119 補齊 |
 
 ## N11　太鼓達人式連打（W16d）［暫緩 · 2026-10-29 記錄］
 
@@ -195,7 +195,7 @@
 
 **下一步（未排程）：** 先決定 C 是否可接受（格式改動），或改從「譜面以外的輸入」找答案（例如共鳴鍵的節奏輸入、雙鍵同時按的判定）。在回答之前不動 `src/engine`、不動 golden。
 
-## N12　霧化（FOG）效果加強［✅ 已合併 · PR #118 · 2026-10-29］
+## N12　霧化（FOG）效果加強［✅ #118 已合併 · 2026-10-29］
 
 **來源【Yung 說的】：** W16a 階段結束後，霧化效果要再加強；「目前霧化狀態下仍看得到、能判別數字」。
 

@@ -86,8 +86,46 @@ async function run(name, viewport) {
     // W13a：飄字與 .pet-burst 光暈已移除；戰鬥中只在 #petTag 寫名字，晶片 .act＋金環保留（由 petFx 依時間軸觸發）
     const acted = await page.evaluate(() => {
       document.querySelector('#pops').innerHTML = '';
-      const ev = match.cast(1, 0, 'FOG', songStart + 16 * STEP);
+      // 無頭環境的背景計時器會被節流到 ~1s，金環（120ms）與名牌（450ms）很容易和 700ms／900ms 的移除計時器
+      // 賽跑。改成在 cast 前就掛 MutationObserver，狀態一變就在同一個 microtask 取樣。
       const chip = document.querySelector('#petChip');
+      const tag = document.querySelector('#petTag');
+      let tagSeen = false;
+      window.__petObs = {
+        ring: new Promise((resolve) => {
+          const read = () => getComputedStyle(chip, '::after').animationName;
+          if (chip.classList.contains('act')) return resolve(read());
+          const mo = new MutationObserver(() => {
+            if (!chip.classList.contains('act')) return;
+            mo.disconnect();
+            resolve(read());
+          });
+          mo.observe(chip, { attributes: true, attributeFilter: ['class'] });
+          setTimeout(() => { mo.disconnect(); resolve(read()); }, 6000);
+        }),
+        tagShown: new Promise((resolve) => {
+          const read = () => ({ text: tag.textContent, role: tag.getAttribute('role'), live: tag.getAttribute('aria-live') });
+          if (!tag.hidden) { tagSeen = true; return resolve(read()); }
+          const mo = new MutationObserver(() => {
+            if (tag.hidden) return;
+            tagSeen = true;
+            mo.disconnect();
+            resolve(read());
+          });
+          mo.observe(tag, { attributes: true, attributeFilter: ['hidden'] });
+          setTimeout(() => { mo.disconnect(); resolve(read()); }, 6000);
+        }),
+        tagHidden: new Promise((resolve) => {
+          const mo = new MutationObserver(() => {
+            if (!tagSeen || !tag.hidden) return;
+            mo.disconnect();
+            resolve(true);
+          });
+          mo.observe(tag, { attributes: true, attributeFilter: ['hidden'] });
+          setTimeout(() => { mo.disconnect(); resolve(tag.hidden); }, 6000);
+        }),
+      };
+      const ev = match.cast(1, 0, 'FOG', songStart + 16 * STEP);
       return {
         pet: ev.find((e) => e.type === 'petAct'),
         fog: ME().fogUntil,
@@ -113,13 +151,11 @@ async function run(name, viewport) {
     assert.equal(acted.bursts, 0, `${name}: 不再建立 .pet-burst`);
     assert.equal(acted.noBurstFn, true, `${name}: petBurst() 已移除`);
     // 晶片閃一次＋金環（時間軸 120ms），名牌在命中（450ms）出現、只寫名字
-    await page.waitForFunction(() => document.querySelector('#petChip').classList.contains('act'), null, { timeout: T(3000) });
-    const ring = await page.evaluate(() => getComputedStyle(document.querySelector('#petChip'), '::after').animationName);
+    const ring = await page.evaluate(() => window.__petObs.ring);
     assert.match(ring, /petRing/, `${name}: 觸發時晶片外擴金環`);
-    await page.waitForFunction(() => !document.querySelector('#petTag').hidden, null, { timeout: T(3000) });
-    const tag = await page.evaluate(() => { const t = document.querySelector('#petTag'); return { text: t.textContent, role: t.getAttribute('role'), live: t.getAttribute('aria-live') }; });
+    const tag = await page.evaluate(() => window.__petObs.tagShown);
     assert.deepEqual(tag, { text: '流明', role: 'status', live: 'polite' }, `${name}: #petTag 只寫名字`);
-    await page.waitForFunction(() => document.querySelector('#petTag').hidden, null, { timeout: T(4000) });
+    assert.equal(await page.evaluate(() => window.__petObs.tagHidden), true, `${name}: 名牌淡出後隱藏`);
 
     // 減少動態：不播金環、待機圖示靜止
     const reduced = await page.evaluate(() => {

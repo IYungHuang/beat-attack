@@ -33,8 +33,8 @@ async function run(name, viewport) {
       return { hidden: document.querySelector('#petDex').hidden, cards, pet: profile.pet };
     });
     assert.equal(dex.hidden, false, `${name}: 收藏頁要打開`);
-    assert.equal(dex.cards.length, 2, `${name}: 兩隻寵物`);
-    assert.deepEqual(dex.cards.map((c) => c.pet), ['LUME', 'NOCT']);
+    assert.equal(dex.cards.length, 4, `${name}: 四隻寵物（W16c）`);
+    assert.deepEqual(dex.cards.map((c) => c.pet), ['LUME', 'NOCT', 'REND', 'SCORCH']);
     assert.equal(dex.cards[0].name, '流明');
     assert.equal(dex.cards[0].role, '解除');
     assert.match(dex.cards[0].desc, /自動解除 1 個/);
@@ -73,8 +73,8 @@ async function run(name, viewport) {
     }));
     assert.equal(switched.pet, 'NOCT');
     assert.equal(switched.saved, 'NOCT');
-    assert.deepEqual(switched.cards.map((c) => c.equipped), [false, true]);
-    assert.deepEqual(switched.cards.map((c) => c.btn), ['裝備', '卸下']);
+    assert.deepEqual(switched.cards.map((c) => c.equipped), [false, true, false, false]);
+    assert.deepEqual(switched.cards.map((c) => c.btn), ['裝備', '卸下', '裝備', '裝備']);
     assert.equal(switched.boxName, '宵', `${name}: 構築頁同步換成宵`);
     assert.equal(switched.boxBtn, '卸下');
 
@@ -173,7 +173,7 @@ async function run(name, viewport) {
     assert.equal(noCleanse.petActs, 0);
 
     assert.deepEqual(errors, [], `${name}: page errors:\n${errors.join('\n')}`);
-    console.log(`PASS pet-dex (${name}): two cards, equip switch, locked state, NOCT 6/6, drain 16, no cleanse${name === 'mobile' ? ', one column' : ''}`);
+    console.log(`PASS pet-dex (${name}): four cards, equip switch, locked state, NOCT 6/6, drain 16, no cleanse${name === 'mobile' ? ', one column' : ''}`);
   } finally {
     await g.close();
   }

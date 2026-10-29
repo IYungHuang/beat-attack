@@ -48,7 +48,12 @@
         if (act) jx = JK.extraDelay;
       }
       // t0＝NOVA 看到這張牌的時刻；結算時以 (t − t0) 套用與玩家相同的 judge.goodMs late 規則。
-      if (act) S.pending.push({ t: at + A.delayMin + r() * (A.delayMax - A.delayMin) + jx, t0: at, id: id, card: c, act: act });
+      // W16c：裂爪讓「下一張出手的牌」延遲；只在真的有出手時消費，沒出手就保留。
+      if (act) {
+        var delayBonus = S.delayBonus || 0;
+        if (delayBonus) S.delayBonus = 0;
+        S.pending.push({ t: at + A.delayMin + r() * (A.delayMax - A.delayMin) + jx + delayBonus, t0: at, id: id, card: c, act: act });
+      }
       if (x.isLinked(1)) harmRoll(x.erng('nova-harm', x.trackCode[id], st0), at, fog, 'deal');
       x.emit({ type: 'aiDeal', side: 1, track: id, step: st0 });
     }

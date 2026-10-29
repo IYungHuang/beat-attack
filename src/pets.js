@@ -6,9 +6,9 @@
   var BA = root.BA = root.BA || {};
 
   // 控制效果的顯示名稱（引擎事件只帶 id；畫面與文件共用這一張表）
-  var CONTROL_LABEL = { FOG: '霧化', LOCK: '鎖軌', FAKE: '偽訊號', REVERSE: '反轉' };
+  var CONTROL_LABEL = { FOG: '霧化', LOCK: '鎖軌', FAKE: '偽訊號', REVERSE: '反轉', NOISE: '雜訊' };
   BA.PET_CONTROL_LABEL = CONTROL_LABEL;
-  BA.PET_ROLE_LABEL = { cleanse: '解除', drain: '干擾' };
+  BA.PET_ROLE_LABEL = { cleanse: '解除', drain: '干擾', attack: '攻擊' };
 
   // 可解除的順序＝解除優先序（FOG → LOCK → REVERSE → FAKE）；SKIM／STEAL 不在表內。
   BA.PETS = [
@@ -55,6 +55,50 @@
         3: '黑核吞下月光，日冕在邊緣燃燒——NOVA 的能量無處可逃。',
       },
     },
+    {
+      id: 'REND',
+      name: '裂爪',
+      role: 'attack',
+      target: 'delay',
+      desc: '每 3 小節讓 NOVA 下一張出手的牌延遲 0.25 秒，每場最多 4 次。不造成控制、不影響分數與牌堆。',
+      short: '每 3 小節延遲 NOVA 下一張牌 0.25 秒；每場 4 次。',
+      delay: 0.25, // 秒；實際值＝delay + bonus[Lv]
+      interval: 48, // 步；48 步＝3 小節
+      firstAt: 48,
+      uses: 4,
+      pveOnly: true,
+      unlockWins: 12,
+      bonus: [0, 0, 0.05, 0.10], // W16c（Q-C16）：Lv2／Lv3 追加延遲
+      perk: { 2: '延遲 +0.05 秒', 3: '延遲 +0.10 秒' },
+      forms: { 1: '幼爪', 2: '裂爪', 3: '斷界' },
+      lore: {
+        1: '從監控裂縫裡伸出來的小爪子，專門絆住 NOVA 的手。',
+        2: '爪痕拉長成一道裂縫，NOVA 的下一拍總慢半拍。',
+        3: '斷界之爪劃開時間，讓 NOVA 的落牌停在半空。',
+      },
+    },
+    {
+      id: 'SCORCH',
+      name: '灼痕',
+      role: 'attack',
+      target: 'castCost',
+      desc: '每 4 小節讓 NOVA 下一次施法額外消耗 12 能量，每場最多 3 次。不造成控制、不影響分數與牌堆。',
+      short: '每 4 小節讓 NOVA 下次施法多耗 12 能量；每場 3 次。',
+      costBonusBase: 12, // 能量；實際值＝base + bonus[Lv]
+      interval: 64, // 步；64 步＝4 小節
+      firstAt: 64,
+      uses: 3,
+      pveOnly: true,
+      unlockWins: 16,
+      bonus: [0, 0, 2, 4], // W16c（Q-C16）：Lv2／Lv3 追加消耗
+      perk: { 2: '額外消耗 +2', 3: '額外消耗 +4' },
+      forms: { 1: '餘燼', 2: '灼痕', 3: '焚天' },
+      lore: {
+        1: '貼在 NOVA 裝甲上的一點餘燼，燒不掉它，只讓它多付一點代價。',
+        2: '灼痕沿著電路蔓延，每一次施法都要多燒一段能量。',
+        3: '焚天之痕把整座城市的燈都燒成它的燃料。',
+      },
+    },
   ];
 
   var byId = {};
@@ -62,9 +106,36 @@
   BA.petById = function (id) { return byId[id] || null; };
   BA.petList = function () { return BA.PETS.slice(); };
   BA.petOwned = function (profile, id) { return !!(profile && profile.pets && profile.pets[id]); };
-  BA.petEquipped = function (profile) {
-    var id = profile && profile.pet;
-    return id && BA.petById(id) && BA.petOwned(profile, id) ? id : null;
+  // W16c：第 2 格在 PvE 10 勝後解鎖（Q-C6／Q-C11）。
+  var PET_SLOT2_WINS = 10;
+  BA.PET_SLOT2_WINS = PET_SLOT2_WINS;
+  BA.petSlots = function (profile) { return (profile && (profile.wins || 0) >= PET_SLOT2_WINS) ? 2 : 1; };
+  // 已裝備清單（0–2 個）。petsEquipped 是權威欄位；舊存檔的 profile.pet 由 normalizePets 遷移。
+  BA.petEquippedList = function (profile) {
+    if (!profile) return [];
+    var raw = (Array.isArray(profile.petsEquipped) && profile.petsEquipped.length) ? profile.petsEquipped : (profile.pet ? [profile.pet] : []);
+    var out = [], max = BA.petSlots(profile);
+    for (var i = 0; i < raw.length && out.length < max; i++) {
+      var id = raw[i];
+      if (!BA.petById(id) || !BA.petOwned(profile, id) || out.indexOf(id) >= 0) continue;
+      out.push(id);
+    }
+    return out;
+  };
+  // 相容：回傳第一格（既有呼叫端與回放仍可用）。
+  BA.petEquipped = function (profile) { return BA.petEquippedList(profile)[0] || null; };
+  // 裝備／卸下（構築頁與圖鑑共用）：已裝備→卸下；未滿→補到第一格空位；已滿→替換最後一格。
+  BA.petEquipToggle = function (profile, id) {
+    if (!profile || !BA.petById(id) || !BA.petOwned(profile, id)) return { changed: false, equipped: false, list: BA.petEquippedList(profile) };
+    var list = BA.petEquippedList(profile), at = list.indexOf(id);
+    if (at >= 0) list.splice(at, 1);
+    else {
+      var max = BA.petSlots(profile);
+      if (list.length >= max) list[max - 1] = id; else list.push(id);
+    }
+    profile.petsEquipped = list;
+    profile.pet = list[0] || null; // 相容鏡像
+    return { changed: true, equipped: list.indexOf(id) >= 0, list: list.slice() };
   };
 
   // W12c：羈絆（每隻寵物獨立）。裝備該寵物並在 PvE 勝利時 +1；Lv2＝3 點、Lv3＝8 點，上限 Lv3。
@@ -107,6 +178,16 @@
         { key: 'uses', label: '每場次數', value: def.uses, unit: '次' },
       ];
     }
+    if (def.role === 'attack') {
+      var delay = def.target === 'delay';
+      var base = delay ? def.delay : def.costBonusBase;
+      var amount = Math.round((base + ((def.bonus && def.bonus[L]) || 0)) * 100) / 100;
+      return [
+        { key: 'amount', label: delay ? '延遲' : '額外消耗', value: amount, unit: delay ? ' 秒' : '' },
+        { key: 'interval', label: '間隔', value: bars(def.interval), unit: '' },
+        { key: 'uses', label: '每場次數', value: def.uses, unit: '次' },
+      ];
+    }
     return [];
   };
   BA.petStageInfo = function (id, lv) {
@@ -144,8 +225,17 @@
   BA.normalizePets = function (profile) {
     if (!profile) return profile;
     if (!profile.pets || typeof profile.pets !== 'object') profile.pets = { LUME: true };
-    if (profile.pet && (!BA.petById(profile.pet) || !BA.petOwned(profile, profile.pet))) profile.pet = null;
-    if (profile.pet == null) profile.pet = null;
+    // W16c：舊存檔的 profile.pet（單一字串）遷移成 petsEquipped[0]；之後 petsEquipped 是權威欄位，
+    // profile.pet 只保留為第一格的相容鏡像。
+    var raw = (Array.isArray(profile.petsEquipped) && profile.petsEquipped.length) ? profile.petsEquipped : (profile.pet ? [profile.pet] : []);
+    var list = [];
+    for (var i = 0; i < raw.length && list.length < BA.petSlots(profile); i++) {
+      var id = raw[i];
+      if (!BA.petById(id) || !BA.petOwned(profile, id) || list.indexOf(id) >= 0) continue;
+      list.push(id);
+    }
+    profile.petsEquipped = list;
+    profile.pet = list[0] || null;
     // W13b：已看過的升級等級（收藏頁補播用）。缺欄位／缺該寵物＝已看過，舊存檔不會一次跳出一堆「新」。
     // 只留正整數；不列入存檔 checksum（純畫面標記，不是進度）。
     if (!profile.petSeen || typeof profile.petSeen !== 'object' || Array.isArray(profile.petSeen)) profile.petSeen = {};
@@ -207,6 +297,18 @@
         + '<path d="M21.8 4.2A12 12 0 1 0 27.8 22 9.6 9.6 0 0 1 21.8 4.2Z" fill="none" stroke="currentColor" stroke-width="2"/>'
         + '<circle cx="16.4" cy="16" r="3.1" fill="currentColor"/>'
         + '<path d="M16.4 8.6v2.4M16.4 21v2.4M9 16h2.4M23.8 16h2.4" stroke="currentColor" stroke-width="1.5"/>'
+        + '</svg>';
+    }
+    if (id === 'REND') {
+      return '<svg viewBox="0 0 32 32" aria-hidden="true" focusable="false">'
+        + '<path d="M5 27 12 10l3 6 3-9 3 9 3-6 5 17Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>'
+        + '<path d="M9 27h14" stroke="currentColor" stroke-width="1.5"/>'
+        + '</svg>';
+    }
+    if (id === 'SCORCH') {
+      return '<svg viewBox="0 0 32 32" aria-hidden="true" focusable="false">'
+        + '<path d="M16 3c3 5 7 8 7 13a7 7 0 0 1-14 0c0-3 2-5 3-7 1 2 2 3 3 3 0-4 1-7 1-9Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>'
+        + '<circle cx="16" cy="20" r="2.4" fill="currentColor"/>'
         + '</svg>';
     }
     return '';

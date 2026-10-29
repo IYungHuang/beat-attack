@@ -33,6 +33,9 @@
       trapPenalty: 200, wrongPenalty: 100, jokerWrongPenalty: 150, energyGain: { hit: 8, res: 20, harm: 18 }, hitsCountHarmony: false },
   };
   BA.SIDE_RULES = RULES;
+  // W16c：同型疊加與共鳴（構築頁／圖鑑讀同一組數字，避免畫面與規則漂移）。
+  BA.PET_STACK = 0.75;
+  BA.PET_RESONANCE = { offense: 4, guard: 6 };
 
   // ---- W7a：共鳴判定（3 軌 Σ10；4 軌 Σ10/20；同色）＋鬼牌萬用 ----
   var JOKER_MAX = 9; // 鬼牌可代表的點數上限（本批牌值 1–9；未來加 10/J/Q/K 時改這裡）
@@ -146,6 +149,17 @@
     if (side.pet) {
       var pet0 = normalizePet(side.pet);
       if (pet0) side.pet = pet0; else delete side.pet;
+    }
+    // W16c：兩格寵物用 init.side.pets（陣列）。1 隻時仍走 side.pet，2 隻時只留 side.pets，避免同一份狀態序列化兩次。
+    if (side.pets) {
+      var ps0 = [];
+      for (var pi = 0; pi < side.pets.length && ps0.length < 2; pi++) {
+        var pst = normalizePet(side.pets[pi]);
+        if (!pst) continue;
+        if (ps0.some(function (q) { return q.id === pst.id; })) continue;
+        ps0.push(pst);
+      }
+      if (ps0.length) { side.pets = ps0; delete side.pet; } else delete side.pets;
     }
     // W8：init.p2＝{ loadout, … } 時 sides[1] 是人類（本地雙人，沒有 NOVA）；否則照舊是 NOVA。變數名 nova 沿用＝sides[1]。
     // W9a：init.humans＝[{ loadout, … }, …]（座位 1 起的人類 side，最多 3 個）；init.p2 是 humans＝[p2] 的簡寫。有人類同桌時沒有 NOVA。
@@ -449,7 +463,10 @@
         if (q.act === 'hit' || q.act === 'joker') q.card.flash = true;
         emit({ type: 'aiAct', side: 1, res: q.act, track: q.id });
       } else if (act.type === 'queueCast') {
-        S.energy -= cfg.abil[act.id].cost;
+        // W16c：灼痕讓 NOVA 下一次施法額外消耗能量（只扣一次；不足就扣到 0）。
+        var castExtra = S.castCostBonus || 0;
+        if (castExtra) S.castCostBonus = 0;
+        S.energy = Math.max(0, S.energy - cfg.abil[act.id].cost - castExtra);
         S.cast = { id: act.id, t: act.t, at: act.at, lane: (act.id === 'LOCK' || act.id === 'NOISE') ? epick(activeIds(), act.id === 'LOCK' ? 'lock' : 'noise', 2, act.at) : null };
         emit({ type: 'castQueued', side: 1, from: 1, to: 0, id: act.id, at: act.at, t: act.t, lane: S.cast.lane });
       } else if (act.type === 'cast') cast(1, 0, act.id, false, act.lane);
@@ -658,12 +675,38 @@
     function petFallbackById(id) {
       if (id === 'LUME') return petFallback();
       if (id === 'NOCT') return { id: 'NOCT', role: 'drain', uses: 6, interval: 32, firstAt: 32, drain: 16, drainBonus: [0, 0, 1, 2] };
+      if (id === 'REND') return { id: 'REND', role: 'attack', target: 'delay', delay: 0.25, interval: 48, firstAt: 48, uses: 4, bonus: [0, 0, 0.05, 0.10] };
+      if (id === 'SCORCH') return { id: 'SCORCH', role: 'attack', target: 'castCost', costBonusBase: 12, interval: 64, firstAt: 64, uses: 3, bonus: [0, 0, 2, 4] };
       return null;
     }
     function petDefOf(P) {
       var id = typeof P === 'string' ? P : (P && P.id);
       if (!id) return null;
       return (BA.petById && BA.petById(id)) || petFallbackById(id);
+    }
+    // W16c：寵物清單（1 隻時沿用 side.pet，2 隻時用 side.pets；golden 不帶寵物，不受影響）。
+    function petsOf(D) { return D.pets && D.pets.length ? D.pets : (D.pet ? [D.pet] : []); }
+    function petGroup(def) { return def && def.role === 'cleanse' ? 'guard' : 'offense'; }
+    // 同型（兩隻都守或都攻）→ 效果 ×BA.PET_STACK；一守一攻 → 100%。
+    function petMult(D, def) {
+      var list = petsOf(D);
+      if (list.length < 2) return 1;
+      var g = petGroup(def);
+      for (var i = 0; i < list.length; i++) {
+        var d = petDefOf(list[i]);
+        if (!d || petGroup(d) !== g) return 1;
+      }
+      return BA.PET_STACK;
+    }
+    function petResonates(D, def) {
+      var list = petsOf(D);
+      if (list.length < 2) return false;
+      var g = petGroup(def);
+      for (var i = 0; i < list.length; i++) {
+        var d = petDefOf(list[i]);
+        if (!d || petGroup(d) !== g) return false;
+      }
+      return true;
     }
     function normalizePet(P) {
       var def = petDefOf(P);
@@ -673,66 +716,94 @@
       // W12c：羈絆等級。Lv1 不寫欄位，讓既有 golden 的狀態快照逐位元不變。
       var lv = Math.max(1, Math.min(3, (o.level || 1) | 0));
       if (lv > 1) st.level = lv;
-      // W12：吸能量型多一個 nextAt；只在這類寵物上加欄位，流明的狀態快照與既有 golden 不變。
-      if (def.role === 'drain') st.nextAt = Math.max(0, (o.nextAt != null ? o.nextAt : (def.firstAt || def.interval || 32)) | 0);
+      // W12：吸能量型多一個 nextAt；W16c：攻擊型也用 nextAt。只在這些 role 上加欄位，流明的狀態快照與既有 golden 不變。
+      if (def.role === 'drain' || def.role === 'attack') st.nextAt = Math.max(0, (o.nextAt != null ? o.nextAt : (def.firstAt || def.interval || 32)) | 0);
       return st;
     }
-    // NOVA 的控制命中玩家後呼叫：依 FOG → LOCK → REVERSE → FAKE 解除 1 個。
+    // NOVA 的控制命中玩家後呼叫：依 FOG → LOCK → REVERSE → NOISE → FAKE 解除 1 個。
     // 不改 immuneUntil、不改分數／能量／連擊／疊層，也不新增亂數。
     function petReact(D, id, st, to) {
-      var P = D.pet, def = petDefOf(P);
       // P2 的人類 side 也有 on=true（畫面用），所以不能只靠 rivalOn()；多人類局一律停用。
-      if (!def || def.role !== 'cleanse' || P2 || !rivalOn() || !isControl(id)) return null;
-      if ((P.uses || 0) >= def.uses) return null;
-      if (st < (P.cdUntil || 0)) return null;
-      var target = null;
-      if (st < D.fogUntil) target = 'FOG';
-      else if (D.lock && st < D.lock.until) target = 'LOCK';
-      else if (st < (D.reverseUntil || 0)) target = 'REVERSE';
-      else if (D.noise && st < D.noise.until) target = 'NOISE';
-      else if (D.fakeLeft > 0) target = 'FAKE';
-      if (!target) return null;
-      // 剩不到 1 拍（4 步）就不浪費次數；FAKE 只看還有沒有假牌（fakeLeft 是張數，不是步數）。
-      if (target !== 'FAKE') {
-        var left = target === 'FOG' ? D.fogUntil - st : target === 'LOCK' ? D.lock.until - st : target === 'NOISE' ? D.noise.until - st : D.reverseUntil - st;
-        if (left <= (def.minSteps || 4)) return null;
+      if (P2 || !rivalOn() || !isControl(id)) return null;
+      var list = petsOf(D);
+      for (var i = 0; i < list.length; i++) {
+        var P = list[i], def = petDefOf(P);
+        if (!def || def.role !== 'cleanse') continue;
+        if ((P.uses || 0) >= def.uses) continue;
+        if (st < (P.cdUntil || 0)) continue;
+        var target = null;
+        if (st < D.fogUntil) target = 'FOG';
+        else if (D.lock && st < D.lock.until) target = 'LOCK';
+        else if (st < (D.reverseUntil || 0)) target = 'REVERSE';
+        else if (D.noise && st < D.noise.until) target = 'NOISE';
+        else if (D.fakeLeft > 0) target = 'FAKE';
+        if (!target) continue;
+        // 剩不到 1 拍（4 步）就不浪費次數；FAKE 只看還有沒有假牌（fakeLeft 是張數，不是步數）。
+        if (target !== 'FAKE') {
+          var left = target === 'FOG' ? D.fogUntil - st : target === 'LOCK' ? D.lock.until - st : target === 'NOISE' ? D.noise.until - st : D.reverseUntil - st;
+          if (left <= (def.minSteps || 4)) continue;
+        }
+        if (target === 'FOG') D.fogUntil = 0;
+        else if (target === 'LOCK') D.lock = null;
+        else if (target === 'REVERSE') D.reverseUntil = 0;
+        else if (target === 'NOISE') D.noise = null;
+        else D.fakeLeft = 0;
+        P.uses = (P.uses || 0) + 1;
+        P.cdUntil = st + (def.cooldown || 32);
+        // W12c：Lv2／Lv3 解除時回復玩家能量（不增加解除次數）。W16c：同型 ×0.75＋共鳴返還 6。
+        var mult = petMult(D, def);
+        var refund = Math.round(((def.refund && def.refund[P.level || 1]) || 0) * mult);
+        if (petResonates(D, def)) refund += BA.PET_RESONANCE.guard;
+        if (refund > 0) {
+          var maxE = 100 + (rivalOn() && D.growth ? (D.growth.energyMax || 0) : 0);
+          D.energy = Math.max(0, Math.min(maxE, (D.energy || 0) + refund));
+        }
+        var ev = { type: 'petAct', side: to, id: def.id, cleared: target, uses: P.uses, left: Math.max(0, def.uses - P.uses) };
+        if (refund > 0) ev.refund = refund; // Lv1 不帶欄位：既有事件與 golden 不變
+        emit(ev);
+        return target;
       }
-      if (target === 'FOG') D.fogUntil = 0;
-      else if (target === 'LOCK') D.lock = null;
-      else if (target === 'REVERSE') D.reverseUntil = 0;
-      else if (target === 'NOISE') D.noise = null;
-      else D.fakeLeft = 0;
-      P.uses = (P.uses || 0) + 1;
-      P.cdUntil = st + (def.cooldown || 32);
-      // W12c：Lv2／Lv3 解除時回復玩家能量（不增加解除次數）。
-      var refund = (def.refund && def.refund[P.level || 1]) || 0;
-      if (refund > 0) {
-        var maxE = 100 + (rivalOn() && D.growth ? (D.growth.energyMax || 0) : 0);
-        D.energy = Math.max(0, Math.min(maxE, (D.energy || 0) + refund));
-      }
-      var ev = { type: 'petAct', side: to, id: def.id, cleared: target, uses: P.uses, left: Math.max(0, def.uses - P.uses) };
-      if (refund > 0) ev.refund = refund; // Lv1 不帶欄位：既有事件與 golden 不變
-      emit(ev);
-      return target;
+      return null;
     }
-    // W12：宵（吸能量型）。每 interval 步吸 NOVA 一次，次數用完就停。
-    // 不改分數／牌堆／控制；NOVA 沒能量時不扣次數，等下一個間隔再試。
+    // W12：宵（吸能量型）；W16c：裂爪／灼痕（攻擊型）。各自有 nextAt，次數用完就停。
+    // 不改分數／牌堆／控制；NOVA 沒能量時，吸能量與施法加耗不扣次數，等下一個間隔再試。
     function petTick(D) {
-      var P = D.pet, def = petDefOf(P);
-      if (!def || def.role !== 'drain' || P2 || !rivalOn()) return null;
-      if ((P.uses || 0) >= def.uses) return null;
-      var st = curStep();
-      if (st < (P.nextAt || 0)) return null;
-      var interval = def.interval || 32;
-      var drain = (def.drain || 6) + ((def.drainBonus && def.drainBonus[P.level || 1]) || 0);
-      var amt = Math.min(nova.energy || 0, drain);
-      if (amt <= 0) { P.nextAt = st + interval; return null; } // 沒能量：不浪費次數
-      nova.energy -= amt;
-      P.uses = (P.uses || 0) + 1;
-      P.nextAt = st + interval;
-      emit({ type: 'petAct', side: me, id: def.id, cleared: 'ENERGY', amount: amt, uses: P.uses, left: Math.max(0, def.uses - P.uses) });
-      emit({ type: 'hud', side: me });
-      return amt;
+      if (P2 || !rivalOn()) return null;
+      var list = petsOf(D), st = curStep(), did = null;
+      for (var i = 0; i < list.length; i++) {
+        var P = list[i], def = petDefOf(P);
+        if (!def || (def.role !== 'drain' && def.role !== 'attack')) continue;
+        if ((P.uses || 0) >= def.uses) continue;
+        if (st < (P.nextAt || 0)) continue;
+        var interval = def.interval || 32, mult = petMult(D, def), amount;
+        if (def.role === 'drain') {
+          amount = Math.round(((def.drain || 6) + ((def.drainBonus && def.drainBonus[P.level || 1]) || 0)) * mult);
+          var amt = Math.min(nova.energy || 0, amount);
+          if (amt <= 0) { P.nextAt = st + interval; continue; } // 沒能量：不浪費次數
+          nova.energy -= amt;
+          if (petResonates(D, def)) nova.energy = Math.max(0, nova.energy - BA.PET_RESONANCE.offense);
+          P.uses = (P.uses || 0) + 1;
+          P.nextAt = st + interval;
+          emit({ type: 'petAct', side: me, id: def.id, cleared: 'ENERGY', amount: amt, uses: P.uses, left: Math.max(0, def.uses - P.uses) });
+          emit({ type: 'hud', side: me });
+          did = amt;
+          continue;
+        }
+        // 攻擊型：只改 NOVA 的既有模型參數，不新增亂數、不動牌堆。
+        var delay = def.target === 'delay';
+        if (!delay && (nova.energy || 0) <= 0) { P.nextAt = st + interval; continue; } // 沒能量：不浪費次數
+        amount = (delay ? def.delay : def.costBonusBase) + ((def.bonus && def.bonus[P.level || 1]) || 0);
+        amount = Math.round(amount * mult * 100) / 100;
+        if (delay) nova.delayBonus = Math.max(nova.delayBonus || 0, amount);
+        else nova.castCostBonus = Math.max(nova.castCostBonus || 0, amount);
+        if (petResonates(D, def)) nova.energy = Math.max(0, (nova.energy || 0) - BA.PET_RESONANCE.offense);
+        P.uses = (P.uses || 0) + 1;
+        P.nextAt = st + interval;
+        emit({ type: 'petAct', side: me, id: def.id, cleared: delay ? 'DELAY' : 'CASTCOST', amount: amount, uses: P.uses, left: Math.max(0, def.uses - P.uses) });
+        emit({ type: 'hud', side: me });
+        did = amount;
+      }
+      return did;
     }
     function applyControl(D, id, st, lockId, from) {
       // W10b：依施法方卡牌等級調整持續時間（玩家 side 有 levels）
@@ -1024,7 +1095,7 @@
       // 玩家排隊中的施法：到生效步（下一小節開頭）才結算（W6e2）
       if (side.castQ && env.running() && curStep() >= side.castQ.at) { var pq = side.castQ; side.castQ = null; if (rivalOn()) cast(me, pq.to !== undefined ? pq.to : targetOf(me), pq.id, false, pq.lane); }
       // W12：吸能量型寵物（宵）按間隔觸發；只在單人 PvE，沒裝備時 side.pet 不存在。
-      if (side.pet && env.running()) petTick(side);
+      if (env.running() && petsOf(side).length) petTick(side);
     }
 
     function harmonyInfoApi(S, ids) {
