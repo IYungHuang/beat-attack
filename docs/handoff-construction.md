@@ -640,7 +640,7 @@ W2／W3 與 W4 互不衝突，可並行；W6 開工前 W1 與 W4 必須已合併
 - 落地：`src/config.js`、`src/deal.js`、`src/engine/match.js`、`src/engine/novaAi.js`、`src/engine/playerAi.js`、`src/art.js`、`index.html`、`src/replay.js`、`tests/config.test.mjs`、`tests/new-cards.test.mjs`。
 - 測試：`npm test` 454/454；`new-cards` 32/32；golden 11 個 fixture 差異**只在 `final.runDrops`**（掉落池 17→23 張），`2p`／`night` 無差異。
 - 模擬【推測】：基線 FOG,ABSORB,OVERDRIVE 98.8／89.8／72.1／51.1%；EMBER,CHARGE,FINALE 97.9／84.7／64.1／40.1%；WARD,NOISE,GAMBLE 98.4／89.5／69.9／46.5%（full、2000 場、種子 20261018、參考玩家 0.7／0.60s）。
-- 待裁決：NOISE 30 費／`novaHit` 0.9 在 PvE 比 FOG 弱，等 W15c 一起看。
+- 定位（2026-10-29 裁決）：NOISE 是「看錯」、FOG 是「看不清楚」；NOISE 單軌、只換圖騰、數字不動，費用由 30 降為 **20**（FOG 25）。PvE 維持 `novaHit 0.9`／`novaHarm 0.7`，是否再調等 W15c。
 - 修正（2026-10-29，`fix/w16a-noise-novaharm`）：`NOISE.novaHarm` 漏設，`NaN` 讓 NOVA 在雜訊期間永不共鳴；已補 0.7 並加回歸測試（`npm test` 455/455、golden 不變）。
 
 ### W10b　卡牌成長與經濟（2026-10-22，`feat/w10b-progression`，PR #53 已合併）

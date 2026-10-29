@@ -86,7 +86,7 @@
 | `EMBER` | 餘燼 | 連段 | C | 15 | 16 步內，下一張能力卡費用 −50%（最低 8）；不疊加 | 佔一格但本身不產生效果；打亂節奏就浪費 |
 | `CHARGE` | 充能 | 充能 | C | 20 | 16 步內每次 PERFECT 額外 +3 能量（每小節上限 10 次） | 需要穩定 PERFECT；GOOD 不給 |
 | `WARD` | 預警 | 反制 | R | 25 | 32 步內你不會被施加控制效果（FOG／LOCK／FAKE／REVERSE／NOISE） | STEAL／SKIM／NOISE 以外的非控制卡照樣生效；不給能量 |
-| `NOISE` | 雜訊 | 干擾 | R | 30 | 下一小節開頭生效：對手一條軌的牌面圖騰顯示錯誤（判定仍看真牌），1 小節；**控制類** | CLEANSE／LUME 可解；ABSORB／MIRROR／DECOY 可擋 |
+| `NOISE` | 雜訊 | 干擾 | R | 20 | 下一小節開頭生效：對手一條軌的牌面圖騰顯示錯誤（判定仍看真牌），1 小節；**控制類** | CLEANSE／LUME 可解；ABSORB／MIRROR／DECOY 可擋 |
 | `GAMBLE` | 賭注 | 冒險 | R | 10 | 16 步內 PERFECT 分數 ×1.3、GOOD 分數 ×0.5 | 判定不穩時是負收益；不看比分 |
 | `FINALE` | 終曲 | 共鳴 | L | 45 | 32 步內共鳴得分 ×1.5、共鳴寬限 400→900 ms；期間成功共鳴 2 次返還 20 能量 | 需要先做出三軌連線；沒有連線就空轉 |
 
@@ -220,7 +220,7 @@
 
 **修正（2026-10-29，`fix/w16a-noise-novaharm`）**：`NOISE` 漏了 `novaHarm` 欄位，`novaAi` 相乘後變成 `NaN`，實機等於「NOVA 在雜訊期間永不共鳴」。已補 `novaHarm: 0.7` 並加回歸測試（`tests/nova-ai.test.mjs`：無雜訊 100%、有雜訊 ≈70%）。golden 不變（fixture 沒有 NOISE）。
 
-**已知副作用（待裁決）**：NOISE 在 PvE 的數值比 FOG 弱（30 費 vs 25 費、命中 ×0.9 vs ×0.75）。是否改成 25 費或把 `novaHit` 調成 0.85，等 W15c 一起看。
+**定位（2026-10-29 裁決）**：NOISE 是「看錯」、FOG 是「看不清楚」。NOISE 單軌、只換圖騰、數字不動，所以比全場的 FOG 便宜：**20 費**（FOG 25）。PvE 的等價效果維持 `novaHit 0.9`／`novaHarm 0.7`；是否再調，等 W15c 一起看。
 
 ---
 

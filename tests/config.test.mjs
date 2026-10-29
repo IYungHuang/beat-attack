@@ -59,7 +59,7 @@ test('v0.8: abil costs cover every ability card with positive integer cost; OVER
   // W6b：干擾卡標記 hex、被動卡列表（引擎判斷用）
   assert.deepEqual(Object.keys(CONFIG.abil).filter((k) => CONFIG.abil[k].hex), ['FOG', 'FAKE', 'LOCK', 'STEAL', 'REVERSE', 'SKIM', 'NOISE']);
   // W16a 新卡參數
-  assert.deepEqual([CONFIG.abil.EMBER.cost, CONFIG.abil.CHARGE.cost, CONFIG.abil.WARD.cost, CONFIG.abil.NOISE.cost, CONFIG.abil.GAMBLE.cost, CONFIG.abil.FINALE.cost], [15, 20, 25, 30, 10, 45]);
+  assert.deepEqual([CONFIG.abil.EMBER.cost, CONFIG.abil.CHARGE.cost, CONFIG.abil.WARD.cost, CONFIG.abil.NOISE.cost, CONFIG.abil.GAMBLE.cost, CONFIG.abil.FINALE.cost], [15, 20, 25, 20, 10, 45]);
   assert.equal(CONFIG.abil.EMBER.minCost, 8);
   assert.equal(CONFIG.abil.CHARGE.energy, 3);
   assert.equal(CONFIG.abil.FINALE.graceMs, 900);
