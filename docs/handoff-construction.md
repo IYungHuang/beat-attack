@@ -83,7 +83,7 @@
 | B7 | 重開／退出後開場追趕多步；寵物裝備快速雙擊 SFX 疊音 | `fix/audio-restart-catchup-sfx-overlap` | — | — | ✅ **#111 已合併**（2026-10-28，`7037aff`）：① 已修（`guardLead()`＋第 0 步才起播音軌）；② 無法重現，只留限音護欄；見 [backlog.md](backlog.md) B7 |
 | W15 | 新手難度曲線：曲目星級自動計算（D14 密度帶）、新手推薦、新存檔預設 easy、流明提早 | `feat/w15-difficulty-curve`（指引 `docs/construction/w15-guidance.md`） | W10e、W12 | W15a／b 2～3 人日、W15c 2～3 人日【推測】 | ✅ **#112 已合併**（2026-10-28，`d178d79`）：W15a ✅、W15b ✅；W15c（譜面／平衡）⏸ 等 PM 確認與 3～5 份真人新手回放 |
 | W16 | 卡池擴充（6 張新卡）、卡牌融合、寵物疊加、連打 | `docs/w16-cards-fusion-pets-streams`（PR #115） | W15、W10b | W16a M、W16c M、W16b L【推測】 | ✅ **W16a #115 已合併**（2026-10-29，`1eecc98`）：6 張卡、`npm test` 455/455、golden 只差 `runDrops`；後續 #116 補 `NOISE.novaHarm`、#117 雜訊降為 20 費；W16c／W16b 待施工；W16d 暫緩（backlog N11） |
-| W17 | 霧化（FOG）加強：數字與圖騰不可辨識、靜態霧層、`novaHit` 0.70 | `docs/fog-visibility`（PR #118，指引＋施工同一分支） | W16a | 0.5～1 人日【推測】 | 🔧 **施工完成，待驗收**：`npm test` 455/455、`fog-visibility` PASS、golden 逐位元不變；指引 `docs/construction/fog-guidance.md` |
+| W17 | 霧化（FOG）加強：數字與圖騰不可辨識、靜態霧層、`novaHit` 0.70 | `docs/fog-visibility`（PR #118） | W16a | 0.5～1 人日【推測】 | ✅ **#118 已合併**（2026-10-29，`b7845bc`）：`npm test` 455/455、`fog-visibility` PASS、golden 逐位元不變；指引 `docs/construction/fog-guidance.md` |
 
 W2／W3 與 W4 互不衝突，可並行；W6 開工前 W1 與 W4 必須已合併。
 
@@ -644,7 +644,7 @@ W2／W3 與 W4 互不衝突，可並行；W6 開工前 W1 與 W4 必須已合併
 - 定位（2026-10-29 裁決）：NOISE 是「看錯」、FOG 是「看不清楚」；NOISE 單軌、只換圖騰、數字不動，費用由 30 降為 **20**（FOG 25）。PvE 維持 `novaHit 0.9`／`novaHarm 0.7`，是否再調等 W15c。
 - 修正（2026-10-29，`fix/w16a-noise-novaharm`）：`NOISE.novaHarm` 漏設，`NaN` 讓 NOVA 在雜訊期間永不共鳴；已補 0.7 並加回歸測試（`npm test` 455/455、golden 不變）。
 
-### W17　霧化（FOG）加強（2026-10-29，`docs/fog-visibility`，PR #118 draft）
+### W17　霧化（FOG）加強（2026-10-29，`docs/fog-visibility`，PR #118 已合併 `b7845bc`）
 - 指引 `docs/construction/fog-guidance.md`；Q-F1～Q-F6 已裁決（方案 A、數字＋圖騰不可辨識、霧層、色弱同等、雙人照常、`novaHit` 0.70）。
 - `index.html`：`.fogged` 的 `.big`／`.sym`／`.corner` 改為 `blur(14px) brightness(.55) contrast(.85)`；新增靜態霧層 `.fogged .track .pile::before`（`pointer-events: none`、`translateZ(6px)`）；`body.low-q` 移除霧層；NOVA 面板 chip 模糊 4→8px。
 - `src/config.js`：`FOG.novaHit` 0.75→0.70。
