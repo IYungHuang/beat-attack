@@ -12,7 +12,7 @@
 | 分支／worktree | `feat/w18a-neon-sweep` → `/Users/appgongyong/beat-attack-wt-sweep` |
 | PR | [#128](https://github.com/IYungHuang/beat-attack/pull/128)（draft；**描述仍寫著 CSS 車燈那一版，要更新**）、[#127](https://github.com/IYungHuang/beat-attack/pull/127)（draft，指引文件；§6 要補 3D 車） |
 | 啟用方式 | 網址帶 `?scene=neon`（可加 `&split=pve`）→ 對戰 NOVA。**預設行為完全不變**：沒帶參數時不載入車模型（650 KB）、不建 WebGL。沒有 WebGL 時走 2D 車；減少動態（系統設定**或**遊戲內設定）時不演車，被撞的牌直接消失 |
-| 測試 | 最後一輪修正（2026-10-30）：`npm test` 512 項全過；`match-golden` 逐位元不變；`BA_GPU=1 scene-car` 13 段全過；`scene-floor`、`smoke`、`nova`、`two-player`、`BA_GPU=1 pet-vfx` 通過；`theme-white` 第一次失敗（白色主題髮絲數 0，與跑車無關的時序問題）、重跑通過 |
+| 測試 | 最後一輪修正（2026-10-30）：`npm test` 512 項全過；`match-golden` 逐位元不變；`BA_GPU=1 scene-car` 11 段全過；`scene-floor`、`smoke`、`nova`、`two-player`、`BA_GPU=1 pet-vfx` 通過；`theme-white` 第一次失敗（白色主題髮絲數 0，與跑車無關的時序問題）、重跑通過 |
 
 ## 2. 這一輪做了什麼（白話）
 
