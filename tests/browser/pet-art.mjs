@@ -83,10 +83,10 @@ async function run(name, viewport) {
       save(); renderPetDex();
       return { owned, locked: read(), views: BA.petArt._views().map((v) => v.id) };
     });
-    assert.deepEqual(dex.owned.map((c) => c.canvas), [true, true], `${name}: 兩隻都掛 3D`);
-    assert.deepEqual(dex.owned.map((c) => c.svg), [false, false], `${name}: 掛上 3D 後不該同時留 SVG`);
-    assert.deepEqual(dex.locked.map((c) => c.canvas), [true, false], `${name}: 未擁有者不掛 3D`);
-    assert.deepEqual(dex.locked.map((c) => c.svg), [false, true], `${name}: 未擁有者退回 SVG 剪影`);
+    assert.deepEqual(dex.owned.map((c) => c.canvas), [true, true, false, false], `${name}: 已擁有都掛 3D（W16c 四隻）`);
+    assert.deepEqual(dex.owned.map((c) => c.svg), [false, false, true, true], `${name}: 掛上 3D 後不該同時留 SVG；未擁有者留剪影`);
+    assert.deepEqual(dex.locked.map((c) => c.canvas), [true, false, false, false], `${name}: 未擁有者不掛 3D`);
+    assert.deepEqual(dex.locked.map((c) => c.svg), [false, true, true, true], `${name}: 未擁有者退回 SVG 剪影`);
     assert.equal(dex.views.length, 1, `${name}: 重繪後要收掉多餘的 view（${dex.views.join(',')}）`);
 
     // ---- 4. 揭示視窗：150px、intro 由小放大、關閉時卸載 ----

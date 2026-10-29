@@ -1,9 +1,9 @@
 # W16c 施工指引：寵物 2 格與攻擊型寵物
 
-> **狀態：指引草稿，Q-C9～Q-C16 待裁決；尚未施工。**
+> **狀態：✅ 施工完成，PR #120 待驗收（2026-10-29）。** Q-C9～Q-C16 已裁決（見 §7.1），實作紀錄見 §8。
 > 基準：`main` @ `b7845bc`（W17 已合併）。
 > 上位文件：`docs/construction/w16-cards-fusion-pets-streams-guidance.md` §5（Q-C6／Q-C7 已裁決）。
-> 裁決後在同一分支 `docs/w16c-pets-2slot` 施工，不另開 PR。
+> 分支 `docs/w16c-pets-2slot`，指引與施工同一個 PR。
 
 ---
 
@@ -78,8 +78,8 @@ pet: 'LUME'
 | 流明 `LUME` | PvE 2 勝 | 既有 |
 | 宵 `NOCT` | PvE 6 勝 | 既有 |
 | **第 2 格** | PvE 10 勝 | Q-C6 已裁決；10 勝後構築頁出現第二格 |
-| 裂爪 `REND` | PvE 12 勝 | Q-C10 待決 |
-| 灼痕 `SCORCH` | PvE 16 勝 | Q-C10 待決 |
+| 裂爪 `REND` | PvE 12 勝 | Q-C10 已裁決 |
+| 灼痕 `SCORCH` | PvE 16 勝 | Q-C10 已裁決 |
 
 - 只算 PvE 勝利；教學、每日挑戰、雙人、線上不計（沿用 W15b 的「教學不計勝場」）。
 - 同一隻寵物不可重複裝備。
@@ -91,6 +91,16 @@ pet: 'LUME'
 |---|---|---|---|---|---|---|
 | `REND` | 裂爪 | `attack` | NOVA **下一張落牌**延遲 **+0.25 s** | 48 步（3 小節） | 4 | 12 勝 |
 | `SCORCH` | 灼痕 | `attack` | NOVA **下一次施法**額外消耗 **12 能量** | 64 步（4 小節） | 3 | 16 勝 |
+
+**羈絆（Q-C16 裁決：跟 `LUME`／`NOCT` 一樣有 Lv2／Lv3）**
+
+| id | Lv2 | Lv3 |
+|---|---|---|
+| `REND` | 延遲 +0.05 s（合計 0.30 s） | 延遲 +0.10 s（合計 0.35 s） |
+| `SCORCH` | 額外消耗 +2（合計 14） | 額外消耗 +4（合計 16） |
+
+- 次數與間隔不隨等級變（和 `NOCT` 的 `drainBonus` 同形狀）。
+- 羈絆只加效果量，不新增欄位到 Lv1 狀態（golden 不變）。
 
 **引擎實作**
 
@@ -185,9 +195,22 @@ pet: 'LUME'
 
 ---
 
-## 7. 待決問題（Q-C9～Q-C16）
+## 7. 問題與裁決（Q-C9～Q-C16）
 
-> 建議一張表單裁決（8 題）。每題附建議與代價。
+### 7.1 已裁決（2026-10-29，Yung）
+
+| 編號 | 裁決 |
+|---|---|
+| Q-C9 | **兩隻都做**（`REND`＋`SCORCH`） |
+| Q-C10 | **12／16 勝** |
+| Q-C11 | **只算 PvE 勝利**（不含教學／每日／雙人／線上） |
+| Q-C12 | **×0.75＋共鳴** |
+| Q-C13 | **+0.25 s／48 步／4 次** |
+| Q-C14 | **+12 能量／64 步／3 次** |
+| Q-C15 | **normal ≤ +5 pp、easy ≤ +6 pp** |
+| Q-C16 | **攻擊型也有 Lv2／Lv3 羈絆**（見 §3.3） |
+
+### 7.2 原始選項（保留紀錄）
 
 | # | 問題 | 選項 | 建議 | 代價 |
 |---|---|---|---|---|
@@ -202,9 +225,47 @@ pet: 'LUME'
 
 ---
 
-## 8. 裁決後
+## 8. 施工紀錄（2026-10-29）
 
-1. 把 Q-C9～Q-C16 的結果補進本文 §7 與上位文件 §8.1。
-2. 依 §5 施工，同分支同 PR。
-3. 回報時附：`npm test`、golden、`pet-*` 測試、sim 勝率（標【推測】）、HUD／手機／`?nophys` 截圖。
-4. 核准後合併，刪分支與 worktree，`git pull --ff-only`、`git fetch --prune`，再跑一次 `npm test`。
+**程式**
+
+| 檔案 | 內容 |
+|---|---|
+| `src/pets.js` | `REND`／`SCORCH` 資料（`role: 'attack'`、`uses`、`every`、`bonus`）；`petsEquipped` 為權威欄位、`pet` 為第一格鏡像；`BA.petEquippedList`／`petEquipToggle`／`petSlots`（`PET_SLOT2_WINS = 10`）；`normalizePets` 遷移；攻擊型 `petStatRows` 與圖示 |
+| `src/engine/match.js` | `side.pets`（只有 2 隻時建立；1 隻仍用 `side.pet`，既有 golden 不動）；`petsOf`／`petMult`／`petResonates`；攻擊型 `petTick`（REND→`delayBonus`、SCORCH→`castCostBonus`）；`queueCast` 消費 `castCostBonus`；`BA.PET_STACK = 0.75`、`BA.PET_RESONANCE = { offense: 4, guard: 6 }` 供 UI 讀同一組數字 |
+| `src/engine/novaAi.js` | `delayBonus` 消費點（下一張落牌延遲後歸零） |
+| `index.html` | HUD 兩顆晶片（`#petChip`／`#petChip2`）；構築頁兩格 `#petSlots`＋`#petResHint`；收藏頁 4 張卡；圖鑑「同型共鳴」`#pdResonance`；`startSong` 傳 `pets`；`resetRun` 支援陣列；recorder 寫 `pets`；羈絆兩隻各 +1 |
+| `src/petFx.js` | `run.chipEl`：第二隻寵物閃正確的晶片 |
+| `src/replay.js` | 支援 `rep.pets`；舊 `rep.pet` 仍可讀 |
+| `tools/sim-nova.mjs` | `--pet` 改為逗號分隔、最多 2 隻 |
+
+**測試**
+
+- `npm test` **473/473 pass**（新增 `tests/pets.test.mjs` 兩格／遷移／解鎖、`tests/attack-pets.test.mjs` 13 項）。
+- `tests/browser/match-golden.mjs` 11/11 PASS，逐位元不變。
+- 新增 `tests/browser/pet-slots.mjs`（遷移、兩格鎖與解鎖、存檔重整、HUD 兩晶片、REND＋SCORCH、圖鑑共鳴、雙人），桌機＋手機 PASS。
+- 既有 `pet-ui`、`pet-dex`、`pet-detail`、`pet-unlock`、`pet-art`、`pet-levelup`、`pet-bond`、`pet-forms`、`pet-vfx`、`pet-vfx-reduced` 更新後全數 PASS。
+
+**模擬【推測】**（full、2000 場、種子 20261018、參考玩家 0.7／0.60 s）
+
+| 組合 | normal | hard | night | hell |
+|---|---|---|---|---|
+| 基線 | 98.6 | 90.3 | 73.3 | 50.7 |
+| `REND` | 98.6 | 90.1 | 72.9 | 50.2 |
+| `SCORCH` | 99.0 | 90.7 | 74.0 | 49.7 |
+| `REND`＋`SCORCH` | 99.0 | 91.6 | 75.8 | 52.6 |
+
+normal +1.3 pp、easy +0.4 pp，符合 Q-C15 的 ≤ +5／+6。
+
+**已知限制**
+
+- `REND`／`SCORCH` 沒有專屬 3D 模型，收藏／詳情／戰鬥沿用 SVG＋2D 退路（與既有 fallback 相同）；要 3D 再排美術。
+- 同型 ×0.75 與共鳴會讓「兩隻都攻」不一定比「一守一攻」強，這是刻意的取捨；數字集中在 `BA.PET_STACK`／`BA.PET_RESONANCE`，之後調整只改一處。
+
+---
+
+## 9. 後續
+
+1. 真人試玩後確認：兩隻一起帶是否真的更強但有代價、`REND`／`SCORCH` 的 SVG 圖騰在戰鬥中是否讀得懂。
+2. 若之後補 3D 模型，走 `assets/models/pet-<id>-f3.js` 與 `src/petArt.js` 的 `PALETTE`，不動引擎。
+3. 平衡若需再調，只改 `src/pets.js` 的 `uses`／`every`／`bonus` 與 `BA.PET_STACK`，並重跑 sim 與 golden。

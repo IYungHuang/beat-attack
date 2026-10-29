@@ -85,7 +85,8 @@
     var env = BA.matchEnvFromChart(chart, { songStart: rep.s0, seed: rep.seed, mode: 'song', kind: rep.kind });
     env.deck = function () { return deck; };
     var sideInit = { loadout: rep.loadout.slice(), levels: rep.levels || {}, branches: rep.branches || {}, growth: rep.growth || null };
-    if (rep.pet) sideInit.pet = rep.pet; // W11：舊回放沒有 pet 欄位，不建立 side.pet
+    if (rep.pets && rep.pets.length) sideInit.pets = rep.pets; // W16c：兩格寵物
+    else if (rep.pet) sideInit.pet = rep.pet; // W11：舊回放沒有 pet 欄位，不建立 side.pet
     var m = BA.createMatch({ env: env, init: { side: sideInit,
       world: { sec: env.secOfBar(0) }, nova: { on: !!rep.novaOn }, ai: rep.ai } });
     if (rep.energy) m.sides[0].energy = rep.energy; // 開局能量（index：opts.energy）

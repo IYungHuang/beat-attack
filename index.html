@@ -104,6 +104,7 @@ body:not(.in-game) #viewport {
 }
 .stat.combo b { color: var(--gold); text-shadow: 0 0 12px rgba(255,201,74,.4); }
 /* W11：戰鬥中的搭檔晶片（只在對 NOVA 時顯示；雙人／線上／每日隱藏） */
+.pet-chips { display: flex; align-items: center; gap: 6px; }
 .pet-chip {
   position: relative;
   display: flex; align-items: center; gap: 6px;
@@ -1485,6 +1486,21 @@ body.reduced-motion .pet-box.equipped .pet-icon { animation: none; }
 .pet-main h3 { margin-bottom: 3px; }
 .pet-desc { margin: 0; font-size: 12.5px; line-height: 1.5; color: #c6c9ec; }
 .pet-box .hint { margin: 8px 0 0; }
+/* W16c：兩個搭檔格（PvE 10 勝解鎖第 2 格） */
+.pet-slots { display: flex; gap: 8px; margin-top: 10px; }
+.pet-slot {
+  flex: 1; min-width: 0; display: flex; align-items: center; gap: 7px;
+  padding: 6px 9px; border-radius: 10px; cursor: pointer;
+  border: 1px dashed rgba(198,201,236,.28); background: rgba(16,12,36,.45);
+  color: var(--dim); font-size: 12px; text-align: left;
+}
+.pet-slot .ps-dot { width: 18px; height: 18px; flex: none; display: block; color: inherit; }
+.pet-slot .ps-dot svg { width: 100%; height: 100%; display: block; }
+.pet-slot .ps-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pet-slot.on { border-style: solid; border-color: rgba(255,215,94,.5); color: var(--gold); background: rgba(255,215,94,.08); }
+.pet-slot.empty:hover { border-color: rgba(198,201,236,.5); color: #c6c9ec; }
+.pet-slot.locked { cursor: default; opacity: .55; }
+.pet-slot:disabled { cursor: default; }
 .pet-lv { font-family: var(--f-display); font-size: 10.5px; letter-spacing: .08em; color: var(--cyan); vertical-align: middle; }
 .pet-dex-lv { margin-top: 2px; font-size: 11px; color: var(--cyan); letter-spacing: .06em; }
 .pet-dex-perk { margin: 0; font-size: 11.5px; line-height: 1.5; color: var(--dim); }
@@ -3184,11 +3200,18 @@ document.documentElement.dataset.theme = window.__theme;
     <div class="hud-l">
       <div class="stat"><span class="lbl">Score</span><b id="score">0</b></div>
       <div class="stat combo"><span class="lbl">Combo</span><b id="combo">0</b></div>
-      <!-- W11：搭檔晶片（流明）；沒裝備或非 PvE 時 hidden -->
-      <div class="pet-chip" id="petChip" hidden>
-        <span class="pet-dot" id="petChipIcon" aria-hidden="true"></span>
-        <span class="pet-chip-name" id="petChipName">流明</span>
-        <b id="petChipUses">1/1</b>
+      <!-- W11：搭檔晶片；W16c：最多兩顆並排。沒裝備或非 PvE 時 hidden -->
+      <div class="pet-chips" id="petChips">
+        <div class="pet-chip" id="petChip" hidden>
+          <span class="pet-dot" id="petChipIcon" aria-hidden="true"></span>
+          <span class="pet-chip-name" id="petChipName">流明</span>
+          <b id="petChipUses">1/1</b>
+        </div>
+        <div class="pet-chip" id="petChip2" hidden>
+          <span class="pet-dot" id="petChip2Icon" aria-hidden="true"></span>
+          <span class="pet-chip-name" id="petChip2Name">宵</span>
+          <b id="petChip2Uses">6/6</b>
+        </div>
       </div>
     </div>
     <div id="lawBox">
@@ -3674,7 +3697,9 @@ document.documentElement.dataset.theme = window.__theme;
         <button class="btn-ghost" id="petDexBtn" type="button">收藏</button>
         <button class="btn-ghost" id="petEquip" type="button" aria-pressed="false">裝備</button>
       </div>
+      <div class="pet-slots" id="petSlots" role="group" aria-label="搭檔格"></div>
       <p class="hint" id="petNote">只在對 NOVA 時生效；雙人、線上、每日挑戰不套用。</p>
+      <p class="hint" id="petResHint"></p>
     </div>
     <div class="cta">
       <button class="btn-main" id="btnStart">開始對戰 NOVA</button>
@@ -3970,6 +3995,8 @@ document.documentElement.dataset.theme = window.__theme;
           <table class="pd-stats" id="pdStats"></table>
           <h4 class="pd-sec">羈絆</h4>
           <div class="pd-bond" id="pdBond"></div>
+          <h4 class="pd-sec">同型共鳴</h4>
+          <p class="pd-rules" id="pdResonance"></p>
         </div>
       </div>
     </div>
@@ -4221,7 +4248,7 @@ const SAVE_KEY = 'beat-attack-proto-v03';
 // B6：存檔完整性檢查（src/saveguard.js；v1 相容、v2 `_ckv: 2`、篡改標記 `_tf` 黏著）。以下兩個名稱保留給測試與舊程式碼。
 function computeChecksum(p) { return BA.saveguard.v2Checksum(p); }
 function isSaveTampered(p) { return BA.saveguard.verifySave(p).tampered; }
-const freshProfile = () => ({ coins: 0, owned: {}, loadout: [], starter: false, tut1: false, tut2: false, cbSafe: false, theme: 'dystopia', novaLevel: 'easy', bestScores: {}, bestByLevel: {}, lastSong: null, previewMute: false, graphicsQuality: 'high', wins: 0, cardLevels: {}, cardBranches: {}, loadoutSlots: 3, pet: null, pets: { LUME: false, NOCT: false }, petBond: {}, petSeen: {} });
+const freshProfile = () => ({ coins: 0, owned: {}, loadout: [], starter: false, tut1: false, tut2: false, cbSafe: false, theme: 'dystopia', novaLevel: 'easy', bestScores: {}, bestByLevel: {}, lastSong: null, previewMute: false, graphicsQuality: 'high', wins: 0, cardLevels: {}, cardBranches: {}, loadoutSlots: 3, pet: null, petsEquipped: [], pets: { LUME: false, NOCT: false, REND: false, SCORCH: false }, petBond: {}, petSeen: {} });
 // W12：讀檔／匯入時，沒有 pets 欄位的舊存檔視為已擁有流明（不剝奪既有玩家）。
 // freshProfile 會給新存檔 false，Object.assign 也會補上 false，所以必須看合併前的原始資料。
 function adoptSavedProfile(data) {
@@ -4785,7 +4812,12 @@ if (BA.createPetFx) {
   petFx = BA.createPetFx(() => (hexPhys && hexPhys.layer ? hexPhys.layer() : null), {
     rect: (k) => HEX_ANCHOR[k](),
     viewport,
-    chip: () => $('#petChip'),
+    chip: (id) => {
+      if (!id) return $('#petChip');
+      const chips = document.querySelectorAll('#petChips .pet-chip');
+      for (const c of chips) if (c.dataset.pet === id) return c;
+      return $('#petChip');
+    },
     tag: () => $('#petTag'),
     rvEn: () => $('#rvEn'),
     theme: () => profile.theme,
@@ -6012,30 +6044,37 @@ function updateHud() {
   updatePetChip();
   if (twoP()) updateHud2();
 }
-// W11：搭檔晶片（剩餘次數、冷卻、可用外框）。只在對 NOVA 時顯示。
+// W11：搭檔晶片（剩餘次數、冷卻、可用外框）。W16c：最多兩顆並排。只在對 NOVA 時顯示。
 function updatePetChip() {
-  const chip = $('#petChip');
-  if (!chip) return;
   const S = ME();
-  const def = (window.BA && BA.petById && S.pet) ? BA.petById(S.pet.id) : null;
-  const show = !!def && state.playing && !twoP() && !online.on && NV().on;
-  chip.hidden = !show;
-  if (!show) return;
-  if (chip.dataset.icon !== def.id) { $('#petChipIcon').innerHTML = BA.petIconSvg(def.id); chip.dataset.icon = def.id; }
-  $('#petChipName').textContent = def.name;
-  const max = def.uses, uses = Math.min(max, S.pet.uses || 0), left = Math.max(0, max - uses);
-  $('#petChipUses').textContent = `${left}/${max}`;
-  const st = Math.max(0, match.curStep(clockOverride != null ? clockOverride : (audio.ctx ? clockNow() : 0))); // 前導期間步數是負的，不算冷卻
-  const readyAt = def.role === 'drain' ? (S.pet.nextAt || 0) : (S.pet.cdUntil || 0);
-  const cooling = left > 0 && readyAt > st;
-  chip.classList.toggle('ready', left > 0 && !cooling);
-  chip.classList.toggle('cooling', cooling);
-  chip.classList.toggle('spent', left === 0);
-  chip.title = left === 0
-    ? `${def.name}：本場次數已用完`
-    : cooling
-      ? `${def.name}：下一次 ${readyAt - st} 步後`
-      : `${def.name}：可用 ${left} 次`;
+  const list = (S.pets && S.pets.length) ? S.pets : (S.pet ? [S.pet] : []);
+  const showAll = state.playing && !twoP() && !online.on && NV().on;
+  [$('#petChip'), $('#petChip2')].forEach((chip, i) => {
+    if (!chip) return;
+    const P = list[i];
+    const def = (window.BA && BA.petById && P) ? BA.petById(P.id) : null;
+    const show = showAll && !!def;
+    chip.hidden = !show;
+    if (!show) { delete chip.dataset.pet; return; }
+    chip.dataset.pet = def.id;
+    const dot = chip.querySelector('.pet-dot');
+    if (chip.dataset.icon !== def.id) { dot.innerHTML = BA.petIconSvg(def.id); chip.dataset.icon = def.id; }
+    chip.querySelector('.pet-chip-name').textContent = def.name;
+    const max = def.uses, uses = Math.min(max, P.uses || 0), left = Math.max(0, max - uses);
+    chip.querySelector('b').textContent = `${left}/${max}`;
+    chip.setAttribute('aria-label', `${def.name}：剩餘 ${left}/${max} 次`);
+    const st = Math.max(0, match.curStep(clockOverride != null ? clockOverride : (audio.ctx ? clockNow() : 0))); // 前導期間步數是負的，不算冷卻
+    const readyAt = def.role === 'drain' || def.role === 'attack' ? (P.nextAt || 0) : (P.cdUntil || 0);
+    const cooling = left > 0 && readyAt > st;
+    chip.classList.toggle('ready', left > 0 && !cooling);
+    chip.classList.toggle('cooling', cooling);
+    chip.classList.toggle('spent', left === 0);
+    chip.title = left === 0
+      ? `${def.name}：本場次數已用完`
+      : cooling
+        ? `${def.name}：下一次 ${readyAt - st} 步後`
+        : `${def.name}：可用 ${left} 次`;
+  });
 }
 // W8：P2 的數值列與操作列（和 updateHud 同一套，寫進 P2 的元素）
 function updateHud2() {
@@ -7113,7 +7152,8 @@ function renderPetBox() {
   if (!def) { box.hidden = true; return; }
   box.hidden = false;
   const owned = BA.petOwned(profile, def.id);
-  const on = profile.pet === def.id && owned;
+  const equipped = BA.petEquippedList(profile);
+  const on = owned && equipped.indexOf(def.id) >= 0;
   const need = def.unlockWins ? Math.max(0, def.unlockWins - (profile.wins || 0)) : 0;
   box.classList.toggle('equipped', on);
   box.classList.toggle('locked', !owned); // W12：未獲得前只顯示剪影與提示，不提前破梗
@@ -7137,11 +7177,54 @@ function renderPetBox() {
   btn.setAttribute('aria-pressed', String(on));
   btn.disabled = !owned;
   btn.title = owned ? '' : (def.unlockWins ? `第 ${def.unlockWins} 場勝利後獲得` : '尚未擁有');
+  renderPetSlots(equipped);
+  const resHint = $('#petResHint');
+  if (resHint) resHint.textContent = owned ? `同型（兩隻都攻或都守）：各自效果 ×${BA.PET_STACK || 0.75}；一守一攻：各自 100%，沒有共鳴。` : '';
   $('#petNote').textContent = !owned
     ? (need > 0 ? `尚未擁有：再贏 ${need} 場（PvE 勝利）後獲得。` : '尚未擁有這隻搭檔。')
     : on
-      ? '已裝備：只在對 NOVA 時生效；雙人、線上、每日挑戰不套用。'
-      : '只在對 NOVA 時生效；雙人、線上、每日挑戰不套用。';
+      ? `已裝備（第 ${equipped.indexOf(def.id) + 1} 格）：只在對 NOVA 時生效；雙人、線上、每日挑戰不套用。`
+      : BA.petSlots(profile) < 2
+        ? `只在對 NOVA 時生效；PvE 10 勝解鎖第 2 格。`
+        : '只在對 NOVA 時生效；雙人、線上、每日挑戰不套用。';
+}
+// W16c：構築頁的兩個搭檔格。點已裝備的格子＝卸下；點空格＝開收藏頁挑選。
+function renderPetSlots(equipped) {
+  const row = $('#petSlots');
+  if (!row) return;
+  const list = equipped || BA.petEquippedList(profile);
+  const max = BA.petSlots(profile);
+  row.innerHTML = '';
+  for (let i = 0; i < 2; i++) {
+    const id = list[i];
+    const locked = i >= max;
+    const pdef = id ? BA.petById(id) : null;
+    const el = document.createElement('button');
+    el.type = 'button';
+    el.className = 'pet-slot' + (pdef ? ' on' : locked ? ' locked' : ' empty');
+    el.dataset.slot = String(i);
+    if (pdef) {
+      el.innerHTML = `<span class="ps-dot">${BA.petIconSvg(id)}</span><span class="ps-name"></span>`;
+      el.querySelector('.ps-name').textContent = `${pdef.name} · 第 ${i + 1} 格`;
+      el.setAttribute('aria-label', `${pdef.name}，第 ${i + 1} 格，點擊卸下`);
+      el.addEventListener('click', () => {
+        BA.petEquipToggle(profile, id);
+        save();
+        renderPetBox();
+      });
+    } else if (locked) {
+      el.innerHTML = `<span class="ps-dot" aria-hidden="true">＋</span><span class="ps-name"></span>`;
+      el.querySelector('.ps-name').textContent = `第 2 格 · PvE 10 勝解鎖`;
+      el.disabled = true;
+      el.setAttribute('aria-label', '第 2 格尚未解鎖：PvE 10 勝');
+    } else {
+      el.innerHTML = `<span class="ps-dot" aria-hidden="true">＋</span><span class="ps-name"></span>`;
+      el.querySelector('.ps-name').textContent = `第 ${i + 1} 格 · 選擇搭檔`;
+      el.setAttribute('aria-label', `第 ${i + 1} 格是空的，點擊選擇搭檔`);
+      el.addEventListener('click', () => { renderPetDex({ open: true }); show('#petDex'); renderPetBox(); });
+    }
+    row.appendChild(el);
+  }
 }
 // W12：收藏頁。卡片順序照 BA.PETS；一次只能裝備 1 隻。
 // opts.open：玩家打開收藏頁（不是裝備後重繪）。升級後第一次打開＝該卡片播 600ms 短版並標「新」，然後記成已看過。
@@ -7161,9 +7244,11 @@ function renderPetDex(opts) {
   // 重繪前先釋放上一輪的 3D 檢視器（收藏頁可能反覆開關）
   grid.querySelectorAll('.pet-dex-art').forEach((el) => { if (BA.petArt) BA.petArt.unmount(el); });
   grid.innerHTML = '';
+  const equipped = BA.petEquippedList(profile);
+  const slots = BA.petSlots(profile);
   BA.petList().forEach((def) => {
     const owned = BA.petOwned(profile, def.id);
-    const on = profile.pet === def.id && owned;
+    const on = owned && equipped.indexOf(def.id) >= 0;
     const need = def.unlockWins ? Math.max(0, def.unlockWins - (profile.wins || 0)) : 0;
     const role = (BA.PET_ROLE_LABEL && BA.PET_ROLE_LABEL[def.role]) || def.role;
     const bond = owned ? BA.petBond(profile, def.id) : 0;
@@ -7183,13 +7268,13 @@ function renderPetDex(opts) {
       <p class="pet-dex-desc">${owned ? def.desc : (need > 0 ? `再贏 ${need} 場 PvE 勝利後揭曉能力。` : '完成 PvE 勝利後揭曉能力。')}</p>
       ${perk ? `<p class="pet-dex-perk">${perk}</p>` : ''}
       ${owned && BA.petFormName ? `<div class="pet-forms" role="group" aria-label="${def.name} 形態預覽">${[1, 2, 3].map((f) => `<button type="button" class="pet-form-btn${f > lv ? ' is-locked' : ''}" data-form="${f}" aria-pressed="${f === lv}">Lv${f} ${BA.petFormName(def.id, f)}</button>`).join('')}</div>` : ''}
-      <div class="pet-dex-meta">${owned ? (on ? '已裝備 · 每場只能帶 1 隻' : '已擁有 · 尚未裝備') : `尚未擁有 · 第 ${def.unlockWins || '?'} 場 PvE 勝利後獲得`}</div>
+      <div class="pet-dex-meta">${owned ? (on ? `已裝備 · 第 ${equipped.indexOf(def.id) + 1} 格` : (slots < 2 ? '已擁有 · 尚未裝備 · 第 2 格 PvE 10 勝解鎖' : equipped.length >= slots ? `已擁有 · 尚未裝備 · 裝備會替換第 ${slots} 格` : '已擁有 · 尚未裝備')) : `尚未擁有 · 第 ${def.unlockWins || '?'} 場 PvE 勝利後獲得`}</div>
       <div class="cta"><button class="${on ? 'btn-ghost' : 'btn-main'}" type="button" ${owned ? '' : 'disabled'}>${on ? '卸下' : '裝備'}</button></div>`;
     const b = card.querySelector('.cta button');
     b.setAttribute('aria-pressed', String(on));
     b.addEventListener('click', () => {
       if (!BA.petOwned(profile, def.id)) return;
-      profile.pet = profile.pet === def.id ? null : def.id;
+      BA.petEquipToggle(profile, def.id);
       save();
       renderPetDex();
       renderPetBox();
@@ -7281,6 +7366,12 @@ function paintPetDetailText(f, late) {
   paintPetDetailChain();
   if (!late) return;
   $('#pdRules').textContent = reached ? info.rules : '？？？';
+  // W16c：同型共鳴（數字讀引擎常數，避免圖鑑與規則漂移）
+  const stack = BA.PET_STACK || 0.75, res = BA.PET_RESONANCE || { offense: 4, guard: 6 };
+  const guard = def.role === 'cleanse';
+  $('#pdResonance').textContent = reached
+    ? `兩隻都是${guard ? '守（解除）' : '攻（吸取／干擾）'}型：各自效果 ×${stack}，每次觸發${guard ? `返還 ${res.guard} 能量` : `額外 −${res.offense} NOVA 能量`}。一守一攻：各自 100%，沒有共鳴。`
+    : '？？？';
   // 數值：三階對照表（資料產生），未達成格「？」
   const rows = BA.petStatRows(def.id, 1);
   const cols = [1, 2, 3].map((s) => ({ s, ok: owned && s <= lv, rows: BA.petStatRows(def.id, s) }));
@@ -7391,7 +7482,7 @@ function renderPetDetail(id, opts) {
   }
 }
 function syncPetDetailEquip() {
-  const id = petDetail.id, owned = petDetail.owned, on = owned && profile.pet === id;
+  const id = petDetail.id, owned = petDetail.owned, on = owned && BA.petEquippedList(profile).indexOf(id) >= 0;
   const b = $('#pdEquip');
   b.disabled = !owned;
   b.textContent = on ? '卸下' : '裝備';
@@ -7654,7 +7745,7 @@ function buyPack(kind) {
 // ======================================================================
 // loadout／nova 省略時沿用目前的（選單返回等）；nova＝{ on, ai }，ai 省略＝NOVA_DEFAULTS（Q-D4）。
 // twoPOpts（W8）：{ p2: P2 的卡組 } 時建本地雙人對局（兩方都不帶等級／成長，Q-J10）。
-function resetRun(loadout = ME().loadout, nova = { on: NV().on }, twoPOpts = null, onlineMatch = null, replayInit = null, petId = null) {
+function resetRun(loadout = ME().loadout, nova = { on: NV().on }, twoPOpts = null, onlineMatch = null, replayInit = null, petsArg = null) {
   // W10b：帶入卡牌等級與分支
   const levels = {}, branches = {};
   (loadout || []).forEach(function (id) {
@@ -7671,21 +7762,26 @@ function resetRun(loadout = ME().loadout, nova = { on: NV().on }, twoPOpts = nul
     Object.keys(levels).forEach((k) => delete levels[k]); Object.assign(levels, replayInit.levels || {});
     Object.keys(branches).forEach((k) => delete branches[k]); Object.assign(branches, replayInit.branches || {});
     growth = replayInit.growth || null;
-    petId = replayInit.pet || null;
+    petsArg = replayInit.pets || replayInit.pet || null; // W16c：舊回放只有 pet
   }
   // W11：寵物只在對 NOVA 的單人 PvE 帶入；雙人、線上、每日、教學、練習都不傳。
   // W12c：連同目前的羈絆等級一起帶入；回放沿用原場的 pet 物件（舊回放是字串）。
-  let petInit = null;
-  if (petId) petInit = typeof petId === 'string'
-    ? { id: petId, level: replayInit ? 1 : ((window.BA && BA.petLevel) ? BA.petLevel(profile, petId) : 1) }
-    : petId;
-  if (twoPOpts || onlineMatch || !nova.on) petInit = null;
+  // W16c：petsArg 可為陣列（最多 2 隻）；1 隻時仍寫 side.pet，2 隻時寫 side.pets（golden 不帶寵物）。
+  let petInits = [];
+  if (petsArg) {
+    const ids = Array.isArray(petsArg) ? petsArg : [petsArg];
+    petInits = ids.slice(0, 2).map((p) => (typeof p === 'string'
+      ? { id: p, level: replayInit ? 1 : ((window.BA && BA.petLevel) ? BA.petLevel(profile, p) : 1) }
+      : p)).filter((p) => p && p.id);
+  }
+  if (twoPOpts || onlineMatch || !nova.on) petInits = [];
   const sideInit = { loadout, levels, branches, growth };
-  if (petInit) sideInit.pet = petInit;
+  if (petInits.length === 1) sideInit.pet = petInits[0];
+  else if (petInits.length > 1) sideInit.pets = petInits;
   match = onlineMatch ? attachMatch(onlineMatch) : twoPOpts
     ? makeMatch({ side: { loadout }, world: { sec: match.world.sec }, p2: { loadout: twoPOpts.p2 } })
     : makeMatch({ side: sideInit, world: { sec: match.world.sec }, nova: { on: !!nova.on }, ai: nova.ai || NOVA_DEFAULTS() }); // 每局一個新的對局引擎
-  runInit = { levels, branches, growth, novaOn: !!nova.on, ai: nova.ai || NOVA_DEFAULTS(), pet: petInit || null }; // W10c1：回放要重建同一場
+  runInit = { levels, branches, growth, novaOn: !!nova.on, ai: nova.ai || NOVA_DEFAULTS(), pet: petInits[0] || null, pets: petInits.length ? petInits : null }; // W10c1：回放要重建同一場
   setTwoPMode(!!twoPOpts);
   state.seenFx = {};
   tracks.concat(tracks2).forEach((t, i) => {
@@ -7716,7 +7812,7 @@ function startSong(def, opts) {
   state.mode = 'song';
   resetRun(opts.loadout.slice(0, 3), { on: !!opts.rival, ai: {
     skill: opts.skill || 0.78, castChance: opts.castChance || 0.35, harmChance: opts.harmChance != null ? opts.harmChance : 0.5,
-    delayMin: opts.delayMin != null ? opts.delayMin : 0.25, delayMax: opts.delayMax != null ? opts.delayMax : 0.65 } }, opts.twoP ? { p2: opts.p2Loadout.slice(0, 3) } : null, null, opts.replay || (opts.daily ? { levels: {}, branches: {}, growth: null } : null), opts.pet || null); // 每日挑戰：標準化配裝（D5）
+    delayMin: opts.delayMin != null ? opts.delayMin : 0.25, delayMax: opts.delayMax != null ? opts.delayMax : 0.65 } }, opts.twoP ? { p2: opts.p2Loadout.slice(0, 3) } : null, null, opts.replay || (opts.daily ? { levels: {}, branches: {}, growth: null } : null), opts.pets || (opts.pet ? [opts.pet] : null)); // 每日挑戰：標準化配裝（D5）
   if (opts.energy) ME().energy = opts.energy;
   newDealer(opts.seed); // 每局新種子（或 ?seed=／opts.seed）；牌堆在下面落牌計畫決定後才建
   setSong(def);
@@ -7743,13 +7839,14 @@ function startSong(def, opts) {
     soloShadow = BA.createMatch({ env: BA.matchEnvFromChart(def, { songStart, seed: dealSeed }), init: { world: { dealPlan: match.world.dealPlan } } });
     recorder = BA.createRecorder({ cfg: BA.cfgHash(), chart: def.id, seed: dealSeed, kind: opts.kind, s0: songStart, laneGapMs: opts.laneGapMs || 0, maxEmptyMs: opts.maxEmptyMs || 0,
       dropChance: dealCfg.dropChance, loadout: ME().loadout.slice(), levels: runInit.levels, branches: runInit.branches, growth: runInit.growth,
-      novaOn: runInit.novaOn, ai: runInit.ai, nova: state.novaLevel, energy: opts.energy || 0, ...(runInit.pet ? { pet: runInit.pet } : {}) });
+      novaOn: runInit.novaOn, ai: runInit.ai, nova: state.novaLevel, energy: opts.energy || 0, ...(runInit.pet ? { pet: runInit.pet } : {}), ...(runInit.pets && runInit.pets.length > 1 ? { pets: runInit.pets } : {}) });
   }
   resetLayers();
   state.running = true; state.playing = true;
   updateHud();
   // W13a：開局（0.35 s 前導期間）建好搭檔演出物件並預編譯 shader；觸發時不再建立任何 GPU 資源
-  if (petFx) { if (ME().pet && NV().on && !twoP() && !online.on) petFx.prepare(ME().pet.id, profile.theme, ME().pet.level || 1); else petFx.dispose(); }
+  const mp = (ME().pets && ME().pets.length) ? ME().pets : (ME().pet ? [ME().pet] : []); // W16c：2 隻時 3D 只預熱第一隻，第二隻走 2D 退路
+  if (petFx) { if (mp.length && NV().on && !twoP() && !online.on) petFx.prepare(mp[0].id, profile.theme, mp[0].level || 1); else petFx.dispose(); }
 
   const ta = chartAudioOf(def);
   // B7①：單人即時時鐘下，音軌延到第 0 步要排的那一輪才起播（前導若被平移，音軌跟著新起點，只起播一次）；虛擬時鐘照舊立刻起播
@@ -7769,7 +7866,8 @@ function startMatch(chartId) {
   $('#coach').hidden = true;
   const lvl = BA.novaLevelKey(profile.novaLevel);
   const np = BA.novaProfile(lvl, chart.meta && chart.meta.difficulty); // W15 Q-T7：星級施法倍率（預設全 1）
-  startSong(chart, { kind: 'match', loadout: profile.loadout, rival: true, novaLevel: lvl, skill: np.skill, castChance: np.castChance, harmChance: np.harmChance, delayMin: np.delayMin, delayMax: np.delayMax, laneGapMs: np.laneGapMs, maxEmptyMs: np.maxEmptyMs, pet: profile.pet });
+  const pets = BA.petEquippedList(profile);
+  startSong(chart, { kind: 'match', loadout: profile.loadout, rival: true, novaLevel: lvl, skill: np.skill, castChance: np.castChance, harmChance: np.harmChance, delayMin: np.delayMin, delayMax: np.delayMax, laneGapMs: np.laneGapMs, maxEmptyMs: np.maxEmptyMs, pets: pets.length ? pets : (profile.pet ? [profile.pet] : []) });
 }
 
 // ======================================================================
@@ -8408,18 +8506,27 @@ function finish() {
   // 已記錄的勝場、寵物、天賦都不追溯（w15-guidance §11.1）。
   if (verdict === 'win' && kind !== 'tut1' && kind !== 'tut2') { profile.wins = (profile.wins || 0) + 1; }
   // W12c：裝備中的寵物在 PvE 勝利時羈絆 +1（輸局、雙人、線上、每日、回放都不計）。
+  // W16c：兩格都各自 +1；結算卡片優先顯示有升級的那隻。
   let bondMsg = '', bondInfo = null;
-  if (verdict === 'win' && runInit && runInit.pet && window.BA && BA.petBondAdd) {
-    const pid = typeof runInit.pet === 'string' ? runInit.pet : runInit.pet.id;
-    const gained = BA.petBondAdd(profile, pid), pdef = BA.petById(pid);
-    if (gained && pdef) {
+  const usedPets = runInit && (runInit.pets && runInit.pets.length ? runInit.pets : (runInit.pet ? [runInit.pet] : []));
+  if (verdict === 'win' && usedPets.length && window.BA && BA.petBondAdd) {
+    const bonds = [];
+    usedPets.forEach((p) => {
+      const pid = typeof p === 'string' ? p : p.id;
+      const gained = BA.petBondAdd(profile, pid), pdef = BA.petById(pid);
+      if (!gained || !pdef) return;
       const cap = (BA.PET_BOND_STEPS && BA.PET_BOND_STEPS[1]) || 8;
       const next = BA.petBondNeed(gained.levelAfter) || cap;
-      bondMsg = gained.leveled
+      const msg = gained.leveled
         ? `${pdef.name} 的羈絆提升到 Lv${gained.levelAfter}！${pdef.perk && pdef.perk[gained.levelAfter] ? '（' + pdef.perk[gained.levelAfter] + '）' : ''}`
         : `${pdef.name} 羈絆 +1（Lv${gained.levelAfter} · ${gained.after}/${next}）`;
-      bondInfo = { def: pdef, gained, next };
+      bonds.push({ def: pdef, gained, next, msg });
       if (gained.leveled && BA.petMarkLeveled) BA.petMarkLeveled(profile, pid, gained.levelBefore); // W13b：收藏頁補播用
+    });
+    if (bonds.length) {
+      bondMsg = bonds.map((b) => b.msg).join(' · ');
+      const leveled = bonds.find((b) => b.gained.leveled);
+      bondInfo = leveled || (bonds.length === 1 ? bonds[0] : null); // 兩隻都沒升級：只顯示文字，避免進度條只代表其中一隻
     }
   }
   talentGain = BA.talentPoints(profile) - talentBefore; // W10c5：這場有沒有拿到天賦點
@@ -9441,7 +9548,7 @@ $('#btnStart').addEventListener('click', () => startMatch(profile.lastSong));
 $('#petEquip').addEventListener('click', () => {
   const def = activePetDef();
   if (!def || !BA.petOwned(profile, def.id)) return;
-  profile.pet = profile.pet === def.id ? null : def.id;
+  BA.petEquipToggle(profile, def.id);
   save();
   renderPetBox();
 });
@@ -9454,7 +9561,7 @@ $('#pdReplay').addEventListener('click', petDetailReplay);
 $('#pdEquip').addEventListener('click', () => {
   const id = petDetail.id;
   if (!id || !BA.petOwned(profile, id)) return;
-  profile.pet = profile.pet === id ? null : id;
+  BA.petEquipToggle(profile, id);
   save();
   syncPetDetailEquip();
   renderPetBox();
@@ -9480,7 +9587,7 @@ document.addEventListener('keydown', (e) => {
 // W12：獲得搭檔的揭示視窗（第二場 PvE 勝利後）
 $('#petGetEquip').addEventListener('click', () => {
   const id = $('#petGet').dataset.pet;
-  if (id && window.BA && BA.petOwned(profile, id)) { profile.pet = id; save(); renderPetBox(); }
+  if (id && window.BA && BA.petOwned(profile, id)) { BA.petEquipToggle(profile, id); save(); renderPetBox(); }
   hidePetGet();
 });
 $('#petGetLater').addEventListener('click', hidePetGet);
