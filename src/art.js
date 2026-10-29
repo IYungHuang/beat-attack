@@ -411,6 +411,56 @@
           poly('62,8 74,6 72,18', R) + circ(56, 22, 3, G) + circ(48, 30, 2.5, G);
         break;
 
+      case 'EMBER': // 餘燼：將熄的炭火＋減半標記
+        inner =
+          path('M40,8 Q52,26 46,36 Q58,32 60,24 Q70,42 58,58 Q52,66 40,66 Q22,66 18,50 Q16,38 26,30 Q30,42 34,44 Q30,28 40,8 Z', R) +
+          path('M40,34 Q46,44 42,52 Q48,50 50,44 Q56,56 46,62 Q40,66 34,60 Q28,52 34,44 Q36,50 38,50 Q36,42 40,34 Z', G) +
+          line(12, 70, 68, 70, S, 3) + rect(56, 10, 14, 8, T);
+        break;
+
+      case 'CHARGE': // 充能：電池＋閃電
+        inner =
+          rect(14, 22, 44, 44, I) + rect(18, 26, 36, 36, T) +
+          rect(58, 34, 8, 20, S) +
+          poly('38,28 26,48 36,48 30,64 46,42 36,42', G) +
+          line(18, 18, 54, 18, W, 3);
+        break;
+
+      case 'WARD': // 預警：護盾＋雷達弧
+        inner =
+          path('M40,8 L66,18 V40 Q66,60 40,72 Q14,60 14,40 V18 Z', T) +
+          path('M40,18 L58,25 V40 Q58,54 40,62 Q22,54 22,40 V25 Z', I) +
+          circ(40, 38, 9, W) + circ(40, 38, 4, R) +
+          '<path d="M22,30 A22,22 0 0,1 58,30" fill="none" stroke="' + G + '" stroke-width="2.4" stroke-dasharray="4,3"/>';
+        break;
+
+      case 'NOISE': // 雜訊：被靜電撕裂的牌面圖騰
+        inner =
+          rect(14, 10, 52, 60, S) +
+          '<rect x="20" y="16" width="40" height="48" fill="' + I + '"/>' +
+          '<rect x="20" y="22" width="40" height="5" fill="' + T + '"/>' +
+          '<rect x="20" y="32" width="26" height="5" fill="' + R + '"/>' +
+          '<rect x="28" y="42" width="32" height="5" fill="' + G + '"/>' +
+          '<rect x="20" y="52" width="18" height="5" fill="' + W + '"/>' +
+          '<path d="M32,16 L26,38 L38,44 L30,64" fill="none" stroke="' + W + '" stroke-width="2.2"/>';
+        break;
+
+      case 'GAMBLE': // 賭注：兩顆骰子
+        inner =
+          rect(12, 24, 36, 36, W) + rect(36, 34, 32, 32, G) +
+          circ(24, 36, 3.4, I) + circ(36, 48, 3.4, I) + circ(24, 48, 3.4, I) +
+          circ(46, 44, 3, I) + circ(58, 56, 3, I) + circ(46, 56, 3, I) +
+          line(10, 68, 70, 68, T, 3);
+        break;
+
+      case 'FINALE': // 終曲：上升的共鳴弧線＋爆點
+        inner =
+          '<path d="M10,62 Q26,52 34,40 Q42,26 54,22 Q64,18 72,12" fill="none" stroke="' + G + '" stroke-width="5"/>' +
+          circ(54, 22, 10, T) + circ(54, 22, 4, W) +
+          poly('54,2 58,14 46,14', R) + poly('70,26 72,38 60,34', R) + poly('38,8 46,16 36,20', R) +
+          line(10, 70, 70, 70, W, 3);
+        break;
+
       default:
         inner = circ(40, 40, 26, T);
     }

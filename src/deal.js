@@ -29,6 +29,7 @@
     pityDeals: 7, openDeals: 4, floorSteps: 24, trapGap: 5,
     linkBias: 0.34, resRate: 0.06, fxRate: 0.055, fx2Rate: 0.035,
     jokerRate: 0.0625,
+    noiseShare: 0.5, // W16a：NOISE 一軌內被換圖騰的牌比例（顯示層，不影響判定）
   };
 
   // mulberry32：32-bit 種子的小型 PRNG（回傳 [0,1)）。
@@ -262,9 +263,18 @@
 
     // 單邊視圖：複製基礎牌；fake 時套上偽訊號覆蓋（陷阱偽裝），以 (seed, side, track, step) 衍生的獨立亂數決定外觀。
     // 能力卡不會被覆蓋（避免偽訊號吃掉玩家的掉落）。
-    function view(base, prevView, side, track, step, fake) {
+    // noise（W16a）：雜訊只改「顯示用」的圖騰（maskSym），不改 sym／num／trap，判定與法則比對仍看真牌。
+    function view(base, prevView, side, track, step, fake, noise) {
       var v = { num: base.num, color: base.color, sym: base.sym, trap: base.trap, fx: base.fx, joker: !!base.joker, slapped: false, base: base, side: side, step: step };
       if (base.abl) v.abl = base.abl;
+      if (noise && !fake && base.fx !== 'ABL' && !base.joker) {
+        var nh = mulberry32(mix(seed ^ mix(strCode(side) ^ mix(strCode(track) ^ mix(step + 7)))));
+        if (nh() < (cfg.noiseShare || 0)) {
+          var others = SYMS.filter(function (s) { return s !== base.sym; });
+          v.maskSym = others[Math.floor(nh() * others.length)];
+          v.overlay = 'NOISE';
+        }
+      }
       if (fake && base.fx !== 'ABL' && !base.joker) { // 鬼牌不套偽訊號，避免被誤認成陷阱
         var h = mulberry32(mix(seed ^ mix(strCode(side) ^ mix(strCode(track) ^ mix(step + 1)))));
         var m = meta.get(base) || { law: null, hits: 0 };

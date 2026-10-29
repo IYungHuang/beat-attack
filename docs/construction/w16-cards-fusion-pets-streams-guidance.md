@@ -1,6 +1,6 @@
 # W16 設計指引：新卡、卡牌融合、寵物疊加、連打
 
-> 狀態：**設計稿（Q-C1～Q-C7 已裁決；W16d 連打暫緩並記入 backlog N11；W16a–c 尚未實作）**。2026-10-28 建立、2026-10-29 更新。
+> 狀態：**W16a 已施工（PR #115 draft，待驗收合併）；W16b／W16c 未施工；W16d 暫緩（backlog N11）**。2026-10-28 建立、2026-10-29 更新。
 > 基準：`main` @ `45890a6`。
 > 本文只做設計與影響評估；W16a–c 的裁決見 §8.1，W16d 已移到 backlog N11。
 > 四塊需求來自 Yung 2026-10-28：① 擴增能力卡牌 ② 思考卡牌融合機制 ③ 多隻攻擊型寵物間的疊加效果 ④ 太鼓達人／音遊式連點連擊。
@@ -192,6 +192,35 @@
 | `music-golden` | 不變 |
 | `sim-nova` | 新卡要能 `--player-cards` 指定；基準表重跑並標【推測】 |
 | 單元測試 | 每張卡至少 1 個「生效／被擋／拒絕」測試，放 `tests/new-cards.test.mjs` |
+
+### 3.4 施工紀錄（2026-10-29，`docs/w16-cards-fusion-pets-streams`）
+
+**與本指引原本設計的差異**
+
+| 項目 | 指引原本 | 實作 | 原因 |
+| --- | --- | --- | --- |
+| NOVA 持有 NOISE | 由 `nova-cast` 抽出干擾卡 | **不持有** | 避免在 W15c 前改 `nova-cast` 的抽法與 golden 的 NOVA 落牌 |
+| NOISE 對 NOVA 的效果 | 圖騰顯示錯誤 | `novaAi` 讀 `S.noise` 套 `novaHit: 0.9`／`novaHarm: 0.7`（與 FOG／REVERSE 同一管線） | NOVA 沒有畫面；用等價的「讀錯圖騰」 |
+| NOISE 遮牌範圍 | 整軌 1 小節 | `noiseShare: 0.5`（一軌內 50% 的牌換圖騰） | 可玩性護欄：全遮會讓該軌只能盲拍 |
+| NOISE 改哪個欄位 | 未指定 | 只改 `view().maskSym`，`sym`／`num`／判定不動 | 避免 `isTwin`／`lawMatch` 跟著錯 |
+
+**落地檔案**：`src/config.js`（6 卡參數、`controlFx` 加 `NOISE`）、`src/deal.js`（`noiseShare`／`maskSym`／`overlay`）、`src/engine/match.js`（`cardFor`／`controlledAt`／`applyControl`／`CLEANSE`／`petReact`／`cast`／`useAbility`／`hit`／`graceSec`）、`src/engine/novaAi.js`（NOISE 乘數）、`src/engine/playerAi.js`（smart 用卡）、`src/art.js`（6 張卡面）、`index.html`（`ABIL`、遮圖騰、`.noised`、狀態 pills、`cast` 的 `warded` 分支）、`src/replay.js`（`ABIL_RARITY`）。
+
+**測試**：`npm test` 454／454；`tests/new-cards.test.mjs` 新增 8 個 W16a 測試（共 32）。`tests/browser/match-golden.mjs` 已重擷：**11 個 fixture 的差異全部只在 `final.runDrops`**（掉落池由 17 張變 23 張），`trace`／`final` 其餘欄位／`events`／`snapshotHash` 逐位元不變；`2p` 與 `night` 無差異。逐檔差異數：full 1、overclock 2、deck-tempo 1、deck-counter 2、deck-fake 3、deck-mix 2、deck-cleanse 3、deck-skim 2、deck-pet 2、deck-noct 3。
+
+**模擬【推測】**（`node tools/sim-nova.mjs full --mirror --human --player-cards smart`，2000 場、種子 20261018、參考玩家 0.7／0.60s；只能參考，不等於真人）：
+
+| 卡組 | easy | normal | hard | hell |
+| --- | --- | --- | --- | --- |
+| FOG,ABSORB,OVERDRIVE（基線） | 98.8% | 89.8% | 72.1% | 51.1% |
+| EMBER,CHARGE,FINALE | 97.9% | 84.7% | 64.1% | 40.1% |
+| WARD,NOISE,GAMBLE | 98.4% | 89.5% | 69.9% | 46.5% |
+
+平均每場成功施放：EMBER 5.3／CHARGE 3.1／FINALE 3.2；WARD 1.6／NOISE 8.4／GAMBLE 0.02（smart 的 GAMBLE 只在 `p ≥ 0.8` 且連擊 ≥ 8 時使用，參考玩家不會放）。
+
+**已知副作用（待裁決）**：NOISE 在 PvE 的數值比 FOG 弱（30 費 vs 25 費、命中 ×0.9 vs ×0.75）。是否改成 25 費或把 `novaHit` 調成 0.85，等 W15c 一起看。
+
+---
 
 ## 4. W16b　卡牌融合
 

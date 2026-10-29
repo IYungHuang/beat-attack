@@ -123,11 +123,24 @@
           var st = m.curStep(now);
           if (x.a.hex) ok = N.on && W.sec && !!W.sec.hex;
           else if (id === 'ABSORB' || id === 'MIRROR' || id === 'DECOY') ok = why === 'castQueued' && !S.shield && !S.mirror && !S.decoy;
-          else if (id === 'CLEANSE') ok = st < S.fogUntil || (!!S.lock && st < S.lock.until) || S.fakeLeft > 0 || st < S.reverseUntil;
+          else if (id === 'CLEANSE') ok = st < S.fogUntil || (!!S.lock && st < S.lock.until) || S.fakeLeft > 0 || st < S.reverseUntil || (!!S.noise && st < S.noise.until);
           else if (id === 'FORCELINK') ok = !m.isLinked(now);
           else if (id === 'OVERDRIVE') ok = (pp.odAny || S.combo >= 8) && st >= S.overUntil; // odAny：不等連擊 8（卡面沒有這個條件）
           else if (id === 'FORESIGHT') ok = st >= S.foreUntil;
           else if (id === 'TIMESTOP') ok = st >= S.stopUntil && !BA.abilSpent(S, id) && (S.fogUntil > st || (S.lock && S.lock.until > st));
+          // W16a：新卡的 smart 條件（不看比分；只看自己的狀態與連線）
+          // 餘燼：只有在「現在買不起別張、付完 15 後買得起半價那張」時才值得放
+          else if (id === 'EMBER') {
+            var minC = BA.CONFIG.abil.EMBER.minCost;
+            ok = !(S.emberUntil && st < S.emberUntil) && S.loadout.some(function (k, j) {
+              var y = j === i ? null : abil(j);
+              return !!y && S.energy < y.a.cost && S.energy - x.a.cost >= Math.max(minC, y.a.cost / 2);
+            });
+          }
+          else if (id === 'CHARGE') ok = !(S.chargeUntil && st < S.chargeUntil) && S.combo >= 4;
+          else if (id === 'WARD') ok = why === 'castQueued' && !(S.wardUntil && st < S.wardUntil);
+          else if (id === 'GAMBLE') ok = !(S.gambleUntil && st < S.gambleUntil) && (pp.p || 0) >= 0.8 && S.combo >= 8 && S.energy >= 40;
+          else if (id === 'FINALE') ok = m.isLinked(now) && !(S.finaleUntil && st < S.finaleUntil);
           else ok = false;
         }
         if (ok) { input({ type: 'ability', i: i }, now); return; }

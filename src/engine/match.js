@@ -262,12 +262,13 @@
         base = ns !== null ? deck.cardAt(trackId, ns) : null;
         if (!base) throw new Error('cardFor: no planned card at or after ' + trackId + ':' + st);
       }
-      var fake = false;
+      var fake = false, noise = false;
+      var fsIdx = sideOfKey(sideKey), FS = fsIdx >= 0 ? sides[fsIdx] : null;
       if (base.fx !== 'ABL' && !base.joker) {
-        var fsIdx = sideOfKey(sideKey), FS = fsIdx >= 0 ? sides[fsIdx] : null;
         if (FS && FS.fakeLeft > 0) { FS.fakeLeft--; fake = true; if (FS.fakeLeft === 0) FS.immuneUntil = Math.max(FS.immuneUntil, st + immuneSteps()); } // FAKE 用完＝控制結束
+        if (FS && FS.noise && st < FS.noise.until && FS.noise.id === trackId) noise = true; // W16a：雜訊只遮顯示
       }
-      return deck.view(base, prevView, sideKey, trackId, st, fake);
+      return deck.view(base, prevView, sideKey, trackId, st, fake, noise);
     }
 
     // ---- 判定與計分 ----
@@ -303,14 +304,31 @@
       side.combo++; side.hits++; side.layerMeter += 1 + talOf(side, 'layerGain');
       side.maxCombo = Math.max(side.maxCombo, side.combo);
       var gm = grade === 'perfect' ? cfg.judge.perfectMult : grade === 'good' ? cfg.judge.goodMult : 1;
+      // W16a 賭注（GAMBLE）：16 步內 PERFECT ×1.3、GOOD ×0.5（只改牌分，不改共鳴分）
+      var gambleOn = tr && side.gambleUntil && curStep() < side.gambleUntil;
+      if (gambleOn) { var GB = cfg.abil.GAMBLE; if (grade === 'perfect') gm *= GB.perfect; else if (grade === 'good') gm *= GB.good; }
       var dbl = isDouble(side, tr) ? 2 : 1; // DOUBLE（W6e1）：該軌下一小節拍中 ×2；共鳴（tr＝null）不加倍
       var tm = 1; // W10c5 天賦倍率：心流（最高層）、壓制（NOVA 受控中）、共鳴共振（共鳴）
       if (talOf(side, 'flowMult') && BA.layerLevel(side.layerMeter, cfg.layers.thresholds) >= cfg.layers.thresholds.length) tm += talOf(side, 'flowMult');
       if (talOf(side, 'suppressMult') && nova && controlledAt(nova, curStep())) tm += talOf(side, 'suppressMult');
       if (!tr && talOf(side, 'harmonyScore')) tm += talOf(side, 'harmonyScore');
+      // W16a 終曲（FINALE）：32 步內共鳴分 ×1.5（與 OVERDRIVE／天賦相乘）
+      var finaleOn = !tr && side.finaleUntil && curStep() < side.finaleUntil;
+      if (finaleOn) tm *= (cfg.abil.FINALE.mult || 1.5);
       var pts = Math.round((base + Math.min(side.combo, 25) * 10) * mult() * gm * dbl * tm);
       side.score += pts;
       addEnergy(en + (grade === 'perfect' ? talOf(side, 'perfectEnergy') : 0));
+      // W16a 充能（CHARGE）：16 步內每次 PERFECT 額外 +3 能量，每小節最多 10 次（走 addEnergy，吃 FLOW／成長）
+      if (tr && grade === 'perfect' && side.chargeUntil && curStep() < side.chargeUntil) {
+        var chBar = Math.floor(curStep() / 16);
+        if (side.chargeBar !== chBar) { side.chargeBar = chBar; side.chargeN = 0; }
+        if ((side.chargeN || 0) < (cfg.abil.CHARGE.maxHits || 10)) { side.chargeN = (side.chargeN || 0) + 1; addEnergy(cfg.abil.CHARGE.energy || 3); }
+      }
+      // W16a 終曲：期間每 2 次成功共鳴返還 20 能量（可重複，每次重新計數）
+      if (finaleOn) {
+        side.finaleHits = (side.finaleHits || 0) + 1;
+        if (side.finaleHits >= (cfg.abil.FINALE.hits || 2)) { side.finaleHits = 0; addEnergy(cfg.abil.FINALE.refund || 20); }
+      }
       scoreEv(pts);
       skimTake(me, pts);
       var custom = env.mode() === 'tut' || !!drop; // 教學／能力卡掉落：維持原文字
@@ -412,7 +430,7 @@
           // 寬限（與玩家同一規則）：快照被換掉的時刻 ≥ 按下時刻 − grace 也算
           var h = S.harmHist, okG = false, tNow = T();
           for (var i = h.length - 2; i >= 0 && !okG; i--) {
-            if (h[i + 1].t < tNow - graceSec()) break;
+            if (h[i + 1].t < tNow - graceSec(S)) break;
             okG = h[i].tops.length === p.snap.length && h[i].tops.every(function (c, j) { return c === p.snap[j]; });
           }
           if (!okG) return;
@@ -432,7 +450,7 @@
         emit({ type: 'aiAct', side: 1, res: q.act, track: q.id });
       } else if (act.type === 'queueCast') {
         S.energy -= cfg.abil[act.id].cost;
-        S.cast = { id: act.id, t: act.t, at: act.at, lane: act.id === 'LOCK' ? epick(activeIds(), 'lock', 2, act.at) : null };
+        S.cast = { id: act.id, t: act.t, at: act.at, lane: (act.id === 'LOCK' || act.id === 'NOISE') ? epick(activeIds(), act.id === 'LOCK' ? 'lock' : 'noise', 2, act.at) : null };
         emit({ type: 'castQueued', side: 1, from: 1, to: 0, id: act.id, at: act.at, t: act.t, lane: S.cast.lane });
       } else if (act.type === 'cast') cast(1, 0, act.id, false, act.lane);
     }
@@ -497,7 +515,12 @@
     }
 
     // ---- 共鳴寬限（W6e2，Q5／Q-F4）：記錄頂牌組合的歷史，按下時往回看 harmonyGraceMs ----
-    var graceSec = function () { return (cfg.harmonyGraceMs || 0) / 1000; };
+    // W16a 終曲（FINALE）：期間寬限 400 → 900 ms（S 預設為目前作用中的 side；NOVA 結算時要自己傳 S）
+    var graceSec = function (S) {
+      S = S || side;
+      if (S && S.finaleUntil && curStep() < S.finaleUntil) return (cfg.abil.FINALE.graceMs || 900) / 1000;
+      return (cfg.harmonyGraceMs || 0) / 1000;
+    };
     function recordTops(S, at, ids) {
       var h = S.harmHist;
       h.push({ t: at, tops: ids.map(function (k) { return S.tops[k]; }) });
@@ -559,10 +582,17 @@
       var cost = a.cost; // W10c5 天賦：施法效率（干擾卡）、反制強化（反制卡）
       if (a.hex && talOf(side, 'hexCostPct')) cost = Math.round(cost * (1 - talOf(side, 'hexCostPct')));
       else if (COUNTER_CARDS[id] && talOf(side, 'counterCostPct')) cost = Math.round(cost * (1 - talOf(side, 'counterCostPct')));
+      // W16a 餘燼（EMBER）：16 步內下一張能力卡費用減半（不疊加；最低 minCost）。EMBER 自己不吃。
+      var emberOn = id !== 'EMBER' && side.emberUntil && curStep() < side.emberUntil;
+      if (emberOn) {
+        var em = cfg.abil.EMBER || { pct: 0.5, minCost: 8 };
+        cost = Math.max(em.minCost || 8, Math.round(cost * (1 - (em.pct || 0.5))));
+      }
       if (BA.abilSpent(side, id)) { emit({ type: 'ability', side: me, id: id, ok: false, reason: 'limit' }); return; } // W10d 步驟 4：每場次數上限（maxUses），拒絕不扣能量
       if (id === 'TIMESTOP' && side.stopUntil > 0 && curStep() < side.stopUntil) { emit({ type: 'ability', side: me, id: id, ok: false, reason: 'active' }); return; } // W10d 覆核：凍結中再放會浪費次數，拒絕、不扣能量、不計次
       if (side.energy < cost) { emit({ type: 'ability', side: me, id: id, ok: false, reason: 'energy', cost: cost }); return; }
       side.energy -= cost;
+      if (emberOn) side.emberUntil = 0; // 餘燼：減免用掉就結束（被拒絕時不會走到這裡，點數保留）
       if (a.maxUses && USE_KEYS[id]) side[USE_KEYS[id]] = BA.abilUses(side, id) + 1;
       var st = curStep();
       if (id === 'FORESIGHT') {
@@ -584,16 +614,23 @@
         if (side.lock && st < side.lock.until) cl.push('LOCK');
         if (side.fakeLeft > 0) cl.push('FAKE');
         if (st < side.reverseUntil) cl.push('REVERSE');
-        side.fogUntil = 0; side.lock = null; side.fakeLeft = 0; side.reverseUntil = 0;
+        if (side.noise && st < side.noise.until) cl.push('NOISE');
+        side.fogUntil = 0; side.lock = null; side.fakeLeft = 0; side.reverseUntil = 0; side.noise = null;
         var clEff = (BA.cardEffect) ? BA.cardEffect('CLEANSE', (side.levels && side.levels.CLEANSE) || 1) : null;
         side.immuneUntil = st + ((clEff && clEff.immune) || immuneSteps());
         emit({ type: 'cleansed', side: me, cleared: cl });
       }
       else if (id === 'OVERDRIVE') side.overUntil = st + cfg.abil.OVERDRIVE.steps;
+      // W16a：餘燼（費用減半待命）、充能（PERFECT 額外能量）、預警（控制免疫待命）、賭注（PERFECT／GOOD 分數倍率）、終曲（共鳴強化）
+      else if (id === 'EMBER') side.emberUntil = st + (cfg.abil.EMBER.steps || 16);
+      else if (id === 'CHARGE') { side.chargeUntil = st + (cfg.abil.CHARGE.steps || 16); side.chargeBar = -1; side.chargeN = 0; }
+      else if (id === 'WARD') side.wardUntil = st + (cfg.abil.WARD.steps || 32);
+      else if (id === 'GAMBLE') side.gambleUntil = st + (cfg.abil.GAMBLE.steps || 16);
+      else if (id === 'FINALE') { side.finaleUntil = st + (cfg.abil.FINALE.steps || 32); side.finaleHits = 0; }
       else if (a.hex) { // W6e2（Q6、Q-F9）：排入下一小節開頭（距離不足 1 拍就再下一小節），生效時才結算
         var atStep = nextCastStep(st);
         var castTo = targetOf(me, id); // 施法時就決定目標（名次在排隊當下），生效時照排隊時的目標結算
-        side.castQ = { id: id, at: atStep, lane: id === 'LOCK' ? epick(activeIds(), 'lock', 1, atStep) : null };
+        side.castQ = { id: id, at: atStep, lane: (id === 'LOCK' || id === 'NOISE') ? epick(activeIds(), id === 'LOCK' ? 'lock' : 'noise', 1, atStep) : null };
         if (sides.length > 2) side.castQ.to = castTo; // 兩個 side 時目標固定是對面，不另存（狀態快照不變）
         emit({ type: 'castQueued', side: me, from: me, to: castTo, id: id, at: atStep, t: env.songStart() + atStep * env.step(), lane: side.castQ.lane });
       }
@@ -610,7 +647,7 @@
     function blockedAt(D, at) {
       return controlledAt(D, at) || at < (D.immuneUntil || 0);
     }
-    function controlledAt(D, at) { return at < D.fogUntil || (!!D.lock && at < D.lock.until) || D.fakeLeft > 0 || at < (D.reverseUntil || 0); }
+    function controlledAt(D, at) { return at < D.fogUntil || (!!D.lock && at < D.lock.until) || D.fakeLeft > 0 || at < (D.reverseUntil || 0) || (!!D.noise && at < D.noise.until); }
     // 竊分：同一目標同時只能 1 個（重疊＝抵抗、退一半）
     function skimBlocked(to, id, at) { var k = sides[to].skim; return id === 'SKIM' && !!k && at < k.until; }
     function blocked(to, id, at) { return isControl(id) && blockedAt(sides[to], at); }
@@ -652,16 +689,18 @@
       if (st < D.fogUntil) target = 'FOG';
       else if (D.lock && st < D.lock.until) target = 'LOCK';
       else if (st < (D.reverseUntil || 0)) target = 'REVERSE';
+      else if (D.noise && st < D.noise.until) target = 'NOISE';
       else if (D.fakeLeft > 0) target = 'FAKE';
       if (!target) return null;
       // 剩不到 1 拍（4 步）就不浪費次數；FAKE 只看還有沒有假牌（fakeLeft 是張數，不是步數）。
       if (target !== 'FAKE') {
-        var left = target === 'FOG' ? D.fogUntil - st : target === 'LOCK' ? D.lock.until - st : D.reverseUntil - st;
+        var left = target === 'FOG' ? D.fogUntil - st : target === 'LOCK' ? D.lock.until - st : target === 'NOISE' ? D.noise.until - st : D.reverseUntil - st;
         if (left <= (def.minSteps || 4)) return null;
       }
       if (target === 'FOG') D.fogUntil = 0;
       else if (target === 'LOCK') D.lock = null;
       else if (target === 'REVERSE') D.reverseUntil = 0;
+      else if (target === 'NOISE') D.noise = null;
       else D.fakeLeft = 0;
       P.uses = (P.uses || 0) + 1;
       P.cdUntil = st + (def.cooldown || 32);
@@ -707,6 +746,7 @@
       if (k !== 1) steps = Math.max(1, Math.round(steps * k));
       if (id === 'FOG') D.fogUntil = st + steps;
       else if (id === 'FAKE') D.fakeLeft = 3;
+      else if (id === 'NOISE') D.noise = { id: lockId, until: st + steps }; // W16a：一軌圖騰顯示錯誤（判定仍看真牌）
       else if (id === 'LOCK') {
         // W10d 步驟 3（Q-N5）：Lv3「lanes」分支鎖 2 軌；id2 取 id 之後的下一條啟用軌（循環），不新增亂數。
         // 其餘等級維持舊形狀 { id, until }，狀態快照與 golden 逐位元不變。
@@ -717,7 +757,7 @@
         } else D.lock = { id: lockId, until: st + steps };
       }
       else if (id === 'REVERSE') D.reverseUntil = st + (k !== 1 ? Math.max(1, Math.round((cfg.abil.REVERSE.steps || steps) * k)) : (cfg.abil.REVERSE.steps || steps));
-      if (id === 'FOG' || id === 'LOCK' || id === 'REVERSE') D.immuneUntil = st + steps + immuneSteps();
+      if (id === 'FOG' || id === 'LOCK' || id === 'REVERSE' || id === 'NOISE') D.immuneUntil = st + steps + immuneSteps();
     }
     // HUD 事件用 me：被抵抗時退能量的是施法者，而施法一律在施法者的 withSide 內結算（me＝from）；反射回來的不退能量。
     // 畫面上 'hud' 會重畫雙方，side 欄位不影響顯示；不改成 from 是為了單人局事件逐位元不變（NOVA 被抵抗時 me＝0）。
@@ -731,7 +771,7 @@
       var D = sides[to], st;
       if (D.kind === 'ai') { // → NOVA（NOVA 沒有吸收／反射）；W8 雙人局沒有這條路
         st = curStep();
-        var lockId = id === 'LOCK' ? (lane || epick(activeIds(), 'lock', 1, st)) : null;
+        var lockId = (id === 'LOCK' || id === 'NOISE') ? (lane || epick(activeIds(), id === 'LOCK' ? 'lock' : 'noise', 1, st)) : null;
         var stolen = 0;
         if (blocked(to, id, st) || skimBlocked(to, id, st)) { resist(from, to, id, reflected); return; }
         if (isControl(id)) applyControl(D, id, st, lockId, from);
@@ -777,8 +817,10 @@
       }
       st = curStep();
       var hadCombo = D.combo > 0;
+      // W16a：預警（WARD）在控制生效前擋下；不給免疫、不退能量（與 ABSORB 不同）
+      if (isControl(id) && D.wardUntil && st < D.wardUntil) { emit({ type: 'cast', from: from, to: to, id: id, result: 'warded' }); emit({ type: 'hud', side: to }); return; }
       if (castBlockedAt(to, id, st)) { resist(from, to, id); return; } // Q-K4：排隊後別人先偷了同一目標，也算被抵抗（退一半能量）
-      if (isControl(id)) applyControl(D, id, st, id === 'LOCK' ? (lane || epick(activeIds(), 'lock', 2, st)) : null, from);
+      if (isControl(id)) applyControl(D, id, st, (id === 'LOCK' || id === 'NOISE') ? (lane || epick(activeIds(), id === 'LOCK' ? 'lock' : 'noise', 2, st)) : null, from);
       else if (id === 'SKIM') D.skim = skimOf(from, st);
       else if (id === 'STEAL') { D.energy = Math.max(0, D.energy - 25); D.combo = 0; D.layerMeter = BA.layerDrop(D.layerMeter, cfg.layers.thresholds, 2); sides[from].energy = Math.min(100, sides[from].energy + 25); if (world.stolen) world.stolen[to] = true; }
       emit({ type: 'cast', from: from, to: to, id: id, result: 'hit' });

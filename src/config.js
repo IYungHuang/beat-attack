@@ -18,7 +18,7 @@
     layers: { thresholds: [2, 4, 6, 9, 13], upFade: 0.25, downFade: 0.2, staggerBeats: 0.2, onGain: 1 },
     // 共鳴停牌：連線上升緣後不落新牌的步數（16 分音符；4 步 = 1 拍）。
     linkHoldSteps: 4,
-    controlFx: ['FOG', 'LOCK', 'FAKE', 'REVERSE'], // W10a（Q-H9）：反轉是控制效果；竊分不是
+    controlFx: ['FOG', 'LOCK', 'FAKE', 'REVERSE', 'NOISE'], // W10a（Q-H9）：反轉是控制效果；竊分不是。W16a：雜訊也是控制
     controlImmuneSteps: 16, // W6e2：同一目標同時最多 1 個控制效果、結束後 16 步免疫（Q-F13：新卡歸類由 W10a 定）
     harmonyGraceMs: 400, // W6e2（Q5）：連線中最近 400 ms 內任一刻頂牌組合成立，按共鳴就算成功（雙方）
     novaHarmBeat: true, // W6c：NOVA 連線中每拍評估共鳴（同一組頂牌只擲一次）；false＝舊行為（只在落牌時）
@@ -80,6 +80,12 @@
       // W10a 新卡（Q-H9）：淨化、誘餌（反制，非干擾）；反轉（干擾、控制效果）；竊分（干擾、非控制：生效後 steps 步內抽成 pct）
       CLEANSE: { cost: 20 }, DECOY: { cost: 15 },
       REVERSE: { cost: 30, hex: true, steps: 16, novaHit: 0.75, novaWrong: 0.1, novaHarm: 0.7 }, SKIM: { cost: 35, hex: true, steps: 16, pct: 0.3 },
+      // W16a 新卡（Q-C2／Q-C3）：餘燼（連段）、充能、預警（前置反制）、雜訊（干擾、控制）、賭注（冒險）、終曲（共鳴傳說）
+      EMBER: { cost: 15, steps: 16, pct: 0.5, minCost: 8 }, CHARGE: { cost: 20, steps: 16, energy: 3, maxHits: 10 },
+      WARD: { cost: 25, steps: 32 },
+      NOISE: { cost: 30, hex: true, steps: 16, novaHit: 0.9, noiseShare: 0.5 }, // noiseShare：一軌內被換圖騰的牌比例（可玩性護欄）
+      GAMBLE: { cost: 10, steps: 16, perfect: 1.3, good: 0.5 },
+      FINALE: { cost: 45, steps: 32, mult: 1.5, refund: 20, hits: 2, graceMs: 900 },
     },
     // 被動卡（常駐，無費用）。hex＝干擾卡（需要對手）。引擎（src/engine/match.js）讀這兩項判斷能否施放（W6b）。
     abilPassive: ['GLITCHSIGHT', 'FLOW', 'HARMONYCALC'],

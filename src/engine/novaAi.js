@@ -31,9 +31,11 @@
       var target = x.cardIsTarget(c, prev);
       var RV = x.cfg.abil.REVERSE, rev = st < (S.reverseUntil || 0); // W10a 反轉（Q-H9）：命中 ×0.75、誤拍 +0.1、共鳴 ×0.7
       var FG = x.cfg.abil.FOG; // W10d（Q-N6）：霧化＝命中 skill × novaHit、共鳴 × novaHarm；陷阱維持 0.5
+      // W16a 雜訊（NOISE）：NOVA 沒有畫面，改用「圖騰讀錯」的等價效果——命中 skill × novaHit、共鳴 × novaHarm（只在玩家對 NOVA 施放時存在）
+      var NS = x.cfg.abil.NOISE, noi = !!S.noise && st < S.noise.until;
       var act = null;
       if (!locked) {
-        if (target && r() < A.skill * (fog ? FG.novaHit : 1) * (rev ? RV.novaHit : 1)) act = 'hit';
+        if (target && r() < A.skill * (fog ? FG.novaHit : 1) * (rev ? RV.novaHit : 1) * (noi ? NS.novaHit : 1)) act = 'hit';
         else if (c.trap && r() < (fog ? 0.5 : 0.18)) act = 'trap';
         else if (!target && !c.trap && !c.joker && r() < 0.04 + (rev ? RV.novaWrong : 0)) act = 'wrong';
       }
@@ -41,7 +43,7 @@
       var JK = x.cfg.jokerAi, jx = 0;
       if (!locked && !act && c.joker && JK && x.jokerNeeded) {
         var need = x.jokerNeeded(x.harmonyInfo(S));
-        if (need) { if (r() < A.skill * (fog ? FG.novaHit : 1) * JK.hitK * (rev ? RV.novaHit : 1)) act = 'hit'; }
+        if (need) { if (r() < A.skill * (fog ? FG.novaHit : 1) * JK.hitK * (rev ? RV.novaHit : 1) * (noi ? NS.novaHit : 1)) act = 'hit'; }
         else if (r() < JK.wrongK * (1 - A.skill)) act = 'wrong';
         if (act) jx = JK.extraDelay;
       }
@@ -64,7 +66,8 @@
         S.harmKey = tops;
       }
       var rh = typeof rhFactory === 'function' ? rhFactory : rhFactory();
-      var ok = rh() < S.ai.harmChance * (fog ? x.cfg.abil.FOG.novaHarm : 1) * (x.curStep() < (S.reverseUntil || 0) ? x.cfg.abil.REVERSE.novaHarm : 1);
+      var noi = !!S.noise && x.curStep() < S.noise.until; // W16a 雜訊：共鳴同霧化，讀錯圖騰
+      var ok = rh() < S.ai.harmChance * (fog ? x.cfg.abil.FOG.novaHarm : 1) * (x.curStep() < (S.reverseUntil || 0) ? x.cfg.abil.REVERSE.novaHarm : 1) * (noi ? x.cfg.abil.NOISE.novaHarm : 1);
       if (ok) S.pending.push({ t: at + 0.4 + rh() * 0.4, act: 'harm', snap: tops });
       x.emit({ type: 'aiHarmRoll', side: 1, src: src, ok: ok }); // 量測用（探針／測試），無畫面
     }
