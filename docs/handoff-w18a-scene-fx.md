@@ -11,8 +11,8 @@
 |---|---|
 | 分支／worktree | `feat/w18a-neon-sweep` → `/Users/appgongyong/beat-attack-wt-sweep` |
 | PR | [#128](https://github.com/IYungHuang/beat-attack/pull/128)（draft；**描述仍寫著 CSS 車燈那一版，要更新**）、[#127](https://github.com/IYungHuang/beat-attack/pull/127)（draft，指引文件；§6 要補 3D 車） |
-| 啟用方式 | 網址帶 `?scene=neon`（可加 `&split=pve`）→ 對戰 NOVA。**預設行為完全不變**；減少動態或沒有 WebGL 時不建 3D 車，改走 2D 降級（牌直接消失） |
-| 測試 | 以最後一次提交時的結果為準，見 PR；`npm test` 全過、`match-golden` 逐位元不變 |
+| 啟用方式 | 網址帶 `?scene=neon`（可加 `&split=pve`）→ 對戰 NOVA。**預設行為完全不變**：沒帶參數時不載入車模型（650 KB）、不建 WebGL。沒有 WebGL 時走 2D 車；減少動態（系統設定**或**遊戲內設定）時不演車，被撞的牌直接消失 |
+| 測試 | 最後一輪修正（2026-10-30）：`npm test` 512 項全過；`match-golden` 逐位元不變；`BA_GPU=1 scene-car` 13 段全過；`scene-floor`、`smoke`、`nova`、`two-player`、`BA_GPU=1 pet-vfx` 通過；`theme-white` 第一次失敗（白色主題髮絲數 0，與跑車無關的時序問題）、重跑通過 |
 
 ## 2. 這一輪做了什麼（白話）
 
@@ -22,7 +22,11 @@
 - **地板**：新增 `src/sceneFloor.js`，用數學重現 CSS 透視地板，讓 3D 車的路徑和牌桌地板對得上。實測對齊誤差 ≤ 0.2 px。
 - **車與特效**：新增 `src/sceneCar3d.js`，用 three 畫車、甩尾、側傾、車燈、煙、胎痕與撞擊特效。撞擊時車放大到蓋住被撞的牌堆。
 - **接進對局**：`index.html` 接上預告（整個小節）與撞擊；動作編排沿用上一版的 `sceneFx.js` 時間軸。
-- **幀時間**：實機 GPU（`BA_GPU=1`）平均 17.3 ms 一幀。
+- **幀時間**（設計 §5.6：1280×800 實機 GPU 演車期間 60fps）：`BA_GPU=1 BA_ONLY=perf node tests/browser/scene-car.mjs`，同一段（預告開始 → 撞擊後 1 秒，210 幀）：
+  - 沒有場景：平均 16.67 ms、p95 16.8 ms、最大 16.8 ms、超過 25 ms 0 幀
+  - 有場景：平均 16.67 ms、p95 16.7 ms、最大 16.8 ms、超過 25 ms 0 幀；跑車每幀主執行緒約 1.9 ms（p95 2.8 ms）
+  - **結論：這台機器（Metal GPU）達標**。無頭瀏覽器的 rAF 鎖在 60Hz，所以只能證明「沒有掉幀」，看不出還剩多少餘裕。之前寫的 17.3 ms 是舊測試把截圖與逐步定格算進去的結果，不是實際幀率。
+  - 這輪也把每幀的強制排版拿掉了（地板參數、軌道位置改成快取，版面改變後 1.2 秒內每幀重讀），但在這台機器上量不出差別（改前同方法量也是 16.67 ms、跑車 1.85 ms）。
 - **授權**：設定面板底部有「素材授權」按鈕，內容同 README「素材授權」一節（CC BY 4.0）。
 
 ### 新檔案
@@ -55,9 +59,14 @@ BA_ONLY=credits node tests/browser/scene-car.mjs   # 只跑素材授權那一項
 - **手機**：版面（場景列、車的位置、設定面板的授權按鈕）沒測；手機上 WebGL 效能也沒測。
 - **實機 fps**：17.3 ms 是這台機器的 Metal GPU 量到的；一般筆電、舊手機沒量。
 - **動態中的貼片閃爍（z-fighting）**：地面貼片（胎痕、陰影）只看過靜止畫面，車在動時有沒有閃爍沒驗證。
-- 色弱、`prefers-reduced-motion` 的自動測試：reduced-motion 已確認不建 3D 車，其餘沒有測。
+- 色弱沒有測。減少動態已有自動測試（系統設定：不建 3D 車；遊戲內設定：演出中途打開會收掉車、不震動、牌直接消失）。
+- 素材授權面板只有用眼睛看過 dystopia 主題；neon、white 只有自動檢查「不透明」，沒看過實際畫面。
 - 平衡 sim（見 §3）。
-- 已記下但沒處理的小項：`car-predator.js` 每頁都會載入（650 KB），可改成只在 `?scene=neon` 時注入；`#pills,#rival` 的 z-index 是全域套用，應限縮到場景；`tauStart` 取下限 −1.0 時路徑點順序會讓車跳一段；`pet-vfx` 曾失敗一次（疑似間歇，未在基準 commit 上重驗）。
+- 低優先、還沒做的：
+  - 目標軌的青色虛線（`.scene-target`）整個小節都亮著，有點吵；可考慮只在最後一拍閃。
+  - 「牌要停留 4 步才會被撞」（Q-W18-3）不在 v1；目前規則是停留 ≥ 2 拍。
+- 已在最後一輪修掉：CSS 多一個 `}` 吃掉雙人局縮小地板的規則；車模型改成只在 `?scene=neon` 時載入；`#pills,#rival` 的 z-index 只在有 3D 車時套用（`body.scene-car`）；短預告時路徑點順序；預告中軌數改變（3→4）車長不夠蓋過牌堆。
+- `pet-vfx` 之前失敗一次：在基準 commit（bf0ecc2）與最後的 head 用 `BA_GPU=1` 各跑一次都通過，判定為間歇。
 
 ## 6. 本機環境的坑（今天踩到的）
 
