@@ -270,3 +270,129 @@ test('LOCK Lv3 雙副本：相同 lane 與等級 → 兩份引擎推出相同 id
   assert.deepEqual(a, { id: 'S', id2: 'D', until: 32 });
   assert.deepEqual(a, b);
 });
+
+// ---- W16a 六張新卡 ----
+const put = (m, side, id, num, sym, t0) => {
+  const c = { num, color: 'r', sym, trap: false, fx: null, slapped: false };
+  if (t0 !== undefined) c.t0 = t0;
+  m.place(side, id, { ...c }, c);
+  return c;
+};
+
+test('EMBER：16 步內下一張卡費用減半（最低 8），用掉即失效', () => {
+  const { m, P, at } = mk(['EMBER', 'OVERDRIVE']);
+  P.energy = 100;
+  use(m, 0, at(4));
+  assert.equal(P.emberUntil, 20);
+  assert.equal(P.energy, 85);
+  use(m, 1, at(5)); // OVERDRIVE 30 → 15
+  assert.equal(P.energy, 70);
+  assert.equal(P.emberUntil, 0);
+  use(m, 1, at(25)); // 過了 16 步：原價
+  assert.equal(P.energy, 40);
+});
+
+test('EMBER：施放被拒絕時不消耗減免', () => {
+  const { m, P, at } = mk(['EMBER', 'FINALE']);
+  P.energy = 15;
+  use(m, 0, at(4));
+  assert.equal(P.energy, 0);
+  const e = abEv(use(m, 1, at(5))); // FINALE 45 → 23，能量不足
+  assert.equal(e.ok, false); assert.equal(e.reason, 'energy');
+  assert.equal(P.emberUntil, 20);
+});
+
+test('CHARGE：16 步內 PERFECT 額外 +3 能量，GOOD 不給', () => {
+  const { m, P, at } = mk(['CHARGE']);
+  P.energy = 60;
+  use(m, 0, at(4));
+  assert.equal(P.chargeUntil, 20);
+  assert.equal(P.energy, 40);
+  m.world.tracks.A.active = true;
+  put(m, 0, 'A', 1, 'a', at(5) - 0.1); // 100 ms → PERFECT
+  m.input(0, { type: 'slap', track: 'A' }, at(5));
+  assert.equal(P.energy, 40 + 8 + 3);
+  assert.equal(P.chargeN, 1);
+  put(m, 0, 'A', 2, 'b', at(6) - 1.5); // 1500 ms → GOOD
+  m.input(0, { type: 'slap', track: 'A' }, at(6));
+  assert.equal(P.energy, 51 + 8);
+  assert.equal(P.chargeN, 1);
+});
+
+test('WARD：32 步內控制被擋下（warded），不給免疫、不擋竊分', () => {
+  const { m, P, at } = mk(['WARD']);
+  P.energy = 50;
+  use(m, 0, at(4));
+  assert.equal(P.wardUntil, 36);
+  assert.deepEqual(castRes(m.cast(1, 0, 'FOG', at(10))), [[1, 0, 'FOG', 'warded']]);
+  assert.equal(P.fogUntil, 0);
+  assert.equal(P.immuneUntil, 0);
+  assert.equal(castRes(m.cast(1, 0, 'NOISE', at(11)))[0][3], 'warded');
+  assert.equal(castRes(m.cast(1, 0, 'SKIM', at(12)))[0][3], 'hit');
+  assert.equal(castRes(m.cast(1, 0, 'FOG', at(36)))[0][3], 'hit');
+});
+
+test('NOISE：控制效果——遮一軌圖騰 16 步、之後 16 步免疫；CLEANSE 可解', () => {
+  const { m, P, at } = mk(['CLEANSE']);
+  assert.ok(BA.CONFIG.controlFx.includes('NOISE'));
+  m.world.tracks.A.active = true;
+  assert.deepEqual(castRes(m.cast(1, 0, 'NOISE', at(16))), [[1, 0, 'NOISE', 'hit']]);
+  assert.equal(P.noise.until, 32);
+  assert.ok(['A', 'S', 'D', 'F'].includes(P.noise.id));
+  assert.equal(P.immuneUntil, 48);
+  P.energy = 50;
+  const ev = use(m, 0, at(20));
+  assert.deepEqual(ev.find((e) => e.type === 'cleansed').cleared, ['NOISE']);
+  assert.equal(P.noise, null);
+});
+
+test('NOISE 只遮顯示：view 的 maskSym 不改 sym／num，且不是整軌全遮', () => {
+  const plan = BA.planDeals(chart, { holdSteps: BA.CONFIG.linkHoldSteps });
+  const deck = BA.buildDeck({ seed: 7, chart, slots: plan.list, dropChance: 0 });
+  let masked = 0, n = 0;
+  for (const s of plan.list.filter((x) => x.id === 'A')) {
+    const b = deck.cardAt('A', s.step);
+    const v = deck.view(b, null, 'you', 'A', s.step, false, true);
+    assert.equal(v.sym, b.sym);
+    assert.equal(v.num, b.num);
+    n++;
+    if (v.maskSym) { masked++; assert.notEqual(v.maskSym, b.sym); assert.equal(v.overlay, 'NOISE'); }
+  }
+  assert.ok(masked > 0 && masked < n, `masked ${masked}/${n}`);
+});
+
+test('GAMBLE：16 步內 PERFECT ×1.3、GOOD ×0.5', () => {
+  const { m, P, at } = mk(['GAMBLE']);
+  P.energy = 50;
+  use(m, 0, at(4));
+  assert.equal(P.gambleUntil, 20);
+  m.world.tracks.A.active = true;
+  put(m, 0, 'A', 1, 'a', at(5) - 0.1);
+  m.input(0, { type: 'slap', track: 'A' }, at(5));
+  assert.equal(P.score, Math.round(110 * 1.5 * 1.3));
+  put(m, 0, 'A', 2, 'b', at(6) - 1.5);
+  m.input(0, { type: 'slap', track: 'A' }, at(6));
+  assert.equal(P.score, 215 + Math.round(120 * 1 * 0.5));
+});
+
+test('FINALE：共鳴 ×1.5、寬限 900 ms、每 2 次返還 20 能量', () => {
+  const { m, P, at } = mk(['FINALE', 'FORCELINK']);
+  P.energy = 100;
+  use(m, 1, at(2)); // FORCELINK 30
+  use(m, 0, at(4)); // FINALE 45
+  assert.equal(P.finaleUntil, 36);
+  assert.equal(P.energy, 25);
+  assert.equal(BA.CONFIG.abil.FINALE.graceMs, 900);
+  m.world.tracks.A.active = true; m.world.tracks.S.active = true; m.world.tracks.D.active = true; m.world.tracks.F.active = false;
+  const card = (n, s) => ({ num: n, color: 'r', sym: s, trap: false, fx: null, slapped: false });
+  P.tops.A = card(1, 'a'); P.tops.S = card(3, 'b'); P.tops.D = card(6, 'c');
+  const ev = m.input(0, { type: 'harmony' }, at(5));
+  assert.ok(ev.some((e) => e.type === 'harmonyResult' && e.ok));
+  assert.equal(P.score, Math.round((500 + 10) * 1.5));
+  assert.equal(P.finaleHits, 1);
+  assert.equal(P.energy, 25 + 18);
+  P.harmonyClaimed = false;
+  m.input(0, { type: 'harmony' }, at(6));
+  assert.equal(P.finaleHits, 0);
+  assert.equal(P.energy, 25 + 18 + 18 + 20);
+});

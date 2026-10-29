@@ -15,7 +15,9 @@
   // tests/replay.test.mjs 會解析 index.html 的 ABIL 表比對，改卡表時兩邊一起改）。
   BA.ABIL_RARITY = [['FORESIGHT', 'C'], ['FORCELINK', 'C'], ['TIMESTOP', 'R'], ['ABSORB', 'C'], ['MIRROR', 'R'], ['GLITCHSIGHT', 'R'],
     ['FLOW', 'R'], ['HARMONYCALC', 'R'], ['OVERDRIVE', 'C'], ['FOG', 'C'], ['FAKE', 'C'], ['LOCK', 'R'], ['STEAL', 'L'],
-    ['CLEANSE', 'C'], ['DECOY', 'C'], ['REVERSE', 'R'], ['SKIM', 'R']];
+    ['CLEANSE', 'C'], ['DECOY', 'C'], ['REVERSE', 'R'], ['SKIM', 'R'],
+    // W16a：新卡（順序與 index.html 的 ABIL 一致，掉落池因此變大）
+    ['EMBER', 'C'], ['CHARGE', 'C'], ['WARD', 'R'], ['NOISE', 'R'], ['GAMBLE', 'R'], ['FINALE', 'L']];
   BA.DROP_WEIGHTS = { C: 70, R: 25, L: 5 };
   BA.dropPick = function (rnd) {
     var pool = BA.ABIL_RARITY, w = BA.DROP_WEIGHTS, tot = 0, i;
