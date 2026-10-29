@@ -77,6 +77,8 @@ if img is None:
     img = bpy.data.images[0]
 print('TEX', img.name, tuple(img.size))
 img.scale(1024, 1024)
+sc.view_settings.view_transform = 'Standard'  # 避免 AgX/Filmic 把貼圖存暗
+sc.view_settings.look = 'None'
 sc.render.image_settings.file_format = 'JPEG'
 sc.render.image_settings.quality = 85
 img.save_render(os.path.join(outdir, 'car.jpg'), scene=sc)
