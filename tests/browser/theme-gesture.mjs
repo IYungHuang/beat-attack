@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { launchGame, DESKTOP } from './helpers.mjs';
 
-const SETUP = () => { profile.tut1 = true; profile.tut2 = true; profile.starter = true; save(); renderMenu(); };
+// W15 起新存檔的選曲畫面預設開在「新手推薦」那首，不是第 0 張；本測試的拖曳／滾輪假設從第 0 張開始，所以先指定上次選的曲目＝第一首
+const SETUP = () => { profile.tut1 = true; profile.tut2 = true; profile.starter = true; profile.lastSong = songList()[0].id; save(); renderMenu(); };
 
 const g = await launchGame(DESKTOP);
 const { page } = g;

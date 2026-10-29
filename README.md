@@ -65,6 +65,7 @@ npm run test:browser     # 瀏覽器測試（Playwright，執行 tests/browser/*
 npm run record:demo      # 以 Playwright 自動化實戰腳本重新錄製 assets/demo.webm
 PW_CHROMIUM=/path/to/chrome npm run test:browser   # 指定 Chromium 執行檔（Playwright 瀏覽器版本不符時，W6f）
 node tests/browser/full-flow.mjs   # 只跑完整流程；桌機與手機各約 3 分鐘（真實時間打完一場，另外兩首各試跑 20 秒）
+BA_GPU=1 node tests/browser/pet-vfx-perf.mjs   # macOS 用 Metal 實機 GPU；預設無頭軟體繪圖下 pet-vfx／pet-vfx-perf 會因幀太慢失敗
 BA_SLOW=5 npm run test:browser     # 低幀率環境（無頭＋軟體繪圖，首頁約 7 fps）：「等動畫／載入」類的等待放寬 5 倍；預設 1，一般機器不需要
 BA_OUT_DIR=/tmp/shots npm run test:browser   # 截圖與錄影的輸出資料夾；預設 /workspace，沒有就用系統暫存資料夾
 ```
