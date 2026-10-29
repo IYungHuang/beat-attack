@@ -1134,7 +1134,12 @@ body.pve-split #scaler { left: 35%; }
 body.pve-split #half2 { inset: 0 0 0 70%; border-left: 1px solid rgba(255,255,255,.12); }
 body.pve-split #half2 .track { pointer-events: none; }
 body.pve-split #half2 .tlabel { display: none; } /* tracks2 的標籤是 P2 鍵位，NOVA 不需要 */
-body.pve-split #half2 .card .big, body.pve-split #half2 .card .corner b { visibility: hidden; } /* Q-V2：只留顏色與圖騰輪廓，不顯示數字 */
+/* 兩塊 3400px 地板每幀重畫，幀間隔約為單牌桌的 2 倍；比照雙人局／線上局縮成 2000px（相對量測見 PR）。NOVA 牌的數字照常顯示（試玩回饋：看不到數字沒有博弈價值） */
+body.pve-split .floor {
+  width: 2000px; height: 2000px; left: -1000px; top: -1000px;
+  -webkit-mask-image: radial-gradient(circle 1000px at center, #000 0, #000 33%, transparent 100%);
+  mask-image: radial-gradient(circle 1000px at center, #000 0, #000 33%, transparent 100%);
+}
 body.pve-split #rival { top: 8px; right: 8px; width: calc(30% - 16px); z-index: 3; }
 body.pve-split #rival .rv-tops { display: none; } /* 頂牌已畫在右側牌桌 */
 /* 雙人局效能：兩塊 3400px 透視地板在 Retina 上各佔約 185MB 圖層、且每幀重畫（background-position 動畫），
