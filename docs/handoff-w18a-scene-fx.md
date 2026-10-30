@@ -215,3 +215,10 @@ node tools/sim-nova.mjs full --human --scene neon --scene-kind smoke --runs 2000
 
 ### 本機
 - 開發伺服器：port 8125，從這個 worktree 跑（背景執行中；停止或重開前先確認）。
+
+### 進度更新（2026-10-30 晚）：Task 8、Task 9 完成
+- **Task 8**（`297b2b2`、`8ec6845`）：只留路線 B、懸吊姿態 `BA.hummerPose`、急停車頭下栽與回彈、燒胎下蹲／甩尾／細抖、暴衝起步、車頭方向帶延遲。覆核通過。
+- **Task 9**（`c04dfd4`、`5bdf050`）：急停與起步畫面輕震（沿用 `sceneShake`，≤ 6 px）、目標兩軌牌堆晃、合成 V8 低吼 `hummerV8` 跟燒胎細抖同拍一陣陣催油、燒胎煙同拍脈動；回主選單／新對局會立刻收掉 V8；減少動態只播 V8（裁決 RH12–RH14，見施工帳本）。覆核通過。
+- 驗收：`npm test` 571/571、`match-golden` 逐位元相同、`BA_GPU=1 scene-hummer`／`scene-car` 全過，平均幀 16.67 ms。
+- 已知：`scene-hummer` 的 cleanse 段在預設無頭模式會失敗（Task 9 之前就有：煙雲淡出每幀 dt 夾 0.1 秒，無頭一幀 0.5～1.5 秒），要加 `BA_GPU=1`。
+- **下一步：製作人試玩**（`?scene=neon`）。新的音效、震動、晃動數值都是【推測】，沒人實際聽過、玩過。仍待決：RH10 遮牌、slotOf 倒數反轉 bug、Shadow Warden 授權、推送與 PR。
