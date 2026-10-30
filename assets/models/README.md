@@ -30,7 +30,7 @@
 
 ## 跑車（W18a）：car-predator.js
 - **來源**：使用者提供的 Meshy AI 匯出 `Meshy_AI_Midnight_Predator_20261029_texture_obj/*.obj`（含 PNG 貼圖與 MTL；不在 repo 內）。
-- **授權標註**：跑車模型「Midnight Predator」— 作者：<署名待製作人提供>，以 Meshy AI 生成；授權 CC BY 4.0（https://creativecommons.org/licenses/by/4.0/）；本遊戲已減面、縮小貼圖並重新置中。
+- **授權標註**：跑車模型「Midnight Predator」— 作者：gavin，以 Meshy AI 生成；授權 CC BY 4.0（https://creativecommons.org/licenses/by/4.0/）；本遊戲已減面、縮小貼圖並重新置中。
 - **面數**：原始 253,598 面 → 減面後 22,000 三角面（18,990 頂點，依法線／UV 不連續處拆點）。貼圖 2048² PNG → 1024² JPEG（品質 85）。檔案約 650 KB（上限 1,000,000）。
 - **座標系**：Y 向上、車頭朝 +X、車寬沿 Z；車長正規化為 1，底部 y = 0，XZ 置中。原檔在 Blender 內車頭朝 −X，建置時繞 Z 轉 180° 並換軸。
 - **格式**：`BA.carModels.PREDATOR = { verts, tris, size, pos, nrm, uv, idx, tex }`，量化方式寫在 `tools/build-car-model.mjs` 檔頭；UV 的 v 已翻成 glTF／three 慣例，貼圖請用 `flipY = false`。`<script>` 與 Node `require` 都能載入。

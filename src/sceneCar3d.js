@@ -5,7 +5,7 @@
 //   地板座標 = #camera 空間（px，x 向右、y 向下、z 朝觀者），地板是 y = 210（BA.sceneFloor.FLOOR_Y）。
 //   three 世界 W = (x, −y, z)：Y 向上的右手座標，地板在 W.y = −210。y 的翻轉放在相機（view · diag(1,−1,1)），
 //   這樣模型（Y 向上）、重力、環境貼圖、三角形繞向都照 three 的一般慣例，不用翻模型。
-//   車：car = { x, z, ang, slip, len, lights }。(x, z) 是車中心在地板上的位置；ang 是車頭方向（弧度），
+//   車：car = { x, z, ang, slip, len, lights, alpha, smoke }（alpha：車身不透明度，預設 1；smoke：甩尾煙量倍率，預設 1）。(x, z) 是車中心在地板上的位置；ang 是車頭方向（弧度），
 //   車頭指向地板上的 (cos ang, sin ang)（x, z），所以 ang = π/2 是車頭朝鏡頭。
 //   slip > 0 表示車頭往 ang 增加的方向轉（甩尾時車頭領先行進方向）；車身往彎外側傾 clamp(slip × 0.18, ±0.1) 弧度。
 // 時間：一切以呼叫端給的 dt（由 tau 差分而來，先夾到 [0, 0.1]）推進；dt = 0（暫停）時什麼都不動、不噴新粒子。
@@ -16,7 +16,7 @@
 
   var FLOOR_Y = 210;
   var MIN_LEN = 360, MAX_LEN = 900, LEN_MARGIN = 12;
-  var SMOKE_MAX = 90, SPARK_MAX = 160, TRAIL_N = 40, SKID_MAX = 128, RING_MAX = 6, FLASH_MAX = 4;
+  var SMOKE_MAX = 180, SPARK_MAX = 160, TRAIL_N = 40, SKID_MAX = 128, RING_MAX = 6, FLASH_MAX = 4;
   var SKID_LIFE = 1.6, TRAIL_LIFE = 0.7;
   var TRAIL_DT = TRAIL_LIFE / (TRAIL_N - 1), SKID_DT = SKID_LIFE / (SKID_MAX - 8);   // 取樣間隔（秒）
   var U = 1 / 4.6;        // 試看頁面的車長約 4.6 單位：特效參數以「試看單位 × U × 車長」換算成 px
@@ -115,7 +115,7 @@
       // 甩尾：後輪冒煙、留胎痕（煙量隨甩尾角度）
       if (aslip > 0.2) {
         var out = (car.slip > 0 ? -1 : 1);       // 彎外側（車身座標的 z 方向）
-        var rate = 34 * clamp(0.35 + (aslip - 0.2) * 1.6, 0, 1.4);  // 每輪每秒
+        var rate = 34 * clamp(0.35 + (aslip - 0.2) * 1.6, 0, 1.4) * clamp(car.smoke || 1, 0, 3);  // 每輪每秒（smoke：挑釁甩尾加大煙量）
         S.acc += rate * dt;
         while (S.acc >= 1) {
           S.acc -= 1;
@@ -292,6 +292,24 @@
       depthFloor.rotation.x = -Math.PI / 2; depthFloor.position.y = -FLOOR_Y; depthFloor.renderOrder = -1;
       scene.add(depthFloor);
 
+      // 牌堆遮擋板：玩家側每個有牌的牌堆一塊（同 .pile：132×184，以軌道中心套 rotateY），只寫深度、不寫顏色，
+      // 先於車與特效畫（renderOrder −1），車開到牌堆後方時就被牌擋住。由 setOccluders 每幀更新。
+      var occMat = keep(new THREE.MeshBasicMaterial({ colorWrite: false, side: THREE.DoubleSide }));
+      var occGeo = keep(new THREE.PlaneGeometry(1, 1));
+      var occluders = [];   // [{ mesh, id }]
+      function setOccluders(list) {
+        list = list || [];
+        while (occluders.length < list.length) { var om = new THREE.Mesh(occGeo, occMat); om.renderOrder = -1; om.visible = false; scene.add(om); occluders.push({ mesh: om, id: null }); }
+        for (var i = 0; i < occluders.length; i++) {
+          var oc = occluders[i], q = list[i];
+          if (!q) { oc.mesh.visible = false; oc.id = null; continue; }
+          oc.id = q.id; oc.mesh.visible = true;
+          oc.mesh.position.set(q.x, -q.y, q.z);          // 世界 W = (x, −y, z)
+          oc.mesh.rotation.set(0, q.ry || 0, 0);          // CSS rotateY(ry) 與 three 的 rotation.y 同號（y 翻轉不影響繞 y 軸）
+          oc.mesh.scale.set(q.w, q.h, 1);
+        }
+      }
+
       // ---- 車 ----
       var D = decodeModel(M);
       var geo = keep(new THREE.BufferGeometry());
@@ -466,8 +484,13 @@
         camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
       }
 
+      var carAlpha = 1, trailK = 1;   // trailK：尾燈光帶整體亮度（跟著車燈；結尾淡出時光帶一起消失，不會留一條沒有車的紅線）
       function placeCar(car) {
         var L = car.len;
+        // 車身不透明度（預告開頭在霧裡淡入、結尾淡出）：< 1 時改成透明材質（切換要 needsUpdate）
+        var al = clamp(car.alpha == null ? 1 : car.alpha, 0, 1), tr = al < 0.999;
+        if (tr !== carMat.transparent) { carMat.transparent = tr; carMat.needsUpdate = true; }
+        carMat.opacity = al; carAlpha = al;
         carRoot.position.set(car.x, -FLOOR_Y, car.z);
         carRoot.rotation.set(0, -car.ang, 0);
         var pose = BA.carPose(car);
@@ -478,8 +501,10 @@
         var face = Math.sin(car.ang), fHead = 0.3 + 0.7 * Math.max(0, face), fTail = 0.45 + 0.55 * Math.max(0, -face);
         beams.forEach(function (b) { b.material.uniforms.op.value = 0.6 * li; b.material.uniforms.soft.value = 0.05 * L; b.visible = li > 0.01; });
         pool.material.opacity = 0.55 * li;
-        headFlares.forEach(function (s) { s.material.opacity = (0.35 + 0.65 * li) * fHead; s.scale.setScalar(0.11 + 0.07 * li * fHead); });
-        tailFlares.forEach(function (s) { s.material.opacity = 0.95 * fTail; s.scale.setScalar(0.1 + 0.05 * fTail); });
+        shadow.material.opacity = 0.85 * al; under.material.opacity = 0.6 * al; tailPool.material.opacity = 0.4 * Math.max(al, li);
+        headFlares.forEach(function (s) { s.material.opacity = (0.35 + 0.65 * li) * fHead * Math.max(al, li); s.scale.setScalar(0.11 + 0.07 * li * fHead); });
+        tailFlares.forEach(function (s) { s.material.opacity = 0.95 * fTail * Math.max(al, li); s.scale.setScalar(0.1 + 0.05 * fTail); });
+        tailBar.material.opacity = 0.95 * Math.max(al, li);
         // 霓虹邊光：洋紅在左後上方、青色在右前上方（地板座標的固定方位，跟著車走）
         neonA.position.set(car.x - 0.9 * L, -FLOOR_Y + 0.7 * L, car.z - 0.6 * L); neonA.intensity = 1.0 * L * L; neonA.distance = 3 * L;
         neonB.position.set(car.x + 0.9 * L, -FLOOR_Y + 0.6 * L, car.z + 0.5 * L); neonB.intensity = 0.9 * L * L; neonB.distance = 3 * L;
@@ -495,7 +520,7 @@
           for (i = 0; i < TRAIL_N; i++) {
             var q = tr[Math.min(i, tr.length - 1)], base = (k * TRAIL_N + i) * 3;
             var a = 0;
-            if (q && i < tr.length) a = Math.pow(1 - i / TRAIL_N, 1.5) * (1 - q.age / TRAIL_LIFE);
+            if (q && i < tr.length) a = Math.pow(1 - i / TRAIL_N, 1.5) * (1 - q.age / TRAIL_LIFE) * trailK;
             if (!q) q = { x: 0, h: 0, z: 0 };
             var y = -FLOOR_Y + q.h;
             tPos.set([q.x, y + hw, q.z, q.x, y, q.z, q.x, y - hw, q.z], base * 3);
@@ -572,7 +597,7 @@
 
       function render(st, car, fx) {
         var dt = clamp(fx && +fx.dt || 0, 0, 0.1);
-        if (car) { lastCar = car; placeCar(car); } else { carRoot.visible = false; }
+        if (car) { lastCar = car; placeCar(car); trailK = clamp(Math.max(car.alpha == null ? 1 : car.alpha, car.lights == null ? 1 : car.lights), 0, 1); } else { carRoot.visible = false; }
         sim.step(car || null, dt);
         syncFx();
         setCamera(st);
@@ -598,7 +623,7 @@
       }
 
       function clear() {
-        sim.clear(); lastCar = null; carRoot.visible = false; api.stats.particles = 0;
+        sim.clear(); lastCar = null; carRoot.visible = false; api.stats.particles = 0; trailK = 1;
         syncFx();
         renderer.clear();
       }
@@ -612,9 +637,26 @@
         } catch (e) { /* 略 */ }
       }
 
-      var api = { resize: resize, render: render, impact: impact, carBox: carBox, clear: clear, dispose: dispose,
+      // 遮擋板投影的畫面外框（給測試比對 .pile 的 getBoundingClientRect）
+      function occluderBoxes(st) {
+        var out = [];
+        occluders.forEach(function (oc) {
+          if (!oc.mesh.visible) return;
+          oc.mesh.updateMatrixWorld(true);
+          var b = { top: Infinity, bottom: -Infinity, left: Infinity, right: -Infinity };
+          [[-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], [-0.5, 0.5]].forEach(function (c) {
+            tmpV.set(c[0], c[1], 0).applyMatrix4(oc.mesh.matrixWorld);
+            var q = floor.project(st, tmpV.x, -tmpV.y, tmpV.z);
+            b.top = Math.min(b.top, q.y); b.bottom = Math.max(b.bottom, q.y); b.left = Math.min(b.left, q.x); b.right = Math.max(b.right, q.x);
+          });
+          out.push({ id: oc.id, box: b });
+        });
+        return out;
+      }
+
+      var api = { resize: resize, render: render, impact: impact, carBox: carBox, clear: clear, dispose: dispose, setOccluders: setOccluders,
         stats: { particles: 0, drawn: 0 }, texReady: function () { return texReady; }, sim: sim,
-        _debug: { ground: ground, lean: lean, decals: [shadow, pool, under, tailPool], wheelsMinY: function () { carRoot.updateMatrixWorld(true); var m = carMesh.matrixWorld, P = D.pos, lo = Infinity; for (var i = 0; i < P.length; i += 3) { tmpV.set(P[i], P[i + 1], P[i + 2]).applyMatrix4(m); if (tmpV.y < lo) lo = tmpV.y; } return lo + FLOOR_Y; } } };
+        _debug: { occluders: occluderBoxes, alpha: function () { return carAlpha; }, ground: ground, lean: lean, decals: [shadow, pool, under, tailPool], wheelsMinY: function () { carRoot.updateMatrixWorld(true); var m = carMesh.matrixWorld, P = D.pos, lo = Infinity; for (var i = 0; i < P.length; i += 3) { tmpV.set(P[i], P[i + 1], P[i + 2]).applyMatrix4(m); if (tmpV.y < lo) lo = tmpV.y; } return lo + FLOOR_Y; } } };
       return api;
     }
   };

@@ -27,7 +27,7 @@ test('粒子數有上限：大量撞擊與暴衝的 dt 都不會超過池子', (
   for (let i = 0; i < 300; i++) sim.step(CAR, 5);       // dt 先夾到 0.1
   for (let i = 0; i < 40; i++) sim.impact(i * 10, 0, 0.2, true);
   const c = sim.counts();
-  assert.ok(c.smoke <= 90, `煙 ${c.smoke}`);
+  assert.ok(c.smoke <= 180, `煙 ${c.smoke}`);
   assert.ok(c.sparks <= 160, `火花 ${c.sparks}`);
   assert.ok(c.trail <= 40, `尾燈 ${c.trail}`);
   assert.ok(c.sparks > 0 && c.smoke > 0);
@@ -108,4 +108,10 @@ test('carPose：側傾以外側輪胎著地為軸，最低的輪胎剛好貼地�
     assert.ok(Math.abs(Math.min(...ys)) < 1e-9, `slip ${slip}：最低輪 ${Math.min(...ys)}`);
     assert.ok(Math.max(...ys) >= 0);
   }
+});
+
+test('挑釁甩尾：car.smoke 加大煙量（同樣甩尾角度，煙比較多）', () => {
+  const a = BA.carFxSim(5), b = BA.carFxSim(5);
+  for (let i = 0; i < 20; i++) { a.step(CAR, 1 / 60); b.step(Object.assign({}, CAR, { smoke: 2.2 }), 1 / 60); }
+  assert.ok(b.counts().smoke >= 1.8 * a.counts().smoke, `煙 ${b.counts().smoke} vs ${a.counts().smoke}`);
 });

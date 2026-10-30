@@ -29,7 +29,7 @@
 - 撞擊震動 ≤ 320ms；撞擊縮放 ≤ 150ms，套在 CSS `#camera` 上。
 - 3D canvas 疊放在牌桌之上，`#pills`、`#rival`、`#sceneBar`、HUD 之下。
 - 授權標註文字（CC BY 4.0），完整照抄：
-  `跑車模型「Midnight Predator」— 作者：<署名待製作人提供>，以 Meshy AI 生成；授權 CC BY 4.0（https://creativecommons.org/licenses/by/4.0/）；本遊戲已減面、縮小貼圖並重新置中。`
+  `跑車模型「Midnight Predator」— 作者：gavin，以 Meshy AI 生成；授權 CC BY 4.0（https://creativecommons.org/licenses/by/4.0/）；本遊戲已減面、縮小貼圖並重新置中。`
 - 註解與文件用繁體中文，風格比照 `src/sceneFx.js`。
 
 ## Review Focus
@@ -404,7 +404,7 @@ git commit -m "feat(w18a): 3D 跑車接進對局（地板路徑、放大撞牌�
 ### Task 5: 素材授權標註與文件同步
 
 **Files:**
-- Modify: `index.html`：設定面板底部加一行「素材授權」按鈕，點開顯示一個小面板，內容是 Global Constraints 的標註全文（`<署名待製作人提供>` 先照抄）
+- Modify: `index.html`：設定面板底部加一行「素材授權」按鈕，點開顯示一個小面板，內容是 Global Constraints 的標註全文（署名已提供：gavin）
 - Modify: `README.md`：新增「素材授權」一節，放同一段文字
 - Modify: `docs/handoff-w18a-scene-fx.md`：狀態改為「3D 車已接入」，列出新檔案、測試指令與未驗證事項（手機、實機 fps）
 - Modify: `docs/design/scene-fx-proposal.md`：Q13 標註「實作採自己牌桌上緣置中」；§3 的預告長度改成「整個小節」
@@ -445,6 +445,6 @@ git commit -m "docs(w18a): 跑車模型 CC BY 4.0 標註、handoff 更新"
 
 ## 不在本計畫內（要製作人另外決定或做）
 
-- 署名文字：製作人提供後，替換 `<署名待製作人提供>`（三處：設定面板、README、`assets/models/README.md`）。
+- 署名文字：已提供（gavin），三處（設定面板、README、`assets/models/README.md`）已替換。
 - PR #128 描述更新、PR #127 指引 §6：推送與 PR 操作要等製作人說才做。
 - 預告拉長後的平衡 sim 重跑（handoff §5，不屬於畫面工作）。

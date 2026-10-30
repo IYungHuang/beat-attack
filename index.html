@@ -3641,7 +3641,7 @@ document.documentElement.dataset.theme = window.__theme;
           <button class="linkbtn" id="creditsBtn" type="button" aria-expanded="false" aria-controls="creditsPanel">素材授權</button>
           <div class="credits-panel" id="creditsPanel" hidden>
             <h4>素材授權</h4>
-            <p>跑車模型「Midnight Predator」— 作者：&lt;署名待製作人提供&gt;，以 Meshy AI 生成；授權 CC BY 4.0（<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">https://creativecommons.org/licenses/by/4.0/</a>）；本遊戲已減面、縮小貼圖並重新置中。</p>
+            <p>跑車模型「Midnight Predator」— 作者：gavin，以 Meshy AI 生成；授權 CC BY 4.0（<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">https://creativecommons.org/licenses/by/4.0/</a>）；本遊戲已減面、縮小貼圖並重新置中。</p>
           </div>
         </div>
       </div>
@@ -8050,12 +8050,16 @@ function sceneCarLoad() {
 }
 // 每軌：地板點 (x, z)（讀軌道計算後的 transform，跟著 1s 過場走）、牌堆底緣到地板距離 gap、牌堆底緣中心的畫面座標 (sx, sy)。
 // transform 讀 DOM 會強制排版：跟 sceneGeo 一樣快取（過場中每幀讀）。玩家側的 (sx, sy) 由地板投影算，不讀 DOM；NOVA 側沒有 3D 相機，讀 DOM。
-function sceneLane(t, sd, st, now) {
+function sceneLaneM(t, now) {
   let c = t._sceneLane;
   if (!c || now < sceneGeoUntil || now >= c.at + 500) {
     const m = new DOMMatrix(getComputedStyle(t.el).transform);
-    c = t._sceneLane = { at: now, x: m.m41, y: m.m42, z: m.m43 };
+    c = t._sceneLane = { at: now, x: m.m41, y: m.m42, z: m.m43, ry: Math.atan2(m.m31, m.m11) }; // ry：rotateY（弧度）
   }
+  return c;
+}
+function sceneLane(t, sd, st, now) {
+  const c = sceneLaneM(t, now);
   const L = { id: t.id, x: c.x, z: c.z, gap: 210 - (c.y + 92) };
   if (sd === 0 && st) { const q = BA.sceneFloor.project(st, c.x, c.y + 92, c.z); L.sx = q.x; L.sy = q.y; }
   else { const vr = viewport.getBoundingClientRect(), r = t.pileEl.getBoundingClientRect(); L.sx = r.left + r.width / 2 - vr.left; L.sy = r.bottom - vr.top; }
@@ -8067,6 +8071,15 @@ var sceneFx = BA.createSceneFx({
     if (sd === 1 && !pveSplit()) return [];
     const now = performance.now(), st = sd === 0 ? sceneFloorState(0) : null;
     return ids.map((id) => trackOf(sd, id)).filter((t) => t && TW(t).active).map((t) => sceneLane(t, sd, st, now));
+  },
+  // 玩家側所有作用中軌道的牌堆（3D 遮擋板＋路線深度）：位置用快取的軌道矩陣；有牌＝有頂牌或還沒飛走的前一張
+  piles: (sd) => {
+    if (sd !== 0) return [];
+    const now = performance.now();
+    return tracks.filter((t) => TW(t).active).map((t) => {
+      const c = sceneLaneM(t, now);
+      return { id: t.id, x: c.x, y: c.y, z: c.z, ry: c.ry, cards: !!(t.topEl || t.pileEl.querySelector('.card.prev:not(.flying)')) };
+    });
   },
   floor: (sd) => sceneFloorState(sd), car3d: null,
   launchCard: (sd, id) => sceneLaunchCard(sd, id),
