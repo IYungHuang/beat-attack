@@ -876,3 +876,23 @@ EOF
 - 模擬玩家的「預告先拍掉」「煙裡吹散」行為：要有真人回放才能擬合（w10e §3）。
 - 無人機、輪子轉動、線上對戰開放場景（搬進 `CONFIG`、`cfgHash`）。
 - 推送、開 PR、更新 PR #128／#127 描述：等製作人說才做。
+
+---
+
+## 追加（試玩回饋，設計 §8）
+
+### Task 8：只留路線 B、悍馬懸吊與活的燒胎
+
+**Files:** `src/scene.js`（routes）、`src/sceneFx.js`（hummerAt 輸出姿態用的加速度／燒胎相位）、`src/sceneCar3d.js`（悍馬姿態：pitch／roll／彈簧—阻尼／燒胎抖動與甩尾，套在 lean group 或新 group；跑車不變）、Node 測試、`tests/browser/scene-hummer.mjs`（截圖與既有段落仍過）。
+
+- 姿態函式 `BA.hummerPose(state, input, dt)`（純函式）：input 含縱向加速度、橫向加速度、burn；回傳 `{ pitch, roll, lift, yawJitter }` 與新 state。Node 測試：急停後 pitch 至少過零兩次（欠阻尼）、加速時車尾下沉（符號）、同輸入確定性、dt 夾 0.1 不爆。
+- 燒胎：burn=1 時 yaw 來回（±4～8°）、高頻抖動、車尾下蹲；亂數用 sceneCar3d 自己的 xorshift（表演用），凍結時鐘時不變。
+- 行進方向跟速度方向，帶延遲。
+- 驗收：`npm test`、`match-golden`、`BA_GPU=1 scene-hummer`、`BA_GPU=1 scene-car`（跑車不變）；平均幀時間仍 ≤ 16.7 ms 級。
+
+### Task 9：震撼瞬間（畫面震、牌堆晃、V8 重低音）
+
+**Files:** `src/sceneFx.js`（cue：`hummerSlam` 在急停、`hummerLaunch` 在起步）、`index.html`（cue → 畫面震：`#scaler` 外層加 class 短暫位移，振幅 ≤ 6 px、≤ 0.35 s；目標兩軌牌堆晃動 CSS 動畫；新 sfx `hummerV8`：合成低頻鋸齒＋失真，燒胎期間一陣陣催油）、`tests/browser/scene-hummer.mjs`。
+
+- 純畫面，不改引擎、不影響判定與輸入。減少動態：不震不晃，只播音效。low-q 照常。
+- 驗收：browser 測試抓到 cue 時 class 出現且 0.5 s 內移除；減少動態下沒有 class；音效被呼叫；`npm test`、`match-golden`。
