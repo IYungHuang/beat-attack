@@ -277,3 +277,46 @@ test('hummerPose：lift 讓最低的輪胎剛好貼地（四輪著地點經 rota
     assert.ok(Math.abs(Math.min(...ys)) < 1e-6, `最低輪 ${Math.min(...ys)}`);
   }
 });
+
+// ---- W18a 悍馬震撼瞬間（Task 9，設計 §8「活的燒胎」）：催油節奏共用一條包絡 ----
+test('hummerRevEnv：0.6 + 0.4·max(0, sin(2π·2.2·ph))；hummerPose 的細抖用同一條（burn 倍數）', () => {
+  assert.equal(BA.hummerRevEnv(0), 0.6);
+  assert.ok(Math.abs(BA.hummerRevEnv(0.25 / 2.2) - 1) < 1e-12, '催油峰值');
+  assert.ok(Math.abs(BA.hummerRevEnv(0.75 / 2.2) - 0.6) < 1e-12, '低谷');
+  for (let i = 0; i < 300; i++) {
+    const ph = i / 97, e = BA.hummerRevEnv(ph);
+    assert.equal(e, 0.6 + 0.4 * Math.max(0, Math.sin(2 * Math.PI * 2.2 * ph)));
+  }
+});
+
+test('hummerRevCurve：在 [tau0, tau1] 均勻取 n 點 env(max(0, tau − burn0))；燒胎開始前是怠速 0.6', () => {
+  const c = BA.hummerRevCurve(-0.45, 1.2, 0, 34);
+  assert.equal(c.length, 34);
+  for (let i = 0; i < 34; i++) {
+    const tau = -0.45 + 1.65 * i / 33;
+    assert.ok(Math.abs(c[i] - BA.hummerRevEnv(Math.max(0, tau))) < 1e-6, `第 ${i} 點`);
+  }
+  assert.ok(c[0] === Math.fround(0.6) && c.every((v) => v >= 0.59 && v <= 1.0001));
+  assert.equal(BA.hummerRevCurve(0, 1, 0, 1).length, 2, 'n 至少 2（setValueCurveAtTime 的下限）');
+});
+
+test('燒胎煙跟著催油一陣陣（有 ph 時）：催油那半拍比低谷濃；整數個週期的平均速率與不脈動相近；burn = 0 不取亂數', () => {
+  const car = { x: 0, z: 400, ang: Math.PI / 2, slip: 0, len: 600, lights: 1, burn: 1 };
+  const P = 1 / 2.2, N = 240, dt = P * 2 / N;   // 2 個整週期（0.91 秒：煙壽命 ≥ 1.8 秒、總數 < 上限 180，活著的數量 = 噴出量）
+  const a = BA.carFxSim(5), b = BA.carFxSim(5);
+  let hi = 0, lo = 0;
+  for (let i = 0; i < N; i++) {
+    const ph = i * dt, n0 = a.counts().smoke;
+    a.step(Object.assign({}, car, { ph }), dt); b.step(car, dt);
+    const d = a.counts().smoke - n0;
+    if ((ph % P) < P / 2) hi += d; else lo += d;
+  }
+  const ca = a.counts().smoke, cb = b.counts().smoke;
+  assert.ok(ca < 180 && cb < 180, `沒碰到上限（${ca}、${cb}）`);
+  assert.ok(hi > lo * 1.8, `催油半拍 ${hi}、低谷 ${lo}`);
+  assert.ok(Math.abs(ca - cb) / cb < 0.12, `平均速率：脈動 ${ca}、不脈動 ${cb}`);
+  // burn = 0 帶 ph：序列與跑車一樣不變
+  const c = BA.carFxSim(7), d2 = BA.carFxSim(7), CARb = { x: 0, z: 400, ang: 0.3, slip: 0.7, len: 600, lights: 1 };
+  for (let i = 0; i < 60; i++) { c.step(Object.assign({}, CARb, { burn: 0, ph: i / 60 }), 1 / 60); d2.step(CARb, 1 / 60); }
+  assert.equal(JSON.stringify(c.snapshot()), JSON.stringify(d2.snapshot()));
+});

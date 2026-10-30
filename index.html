@@ -5682,6 +5682,11 @@ function resetLayers() {
   audio.layerGains.forEach((g) => { g.gain.cancelScheduledValues(0); g.gain.setValueAtTime(0, ctx.currentTime); g.gain.value = 0; });
 }
 
+// V8 失真曲線（軟削波，算一次）
+function v8Curve() {
+  if (!audio.v8Curve) { const n = 1024, c = new Float32Array(n); for (let i = 0; i < n; i++) { const x = i / (n - 1) * 2 - 1; c[i] = 7 * x / (1 + 6 * Math.abs(x)); } audio.v8Curve = c; }
+  return audio.v8Curve;
+}
 function sfx(type, arg) {
   const ctx = audio.ctx;
   if (!ctx) return;
@@ -5708,6 +5713,33 @@ function sfx(type, arg) {
     fl.frequency.setValueAtTime(3400, t); fl.frequency.exponentialRampToValueAtTime(900, t + 0.5);
     const g = ctx.createGain(); s.connect(fl); fl.connect(g); g.connect(audio.master);
     env(g, t, 0.03, 0.2, 0.28); s.start(t, Math.random() * 1.5); s.stop(t + 0.6);
+  }
+  // W18a 悍馬（Task 9）：急停的一記重擊＋V8 低吼（兩支低頻鋸齒＋次低音方波 → 失真 → 低通）。急停到起步（arg：{ tau, until, burn0 }）之間
+  // 跟著催油包絡 BA.hummerRevEnv 一陣陣拉高轉速、音量、亮度（與車身細抖、燒胎煙同拍，排在音訊時間上）；結尾暴衝起步拉高轉速後收掉
+  else if (type === 'hummerV8') {
+    const a = arg || {}, dur = Math.max(0, (+a.until || 0) - (+a.tau || 0)), dest = audio.dest || audio.master;
+    const F0 = 44, G0 = 0.05, G1 = 0.15, C0 = 260, C1 = 900; // 怠速基頻（Hz）、怠速／催油音量、低通（Hz）【推測】
+    kick(t, dest);
+    const o1 = ctx.createOscillator(), o2 = ctx.createOscillator(), o3 = ctx.createOscillator(), pre = ctx.createGain(), sh = ctx.createWaveShaper(), fl = ctx.createBiquadFilter(), g = ctx.createGain();
+    o1.type = 'sawtooth'; o2.type = 'sawtooth'; o2.detune.value = 14; o3.type = 'square'; // 兩缸組略為不齊，聽起來比較粗
+    pre.gain.value = 0.45; sh.curve = v8Curve(); sh.oversample = '2x'; fl.type = 'lowpass'; fl.Q.value = 2;
+    [o1, o2, o3].forEach((o) => o.connect(pre)); pre.connect(sh); sh.connect(fl); fl.connect(g); g.connect(dest);
+    const n = Math.max(2, Math.ceil(dur * 60)), ev = dur > 0.05 && BA.hummerRevCurve ? BA.hummerRevCurve(+a.tau, +a.until, +a.burn0 || 0, n) : null;
+    let te = t;
+    if (ev) { // 催油：k = 0（怠速）～1（峰值）
+      const fq = new Float32Array(n), fq3 = new Float32Array(n), fc = new Float32Array(n), gc = new Float32Array(n);
+      for (let i = 0; i < n; i++) { const k = (ev[i] - 0.6) / 0.4; fq[i] = F0 * (1 + 0.7 * k); fq3[i] = fq[i] / 2; fc[i] = C0 + (C1 - C0) * k; gc[i] = G0 + (G1 - G0) * k; }
+      o1.frequency.setValueCurveAtTime(fq, t, dur); o2.frequency.setValueCurveAtTime(fq, t, dur); o3.frequency.setValueCurveAtTime(fq3, t, dur);
+      fl.frequency.setValueCurveAtTime(fc, t, dur); g.gain.setValueCurveAtTime(gc, t, dur);
+      te = t + dur;
+    } else { // 太晚才到（已過起步）：只剩起步那一下
+      [o1, o2].forEach((o) => o.frequency.setValueAtTime(F0, t)); o3.frequency.setValueAtTime(F0 / 2, t); fl.frequency.setValueAtTime(C0, t); g.gain.setValueAtTime(G0, t);
+    }
+    // 暴衝起步：0.45 秒轉速拉到 2.6 倍、亮起來，0.9 秒內收掉（事件時間都在曲線結束之後）
+    [o1, o2].forEach((o) => o.frequency.exponentialRampToValueAtTime(F0 * 2.6, te + 0.45)); o3.frequency.exponentialRampToValueAtTime(F0 * 1.3, te + 0.45);
+    fl.frequency.exponentialRampToValueAtTime(1800, te + 0.4);
+    g.gain.linearRampToValueAtTime(G1 * 1.1, te + 0.25); g.gain.exponentialRampToValueAtTime(0.0001, te + 0.9);
+    [o1, o2, o3].forEach((o) => { o.start(t); o.stop(te + 1); });
   }
   else if (type === 'carCrash') { kick(t); noiseHit(t, 0.18, 0.22, 'bandpass', 2400, 2); tone('square', 520, t, 0.1, 0.08, 0.003, { type: 'lowpass', f: 1800 }); tone('triangle', 180, t + 0.03, 0.18, 0.1); }
   else if (type === 'trap') { const o = tone('square', 400, t, 0.15, 0.14); o.frequency.exponentialRampToValueAtTime(150, t + 0.15); }
@@ -8129,7 +8161,8 @@ var sceneFx = BA.createSceneFx({
   },
   launchCard: (sd, id) => sceneLaunchCard(sd, id),
   shake: () => sceneShake(),
-  sfx: (kind) => sfx(kind),
+  sfx: (kind, arg) => sfx(kind, arg),
+  jolt: (kind, ids) => sceneJolt(kind, ids),
 });
 { const r0 = viewport.getBoundingClientRect(); sceneFx.resize(r0.width, r0.height, Math.min(2, window.devicePixelRatio || 1)); }
 sceneCarLoad();
@@ -8186,12 +8219,38 @@ function sceneLaunchCard(sd, id) {
 }
 // 撞擊震動（≤ 320ms）＋ #camera 縮放脈衝（≤ 150ms，見 scenePunchZ）。震動是 WAAPI 疊在 #camera 上、不在 cam 裡，
 // 所以同一組關鍵影格也套在車的 canvas（3D 或 2D 後備）上，車才會跟著地板一起晃。
-function sceneShake() {
+// amp／ms／punch：預設＝跑車撞擊（16px、300ms、有縮放脈衝）；悍馬震撼瞬間用較輕的（sceneJolt）。
+// 震動期間 body[data-scene-shake]＝振幅（WAAPI 不留 class；給測試看），ms 後移除。
+let sceneShakeTimer = 0;
+function sceneShake(amp = 16, ms = 300, punch = true) {
   if (sceneReduced()) return;
-  const kf = [{ transform: 'translate(0,0)' }, { transform: 'translate(-16px,9px)' }, { transform: 'translate(14px,-10px)' }, { transform: 'translate(-8px,5px)' }, { transform: 'translate(3px,-2px)' }, { transform: 'translate(0,0)' }];
+  const k = amp / 16, T = (x, y) => ({ transform: `translate(${x * k}px,${y * k}px)` });
+  const kf = [{ transform: 'translate(0,0)' }, T(-16, 9), T(14, -10), T(-8, 5), T(3, -2), { transform: 'translate(0,0)' }];
   const els = [camera, camera2, sceneCar3d ? $('#sceneCar3d') : $('#sceneFxCv')];
-  els.forEach((c) => c.animate(kf, { duration: 300, composite: 'add' }));
-  scenePunchT0 = performance.now();
+  els.forEach((c) => c.animate(kf, { duration: ms, composite: 'add' }));
+  if (punch) scenePunchT0 = performance.now();
+  document.body.dataset.sceneShake = String(amp);
+  clearTimeout(sceneShakeTimer);
+  sceneShakeTimer = setTimeout(() => { delete document.body.dataset.sceneShake; }, ms);
+}
+// W18a 悍馬震撼瞬間（Task 9）：急停（hummerSlam）、暴衝起步（hummerLaunch）→ 畫面輕震（≤ 6px、≤ 0.35s，沒有縮放脈衝）＋玩家側目標牌堆晃一下。
+// 牌堆晃：WAAPI composite add（疊在 .pile 原本的 transform／bump 動畫上），期間加 .jolt（只當標記，ms 後移除）。減少動態：都不做（聲音另由 hummerV8 播）。
+const SCENE_JOLT = { hummerSlam: { amp: 6, ms: 320, deg: 3.5, lift: 8, wob: 380 }, hummerLaunch: { amp: 5, ms: 260, deg: 2.5, lift: 5, wob: 320 } }; // 【推測】
+function sceneJolt(kind, ids) {
+  const J = SCENE_JOLT[kind];
+  if (!J || sceneReduced()) return;
+  sceneShake(J.amp, J.ms, false);
+  const kf = [{ transform: 'translateY(0) rotateZ(0deg)' }, { transform: `translateY(${-J.lift}px) rotateZ(${-J.deg}deg)` }, { transform: `translateY(0) rotateZ(${J.deg * 0.6}deg)` },
+    { transform: `translateY(${-J.lift * 0.25}px) rotateZ(${-J.deg * 0.25}deg)` }, { transform: 'translateY(0) rotateZ(0deg)' }];
+  (ids || []).forEach((id) => {
+    const t = trackOf(0, id);
+    if (!t || !TW(t).active || !t.pileEl.animate) return;
+    const el = t.pileEl;
+    el.animate(kf, { duration: J.wob, easing: 'ease-out', composite: 'add' });
+    el.classList.add('jolt');
+    clearTimeout(el._joltT);
+    el._joltT = setTimeout(() => el.classList.remove('jolt'), J.wob);
+  });
 }
 const pveSplitWanted = () => /[?&]split=pve(&|$)/.test(location.search) && matchMedia('(min-width: 900px)').matches && !matchMedia('(pointer: coarse)').matches;
 function setPveSplit(on) {

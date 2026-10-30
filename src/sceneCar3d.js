@@ -25,6 +25,7 @@
   var BLOW_V = 900, BLOW_LIFE = 0.45;
   var PILE_W = 132, PILE_H = 184;                  // .pile 的大小（index.html CSS）
   var BURN_RATE = 34 * 2.2;                        // 燒胎煙（burn = 1）每輪每秒：甩尾煙（slip ≈ 0.6、smoke 1 時 34／秒）的 2.2 倍
+  var BURN_PULSE_MEAN = 0.4 + 0.48 / Math.PI;      // 燒胎煙脈動（Task 9）：速率 × env²／此值；env² 在整數個催油週期的平均（0.36～1 → 約 0.65～1.81 倍）【推測：用平方讓催油那一下明顯變濃】
 
   // 模型座標（車長 1、車頭 +X、Y 向上、車寬沿 Z）上的幾個點（由模型頂點分佈量得）
   var REAR_WHEEL_X = -0.30, FRONT_WHEEL_X = 0.26, WHEEL_Z = 0.19;
@@ -77,6 +78,16 @@
   var HP_SUB = 1 / 120;        // 彈簧積分子步（秒）：dt 先夾到 0.1，最多 12 步
   var HP_WHEEL_X = 0.32, HP_WHEEL_Z = 0.44 * 0.690;   // 悍馬輪胎著地點（車長 = 1；同 BA.carLights(size) 的後輪 x 與側傾用的輪胎外緣）
   BA.HUMMER_WHEEL_X = HP_WHEEL_X;                     // 甩尾以前輪為軸（sceneCar3d 的 placeCar 用）
+  // 催油包絡（Task 9）：0.6（怠速）～1（催油峰值），HP_REV_HZ 一陣。車身細抖（× burn）、V8 音效（index.html 的 hummerV8）、
+  // 後輪燒胎煙的濃淡都用這一條，聲音與抖動、煙同拍。ph = 燒胎開始後的秒數（hummerAt 的 ph；只看 tau）。
+  BA.hummerRevEnv = function (ph) { return 0.6 + 0.4 * Math.max(0, Math.sin(2 * Math.PI * HP_REV_HZ * ph)); };
+  // 給 setValueCurveAtTime：tau0～tau1（含兩端）均勻取 n 點（至少 2）的 hummerRevEnv(max(0, tau − burn0))；燒胎開始前是怠速 0.6。
+  BA.hummerRevCurve = function (tau0, tau1, burn0, n) {
+    n = Math.max(2, Math.floor(n) || 2);
+    var out = new Float32Array(n);
+    for (var i = 0; i < n; i++) out[i] = BA.hummerRevEnv(Math.max(0, tau0 + (tau1 - tau0) * i / (n - 1) - burn0));
+    return out;
+  };
   function spring(x, v, target, hz, zeta, h) {   // 半隱式 Euler：v 先更新再更新 x
     var w = 2 * Math.PI * hz;
     v += (w * w * (target - x) - 2 * zeta * w * v) * h;
@@ -98,7 +109,7 @@
     }
     var pitch = p, roll = r, yaw = 0, up = 0;
     if (burn > 0) {
-      var TAU = 2 * Math.PI, env = burn * (0.6 + 0.4 * Math.max(0, Math.sin(TAU * HP_REV_HZ * ph)));
+      var TAU = 2 * Math.PI, env = burn * BA.hummerRevEnv(ph);
       pitch += HP_SHIVER * env * (0.6 * Math.sin(TAU * 29.3 * ph) + 0.4 * Math.sin(TAU * 41.7 * ph + 1.3));
       roll += HP_SHIVER * env * (0.6 * Math.sin(TAU * 33.1 * ph + 0.4) + 0.4 * Math.sin(TAU * 47.9 * ph + 2.1));
       up = HP_SHIVER_LIFT * L * env * (0.5 + 0.5 * Math.sin(TAU * 23.7 * ph + 0.9));
@@ -211,7 +222,9 @@
       // 燒胎（悍馬）：後輪噴大團濃煙，往車尾方向噴出、再往 −z（牌堆方向）飄；burn = 0 時不取亂數（跑車的序列不變）
       var burn = clamp(+car.burn || 0, 0, 1);
       if (burn > 0) {
-        S.bacc += BURN_RATE * burn * dt;
+        // 有 ph（悍馬）時跟著催油一陣陣：催油那一下煙更濃、平均速率不變；沒有 ph 時不脈動
+        var rv = typeof car.ph === 'number' ? BA.hummerRevEnv(car.ph) : 0;
+        S.bacc += BURN_RATE * burn * (rv ? rv * rv / BURN_PULSE_MEAN : 1) * dt;
         while (S.bacc >= 1) {
           S.bacc -= 1;
           for (k = 0; k < 2; k++) {

@@ -418,11 +418,22 @@
       al: (ax * ca + az * sa) / Lk, at: (-ax * sa + az * ca) / Lk, hold: hold, ph: Math.max(0, tau - bw[0]) };
   }
   function velAt(wp, tau) { var e = 0.04, a = posAt(wp, tau - e), b = posAt(wp, tau + e); return [(b[0] - a[0]) / (2 * e), (b[1] - a[1]) / (2 * e)]; }
+  // 震撼瞬間（Task 9，路線 B）：−0.45 急停（hummerSlam）、燒胎窗結束暴衝起步（hummerLaunch）；jolt = 畫面輕震＋目標牌堆晃（o.jolt，不出聲）。
+  // hummerV8：急停起到起步的 V8 低吼（until = 起步 tau、burn0 = 燒胎開始 tau，催油包絡 BA.hummerRevEnv(tau − burn0) 由呼叫端排在音訊時間上）。
+  // 路線 A 不停車也沒有起步，不加。
   function hummerCues(T, route) {
+    var bw = HUM_BURN.B;
     var c = route === 'B'
-      ? [{ at: T + 0.05, kind: 'carRev' }, { at: -0.45 - hummerDrift(T), kind: 'carDrift' }, { at: 0, kind: 'carRev' }, { at: 0.05, kind: 'carDrift' }, { at: 1.2, kind: 'carRev' }]
+      ? [{ at: T + 0.05, kind: 'carRev' }, { at: -0.45 - hummerDrift(T), kind: 'carDrift' }, { at: 0, kind: 'carRev' }, { at: 0.05, kind: 'carDrift' }, { at: 1.2, kind: 'carRev' },
+        { at: -0.45, kind: 'hummerSlam', jolt: true }, { at: -0.45, kind: 'hummerV8', until: bw[1], burn0: bw[0] }, { at: bw[1], kind: 'hummerLaunch', jolt: true }]
       : [{ at: T + 0.05, kind: 'carRev' }, { at: -0.7, kind: 'carRev' }, { at: -0.4, kind: 'carDrift' }, { at: 0, kind: null }];
     return c.sort(function (x, y) { return x.at - y.at; });
+  }
+  // 悍馬 cue 到點：jolt → o.jolt(kind, 目標軌)（沒給就略過）；其餘 → o.sfx(kind[, { tau, until, burn0 }])。sound = true（減少動態）只出聲。
+  function hummerCue(o, c, tau, tracks, sound) {
+    if (c.jolt) { if (!sound && o.jolt) o.jolt(c.kind, tracks); return; }
+    if (c.until != null) o.sfx(c.kind, { tau: tau, until: c.until, burn0: c.burn0 });
+    else o.sfx(c.kind);
   }
   // 悍馬車長（不從跑車的 C5 放大車長推算）：1.6 × 兩條目標軌的 x 間距，夾在 [300, 520]。lanes：[{ x }]（目標軌，取最左、最右）。
   // FOUR 版面（x ∓135）≈ 432。少於兩軌時用 432。
@@ -453,12 +464,14 @@
   //      lanes(side, ids) → [{ id, x, z, gap, sx, sy }]（x, z：該軌在 #camera 空間的地板點；gap：牌堆底緣到地板；sx, sy：牌堆底緣中心的畫面座標；只含看得到的軌；每幀會呼叫，呼叫端要快取、不要每次讀 DOM）,
   //      floor(side) → FloorState（BA.sceneFloor；side 1 為 null）, project(st, x, y, z)（預設 BA.sceneFloor.project）,
   //      car3d（BA.createSceneCar3d 的 api，可為 null → 2D；模型動態載入，晚到時用 setCar3d(api, ratio) 接上）, carRatio（模型 車高／車長）,
-  //      launchCard(side, id)（讓那張牌飛走）, shake(), sfx(kind),
+  //      launchCard(side, id)（讓那張牌飛走）, shake(), sfx(kind[, arg]),
+  //      jolt(kind, tracks)（悍馬震撼瞬間 hummerSlam／hummerLaunch：畫面輕震＋目標牌堆晃；可省略。減少動態不會呼叫）,
   //      smoke(side) → [{ id, x, z, gap, sx, sy, alpha }]（悍馬：該側還在煙裡的軌，每幀讀；可省略） }
   // 路徑在地板座標（#camera 空間的 x, z，地板 y = 210）上；3D 版由 car3d 畫，2D 版把同一條路徑投影到畫面再畫俯視輪廓車。
   BA.createSceneFx = function (o) {
     var cv = o.canvas, g = cv.getContext('2d');
     var W = 0, H = 0, dpr = 1;
+    var Q = null;                       // 減少動態的悍馬：只出聲的 cue 清單 { impact, tracks, cues }（不演車，S 為 null）
     var S = null;                       // 目前這一次：{ impact, tracks, tauStart, go, hits, cues, lastTau, len, ext, wp（tau ≥ 0.30 起凍結的路線） }
     var smoke = [], skids = [[], []], sparks = [], rings = [], labels = [];
     var flash = 0, font = 'sans-serif';
@@ -565,7 +578,14 @@
     // 預告開始：車出場。leadSteps＝到撞擊還有幾步。車長在這裡先算一次；對準目標前（tau < −0.45）軌道位置變了（軌數改變、REVERSE、視窗改變）會在 draw 重算
     // kind：'car'（跑車）／'smoke'（悍馬，BA.sceneVehicles）；route：悍馬路線 'A'／'B'
     function start(impactStep, tracks, leadSteps, kind, route) {
-      if (o.reduced()) return;
+      Q = null;
+      if (o.reduced()) { // 減少動態：不演車；悍馬的聲音照樣按時間點播（不震不晃）
+        if (kind === 'smoke') {
+          var V = BA.sceneVehicles.smoke, T = -Math.max(1.0, leadSteps * o.stepSec());
+          Q = { impact: impactStep, tracks: tracks, cues: V.cues(T, route === 'B' ? 'B' : 'A').filter(function (c) { return c.kind && !c.jolt; }).map(function (c) { return Object.assign({}, c, { done: false }); }) };
+        }
+        return;
+      }
       if (kind === 'smoke') { startSmoke(impactStep, tracks, leadSteps, route); return; }
       S = plan(tracks, leadSteps); S.impact = impactStep; S.kind = 'car';
       S.cues.push({ at: S.tauStart + 0.40 * -S.tauStart, kind: 'carDrift', done: false }, { at: drift2At(S.tauStart), kind: 'carDrift', done: false }, { at: -0.5, kind: 'carRev', done: false },
@@ -582,7 +602,7 @@
       var V = BA.sceneVehicles.smoke, T = -Math.max(1.0, leadSteps * o.stepSec());
       route = route === 'B' ? 'B' : 'A';
       S = { kind: 'smoke', V: V, route: route, impact: impactStep, tracks: tracks, tauStart: T, go: null, hits: null, lastTau: null, geo: null, wp: null,
-        cues: V.cues(T, route).map(function (c) { return { at: c.at, kind: c.kind, done: false }; }) };
+        cues: V.cues(T, route).map(function (c) { return Object.assign({}, c, { done: false }); }) };
       S.len = V.len(o.lanes(0, tracks));
       skids = [[], []];
       if (car3d) car3d.clear();
@@ -703,7 +723,7 @@
         }
       }
       var car = V.at(S.wp, tau, S.len); lastCar = car;
-      S.cues.forEach(function (c) { if (!c.done && c.kind && tau >= c.at) { c.done = true; o.sfx(c.kind); } });
+      S.cues.forEach(function (c) { if (!c.done && c.kind && tau >= c.at) { c.done = true; hummerCue(o, c, tau, S.tracks, false); } });
       if (!S.v3d && car.burn > 0.05 && dt > 0 && tau < V.tauEnd) { // 2D 燒胎煙：後輪噴出大團煙
         var cc = car2d(st, car);
         rearWheels(cc, 'smoke').forEach(function (w) {
@@ -729,6 +749,11 @@
     }
 
     function draw() {
+      if (Q) { // 減少動態的悍馬聲音：在任何提早 return 之前處理
+        var qt = (o.stepNow() - Q.impact) * o.stepSec();
+        Q.cues.forEach(function (c) { if (!c.done && qt >= c.at) { c.done = true; hummerCue(o, c, qt, Q.tracks, true); } });
+        if (qt > HUM_END || Q.cues.every(function (c) { return c.done; })) Q = null;
+      }
       if (!W) return;
       var red = o.reduced();
       if ((S || live3d) && red) { abortReduced(); return; }
@@ -862,7 +887,7 @@
       g.restore();
     }
 
-    function reset() { S = null; smoke = []; skids = [[], []]; sparks = []; rings = []; labels = []; flash = 0; if (W) { g.clearRect(0, 0, W, H); } cv._dirty = false; if (car3d) car3d.clear(); live3d = false; lastKey = null; lastCar = null; clouds2d = 0; lastClk = null; }
+    function reset() { S = null; Q = null; smoke = []; skids = [[], []]; sparks = []; rings = []; labels = []; flash = 0; if (W) { g.clearRect(0, 0, W, H); } cv._dirty = false; if (car3d) car3d.clear(); live3d = false; lastKey = null; lastCar = null; clouds2d = 0; lastClk = null; }
     // 3D 車晚到（模型是動態載入）：接上之後的幀改由 3D 畫；ratio＝模型 車高／車長
     function setCar3d(api, ratio) {
       if (car3d && car3d !== api) car3d.clear();

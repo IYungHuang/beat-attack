@@ -87,6 +87,32 @@ function aim(page, sd, id) {
 }
 const smokedIds = (page, sd = 0) => page.evaluate((sd) => stageTracks(sd).filter((t) => t.el.classList.contains('smoked')).map((t) => t.id).sort(), sd);
 const c3 = (page) => page.evaluate(() => { const c = window.__sceneCar3d; return c && { drawn: c.stats.drawn, clouds: c.stats.clouds, particles: c.stats.particles, vehicle: c.vehicle(), lanes: c._debug.clouds() }; });
+// 震撼瞬間（Task 9）的標記：body[data-scene-shake]（畫面震）與 .pile.jolt（牌堆晃）出現／移除的時刻（MutationObserver）
+function watchJolt(page) {
+  return page.evaluate(() => {
+    window.__jolt = [];
+    new MutationObserver((ms) => {
+      for (const m of ms) {
+        const el = m.target, now = performance.now();
+        if (m.attributeName === 'data-scene-shake' && el === document.body) window.__jolt.push({ k: 'shake', on: el.hasAttribute('data-scene-shake'), v: el.dataset.sceneShake || null, t: now });
+        else if (m.attributeName === 'class' && el.classList.contains('pile')) {
+          const was = /(^|\s)jolt(\s|$)/.test(m.oldValue || ''), on = el.classList.contains('jolt');
+          if (was !== on) { const t = tracks.find((x) => x.pileEl === el); window.__jolt.push({ k: 'pile:' + (t ? t.id : '?'), on, t: now }); }
+        }
+      }
+    }).observe(document.body, { attributes: true, attributeFilter: ['data-scene-shake', 'class'], attributeOldValue: true, subtree: true });
+  });
+}
+// 每個標記：出現 n 次，每次都在 0.5 秒內移除；回傳 { key: [持續 ms…] }
+function joltSpans(log) {
+  const open = {}, spans = {};
+  for (const e of log) {
+    if (e.on) { if (open[e.k] == null) open[e.k] = e.t; }
+    else if (open[e.k] != null) { (spans[e.k] = spans[e.k] || []).push(e.t - open[e.k]); open[e.k] = null; }
+  }
+  for (const k in open) if (open[k] != null) (spans[k] = spans[k] || []).push(Infinity);
+  return spans;
+}
 const pre = (route) => ({ type: 'scenePreview', tracks: TARGETS, kind: 'smoke', route });
 const sweep = (route) => ({ type: 'sceneSweep', tracks: TARGETS, kind: 'smoke', route });
 
@@ -152,8 +178,22 @@ async function runRouteB() {
   const { page, errors } = g;
   try {
     await setup(page);
+    await watchJolt(page);
     await engine(page, pre('B'));
     await waitTex(page);
+    // Task 9：急停（tau −0.45）→ 畫面輕震（≤ 6px）＋ S、D 牌堆晃，0.5 秒內移除；V8 音效開始。tau 凍結時等標記移除，姿態不受影響
+    await drive(page, -0.43);
+    await frames(page, 2);
+    const j1 = await page.evaluate(() => ({ shake: document.body.dataset.sceneShake || null, piles: tracks.filter((t) => t.pileEl.classList.contains('jolt')).map((t) => t.id).sort(), sfx: window.__sfx.slice() }));
+    console.log('B 急停', JSON.stringify({ shake: j1.shake, piles: j1.piles }), 'sfx', j1.sfx.filter((k) => /^hummer|^car/.test(k)).join(','));
+    assert.ok(j1.shake && +j1.shake <= 6, `2（T9）: 急停畫面輕震（振幅 ${j1.shake}）`);
+    assert.deepEqual(j1.piles, ['D', 'S'], '2（T9）: 只有目標兩軌的牌堆晃');
+    assert.ok(j1.sfx.includes('hummerV8'), '2（T9）: 急停時播 hummerV8');
+    await page.waitForTimeout(550);
+    let sp = joltSpans(await page.evaluate(() => window.__jolt));
+    console.log('B 急停標記持續（ms）', JSON.stringify(sp));
+    for (const k of ['shake', 'pile:S', 'pile:D']) assert.ok(sp[k] && sp[k].length === 1 && sp[k][0] <= 500, `2（T9）: ${k} 出現一次、0.5 秒內移除（${sp[k]}）`);
+    assert.ok(!Object.keys(sp).some((k) => !['shake', 'pile:S', 'pile:D'].includes(k)), `2（T9）: 其他牌堆不晃（${Object.keys(sp)}）`);
     await drive(page, -0.38);
     await frames(page, 2);
     await shot(page, 'scene-hummer-B-hardstop.png');   // Task 8：急煞剛停（車頭下沉、車身回彈）
@@ -188,6 +228,15 @@ async function runRouteB() {
     const cl = (await c3(page)).clouds;
     assert.ok(cl >= 20, `2: 煙雲 ≥ 20（${cl}）`);
     await shot(page, 'scene-hummer-B.png');
+    // Task 9：暴衝起步（tau 1.2）→ 再一次輕震＋牌堆晃，0.5 秒內移除
+    await drive(page, 1.25);
+    await frames(page, 2);
+    await page.waitForTimeout(550);
+    sp = joltSpans(await page.evaluate(() => window.__jolt));
+    console.log('B 起步後標記持續（ms）', JSON.stringify(sp));
+    for (const k of ['shake', 'pile:S', 'pile:D']) assert.ok(sp[k] && sp[k].length === 2 && sp[k].every((x) => x <= 500), `2（T9）: 起步 ${k} 第二次出現、0.5 秒內移除（${sp[k]}）`);
+    assert.ok((await page.evaluate(() => window.__jolt.filter((e) => e.k === 'shake' && e.on).map((e) => +e.v))).every((v) => v <= 6), '2（T9）: 起步振幅 ≤ 6px');
+    assert.equal((await page.evaluate(() => window.__sfx.filter((k) => k === 'hummerV8'))).length, 1, '2（T9）: hummerV8 一場只播一次');
     assert.deepEqual(errors, [], '2：無頁面錯誤');
   } finally { await g.close(); }
 }
@@ -402,13 +451,19 @@ async function runReduced() {
     await settled(page);
     assert.equal(await page.evaluate(() => window.__sceneCar3d), null, '10: reduced → __sceneCar3d === null');
     await setup(page);
-    await engine(page, pre('A'));
+    await watchJolt(page);
+    await engine(page, pre('B'));
     await drive(page, -0.5);
     assert.equal(await page.evaluate(() => sceneFx.running()), false, '10: 不演車');
-    await engine(page, sweep('A'));
+    await engine(page, sweep('B'));
     await drive(page, 0.6);
     await frames(page, 2);
     assert.deepEqual(await smokedIds(page), ['D', 'S'], '10: S、D 被燻');
+    // Task 9：減少動態 → 急停不震不晃（沒有任何標記），V8 音效照播
+    const rj = await page.evaluate(() => ({ log: window.__jolt.slice(), sfx: window.__sfx.slice() }));
+    console.log('reduced 震撼瞬間', JSON.stringify(rj.log), 'sfx', rj.sfx.join(','));
+    assert.deepEqual(rj.log, [], '10: 減少動態沒有畫面震／牌堆晃');
+    assert.ok(rj.sfx.includes('hummerV8'), '10: 減少動態仍播 hummerV8');
     const pc = await page.evaluate(() => ({ c: getComputedStyle(trackOf(0, 'S').pileEl, '::before').content, a: getComputedStyle(trackOf(0, 'A').pileEl, '::before').content, lowq: document.body.classList.contains('low-q') }));
     console.log('reduced ::before', JSON.stringify(pc));
     assert.equal(pc.lowq, false, '10: 不是低畫質');

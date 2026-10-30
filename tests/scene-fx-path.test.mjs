@@ -219,8 +219,24 @@ test('sceneVehicles.car 與現行相同：tauEnd 3.45、lenK 1、impacts true；
   for (const r of ['A', 'B']) {
     const cs = H.cues(-2.5, r);
     for (let i = 1; i < cs.length; i++) assert.ok(cs[i].at >= cs[i - 1].at);
-    cs.forEach((c) => assert.ok(c.kind === null || ['carRev', 'carDrift'].includes(c.kind)));
+    cs.forEach((c) => assert.ok(c.kind === null || ['carRev', 'carDrift', 'hummerSlam', 'hummerV8', 'hummerLaunch'].includes(c.kind)));
   }
+});
+
+test('悍馬震撼瞬間（Task 9）：路線 B 在 −0.45 急停（hummerSlam＋hummerV8 到 1.2）、1.2 暴衝起步（hummerLaunch）；原本的 cue 不變；路線 A 沒有', () => {
+  const H = BA.sceneVehicles.smoke, T = -2.5;
+  const B = H.cues(T, 'B');
+  const pick = (k) => B.filter((c) => c.kind === k);
+  assert.deepEqual(pick('hummerSlam'), [{ at: -0.45, kind: 'hummerSlam', jolt: true }]);
+  assert.deepEqual(pick('hummerLaunch'), [{ at: 1.2, kind: 'hummerLaunch', jolt: true }]);
+  assert.deepEqual(pick('hummerV8'), [{ at: -0.45, kind: 'hummerV8', until: 1.2, burn0: 0 }]);
+  assert.deepEqual(B.filter((c) => /^car/.test(c.kind)).map((c) => [c.at, c.kind]),
+    [[T + 0.05, 'carRev'], [-0.45 - 0.4, 'carDrift'], [0, 'carRev'], [0.05, 'carDrift'], [1.2, 'carRev']]);
+  assert.ok(!H.cues(T, 'A').some((c) => /^hummer/.test(c.kind || '')));
+  // 急停時刻 = hummerAt 的 hold 開始；起步 = 燒胎窗結束（之後 hold = 0）
+  const wp = BA.sceneHummerPath(PH(T), 'B');
+  assert.equal(BA.sceneHummerAt(wp, -0.46, 432).hold, 0); assert.equal(BA.sceneHummerAt(wp, -0.45, 432).hold, 1);
+  assert.equal(BA.sceneHummerAt(wp, 1.2, 432).hold, 1); assert.equal(BA.sceneHummerAt(wp, 1.21, 432).hold, 0);
 });
 
 test('smokeCloudAlpha：inAt 起 0.3 秒內長滿；最後 4 步線性散去；到期為 0', () => {
