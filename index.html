@@ -1053,6 +1053,17 @@ body.reduced-motion #pips.ts-end, body.reduced-motion #pips2.ts-end { animation:
     repeating-linear-gradient(115deg, rgba(255,255,255,.02) 0 2px, transparent 2px 7px);
 }
 body.low-q .fogged .track .pile::before { content: none; }
+/* W18a 悍馬燻煙：模糊比照霧化，但只套在被燻的那幾軌（.fogged 仍套在整個 camera，不改） */
+.track.smoked .card .big, .track.smoked .card .sym, .track.smoked .card .corner { filter: blur(14px) brightness(.55) contrast(.85); }
+.track.smoked .pile::before {
+  content: "";
+  position: absolute; inset: 0; z-index: 3; pointer-events: none;
+  transform: translateZ(6px);
+  background:
+    radial-gradient(120% 80% at 50% 40%, rgba(190,210,255,.06), rgba(120,140,190,.16) 70%),
+    repeating-linear-gradient(115deg, rgba(255,255,255,.02) 0 2px, transparent 2px 7px);
+}
+body.low-q .track.smoked .pile::before { content: none; }
 .track.locked .pile::after {
   content: "鎖";
   position: absolute; inset: 0;
@@ -1104,6 +1115,7 @@ body.cb .card.col-GOLD .face {
 .rv-tags span.imm { border-style: dashed; }
 @media (prefers-reduced-motion: reduce) { .track.cast-target .face { animation: none; } }
 .pill.fog { color: #b9c2ff; }
+.pill.smoke { color: #b9c2ff; }
 .pill.lock { color: var(--bad); }
 .pill.fake { color: var(--red); }
 .pill.mirror { color: #c9a6ff; }
@@ -3296,7 +3308,7 @@ document.documentElement.dataset.theme = window.__theme;
     <div id="edge"></div>
     <div id="pills"></div>
     <!-- W18a 場景列：預告＋倒數（霓虹・跑車）。純視覺、不攔觸控；位置在自己牌桌上緣，不與 #pills／#rival 重疊 -->
-    <div id="sceneBar" hidden role="status" aria-live="polite"><span class="sc-ico" aria-hidden="true"></span><b>跑車</b><i id="sceneLanes"></i><em id="sceneBeats"></em></div>
+    <div id="sceneBar" hidden role="status" aria-live="polite"><span class="sc-ico" aria-hidden="true"></span><b id="sceneKind">跑車</b><i id="sceneLanes"></i><em id="sceneBeats"></em></div>
     <canvas id="sceneCar3d" aria-hidden="true"></canvas>
     <canvas id="sceneFxCv" aria-hidden="true"></canvas>
     <div id="rival" hidden>
@@ -4717,6 +4729,7 @@ function onSideEvent(e, sd) {
     case 'scenePreview': scenePreview(e); break; // W18a
     case 'sceneGo': sceneGo(e); break;
     case 'sceneSweep': break; // 牌的飛走由動畫在車經過那一軌時觸發（sceneFx.go 帶了結果）
+    case 'smokeBlow': sceneBlow(e); break; // W18a 悍馬：拍中吹散（單人局事件都進 side 0，要看 e.side）
     case 'aiDeal': renderRival(); if (pveSplit()) queueDeal(trackOf(1, e.track)); break; // renderDeal 讀 sideOf(1).tops＝NOVA 的頂牌
     case 'aiAct':
       if (pveSplit() && (e.res === 'hit' || e.res === 'late' || e.res === 'joker')) { const t2 = trackOf(1, e.track); if (t2 && t2.topEl) t2.topEl.classList.add('hit'); }
@@ -5211,6 +5224,7 @@ function renderRival() {
   if (st < (NV().reverseUntil || 0)) tags.push('<span style="color:#c9a6ff">反轉中</span>');
   if (NV().noise && st < NV().noise.until) tags.push(`<span style="color:#b9c2ff">${NV().noise.id} 軌雜訊</span>`);
   if (NV().skim && st < NV().skim.until) tags.push('<span style="color:var(--gold, #ffd75e)">被抽成 30%</span>');
+  if (BA.sceneSmokeLive(NV(), st)) tags.push('<span style="color:#b9c2ff">被燻</span>'); // W18a：煙不算控制（不進 nctl）
   const nctl = st < NV().fogUntil || (NV().lock && st < NV().lock.until) || NV().fakeLeft > 0 || st < (NV().reverseUntil || 0) || (NV().noise && st < NV().noise.until);
   if (!nctl && st < (NV().immuneUntil || 0)) tags.push(`<span class="imm" style="color:var(--good)">控制免疫 ${Math.ceil((NV().immuneUntil - st) / 4)} 拍</span>`);
   $('#rvTags').innerHTML = tags.join('');
@@ -6012,6 +6026,7 @@ function updatePills(st, linked, side = 0) {
   if (rev !== (side ? lastRev2 : lastRev)) { if (side) lastRev2 = rev; else lastRev = rev; applyLayout(); } // W10a：反轉開始／結束時重排版面
   const ctl = st < S.fogUntil || (S.lock && st < S.lock.until) || S.fakeLeft > 0 || rev || (S.noise && st < S.noise.until);
   if (!ctl && st < (S.immuneUntil || 0)) list.push(['immune', `控制免疫 ${Math.ceil((S.immuneUntil - st) / 4)} 拍`]);
+  if (BA.sceneSmokeLive(S, st)) list.push(['smoke', `${S.smoke.ids.join('／')} 軌被燻`]); // W18a：煙不算控制（ctl 之後才加）
   if (linked) list.push(['link', '⚡ 電弧連線中']);
   if (st < S.fogUntil) list.push(['fog', '你被霧化']);
   if (S.lock && st < S.lock.until) list.push(['lock', `${[S.lock.id, S.lock.id2].filter(Boolean).join('／')} 軌被鎖住`]);
@@ -6050,6 +6065,7 @@ function stageFrame(side, st) {
   cam.classList.toggle('frozen', st < S.stopUntil);
   trs.forEach((t) => { const db = S.doubleBar[t.id], b = st >> 4; t.el.classList.toggle('dbl', db === b); t.el.classList.toggle('dbl-armed', db === b + 1); });
   cam.classList.toggle('fogged', st < S.fogUntil);
+  trs.forEach((t) => t.el.classList.toggle('smoked', BA.sceneSmokeAt(S, t.id, st))); // W18a 悍馬燻煙：逐軌模糊
   trs.forEach((t) => t.el.classList.toggle('locked', !!S.lock && (S.lock.id === t.id || S.lock.id2 === t.id) && st < S.lock.until));
   if (st >= S.foreUntil) trs.forEach((t) => { if (t.ghostEl.classList.contains('on')) t.ghostEl.classList.remove('on'); });
   const ncT = (twoP() || side === 1) ? match.sides[1 - side].castQ : NV().cast; // side 1 且非雙人＝PvE 的 NOVA 牌桌：看玩家對 NOVA 的施法預告，不是 NOVA 自己的 // W6e2：對手施法預告的目標軌閃爍（LOCK＝那一軌；FOG／FAKE＝所有軌）
@@ -7976,13 +7992,14 @@ function sceneBarHide() { // 只收場景列與目標軌標示（動畫自己收
 }
 function sceneReset() { // 新對局：連動畫一起清掉
   sceneBarHide();
+  tracks.concat(tracks2).forEach((t) => t.el.classList.remove('smoked'));
   if (sceneFx) sceneFx.reset();
 }
 function sceneBarRender(st) {
   const el = $('#sceneBar');
   const left = sceneShow.at - st;
-  if (sceneShow.res) { // 撞擊之後：明確顯示有沒有觸發、撞到幾張（約 2 拍）
-    if (st >= sceneShow.at + 8) { sceneBarHide(); return; }
+  if (sceneShow.res) { // 撞擊之後：明確顯示有沒有觸發、撞到幾張（約 2 拍）；悍馬顯示到煙散後 2 拍
+    if (st >= sceneShow.at + (sceneShow.res.smoke ? 16 + 8 : 8)) { sceneBarHide(); return; }
     if (el.hidden) el.hidden = false;
     el.classList.toggle('res', sceneShow.res.hit);
     $('#sceneLanes').textContent = sceneShow.res.text; $('#sceneBeats').textContent = '';
@@ -8039,9 +8056,17 @@ window.__sceneCar3d = null; window.__sceneCarSettled = false;
 function sceneCarLoad() {
   const settle = () => { window.__sceneCar3d = sceneCar3d; window.__sceneCarSettled = true; };
   if (!sceneWanted() || !BA.createSceneCar3d || sceneReduced()) { settle(); return; }
-  const s = document.createElement('script');
-  s.src = 'assets/models/car-predator.js';
-  s.onload = () => {
+  const load = (src, ok, fail) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = fail; document.head.appendChild(s); };
+  // 先載跑車（Predator），再載悍馬（Warden）；兩個都結束才 settle。悍馬失敗只影響悍馬（退回 2D），跑車照用 3D
+  const warden = () => {
+    if (!sceneCar3d || !sceneCar3d.addModel) { settle(); return; }
+    load('assets/models/car-warden.js', () => {
+      const W = BA.carModels && BA.carModels.WARDEN;
+      if (!W || !sceneCar3d.addModel('smoke', W)) console.warn('[sceneCar3d] 悍馬模型載入失敗，退回 2D');
+      settle();
+    }, () => { console.warn('[sceneCar3d] 悍馬模型載入失敗，退回 2D'); settle(); });
+  };
+  load('assets/models/car-predator.js', () => {
     const M = BA.carModels && BA.carModels.PREDATOR;
     sceneCar3d = M ? BA.createSceneCar3d({ canvas: $('#sceneCar3d'), THREE: window.THREE, model: M, reduced: sceneReduced }) : null;
     if (sceneCar3d) {
@@ -8049,10 +8074,8 @@ function sceneCarLoad() {
       sceneFx.setCar3d(sceneCar3d, M.size[1]);
       document.body.classList.add('scene-car');
     }
-    settle();
-  };
-  s.onerror = () => { console.warn('[sceneCar3d] 模型載入失敗，退回 2D'); settle(); };
-  document.head.appendChild(s);
+    warden();
+  }, () => { console.warn('[sceneCar3d] 模型載入失敗，退回 2D'); settle(); });
 }
 // 每軌：地板點 (x, z)（讀軌道計算後的 transform，跟著 1s 過場走）、牌堆底緣到地板距離 gap、牌堆底緣中心的畫面座標 (sx, sy)。
 // transform 讀 DOM 會強制排版：跟 sceneGeo 一樣快取（過場中每幀讀）。玩家側的 (sx, sy) 由地板投影算，不讀 DOM；NOVA 側沒有 3D 相機，讀 DOM。
@@ -8088,24 +8111,61 @@ var sceneFx = BA.createSceneFx({
     });
   },
   floor: (sd) => sceneFloorState(sd), car3d: null,
+  // W18a 悍馬：該側還在煙裡的軌（時鐘同動畫：sceneStepNow）。玩家側位置用 sceneLane 的快取；NOVA 側只在 pve-split 時回（只畫 2D），
+  // 畫面座標讀 DOM，跟著 sceneLaneM 的快取時刻一起更新。不透明度 ≤ 0（還沒起煙或已散）的軌不回。
+  smoke: (sd) => {
+    if (sd === 1 && !pveSplit()) return [];
+    const S = sideOf(sd), now = sceneStepNow();
+    if (!S || !BA.sceneSmokeLive(S, now)) return [];
+    const alpha = BA.smokeCloudAlpha(now, S.smoke.until, STEP);
+    if (!(alpha > 0)) return [];
+    const pn = performance.now(), st = sd === 0 ? sceneFloorState(0) : null;
+    return S.smoke.ids.map((id) => trackOf(sd, id)).filter((t) => t && TW(t).active).map((t) => {
+      let L;
+      if (sd === 0) L = sceneLane(t, 0, st, pn);
+      else { const c = sceneLaneM(t, pn); if (!t._sceneSm || t._sceneSm.at !== c.at) t._sceneSm = { at: c.at, L: sceneLane(t, 1, null, pn) }; L = t._sceneSm.L; }
+      return { id: t.id, x: L.x, z: L.z, gap: L.gap, sx: L.sx, sy: L.sy, alpha };
+    });
+  },
   launchCard: (sd, id) => sceneLaunchCard(sd, id),
   shake: () => sceneShake(),
   sfx: (kind) => sfx(kind),
 });
 { const r0 = viewport.getBoundingClientRect(); sceneFx.resize(r0.width, r0.height, Math.min(2, window.devicePixelRatio || 1)); }
 sceneCarLoad();
+const sceneKindLabel = (kind) => { const el = $('#sceneKind'); if (el) el.textContent = kind === 'smoke' ? '悍馬・燻煙' : '跑車'; };
 function scenePreview(e) {
   const at = e.bar * 16;
   sceneShow = { at, tracks: e.tracks, res: null };
+  sceneKindLabel(e.kind);
+  if (!$('#sceneBar').hidden) $('#sceneLanes').textContent = e.tracks.join('・') + ' 軌';
   sceneTargets(e.tracks, true);
-  sceneFx.start(at, e.tracks, Math.max(2, at - sceneStepNow()));
+  sceneFx.start(at, e.tracks, Math.max(2, at - sceneStepNow()), e.kind || 'car', e.route || null);
 }
+const sceneSmokeText = (r) => (r.n ? `被燻 ${r.n} 軌` : '沒被燻') + (r.blown ? `／吹散 ${r.blown} 軌` : '');
 function sceneGo(e) {
   sceneTargets(null, false);
+  sceneKindLabel(e.kind);
+  if (e.kind === 'smoke') { // 悍馬：不撞牌；結果顯示被燻幾軌，之後每次吹散更新
+    const n0 = ((e.smoked || {})[0] || []).length;
+    const res = { n: n0, text: '', hit: n0 > 0, smoke: true, blown: 0 }; res.text = sceneSmokeText(res);
+    sceneShow = { at: e.bar * 16, tracks: e.tracks, res };
+    sceneFx.go(e.bar * 16, e.tracks, e.swept || {}, { kind: 'smoke', smoked: e.smoked || {} });
+    const st = curStep(); stageTracks(0).forEach((t) => t.el.classList.toggle('smoked', BA.sceneSmokeAt(sideOf(0), t.id, st)));
+    return;
+  }
   const n0 = (e.swept[0] || []).length, n1 = (e.swept[1] || []).length;
   const text = (n0 ? `撞飛 ${n0} 張` : '撞空') + (pveSplit() && n1 ? `・NOVA ${n1} 張` : '');
   sceneShow = { at: e.bar * 16, tracks: e.tracks, res: { text, hit: n0 > 0 } };
-  sceneFx.go(e.bar * 16, e.tracks, e.swept);
+  sceneFx.go(e.bar * 16, e.tracks, e.swept, { kind: 'car' });
+}
+// W18a 悍馬：某一方拍中吹散那一軌的煙。玩家側，或 pve-split 的 NOVA 側 → 吹散演出（含音效）；其餘（NOVA 小面板）只播音效
+function sceneBlow(e) {
+  const t = trackOf(e.side, e.track);
+  if (t && (e.side === 0 || pveSplit())) t.el.classList.remove('smoked');
+  if (e.side === 0 && sceneShow && sceneShow.res && sceneShow.res.smoke) { sceneShow.res.blown++; sceneShow.res.text = sceneSmokeText(sceneShow.res); }
+  if (e.side === 0 || pveSplit()) sceneFx.blow(e.side, e.track);
+  else sfx('whoosh');
 }
 // 被撞的牌飛走：沿用這張牌的 3D 位置（composite: add 疊在原本的 transform 上），向上甩出、翻轉、放大、淡出。
 function sceneLaunchCard(sd, id) {

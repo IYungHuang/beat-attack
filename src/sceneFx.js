@@ -429,7 +429,8 @@
   //      lanes(side, ids) → [{ id, x, z, gap, sx, sy }]（x, z：該軌在 #camera 空間的地板點；gap：牌堆底緣到地板；sx, sy：牌堆底緣中心的畫面座標；只含看得到的軌；每幀會呼叫，呼叫端要快取、不要每次讀 DOM）,
   //      floor(side) → FloorState（BA.sceneFloor；side 1 為 null）, project(st, x, y, z)（預設 BA.sceneFloor.project）,
   //      car3d（BA.createSceneCar3d 的 api，可為 null → 2D；模型動態載入，晚到時用 setCar3d(api, ratio) 接上）, carRatio（模型 車高／車長）,
-  //      launchCard(side, id)（讓那張牌飛走）, shake(), sfx(kind) }
+  //      launchCard(side, id)（讓那張牌飛走）, shake(), sfx(kind),
+  //      smoke(side) → [{ id, x, z, gap, sx, sy, alpha }]（悍馬：該側還在煙裡的軌，每幀讀；可省略） }
   // 路徑在地板座標（#camera 空間的 x, z，地板 y = 210）上；3D 版由 car3d 畫，2D 版把同一條路徑投影到畫面再畫俯視輪廓車。
   BA.createSceneFx = function (o) {
     var cv = o.canvas, g = cv.getContext('2d');
@@ -440,6 +441,7 @@
     var car3d = o.car3d || null, live3d = false;   // live3d：3D 還有車或特效要畫
     var carRatio = o.carRatio || 0.2403;            // 模型 車高／車長（3D 車載入後由 setCar3d 更新）
     var lastKey = null, lastCar = null, occKey = ''; // lastKey：上次 3D render 的輸入（暫停且沒變就不重畫）；lastCar：給測試；occKey：遮擋板的軌道
+    var clouds2d = 0, hum2d = false, sm3dLast = false, lastClk = null; // 悍馬：上一幀畫了幾團 2D 煙、上一場悍馬是不是 2D、3D 煙可用（跑車演出中沿用）、上一幀的步（沒有演出時煙雲的 dt）
     var PILE_W = 132, PILE_H = 184;                 // .pile 的大小（index.html CSS）
     var FY = 210;
     var project = o.project || (BA.sceneFloor && BA.sceneFloor.project);
@@ -467,8 +469,9 @@
     }
 
     // ---- 車（俯視）：霓虹輪廓、擋風玻璃、四顆輪子、前燈與車燈錐 ----
-    function drawCar(c, lights, alpha) {
-      var L = 112 * c.sc, Wd = 54 * c.sc;
+    // shape === 'smoke'：悍馬（大一號、方正輪廓）
+    function drawCar(c, lights, alpha, shape) {
+      var hum = shape === 'smoke', L = (hum ? 126 : 112) * c.sc, Wd = (hum ? 64 : 54) * c.sc;
       alpha = alpha == null ? 1 : alpha;
       g.save(); g.translate(c.x, c.y); g.rotate(c.ang);
       if (lights) { // 車燈錐（加亮）
@@ -483,7 +486,8 @@
       g.fillStyle = 'rgba(2,8,18,.95)'; g.strokeStyle = 'rgba(55,232,255,.75)';  // 輪子
       [[0.30, -0.62], [0.30, 0.62], [-0.30, -0.62], [-0.30, 0.62]].forEach(function (w) { rr(w[0] * L - L * 0.11, w[1] * Wd - Wd * 0.13, L * 0.22, Wd * 0.26, 4 * c.sc); g.fill(); g.stroke(); });
       g.fillStyle = 'rgba(6,16,32,.94)'; g.strokeStyle = '#37e8ff';                // 車身
-      g.beginPath(); g.moveTo(-L * 0.5, -Wd * 0.38); g.lineTo(L * 0.18, -Wd * 0.5); g.quadraticCurveTo(L * 0.5, -Wd * 0.46, L * 0.52, 0); g.quadraticCurveTo(L * 0.5, Wd * 0.46, L * 0.18, Wd * 0.5); g.lineTo(-L * 0.5, Wd * 0.38); g.closePath(); g.fill(); g.stroke();
+      if (hum) { rr(-L * 0.5, -Wd * 0.5, L, Wd, 6 * c.sc); g.fill(); g.stroke(); }
+      else { g.beginPath(); g.moveTo(-L * 0.5, -Wd * 0.38); g.lineTo(L * 0.18, -Wd * 0.5); g.quadraticCurveTo(L * 0.5, -Wd * 0.46, L * 0.52, 0); g.quadraticCurveTo(L * 0.5, Wd * 0.46, L * 0.18, Wd * 0.5); g.lineTo(-L * 0.5, Wd * 0.38); g.closePath(); g.fill(); g.stroke(); }
       g.shadowBlur = 0; g.strokeStyle = 'rgba(55,232,255,.85)'; g.lineWidth = 2 * c.sc;   // 擋風玻璃、車頂
       g.beginPath(); g.moveTo(L * 0.08, -Wd * 0.3); g.lineTo(L * 0.26, -Wd * 0.22); g.lineTo(L * 0.26, Wd * 0.22); g.lineTo(L * 0.08, Wd * 0.3); g.closePath(); g.stroke();
       g.beginPath(); g.moveTo(-L * 0.3, -Wd * 0.28); g.lineTo(L * 0.04, -Wd * 0.28); g.lineTo(L * 0.04, Wd * 0.28); g.lineTo(-L * 0.3, Wd * 0.28); g.closePath(); g.stroke();
@@ -496,8 +500,8 @@
       g.restore();
     }
 
-    function rearWheels(c) { // 後輪位置（畫布座標），給煙與胎痕用
-      var L = 112 * c.sc, Wd = 54 * c.sc, ca = Math.cos(c.ang), sa = Math.sin(c.ang);
+    function rearWheels(c, shape) { // 後輪位置（畫布座標），給煙與胎痕用
+      var hum = shape === 'smoke', L = (hum ? 126 : 112) * c.sc, Wd = (hum ? 64 : 54) * c.sc, ca = Math.cos(c.ang), sa = Math.sin(c.ang);
       return [-0.3, 0.3].map(function (side) { var lx = -0.32 * L, ly = side * Wd * 0.62; return { x: c.x + lx * ca - ly * sa, y: c.y + lx * sa + ly * ca }; });
     }
 
@@ -535,19 +539,40 @@
     }
 
     // 預告開始：車出場。leadSteps＝到撞擊還有幾步。車長在這裡先算一次；對準目標前（tau < −0.45）軌道位置變了（軌數改變、REVERSE、視窗改變）會在 draw 重算
-    function start(impactStep, tracks, leadSteps) {
+    // kind：'car'（跑車）／'smoke'（悍馬，BA.sceneVehicles）；route：悍馬路線 'A'／'B'
+    function start(impactStep, tracks, leadSteps, kind, route) {
       if (o.reduced()) return;
-      S = plan(tracks, leadSteps); S.impact = impactStep;
+      if (kind === 'smoke') { startSmoke(impactStep, tracks, leadSteps, route); return; }
+      S = plan(tracks, leadSteps); S.impact = impactStep; S.kind = 'car';
       S.cues.push({ at: S.tauStart + 0.40 * -S.tauStart, kind: 'carDrift', done: false }, { at: drift2At(S.tauStart), kind: 'carDrift', done: false }, { at: -0.5, kind: 'carRev', done: false },
       { at: DONUT0, kind: 'carDrift', done: false }); // 挑釁甩尾開始
       S.len = lenFor(o.lanes(0, tracks)); S.geo = null;
       S.ext = null;
       skids = [[], []];
-      if (car3d) car3d.clear();
+      if (car3d) { car3d.clear(); if (car3d.setVehicle) car3d.setVehicle('car'); }
     }
 
-    // 撞擊時刻：swept＝{side: [軌 id…]}（引擎給的結果）
-    function go(impactStep, tracks, swept) {
+    // 悍馬：路線、cue、結束時間來自 BA.sceneVehicles.smoke；車長 = smoke.len(目標軌)（不套跑車的 C5 放大）。
+    // 3D 沒有悍馬模型（載入失敗）時 S.v3d = false → 這一場用 2D 悍馬。
+    function startSmoke(impactStep, tracks, leadSteps, route) {
+      var V = BA.sceneVehicles.smoke, T = -Math.max(1.0, leadSteps * o.stepSec());
+      route = route === 'B' ? 'B' : 'A';
+      S = { kind: 'smoke', V: V, route: route, impact: impactStep, tracks: tracks, tauStart: T, go: null, hits: null, lastTau: null, geo: null, wp: null,
+        cues: V.cues(T, route).map(function (c) { return { at: c.at, kind: c.kind, done: false }; }) };
+      S.len = V.len(o.lanes(0, tracks));
+      skids = [[], []];
+      if (car3d) car3d.clear();
+      S.v3d = !!car3d && !!car3d.setVehicle && car3d.setVehicle('smoke');
+      hum2d = !S.v3d; sm3dLast = S.v3d;
+    }
+
+    // 撞擊時刻：swept＝{side: [軌 id…]}（引擎給的結果）；info＝{ kind, smoked }（悍馬不撞牌）
+    function go(impactStep, tracks, swept, info) {
+      if (info && info.kind === 'smoke') { // 悍馬：絕不讓牌飛走；煙雲由 o.smoke 每幀讀狀態
+        if (S && o.reduced()) reset();
+        else if (S && S.kind === 'smoke') S.go = swept || {};
+        return;
+      }
       var fallback = !S || o.reduced();
       if (fallback) { // 沒有預告（讀檔、回放中途）或減少動態：不演車，只讓被撞的牌直接消失
         if (S) reset();
@@ -625,15 +650,75 @@
       return k.join(',');
     }
 
+    // 3D 煙能不能用（玩家側）：悍馬演出中看這一場；沒有演出時問 car3d 有沒有悍馬模型（setVehicle 很便宜）；跑車演出中沿用上次結果（不能換掉跑車模型）
+    function smoke3d() {
+      if (!car3d || !car3d.setVehicle) return false;
+      if (S && S.kind === 'smoke') return S.v3d;
+      if (S) return sm3dLast;
+      sm3dLast = car3d.setVehicle('smoke');
+      return sm3dLast;
+    }
+
+    // 悍馬這一幀：路線（目標軌、牌堆、視窗大小變了才重算；tau ≥ −0.45 起凍結）、cue、2D 燒胎煙。回傳這一幀的車（地板座標）
+    function drawSmokeShow(st, tau, dt, piles) {
+      var V = S.V;
+      if (!S.v3d && car3d && car3d.setVehicle) { S.v3d = car3d.setVehicle('smoke'); if (S.v3d) { hum2d = false; sm3dLast = true; } } // 悍馬模型晚到：之後的幀改 3D
+      if (!S.wp || tau < -0.45) {
+        var l0 = o.lanes(0, S.tracks).sort(function (a, b) { return a.x - b.x; });
+        var gk = l0.map(function (l) { return l.id + ':' + Math.round(l.x) + ',' + Math.round(l.z); }).join(';') + '|' +
+          piles.map(function (p) { return p.id + ':' + Math.round(p.x) + ',' + Math.round(p.z); }).join(';') + '|' + Math.round(st.vw) + 'x' + Math.round(st.vh);
+        if (gk !== S.geo) {
+          S.geo = gk;
+          if (l0.length) S.len = V.len(l0);
+          var x1 = l0.length ? l0[0].x : 0, z1 = l0.length ? l0[0].z : 0;
+          var x2 = l0.length > 1 ? l0[1].x : x1 + 0.6 * S.len, z2 = l0.length > 1 ? l0[1].z : z1;
+          var zf = piles.length ? Math.min.apply(null, piles.map(function (p) { return p.z; })) : null;
+          var fl = {}; for (var k in st) fl[k] = st[k];   // 路線 B 選停車點用的畫面（快照；不跟著每幀的鏡頭搖擺）
+          S.wp = V.path({ tauStart: S.tauStart, x1: x1, z1: z1, x2: x2, z2: z2, zr: z1, len: S.len, zf: zf, piles: piles.length ? piles : l0, floor: fl }, S.route);
+        }
+      }
+      var car = V.at(S.wp, tau, S.len); lastCar = car;
+      S.cues.forEach(function (c) { if (!c.done && c.kind && tau >= c.at) { c.done = true; o.sfx(c.kind); } });
+      if (!S.v3d && car.burn > 0.05 && dt > 0 && tau < V.tauEnd) { // 2D 燒胎煙：後輪噴出大團煙
+        var cc = car2d(st, car);
+        rearWheels(cc, 'smoke').forEach(function (w) {
+          if (Math.random() < 0.8 * car.burn) smoke.push({ x: w.x, y: w.y, vx: (Math.random() - 0.5) * 60, vy: (Math.random() - 0.5) * 40 - 20, age: 0, life: 0.9 + Math.random() * 0.6, r: (18 + Math.random() * 14) * cc.sc });
+        });
+      }
+      return car;
+    }
+
+    // 吹散（side 那一方的 id 軌）：一律「呼」；3D（玩家側且有 3D 煙）由 car3d 炸散煙雲；否則 2D 衝擊波＋12 顆往外的煙；減少動態只有音效
+    function blow(side, id) {
+      o.sfx('whoosh');
+      if (o.reduced()) return;
+      if (side === 0 && smoke3d()) { car3d.blow(id); live3d = true; return; }
+      var l = (o.lanes(side, [id]) || [])[0];
+      if (!l || l.sx == null) return;
+      var sc = clamp(W / 1280, 0.6, 1.4), x = l.sx, y = l.sy - 92;
+      rings.push({ x: x, y: y, age: 0, life: 0.45, r: 150 * sc * (side === 1 ? 0.6 : 1) });
+      for (var i = 0; i < 12; i++) {
+        var a = i / 12 * Math.PI * 2, v = (260 + Math.random() * 160) * sc;
+        smoke.push({ x: x, y: y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, age: 0, life: 0.45 + Math.random() * 0.2, r: (22 + Math.random() * 10) * sc });
+      }
+    }
+
     function draw() {
       if (!W) return;
-      if ((S || live3d) && o.reduced()) { abortReduced(); return; }
+      var red = o.reduced();
+      if ((S || live3d) && red) { abortReduced(); return; }
+      // 悍馬的煙雲：每幀讀狀態（演出結束、甚至 S === null 之後也要畫到煙散）；減少動態不畫（只有 CSS 靜態煙層）
+      var cl0 = !red && o.smoke ? o.smoke(0) || [] : [], cl1 = !red && o.smoke ? o.smoke(1) || [] : [];
       var idle2d = !smoke.length && !sparks.length && !rings.length && !labels.length && flash <= 0 && !skids[0].length && !skids[1].length;
-      if (!S && idle2d && !live3d) { if (cv._dirty) { g.clearRect(0, 0, W, H); cv._dirty = false; } return; }
+      if (!S && idle2d && !live3d && !cl0.length && !cl1.length) { clouds2d = 0; lastClk = null; if (cv._dirty) { g.clearRect(0, 0, W, H); cv._dirty = false; } return; }
       cv._dirty = true;
-      var tau = S ? (o.stepNow() - S.impact) * o.stepSec() : 0;
+      var clk = o.stepNow();
+      var tau = S ? (clk - S.impact) * o.stepSec() : 0;
       var dt = 0;
-      if (S) { dt = S.lastTau === null ? 0 : clamp(tau - S.lastTau, 0, 0.1); S.lastTau = tau; } else dt = 1 / 60;
+      if (S) { dt = S.lastTau === null ? 0 : clamp(tau - S.lastTau, 0, 0.1); S.lastTau = tau; }
+      else if (cl0.length || cl1.length) dt = lastClk === null ? 0 : clamp((clk - lastClk) * o.stepSec(), 0, 0.1); // 煙雲跟著音訊時鐘（暫停就凍結）
+      else dt = 1 / 60;
+      lastClk = clk;
       update(dt);
       g.clearRect(0, 0, W, H);
       var st = o.floor ? o.floor(0) : null;
@@ -643,7 +728,11 @@
       var occ = piles.filter(function (p) { return p.cards; }).map(function (p) { return { id: p.id, x: p.x, y: p.y, z: p.z, ry: p.ry, w: PILE_W, h: PILE_H }; });
       occKey = occ.map(function (p) { return p.id; }).join(',');
       if (car3d && car3d.setOccluders) car3d.setOccluders(occ);
-      if (S && st) {
+      if (S && st && S.kind === 'smoke') {
+        car = drawSmokeShow(st, tau, dt, piles);
+        if (car && !S.v3d) c2 = car2d(st, car);
+        if (S && tau > S.V.tauEnd) { S = null; car = null; c2 = null; lastCar = null; }
+      } else if (S && st) {
         var l0 = o.lanes(0, S.tracks).sort(function (a, b) { return a.x - b.x; });
         var l1 = S.go && tau >= -0.05 ? o.lanes(1, S.tracks) : []; // NOVA 側只在撞擊判定時才讀（讀 DOM）
         var x1 = l0.length ? l0[0].x : 0, z1 = l0.length ? l0[0].z : 0;
@@ -700,10 +789,14 @@
         if (tau > TAU_END && (!S.hits || S.hits.every(function (e) { return e.done; }))) { S = null; car = null; c2 = null; lastCar = null; }
       }
       // ---- 3D：車、車燈、煙、胎痕、火花、衝擊波 ----
-      if (car3d && st && (car || live3d)) {
-        var key = dt > 0 ? null : renderKey(st, car);
+      // 悍馬是 2D（沒有悍馬模型）時不把車交給 3D（不然會畫成跑車）；煙雲：玩家側 3D 能用就給 3D，否則 2D
+      var car3 = car && S && S.kind === 'smoke' && !S.v3d ? null : car;
+      var sm3 = cl0.length > 0 && smoke3d();
+      var cl3 = sm3 ? cl0.map(function (c) { return { id: c.id, x: c.x, z: c.z, alpha: c.alpha, gap: c.gap }; }) : [];
+      if (car3d && st && (car3 || live3d || cl3.length)) {
+        var key = dt > 0 ? null : renderKey(st, car3) + '|' + cl3.map(function (c) { return c.id + c.alpha.toFixed(3); }).join(',');
         if (key === null || key !== lastKey) {
-          live3d = car3d.render(st, car ? { x: car.x, z: car.z, ang: car.ang, slip: car.slip, len: car.len, lights: car.lights, alpha: car.alpha, smoke: car.smoke } : null, { tau: tau, dt: dt }) || !!S;
+          live3d = car3d.render(st, car3 ? { x: car3.x, z: car3.z, ang: car3.ang, slip: car3.slip, len: car3.len, lights: car3.lights, alpha: car3.alpha, smoke: car3.smoke, burn: car3.burn } : null, { tau: tau, dt: dt, clouds: cl3 }) || !!S;
         }
         lastKey = key;
       }
@@ -719,9 +812,18 @@
           g.beginPath(); g.moveTo(arr[i - 1].x, arr[i - 1].y); g.lineTo(arr[i].x, arr[i].y); g.stroke();
         }
       });
+      // 2D 煙雲（玩家側沒有 3D 煙、或 NOVA 側）：牌堆中心的徑向漸層
+      var c2l = (sm3 ? [] : cl0).concat(cl1), scC = clamp(W / 1280, 0.6, 1.4);
+      clouds2d = c2l.length;
+      c2l.forEach(function (c) {
+        if (c.sx == null) return;
+        var x = c.sx, y = c.sy - 92, r = 110 * scC, gr = g.createRadialGradient(x, y, 0, x, y, r), a = clamp(c.alpha, 0, 1) * 0.5;
+        gr.addColorStop(0, 'rgba(196,210,230,' + a + ')'); gr.addColorStop(0.6, 'rgba(160,176,205,' + (a * 0.7) + ')'); gr.addColorStop(1, 'rgba(140,156,190,0)');
+        g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
+      });
       smoke.forEach(function (s) { var a = 0.38 * (1 - s.age / s.life); g.fillStyle = 'rgba(200,235,255,' + a + ')'; g.beginPath(); g.arc(s.x, s.y, s.r * (1 + s.age * 1.4), 0, Math.PI * 2); g.fill(); });
       rings.forEach(function (r) { var u = r.age / r.life; g.strokeStyle = 'rgba(255,255,255,' + (0.8 * (1 - u)) + ')'; g.lineWidth = 5 * (1 - u) + 1; g.beginPath(); g.arc(r.x, r.y, r.r * u, 0, Math.PI * 2); g.stroke(); });
-      if (c2) drawCar(c2, car.lights, car.alpha);
+      if (c2) drawCar(c2, car.lights, car.alpha, S && S.kind === 'smoke' ? 'smoke' : null);
       g.globalCompositeOperation = 'lighter';
       sparks.forEach(function (p) { g.fillStyle = p.c; g.globalAlpha = 1 - p.age / p.life; g.fillRect(p.x - 2, p.y - 2, 4, 4); });
       g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
@@ -735,15 +837,17 @@
       g.restore();
     }
 
-    function reset() { S = null; smoke = []; skids = [[], []]; sparks = []; rings = []; labels = []; flash = 0; if (W) { g.clearRect(0, 0, W, H); } cv._dirty = false; if (car3d) car3d.clear(); live3d = false; lastKey = null; lastCar = null; }
+    function reset() { S = null; smoke = []; skids = [[], []]; sparks = []; rings = []; labels = []; flash = 0; if (W) { g.clearRect(0, 0, W, H); } cv._dirty = false; if (car3d) car3d.clear(); live3d = false; lastKey = null; lastCar = null; clouds2d = 0; lastClk = null; }
     // 3D 車晚到（模型是動態載入）：接上之後的幀改由 3D 畫；ratio＝模型 車高／車長
     function setCar3d(api, ratio) {
       if (car3d && car3d !== api) car3d.clear();
       car3d = api || null; live3d = false; lastKey = null;
       if (ratio) carRatio = ratio;
       if (S) S.geo = ''; // 下一幀（對準前）重算車長
+      if (S && S.kind === 'smoke') { S.v3d = !!car3d && !!car3d.setVehicle && car3d.setVehicle('smoke'); hum2d = !S.v3d; sm3dLast = S.v3d; }
     }
-    return { resize: resize, start: start, go: go, draw: draw, reset: reset, setCar3d: setCar3d, running: function () { return !!S; },
+    return { resize: resize, start: start, go: go, blow: blow, draw: draw, reset: reset, setCar3d: setCar3d, running: function () { return !!S; },
+      debug: function () { return { kind: S ? S.kind : null, hummer2d: S && S.kind === 'smoke' ? !S.v3d : hum2d, clouds2d: clouds2d }; },
       lastCar: function () { return lastCar; },
       timeline: function () { return { tauStart: S ? S.tauStart : null, tauEnd: TAU_END, donut: [DONUT0, DONUT1] }; } };
   };
