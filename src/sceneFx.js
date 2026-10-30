@@ -208,16 +208,44 @@
   }
   var HUM_HL = 0.5, HUM_HW = 0.345;   // 悍馬車身半長、半寬（車長 = 1；模型 size [1, 0.511, 0.690]）
   // 車身矩形（地板上，外擴 m px）是否碰到任何牌堆（z = p.z、x ∈ p.x ± 66 的線段）
-  function hitsPiles(x, z, ang, L, piles, m) {
-    var ca = Math.cos(ang), sa = Math.sin(ang);
+  function pileHits(x, z, ang, L, piles, m) {
+    var ca = Math.cos(ang), sa = Math.sin(ang), n = 0;
     for (var i = 0; i < piles.length; i++) {
       for (var k = 0; k <= 12; k++) {
         var px = piles[i].x - 66 + 132 * k / 12 - x, pz = piles[i].z - z;
         var lx = px * ca + pz * sa, lz = -px * sa + pz * ca;
-        if (Math.abs(lx) <= HUM_HL * L + m && Math.abs(lz) <= HUM_HW * L + m) return true;
+        if (Math.abs(lx) <= HUM_HL * L + m && Math.abs(lz) <= HUM_HW * L + m) n++;
       }
     }
-    return false;
+    return n;
+  }
+  function hitsPiles(x, z, ang, L, piles, m) { return pileHits(x, z, ang, L, piles, m) > 0; }
+  // 預設的畫面狀態：1280×800、SPREAD 版面的鏡頭（tilt 9、zoom 0）。P.floor（Task 6 傳 sceneFloorState()）可覆蓋
+  var HUM_FLOOR = { vw: 1280, vh: 800, persp: 1100, ox: 640, oy: 288, sx: 640, sy: 432, scale: 1, zoom: 0, tilt: 9, yaw: 0 };
+  var HUM_ONSCREEN = 0.7;   // RH7：路線 B 停車時車身投影至少這個比例要在畫面內
+  // 車身矩形（地板 y = 210）投影後，落在畫面內的面積比例（Sutherland–Hodgman 把四邊形裁到畫面矩形）。沒有 BA.sceneFloor 時回 1（不夾）
+  function onScreenFrac(st, x, z, ang, L) {
+    if (!BA.sceneFloor) return 1;
+    var ca = Math.cos(ang), sa = Math.sin(ang), poly = [], i;
+    for (i = 0; i < 4; i++) {
+      var lx = (i === 0 || i === 3 ? -1 : 1) * HUM_HL * L, lz = (i < 2 ? -1 : 1) * HUM_HW * L;
+      var p = BA.sceneFloor.project(st, x + lx * ca - lz * sa, BA.sceneFloor.FLOOR_Y, z + lx * sa + lz * ca);
+      if (!(p.w > 0)) return 0;
+      poly.push([p.x, p.y]);
+    }
+    var area = function (q) { var s = 0; for (var j = 0; j < q.length; j++) { var a = q[j], b = q[(j + 1) % q.length]; s += a[0] * b[1] - b[0] * a[1]; } return Math.abs(s) / 2; };
+    var full = area(poly), edges = [[0, 1, 0], [0, -1, st.vw], [1, 1, 0], [1, -1, st.vh]];
+    if (full < 1e-6) return 0;
+    edges.forEach(function (e) {
+      var out = [], ax = e[0], sg = e[1], lim = e[2];
+      for (var j = 0; j < poly.length; j++) {
+        var a = poly[j], b = poly[(j + 1) % poly.length], da = sg * (a[ax] - lim), db = sg * (b[ax] - lim);
+        if (da >= 0) out.push(a);
+        if ((da >= 0) !== (db >= 0)) { var t = da / (da - db); out.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]); }
+      }
+      poly = out;
+    });
+    return poly.length < 3 ? 0 : area(poly) / full;
   }
   // 路線 B 停在哪一側（±1）：兩軌外緣到該側最近的非目標牌堆距離比較遠的那一側；一樣遠（或沒有牌堆資料）用 fallback
   function hummerSideB(P, xm, hw, fallback) {
@@ -263,12 +291,36 @@
       // 車尾對準兩軌中心（車頭朝外）。車身若還壓到任何牌堆，就把停車點往鏡頭方向推，直到全部讓開。
       dir = hummerSideB(P, xm, hw, dir);
       var zm = (P.z1 + P.z2) / 2, piles = P.piles || [];
-      var xB = xm + dir * (hw + 66 + 0.6 * L), zS = zF + 0.35 * L, R = 0.5 * L, thB;
-      for (var kz = 0; kz < 80; kz++) {
-        thB = Math.atan2(zS - zm, xB - xm);
-        if (!hitsPiles(xB, zS, thB, L, piles, 8)) break;
-        zS += 10;
+      // RH7：停車點要同時滿足 ① 投影後車身 ≥ 70 % 在畫面內 ② 車身不壓任何牌堆；優先順序依裁決：
+      //   外側偏移從 0.25L 起（≥ 0.25L），不夠在畫面內就把 x 一格（10 px）一格往場中夾；每個 x 再從 zF + 0.35L 附近往前後找
+      //   （實測 1280×800：zF + 0.35L 的車身下緣本身就超出畫面底邊，光夾 x 到不了 70 %，所以 z 也要能往牌堆方向收，最少 zF + 0.1L）。
+      //   第一個「在畫面內 ≥ 70 % 且讓開所有牌堆」的位置勝出。
+      //   退路（wp.stopFallback = true）：整個範圍都找不到讓開的位置時，寧可留在畫面內，取 ≥ 70 % 的候選裡壓到牌堆最少的（同樣少取先找到的）。
+      //   連 ≥ 70 % 的候選都沒有時（畫面太小等極端情況）取畫面內比例最大的。
+      var st = P.floor || HUM_FLOOR, zm = (P.z1 + P.z2) / 2, piles = P.piles || [];
+      var others = piles.filter(function (p) { return Math.abs(p.x - P.x1) >= 1 && Math.abs(p.x - P.x2) >= 1; });
+      var xB, zS, R = 0.5 * L, thB, zMin = zF + 0.1 * L, z0 = zF + 0.35 * L;
+      var angB = function (x, z) { return Math.atan2(z - zm, x - xm); };
+      var zList = [];
+      for (var kz = 0; kz <= 100; kz++) { var zo1 = z0 + 10 * kz, zo2 = z0 - 10 * kz; zList.push(zo1); if (kz && zo2 >= zMin) zList.push(zo2); }
+      var best = null, bestFrac = null, fallback = true;
+      for (var kx = 0; kx < 100 && fallback; kx++) {
+        var xc = xm + dir * (hw + 66 + 0.25 * L) - dir * 10 * kx;
+        if (dir * (xc - xm) <= 0) break;
+        for (var iz = 0; iz < zList.length; iz++) {
+          var zc = zList[iz], ac = angB(xc, zc), fr = onScreenFrac(st, xc, zc, ac, L);
+          if (!bestFrac || fr > bestFrac.f) bestFrac = { x: xc, z: zc, f: fr };
+          if (fr < HUM_ONSCREEN) continue;
+          // 退路排序：先看非目標牌堆被壓幾個點（目標牌堆本來就是要燒胎的地方，壓到比較不礙事），再看總數
+          var nh = pileHits(xc, zc, ac, L, piles, 8), nt = pileHits(xc, zc, ac, L, others, 8);
+          if (nh) nh += 1000 * nt;
+          if (!best || nh < best.n) best = { x: xc, z: zc, n: nh };
+          if (nh === 0) { fallback = false; break; }
+        }
+        if (!fallback) break;
       }
+      if (!best) best = bestFrac;
+      xB = best.x; zS = best.z; thB = angB(xB, zS);
       // 側邊通道：在所有牌堆外側（車寬 0.69L）繞進牌堆前方；轉進前方後還要留一段直線給甩尾滑行
       var outer = Math.max(hw + 1.2 * L, dir * (xB - xm) + R + 0.5 * L);
       (P.piles || []).forEach(function (p) { outer = Math.max(outer, dir * (p.x - xm) + 66 + 0.42 * L); });
@@ -315,6 +367,7 @@
       });
     }
     wp.route = route === 'B' ? 'B' : 'A';
+    if (route === 'B' && fallback) wp.stopFallback = true;
     return wp;
   }
   function angAt(wp, tau) {

@@ -135,7 +135,8 @@ for (const route of ['A', 'B']) test(`sceneHummerPath ${route}：各預告長度
     assert.ok(BA.sceneHummerAt(wp, T, LH).alpha <= 0.02 && BA.sceneHummerAt(wp, T, LH).lights >= 0.99, `${route} T=${T}: 開頭只看得到車燈`);
     for (let t = T; t <= BA.sceneVehicles.smoke.tauEnd; t += 0.01) {
       const c = BA.sceneHummerAt(wp, t, LH);
-      for (const p of PILES) assert.ok(!hitsPile(c, p, LH), `${route} T=${T}: tau ${t.toFixed(2)} 車 (${c.x.toFixed(0)}, ${c.z.toFixed(0)}, ${c.ang.toFixed(2)}) 碰到牌堆 ${p.x}`);
+      // 路線 B 的停車點若走了 RH7 退路（wp.stopFallback，為了留在畫面內接受壓到目標牌堆），全程只要求不碰非目標牌堆
+      for (const p of PILES.filter((q) => !(route === 'B' && wp.stopFallback) || (q.x !== -135 && q.x !== 135))) assert.ok(!hitsPile(c, p, LH), `${route} T=${T}: tau ${t.toFixed(2)} 車 (${c.x.toFixed(0)}, ${c.z.toFixed(0)}, ${c.ang.toFixed(2)}) 碰到牌堆 ${p.x}`);
       assert.ok(c.burn >= 0 && c.burn <= 1);
     }
   }
@@ -169,7 +170,8 @@ test('悍馬 B：tau −0.45 停在兩軌旁邊 (dir 側牌堆外緣 + dir·0.6L
   for (const T of [-1.0, -1.5, -2.5, -4]) {
     const wp = BA.sceneHummerPath(PH(T), 'B'), L = LH;
     const s = BA.sceneHummerAt(wp, -0.45, L);
-    assert.ok(Math.abs(s.x - (135 + 66 + 0.6 * L)) < 1 && Math.abs(s.z - (70 + 0.35 * L)) < 1, `T=${T}: 停車點 (${s.x}, ${s.z})`);
+    // RH7 取代 RH2 的 0.6L／zF + 0.35L：停在 dir 側、離兩軌外緣 ≥ 0 的地方，z 不比 zF + 0.1L 近牌堆，車身 ≥ 70 % 在畫面內
+    assert.ok(s.x > 135 && s.z >= 70 + 0.1 * L - 1 && onScreenFrac(s, L) >= 0.7, `T=${T}: 停車點 (${s.x}, ${s.z})`);
     for (let t = -0.45; t <= 0 + 1e-9; t += 0.01) {
       const a = BA.sceneHummerAt(wp, t - 0.01, L), b = BA.sceneHummerAt(wp, t + 0.01, L), c = BA.sceneHummerAt(wp, t, L);
       const v = Math.hypot(b.x - a.x, b.z - a.z) / 0.02;
@@ -251,7 +253,7 @@ for (const route of ['A', 'B']) test(`悍馬 ${route}：邊上的兩軌與 3 軌
     for (let i = 1; i < wp.length; i++) assert.ok(wp[i][0] > wp[i - 1][0]);
     for (let t = T; t <= BA.sceneVehicles.smoke.tauEnd; t += 0.01) {
       const h = BA.sceneHummerAt(wp, t, L);
-      for (const p of c.piles) assert.ok(!hitsPile(h, p, L), `${c.name} ${route} T=${T}: tau ${t.toFixed(2)} 車 (${h.x.toFixed(0)}, ${h.z.toFixed(0)}, ${h.ang.toFixed(2)}) 碰到牌堆 ${p.x}`);
+      for (const p of c.piles.filter((q) => !(route === 'B' && wp.stopFallback) || (q !== c.a && q !== c.b))) assert.ok(!hitsPile(h, p, L), `${c.name} ${route} T=${T}: tau ${t.toFixed(2)} 車 (${h.x.toFixed(0)}, ${h.z.toFixed(0)}, ${h.ang.toFixed(2)}) 碰到牌堆 ${p.x}`);
     }
     let vmax = 0;
     for (let t = T + 0.02; t <= -0.45; t += 0.01) { const a = BA.sceneHummerAt(wp, t - 0.01, L), b = BA.sceneHummerAt(wp, t + 0.01, L); vmax = Math.max(vmax, Math.hypot(b.x - a.x, b.z - a.z) / 0.02); }
@@ -272,5 +274,38 @@ test('悍馬 B（邊上的兩軌）：停在外側；停住時速度 ≤ 5、車
       assert.ok(Math.abs(d) <= 0.2, `${c.name} T=${T}: 車尾偏 ${d.toFixed(3)}`);
     }
     for (let t = 0; t <= 1.2 + 1e-9; t += 0.05) assert.equal(BA.sceneHummerAt(wp, t, L).burn, 1);
+  }
+});
+
+// ---- 修正回合 3（裁決 RH7）：路線 B 停車時，悍馬車身投影後 ≥ 70 % 在 1280×800 畫面內 ----
+require('../src/sceneFloor.js');
+const GAME_ST = { vw: 1280, vh: 800, persp: 1100, ox: 640, oy: 288, sx: 640, sy: 432, scale: 1, zoom: 0, tilt: 9, yaw: 0 };
+// 車身矩形（地板上）投影成四邊形，用螢幕像素網格取樣：落在畫面內的比例（與 sceneFx 內的多邊形裁切法互相獨立）
+function onScreenFrac(h, L, st = GAME_ST) {
+  const ca = Math.cos(h.ang), sa = Math.sin(h.ang), q = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([u, v]) => {
+    const lx = u * 0.5 * L, lz = v * 0.345 * L, p = BA.sceneFloor.project(st, h.x + lx * ca - lz * sa, 210, h.z + lx * sa + lz * ca);
+    return p;
+  });
+  const xs = q.map((p) => p.x), ys = q.map((p) => p.y);
+  const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+  const inside = (px, py) => { let s = 0; for (let i = 0; i < 4; i++) { const a = q[i], b = q[(i + 1) % 4], c = (b.x - a.x) * (py - a.y) - (b.y - a.y) * (px - a.x); s += c > 0 ? 1 : -1; } return Math.abs(s) === 4; };
+  let tot = 0, on = 0;
+  for (let px = x0 + 1; px < x1; px += 4) for (let py = y0 + 1; py < y1; py += 4) if (inside(px, py)) { tot++; if (px >= 0 && px <= st.vw && py >= 0 && py <= st.vh) on++; }
+  return tot ? on / tot : 0;
+}
+const FIVE = [{ x: -520, z: -60 }, { x: -260, z: 70 }, { x: 0, z: 70 }, { x: 260, z: 70 }, { x: 520, z: -60 }];
+const LAYOUT3 = [
+  { name: '3 軌', piles: SPREAD3, pairs: [[0, 1], [1, 2]] },
+  { name: '4 軌', piles: PILES, pairs: [[0, 1], [2, 3]] },
+  { name: '5 軌', piles: FIVE, pairs: [[0, 1], [3, 4]] },
+];
+test('悍馬 B（RH7）：3／4／5 軌的最左、最右兩軌，停車時車身 ≥ 70 % 在 1280×800 畫面內；車身不壓任何牌堆（做不到時至少仍在畫面內）', () => {
+  for (const lay of LAYOUT3) for (const [i, j] of lay.pairs) for (const T of [-1.0, -2.5]) {
+    const c = { piles: lay.piles, a: lay.piles[i], b: lay.piles[j] }, P = PE(T, c), L = P.len;
+    const wp = BA.sceneHummerPath(P, 'B'), s = BA.sceneHummerAt(wp, -0.45, L), f = onScreenFrac(s, L);
+    assert.ok(f >= 0.7, `${lay.name} (${c.a.x},${c.b.x}) T=${T}: 停車點 (${s.x.toFixed(0)}, ${s.z.toFixed(0)}) 畫面內 ${(f * 100).toFixed(0)} %`);
+    // 壓到牌堆只允許出現在文件化的退路（wp.stopFallback）：為了維持 ≥ 70 % 在畫面內，接受最接近讓開的位置
+    if (lay.piles.some((p) => hitsPile(s, p, L))) assert.ok(wp.stopFallback, `${lay.name} (${c.a.x},${c.b.x}) T=${T}: 壓到牌堆卻沒有標記 stopFallback`);
+    assert.ok(!lay.piles.some((p) => p !== c.a && p !== c.b && hitsPile(s, p, L)), `${lay.name} (${c.a.x},${c.b.x}) T=${T}: 壓到非目標牌堆`);
   }
 });
