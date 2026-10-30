@@ -667,8 +667,9 @@
         var l0 = o.lanes(0, S.tracks).sort(function (a, b) { return a.x - b.x; });
         var gk = l0.map(function (l) { return l.id + ':' + Math.round(l.x) + ',' + Math.round(l.z); }).join(';') + '|' +
           piles.map(function (p) { return p.id + ':' + Math.round(p.x) + ',' + Math.round(p.z); }).join(';') + '|' + Math.round(st.vw) + 'x' + Math.round(st.vh);
-        if (gk !== S.geo) {
-          S.geo = gk;
+        // 路線 B 選停車點一次約 5 ms（實測 BA_GPU=1）：版面過場中 key 每幀都變，最多每 0.1 秒（tau）重算一次；過場結束後的最後一次照樣會算到
+        if (gk !== S.geo && (!S.wp || tau < S.wpT || tau - S.wpT >= 0.1)) {
+          S.geo = gk; S.wpT = tau;
           if (l0.length) S.len = V.len(l0);
           var x1 = l0.length ? l0[0].x : 0, z1 = l0.length ? l0[0].z : 0;
           var x2 = l0.length > 1 ? l0[1].x : x1 + 0.6 * S.len, z2 = l0.length > 1 ? l0[1].z : z1;

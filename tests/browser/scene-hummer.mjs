@@ -464,6 +464,36 @@ async function runForce() {
   } finally { await g.close(); }
 }
 
+// ---------------- 13：預告中版面改變（3→4 軌）：路線 B 重算（限速）、車尾仍對準兩軌、draw 不爆 ----------------
+async function runLayout() {
+  const g = await launchGame(DESKTOP, { url: URL0 });
+  const { page, errors } = g;
+  try {
+    await setup(page, { n: 3 });
+    await page.evaluate(() => { window.__tau = -1.8; });
+    await engine(page, pre('B'));
+    await waitTex(page);
+    await drive(page, -1.5);
+    await page.evaluate(() => {
+      window.__drawMs = []; const d = sceneFx.draw;
+      sceneFx.draw = function () { const t0 = performance.now(); try { return d.apply(this, arguments); } finally { window.__drawMs.push(performance.now() - t0); } };
+      match.world.tracks.F.active = true; applyLayout();
+    });
+    await drive(page, -0.2, 0.5); // 過場 1 秒期間 tau 走 0.65 秒
+    await frames(page, 2);
+    const r = await page.evaluate((ids) => {
+      const c = sceneFx.lastCar(), now = performance.now(), L = ids.map((id) => sceneLaneM(trackOf(0, id), now));
+      const a = window.__drawMs.slice().sort((x, y) => x - y);
+      return { x: c.x, z: c.z, ang: c.ang, xm: (L[0].x + L[1].x) / 2, zm: (L[0].z + L[1].z) / 2, drawMax: a[a.length - 1], drawP95: a[Math.floor(a.length * 0.95)], n: a.length };
+    }, TARGETS);
+    let d = r.ang + Math.PI - Math.atan2(r.zm - r.z, r.xm - r.x);
+    while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI;
+    console.log(`版面改變（3→4 軌）：draw 最大 ${r.drawMax.toFixed(1)}ms、p95 ${r.drawP95.toFixed(2)}ms（${r.n} 幀）；車尾偏差 ${d.toFixed(3)} rad`);
+    assert.ok(Math.abs(d) <= 0.2, `13: 版面改變後車尾仍對準兩軌中心（偏差 ${d.toFixed(3)}）`);
+    assert.deepEqual(errors, [], '13：無頁面錯誤');
+  } finally { await g.close(); }
+}
+
 // ---------------- 效能：預告開始 → 撞擊後 1 秒的平均幀時間（只記錄）----------------
 const stats = (iv) => {
   const a = iv.slice(1).sort((x, y) => x - y), n = a.length, avg = a.reduce((x, y) => x + y, 0) / n;
@@ -493,7 +523,7 @@ async function runPerf(route) {
 }
 
 const RUNS = { routeA: runRouteA, routeB: runRouteB, cleanse: runCleanse, reverse: runReverse, reset: runReset, wardenFail: runWardenFail, nogl: runNoGL,
-  freeze: runFreeze, reduced: runReduced, pve: runPve, force: runForce, perf: async () => { await runPerf('A'); await runPerf('B'); } };
+  freeze: runFreeze, reduced: runReduced, pve: runPve, force: runForce, layout: runLayout, perf: async () => { await runPerf('A'); await runPerf('B'); } };
 const only = (process.env.BA_ONLY || '').split(',').filter(Boolean);
 for (const [k, f] of Object.entries(RUNS)) {
   if (only.length && !only.includes(k)) continue;
