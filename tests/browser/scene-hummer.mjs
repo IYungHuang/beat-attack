@@ -154,6 +154,9 @@ async function runRouteB() {
     await setup(page);
     await engine(page, pre('B'));
     await waitTex(page);
+    await drive(page, -0.38);
+    await frames(page, 2);
+    await shot(page, 'scene-hummer-B-hardstop.png');   // Task 8：急煞剛停（車頭下沉、車身回彈）
     await drive(page, -0.2);
     await frames(page, 2);
     const r = await page.evaluate((ids) => {
@@ -168,6 +171,17 @@ async function runRouteB() {
     assert.equal(r.vehicle, 'smoke', '2: 3D 載具是悍馬');
     assert.ok(Math.abs(d) <= 0.2, `2: 車尾對準兩軌中心（偏差 ${d.toFixed(3)} rad）`);
     await shot(page, 'scene-hummer-B-stop.png');
+    await drive(page, 0.5);
+    await frames(page, 2);
+    await shot(page, 'scene-hummer-B-burnout.png');   // Task 8：燒胎中（車尾下蹲、左右甩、細抖）
+    // 凍結時鐘（tau 不動）：30 幀姿態逐位元不變（讀 3D 層的 stats.pose；整頁截圖有雨、格線動畫，不能比對）
+    const pose = () => page.evaluate(() => JSON.stringify(window.__sceneCar3d.stats.pose));
+    const p0 = await pose();
+    await frames(page, 30);
+    assert.equal(await pose(), p0, '2: 凍結時鐘 30 幀後悍馬姿態不變');
+    const pp = JSON.parse(p0);
+    console.log('B burnout pose', p0);
+    assert.ok(Math.abs(pp.yaw) > 0.005 || Math.abs(pp.pitch) > 0.01, '2: 燒胎中姿態不是 0');
     await engine(page, sweep('B'));
     await drive(page, 0.8);
     await frames(page, 2);

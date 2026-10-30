@@ -198,3 +198,82 @@ test('carLights：跑車沿用量得的燈位；其他模型依 size 換算（�
   assert.deepEqual(h.head, { x: 0.5, y: 0.275, z: 0.35 * 0.7 });
   assert.deepEqual(h.tail, { x: -0.5, y: 0.275, z: 0.35 * 0.7 });
 });
+
+// ---- W18a 悍馬重量感（Task 8，設計 §8）：hummerPose 純函式 ----
+// input：{ al（縱向加速度，車長／秒²，往車頭為正）, at（橫向加速度，往模型 +Z 為正）, burn（0～1）, phase（燒胎抖動相位 = tau 秒）, len（車長 px） }
+// 回傳 { pitch（車頭上揚為正）, roll（同 carPose 的 lean：rotateX(−roll)）, lift（px）, yawJitter（弧度，加在車頭方向上）, state }
+const HP = (al, at = 0, burn = 0, phase = 0) => ({ al, at, burn, phase, len: 432 });
+function runPose(inputs, dt = 1 / 60) {
+  let s = null; const out = [];
+  for (const inp of inputs) { const p = BA.hummerPose(s, inp, dt); s = p.state; out.push(p); }
+  return out;
+}
+const crossings = (xs, eps = 0.002) => { let n = 0, sg = 0; for (const x of xs) { if (Math.abs(x) < eps) continue; const g = Math.sign(x); if (sg && g !== sg) n++; sg = g; } return n; };
+
+test('hummerPose：急煞（減速 0.4 秒後歸零）→ 車頭先下沉，之後前後晃 ≥ 2 次才穩（欠阻尼）', () => {
+  const inp = [];
+  for (let i = 0; i < 24; i++) inp.push(HP(-8));      // 0.4 秒強減速
+  for (let i = 0; i < 180; i++) inp.push(HP(0));      // 停住 3 秒
+  const ps = runPose(inp).map((p) => p.pitch);
+  assert.ok(Math.min(...ps.slice(0, 30)) < -0.03, `煞車時車頭下沉 ${Math.min(...ps.slice(0, 30))}`);
+  assert.ok(crossings(ps) >= 2, `pitch 過零 ${crossings(ps)} 次`);
+  assert.ok(Math.abs(ps[ps.length - 1]) < 0.002, `3 秒後趨穩 ${ps[ps.length - 1]}`);
+});
+
+test('hummerPose：加速 → 車尾下沉（pitch > 0）；減速 → 車頭下沉；轉彎 → 側傾比跑車（±0.1）大', () => {
+  const acc = runPose(Array.from({ length: 30 }, () => HP(6)));
+  assert.ok(acc[29].pitch > 0.02, `加速 pitch ${acc[29].pitch}`);
+  const brk = runPose(Array.from({ length: 30 }, () => HP(-6)));
+  assert.ok(brk[29].pitch < -0.02, `減速 pitch ${brk[29].pitch}`);
+  const turn = runPose(Array.from({ length: 60 }, () => HP(0, 12)));
+  assert.ok(Math.max(...turn.map((p) => p.roll)) > 0.1, `側傾 ${Math.max(...turn.map((p) => p.roll))}`);
+  const turnR = runPose(Array.from({ length: 60 }, () => HP(0, -12)));
+  assert.ok(Math.min(...turnR.map((p) => p.roll)) < -0.1);
+});
+
+test('hummerPose：同輸入結果相同；不改傳入的 state；dt 夾到 0.1；dt = 0（凍結）姿態不變', () => {
+  const inp = Array.from({ length: 50 }, (_, i) => HP(i < 20 ? 7 : -5, i % 7 - 3, i > 30 ? 1 : 0, i / 60));
+  assert.deepEqual(runPose(inp), runPose(inp));
+  const a = BA.hummerPose(null, HP(5), 0.05), st = JSON.stringify(a.state);
+  const b = BA.hummerPose(a.state, HP(-5), 0.05);
+  assert.equal(JSON.stringify(a.state), st, '不改傳入的 state');
+  assert.deepEqual(BA.hummerPose(a.state, HP(-9, 4), 5), BA.hummerPose(a.state, HP(-9, 4), 0.1));
+  let s = b.state;
+  for (let i = 0; i < 40; i++) { const p = BA.hummerPose(s, HP(-9, 4), 5); s = p.state; for (const k of ['pitch', 'roll', 'lift', 'yawJitter']) assert.ok(Number.isFinite(p[k]) && Math.abs(p[k]) < 1e3, k); }
+  const f = BA.hummerPose(b.state, HP(-9, 4, 1, 0.37), 0);
+  for (let i = 0; i < 30; i++) assert.deepEqual(BA.hummerPose(b.state, HP(-9, 4, 1, 0.37), 0), f);
+  assert.deepEqual(f.state, b.state);
+});
+
+test('hummerPose：燒胎 burn = 1 → 車尾左右甩 4～8°、高頻細抖、車尾下蹲；burn = 0 沒有抖動與甩尾', () => {
+  const D = Math.PI / 180;
+  let ymax = 0, s = null, pit = [];
+  for (let i = 0; i < 600; i++) {
+    const p = BA.hummerPose(s, HP(0, 0, 1, i / 60), 1 / 60); s = p.state;
+    assert.ok(Math.abs(p.yawJitter) <= 8 * D + 1e-12, `yaw ${(p.yawJitter / D).toFixed(2)}°`);
+    ymax = Math.max(ymax, Math.abs(p.yawJitter)); pit.push(p.pitch);
+  }
+  assert.ok(ymax >= 4 * D, `甩尾最大 ${(ymax / D).toFixed(2)}°`);
+  const tail = pit.slice(120);
+  assert.ok(tail.reduce((a, b) => a + b, 0) / tail.length > 0.01, '燒胎時車尾下蹲（平均 pitch > 0）');
+  let flips = 0; for (let i = 2; i < tail.length; i++) if (Math.sign(tail[i] - tail[i - 1]) !== Math.sign(tail[i - 1] - tail[i - 2])) flips++;
+  assert.ok(flips > tail.length / 4, `高頻抖動（斜率變號 ${flips} 次）`);
+  // 同一個 phase 甩尾掃過兩邊
+  const ys = Array.from({ length: 200 }, (_, i) => BA.hummerPose(null, HP(0, 0, 1, i / 100), 0).yawJitter);
+  assert.ok(Math.min(...ys) < -3 * D && Math.max(...ys) > 3 * D, '左右來回');
+  const z = BA.hummerPose(null, HP(0, 0, 0, 0.73), 1 / 60);
+  assert.equal(z.yawJitter, 0); assert.equal(z.pitch, 0); assert.equal(z.roll, 0); assert.equal(z.lift, 0);
+});
+
+test('hummerPose：lift 讓最低的輪胎剛好貼地（四輪著地點經 rotateX(−roll)·rotateZ(pitch) 後）', () => {
+  const X = 0.32, W = 0.44 * 0.690, L = 432;
+  const inp = Array.from({ length: 120 }, (_, i) => HP(i < 40 ? -9 : 6, (i % 30) - 15, 0, i / 60));
+  for (const p of runPose(inp)) {
+    const ys = [];
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+      const y1 = sx * X * L * Math.sin(p.pitch), z1 = sz * W * L, r = -p.roll;
+      ys.push(p.lift + y1 * Math.cos(r) - z1 * Math.sin(r));
+    }
+    assert.ok(Math.abs(Math.min(...ys)) < 1e-6, `最低輪 ${Math.min(...ys)}`);
+  }
+});

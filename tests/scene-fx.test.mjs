@@ -259,6 +259,19 @@ test('sceneKinds／sceneRoute：同種子同結果、與 sceneBars 一一對應�
   assert.deepEqual(BA.SCENE_KINDS, ['car', 'smoke']);
   assert.equal(BA.SCENE_CFG.smokeSteps, 16);
 });
+test('sceneRoute：照 SCENE_CFG.routes 抽（設計 §8：只留路線 B）；改回 [A, B] 時與舊的 < 0.5 ? A : B 相同', () => {
+  assert.deepEqual(BA.SCENE_CFG.routes, ['B']);
+  for (const c of SONGS) for (const seed of [1, 7, 4242, 99999]) BA.sceneBars(c, seed).forEach((b) => assert.equal(BA.sceneRoute(seed, b), 'B'));
+  const keep = BA.SCENE_CFG.routes;
+  try {
+    BA.SCENE_CFG.routes = ['A', 'B'];
+    for (const seed of [1, 7, 4242, 99999]) for (let bar = 0; bar < 40; bar++) {
+      assert.equal(BA.sceneRoute(seed, bar), BA.eventRng(seed, 'scene-route', bar, 0)() < 0.5 ? 'A' : 'B');
+    }
+  } finally { BA.SCENE_CFG.routes = keep; }
+  // 網址強制 sceneRoute=A（force.route）仍然有效
+  assert.ok(BA.sceneFxMeta(BA.charts.full, 5, { kind: 'smoke', route: 'A' }).routes.every((r) => r === 'A'));
+});
 test('sceneKinds：悍馬比例大約一半（全部曲目 × 200 種子：0.4～0.6）', () => {
   let n = 0, s = 0;
   for (const c of SONGS) for (let seed = 1; seed <= 200; seed++) BA.sceneKinds(c, seed).forEach((k) => { n++; if (k === 'smoke') s++; });

@@ -309,3 +309,35 @@ test('悍馬 B（RH7）：3／4／5 軌的最左、最右兩軌，停車時車�
     assert.ok(!lay.piles.some((p) => p !== c.a && p !== c.b && hitsPile(s, p, L)), `${lay.name} (${c.a.x},${c.b.x}) T=${T}: 壓到非目標牌堆`);
   }
 });
+
+// ---- W18a Task 8：hummerAt 輸出姿態輸入（al／at／hold／ph）、路線 B 急煞滑行與暴衝起步、車頭方向帶延遲 ----
+test('sceneHummerAt：同 tau 同結果（al、at、hold、ph 確定性）；數值有限', () => {
+  const wp = BA.sceneHummerPath(PH(-2.5), 'B');
+  for (let t = -2.5; t <= 3.2; t += 0.05) {
+    const a = BA.sceneHummerAt(wp, t, LH), b = BA.sceneHummerAt(wp, t, LH);
+    assert.deepEqual(a, b);
+    for (const k of ['al', 'at', 'ph']) assert.ok(Number.isFinite(a[k]), `${k}@${t}`);
+  }
+});
+
+test('sceneHummerAt 路線 B：急煞（al 強烈為負）→ 停住（al ≈ 0、hold = 1）→ 暴衝起步（al 強烈為正）', () => {
+  for (const T of [-2.5, -1.6, -1.1]) {
+    const wp = BA.sceneHummerPath(PH(T), 'B'), at = (t) => BA.sceneHummerAt(wp, t, LH);
+    let minAl = 0, maxAl = 0;
+    for (let t = -0.95; t < -0.45; t += 0.01) minAl = Math.min(minAl, at(t).al);
+    for (let t = 1.2; t < 1.9; t += 0.01) maxAl = Math.max(maxAl, at(t).al);
+    assert.ok(minAl < -4, `T=${T} 急煞 al ${minAl.toFixed(2)}`);
+    assert.ok(maxAl > 4, `T=${T} 起步 al ${maxAl.toFixed(2)}`);
+    for (const t of [-0.2, 0.3, 0.9]) { const s = at(t); assert.equal(s.hold, 1); assert.ok(Math.abs(s.al) < 0.05 && Math.abs(s.at) < 0.05, `停住時加速度 ≈ 0（${s.al}, ${s.at}）`); }
+    assert.equal(at(-1.0).hold, 0); assert.equal(at(1.5).hold, 0);
+    assert.equal(at(-0.45).ph, 0); assert.equal(at(0.5).ph, 0.5); assert.ok(at(0.5).ph > at(0.2).ph);
+  }
+});
+
+test('sceneHummerAt 路線 B：起步時車頭方向帶延遲（落後行進方向，之後追上），不是釘在軌道切線上', () => {
+  const wp = BA.sceneHummerPath(PH(-2.5), 'B');
+  let maxSlip = 0;
+  for (let t = 1.25; t < 1.9; t += 0.025) maxSlip = Math.max(maxSlip, Math.abs(BA.sceneHummerAt(wp, t, LH).slip));
+  assert.ok(maxSlip > 0.05, `起步有車頭落後（slip ${maxSlip.toFixed(3)}）`);
+  assert.ok(Math.abs(BA.sceneHummerAt(wp, 2.8, LH).slip) < 0.1, '駛離後追上行進方向');
+});

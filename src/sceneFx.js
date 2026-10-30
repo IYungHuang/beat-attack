@@ -169,6 +169,8 @@
   var HUM_VA = 700, HUM_VB = 900;   // 預告巡航速度上限（A、B；px/s）【推測】
   var HUM_TR = 0.6;                 // A：預告最後加速到開過速度的時間（秒）
   var HUM_DRIFT = 0.4;              // B：甩尾 90° 的時間（秒）；預告太短時按比例縮短
+  var HUM_ACC_H = 0.06;             // 【推測】姿態用加速度的差分半寬（秒）：太小會抓到路徑點的折角抖動，太大會把急煞抹平
+  var HUM_LAG = 0.22;               // 【推測】起步後車頭方向追上行進方向的時間常數（秒）：車頭慢半拍轉過去，不像釘在軌道上
   var HUM_BURN = { A: [-0.4, 0.6, 0.15, 0.15], B: [0, 1.2, 0.15, 0.3] };   // [開始, 結束, 前漸入, 後漸出]（秒）
 
   function polyline(pts) { // 弧長參數；超過終點沿最後一段直線延伸
@@ -361,9 +363,13 @@
       bez(pts, [[xB, zS], [xB + Math.cos(thB) * 0.8 * L, zS + Math.sin(thB) * 0.8 * L], [xB + dir * 1.4 * L, zS + Math.sin(thB) * 0.9 * L], [xB + dir * 2.2 * L, zS + Math.sin(thB) * 0.9 * L]], 24);
       pts.push([xB + dir * (2.2 * L + 3000), zS + Math.sin(thB) * 0.9 * L]);
       line = polyline(pts);
-      var vj = 1400, acc = 0.8;
+      var vj = 1500, acc = 0.5;   // 【推測】暴衝起步：0.5 秒內加到 1500 px/s（≈ 3000 px/s²），不再 0.8 秒慢慢加速
+      var hl = thE, kl = 1 - Math.exp(-HUM_DT / HUM_LAG), first = true;   // 車頭方向：從停住的 thE 出發，一階延遲追路線切線
       drive(wp, line, 1.2, HUM_END + 0.4 + 1e-3, function (t) {
         var u = Math.min(t - 1.2, acc); return vj * u * u / (2 * acc) + vj * Math.max(0, t - 1.2 - acc);
+      }, function (t, d) {
+        if (first) first = false; else hl += wrapPi(heading(line, d) - hl) * kl;
+        return hl;
       });
     }
     wp.route = route === 'B' ? 'B' : 'A';
@@ -385,6 +391,8 @@
     return clamp(1 - (tau - b[1]) / b[3], 0, 1);
   }
   // 這一幀的悍馬：欄位同 carAt，多了 burn（0～1，燒胎煙量）。速度很低（停住）時 slip = 0、行進方向 = 車頭方向。
+  // 姿態用的輸入（Task 8，給 BA.hummerPose）：al = 縱向加速度（車長／秒²，往車頭為正）、at = 橫向加速度（車長／秒²，往模型 +Z = (−sin ang, cos ang) 為正）、
+  // hold = 停住燒胎那段（1 / 0）、ph = 燒胎開始後經過的秒數（抖動相位；只看 tau，同 tau 同結果）。加速度由路徑點的位置差分而來（Hermite 內插兩次差分，不用時鐘、不用亂數）。
   function hummerAt(wp, tau, len) {
     var e = 0.02, p = posAt(wp, tau), a = posAt(wp, tau - e), b = posAt(wp, tau + e);
     var v = Math.hypot(b[0] - a[0], b[1] - a[1]) / (2 * e), ang = angAt(wp, tau);
@@ -392,8 +400,13 @@
     var slip = moving ? clamp(wrapPi(ang - th), -0.95, 0.95) : 0;
     var out = clamp((HUM_END - tau) / FADE_OUT, 0, 1);
     var alpha = clamp((tau - wp[0][0]) / FADE_IN, 0, 1) * out;
-    return { x: p[0], z: p[1], th: ang - slip, ang: ang, slip: slip, len: len, lights: out, alpha: alpha, smoke: 1, burn: burnAt(wp.route, tau) };
+    var h = HUM_ACC_H, v0 = velAt(wp, tau - h), v1 = velAt(wp, tau + h), ax = (v1[0] - v0[0]) / (2 * h), az = (v1[1] - v0[1]) / (2 * h);
+    var ca = Math.cos(ang), sa = Math.sin(ang), Lk = len > 0 ? len : 1;
+    var bw = HUM_BURN[wp.route] || HUM_BURN.A, hold = wp.route === 'B' ? (tau >= -0.45 - 1e-6 && tau <= bw[1] + 1e-6 ? 1 : 0) : (tau >= bw[0] - 1e-6 && tau <= bw[1] + 1e-6 ? 1 : 0);
+    return { x: p[0], z: p[1], th: ang - slip, ang: ang, slip: slip, len: len, lights: out, alpha: alpha, smoke: 1, burn: burnAt(wp.route, tau),
+      al: (ax * ca + az * sa) / Lk, at: (-ax * sa + az * ca) / Lk, hold: hold, ph: Math.max(0, tau - bw[0]) };
   }
+  function velAt(wp, tau) { var e = 0.04, a = posAt(wp, tau - e), b = posAt(wp, tau + e); return [(b[0] - a[0]) / (2 * e), (b[1] - a[1]) / (2 * e)]; }
   function hummerCues(T, route) {
     var c = route === 'B'
       ? [{ at: T + 0.05, kind: 'carRev' }, { at: -0.45 - hummerDrift(T), kind: 'carDrift' }, { at: 0, kind: 'carRev' }, { at: 0.05, kind: 'carDrift' }, { at: 1.2, kind: 'carRev' }]
@@ -797,7 +810,7 @@
       if (car3d && st && (car3 || live3d || cl3.length)) {
         var key = dt > 0 ? null : renderKey(st, car3) + '|' + cl3.map(function (c) { return c.id + c.alpha.toFixed(3); }).join(',');
         if (key === null || key !== lastKey) {
-          live3d = car3d.render(st, car3 ? { x: car3.x, z: car3.z, ang: car3.ang, slip: car3.slip, len: car3.len, lights: car3.lights, alpha: car3.alpha, smoke: car3.smoke, burn: car3.burn } : null, { tau: tau, dt: dt, clouds: cl3 }) || !!S;
+          live3d = car3d.render(st, car3 ? { x: car3.x, z: car3.z, ang: car3.ang, slip: car3.slip, len: car3.len, lights: car3.lights, alpha: car3.alpha, smoke: car3.smoke, burn: car3.burn, al: car3.al, at: car3.at, ph: car3.ph } : null, { tau: tau, dt: dt, clouds: cl3 }) || !!S;
         }
         lastKey = key;
       }

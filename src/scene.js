@@ -14,7 +14,7 @@
     stayBeats: 2,     // 只撞「已停留 ≥ 2 拍」的頂牌（guidance §2.3）
     kindWeights: { car: 0.5, smoke: 0.5 }, // 【推測】載具種類比例（悍馬煙霧，見 docs/design/w18a-hummer-smoke-design.md）
     smokeSteps: 16,   // 【推測】煙霧留在軌道上的步數
-    routes: ['A', 'B'], // 悍馬路線
+    routes: ['B'],    // 悍馬路線（設計 §8 試玩裁決：只留路線 B；路線 A 程式保留，網址 sceneRoute=A 仍可強制；之後要輪替改回 ['A', 'B']）
     previewStep: 0,   // 預告在前一小節開頭（整個小節 ≈ 16 步）：讓車輛有時間出場、甩尾（試玩回饋：1 拍太短、看不懂）。原提案是 12（第 4 拍）
   };
 
@@ -73,8 +73,11 @@
     });
   };
 
-  // 悍馬走哪條路線（A／B）。
-  BA.sceneRoute = function (seed, bar) { return BA.eventRng(seed, 'scene-route', bar, 0)() < 0.5 ? 'A' : 'B'; };
+  // 悍馬走哪條路線：從 SCENE_CFG.routes 等機率抽（亂數鍵不變；routes = ['A', 'B'] 時與舊的 u < 0.5 ? 'A' : 'B' 相同）。
+  BA.sceneRoute = function (seed, bar) {
+    var r = BA.SCENE_CFG.routes, u = BA.eventRng(seed, 'scene-route', bar, 0)();
+    return r[Math.min(r.length - 1, Math.floor(u * r.length))];
+  };
 
   // 開局 meta：force 可省略，{ kind?, route? }（測試與截圖用）。
   BA.sceneFxMeta = function (chart, seed, force) {

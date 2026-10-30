@@ -57,6 +57,59 @@
     return { lean: lean, lift: (halfW || WHEEL_HALF_W) * car.len * Math.abs(Math.sin(lean)) };
   };
 
+  // ---- 悍馬姿態（W18a Task 8，設計 §8「懸吊重量感」「活的燒胎」）：純函式，Node 可測 ----
+  // 數值全部【推測】，試玩後再調。加速度單位：車長／秒²（路線換畫面大小時姿態一樣）。
+  var HP_PITCH_K = 0.012;      // 縱向：每 1 車長／秒² 的目標俯仰（弧度）；加速 → 車頭上揚（車尾下沉）、減速 → 車頭下沉
+  var HP_PITCH_MAX = 0.085;    // 目標俯仰上限（≈ 4.9°）
+  var HP_PITCH_HZ = 1.5;       // 俯仰彈簧自然頻率（Hz，低頻 = 重）
+  var HP_PITCH_ZETA = 0.2;     // 俯仰阻尼比（欠阻尼：急停後前後晃 2～3 下才穩）
+  var HP_ROLL_K = 0.016;       // 橫向：每 1 車長／秒² 的目標側傾（弧度），往彎外側
+  var HP_ROLL_MAX = 0.17;      // 目標側傾上限（≈ 9.7°；跑車 carPose 只有 ±0.1）
+  var HP_ROLL_HZ = 1.2;        // 側傾彈簧自然頻率（Hz）
+  var HP_ROLL_ZETA = 0.28;     // 側傾阻尼比
+  var HP_BURN_SQUAT = 0.03;    // 燒胎：車尾下蹲（加在目標俯仰上，≈ 1.7°）
+  var HP_REV_HZ = 2.2;         // 燒胎：一陣陣催油的節奏（Hz；細抖幅度跟著它起伏）
+  var HP_SHIVER = 0.006;       // 燒胎：車身高頻細抖（俯仰、側傾各自的幅度，弧度）
+  var HP_SHIVER_LIFT = 0.004;  // 燒胎：車身上下細抖（車長倍數，只往上，不陷地）
+  var HP_YAW_SWING = 0.105;    // 燒胎：車尾左右甩的幅度（≈ 6°；以前輪為軸）
+  var HP_YAW_HZ = 1.4;         // 燒胎：甩尾來回頻率（Hz）
+  var HP_YAW_HF = 0.0175;      // 燒胎：甩尾上的高頻抖（≈ 1°；合計 ≤ 7°，在 ±8° 內）
+  var HP_SUB = 1 / 120;        // 彈簧積分子步（秒）：dt 先夾到 0.1，最多 12 步
+  var HP_WHEEL_X = 0.32, HP_WHEEL_Z = 0.44 * 0.690;   // 悍馬輪胎著地點（車長 = 1；同 BA.carLights(size) 的後輪 x 與側傾用的輪胎外緣）
+  BA.HUMMER_WHEEL_X = HP_WHEEL_X;                     // 甩尾以前輪為軸（sceneCar3d 的 placeCar 用）
+  function spring(x, v, target, hz, zeta, h) {   // 半隱式 Euler：v 先更新再更新 x
+    var w = 2 * Math.PI * hz;
+    v += (w * w * (target - x) - 2 * zeta * w * v) * h;
+    return [x + v * h, v];
+  }
+  // state：{ p, pv, r, rv }（俯仰、側傾與它們的角速度；null = 靜止）。input：{ al, at, burn, phase, len }。
+  // dt 夾到 [0, 0.1]；dt = 0 時 state 不變（凍結時鐘姿態不變）。燒胎的抖動與甩尾只看 phase（呼叫端給 tau），不用時鐘也不用亂數。
+  // 回傳 { pitch（車頭上揚為正，rotateZ）, roll（同 carPose 的 lean：rotateX(−roll)，往模型 −Z 側傾為正）, lift（px）, yawJitter（弧度）, state }。
+  BA.hummerPose = function (state, input, dt) {
+    var s = state || { p: 0, pv: 0, r: 0, rv: 0 }, p = s.p, pv = s.pv, r = s.r, rv = s.rv;
+    var burn = clamp(+input.burn || 0, 0, 1), ph = +input.phase || 0, L = input.len || 1;
+    var pT = clamp(HP_PITCH_K * (+input.al || 0), -HP_PITCH_MAX, HP_PITCH_MAX) + HP_BURN_SQUAT * burn;
+    var rT = clamp(HP_ROLL_K * (+input.at || 0), -HP_ROLL_MAX, HP_ROLL_MAX);
+    dt = clamp(+dt || 0, 0, 0.1);
+    var n = Math.ceil(dt / HP_SUB - 1e-9), h = n ? dt / n : 0, q;
+    for (var i = 0; i < n; i++) {
+      q = spring(p, pv, pT, HP_PITCH_HZ, HP_PITCH_ZETA, h); p = q[0]; pv = q[1];
+      q = spring(r, rv, rT, HP_ROLL_HZ, HP_ROLL_ZETA, h); r = q[0]; rv = q[1];
+    }
+    var pitch = p, roll = r, yaw = 0, up = 0;
+    if (burn > 0) {
+      var TAU = 2 * Math.PI, env = burn * (0.6 + 0.4 * Math.max(0, Math.sin(TAU * HP_REV_HZ * ph)));
+      pitch += HP_SHIVER * env * (0.6 * Math.sin(TAU * 29.3 * ph) + 0.4 * Math.sin(TAU * 41.7 * ph + 1.3));
+      roll += HP_SHIVER * env * (0.6 * Math.sin(TAU * 33.1 * ph + 0.4) + 0.4 * Math.sin(TAU * 47.9 * ph + 2.1));
+      up = HP_SHIVER_LIFT * L * env * (0.5 + 0.5 * Math.sin(TAU * 23.7 * ph + 0.9));
+      yaw = burn * HP_YAW_SWING * Math.sin(TAU * HP_YAW_HZ * ph) + HP_YAW_HF * env * Math.sin(TAU * 19.3 * ph + 0.7);
+    }
+    // 以著地的輪胎為軸：四個輪胎著地點 (±X, 0, ±Z)·L 經 rotateZ(pitch) 再 rotateX(−roll)，最低的那一點抬回地面
+    var lo = Infinity, sp = Math.sin(pitch), cr = Math.cos(-roll), sr = Math.sin(-roll);
+    for (var a = -1; a <= 1; a += 2) for (var b = -1; b <= 1; b += 2) lo = Math.min(lo, a * HP_WHEEL_X * L * sp * cr - b * HP_WHEEL_Z * L * sr);
+    return { pitch: pitch, roll: roll, lift: Math.max(0, -lo) + up, yawJitter: yaw, state: { p: p, pv: pv, r: r, rv: rv } };
+  };
+
   // ---------------------------------------------------------------------------------------------
   // 特效模擬（不碰 three，Node 可測）。座標用地板座標 (x, z)，高度 h = 離地 px（向上為正）。
   BA.carFxSim = function (seed0) {
@@ -591,16 +644,28 @@
       }
 
       var carAlpha = 1, trailK = 1;   // trailK：尾燈光帶整體亮度（跟著車燈；結尾淡出時光帶一起消失，不會留一條沒有車的紅線）
-      function placeCar(car) {
+      var hpState = null;   // 悍馬姿態的彈簧狀態（BA.hummerPose；clear() 歸零）
+      function placeCar(car, dt) {
         var L = car.len;
         // 車身不透明度（預告開頭在霧裡淡入、結尾淡出）：< 1 時改成透明材質（切換要 needsUpdate）
         var al = clamp(car.alpha == null ? 1 : car.alpha, 0, 1), tr = al < 0.999;
         if (tr !== carMat.transparent) { carMat.transparent = tr; carMat.needsUpdate = true; }
         carMat.opacity = al; carAlpha = al;
-        carRoot.position.set(car.x, -FLOOR_Y, car.z);
-        carRoot.rotation.set(0, -car.ang, 0);
-        var pose = BA.carPose(car, G.halfW);
-        lean.rotation.set(-pose.lean, 0, 0); lean.position.set(0, pose.lift, 0);
+        if (cur === 'car') {
+          carRoot.position.set(car.x, -FLOOR_Y, car.z);
+          carRoot.rotation.set(0, -car.ang, 0);
+          var pose = BA.carPose(car, G.halfW);
+          lean.rotation.set(-pose.lean, 0, 0); lean.position.set(0, pose.lift, 0);
+        } else {
+          // 悍馬（設計 §8）：彈簧—阻尼姿態（俯仰 rotateZ、側傾 rotateX）；燒胎時車尾以前輪為軸左右甩（yawJitter）
+          var hp = BA.hummerPose(hpState, { al: car.al, at: car.at, burn: car.burn, phase: car.ph, len: L }, dt);
+          hpState = hp.state;
+          api.stats.pose = { pitch: hp.pitch, roll: hp.roll, lift: hp.lift, yaw: hp.yawJitter };   // 除錯／測試用：目前悍馬姿態
+          var ya = car.ang + hp.yawJitter, wx = BA.HUMMER_WHEEL_X * L;
+          carRoot.position.set(car.x + wx * (Math.cos(car.ang) - Math.cos(ya)), -FLOOR_Y, car.z + wx * (Math.sin(car.ang) - Math.sin(ya)));
+          carRoot.rotation.set(0, -ya, 0);
+          lean.rotation.set(-hp.roll, 0, hp.pitch); lean.position.set(0, hp.lift, 0);
+        }
         unit.scale.setScalar(L); ground.scale.setScalar(L);
         var li = clamp(car.lights == null ? 1 : car.lights, 0, 1);
         // 面向鏡頭（車頭朝 +z）時車頭燈更顯眼；背對時尾燈更顯眼
@@ -714,7 +779,7 @@
 
       function render(st, car, fx) {
         var dt = clamp(fx && +fx.dt || 0, 0, 0.1);
-        if (car) { lastCar = car; placeCar(car); trailK = clamp(Math.max(car.alpha == null ? 1 : car.alpha, car.lights == null ? 1 : car.lights), 0, 1); } else { carRoot.visible = false; }
+        if (car) { lastCar = car; placeCar(car, dt); trailK = clamp(Math.max(car.alpha == null ? 1 : car.alpha, car.lights == null ? 1 : car.lights), 0, 1); } else { carRoot.visible = false; }
         sim.step(car || null, dt, cur === 'car' ? undefined : G);
         sim.clouds(fx && fx.clouds || [], dt);
         syncFx();
@@ -774,7 +839,7 @@
       }
 
       function clear() {
-        sim.clear(); lastCar = null; carRoot.visible = false; api.stats.particles = 0; api.stats.clouds = 0; trailK = 1;
+        sim.clear(); lastCar = null; hpState = null; carRoot.visible = false; api.stats.particles = 0; api.stats.clouds = 0; trailK = 1;
         syncFx();
         renderer.clear();
       }
