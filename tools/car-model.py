@@ -1,11 +1,15 @@
 # W18a：Meshy 跑車 OBJ → 減面、正規化的 JSON + JPEG 貼圖 + 預覽圖（給 tools/build-car-model.mjs 用）。
-# 用法：blender -b --factory-startup -P tools/car-model.py -- <src.obj> <outdir>
+# 用法：blender -b --factory-startup -P tools/car-model.py -- <src.obj> <outdir> [--front -x|+x|-y|+y]
+# --front：原檔（Blender 匯入後）車頭朝哪個軸，預設 -x（跑車）。
 # 輸出座標系（three 慣例）：Y 向上、車頭朝 +X、車寬沿 Z；車長 = 1，底部 y = 0，XZ 置中。
 # 原檔（Blender 匯入後）車長沿 X、高沿 Z、車頭朝 −X。
 import bpy, bmesh, sys, os, json, math, mathutils
 
 TARGET_TRIS = 22000
-src, outdir = sys.argv[sys.argv.index('--') + 1:][:2]
+_args = sys.argv[sys.argv.index('--') + 1:]
+src, outdir = _args[:2]
+FRONT = _args[_args.index('--front') + 1] if '--front' in _args else '-x'
+assert FRONT in ('-x', '+x', '-y', '+y'), FRONT
 os.makedirs(outdir, exist_ok=True)
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -28,10 +32,13 @@ me = o.data
 me.calc_loop_triangles()
 print('DEC_TRIS', len(me.loop_triangles))
 
-# 繞 Z 轉 180°（車頭 −X → +X），再 Blender (x, y, z) → three (x, z, −y)
+# 繞 Z 轉到車頭 → +X（-x：180°），再 Blender (x, y, z) → three (x, z, −y)
 def conv(v):
-    x, y, z = -v.x, -v.y, v.z
-    return (x, z, -y)
+    if FRONT == '-x': x, y = -v.x, -v.y
+    elif FRONT == '+x': x, y = v.x, v.y
+    elif FRONT == '-y': x, y = -v.y, v.x
+    else: x, y = v.y, -v.x
+    return (x, v.z, -y)
 
 cos = [conv(v.co) for v in me.vertices]
 mn = [min(c[i] for c in cos) for i in range(3)]

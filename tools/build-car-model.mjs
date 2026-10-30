@@ -1,6 +1,6 @@
-// W18a：把 tools/car-model.py 產出的 car.json + car.jpg 轉成 base64 內嵌 JS（assets/models/car-predator.js）。
-// 用法：node tools/build-car-model.mjs <outdir>/car.json <outdir>/car.jpg
-// 格式（掛 BA.carModels.PREDATOR；座標 Y 向上、車頭朝 +X、車寬沿 Z、車長 = 1、底部 y = 0、XZ 置中）：
+// W18a：把 tools/car-model.py 產出的 car.json + car.jpg 轉成 base64 內嵌 JS（預設 assets/models/car-predator.js）。
+// 用法：node tools/build-car-model.mjs <outdir>/car.json <outdir>/car.jpg [--name PREDATOR] [--out assets/models/car-predator.js] [--title '跑車「Midnight Predator」']
+// 格式（掛 BA.carModels.<name>，預設 PREDATOR；座標 Y 向上、車頭朝 +X、車寬沿 Z、車長 = 1、底部 y = 0、XZ 置中）：
 //   size: [L, H, W]
 //   pos：int16 LE，實際值 = q / 32767 * 0.5 * max(L, H, W)（等比量化，偏移固定 0）
 //   nrm：int8×3，值 = q / 127
@@ -11,10 +11,18 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
-const OUT = path.join(ROOT, 'assets/models/car-predator.js');
 const MAX_BYTES = 1_000_000;
 
-const [jsonPath, jpgPath] = process.argv.slice(2);
+const argv = process.argv.slice(2);
+const opts = { name: 'PREDATOR', out: 'assets/models/car-predator.js', title: '跑車「Midnight Predator」' };
+const pos_ = [];
+for (let i = 0; i < argv.length; i++) {
+  const key = argv[i].startsWith('--') ? argv[i].slice(2) : null;
+  if (key && key in opts) opts[key] = argv[++i];
+  else pos_.push(argv[i]);
+}
+const OUT = path.resolve(ROOT, opts.out);
+const [jsonPath, jpgPath] = pos_;
 if (!jsonPath || !jpgPath) {
   console.error('用法：node tools/build-car-model.mjs <car.json> <car.jpg>');
   process.exit(2);
@@ -43,13 +51,13 @@ const idx = Uint16Array.from(src.idx);
 const tex = 'data:image/jpeg;base64,' + fs.readFileSync(jpgPath).toString('base64');
 const sz = size.map((v) => +v.toFixed(6));
 
-const js = `/* Beat Attack W18a — 跑車「Midnight Predator」（由 tools/car-model.py 減面、tools/build-car-model.mjs 產出，勿手改）
+const js = `/* Beat Attack W18a — ${opts.title}（由 tools/car-model.py 減面、tools/build-car-model.mjs 產出，勿手改）
  * ${verts} 頂點 / ${tris} 三角面；int16 位置 + int8 法線 + uint16 UV + uint16 索引 + 1024² JPEG 貼圖，base64 內嵌（file:// 可載入、Node 可 require）。
  * 座標：Y 向上、車頭朝 +X、車寬沿 Z；車長 L = 1，底部 y = 0，XZ 置中。
  * UV：v 已翻成 glTF／three 慣例（原點在左上），貼圖請用 flipY = false。
  * 授權：CC BY 4.0，標註全文見 assets/models/README.md。 */
 (globalThis.BA = globalThis.BA || {}).carModels = BA.carModels || {};
-BA.carModels.PREDATOR = { verts: ${verts}, tris: ${tris}, size: [${sz.join(', ')}],
+BA.carModels.${opts.name} = { verts: ${verts}, tris: ${tris}, size: [${sz.join(', ')}],
   pos: '${b64(pos)}',
   nrm: '${b64(nrm)}',
   uv: '${b64(uv)}',
