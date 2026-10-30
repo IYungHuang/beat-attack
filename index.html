@@ -8138,6 +8138,7 @@ function scenePreview(e) {
   const at = e.bar * 16;
   sceneShow = { at, tracks: e.tracks, res: null };
   sceneKindLabel(e.kind);
+  $('#sceneBar').classList.remove('res'); // 上一次結果的樣式不要留到新預告
   if (!$('#sceneBar').hidden) $('#sceneLanes').textContent = e.tracks.join('・') + ' 軌';
   sceneTargets(e.tracks, true);
   sceneFx.start(at, e.tracks, Math.max(2, at - sceneStepNow()), e.kind || 'car', e.route || null);
