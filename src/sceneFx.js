@@ -170,6 +170,7 @@
   var HUM_TR = 0.6;                 // A：預告最後加速到開過速度的時間（秒）
   var HUM_DRIFT = 0.4;              // B：甩尾 90° 的時間（秒）；預告太短時按比例縮短
   var HUM_ACC_H = 0.06;             // 【推測】姿態用加速度的差分半寬（秒）：太小會抓到路徑點的折角抖動，太大會把急煞抹平
+  var HUM_LAGA = 0.05;              // 【推測】進場（路線 B）車頭方向追上切線的時間常數（秒）：轉彎時車頭慢半拍，約 10° 以內
   var HUM_LAG = 0.22;               // 【推測】起步後車頭方向追上行進方向的時間常數（秒）：車頭慢半拍轉過去，不像釘在軌道上
   var HUM_BURN = { A: [-0.4, 0.6, 0.15, 0.15], B: [0, 1.2, 0.15, 0.3] };   // [開始, 結束, 前漸入, 後漸出]（秒）
 
@@ -338,17 +339,27 @@
       var tb = -0.45 - T, td = hummerDrift(T);
       var vb = Math.min(HUM_VB, line.len / (tb - 2 * td / 3)), Dsl = vb * td / 3;
       var sb0 = line.len - (vb * (tb - td) + Dsl), tcb = -0.45 - td;
-      var th0 = dir > 0 ? Math.PI : 0;   // 甩尾前：沿最後一段直線往 −dir 開；甩尾轉到 thB（走較短的方向）
-      var thE = th0 + wrapPi(thB - th0);
       var sB = function (t) {
         if (t <= tcb) return sb0 + vb * (t - T);
         var u = (t - tcb) / td; return sb0 + vb * (tcb - T) + Dsl * (1 - Math.pow(1 - u, 3));
       };
+      var thTan = dir > 0 ? Math.PI : 0;   // 甩尾前：沿最後一段直線往 −dir 開（切線方向）
+      // 進場車頭方向：一階延遲追路線切線（轉彎時車尾外甩、車頭慢半拍，不像釘在軌道上）；最後一段直線上衰減到幾乎對齊，
+      // 甩尾從「當下實際的車頭方向」th0 開始轉到 thB（走較短的方向）
+      var klA = 1 - Math.exp(-HUM_DT / HUM_LAGA), hla = heading(line, sB(T)), th0 = thTan;
+      var headA = [];
+      for (var k3 = 0; ; k3++) {
+        var t3 = k3 ? T + k3 * HUM_DT : T;
+        if (t3 > tcb + 1e-9) break;
+        if (k3) hla += wrapPi(heading(line, sB(t3)) - hla) * klA;
+        headA.push(hla); th0 = hla;
+      }
+      var thE = th0 + wrapPi(thB - th0);
       var line0 = line;
       for (var k2 = 0; ; k2++) {
         var t2 = k2 ? T + k2 * HUM_DT : T;
         if (t2 >= -0.45 - 1e-6) break;
-        var d2 = sB(t2), p2 = line0.at(d2), a2 = heading(line0, d2), zk = 0;
+        var d2 = sB(t2), p2 = line0.at(d2), a2 = headA[k2] != null ? headA[k2] : heading(line0, d2), zk = 0;
         if (t2 > tcb) {
           var u2 = clamp((t2 - tcb) / td, 0, 1), ks = u2 * u2 * (3 - 2 * u2);
           a2 = th0 + (thE - th0) * ks;
