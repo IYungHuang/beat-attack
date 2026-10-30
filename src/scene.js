@@ -55,7 +55,7 @@
 
   // 這個小節撞哪兩軌：在「作用中的軌道」裡取相鄰兩軌（軌道順序 A S D F），由種子決定從哪一對開始。只有 1 條作用中軌時撞那一條。
   BA.sceneLanes = function (seed, bar, activeIds) {
-    var ids = (activeIds || []).slice();
+    var ids = typeof activeIds === 'string' ? activeIds.split('') : (activeIds || []).slice();   // 段落的 tracks 可能是字串（如 "AS"）
     if (ids.length <= 2) return ids;
     var start = Math.floor(BA.eventRng(seed, 'scene-lane', bar, 0)() * (ids.length - 1));
     return [ids[start], ids[start + 1]];

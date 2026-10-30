@@ -56,6 +56,13 @@ test('sceneLanes：在作用中的軌道裡取相鄰兩軌；只有 ≤2 軌時�
   assert.deepEqual(BA.sceneLanes(1, 5, ['A', 'S']), ['A', 'S']);
   assert.deepEqual(BA.sceneLanes(1, 5, ['D']), ['D']);
   assert.deepEqual(BA.sceneLanes(1, 5, []), []);
+  // 字串輸入（段落 tracks 常是 "AS"）一律回陣列，且與陣列輸入結果相同
+  for (const str of ['A', 'AS', 'ASD', 'ASDF']) for (let bar = 0; bar < 20; bar++) {
+    const a = BA.sceneLanes(7, bar, str);
+    assert.ok(Array.isArray(a));
+    assert.deepEqual(a, BA.sceneLanes(7, bar, str.split('')));
+  }
+  assert.deepEqual(BA.sceneLanes(1, 5, 'AS'), ['A', 'S']);
 });
 
 // ---- 引擎：用跟 tools/sim-nova.mjs 一樣的方式推進（scheduleRules → enqueue → advance），玩家完全不出手 ----
