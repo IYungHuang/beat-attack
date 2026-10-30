@@ -113,6 +113,8 @@ function joltSpans(log) {
   for (const k in open) if (open[k] != null) (spans[k] = spans[k] || []).push(Infinity);
   return spans;
 }
+// 等標記都移除（畫面震與牌堆晃都收掉）；慢機上不用固定秒數
+const joltSettled = (page) => page.waitForFunction(() => !document.body.hasAttribute('data-scene-shake') && !document.querySelector('.pile.jolt'), null, { timeout: T(5000) });
 const pre = (route) => ({ type: 'scenePreview', tracks: TARGETS, kind: 'smoke', route });
 const sweep = (route) => ({ type: 'sceneSweep', tracks: TARGETS, kind: 'smoke', route });
 
@@ -182,15 +184,18 @@ async function runRouteB() {
     await engine(page, pre('B'));
     await waitTex(page);
     // Task 9：急停（tau −0.45）→ 畫面輕震（≤ 6px）＋ S、D 牌堆晃，0.5 秒內移除；V8 音效開始。tau 凍結時等標記移除，姿態不受影響
+    // 標記只留 0.32～0.38 秒：預設無頭一幀常 0.5～1.5 秒，事後讀即時狀態會讀不到，所以一律看 MutationObserver 的記錄 window.__jolt
     await drive(page, -0.43);
     await frames(page, 2);
-    const j1 = await page.evaluate(() => ({ shake: document.body.dataset.sceneShake || null, piles: tracks.filter((t) => t.pileEl.classList.contains('jolt')).map((t) => t.id).sort(), sfx: window.__sfx.slice() }));
-    console.log('B 急停', JSON.stringify({ shake: j1.shake, piles: j1.piles }), 'sfx', j1.sfx.filter((k) => /^hummer|^car/.test(k)).join(','));
-    assert.ok(j1.shake && +j1.shake <= 6, `2（T9）: 急停畫面輕震（振幅 ${j1.shake}）`);
-    assert.deepEqual(j1.piles, ['D', 'S'], '2（T9）: 只有目標兩軌的牌堆晃');
+    await joltSettled(page);
+    const j1 = await page.evaluate(() => ({ log: window.__jolt.slice(), sfx: window.__sfx.slice() }));
+    const on1 = j1.log.filter((e) => e.on);
+    console.log('B 急停', JSON.stringify(on1.map((e) => e.k + (e.v ? '=' + e.v : ''))), 'sfx', j1.sfx.filter((k) => /^hummer|^car/.test(k)).join(','));
+    const sh1 = on1.find((e) => e.k === 'shake');
+    assert.ok(sh1 && +sh1.v <= 6, `2（T9）: 急停畫面輕震（振幅 ${sh1 && sh1.v}）`);
+    assert.deepEqual(on1.filter((e) => e.k.startsWith('pile:')).map((e) => e.k.slice(5)).sort(), ['D', 'S'], '2（T9）: 只有目標兩軌的牌堆晃');
     assert.ok(j1.sfx.includes('hummerV8'), '2（T9）: 急停時播 hummerV8');
-    await page.waitForTimeout(550);
-    let sp = joltSpans(await page.evaluate(() => window.__jolt));
+    let sp = joltSpans(j1.log);
     console.log('B 急停標記持續（ms）', JSON.stringify(sp));
     for (const k of ['shake', 'pile:S', 'pile:D']) assert.ok(sp[k] && sp[k].length === 1 && sp[k][0] <= 500, `2（T9）: ${k} 出現一次、0.5 秒內移除（${sp[k]}）`);
     assert.ok(!Object.keys(sp).some((k) => !['shake', 'pile:S', 'pile:D'].includes(k)), `2（T9）: 其他牌堆不晃（${Object.keys(sp)}）`);
@@ -231,7 +236,7 @@ async function runRouteB() {
     // Task 9：暴衝起步（tau 1.2）→ 再一次輕震＋牌堆晃，0.5 秒內移除
     await drive(page, 1.25);
     await frames(page, 2);
-    await page.waitForTimeout(550);
+    await joltSettled(page);
     sp = joltSpans(await page.evaluate(() => window.__jolt));
     console.log('B 起步後標記持續（ms）', JSON.stringify(sp));
     for (const k of ['shake', 'pile:S', 'pile:D']) assert.ok(sp[k] && sp[k].length === 2 && sp[k].every((x) => x <= 500), `2（T9）: 起步 ${k} 第二次出現、0.5 秒內移除（${sp[k]}）`);
@@ -343,6 +348,53 @@ async function runReset() {
   } finally { await g.close(); }
 }
 
+// ---------------- 6b（Task 9）：hummerV8 一次排約 2.5 秒 → sceneReset、暫停後回主選單都要收掉；暫停→繼續不收 ----------------
+// 控制柄 audio.v8（[{ g, oscs }]）；把每支振盪器的 stop 與 ctx.resume 包起來記順序（stop 要在 stopAll 恢復 AudioContext 之前）
+async function runV8Stop() {
+  const g = await launchGame(DESKTOP, { url: URL0 });
+  const { page, errors } = g;
+  const spy = () => page.evaluate(() => {
+    window.__v8log = [];
+    (audio.v8 || []).forEach((h) => h.oscs.forEach((o) => { const st = o.stop.bind(o); o.stop = (t) => { window.__v8log.push({ k: 'stop', t, now: audio.ctx.currentTime }); return st(t); }; }));
+    if (!audio.ctx.__spied) { const rs = audio.ctx.resume.bind(audio.ctx); audio.ctx.resume = () => { (window.__v8log || []).push({ k: 'resume' }); return rs(); }; audio.ctx.__spied = true; }
+    return (audio.v8 || []).length;
+  });
+  try {
+    await setup(page);
+    await engine(page, pre('B'));
+    await waitTex(page);
+    await drive(page, -0.43);
+    await frames(page, 2);
+    assert.equal(await spy(page), 1, '6b: 急停後有一份 hummerV8 控制柄');
+    // 新對局（resetRun → sceneReset）
+    await page.evaluate(() => sceneReset());
+    let r = await page.evaluate(() => ({ n: audio.v8.length, log: window.__v8log }));
+    console.log('V8 sceneReset', JSON.stringify(r));
+    assert.equal(r.n, 0, '6b: sceneReset 清掉控制柄');
+    assert.equal(r.log.filter((e) => e.k === 'stop' && e.t <= e.now + 1e-6).length, 3, '6b: sceneReset 立刻停掉三支振盪器');
+    // 暫停 → 繼續：不收（接續播）
+    await page.evaluate(() => sfx('hummerV8', { tau: -0.45, until: 1.2, burn0: 0 }));
+    assert.equal(await spy(page), 1, '6b: 再排一份 hummerV8');
+    await page.evaluate(() => { state.running = true; pauseGame(); state.running = false; resumeGame(); });
+    r = await page.evaluate(() => ({ n: audio.v8.length, log: window.__v8log }));
+    assert.equal(r.n, 1, '6b: 暫停→繼續 不清控制柄');
+    assert.equal(r.log.filter((e) => e.k === 'stop').length, 0, '6b: 暫停→繼續 不停振盪器');
+    // 暫停 → 回主選單（#btnQuit → toMenu → stopAll）：恢復 AudioContext 之前先停
+    await page.evaluate(() => { window.__v8log = []; state.running = true; pauseGame(); });
+    await page.waitForFunction(() => audio.ctx.state === 'suspended', null, { timeout: T(5000) });
+    await page.evaluate(() => document.getElementById('btnQuit').click());
+    r = await page.evaluate(() => ({ n: (audio.v8 || []).length, log: window.__v8log, mode: state.mode }));
+    console.log('V8 回主選單', JSON.stringify(r));
+    assert.equal(r.mode, 'menu', '6b: 回到主選單');
+    assert.equal(r.n, 0, '6b: 回主選單清掉控制柄');
+    const stops = r.log.filter((e) => e.k === 'stop'), ri = r.log.findIndex((e) => e.k === 'resume');
+    assert.equal(stops.length, 3, '6b: 回主選單停掉三支振盪器');
+    assert.ok(stops.every((e) => e.t <= e.now + 1e-6), '6b: 立刻停（不是排在以後）');
+    assert.ok(ri > 0 && r.log.findIndex((e) => e.k === 'stop') < ri, '6b: 先停 V8 再恢復 AudioContext');
+    assert.deepEqual(errors, [], '6b：無頁面錯誤');
+  } finally { await g.close(); }
+}
+
 // ---------------- 7：car-warden.js 載入失敗 → 跑車照用 3D、悍馬 2D ----------------
 async function runWardenFail() {
   const g = await launchGame(DESKTOP, {
@@ -371,6 +423,9 @@ async function runWardenFail() {
     await frames(page, 2);
     const d = await page.evaluate(() => sceneFx.debug());
     assert.equal(d.hummer2d, true, '7: 悍馬用 2D');
+    // Task 9：有 WebGL 但悍馬用 2D → 輕震要震畫著悍馬的 #sceneFxCv，不是 #sceneCar3d
+    const sk = await page.evaluate(() => { sceneJolt('hummerSlam', ['S']); return { fx: $('#sceneFxCv').getAnimations().length, c3: $('#sceneCar3d').getAnimations().length }; });
+    assert.ok(sk.fx > 0 && sk.c3 === 0, `7（T9）: 2D 悍馬輕震震 #sceneFxCv（${JSON.stringify(sk)}）`);
     await engine(page, sweep('A'));
     await drive(page, 0.6);
     await frames(page, 2);
@@ -464,6 +519,7 @@ async function runReduced() {
     console.log('reduced 震撼瞬間', JSON.stringify(rj.log), 'sfx', rj.sfx.join(','));
     assert.deepEqual(rj.log, [], '10: 減少動態沒有畫面震／牌堆晃');
     assert.ok(rj.sfx.includes('hummerV8'), '10: 減少動態仍播 hummerV8');
+    assert.ok(!rj.sfx.some((k) => k === 'carRev' || k === 'carDrift'), '10: 減少動態看不見車，不出 carRev／carDrift（同跑車）');
     const pc = await page.evaluate(() => ({ c: getComputedStyle(trackOf(0, 'S').pileEl, '::before').content, a: getComputedStyle(trackOf(0, 'A').pileEl, '::before').content, lowq: document.body.classList.contains('low-q') }));
     console.log('reduced ::before', JSON.stringify(pc));
     assert.equal(pc.lowq, false, '10: 不是低畫質');
@@ -591,7 +647,7 @@ async function runPerf(route) {
   } finally { await g.close(); }
 }
 
-const RUNS = { routeA: runRouteA, routeB: runRouteB, cleanse: runCleanse, reverse: runReverse, reset: runReset, wardenFail: runWardenFail, nogl: runNoGL,
+const RUNS = { routeA: runRouteA, routeB: runRouteB, cleanse: runCleanse, reverse: runReverse, reset: runReset, v8stop: runV8Stop, wardenFail: runWardenFail, nogl: runNoGL,
   freeze: runFreeze, reduced: runReduced, pve: runPve, force: runForce, layout: runLayout, perf: async () => { await runPerf('A'); await runPerf('B'); } };
 const only = (process.env.BA_ONLY || '').split(',').filter(Boolean);
 for (const [k, f] of Object.entries(RUNS)) {

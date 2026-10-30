@@ -579,10 +579,10 @@
     // kind：'car'（跑車）／'smoke'（悍馬，BA.sceneVehicles）；route：悍馬路線 'A'／'B'
     function start(impactStep, tracks, leadSteps, kind, route) {
       Q = null;
-      if (o.reduced()) { // 減少動態：不演車；悍馬的聲音照樣按時間點播（不震不晃）
+      if (o.reduced()) { // 減少動態：不演車；悍馬震撼瞬間的聲音（hummerV8，含重擊）照樣按時間點播（不震不晃）。看不見的車不出 carRev／carDrift（同跑車）
         if (kind === 'smoke') {
           var V = BA.sceneVehicles.smoke, T = -Math.max(1.0, leadSteps * o.stepSec());
-          Q = { impact: impactStep, tracks: tracks, cues: V.cues(T, route === 'B' ? 'B' : 'A').filter(function (c) { return c.kind && !c.jolt; }).map(function (c) { return Object.assign({}, c, { done: false }); }) };
+          Q = { impact: impactStep, tracks: tracks, cues: V.cues(T, route === 'B' ? 'B' : 'A').filter(function (c) { return c.kind === 'hummerV8'; }).map(function (c) { return Object.assign({}, c, { done: false }); }) };
         }
         return;
       }

@@ -5687,6 +5687,17 @@ function v8Curve() {
   if (!audio.v8Curve) { const n = 1024, c = new Float32Array(n); for (let i = 0; i < n; i++) { const x = i / (n - 1) * 2 - 1; c[i] = 7 * x / (1 + 6 * Math.abs(x)); } audio.v8Curve = c; }
   return audio.v8Curve;
 }
+// 收掉還在排程中的 hummerV8（sceneReset、stopAll 在恢復 AudioContext 之前呼叫）：音量歸零、振盪器立刻停。暫停→繼續不呼叫（接續播，相位不變）
+function stopHummerV8() {
+  const L = audio.v8;
+  audio.v8 = [];
+  if (!audio.ctx || !L || !L.length) return;
+  const now = audio.ctx.currentTime;
+  L.forEach((h) => {
+    h.g.gain.cancelScheduledValues(0); h.g.gain.setValueAtTime(0, now);
+    h.oscs.forEach((o) => { try { o.stop(now); } catch (e) { /* 已停 */ } });
+  });
+}
 function sfx(type, arg) {
   const ctx = audio.ctx;
   if (!ctx) return;
@@ -5740,6 +5751,10 @@ function sfx(type, arg) {
     fl.frequency.exponentialRampToValueAtTime(1800, te + 0.4);
     g.gain.linearRampToValueAtTime(G1 * 1.1, te + 0.25); g.gain.exponentialRampToValueAtTime(0.0001, te + 0.9);
     [o1, o2, o3].forEach((o) => { o.start(t); o.stop(te + 1); });
+    // 一次排好約 2.5 秒：留控制柄（可能重疊多場 → 清單），回主選單／新對局時 stopHummerV8 收掉；自然結束就從清單拿掉
+    const h = { g, oscs: [o1, o2, o3] };
+    (audio.v8 || (audio.v8 = [])).push(h);
+    o1.onended = () => { if (audio.v8) audio.v8 = audio.v8.filter((x) => x !== h); };
   }
   else if (type === 'carCrash') { kick(t); noiseHit(t, 0.18, 0.22, 'bandpass', 2400, 2); tone('square', 520, t, 0.1, 0.08, 0.003, { type: 'lowpass', f: 1800 }); tone('triangle', 180, t + 0.03, 0.18, 0.1); }
   else if (type === 'trap') { const o = tone('square', 400, t, 0.15, 0.14); o.frequency.exponentialRampToValueAtTime(150, t + 0.15); }
@@ -7257,6 +7272,7 @@ function stopAll() {
   stopPreview();
   stopTrackAudio();
   stopMenuBgm(true);
+  stopHummerV8(); // 先收掉悍馬 V8，否則下一行恢復 AudioContext 後剩下的低吼會在主選單播出來
   if (audio.ctx && audio.ctx.state === 'suspended') audio.ctx.resume();
   match.queue().length = 0;
   resetLayers();
@@ -8026,6 +8042,7 @@ function sceneReset() { // 新對局：連動畫一起清掉
   sceneBarHide();
   tracks.concat(tracks2).forEach((t) => t.el.classList.remove('smoked'));
   if (sceneFx) sceneFx.reset();
+  stopHummerV8();
 }
 function sceneBarRender(st) {
   const el = $('#sceneBar');
@@ -8222,11 +8239,12 @@ function sceneLaunchCard(sd, id) {
 // amp／ms／punch：預設＝跑車撞擊（16px、300ms、有縮放脈衝）；悍馬震撼瞬間用較輕的（sceneJolt）。
 // 震動期間 body[data-scene-shake]＝振幅（WAAPI 不留 class；給測試看），ms 後移除。
 let sceneShakeTimer = 0;
-function sceneShake(amp = 16, ms = 300, punch = true) {
+// car2d：車畫在 2D canvas（#sceneFxCv）上；預設＝沒有 3D 才是。悍馬 2D 後備（有 WebGL、模型載入失敗）由 sceneJolt 傳 true。
+function sceneShake(amp = 16, ms = 300, punch = true, car2d = !sceneCar3d) {
   if (sceneReduced()) return;
   const k = amp / 16, T = (x, y) => ({ transform: `translate(${x * k}px,${y * k}px)` });
   const kf = [{ transform: 'translate(0,0)' }, T(-16, 9), T(14, -10), T(-8, 5), T(3, -2), { transform: 'translate(0,0)' }];
-  const els = [camera, camera2, sceneCar3d ? $('#sceneCar3d') : $('#sceneFxCv')];
+  const els = [camera, camera2, car2d ? $('#sceneFxCv') : $('#sceneCar3d')];
   els.forEach((c) => c.animate(kf, { duration: ms, composite: 'add' }));
   if (punch) scenePunchT0 = performance.now();
   document.body.dataset.sceneShake = String(amp);
@@ -8239,7 +8257,7 @@ const SCENE_JOLT = { hummerSlam: { amp: 6, ms: 320, deg: 3.5, lift: 8, wob: 380 
 function sceneJolt(kind, ids) {
   const J = SCENE_JOLT[kind];
   if (!J || sceneReduced()) return;
-  sceneShake(J.amp, J.ms, false);
+  sceneShake(J.amp, J.ms, false, !sceneCar3d || sceneFx.debug().hummer2d); // 悍馬用 2D 後備時，震畫著悍馬的 #sceneFxCv
   const kf = [{ transform: 'translateY(0) rotateZ(0deg)' }, { transform: `translateY(${-J.lift}px) rotateZ(${-J.deg}deg)` }, { transform: `translateY(0) rotateZ(${J.deg * 0.6}deg)` },
     { transform: `translateY(${-J.lift * 0.25}px) rotateZ(${-J.deg * 0.25}deg)` }, { transform: 'translateY(0) rotateZ(0deg)' }];
   (ids || []).forEach((id) => {
