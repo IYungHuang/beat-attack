@@ -7904,7 +7904,7 @@ function startSong(def, opts) {
   match.world.dealPlan = opts.laneGapMs > 0 ? BA.planDeals(def, { gapMs: opts.laneGapMs, maxEmptyMs: opts.maxEmptyMs, holdSteps: BA.CONFIG.linkHoldSteps }) : null;
   // W18a 霓虹・跑車穿越（docs/construction/w18a-scene-fx-guidance.md）：原型期只在單人對 NOVA 且網址帶 ?scene=neon 時開；回放沿用原場的 sceneFx
   const sceneFx = opts.replay ? (opts.replay.sceneFx || null)
-    : (opts.kind === 'match' && opts.rival && !opts.twoP && !online.on && sceneWanted() ? { scene: 'neon', bars: BA.sceneBars(def, dealSeed), seed: dealSeed } : null);
+    : (opts.kind === 'match' && opts.rival && !opts.twoP && !online.on && sceneWanted() ? BA.sceneFxMeta(def, dealSeed, sceneForce()) : null);
   if (sceneFx) match.world.sceneFx = sceneFx;
   // 開局一次產生整副牌：落點全集＝有計畫（對戰）用計畫的 list；沒有計畫（教學 2 實戰、練習）用不帶間隔、只排除靜態停牌的計畫
   dealCfg = { def, slots: (match.world.dealPlan || BA.planDeals(def, { holdSteps: BA.CONFIG.linkHoldSteps })).list, dropChance: opts.kind === 'match' ? BA.CONFIG.dropChance : 0 };
@@ -8027,6 +8027,11 @@ function sceneFloorState(side = 0) {
 // W18a 3D 車（three）：只在 ?scene=neon 時才動態載入模型（650 KB）並建立；WebGL／模型失敗或減少動態時為 null → 2D 版。
 // 載入完成（成功或失敗）後 window.__sceneCarSettled = true。
 const sceneWanted = () => /[?&]scene=neon(&|$)/.test(location.search); // W18a 原型旗標
+// W18a：測試／截圖用，網址 sceneKind=(car|smoke)、sceneRoute=(A|B)；都沒有時 null
+const sceneForce = () => {
+  const k = (location.search.match(/[?&]sceneKind=(car|smoke)(&|$)/) || [])[1], r = (location.search.match(/[?&]sceneRoute=(A|B)(&|$)/) || [])[1];
+  return k || r ? { ...(k ? { kind: k } : {}), ...(r ? { route: r } : {}) } : null;
+};
 const sceneReduced = () => isReducedMotion() || !!profile.reducedMotion; // 系統設定或遊戲內「減少動態」
 var sceneCar3d = null;
 window.__sceneCar3d = null; window.__sceneCarSettled = false;

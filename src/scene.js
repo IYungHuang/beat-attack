@@ -12,6 +12,9 @@
     minCount: 3,      // 每局 3～4 次（Q-W18-4）
     maxCount: 4,
     stayBeats: 2,     // 只撞「已停留 ≥ 2 拍」的頂牌（guidance §2.3）
+    kindWeights: { car: 0.5, smoke: 0.5 }, // 【推測】載具種類比例（悍馬煙霧，見 docs/design/w18a-hummer-smoke-design.md）
+    smokeSteps: 16,   // 【推測】煙霧留在軌道上的步數
+    routes: ['A', 'B'], // 悍馬路線
     previewStep: 0,   // 預告在前一小節開頭（整個小節 ≈ 16 步）：讓車輛有時間出場、甩尾（試玩回饋：1 拍太短、看不懂）。原提案是 12（第 4 拍）
   };
 
@@ -56,6 +59,35 @@
     if (ids.length <= 2) return ids;
     var start = Math.floor(BA.eventRng(seed, 'scene-lane', bar, 0)() * (ids.length - 1));
     return [ids[start], ids[start + 1]];
+  };
+
+  BA.SCENE_KINDS = ['car', 'smoke'];
+
+  // 每個事件小節的載具種類（與 sceneBars 一一對應）；由種子決定，依 SCENE_KINDS 順序累加 kindWeights。
+  BA.sceneKinds = function (chart, seed) {
+    var w = BA.SCENE_CFG.kindWeights;
+    return BA.sceneBars(chart, seed).map(function (bar) {
+      var u = BA.eventRng(seed, 'scene-kind', bar, 0)(), acc = 0, pick = BA.SCENE_KINDS[BA.SCENE_KINDS.length - 1];
+      for (var i = 0; i < BA.SCENE_KINDS.length; i++) { acc += w[BA.SCENE_KINDS[i]]; if (acc > u) { pick = BA.SCENE_KINDS[i]; break; } }
+      return pick;
+    });
+  };
+
+  // 悍馬走哪條路線（A／B）。
+  BA.sceneRoute = function (seed, bar) { return BA.eventRng(seed, 'scene-route', bar, 0)() < 0.5 ? 'A' : 'B'; };
+
+  // 開局 meta：force 可省略，{ kind?, route? }（測試與截圖用）。
+  BA.sceneFxMeta = function (chart, seed, force) {
+    var bars = BA.sceneBars(chart, seed), f = force || {};
+    var kinds = f.kind ? bars.map(function () { return f.kind; }) : BA.sceneKinds(chart, seed);
+    var routes = kinds.map(function (k, i) { return k === 'smoke' ? (f.route || BA.sceneRoute(seed, bars[i])) : null; });
+    return { scene: 'neon', bars: bars, kinds: kinds, routes: routes, seed: seed };
+  };
+
+  // 某小節的載具種類與路線。舊 meta（沒有 kinds／routes）一律當跑車。
+  BA.sceneEventAt = function (SF, bar) {
+    var i = SF.bars.indexOf(bar);
+    return { kind: (SF.kinds && SF.kinds[i]) || 'car', route: (SF.routes && SF.routes[i]) || null };
   };
 
   if (typeof module !== 'undefined' && module.exports) module.exports = BA;

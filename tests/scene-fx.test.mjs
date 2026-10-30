@@ -1,4 +1,5 @@
 // W18a 霓虹・跑車穿越：小節清單（src/scene.js）與引擎撞牌（match.js sceneSweep／schedule.js／novaAi.js）。
+// 既有測試用的 { scene, bars, seed } 是「舊 meta」（沒有 kinds／routes）：它們就是「舊 meta 全部當跑車」的證明，形狀不要改。
 // 設計與裁決：docs/construction/w18a-scene-fx-guidance.md。沒開場景時所有行為必須與以前逐位元相同（另有 tests/browser/match-golden.mjs 把關）。
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -58,14 +59,15 @@ test('sceneLanes：在作用中的軌道裡取相鄰兩軌；只有 ≤2 軌時�
 });
 
 // ---- 引擎：用跟 tools/sim-nova.mjs 一樣的方式推進（scheduleRules → enqueue → advance），玩家完全不出手 ----
-function build(seed, chart, { scene, nova = true } = {}) {
+function build(seed, chart, { scene, sceneFx, nova = true } = {}) {
   const plan = BA.planDeals(chart, { gapMs: 800, maxEmptyMs: 1250, holdSteps: BA.CONFIG.linkHoldSteps });
   const env = BA.matchEnvFromChart(chart, { songStart: 0, seed, mode: 'song', kind: 'match' });
   const deck = BA.buildDeck({ seed, chart, slots: plan.list, dropChance: 0, ablPicker: () => 'FOG' });
   env.deck = () => deck;
   const m = BA.createMatch({ env, loadout: ['FOG'], init: { nova: { on: nova }, ai: { skill: 0.78, castChance: 0, harmChance: 0.5, delayMin: 0.25, delayMax: 0.65 } } });
   m.world.dealPlan = plan; m.world.laneGapSteps = 4;
-  if (scene) m.world.sceneFx = { scene: 'neon', bars: BA.sceneBars(chart, seed), seed };
+  if (sceneFx) m.world.sceneFx = sceneFx;
+  else if (scene) m.world.sceneFx = { scene: 'neon', bars: BA.sceneBars(chart, seed), seed };
   return { m, env };
 }
 function drive(seed, chart, opts = {}) {
@@ -237,4 +239,55 @@ test('回放：meta 有 sceneFx 就重建同一場；舊回放沒有這個欄位
   assert.equal(a.previews, 3, '預告 3 次');
   assert.ok(a.sweeps > 0, '有撞到牌');
   assert.equal(off.previews + off.sweeps, 0, '沒開場景＝沒有場景事件');
+});
+
+test('sceneKinds／sceneRoute：同種子同結果、與 sceneBars 一一對應、只有 car／smoke；路線只有 A／B', () => {
+  for (const c of SONGS) for (const seed of [1, 7, 4242, 99999]) {
+    const bars = BA.sceneBars(c, seed), kinds = BA.sceneKinds(c, seed);
+    assert.equal(kinds.length, bars.length);
+    assert.deepEqual(kinds, BA.sceneKinds(c, seed));
+    kinds.forEach((k) => assert.ok(BA.SCENE_KINDS.includes(k)));
+    bars.forEach((b) => assert.ok(['A', 'B'].includes(BA.sceneRoute(seed, b))));
+  }
+  assert.deepEqual(BA.SCENE_KINDS, ['car', 'smoke']);
+  assert.equal(BA.SCENE_CFG.smokeSteps, 16);
+});
+test('sceneKinds：悍馬比例大約一半（全部曲目 × 200 種子：0.4～0.6）', () => {
+  let n = 0, s = 0;
+  for (const c of SONGS) for (let seed = 1; seed <= 200; seed++) BA.sceneKinds(c, seed).forEach((k) => { n++; if (k === 'smoke') s++; });
+  assert.ok(s / n > 0.4 && s / n < 0.6, `smoke 比例 ${(s / n).toFixed(3)}`);
+});
+test('sceneFxMeta：force 全悍馬／全跑車；routes 只在 smoke 有值；bars 與 sceneBars 相同', () => {
+  const c = BA.charts.full;
+  const a = BA.sceneFxMeta(c, 5, { kind: 'smoke', route: 'B' });
+  assert.deepEqual(a.bars, BA.sceneBars(c, 5));
+  assert.ok(a.kinds.every((k) => k === 'smoke') && a.routes.every((r) => r === 'B'));
+  const b = BA.sceneFxMeta(c, 5, { kind: 'car' });
+  assert.ok(b.kinds.every((k) => k === 'car') && b.routes.every((r) => r === null));
+  assert.deepEqual(Object.keys(BA.sceneFxMeta(c, 5)).sort(), ['bars', 'kinds', 'routes', 'scene', 'seed']);
+});
+test('舊 meta（只有 scene／bars／seed）：每個場景事件都是 car、route null', () => {
+  const { events } = drive(4242, BA.charts.full, { scene: true });
+  const ev = events.filter((e) => e.type === 'scenePreview' || e.type === 'sceneGo');
+  assert.ok(ev.length >= 6);
+  ev.forEach((e) => { assert.equal(e.kind, 'car'); assert.equal(e.route || null, null); });
+});
+test('新 meta：事件的 kind／route 與 meta 對應', () => {
+  const sf = BA.sceneFxMeta(BA.charts.full, 4242, { kind: 'smoke', route: 'A' });
+  const { events } = drive(4242, BA.charts.full, { sceneFx: sf });
+  const pv = events.filter((e) => e.type === 'scenePreview');
+  assert.ok(pv.length >= 3);
+  pv.forEach((e) => { assert.equal(e.kind, 'smoke'); assert.equal(e.route, 'A'); });
+});
+test('回放：舊 meta 沒有 kinds 時 scenePreview 全是 car；有 kinds 時重播兩次相同', () => {
+  const rep = { chart: 'full', seed: 5, s0: 0, kind: 'match', laneGapMs: 800, maxEmptyMs: 1250, dropChance: 0, loadout: ['FOG'], levels: {}, branches: {}, growth: null,
+    novaOn: true, ai: { skill: 0.78, castChance: 0, harmChance: 0.5, delayMin: 0.25, delayMax: 0.65 }, inputs: [] };
+  const old = { scene: 'neon', bars: [4, 12, 20], seed: 5 };
+  const sf = BA.sceneFxMeta(BA.charts.full, 5, { kind: 'smoke' });
+  const run = (r) => { const o = BA.replaySolo(r); return { sig: JSON.stringify([o.me, o.nova, o.events.length]), kinds: o.events.filter((e) => e.type === 'scenePreview').map((e) => e.kind) }; };
+  const o1 = run({ ...rep, sceneFx: old });
+  assert.ok(o1.kinds.length > 0 && o1.kinds.every((k) => k === 'car'));
+  const a = run({ ...rep, sceneFx: sf }), b = run({ ...rep, sceneFx: sf });
+  assert.deepEqual(a, b);
+  assert.ok(a.kinds.length > 0 && a.kinds.every((k) => k === 'smoke'));
 });

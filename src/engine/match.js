@@ -1012,7 +1012,7 @@
         });
       }
       // 畫面：車開始掃過（不論有沒有撞到牌），並帶上這一刻的結果（哪一方的哪幾軌被撞），讓動畫在車經過時才讓牌飛走、並明確告訴玩家有沒有觸發
-      emit({ type: 'sceneGo', side: -1, bar: e.bar, tracks: e.tracks, swept: swept });
+      emit({ type: 'sceneGo', side: -1, bar: e.bar, tracks: e.tracks, swept: swept, kind: 'car' });
       hits.forEach(function (h) { emit({ type: 'sceneSweep', side: h.side, track: h.track, bar: e.bar }); });
     }
     // 排程事件（index.html scheduleStep／sim 經 match.enqueue 推入引擎自己的佇列 Q）。共鳴停牌期間不落牌（玩家 deal 與 NOVA rdeal 都跳過）。
@@ -1052,7 +1052,7 @@
       else if (e.type === 'rdeal') { if (!held && ai) ai.onDeal(e.id, e.step, e.t); }
       else if (e.type === 'section') enterSection(e.sec);
       else if (e.type === 'bar') onBar(e.bar, e.t);
-      else if (e.type === 'scenePreview') emit({ type: 'scenePreview', side: -1, bar: e.bar, tracks: e.tracks }); // W18a：預告（只給畫面）
+      else if (e.type === 'scenePreview') emit({ type: 'scenePreview', side: -1, bar: e.bar, tracks: e.tracks, kind: e.kind || 'car', route: e.route || null }); // W18a：預告（只給畫面）
       else if (e.type === 'sceneSweep') sceneSweep(e);
       else if (e.type === 'beat') { emit({ type: 'beat', side: -1, down: e.down }); if (ai) ai.onBeat(e.t, Math.round((e.t - env.songStart()) / env.step())); }
       else if (e.type === 'end') {
