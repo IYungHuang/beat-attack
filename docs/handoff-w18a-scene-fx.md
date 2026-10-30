@@ -180,3 +180,38 @@ node tools/sim-nova.mjs full --human --scene neon --scene-kind smoke --runs 2000
 4. 數字都是暫定【推測】：煙 16 步、悍馬 50%、車長 1.6 × 兩軌間距、預告最高速 1600 px/s、NOVA／模擬玩家係數。
 5. 手機、色弱、低畫質（`low-q`）沒有實機驗證；NOVA 側 2D 吹散沒有測試（Task 6 m6）。
 6. 其他已記在 `.superpowers/sdd/w18a-hummer-smoke-plan/progress.md` 的 minor（路線 B 重算節流在版面剛改變時可能漏、煙雲每幀配置、`.smoked` 的測試沒走 stageFrame）。
+
+## 10. 暫停點（2026-10-30）：悍馬重量感（Task 8–9）施工中
+
+**一句話：** 悍馬 Task 1–7 已完成並通過整體覆核（`456e8a6`）；製作人試玩後要求加強悍馬的重量感，新增 Task 8–9，Task 8 做到一半就暫停了。
+
+### 製作人試玩回饋與裁決（已寫進設計 §8、計畫 Task 8–9，commit `a6942d3`）
+- 路線 B（定點燒胎）比較好；但悍馬沒有威力、重量感、彪悍，移動不像真的車；跑車的動力感反而比較好。
+- 裁決：**只留路線 B**；做「懸吊重量感」「活的燒胎」「震撼瞬間」三項。輪子轉動這次不做。
+
+### 目前分支狀態（`feat/w18a-hummer-smoke`，worktree `/Users/appgongyong/beat-attack-wt-hummer`，未推送）
+- 最新 commit：`a6942d3`（只有文件）。
+- **工作目錄有 Task 8 未 commit 的半成品**（備份：`.superpowers/sdd/w18a-hummer-smoke-plan/task-8-partial.patch`）：
+  - `src/scene.js`：`SCENE_CFG.routes = ['B']`；`BA.sceneRoute` 改成從 `routes` 等機率抽（亂數鍵不變；`['A','B']` 時結果與舊版相同）。
+  - `src/sceneCar3d.js`：新增純函式 `BA.hummerPose(state, input, dt)`（俯仰／側傾彈簧—阻尼、燒胎細抖與甩尾、以輪胎著地點算 lift），常數全標【推測】。
+  - `tests/scene-car3d.test.mjs`、`tests/scene-fx.test.mjs`：對應的 Node 測試；這兩支 54/54 通過。整套 `npm test`、瀏覽器測試**還沒跑**。
+- **Task 8 還沒做的部分：**
+  1. `src/sceneFx.js` 的 `hummerAt` 輸出縱向／橫向加速度（由路徑點推得，同 tau 結果確定）。
+  2. 路線 B 進場改成急煞滑停、離場改成暴衝起步，讓姿態有真的輸入；車頭方向跟著速度方向、帶延遲（不要像沿軌道滑）。要保持 RH7／RH8 停車點測試通過。
+  3. `sceneCar3d` 的 `placeCar` 只對悍馬套用 `hummerPose`（跑車姿態不變）；凍結時鐘 30 幀姿態不變。
+  4. `scene-hummer.mjs` 加急停後、燒胎中兩張截圖；跑 `npm test`、`match-golden`、`BA_GPU=1 scene-hummer`、`BA_GPU=1 scene-car`，記錄平均幀時間。
+- **Task 9（未開始）：** 急停與起步的畫面輕震（≤ 6 px、≤ 0.35 s）、目標兩軌牌堆晃動、合成的 V8 重低音 `hummerV8`；減少動態只播音效。
+
+### 接手步驟
+1. 讀本節、設計 §8、計畫最後的「追加」段、施工帳本 `.superpowers/sdd/w18a-hummer-smoke-plan/progress.md`（git-ignored，含裁決 RH1–RH11）。
+2. 在 worktree 跑 `git status`，確認半成品還在（不在就 `git apply` 備份 patch）。
+3. 用 subagent-driven-development 接著做 Task 8（派**全新**的 subagent，帶 `task-8-brief.md` 與本節「還沒做的部分」），覆核後做 Task 9，再請製作人試玩。
+
+### 待製作人決定（沿用 §9）
+- 路線 B 停車時悍馬遮到非目標牌下半（RH10）——Task 8 改進場方式後再一起看。
+- main 既有 bug：倒數期間 `slotOf` 把軌道當成反轉（開場顯示 F D S A），建議另開分支修。
+- 合併前到 Meshy 確認 Shadow Warden 授權。
+- 推送、合併、開 PR、更新 PR #128 描述：等製作人說。
+
+### 本機
+- 開發伺服器：port 8125，從這個 worktree 跑（背景執行中；停止或重開前先確認）。
