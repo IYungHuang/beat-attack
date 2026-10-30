@@ -567,6 +567,24 @@ NOVA 四個難度的命中率都調低（easy 0.34、normal 0.36、hard 0.43、h
 
 > 自動：`npm test` 473/473；`tests/attack-pets.test.mjs`；`tests/browser/pet-slots.mjs`（遷移／兩格／HUD 兩晶片／REND＋SCORCH／圖鑑共鳴／雙人）；`match-golden` 11/11 逐位元不變。模擬【推測】normal +1.3pp、easy +0.4pp（≤ +5／+6）。
 
+### W18a　悍馬燻煙（2026-10-30，`feat/w18a-hummer-smoke`）
+
+網址：`?scene=neon&sceneKind=smoke&sceneRoute=A`（再換 `B`）；加 `&split=pve` 看 NOVA 側。
+
+| # | 操作 | 預期 |
+| --- | --- | --- |
+| 1 | 路線 A、B 各看一次預告 | 看得出是哪兩軌被燻（場景列寫「悍馬・燻煙」＋軌名，目標軌有標示） |
+| 2 | 煙起來後，在被燻的軌拍中牌 | 有「呼」的音效、該軌的煙往外散、模糊消失 |
+| 3 | 用 CLEANSE 淨化 | 兩軌的煙一次清掉 |
+| 4 | 設定打開「減少動態」 | 只剩模糊加靜態層；吹散只有音效，沒有車、沒有煙粒子 |
+| 5 | 3 軌版面看一次 | 目標軌、煙、悍馬位置仍合理 |
+| 6 | `split=pve` 看一次 | NOVA 小面板的軌也被燻、可看到被吹散 |
+| 7 | 手機看一次 | 場景列不壓到分數／牌軌，煙不卡 |
+| 8 | 路線 B 停車點 | 悍馬停在兩軌旁；留意它是否擋到「不是目標」的牌的下半（已知取捨，見 handoff §9） |
+| 9 | 整體 | 煙 16 步是否太長／太短；有沒有「莫名其妙就輸了」的感覺 |
+
+> 自動：`npm test`（558 項）、`node tests/browser/match-golden.mjs`、`BA_GPU=1 node tests/browser/scene-hummer.mjs`、`BA_GPU=1 node tests/browser/scene-car.mjs`、`node tests/car-model.test.mjs`（`npm test` 已含）。sim 見 handoff §9，【推測】下限。
+
 ---
 
 ## D. 回報格式

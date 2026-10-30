@@ -37,6 +37,7 @@
 | `cleansed`（W10a） | 沿用 skill 音 | 浮字「淨化：清除 …」；Rapier：狀態碎片被放射衝量吹散＋擴散光環（≤ 20 剛體） | 無 | prefers-reduced-motion：只有浮字 |
 | `petAct` | 沿用 `cleansed` 的 skill 音（不另做） | W13a：3D 圖騰從晶片出擊（`src/petFx.js`，畫在 `#hexPhys` overlay）——流明光束打碎被擋的控制、宵從 NOVA 能量條吸走一段（`#rvEn` 殘影）；牌面下方 `#petTag` 只寫名字「流明」／「宵」；晶片 `.act` 金環保留；WebGL 不可用時只有晶片閃＋名牌 | 無 | prefers-reduced-motion：只有晶片色閃＋靜態名牌，能量直接跳，不建 3D 物件 |
 | 反轉（W10a，`cast` id REVERSE） | 沿用 castReceived | 預告時全部軌道閃紫框；生效時版面左右顛倒（按鍵跟字母）、標籤「反轉中 n 拍」；Rapier：鏡面掃過、標頭碎片翻面落下（≤ 24 剛體） | 無 | prefers-reduced-motion：閃框改靜態外框，不生剛體 |
+| 吹散（W18a，`smokeBlow`） | 「呼」音效（`whoosh`） | 該軌的煙往外炸散 0.45 秒，該軌模糊與靜態層同時移除；NOVA 側只在 `split=pve` 看得到 | 無（不給分、不動連擊與層） | prefers-reduced-motion：只有音效（`whoosh`），不畫煙散動畫 |
 
 ## 2. 給後續任務的備註
 

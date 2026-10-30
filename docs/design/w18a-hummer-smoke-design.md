@@ -1,6 +1,6 @@
 # W18a 悍馬燻煙設計（場景事件第二種載具）
 
-> 狀態：**製作人已確認**（2026-10-30，Q-H1／H2／H7／H8 全部照建議）。分支 `feat/w18a-hummer-smoke`，從 `feat/w18a-neon-sweep`（`39f21d8`，跑車已完成）開出。
+> 狀態：**已施工**（計畫 `docs/construction/w18a-hummer-smoke-plan.md`；sim 量測與未驗證事項見 `docs/handoff-w18a-scene-fx.md` §9）。設計由製作人確認（2026-10-30，Q-H1／H2／H7／H8 全部照建議）。分支 `feat/w18a-hummer-smoke`，從 `feat/w18a-neon-sweep`（`39f21d8`，跑車已完成）開出。
 > 前情：`docs/design/w18a-car-3d-design.md`（跑車 C1～C6）、`docs/handoff-w18a-scene-fx.md`。
 > 本文件會**改規則**：引擎新增「單軌煙霧」狀態。依專案規則，數值未經 sim 量測前一律標【推測】。
 
@@ -42,7 +42,7 @@
 | 持續多久 | 16 步（1 小節）【推測，比照霧化卡預設】 |
 | 狀態欄位 | `side.smoke = { ids: [...], until }`。**用到才設**，避免 `snapshot()` 多出欄位而改動 golden |
 | 玩家側效果 | 那兩軌的牌面模糊，視覺比照霧化（`.fogged`），但只套在那兩軌 |
-| NOVA 效果 | 目標牌在煙裡那幾軌時，命中率 × `FOG.novaHit`（目前 0.70）。共鳴機率 × `FOG.novaHarm`（0.7）只在**這一拍有牌在煙裡的軌**時生效 |
+| NOVA 效果 | 目標牌在煙裡那幾軌時，命中率 × `FOG.novaHit`（目前 0.70）。共鳴機率 × `FOG.novaHarm`（0.7）只要**仍有任一軌在煙裡**就生效（不分這一拍的牌在哪一軌；實作：`BA.sceneSmokeLive`） |
 | 模擬玩家（`playerAi`） | 煙裡的軌命中 × `FOG_MULT`（0.75），比照霧化 |
 | 預告 | 前一小節開頭，和跑車同一時刻、同一個事件。畫面會標出要被燻的兩軌，讓玩家有時間準備 |
 

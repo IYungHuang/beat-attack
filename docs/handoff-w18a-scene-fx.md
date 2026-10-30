@@ -120,3 +120,61 @@ BA_ONLY=credits node tests/browser/scene-car.mjs   # 只跑素材授權那一項
 3. 開 `PORT=8124 node tools/dev-server.mjs`，網址 `http://localhost:8124/index.html?scene=neon&split=pve`，玩一局看看現在的樣子（第一次跑車在第 2～6 小節附近）。
 4. **先把 §4 的問題給製作人看**（車的大小、動作調整的實際觀感），再決定要不要調。
 5. 動手前先通知製作人；有重大改動時更新 PR #128 描述與指引文件（§4）。
+
+---
+
+## 9. 悍馬燻煙（2026-10-30，`feat/w18a-hummer-smoke`，尚未推送）
+
+> 設計：`docs/design/w18a-hummer-smoke-design.md`；計畫：`docs/construction/w18a-hummer-smoke-plan.md`。分支從 `feat/w18a-neon-sweep` 開出；PR 尚未開，等製作人說。
+
+### 狀態
+- 場景事件現在是「跑車或悍馬」（種子決定，各 50%【推測】）。悍馬不撞牌，用燒胎的煙燻住兩條軌 16 步【推測】；雙方都受影響，在被燻的軌拍中牌（perfect／good／late）就吹散那一軌；CLEANSE 清掉整片煙。NOVA 在煙裡命中 × 0.70、陷阱 0.5、共鳴 × 0.7（沿用霧化係數，不連乘）；模擬玩家命中 × 0.75、陷阱 × 1.5。
+- 悍馬路線 A（開過去）、B（停在兩軌旁邊、車尾對牌堆）。路線 B 的停車點是折衷（RH7／RH8）。
+- 網址（測試／截圖用）：`?scene=neon&sceneKind=smoke&sceneRoute=A|B`。
+- 引擎有改（`src/engine/match.js` 燻煙狀態、`novaAi.js`、`playerAi.js`），`match-golden` 逐位元不變。
+
+### 新檔案
+- `assets/models/car-warden.js`（產物，Meshy「Shadow Warden」，約 754 KB、22000 面；轉檔沿用 `tools/car-model.py`、`tools/build-car-model.mjs`）
+- 測試：`tests/browser/scene-hummer.mjs`、`tests/scene-fx-path.test.mjs`、`tests/scene-smoke-ai.test.mjs`；其餘併入 `tests/scene-fx.test.mjs`、`tests/scene-car3d.test.mjs`、`tests/car-model.test.mjs`
+
+### 測試指令與結果
+```bash
+npm test                                          # 558 項全過
+node tests/browser/match-golden.mjs               # 逐位元不變
+BA_GPU=1 node tests/browser/scene-hummer.mjs      # 全部通過（13 段）
+BA_GPU=1 node tests/browser/scene-car.mjs         # 通過（Task 6 時）
+```
+- 實機 GPU 幀時間（`BA_GPU=1`，悍馬路線 A／B，預告到撞擊後 1 秒）：平均 16.67 ms、p95 16.7 ms、>25 ms 0 幀／168 幀；`sceneFx.draw` 平均約 1.8～2.0 ms。
+- 最後補了一個小修：`scenePreview` 開始時清掉 `#sceneBar` 上一次結果的 `res` 樣式。
+
+### sim 量測【推測】（只量測，沒有校正任何數值）
+指令（參考玩家 `--ref`、每曲 500 場、11 首曲目的中位數）：
+```bash
+node tools/sim-suite.mjs --runs 500                                      # 無場景
+node tools/sim-suite.mjs --runs 500 --scene neon --scene-kind car        # 全跑車
+node tools/sim-suite.mjs --runs 500 --scene neon --scene-kind smoke      # 全悍馬
+node tools/sim-suite.mjs --runs 500 --scene neon                         # 混合
+node tools/sim-nova.mjs full --human --scene neon --scene-kind smoke --runs 2000
+```
+
+| 勝率中位數 % | easy | normal | hard | hell |
+| --- | --- | --- | --- | --- |
+| 目標（±5） | 80 | 50 | 25 | 10 |
+| 無場景 | 81.0 | 53.0 | 27.6 | 9.2 |
+| 全跑車 | 79.2 | 28.8 | 14.6 | 3.8 |
+| 全悍馬 | 78.4 | 30.0 | 14.6 | 6.4 |
+| 混合 | 79.6 | 32.2 | 13.6 | 5.0 |
+| 全悍馬 − 無場景 | −2.6 | −23.0 | −13.0 | −2.8 |
+
+- 這整張表是【推測】。模擬玩家**不會**「預告時先拍掉」，也**不會**「在煙裡拍中吹散」，所以悍馬的影響是**下限**（真人比較不吃虧）。
+- 煙的持續時間、50% 機率、NOVA 係數，都等試玩後才定案。依 w10e §3，這個工作包內不校正；只量測。
+- 值得注意：全跑車（上一個工作包）本來就把 normal 從 53 拉到 29，場景事件整體對 normal 影響很大；悍馬與跑車在同一個量級，沒有比較兇。場景功能是 `?scene=neon` 才開，預設對局不受影響，所以預設難度沒有漂移。
+- `full` 曲、`--human`、全悍馬（2000 場）：p0.7／0.60s 對 easy／normal／hard／hell = 97.8／83.3／61.1／35.9 %。
+
+### 未驗證事項（給製作人）
+1. **路線 B 的悍馬會蓋住畫面上「非目標」牌的下半**（Task 6 review m1；RH7／RH8 折衷：為了讓悍馬至少 70% 在畫面內，又要避開非目標牌堆，邊上兩軌只能用後備停車點）。需要試玩決定要不要調（縮短車、改停位）。
+2. **main 上本來就有的 bug**：`slotOf` 把 `curStep() < 0`（倒數進場）當成「反轉」處理，所以開場版面會先顯示 F D S A，到下一次 `applyLayout` 才變回來。與悍馬無關，需另開修正。
+3. **Meshy「Shadow Warden」授權**：合併前要再到 Meshy 頁面確認一次授權與署名（Q-H8）。
+4. 數字都是暫定【推測】：煙 16 步、悍馬 50%、車長 1.6 × 兩軌間距、預告最高速 1600 px/s、NOVA／模擬玩家係數。
+5. 手機、色弱、低畫質（`low-q`）沒有實機驗證；NOVA 側 2D 吹散沒有測試（Task 6 m6）。
+6. 其他已記在 `.superpowers/sdd/w18a-hummer-smoke-plan/progress.md` 的 minor（路線 B 重算節流在版面剛改變時可能漏、煙雲每幀配置、`.smoked` 的測試沒走 stageFrame）。
