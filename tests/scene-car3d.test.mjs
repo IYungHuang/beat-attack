@@ -169,6 +169,13 @@ test('burn：同樣 slip = 0，burn 1 會噴煙、burn 0 不噴；煙往 −z（
   assert.ok(a.counts().smoke >= 100, `燒胎煙 ${a.counts().smoke}`);
   assert.ok(a.counts().smoke <= 180);
   assert.ok(a.smoke.every((p) => p.vz < 0), '煙往 −z 飄');
+  // 路線 A：車頭沿 x 開（ang 0）時，煙也一樣往 −z（牌堆方向）飄
+  const ax = BA.carFxSim(6);
+  for (let i = 0; i < 60; i++) ax.step(Object.assign({}, car, { ang: 0, burn: 1 }), 1 / 60);
+  assert.ok(ax.counts().smoke >= 100 && ax.smoke.every((p) => p.vz < 0), '沿 x 開：煙往 −z 飄');
+  const ax2 = BA.carFxSim(6);
+  for (let i = 0; i < 60; i++) ax2.step(Object.assign({}, car, { ang: Math.PI, burn: 1 }), 1 / 60);
+  assert.ok(ax2.smoke.every((p) => p.vz < 0), '沿 −x 開：煙往 −z 飄');
   assert.equal(JSON.stringify(b.snapshot()), JSON.stringify(c.snapshot()));
   // 燒胎（burn 1）速率約為挑釁甩尾（smoke 1）的 2.2 倍
   const d = BA.carFxSim(5), e = BA.carFxSim(5);

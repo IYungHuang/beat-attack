@@ -206,6 +206,29 @@
       pushWp(wp, t, p[0], p[1], ang ? ang(t, d) : heading(line, d));
     }
   }
+  var HUM_HL = 0.5, HUM_HW = 0.345;   // 悍馬車身半長、半寬（車長 = 1；模型 size [1, 0.511, 0.690]）
+  // 車身矩形（地板上，外擴 m px）是否碰到任何牌堆（z = p.z、x ∈ p.x ± 66 的線段）
+  function hitsPiles(x, z, ang, L, piles, m) {
+    var ca = Math.cos(ang), sa = Math.sin(ang);
+    for (var i = 0; i < piles.length; i++) {
+      for (var k = 0; k <= 12; k++) {
+        var px = piles[i].x - 66 + 132 * k / 12 - x, pz = piles[i].z - z;
+        var lx = px * ca + pz * sa, lz = -px * sa + pz * ca;
+        if (Math.abs(lx) <= HUM_HL * L + m && Math.abs(lz) <= HUM_HW * L + m) return true;
+      }
+    }
+    return false;
+  }
+  // 路線 B 停在哪一側（±1）：兩軌外緣到該側最近的非目標牌堆距離比較遠的那一側；一樣遠（或沒有牌堆資料）用 fallback
+  function hummerSideB(P, xm, hw, fallback) {
+    var gap = { '1': Infinity, '-1': Infinity };
+    (P.piles || []).forEach(function (p) {
+      if (Math.abs(p.x - P.x1) < 1 || Math.abs(p.x - P.x2) < 1) return;
+      var s = p.x > xm ? 1 : -1, d = Math.abs(p.x - xm) - hw;
+      if (d < gap[s]) gap[s] = d;
+    });
+    return gap['1'] === gap['-1'] ? fallback : (gap['1'] > gap['-1'] ? 1 : -1);
+  }
   function hummerDrift(T) { return Math.min(HUM_DRIFT, 0.66 * (-0.45 - T)); }
 
   function hummerPath(P, route) {
@@ -236,9 +259,16 @@
         return d6 + ve * u - (ve - v2) * u * u / (2 * td2) + v2 * rest;
       });
     } else {
-      // 停在兩軌旁邊（dir 側牌堆外緣再 0.6L）、zF + 0.35L，車尾對準兩軌中心（車頭朝外）
-      var xB = xm + dir * (hw + 66 + 0.6 * L), zS = zF + 0.35 * L, R = 0.5 * L;
-      var thB = Math.atan2(zS - zF, xB - xm);
+      // 停在兩軌旁邊：選「最近的非目標牌堆比較遠」的那一側（邊上的兩軌 = 外側），牌堆外緣再 0.6L、zF + 0.35L，
+      // 車尾對準兩軌中心（車頭朝外）。車身若還壓到任何牌堆，就把停車點往鏡頭方向推，直到全部讓開。
+      dir = hummerSideB(P, xm, hw, dir);
+      var zm = (P.z1 + P.z2) / 2, piles = P.piles || [];
+      var xB = xm + dir * (hw + 66 + 0.6 * L), zS = zF + 0.35 * L, R = 0.5 * L, thB;
+      for (var kz = 0; kz < 80; kz++) {
+        thB = Math.atan2(zS - zm, xB - xm);
+        if (!hitsPiles(xB, zS, thB, L, piles, 8)) break;
+        zS += 10;
+      }
       // 側邊通道：在所有牌堆外側（車寬 0.69L）繞進牌堆前方；轉進前方後還要留一段直線給甩尾滑行
       var outer = Math.max(hw + 1.2 * L, dir * (xB - xm) + R + 0.5 * L);
       (P.piles || []).forEach(function (p) { outer = Math.max(outer, dir * (p.x - xm) + 66 + 0.42 * L); });

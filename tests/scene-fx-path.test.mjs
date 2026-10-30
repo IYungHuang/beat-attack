@@ -230,3 +230,47 @@ test('smokeCloudAlpha：inAt 起 0.3 秒內長滿；最後 4 步線性散去；�
   assert.equal(BA.smokeCloudAlpha(40, until, s), 0);
   assert.ok(Math.abs(BA.smokeCloudAlpha(17.2, until, s) - 0.5) < 1e-9);
 });
+
+// ---- 修正回合 2：邊上的兩軌（FOUR 的 (−400,−135)、(135,400)；SPREAD 3 軌的 (−330,0)、(0,330)）----
+// 路線 B 選「最近的非目標牌堆比較遠」的一側（邊上 = 外側）；車身仍壓到牌堆就把停車點往前推。兩條路線全程車身都不碰任何牌堆。
+const SPREAD3 = [{ x: -330, z: -60 }, { x: 0, z: 70 }, { x: 330, z: -60 }];
+const EDGE = [
+  { name: 'FOUR (−400,−135)', piles: PILES, a: PILES[0], b: PILES[1] },
+  { name: 'FOUR (135,400)', piles: PILES, a: PILES[2], b: PILES[3] },
+  { name: 'FOUR (−135,135)', piles: PILES, a: PILES[1], b: PILES[2] },
+  { name: 'SPREAD (−330,0)', piles: SPREAD3, a: SPREAD3[0], b: SPREAD3[1] },
+  { name: 'SPREAD (0,330)', piles: SPREAD3, a: SPREAD3[1], b: SPREAD3[2] },
+];
+const PE = (T, c) => {
+  const len = BA.sceneVehicles.smoke.len([c.a, c.b]);
+  return { tauStart: T, x1: c.a.x, z1: c.a.z, x2: c.b.x, z2: c.b.z, zr: c.a.z, len, zf: Math.min(...c.piles.map((p) => p.z)), piles: c.piles, ext: { xl: -900, xr: 900, xrf: 900 } };
+};
+for (const route of ['A', 'B']) test(`悍馬 ${route}：邊上的兩軌與 3 軌版面，全程車身不碰任何牌堆；預告最高速 ≤ 1600`, () => {
+  for (const c of EDGE) for (const T of [-1.0, -2.5]) {
+    const P = PE(T, c), wp = BA.sceneHummerPath(P, route), L = P.len;
+    for (let i = 1; i < wp.length; i++) assert.ok(wp[i][0] > wp[i - 1][0]);
+    for (let t = T; t <= BA.sceneVehicles.smoke.tauEnd; t += 0.01) {
+      const h = BA.sceneHummerAt(wp, t, L);
+      for (const p of c.piles) assert.ok(!hitsPile(h, p, L), `${c.name} ${route} T=${T}: tau ${t.toFixed(2)} 車 (${h.x.toFixed(0)}, ${h.z.toFixed(0)}, ${h.ang.toFixed(2)}) 碰到牌堆 ${p.x}`);
+    }
+    let vmax = 0;
+    for (let t = T + 0.02; t <= -0.45; t += 0.01) { const a = BA.sceneHummerAt(wp, t - 0.01, L), b = BA.sceneHummerAt(wp, t + 0.01, L); vmax = Math.max(vmax, Math.hypot(b.x - a.x, b.z - a.z) / 0.02); }
+    assert.ok(vmax <= 1600, `${c.name} ${route} T=${T}: ${vmax.toFixed(0)}`);
+  }
+});
+test('悍馬 B（邊上的兩軌）：停在外側；停住時速度 ≤ 5、車尾對準兩軌中心（≤ 0.2 rad）；tau 0～1.2 burn = 1', () => {
+  for (const c of EDGE) for (const T of [-1.0, -2.5]) {
+    const P = PE(T, c), wp = BA.sceneHummerPath(P, 'B'), L = P.len;
+    const xm = (c.a.x + c.b.x) / 2, zm = (c.a.z + c.b.z) / 2, s = BA.sceneHummerAt(wp, -0.45, L);
+    const others = c.piles.filter((p) => p !== c.a && p !== c.b).map((p) => p.x - xm);
+    if (others.length && others.every((d) => d > 0)) assert.ok(s.x < xm, `${c.name}: 應停在左外側（${s.x.toFixed(0)}）`);
+    if (others.length && others.every((d) => d < 0)) assert.ok(s.x > xm, `${c.name}: 應停在右外側（${s.x.toFixed(0)}）`);
+    for (let t = -0.45; t <= 0 + 1e-9; t += 0.01) {
+      const a = BA.sceneHummerAt(wp, t - 0.01, L), b = BA.sceneHummerAt(wp, t + 0.01, L), h = BA.sceneHummerAt(wp, t, L);
+      assert.ok(Math.hypot(b.x - a.x, b.z - a.z) / 0.02 <= 5, `${c.name} T=${T}: tau ${t.toFixed(2)} 在動`);
+      let d = h.ang + Math.PI - Math.atan2(zm - h.z, xm - h.x); while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI;
+      assert.ok(Math.abs(d) <= 0.2, `${c.name} T=${T}: 車尾偏 ${d.toFixed(3)}`);
+    }
+    for (let t = 0; t <= 1.2 + 1e-9; t += 0.05) assert.equal(BA.sceneHummerAt(wp, t, L).burn, 1);
+  }
+});

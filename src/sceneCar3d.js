@@ -163,7 +163,7 @@
           S.bacc -= 1;
           for (k = 0; k < 2; k++) {
             var bw = toFloor(car, RX * L + rr(-0.04, 0.04) * L, (k ? 1 : -1) * WZ * L);
-            var bk = toFloor({ x: 0, z: 0, ang: car.ang }, -rr(1.6, 3.2) * U * L, rr(-0.6, 0.6) * U * L);   // 往車尾噴
+            var bk = toFloor({ x: 0, z: 0, ang: car.ang }, -rr(1.6, 3.2) * U * L, rr(-0.3, 0.3) * U * L);   // 往車尾噴
             puff(bw[0], 0.04 * L, bw[1], bk[0], rr(0.1, 0.35) * U * L, bk[1] - rr(0.4, 0.9) * U * L, L, rr(1.8, 2.6), 1.6);
           }
         }
@@ -738,7 +738,13 @@
       // 另外登錄一個載具模型（同一個 renderer、同一份材質設定，另建 geometry 與貼圖）
       function addModel(kind, Mx) {
         if (!kind || !Mx || !Mx.pos) return false;
-        try { models[kind] = makeModel(Mx, Mx === M ? BA.carLights(null) : BA.carLights(Mx.size)); } catch (e) { return false; }
+        var nm;
+        try { nm = makeModel(Mx, Mx === M ? BA.carLights(null) : BA.carLights(Mx.size)); } catch (e) { return false; }
+        var old = models[kind];
+        if (old) {   // 重複登錄：釋放舊的 geometry 與貼圖（不留到 dispose）
+          [old.geo, old.tex].forEach(function (d) { var j = disposables.indexOf(d); if (j >= 0) disposables.splice(j, 1); try { d.dispose(); } catch (e) { /* 略 */ } });
+        }
+        models[kind] = nm;
         if (kind === cur) { cur = null; setVehicle(kind); }   // 換掉目前用的模型：立刻套用
         return true;
       }
