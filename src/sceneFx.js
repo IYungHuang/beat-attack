@@ -214,7 +214,7 @@
     var dir = xm <= 0 ? 1 : -1, zF = Math.max(P.z1, P.z2), w = Math.abs(P.x2 - P.x1), hw = w / 2;
     var pts, line;
     if (route !== 'B') {
-      var zA = zF + 130, dx = hw + 1.2 * L, xa0 = xm - dir * dx, xa1 = xm + dir * dx, ve = 2 * dx / 1.2;
+      var zA = zF + 0.5 * L, dx = hw + 1.2 * L, xa0 = xm - dir * dx, xa1 = xm + dir * dx, ve = 2 * dx / 1.2;
       // 預告：從 −dir 側遠處（zf − 1200）往鏡頭開近，轉成橫向對準開過線；巡航 vc，最後 HUM_TR 秒加速到 ve
       var zs = zf - 1200, sx = xa0 - dir * 350;
       pts = [[sx, zs]];
@@ -236,9 +236,11 @@
         return d6 + ve * u - (ve - v2) * u * u / (2 * td2) + v2 * rest;
       });
     } else {
-      var xB = xm + dir * 0.25 * w, zS = zF + 0.6 * L, R = 0.5 * L, Rj = 0.4 * L;
-      // 側邊通道：在所有牌堆外側（車寬 0.69L）繞進牌堆前方
-      var outer = hw + 1.2 * L;
+      // 停在兩軌旁邊（dir 側牌堆外緣再 0.6L）、zF + 0.35L，車尾對準兩軌中心（車頭朝外）
+      var xB = xm + dir * (hw + 66 + 0.6 * L), zS = zF + 0.35 * L, R = 0.5 * L;
+      var thB = Math.atan2(zS - zF, xB - xm);
+      // 側邊通道：在所有牌堆外側（車寬 0.69L）繞進牌堆前方；轉進前方後還要留一段直線給甩尾滑行
+      var outer = Math.max(hw + 1.2 * L, dir * (xB - xm) + R + 0.5 * L);
       (P.piles || []).forEach(function (p) { outer = Math.max(outer, dir * (p.x - xm) + 66 + 0.42 * L); });
       var xs = xm + dir * outer, zs2 = zf - 1400, zb = zf - 0.6 * L - 100;
       pts = [[xm, zs2]];
@@ -252,7 +254,8 @@
       var tb = -0.45 - T, td = hummerDrift(T);
       var vb = Math.min(HUM_VB, line.len / (tb - 2 * td / 3)), Dsl = vb * td / 3;
       var sb0 = line.len - (vb * (tb - td) + Dsl), tcb = -0.45 - td;
-      var th0 = dir > 0 ? Math.PI : 0;   // 甩尾前：沿最後一段直線往 −dir 開
+      var th0 = dir > 0 ? Math.PI : 0;   // 甩尾前：沿最後一段直線往 −dir 開；甩尾轉到 thB（走較短的方向）
+      var thE = th0 + wrapPi(thB - th0);
       var sB = function (t) {
         if (t <= tcb) return sb0 + vb * (t - T);
         var u = (t - tcb) / td; return sb0 + vb * (tcb - T) + Dsl * (1 - Math.pow(1 - u, 3));
@@ -264,17 +267,17 @@
         var d2 = sB(t2), p2 = line0.at(d2), a2 = heading(line0, d2), zk = 0;
         if (t2 > tcb) {
           var u2 = clamp((t2 - tcb) / td, 0, 1), ks = u2 * u2 * (3 - 2 * u2);
-          a2 = th0 + (Math.PI / 2 - th0) * ks;
+          a2 = th0 + (thE - th0) * ks;
           zk = u2 * u2 * u2 * (10 - 15 * u2 + 6 * u2 * u2);   // smootherstep：停住前速度趨近 0
         }
         pushWp(wp, t2, p2[0], p2[1] - zo * zk, a2);
       }
       // 停住、燒胎（−0.45～1.2）
-      drive(wp, polyline([[xB, zS], [xB, zS + 1]]), -0.45, 1.2, function () { return 0; }, function () { return Math.PI / 2; });
-      // J 型迴轉：從車頭朝 +z 起步，往 dir 側彎 90°，沿 dir 開出畫面
+      drive(wp, polyline([[xB, zS], [xB, zS + 1]]), -0.45, 1.2, function () { return 0; }, function () { return thE; });
+      // 起步駛離：車頭本來就朝外，加速往 dir 側開出畫面（車頭方向漸漸轉回正 dir）
       pts = [[xB, zS]];
-      arc(pts, xB + dir * Rj, zS, Rj, dir > 0 ? Math.PI : 0, Math.PI / 2, 16);
-      pts.push([xB + dir * (Rj + 3000), zS + Rj]);
+      bez(pts, [[xB, zS], [xB + Math.cos(thB) * 0.8 * L, zS + Math.sin(thB) * 0.8 * L], [xB + dir * 1.4 * L, zS + Math.sin(thB) * 0.9 * L], [xB + dir * 2.2 * L, zS + Math.sin(thB) * 0.9 * L]], 24);
+      pts.push([xB + dir * (2.2 * L + 3000), zS + Math.sin(thB) * 0.9 * L]);
       line = polyline(pts);
       var vj = 1400, acc = 0.8;
       drive(wp, line, 1.2, HUM_END + 0.4 + 1e-3, function (t) {
@@ -314,6 +317,13 @@
       : [{ at: T + 0.05, kind: 'carRev' }, { at: -0.7, kind: 'carRev' }, { at: -0.4, kind: 'carDrift' }, { at: 0, kind: null }];
     return c.sort(function (x, y) { return x.at - y.at; });
   }
+  // 悍馬車長（不從跑車的 C5 放大車長推算）：1.6 × 兩條目標軌的 x 間距，夾在 [300, 520]。lanes：[{ x }]（目標軌，取最左、最右）。
+  // FOUR 版面（x ∓135）≈ 432。少於兩軌時用 432。
+  function hummerLen(lanes) {
+    var xs = (lanes || []).map(function (l) { return l.x; });
+    if (xs.length < 2) return 432;
+    return clamp(1.6 * (Math.max.apply(null, xs) - Math.min.apply(null, xs)) / (xs.length - 1), 300, 520);
+  }
   BA.sceneHummerPath = hummerPath;
   BA.sceneHummerAt = hummerAt;
 
@@ -321,7 +331,7 @@
   // cues(tauStart, route) → [{ at, kind }]；path(P, route) → wp；at(wp, tau, len) → car（含 burn）
   BA.sceneVehicles = {
     car: { kind: 'car', model: 'PREDATOR', tauEnd: TAU_END, lenK: 1, impacts: true, cues: carCues, path: waypoints, at: carAt },
-    smoke: { kind: 'smoke', model: 'WARDEN', tauEnd: HUM_END, lenK: 1.12, impacts: false, cues: hummerCues, path: hummerPath, at: hummerAt },   // lenK【推測】
+    smoke: { kind: 'smoke', model: 'WARDEN', tauEnd: HUM_END, lenK: null, impacts: false, cues: hummerCues, path: hummerPath, at: hummerAt, len: hummerLen },
   };
 
   // 煙雲不透明度：起煙後 0.3 秒內長滿、最後 4 步（1 拍）散去。步數換秒用 stepSec（各曲 BPM 不同）。

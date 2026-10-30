@@ -155,7 +155,7 @@
           }
         }
       } else { S.acc = 0; S.skidAcc = SKID_DT; }
-      // 燒胎（悍馬）：後輪噴大團濃煙，往 −z（牌堆方向）飄；burn = 0 時不取亂數（跑車的序列不變）
+      // 燒胎（悍馬）：後輪噴大團濃煙，往車尾方向噴出、再往 −z（牌堆方向）飄；burn = 0 時不取亂數（跑車的序列不變）
       var burn = clamp(+car.burn || 0, 0, 1);
       if (burn > 0) {
         S.bacc += BURN_RATE * burn * dt;
@@ -163,7 +163,8 @@
           S.bacc -= 1;
           for (k = 0; k < 2; k++) {
             var bw = toFloor(car, RX * L + rr(-0.04, 0.04) * L, (k ? 1 : -1) * WZ * L);
-            puff(bw[0], 0.04 * L, bw[1], rr(-0.6, 0.6) * U * L, rr(0.1, 0.35) * U * L, -rr(0.6, 1.4) * U * L, L, rr(1.8, 2.6), 1.6);
+            var bk = toFloor({ x: 0, z: 0, ang: car.ang }, -rr(1.6, 3.2) * U * L, rr(-0.6, 0.6) * U * L);   // 往車尾噴
+            puff(bw[0], 0.04 * L, bw[1], bk[0], rr(0.1, 0.35) * U * L, bk[1] - rr(0.4, 0.9) * U * L, L, rr(1.8, 2.6), 1.6);
           }
         }
       } else S.bacc = 0;
@@ -185,7 +186,7 @@
           if (S.cloud.length + CLOUD_PER_LANE > CLOUD_MAX) continue;
           ln = S.lanes[q.id] = { id: q.id, x: q.x, z: q.z, alpha: 0, fade: 1 };
           for (j = 0; j < CLOUD_PER_LANE; j++) {
-            var ox = rr(-0.55, 0.55) * PILE_W, oz = rr(40, 90);
+            var ox = rr(-0.4, 0.4) * PILE_W, oz = rr(40, 90);
             S.cloud.push({ id: q.id, ox: ox, oz: oz, x: q.x + ox, h: rr(0, PILE_H), z: q.z + oz, size: PILE_W * rr(0.9, 1.4),
               rot: rr(0, 6.283), spin: rr(-0.25, 0.25), tint: rnd(), ph: rr(0, 6.283), age: 0, blown: false, g: 0 });
           }
