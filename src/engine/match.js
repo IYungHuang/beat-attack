@@ -74,6 +74,9 @@
   var USE_KEYS = { TIMESTOP: 'stopUses' };
   BA.abilUses = function (S, id) { var k = USE_KEYS[id]; return k && S ? (S[k] || 0) : 0; };
   BA.abilSpent = function (S, id) { var a = BA.CONFIG.abil[id]; return !!(a && a.maxUses && USE_KEYS[id]) && BA.abilUses(S, id) >= a.maxUses; };
+  // W18a 悍馬燻煙：side.smoke = { ids, until }（只在被燻時設定）。煙不算控制（不進 controlledAt）。novaAi／playerAi／index.html 共用。
+  BA.sceneSmokeAt = function (S, id, st) { return !!S.smoke && st < S.smoke.until && S.smoke.ids.indexOf(id) >= 0; };
+  BA.sceneSmokeLive = function (S, st) { return !!S.smoke && st < S.smoke.until && S.smoke.ids.length > 0; };
   function harmonyInfoFor(tops, nTracks) {
     if (!tops || tops.some(function (c) { return !c; })) return null;
     var kind = harmEvalEx(tops, nTracks, true);
@@ -458,10 +461,11 @@
         if (q.card.joker) q.act = jokerNeeded(harmonyInfoApi(S)) ? 'joker' : 'jokerWrong';
         q.card.slapped = true;
         // 公平規則：反應（排程時刻 t − 看到牌 t0）超過 Good 窗口＝late，與玩家相同：不得分、連擊歸零。
-        if ((q.act === 'hit' || q.act === 'joker') && BA.judgeReaction((q.t - q.t0) * 1000) === 'late') { aiScore('late'); emit({ type: 'aiAct', side: 1, res: 'late', track: q.id }); return; }
+        if ((q.act === 'hit' || q.act === 'joker') && BA.judgeReaction((q.t - q.t0) * 1000) === 'late') { aiScore('late'); emit({ type: 'aiAct', side: 1, res: 'late', track: q.id }); blowSmoke(1, q.id); return; }
         aiScore(q.act, q.card, q.id);
         if (q.act === 'hit' || q.act === 'joker') q.card.flash = true;
         emit({ type: 'aiAct', side: 1, res: q.act, track: q.id });
+        if (q.act === 'hit' || q.act === 'joker') blowSmoke(1, q.id); // W18a（Q-H2）：拍中吹散；jokerWrong／trap／wrong 不算
       } else if (act.type === 'queueCast') {
         // W16c：灼痕讓 NOVA 下一次施法額外消耗能量（只扣一次；不足就扣到 0）。
         var castExtra = S.castCostBonus || 0;
@@ -529,6 +533,7 @@
         res = 'wrong';
       }
       emit({ type: 'slapResult', side: me, track: id, res: res, grade: grade });
+      if (res === 'hit' || res === 'late') blowSmoke(me, id); // W18a（Q-H2）：perfect／good／late 都算；拍錯、陷阱不算
     }
 
     // ---- 共鳴寬限（W6e2，Q5／Q-F4）：記錄頂牌組合的歷史，按下時往回看 harmonyGraceMs ----
@@ -592,7 +597,7 @@
       if (a.passive) { emit({ type: 'ability', side: me, id: id, ok: false, reason: 'passive' }); return; }
       // W10a（Q-H9）：反制待命一次只能一張（ABSORB／MIRROR／DECOY），拒絕、不扣能量
       if ((id === 'ABSORB' || id === 'MIRROR' || id === 'DECOY') && (side.shield || side.mirror || side.decoy)) { emit({ type: 'ability', side: me, id: id, ok: false, reason: 'armed' }); return; }
-      if (id === 'CLEANSE' && !controlledAt(side, curStep())) { emit({ type: 'ability', side: me, id: id, ok: false, reason: 'nothing' }); return; }
+      if (id === 'CLEANSE' && !controlledAt(side, curStep()) && !BA.sceneSmokeLive(side, curStep())) { emit({ type: 'ability', side: me, id: id, ok: false, reason: 'nothing' }); return; }
       if (a.hex && !rivalOn()) { emit({ type: 'ability', side: me, id: id, ok: false, reason: 'noRival' }); return; }
       if (a.hex && rivalOn()) { var tg = targetOf(me, id); if (castBlockedAt(tg, id, nextCastStep(curStep()))) { emit({ type: 'ability', side: me, id: id, ok: false, reason: stealUsed(tg, id) ? 'stealUsed' : 'immune' }); return; } } // 排隊時就能預知：拒絕、不扣能量（Q-F7）
       if (a.hex && side.castQ) { emit({ type: 'ability', side: me, id: id, ok: false, reason: 'queued' }); return; } // 每方同時最多 1 個排隊中的施法
@@ -633,6 +638,7 @@
         if (st < side.reverseUntil) cl.push('REVERSE');
         if (side.noise && st < side.noise.until) cl.push('NOISE');
         side.fogUntil = 0; side.lock = null; side.fakeLeft = 0; side.reverseUntil = 0; side.noise = null;
+        if (side.smoke) { if (BA.sceneSmokeLive(side, st)) cl.push('SMOKE'); delete side.smoke; } // W18a（Q-H7）：會清煙；欄位只在存在時刪（golden 不變）
         var clEff = (BA.cardEffect) ? BA.cardEffect('CLEANSE', (side.levels && side.levels.CLEANSE) || 1) : null;
         side.immuneUntil = st + ((clEff && clEff.immune) || immuneSteps());
         emit({ type: 'cleansed', side: me, cleared: cl });
@@ -999,6 +1005,7 @@
     // 不呼叫 miss、不動連擊／分數／能量：只把頂牌清成 null（Q-W18-1），殘影保留（Q-W18-2）。時停中的一方不動；沒開的 NOVA 不動。
     // 預告期間把那張牌拍掉（slapped）就安全。NOVA 排好的出手在 tick 時發現 tops 已不是該牌，自動取消。
     function sceneSweep(e) {
+      if (e.kind === 'smoke') { sceneSmoke(e); return; }
       var st = e.bar * 16, need = BA.SCENE_CFG.stayBeats * 4, swept = {}, hits = [];
       for (var si = 0; si < sides.length; si++) {
         var S = sides[si];
@@ -1014,6 +1021,28 @@
       // 畫面：車開始掃過（不論有沒有撞到牌），並帶上這一刻的結果（哪一方的哪幾軌被撞），讓動畫在車經過時才讓牌飛走、並明確告訴玩家有沒有觸發
       emit({ type: 'sceneGo', side: -1, bar: e.bar, tracks: e.tracks, swept: swept, kind: 'car' });
       hits.forEach(function (h) { emit({ type: 'sceneSweep', side: h.side, track: h.track, bar: e.bar }); });
+    }
+    // W18a 悍馬燻煙：小節開頭讓雙方那兩軌起煙 SCENE_CFG.smokeSteps 步。不撞牌、不動分數；不走 applyControl／castQ／resist，不給免疫。
+    // 跳過的對象比照跑車（時停中的一方、沒開的 NOVA）。swept 一定是空物件（畫面端會讀 e.swept[0]）；不發 sceneSweep。
+    function sceneSmoke(e) {
+      var until = e.bar * 16 + BA.SCENE_CFG.smokeSteps, st = e.bar * 16, smoked = {}, tracks = e.tracks || [];
+      for (var si = 0; si < sides.length; si++) {
+        var S = sides[si];
+        if (!S || (S.kind === 'ai' && !S.on) || st < S.stopUntil || !tracks.length) continue;
+        S.smoke = { ids: tracks.slice(), until: until };
+        smoked[si] = tracks.slice();
+      }
+      emit({ type: 'sceneGo', side: -1, bar: e.bar, tracks: e.tracks, kind: 'smoke', route: e.route || null, swept: {}, smoked: smoked });
+    }
+    // 拍中吹散（Q-H2）：從 sides[si] 的煙移除那一軌；空了就刪欄位。沒煙、那軌不在煙裡、已到期 → 什麼都不做。
+    function blowSmoke(si, id) {
+      var S = sides[si];
+      if (!S || !S.smoke || curStep() >= S.smoke.until) return;
+      var k = S.smoke.ids.indexOf(id);
+      if (k < 0) return;
+      S.smoke.ids.splice(k, 1);
+      if (!S.smoke.ids.length) delete S.smoke;
+      emit({ type: 'smokeBlow', side: si, track: id });
     }
     // 排程事件（index.html scheduleStep／sim 經 match.enqueue 推入引擎自己的佇列 Q）。共鳴停牌期間不落牌（玩家 deal 與 NOVA rdeal 都跳過）。
     function consume(e) {
