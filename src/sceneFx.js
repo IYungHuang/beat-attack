@@ -144,13 +144,192 @@
     var out = clamp((TAU_END - tau) / FADE_OUT, 0, 1);
     var alpha = clamp((tau - wp[0][0]) / FADE_IN, 0, 1) * out;
     var smoke = tau >= DONUT0 - 0.05 && tau <= DONUT1 + 0.15 ? 2.2 : 1;
-    return { x: p[0], z: p[1], th: th, ang: th + slip, slip: slip, len: len, lights: out, alpha: alpha, smoke: smoke };
+    return { x: p[0], z: p[1], th: th, ang: th + slip, slip: slip, len: len, lights: out, alpha: alpha, smoke: smoke, burn: 0 };
+  }
+  // 跑車的聲音提示：與 createSceneFx 的 plan()＋start() 推進的 cue 相同（順序也相同）
+  function carCues(T) {
+    return [{ at: T + 0.05, kind: 'carRev' }, { at: 0, kind: null },
+      { at: T + 0.40 * -T, kind: 'carDrift' }, { at: drift2At(T), kind: 'carDrift' }, { at: -0.5, kind: 'carRev' }, { at: DONUT0, kind: 'carDrift' }];
   }
   BA.sceneCarPath = waypoints; // 給測試：檢查點的時間順序
   BA.sceneCarAt = carAt;        // 給測試：某一刻的車（純函式）
   BA.sceneTauEnd = TAU_END;
   BA.sceneDonut = [DONUT0, DONUT1];
   BA.sceneSlowEnd = SLOW_END;
+
+  // ---- 悍馬（W18a 燻煙）：重、慢、帶威脅感；不撞牌，靠燒胎煙擋住牌面 ----
+  // 共用：xm = 兩軌中點、dir = xm ≤ 0 ? +1 : −1（往畫面中央那一側）、zF = 兩軌較近（較大）的 z、zf = 最遠作用中軌道 z。
+  // 路線 A（橫向煙牆）：預告從 −dir 側遠處慢慢開進來，tau −0.6 到 (xm − dir·(|x2 − x1|/2 + 1.2L), zF + 130)，
+  //   −0.6～0.6 等速貼著牌堆前方橫向開過（tau 0 在 xm），−0.4～0.6 一路燒胎；之後減速、彎向遠處駛離。
+  // 路線 B（定點燒胎）：預告從中線遠處低速開來，繞到最外側牌堆外面再轉進牌堆前方，最後 0.4 秒甩尾 90°，
+  //   tau −0.45 停在 (xm + dir·0.25·|x2 − x1|, zF + 0.6L)、車頭朝 +z（車尾朝牌堆）；0～1.2 原地燒胎；1.2～2.5 J 型迴轉往 dir 側開出畫面。
+  // 預告很短時出生點沿路線往前挪（巡航速度有上限），最高速 ≤ 1600 px/s【推測，跑車是 3200】。
+  // 路徑點：[tau, x, z, ang]，ang 是車頭方向（已展開、可線性內插）；停住時速度為 0，車頭不能靠差分推算。
+  var HUM_END = 2.8, HUM_DT = 0.025;
+  var HUM_VA = 700, HUM_VB = 900;   // 預告巡航速度上限（A、B；px/s）【推測】
+  var HUM_TR = 0.6;                 // A：預告最後加速到開過速度的時間（秒）
+  var HUM_DRIFT = 0.4;              // B：甩尾 90° 的時間（秒）；預告太短時按比例縮短
+  var HUM_BURN = { A: [-0.4, 0.6, 0.15, 0.15], B: [0, 1.2, 0.15, 0.3] };   // [開始, 結束, 前漸入, 後漸出]（秒）
+
+  function polyline(pts) { // 弧長參數；超過終點沿最後一段直線延伸
+    var cum = [0], n = pts.length, j;
+    for (j = 1; j < n; j++) cum.push(cum[j - 1] + Math.hypot(pts[j][0] - pts[j - 1][0], pts[j][1] - pts[j - 1][1]));
+    var len = cum[n - 1];
+    return { len: len, at: function (d) {
+      if (d >= len) {
+        var a = pts[n - 2], b = pts[n - 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, e = d - len;
+        return [b[0] + (b[0] - a[0]) / l * e, b[1] + (b[1] - a[1]) / l * e];
+      }
+      if (d <= 0) return [pts[0][0], pts[0][1]];
+      var lo = 0, hi = n - 1;
+      while (hi - lo > 1) { var mid = (lo + hi) >> 1; if (cum[mid] <= d) lo = mid; else hi = mid; }
+      var f = (d - cum[lo]) / ((cum[hi] - cum[lo]) || 1);
+      return [pts[lo][0] + f * (pts[hi][0] - pts[lo][0]), pts[lo][1] + f * (pts[hi][1] - pts[lo][1])];
+    } };
+  }
+  function bez(out, B, n) {
+    for (var j = 1; j <= n; j++) {
+      var u = j / n, v = 1 - u, b0 = v * v * v, b1 = 3 * v * v * u, b2 = 3 * v * u * u, b3 = u * u * u;
+      out.push([b0 * B[0][0] + b1 * B[1][0] + b2 * B[2][0] + b3 * B[3][0], b0 * B[0][1] + b1 * B[1][1] + b2 * B[2][1] + b3 * B[3][1]]);
+    }
+  }
+  function arc(out, cx, cz, r, a0, a1, n) { for (var j = 1; j <= n; j++) { var a = a0 + (a1 - a0) * j / n; out.push([cx + r * Math.cos(a), cz + r * Math.sin(a)]); } }
+  function wrapPi(a) { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; }
+  function heading(line, d) { var a = line.at(d - 4), b = line.at(d + 4); return Math.atan2(b[1] - a[1], b[0] - a[0]); }
+  function pushWp(wp, t, x, z, ang) { var prev = wp.length ? wp[wp.length - 1][3] : ang; wp.push([t, x, z, prev + wrapPi(ang - prev)]); }
+  // t0（含）到 t1（不含）每 HUM_DT 秒取一點：s(t) = 沿路線的距離；ang(t, d) 可省略（= 路線切線方向）
+  function drive(wp, line, t0, t1, s, ang) {
+    for (var k = 0; ; k++) {
+      var t = k ? t0 + k * HUM_DT : t0;
+      if (t >= t1 - 1e-6) return;
+      var d = s(t), p = line.at(d);
+      pushWp(wp, t, p[0], p[1], ang ? ang(t, d) : heading(line, d));
+    }
+  }
+  function hummerDrift(T) { return Math.min(HUM_DRIFT, 0.66 * (-0.45 - T)); }
+
+  function hummerPath(P, route) {
+    var T = P.tauStart, L = P.len, wp = [];
+    var zf = Math.min(P.zf != null ? P.zf : Infinity, P.z1, P.z2), xm = (P.x1 + P.x2) / 2;
+    var dir = xm <= 0 ? 1 : -1, zF = Math.max(P.z1, P.z2), w = Math.abs(P.x2 - P.x1), hw = w / 2;
+    var pts, line;
+    if (route !== 'B') {
+      var zA = zF + 130, dx = hw + 1.2 * L, xa0 = xm - dir * dx, xa1 = xm + dir * dx, ve = 2 * dx / 1.2;
+      // 預告：從 −dir 側遠處（zf − 1200）往鏡頭開近，轉成橫向對準開過線；巡航 vc，最後 HUM_TR 秒加速到 ve
+      var zs = zf - 1200, sx = xa0 - dir * 350;
+      pts = [[sx, zs]];
+      bez(pts, [[sx, zs], [sx, zA - 0.45 * (zA - zs)], [xa0 - dir * 420, zA], [xa0, zA]], 40);
+      line = polyline(pts);
+      var ta = -0.6 - T, tr = Math.min(HUM_TR, ta);
+      var vc = clamp((line.len - ve * tr / 2) / (ta - tr / 2), 0, HUM_VA);
+      var s0 = line.len - (vc * (ta - tr / 2) + ve * tr / 2), tc = -0.6 - tr;
+      drive(wp, line, T, -0.6, function (t) {
+        if (t <= tc) return s0 + vc * (t - T);
+        var u = t - tc; return s0 + vc * (tc - T) + vc * u + (ve - vc) * u * u / (2 * tr);
+      });
+      // 開過（−0.6～0.6 等速 ve）→ 減速到 450，沿同一條線往 dir 側慢慢駛離（一直留在牌堆前方，不撞牌）
+      line = polyline([[xa0, zA], [xa1, zA]]);
+      var v2 = 450, td2 = 1.0, d6 = 2 * dx;
+      drive(wp, line, -0.6, HUM_END + 0.4 + 1e-3, function (t) {
+        if (t <= 0.6) return ve * (t + 0.6);
+        var u = Math.min(t - 0.6, td2), rest = Math.max(0, t - 0.6 - td2);
+        return d6 + ve * u - (ve - v2) * u * u / (2 * td2) + v2 * rest;
+      });
+    } else {
+      var xB = xm + dir * 0.25 * w, zS = zF + 0.6 * L, R = 0.5 * L, Rj = 0.4 * L;
+      // 側邊通道：在所有牌堆外側（車寬 0.69L）繞進牌堆前方
+      var outer = hw + 1.2 * L;
+      (P.piles || []).forEach(function (p) { outer = Math.max(outer, dir * (p.x - xm) + 66 + 0.42 * L); });
+      var xs = xm + dir * outer, zs2 = zf - 1400, zb = zf - 0.6 * L - 100;
+      pts = [[xm, zs2]];
+      bez(pts, [[xm, zs2], [xm, zs2 + 0.5 * (zb - zs2)], [xs, zs2 + 0.4 * (zb - zs2)], [xs, zb]], 40);
+      // 轉進牌堆前方時先走在 zS + zo，甩尾時才滑到 zS（車身轉到斜角時車角伸得最遠，不能碰到牌堆）
+      var zo = 0.1 * L;
+      pts.push([xs, zS + zo - R]);
+      arc(pts, xs - dir * R, zS + zo - R, R, dir > 0 ? 0 : Math.PI, Math.PI / 2, 16);
+      pts.push([xB, zS + zo]);
+      line = polyline(pts);
+      var tb = -0.45 - T, td = hummerDrift(T);
+      var vb = Math.min(HUM_VB, line.len / (tb - 2 * td / 3)), Dsl = vb * td / 3;
+      var sb0 = line.len - (vb * (tb - td) + Dsl), tcb = -0.45 - td;
+      var th0 = dir > 0 ? Math.PI : 0;   // 甩尾前：沿最後一段直線往 −dir 開
+      var sB = function (t) {
+        if (t <= tcb) return sb0 + vb * (t - T);
+        var u = (t - tcb) / td; return sb0 + vb * (tcb - T) + Dsl * (1 - Math.pow(1 - u, 3));
+      };
+      var line0 = line;
+      for (var k2 = 0; ; k2++) {
+        var t2 = k2 ? T + k2 * HUM_DT : T;
+        if (t2 >= -0.45 - 1e-6) break;
+        var d2 = sB(t2), p2 = line0.at(d2), a2 = heading(line0, d2), zk = 0;
+        if (t2 > tcb) {
+          var u2 = clamp((t2 - tcb) / td, 0, 1), ks = u2 * u2 * (3 - 2 * u2);
+          a2 = th0 + (Math.PI / 2 - th0) * ks;
+          zk = u2 * u2 * u2 * (10 - 15 * u2 + 6 * u2 * u2);   // smootherstep：停住前速度趨近 0
+        }
+        pushWp(wp, t2, p2[0], p2[1] - zo * zk, a2);
+      }
+      // 停住、燒胎（−0.45～1.2）
+      drive(wp, polyline([[xB, zS], [xB, zS + 1]]), -0.45, 1.2, function () { return 0; }, function () { return Math.PI / 2; });
+      // J 型迴轉：從車頭朝 +z 起步，往 dir 側彎 90°，沿 dir 開出畫面
+      pts = [[xB, zS]];
+      arc(pts, xB + dir * Rj, zS, Rj, dir > 0 ? Math.PI : 0, Math.PI / 2, 16);
+      pts.push([xB + dir * (Rj + 3000), zS + Rj]);
+      line = polyline(pts);
+      var vj = 1400, acc = 0.8;
+      drive(wp, line, 1.2, HUM_END + 0.4 + 1e-3, function (t) {
+        var u = Math.min(t - 1.2, acc); return vj * u * u / (2 * acc) + vj * Math.max(0, t - 1.2 - acc);
+      });
+    }
+    wp.route = route === 'B' ? 'B' : 'A';
+    return wp;
+  }
+  function angAt(wp, tau) {
+    var n = wp.length;
+    if (tau <= wp[0][0]) return wp[0][3];
+    if (tau >= wp[n - 1][0]) return wp[n - 1][3];
+    var lo = 0, hi = n - 1;
+    while (hi - lo > 1) { var mid = (lo + hi) >> 1; if (wp[mid][0] <= tau) lo = mid; else hi = mid; }
+    return wp[lo][3] + (wp[hi][3] - wp[lo][3]) * (tau - wp[lo][0]) / (wp[hi][0] - wp[lo][0]);
+  }
+  function burnAt(route, tau) {
+    var b = HUM_BURN[route] || HUM_BURN.A;
+    if (tau >= b[0] - 1e-6 && tau <= b[1] + 1e-6) return 1;
+    if (tau < b[0]) return clamp(1 - (b[0] - tau) / b[2], 0, 1);
+    return clamp(1 - (tau - b[1]) / b[3], 0, 1);
+  }
+  // 這一幀的悍馬：欄位同 carAt，多了 burn（0～1，燒胎煙量）。速度很低（停住）時 slip = 0、行進方向 = 車頭方向。
+  function hummerAt(wp, tau, len) {
+    var e = 0.02, p = posAt(wp, tau), a = posAt(wp, tau - e), b = posAt(wp, tau + e);
+    var v = Math.hypot(b[0] - a[0], b[1] - a[1]) / (2 * e), ang = angAt(wp, tau);
+    var moving = v > 30, th = moving ? Math.atan2(b[1] - a[1], b[0] - a[0]) : ang;
+    var slip = moving ? clamp(wrapPi(ang - th), -0.95, 0.95) : 0;
+    var out = clamp((HUM_END - tau) / FADE_OUT, 0, 1);
+    var alpha = clamp((tau - wp[0][0]) / FADE_IN, 0, 1) * out;
+    return { x: p[0], z: p[1], th: ang - slip, ang: ang, slip: slip, len: len, lights: out, alpha: alpha, smoke: 1, burn: burnAt(wp.route, tau) };
+  }
+  function hummerCues(T, route) {
+    var c = route === 'B'
+      ? [{ at: T + 0.05, kind: 'carRev' }, { at: -0.45 - hummerDrift(T), kind: 'carDrift' }, { at: 0, kind: 'carRev' }, { at: 0.05, kind: 'carDrift' }, { at: 1.2, kind: 'carRev' }]
+      : [{ at: T + 0.05, kind: 'carRev' }, { at: -0.7, kind: 'carRev' }, { at: -0.4, kind: 'carDrift' }, { at: 0, kind: null }];
+    return c.sort(function (x, y) { return x.at - y.at; });
+  }
+  BA.sceneHummerPath = hummerPath;
+  BA.sceneHummerAt = hummerAt;
+
+  // 載具演出：路線、時間軸、cue 由各載具負責；createSceneFx 共用預告、重設、繪製（Task 6 接上）。
+  // cues(tauStart, route) → [{ at, kind }]；path(P, route) → wp；at(wp, tau, len) → car（含 burn）
+  BA.sceneVehicles = {
+    car: { kind: 'car', model: 'PREDATOR', tauEnd: TAU_END, lenK: 1, impacts: true, cues: carCues, path: waypoints, at: carAt },
+    smoke: { kind: 'smoke', model: 'WARDEN', tauEnd: HUM_END, lenK: 1.12, impacts: false, cues: hummerCues, path: hummerPath, at: hummerAt },   // lenK【推測】
+  };
+
+  // 煙雲不透明度：起煙後 0.3 秒內長滿、最後 4 步（1 拍）散去。步數換秒用 stepSec（各曲 BPM 不同）。
+  BA.smokeCloudAlpha = function (stepNow, until, stepSec) {
+    var n = (BA.SCENE_CFG && BA.SCENE_CFG.smokeSteps) || 16, inAt = until - n;
+    var grow = Math.round((stepNow - inAt) * stepSec / 0.3 * 1e9) / 1e9;   // 取整到 1e-9：0.3 秒整點剛好是 1
+    return clamp(grow, 0, 1) * clamp((until - stepNow) / 4, 0, 1);
+  };
 
   // o: { canvas（2D：文字、閃光、WebGL 失敗時的 2D 車）, reduced(), stepNow()（目前的步，浮點）, stepSec(),
   //      piles(side) → [{ id, x, y, z, ry, cards }]（該側所有作用中軌道：牌堆中心在 #camera 空間的位置、rotateY 弧度、目前有沒有牌；可省略。玩家側的有牌牌堆在 3D 裡當遮擋板；最遠的 z 決定路線深度）,

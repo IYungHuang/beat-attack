@@ -20,11 +20,24 @@
   var SKID_LIFE = 1.6, TRAIL_LIFE = 0.7;
   var TRAIL_DT = TRAIL_LIFE / (TRAIL_N - 1), SKID_DT = SKID_LIFE / (SKID_MAX - 8);   // 取樣間隔（秒）
   var U = 1 / 4.6;        // 試看頁面的車長約 4.6 單位：特效參數以「試看單位 × U × 車長」換算成 px
+  // 悍馬燻煙（W18a）：牌堆前方的大煙雲（每軌 CLOUD_PER_LANE 顆、總數上限 CLOUD_MAX）、吹散、燒胎煙
+  var CLOUD_PER_LANE = 10, CLOUD_MAX = 40, CLOUD_FADE = 0.5, CLOUD_OP = 0.55;
+  var BLOW_V = 900, BLOW_LIFE = 0.45;
+  var PILE_W = 132, PILE_H = 184;                  // .pile 的大小（index.html CSS）
+  var BURN_RATE = 34 * 2.2;                        // 燒胎煙（burn = 1）每輪每秒：甩尾煙（slip ≈ 0.6、smoke 1 時 34／秒）的 2.2 倍
 
   // 模型座標（車長 1、車頭 +X、Y 向上、車寬沿 Z）上的幾個點（由模型頂點分佈量得）
   var REAR_WHEEL_X = -0.30, FRONT_WHEEL_X = 0.26, WHEEL_Z = 0.19;
   var HEAD = { x: 0.455, y: 0.075, z: 0.135 };
   var TAIL = { x: -0.49, y: 0.162, z: 0.155 };
+
+  // 車燈、尾燈、後輪的位置（模型座標）。size 省略 → 跑車（上面量得的值）；其他模型依 size 換算，不再量頂點：
+  // 車頭 x = +0.5、高 0.55H、左右 ±0.35W，車尾對稱；後輪 x −0.32、左右 ±0.36W；側傾用的輪胎外緣 0.44W；wr = 車寬相對跑車的倍率（陰影、底光）。
+  BA.carLights = function (size) {
+    if (!size) return { head: { x: HEAD.x, y: HEAD.y, z: HEAD.z }, tail: { x: TAIL.x, y: TAIL.y, z: TAIL.z }, rear: { x: REAR_WHEEL_X, z: WHEEL_Z }, halfW: null, wr: 1 };
+    var H = size[1], W = size[2];
+    return { head: { x: 0.5, y: 0.55 * H, z: 0.35 * W }, tail: { x: -0.5, y: 0.55 * H, z: 0.35 * W }, rear: { x: -0.32, z: 0.36 * W }, halfW: 0.44 * W, wr: W / 0.468 };
+  };
 
   function clamp(x, a, b) { return Math.max(a, Math.min(b, x)); }
 
@@ -39,9 +52,9 @@
   // 旋轉軸在地板高度時，彎外側的輪胎會陷進地板（約 0.02L），所以整個車身再抬高 lift，讓最低的輪胎剛好貼地
   // （等於以外側輪胎的著地線為軸側傾）。地面貼片（陰影、光暈）不跟著側傾，見 createSceneCar3d 的 ground。
   var WHEEL_HALF_W = 0.222;   // 輪胎最外緣（車寬方向，模型頂點量得）
-  BA.carPose = function (car) {
+  BA.carPose = function (car, halfW) {   // halfW：輪胎外緣（車長 = 1），省略 = 跑車
     var lean = clamp((car.slip || 0) * 0.18, -0.1, 0.1);
-    return { lean: lean, lift: WHEEL_HALF_W * car.len * Math.abs(Math.sin(lean)) };
+    return { lean: lean, lift: (halfW || WHEEL_HALF_W) * car.len * Math.abs(Math.sin(lean)) };
   };
 
   // ---------------------------------------------------------------------------------------------
@@ -53,6 +66,7 @@
     var S = {
       smoke: [], sparks: [], rings: [], flashes: [], trail: [[], []], skids: [[], []],
       lastLen: 600, acc: 0, t: 0, trailAcc: 0, skidAcc: 0,
+      cloud: [], lanes: {}, sup: {}, bacc: 0,   // 煙雲：sprite、每軌狀態 { id, x, z, alpha, fade }、剛吹散還不能重生的軌
     };
 
     // 車身座標 (lx, lz)（px）→ 地板 (x, z)
@@ -62,13 +76,16 @@
     }
     function cap(arr, n) { while (arr.length > n) arr.shift(); }
 
-    function puff(x, h, z, vx, vh, vz, L, life) {
-      S.smoke.push({ x: x, h: h, z: z, vx: vx, vh: vh, vz: vz, age: 0, life: life, size: 0.4 * U * L * rr(0.8, 1.2),
-        grow: 1.5 * U * L * rr(0.7, 1.1), tint: rnd(), rot: rr(0, 6.283) });
+    function puff(x, h, z, vx, vh, vz, L, life, thick) {
+      var k = thick || 1;
+      S.smoke.push({ x: x, h: h, z: z, vx: vx, vh: vh, vz: vz, age: 0, life: life, size: 0.4 * U * L * rr(0.8, 1.2) * k,
+        grow: 1.5 * U * L * rr(0.7, 1.1) * k, tint: rnd(), rot: rr(0, 6.283) });
+      if (thick) S.smoke[S.smoke.length - 1].thick = thick;   // 燒胎煙：更大、更濃（用到才設）
       cap(S.smoke, SMOKE_MAX);
     }
 
-    function step(car, dt) {
+    // geom：模型的後輪與尾燈位置（BA.carLights；省略 = 跑車）
+    function step(car, dt, geom) {
       dt = clamp(+dt || 0, 0, 0.1);
       if (dt === 0) return;
       S.t += dt;
@@ -101,15 +118,16 @@
 
       var L = car.len; S.lastLen = L;
       var aslip = Math.abs(car.slip || 0);
+      var TL = geom ? geom.tail : TAIL, RX = geom ? geom.rear.x : REAR_WHEEL_X, WZ = geom ? geom.rear.z : WHEEL_Z;
       // 尾燈光帶（左右各一條）：trail[0] 永遠是目前的尾燈位置；每隔 TRAIL_DT 秒把它「留下」成一個取樣點。
       // 以時間取樣，光帶長度與幀率無關（120Hz 螢幕不會把新點擠掉）。
       S.trailAcc += dt;
       var commit = S.trail[0].length === 0 || S.trailAcc >= TRAIL_DT;
       if (commit) S.trailAcc = Math.max(0, Math.min(S.trailAcc - TRAIL_DT, TRAIL_DT));
       for (k = 0; k < 2; k++) {
-        var tz = (k ? 1 : -1) * TAIL.z * L, f = toFloor(car, TAIL.x * L, tz), trk = S.trail[k];
-        if (commit || !trk.length) trk.unshift({ x: f[0], h: TAIL.y * L, z: f[1], age: 0 });
-        else { trk[0].x = f[0]; trk[0].h = TAIL.y * L; trk[0].z = f[1]; trk[0].age = 0; }
+        var tz = (k ? 1 : -1) * TL.z * L, f = toFloor(car, TL.x * L, tz), trk = S.trail[k];
+        if (commit || !trk.length) trk.unshift({ x: f[0], h: TL.y * L, z: f[1], age: 0 });
+        else { trk[0].x = f[0]; trk[0].h = TL.y * L; trk[0].z = f[1]; trk[0].age = 0; }
         while (trk.length > TRAIL_N) trk.pop();
       }
       // 甩尾：後輪冒煙、留胎痕（煙量隨甩尾角度）
@@ -120,7 +138,7 @@
         while (S.acc >= 1) {
           S.acc -= 1;
           for (k = 0; k < 2; k++) {
-            var w = toFloor(car, REAR_WHEEL_X * L + rr(-0.03, 0.03) * L, (k ? 1 : -1) * WHEEL_Z * L);
+            var w = toFloor(car, RX * L + rr(-0.03, 0.03) * L, (k ? 1 : -1) * WZ * L);
             var o = toFloor({ x: 0, z: 0, ang: car.ang }, rr(-0.6, -0.1) * U * L, out * rr(0.2, 0.9) * U * L);
             puff(w[0], 0.04 * L, w[1], o[0] + rr(-0.5, 0.5) * U * L, rr(0.15, 0.45) * U * L, o[1] + rr(-0.5, 0.5) * U * L, L, rr(1.2, 1.7));
           }
@@ -130,13 +148,85 @@
         if (S.skidAcc >= SKID_DT || !S.skids[0].length) {
           S.skidAcc = Math.max(0, Math.min(S.skidAcc - SKID_DT, SKID_DT));
           for (k = 0; k < 2; k++) {
-            var wz = (k ? 1 : -1) * WHEEL_Z * L, g = toFloor(car, REAR_WHEEL_X * L, wz), sk2 = S.skids[k];
+            var wz = (k ? 1 : -1) * WZ * L, g = toFloor(car, RX * L, wz), sk2 = S.skids[k];
             var last = sk2[sk2.length - 1];
             sk2.push({ x: g[0], z: g[1], age: 0, br: !last || last.age > 0.12, a: clamp((aslip - 0.2) * 2.5, 0.25, 1) });
             cap(sk2, SKID_MAX);
           }
         }
       } else { S.acc = 0; S.skidAcc = SKID_DT; }
+      // 燒胎（悍馬）：後輪噴大團濃煙，往 −z（牌堆方向）飄；burn = 0 時不取亂數（跑車的序列不變）
+      var burn = clamp(+car.burn || 0, 0, 1);
+      if (burn > 0) {
+        S.bacc += BURN_RATE * burn * dt;
+        while (S.bacc >= 1) {
+          S.bacc -= 1;
+          for (k = 0; k < 2; k++) {
+            var bw = toFloor(car, RX * L + rr(-0.04, 0.04) * L, (k ? 1 : -1) * WZ * L);
+            puff(bw[0], 0.04 * L, bw[1], rr(-0.6, 0.6) * U * L, rr(0.1, 0.35) * U * L, -rr(0.6, 1.4) * U * L, L, rr(1.8, 2.6), 1.6);
+          }
+        }
+      } else S.bacc = 0;
+    }
+
+    // 煙雲（每幀依清單維持）：list = [{ id, x, z, alpha, gap? }]（軌道地板點、0～1；gap：牌堆底緣離地 px，可省略 = 0，
+    // 有給時煙雲的高度 0～PILE_H 從牌堆底緣算起，剛好蓋住牌面）。新的軌一次長出 CLOUD_PER_LANE 顆（總數到上限就不長）；
+    // 位置跟著軌道走（REVERSE 等換位置時一起移動）；清單裡沒有的軌 CLOUD_FADE 秒內淡掉。dt = 0（暫停）什麼都不動、不取亂數。
+    function clouds(list, dt) {
+      dt = clamp(+dt || 0, 0, 0.1);
+      if (dt === 0) return;
+      list = list || [];
+      var seen = {}, i, j, id, c;
+      for (i = 0; i < list.length; i++) {
+        var q = list[i]; seen[q.id] = 1;
+        if (S.sup[q.id]) continue;
+        var ln = S.lanes[q.id];
+        if (!ln) {
+          if (S.cloud.length + CLOUD_PER_LANE > CLOUD_MAX) continue;
+          ln = S.lanes[q.id] = { id: q.id, x: q.x, z: q.z, alpha: 0, fade: 1 };
+          for (j = 0; j < CLOUD_PER_LANE; j++) {
+            var ox = rr(-0.55, 0.55) * PILE_W, oz = rr(40, 90);
+            S.cloud.push({ id: q.id, ox: ox, oz: oz, x: q.x + ox, h: rr(0, PILE_H), z: q.z + oz, size: PILE_W * rr(0.9, 1.4),
+              rot: rr(0, 6.283), spin: rr(-0.25, 0.25), tint: rnd(), ph: rr(0, 6.283), age: 0, blown: false, g: 0 });
+          }
+        }
+        ln.x = q.x; ln.z = q.z; ln.alpha = clamp(+q.alpha || 0, 0, 1); ln.fade = 1; ln.gap = +q.gap || 0;
+      }
+      for (id in S.sup) if (!seen[id]) delete S.sup[id];
+      for (id in S.lanes) if (!seen[id]) { S.lanes[id].fade -= dt / CLOUD_FADE; if (S.lanes[id].fade <= 1e-9) delete S.lanes[id]; }
+      for (i = S.cloud.length - 1; i >= 0; i--) {
+        c = S.cloud[i]; c.age += dt; c.rot += c.spin * dt;
+        if (c.blown) {
+          if (c.age >= c.life) { S.cloud.splice(i, 1); continue; }
+          c.x += c.vx * dt; c.h += c.vh * dt; c.z += c.vz * dt; c.size += 1.2 * PILE_W * dt;
+          continue;
+        }
+        var lc = S.lanes[c.id];
+        if (!lc) { S.cloud.splice(i, 1); continue; }
+        c.x = lc.x + c.ox + 5 * Math.sin(c.ph + 0.8 * c.age); c.z = lc.z + c.oz; c.g = lc.gap || 0;   // 慢慢飄動
+      }
+    }
+    // 吹散：那一軌的煙雲往外（徑向）以 BLOW_V 飛散、BLOW_LIFE 秒後移除；吹散後那一軌要先離開清單一次才會重新長煙
+    function blow(id) {
+      var ln = S.lanes[id];
+      if (!ln) return;
+      var a0 = ln.alpha * ln.fade;
+      S.cloud.forEach(function (c) {
+        if (c.id !== id || c.blown) return;
+        var dx = c.ox, dz = c.oz, dh = 0.35 * (c.h - PILE_H / 2), n = Math.hypot(dx, dh, dz) || 1;
+        c.blown = true; c.age = 0; c.life = BLOW_LIFE; c.a0 = a0;
+        c.vx = dx / n * BLOW_V; c.vh = dh / n * BLOW_V; c.vz = dz / n * BLOW_V;
+      });
+      delete S.lanes[id]; S.sup[id] = 1;
+    }
+    function lanes() {
+      var out = [];
+      for (var id in S.lanes) {
+        var n = 0, ln = S.lanes[id];
+        S.cloud.forEach(function (c) { if (c.id === id && !c.blown) n++; });
+        out.push({ id: id, x: ln.x, z: ln.z, n: n });
+      }
+      return out;
     }
 
     // 撞擊：dir = 車行進方向（弧度，同 ang）。hit：火花 26 顆＋大衝擊波＋地面閃光＋一團煙；否則只有小衝擊波。
@@ -159,18 +249,21 @@
 
     function counts() {
       return { smoke: S.smoke.length, sparks: S.sparks.length, rings: S.rings.length, flashes: S.flashes.length,
-        trail: Math.max(S.trail[0].length, S.trail[1].length), skids: S.skids[0].length + S.skids[1].length };
+        trail: Math.max(S.trail[0].length, S.trail[1].length), skids: S.skids[0].length + S.skids[1].length, clouds: S.cloud.length };
     }
-    function alive() { var c = counts(); return !!(c.smoke || c.sparks || c.rings || c.flashes || c.trail || c.skids); }
+    function alive() { var c = counts(); return !!(c.smoke || c.sparks || c.rings || c.flashes || c.trail || c.skids || c.clouds); }
     function clear() {
       S.smoke.length = 0; S.sparks.length = 0; S.rings.length = 0; S.flashes.length = 0;
       S.trail[0].length = 0; S.trail[1].length = 0; S.skids[0].length = 0; S.skids[1].length = 0;
       S.acc = 0; S.t = 0; S.trailAcc = 0; S.skidAcc = 0; seed = (seed0 >>> 0) || 1;
+      S.cloud.length = 0; S.bacc = 0;
+      for (var id in S.lanes) delete S.lanes[id];
+      for (id in S.sup) delete S.sup[id];
     }
-    function snapshot() { return { smoke: S.smoke, sparks: S.sparks, rings: S.rings, flashes: S.flashes, trail: S.trail, skids: S.skids, seed: seed }; }
+    function snapshot() { return { smoke: S.smoke, sparks: S.sparks, rings: S.rings, flashes: S.flashes, trail: S.trail, skids: S.skids, cloud: S.cloud, lanes: S.lanes, seed: seed }; }
 
-    return { step: step, impact: impact, counts: counts, alive: alive, clear: clear, snapshot: snapshot,
-      smoke: S.smoke, sparks: S.sparks, rings: S.rings, flashes: S.flashes, trail: S.trail, skids: S.skids };
+    return { step: step, impact: impact, counts: counts, alive: alive, clear: clear, snapshot: snapshot, clouds: clouds, blow: blow, lanes: lanes,
+      smoke: S.smoke, sparks: S.sparks, rings: S.rings, flashes: S.flashes, trail: S.trail, skids: S.skids, cloud: S.cloud, cloudLanes: S.lanes };
   };
 
   // ---------------------------------------------------------------------------------------------
@@ -310,19 +403,25 @@
         }
       }
 
-      // ---- 車 ----
-      var D = decodeModel(M);
-      var geo = keep(new THREE.BufferGeometry());
-      geo.setAttribute('position', new THREE.BufferAttribute(D.pos, 3));
-      geo.setAttribute('normal', new THREE.BufferAttribute(D.nrm, 3));
-      geo.setAttribute('uv', new THREE.BufferAttribute(D.uv, 2));
-      geo.setIndex(new THREE.BufferAttribute(D.idx, 1));
-      geo.computeBoundingSphere();
-      var img = new Image(), texReady = false;
-      var carTex = keep(new THREE.Texture(img));
-      carTex.flipY = false; carTex.colorSpace = THREE.SRGBColorSpace; carTex.anisotropy = 4;
-      img.onload = function () { carTex.needsUpdate = true; texReady = true; };
-      img.src = M.tex;
+      // ---- 車（載具模型登錄：createSceneCar3d 的 model 是 'car'；addModel 可再加，例如 'smoke' = 悍馬）----
+      // 每個模型各自的 geometry 與貼圖；材質、燈、特效共用。setVehicle 切換。
+      var models = {}, cur = 'car';
+      function makeModel(Mx, lights) {
+        var Dx = decodeModel(Mx);
+        var g = keep(new THREE.BufferGeometry());
+        g.setAttribute('position', new THREE.BufferAttribute(Dx.pos, 3));
+        g.setAttribute('normal', new THREE.BufferAttribute(Dx.nrm, 3));
+        g.setAttribute('uv', new THREE.BufferAttribute(Dx.uv, 2));
+        g.setIndex(new THREE.BufferAttribute(Dx.idx, 1));
+        g.computeBoundingSphere();
+        var im = new Image(), t = keep(new THREE.Texture(im)), m = { D: Dx, geo: g, tex: t, ready: false, G: lights };
+        t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+        im.onload = function () { t.needsUpdate = true; m.ready = true; };
+        im.src = Mx.tex;
+        return m;
+      }
+      models.car = makeModel(M, BA.carLights(null));
+      var D = models.car.D, geo = models.car.geo, carTex = models.car.tex, G = models.car.G;
       var carMat = keep(new THREE.MeshStandardMaterial({ map: carTex, metalness: 0.75, roughness: 0.3, envMapIntensity: 1.35 }));
 
       var carRoot = new THREE.Group();     // 地板上的位置與航向
@@ -426,6 +525,12 @@
         var sm = new THREE.Sprite(keep(new THREE.SpriteMaterial({ map: smokeTex, color: 0x8aa6c0, transparent: true, depthWrite: false, opacity: 0, side: THREE.DoubleSide })));
         sm.visible = false; sm.renderOrder = 2; scene.add(sm); smokeSprites.push(sm);
       }
+      // 煙雲（悍馬燻煙）：同一張煙貼圖與顏色，大顆、停在牌堆前方
+      var cloudSprites = [];
+      for (var ci = 0; ci < CLOUD_MAX; ci++) {
+        var cs = new THREE.Sprite(keep(new THREE.SpriteMaterial({ map: smokeTex, color: 0x8aa6c0, transparent: true, depthWrite: false, opacity: 0, side: THREE.DoubleSide })));
+        cs.visible = false; cs.renderOrder = 2; scene.add(cs); cloudSprites.push(cs);
+      }
 
       // ---- 火花：光點（Points）＋拖尾（LineSegments），共用一個池 ----
       var SPK = 6, spPos = new Float32Array(SPARK_MAX * SPK * 3), spA = new Float32Array(SPARK_MAX * SPK);
@@ -493,7 +598,7 @@
         carMat.opacity = al; carAlpha = al;
         carRoot.position.set(car.x, -FLOOR_Y, car.z);
         carRoot.rotation.set(0, -car.ang, 0);
-        var pose = BA.carPose(car);
+        var pose = BA.carPose(car, G.halfW);
         lean.rotation.set(-pose.lean, 0, 0); lean.position.set(0, pose.lift, 0);
         unit.scale.setScalar(L); ground.scale.setScalar(L);
         var li = clamp(car.lights == null ? 1 : car.lights, 0, 1);
@@ -552,9 +657,20 @@
           if (!p) { s.visible = false; continue; }
           var u = p.age / p.life;
           s.visible = true; s.position.set(p.x, -FLOOR_Y + p.h, p.z); s.scale.setScalar(p.size);
-          s.material.opacity = 0.3 * (1 - u) * (1 - u * 0.5) * Math.min(1, p.age * 6);
+          s.material.opacity = (p.thick ? 0.42 : 0.3) * (1 - u) * (1 - u * 0.5) * Math.min(1, p.age * 6);
           s.material.color.copy(smokeCols[Math.floor(p.tint * 3) % 3]);
           s.material.rotation = p.rot;
+        }
+
+        // 煙雲：不透明度 = 軌道 alpha × CLOUD_OP × 淡出；吹散的照壽命淡掉
+        for (i = 0; i < CLOUD_MAX; i++) {
+          var cs2 = cloudSprites[i], cl = sim.cloud[i];
+          if (!cl) { cs2.visible = false; continue; }
+          var ln2 = sim.cloudLanes[cl.id];
+          var op = cl.blown ? cl.a0 * CLOUD_OP * Math.max(0, 1 - cl.age / cl.life) : (ln2 ? ln2.alpha * ln2.fade * CLOUD_OP : 0);
+          cs2.visible = op > 0.002; cs2.position.set(cl.x, -FLOOR_Y + cl.g + cl.h, cl.z); cs2.scale.setScalar(cl.size);
+          cs2.material.opacity = op; cs2.material.rotation = cl.rot;
+          cs2.material.color.copy(smokeCols[Math.floor(cl.tint * 3) % 3]);
         }
 
         // 火花
@@ -598,16 +714,44 @@
       function render(st, car, fx) {
         var dt = clamp(fx && +fx.dt || 0, 0, 0.1);
         if (car) { lastCar = car; placeCar(car); trailK = clamp(Math.max(car.alpha == null ? 1 : car.alpha, car.lights == null ? 1 : car.lights), 0, 1); } else { carRoot.visible = false; }
-        sim.step(car || null, dt);
+        sim.step(car || null, dt, cur === 'car' ? undefined : G);
+        sim.clouds(fx && fx.clouds || [], dt);
         syncFx();
         setCamera(st);
         renderer.render(scene, camera);
         frames++; api.stats.drawn = frames;
-        var c = sim.counts(); api.stats.particles = c.smoke + c.sparks;
+        var c = sim.counts(); api.stats.particles = c.smoke + c.sparks; api.stats.clouds = c.clouds;
         return !!car || sim.alive();
       }
 
       function impact(x, z, dir, hit) { sim.impact(x, z, dir, hit); }
+
+      // 車燈、尾燈、陰影跟著模型（BA.carLights）
+      function applyLights(g) {
+        beams.forEach(function (b, i) { b.position.set(g.head.x, g.head.y, (i ? 1 : -1) * g.head.z); });
+        headFlares.forEach(function (s, i) { s.position.set(g.head.x + 0.03, g.head.y, (i ? 1 : -1) * g.head.z); });
+        tailFlares.forEach(function (s, i) { s.position.set(g.tail.x - 0.03, g.tail.y, (i ? 1 : -1) * g.tail.z); });
+        tailBar.position.set(g.tail.x - 0.018, g.tail.y, 0); tailBar.scale.set(g.tail.z / TAIL.z, 1, 1);
+        shadow.scale.set(1.22, 0.62 * g.wr, 1); under.scale.set(1.45, 0.95 * g.wr, 1);
+      }
+      // 另外登錄一個載具模型（同一個 renderer、同一份材質設定，另建 geometry 與貼圖）
+      function addModel(kind, Mx) {
+        if (!kind || !Mx || !Mx.pos) return false;
+        try { models[kind] = makeModel(Mx, Mx === M ? BA.carLights(null) : BA.carLights(Mx.size)); } catch (e) { return false; }
+        if (kind === cur) { cur = null; setVehicle(kind); }   // 換掉目前用的模型：立刻套用
+        return true;
+      }
+      // 切換載具：沒有登錄該模型時回 false（呼叫端退回 2D）
+      function setVehicle(kind) {
+        var m = models[kind];
+        if (!m) return false;
+        if (kind === cur) return true;
+        cur = kind; D = m.D; G = m.G;
+        carMesh.geometry = m.geo;
+        if (carMat.map !== m.tex) { carMat.map = m.tex; carMat.needsUpdate = true; }
+        applyLights(G);
+        return true;
+      }
 
       // 車身投影的畫面外框：把模型所有頂點經目前的變換投到畫面（含側傾），給 C5 測試用。
       function carBox(st) {
@@ -623,7 +767,7 @@
       }
 
       function clear() {
-        sim.clear(); lastCar = null; carRoot.visible = false; api.stats.particles = 0; trailK = 1;
+        sim.clear(); lastCar = null; carRoot.visible = false; api.stats.particles = 0; api.stats.clouds = 0; trailK = 1;
         syncFx();
         renderer.clear();
       }
@@ -655,8 +799,9 @@
       }
 
       var api = { resize: resize, render: render, impact: impact, carBox: carBox, clear: clear, dispose: dispose, setOccluders: setOccluders,
-        stats: { particles: 0, drawn: 0 }, texReady: function () { return texReady; }, sim: sim,
-        _debug: { occluders: occluderBoxes, alpha: function () { return carAlpha; }, ground: ground, lean: lean, decals: [shadow, pool, under, tailPool], wheelsMinY: function () { carRoot.updateMatrixWorld(true); var m = carMesh.matrixWorld, P = D.pos, lo = Infinity; for (var i = 0; i < P.length; i += 3) { tmpV.set(P[i], P[i + 1], P[i + 2]).applyMatrix4(m); if (tmpV.y < lo) lo = tmpV.y; } return lo + FLOOR_Y; } } };
+        addModel: addModel, setVehicle: setVehicle, vehicle: function () { return cur; }, blow: function (id) { sim.blow(id); },
+        stats: { particles: 0, drawn: 0, clouds: 0 }, texReady: function () { return models[cur].ready; }, sim: sim,
+        _debug: { clouds: function () { return sim.lanes(); }, occluders: occluderBoxes, alpha: function () { return carAlpha; }, ground: ground, lean: lean, decals: [shadow, pool, under, tailPool], wheelsMinY: function () { carRoot.updateMatrixWorld(true); var m = carMesh.matrixWorld, P = D.pos, lo = Infinity; for (var i = 0; i < P.length; i += 3) { tmpV.set(P[i], P[i + 1], P[i + 2]).applyMatrix4(m); if (tmpV.y < lo) lo = tmpV.y; } return lo + FLOOR_Y; } } };
       return api;
     }
   };
