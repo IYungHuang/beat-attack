@@ -222,3 +222,8 @@ node tools/sim-nova.mjs full --human --scene neon --scene-kind smoke --runs 2000
 - 驗收：`npm test` 571/571、`match-golden` 逐位元相同、`BA_GPU=1 scene-hummer`／`scene-car` 全過，平均幀 16.67 ms。
 - 已知：`scene-hummer` 的 cleanse 段在預設無頭模式會失敗（Task 9 之前就有：煙雲淡出每幀 dt 夾 0.1 秒，無頭一幀 0.5～1.5 秒），要加 `BA_GPU=1`。
 - **下一步：製作人試玩**（`?scene=neon`）。新的音效、震動、晃動數值都是【推測】，沒人實際聽過、玩過。仍待決：RH10 遮牌、slotOf 倒數反轉 bug、Shadow Warden 授權、推送與 PR。
+
+### 製作人試玩與裁決（2026-10-30 晚）
+- Task 8–9 試玩：效果 OK。
+- **每場場景專屬事件上限 4 次（所有載具合計）。** 霓虹之後加無人機時，也是跑車、悍馬、無人機共用這 3～4 次（`SCENE_CFG.minCount = 3`、`maxCount = 4`；載具比例由 `kindWeights` 分），不另外加次數。現行設定已符合，不用改程式。
+- **另外兩個場景（`dystopia` 躁動、`white` 靜謐）也要做場景專屬事件。** 對玩家是正向還是反向不限。還沒設計，要先跟製作人討論（提案起點：`docs/design/scene-fx-proposal.md`）。
