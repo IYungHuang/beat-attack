@@ -147,9 +147,9 @@ async function runLily({ gl = true } = {}) {
     if (gl) {
       const s2 = await at(2, 'serene-lily-grow.png'), s6 = await at(6, 'serene-lily-show.png');
       assert.ok(s2.visible && s2.lily && s2.pts > 0, `${tag}: 長出中 WebGL 疊層在畫（${JSON.stringify(s2)}）`);
-      assert.ok(s6.visible && s6.drawCalls <= 6, `${tag}: 展示中 draw call ≤ 6（${s6.drawCalls}）`);
+      assert.ok(s6.visible && s6.drawCalls === 1, `${tag}: 展示中只有點雲 1 個 draw call（${s6.drawCalls}）`);
       const s9 = await at(9, 'serene-lily-pour.png');
-      assert.ok(s9.visible, `${tag}: 注入中仍可見`);
+      assert.ok(s9.visible && s9.drawCalls === 1, `${tag}: 注入中只有點雲（${s9.drawCalls}）`);
     } else {
       const start = await at(0.2), grow = await at(2), show = await at(6), shat = await at(9.8);
       console.log(`  百合像素（2D 備援）：剛開始 ${start}、長出中 ${grow}、展示 ${show}、碎裂尾聲 ${shat}`);
@@ -158,8 +158,10 @@ async function runLily({ gl = true } = {}) {
     assert.equal((await sfxLog(page)).some((k) => /^(bless|lily)/.test(k)), false, `${tag}: 碎裂沒有音效`);
     await at(6);
     const w0 = await page.evaluate(() => { match.sides[0].energy = 100; updateHud(); return document.querySelector('#enFill').closest('.energy').getBoundingClientRect().width; });
+    await page.evaluate(() => { window.__gold = false; new MutationObserver(() => { if (document.querySelector('.energy.en-gold')) window.__gold = true; }).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['class'] }); });
     await drive(page, { type: 'sceneAct', kind: 'lily' });
     await frames(page, 3);
+    assert.equal(await page.evaluate(() => window.__gold), true, 'lily: 抵達時能量條閃金（與賜牌相同）');
     const e = (await events(page, 'sceneLily'))[0];
     assert.ok(e && e.gain[0] === 20 && e.ext[0] === 20, `lily: 能量滿時整筆變延長（${JSON.stringify(e)}）`);
     assert.equal((await sfxLog(page)).some((k) => /^(bless|lily)/.test(k)), false, 'lily: 注入沒有音效');
