@@ -28,7 +28,7 @@
     var wrongRate = function () { return Math.min(1, 0.1 * (1 - pp.p) * wm); };
     var harmRate = function () { return 0.75 * pp.p; };
     var active = function () { return IDS.filter(function (id) { return W.tracks[id].active; }); };
-    var at = function (t, fn) { acts.push({ t: t, fn: fn }); };
+    var at = function (t, fn, tag) { var a = { t: t, fn: fn }; if (tag) a.tag = tag; acts.push(a); }; // tag：{ card } 或 { snap }（W18b 駭客時用來作廢）
     var isBanned = function (c) { return !!(c && c.banned); }; // W18b：FORBIDDEN 失效牌（不依賴 match API，測試用的假 match 也能跑）
     var input = function (act, t) {
       // W18b：永不拍 FORBIDDEN 失效牌，桌上有失效牌時也不按共鳴（引擎會把共鳴判成 bad）
@@ -69,7 +69,7 @@
         if (need) { if (R() >= pp.p * JK.hitK * AM * ((fog || smk) ? FOG_MULT : 1) * (rev ? REV_MULT : 1)) return; }
         else if (R() >= JK.wrongK * (1 - pp.p) * wm) return;
         var rtj = rtDraw() + lat + AX + JK.extraDelay + (rev ? REV_RT : 0);
-        at(now + rtj, function (t) { if (S.tops[id] === c && !c.slapped) { if (need) lastLane = id; input({ type: 'slap', track: id }, t); } });
+        at(now + rtj, function (t) { if (S.tops[id] === c && !c.slapped) { if (need) lastLane = id; input({ type: 'slap', track: id }, t); } }, { card: c });
         return;
       }
       if (target) {
@@ -77,12 +77,12 @@
         if (lockedNow) return;
         if (R() >= pp.p * AM * ((fog || smk) ? FOG_MULT : 1) * (rev ? REV_MULT : 1)) return;
         var rt = Math.max(RT_MIN, rtDraw() - FR) + lat + AX + (rev ? REV_RT : 0);
-        at(now + rt, function (t) { if (S.tops[id] === c && !c.slapped) { lastLane = id; input({ type: 'slap', track: id }, t); } });
+        at(now + rt, function (t) { if (S.tops[id] === c && !c.slapped) { lastLane = id; input({ type: 'slap', track: id }, t); } }, { card: c });
       } else {
         var pr = c.trap ? trapRate() * ((fog || smk) ? 1.5 : 1) : wrongRate();
         if (R() >= pr) return;
         var rt2 = rtDraw() + lat + AX;
-        at(now + rt2, function (t) { if (S.tops[id] === c && !c.slapped) input({ type: 'slap', track: id }, t); });
+        at(now + rt2, function (t) { if (S.tops[id] === c && !c.slapped) input({ type: 'slap', track: id }, t); }, { card: c });
       }
     }
     function harmCheck(now) {
@@ -101,7 +101,7 @@
         var changed = ids.filter(function (k, j) { return S.tops[k] !== tops[j]; });
         if (changed.length && !changed.every(function (k) { return lastDeal[k] !== undefined && t - lastDeal[k] <= g; })) return;
         input({ type: 'harmony' }, t);
-      });
+      }, { snap: tops });
     }
     // 用卡策略（Q-D7：預設 none）
     var abil = function (i) { var id = S.loadout[i]; return id && cfg.abil[id] ? { id: id, a: cfg.abil[id] } : null; };
@@ -157,7 +157,10 @@
     m.on(function (e) {
       if (e.type === 'deal' && e.side === 0) { sees(e.track, e.card, e.at); harmCheck(e.at); }
       else if (e.type === 'sceneHack' && e.track && e.sides.indexOf(0) >= 0) { // W18b：自己這側的牌被駭成小丑牌，重新判一次（只走鬼牌那段，不動 lastDeal）
-        var ld = lastDeal[e.track]; sees(e.track, S.tops[e.track], e.at); lastDeal[e.track] = ld;
+        // 同 NOVA onHack：先作廢這張牌原本排好的出手（牌物件沒換，舊 closure 的 tops 檢查擋不住）與含這張牌的共鳴
+        var hc = S.tops[e.track];
+        for (var ai = acts.length - 1; ai >= 0; ai--) { var tg = acts[ai].tag; if (tg && (tg.card === hc || (tg.snap && tg.snap.indexOf(hc) >= 0))) acts.splice(ai, 1); }
+        var ld = lastDeal[e.track]; sees(e.track, hc, e.at); lastDeal[e.track] = ld;
       }
       else if (e.type === 'link' && e.on) harmCheck((pp.songStart || 0) + e.step * pp.stepSec); // 連線上升緣
       else if (e.type === 'section') { if (lawPrev !== e.law) { ruleT = sectionT; lawPrev = e.law; } }

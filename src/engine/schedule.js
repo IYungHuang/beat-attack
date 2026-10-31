@@ -1,6 +1,6 @@
 // Beat Attack — 落點排程規則（W6d，Q-D5）：從 index.html scheduleStep 抽出的「規則部分」，遊戲與 sim 共用。
 // 不碰音訊：index 的 scheduleStep 照舊發 pad／riser／drums／playLayers，樂器發聲經 o.sound(id) 回呼（條件與原碼相同）。
-// 事件推入順序＝原碼：bar → section → beat → 各軌（A S D F）deal → rdeal。
+// 事件推入順序＝原碼：bar → section → beat → 各軌（A S D F）deal → rdeal（W18b 躁動的 sceneAct 排在最後）。
 (function (root) {
   'use strict';
   var BA = root.BA = root.BA || {};
@@ -22,10 +22,6 @@
         // W18b 躁動：sceneSweep 只讓畫面開演（沒有軌），規則在 actStep 的 sceneAct 才生效
         o.push({ t: t, type: 'sceneSweep', bar: bar, tracks: SF.scene === 'dystopia' ? [] : BA.sceneLanes(SF.seed, bar, sec.tracks), kind: ke.kind, route: ke.route });
       }
-    }
-    if (W.sceneFx && W.sceneFx.scene === 'dystopia') { // W18b：事件小節內第 actStep 步推 sceneAct
-      var ka = BA.sceneEventAt(W.sceneFx, bar);
-      if (W.sceneFx.bars.indexOf(bar) >= 0 && s === BA.SCENE_CFG.actStep[ka.kind]) o.push({ t: t, type: 'sceneAct', bar: bar, kind: ka.kind });
     }
     if (W.sceneFx && BA.SCENES[W.sceneFx.scene || 'neon'].preview && s === BA.SCENE_CFG.previewStep && W.sceneFx.bars.indexOf(bar + 1) >= 0) { // 預告：前一小節第 4 拍
       var kp = BA.sceneEventAt(W.sceneFx, bar + 1);
@@ -51,6 +47,12 @@
       tr.lastDealStep = step; W.lastAnyDealStep = step;
       o.push({ t: t, type: 'deal', tr: o.track ? o.track(id) : { id: id }, step: step });
       if (o.novaOn) o.push({ t: t, type: 'rdeal', id: id, step: step });
+    }
+    // W18b：事件小節內第 actStep 步推 sceneAct。排在這一步的 deal／rdeal 之後（製作人裁決 RW1）：
+    // 作用在發完牌之後桌上的牌，警察蓋的章不會被同一步的新牌蓋掉。
+    if (W.sceneFx && W.sceneFx.scene === 'dystopia') {
+      var ka = BA.sceneEventAt(W.sceneFx, bar);
+      if (W.sceneFx.bars.indexOf(bar) >= 0 && s === BA.SCENE_CFG.actStep[ka.kind]) o.push({ t: t, type: 'sceneAct', bar: bar, kind: ka.kind });
     }
   };
 

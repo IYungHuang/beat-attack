@@ -444,7 +444,7 @@
       var S = nova;
       if (act.type === 'harmony') {
         var p = act.p, ids = activeIds();
-        if (p.snap.some(function (c) { return c.banned; })) return; // W18b：快照裡有 FORBIDDEN 失效牌，不再算共鳴
+        if (p.snap.some(function (c) { return c.banned; })) { emit({ type: 'aiHarmVoid', side: 1, res: 'banned' }); return; } // W18b：快照裡有 FORBIDDEN 失效牌，不再算共鳴（發事件讓畫面／量測看得到作廢）
         if (!ids.every(function (k, j) { return S.tops[k] === p.snap[j]; })) {
           // 寬限（與玩家同一規則）：快照被換掉的時刻 ≥ 按下時刻 − grace 也算
           var h = S.harmHist, okG = false, tNow = T();
@@ -1057,6 +1057,7 @@
           var c = sides[si].tops[pick];
           if (!live(c)) return;
           c.joker = true; c.hacked = true; c.num = 0; c.color = 'JOKER'; c.sym = '★'; c.fx = null; // 原本的 RES／ABL／雙生／法則全部失效
+          c.t0 = T(); // 反應時間從駭客這一刻起算（設計 §3.2／§3.4；NOVA onHack 也用駭客當下），否則放久的原牌一拍就判 late
           hit.push(si);
         });
         if (hit.indexOf(1) >= 0 && ai && ai.onHack) ai.onHack(pick); // NOVA 看到牌變了：對這張牌重新判定一次（沿用鬼牌落下的判定）
@@ -1064,6 +1065,8 @@
         return;
       }
       // police：各側各自看——有小丑牌（存在、未拍、未 banned）就全蓋；沒有就走共用的 50% 誤傷
+      // banSeed＝印章斑駁的種子（bar×8＋軌序，雙方相同）：存在牌上，畫面重繪時才畫得回同一個印章；只在蓋章時設
+      var ban = function (c, id) { c.banned = true; c.banSeed = e.bar * 8 + TRACK_IDS.indexOf(id); };
       var hasJoker = {}, hits = {}, noJoker = [];
       ok.forEach(function (si) {
         var T0 = sides[si].tops;
@@ -1072,14 +1075,14 @@
       });
       ok.forEach(function (si) {
         if (!hasJoker[si]) return;
-        ids.forEach(function (id) { var c = sides[si].tops[id]; if (c && c.joker && !c.slapped && !c.banned) { c.banned = true; (hits[si] = hits[si] || []).push(id); } });
+        ids.forEach(function (id) { var c = sides[si].tops[id]; if (c && c.joker && !c.slapped && !c.banned) { ban(c, id); (hits[si] = hits[si] || []).push(id); } });
       });
       var misfire = noJoker.length > 0 && erng('scene-police', e.bar, 0)() < BA.SCENE_CFG.policeMisfire;
       if (misfire) {
         var mc = ids.filter(function (id) { return noJoker.some(function (si) { return live(sides[si].tops[id]); }); });
         if (mc.length) {
           var mp = epick(mc, 'scene-police', e.bar, 1);
-          noJoker.forEach(function (si) { var c = sides[si].tops[mp]; if (live(c)) { c.banned = true; (hits[si] = hits[si] || []).push(mp); } });
+          noJoker.forEach(function (si) { var c = sides[si].tops[mp]; if (live(c)) { ban(c, mp); (hits[si] = hits[si] || []).push(mp); } });
         }
       }
       emit({ type: 'sceneBan', side: -1, bar: e.bar, misfire: misfire, hits: hits });

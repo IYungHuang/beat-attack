@@ -90,6 +90,14 @@ test('scheduleRules 躁動：每個事件小節第 0 步一個 sceneSweep、actS
       assert.deepEqual(sweeps[i].tracks, []); assert.equal(sweeps[i].kind, kind); assert.equal(sweeps[i].step, bar * 16);
       assert.equal(acts[i].kind, kind); assert.equal(acts[i].bar, bar); assert.equal(acts[i].step, bar * 16 + BA.SCENE_CFG.actStep[kind]);
     });
+    // RW1（製作人裁決 2026-10-31）：sceneAct 排在同一步的 deal／rdeal 之後（作用在發完牌之後桌上的牌）
+    let dealsAtAct = 0;
+    for (const a of acts) {
+      const ia = evs.indexOf(a), same = evs.filter((e) => e.step === a.step && (e.type === 'deal' || e.type === 'rdeal'));
+      dealsAtAct += same.length;
+      for (const d of same) assert.ok(evs.indexOf(d) < ia, `seed ${seed} step ${a.step}：${d.type} 應在 sceneAct 之前`);
+    }
+    if (seed === 1) assert.ok(dealsAtAct > 0, '沒有同一步落牌的例子，順序斷言沒有鑑別力');
   }
 });
 
@@ -100,9 +108,14 @@ test('force：sceneFxMeta(…{ kind: police }, dystopia) 全是 police', () => {
 // ================= Task 2：引擎規則（直接擺牌，送 sceneAct） =================
 const chart = BA.charts.full;
 const mkCard = (o = {}) => ({ num: 3, color: 'RED', sym: '●', trap: false, fx: null, joker: false, slapped: false, t0: 0, step: 0, ...o });
-function mk({ seed = 7, nova = true, ids = ['A', 'S', 'D', 'F'] } = {}) {
+function mk({ seed = 7, nova = true, ids = ['A', 'S', 'D', 'F'], loadout = [], deck = false } = {}) {
   const env = BA.matchEnvFromChart(chart, { songStart: 0, seed });
-  const m = BA.createMatch({ env, loadout: [], init: { nova: { on: nova }, ai: { skill: 0, castChance: 0, harmChance: 0, delayMin: 9, delayMax: 9 } } });
+  if (deck) { // 要走真的 deal()（dealNow）時才接牌堆
+    const plan = BA.planDeals(chart, { gapMs: 800, maxEmptyMs: 1250, holdSteps: BA.CONFIG.linkHoldSteps });
+    const dk = BA.buildDeck({ seed, chart, slots: plan.list, dropChance: 0, ablPicker: () => 'FOG' });
+    env.deck = () => dk;
+  }
+  const m = BA.createMatch({ env, loadout, init: { nova: { on: nova }, ai: { skill: 0, castChance: 0, harmChance: 0, delayMin: 9, delayMax: 9 } } });
   ids.forEach((id) => { m.world.tracks[id].active = true; });
   const events = [];
   m.on((e) => events.push(e));
@@ -110,6 +123,7 @@ function mk({ seed = 7, nova = true, ids = ['A', 'S', 'D', 'F'] } = {}) {
     const st = bar * 16 + BA.SCENE_CFG.actStep[kind], t = st * env.step();
     m.enqueue({ t, type: 'sceneAct', bar, kind });
     m.advance(t);
+    return t;
   };
   return { m, env, events, act, P: m.sides[0], N: m.sides[1] };
 }
@@ -148,15 +162,36 @@ test('hack：雙方同一軌（頂牌相同時）', () => {
   }
 });
 
-test('act-time-pick：生效前玩家拍掉唯一可改的牌、發新牌到另一軌 → 生效時選新牌，不撲空', () => {
-  const { m, act, events, P, N } = mk({ ids: ['A', 'S'] });
-  put(m, 0, 'A', { trap: true }); put(m, 1, 'A', { trap: true });
-  const s = put(m, 0, 'S'); put(m, 1, 'S');
-  s.slapped = true; // 玩家在動畫期間把 S 拍掉
-  const d = mkCard({ num: 5 }); m.place(0, 'A', P.tops.A, d); m.place(1, 'A', N.tops.A, mkCard({ num: 5 })); // A 軌發了新牌
-  act('hack');
-  assert.equal(last(events, 'sceneHack').track, 'A');
-  assert.equal(P.tops.A.hacked, true);
+// Review Focus 1：目標在 sceneAct 生效當下才選。每段都讓「生效當下雙方合計只剩一軌可改」，結果與亂數無關（跑多個 bar 驗證）。
+test('act-time-pick：小節開頭只有 S 可改；生效前雙方的 S 都被拍掉、A 發了新牌 → 生效時選 A（任何 bar 都一樣）', () => {
+  for (let bar = 3; bar < 40; bar++) {
+    const { m, act, events, P, N } = mk({ ids: ['A', 'S'] });
+    put(m, 0, 'A', { trap: true }); put(m, 1, 'A', { trap: true });
+    const s0 = put(m, 0, 'S'), s1 = put(m, 1, 'S');
+    s0.slapped = true; s1.slapped = true; // 雙方都在動畫期間把 S 拍掉
+    const a0 = mkCard({ num: 5 }), a1 = mkCard({ num: 5 });
+    m.place(0, 'A', P.tops.A, a0); m.place(1, 'A', N.tops.A, a1); // A 軌發了新牌（雙方）
+    act('hack', bar);
+    const e = last(events, 'sceneHack');
+    assert.equal(e.track, 'A', `bar ${bar}`); assert.deepEqual(e.sides, [0, 1]);
+    assert.equal(a0.hacked, true); assert.equal(a1.hacked, true);
+    assert.ok(!('hacked' in s0) && !('hacked' in s1));
+  }
+});
+
+test('act-time-pick：玩家側 S 被拍掉後又發了新牌 → 生效時改的是新牌（舊牌不動），NOVA 側同軌也改（任何 bar 都一樣）', () => {
+  for (let bar = 3; bar < 40; bar++) {
+    const { m, act, events, P, N } = mk({ ids: ['A', 'S'] });
+    put(m, 0, 'A', { trap: true }); put(m, 1, 'A', { trap: true });
+    const old = put(m, 0, 'S'); put(m, 1, 'S');
+    old.slapped = true;
+    const nw = mkCard({ num: 6 }); m.place(0, 'S', old, nw); // 玩家側 S 發了新牌
+    act('hack', bar);
+    const e = last(events, 'sceneHack');
+    assert.equal(e.track, 'S', `bar ${bar}`); assert.deepEqual(e.sides, [0, 1]);
+    assert.equal(P.tops.S, nw); assert.equal(nw.hacked, true); assert.ok(!('hacked' in old));
+    assert.equal(N.tops.S.hacked, true);
+  }
 });
 
 test('hack 沒有可改的牌：track === null，牌不變', () => {
@@ -231,7 +266,7 @@ test('banned：拍了沒作用（分數、連擊、能量、misses、layerMeter 
   assert.equal(ev[0].track, 'A');
 });
 
-test('banned：不算目標（RES 牌被蓋章後，被新牌蓋過不算漏拍）', () => {
+test('banned：不算目標（cardIsTarget；實際蓋牌另見下一個測試）', () => {
   const { m, P } = mk();
   const c = mkCard({ fx: 'RES' });
   assert.equal(m.cardIsTarget(c, null), true);
@@ -239,6 +274,20 @@ test('banned：不算目標（RES 牌被蓋章後，被新牌蓋過不算漏拍�
   assert.equal(m.cardIsTarget(c, null), false);
   assert.equal(m.isBanned(c), true); assert.equal(m.isBanned(mkCard()), false);
   void P;
+});
+
+test('banned／hacked 被新牌蓋過：真的發下一張（deal）→ misses 與連擊不變（對照：沒蓋章的 RES 會記漏拍）', () => {
+  const run = (o) => {
+    const { m, P, env } = mk({ deck: true, ids: ['A', 'S', 'D', 'F'] });
+    m.setup(0, { combo: 4 });
+    put(m, 0, 'D', { fx: 'RES', ...o });
+    const st = 10 * 16, t = st * env.step();
+    m.dealNow(0, 'D', st, t, t);
+    return { misses: P.misses, combo: P.combo };
+  };
+  assert.deepEqual(run({}), { misses: 1, combo: 0 }, '對照組：RES 沒拍就被蓋過＝漏拍');
+  assert.deepEqual(run({ banned: true }), { misses: 0, combo: 4 });
+  assert.deepEqual(run({ joker: true, hacked: true, num: 0, color: 'JOKER', sym: '★', fx: null }), { misses: 0, combo: 4 });
 });
 
 test('banned：該側頂牌有 banned → 共鳴 bad', () => {
@@ -347,4 +396,231 @@ test('playerAi 不拍 banned：躁動 police-only 整首，side 0 的 bannedSlap
   assert.ok(banned > 0, '至少蓋到一張牌');
   assert.equal(bannedSlaps, 0);
   assert.ok(skips > 0, '守門沒有被觸發過，這個測試沒有鑑別力');
+});
+
+
+// ================= 修正 1（Tasks 1–4 審查）=================
+const tActOf = (env, kind, bar = 10) => (bar * 16 + BA.SCENE_CFG.actStep[kind]) * env.step();
+
+test('C1 駭客牌的反應時間從駭客那一刻起算：原牌早就發下，駭客後 0.4 s 拍需要的駭客牌＝hit、連擊保留', () => {
+  const { m, env, act, events, P } = mk({ ids: ['A', 'S', 'D'] });
+  m.setup(0, { combo: 5 });
+  [0, 1].forEach((si) => { put(m, si, 'A', { slapped: true, num: 3 }); put(m, si, 'S', { slapped: true, num: 3 }); put(m, si, 'D', { num: 5, t0: 0 }); });
+  const t = act('hack');
+  assert.equal(P.tops.D.hacked, true);
+  assert.equal(P.tops.D.t0, t, 't0 重設為駭客當下');
+  assert.ok(m.jokerNeeded(m.harmonyInfo(P)), '前提：這張駭客牌是缺口（需要）');
+  const lm = P.layerMeter;
+  m.input(0, { type: 'slap', track: 'D' }, t + 0.4);
+  const r = last(events, 'slapResult');
+  assert.equal(r.res, 'hit'); assert.notEqual(r.grade, 'late');
+  assert.equal(P.combo, 6); assert.equal(P.misses, 0); assert.equal(P.lates, 0);
+  assert.equal(P.layerMeter, lm + 1, '疊層：與一般命中相同（+1）');
+});
+
+test('C1 霓虹／不開場景：一般鬼牌的 t0 不受影響（只有被駭的牌才重設）', () => {
+  const { m, act, P } = mk({ ids: ['A', 'S'] });
+  const j = put(m, 0, 'A', { joker: true, num: 0, color: 'JOKER', sym: '★', t0: 1.25 }); put(m, 0, 'S', { trap: true });
+  put(m, 1, 'A', { trap: true }); put(m, 1, 'S', { trap: true });
+  act('hack');
+  assert.equal(j.t0, 1.25); assert.ok(!('hacked' in j)); void P;
+});
+
+// I2：模擬玩家在駭客前排好的出手，駭客後不能再打到那張牌（同 NOVA onHack 先取消）
+function playerAiRig({ needJoker }) {
+  const r = mk({ ids: ['A', 'S', 'D', 'F'] });
+  const { m, env } = r;
+  const extra = [];
+  const fm = Object.assign({}, m, { on(fn) { extra.push(fn); return m.on(fn); } }); // 只為了能送一個「deal」事件給模擬玩家
+  let s = 1; const R = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+  const pl = BA.createPlayerAi(fm, { p: 1, rtMu: 0.4, rtSd: 0.05, stepSec: env.step() }, R);
+  // 雙方：A／S／F 已拍掉（不能被駭，只剩 D 可選）。三張不同色的 9（加任何鬼牌都湊不成 10／20 或同色）＝鬼牌不需要；needJoker 時改成同色 3／3／3
+  const n = needJoker ? 3 : 9, cols = ['RED', 'CYAN', 'GOLD'];
+  [0, 1].forEach((si) => ['A', 'S', 'F'].forEach((id, i) => put(m, si, id, { num: n, color: needJoker ? 'RED' : cols[i], slapped: true })));
+  const tAct = tActOf(env, 'hack'), tDeal = tAct - 0.1;
+  const c = put(m, 0, 'D', { fx: 'RES', t0: tDeal }); put(m, 1, 'D', { fx: 'RES', t0: tDeal });
+  extra.forEach((fn) => fn({ type: 'deal', side: 0, track: 'D', step: 10 * 16, at: tDeal, card: c }));
+  return { ...r, pl, c, tAct };
+}
+const drive = (m, pl, t0, t1) => { for (let t = t0; t <= t1; t += 0.01) { m.advance(t); pl.run(t); } };
+
+test('I2 playerAi：駭客前排好的「目標牌命中」不會在駭客後打到不需要的駭客牌（不吃 jokerWrong）', () => {
+  const { m, act, events, pl, c, tAct, P } = playerAiRig({ needJoker: false });
+  assert.ok(pl.next() > tAct && pl.next() < tAct + 1, '前提：駭客前已排好一個出手，時刻在駭客之後');
+  act('hack');
+  assert.equal(c.hacked, true);
+  assert.ok(!m.jokerNeeded(m.harmonyInfo(P)), '前提：駭客牌不需要');
+  drive(m, pl, tAct, tAct + 1.5);
+  assert.deepEqual(events.filter((e) => e.type === 'slapResult' && e.side === 0).map((e) => e.res), []);
+  assert.equal(P.score, 0); assert.equal(c.slapped, false);
+});
+
+test('I2 playerAi：需要的駭客牌——舊的出手作廢、重判後照鬼牌規則出手（最多拍一次，結果是 hit）', () => {
+  let hits = 0;
+  for (let k = 0; k < 8; k++) {
+    const { m, act, events, pl, tAct, P } = playerAiRig({ needJoker: true });
+    act('hack');
+    assert.ok(m.jokerNeeded(m.harmonyInfo(P)));
+    drive(m, pl, tAct, tAct + 1.5);
+    const res = events.filter((e) => e.type === 'slapResult' && e.side === 0).map((e) => e.res);
+    assert.ok(res.length <= 1, `拍了 ${res.length} 次`);
+    if (res.length) { assert.equal(res[0], 'hit'); hits++; }
+    void k;
+  }
+  assert.ok(hits > 0);
+});
+
+// ---- I5 互動表（docs/construction/w18b-dystopia-guidance.md §二，每一格引用這裡的測試名稱）----
+const J = { joker: true, num: 0, color: 'JOKER', sym: '★' };
+// 只留 A 一軌可改：雙方 A 是普通牌，其他軌是陷阱（駭客必選 A；之後警察有鬼牌就蓋 A）
+const onlyA = (m) => [0, 1].forEach((si) => ['A', 'S', 'D', 'F'].forEach((id) => put(m, si, id, id === 'A' ? {} : { trap: true })));
+
+test('互動 反制／控制上限：駭客與警察不經 cast——反制待命不被消耗、不給控制免疫、不算受控、不扣能量', () => {
+  for (const k of ['shield', 'mirror', 'decoy']) {
+    const { m, act, events, P } = mk();
+    m.setup(0, { [k]: true, energy: 50 });
+    onlyA(m);
+    act('hack'); act('police', 10);
+    assert.equal(P.tops.A.hacked, true); assert.equal(P.tops.A.banned, true);
+    assert.equal(P[k], true, `${k} 沒被消耗`);
+    assert.equal(P.energy, 50); assert.equal(P.immuneUntil || 0, 0);
+    assert.equal(P.fogUntil, 0); assert.equal(P.lock, null); assert.equal(P.fakeLeft, 0);
+    assert.equal(events.filter((e) => e.type === 'cast' || e.type === 'castQueued').length, 0);
+  }
+});
+
+test('互動 CLEANSE：不清 FORBIDDEN、不還原駭客牌（CLEANSE 照常清自己的控制）', () => {
+  const { m, act, events, P } = mk({ loadout: ['CLEANSE'] });
+  m.setup(0, { energy: 100, fogUntil: 100000 });
+  onlyA(m);
+  act('hack'); const t = act('police');
+  const A = P.tops.A;
+  assert.ok(A.hacked && A.joker && A.banned);
+  m.input(0, { type: 'ability', i: 0 }, t + 0.1);
+  const ce = last(events, 'cleansed');
+  assert.ok(ce && ce.cleared.includes('FOG'), 'CLEANSE 有生效');
+  assert.equal(P.tops.A, A); assert.ok(A.hacked && A.joker && A.banned && A.num === 0 && A.fx === null);
+});
+
+test('互動 LOCK：鎖住的軌可以被駭、被蓋章；拍鎖住的 banned 牌先發 locked（不發 bannedSlap）', () => {
+  const { m, act, P } = mk();
+  m.setup(0, { lock: { id: 'A', until: 100000 } });
+  onlyA(m);
+  act('hack'); const t = act('police');
+  assert.ok(P.tops.A.hacked && P.tops.A.banned);
+  const ev = m.input(0, { type: 'slap', track: 'A' }, t + 0.1);
+  assert.deepEqual(ev.map((e) => e.type), ['locked']);
+});
+
+test('互動 FOG：NOVA 霧化中排好的出手打到 FORBIDDEN 也作廢（aiAct banned，不計分）', () => {
+  const { m, events, N } = mk();
+  const c = put(m, 1, 'A', { fx: 'RES', banned: true });
+  m.setup(1, { fogUntil: 100000, combo: 2, score: 300 });
+  N.pending.push({ t: 0.1, t0: 0, id: 'A', card: c, act: 'hit' });
+  m.aiTick(1);
+  assert.equal(N.score, 300); assert.equal(N.combo, 2); assert.ok(!c.slapped);
+  assert.deepEqual(events.filter((e) => e.type === 'aiAct').map((e) => e.res), ['banned']);
+});
+
+test('互動 DOUBLE／OVERDRIVE：banned 牌在倍率下拍了照樣 0 分；駭客牌命中與一般鬼牌命中同分（倍率照舊）', () => {
+  { // banned：OVERDRIVE＋DOUBLE 小節
+    const { m, P } = mk();
+    put(m, 0, 'A', { fx: 'RES', banned: true });
+    m.setup(0, { overUntil: 100000, doubleBar: { A: 0 }, combo: 6, score: 1000 });
+    const ev = m.input(0, { type: 'slap', track: 'A' }, 0.05);
+    assert.deepEqual(ev.map((e) => e.type), ['bannedSlap']);
+    assert.equal(P.score, 1000); assert.equal(P.combo, 6);
+  }
+  const gain = (hackIt) => { // OVERDRIVE 中拍一張需要的鬼牌（駭客牌 vs 一般鬼牌），反應時間相同
+    const { m, env, act, P } = mk({ ids: ['A', 'S', 'D'] });
+    m.setup(0, { overUntil: 100000, combo: 3 });
+    const tAct = tActOf(env, 'hack');
+    [0, 1].forEach((si) => { put(m, si, 'A', { slapped: true, num: 3 }); put(m, si, 'S', { slapped: true, num: 3 }); put(m, si, 'D', hackIt ? { num: 5 } : { ...J, t0: tAct }); });
+    act('hack');
+    assert.equal(!!P.tops.D.hacked, hackIt);
+    m.input(0, { type: 'slap', track: 'D' }, tAct + 0.2);
+    return P.score;
+  };
+  const a = gain(true), b = gain(false);
+  assert.ok(a > 0); assert.equal(a, b);
+});
+
+test('互動 SKIM：banned 牌沒有分數可抽；駭客牌命中照常被抽成', () => {
+  { const { m, events, P, N } = mk();
+    put(m, 0, 'A', { fx: 'RES', banned: true });
+    m.setup(0, { skim: { until: 100000 }, score: 500 }); m.setup(1, { score: 200 });
+    m.input(0, { type: 'slap', track: 'A' }, 0.05);
+    assert.equal(P.score, 500); assert.equal(N.score, 200); assert.equal(events.filter((e) => e.type === 'skim').length, 0); }
+  { const { m, env, act, events, P } = mk({ ids: ['A', 'S', 'D'] });
+    m.setup(0, { skim: { until: 100000 } });
+    [0, 1].forEach((si) => { put(m, si, 'A', { slapped: true, num: 3 }); put(m, si, 'S', { slapped: true, num: 3 }); put(m, si, 'D', { num: 5 }); });
+    const t = act('hack'); void env;
+    m.input(0, { type: 'slap', track: 'D' }, t + 0.2);
+    assert.equal(last(events, 'slapResult').res, 'hit');
+    assert.ok(last(events, 'skim').n > 0); void P; }
+});
+
+test('互動 STEAL：沒有互動——STEAL 偷能量與連擊、不碰牌；駭客牌與 FORBIDDEN 旗標不變', () => {
+  const { m, act, N } = mk();
+  m.setup(1, { energy: 60, combo: 5 });
+  onlyA(m);
+  act('hack'); const t = act('police');
+  const A = N.tops.A;
+  assert.ok(A.hacked && A.banned);
+  m.cast(0, 1, 'STEAL', t + 0.1);
+  assert.ok(N.energy < 60); assert.equal(N.combo, 0);
+  assert.equal(N.tops.A, A); assert.ok(A.hacked && A.banned && A.joker);
+});
+
+test('互動 REVERSE：banned 牌在反轉中拍了照樣沒作用；NOVA 反轉中對駭客牌的出手不多於平常（乘 REVERSE.novaHit）', () => {
+  { const { m, P } = mk();
+    put(m, 0, 'A', { banned: true }); m.setup(0, { reverseUntil: 100000, combo: 2 });
+    assert.deepEqual(m.input(0, { type: 'slap', track: 'A' }, 0.05).map((e) => e.type), ['bannedSlap']);
+    assert.equal(P.combo, 2); }
+  const count = (rev) => {
+    let n = 0;
+    for (let bar = 3; bar < 80; bar++) {
+      const { m, act, N } = mk({ ids: ['A', 'S', 'D'] });
+      N.ai.skill = 1;
+      if (rev) N.reverseUntil = 100000;
+      [0, 1].forEach((si) => { put(m, si, 'A', { slapped: true, num: 3 }); put(m, si, 'S', { slapped: true, num: 3 }); put(m, si, 'D', { num: 5, step: bar * 16 - 3 }); });
+      act('hack', bar);
+      if (N.pending.some((p) => p.act === 'hit')) n++;
+    }
+    return n;
+  };
+  const a = count(false), b = count(true);
+  assert.ok(b < a, `反轉中 ${b} 次、平常 ${a} 次`);
+});
+
+test('互動 駭客牌不再是目標：RES／雙生／法則資格全部失效（cardIsTarget false）', () => {
+  const { m, act, P } = mk();
+  onlyA(m); P.tops.A.fx = 'RES';
+  assert.equal(m.cardIsTarget(P.tops.A, null), true);
+  act('hack');
+  assert.equal(m.cardIsTarget(P.tops.A, null), false);
+});
+
+// Minor 8：NOVA 已排的共鳴快照裡有 banned → 作廢並發事件（畫面／量測看得到）
+test('NOVA 共鳴快照有 banned：不計分，發 aiHarmVoid（res banned）', () => {
+  const { m, events, N } = mk();
+  const cs = ['A', 'S', 'D', 'F'].map((id) => put(m, 1, id, { num: 5 }));
+  m.setup(1, { score: 100 });
+  N.pending.push({ t: 0.1, act: 'harm', snap: cs });
+  cs[2].banned = true;
+  m.aiTick(1);
+  assert.equal(N.score, 100);
+  assert.deepEqual(events.filter((e) => e.type === 'aiHarmVoid').map((e) => [e.side, e.res]), [[1, 'banned']]);
+  assert.equal(events.filter((e) => e.type === 'aiHarmony').length, 0);
+});
+
+// Minor 3：印章種子存在牌上（只在蓋章時設），畫面重繪時由 cardEl 依 banSeed 畫印章
+test('banSeed：被蓋章的牌帶 banSeed＝bar×8＋軌序（雙方相同）；沒蓋章的牌沒有這個鍵', () => {
+  const { m, act, P, N } = mk();
+  [0, 1].forEach((si) => { put(m, si, 'A'); put(m, si, 'S', J); put(m, si, 'D', J); put(m, si, 'F'); });
+  act('police', 12);
+  for (const S of [P, N]) {
+    assert.equal(S.tops.S.banSeed, 12 * 8 + 1); assert.equal(S.tops.D.banSeed, 12 * 8 + 2);
+    assert.ok(!('banSeed' in S.tops.A) && !('banSeed' in S.tops.F));
+  }
 });
