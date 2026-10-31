@@ -1,0 +1,107 @@
+// W19 Retina／120Hz 效能量測（製作人機器：M1 Pro、120Hz、DPR 2、約 1512×758；每幀預算 8.3 ms）。
+// 60Hz、DPR 1 的測試量不到這個問題，所以這裡一律 DPR 2。門檻全部【推測】，只在 BA_GPU=1 斷言（軟體繪圖不代表實機）。
+//   throughput：解除幀率上限（--disable-frame-rate-limit --disable-gpu-vsync），對局中每秒最多畫幾幀；目標 ≥ 300
+//   hitches：60Hz，模擬玩家拍牌＋NOVA 頻繁施法 30 秒；開局後、第一次施法、第一次拍中各自的最大幀 ≤ 50 ms
+//   bgScale：對局中 3D 背景用 1 倍解析度（canvas 寬＝CSS 寬），回選單恢復原畫質
+// BA_ONLY=throughput,hitches,bgScale 可只跑指定段落。
+import assert from 'node:assert/strict';
+import { launchGame, GAME_URL, T } from './helpers.mjs';
+
+const VIEW = { width: 1512, height: 758 }, GPU = !!process.env.BA_GPU;
+const THEMES = ['dystopia', 'neon', 'white'];
+
+async function openGame({ uncapped = false, url = '?scene=off' } = {}) {
+  const g = await launchGame(VIEW, { url: GAME_URL + url, contextOptions: { deviceScaleFactor: 2 }, ...(uncapped ? { chromiumArgs: ['--disable-frame-rate-limit', '--disable-gpu-vsync'] } : {}) });
+  await g.page.waitForFunction(() => typeof startMatch === 'function', null, { timeout: T(30000) });
+  return g;
+}
+async function setTheme(page, th) {
+  await page.evaluate((t) => { setTheme(t); profile.loadout = ['FOG', 'ABSORB', 'OVERDRIVE']; }, th);
+  if (th === 'white') await page.waitForFunction(() => bgWhite && bgWhite.isReady(), null, { timeout: T(60000), polling: 300 });
+}
+
+async function runThroughput() {
+  const out = {};
+  for (const th of THEMES) {
+    const g = await openGame({ uncapped: true });
+    try {
+      await setTheme(g.page, th);
+      await g.page.evaluate(() => startMatch('full'));
+      await g.page.waitForTimeout(T(3000));
+      out[th] = await g.page.evaluate(() => new Promise((res) => { const w = []; let n = 0, t0 = performance.now(); const f = (t) => { n++; if (t - t0 >= 3000) { w.push(n / ((t - t0) / 1000)); n = 0; t0 = t; } if (w.length < 3) requestAnimationFrame(f); else res(Math.round(w.sort((x, y) => x - y)[1])); }; requestAnimationFrame(f); })); // 三段 3 秒取中位數（單段雜訊大）
+      assert.deepEqual(g.errors, [], `throughput ${th}: 無頁面錯誤`);
+    } finally { await g.close(); }
+  }
+  console.log(`  吞吐量（DPR 2、對局中、每秒最多幾幀）：${THEMES.map((t) => `${t} ${out[t]}`).join('、')}${GPU ? '' : '（無頭軟體繪圖，不代表實機）'}`);
+  if (GPU) for (const th of THEMES) assert.ok(out[th] >= 300, `throughput ${th}: ${out[th]} fps（目標 ≥ 300）`);
+}
+
+async function runHitches() {
+  const g = await openGame();
+  const { page } = g;
+  try {
+    await setTheme(page, 'dystopia');
+    await page.waitForTimeout(T(1000));
+    const r = await page.evaluate(() => new Promise((res) => {
+      const iv = [], marks = {};
+      // 一般對戰入口，NOVA 施法機率拉高（確保 30 秒內會施法）
+      startMatch('full');
+      const N = match.sides[1]; if (N && N.ai) N.ai.castChance = 1;
+      match.on((e) => { const k = e.type === 'cast' ? 'cast' : e.type === 'slapped' && e.side === 0 ? 'slap' : null; if (k && marks[k] == null) marks[k] = performance.now(); });
+      const slapper = setInterval(() => { for (const t of tracks) { const c = SD(t).tops[t.id]; if (TW(t).active && c && !c.slapped && match.cardIsTarget(c, SD(t).prevs[t.id])) slap(t); } }, 150);
+      let last = performance.now(); const t0 = last;
+      const f = (n) => { iv.push([n, n - last]); last = n; if (n - t0 < 30000) requestAnimationFrame(f); else {
+        clearInterval(slapper);
+        const win = (a, b) => Math.max(0, ...iv.filter((x) => x[0] >= a && x[0] <= b).map((x) => x[1]));
+        const after = iv.filter((x) => x[0] > t0 + 500).map((x) => x[1]);
+        res({ start: Math.round(win(t0, t0 + 3000)), cast: marks.cast ? Math.round(win(marks.cast, marks.cast + 1500)) : null, slap: marks.slap ? Math.round(win(marks.slap, marks.slap + 1000)) : null, max: Math.round(Math.max(...after)), over25: after.filter((v) => v > 25).length, frames: after.length });
+      } };
+      requestAnimationFrame(f);
+    }));
+    console.log(`  單幀卡頓（60Hz、DPR 2）：開局 3 秒 ${r.start} ms、第一次施法 ${r.cast} ms、第一次拍中 ${r.slap} ms、整段最大 ${r.max} ms、>25 ms ${r.over25}／${r.frames} 幀`);
+    assert.ok(r.cast != null, 'hitches: 30 秒內 NOVA 有施法');
+    if (GPU) {
+      for (const k of ['start', 'cast', 'slap']) assert.ok(r[k] <= 50, `hitches: ${k} 最大幀 ${r[k]} ms（≤ 50）`);
+      assert.ok(r.over25 <= Math.ceil(r.frames * 0.01), `hitches: >25 ms 的幀 ${r.over25}（≤ 1%）`);
+    }
+    assert.deepEqual(g.errors, [], 'hitches: 無頁面錯誤');
+  } finally { await g.close(); }
+}
+
+async function runBgScale() {
+  const g = await openGame();
+  const { page } = g;
+  try {
+    const size = (id) => page.evaluate((id) => { const c = document.getElementById(id); return { w: c.width, cw: Math.round(c.getBoundingClientRect().width) }; }, id);
+    for (const [th, id] of [['dystopia', 'bg3d'], ['white', 'bgWhite']]) {
+      await setTheme(page, th);
+      for (let i = 0; i < 3; i++) { // Review Focus 1：進出對局三次
+        await page.evaluate(() => startMatch('full'));
+        await page.waitForTimeout(T(400));
+        const s1 = await size(id);
+        assert.ok(Math.abs(s1.w - s1.cw) <= 2, `bgScale ${th}#${i}: 對局中背景 1 倍解析度（canvas ${s1.w} vs CSS ${s1.cw}）`);
+        await page.evaluate(() => { stopAll(); toMenu(); });
+        await page.waitForTimeout(T(400));
+        const s2 = await size(id);
+        assert.ok(s2.w >= s2.cw * 1.4, `bgScale ${th}#${i}: 回選單恢復原畫質（canvas ${s2.w} vs CSS ${s2.cw}）`);
+      }
+    }
+    // Review Focus 2：對局中改視窗大小
+    await setTheme(page, 'dystopia');
+    await page.evaluate(() => startMatch('full'));
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.waitForTimeout(T(600));
+    const s3 = await size('bg3d');
+    assert.ok(Math.abs(s3.w - s3.cw) <= 2, `bgScale: resize 後仍是 1 倍（canvas ${s3.w} vs CSS ${s3.cw}）`);
+    assert.deepEqual(g.errors, [], 'bgScale: 無頁面錯誤');
+  } finally { await g.close(); }
+}
+
+const RUNS = { bgScale: runBgScale, throughput: runThroughput, hitches: runHitches };
+const only = (process.env.BA_ONLY || '').split(',').filter(Boolean);
+for (const [k, f] of Object.entries(RUNS)) {
+  if (only.length && !only.includes(k)) continue;
+  await f();
+  console.log(`${k} OK`);
+}
+console.log('perf-retina：' + (only.length ? only.join(',') : '全部') + ' 通過');
