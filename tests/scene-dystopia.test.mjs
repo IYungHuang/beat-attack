@@ -95,3 +95,197 @@ test('scheduleRules 躁動：每個事件小節第 0 步一個 sceneSweep、actS
 test('force：sceneFxMeta(…{ kind: police }, dystopia) 全是 police', () => {
   assert.ok(BA.sceneFxMeta(BA.charts.full, 5, { kind: 'police' }, 'dystopia').kinds.every((k) => k === 'police'));
 });
+
+// ================= Task 2：引擎規則（直接擺牌，送 sceneAct） =================
+const chart = BA.charts.full;
+const mkCard = (o = {}) => ({ num: 3, color: 'RED', sym: '●', trap: false, fx: null, joker: false, slapped: false, t0: 0, step: 0, ...o });
+function mk({ seed = 7, nova = true, ids = ['A', 'S', 'D', 'F'] } = {}) {
+  const env = BA.matchEnvFromChart(chart, { songStart: 0, seed });
+  const m = BA.createMatch({ env, loadout: [], init: { nova: { on: nova }, ai: { skill: 0, castChance: 0, harmChance: 0, delayMin: 9, delayMax: 9 } } });
+  ids.forEach((id) => { m.world.tracks[id].active = true; });
+  const events = [];
+  m.on((e) => events.push(e));
+  const act = (kind, bar = 10) => { // 送 sceneAct 並讓引擎消化
+    const st = bar * 16 + BA.SCENE_CFG.actStep[kind], t = st * env.step();
+    m.enqueue({ t, type: 'sceneAct', bar, kind });
+    m.advance(t);
+  };
+  return { m, env, events, act, P: m.sides[0], N: m.sides[1] };
+}
+const put = (m, si, id, o) => { const c = mkCard(o); m.place(si, id, null, c); return c; };
+const last = (events, type) => events.filter((e) => e.type === type).pop();
+
+test('hack：一張頂牌變 joker+hacked；陷阱／已是鬼牌／已拍的不選；同種子結果相同', () => {
+  const runOnce = () => {
+    const { m, act, events } = mk();
+    [0, 1].forEach((si) => {
+      put(m, si, 'A', { trap: true }); put(m, si, 'S', { joker: true, num: 0, color: 'JOKER', sym: '★' });
+      put(m, si, 'D', { slapped: true }); put(m, si, 'F', { fx: 'RES' });
+    });
+    act('hack');
+    return { m, e: last(events, 'sceneHack') };
+  };
+  const a = runOnce(), b = runOnce();
+  assert.equal(a.e.track, 'F');
+  assert.deepEqual(a.e, b.e);
+  for (const si of [0, 1]) {
+    const t = a.m.sides[si].tops;
+    assert.equal(t.F.hacked, true); assert.equal(t.F.joker, true); assert.equal(t.F.fx, null);
+    assert.ok(!('hacked' in t.A) && !('hacked' in t.D) && !('hacked' in t.S));
+  }
+  assert.deepEqual(a.e.sides, [0, 1]);
+});
+
+test('hack：雙方同一軌（頂牌相同時）', () => {
+  for (let bar = 4; bar < 30; bar++) {
+    const { m, act, events } = mk();
+    ['A', 'S', 'D', 'F'].forEach((id) => { put(m, 0, id); put(m, 1, id); });
+    act('hack', bar);
+    const e = last(events, 'sceneHack');
+    assert.deepEqual(e.sides, [0, 1]);
+    for (const si of [0, 1]) assert.deepEqual(['A', 'S', 'D', 'F'].filter((id) => m.sides[si].tops[id].hacked), [e.track]);
+  }
+});
+
+test('act-time-pick：生效前玩家拍掉唯一可改的牌、發新牌到另一軌 → 生效時選新牌，不撲空', () => {
+  const { m, act, events, P, N } = mk({ ids: ['A', 'S'] });
+  put(m, 0, 'A', { trap: true }); put(m, 1, 'A', { trap: true });
+  const s = put(m, 0, 'S'); put(m, 1, 'S');
+  s.slapped = true; // 玩家在動畫期間把 S 拍掉
+  const d = mkCard({ num: 5 }); m.place(0, 'A', P.tops.A, d); m.place(1, 'A', N.tops.A, mkCard({ num: 5 })); // A 軌發了新牌
+  act('hack');
+  assert.equal(last(events, 'sceneHack').track, 'A');
+  assert.equal(P.tops.A.hacked, true);
+});
+
+test('hack 沒有可改的牌：track === null，牌不變', () => {
+  const { m, act, events, P } = mk();
+  ['A', 'S', 'D', 'F'].forEach((id, i) => { put(m, 0, id, i % 2 ? { trap: true } : { joker: true }); put(m, 1, id, { trap: true }); });
+  act('hack');
+  const e = last(events, 'sceneHack');
+  assert.equal(e.track, null); assert.deepEqual(e.sides, []);
+  assert.ok(['A', 'S', 'D', 'F'].every((id) => !('hacked' in P.tops[id])));
+});
+
+test('police 有鬼牌：只蓋鬼牌、不誤傷，misfire === false', () => {
+  const { m, act, events, P, N } = mk();
+  const J = { joker: true, num: 0, color: 'JOKER', sym: '★' };
+  [0, 1].forEach((si) => { put(m, si, 'A', J); put(m, si, 'S', { ...J, hacked: true }); put(m, si, 'D'); put(m, si, 'F'); });
+  act('police');
+  const e = last(events, 'sceneBan');
+  assert.equal(e.misfire, false);
+  assert.deepEqual(e.hits, { 0: ['A', 'S'], 1: ['A', 'S'] });
+  for (const S of [P, N]) { assert.equal(S.tops.A.banned, true); assert.equal(S.tops.S.banned, true); assert.ok(!('banned' in S.tops.D) && !('banned' in S.tops.F)); }
+});
+
+test('slapped-joker-not-counted：唯一的鬼牌已拍 → 走誤傷路線（會誤傷／不會誤傷各驗一次）', () => {
+  const outcomes = new Map();
+  for (let bar = 3; bar < 80 && outcomes.size < 2; bar++) {
+    const { m, act, events } = mk();
+    [0, 1].forEach((si) => { put(m, si, 'A', { joker: true, num: 0, color: 'JOKER', sym: '★', slapped: true }); put(m, si, 'S'); put(m, si, 'D', { trap: true }); put(m, si, 'F'); });
+    act('police', bar);
+    const e = last(events, 'sceneBan');
+    outcomes.set(e.misfire, { m, e });
+  }
+  assert.equal(outcomes.size, 2, '找不到兩種結果的種子');
+  const yes = outcomes.get(true), no = outcomes.get(false);
+  for (const si of [0, 1]) {
+    const banned = Object.entries(yes.m.sides[si].tops).filter(([, c]) => c.banned).map(([id]) => id);
+    assert.equal(banned.length, 1); assert.ok(['S', 'F'].includes(banned[0]));
+    assert.ok(!yes.m.sides[si].tops.A.banned && !yes.m.sides[si].tops.D.banned);
+  }
+  assert.deepEqual(no.e.hits, {});
+  assert.ok(Object.values(no.m.sides[0].tops).every((c) => !c.banned));
+});
+
+test('police 各側各自判斷：玩家側有鬼牌蓋鬼牌；NOVA 側鬼牌已拍走 → 走共用的誤傷結果', () => {
+  const J = { joker: true, num: 0, color: 'JOKER', sym: '★' };
+  const seen = new Set();
+  for (let bar = 3; bar < 80 && seen.size < 2; bar++) {
+    const { m, act, events, P, N } = mk();
+    put(m, 0, 'A', J); put(m, 0, 'S'); put(m, 0, 'D'); put(m, 0, 'F');
+    put(m, 1, 'A', { ...J, slapped: true }); put(m, 1, 'S'); put(m, 1, 'D'); put(m, 1, 'F');
+    act('police', bar);
+    const e = last(events, 'sceneBan');
+    seen.add(e.misfire);
+    assert.equal(P.tops.A.banned, true);
+    assert.ok(['S', 'D', 'F'].every((id) => !P.tops[id].banned), '玩家側有鬼牌，不誤傷');
+    assert.ok(!N.tops.A.banned);
+    const nb = ['S', 'D', 'F'].filter((id) => N.tops[id].banned);
+    assert.equal(nb.length, e.misfire ? 1 : 0);
+  }
+  assert.equal(seen.size, 2);
+});
+
+test('banned：拍了沒作用（分數、連擊、能量、misses、layerMeter 不變；不 slapped；發 bannedSlap）', () => {
+  const { m, P } = mk();
+  const c = put(m, 0, 'A', { banned: true });
+  m.setup(0, { combo: 4, score: 500 });
+  const snap = () => JSON.stringify([P.score, P.combo, P.energy, P.misses, P.layerMeter, P.hits]);
+  const before = snap();
+  const ev = m.input(0, { type: 'slap', track: 'A' }, 0.1);
+  assert.equal(snap(), before);
+  assert.ok(!c.slapped);
+  assert.deepEqual(ev.map((e) => e.type), ['bannedSlap']);
+  assert.equal(ev[0].track, 'A');
+});
+
+test('banned：不算目標（RES 牌被蓋章後，被新牌蓋過不算漏拍）', () => {
+  const { m, P } = mk();
+  const c = mkCard({ fx: 'RES' });
+  assert.equal(m.cardIsTarget(c, null), true);
+  c.banned = true;
+  assert.equal(m.cardIsTarget(c, null), false);
+  assert.equal(m.isBanned(c), true); assert.equal(m.isBanned(mkCard()), false);
+  void P;
+});
+
+test('banned：該側頂牌有 banned → 共鳴 bad', () => {
+  const { m, P } = mk();
+  const mkTops = (nums) => ['A', 'S', 'D', 'F'].forEach((id, i) => put(m, 0, id, { num: nums[i], color: 'RED' }));
+  mkTops([5, 5, 5, 5]);
+  assert.equal(m.harmonyInfo(P).kind, 'sum'); // Σ=20
+  P.tops.D.banned = true;
+  assert.equal(m.harmonyInfo(P).kind, 'bad');
+});
+
+test('banned-prev：前一張 banned 且同點數 → 新牌不成雙生；PAIR10 同理', () => {
+  const { m } = mk();
+  const prev = mkCard({ num: 4, sym: '●' }), cur = mkCard({ num: 4, sym: '▲' });
+  assert.equal(m.cardIsTarget(cur, prev), true);   // 同點數＝雙生
+  prev.banned = true;
+  assert.equal(m.cardIsTarget(cur, prev), false);
+  m.world.law = 'PAIR10';
+  const p2 = mkCard({ num: 6 }), c2 = mkCard({ num: 4 });
+  assert.equal(m.cardIsTarget(c2, p2), true);
+  p2.banned = true;
+  assert.equal(m.cardIsTarget(c2, p2), false);
+});
+
+test('時停／NOVA off 跳過', () => {
+  const { m, act, events, P, N } = mk();
+  ['A', 'S', 'D', 'F'].forEach((id) => { put(m, 0, id); put(m, 1, id); });
+  P.stopUntil = 10 * 16 + 100; // 玩家時停
+  act('hack');
+  assert.deepEqual(last(events, 'sceneHack').sides, [1]);
+  assert.ok(['A', 'S', 'D', 'F'].every((id) => !('hacked' in P.tops[id])));
+  void N;
+  const off = mk({ nova: false });
+  ['A', 'S', 'D', 'F'].forEach((id) => { put(off.m, 0, id); put(off.m, 1, id); });
+  off.act('hack');
+  assert.deepEqual(last(off.events, 'sceneHack').sides, [0]);
+  assert.ok(['A', 'S', 'D', 'F'].every((id) => !('hacked' in off.m.sides[1].tops[id])));
+});
+
+test('不開場景不多欄位：跑完一首 snapshot 與牌物件沒有 hacked／banned 鍵', () => {
+  const { m, env } = build(11, BA.charts.full, {});
+  const STEP = env.step(), total = env.totalSteps;
+  for (let step = 0; step < total + 16; step++) {
+    const t = step * STEP;
+    if (step < total) BA.scheduleRules({ world: m.world, me: m.sides[0], secOfBar: env.secOfBar, step, t, novaOn: true, push: (e) => m.enqueue(e) });
+    m.advance(t);
+    for (const S of m.sides) for (const c of Object.values(S.tops)) if (c) assert.ok(!('hacked' in c) && !('banned' in c));
+  }
+  const js = JSON.stringify(m.snapshot());
+  assert.ok(!js.includes('hacked') && !js.includes('banned'));
+});

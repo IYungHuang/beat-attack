@@ -51,6 +51,7 @@
   function harmEvalEx(tops, nTracks, wild) {
     if (!tops || tops.some(function (c) { return !c; })) return null;
     if (tops.some(function (c) { return c.trap; })) return 'trap';
+    if (tops.some(function (c) { return c.banned; })) return 'bad'; // W18b：桌上有 FORBIDDEN 失效牌，湊不出共鳴（設計 §3.3 方案 B）
     if (tops.some(function (c) { return c.joker && c.slapped; })) return 'bad'; // 鬼牌被拍掉＝少一張，不能再補共鳴
     var parts = jokerParts(tops), rest = parts.rest, js = parts.js;
     var sum = rest.reduce(function (s, c) { return s + c.num; }, 0);
@@ -256,9 +257,9 @@
     var epick = function (arr, kind, a, b) { return arr[Math.floor(erng(kind, a, b)() * arr.length)]; };
 
     // ---- 牌 ----
-    var isTwin = function (c, p) { return !!p && !c.joker && !p.joker && (c.num === p.num || c.sym === p.sym); };
-    var lawMatch = function (c, p) { return !!world.law && !c.joker && !(world.law === 'PAIR10' && p && p.joker) && BA.LAWS[world.law].test(c, p); };
-    var cardIsTarget = function (c, p) { return !!c && !c.trap && !c.joker && (c.fx === 'RES' || c.fx === 'ABL' || isTwin(c, p) || lawMatch(c, p)); };
+    var isTwin = function (c, p) { return !!p && !c.joker && !p.joker && !c.banned && !p.banned && (c.num === p.num || c.sym === p.sym); };
+    var lawMatch = function (c, p) { return !!world.law && !c.joker && !c.banned && !(world.law === 'PAIR10' && p && (p.joker || p.banned)) && BA.LAWS[world.law].test(c, p); };
+    var cardIsTarget = function (c, p) { return !!c && !c.trap && !c.joker && !c.banned && (c.fx === 'RES' || c.fx === 'ABL' || isTwin(c, p) || lawMatch(c, p)); };
     var isTarget = function (id) { return cardIsTarget(side.tops[id], side.prevs[id]); };
     var activeIds = function () { return TRACK_IDS.filter(function (id) { return world.tracks[id].active; }); }; // TRACK_DEFS 順序（不是 slot）
     var has = function (id) { return side.loadout.indexOf(id) >= 0; };
@@ -481,6 +482,7 @@
       var c = side.tops[id];
       if (!c || c.slapped) return;
       if (side.lock && (side.lock.id === id || side.lock.id2 === id) && curStep() < side.lock.until) { emit({ type: 'locked', side: me, track: id }); return; }
+      if (c.banned) { emit({ type: 'bannedSlap', side: me, track: id }); return; } // W18b：FORBIDDEN 失效牌，拍了沒有任何作用（不 slapped、不計分、不斷連擊）
       // 鬼牌：在標記 slapped 之前算，否則它會把自己排除在萬用之外（Tier 1 必要性）。
       var jokerInfo = null;
       if (c.joker) { var jids = activeIds(); jokerInfo = harmonyInfoFor(jids.map(function (k) { return side.tops[k]; }), jids.length); }
@@ -1006,6 +1008,7 @@
     // 預告期間把那張牌拍掉（slapped）就安全。NOVA 排好的出手在 tick 時發現 tops 已不是該牌，自動取消。
     function sceneSweep(e) {
       if (e.kind === 'smoke') { sceneSmoke(e); return; }
+      if (e.kind === 'hack' || e.kind === 'police') { emit({ type: 'sceneGo', side: -1, bar: e.bar, kind: e.kind, tracks: [], swept: {} }); return; } // W18b：只讓畫面開演，規則在 sceneAct
       var st = e.bar * 16, need = BA.SCENE_CFG.stayBeats * 4, swept = {}, hits = [];
       for (var si = 0; si < sides.length; si++) {
         var S = sides[si];
@@ -1033,6 +1036,50 @@
         smoked[si] = tracks.slice();
       }
       emit({ type: 'sceneGo', side: -1, bar: e.bar, tracks: e.tracks, kind: 'smoke', route: e.route || null, swept: {}, smoked: smoked });
+    }
+    // W18b 躁動：規則在 sceneAct（小節內 SCENE_CFG.actStep 步）才生效，目標在這一刻依各側「當下」的頂牌才選。
+    // 只改各側自己那張牌物件的旗標（joker／hacked／banned），不碰共用牌堆；時停中的一方、沒開的 NOVA 跳過（同霓虹）。
+    function sceneAct(e) {
+      var st = e.bar * 16 + BA.SCENE_CFG.actStep[e.kind], ids = activeIds(), ok = [];
+      for (var si = 0; si < sides.length; si++) {
+        var S = sides[si];
+        if (!S || (S.kind === 'ai' && !S.on) || st < S.stopUntil) continue;
+        ok.push(si);
+      }
+      var live = function (c) { return !!c && !c.slapped && !c.trap && !c.joker && !c.banned; }; // 可被駭／可被誤傷的牌
+      if (e.kind === 'hack') {
+        var cand = ids.filter(function (id) { return ok.some(function (si) { return live(sides[si].tops[id]); }); });
+        if (!cand.length) { emit({ type: 'sceneHack', side: -1, bar: e.bar, track: null, sides: [] }); return; }
+        var pick = epick(cand, 'scene-hack', e.bar, 0), hit = [];
+        ok.forEach(function (si) {
+          var c = sides[si].tops[pick];
+          if (!live(c)) return;
+          c.joker = true; c.hacked = true; c.num = 0; c.color = 'JOKER'; c.sym = '★'; c.fx = null; // 原本的 RES／ABL／雙生／法則全部失效
+          hit.push(si);
+        });
+        emit({ type: 'sceneHack', side: -1, bar: e.bar, track: pick, sides: hit });
+        return;
+      }
+      // police：各側各自看——有小丑牌（存在、未拍、未 banned）就全蓋；沒有就走共用的 50% 誤傷
+      var hasJoker = {}, hits = {}, noJoker = [];
+      ok.forEach(function (si) {
+        var T0 = sides[si].tops;
+        hasJoker[si] = ids.some(function (id) { var c = T0[id]; return !!c && c.joker && !c.slapped && !c.banned; });
+        if (!hasJoker[si]) noJoker.push(si);
+      });
+      ok.forEach(function (si) {
+        if (!hasJoker[si]) return;
+        ids.forEach(function (id) { var c = sides[si].tops[id]; if (c && c.joker && !c.slapped && !c.banned) { c.banned = true; (hits[si] = hits[si] || []).push(id); } });
+      });
+      var misfire = noJoker.length > 0 && erng('scene-police', e.bar, 0)() < BA.SCENE_CFG.policeMisfire;
+      if (misfire) {
+        var mc = ids.filter(function (id) { return noJoker.some(function (si) { return live(sides[si].tops[id]); }); });
+        if (mc.length) {
+          var mp = epick(mc, 'scene-police', e.bar, 1);
+          noJoker.forEach(function (si) { var c = sides[si].tops[mp]; if (live(c)) { c.banned = true; (hits[si] = hits[si] || []).push(mp); } });
+        }
+      }
+      emit({ type: 'sceneBan', side: -1, bar: e.bar, misfire: misfire, hits: hits });
     }
     // 拍中吹散（Q-H2）：從 sides[si] 的煙移除那一軌；空了就刪欄位。沒煙、那軌不在煙裡、已到期 → 什麼都不做。
     function blowSmoke(si, id) {
@@ -1083,6 +1130,7 @@
       else if (e.type === 'bar') onBar(e.bar, e.t);
       else if (e.type === 'scenePreview') emit({ type: 'scenePreview', side: -1, bar: e.bar, tracks: e.tracks, kind: e.kind || 'car', route: e.route || null }); // W18a：預告（只給畫面）
       else if (e.type === 'sceneSweep') sceneSweep(e);
+      else if (e.type === 'sceneAct') sceneAct(e);
       else if (e.type === 'beat') { emit({ type: 'beat', side: -1, down: e.down }); if (ai) ai.onBeat(e.t, Math.round((e.t - env.songStart()) / env.step())); }
       else if (e.type === 'end') {
         // 曲尾：還沒生效的施法取消並退回能量（W6e2）
@@ -1219,6 +1267,7 @@
       erng: erng, cardFor: cardFor, curStep: function () { return curStep(); }, isLinked: function (who) { return isLinkedAt(curStep(), who); }, now: T, blocked: function (to, id, at) { return blocked(to, id, at) || skimBlocked(to, id, at); }, stepSec: function () { return env.step(); }, recordTops: function (S, at) { recordTops(S, at, activeIds()); },
       cardIsTarget: cardIsTarget, activeIds: activeIds, harmonyInfo: harmonyInfoApi, jokerNeeded: jokerNeeded, mode: env.mode, cfg: cfg, emit: emit, trackCode: TRACK_CODE,
     });
+    api.isBanned = function (c) { return !!(c && c.banned); }; // W18b：FORBIDDEN 失效牌（AI 共用）
     api.ai = ai;
     return api;
   };
