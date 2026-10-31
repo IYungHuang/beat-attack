@@ -97,7 +97,23 @@ async function runBgScale() {
   } finally { await g.close(); }
 }
 
-const RUNS = { bgScale: runBgScale, throughput: runThroughput, hitches: runHitches };
+// 對局中 #viewport 大小要穩定：大小一變就觸發 resize() 重建所有畫布（顯示卡每次 12～18 ms）。
+// 成因：#lawNext（下一段法則）出現時多佔一行，標題列 97↔116 px。開局後 12 秒內不得再變。
+async function runViewportStable() {
+  const g = await openGame();
+  const { page } = g;
+  try {
+    await setTheme(page, 'dystopia');
+    const r = await page.evaluate(() => new Promise((res) => {
+      startMatch('full');
+      setTimeout(() => { const log = []; new ResizeObserver(() => { const v = viewport.getBoundingClientRect(); log.push(Math.round(v.height * 10) / 10); }).observe(viewport); setTimeout(() => res(log), 12000); }, 800);
+    }));
+    assert.ok(r.length <= 1, `viewportStable: 開局後 12 秒內 #viewport 改變 ${Math.max(0, r.length - 1)} 次（${r.join(' → ')}）`);
+    assert.deepEqual(g.errors, [], 'viewportStable: 無頁面錯誤');
+  } finally { await g.close(); }
+}
+
+const RUNS = { viewportStable: runViewportStable, bgScale: runBgScale, throughput: runThroughput, hitches: runHitches };
 const only = (process.env.BA_ONLY || '').split(',').filter(Boolean);
 for (const [k, f] of Object.entries(RUNS)) {
   if (only.length && !only.includes(k)) continue;

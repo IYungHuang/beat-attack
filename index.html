@@ -163,6 +163,7 @@ body.reduced-motion .pet-chip.act::after { display: none; }
   .pet-chip.act::after { display: none; }
 }
 #lawBox {
+  position: relative;
   min-width: 300px;
   text-align: center;
   padding: 6px 18px 7px;
@@ -176,12 +177,14 @@ body.reduced-motion .pet-chip.act::after { display: none; }
 #secName { color: var(--link); }
 #lawText { font-size: 18px; font-weight: 900; letter-spacing: .04em; margin-top: 1px; }
 #lawSub { font-size: 11px; color: var(--dim); margin-top: 1px; }
-#lawNext {
-  font-size: 11px;
+#lawNext { /* W19：出現時取代說明那一行（同一位置、同高），法則框大小不變——多佔一行時標題列會長高、#viewport 變矮，觸發所有畫布重建（Retina 上每次 12～18 ms） */
+  position: absolute; left: 8px; right: 8px; bottom: 7px; z-index: 1;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; background: var(--panel);
+  font-size: 11px; line-height: 16px;
   color: var(--link);
-  margin-top: 3px;
   animation: blink .5s steps(2) infinite;
 }
+#lawBox:has(#lawNext:not([hidden])) #lawSub { visibility: hidden; }
 .hud-r { display: flex; justify-content: flex-end; align-items: center; gap: 14px; }
 .energy { width: calc(210px * var(--en-cap, 1)); transition: width .3s; } /* W18c：--en-cap＝(100+延長)/100 */
 .energy .lbl { display: flex; justify-content: space-between; }
@@ -762,6 +765,7 @@ body:not(.in-game) #skimHandLayer { display: none; }
 }
 #btnHarmony small, #btnHarmony2 small { font-size: 11px; font-weight: 400; color: var(--dim); letter-spacing: 0; }
 #sumChip, #sumChip2 { font-family: var(--f-display); font-size: 13px; font-weight: 700; color: var(--dim); letter-spacing: .04em; line-height: 1.1; }
+#sumChip[hidden], #sumChip2[hidden] { display: block !important; visibility: hidden; } /* W19：沒有 Σ 時也保留一行高度——忽有忽無會讓底部技能列 82↔89 px、#viewport 變高變矮，觸發所有畫布重建 */
 #sumChip.ok, #sumChip2.ok { color: var(--good); text-shadow: 0 0 10px rgba(77,255,176,.5); }
 #sumChip.bad, #sumChip2.bad { color: var(--dim); opacity: .7; }
 #btnHarmony.live, #btnHarmony2.live { border-color: var(--link); box-shadow: 0 0 26px rgba(255,215,94,.5); }
