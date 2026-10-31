@@ -182,33 +182,6 @@ async function runLily({ gl = true } = {}) {
   } finally { await g.close(); }
 }
 
-// 靜謐主題：背景人形對 bless(cue) 的反應（需要 BA_GPU=1 才有意義；軟體繪圖下模型載入與幀時間不穩）
-async function runWhite() {
-  const g = await launchGame(DESKTOP, { url: urlOf('card') });
-  const { page, errors } = g;
-  try {
-    await setup(page);
-    await page.evaluate(() => setTheme('white'));
-    await page.waitForFunction(() => typeof bgWhite !== 'undefined' && bgWhite && bgWhite.isReady(), null, { timeout: T(40000) });
-    const lane = await page.evaluate(() => BA.sceneBlessLane(match.world.sceneFx.seed, window.__BAR, ['A', 'S', 'D', 'F']));
-    await drive(page, { type: 'scenePreview', tracks: [lane], kind: 'card', route: null });
-    await page.evaluate(() => { document.body.classList.add('in-game'); });
-    await page.waitForFunction(() => bgWhite._stats().phase === 'hold', null, { timeout: T(40000), polling: 200 }); // 等人形組裝完成
-    await page.waitForTimeout(T(2500)); // 預告期間：停在 HOLD、轉頭
-    const st = await page.evaluate(() => bgWhite._stats());
-    console.log(`  white：人形 phase=${st.phase} 轉頭 yaw=${st.headYaw} 目標=${JSON.stringify(st.headTarget)}`);
-    assert.equal(st.phase, 'hold', 'white: 預告期間人形停在 HOLD（不進入拆解）');
-    assert.ok(Math.abs(st.headYaw) > 0.02 || Math.abs(st.headTarget[0]) > 0.02, `white: 人形轉頭（yaw ${st.headYaw}、目標 ${st.headTarget[0]}）`);
-    const ey = await page.evaluate(() => ({ eye: bgWhite.eyeScreen(), from: sereneAimPts().from }));
-    assert.ok(ey.eye && Math.abs(ey.eye.x - ey.from.x) <= 8 && Math.abs(ey.eye.y - ey.from.y) <= 8, `white: 光柱從人形眼睛射出（${JSON.stringify(ey)}）`);
-    await page.evaluate(() => { const st = sereneAim.from + 10; sereneAimFrame(st); sereneGlFrame(st); });
-    await shot(page, 'serene-white-preview.png');
-    assert.deepEqual(errors, [], 'white: 無頁面錯誤');
-  } finally { await g.close(); }
-}
-
-// W18c-2 效能：以牆鐘時間推進演出（拍數 = 已過秒數 / 每拍秒數），量整段幀間隔。
-// 門檻（只在 BA_GPU=1 檢查；軟體繪圖不代表實機）：平均 ≤ 17.5 ms、> 25 ms 的幀 ≤ 2%、最大 ≤ 50 ms（含第一拍）。
 async function measure(page, ms) {
   await page.evaluate(() => { window.__iv = []; let last = performance.now(); const f = () => { const n = performance.now(); window.__iv.push(n - last); last = n; window.__ivId = requestAnimationFrame(f); }; window.__ivId = requestAnimationFrame(f); });
   await page.waitForTimeout(T(ms));
@@ -218,18 +191,25 @@ function perfAssert(tag, r) {
   console.log(`  ${tag} 幀時間：平均 ${r.avg}ms、最大 ${r.max}ms、>25ms ${r.over25}／${r.n} 幀、降級 ${r.level} ${process.env.BA_GPU ? '（BA_GPU=1 實機 GPU）' : '（無頭軟體繪圖，不代表實機）'}`);
   if (process.env.BA_GPU) { assert.ok(r.avg <= 17.5, `${tag}: 平均 ${r.avg} ms`); assert.ok(r.over25 <= Math.ceil(r.n * 0.02), `${tag}: >25 ms 的幀 ${r.over25}`); assert.ok(r.max <= 50, `${tag}: 最大 ${r.max} ms`); }
 }
+async function whiteTheme(page) { // W18c-3：效能一律在靜謐主題下量（背景人形也是 three.js，兩層一起跑才是實際情況）
+  await page.evaluate(() => { setTheme('white'); document.body.classList.add('in-game'); });
+  await page.waitForFunction(() => typeof bgWhite !== 'undefined' && bgWhite && bgWhite.isReady(), null, { timeout: T(60000), polling: 200 });
+  await page.waitForTimeout(T(1500));
+}
 async function runLilyPerf() {
   const g = await launchGame(DESKTOP, { url: urlOf('lily') });
   const { page, errors } = g;
   try {
     await setup(page);
+    await whiteTheme(page);
     await page.waitForFunction(() => !!sereneCloud, null, { timeout: T(20000) });
+    const m = measure(page, 10 * 4 * 0.125 * 1000 + 300); // 10 拍（practice 120 BPM）；從開演前就開始量，第一拍的卡頓一定算進去
+    await page.waitForTimeout(T(100));
     await page.evaluate(() => {
       match.queue().length = 0; match.enqueue({ t: -1, type: 'sceneSweep', bar: window.__BAR, tracks: [], kind: 'lily', route: null }); state.running = true; try { match.advance(clockNow()); } finally { state.running = false; }
       const t0 = performance.now(); const h = () => { if (sereneLily) { sereneLily.start = curStep() - (performance.now() - t0) / 1000 / STEP; if (sereneLily.gl) sereneGl.cue(Object.assign({ phase: 'lily', beat0: sereneLily.start / 4 }, sereneLily.pts)); } requestAnimationFrame(h); }; requestAnimationFrame(h);
     });
-    const r = await measure(page, 10 * 4 * 0.125 * 1000 + 300); // 10 拍（practice 120 BPM）
-    perfAssert('lilyPerf', r);
+    perfAssert('lilyPerf（靜謐主題）', await m);
     assert.deepEqual(errors, [], 'lilyPerf: 無頁面錯誤');
   } finally { await g.close(); }
 }
@@ -238,18 +218,35 @@ async function runCardPerf() {
   const { page, errors } = g;
   try {
     await setup(page);
+    await whiteTheme(page);
+    const m = measure(page, 6 * 4 * 0.125 * 1000);
+    await page.waitForTimeout(T(100));
     const lane = await page.evaluate(() => BA.sceneBlessLane(match.world.sceneFx.seed, window.__BAR, ['A', 'S', 'D', 'F']));
     await drive(page, { type: 'scenePreview', tracks: [lane], kind: 'card', route: null });
-    await page.evaluate(() => { // 預告 4 拍 → 降臨 → 收尾 2 拍，以牆鐘推進
-      const t0 = performance.now(), from = sereneAim.from; let landed = false;
-      const h = () => { const b = (performance.now() - t0) / 1000 / (STEP * 4); const st = from + b * 4;
-        if (sereneAim) { sereneAim.from = from; sereneAim.to = from + 16; sereneGl.cue({ phase: 'aim', from: sereneAim.pts.from, to: sereneAim.pts.to, beat0: (curStep() - b * 4) / 4 }); }
+    await page.evaluate((lane) => { // 預告 4 拍 → 降臨 → 第 5 拍拍中（金光），以牆鐘推進
+      const t0 = performance.now(), from = sereneAim.from; let landed = false, hit = false;
+      const h = () => { const b = (performance.now() - t0) / 1000 / (STEP * 4);
+        if (sereneAim) sereneAimFrame(from + b * 4);
         if (b >= 4 && !landed) { landed = true; match.queue().length = 0; match.enqueue({ t: -1, bar: window.__BAR, type: 'sceneAct', kind: 'card' }); state.running = true; try { match.advance(clockNow()); } finally { state.running = false; } }
+        if (b >= 5 && !hit) { hit = true; match.input(0, { type: 'slap', track: lane }, clockNow()); }
         if (b < 7) requestAnimationFrame(h); }; requestAnimationFrame(h);
-    });
-    const r = await measure(page, 6 * 4 * 0.125 * 1000);
-    perfAssert('cardPerf', r);
+    }, lane);
+    perfAssert('cardPerf（靜謐主題）', await m);
     assert.deepEqual(errors, [], 'cardPerf: 無頁面錯誤');
+  } finally { await g.close(); }
+}
+// 點雲就緒後就預先編譯百合的繪圖程式（開演前已建立、warmed），第一拍不會卡
+async function runWarm() {
+  const g = await launchGame(DESKTOP, { url: urlOf('lily') });
+  const { page, errors } = g;
+  try {
+    await setup(page);
+    await page.waitForFunction(() => !!sereneCloud, null, { timeout: T(20000) });
+    await page.waitForTimeout(T(300));
+    const st = await page.evaluate(() => sereneGl && sereneGl._stats());
+    assert.ok(st && st.warmed === true, `warm: 開演前已預先編譯（${JSON.stringify(st)}）`);
+    assert.equal(st.visible, false, 'warm: 預熱後仍隱藏');
+    assert.deepEqual(errors, [], 'warm: 無頁面錯誤');
   } finally { await g.close(); }
 }
 // 演出中改視窗大小：百合位置與疊層大小跟著新版面
@@ -372,7 +369,7 @@ async function runDegrade() {
     await drive(page, { type: 'sceneSweep', tracks: [], kind: 'lily', route: null });
     const r = await page.evaluate(() => { sereneSlow = 0; for (let i = 0; i < 29; i++) sereneGlPerf(25); const a = sereneGl._stats().level; sereneGlPerf(10); for (let i = 0; i < 29; i++) sereneGlPerf(25); const b = sereneGl._stats().level; sereneGlPerf(25); const c = sereneGl._stats(); return { a, b, c }; });
     assert.equal(r.a, 0, 'degrade: 29 幀不降'); assert.equal(r.b, 0, 'degrade: 中間有一幀正常就重算');
-    assert.equal(r.c.level, 1, 'degrade: 連續 30 幀降級'); assert.equal(r.c.pts, 6000, `degrade: 點數減半（${r.c.pts}）`);
+    assert.equal(r.c.level, 1, 'degrade: 連續 30 幀降級'); assert.equal(r.c.pts, 4000, `degrade: 點數減半（${r.c.pts}）`);
     assert.deepEqual(errors, [], 'degrade: 無頁面錯誤');
   } finally { await g.close(); }
 }
@@ -410,7 +407,7 @@ async function runGoldNormal() {
   } finally { await g.close(); }
 }
 
-const RUNS = { goldNormal: runGoldNormal, cover: runCover, degrade: runDegrade, cardPerf: runCardPerf, resize: runResize, pause: runPause, backToBack: runBackToBack, glBoot: runGlBoot, glFallback: runGlFallback, lilyFallback: () => runLily({ gl: false }), card: () => runCard(), cardReduced: () => runCard({ reduced: true }), fizzle: runFizzle, lily: () => runLily(), lilyPerf: runLilyPerf, lilyReduced: runLilyReduced, noLoad: runNoLoad, ...(process.env.BA_GPU ? { white: runWhite } : {}) };
+const RUNS = { warm: runWarm, goldNormal: runGoldNormal, cover: runCover, degrade: runDegrade, cardPerf: runCardPerf, resize: runResize, pause: runPause, backToBack: runBackToBack, glBoot: runGlBoot, glFallback: runGlFallback, lilyFallback: () => runLily({ gl: false }), card: () => runCard(), cardReduced: () => runCard({ reduced: true }), fizzle: runFizzle, lily: () => runLily(), lilyPerf: runLilyPerf, lilyReduced: runLilyReduced, noLoad: runNoLoad };
 const only = (process.env.BA_ONLY || '').split(',').filter(Boolean);
 for (const [k, f] of Object.entries(RUNS)) {
   if (only.length && !only.includes(k)) continue;

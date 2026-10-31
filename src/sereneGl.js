@@ -31,8 +31,7 @@
     }
 
     function build() {
-      var mobile = typeof navigator !== 'undefined' && (navigator.maxTouchPoints > 1 || /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent));
-      var dprCap = mobile ? 1.0 : 1.5, dpr = 1, W = 1, H = 1, level = 0, lost = false;
+      var dprCap = 1.0, warmed = false, dpr = 1, W = 1, H = 1, level = 0, lost = false;
       var maxPts = o.maxPts || 12000;
       renderer.setClearColor(0x000000, 0);
       var scene = new THREE.Scene();
@@ -127,11 +126,16 @@
       canvas.style.visibility = 'hidden';
       return {
         resize: resize, cue: cue, frame: frame, clear: clear, setCloud: setCloud,
+        warm: function () { // 預先編譯百合的繪圖程式並上傳點雲（畫一次到隱藏的 canvas），開演第一拍不會卡
+          if (!lily || warmed || lost) return;
+          try { lily.visible = true; renderer.compile(scene, camera); renderer.render(scene, camera); } catch (e) { /* 略 */ }
+          lily.visible = false; renderer.clear(); warmed = true;
+        },
         hide: function () { if (visible) { renderer.clear(); canvas.style.visibility = 'hidden'; visible = false; } },
         degrade: function (lv) { if (lv > level) { level = lv; applyLevel(); } },
         busy: function () { return !!lilyCue; },
         dispose: function () { disposables.forEach(function (d) { try { d.dispose(); } catch (e) { /* 略 */ } }); try { renderer.dispose(); } catch (e) { /* 略 */ } },
-        _stats: function () { return { visible: visible, drawCalls: calls, pts: lily ? Math.min(lg.attributes.position.count, lg.drawRange.count) : 0, level: level, lost: lost, lily: !!lilyCue }; },
+        _stats: function () { return { visible: visible, drawCalls: calls, pts: lily ? Math.min(lg.attributes.position.count, lg.drawRange.count) : 0, level: level, lost: lost, lily: !!lilyCue, warmed: warmed }; },
       };
     }
   };

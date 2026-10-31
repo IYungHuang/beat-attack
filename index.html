@@ -8381,11 +8381,11 @@ function sereneGlEnsure() { // W18c-2 WebGL 發光疊層：只建一次；減少
 }
 // 水晶百合模型（約 740 KB）只在 ?scene=serene 時載入；貼圖解碼成 canvas 給粒子查顏色
 var sereneLilyTex = null, sereneLily = null, sereneCloud = null, sereneGl = null; // sereneCloud：載入時預先算好的白金點雲（W18c-2）
-const SERENE_PTS = 12000; // sereneLily＝{ start, pts, gl } 進行中的百合（gl＝由 WebGL 疊層畫）
+const SERENE_PTS = 8000; // sereneLily＝{ start, pts, gl } 進行中的百合（gl＝由 WebGL 疊層畫）
 (function sereneLilyLoad() {
   if (sceneName() !== 'serene') return;
   const s = document.createElement('script'); s.src = 'assets/models/prop-lily.js';
-  s.onload = () => { const L = BA.propModels && BA.propModels.LILY; if (!L) return; const idle = window.requestIdleCallback ? (f) => requestIdleCallback(f, { timeout: 1000 }) : (f) => setTimeout(f, 50); idle(() => { /* 對局中畫面忙、可能一直沒有空閒：最多等 1 秒 */ if (BA.buildLilyCloud) sereneCloud = BA.buildLilyCloud(L, SERENE_PTS, 7); if (sereneGl && sereneCloud) sereneGl.setCloud(sereneCloud); }); const im = new Image(); im.onload = () => { const cv = document.createElement('canvas'); cv.width = im.width; cv.height = im.height; cv.getContext('2d').drawImage(im, 0, 0); sereneLilyTex = cv; }; im.src = L.tex; };
+  s.onload = () => { const L = BA.propModels && BA.propModels.LILY; if (!L) return; const idle = window.requestIdleCallback ? (f) => requestIdleCallback(f, { timeout: 1000 }) : (f) => setTimeout(f, 50); idle(() => { /* 對局中畫面忙、可能一直沒有空閒：最多等 1 秒 */ if (BA.buildLilyCloud) sereneCloud = BA.buildLilyCloud(L, SERENE_PTS, 7); const gl = sereneCloud && sereneGlEnsure(); if (gl) { gl.setCloud(sereneCloud); gl.warm(); } }); /* W18c-3：點雲一就緒就建疊層並預先編譯，開演時不卡 */ const im = new Image(); im.onload = () => { const cv = document.createElement('canvas'); cv.width = im.width; cv.height = im.height; cv.getContext('2d').drawImage(im, 0, 0); sereneLilyTex = cv; }; im.src = L.tex; };
   document.head.appendChild(s);
 })();
 function sereneLilyPts() { // 百合底部中心、高度、能量條中心（相對 #viewport）；只在開演與 resize 時讀版面
