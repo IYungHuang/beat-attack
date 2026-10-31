@@ -4728,7 +4728,7 @@ function onSideEvent(e, sd) {
       else popAbility(`竊分 +${e.n}`, 'gold');
       renderRival();
       break;
-    case 'deal': queueDeal(t, e.at); break;
+    case 'deal': queueDeal(t, e.at); if (e.infected) sceneInfectFx(sd, e.track, e.step, e.card); break; // W18b §9 感染：新牌已是駭客牌（引擎），這裡加入場動畫＋游標點擊
     case 'fxTip': if (!state.seenFx[e.fx]) { state.seenFx[e.fx] = true; coachSay(FX[e.fx].tip); } break;
     case 'fx':
       if (e.fx === 'SWAP') { applyLayout(); popAt(t, '⇄ 換位', 'info'); sfx('whoosh'); }
@@ -4756,7 +4756,7 @@ function onSideEvent(e, sd) {
     case 'bannedSlap': sfx('bannedTap'); if (t && t.topEl && !sceneReduced()) { t.topEl.classList.remove('banned-tap'); void t.topEl.offsetWidth; t.topEl.classList.add('banned-tap'); } break; // W18b：拍到 FORBIDDEN 的牌沒有作用
     case 'sceneSweep': break; // 牌的飛走由動畫在車經過那一軌時觸發（sceneFx.go 帶了結果）
     case 'smokeBlow': sceneBlow(e); break; // W18a 悍馬：拍中吹散（單人局事件都進 side 0，要看 e.side）
-    case 'aiDeal': renderRival(); if (pveSplit()) queueDeal(trackOf(1, e.track)); break; // renderDeal 讀 sideOf(1).tops＝NOVA 的頂牌
+    case 'aiDeal': renderRival(); if (pveSplit()) queueDeal(trackOf(1, e.track)); if (e.infected) sceneInfectFx(1, e.track, e.step, NV().tops[e.track]); break; // renderDeal 讀 sideOf(1).tops＝NOVA 的頂牌
     case 'aiAct':
       if (pveSplit() && (e.res === 'hit' || e.res === 'late' || e.res === 'joker')) { const t2 = trackOf(1, e.track); if (t2 && t2.topEl) t2.topEl.classList.add('hit'); }
       if (e.res === 'late') rivalFeed(`NOVA 慢了一拍（${e.track} 軌）`, 'good');
@@ -5124,6 +5124,11 @@ function renderDeal(t, opts = {}) {
   const el = cardEl(SD(t).tops[t.id]);
   el.classList.add('top');
   if (!instant) el.classList.add('enter');
+  const c0 = SD(t).tops[t.id];
+  if (sceneInfected && sceneInfected.has(c0)) { // W18b §9：感染的新牌第一次畫出來時播駭客入場動畫（之後重繪、蓋章後不再播，免得 hue-rotate 染到印章）
+    sceneInfected.delete(c0);
+    if (c0.hacked && !c0.banned && !sceneReduced()) el.classList.add('hack-fx'); // 蓋過 .enter 的落下動畫：感染牌以故障閃現入場（刻意）
+  }
   t.pileEl.appendChild(el);
   t.topEl = el;
   const top = SD(t).tops[t.id];
@@ -8351,6 +8356,24 @@ function sceneRefreshTop(sd, id, fx) {
   updateSumChip();
   return el;
 }
+// W18b §9.2 感染：被駭軌在警察登場前落下的新牌（引擎 deal／aiDeal 帶 infected，牌已是駭客小丑牌）。
+// 畫面只做：第一次畫出時加 hack-fx（記在 index 這邊的 WeakSet，不在引擎的牌物件上加欄位）、3D 游標一幀內點那張牌。
+// 同一步雙方都感染時只點一次，玩家側優先（同 scenePropsTarget）；NOVA 在小面板時點 chip。目標位置由 sceneProps 在 rAF 裡才讀。
+var sceneInfected = new WeakSet(); // var：renderDeal 可能在這行執行前就被呼叫（避免 TDZ）
+var sceneInfectLast = null; // { track, step, sd }：同一步的去重
+function sceneInfectFx(sd, id, step, card) {
+  if (card) sceneInfected.add(card);
+  if (!sceneProps) return;
+  const L = sceneInfectLast;
+  if (L && L.track === id && L.step === step && (L.sd === 0 || sd !== 0)) return; // 已點過玩家側（或同一側重複）
+  sceneInfectLast = { track: id, step, sd };
+  const pt = () => {
+    if (sd === 0 || pveSplit()) { const t = trackOf(sd, id); return t && scenePropsRect(t.topEl); }
+    const i = activeTracks().findIndex((t) => t.id === id);
+    return i >= 0 ? scenePropsRect(document.querySelectorAll('#rvTops .chip')[i]) : null;
+  };
+  sceneProps.click(pt, sceneStepTime(step));
+}
 function sceneHackFx(e) {
   const pt = sceneProps && e.track ? scenePropsTarget(e) : null; // 游標要點的位置：在換牌面（改 DOM）之前讀，不強制重新排版
   sfx('hackClick');
@@ -8359,12 +8382,16 @@ function sceneHackFx(e) {
   sfx('hackGlitch');
   flushDeals(); // 先補畫逾期的落牌，免得之後重繪蓋掉
   e.sides.forEach((sd) => { if (sd === 0 || pveSplit()) sceneRefreshTop(sd, e.track, true); });
-  if (sceneProps) sceneProps.hack(e.track, sceneStepTime(e.bar * 16 + BA.SCENE_CFG.actStep.hack), pt); // 游標甩到被駭的牌、點下，螢幕顯示 > inject OK
+  // 感染期間（§9.2）螢幕保持顯示到警察蓋章（sceneBanFx → release）；hold＝感染結束時刻＋0.5 秒（保險：警察沒來就自己收）。只讀引擎的 sceneInfect
+  const inf = match.world.sceneInfect, hold = inf && inf.track === e.track ? sceneStepTime(inf.untilStep) + 0.5 : NaN;
+  sceneInfectLast = null;
+  if (sceneProps) sceneProps.hack(e.track, sceneStepTime(e.bar * 16 + BA.SCENE_CFG.actStep.hack), pt, hold); // 游標甩到被駭的牌、點下，螢幕顯示 > inject OK
 }
 function sceneBanFx(e) {
   const hits = e.hits || {}, n0 = (hits[0] || []).length;
   // 有 3D 警帽時，落地悶響在帽子碰地那一刻由 sceneProps 播（ban 時還沒落地就直接落地並播）；沒有 3D 道具時照舊在這裡播
   if (!(sceneProps && sceneProps.ban(hits, sceneStepTime(e.bar * 16 + BA.SCENE_CFG.actStep.police)))) sfx('copThud');
+  if (sceneProps) sceneProps.release(); // 感染結束（引擎在警察 sceneAct 刪掉 sceneInfect）：駭客的螢幕淡出（沒有命中也收）
   if (n0) sfx('stampHit');
   renderRival(); // NOVA 小面板：被蓋章的牌顯示 FORBIDDEN
   flushDeals(); // 先補畫逾期的落牌，再換成帶印章的牌面（印章由 cardEl 依 c.banned 畫，之後重繪不會掉）
