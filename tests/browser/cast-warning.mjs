@@ -66,7 +66,7 @@ try {
   const lm = await p.evaluate(async () => {
     const t0 = performance.now();
     while (BA.layerLevel(ME().layerMeter, BA.CONFIG.layers.thresholds) < 2 && performance.now() - t0 < 30000) {
-      for (const t of tracks) { const c = ME().tops[t.id]; if (TW(t).active && c && !c.slapped && isTarget(t)) slap(t); }
+      for (const t of tracks) { const c = ME().tops[t.id]; if (TW(t).active && c && !c.slapped && match.cardIsTarget(SD(t).tops[t.id], SD(t).prevs[t.id])) slap(t); }
       await new Promise((r) => setTimeout(r, 60));
     }
     const ids = tracks.filter((t) => TW(t).active).map((t) => t.id);

@@ -10,7 +10,7 @@ async function run(name, viewport) {
     await g.page.evaluate(() => {
       startSong(BA.charts.practice, { kind: 'practice', loadout: [] });
       window.__slapper = setInterval(() => {
-        for (const t of tracks) if (isTarget(t)) slap(t);
+        for (const t of tracks) if (match.cardIsTarget(SD(t).tops[t.id], SD(t).prevs[t.id])) slap(t);
       }, 100);
     });
     await g.page.waitForFunction(() => state.running === false, null, { timeout: 40000, polling: 200 });

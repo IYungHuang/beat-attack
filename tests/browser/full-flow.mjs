@@ -19,7 +19,7 @@ const BOT = () => {
     if (visible('#pause')) { B.resumes++; q('#btnResume').click(); return; }
     // live song bot (tutorial live practice and the match)
     if (state.mode === 'song' && state.running && state.playing) {
-      for (const t of tracks) if (match.world.tracks[t.id].active && match.sides[0].tops[t.id] && !match.sides[0].tops[t.id].slapped && isTarget(t)) slap(t);
+      for (const t of tracks) if (match.world.tracks[t.id].active && match.sides[0].tops[t.id] && !match.sides[0].tops[t.id].slapped && match.cardIsTarget(SD(t).tops[t.id], SD(t).prevs[t.id])) slap(t);
       if (state.kind === 'match') {
         const now = audio.ctx.currentTime;
         B.samples++; B.ctxMin = Math.min(B.ctxMin, now); B.ctxMax = Math.max(B.ctxMax, now);
