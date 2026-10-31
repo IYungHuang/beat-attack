@@ -162,6 +162,11 @@
         for (var ai = acts.length - 1; ai >= 0; ai--) { var tg = acts[ai].tag; if (tg && (tg.card === hc || (tg.snap && tg.snap.indexOf(hc) >= 0))) acts.splice(ai, 1); }
         var ld = lastDeal[e.track]; sees(e.track, hc, e.at); lastDeal[e.track] = ld;
       }
+      else if (e.type === 'sceneBless' && e.lanes && e.lanes[0]) { // W18c：自己這側的牌被賜福成目標牌，重新判一次（同 sceneHack：作廢舊決策再走一般落牌判定）
+        var bc = S.tops[e.lanes[0]];
+        for (var bi2 = acts.length - 1; bi2 >= 0; bi2--) { var tb = acts[bi2].tag; if (tb && (tb.card === bc || (tb.snap && tb.snap.indexOf(bc) >= 0))) acts.splice(bi2, 1); }
+        var ld2 = lastDeal[e.lanes[0]]; sees(e.lanes[0], bc, e.at); lastDeal[e.lanes[0]] = ld2;
+      }
       else if (e.type === 'link' && e.on) harmCheck((pp.songStart || 0) + e.step * pp.stepSec); // 連線上升緣
       else if (e.type === 'section') { if (lawPrev !== e.law) { ruleT = sectionT; lawPrev = e.law; } }
       else if (e.type === 'bar') { sectionT = e.at; pendingBar = e.at; }

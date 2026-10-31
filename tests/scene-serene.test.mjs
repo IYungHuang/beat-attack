@@ -125,14 +125,14 @@ test('force：sceneFxMeta 的 kind 強制', () => {
 // ================= Task 2：賜牌（直接擺牌，送 sceneAct） =================
 const chart = BA.charts.full;
 const mkCard = (o = {}) => ({ num: 3, color: 'RED', sym: '●', trap: false, fx: null, joker: false, slapped: false, t0: 0, step: 0, ...o });
-function mk({ seed = 7, nova = true, ids = ['A', 'S', 'D', 'F'], law = 'SEVEN', kind = 'card', deck = false, loadout = [] } = {}) {
+function mk({ seed = 7, nova = true, ids = ['A', 'S', 'D', 'F'], law = 'SEVEN', kind = 'card', deck = false, loadout = [], ai = {} } = {}) {
   const env = BA.matchEnvFromChart(chart, { songStart: 0, seed });
   if (deck) { // 要走真的 deal()（dealNow）時才接牌堆
     const plan = BA.planDeals(chart, { gapMs: 800, maxEmptyMs: 1250, holdSteps: BA.CONFIG.linkHoldSteps });
     const dk = BA.buildDeck({ seed, chart, slots: plan.list, dropChance: 0, ablPicker: () => 'FOG' });
     env.deck = () => dk;
   }
-  const m = BA.createMatch({ env, loadout, init: { nova: { on: nova }, ai: { skill: 0, castChance: 0, harmChance: 0, delayMin: 9, delayMax: 9 } } });
+  const m = BA.createMatch({ env, loadout, init: { nova: { on: nova }, ai: { skill: 0, castChance: 0, harmChance: 0, delayMin: 9, delayMax: 9, ...ai } } });
   ids.forEach((id) => { m.world.tracks[id].active = true; });
   m.world.law = law;
   m.world.sceneFx = BA.sceneFxMeta(chart, seed, { kind }, 'serene');
@@ -342,6 +342,7 @@ test('deterministic-two-runs：同曲同種子跑兩次，事件序列完全相�
       const t = step * STEP;
       if (step < total) BA.scheduleRules({ world: m.world, me: m.sides[0], secOfBar: env.secOfBar, step, t, novaOn: true, push: (e) => m.enqueue(e) });
       m.advance(t);
+      for (const S of m.sides) assert.ok(S.energy <= 100 + (S.energyCapBonus ? S.energyCapBonus.amt : 0), `step ${step} energy ${S.energy}`);
     }
     return evs.filter((e) => /^scene|^energyCap$/.test(e.type));
   };
@@ -355,4 +356,27 @@ test('不開場景：snapshot 沒有 energyCapBonus', () => {
   const STEP = env.step();
   for (let step = 0; step < 200; step++) { const t = step * STEP; BA.scheduleRules({ world: m.world, me: m.sides[0], secOfBar: env.secOfBar, step, t, novaOn: true, push: (e) => m.enqueue(e) }); m.advance(t); }
   assert.ok(!JSON.stringify(m.snapshot()).includes('energyCapBonus'));
+});
+
+// ================= Task 4：NOVA 與模擬玩家 =================
+test('nova-reacts-to-bless：NOVA 那一軌的牌被賜福後，作廢舊決策並重新排一個出手（hit），同種子結果相同', () => {
+  const run = () => {
+    const { m, act, N, lane } = mk({ ai: { skill: 1, delayMin: 0.35, delayMax: 0.5 } });
+    fill(m);
+    N.pending.push({ t: 99, t0: 0, id: lane, card: N.tops[lane], act: 'wrong' }); // 舊決策：會被作廢
+    act('card');
+    const mine = N.pending.filter((p) => p.id === lane);
+    return { n: mine.length, act: mine[0] && mine[0].act, card: mine[0] && mine[0].card === N.tops[lane], dt: mine[0] && +(mine[0].t - mine[0].t0).toFixed(6) };
+  };
+  const a = run(), b = run();
+  assert.deepEqual(a, b);
+  assert.equal(a.n, 1); assert.equal(a.act, 'hit'); assert.equal(a.card, true);
+  assert.ok(a.dt >= 0.35 && a.dt <= 0.5, `dt ${a.dt}`);
+});
+
+test('nova-bless-fizzle：落空時 NOVA 不排任何新決策', () => {
+  const { m, act, N } = mk({ ai: { skill: 1, delayMin: 0.35, delayMax: 0.5 } });
+  fill(m, { trap: true });
+  act('card');
+  assert.equal(N.pending.length, 0);
 });

@@ -1086,6 +1086,7 @@
           }
           if (got) lanes[si] = got; else fizzled.push(si);
         });
+        if (ai && ai.onBless && lanes[novaIdx]) ai.onBless(lanes[novaIdx]); // NOVA 看到牌變了：對這張牌重新判定一次
         emit({ type: 'sceneBless', side: -1, bar: e.bar, kind: 'card', lanes: lanes, fizzled: fizzled, at: T() });
         return;
       }
