@@ -33,7 +33,7 @@
 ## Global Constraints
 
 - 只在單人對 NOVA（含 `split=pve`）且網址帶 `?scene=dystopia` 時開；不綁 `profile.theme`、不進線上與本地雙人。`?scene=neon` 的行為、亂數、回放、`match-golden`、`scene-car`／`scene-hummer` 全部不變。
-- 每場事件次數沿用 `sceneBars`（3～4 次，合計上限 4）。躁動的種類表 `['hack', 'police']`，比例 `{ hack: 0.5, police: 0.5 }`【推測】，亂數鍵沿用 `'scene-kind'`。
+- 每場事件次數沿用 `sceneBars`（3～4 次，合計上限 4）。**Task 7 起躁動改為 3 組＝6 次（設計 §9），霓虹不變。**躁動的種類表 `['hack', 'police']`，比例 `{ hack: 0.5, police: 0.5 }`【推測】，亂數鍵沿用 `'scene-kind'`。
 - **不預告**：躁動不推 `scenePreview`。
 - 規則生效點 `SCENE_CFG.actStep = { hack: 6, police: 8 }`（小節內第幾步）【推測】；目標在生效那一刻才選。
 - 新亂數鍵：`'scene-hack'`（`erng('scene-hack', bar, 0)` 挑軌）、`'scene-police'`（`erng('scene-police', bar, 0)` 判 50% 誤傷；`erng('scene-police', bar, 1)` 挑誤傷軌）。雙方共用同一個亂數結果。
@@ -218,6 +218,51 @@
 - [ ] **Step 2: 文件**：handoff 寫目前狀態、怎麼開（`?scene=dystopia`、`&sceneKind=hack|police`）、已知限制；acceptance §C 加試玩項（駭客改牌看得懂、印章有斑駁、警帽彈跳自然、FORBIDDEN 拍了沒反應、減少動態）；feedback-matrix 加 `sceneHack`／`sceneBan`／`bannedSlap` 三列。
 - [ ] **Step 3: 驗收**：`npm test` 全過。
 - [ ] **Step 4: Commit**：`docs(w18b): 躁動場景 sim 量測、handoff、驗收項（Task 6）`
+
+### Task 7: 試玩調整——成組、6 次、感染、小丑牌機率（規則）
+
+依設計 §9。只動躁動；`?scene=neon`、無場景、`match-golden`、`scene-car`／`scene-hummer` 逐位元不變。
+
+**Files:**
+- Modify: `src/scene.js`（`SCENE_CFG.dystopia`：`pairs: 3`、`pairGap: 2`、`jokerRate: 0.1625`；`sceneBars`／`sceneKinds` 躁動走成組排法）
+- Modify: `src/deal.js`（`buildDeck(opts)` 接受 `opts.jokerRate`，省略＝`cfg.jokerRate`）
+- Modify: `index.html` `rebuildDeck`、`src/replay.js:84`、`tools/sim-nova.mjs:168`（場景 meta 是躁動時傳 `jokerRate`；開局 meta 要在 `rebuildDeck` 前算好）
+- Modify: `src/engine/match.js`（`sceneAct` hack 設感染、`deal()` 套用感染、police 結束感染）、`src/engine/novaAi.js`、`src/engine/playerAi.js`（新感染牌沿用 `onHack` 重判）
+- Test: `tests/scene-dystopia.test.mjs`、`tests/scene-fx.test.mjs`（霓虹不變）
+
+**Interfaces:**
+- `BA.sceneFxMeta(chart, seed, force, 'dystopia')` → `{ scene, bars:[X1, X1+2, X2, X2+2, …], kinds:['hack','police',…], routes, seed }`；組數 ≤ 3，上一組警察到下一組駭客 ≥ `minGap`；X、X+2 都要在 `sceneCandidates` 裡；排不下就減組（最少 1 組；候選不足 1 組則 0 次）。亂數鍵 `'scene-bar'` 類沿用現有 `sceneBars` 的鍵命名，新鍵用 `'scene-pair'`。
+- `BA.sceneJokerRate(meta)` → 躁動回 `SCENE_CFG.dystopia.jokerRate`，其他回 `undefined`。
+- 引擎狀態 `world.sceneInfect = { track, untilStep }`：只在駭客命中時設（用到才設，golden 不多欄位）；`untilStep` = 同組警察的 `bar*16 + actStep.police`。警察 `sceneAct` 開頭清掉（設為 null 或刪除，與 snapshot 慣例一致）。
+- `deal()`：`world.sceneInfect` 存在、`tid === track`、當下步 < `untilStep`、新牌 `live`（不是陷阱／不是鬼牌／未 banned）、該側沒時停 → 套同一組駭客旗標（`joker/hacked/num=0/color/sym/fx=null`），`t0` 照發牌時刻；emit 的 `deal` 事件帶 `infected: true`。NOVA 那側呼叫 `ai.onHack(tid)`（用 `sides.indexOf` 找 NOVA，不寫死 1）。
+- 預知（`nexts`）拿到的是未感染的牌：只在 `deal()` 落下時套用，預知顯示不變。
+
+- [ ] **Step 1：測試先寫**
+  - `dystopia meta 成組`：多個種子 × 全部曲目，kinds 交錯 hack/police，`bars[2k+1] - bars[2k] === 2`，組間 ≥ 6，組數 ≤ 3；`night`（22 候選）至少 2 組【推測，以實際算出為準】。
+  - `neon meta 不變`：既有 neon 測試全過。
+  - `jokerRate`：同種子下躁動牌堆鬼牌比例約 16.25%（大樣本 ±2%）；無場景牌堆與改動前逐張相同。
+  - `感染`：駭客後在被駭軌落下的新牌（雙方）都是 `hacked`；陷阱／鬼牌不感染；時停側跳過；警察 `sceneAct` 後再落下的牌不感染；別條軌不受影響。
+  - `NOVA 重判`：感染牌落下時 NOVA 依鬼牌規則出手（不拍 banned）。
+  - `回放`：躁動 meta 下 `replaySolo` 兩次一致，且 jokerRate 經 replay 重建牌堆也一致。
+- [ ] **Step 2：實作**，跑 `npm test`、`node tests/browser/match-golden.mjs`（必須 PASS，不得重擷）。
+- [ ] **Step 3：Commit** `feat(w18b): 躁動成組 6 次、感染到警察、小丑牌 16.25%（Task 7）`
+
+### Task 8: 試玩調整——感染期間的畫面
+
+**Files:** `index.html`、`src/sceneProps3d.js`、`tests/browser/scene-dystopia.mjs`
+
+- 感染期間螢幕保持顯示、程式碼持續跑（`show` 持續到警察 `sceneBan` 或對應 bar 的警察 `sceneGo`）；警帽落下時螢幕關閉。
+- 收到 `deal` 且 `infected` → 新牌用駭客牌面（沿用 Task 4 的 class／換面流程），游標一幀內點到那張牌（RW4 同規則）；不新增文字橫幅。
+- 減少動態：只換牌面、不跑游標。
+- 效能：感染期間 ≤ 1 幀超過 25 ms（含 `split=pve`），`BA_GPU=1`。
+- [ ] 測試：`infect` 段（被駭軌新牌是駭客牌面、游標點擊、螢幕到警察才關）；`perf` 段延長涵蓋一整組。
+- [ ] Commit `feat(w18b): 感染期間螢幕常駐、新感染牌游標點擊（Task 8）`
+
+### Task 9: sim 重量與文件
+
+- [ ] `node tools/sim-suite.mjs --scene dystopia`（mix）與無場景對照，記錄四難度中位數與最差單曲；超出 ±5 只記錄、不改數值（交製作人）。標【推測】。
+- [ ] 更新 `docs/handoff-w18b-dystopia.md`（§9 調整、怎麼測、新數字）、`docs/construction/w18b-dystopia-guidance.md`（sim）、`docs/acceptance-tests.md` §C（感染、成組、小丑變多）。
+- [ ] `npm test` 全過；Commit `docs(w18b): 試玩調整 sim 與文件（Task 9）`
 
 ---
 
