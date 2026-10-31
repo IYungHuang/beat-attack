@@ -46,7 +46,7 @@ const JUDGE_SRC = `window.__J = (() => {
 })();`;
 export const MOBILE = { width: 390, height: 780 };
 
-export async function launchGame(viewport = DESKTOP, { beforeGoto, contextOptions, url, chromiumArgs } = {}) {
+export async function launchGame(viewport = DESKTOP, { beforeGoto, contextOptions, url, chromiumArgs, scenes } = {}) {
   // --disable-audio-output: Chromium uses a fake output stream, so the AudioContext clock advances
   // even when the host audio device is busy/stuck (observed: ctx.currentTime frozen while 'running').
   const lo = launchOptions();
@@ -55,6 +55,9 @@ export async function launchGame(viewport = DESKTOP, { beforeGoto, contextOption
   // W6d：match.debug 移除後，測試用「擺牌＋input」重現判定結果（不碰內部函式）。__J.hit(id, grade)／late／wrong／trap 走拍牌，
   // __J.miss(id) 走落牌（上一張目標牌沒拍）。時間一律 MATCH_ENV.now()（沒有 ctx 時＝songStart）。
   await context.addInitScript(JUDGE_SRC);
+  // W18d：一般對戰／每日挑戰會依主題帶入場景事件。既有測試以「沒有場景」為基準，預設關掉；
+  // 要測場景的傳 { scenes: true }，或網址帶 ?scene=（網址本來就優先）。
+  if (!scenes) await context.addInitScript(() => { window.__BA_TEST_NO_SCENE = true; });
   const page = await context.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
