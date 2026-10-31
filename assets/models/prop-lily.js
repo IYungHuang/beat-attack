@@ -2,7 +2,7 @@
  * 25066 頂點 / 25000 三角面；int16 位置 + int8 法線 + uint16 UV + uint16 索引 + 1024² JPEG 貼圖，base64 內嵌（file:// 可載入、Node 可 require）。
  * 座標：Y 向上、花朵朝上（含花莖與葉）；高度 = 1，Y 置中（y ∈ [−0.5, 0.5]，centerY），XZ 置中。
  * UV：v 已翻成 glTF／three 慣例（原點在左上），貼圖請用 flipY = false。
- * 授權：AI 生成（Meshy「Crystal Blossom」），商用條款待確認（見 assets/models/README.md）。 */
+ * 授權：作者 gavin，以 Meshy AI 生成；CC BY 4.0（https://creativecommons.org/licenses/by/4.0/）。 */
 (globalThis.BA = globalThis.BA || {}).propModels = BA.propModels || {};
 BA.propModels.LILY = { verts: 25066, tris: 25000, size: [0.899125, 1, 0.785088],
   centerY: true,
