@@ -434,6 +434,8 @@ body.theme-xfade, body.theme-xfade * { transition: background-color .9s ease, co
 @keyframes blessBreath { 0%, 100% { transform: translateZ(40px) scaleX(1); filter: brightness(1.5); } 50% { transform: translateZ(40px) scaleX(.75); filter: brightness(.55); } }
 @media (prefers-reduced-motion: reduce) { .card.blessed:not(.slapped):not(.prev) .face::after, .track.bless-aim .pile::after { animation: none; } }
 body.reduced-motion .card.blessed:not(.slapped):not(.prev) .face::after, body.reduced-motion .track.bless-aim .pile::after { animation: none; }
+.gold-dot { position: fixed; left: 0; top: 0; width: 8px; height: 8px; border-radius: 50%; pointer-events: none; z-index: 60; background: radial-gradient(circle, #fff8dc 0 35%, #ffc94a 60%, rgba(255,190,60,0) 100%); box-shadow: 0 0 10px 3px rgba(255,200,90,.8); } /* W18c-3 拍中賜福牌的金光 */
+.energy.en-gold .ebar { box-shadow: 0 0 20px 4px rgba(255,205,100,.95); background-color: rgba(255,210,110,.35); } /* W18c-3：能量條閃金 */
 .energy.en-pulse .ebar { box-shadow: 0 0 18px rgba(255,230,160,.95); transition: box-shadow .1s; } /* W18c：百合碎片注入能量條的那一下 */
 .card.bless-land .face { animation: blessFlip var(--beat-sec, .5s) cubic-bezier(.2,.8,.3,1) both; } /* W18c-2 降臨：牌翻面露出 ✦ */
 @keyframes blessFlip { 0% { transform: rotateY(90deg) scale(1.06); filter: brightness(2.2); } 60% { filter: brightness(1.6); } 100% { transform: rotateY(0) scale(1.06); filter: none; } }
@@ -4688,6 +4690,7 @@ function onSideEvent(e, sd) {
     case 'locked': popAt(t, '鎖軌中', 'miss'); break;
     case 'slapped': {
       flushDeals();
+      if (t.topEl.classList.contains('blessed') && sd === 0) sereneGoldFlow(t.topEl.getBoundingClientRect(), 10); // W18c-3：金牌化成金光飛進能量條（先讀位置，再改樣式）
       t.topEl.classList.add('slapped');
       if (e.trap) { const tm = t.topEl.querySelector('.trapmark'); if (tm) tm.style.display = 'block'; }
       break;
@@ -8439,6 +8442,24 @@ function sereneGlFrame(st) { // 每幀：WebGL 疊層只更新 uniform（拍數�
   if (!state.playing) { if (sereneGl) sereneGl.hide(); return; } // 暫停中（state.running 仍為真）不畫，恢復後接著演
   if (sereneGl && sereneGl.busy()) sereneGl.frame(st / 4);
   else if (sereneGl && sereneGl._stats().visible) sereneGl.frame(st / 4); // 收尾：最後一幀把畫面清掉
+}
+function sereneGoldFlash() { // W18c-3：能量條閃一次金光（拍中賜福牌、百合注入共用）
+  const box = $('#enFill') && $('#enFill').closest('.energy'); if (!box) return;
+  box.classList.remove('en-gold'); void box.offsetWidth; box.classList.add('en-gold');
+  clearTimeout(sereneGoldFlash.tm); sereneGoldFlash.tm = setTimeout(() => box.classList.remove('en-gold'), 350);
+}
+function sereneGoldFlow(from, n = 10) { // W18c-3：從 from（client rect）飛 n 顆金點到能量條，沿上拱的弧線；減少動態只閃能量條
+  const bar = $('#enFill') && $('#enFill').closest('.energy');
+  if (!bar || sceneReduced() || !document.body.animate) { sereneGoldFlash(); return; }
+  const q = bar.getBoundingClientRect(), tx = q.left + q.width / 2, ty = q.top + q.height / 2;
+  for (let i = 0; i < n; i++) {
+    const sx = from.left + from.width * (0.25 + 0.5 * Math.random()), sy = from.top + from.height * (0.3 + 0.4 * Math.random());
+    const cx = (sx + tx) / 2 + (Math.random() - 0.5) * 80, cy = Math.min(sy, ty) - 0.25 * Math.hypot(tx - sx, ty - sy);
+    const kf = []; for (let k = 0; k <= 8; k++) { const u = k / 8, v = 1 - u; kf.push({ transform: `translate(${v * v * sx + 2 * v * u * cx + u * u * tx - 4}px, ${v * v * sy + 2 * v * u * cy + u * u * ty - 4}px) scale(${1 - 0.5 * u})` }); }
+    const d = document.createElement('i'); d.className = 'gold-dot'; document.body.appendChild(d);
+    const a = d.animate(kf, { duration: 450, delay: i * 10, easing: 'cubic-bezier(.4,0,.9,.6)', fill: 'both' });
+    a.onfinish = () => { d.remove(); if (i === n - 1) sereneGoldFlash(); };
+  }
 }
 function sereneRes(text, hit) { if (sceneShow) sceneShow.res = { n: 0, text, hit, serene: true }; }
 function sceneBlessFx(e) { // 賜牌降臨：預告光條收掉，被賜福的頂牌換成金色的目標牌（cardEl 依 c.blessed）

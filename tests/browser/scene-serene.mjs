@@ -88,8 +88,14 @@ async function runCard({ reduced = false } = {}) {
     assert.equal(await page.evaluate(() => document.querySelectorAll('#rvTops .chip.blessed').length), 1, `${tag}: NOVA 小面板同步`);
     assert.equal((await sfxLog(page)).some((k) => /^(bless|lily)/.test(k)), false, `${tag}: 降臨沒有音效`);
     assert.match(await page.evaluate(() => $('#sceneLanes').textContent), /賜福/, `${tag}: 場景列顯示結果`);
-    // 拍中：額外能量 + 音效
+    // 拍中：額外能量；金光飛進能量條（減少動態只閃能量條）
+    await page.evaluate(() => { window.__gold = false; new MutationObserver(() => { if (document.querySelector('.energy.en-gold')) window.__gold = true; }).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['class'] }); });
     const d = await page.evaluate((id) => { const P = match.sides[0], before = P.energy; match.input(0, { type: 'slap', track: id }, clockNow()); return P.energy - before; }, e.lanes[0]);
+    await frames(page, 2);
+    assert.equal(await page.evaluate(() => document.querySelectorAll('.gold-dot').length), reduced ? 0 : 10, `${tag}: 拍中後金點數`);
+    await page.waitForTimeout(T(900));
+    assert.equal(await page.evaluate(() => document.querySelectorAll('.gold-dot').length), 0, `${tag}: 金點飛完移除`);
+    assert.equal(await page.evaluate(() => window.__gold), true, `${tag}: 能量條閃金`);
     assert.ok(d >= BA_CARD_ENERGY, `${tag}: 拍中多得能量（+${d}）`);
     assert.equal((await sfxLog(page)).some((k) => /^(bless|lily)/.test(k)), false, `${tag}: 拍中沒有音效`);
     if (!reduced) {
@@ -389,7 +395,20 @@ async function runCover() {
   } finally { await g.close(); }
 }
 
-const RUNS = { cover: runCover, degrade: runDegrade, cardPerf: runCardPerf, resize: runResize, pause: runPause, backToBack: runBackToBack, glBoot: runGlBoot, glFallback: runGlFallback, lilyFallback: () => runLily({ gl: false }), card: () => runCard(), cardReduced: () => runCard({ reduced: true }), fizzle: runFizzle, lily: () => runLily(), lilyPerf: runLilyPerf, lilyReduced: runLilyReduced, noLoad: runNoLoad, ...(process.env.BA_GPU ? { white: runWhite } : {}) };
+// 拍一般目標牌不出金點（Review Focus 2）
+async function runGoldNormal() {
+  const g = await launchGame(DESKTOP, { url: urlOf('card') });
+  const { page, errors } = g;
+  try {
+    await setup(page);
+    await page.evaluate(() => { match.world.law = null; match.input(0, { type: 'slap', track: 'A' }, clockNow()); });
+    await frames(page, 2);
+    assert.equal(await page.evaluate(() => document.querySelectorAll('.gold-dot').length), 0, 'goldNormal: 一般牌不出金點');
+    assert.deepEqual(errors, [], 'goldNormal: 無頁面錯誤');
+  } finally { await g.close(); }
+}
+
+const RUNS = { goldNormal: runGoldNormal, cover: runCover, degrade: runDegrade, cardPerf: runCardPerf, resize: runResize, pause: runPause, backToBack: runBackToBack, glBoot: runGlBoot, glFallback: runGlFallback, lilyFallback: () => runLily({ gl: false }), card: () => runCard(), cardReduced: () => runCard({ reduced: true }), fizzle: runFizzle, lily: () => runLily(), lilyPerf: runLilyPerf, lilyReduced: runLilyReduced, noLoad: runNoLoad, ...(process.env.BA_GPU ? { white: runWhite } : {}) };
 const only = (process.env.BA_ONLY || '').split(',').filter(Boolean);
 for (const [k, f] of Object.entries(RUNS)) {
   if (only.length && !only.includes(k)) continue;
