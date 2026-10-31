@@ -10363,6 +10363,22 @@ document.addEventListener('pointerdown', (e) => { if (homeThemeOpen() && !$('#ho
 setTheme(profile.theme);
 document.querySelectorAll('#mQuality [data-quality]').forEach((b) => b.addEventListener('click', () => { setGraphicsQuality(b.dataset.quality); }));
 setGraphicsQuality(profile.graphicsQuality || 'high');
+// W19：?perf=1 實機驗收用的幀時間面板（右下角）。更新率估計、最近 2 秒平均、超過 2 倍預算的幀數、最大幀；按 P 複製一行 JSON。
+// 沒有 ?perf=1 時完全不建立、不掛 rAF（docs/construction/w19-guidance.md）。
+var perfHudJson = null;
+if (/[?&]perf=1(&|$)/.test(location.search)) (() => {
+  const el = document.createElement('div'); el.id = 'perfHud';
+  el.style.cssText = 'position:fixed;right:8px;bottom:8px;z-index:9999;pointer-events:none;font:11px/1.35 ui-monospace,Menlo,monospace;color:#d6ffe9;background:rgba(0,0,0,.72);padding:6px 9px;border-radius:6px;white-space:pre';
+  document.body.appendChild(el);
+  const iv = []; let last = performance.now(), frames = 0, over2x = 0, max = 0, over50 = 0, lastPaint = 0;
+  const hzOf = () => { const r = iv.slice(-120).sort((a, b) => a - b); const med = r[Math.floor(r.length / 2)] || 16.7; return Math.round(1000 / med); };
+  perfHudJson = () => { const hz = hzOf(), a = iv.slice(-Math.max(1, hz * 2)); return { hz, frames, avg2s: +(a.reduce((x, y) => x + y, 0) / a.length).toFixed(1), over2x, over50, max: +max.toFixed(1), dpr: devicePixelRatio, w: innerWidth, h: innerHeight, theme: profile.theme, inGame: document.body.classList.contains('in-game') }; };
+  const f = (n) => { const d = n - last; last = n; if (frames++ > 5) { iv.push(d); if (iv.length > 600) iv.shift(); const hz = hzOf(); if (d > 2000 / hz) over2x++; if (d > 50) over50++; if (d > max) max = d; }
+    if (n - lastPaint > 250 && iv.length) { lastPaint = n; const j = perfHudJson(); el.textContent = `${j.hz} Hz  avg ${j.avg2s} ms\n>2x ${j.over2x}  >50ms ${j.over50}  max ${j.max}\nframes ${j.frames}  [P] copy`; }
+    requestAnimationFrame(f); };
+  requestAnimationFrame(f);
+  addEventListener('keydown', (e) => { if (e.code === 'KeyP' && !e.repeat) { const t = 'PERF ' + JSON.stringify(perfHudJson()); try { navigator.clipboard.writeText(t); } catch (err) { /* 略 */ } console.log(t); } });
+})();
 if (profile.reducedMotion) document.body.classList.add('reduced-motion');
 let resetArmed = false;
 $('#mReset').addEventListener('click', () => {

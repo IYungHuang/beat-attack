@@ -180,7 +180,25 @@ async function runBgWarm() {
   }
 }
 
-const RUNS = { bgWarm: runBgWarm, whiteStart: runWhiteStart, frameReads: runFrameReads, castWarm: runCastWarm, viewportStable: runViewportStable, bgScale: runBgScale, throughput: runThroughput, hitches: runHitches };
+// ?perf=1：實機驗收用的幀時間面板（製作人在 120Hz Chrome 上看）。沒有參數時不建立、不掛 rAF
+async function runPerfHud() {
+  const g = await openGame({ url: '?scene=off&perf=1' });
+  const { page } = g;
+  try {
+    await page.waitForTimeout(T(1500));
+    const a = await page.evaluate(() => { const el = document.getElementById('perfHud'); return el ? { text: el.textContent, json: typeof perfHudJson === 'function' ? perfHudJson() : null } : null; });
+    assert.ok(a, 'perfHud: ?perf=1 時有面板');
+    assert.match(a.text, /Hz/, `perfHud: 顯示更新率（${a.text}）`);
+    assert.ok(a.json && a.json.hz > 0 && a.json.frames > 10, `perfHud: 一行 JSON 有數字（${JSON.stringify(a.json)}）`);
+    assert.deepEqual(g.errors, [], 'perfHud: 無頁面錯誤');
+  } finally { await g.close(); }
+  const g2 = await openGame();
+  try {
+    assert.equal(await g2.page.evaluate(() => !!document.getElementById('perfHud')), false, 'perfHud: 沒有參數時不建立');
+  } finally { await g2.close(); }
+}
+
+const RUNS = { perfHud: runPerfHud, bgWarm: runBgWarm, whiteStart: runWhiteStart, frameReads: runFrameReads, castWarm: runCastWarm, viewportStable: runViewportStable, bgScale: runBgScale, throughput: runThroughput, hitches: runHitches };
 const only = (process.env.BA_ONLY || '').split(',').filter(Boolean);
 for (const [k, f] of Object.entries(RUNS)) {
   if (only.length && !only.includes(k)) continue;
