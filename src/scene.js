@@ -20,7 +20,7 @@
     // 躁動（W18b 設計 §10，取代 §9.1 的固定成組）：事件「群」＝駭客（＋pairChance 機率在 pairGap 小節後跟警察）或單獨警察；
     // 群種類比例 groupWeights【推測】；目標次數 E＝clamp(floor(候選小節數／perBars), minEvents, maxEvents)【推測】；
     // 沒配對的駭客感染 soloInfectSteps 步後自動結束；jokerRate＝躁動牌堆小丑牌機率（霓虹／無場景仍是 CONFIG.deal.jokerRate）
-    dystopia: { groupWeights: { hack: 0.6, police: 0.4 }, pairChance: 0.7, pairGap: 2, perBars: 6, minEvents: 4, maxEvents: 8, soloInfectSteps: 16, jokerRate: 0.1625 },
+    dystopia: { groupWeights: { hack: 0.6, police: 0.4 }, pairChance: 1, pairGap: 2, perBars: 4, minEvents: 6, maxEvents: 10, soloInfectSteps: 16, jokerRate: 0.1625 },
     previewStep: 0,   // 預告在前一小節開頭（整個小節 ≈ 16 步）：讓車輛有時間出場、甩尾（試玩回饋：1 拍太短、看不懂）。原提案是 12（第 4 拍）
   };
 

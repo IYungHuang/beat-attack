@@ -93,7 +93,7 @@ test('霓虹 meta 不變：省略 scene＝neon，且與改動前量下來的結�
   assert.equal(BA.SCENE_CFG.kindWeights, BA.SCENES.neon.weights);
 });
 
-test('躁動次數依曲長 4～8：幾乎每場都排滿 E；長曲（redline、echo）到 8；有配對、有沒配對的駭客、有單獨警察；配對比例合理', () => {
+test('躁動次數依曲長 6～10：多數場排滿 E；長曲（redline、echo）到 10；駭客後跟警察為主，仍有沒配對的駭客與單獨警察', () => {
   let games = 0, full = 0, hacks = 0, pairedH = 0, soloP = 0;
   for (const c of SONGS) {
     const E = targetE(c);
@@ -106,13 +106,13 @@ test('躁動次數依曲長 4～8：幾乎每場都排滿 E；長曲（redline�
       }
     }
   }
-  assert.ok(full / games > 0.98, `排滿 E 的比例 ${(full / games).toFixed(3)}`);
-  assert.equal(targetE(BA.charts.redline), 8); assert.equal(targetE(BA.charts.echo), 8);
-  for (const id of ['redline', 'echo']) assert.ok(seeds(200).filter((s) => BA.sceneFxMeta(BA.charts[id], s, null, 'dystopia').bars.length === 8).length >= 195, id);
-  assert.equal(targetE(BA.charts.full), 4);
-  // 配對：想配的 70% 會被「最後一群超過 E 不帶」與「X+2 不是候選」打折（實測各曲 46～62%）
+  assert.ok(full / games > 0.75, `排滿 E 的比例 ${(full / games).toFixed(3)}`);
+  assert.equal(targetE(BA.charts.redline), 10); assert.equal(targetE(BA.charts.echo), 10);
+  for (const id of ['redline', 'echo']) assert.ok(seeds(200).filter((s) => BA.sceneFxMeta(BA.charts[id], s, null, 'dystopia').bars.length === 10).length >= 195, id);
+  assert.equal(targetE(BA.charts.full), 6);
+  // 配對：pairChance 1，但「最後一群超過 E 不帶」與「X+2 不是候選」會打折（實測全曲 82%；overclock 候選斷成三段，只有 41%）
   const share = pairedH / hacks;
-  assert.ok(share > 0.4 && share < 0.7, `配對比例 ${share.toFixed(3)}`);
+  assert.ok(share > 0.75 && share < 0.95, `配對比例 ${share.toFixed(3)}`);
   assert.ok(hacks - pairedH > 0 && soloP > 0, `沒配對駭客 ${hacks - pairedH}、單獨警察 ${soloP}`);
   // 新亂數鍵只有 'scene-group'：與舊的 'scene-pair' 結果無關（霓虹鍵也沒動，見下一個測試）
 });

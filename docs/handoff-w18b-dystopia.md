@@ -8,7 +8,7 @@
 | 項目 | 狀態 |
 | --- | --- |
 | 分支／worktree | `feat/w18b-dystopia-impl` → `/Users/appgongyong/beat-attack-wt-ccr`（未推送） |
-| 工作包 | Task 1 場景 meta／排程；Task 2 引擎 `sceneAct`；Task 3 互動表、NOVA／模擬玩家；Task 4 牌面與音效；Task 5 3D 螢幕與警帽；Task 6 sim、文件（本檔）；Task 7 成組、感染、小丑牌率；Task 8 感染演出（螢幕常駐、游標點擊、故障閃入）；Task 9 試玩調整 sim 與文件；Task 10 不固定配對、單獨警察、依曲長 4～8 次；Task 11 第二次調整 sim 與文件 |
+| 工作包 | Task 1 場景 meta／排程；Task 2 引擎 `sceneAct`；Task 3 互動表、NOVA／模擬玩家；Task 4 牌面與音效；Task 5 3D 螢幕與警帽；Task 6 sim、文件（本檔）；Task 7 成組、感染、小丑牌率；Task 8 感染演出（螢幕常駐、游標點擊、故障閃入）；Task 9 試玩調整 sim 與文件；Task 10 不固定配對、單獨警察、依曲長 4～8 次；Task 11 第二次調整 sim 與文件；Task 12 第三次調整：次數 6～10、駭客必跟警察 |
 | 測試 | `npm test` 全過；`match-golden`、`music-golden` 逐位元不變（不開場景時沒有 `hacked`／`banned` 鍵）；`BA_GPU=1` 的 `scene-dystopia`、`scene-car`、`scene-hummer` 通過（Task 5 結束時；Task 7–9 的 `scene-dystopia` 瀏覽器測試含 `infect` 段，solo 與 `split=pve` 各一） |
 | sim | 舊（Task 6，未調整）見 guidance §五，差最大 -2.8；Task 9（固定成組）見 guidance §六：normal 42.2；**新（Task 11，不固定配對＋依曲長）見 guidance §七：easy 79.8／normal 44.8／hard 21.5／hell 6.3，normal 仍低於目標 50 超過 5（-5.2），沒有調任何數值；製作人決定試玩前維持目前勝率**【推測】 |
 
@@ -70,7 +70,7 @@
 3. **`SCENE_CFG` 不在 `cfgHash` 裡**：舊的躁動回放在規則調整後會悄悄重播得不一樣，不會被拒絕。場景正式開放（搬進 `CONFIG`）時一併處理。
 4. **效能在閘門邊緣**：每個事件約有 1 幀超過 25 ms，閘門上限是整個事件期間 ≤ 1 幀；長曲最多 8 次事件，再多一點負載就可能超標，要在實機（關掉 Unity）確認。
 
-## 10. 第二次試玩調整（Task 10–11）
+## 10. 第二次試玩調整（Task 10–11；次數與 70% 配對已被 §11 取代）
 
 製作人第二次試玩：不要每次都駭客→警察配對（這樣警察才可能犯錯）；次數上限可調。取代 §9 的「成組」「3 組＝6 次」（感染與小丑牌率 16.25% 不變）：
 
@@ -82,3 +82,10 @@
 - **強制種類**：`sceneKind=hack`（網址）或 sim `--scene-kind hack` 會讓每個駭客都沒配對、16 步後結束；`police` 全是單獨警察。
 - **舊回放**：沒有 `paired` 欄位的躁動 meta 照 Task 7 規則重播（下一項是 police 即同組，否則 bar＋2 小節），逐位元不變；測試已釘住。
 - **sim（Task 11，【推測】）**：easy 79.8／normal 44.8／hard 21.5／hell 6.3（對照 82.0／52.2／27.5／8.8；Task 9 為 78.9／42.2／21.5／5.3）。normal 低於目標 -5.2，hard 比對照低 6.0。逐曲與警察結果比例見 guidance §七。**沒有改數值；製作人決定試玩前維持目前勝率。**
+
+## 11. 第三次試玩調整（Task 12）
+
+製作人：頻率太少、警察幾乎抓不到駭客。只改 `SCENE_CFG.dystopia` 常數（設計 §11）：`perBars` 4、`minEvents` 6、`maxEvents` 10、`pairChance` 1；§10 的「4～8 次」「70% 配對」由此取代。
+
+- **每場平均（200 種子，【推測】）**：`full`／`equator`／`abyssal` 約 5.9 次、配對 2.0 組；`night` 5.2 次、1.8 組；`overclock` 5.9 次、1.2 組（候選斷成三段，配不起來的駭客較多）；`goal`／`tempest`／`shells` 7.5～8 次、2.5～2.6 組；`neural` 8.7 次、3.0 組；`redline`／`echo` 10 次、3.4～3.5 組。單獨警察每場約 1.5 次。
+- **sim（`node tools/sim-suite.mjs --scene dystopia`，每曲 2000 場、參考玩家，【推測】）**：easy 78.5／normal 42.7／hard 20.7／hell 6.1（Task 11 為 79.8／44.8／21.5／6.3；對照 82.0／52.2／27.5／8.8）。normal 低於目標 -7.3；模擬玩家的鬼牌參數未經躁動真人回放校正，**數值沒有調整，等試玩**。

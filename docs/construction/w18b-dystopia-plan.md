@@ -33,7 +33,7 @@
 ## Global Constraints
 
 - 只在單人對 NOVA（含 `split=pve`）且網址帶 `?scene=dystopia` 時開；不綁 `profile.theme`、不進線上與本地雙人。`?scene=neon` 的行為、亂數、回放、`match-golden`、`scene-car`／`scene-hummer` 全部不變。
-- 每場事件次數沿用 `sceneBars`（3～4 次，合計上限 4）。**Task 7 起躁動改為 3 組＝6 次（設計 §9）；Task 10 起改為不固定配對、依曲長 4～8 次（設計 §10）；霓虹不變。**躁動的種類表 `['hack', 'police']`，比例 `{ hack: 0.5, police: 0.5 }`【推測】，亂數鍵沿用 `'scene-kind'`。
+- 每場事件次數沿用 `sceneBars`（3～4 次，合計上限 4）。**Task 7 起躁動改為 3 組＝6 次（設計 §9）；Task 10 起改為不固定配對、依曲長 4～8 次（設計 §10）；Task 12 起依曲長 6～10 次、駭客後必跟警察（設計 §11）；霓虹不變。**躁動的種類表 `['hack', 'police']`，比例 `{ hack: 0.5, police: 0.5 }`【推測】，亂數鍵沿用 `'scene-kind'`。
 - **不預告**：躁動不推 `scenePreview`。
 - 規則生效點 `SCENE_CFG.actStep = { hack: 6, police: 8 }`（小節內第幾步）【推測】；目標在生效那一刻才選。
 - 新亂數鍵：`'scene-hack'`（`erng('scene-hack', bar, 0)` 挑軌）、`'scene-police'`（`erng('scene-police', bar, 0)` 判 50% 誤傷；`erng('scene-police', bar, 1)` 挑誤傷軌）。雙方共用同一個亂數結果。
