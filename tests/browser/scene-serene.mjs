@@ -62,6 +62,10 @@ async function runCard({ reduced = false } = {}) {
     assert.match(await page.evaluate(() => $('#sceneKind').textContent), /賜福・牌/, `${tag}: 場景列文字`);
     assert.deepEqual(await page.evaluate(() => stageTracks(0).filter((t) => t.el.classList.contains('bless-aim')).map((t) => t.id)), [lane], `${tag}: 預告軌有柔光 class`);
     assert.equal((await sfxLog(page)).includes('blessHum'), !reduced, `${tag}: 預告環境音（減少動態不播）`);
+    const fxPx = () => page.evaluate(() => { const c = $('#sereneFx'); if (!c || !c.width) return 0; const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 2) n++; return n; });
+    await frames(page, 4);
+    if (reduced) assert.equal(await page.evaluate(() => sereneFx), null, `${tag}: 減少動態不建光束圖層`);
+    else assert.ok(await fxPx() > 0, `${tag}: 預告期間光束圖層有畫東西`);
     await drive(page, { type: 'sceneSweep', tracks: [], kind: 'card', route: null });
     assert.deepEqual(await blessedIds(page), [], `${tag}: 規則生效前牌還是原樣`);
     await drive(page, { type: 'sceneAct', kind: 'card' });
@@ -78,7 +82,11 @@ async function runCard({ reduced = false } = {}) {
     const d = await page.evaluate((id) => { const P = match.sides[0], before = P.energy; match.input(0, { type: 'slap', track: id }, clockNow()); return P.energy - before; }, e.lanes[0]);
     assert.ok(d >= BA_CARD_ENERGY, `${tag}: 拍中多得能量（+${d}）`);
     assert.ok((await sfxLog(page)).includes('blessTake'), `${tag}: 拍中音效`);
-    if (!reduced) await shot(page, 'serene-card.png');
+    if (!reduced) {
+      await frames(page, 6);
+      assert.ok(await fxPx() > 0, `${tag}: 降臨後粒子匯聚在畫`);
+      await shot(page, 'serene-card.png');
+    }
     assert.deepEqual(errors, [], `${tag}: 無頁面錯誤`);
   } finally { await g.close(); }
 }
@@ -130,7 +138,29 @@ async function runLily() {
   } finally { await g.close(); }
 }
 
-const RUNS = { card: () => runCard(), cardReduced: () => runCard({ reduced: true }), fizzle: runFizzle, lily: runLily };
+// 靜謐主題：背景人形對 bless(cue) 的反應（需要 BA_GPU=1 才有意義；軟體繪圖下模型載入與幀時間不穩）
+async function runWhite() {
+  const g = await launchGame(DESKTOP, { url: urlOf('card') });
+  const { page, errors } = g;
+  try {
+    await setup(page);
+    await page.evaluate(() => setTheme('white'));
+    await page.waitForFunction(() => typeof bgWhite !== 'undefined' && bgWhite && bgWhite.isReady(), null, { timeout: T(40000) });
+    const lane = await page.evaluate(() => BA.sceneBlessLane(match.world.sceneFx.seed, window.__BAR, ['A', 'S', 'D', 'F']));
+    await drive(page, { type: 'scenePreview', tracks: [lane], kind: 'card', route: null });
+    await page.evaluate(() => { document.body.classList.add('in-game'); });
+    await page.waitForFunction(() => bgWhite._stats().phase === 'hold', null, { timeout: T(40000), polling: 200 }); // 等人形組裝完成
+    await page.waitForTimeout(T(2500)); // 預告期間：停在 HOLD、轉頭
+    const st = await page.evaluate(() => bgWhite._stats());
+    console.log(`  white：人形 phase=${st.phase} 轉頭 yaw=${st.headYaw} 目標=${JSON.stringify(st.headTarget)}`);
+    assert.equal(st.phase, 'hold', 'white: 預告期間人形停在 HOLD（不進入拆解）');
+    assert.ok(Math.abs(st.headYaw) > 0.02 || Math.abs(st.headTarget[0]) > 0.02, `white: 人形轉頭（yaw ${st.headYaw}、目標 ${st.headTarget[0]}）`);
+    await shot(page, 'serene-white-preview.png');
+    assert.deepEqual(errors, [], 'white: 無頁面錯誤');
+  } finally { await g.close(); }
+}
+
+const RUNS = { card: () => runCard(), cardReduced: () => runCard({ reduced: true }), fizzle: runFizzle, lily: runLily, ...(process.env.BA_GPU ? { white: runWhite } : {}) };
 const only = (process.env.BA_ONLY || '').split(',').filter(Boolean);
 for (const [k, f] of Object.entries(RUNS)) {
   if (only.length && !only.includes(k)) continue;
