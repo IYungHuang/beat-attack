@@ -62,18 +62,13 @@ async function runCard({ reduced = false } = {}) {
     assert.match(await page.evaluate(() => $('#sceneKind').textContent), /賜福・牌/, `${tag}: 場景列文字`);
     assert.deepEqual(await page.evaluate(() => stageTracks(0).filter((t) => t.el.classList.contains('bless-aim')).map((t) => t.id)), [lane], `${tag}: 預告軌有柔光 class`);
     assert.equal((await sfxLog(page)).some((k) => /^(bless|lily)/.test(k)), false, `${tag}: 預告沒有音效（W18c-3 拿掉）`);
-    const fxPx = () => page.evaluate(() => { const c = $('#sereneFx'); if (!c || !c.width) return 0; const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 2) n++; return n; });
     await frames(page, 4);
-    if (reduced) { assert.equal(await page.evaluate(() => sereneFx), null, `${tag}: 減少動態不建光束圖層`); assert.equal(await page.evaluate(() => sereneGl), null, `${tag}: 減少動態不建 WebGL 疊層`); }
-    else {
-      // W18c-2：推到預告第 2.5 拍（光柱變寬中），檢查疊層可見、draw call 上限、落點＝預告軌頂牌中心
-      const r = await page.evaluate(() => { const st = sereneAim.from + 10; sereneAimFrame(st); sereneGlFrame(st); const t = trackOf(0, sereneAim.ids[0]), q = t.topEl.getBoundingClientRect(), v = $('#viewport').getBoundingClientRect(); return { now: sereneAimPts(), id: sereneAim.ids[0], stats: sereneGl._stats(), pts: sereneAim.pts, cx: q.left + q.width / 2 - v.left, cy: q.top + q.height / 2 - v.top }; });
-      assert.ok(r.stats.visible, `${tag}: 預告中段 WebGL 疊層可見`);
-      assert.ok(r.stats.drawCalls >= 3 && r.stats.drawCalls <= 6, `${tag}: draw call ${r.stats.drawCalls}（暗場＋光柱＋光塵，≤ 6）`);
-      assert.ok(Math.abs(r.pts.to.x - r.cx) <= 4 && Math.abs(r.pts.to.y - r.cy) <= 4, `${tag}: 光柱落點在頂牌中心（${JSON.stringify(r.pts.to)} vs ${r.cx},${r.cy}；現在 ${JSON.stringify(r.now)} ${r.id}）`);
-      assert.ok(r.pts.from.y < r.pts.to.y, `${tag}: 光從上方來`);
-      if (process.env.BA_GPU) await shot(page, 'serene-card-beam.png');
-    }
+    // W18c-3：預告只有頂牌下方的金色呼吸光條（CSS），沒有全畫面演出
+    const pv = await page.evaluate((id) => { const t = trackOf(0, id); return { breath: getComputedStyle(t.pileEl, '::after').animationName, gl: sereneGl ? sereneGl._stats().visible : false, fx2d: !!sereneFx }; }, lane);
+    assert.equal(pv.breath, reduced ? 'none' : 'blessBreath', `${tag}: 預告軌頂牌下方的呼吸光條（${JSON.stringify(pv)}）`);
+    assert.equal(pv.gl, false, `${tag}: 預告不畫 WebGL`);
+    assert.equal(pv.fx2d, false, `${tag}: 預告不建 2D 光束圖層`);
+    if (process.env.BA_GPU && !reduced) await shot(page, 'serene-card-preview.png');
     await drive(page, { type: 'sceneSweep', tracks: [], kind: 'card', route: null });
     assert.deepEqual(await blessedIds(page), [], `${tag}: 規則生效前牌還是原樣`);
     await drive(page, { type: 'sceneAct', kind: 'card' });
@@ -81,7 +76,14 @@ async function runCard({ reduced = false } = {}) {
     const e = (await events(page, 'sceneBless'))[0];
     assert.ok(e && e.lanes && e.lanes[0], `${tag}: 收到 sceneBless 且玩家側有目標`);
     assert.deepEqual(await blessedIds(page), [e.lanes[0]], `${tag}: 只有被賜福的那軌有 .blessed`);
-    assert.equal(await page.evaluate((id) => !!trackOf(0, id).topEl.querySelector('.blessmark'), e.lanes[0]), true, `${tag}: 牌面有 ✦ 標記（不只靠顏色）`);
+    await page.waitForTimeout(T(700)); // 翻面 1 拍
+    const bl = await page.evaluate((id) => { const el = trackOf(0, id).topEl, f = el.querySelector('.face'), m = el.querySelector('.blessmark'), fs = getComputedStyle(f), mr = m.getBoundingClientRect(), fr = f.getBoundingClientRect(); return { tf: fs.transform, ring: getComputedStyle(f, '::after').animationName, bg: fs.backgroundImage, mark: Math.abs((mr.left + mr.width / 2) - (fr.left + fr.width / 2)) < 6 }; }, e.lanes[0]);
+    assert.ok(/matrix\(1\.06/.test(bl.tf), `${tag}: 賜福牌放大 1.06（${bl.tf}）`);
+    assert.ok(/gradient/.test(bl.bg), `${tag}: 整張金色填色`);
+    assert.equal(bl.ring, reduced ? 'none' : 'blessRing', `${tag}: 每拍擴散的光圈`);
+    assert.ok(bl.mark, `${tag}: ✦ 置中浮水印`);
+    if (process.env.BA_GPU && !reduced) await shot(page, 'serene-card-blessed.png');
+
     assert.equal(await page.evaluate(() => stageTracks(0).some((t) => t.el.classList.contains('bless-aim')), `${tag}: 降臨後預告光收掉`), false);
     assert.equal(await page.evaluate(() => document.querySelectorAll('#rvTops .chip.blessed').length), 1, `${tag}: NOVA 小面板同步`);
     assert.equal((await sfxLog(page)).some((k) => /^(bless|lily)/.test(k)), false, `${tag}: 降臨沒有音效`);
@@ -92,8 +94,7 @@ async function runCard({ reduced = false } = {}) {
     assert.equal((await sfxLog(page)).some((k) => /^(bless|lily)/.test(k)), false, `${tag}: 拍中沒有音效`);
     if (!reduced) {
       await frames(page, 6);
-      const ls = await page.evaluate(() => sereneGl._stats());
-      assert.ok(ls.card && (ls.visible || !process.env.BA_GPU), `${tag}: 降臨後 WebGL 疊層在畫匯聚粒子與星芒（${JSON.stringify(ls)}；軟體繪圖一幀可能超過演出長度，只在 BA_GPU=1 檢查可見）`);
+      assert.equal(await page.evaluate(() => sereneGl ? sereneGl._stats().visible : false), false, `${tag}: 降臨不畫 WebGL`);
       assert.ok(await page.evaluate((id) => trackOf(0, id).topEl.classList.contains('bless-land'), e.lanes[0]), `${tag}: 降臨的牌翻面`);
       await shot(page, 'serene-card.png');
     }
@@ -111,8 +112,7 @@ async function runFizzle() {
     await drive(page, { type: 'scenePreview', tracks: ['S'], kind: 'card', route: null });
     await drive(page, { type: 'sceneAct', kind: 'card' });
     await frames(page, 3);
-    const gl = await page.evaluate(() => { if (!sereneGl) return null; const b = curStep() / 4; sereneGl.frame(b + 3); return sereneGl._stats(); });
-    if (gl) assert.ok(!gl.card && !gl.visible, `fizzle: 光柱在 2 拍內收掉，不會一直亮著（${JSON.stringify(gl)}）`);
+    assert.equal(await page.evaluate(() => stageTracks(0).some((t) => t.el.classList.contains('bless-aim'))), false, 'fizzle: 預告光條收掉');
     assert.deepEqual(await blessedIds(page), [], 'fizzle: 沒有任何牌被賜福');
     assert.equal((await sfxLog(page)).some((k) => /^(bless|lily)/.test(k)), false, 'fizzle: 落空沒有音效');
     assert.match(await page.evaluate(() => $('#sceneLanes').textContent || ''), /光散了|^$/, 'fizzle: 沒有失敗橫幅（最多一句柔和的話）');
@@ -244,18 +244,18 @@ async function runCardPerf() {
     assert.deepEqual(errors, [], 'cardPerf: 無頁面錯誤');
   } finally { await g.close(); }
 }
-// Review Focus 3：演出中改視窗大小，光柱落點仍在頂牌中心、疊層大小跟著變
+// 演出中改視窗大小：百合位置與疊層大小跟著新版面
 async function runResize() {
-  const g = await launchGame(DESKTOP, { url: urlOf('card') });
+  const g = await launchGame(DESKTOP, { url: urlOf('lily') });
   const { page, errors } = g;
   try {
     await setup(page);
-    await drive(page, { type: 'scenePreview', tracks: ['S'], kind: 'card', route: null });
-    await frames(page, 3);
+    await page.waitForFunction(() => !!sereneCloud, null, { timeout: T(20000) });
+    await drive(page, { type: 'sceneSweep', tracks: [], kind: 'lily', route: null });
     await page.setViewportSize({ width: 1000, height: 700 });
-    await page.waitForTimeout(T(1600));
-    const r = await page.evaluate(() => { const st = sereneAim.from + 10; sereneAimFrame(st); sereneGlFrame(st); const t = trackOf(0, 'S'), q = t.topEl.getBoundingClientRect(), v = $('#viewport').getBoundingClientRect(), c = $('#sereneGl'); return { to: sereneAim.pts.to, cx: q.left + q.width / 2 - v.left, cy: q.top + q.height / 2 - v.top, cw: parseFloat(c.style.width), vw: v.width }; });
-    assert.ok(Math.abs(r.to.x - r.cx) <= 4 && Math.abs(r.to.y - r.cy) <= 4, `resize: 落點跟著頂牌（${JSON.stringify(r)}）`);
+    await page.waitForTimeout(T(800));
+    const r = await page.evaluate(() => { const v = $('#viewport').getBoundingClientRect(), c = $('#sereneGl'); return { cx: sereneLily.pts.center.x, vw: v.width, cw: parseFloat(c.style.width) }; });
+    assert.ok(Math.abs(r.cx - r.vw / 2) <= 2, `resize: 百合中心跟著新寬度（${JSON.stringify(r)}）`);
     assert.ok(Math.abs(r.cw - r.vw) <= 1, `resize: 疊層寬度跟著視窗（${r.cw} vs ${r.vw}）`);
     assert.deepEqual(errors, [], 'resize: 無頁面錯誤');
   } finally { await g.close(); }
@@ -370,7 +370,26 @@ async function runDegrade() {
 }
 
 
-const RUNS = { degrade: runDegrade, cardPerf: runCardPerf, resize: runResize, pause: runPause, backToBack: runBackToBack, glBoot: runGlBoot, glFallback: runGlFallback, lilyFallback: () => runLily({ gl: false }), card: () => runCard(), cardReduced: () => runCard({ reduced: true }), fizzle: runFizzle, lily: () => runLily(), lilyPerf: runLilyPerf, lilyReduced: runLilyReduced, noLoad: runNoLoad, ...(process.env.BA_GPU ? { white: runWhite } : {}) };
+// 被賜福的牌沒拍就被蓋過：舊牌金色褪成灰（Review Focus 1）
+async function runCover() {
+  const g = await launchGame(DESKTOP, { url: urlOf('card') });
+  const { page, errors } = g;
+  try {
+    await setup(page);
+    await drive(page, { type: 'scenePreview', tracks: ['S'], kind: 'card', route: null });
+    await drive(page, { type: 'sceneAct', kind: 'card' });
+    await frames(page, 3);
+    const id = (await events(page, 'sceneBless'))[0].lanes[0];
+    await page.evaluate((id) => { const C = { num: 2, color: 'CYAN', sym: '★', trap: false, fx: null, slapped: false, joker: false, step: curStep() }; match.place(0, id, { ...C, num: 3 }, C); renderDeal(trackOf(0, id), {}); }, id);
+    await page.waitForTimeout(T(600));
+    const r = await page.evaluate((id) => { const p = trackOf(0, id).pileEl.querySelector('.card.prev.blessed .face'); return p ? { filter: getComputedStyle(p).filter, ring: getComputedStyle(p, '::after').animationName } : null; }, id);
+    assert.ok(r && /grayscale/.test(r.filter), `cover: 被蓋過的賜福牌褪成灰（${JSON.stringify(r)}）`);
+    assert.equal(r.ring, 'none', 'cover: 光圈停止');
+    assert.deepEqual(errors, [], 'cover: 無頁面錯誤');
+  } finally { await g.close(); }
+}
+
+const RUNS = { cover: runCover, degrade: runDegrade, cardPerf: runCardPerf, resize: runResize, pause: runPause, backToBack: runBackToBack, glBoot: runGlBoot, glFallback: runGlFallback, lilyFallback: () => runLily({ gl: false }), card: () => runCard(), cardReduced: () => runCard({ reduced: true }), fizzle: runFizzle, lily: () => runLily(), lilyPerf: runLilyPerf, lilyReduced: runLilyReduced, noLoad: runNoLoad, ...(process.env.BA_GPU ? { white: runWhite } : {}) };
 const only = (process.env.BA_ONLY || '').split(',').filter(Boolean);
 for (const [k, f] of Object.entries(RUNS)) {
   if (only.length && !only.includes(k)) continue;

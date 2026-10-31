@@ -57,59 +57,9 @@
         THREE.CustomBlending), 0);
       veil.material.blendSrc = THREE.OneFactor; veil.material.blendDst = THREE.OneMinusSrcAlphaFactor;
 
-      // ---- 光柱（from → to；寬度 uW 0..1、流動雜訊）----
-      var beamU = { uFrom: { value: v2() }, uTo: { value: v2() }, uW: { value: 0 }, uA: { value: 0 }, uT: { value: 0 }, uMaxW: { value: 120 } };
-      var beam = mesh(quad(), mat(beamU,
-        'uniform vec2 uFrom, uTo; uniform float uW, uMaxW; varying vec2 vP;\n' +
-        'void main(){ vP = vec2(position.x * 2.0, (position.y + 0.5) * 1.3); vec2 d = uTo - uFrom; float L = max(1.0, length(d)); vec2 dir = d / L, n = vec2(-dir.y, dir.x);\n' +
-        '  float w = uMaxW * mix(0.25, 1.0, min(vP.y, 1.0)) * max(uW, 0.04) * 1.6; vec2 p = uFrom + dir * vP.y * L + n * vP.x * w;\n' +
-        '  gl_Position = projectionMatrix * modelViewMatrix * vec4(p.x, -p.y, 0.0, 1.0); }',
-        'uniform float uW, uA, uT; varying vec2 vP;\n' +
-        'void main(){ float x = vP.x, y = vP.y; float body = exp(-x * x * 3.5) * (0.35 + 0.65 * uW); float core = exp(-x * x * 140.0 / max(uW, 0.08)) * 0.75;\n' +
-        '  float flow = 0.75 + 0.25 * sin(y * 18.0 - uT * 7.0 + x * 3.0) * sin(y * 7.0 + uT * 2.3);\n' +
-        '  float end = 1.0 - smoothstep(0.78, 1.0, y); float tip = exp(-pow((1.0 - y) * 6.0, 2.0)) * exp(-x * x * 9.0) * 0.9 * (1.0 - smoothstep(1.2, 1.3, y)); float a = ((body * 0.7 * flow + core) * end + tip) * smoothstep(0.0, 0.1, y) * (0.55 + 0.45 * y) * uA;\n' +
-        '  vec3 c = mix(vec3(1.0, 0.95, 0.82), vec3(1.0), core); gl_FragColor = vec4(c * a, a); }'), 2);
-
-      // ---- 光塵（沿光柱緩升）----
-      var DUST = 160, dg = keep(new THREE.BufferGeometry()), ds = new Float32Array(DUST * 3);
-      for (var i = 0; i < DUST; i++) { ds[i * 3] = Math.random(); ds[i * 3 + 1] = Math.random() - 0.5; ds[i * 3 + 2] = Math.random(); }
-      dg.setAttribute('position', new THREE.BufferAttribute(ds, 3));
-      var dustU = { uFrom: beamU.uFrom, uTo: beamU.uTo, uMaxW: beamU.uMaxW, uA: { value: 0 }, uT: beamU.uT, uPx: { value: 1 } };
-      var dust = new THREE.Points(dg, mat(dustU,
-        'uniform vec2 uFrom, uTo; uniform float uMaxW, uT, uPx; varying float vA;\n' +
-        'void main(){ float s = fract(position.x - uT * (0.08 + 0.06 * position.z)); vec2 d = uTo - uFrom; float L = max(1.0, length(d)); vec2 dir = d / L, n = vec2(-dir.y, dir.x);\n' +
-        '  vec2 p = uFrom + dir * s * L + n * position.y * uMaxW * mix(0.3, 1.0, s) + vec2(sin(uT * 2.0 + position.z * 30.0) * 4.0, 0.0);\n' +
-        '  vA = sin(s * 3.14159) * (0.4 + 0.6 * position.z); gl_PointSize = (2.0 + 3.0 * position.z) * uPx;\n' +
-        '  gl_Position = projectionMatrix * modelViewMatrix * vec4(p.x, -p.y, 0.0, 1.0); }',
-        'uniform float uA; varying float vA; void main(){ vec2 q = gl_PointCoord - 0.5; float a = exp(-dot(q, q) * 14.0) * vA * uA; gl_FragColor = vec4(vec3(1.0, 0.96, 0.85) * a, a); }'));
-      dust.frustumCulled = false; dust.renderOrder = 3; dust.visible = false; scene.add(dust);
-
-      // ---- 降臨星芒 ----
-      var starU = { uA: { value: 0 }, uRot: { value: 0 } };
-      var star = mesh(quad(), mat(starU,
-        'varying vec2 vUv; void main(){ vUv = uv - 0.5; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-        'uniform float uA, uRot; varying vec2 vUv;\n' +
-        'void main(){ float c = cos(uRot), s = sin(uRot); vec2 p = mat2(c, -s, s, c) * vUv * 2.0; float r2 = dot(p, p);\n' +
-        '  float a = exp(-abs(p.x) * 60.0) * exp(-abs(p.y) * 2.5) + exp(-abs(p.y) * 60.0) * exp(-abs(p.x) * 2.5);\n' +
-        '  vec2 q = mat2(0.7071, -0.7071, 0.7071, 0.7071) * p; a += 0.35 * (exp(-abs(q.x) * 80.0) * exp(-abs(q.y) * 5.0) + exp(-abs(q.y) * 80.0) * exp(-abs(q.x) * 5.0));\n' +
-        '  a += exp(-r2 * 40.0) * 1.2 + exp(-r2 * 6.0) * 0.25; a *= uA; gl_FragColor = vec4(vec3(1.0, 0.97, 0.88) * a, min(a, 1.0)); }'), 5);
-
-      // ---- 匯聚粒子（降臨：0～0.5 拍匯聚到牌、之後 1 拍往上散開）----
-      var CONV = 120, cg = keep(new THREE.BufferGeometry()), cs = BA.sereneBurst ? BA.sereneBurst(11, CONV, 1) : new Float32Array(CONV * 4), cp = new Float32Array(CONV * 3);
-      for (i = 0; i < CONV; i++) { cp[i * 3] = cs[i * 4]; cp[i * 3 + 1] = cs[i * 4 + 1]; cp[i * 3 + 2] = cs[i * 4 + 3]; }
-      cg.setAttribute('position', new THREE.BufferAttribute(cp, 3));
-      var convU = { uAt: { value: v2() }, uL: { value: 0 }, uR: { value: 180 }, uPx: dustU.uPx };
-      var conv = new THREE.Points(cg, mat(convU,
-        GLSL_SMOOTH + 'uniform vec2 uAt; uniform float uL, uR, uPx; varying float vA;\n' +
-        'void main(){ float k = sm(uL / (0.4 + 0.2 * position.z)); float up = max(0.0, uL - 0.5);\n' +
-        '  vec2 p = uAt + position.xy * uR * (1.0 - k) + position.xy * up * 90.0 - vec2(0.0, up * up * 120.0 * (0.5 + position.z));\n' +
-        '  vA = (uL < 0.5 ? k : 1.0 - sm(up)) ; gl_PointSize = (3.0 + 4.0 * position.z) * uPx;\n' +
-        '  gl_Position = projectionMatrix * modelViewMatrix * vec4(p.x, -p.y, 0.0, 1.0); }',
-        'varying float vA; void main(){ vec2 q = gl_PointCoord - 0.5; float a = exp(-dot(q, q) * 12.0) * vA; gl_FragColor = vec4(vec3(1.0, 0.95, 0.8) * a, a); }'));
-      conv.frustumCulled = false; conv.renderOrder = 4; conv.visible = false; scene.add(conv);
-
       // ---- 百合點雲（主體＋拖尾殘影，共用幾何）----
-      var lilyU = { uBeat: { value: 0 }, uLag: { value: 0 }, uC: { value: v2() }, uH: { value: 300 }, uBar: { value: v2() }, uRot: { value: 0 }, uPx: dustU.uPx, uAm: { value: 1 }, uPulse: { value: 0 } };
+      var pxU = { value: 1 };
+      var lilyU = { uBeat: { value: 0 }, uLag: { value: 0 }, uC: { value: v2() }, uH: { value: 300 }, uBar: { value: v2() }, uRot: { value: 0 }, uPx: pxU, uAm: { value: 1 }, uPulse: { value: 0 } };
       var LILY_VS = GLSL_SMOOTH +
         'attribute float aDelay, aLum, aSeed; uniform float uBeat, uLag, uH, uRot, uPx, uPulse; uniform vec2 uC, uBar; varying float vA; varying vec3 vC;\n' +
         'void main(){ float b = uBeat - uLag;\n' +
@@ -142,7 +92,7 @@
       }
 
       // ---- 百合光環＋地面光陣（同一張四邊形）----
-      var haloU = { uC: lilyU.uC, uH: lilyU.uH, uRing: { value: 0 }, uGlyph: { value: 0 }, uT: beamU.uT, uPulse: lilyU.uPulse };
+      var haloU = { uC: lilyU.uC, uH: lilyU.uH, uRing: { value: 0 }, uGlyph: { value: 0 }, uT: { value: 0 }, uPulse: lilyU.uPulse };
       var halo = mesh(quad(), mat(haloU,
         'uniform vec2 uC; uniform float uH; varying vec2 vP;\n' +
         'void main(){ vP = vec2(position.x * 2.0, position.y * 2.0 + 0.55); vec2 p = uC + vec2(vP.x, -vP.y) * uH; gl_Position = projectionMatrix * modelViewMatrix * vec4(p.x, -p.y, 0.0, 1.0); }',
@@ -157,14 +107,13 @@
         '  a += glyph * 0.7; gl_FragColor = vec4(vec3(1.0, 0.9, 0.68) * a, min(a, 1.0)); }'), 5);
 
       // ---- 狀態 ----
-      var card = null;   // { from:{x,y}, to:{x,y}, beat0, land: beat|undefined, at:{x,y} }
       var lilyCue = null; // { center, height, bar, beat0 }
       var visible = false;
 
       function applyLevel() {
         var r = Math.min(dprCap, level > 0 ? 1 : (root.devicePixelRatio || 1));
         if (r !== dpr) { dpr = r; renderer.setPixelRatio(dpr); renderer.setSize(W, H, false); }
-        dustU.uPx.value = dpr;
+        pxU.value = dpr;
         if (lily) lg.setDrawRange(0, level > 0 ? Math.floor(lg.attributes.position.count / 2) : Infinity);
       }
       function resize(w, h) {
@@ -173,43 +122,21 @@
         dpr = Math.min(dprCap, root.devicePixelRatio || 1); if (level > 0) dpr = 1;
         renderer.setPixelRatio(dpr); renderer.setSize(W, H, false);
         camera.left = 0; camera.right = W; camera.top = 0; camera.bottom = -H; camera.updateProjectionMatrix();
-        veilU.uRes.value.set(W, H); dustU.uPx.value = dpr;
+        veilU.uRes.value.set(W, H); pxU.value = dpr;
       }
       function cue(c) {
         if (!c || lost) return;
-        if (c.phase === 'aim') card = { from: c.from, to: c.to, beat0: c.beat0, land: null };
-        else if (c.phase === 'land') { card = card || { from: c.at, to: c.at, beat0: c.beat0 - 4 }; card.land = c.beat0; card.at = c.at || card.to; card.to = card.at; }
-        else if (c.phase === 'fizzle') { if (card) { card.land = c.beat0; card.at = card.to; card.fizzle = true; } }
-        else if (c.phase === 'lily') lilyCue = { center: c.center, height: c.height, bar: c.bar, beat0: c.beat0 };
-        else if (c.phase === 'retarget' && card) { if (c.from) card.from = c.from; if (c.to) card.to = c.to; }
+        if (c.phase === 'lily') lilyCue = { center: c.center, height: c.height, bar: c.bar, beat0: c.beat0 };
         else if (c.phase === 'retargetLily' && lilyCue) { if (c.center) lilyCue.center = c.center; if (c.height) lilyCue.height = c.height; if (c.bar) lilyCue.bar = c.bar; }
-        else if (c.phase === 'off') { card = null; lilyCue = null; }
+        else if (c.phase === 'off') { lilyCue = null; }
       }
-      function hideAll() { veil.visible = beam.visible = dust.visible = star.visible = conv.visible = halo.visible = false; if (lily) { lily.visible = trail.visible = false; } }
+      function hideAll() { veil.visible = halo.visible = false; if (lily) { lily.visible = trail.visible = false; } }
       var calls = 0;
       function frame(beat) {
         if (lost) return;
         hideAll();
         var veilA = 0, flash = 0;
-        beamU.uT.value = beat * 0.5;
-        if (card) {
-          var b = beat - card.beat0, bb = BA.blessBeam(Math.min(b, 4));
-          beamU.uFrom.value.set(card.from.x, card.from.y); beamU.uTo.value.set(card.to.x, card.to.y);
-          var L = card.land == null ? -1 : beat - card.land;
-          if (L > 2) card = null;
-          else {
-            var fade = L < 0 ? 1 : 1 - BA.sereneBeamLevel(L * 3);
-            veilA = Math.max(veilA, bb.veil * (L < 0 ? 1 : 1 - BA.sereneBeamLevel(L)));
-            beamU.uW.value = bb.width; beamU.uA.value = fade * (bb.width > 0 ? 1 : 0);
-            beam.visible = beamU.uA.value > 0.002;
-            dustU.uA.value = bb.dust * fade; dust.visible = dustU.uA.value > 0.002;
-            if (L >= 0 && !card.fizzle) {
-              starU.uA.value = L < 0.25 ? L / 0.25 : Math.max(0, 1 - (L - 0.25) / 0.75); starU.uRot.value = L * 0.6;
-              var sz = 300 + 120 * starU.uA.value; star.position.set(card.at.x, -card.at.y, 0); star.scale.set(sz, sz, 1); star.visible = starU.uA.value > 0.002;
-              convU.uAt.value.set(card.at.x, card.at.y); convU.uL.value = L; conv.visible = L < 1.5;
-            }
-          }
-        }
+        haloU.uT.value = beat * 0.5;
         if (lilyCue && lily) {
           var lb = beat - lilyCue.beat0;
           if (lb > 10.5) lilyCue = null;
@@ -228,21 +155,21 @@
           }
         }
         veilU.uVeil.value = veilA; veilU.uFlash.value = flash; veil.visible = veilA > 0.002 || flash > 0.002;
-        var any = veil.visible || beam.visible || dust.visible || star.visible || conv.visible || halo.visible || (lily && lily.visible);
+        var any = veil.visible || halo.visible || (lily && lily.visible);
         if (!any) { if (visible) { renderer.clear(); canvas.style.visibility = 'hidden'; visible = false; } calls = 0; return; }
         if (!visible) { canvas.style.visibility = 'visible'; visible = true; }
         renderer.render(scene, camera);
         calls = renderer.info.render.calls;
       }
-      function clear() { card = null; lilyCue = null; hideAll(); if (visible) { renderer.clear(); canvas.style.visibility = 'hidden'; visible = false; } }
+      function clear() { lilyCue = null; hideAll(); if (visible) { renderer.clear(); canvas.style.visibility = 'hidden'; visible = false; } }
       canvas.style.visibility = 'hidden';
       return {
         resize: resize, cue: cue, frame: frame, clear: clear, setCloud: setCloud,
         hide: function () { if (visible) { renderer.clear(); canvas.style.visibility = 'hidden'; visible = false; } },
         degrade: function (lv) { if (lv > level) { level = lv; applyLevel(); } },
-        busy: function () { return !!(card || lilyCue); },
+        busy: function () { return !!lilyCue; },
         dispose: function () { disposables.forEach(function (d) { try { d.dispose(); } catch (e) { /* 略 */ } }); try { renderer.dispose(); } catch (e) { /* 略 */ } },
-        _stats: function () { return { visible: visible, drawCalls: calls, pts: lily ? Math.min(lg.attributes.position.count, lg.drawRange.count) : 0, level: level, lost: lost, card: !!card, lily: !!lilyCue }; },
+        _stats: function () { return { visible: visible, drawCalls: calls, pts: lily ? Math.min(lg.attributes.position.count, lg.drawRange.count) : 0, level: level, lost: lost, lily: !!lilyCue }; },
       };
     }
   };

@@ -1164,19 +1164,17 @@
     let gustT = 4, gustLen = 4, gustAge = 99, gustFix = null; const gustRnd = mulberry(777); // 陣風用獨立亂數（不影響鏡位／模式序列）
     const HTL = { x: 0, v: 0 }; // 髮尾跟隨的落後轉頭角（較慢的彈簧）
     const HT_MAX = [0.55, 0.32, 0.6], HT = { yaw: { x: 0, v: 0 }, pitch: { x: 0, v: 0 }, override: null, target: [0, 0] };
-    let blessT = -99; // W18c 靜謐賜福：預告期間（bless(cue) 每幀更新）人形停在 HOLD、轉頭望向鏡頭；停止更新 0.4 秒後恢復原本的節奏
     function headTurnStep(dt, rm, ig) {
       let ty = 0, tp = 0;
       const q = seq.pose, tIn = clock - seq.start;
       // 剩餘時間：以剩餘小節數估（音樂 BPM 會改變小節長度，單看 seq.dur 不準）
       const tLeft = Math.min(seq.start + seq.dur - clock, (seq.bars - (barCount - seq.startBar)) * barSec - (clock - lastBarAt));
-      const blessLook = blessT > clock;
-      if (seq.phase === 'hold' && (blessLook || (!ig && tIn > 0.6 && tLeft > 2.5)) && poseW.getComponent(q) > 0.99) { // W18c：對局中（ig）平常不轉頭，賜福預告時才轉
+      if (seq.phase === 'hold' && !ig && tIn > 0.6 && tLeft > 2.5 && poseW.getComponent(q) > 0.99) {
         const cd = camera.position.clone().sub(figure.position).sub(ctx.heads[q] || ctx.head);
         let rel = Math.atan2(cd.x, cd.z) - Math.atan2(FACE_DIR[q].x, FACE_DIR[q].z); rel = Math.atan2(Math.sin(rel), Math.cos(rel));
         if (Math.abs(rel) < 1.7) {
-          const mx = HT_MAX[q] * (rm ? 0.35 : 1) * (blessLook ? 1.15 : 1);
-          ty = Math.max(-mx, Math.min(mx, rel * (blessLook ? 1 : 0.85)));
+          const mx = HT_MAX[q] * (rm ? 0.35 : 1);
+          ty = Math.max(-mx, Math.min(mx, rel * 0.85));
           tp = Math.max(-0.1, Math.min(0.1, Math.atan2(cd.y, Math.hypot(cd.x, cd.z)) * 0.4)) * (rm ? 0.35 : 1);
         }
       }
@@ -1190,7 +1188,6 @@
       FM.spring(HTL, HT.yaw.x, rm ? 0.6 : 0.55, dt); SU.uHTL.value = HTL.x;
     }
     function step(dt) {
-      if (blessT > clock && seq.phase === 'hold') seq.start = Math.max(seq.start, clock - 0.45 * seq.dur); // W18c：預告期間不進入拆解（x 維持在 0.45 以下）
       clock += dt;
       const rm = isReduced(), ig = inGame();
       beat = Math.max(0, beat - dt * 2.6); kick += (beat - kick) * Math.min(1, dt * 9);
@@ -1330,12 +1327,6 @@
         parTX = Math.max(-1, Math.min(1, (sway || 0) / 26)) * 2;
         parTY = Math.max(-1, Math.min(1, ((typeof tilt === 'number' ? tilt : 15) - 15) / 20));
       },
-      // W18c 靜謐賜福預告：cue＝{ phase: 'look'|'beam'|'converge'|'release', k, x, y }。look／beam 每幀呼叫＝人形停在 HOLD 並轉頭望向鏡頭；converge 給一下節拍脈衝。
-      bless: function (cue) {
-        if (!ready || !cue) return;
-        if (cue.phase === 'look' || cue.phase === 'beam') blessT = clock + 0.4;
-        else if (cue.phase === 'converge' && 1 > beat) beat = 1;
-      },
       pulse: function (v) { const p = typeof v === 'number' ? Math.max(0, Math.min(1, v)) : 1; if (p > beat + 0.05) beat = p; },
       bar: function (info) {
         if (!ready) return;
@@ -1349,12 +1340,6 @@
       resize: function (w, h) {
         width = w || canvas.clientWidth || root.innerWidth; height = h || canvas.clientHeight || root.innerHeight;
         camera.aspect = width / height; camera.updateProjectionMatrix(); applyQuality();
-      },
-      eyeScreen: function () { // W18c-2：人形眼睛在本 canvas 的 CSS px（原點左上、y 向下）；尚未就緒或在鏡頭後面回 null。賜牌光柱的起點
-        if (!ready) return null;
-        const h = (ctx.heads[seq.pose] || ctx.head).clone().add(figure.position).addScaledVector(ctx.faceF, 0.04).project(camera);
-        if (h.z >= 1 || Math.abs(h.x) > 1.2 || Math.abs(h.y) > 1.2) return null;
-        return { x: (h.x * 0.5 + 0.5) * width, y: (0.5 - h.y * 0.5) * height };
       },
       isReady: function () { return ready; },
       snapshot: function () { return ready && BA.readbackFrame ? BA.readbackFrame(renderer, render) : null; },

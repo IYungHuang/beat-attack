@@ -423,14 +423,23 @@ body.theme-xfade, body.theme-xfade * { transition: background-color .9s ease, co
 @keyframes stampDrop { 0% { opacity: 0; transform: translate(-50%, -50%) scale(1.9); } 70% { opacity: 1; transform: translate(-50%, -50%) scale(.96); } 85% { transform: translate(-48%, -52%) scale(1.02); } 100% { transform: translate(-50%, -50%) scale(1); } }
 /* W18c 靜謐賜福：被賜福的牌（暖光＋✦，不只靠顏色）、預告軌邊的柔光 */
 .card.blessed { --c: #ffd98a; --cg: rgba(255,217,138,.5); }
-.card.blessed .face { border-color: #ffd98a; box-shadow: 0 0 26px rgba(255,217,138,.55), inset 0 0 14px rgba(255,236,190,.35); }
+.card.blessed:not(.slapped):not(.prev) { --c: #6a3c00; --cg: rgba(120,70,0,.35); } /* W18c-3：金底上的數字與圖騰用深棕，保持可讀 */
+.card.blessed .face { border-color: #ffd98a; }
+/* W18c-3 賜福牌＝金色、略大、每拍擴散光圈（不用文字；與一般目標牌、陷阱牌以顏色＋動態＋大小區分）。--beat-sec／--bless-phase 由 serenePreview 寫在軌道上 */
+.card.blessed:not(.slapped):not(.prev) .face { background-image: linear-gradient(160deg, #fff3cc 0%, #f4cf72 55%, #d9a23a 100%); border-color: #ffe9a6; transform: scale(1.06); box-shadow: 0 0 30px rgba(255,205,110,.75), inset 0 0 18px rgba(255,248,220,.6); }
+.card.blessed:not(.slapped):not(.prev) .face::after { content: ''; position: absolute; inset: -6px; border-radius: inherit; border: 2px solid rgba(255,220,130,.95); pointer-events: none; animation: blessRing var(--beat-sec, .5s) ease-out var(--bless-phase, 0s) infinite; }
+@keyframes blessRing { 0% { transform: scale(1); opacity: .8; } 100% { transform: scale(1.28); opacity: 0; } }
+.card.prev.blessed .face { filter: grayscale(1) brightness(.75); transition: filter calc(var(--beat-sec, .5s) / 2); animation: none; }
+.track.bless-aim .pile::after { content: ''; position: absolute; left: 8%; right: 8%; bottom: -24px; height: 10px; border-radius: 10px; pointer-events: none; transform: translateZ(40px); background: linear-gradient(90deg, rgba(255,210,110,0), #ffe39a 30%, #fff6d8 50%, #ffe39a 70%, rgba(255,210,110,0)); box-shadow: 0 0 34px 14px rgba(255,200,100,.85); opacity: calc(.5 + .5 * var(--bless-k, 0)); animation: blessBreath var(--beat-sec, .5s) ease-in-out var(--bless-phase, 0s) infinite; } /* 預告：頂牌下方的金色光條隨拍呼吸、逐漸變強 */
+@keyframes blessBreath { 0%, 100% { transform: translateZ(40px) scaleX(1); filter: brightness(1.5); } 50% { transform: translateZ(40px) scaleX(.75); filter: brightness(.55); } }
+@media (prefers-reduced-motion: reduce) { .card.blessed:not(.slapped):not(.prev) .face::after, .track.bless-aim .pile::after { animation: none; } }
+body.reduced-motion .card.blessed:not(.slapped):not(.prev) .face::after, body.reduced-motion .track.bless-aim .pile::after { animation: none; }
 .energy.en-pulse .ebar { box-shadow: 0 0 18px rgba(255,230,160,.95); transition: box-shadow .1s; } /* W18c：百合碎片注入能量條的那一下 */
 .card.bless-land .face { animation: blessFlip var(--beat-sec, .5s) cubic-bezier(.2,.8,.3,1) both; } /* W18c-2 降臨：牌翻面露出 ✦ */
-@keyframes blessFlip { 0% { transform: rotateY(90deg); filter: brightness(2.2); } 60% { filter: brightness(1.6); } 100% { transform: rotateY(0); filter: none; } }
+@keyframes blessFlip { 0% { transform: rotateY(90deg) scale(1.06); filter: brightness(2.2); } 60% { filter: brightness(1.6); } 100% { transform: rotateY(0) scale(1.06); filter: none; } }
 @media (prefers-reduced-motion: reduce) { .card.bless-land .face { animation: none; } }
-.card .blessmark { position: absolute; right: 8px; top: 6px; font-size: 18px; color: #ffe7a8; text-shadow: 0 0 8px rgba(255,217,138,.9); pointer-events: none; }
+.card .blessmark { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); font-size: 96px; line-height: 1; color: #fff; opacity: .2; pointer-events: none; } /* W18c-3：✦ 置中淡浮水印 */
 .chip.blessed { box-shadow: 0 0 10px rgba(255,217,138,.7); }
-.track.bless-aim .face { outline: 2px solid rgba(255,230,160, calc(.25 + .6 * var(--bless-k, 0))); outline-offset: 4px; box-shadow: 0 0 calc(10px + 34px * var(--bless-k, 0)) rgba(255,230,160, calc(.15 + .55 * var(--bless-k, 0))); } /* 預告的賜福軌：暖色實線（與霓虹的青色虛線區分；亮度隨預告進度） */
 .track.bless-aim .tlabel .key { border-color: #ffd98a; color: #ffd98a; }
 .card.banned-tap .face { animation: bannedTap .18s steps(2) 1; }
 @keyframes bannedTap { 0%, 100% { transform: none; } 50% { transform: translateX(-2px); } }
@@ -8368,7 +8377,6 @@ function sereneGlEnsure() { // W18c-2 WebGL 發光疊層：只建一次；減少
   if (sereneCloud) sereneGl.setCloud(sereneCloud);
   return sereneGl;
 }
-function sereneRetarget() {} // Task 4/5 填入：resize 後重算快取座標
 // 水晶百合模型（約 740 KB）只在 ?scene=serene 時載入；貼圖解碼成 canvas 給粒子查顏色
 var sereneLilyTex = null, sereneLily = null, sereneCloud = null, sereneGl = null; // sereneCloud：載入時預先算好的白金點雲（W18c-2）
 const SERENE_PTS = 12000; // sereneLily＝{ start, pts, gl } 進行中的百合（gl＝由 WebGL 疊層畫）
@@ -8398,19 +8406,14 @@ function serenePoint(el) { // 元素中心（相對 #viewport）；沒有元素�
   const q = el.getBoundingClientRect();
   return { x: q.left + q.width / 2 - v.left, y: q.top + q.height / 2 - v.top };
 }
-function sereneAimFrame(st) { // 每幀寫入預告進度（stageFrame 同路徑）；沒有預告時不碰 DOM
+function sereneAimFrame(st) { // 每幀寫入預告進度（--bless-k：光條逐漸變強）；不讀版面、沒有預告時不碰 DOM
   if (!sereneAim) return;
-  if (sereneAim.pts && !sceneReduced()) { // 軌道會隨鏡頭擺動：落點每幀跟著頂牌走（先讀版面、後寫樣式，一幀只觸發一次排版）
-    const t0 = trackOf(0, sereneAim.ids[0]); sereneAim.pts.to = serenePoint(t0 && (t0.topEl || t0.el));
-    if (sereneGl) sereneGl.cue({ phase: 'retarget', to: sereneAim.pts.to });
-  }
   const k = BA.sereneStepK(st, sereneAim.from, sereneAim.to);
   sereneAim.ids.forEach((id) => [0, 1].forEach((sd) => { const t = trackOf(sd, id); if (t) t.el.style.setProperty('--bless-k', k.toFixed(3)); }));
-  if (sceneReduced()) return;
-  const pt = sereneAim.pts ? sereneAim.pts.to : null;
-  if (!pt) return;
-  if (!sereneGl && sereneFx) sereneFx.cue({ phase: 'beam', k, x: pt.x, y: pt.y }); // WebGL 不可用時的 2D 備援
-  if (bgWhite && profile.theme === 'white') bgWhite.bless({ phase: 'look', k, x: pt.x, y: pt.y }); // 靜謐主題：背景人形停在 HOLD、轉頭望向鏡頭
+}
+function sereneBeatVars(el) { // W18c-3：一拍秒數與相位，讓呼吸光條、光圈的峰值落在拍上（寫在軌道上，牌繼承）
+  const B = STEP * 4, frac = ((curStep() % 4) + 4) % 4 / 4;
+  el.style.setProperty('--beat-sec', B.toFixed(3) + 's'); el.style.setProperty('--bless-phase', (-frac * B).toFixed(3) + 's');
 }
 function serenePreview(e) {
   const lilyAt = e.kind === 'lily' ? e.bar * 16 + match.world.sceneFx.lilySteps : e.bar * 16; // 百合：倒數到碎片注入能量條那一刻
@@ -8420,23 +8423,9 @@ function serenePreview(e) {
   if (!$('#sceneBar').hidden) $('#sceneLanes').textContent = sceneLanesText(e.tracks);
   sereneAimClear();
   sereneAim = { from: Math.max(0, e.bar * 16 - 16), to: e.bar * 16, ids: e.kind === 'card' ? e.tracks.slice() : [] };
-  sereneAim.ids.forEach((id) => [0, 1].forEach((sd) => { const t = trackOf(sd, id); if (t && (sd === 0 || pveSplit())) t.el.classList.add('bless-aim'); }));
-  if (!sceneReduced()) {
-    sereneAim.pts = sereneAimPts();
-    const gl = sereneGlEnsure();
-    if (gl && sereneAim.pts) gl.cue({ phase: 'aim', from: sereneAim.pts.from, to: sereneAim.pts.to, beat0: sereneAim.from / 4 });
-    else sereneFxEnsure();
-  }
+  sereneAim.ids.forEach((id) => [0, 1].forEach((sd) => { const t = trackOf(sd, id); if (t && (sd === 0 || pveSplit())) { t.el.classList.add('bless-aim'); sereneBeatVars(t.el); } }));
 }
-function sereneAimPts() { // 光柱起點（靜謐主題＝人形眼睛；其他主題＝上方天光）與落點（預告軌頂牌中心），只在預告開始與 resize 時讀版面
-  if (!sereneAim || !sereneAim.ids.length) return null;
-  const t0 = trackOf(0, sereneAim.ids[0]), to = serenePoint(t0 && (t0.topEl || t0.el));
-  const v = $('#viewport').getBoundingClientRect();
-  const eye = bgWhite && profile.theme === 'white' && bgWhite.eyeScreen ? bgWhite.eyeScreen() : null;
-  return { from: eye || { x: v.width * 0.5, y: -20 }, to };
-}
-function sereneRetarget() { // 視窗大小改變：重算快取座標
-  if (sereneAim && sereneAim.pts) { sereneAim.pts = sereneAimPts(); if (sereneGl && sereneAim.pts) sereneGl.cue({ phase: 'retarget', from: sereneAim.pts.from, to: sereneAim.pts.to }); }
+function sereneRetarget() { // 視窗大小改變：重算百合的快取座標
   if (sereneLily && sereneLily.pts) { sereneLily.pts = sereneLilyPts(); if (sereneGl) sereneGl.cue(Object.assign({ phase: 'retargetLily' }, sereneLily.pts)); }
 }
 let sereneSlow = 0, sereneLastT = 0;
@@ -8452,7 +8441,7 @@ function sereneGlFrame(st) { // 每幀：WebGL 疊層只更新 uniform（拍數�
   else if (sereneGl && sereneGl._stats().visible) sereneGl.frame(st / 4); // 收尾：最後一幀把畫面清掉
 }
 function sereneRes(text, hit) { if (sceneShow) sceneShow.res = { n: 0, text, hit, serene: true }; }
-function sceneBlessFx(e) { // 賜牌降臨：預告軌的光收掉，被賜福的頂牌換成目標牌（cardEl 依 c.blessed 畫暖光與 ✦）
+function sceneBlessFx(e) { // 賜牌降臨：預告光條收掉，被賜福的頂牌換成金色的目標牌（cardEl 依 c.blessed）
   sereneAimClear();
   const lanes = e.lanes || {};
   renderRival();
@@ -8460,15 +8449,9 @@ function sceneBlessFx(e) { // 賜牌降臨：預告軌的光收掉，被賜福�
   Object.keys(lanes).forEach((k) => { const sd = +k; if (sd === 0 || pveSplit()) sceneRefreshTop(sd, lanes[k], false); });
   if (lanes[0] || pveSplit() && lanes[1]) {
     sereneRes(`${lanes[0] || lanes[1]} 軌賜福`, true);
-    if (lanes[0] && !sceneReduced()) {
-      const t = trackOf(0, lanes[0]), pt = serenePoint(t && t.topEl);
-      if (t && t.topEl) { t.topEl.classList.add('bless-land'); t.topEl.style.setProperty('--beat-sec', (STEP * 4).toFixed(3) + 's'); }
-      if (sereneGlEnsure()) sereneGl.cue({ phase: 'land', at: pt, beat0: curStep() / 4 });
-      else if (sereneFxEnsure()) sereneFx.cue({ phase: 'converge', x: pt.x, y: pt.y, seed: e.bar });
-      if (bgWhite && profile.theme === 'white') bgWhite.bless({ phase: 'converge' });
-    }
+    [0, 1].forEach((sd) => { const id = lanes[sd]; const t = id && trackOf(sd, id); if (!t || !(sd === 0 || pveSplit())) return; sereneBeatVars(t.el); if (t.topEl && !sceneReduced()) t.topEl.classList.add('bless-land'); }); // W18c-3：只有牌本身的演出（翻面成金色），沒有全畫面效果
   }
-  else { sereneRes('光散了', false); if (sereneGl) sereneGl.cue({ phase: 'fizzle', beat0: curStep() / 4 }); } // W18c-2：光柔和散掉（沒有星芒與匯聚）
+  else sereneRes('光散了', false);
 }
 function sceneLilyFx(e) { // 百合：碎片注入能量條那一刻；能量條的延長由 energyCap 事件與 updateHud 呈現
   sereneAimClear();
