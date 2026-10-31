@@ -585,6 +585,27 @@ NOVA 四個難度的命中率都調低（easy 0.34、normal 0.36、hard 0.43、h
 
 > 自動：`npm test`（558 項）、`node tests/browser/match-golden.mjs`、`BA_GPU=1 node tests/browser/scene-hummer.mjs`、`BA_GPU=1 node tests/browser/scene-car.mjs`、`node tests/car-model.test.mjs`（`npm test` 已含）。sim 見 handoff §9，【推測】下限。
 
+### W18b　躁動場景：駭客／警察（2026-10-31，`feat/w18b-dystopia-impl`）
+
+網址：`?scene=dystopia`（對戰 NOVA）；`&sceneKind=hack` 只看駭客、`&sceneKind=police` 只看警察；加 `&split=pve` 看 NOVA 側。所有演出數字與時間【推測】，第一次實機動態由製作人看（見 `docs/handoff-w18b-dystopia.md`）。
+
+| # | 操作 | 預期 |
+| --- | --- | --- |
+| 1 | `sceneKind=hack` 看一次事件 | 左下淡入電腦螢幕，游標移到某軌頂牌並點下，那張牌當下變成駭客小丑牌；看得懂「這張被改了」；游標點擊落在牌變成鬼牌的那一刻 |
+| 2 | 被駭的牌是缺口時拍它 | 當鬼牌算（拍對缺口得分）；不需要時拍照鬼牌規則扣分 |
+| 3 | `sceneKind=police` 看一次事件 | 警帽從左上掉下，落在左側螢幕位置後自然彈跳；之後鬼牌被蓋 FORBIDDEN 印章 |
+| 4 | 看印章 | 鮮紅、有斑駁（缺墨）、框線粗；落下有輕微動畫；不蓋住數字以外的可讀資訊 |
+| 5 | 拍 FORBIDDEN 的牌 | 沒有反應：不計分、連擊不斷、疊層不動；牌輕微抖一下 |
+| 6 | 警察沒有鬼牌可蓋時 | 約 50% 機率誤傷一張一般牌（也蓋 FORBIDDEN）；其餘情況「落空」 |
+| 7 | 該側頂牌有 FORBIDDEN 時想按共鳴 | 共鳴失敗（方案 B） |
+| 8 | 設定打開「減少動態」 | 沒有 3D 螢幕、警帽、游標與印章落下動畫；牌面仍正確換成駭客牌／印章，音效保留 |
+| 9 | `split=pve` 與一般對 NOVA 各看一次 | NOVA 小面板的牌同步變成駭客牌／FORBIDDEN；躁動事件前後不顯示場景列 |
+| 10 | 3 軌、手機版面各看一次 | 螢幕／警帽位置合理，不壓到分數與牌軌 |
+| 11 | 螢幕出現的 1.5 秒內 | 螢幕會蓋住最左軌的標籤（F VOX），確認可接受（見 handoff 限制） |
+| 12 | 整體 | 一場最多 4 次事件；駭客 6、警察 8 步出手的節奏、警帽彈跳是否自然、音效是否太吵 |
+
+> 自動：`npm test`、`node tests/browser/match-golden.mjs`、`BA_GPU=1 node tests/browser/scene-dystopia.mjs`（印章顏色檢查需要 GPU）、`scene-car`、`scene-hummer`。sim 見 `docs/construction/w18b-dystopia-guidance.md` 末，【推測】。
+
 ---
 
 ## D. 回報格式

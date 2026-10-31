@@ -38,6 +38,9 @@
 | `petAct` | 沿用 `cleansed` 的 skill 音（不另做） | W13a：3D 圖騰從晶片出擊（`src/petFx.js`，畫在 `#hexPhys` overlay）——流明光束打碎被擋的控制、宵從 NOVA 能量條吸走一段（`#rvEn` 殘影）；牌面下方 `#petTag` 只寫名字「流明」／「宵」；晶片 `.act` 金環保留；WebGL 不可用時只有晶片閃＋名牌 | 無 | prefers-reduced-motion：只有晶片色閃＋靜態名牌，能量直接跳，不建 3D 物件 |
 | 反轉（W10a，`cast` id REVERSE） | 沿用 castReceived | 預告時全部軌道閃紫框；生效時版面左右顛倒（按鍵跟字母）、標籤「反轉中 n 拍」；Rapier：鏡面掃過、標頭碎片翻面落下（≤ 24 剛體） | 無 | prefers-reduced-motion：閃框改靜態外框，不生剛體 |
 | 吹散（W18a，`smokeBlow`） | 「呼」音效（`whoosh`） | 該軌的煙往外炸散 0.45 秒，該軌模糊與靜態層同時移除；NOVA 側只在 `split=pve` 看得到 | 無（不給分、不動連擊與層） | prefers-reduced-motion：只有音效（`whoosh`），不畫煙散動畫 |
+| 駭客改牌（W18b，`sceneHack`） | 點擊聲（`hackClick`）＋故障聲（`hackGlitch`）；沒有可改的牌時只有點擊聲 | 游標甩到被駭的牌並點下，該牌換成駭客小丑牌（`hackIn` 0.6 秒故障錯位）；NOVA 小面板同步；不顯示場景列 | 無（不動連擊與層；該牌之後當鬼牌計分） | prefers-reduced-motion：只換牌面與音效，不播 `hackIn`、不出游標與螢幕 |
+| 警察蓋章（W18b，`sceneBan`） | 警帽落地悶響（`copThud`，有 3D 警帽時在帽子碰地那一刻）＋蓋章聲（`stampHit`，只在玩家側有牌被蓋時） | 被蓋的牌落下鮮紅 FORBIDDEN 印章（160 ms 落下動畫）；NOVA 小面板同步 | 無（蓋章本身不算失誤） | prefers-reduced-motion：印章直接出現，不播落下動畫、不出警帽 |
+| 拍到失效牌（W18b，`bannedSlap`） | 短促悶聲（`bannedTap`） | 該張 FORBIDDEN 牌輕微抖動（`banned-tap`）；不計分、不飄字 | 無（不斷連擊、不動層，也不算 miss／wrong） | prefers-reduced-motion：只有音效，牌不抖 |
 
 ## 2. 給後續任務的備註
 
