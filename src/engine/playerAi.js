@@ -29,7 +29,15 @@
     var harmRate = function () { return 0.75 * pp.p; };
     var active = function () { return IDS.filter(function (id) { return W.tracks[id].active; }); };
     var at = function (t, fn) { acts.push({ t: t, fn: fn }); };
-    var input = function (act, t) { m.input(0, act, t); };
+    var isBanned = function (c) { return !!(c && c.banned); }; // W18b：FORBIDDEN 失效牌（不依賴 match API，測試用的假 match 也能跑）
+    var input = function (act, t) {
+      // W18b：永不拍 FORBIDDEN 失效牌，桌上有失效牌時也不按共鳴（引擎會把共鳴判成 bad）
+      if ((act.type === 'slap' && isBanned(S.tops[act.track])) || (act.type === 'harmony' && active().some(function (k) { return isBanned(S.tops[k]); }))) {
+        stats.bannedSkips = (stats.bannedSkips || 0) + 1; // 用到才設
+        return;
+      }
+      m.input(0, act, t);
+    };
 
     function attExtra(id, now) {
       var x = (pp.attLane || 0) * Math.max(0, active().length - 1);
@@ -148,6 +156,9 @@
     }
     m.on(function (e) {
       if (e.type === 'deal' && e.side === 0) { sees(e.track, e.card, e.at); harmCheck(e.at); }
+      else if (e.type === 'sceneHack' && e.track && e.sides.indexOf(0) >= 0) { // W18b：自己這側的牌被駭成小丑牌，重新判一次（只走鬼牌那段，不動 lastDeal）
+        var ld = lastDeal[e.track]; sees(e.track, S.tops[e.track], e.at); lastDeal[e.track] = ld;
+      }
       else if (e.type === 'link' && e.on) harmCheck((pp.songStart || 0) + e.step * pp.stepSec); // 連線上升緣
       else if (e.type === 'section') { if (lawPrev !== e.law) { ruleT = sectionT; lawPrev = e.law; } }
       else if (e.type === 'bar') { sectionT = e.at; pendingBar = e.at; }

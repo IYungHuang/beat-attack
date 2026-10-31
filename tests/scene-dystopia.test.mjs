@@ -13,6 +13,7 @@ for (const f of ['config', 'chart', 'deal', 'judge', 'layers', 'scene']) require
 const BA = require('../src/engine/match.js');
 require('../src/engine/novaAi.js');
 require('../src/engine/schedule.js');
+require('../src/engine/playerAi.js');
 require('../src/replay.js');
 const manifest = fs.readFileSync(path.join(root, 'charts/manifest.js'), 'utf8');
 for (const f of [...manifest.matchAll(/'([^']+\.js)'/g)].map((m) => m[1])) require(path.join(root, 'charts', f));
@@ -288,4 +289,62 @@ test('不開場景不多欄位：跑完一首 snapshot 與牌物件沒有 hacked
   }
   const js = JSON.stringify(m.snapshot());
   assert.ok(!js.includes('hacked') && !js.includes('banned'));
+});
+
+// ================= Task 3：NOVA 與模擬玩家 =================
+test('nova-banned-skip：NOVA 排好要拍的牌出手前被蓋章 → 分數連擊不變，aiAct res 為 banned', () => {
+  const { m, events, N } = mk();
+  const c = put(m, 1, 'A', { fx: 'RES' });
+  m.setup(1, { combo: 3, score: 400 });
+  N.pending.push({ t: 0.1, t0: 0, id: 'A', card: c, act: 'hit' });
+  c.banned = true;
+  m.aiTick(1);
+  assert.equal(N.score, 400); assert.equal(N.combo, 3); assert.ok(!c.slapped);
+  assert.deepEqual(events.filter((e) => e.type === 'aiAct').map((e) => [e.res, e.track]), [['banned', 'A']]);
+  assert.equal(N.pending.length, 0);
+});
+
+test('NOVA 對駭客牌重新判定：缺口鬼牌在 JK 延遲內出手為 hit；同種子結果相同', () => {
+  const runOnce = (bar) => {
+    const { m, act, N } = mk({ ids: ['A', 'S', 'D'] });
+    N.ai.skill = 1;
+    [0, 1].forEach((si) => { put(m, si, 'A', { slapped: true, num: 3 }); put(m, si, 'S', { slapped: true, num: 3 }); put(m, si, 'D', { num: 5, step: bar * 16 - 3 }); });
+    const old = { t: 0.1, t0: 0, id: 'D', card: N.tops.D, act: 'wrong' }; // 駭客前原本排好的決策要被取消
+    N.pending.push(old);
+    act('hack', bar);
+    return { N, old };
+  };
+  let hits = 0;
+  for (let bar = 3; bar < 60; bar++) {
+    const a = runOnce(bar), b = runOnce(bar);
+    assert.ok(!a.N.pending.includes(a.old));
+    assert.equal(a.N.tops.D.hacked, true);
+    assert.deepEqual(a.N.pending.map((p) => [p.act, p.id, +p.t.toFixed(9)]), b.N.pending.map((p) => [p.act, p.id, +p.t.toFixed(9)]));
+    assert.ok(a.N.pending.length <= 1);
+    if (a.N.pending.length) { assert.equal(a.N.pending[0].act, 'hit'); assert.ok(a.N.pending[0].t >= BA.CONFIG.jokerAi.extraDelay); hits++; }
+  }
+  assert.ok(hits > 10, `只有 ${hits} 次出手`);
+});
+
+test('playerAi 不拍 banned：躁動 police-only 整首，side 0 的 bannedSlap = 0（且守門確實擋過）', () => {
+  let bans = 0, bannedSlaps = 0, skips = 0, banned = 0;
+  for (const seed of [3, 4, 5, 6, 7, 8]) {
+    const C = BA.charts.full;
+    const { m, env } = build(seed, C, { sceneFx: BA.sceneFxMeta(C, seed, { kind: 'police' }, 'dystopia') });
+    let s = 1; const R = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+    const STEP = env.step();
+    const pl = BA.createPlayerAi(m, { p: 1, rtMu: 0.4, rtSd: 0.05, stepSec: STEP }, R);
+    m.on((e) => { if (e.type === 'sceneBan') { bans++; banned += Object.values(e.hits).flat().length; } if (e.type === 'bannedSlap' && e.side === 0) bannedSlaps++; });
+    for (let st = 0; st < env.totalSteps + 16; st++) {
+      const t = st * STEP;
+      if (st < env.totalSteps) BA.scheduleRules({ world: m.world, me: m.sides[0], secOfBar: env.secOfBar, step: st, t, novaOn: true, push: (e) => m.enqueue(e) });
+      m.advance(t); pl.run(t);
+      for (;;) { const nt = pl.next(); if (!(nt < t + STEP)) break; m.advance(nt); pl.run(nt); }
+    }
+    skips += pl.stats.bannedSkips || 0;
+  }
+  assert.ok(bans >= 18, `sceneBan ${bans} 次`);
+  assert.ok(banned > 0, '至少蓋到一張牌');
+  assert.equal(bannedSlaps, 0);
+  assert.ok(skips > 0, '守門沒有被觸發過，這個測試沒有鑑別力');
 });

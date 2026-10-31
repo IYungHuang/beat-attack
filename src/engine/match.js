@@ -444,6 +444,7 @@
       var S = nova;
       if (act.type === 'harmony') {
         var p = act.p, ids = activeIds();
+        if (p.snap.some(function (c) { return c.banned; })) return; // W18b：快照裡有 FORBIDDEN 失效牌，不再算共鳴
         if (!ids.every(function (k, j) { return S.tops[k] === p.snap[j]; })) {
           // 寬限（與玩家同一規則）：快照被換掉的時刻 ≥ 按下時刻 − grace 也算
           var h = S.harmHist, okG = false, tNow = T();
@@ -458,6 +459,7 @@
       } else if (act.type === 'slap') {
         var q = act.p;
         if (S.tops[q.id] !== q.card || q.card.slapped) return;
+        if (q.card.banned) { emit({ type: 'aiAct', side: 1, res: 'banned', track: q.id }); return; } // W18b：出手前被蓋章＝沒有效果（不計分、不斷連擊、不標 slapped）
         // W10a2：NOVA 拍鬼牌——與玩家相同，在標記 slapped 之前於結算當下重算必要性
         if (q.card.joker) q.act = jokerNeeded(harmonyInfoApi(S)) ? 'joker' : 'jokerWrong';
         q.card.slapped = true;
@@ -1057,7 +1059,8 @@
           c.joker = true; c.hacked = true; c.num = 0; c.color = 'JOKER'; c.sym = '★'; c.fx = null; // 原本的 RES／ABL／雙生／法則全部失效
           hit.push(si);
         });
-        emit({ type: 'sceneHack', side: -1, bar: e.bar, track: pick, sides: hit });
+        if (hit.indexOf(1) >= 0 && ai && ai.onHack) ai.onHack(pick); // NOVA 看到牌變了：對這張牌重新判定一次（沿用鬼牌落下的判定）
+        emit({ type: 'sceneHack', side: -1, bar: e.bar, track: pick, sides: hit, at: T() });
         return;
       }
       // police：各側各自看——有小丑牌（存在、未拍、未 banned）就全蓋；沒有就走共用的 50% 誤傷
