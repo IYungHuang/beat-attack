@@ -18,6 +18,8 @@
       var st0 = Number.isFinite(step) ? step : x.curStep();
       var r = x.erng('nova-deal', x.trackCode[id], st0); // 同一事件的拍牌決策與延遲，依序取同一個流
       var c = x.cardFor('nova', id, prev, st0);
+      // W18b §9 感染：在任何判定與 LINK／DOUBLE 之前就改成駭客小丑牌（與玩家 deal() 在 applyFx 前套用一致），下面照鬼牌規則判定一次
+      var infected = !!(x.sceneInfect && x.sceneInfect(S, id, st0, c, at));
       if (prev && !prev.slapped && x.cardIsTarget(prev, S.prevs[id])) S.combo = 0; // 漏拍（rules：只歸零連擊）
       var ref = prev || S.prevs[id]; // W18a（Q-W18-2）：頂牌被跑車清空時沿用殘影；開局兩者皆 null，結果不變
       S.prevs[id] = ref;
@@ -57,7 +59,8 @@
         S.pending.push({ t: at + A.delayMin + r() * (A.delayMax - A.delayMin) + jx + delayBonus, t0: at, id: id, card: c, act: act });
       }
       if (x.isLinked(1)) harmRoll(x.erng('nova-harm', x.trackCode[id], st0), at, fog || BA.sceneSmokeLive(S, st), 'deal');
-      x.emit({ type: 'aiDeal', side: 1, track: id, step: st0 });
+      if (infected) x.emit({ type: 'aiDeal', side: 1, track: id, step: st0, infected: true });
+      else x.emit({ type: 'aiDeal', side: 1, track: id, step: st0 });
     }
     var beatEval = function () { return x.cfg.novaHarmBeat !== false; };
     // 共鳴評估：頂牌湊成（和 10 或同色、無陷阱）時擲一次，成功排一個共鳴輸入（結算時快照仍相符才得分）。
@@ -113,7 +116,28 @@
       if (x.blocked && x.blocked(0, id, atStep)) return; // 目標在生效時仍受控／免疫：不排（W6e2 步驟 6）
       input({ type: 'queueCast', id: id, t: at + 4 * x.stepSec(), at: atStep });
     }
-    return { onDeal: onDeal, tick: tick, onBar: onBar, onBeat: onBeat };
+    // W18b 駭客：NOVA 這一軌的頂牌被改成小丑牌。取消這張牌原本排好的決策，照 onDeal 的鬼牌規則重判一次；
+    // 亂數沿用 nova-deal 流但換一個步位（只在躁動場景才會走到，不影響不開場景的取用順序）。
+    function onHack(id) {
+      var c = S.tops[id];
+      if (!c || !c.joker) return;
+      for (var i = S.pending.length - 1; i >= 0; i--) {
+        var p = S.pending[i];
+        if (p.card === c || (p.act === 'harm' && p.snap.indexOf(c) >= 0)) S.pending.splice(i, 1);
+      }
+      if (S.harmKey) S.harmKey = null; // 頂牌的共鳴資格變了，允許下一拍重新評估
+      var st = x.curStep(), JK = x.cfg.jokerAi;
+      if (!JK || !x.jokerNeeded || (S.lock && st < S.lock.until && (S.lock.id === id || S.lock.id2 === id))) return;
+      var fog = st < S.fogUntil, smk = BA.sceneSmokeAt(S, id, st), rev = st < (S.reverseUntil || 0);
+      var FG = x.cfg.abil.FOG, RV = x.cfg.abil.REVERSE, NS = x.cfg.abil.NOISE, noi = !!S.noise && st < S.noise.until;
+      var r = x.erng('nova-deal', x.trackCode[id], c.step + 1000003), act = null;
+      if (x.jokerNeeded(x.harmonyInfo(S))) { if (r() < S.ai.skill * ((fog || smk) ? FG.novaHit : 1) * JK.hitK * (rev ? RV.novaHit : 1) * (noi ? NS.novaHit : 1)) act = 'hit'; }
+      else if (r() < JK.wrongK * (1 - S.ai.skill)) act = 'wrong';
+      if (!act) return;
+      var now = x.now(), A = S.ai;
+      S.pending.push({ t: now + A.delayMin + r() * (A.delayMax - A.delayMin) + JK.extraDelay, t0: now, id: id, card: c, act: act });
+    }
+    return { onDeal: onDeal, tick: tick, onBar: onBar, onBeat: onBeat, onHack: onHack };
   };
 
   if (typeof module !== 'undefined' && module.exports) module.exports = BA;

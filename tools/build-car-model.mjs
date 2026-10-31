@@ -1,5 +1,8 @@
 // W18a：把 tools/car-model.py 產出的 car.json + car.jpg 轉成 base64 內嵌 JS（預設 assets/models/car-predator.js）。
 // 用法：node tools/build-car-model.mjs <outdir>/car.json <outdir>/car.jpg [--name PREDATOR] [--out assets/models/car-predator.js] [--title '跑車「Midnight Predator」']
+//        [--global carModels] [--license '…'] [--coord '…']（W18b 道具用；預設值＝原本的跑車輸出，逐字相同）
+//   --global：掛在 BA.<global>.<name>（道具：propModels）。--license／--coord：檔頭的授權、座標說明行。
+//   JSON 若有 panel（tools/car-model.py --panel 量的螢幕面板外框），原樣帶進輸出（panel: { x0, x1, y0, y1, z, … }）。
 // 格式（掛 BA.carModels.<name>，預設 PREDATOR；座標 Y 向上、車頭朝 +X、車寬沿 Z、車長 = 1、底部 y = 0、XZ 置中）：
 //   size: [L, H, W]
 //   pos：int16 LE，實際值 = q / 32767 * 0.5 * max(L, H, W)（等比量化，偏移固定 0）
@@ -14,7 +17,8 @@ const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..')
 const MAX_BYTES = 1_000_000;
 
 const argv = process.argv.slice(2);
-const opts = { name: 'PREDATOR', out: 'assets/models/car-predator.js', title: '跑車「Midnight Predator」' };
+const opts = { name: 'PREDATOR', out: 'assets/models/car-predator.js', title: '跑車「Midnight Predator」', global: 'carModels',
+  license: '授權：CC BY 4.0，標註全文見 assets/models/README.md。', coord: '座標：Y 向上、車頭朝 +X、車寬沿 Z；車長 L = 1，底部 y = 0，XZ 置中。' };
 const pos_ = [];
 for (let i = 0; i < argv.length; i++) {
   const key = argv[i].startsWith('--') ? argv[i].slice(2) : null;
@@ -50,14 +54,16 @@ const uv = Uint16Array.from(src.uv, (v) => clamp(Math.round(v * 65535), 0, 65535
 const idx = Uint16Array.from(src.idx);
 const tex = 'data:image/jpeg;base64,' + fs.readFileSync(jpgPath).toString('base64');
 const sz = size.map((v) => +v.toFixed(6));
+const G = opts.global;
+const panel = src.panel ? `\n  panel: { ${Object.entries(src.panel).map(([k, v]) => `${k}: ${+(+v).toFixed(6)}`).join(', ')} },` : '';
 
 const js = `/* Beat Attack W18a — ${opts.title}（由 tools/car-model.py 減面、tools/build-car-model.mjs 產出，勿手改）
  * ${verts} 頂點 / ${tris} 三角面；int16 位置 + int8 法線 + uint16 UV + uint16 索引 + 1024² JPEG 貼圖，base64 內嵌（file:// 可載入、Node 可 require）。
- * 座標：Y 向上、車頭朝 +X、車寬沿 Z；車長 L = 1，底部 y = 0，XZ 置中。
+ * ${opts.coord}
  * UV：v 已翻成 glTF／three 慣例（原點在左上），貼圖請用 flipY = false。
- * 授權：CC BY 4.0，標註全文見 assets/models/README.md。 */
-(globalThis.BA = globalThis.BA || {}).carModels = BA.carModels || {};
-BA.carModels.${opts.name} = { verts: ${verts}, tris: ${tris}, size: [${sz.join(', ')}],
+ * ${opts.license} */
+(globalThis.BA = globalThis.BA || {}).${G} = BA.${G} || {};
+BA.${G}.${opts.name} = { verts: ${verts}, tris: ${tris}, size: [${sz.join(', ')}],${panel}
   pos: '${b64(pos)}',
   nrm: '${b64(nrm)}',
   uv: '${b64(uv)}',

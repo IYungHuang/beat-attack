@@ -1,15 +1,29 @@
 # W18a：Meshy 跑車 OBJ → 減面、正規化的 JSON + JPEG 貼圖 + 預覽圖（給 tools/build-car-model.mjs 用）。
-# 用法：blender -b --factory-startup -P tools/car-model.py -- <src.obj> <outdir> [--front -x|+x|-y|+y]
+# 用法：blender -b --factory-startup -P tools/car-model.py -- <src.obj> <outdir> [--front -x|+x|-y|+y] [--up z|y] [--norm length|height|max]
+#        [--out-name car] [--tris 22000] [--panel] [--view-front]
 # --front：原檔（Blender 匯入後）車頭朝哪個軸，預設 -x（跑車）。
+# W18b 道具（警帽、螢幕）加的選項，預設值＝原本的行為：
+#   --up：原檔（Blender 匯入後）哪個軸向上，預設 z；y 時先把 Y 轉成 Z。
+#   --norm：正規化用哪個尺寸當 1，預設 length（X 長）；height＝高、max＝三軸最大。
+#   --out-name：輸出檔名（<name>.json、<name>.jpg），預設 car。
+#   --tris：減面目標三角面數，預設 22000。
+#   --panel：量「正面（three +Z）最前方的平面」外框（螢幕面板），寫進 JSON 的 panel = { x0, x1, y0, y1, z }（輸出座標）。
+#   --view-front：預覽多一張正面（three +Z 方向）的 prev_front.png（看帽帶文字、螢幕面板用）。
 # 輸出座標系（three 慣例）：Y 向上、車頭朝 +X、車寬沿 Z；車長 = 1，底部 y = 0，XZ 置中。
 # 原檔（Blender 匯入後）車長沿 X、高沿 Z、車頭朝 −X。
 import bpy, bmesh, sys, os, json, math, mathutils
 
-TARGET_TRIS = 22000
 _args = sys.argv[sys.argv.index('--') + 1:]
 src, outdir = _args[:2]
-FRONT = _args[_args.index('--front') + 1] if '--front' in _args else '-x'
+_opt = lambda k, d: _args[_args.index(k) + 1] if k in _args else d
+FRONT = _opt('--front', '-x')
 assert FRONT in ('-x', '+x', '-y', '+y'), FRONT
+UP = _opt('--up', 'z'); assert UP in ('z', 'y'), UP
+NORM = _opt('--norm', 'length'); assert NORM in ('length', 'height', 'max'), NORM
+NAME = _opt('--out-name', 'car')
+TARGET_TRIS = int(_opt('--tris', '22000'))
+PANEL = '--panel' in _args
+VIEW_FRONT = '--view-front' in _args
 os.makedirs(outdir, exist_ok=True)
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -34,6 +48,7 @@ print('DEC_TRIS', len(me.loop_triangles))
 
 # 繞 Z 轉到車頭 → +X（-x：180°），再 Blender (x, y, z) → three (x, z, −y)
 def conv(v):
+    if UP == 'y': v = mathutils.Vector((v.x, -v.z, v.y))  # Y 向上 → Z 向上
     if FRONT == '-x': x, y = -v.x, -v.y
     elif FRONT == '+x': x, y = v.x, v.y
     elif FRONT == '-y': x, y = -v.y, v.x
@@ -43,7 +58,8 @@ def conv(v):
 cos = [conv(v.co) for v in me.vertices]
 mn = [min(c[i] for c in cos) for i in range(3)]
 mx = [max(c[i] for c in cos) for i in range(3)]
-s = 1.0 / (mx[0] - mn[0])
+ext = [mx[i] - mn[i] for i in range(3)]
+s = 1.0 / (ext[0] if NORM == 'length' else ext[1] if NORM == 'height' else max(ext))
 off = ((mn[0] + mx[0]) / 2, mn[1], (mn[2] + mx[2]) / 2)
 
 uvl = me.uv_layers.active.data
@@ -69,7 +85,26 @@ for lt in me.loop_triangles:
         tri.append(j)
     idx += tri
 print('VERTS', len(pos) // 3, 'TRIS', len(idx) // 3)
-json.dump({'pos': pos, 'nrm': nrm, 'uv': uv, 'idx': idx, 'origTris': orig}, open(os.path.join(outdir, 'car.json'), 'w'))
+out = {'pos': pos, 'nrm': nrm, 'uv': uv, 'idx': idx, 'origTris': orig}
+if PANEL:
+    # 螢幕面板：法線朝 +Z（cos > 0.9）的三角面，依 z 分層（每層 1% 物件深度）取面積最大的那一層，量 XY 外框
+    cand = []
+    for lt in me.loop_triangles:
+        n = conv(mathutils.Vector(lt.normal))
+        if n[2] < 0.9: continue
+        P = [cos[v] for v in lt.vertices]
+        cand.append(([(p[0] - off[0]) * s for p in P], [(p[1] - off[1]) * s for p in P], [(p[2] - off[2]) * s for p in P], lt.area * s * s))
+    bw = 0.01 * ext[2] * s
+    bins = {}
+    for c in cand:
+        k = round(sum(c[2]) / 3 / bw)
+        bins[k] = bins.get(k, 0) + c[3]
+    kb = max(bins, key=bins.get)
+    front = [c for c in cand if abs(round(sum(c[2]) / 3 / bw) - kb) <= 1]
+    xs = [x for c in front for x in c[0]]; ys = [y for c in front for y in c[1]]; zs = [z for c in front for z in c[2]]
+    out['panel'] = {'x0': min(xs), 'x1': max(xs), 'y0': min(ys), 'y1': max(ys), 'z': max(zs), 'area': sum(c[3] for c in front), 'tris': len(front)}
+    print('PANEL', out['panel'])
+json.dump(out, open(os.path.join(outdir, NAME + '.json'), 'w'))
 
 # 貼圖：取 base color 圖，縮成 1024² 存 JPEG 85
 sc = bpy.context.scene
@@ -88,7 +123,7 @@ sc.view_settings.view_transform = 'Standard'  # 避免 AgX/Filmic 把貼圖存�
 sc.view_settings.look = 'None'
 sc.render.image_settings.file_format = 'JPEG'
 sc.render.image_settings.quality = 85
-img.save_render(os.path.join(outdir, 'car.jpg'), scene=sc)
+img.save_render(os.path.join(outdir, NAME + '.jpg'), scene=sc)
 
 # 預覽：把物件改成 three 座標（頂點直接改寫），四個角度
 for i, v in enumerate(me.vertices):
@@ -101,8 +136,10 @@ sc.render.resolution_x = 640; sc.render.resolution_y = 360
 w = bpy.data.worlds.new('w'); sc.world = w; w.use_nodes = True
 bg = next(n for n in w.node_tree.nodes if n.type == 'BACKGROUND'); bg.inputs[0].default_value = (0.6, 0.6, 0.65, 1); bg.inputs[1].default_value = 1.0
 cam = bpy.data.objects.new('cam', bpy.data.cameras.new('cam')); sc.collection.objects.link(cam); sc.camera = cam
-tgt = mathutils.Vector((0, 0, 0.1))
-for name, d in [('plusX', (1, 0, 0.25)), ('q34', (0.7, -0.7, 0.5)), ('top', (0.01, 0, 1)), ('minusX', (-1, 0, 0.25))]:
+tgt = mathutils.Vector((0, 0, 0.1 if NORM == 'length' else 0.5 * ext[1] * s))  # 道具（--norm height|max）對準半高
+views = [('plusX', (1, 0, 0.25)), ('q34', (0.7, -0.7, 0.5)), ('top', (0.01, 0, 1)), ('minusX', (-1, 0, 0.25))]
+if VIEW_FRONT: views.append(('front', (0, -1, 0.12)))  # three +Z = Blender −Y
+for name, d in views:
     cam.location = mathutils.Vector(d).normalized() * 2.2 + tgt
     cam.rotation_euler = (tgt - cam.location).to_track_quat('-Z', 'Y').to_euler()
     sc.render.filepath = os.path.join(outdir, f'prev_{name}.png')

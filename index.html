@@ -409,6 +409,21 @@ body.theme-xfade, body.theme-xfade * { transition: background-color .9s ease, co
   -webkit-background-clip: text; background-clip: text; color: transparent;
   text-shadow: none;
 }
+/* W18b 躁動：駭客小丑牌（A「故障錯位」：RGB 錯位＋掃描線撕裂）與 FORBIDDEN 印章 */
+.card.hacked { --c: #37e8ff; --cg: rgba(55,232,255,.4); }
+.card.hacked .face { border-color: #37e8ff; box-shadow: 0 0 24px rgba(55,232,255,.4), -3px 0 0 rgba(255,61,110,.55), 3px 0 0 rgba(55,232,255,.55); }
+.card.hacked .face::before { content: ''; position: absolute; inset: 0; pointer-events: none; border-radius: inherit; background: repeating-linear-gradient(0deg, rgba(0,0,0,.18) 0 2px, transparent 2px 4px); mix-blend-mode: multiply; }
+.card.hacked .hacker-img { filter: drop-shadow(-2px 0 0 rgba(255,61,110,.8)) drop-shadow(2px 0 0 rgba(55,232,255,.8)); }
+.card.hacked.hack-fx .face { animation: hackIn .6s steps(1) 1, hackTear 4.2s steps(1) .6s infinite; }
+@keyframes hackIn { 0% { transform: translateX(-6px); clip-path: inset(10% 0 60% 0); } 20% { transform: translateX(7px); clip-path: inset(55% 0 12% 0); } 40% { transform: translateX(-4px); clip-path: inset(0 0 0 0); filter: hue-rotate(60deg); } 60% { transform: translateX(5px); clip-path: inset(30% 0 35% 0); } 80% { transform: translateX(-2px); clip-path: inset(0 0 0 0); } 100% { transform: none; clip-path: none; filter: none; } }
+@keyframes hackTear { 0%, 92%, 100% { transform: none; clip-path: none; } 94% { transform: translateX(5px); clip-path: inset(40% 0 38% 0); } 96% { transform: translateX(-5px); clip-path: inset(15% 0 70% 0); } 98% { transform: none; clip-path: none; } }
+.card.banned .face > :not(.stamp) { filter: saturate(.55) brightness(.78); }
+.card .stamp { position: absolute; left: 50%; top: 50%; width: 118%; height: auto; /* 【推測】字約佔牌寬 86%（整個字在牌內，不被 .face 的 overflow 切掉）；畫布含歪斜留白（STAMP_PAD） */ transform: translate(-50%, -50%); pointer-events: none; z-index: 5; }
+.card .stamp.drop { animation: stampDrop .16s cubic-bezier(.2,.9,.3,1.2) 1; }
+@keyframes stampDrop { 0% { opacity: 0; transform: translate(-50%, -50%) scale(1.9); } 70% { opacity: 1; transform: translate(-50%, -50%) scale(.96); } 85% { transform: translate(-48%, -52%) scale(1.02); } 100% { transform: translate(-50%, -50%) scale(1); } }
+.card.banned-tap .face { animation: bannedTap .18s steps(2) 1; }
+@keyframes bannedTap { 0%, 100% { transform: none; } 50% { transform: translateX(-2px); } }
+body.reduced-motion .card.banned-tap .face { animation: none; } /* 另外 JS 端 sceneReduced()（系統或遊戲內設定）時根本不加 .banned-tap */
 .joker-art {
   position: absolute; left: 50%; top: 29px; width: 100px; height: 112px;
   transform: translateX(-50%);
@@ -1169,6 +1184,8 @@ body.pve-split #sceneBar { left: 35%; }
 #sceneFxCv { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 4; pointer-events: none; }
 /* W18a 3D 車：在牌桌（#scaler z 2）之上、HUD 之下；大小由 sceneCar3d.resize 寫入（等於 #viewport） */
 #sceneCar3d { position: absolute; left: 0; top: 0; z-index: 3; pointer-events: none; }
+/* W18b 躁動 3D 道具（電腦螢幕、警帽、游標）：在牌上面（游標要點在牌上），大小由 sceneProps3d.resize 寫入（等於 #viewport） */
+#sceneProps3d { position: absolute; left: 0; top: 0; z-index: 4; pointer-events: none; }
 /* 狀態膠囊、NOVA 面板蓋在 3D 車之上；只在 3D 車存在時（body.scene-car）。pve-split 的 #rival 維持 z 3（DOM 在車之後，已在車上面） */
 body.scene-car #pills, body.scene-car:not(.pve-split) #rival { z-index: 5; }
 #sceneBar.res { border-color: #ffd75e; color: #ffd75e; box-shadow: 0 0 16px rgba(255, 215, 94, .45); }
@@ -1324,6 +1341,9 @@ body.two-p #hud .hud-l::before { content: 'P1'; font-family: var(--f-display); f
 .chip.col-RED { --c: var(--red); } .chip.col-GOLD { --c: var(--gold); } .chip.col-CYAN { --c: var(--cyan); }
 .chip.joker { --c: #fff; background: linear-gradient(145deg, rgba(255,61,110,.18), rgba(255,201,74,.14) 32%, rgba(55,232,255,.18) 66%, rgba(168,85,247,.2)); }
 .chip.hit { box-shadow: 0 0 14px var(--good); border-color: var(--good); }
+.chip.hacked { --c: #37e8ff; box-shadow: -2px 0 0 rgba(255,61,110,.55), 2px 0 0 rgba(55,232,255,.55); } /* W18b 駭客小丑牌 */
+.chip.banned b, .chip.banned i { filter: saturate(.55) brightness(.78); }
+.chip .chip-ban { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%) rotate(-11deg); padding: 0 3px; border: 1.5px solid rgb(200,34,30); border-radius: 2px; color: rgb(200,34,30); background: none; font: 900 8px/1.3 Impact, 'Arial Black', sans-serif; letter-spacing: .02em; pointer-events: none; } /* W18b FORBIDDEN（小面板版） */
 .chip.lockd::after { content: "鎖"; position: absolute; inset: 0; display: grid; place-items: center; color: #fff; font-family: var(--f-body); font-weight: 900; background: rgba(255,77,109,.55); border-radius: 5px; }
 #NV().fog .chip b, #NV().fog .chip i { filter: blur(8px); }
 .rv-tags { display: flex; flex-wrap: wrap; gap: 4px; min-height: 0; }
@@ -3311,6 +3331,7 @@ document.documentElement.dataset.theme = window.__theme;
     <div id="sceneBar" hidden role="status" aria-live="polite"><span class="sc-ico" aria-hidden="true"></span><b id="sceneKind">跑車</b><i id="sceneLanes"></i><em id="sceneBeats"></em></div>
     <canvas id="sceneCar3d" aria-hidden="true"></canvas>
     <canvas id="sceneFxCv" aria-hidden="true"></canvas>
+    <canvas id="sceneProps3d" aria-hidden="true"></canvas>
     <div id="rival" hidden>
       <div class="rv-head"><b>NOVA</b><span class="lbl">AI 對手</span></div>
       <div class="rv-score"><b id="rvScore">0</b><span id="rvFrozen" class="rv-frozen" hidden>FROZEN</span><span id="rvCombo">0 連擊</span></div>
@@ -3655,6 +3676,10 @@ document.documentElement.dataset.theme = window.__theme;
             <h4>素材授權</h4>
             <p>跑車模型「Midnight Predator」— 作者：gavin，以 Meshy AI 生成；授權 CC BY 4.0（<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">https://creativecommons.org/licenses/by/4.0/</a>）；本遊戲已減面、縮小貼圖並重新置中。</p>
             <p>悍馬模型「Shadow Warden」— 作者：gavin，以 Meshy AI 生成；授權 CC BY 4.0（<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">https://creativecommons.org/licenses/by/4.0/</a>）；本遊戲已減面、縮小貼圖並重新置中。</p>
+            <p>靜謐背景人形（三款） — 作者：gavin，以 Meshy AI 生成；授權 CC BY 4.0（<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">https://creativecommons.org/licenses/by/4.0/</a>）；本遊戲已減面並轉為點雲。</p>
+            <p>警帽模型「Police Cap」 — 作者：gavin，以 Meshy AI 生成；授權 CC BY 4.0（<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">https://creativecommons.org/licenses/by/4.0/</a>）；本遊戲已減面、修正帽帶文字、縮小貼圖並重新置中。</p>
+            <p>電腦螢幕模型「Silent Screen」 — 作者：gavin，以 Meshy AI 生成；授權 CC BY 4.0（<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">https://creativecommons.org/licenses/by/4.0/</a>）；本遊戲已減面、縮小貼圖並重新置中。</p>
+            <p>駭客面具圖 — 作者：gavin，以 AI 生成；授權 CC BY 4.0（<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">https://creativecommons.org/licenses/by/4.0/</a>）。</p>
           </div>
         </div>
       </div>
@@ -4137,8 +4162,10 @@ document.documentElement.dataset.theme = window.__theme;
 <script src="src/feedback.js"></script>
 <script src="src/chart.js"></script>
 <script src="src/scene.js"></script>
+<script src="src/forbiddenStamp.js"></script>
 <script src="src/sceneFloor.js"></script>
 <script src="src/sceneCar3d.js"></script>
+<script src="src/sceneProps3d.js"></script>
 <script src="src/sceneFx.js"></script>
 <script src="src/songHints.js"></script>
 <script src="src/engine/match.js"></script>
@@ -4705,7 +4732,7 @@ function onSideEvent(e, sd) {
       else popAbility(`竊分 +${e.n}`, 'gold');
       renderRival();
       break;
-    case 'deal': queueDeal(t, e.at); break;
+    case 'deal': queueDeal(t, e.at); if (e.infected) sceneInfectFx(sd, e.track, e.step, e.card); break; // W18b §9 感染：新牌已是駭客牌（引擎），這裡加入場動畫＋游標點擊
     case 'fxTip': if (!state.seenFx[e.fx]) { state.seenFx[e.fx] = true; coachSay(FX[e.fx].tip); } break;
     case 'fx':
       if (e.fx === 'SWAP') { applyLayout(); popAt(t, '⇄ 換位', 'info'); sfx('whoosh'); }
@@ -4728,9 +4755,12 @@ function onSideEvent(e, sd) {
     case 'end': finish(); break;
     case 'scenePreview': scenePreview(e); break; // W18a
     case 'sceneGo': sceneGo(e); break;
+    case 'sceneHack': sceneHackFx(e); break; // W18b
+    case 'sceneBan': sceneBanFx(e); break;   // W18b
+    case 'bannedSlap': sfx('bannedTap'); if (t && t.topEl && !sceneReduced()) { t.topEl.classList.remove('banned-tap'); void t.topEl.offsetWidth; t.topEl.classList.add('banned-tap'); } break; // W18b：拍到 FORBIDDEN 的牌沒有作用
     case 'sceneSweep': break; // 牌的飛走由動畫在車經過那一軌時觸發（sceneFx.go 帶了結果）
     case 'smokeBlow': sceneBlow(e); break; // W18a 悍馬：拍中吹散（單人局事件都進 side 0，要看 e.side）
-    case 'aiDeal': renderRival(); if (pveSplit()) queueDeal(trackOf(1, e.track)); break; // renderDeal 讀 sideOf(1).tops＝NOVA 的頂牌
+    case 'aiDeal': renderRival(); if (pveSplit()) queueDeal(trackOf(1, e.track)); if (e.infected) sceneInfectFx(1, e.track, e.step, NV().tops[e.track]); break; // renderDeal 讀 sideOf(1).tops＝NOVA 的頂牌
     case 'aiAct':
       if (pveSplit() && (e.res === 'hit' || e.res === 'late' || e.res === 'joker')) { const t2 = trackOf(1, e.track); if (t2 && t2.topEl) t2.topEl.classList.add('hit'); }
       if (e.res === 'late') rivalFeed(`NOVA 慢了一拍（${e.track} 軌）`, 'good');
@@ -4738,10 +4768,12 @@ function onSideEvent(e, sd) {
       else if (e.res === 'trap') rivalFeed('NOVA 踩到陷阱 −200', 'good');
       else if (e.res === 'joker') rivalFeed(`NOVA 拍中鬼牌 +100（${e.track} 軌）`, 'bad'); // W10a2
       else if (e.res === 'jokerWrong') rivalFeed('NOVA 拍錯鬼牌 −150', 'good');
+      else if (e.res === 'banned') rivalFeed(`NOVA 拍到 FORBIDDEN（${e.track} 軌，無效）`, 'good'); // W18b
       else rivalFeed('NOVA 拍錯 −100', 'good');
       renderRival();
       break;
     case 'aiHarmony': rivalFeed('NOVA 跨軌共鳴！', 'bad'); break;
+    case 'aiHarmVoid': rivalFeed('NOVA 的共鳴有 FORBIDDEN 牌，作廢', 'good'); break; // W18b
     case 'castQueued':
       if (e.side === 0) { popAbility(ABIL[e.id].name, 'info'); break; }
       rivalFeed(`NOVA 準備施放【${ABIL[e.id].name}】${e.lane ? ` → ${e.lane} 軌` : ''}`, 'warn'); renderRival();
@@ -4940,6 +4972,7 @@ function resize() {
   sceneGeoDirty();
   if (sceneFx) sceneFx.resize(r.width, r.height, dpr);
   if (sceneCar3d) sceneCar3d.resize(r.width, r.height, window.devicePixelRatio || 1); // W18a：大小等於 FloorState 的 vw／vh
+  if (sceneProps) sceneProps.resize(r.width, r.height, window.devicePixelRatio || 1); // W18b 躁動 3D 道具
   applyLayout();
   if (bg3d) bg3d.resize(r.width, r.height);
   if (bgWhite) bgWhite.resize(r.width, r.height);
@@ -4980,10 +5013,7 @@ function applyLayout(name) {
 // 牌
 // ======================================================================
 const JOKER_IMG = 'assets/art/joker-hat.png';
-const isTwin = (c, p) => !!p && !c.joker && !p.joker && (c.num === p.num || c.sym === p.sym);
-const lawMatch = (c, p) => !!match.world.law && !c.joker && !(match.world.law === 'PAIR10' && p && p.joker) && LAWS[match.world.law].test(c, p);
-const cardIsTarget = (c, p) => !!c && !c.trap && !c.joker && (c.fx === 'RES' || c.fx === 'ABL' || isTwin(c, p) || lawMatch(c, p));
-const isTarget = (t) => cardIsTarget(SD(t).tops[t.id], SD(t).prevs[t.id]);
+const HACKER_IMG = 'assets/art/hacker-mask.png'; // W18b 躁動：駭客小丑牌
 
 // ---- 發牌（v0.6 公平發牌：src/deal.js；W6a 確定性牌堆）----
 // 每局一個種子；開局依落牌計畫一次產生整副牌（BA.buildDeck），玩家與 NOVA 依「軌道 × 步」讀同一張基礎牌（含能量牌、特效牌、能力卡）。
@@ -5007,7 +5037,7 @@ function newDealer(seed) {
 }
 function rebuildDeck() {
   deck = BA.buildDeck({ seed: dealSeed, chart: dealCfg.def, slots: dealCfg.slots, dropChance: dealCfg.dropChance,
-    ablPicker: (rnd) => drawOptions(1, WEIGHTS.drop, [], rnd)[0] });
+    ablPicker: (rnd) => drawOptions(1, WEIGHTS.drop, [], rnd)[0], jokerRate: dealCfg.jokerRate }); // W18b §9：躁動牌堆小丑牌機率（其他場合 undefined）
   return deck;
 }
 const ensureSeed = () => (dealSeed !== null ? dealSeed : (dealSeed = freshSeed()));
@@ -5021,7 +5051,7 @@ function nextCard(side, trackId, prevView, step) { return match.cardFor(side, tr
 function cardEl(c) {
   const el = document.createElement('div');
   const isJoker = !!c.joker;
-  el.className = `card col-${c.color}${c.trap ? ' trap' : ''}${c.fx ? ' fx-' + c.fx : ''}${isJoker ? ' joker' : ''}${c.maskSym ? ' noised' : ''}`;
+  el.className = `card col-${c.color}${c.trap ? ' trap' : ''}${c.fx ? ' fx-' + c.fx : ''}${isJoker ? ' joker' : ''}${c.hacked ? ' hacked' : ''}${c.maskSym && !c.hacked ? ' noised' : ''}${c.banned ? ' banned' : ''}`; // W18b：被駭的牌不再帶雜訊外觀（圖騰已換成 ★）
   const badgeIco = c.fx ? (window.BA && BA.art ? BA.art.fxSvg(c.fx, { size: 14 }) : (FX[c.fx] ? FX[c.fx].icon : '')) : '';
   const badgeTxt = c.fx === 'ABL' ? (ABIL[c.abl] ? ABIL[c.abl].name : '能力卡') : (c.fx && FX[c.fx] ? FX[c.fx].label : '');
   // W16a 雜訊（NOISE）：只換顯示圖騰（maskSym），數字與判定仍看真牌
@@ -5029,7 +5059,7 @@ function cardEl(c) {
   const symIcoCorner = isJoker ? '★' : (window.BA && BA.art ? BA.art.symbolSvg(shownSym, c.color, { size: 14 }) : shownSym);
   const symIcoBig = isJoker ? '★' : (window.BA && BA.art ? BA.art.symbolSvg(shownSym, c.color, { size: 40 }) : shownSym);
   const face = isJoker ? '★' : c.num;
-  const jokerArt = isJoker ? `<img class="joker-img" src="${JOKER_IMG}" alt="鬼牌小丑帽" draggable="false">` : '';
+  const jokerArt = isJoker ? (c.hacked ? `<img class="joker-img hacker-img" src="${HACKER_IMG}" alt="駭客小丑牌" draggable="false">` : `<img class="joker-img" src="${JOKER_IMG}" alt="鬼牌小丑帽" draggable="false">`) : '';
 
   el.innerHTML = `<div class="face">
     <div class="card-frame" aria-hidden="true"></div>
@@ -5037,11 +5067,37 @@ function cardEl(c) {
     ${isJoker ? `<div class="joker-art">${jokerArt}</div>` : `<div class="big">${face}</div><div class="sym">${symIcoBig}</div>`}
     <div class="corner br"><b>${face}</b><i>${symIcoCorner}</i></div>
     ${c.fx ? `<div class="badge">${badgeIco}<span>${badgeTxt}</span></div>` : ''}
-    ${isJoker ? '<div class="jokerbadge">鬼牌 · 萬用</div>' : ''}
+    ${isJoker ? `<div class="jokerbadge">${c.hacked ? '駭客 · 萬用' : '鬼牌 · 萬用'}</div>` : ''}
     ${c.trap ? '<div class="trapmark">⚠ 陷阱</div>' : ''}
     <div class="glitch-layer" aria-hidden="true"></div>
   </div>`;
+  if (c.banned) { // W18b：FORBIDDEN 印章依牌上的 banSeed 畫（重繪也畫得回同一個印章）
+    const cv = stampFor(c.banSeed || 0);
+    cv.className = 'stamp';
+    el.querySelector('.face').appendChild(cv);
+  }
   return el;
+}
+// W18b RW2：印章快取。產生一個印章約 3～6 ms（雜訊逐像素），蓋章那一幀雙方各一張會掉幀；同一個 banSeed 只產生一次，
+// 牌上用的是複本（drawImage，< 0.1 ms）。sceneGo(police) 時先在空檔把這一小節各軌的印章產生好（scenePrewarmStamps）。
+const stampCache = new Map();
+function stampMaster(seed) {
+  let m = stampCache.get(seed);
+  if (!m) {
+    m = BA.stampCanvas(document, seed, { w: 240, h: 96 });
+    stampCache.set(seed, m);
+    if (stampCache.size > 32) stampCache.delete(stampCache.keys().next().value);
+  }
+  return m;
+}
+function stampFor(seed) {
+  const m = stampMaster(seed), cv = document.createElement('canvas');
+  cv.width = m.width; cv.height = m.height; cv.getContext('2d').drawImage(m, 0, 0);
+  return cv;
+}
+// banSeed＝bar×8＋軌序（引擎 sceneAct 的 ban）；一個 task 產生一張，不集中在同一幀
+function scenePrewarmStamps(bar) {
+  (BA.MATCH_TRACK_IDS || ['A', 'S', 'D', 'F']).forEach((id, i) => setTimeout(() => { try { stampMaster(bar * 8 + i); } catch (e) { /* 略 */ } }, 30 * (i + 1)));
 }
 // 一幀內可能補消化多個逾期落點（例如切分頁、掉幀或音訊解碼造成主執行緒卡住）。
 // 規則仍照時間追上，但畫面只畫每軌最後一張；超過 DEAL_RENDER_SLACK 的逾期牌直接定位，不再播放 .34s 入場動畫，
@@ -5072,6 +5128,11 @@ function renderDeal(t, opts = {}) {
   const el = cardEl(SD(t).tops[t.id]);
   el.classList.add('top');
   if (!instant) el.classList.add('enter');
+  const c0 = SD(t).tops[t.id];
+  if (sceneInfected && sceneInfected.has(c0)) { // W18b §9：感染的新牌第一次畫出來時播駭客入場動畫（之後重繪、蓋章後不再播，免得 hue-rotate 染到印章）
+    sceneInfected.delete(c0);
+    if (c0.hacked && !c0.banned && !sceneReduced()) el.classList.add('hack-fx'); // 蓋過 .enter 的落下動畫：感染牌以故障閃現入場（刻意）
+  }
   t.pileEl.appendChild(el);
   t.topEl = el;
   const top = SD(t).tops[t.id];
@@ -5207,11 +5268,12 @@ function renderRival() {
     const c = NV().tops[id];
     const lk = NV().lock && st < NV().lock.until && (NV().lock.id === id || NV().lock.id2 === id) ? ' lockd' : '';
     if (!c) return `<div class="chip${lk}"><b>–</b><i>${id}</i></div>`;
+    const ban = c.banned ? ' banned' : '', banEl = c.banned ? '<em class="chip-ban">FORBIDDEN</em>' : ''; // W18b
     if (c.joker) {
-      const ico = `<img class="joker-img" src="${JOKER_IMG}" alt="" draggable="false">`;
-      return `<div class="chip joker${c.flash ? ' hit' : ''}${lk}"><b>${ico}</b><i>鬼牌</i></div>`;
+      const ico = `<img class="joker-img" src="${c.hacked ? HACKER_IMG : JOKER_IMG}" alt="" draggable="false">`;
+      return `<div class="chip joker${c.hacked ? ' hacked' : ''}${ban}${c.flash ? ' hit' : ''}${lk}"><b>${ico}</b><i>${c.hacked ? '駭客' : '鬼牌'}</i>${banEl}</div>`;
     }
-    return `<div class="chip col-${c.color}${c.flash ? ' hit' : ''}${lk}${c.maskSym ? ' noised' : ''}"><b>${c.num}</b><i>${c.maskSym || c.sym}</i></div>`;
+    return `<div class="chip col-${c.color}${ban}${c.flash ? ' hit' : ''}${lk}${c.maskSym ? ' noised' : ''}"><b>${c.num}</b><i>${c.maskSym || c.sym}</i>${banEl}</div>`;
   }).join('');
   const tags = [];
   if (st < NV().fogUntil) tags.push('<span style="color:#b9c2ff">霧化中</span>');
@@ -5716,6 +5778,14 @@ function sfx(type, arg) {
     env(g, t, 0.01, 0.07, 0.19); s.start(t, Math.random() * 1.5); s.stop(t + 0.25);
   }
   else if (type === 'wrong') tone('square', 120, t, 0.06, 0.12, 0.004, { type: 'lowpass', f: 300 });
+  // W18b 躁動（全部合成）：駭客＝鍵盤敲擊串、點擊、故障雜訊；警察＝下墜風聲、落地悶響、蓋章重擊、拍到失效牌的悶聲
+  else if (type === 'hackKeys') { for (let i = 0; i < 8; i++) { const ti = t + i * 0.06 + (i % 3) * 0.012; noiseHit(ti, 0.025, 0.1, 'highpass', 3200 + (i % 4) * 400); tone('square', 1500 + (i % 5) * 90, ti, 0.02, 0.05, 0.002, { type: 'lowpass', f: 3000 }); } }
+  else if (type === 'hackClick') { tone('square', 1300, t, 0.03, 0.12, 0.002); tone('square', 820, t + 0.06, 0.04, 0.1, 0.002); }
+  else if (type === 'hackGlitch') { [0, 0.05, 0.11].forEach((d, i) => noiseHit(t + d, 0.06, 0.12, 'bandpass', 900 + i * 1400, 4)); tone('sawtooth', 420, t, 0.12, 0.05, 0.003, { type: 'lowpass', f: 1400 }); }
+  else if (type === 'copFall') { const o = tone('sine', 900, t, 0.7, 0.07, 0.03); o.frequency.exponentialRampToValueAtTime(170, t + 0.65); noiseHit(t, 0.6, 0.04, 'bandpass', 1200, 1); }
+  else if (type === 'copThud') { const o = tone('sine', 140, t, 0.2, 0.3, 0.003); o.frequency.exponentialRampToValueAtTime(55, t + 0.15); tone('sine', 120, t + 0.26, 0.12, 0.14, 0.003); tone('sine', 110, t + 0.42, 0.09, 0.07, 0.003); }
+  else if (type === 'stampHit') { const o = tone('square', 95, t, 0.14, 0.2, 0.002, { type: 'lowpass', f: 320 }); o.frequency.exponentialRampToValueAtTime(48, t + 0.12); noiseHit(t, 0.07, 0.22, 'lowpass', 1100); }
+  else if (type === 'bannedTap') tone('triangle', 110, t, 0.09, 0.14, 0.004, { type: 'lowpass', f: 260 });
   // W18a 跑車：引擎聲（鋸齒波音高上滑）、甩尾（帶通噪音下掃）、撞擊（低頻重擊＋金屬聲）。音量偏小，不蓋過節拍
   else if (type === 'carRev') { const o = tone('sawtooth', 70, t, 0.55, 0.09, 0.02, { type: 'lowpass', f: 700 }); o.frequency.exponentialRampToValueAtTime(190, t + 0.5); }
   else if (type === 'carDrift') {
@@ -6162,6 +6232,7 @@ function frame() {
   }
   drawFx(linked, linked2);
   if (sceneFx) sceneFx.draw(); // W18a：跑車動畫（含撞擊後的火花、煙、文字收尾）
+  if (sceneProps) sceneProps.frame(audio.ctx ? clockNow() : 0); // W18b：螢幕、警帽、游標（音訊時鐘；暫停時不動）
   if (bg3d) {
     bg3d.updateParallax(sway + shift, cam.tilt);
     if (bg3d.pulse) bg3d.pulse(pulse);
@@ -7277,6 +7348,7 @@ function stopAll() {
   match.queue().length = 0;
   resetLayers();
   if (petFx) petFx.dispose(); // W13a：離開對局即釋放搭檔演出資源
+  if (sceneProps) sceneProps.clear(); // W18b：回主選單時收掉還在演的螢幕／警帽（resetRun 的 sceneReset 只在開新局時跑）
   NV().on = false;
   $('#rival').hidden = true;
   setTwoPMode(false);
@@ -7969,10 +8041,11 @@ function startSong(def, opts) {
   match.world.dealPlan = opts.laneGapMs > 0 ? BA.planDeals(def, { gapMs: opts.laneGapMs, maxEmptyMs: opts.maxEmptyMs, holdSteps: BA.CONFIG.linkHoldSteps }) : null;
   // W18a 霓虹・跑車穿越（docs/construction/w18a-scene-fx-guidance.md）：原型期只在單人對 NOVA 且網址帶 ?scene=neon 時開；回放沿用原場的 sceneFx
   const sceneFx = opts.replay ? (opts.replay.sceneFx || null)
-    : (opts.kind === 'match' && opts.rival && !opts.twoP && !online.on && sceneWanted() ? BA.sceneFxMeta(def, dealSeed, sceneForce()) : null);
+    : (opts.kind === 'match' && opts.rival && !opts.twoP && !online.on && sceneName() ? BA.sceneFxMeta(def, dealSeed, sceneForce(sceneName()), sceneName()) : null);
   if (sceneFx) match.world.sceneFx = sceneFx;
   // 開局一次產生整副牌：落點全集＝有計畫（對戰）用計畫的 list；沒有計畫（教學 2 實戰、練習）用不帶間隔、只排除靜態停牌的計畫
-  dealCfg = { def, slots: (match.world.dealPlan || BA.planDeals(def, { holdSteps: BA.CONFIG.linkHoldSteps })).list, dropChance: opts.kind === 'match' ? BA.CONFIG.dropChance : 0 };
+  dealCfg = { def, slots: (match.world.dealPlan || BA.planDeals(def, { holdSteps: BA.CONFIG.linkHoldSteps })).list, dropChance: opts.kind === 'match' ? BA.CONFIG.dropChance : 0,
+    jokerRate: BA.sceneJokerRate(sceneFx) };
   rebuildDeck();
   state.novaLevel = opts.novaLevel || null; // 本局套用的 NOVA 難度（結算畫面顯示）
   resetRival();
@@ -8042,6 +8115,8 @@ function sceneReset() { // 新對局：連動畫一起清掉
   sceneBarHide();
   tracks.concat(tracks2).forEach((t) => t.el.classList.remove('smoked'));
   if (sceneFx) sceneFx.reset();
+  if (sceneProps) sceneProps.clear(); // W18b 躁動 3D 道具
+  sceneInfectLast = null;
   stopHummerV8();
 }
 function sceneBarRender(st) {
@@ -8059,7 +8134,7 @@ function sceneBarRender(st) {
   const beats = left > 0 ? `${Math.ceil(left / 4)} 拍後` : '現在';
   const b = $('#sceneBeats'); if (b.textContent !== beats) b.textContent = beats;
 }
-var sceneStepNow = () => (audio.ctx ? (clockNow() - songStart) / STEP : 0); // var：測試可改寫（控制動畫 tau）
+var sceneStepNow = () => (audio.ctx ? (clockNow() - (online.on ? 0 : playback ? playback.rep.s0 : songStart)) / STEP : 0); // var：測試可改寫（控制動畫 tau）
 // W18a 撞擊縮放脈衝：加在 #camera 的 translateZ（每幀寫入），不用 WAAPI，sceneFloorState 才讀得到、3D 車才不會脫離地板
 var scenePunchT0 = -1, scenePunchNow = 0;
 function scenePunchZ() {
@@ -8093,11 +8168,13 @@ function sceneFloorState(side = 0) {
 }
 // W18a 3D 車（three）：只在 ?scene=neon 時才動態載入模型（650 KB）並建立；WebGL／模型失敗或減少動態時為 null → 2D 版。
 // 載入完成（成功或失敗）後 window.__sceneCarSettled = true。
-const sceneWanted = () => /[?&]scene=neon(&|$)/.test(location.search); // W18a 原型旗標
-// W18a：測試／截圖用，網址 sceneKind=(car|smoke)、sceneRoute=(A|B)；都沒有時 null
-const sceneForce = () => {
-  const k = (location.search.match(/[?&]sceneKind=(car|smoke)(&|$)/) || [])[1], r = (location.search.match(/[?&]sceneRoute=(A|B)(&|$)/) || [])[1];
-  return k || r ? { ...(k ? { kind: k } : {}), ...(r ? { route: r } : {}) } : null;
+const sceneWanted = () => /[?&]scene=neon(&|$)/.test(location.search); // W18a 原型旗標（跑車 3D 只在霓虹載入）
+const sceneName = () => (/[?&]scene=dystopia(&|$)/.test(location.search) ? 'dystopia' : sceneWanted() ? 'neon' : null); // W18b：躁動（駭客／警察）原型旗標
+// W18a：測試／截圖用，網址 sceneKind=(car|smoke|hack|police)、sceneRoute=(A|B)；種類只收該場景有的（躁動：hack|police），都沒有時 null
+const sceneForce = (scene = 'neon') => {
+  const k = (location.search.match(/[?&]sceneKind=(car|smoke|hack|police)(&|$)/) || [])[1], r = (location.search.match(/[?&]sceneRoute=(A|B)(&|$)/) || [])[1];
+  const kk = k && BA.SCENES[scene].kinds.includes(k) ? k : null;
+  return kk || (r && scene === 'neon') ? { ...(kk ? { kind: kk } : {}), ...(r && scene === 'neon' ? { route: r } : {}) } : null;
 };
 const sceneReduced = () => isReducedMotion() || !!profile.reducedMotion; // 系統設定或遊戲內「減少動態」
 var sceneCar3d = null;
@@ -8183,7 +8260,61 @@ var sceneFx = BA.createSceneFx({
 });
 { const r0 = viewport.getBoundingClientRect(); sceneFx.resize(r0.width, r0.height, Math.min(2, window.devicePixelRatio || 1)); }
 sceneCarLoad();
-const sceneKindLabel = (kind) => { const el = $('#sceneKind'); if (el) el.textContent = kind === 'smoke' ? '悍馬・燻煙' : '跑車'; };
+// W18b 躁動 3D 道具（螢幕、警帽、游標）：只在 ?scene=dystopia 時才載入兩個模型（約 840 KB）並建立；three 已由 vendor/three.min.js 全域載入。
+// WebGL／模型失敗或減少動態時 sceneProps = null → 不畫 3D 道具，牌面規則、印章與音效照常。載入結束（成功或失敗）後 window.__scenePropsSettled = true。
+var sceneProps = null;
+window.__sceneProps = null; window.__scenePropsSettled = false;
+function scenePropsLoad() {
+  const settle = () => { window.__sceneProps = sceneProps; window.__scenePropsSettled = true; };
+  if (sceneName() !== 'dystopia') { settle(); return; }
+  dystopiaPrewarm();
+  if (!BA.createSceneProps3d || sceneReduced()) { settle(); return; }
+  const load = (src, ok, fail) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = fail; document.head.appendChild(s); };
+  const fail = () => { console.warn('[sceneProps3d] 道具模型載入失敗，不畫 3D 道具'); settle(); };
+  load('assets/models/prop-monitor.js', () => load('assets/models/prop-cap.js', () => {
+    const PM = BA.propModels || {};
+    sceneProps = BA.createSceneProps3d({ canvas: $('#sceneProps3d'), THREE: window.THREE, cap: PM.CAP, monitor: PM.MONITOR, reduced: sceneReduced,
+      now: () => (audio.ctx ? clockNow() : 0), stepSec: () => STEP, sfx: (k) => sfx(k) });
+    if (sceneProps) {
+      const r0 = viewport.getBoundingClientRect(); sceneProps.resize(r0.width, r0.height, window.devicePixelRatio || 1);
+      sceneProps.ready.then(settle, settle); // 預熱（貼圖解碼、材質編譯）完才算好
+    } else { console.warn('[sceneProps3d] 建立失敗，不畫 3D 道具'); settle(); }
+  }, fail), fail);
+}
+// RW2：事件第一次觸發時的掉幀——開場就先解碼駭客面具圖、畫一個用不到的印章（字型、雜訊路徑先暖好）。不論有沒有 3D 道具都做。
+function dystopiaPrewarm() {
+  try { const im = new Image(); im.src = HACKER_IMG; if (im.decode) im.decode().then(() => { window.__hackerImg = im; }, () => {}); } catch (e) { /* 略 */ }
+  try { if (BA.stampCanvas) BA.stampCanvas(document, 1, { w: 240, h: 96 }); } catch (e) { /* 略 */ } // 用不到的一張：字型、程式路徑先暖好（不進快取）
+}
+// 道具的位置（#viewport 內的畫面 px）：玩家牌桌上作用中頂牌的中心（游標生效前在這附近懸停）、某一方某一軌的頂牌中心（游標要點的牌）
+function scenePropsRect(el) {
+  if (!el) return null;
+  const vr = viewport.getBoundingClientRect(), r = el.getBoundingClientRect();
+  return r.width > 0 ? { x: r.left + r.width / 2 - vr.left, y: r.top + r.height / 2 - vr.top } : null;
+}
+// 懸停點：玩家作用中頂牌的水平中心、牌列上緣再上去一點（裁決 RW4：游標貼近牌列，生效時一幀跳到目標牌）。
+// 由 sceneProps 在第一次畫游標時（rAF 內、這一幀的樣式都寫完後）才呼叫，不在 sceneGo 事件處理中讀版面。
+function scenePropsHover() {
+  const vr = viewport.getBoundingClientRect();
+  const rs = stageTracks(0).filter((t) => TW(t).active && t.topEl).map((t) => t.topEl.getBoundingClientRect()).filter((r) => r.width > 0);
+  if (!rs.length) return null;
+  const x = rs.reduce((a, r) => a + r.left + r.width / 2, 0) / rs.length - vr.left;
+  const top = Math.min(...rs.map((r) => r.top)) - vr.top;
+  return { x, y: top - 18 };
+}
+// 某一步的音訊時間（clockNow 的時間軸）：動畫起點對齊事件本來的時刻，不用收到事件的時刻
+const sceneStepTime = (step) => (audio.ctx ? clockNow() + (step - sceneStepNow()) * STEP : NaN);
+function scenePropsTarget(e) {
+  if (!e.track) return null;
+  const sides = e.sides || [];
+  if (sides.includes(0)) { const t = trackOf(0, e.track); return t && scenePropsRect(t.topEl); }
+  if (!sides.includes(1)) return null;
+  if (twoP() || pveSplit()) { const t = trackOf(1, e.track); return t && scenePropsRect(t.topEl); } // 有畫 P2／NOVA 牌桌
+  const i = activeTracks().findIndex((t) => t.id === e.track); // NOVA 小面板（#rival）的 chip
+  return i >= 0 ? scenePropsRect(document.querySelectorAll('#rvTops .chip')[i]) : null;
+}
+scenePropsLoad();
+const sceneKindLabel = (kind) => { const el = $('#sceneKind'); if (el) el.textContent = { smoke: '悍馬・燻煙', hack: '駭客', police: '警察' }[kind] || '跑車'; };
 function scenePreview(e) {
   const at = e.bar * 16;
   sceneShow = { at, tracks: e.tracks, res: null };
@@ -8197,6 +8328,12 @@ const sceneSmokeText = (r) => (r.n ? `被燻 ${r.n} 軌` : '沒被燻') + (r.blo
 function sceneGo(e) {
   sceneTargets(null, false);
   sceneKindLabel(e.kind);
+  if (e.kind === 'hack' || e.kind === 'police') { // W18b 躁動：不預告、沒有車；規則在 sceneHack／sceneBan 才生效
+    sfx(e.kind === 'hack' ? 'hackKeys' : 'copFall');
+    if (e.kind === 'police') scenePrewarmStamps(e.bar); // 第 8 步蓋章前先把印章產生好（RW2）
+    if (sceneProps) sceneProps.show(e.kind, e.bar, { at: sceneStepTime(e.bar * 16), hover: e.kind === 'hack' ? scenePropsHover : null }); // 螢幕從左下淡入／警帽從左上掉下
+    return;
+  }
   if (e.kind === 'smoke') { // 悍馬：不撞牌；結果顯示被燻幾軌，之後每次吹散更新
     const n0 = ((e.smoked || {})[0] || []).length;
     const res = { n: n0, text: '', hit: n0 > 0, smoke: true, blown: 0 }; res.text = sceneSmokeText(res);
@@ -8209,6 +8346,69 @@ function sceneGo(e) {
   const text = (n0 ? `撞飛 ${n0} 張` : '撞空') + (pveSplit() && n1 ? `・NOVA ${n1} 張` : '');
   sceneShow = { at: e.bar * 16, tracks: e.tracks, res: { text, hit: n0 > 0 } };
   sceneFx.go(e.bar * 16, e.tracks, e.swept, { kind: 'car' });
+}
+// ---- W18b 躁動場景畫面（駭客小丑牌、FORBIDDEN 印章；規則在引擎 sceneAct，這裡只吃事件）----
+// 製作人裁決（2026-10-31）：躁動事件不顯示場景列（前後都沒有文字），只有牌面、音效與 NOVA 小面板同步。
+// 把某方某軌的頂牌換成引擎現在的樣子（cardEl 依 hacked／banned 畫駭客牌與印章）。fx＝要不要加駭客入場動畫。回傳新的牌元素。
+function sceneRefreshTop(sd, id, fx) {
+  const t = trackOf(sd, id);
+  if (!t || !t.topEl) return null;
+  const c = sideOf(sd).tops[id], el = cardEl(c);
+  el.classList.add('top');
+  if (fx && c.hacked && !sceneReduced()) el.classList.add('hack-fx');
+  t.topEl.replaceWith(el); t.topEl = el;
+  t.shadowEl.style.setProperty('--sc', c.joker ? 'rgba(255,255,255,.5)' : COLOR_GLOW[c.color]);
+  updateSumChip();
+  return el;
+}
+// W18b §9.2 感染：被駭軌在警察登場前落下的新牌（引擎 deal／aiDeal 帶 infected，牌已是駭客小丑牌）。
+// 畫面只做：第一次畫出時加 hack-fx（記在 index 這邊的 WeakSet，不在引擎的牌物件上加欄位）、3D 游標一幀內點那張牌。
+// 同一步雙方都感染時只點一次，玩家側優先（同 scenePropsTarget）；NOVA 在小面板時點 chip。目標位置由 sceneProps 在 rAF 裡才讀。
+var sceneInfected = new WeakSet(); // var：renderDeal 可能在這行執行前就被呼叫（避免 TDZ）
+var sceneInfectLast = null; // { track, step, sd }：同一步的去重
+function sceneInfectFx(sd, id, step, card) {
+  if (card) sceneInfected.add(card);
+  if (!sceneProps) return;
+  const L = sceneInfectLast; // 去重依賴引擎順序：schedule.js 先 deal 再 rdeal（玩家先、NOVA 後 aiDeal）；順序反了只會多點一下
+  if (L && L.track === id && L.step === step && (L.sd === 0 || sd !== 0)) return; // 已點過玩家側（或同一側重複）
+  sceneInfectLast = { track: id, step, sd };
+  const pt = () => {
+    if (sd === 0 || pveSplit()) { const t = trackOf(sd, id); return t && scenePropsRect(t.topEl); }
+    const i = activeTracks().findIndex((t) => t.id === id);
+    return i >= 0 ? scenePropsRect(document.querySelectorAll('#rvTops .chip')[i]) : null;
+  };
+  sceneProps.click(pt, sceneStepTime(step));
+}
+function sceneHackFx(e) {
+  const pt = sceneProps && e.track ? scenePropsTarget(e) : null; // 游標要點的位置：在換牌面（改 DOM）之前讀，不強制重新排版
+  sfx('hackClick');
+  renderRival(); // NOVA 小面板（非分割畫面）：被駭的牌換成駭客小丑牌
+  if (!e.track) { if (sceneProps) sceneProps.hack(null, sceneStepTime(e.bar * 16 + BA.SCENE_CFG.actStep.hack), null); return; } // 沒有可改的牌：點擊聲＋游標點空（3D 螢幕上顯示 ACCESS DENIED，不加文字橫幅）
+  sfx('hackGlitch');
+  flushDeals(); // 先補畫逾期的落牌，免得之後重繪蓋掉
+  e.sides.forEach((sd) => { if (sd === 0 || pveSplit()) sceneRefreshTop(sd, e.track, true); });
+  // 感染期間（§9.2）螢幕保持顯示到警察蓋章（sceneBanFx → release）；hold＝感染結束時刻＋0.5 秒（保險：警察沒來就自己收）。只讀引擎的 sceneInfect
+  const inf = match.world.sceneInfect, hold = inf && inf.track === e.track ? sceneStepTime(inf.untilStep) + 0.5 : NaN;
+  sceneInfectLast = null;
+  if (sceneProps) sceneProps.hack(e.track, sceneStepTime(e.bar * 16 + BA.SCENE_CFG.actStep.hack), pt, hold); // 游標甩到被駭的牌、點下，螢幕顯示 > inject OK
+}
+function sceneBanFx(e) {
+  const hits = e.hits || {}, n0 = (hits[0] || []).length;
+  // 有 3D 警帽時，落地悶響在帽子碰地那一刻由 sceneProps 播（ban 時還沒落地就直接落地並播）；沒有 3D 道具時照舊在這裡播
+  if (!(sceneProps && sceneProps.ban(hits, sceneStepTime(e.bar * 16 + BA.SCENE_CFG.actStep.police)))) sfx('copThud');
+  if (sceneProps) sceneProps.release(); // 感染結束（引擎在警察 sceneAct 刪掉 sceneInfect）：駭客的螢幕淡出（沒有命中也收）
+  if (n0) sfx('stampHit');
+  renderRival(); // NOVA 小面板：被蓋章的牌顯示 FORBIDDEN
+  flushDeals(); // 先補畫逾期的落牌，再換成帶印章的牌面（印章由 cardEl 依 c.banned 畫，之後重繪不會掉）
+  Object.keys(hits).forEach((k) => {
+    const sd = +k;
+    if (sd !== 0 && !pveSplit()) return;
+    hits[k].forEach((id) => {
+      const el = sceneRefreshTop(sd, id, false); // 不重播駭客入場動畫（hackIn 的 hue-rotate 會把印章染色）
+      const cv = el && el.querySelector('canvas.stamp');
+      if (cv && !sceneReduced()) cv.classList.add('drop');
+    });
+  });
 }
 // W18a 悍馬：某一方拍中吹散那一軌的煙。玩家側，或 pve-split 的 NOVA 側 → 吹散演出（含音效）；其餘（NOVA 小面板）只播音效
 function sceneBlow(e) {
