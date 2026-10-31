@@ -1048,6 +1048,8 @@
         if (!S || (S.kind === 'ai' && !S.on) || st < S.stopUntil) continue;
         ok.push(si);
       }
+      var novaIdx = -1; // NOVA 是哪一側（不寫死索引）
+      for (var ni = 0; ni < sides.length; ni++) if (sides[ni] && sides[ni].kind === 'ai') { novaIdx = ni; break; }
       var live = function (c) { return !!c && !c.slapped && !c.trap && !c.joker && !c.banned; }; // 可被駭／可被誤傷的牌
       if (e.kind === 'hack') {
         var cand = ids.filter(function (id) { return ok.some(function (si) { return live(sides[si].tops[id]); }); });
@@ -1060,7 +1062,7 @@
           c.t0 = T(); // 反應時間從駭客這一刻起算（設計 §3.2／§3.4；NOVA onHack 也用駭客當下），否則放久的原牌一拍就判 late
           hit.push(si);
         });
-        if (hit.indexOf(1) >= 0 && ai && ai.onHack) ai.onHack(pick); // NOVA 看到牌變了：對這張牌重新判定一次（沿用鬼牌落下的判定）
+        if (ai && ai.onHack && hit.indexOf(novaIdx) >= 0) ai.onHack(pick); // NOVA 看到牌變了：對這張牌重新判定一次（沿用鬼牌落下的判定）
         emit({ type: 'sceneHack', side: -1, bar: e.bar, track: pick, sides: hit, at: T() });
         return;
       }

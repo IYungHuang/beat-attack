@@ -5010,10 +5010,6 @@ function applyLayout(name) {
 // ======================================================================
 const JOKER_IMG = 'assets/art/joker-hat.png';
 const HACKER_IMG = 'assets/art/hacker-mask.png'; // W18b 躁動：駭客小丑牌
-const isTwin = (c, p) => !!p && !c.joker && !p.joker && (c.num === p.num || c.sym === p.sym);
-const lawMatch = (c, p) => !!match.world.law && !c.joker && !(match.world.law === 'PAIR10' && p && p.joker) && LAWS[match.world.law].test(c, p);
-const cardIsTarget = (c, p) => !!c && !c.trap && !c.joker && (c.fx === 'RES' || c.fx === 'ABL' || isTwin(c, p) || lawMatch(c, p));
-const isTarget = (t) => cardIsTarget(SD(t).tops[t.id], SD(t).prevs[t.id]);
 
 // ---- 發牌（v0.6 公平發牌：src/deal.js；W6a 確定性牌堆）----
 // 每局一個種子；開局依落牌計畫一次產生整副牌（BA.buildDeck），玩家與 NOVA 依「軌道 × 步」讀同一張基礎牌（含能量牌、特效牌、能力卡）。
@@ -8127,7 +8123,7 @@ function sceneBarRender(st) {
   const beats = left > 0 ? `${Math.ceil(left / 4)} 拍後` : '現在';
   const b = $('#sceneBeats'); if (b.textContent !== beats) b.textContent = beats;
 }
-var sceneStepNow = () => (audio.ctx ? (clockNow() - songStart) / STEP : 0); // var：測試可改寫（控制動畫 tau）
+var sceneStepNow = () => (audio.ctx ? (clockNow() - (online.on ? 0 : playback ? playback.rep.s0 : songStart)) / STEP : 0); // var：測試可改寫（控制動畫 tau）
 // W18a 撞擊縮放脈衝：加在 #camera 的 translateZ（每幀寫入），不用 WAAPI，sceneFloorState 才讀得到、3D 車才不會脫離地板
 var scenePunchT0 = -1, scenePunchNow = 0;
 function scenePunchZ() {

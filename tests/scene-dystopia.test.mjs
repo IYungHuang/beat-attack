@@ -650,3 +650,15 @@ test('banSeed：被蓋章的牌帶 banSeed＝bar×8＋軌序（雙方相同）�
     assert.ok(!('banSeed' in S.tops.A) && !('banSeed' in S.tops.F));
   }
 });
+
+test('回放：meta 有躁動 sceneFx 就重建同一場；重播兩次結果相同', () => {
+  const rep = { chart: 'full', seed: 5, s0: 0, kind: 'match', laneGapMs: 800, maxEmptyMs: 1250, dropChance: 0, loadout: ['FOG'], levels: {}, branches: {}, growth: null,
+    novaOn: true, ai: { skill: 0.78, castChance: 0, harmChance: 0.5, delayMin: 0.25, delayMax: 0.65 }, inputs: [] };
+  const sf = BA.sceneFxMeta(BA.charts.full, 5, null, 'dystopia');
+  assert.equal(sf.scene, 'dystopia');
+  assert.deepEqual(BA.buildSoloMatch({ ...rep, sceneFx: sf }).match.world.sceneFx, sf);
+  const run = (r) => { const o = BA.replaySolo(r); return { sig: JSON.stringify([o.me, o.nova, o.events.length]), acts: o.events.filter((e) => e.type === 'sceneHack' || e.type === 'sceneBan').length }; };
+  const a = run({ ...rep, sceneFx: sf }), b = run({ ...rep, sceneFx: sf });
+  assert.deepEqual(a, b, '同一份回放重播兩次結果相同');
+  assert.ok(a.acts > 0, '有駭客／警察事件');
+});

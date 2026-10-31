@@ -29,7 +29,7 @@
 | OVERDRIVE／DOUBLE／FLOW | 當鬼牌計分：拍中缺口＝一般命中（含倍率；與同條件的一般鬼牌同分）；反應時間從駭客起算；不需要時拍＝`jokerWrongPenalty`。測試：`互動 DOUBLE／OVERDRIVE`、`C1 駭客牌的反應時間…` | 拍了沒有分數，倍率（OVERDRIVE＋DOUBLE 小節）下也是 0 分，連擊不動。測試：`互動 DOUBLE／OVERDRIVE` |
 | FOG | NOVA 對這張鬼牌的出手機率照鬼牌規則乘 `FOG.novaHit`（`onHack` 沿用 `onDeal` 的鬼牌規則）。測試：`互動 FOG（駭客牌）` | 霧化不影響 banned 的語意：NOVA 霧化中排好的出手打到 banned 也在結算時作廢（`aiAct res:'banned'`，不計分）；玩家霧化中拍到也只發 `bannedSlap`。測試：`互動 FOG`、`banned：拍了沒作用` |
 | LOCK | LOCK 中的軌**可以被改**，但鎖住時拍不了（`locked`）。測試：`互動 LOCK` | LOCK 中的軌可被蓋；拍鎖住的 banned 牌先發 `locked`（鎖的檢查在前，不發 `bannedSlap`）。測試：`互動 LOCK` |
-| FAKE | **【待製作人看】** FAKE 偽裝出來的牌 `trap = true`，被「非 trap」條件排除，所以**不會被駭、也不會被誤傷**。計畫原寫「FAKE 疊層的牌被駭後以小丑牌為準」，實作上是直接跳過。測試：`hack：一張頂牌變 joker+hacked；陷阱…不選` | 同左（被偽裝的牌不會被誤傷；原本就是 joker 的不受 FAKE 影響，會被蓋）。測試：`slapped-joker-not-counted`（陷阱軌不被誤傷） |
+| FAKE | **【設計已定】** FAKE 偽裝出來的牌 `trap = true`，被「非 trap」條件排除，所以**不會被駭、也不會被誤傷**。計畫原寫「FAKE 疊層的牌被駭後以小丑牌為準」，實作上是直接跳過；依設計 §5 這是陷阱牌，本來就不該被改（不是缺漏）。測試：`hack：一張頂牌變 joker+hacked；陷阱…不選` | 同左（被偽裝的牌不會被誤傷；原本就是 joker 的不受 FAKE 影響，會被蓋）。測試：`slapped-joker-not-counted`（陷阱軌不被誤傷） |
 | REVERSE | NOVA 對鬼牌的出手機率乘 `REVERSE.novaHit`（沿用 `onDeal` 的鬼牌規則）；反轉中出手次數少於平常。測試：`互動 REVERSE` | 無作用：反轉中拍 banned 一樣只發 `bannedSlap`，連擊不動。測試：`互動 REVERSE` |
 | SKIM | 鬼牌命中得分照常被抽成。測試：`互動 SKIM` | 沒有得分可抽（不發 `skim`）。測試：`互動 SKIM` |
 | STEAL | **沒有互動**：STEAL 偷能量、把連擊歸零（`match.js` cast 的 STEAL 分支），不碰牌；被偷的一方頂牌的 `hacked` 旗標不變。測試：`互動 STEAL` | **沒有互動**：同左，`banned` 旗標不變。測試：`互動 STEAL` |
@@ -85,4 +85,4 @@
 | abyssal | 55.1 | 55.0 | 52.3 | 55.1 |
 | neural | 52.2 | 51.1 | 49.4 | 51.0 |
 
-四個難度的完整逐曲表：easy／hard／hell 的各曲數字與上面同一份輸出（每曲誤差約 ±1 個百分點）；因為模擬玩家不拍 FORBIDDEN，真人在警察場景的實際影響可能比 sim 大（被蓋的鬼牌少一次得分機會）。這要等有真人回放才能校正。
+上表只列 normal；其他難度只記錄四個難度的中位數（見上），沒有逐曲表。因為模擬玩家不拍 FORBIDDEN，真人在警察場景的實際影響可能比 sim 大（被蓋的鬼牌少一次得分機會）。這要等有真人回放才能校正。
