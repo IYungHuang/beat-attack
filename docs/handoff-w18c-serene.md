@@ -14,6 +14,9 @@
 
 ## 2. 怎麼開
 
+> **W18d（2026-10-31）起**：不必帶網址參數——對戰 NOVA 與每日挑戰依主題自動帶入（霓虹＝跑車／悍馬、躁動＝駭客／警察、靜謐＝賜福），設定可關；`?scene=` 留給測試，見 `docs/construction/w18d-guidance.md`。
+
+
 - `?scene=serene`：對戰 NOVA，由種子決定賜牌或百合（mix）。
 - `&sceneKind=card`、`&sceneKind=lily`：只看其中一種；可加 `&split=pve` 看 NOVA 側。
 - 沒帶參數時什麼都不載入（百合模型約 740 KB 只在 `?scene=serene` 載入）。

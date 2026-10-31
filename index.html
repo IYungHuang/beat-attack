@@ -3611,6 +3611,10 @@ document.documentElement.dataset.theme = window.__theme;
               </button>
             </span>
           </div>
+          <button class="mbtn toggle" id="mSceneEvents" aria-pressed="true">
+            <b>場景事件（對戰 NOVA、每日挑戰；依主題：霓虹＝跑車／悍馬、躁動＝駭客／警察、靜謐＝賜福）</b>
+            <span>開</span>
+          </button>
           <div class="theme-preview-box" id="themePreviewBox">
             <div class="preview-card" id="themePreviewCard">
               <div class="preview-badge">// THEME PREVIEW</div>
@@ -4421,6 +4425,7 @@ function setTheme(t) {
   t = (t === 'neon' || t === 'white') ? t : 'dystopia';
   profile.theme = t;
   BA.artTheme = t;
+  sceneAssetsEnsure(); // W18d：換主題就補載新主題的場景模型
   document.documentElement.dataset.theme = t;
   const css = document.getElementById('themeCss'); if (css) css.disabled = (t !== 'dystopia');
   const wcss = document.getElementById('themeWhiteCss'); if (wcss) wcss.disabled = (t !== 'white');
@@ -6788,6 +6793,11 @@ function updateSettingsUI() {
     cbBtn.setAttribute('aria-pressed', String(profile.cbSafe));
     cbBtn.querySelector('span').textContent = profile.cbSafe ? '開' : '關';
   }
+  const seBtn = $('#mSceneEvents'); // W18d：未設定＝開
+  if (seBtn) {
+    seBtn.setAttribute('aria-pressed', String(profile.sceneEvents !== false));
+    seBtn.querySelector('span').textContent = profile.sceneEvents !== false ? '開' : '關';
+  }
   const rmBtn = $('#mReducedMotion');
   if (rmBtn) {
     rmBtn.setAttribute('aria-pressed', String(profile.reducedMotion || false));
@@ -8083,9 +8093,11 @@ function startSong(def, opts) {
   // 同軌最短間隔（只在對戰，依 NOVA 難度）：毫秒 → 16 分音符步數（向上取整）
   match.world.laneGapSteps = opts.laneGapMs > 0 ? Math.ceil(opts.laneGapMs / 1000 / STEP - 1e-9) : 0;
   match.world.dealPlan = opts.laneGapMs > 0 ? BA.planDeals(def, { gapMs: opts.laneGapMs, maxEmptyMs: opts.maxEmptyMs, holdSteps: BA.CONFIG.linkHoldSteps }) : null;
-  // W18a 霓虹・跑車穿越（docs/construction/w18a-scene-fx-guidance.md）：原型期只在單人對 NOVA 且網址帶 ?scene=neon 時開；回放沿用原場的 sceneFx
+  // 場景事件（W18a 霓虹／W18b 躁動／W18c 靜謐）：只在單人對 NOVA。W18d 起由呼叫端傳 opts.scene（一般對戰與每日挑戰＝sceneForMatch()，依主題）；
+  // 沒傳時只看網址 ?scene=（測試用；直接呼叫 startSong 的測試與其他模式不開）。回放沿用原場的 sceneFx
+  const scSel = opts.scene !== undefined ? opts.scene : (sceneUrl() === 'off' ? null : sceneUrl());
   const sceneFx = opts.replay ? (opts.replay.sceneFx || null)
-    : (opts.kind === 'match' && opts.rival && !opts.twoP && !online.on && sceneName() ? BA.sceneFxMeta(def, dealSeed, sceneForce(sceneName()), sceneName()) : null);
+    : (opts.kind === 'match' && opts.rival && !opts.twoP && !online.on && scSel ? BA.sceneFxMeta(def, dealSeed, sceneForce(scSel), scSel) : null);
   if (sceneFx) match.world.sceneFx = sceneFx;
   // 開局一次產生整副牌：落點全集＝有計畫（對戰）用計畫的 list；沒有計畫（教學 2 實戰、練習）用不帶間隔、只排除靜態停牌的計畫
   dealCfg = { def, slots: (match.world.dealPlan || BA.planDeals(def, { holdSteps: BA.CONFIG.linkHoldSteps })).list, dropChance: opts.kind === 'match' ? BA.CONFIG.dropChance : 0,
@@ -8136,7 +8148,7 @@ function startMatch(chartId) {
   const lvl = BA.novaLevelKey(profile.novaLevel);
   const np = BA.novaProfile(lvl, chart.meta && chart.meta.difficulty); // W15 Q-T7：星級施法倍率（預設全 1）
   const pets = BA.petEquippedList(profile);
-  startSong(chart, { kind: 'match', loadout: profile.loadout, rival: true, novaLevel: lvl, skill: np.skill, castChance: np.castChance, harmChance: np.harmChance, delayMin: np.delayMin, delayMax: np.delayMax, laneGapMs: np.laneGapMs, maxEmptyMs: np.maxEmptyMs, pets: pets.length ? pets : (profile.pet ? [profile.pet] : []) });
+  startSong(chart, { kind: 'match', scene: sceneForMatch(), loadout: profile.loadout, rival: true, novaLevel: lvl, skill: np.skill, castChance: np.castChance, harmChance: np.harmChance, delayMin: np.delayMin, delayMax: np.delayMax, laneGapMs: np.laneGapMs, maxEmptyMs: np.maxEmptyMs, pets: pets.length ? pets : (profile.pet ? [profile.pet] : []) });
 }
 
 // ======================================================================
@@ -8215,8 +8227,10 @@ function sceneFloorState(side = 0) {
 }
 // W18a 3D 車（three）：只在 ?scene=neon 時才動態載入模型（650 KB）並建立；WebGL／模型失敗或減少動態時為 null → 2D 版。
 // 載入完成（成功或失敗）後 window.__sceneCarSettled = true。
-const sceneWanted = () => /[?&]scene=neon(&|$)/.test(location.search); // W18a 原型旗標（跑車 3D 只在霓虹載入）
-const sceneName = () => (/[?&]scene=dystopia(&|$)/.test(location.search) ? 'dystopia' : /[?&]scene=serene(&|$)/.test(location.search) ? 'serene' : sceneWanted() ? 'neon' : null); // W18c：靜謐（賜福）原型旗標 // W18b：躁動（駭客／警察）原型旗標
+const sceneUrl = () => ((location.search.match(/[?&]scene=(neon|dystopia|serene|off)(&|$)/) || [])[1] || null); // 網址 ?scene=（測試用，優先於主題；off＝強制不開）
+const sceneForMatch = () => { const u = sceneUrl(); if (u) return u === 'off' ? null : u; if (window.__BA_TEST_NO_SCENE) return null; return profile.sceneEvents === false ? null : BA.sceneForTheme(profile.theme); }; // __BA_TEST_NO_SCENE：瀏覽器測試框架預設設定（tests/browser/helpers.mjs），既有測試以沒有場景為基準 // W18d：一般對戰與每日挑戰的場景（依主題、可關）
+
+const sceneName = () => sceneForMatch(); // W18d：這個頁面下一局會用到的場景（網址優先，否則依主題與開關）；模型載入看它 // W18c：靜謐（賜福）原型旗標 // W18b：躁動（駭客／警察）原型旗標
 // W18a：測試／截圖用，網址 sceneKind=(car|smoke|hack|police)、sceneRoute=(A|B)；種類只收該場景有的（躁動：hack|police），都沒有時 null
 const sceneForce = (scene = 'neon') => {
   const k = (location.search.match(/[?&]sceneKind=(car|smoke|hack|police|card|lily)(&|$)/) || [])[1], r = (location.search.match(/[?&]sceneRoute=(A|B)(&|$)/) || [])[1];
@@ -8226,9 +8240,14 @@ const sceneForce = (scene = 'neon') => {
 const sceneReduced = () => isReducedMotion() || !!profile.reducedMotion; // 系統設定或遊戲內「減少動態」
 var sceneCar3d = null;
 window.__sceneCar3d = null; window.__sceneCarSettled = false;
+var sceneAssetsReady; // W18d：開機時載入函式都定義好才設 true（setTheme 在開機早期就會被呼叫）
+function sceneAssetsEnsure() { if (!sceneAssetsReady) return; sceneCarLoad(); scenePropsLoad(); sereneLilyLoad(); } // 依目前會用到的場景補載模型（已載入的不重載）
+var sceneCarStarted = false; // W18d：只載一次；換到霓虹主題時才補載
 function sceneCarLoad() {
   const settle = () => { window.__sceneCar3d = sceneCar3d; window.__sceneCarSettled = true; };
-  if (!sceneWanted() || !BA.createSceneCar3d || sceneReduced()) { settle(); return; }
+  if (sceneCarStarted) return;
+  if (sceneName() !== 'neon' || !BA.createSceneCar3d || sceneReduced()) { settle(); return; }
+  sceneCarStarted = true; window.__sceneCarSettled = false;
   const load = (src, ok, fail) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = fail; document.head.appendChild(s); };
   // 先載跑車（Predator），再載悍馬（Warden）；兩個都結束才 settle。悍馬失敗只影響悍馬（退回 2D），跑車照用 3D
   const warden = () => {
@@ -8306,14 +8325,16 @@ var sceneFx = BA.createSceneFx({
   jolt: (kind, ids) => sceneJolt(kind, ids),
 });
 { const r0 = viewport.getBoundingClientRect(); sceneFx.resize(r0.width, r0.height, Math.min(2, window.devicePixelRatio || 1)); }
-sceneCarLoad();
 // W18b 躁動 3D 道具（螢幕、警帽、游標）：只在 ?scene=dystopia 時才載入兩個模型（約 840 KB）並建立；three 已由 vendor/three.min.js 全域載入。
 // WebGL／模型失敗或減少動態時 sceneProps = null → 不畫 3D 道具，牌面規則、印章與音效照常。載入結束（成功或失敗）後 window.__scenePropsSettled = true。
 var sceneProps = null;
 window.__sceneProps = null; window.__scenePropsSettled = false;
+var scenePropsStarted = false; // W18d：只載一次；換到躁動主題時才補載
 function scenePropsLoad() {
   const settle = () => { window.__sceneProps = sceneProps; window.__scenePropsSettled = true; };
+  if (scenePropsStarted) return;
   if (sceneName() !== 'dystopia') { settle(); return; }
+  scenePropsStarted = true; window.__scenePropsSettled = false;
   dystopiaPrewarm();
   if (!BA.createSceneProps3d || sceneReduced()) { settle(); return; }
   const load = (src, ok, fail) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = fail; document.head.appendChild(s); };
@@ -8360,7 +8381,6 @@ function scenePropsTarget(e) {
   const i = activeTracks().findIndex((t) => t.id === e.track); // NOVA 小面板（#rival）的 chip
   return i >= 0 ? scenePropsRect(document.querySelectorAll('#rvTops .chip')[i]) : null;
 }
-scenePropsLoad();
 const sceneKindLabel = (kind) => { const bar = $('#sceneBar'); if (bar) bar.classList.toggle('serene', kind === 'card' || kind === 'lily'); const el = $('#sceneKind'); if (el) el.textContent = { smoke: '悍馬・燻煙', hack: '駭客', police: '警察', card: '賜福・牌', lily: '賜福・百合' }[kind] || '跑車'; };
 // ---- W18c 靜謐賜福畫面（賜牌／水晶百合；規則在引擎 sceneAct，這裡只吃事件）----
 // 預告期間（前一小節）：賜牌的軌邊泛起柔光（--bless-k 0→1），百合的光落在畫面中央（Task 6／7 接 3D 人形與粒子）。
@@ -8394,12 +8414,15 @@ function sereneGlEnsure() { // W18c-2 WebGL 發光疊層：只建一次；減少
 // 水晶百合模型（約 740 KB）只在 ?scene=serene 時載入；貼圖解碼成 canvas 給粒子查顏色
 var sereneLilyTex = null, sereneLily = null, sereneCloud = null, sereneGl = null; // sereneCloud：載入時預先算好的白金點雲（W18c-2）
 const SERENE_PTS = 8000; // sereneLily＝{ start, pts, gl } 進行中的百合（gl＝由 WebGL 疊層畫）
-(function sereneLilyLoad() {
-  if (sceneName() !== 'serene') return;
+var sereneLilyStarted = false; // W18d：只載一次；換到靜謐主題時才補載
+function sereneLilyLoad() {
+  if (sereneLilyStarted || sceneName() !== 'serene') return;
+  sereneLilyStarted = true;
   const s = document.createElement('script'); s.src = 'assets/models/prop-lily.js';
   s.onload = () => { const L = BA.propModels && BA.propModels.LILY; if (!L) return; const idle = window.requestIdleCallback ? (f) => requestIdleCallback(f, { timeout: 1000 }) : (f) => setTimeout(f, 50); idle(() => { /* 對局中畫面忙、可能一直沒有空閒：最多等 1 秒 */ if (BA.buildLilyCloud) sereneCloud = BA.buildLilyCloud(L, SERENE_PTS, 7); const gl = sereneCloud && sereneGlEnsure(); if (gl) { gl.setCloud(sereneCloud); gl.warm(); } }); /* W18c-3：點雲一就緒就建疊層並預先編譯，開演時不卡 */ const im = new Image(); im.onload = () => { const cv = document.createElement('canvas'); cv.width = im.width; cv.height = im.height; cv.getContext('2d').drawImage(im, 0, 0); sereneLilyTex = cv; }; im.src = L.tex; };
   document.head.appendChild(s);
-})();
+}
+sceneAssetsReady = true; sceneAssetsEnsure(); // 開機：依目前主題載入（三個載入函式都已定義）
 function sereneLilyPts() { // 百合底部中心、高度、能量條中心（相對 #viewport）；只在開演與 resize 時讀版面
   const v = $('#viewport').getBoundingClientRect();
   return { center: { x: v.width * 0.5, y: v.height * 0.8 }, height: Math.min(v.height * 0.66, 480), bar: serenePoint($('#enFill').closest('.energy')) };
@@ -9476,7 +9499,7 @@ function openDaily(status) {
 function startDaily() {
   const d = todayDaily(), dm = BA.charts[d.chart] && BA.charts[d.chart].meta, np = BA.novaProfile('normal', dm && dm.difficulty); // W15 Q-T7
   $('#coach').hidden = true;
-  startSong(BA.charts[d.chart], { kind: 'match', loadout: d.loadout, rival: true, novaLevel: 'normal', skill: np.skill, castChance: np.castChance, harmChance: np.harmChance,
+  startSong(BA.charts[d.chart], { kind: 'match', scene: sceneForMatch(), loadout: d.loadout, rival: true, novaLevel: 'normal', skill: np.skill, castChance: np.castChance, harmChance: np.harmChance,
     delayMin: np.delayMin, delayMax: np.delayMax, laneGapMs: np.laneGapMs, maxEmptyMs: np.maxEmptyMs, seed: d.seed, daily: d });
 }
 function finishDaily() {
@@ -10251,6 +10274,12 @@ if (new URLSearchParams(location.search).has('dev')) {
   };
 }
 document.querySelectorAll('.stg-tab').forEach((b) => b.addEventListener('click', () => switchSettingsTab(b.dataset.tab)));
+$('#mSceneEvents').addEventListener('click', () => { // W18d：場景事件開關（只影響下一局）
+  profile.sceneEvents = profile.sceneEvents === false;
+  save();
+  sceneAssetsEnsure();
+  updateSettingsUI();
+});
 $('#mReducedMotion').addEventListener('click', () => {
   profile.reducedMotion = !profile.reducedMotion;
   save();

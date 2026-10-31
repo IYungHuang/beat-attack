@@ -170,6 +170,10 @@ node tools/audio-onsets.mjs <id|音檔路徑> [--bpm 180] [--offset 0.045] [--ga
 | `tests/` | 單元測試與 `tests/browser/` 瀏覽器測試 |
 | `docs/` | `progress-report.md` 進度報告；`design/` 設計文件（回饋矩陣、數值與效能、構築演化、音樂需求、v0.4 待辦） |
 
+## 場景事件
+
+對戰 NOVA 與每日挑戰會依主題出現場景事件：霓虹＝跑車撞牌／悍馬燻煙、躁動＝駭客／警察、靜謐＝賜福（賜牌／水晶百合）。設定 → 主題 →「場景事件」可關。測試可用網址 `?scene=neon|dystopia|serene|off` 指定。
+
 ## 素材授權
 
 跑車模型「Midnight Predator」— 作者：gavin，以 Meshy AI 生成；授權 CC BY 4.0（https://creativecommons.org/licenses/by/4.0/）；本遊戲已減面、縮小貼圖並重新置中。

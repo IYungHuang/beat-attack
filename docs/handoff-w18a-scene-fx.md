@@ -9,6 +9,9 @@
 
 ## 1. 現在的狀態
 
+> **W18d（2026-10-31）起**：不必帶網址參數——對戰 NOVA 與每日挑戰依主題自動帶入（霓虹＝跑車／悍馬、躁動＝駭客／警察、靜謐＝賜福），設定可關；`?scene=` 留給測試，見 `docs/construction/w18d-guidance.md`。
+
+
 | 項目 | 狀態 |
 |---|---|
 | 分支／worktree | `feat/w18a-neon-sweep` → `/Users/appgongyong/beat-attack-wt-sweep` |

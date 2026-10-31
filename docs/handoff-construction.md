@@ -644,6 +644,12 @@ W2／W3 與 W4 互不衝突，可並行；W6 開工前 W1 與 W4 必須已合併
 - 定位（2026-10-29 裁決）：NOISE 是「看錯」、FOG 是「看不清楚」；NOISE 單軌、只換圖騰、數字不動，費用由 30 降為 **20**（FOG 25）。PvE 維持 `novaHit 0.9`／`novaHarm 0.7`，是否再調等 W15c。
 - 修正（2026-10-29，`fix/w16a-noise-novaharm`）：`NOISE.novaHarm` 漏設，`NaN` 讓 NOVA 在雜訊期間永不共鳴；已補 0.7 並加回歸測試（`npm test` 455/455、golden 不變）。
 
+### W18d　場景事件綁主題（2026-10-31，`feat/w18d-scene-by-theme`）
+- 裁決：場景事件只在 PVE（一般對戰 NOVA、每日挑戰）；綁主題、一主題一場景（`BA.THEME_SCENES`，可擴充）；設定「場景事件」預設開、可關；`?scene=` 留給測試（含 `off`）；次數以最新決定為準（霓虹 3～4、躁動 6～10）。指引 `docs/construction/w18d-guidance.md`，計畫 `docs/construction/w18d-scene-by-theme-plan.md`。
+- 前置：W18a 跑車（#128）、悍馬（#129）、W18b 躁動（#130）、W18c 靜謐（#131）已合併。
+- sim：霓虹、靜謐四難度在範圍內；躁動 normal 44.4（超出，製作人決定先維持）。
+- 已知：每日挑戰分數因主題不同不可比（沒有排行榜，不擋）；`smoke.mjs` 在 main 上原本就因 `isTarget` 失敗。
+
 ### W17　霧化（FOG）加強（2026-10-29，`docs/fog-visibility`，PR #118 draft）
 - 指引 `docs/construction/fog-guidance.md`；Q-F1～Q-F6 已裁決（方案 A、數字＋圖騰不可辨識、霧層、色弱同等、雙人照常、`novaHit` 0.70）。
 - `index.html`：`.fogged` 的 `.big`／`.sym`／`.corner` 改為 `blur(14px) brightness(.55) contrast(.85)`；新增靜態霧層 `.fogged .track .pile::before`（`pointer-events: none`、`translateZ(6px)`）；`body.low-q` 移除霧層；NOVA 面板 chip 模糊 4→8px。
