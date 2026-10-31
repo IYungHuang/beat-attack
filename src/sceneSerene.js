@@ -1,7 +1,7 @@
-// Beat Attack — 靜謐場景（W18c）賜福演出：預告光束、粒子匯聚／散開。
-// 純函式（Node 可測）＋ 2D 圖層 BA.createSereneFx(canvas)。規則在引擎 sceneAct；這裡只吃 index.html 傳來的 cue，不碰對局狀態。
-// 人形轉頭在 src/bgWhite.js 的 bless(cue)（靜謐主題）；其他主題只有光束與粒子（人形線稿圖層待製作人試玩後再決定，見 docs/construction/w18c-serene-guidance.md）。
-// 設計：docs/design/w18c-serene-blessing-design.md §5。UMD：瀏覽器掛到 globalThis.BA；Node 以 module.exports 匯出。
+// Beat Attack — 靜謐場景（W18c）賜福演出的純函式與水晶百合 2D 備援圖層。
+// 純函式（Node 可測）＋ 2D 圖層 BA.createSereneFx(canvas)（WebGL 不可用或減少動態時畫百合）。規則在引擎 sceneAct，不碰對局狀態。
+// W18c-3 起賜牌只用 CSS（index.html），百合由 src/sereneGl.js 畫；這裡的光束、匯聚粒子已移除。
+// 設計：docs/design/w18c-serene-blessing-design.md（附錄二）。UMD：瀏覽器掛到 globalThis.BA；Node 以 module.exports 匯出。
 (function (root) {
   'use strict';
   var BA = root.BA = root.BA || {};
@@ -16,18 +16,6 @@
   BA.sereneBeamLevel = function (k) {
     k = Math.max(0, Math.min(1, k));
     return k * k * (3 - 2 * k);
-  };
-
-  // 匯聚／散開粒子的初值：n 顆，每顆 [x, y, speed, phase]，x,y 為相對目標的偏移（半徑 ≤ radius），確定性（mulberry32）。
-  BA.sereneBurst = function (seed, n, radius) {
-    var a = seed >>> 0, out = new Float32Array(n * 4);
-    var r = function () { a = (a + 0x6D2B79F5) | 0; var t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-    for (var i = 0; i < n; i++) {
-      var ang = r() * Math.PI * 2, rad = Math.sqrt(r()) * radius;
-      out[i * 4] = Math.cos(ang) * rad; out[i * 4 + 1] = Math.sin(ang) * rad;
-      out[i * 4 + 2] = 0.6 + r() * 0.8; out[i * 4 + 3] = r();
-    }
-    return out;
   };
 
   // ---- 水晶百合（Task 7）----
@@ -88,42 +76,10 @@
     return { phase: 'shatter', k: Math.min(1, (t - 4) / Math.max(0.5, landT - 4)) };
   };
 
-  // W18c-2 賜牌預告分鏡（b＝預告開始起的拍數 0..4）：0–1 拍暗場 0→0.35、人形轉頭；1–2 拍光柱細線（寬 0→0.15）；
-  // 2–3 拍光柱變寬到 1、光塵浮現；3–4 拍軌道外框亮起。各值單調不減。數值【推測】。
-  function sm01(x) { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); }
-  BA.blessBeam = function (b) {
-    return {
-      veil: 0.35 * sm01(b),
-      width: b < 1 ? 0 : b < 2 ? 0.15 * sm01(b - 1) : 0.15 + 0.85 * sm01(b - 2),
-      dust: sm01(b - 2),
-      rim: sm01(b - 3),
-    };
-  };
-
-  // W18c-2 百合點雲（src/sereneGl.js 的 GLSL 與此一致）：beat＝百合開始起的拍數。
-  // 長出：每點依 delay（0..1，莖先、花瓣由內往外）在 0～4 拍間聚合到位，各自 0.8 拍內完成。
-  BA.lilyPointK = function (beat, delay) { return sm01((beat / 4 - delay * 0.8) / 0.2); };
-  // 注入：第 8 拍起飛，依種子錯開 ≤ 0.5 拍，各飛 1.5 拍；第 10 拍全部抵達能量條。
-  BA.lilyShard = function (beat, seed) { return sm01((beat - 8 - seed * 0.5) / 1.5); };
-
-  // W18c-2 以拍計的時間軸（beat＝自百合開始起的拍數）：長出 [0,4)、展示 [4,8)、注入 [8,10)、之後 done。
-  BA.lilyBeatPhase = function (beat) {
-    var c = BA.SCENE_CFG || { lilyGrowBeats: 4, lilyShowBeats: 4, lilyPourBeats: 2 };
-    var g = c.lilyGrowBeats, s = g + c.lilyShowBeats, e = s + c.lilyPourBeats;
-    if (beat >= e) return { phase: 'done', k: 1 };
-    if (beat < g) return { phase: 'grow', k: Math.max(0, beat / g) };
-    if (beat < s) return { phase: 'show', k: (beat - g) / c.lilyShowBeats };
-    return { phase: 'pour', k: (beat - s) / c.lilyPourBeats };
-  };
-
-  // 2D 圖層。cue＝{ phase: 'beam' | 'converge' | 'release' | 'off', k: 0..1, x, y }（x,y 為此 canvas 的 CSS 像素座標）。
-  //   beam：光束從上方中央落向 (x,y)，亮度 sereneBeamLevel(k)；converge：粒子在 ~0.6 秒內匯聚到 (x,y)，接著 release 散開 ~0.9 秒（時間在圖層內走，與音訊無關）。
-  //   減少動態的呼叫端不要建立圖層。
+  // 2D 圖層（WebGL 不可用或減少動態時的百合備援）。cue＝{ phase: 'off' }；百合由 lily(o) 每幀畫。
   BA.createSereneFx = function (canvas, opts) {
     opts = opts || {};
     var ctx = canvas.getContext('2d'), W = 0, H = 0, dpr = 1;
-    var beam = null;            // { k, x, y, t }
-    var burst = null;           // { x, y, t0, seed, pts }
     var raf = 0, alive = true;
     function resize(w, h) {
       dpr = Math.min(2, (root.devicePixelRatio || 1));
@@ -132,10 +88,7 @@
     }
     function cue(c) {
       if (!c || !alive) return;
-      var now = (root.performance && root.performance.now()) || 0;
-      if (c.phase === 'beam') beam = { k: c.k, x: c.x, y: c.y, t: now };
-      else if (c.phase === 'converge') { beam = null; burst = { x: c.x, y: c.y, t0: now, pts: BA.sereneBurst(c.seed || 1, 56, 150) }; }
-      else if (c.phase === 'off') { beam = null; burst = null; lilyKey = ''; ctx.clearRect(0, 0, W, H); }
+      if (c.phase === 'off') { lilyKey = ''; ctx.clearRect(0, 0, W, H); }
       if (!raf) raf = root.requestAnimationFrame(draw);
     }
     function draw() {
@@ -146,36 +99,6 @@
       ctx.clearRect(0, 0, W, H);
       ctx.globalCompositeOperation = 'lighter';
       var more = false;
-      if (beam) {
-        if (now - beam.t > 250) beam = null; // 呼叫端每幀更新；停止更新就淡出
-        else {
-          var L = BA.sereneBeamLevel(beam.k), ox = W * 0.5, oy = H * 0.12;
-          var g = ctx.createLinearGradient(ox, oy, beam.x, beam.y);
-          g.addColorStop(0, 'rgba(255,240,200,' + (0.05 + 0.25 * L) + ')'); g.addColorStop(1, 'rgba(255,226,140,' + (0.1 + 0.6 * L) + ')');
-          ctx.strokeStyle = g; ctx.lineWidth = 3 + 26 * L; ctx.lineCap = 'round';
-          ctx.beginPath(); ctx.moveTo(ox, oy); ctx.lineTo(beam.x, beam.y); ctx.stroke();
-          var rg = ctx.createRadialGradient(beam.x, beam.y, 0, beam.x, beam.y, 30 + 70 * L);
-          rg.addColorStop(0, 'rgba(255,236,170,' + (0.2 + 0.6 * L) + ')'); rg.addColorStop(1, 'rgba(255,236,170,0)');
-          ctx.fillStyle = rg; ctx.beginPath(); ctx.arc(beam.x, beam.y, 30 + 70 * L, 0, 6.2832); ctx.fill();
-          more = true;
-        }
-      }
-      if (burst) {
-        var e = (now - burst.t0) / 1000, p = burst.pts, n = p.length / 4;
-        if (e > 1.6) burst = null;
-        else {
-          var conv = Math.min(1, e / 0.6), rel = Math.max(0, (e - 0.6) / 1.0);
-          for (var i = 0; i < n; i++) {
-            var ox2 = p[i * 4], oy2 = p[i * 4 + 1], sp = p[i * 4 + 2];
-            var px, py, a;
-            if (e < 0.6) { var m = 1 - Math.pow(1 - conv, 2); px = burst.x + ox2 * (1 - m); py = burst.y + oy2 * (1 - m); a = 0.25 + 0.6 * m; }
-            else { var d = rel * sp; px = burst.x + ox2 * 0.6 * d; py = burst.y + oy2 * 0.6 * d - 30 * rel; a = Math.max(0, 0.85 * (1 - rel)); }
-            ctx.fillStyle = 'rgba(255,230,160,' + a.toFixed(3) + ')';
-            ctx.beginPath(); ctx.arc(px, py, 1.5 + 1.5 * p[i * 4 + 3], 0, 6.2832); ctx.fill();
-          }
-          more = true;
-        }
-      }
       if (lilyKey && now - lilyAt <= 250) { drawLily(lilyKey); more = true; } else lilyKey = '';
       ctx.globalCompositeOperation = 'source-over';
       if (more) raf = root.requestAnimationFrame(draw);
@@ -231,7 +154,7 @@
     }
     function destroy() { alive = false; if (raf) root.cancelAnimationFrame(raf); ctx.clearRect(0, 0, W, H); }
     resize();
-    return { cue: cue, lily: lily, resize: resize, destroy: destroy, _alive: function () { return !!(beam || burst); } };
+    return { cue: cue, lily: lily, resize: resize, destroy: destroy, _alive: function () { return !!lilyKey; } };
   };
 
   if (typeof module !== 'undefined' && module.exports) module.exports = BA;

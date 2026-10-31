@@ -22,15 +22,7 @@ test('sereneBeamLevel：端點為 0／1，且單調遞增', () => {
   assert.equal(BA.sereneBeamLevel(-1), 0); assert.equal(BA.sereneBeamLevel(2), 1);
 });
 
-test('sereneBurst：同種子同結果、不同種子不同、長度正確、半徑在範圍內', () => {
-  const a = BA.sereneBurst(3, 40, 120), b = BA.sereneBurst(3, 40, 120), c = BA.sereneBurst(4, 40, 120);
-  assert.equal(a.length, 40 * 4);
-  assert.deepEqual(Array.from(a), Array.from(b));
-  assert.ok(Array.from(a).some((v, i) => v !== c[i]));
-  for (let i = 0; i < 40; i++) assert.ok(Math.hypot(a[i * 4], a[i * 4 + 1]) <= 120 + 1e-6);
-});
-
-// ---- Task 7：水晶百合 ----
+// ---- 水晶百合 ----
 require('../assets/models/prop-lily.js');
 const LILY = BA.propModels.LILY;
 
@@ -70,31 +62,3 @@ test('lilyPhase：長出 2 秒、展示 2 秒、其後碎裂注入到 landT；la
   assert.equal(BA.lilyPhase(5.01, 5).phase, 'done');
 });
 
-// ---- W18c-2 分鏡（WebGL 疊層的 shader 與此一致）----
-test('blessBeam：預告 4 拍分鏡（暗場→細線→變寬＋光塵→軌道外框）', () => {
-  const near = (a, b) => Math.abs(a - b) < 1e-6;
-  assert.equal(BA.blessBeam(0).veil, 0);
-  assert.ok(near(BA.blessBeam(1).veil, 0.35));
-  const w15 = BA.blessBeam(1.5).width; assert.ok(w15 > 0 && w15 < 0.2, `width(1.5)=${w15}`);
-  assert.equal(BA.blessBeam(0.9).width, 0);
-  assert.equal(BA.blessBeam(3).width, 1);
-  assert.equal(BA.blessBeam(4).rim, 1);
-  assert.equal(BA.blessBeam(2).dust, 0);
-  let p = BA.blessBeam(0);
-  for (let b = 0; b <= 4.001; b += 0.05) {
-    const q = BA.blessBeam(b);
-    for (const k of ['veil', 'width', 'dust', 'rim']) assert.ok(q[k] >= p[k] - 1e-9, `${k} 單調（b=${b}）`);
-    p = q;
-  }
-});
-
-test('lilyPointK：第 0 拍全散、第 4 拍全到位、延遲小的先聚合', () => {
-  for (const d of [0, 0.3, 0.7, 1]) { assert.equal(BA.lilyPointK(0, d), 0); assert.equal(BA.lilyPointK(4, d), 1); }
-  const half = (d) => { for (let b = 0; b <= 4; b += 0.01) if (BA.lilyPointK(b, d) >= 0.5) return b; return 99; };
-  assert.ok(half(0.1) < half(0.5) && half(0.5) < half(0.9));
-});
-
-test('lilyShard：第 8 拍起飛、第 10 拍全部抵達，種子錯開', () => {
-  for (const s of [0, 0.5, 0.999]) { assert.equal(BA.lilyShard(8, s), 0); assert.equal(BA.lilyShard(10, s), 1); }
-  assert.ok(BA.lilyShard(8.6, 0) > BA.lilyShard(8.6, 0.9));
-});

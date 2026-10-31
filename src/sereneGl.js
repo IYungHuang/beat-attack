@@ -3,7 +3,7 @@
 // 發光用高斯柔邊點＋additive 在 shader 內做，不加後處理 pass。W18c-3 起只剩水晶百合點雲（賜牌改用 CSS，光環／光陣／暗場／殘影都砍掉），注入時點雲轉金色。
 // 座標：畫面 CSS px，原點 #viewport 左上、y 向下（同 getBoundingClientRect）；three 世界 = (x, −y)，正交相機一像素一單位。
 // 時間：一律用「曲子拍數」（curStep / 4，音訊時鐘），暫停時不動。cue 記下開始拍 beat0；frame(beat) 每幀只更新 uniform。
-// 分鏡數值全部【推測】；分鏡函式在 src/sceneSerene.js（BA.blessBeam、BA.lilyPointK、BA.lilyShard，Node 可測），GLSL 與其一致。
+// 分鏡數值全部【推測】：長出（每點依 aDelay 在 0～4 拍聚合）、展示（慢轉）、第 8 拍起轉金並沿弧線飛進能量條（依 aSeed 錯開），都寫在 LILY_VS。
 // 設計：docs/design/w18c-serene-blessing-design.md 附錄；計畫：docs/construction/w18c2-serene-fx-plan.md。
 (function (root) {
   'use strict';

@@ -27,16 +27,6 @@ test('sceneLilySteps：以拍計（長出 4＋展示 4＋注入 2＝10 拍＝40 
   assert.equal(BA.sceneLilySteps(200), 40);
 });
 
-test('lilyBeatPhase：拍數 → 長出／展示／注入／結束', () => {
-  require('../src/sceneSerene.js');
-  assert.deepEqual(BA.lilyBeatPhase(0), { phase: 'grow', k: 0 });
-  assert.deepEqual(BA.lilyBeatPhase(2), { phase: 'grow', k: 0.5 });
-  assert.deepEqual(BA.lilyBeatPhase(4), { phase: 'show', k: 0 });
-  assert.deepEqual(BA.lilyBeatPhase(8), { phase: 'pour', k: 0 });
-  assert.deepEqual(BA.lilyBeatPhase(9), { phase: 'pour', k: 0.5 });
-  assert.deepEqual(BA.lilyBeatPhase(10), { phase: 'done', k: 1 });
-});
-
 test('serene meta：kinds 只有 card／lily、routes 全 null、lilySteps 與 BPM 對得上、比例約一半', () => {
   let card = 0, n = 0;
   for (const c of SONGS) for (const s of seeds(50)) {
