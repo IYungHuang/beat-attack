@@ -4953,7 +4953,9 @@ if (BA.createHexPhysics && !/[?&]nophys\b/.test(location.search)) {
     lockMs: () => 16 * STEP * 1000,
   });
   window.__hexPhys = hexPhys;
-  const bootPhys = () => hexPhys.boot('vendor/rapier3d-compat.min.js');
+  // W19：就緒後趁閒置預熱特效材質（實測沒預熱時第一次施法 33～167 ms 卡頓，預熱後 17 ms；預熱約 100 ms、非同步）
+  const warmPhys = () => { const run = () => { try { hexPhys.prewarm(); } catch (e) { /* 略 */ } }; if (window.requestIdleCallback) requestIdleCallback(run, { timeout: 2000 }); else setTimeout(run, 300); };
+  const bootPhys = () => { const b = hexPhys.boot('vendor/rapier3d-compat.min.js'); if (b && b.then) b.then(warmPhys, () => {}); };
   if (document.readyState === 'complete') setTimeout(bootPhys, 0); else addEventListener('load', () => setTimeout(bootPhys, 0), { once: true });
   addEventListener('resize', () => hexPhys.resize());
 }

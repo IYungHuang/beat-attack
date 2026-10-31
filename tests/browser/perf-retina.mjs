@@ -115,7 +115,24 @@ async function runViewportStable() {
   } finally { await g.close(); }
 }
 
-const RUNS = { viewportStable: runViewportStable, bgScale: runBgScale, throughput: runThroughput, hitches: runHitches };
+// 第一次施法：hexPhysics 的特效材質第一次畫才編譯、上傳（實測沒預熱 33～167 ms，預熱後 17 ms）。
+// 進對局前（選單閒置時）就要預熱好；強制 NOVA 施一次 FOG，之後 1.5 秒內最大幀 ≤ 25 ms（BA_GPU=1）。
+async function runCastWarm() {
+  const g = await openGame();
+  const { page } = g;
+  try {
+    await setTheme(page, 'dystopia');
+    await page.waitForFunction(() => hexPhys && hexPhys.ready && hexPhys.stats.prewarmMs != null, null, { timeout: T(20000), polling: 200 });
+    await page.evaluate(() => startMatch('full'));
+    await page.waitForTimeout(T(1500));
+    const max = await page.evaluate(() => new Promise((res) => { const iv = []; let last = performance.now(); const t0 = last; match.cast(1, 0, 'FOG', clockNow()); const f = (n) => { iv.push(n - last); last = n; if (n - t0 < 1500) requestAnimationFrame(f); else res(Math.round(Math.max(...iv))); }; requestAnimationFrame(f); }));
+    console.log(`  第一次施法後最大幀 ${max} ms`);
+    if (GPU) assert.ok(max <= 25, `castWarm: 第一次施法最大幀 ${max} ms（≤ 25）`);
+    assert.deepEqual(g.errors, [], 'castWarm: 無頁面錯誤');
+  } finally { await g.close(); }
+}
+
+const RUNS = { castWarm: runCastWarm, viewportStable: runViewportStable, bgScale: runBgScale, throughput: runThroughput, hitches: runHitches };
 const only = (process.env.BA_ONLY || '').split(',').filter(Boolean);
 for (const [k, f] of Object.entries(RUNS)) {
   if (only.length && !only.includes(k)) continue;
