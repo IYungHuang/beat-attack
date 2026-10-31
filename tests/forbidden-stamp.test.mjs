@@ -27,3 +27,8 @@ test('墨重：實心矩形保留 55%～90% 的墨，且不超過原本的 alpha
     assert.ok(out.every((v) => v <= 255));
   }
 });
+test('墨不打折：留下的像素保留原本的 alpha（斑駁是洞，不是把墨調淡；半透明的紅疊在牌面上會變黃褐）', () => {
+  const src = solid(); src[5] = 200;
+  const out = BA.stampDistress(src, W, H, 5);
+  for (let i = 0; i < out.length; i++) if (out[i]) assert.equal(out[i], src[i]);
+});
