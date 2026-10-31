@@ -184,6 +184,8 @@ node tools/audio-onsets.mjs <id|音檔路徑> [--bpm 180] [--offset 0.045] [--ga
 
 駭客面具圖 — 作者：gavin，以 AI 生成；授權 CC BY 4.0（https://creativecommons.org/licenses/by/4.0/）。
 
+水晶百合模型「Crystal Blossom」 — 作者：gavin，以 Meshy AI 生成；授權 CC BY 4.0（https://creativecommons.org/licenses/by/4.0/）；本遊戲已減面並轉為點雲。
+
 （遊戲內：設定面板底部「素材授權」。）
 
 ## 文件

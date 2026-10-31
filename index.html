@@ -183,7 +183,7 @@ body.reduced-motion .pet-chip.act::after { display: none; }
   animation: blink .5s steps(2) infinite;
 }
 .hud-r { display: flex; justify-content: flex-end; align-items: center; gap: 14px; }
-.energy { width: 210px; }
+.energy { width: calc(210px * var(--en-cap, 1)); transition: width .3s; } /* W18c：--en-cap＝(100+延長)/100 */
 .energy .lbl { display: flex; justify-content: space-between; }
 .energy .lbl b { color: var(--good); font-variant-numeric: tabular-nums; }
 .ebar { height: 10px; margin-top: 5px; border-radius: 6px; background: rgba(255,255,255,.08); overflow: hidden; border: 1px solid rgba(77,255,176,.35); }
@@ -421,6 +421,27 @@ body.theme-xfade, body.theme-xfade * { transition: background-color .9s ease, co
 .card .stamp { position: absolute; left: 50%; top: 50%; width: 118%; height: auto; /* 【推測】字約佔牌寬 86%（整個字在牌內，不被 .face 的 overflow 切掉）；畫布含歪斜留白（STAMP_PAD） */ transform: translate(-50%, -50%); pointer-events: none; z-index: 5; }
 .card .stamp.drop { animation: stampDrop .16s cubic-bezier(.2,.9,.3,1.2) 1; }
 @keyframes stampDrop { 0% { opacity: 0; transform: translate(-50%, -50%) scale(1.9); } 70% { opacity: 1; transform: translate(-50%, -50%) scale(.96); } 85% { transform: translate(-48%, -52%) scale(1.02); } 100% { transform: translate(-50%, -50%) scale(1); } }
+/* W18c 靜謐賜福：被賜福的牌（暖光＋✦，不只靠顏色）、預告軌邊的柔光 */
+.card.blessed { --c: #ffd98a; --cg: rgba(255,217,138,.5); }
+.card.blessed:not(.slapped):not(.prev) { --c: #6a3c00; --cg: rgba(120,70,0,.35); } /* W18c-3：金底上的數字與圖騰用深棕，保持可讀 */
+.card.blessed .face { border-color: #ffd98a; }
+/* W18c-3 賜福牌＝金色、略大、每拍擴散光圈（不用文字；與一般目標牌、陷阱牌以顏色＋動態＋大小區分）。--beat-sec／--bless-phase 由 serenePreview 寫在軌道上 */
+.card.blessed:not(.slapped):not(.prev) .face { background-image: linear-gradient(160deg, #fff3cc 0%, #f4cf72 55%, #d9a23a 100%); border-color: #ffe9a6; transform: scale(1.06); box-shadow: 0 0 30px rgba(255,205,110,.75), inset 0 0 18px rgba(255,248,220,.6); }
+.card.blessed:not(.slapped):not(.prev) .face::after { content: ''; position: absolute; inset: -6px; border-radius: inherit; border: 2px solid rgba(255,220,130,.95); pointer-events: none; animation: blessRing var(--beat-sec, .5s) ease-out var(--bless-phase, 0s) infinite; }
+@keyframes blessRing { 0% { transform: scale(1); opacity: .8; } 100% { transform: scale(1.28); opacity: 0; } }
+.card.prev.blessed .face { filter: grayscale(1) brightness(.75); transition: filter calc(var(--beat-sec, .5s) / 2); animation: none; }
+.track.bless-aim .pile::after { content: ''; position: absolute; left: 8%; right: 8%; bottom: -24px; height: 10px; border-radius: 10px; pointer-events: none; transform: translateZ(40px); background: linear-gradient(90deg, rgba(255,210,110,0), #ffe39a 30%, #fff6d8 50%, #ffe39a 70%, rgba(255,210,110,0)); box-shadow: 0 0 34px 14px rgba(255,200,100,.85); opacity: calc(.5 + .5 * var(--bless-k, 0)); animation: blessBreath var(--beat-sec, .5s) ease-in-out var(--bless-phase, 0s) infinite; } /* 預告：頂牌下方的金色光條隨拍呼吸、逐漸變強 */
+@keyframes blessBreath { 0%, 100% { transform: translateZ(40px) scaleX(1); filter: brightness(1.5); } 50% { transform: translateZ(40px) scaleX(.75); filter: brightness(.55); } }
+@media (prefers-reduced-motion: reduce) { .card.blessed:not(.slapped):not(.prev) .face::after, .track.bless-aim .pile::after { animation: none; } }
+body.reduced-motion .card.blessed:not(.slapped):not(.prev) .face::after, body.reduced-motion .track.bless-aim .pile::after { animation: none; }
+.gold-dot { position: fixed; left: 0; top: 0; width: 8px; height: 8px; border-radius: 50%; pointer-events: none; z-index: 60; background: radial-gradient(circle, #fff8dc 0 35%, #ffc94a 60%, rgba(255,190,60,0) 100%); box-shadow: 0 0 10px 3px rgba(255,200,90,.8); } /* W18c-3 拍中賜福牌的金光 */
+.energy.en-gold .ebar { box-shadow: 0 0 20px 4px rgba(255,205,100,.95); background-color: rgba(255,210,110,.35); } /* W18c-3：能量條閃金 */
+.card.bless-land .face { animation: blessFlip var(--beat-sec, .5s) cubic-bezier(.2,.8,.3,1) both; } /* W18c-2 降臨：牌翻面露出 ✦ */
+@keyframes blessFlip { 0% { transform: rotateY(90deg) scale(1.06); filter: brightness(2.2); } 60% { filter: brightness(1.6); } 100% { transform: rotateY(0) scale(1.06); filter: none; } }
+@media (prefers-reduced-motion: reduce) { .card.bless-land .face { animation: none; } }
+.card .blessmark { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); font-size: 96px; line-height: 1; color: #fff; opacity: .2; pointer-events: none; } /* W18c-3：✦ 置中淡浮水印 */
+.chip.blessed { box-shadow: 0 0 10px rgba(255,217,138,.7); }
+.track.bless-aim .tlabel .key { border-color: #ffd98a; color: #ffd98a; }
 .card.banned-tap .face { animation: bannedTap .18s steps(2) 1; }
 @keyframes bannedTap { 0%, 100% { transform: none; } 50% { transform: translateX(-2px); } }
 body.reduced-motion .card.banned-tap .face { animation: none; } /* 另外 JS 端 sceneReduced()（系統或遊戲內設定）時根本不加 .banned-tap */
@@ -1039,7 +1060,7 @@ body.reduced-motion #pips.ts-end, body.reduced-motion #pips2.ts-end { animation:
   .pet-chip { padding: 3px 7px 3px 5px; gap: 4px; }
   .pet-chip .pet-chip-name { display: none; }
   .pet-chip b { font-size: 12px; }
-  .energy { width: 120px; }
+  .energy { width: calc(120px * var(--en-cap, 1)); }
   #btnPause { width: 34px; height: 34px; }
   .seg { font-size: 9px; }
   #banner b { font-size: 24px; }
@@ -1175,12 +1196,17 @@ body.pve-split #rival .rv-tops { display: none; } /* 頂牌已畫在右側牌桌
   font-size: 13px; font-weight: 800; letter-spacing: .08em; box-shadow: 0 0 14px rgba(55, 232, 255, .35); pointer-events: none; white-space: nowrap; }
 #sceneBar[hidden] { display: none; }
 #sceneBar .sc-ico { width: 18px; height: 8px; border: 2px solid currentColor; border-radius: 3px 6px 2px 2px; position: relative; }
+#sceneBar.serene .sc-ico { width: auto; height: auto; border: 0; border-radius: 0; color: #ffd98a; } /* W18c 靜謐：圖示換成 ✦（形狀與車不同，不只靠顏色） */
+#sceneBar.serene .sc-ico::before { content: '✦'; font-size: 14px; line-height: 1; }
+#sceneBar.serene .sc-ico::after { display: none; }
 #sceneBar .sc-ico::after { content: ''; position: absolute; left: 100%; top: 1px; width: 8px; height: 2px; background: currentColor; }
 #sceneBar i { font-style: normal; opacity: .85; font-variant-numeric: tabular-nums; }
 #sceneBar em { font-style: normal; color: #fff; font-variant-numeric: tabular-nums; }
 body.pve-split #sceneBar { left: 35%; }
 .track.scene-target .face { outline: 3px dashed #37e8ff; outline-offset: 4px; } /* 預告的目標軌：青色虛線（不閃，與干擾卡的紅色閃爍虛線區分） */
 .track.scene-target .tlabel .key { border-color: #37e8ff; color: #37e8ff; }
+#sereneFx { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 4; pointer-events: none; } /* W18c 靜謐：預告光束、粒子（2D；WebGL 失敗時的備援） */
+#sereneGl { position: absolute; left: 0; top: 0; z-index: 4; pointer-events: none; visibility: hidden; } /* W18c-2 靜謐賜福 WebGL 發光疊層（大小由 sereneGl.resize 寫入） */
 #sceneFxCv { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 4; pointer-events: none; }
 /* W18a 3D 車：在牌桌（#scaler z 2）之上、HUD 之下；大小由 sceneCar3d.resize 寫入（等於 #viewport） */
 #sceneCar3d { position: absolute; left: 0; top: 0; z-index: 3; pointer-events: none; }
@@ -1221,7 +1247,7 @@ body.two-p #lawSub { display: none; }
 body.two-p #btnPause { grid-column: 6; }
 body.two-p #hudP2 { grid-column: 8; display: flex; gap: 16px; align-items: center; justify-content: flex-end; text-align: right; }
 body.two-p #hudP2::after { content: 'P2'; font-family: var(--f-display); font-weight: 900; letter-spacing: .12em; color: var(--cyan, #37e8ff); margin-left: 10px; align-self: center; }
-body.two-p #hud .energy { width: 130px; }
+body.two-p #hud .energy { width: calc(130px * var(--en-cap, 1)); }
 body.two-p #hudP2 .energy .lbl { flex-direction: row-reverse; }
 body.two-p #dock2 { display: flex; }
 body.two-p.split-lr #dock { border-right: 1px solid rgba(255,255,255,.12); }
@@ -1233,13 +1259,13 @@ body.two-p #btnHarmony small kbd, body.two-p #btnHarmony2 small kbd { font-size:
   body.two-p.split-lr .abil .nm { display: none; }
   body.two-p.split-lr .abil { padding: 7px 8px; }
   body.two-p #hud .stat b { font-size: 20px; }
-  body.two-p #hud .energy { width: 96px; }
+  body.two-p #hud .energy { width: calc(96px * var(--en-cap, 1)); }
   body.two-p #lawText { font-size: 15px; }
 }
 @media (max-width: 900px) { /* 平板直式選左右分割：再收一點，不出現橫向捲動 */
   body.two-p #hud { gap: 8px; }
   body.two-p #hud .hud-l, body.two-p #hudP2 { gap: 10px; }
-  body.two-p #hud .energy { width: 70px; }
+  body.two-p #hud .energy { width: calc(70px * var(--en-cap, 1)); }
   body.two-p #layerMeter, body.two-p #layerMeter2 { width: 56px; }
 }
 /* 上下分割：P1 操作列貼在上半的底部、P2 數值列貼在下半的頂部；--mid2p 由 resize() 設定（#app 座標） */
@@ -3331,6 +3357,8 @@ document.documentElement.dataset.theme = window.__theme;
     <div id="sceneBar" hidden role="status" aria-live="polite"><span class="sc-ico" aria-hidden="true"></span><b id="sceneKind">跑車</b><i id="sceneLanes"></i><em id="sceneBeats"></em></div>
     <canvas id="sceneCar3d" aria-hidden="true"></canvas>
     <canvas id="sceneFxCv" aria-hidden="true"></canvas>
+    <canvas id="sereneFx" aria-hidden="true"></canvas>
+    <canvas id="sereneGl" aria-hidden="true"></canvas>
     <canvas id="sceneProps3d" aria-hidden="true"></canvas>
     <div id="rival" hidden>
       <div class="rv-head"><b>NOVA</b><span class="lbl">AI 對手</span></div>
@@ -3680,6 +3708,7 @@ document.documentElement.dataset.theme = window.__theme;
             <p>警帽模型「Police Cap」 — 作者：gavin，以 Meshy AI 生成；授權 CC BY 4.0（<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">https://creativecommons.org/licenses/by/4.0/</a>）；本遊戲已減面、修正帽帶文字、縮小貼圖並重新置中。</p>
             <p>電腦螢幕模型「Silent Screen」 — 作者：gavin，以 Meshy AI 生成；授權 CC BY 4.0（<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">https://creativecommons.org/licenses/by/4.0/</a>）；本遊戲已減面、縮小貼圖並重新置中。</p>
             <p>駭客面具圖 — 作者：gavin，以 AI 生成；授權 CC BY 4.0（<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">https://creativecommons.org/licenses/by/4.0/</a>）。</p>
+            <p>水晶百合模型「Crystal Blossom」 — 作者：gavin，以 Meshy AI 生成；授權 CC BY 4.0（<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">https://creativecommons.org/licenses/by/4.0/</a>）；本遊戲已減面並轉為點雲。</p>
           </div>
         </div>
       </div>
@@ -4188,6 +4217,9 @@ document.documentElement.dataset.theme = window.__theme;
 <script src="src/holoAd.js"></script>
 <script src="src/bg3d.js"></script>
 <script src="src/bgWhite.js"></script>
+<script src="src/sceneSerene.js"></script>
+<script src="src/sereneCloud.js"></script>
+<script src="src/sereneGl.js"></script>
 <script src="src/themeFx.js"></script>
 <script src="src/hexPhysics.js"></script>
 <script src="src/petFxTex.js"></script>
@@ -4662,6 +4694,7 @@ function onSideEvent(e, sd) {
     case 'locked': popAt(t, '鎖軌中', 'miss'); break;
     case 'slapped': {
       flushDeals();
+      if (t.topEl.classList.contains('blessed') && sd === 0) sereneGoldFlow(t.topEl.getBoundingClientRect(), 10); // W18c-3：金牌化成金光飛進能量條（先讀位置，再改樣式）
       t.topEl.classList.add('slapped');
       if (e.trap) { const tm = t.topEl.querySelector('.trapmark'); if (tm) tm.style.display = 'block'; }
       break;
@@ -4755,6 +4788,9 @@ function onSideEvent(e, sd) {
     case 'end': finish(); break;
     case 'scenePreview': scenePreview(e); break; // W18a
     case 'sceneGo': sceneGo(e); break;
+    case 'sceneBless': sceneBlessFx(e); break; // W18c
+    case 'sceneLily': sceneLilyFx(e); break;   // W18c
+    case 'energyCap': updateHud(); break;      // W18c：能量條延長／收回（寬度由 updateHud 依上限算）
     case 'sceneHack': sceneHackFx(e); break; // W18b
     case 'sceneBan': sceneBanFx(e); break;   // W18b
     case 'bannedSlap': sfx('bannedTap'); if (t && t.topEl && !sceneReduced()) { t.topEl.classList.remove('banned-tap'); void t.topEl.offsetWidth; t.topEl.classList.add('banned-tap'); } break; // W18b：拍到 FORBIDDEN 的牌沒有作用
@@ -4976,6 +5012,8 @@ function resize() {
   applyLayout();
   if (bg3d) bg3d.resize(r.width, r.height);
   if (bgWhite) bgWhite.resize(r.width, r.height);
+  if (sereneFx) sereneFx.resize(r.width, r.height);
+  if (sereneGl) { sereneGl.resize(r.width, r.height); sereneRetarget(); } // W18c-2：視窗變了要重算快取的落點
 }
 window.addEventListener('resize', resize);
 // 上下分割的中線跟著 #viewport 走：法則框換行等讓 HUD 變高時，視窗大小沒變也要重算
@@ -5051,7 +5089,7 @@ function nextCard(side, trackId, prevView, step) { return match.cardFor(side, tr
 function cardEl(c) {
   const el = document.createElement('div');
   const isJoker = !!c.joker;
-  el.className = `card col-${c.color}${c.trap ? ' trap' : ''}${c.fx ? ' fx-' + c.fx : ''}${isJoker ? ' joker' : ''}${c.hacked ? ' hacked' : ''}${c.maskSym && !c.hacked ? ' noised' : ''}${c.banned ? ' banned' : ''}`; // W18b：被駭的牌不再帶雜訊外觀（圖騰已換成 ★）
+  el.className = `card col-${c.color}${c.trap ? ' trap' : ''}${c.fx ? ' fx-' + c.fx : ''}${isJoker ? ' joker' : ''}${c.hacked ? ' hacked' : ''}${c.maskSym && !c.hacked ? ' noised' : ''}${c.banned ? ' banned' : ''}${c.blessed ? ' blessed' : ''}`; // W18b：被駭的牌不再帶雜訊外觀（圖騰已換成 ★）
   const badgeIco = c.fx ? (window.BA && BA.art ? BA.art.fxSvg(c.fx, { size: 14 }) : (FX[c.fx] ? FX[c.fx].icon : '')) : '';
   const badgeTxt = c.fx === 'ABL' ? (ABIL[c.abl] ? ABIL[c.abl].name : '能力卡') : (c.fx && FX[c.fx] ? FX[c.fx].label : '');
   // W16a 雜訊（NOISE）：只換顯示圖騰（maskSym），數字與判定仍看真牌
@@ -5069,6 +5107,7 @@ function cardEl(c) {
     ${c.fx ? `<div class="badge">${badgeIco}<span>${badgeTxt}</span></div>` : ''}
     ${isJoker ? `<div class="jokerbadge">${c.hacked ? '駭客 · 萬用' : '鬼牌 · 萬用'}</div>` : ''}
     ${c.trap ? '<div class="trapmark">⚠ 陷阱</div>' : ''}
+    ${c.blessed ? '<div class="blessmark" aria-label="賜福">✦</div>' : ''}
     <div class="glitch-layer" aria-hidden="true"></div>
   </div>`;
   if (c.banned) { // W18b：FORBIDDEN 印章依牌上的 banSeed 畫（重繪也畫得回同一個印章）
@@ -5261,7 +5300,7 @@ function renderRival() {
   $('#rvFrozen').hidden = !frozen;
   $('#rvScore').classList.toggle('frozen', frozen);
   $('#rvCombo').textContent = `${NV().combo} 連擊`;
-  $('#rvEn').style.width = `${NV().energy}%`;
+  $('#rvEn').style.width = `${Math.min(100, NV().energy / (100 + (NV().energyCapBonus ? NV().energyCapBonus.amt : 0)) * 100)}%`;
   $('#rival').classList.toggle('fog', st < NV().fogUntil);
   const ids = activeTracks().map((t) => t.id);
   $('#rvTops').innerHTML = ids.map((id) => {
@@ -5273,7 +5312,7 @@ function renderRival() {
       const ico = `<img class="joker-img" src="${c.hacked ? HACKER_IMG : JOKER_IMG}" alt="" draggable="false">`;
       return `<div class="chip joker${c.hacked ? ' hacked' : ''}${ban}${c.flash ? ' hit' : ''}${lk}"><b>${ico}</b><i>${c.hacked ? '駭客' : '鬼牌'}</i>${banEl}</div>`;
     }
-    return `<div class="chip col-${c.color}${ban}${c.flash ? ' hit' : ''}${lk}${c.maskSym ? ' noised' : ''}"><b>${c.num}</b><i>${c.maskSym || c.sym}</i>${banEl}</div>`;
+    return `<div class="chip col-${c.color}${ban}${c.blessed ? ' blessed' : ''}${c.flash ? ' hit' : ''}${lk}${c.maskSym ? ' noised' : ''}"><b>${c.num}</b><i>${c.maskSym || c.sym}</i>${banEl}</div>`;
   }).join('');
   const tags = [];
   if (st < NV().fogUntil) tags.push('<span style="color:#b9c2ff">霧化中</span>');
@@ -6209,6 +6248,9 @@ function frame() {
     stageFrame(0, st);
     updatePills(st, linked);
     if (sceneShow) sceneBarRender(st);
+    sereneAimFrame(st); // W18c 靜謐預告進度
+    sereneLilyFrame(st); // W18c 水晶百合
+    sereneGlFrame(st); // W18c-2 WebGL 發光疊層
     if (twoP()) { linked2 = !!NV().linkedVis; stageFrame(1, st); updatePills(st, linked2, 1); }
     else if (pveSplit()) stageFrame(1, st); // V0：不畫 NOVA 的狀態列（updatePills 文字是第二人稱）；已知限制：NOVA 被 REVERSE 時右側版面不會翻轉
   }
@@ -6249,7 +6291,9 @@ function updateHud() {
   $('#combo').style.color = BA.comboColor(ME().combo);
   $('#combo').classList.toggle('rainbow', BA.layerLevel(ME().layerMeter, BA.CONFIG.layers.thresholds) >= 5);
   $('#enNum').textContent = ME().energy;
-  $('#enFill').style.width = `${ME().energy}%`;
+  { const cb = ME().energyCapBonus ? ME().energyCapBonus.amt : 0, cap = 100 + cb, box = $('#enFill').closest('.energy'); // W18c：能量條暫時延長 → 容器變長、填色比例相對目前上限
+    if (box && box.dataset.cap !== String(cap)) { box.dataset.cap = String(cap); box.style.setProperty('--en-cap', cap / 100); }
+    $('#enFill').style.width = `${Math.min(100, ME().energy / cap * 100)}%`; }
   [0, 1, 2].forEach((i) => {
     const a = ABIL[ME().loadout[i]];
     const spent = !!a && BA.abilSpent(ME(), ME().loadout[i]);
@@ -8113,6 +8157,9 @@ function sceneBarHide() { // 只收場景列與目標軌標示（動畫自己收
 }
 function sceneReset() { // 新對局：連動畫一起清掉
   sceneBarHide();
+  sereneAimClear();
+  sereneLily = null;
+  if (sereneGl) sereneGl.clear(); // W18c-2
   tracks.concat(tracks2).forEach((t) => t.el.classList.remove('smoked'));
   if (sceneFx) sceneFx.reset();
   if (sceneProps) sceneProps.clear(); // W18b 躁動 3D 道具
@@ -8130,7 +8177,7 @@ function sceneBarRender(st) {
     return;
   }
   if (left < -6) { sceneBarHide(); return; }
-  if (el.hidden) { el.hidden = false; el.classList.remove('res'); $('#sceneLanes').textContent = sceneShow.tracks.join('・') + ' 軌'; }
+  if (el.hidden) { el.hidden = false; el.classList.remove('res'); $('#sceneLanes').textContent = sceneLanesText(sceneShow.tracks); }
   const beats = left > 0 ? `${Math.ceil(left / 4)} 拍後` : '現在';
   const b = $('#sceneBeats'); if (b.textContent !== beats) b.textContent = beats;
 }
@@ -8169,10 +8216,10 @@ function sceneFloorState(side = 0) {
 // W18a 3D 車（three）：只在 ?scene=neon 時才動態載入模型（650 KB）並建立；WebGL／模型失敗或減少動態時為 null → 2D 版。
 // 載入完成（成功或失敗）後 window.__sceneCarSettled = true。
 const sceneWanted = () => /[?&]scene=neon(&|$)/.test(location.search); // W18a 原型旗標（跑車 3D 只在霓虹載入）
-const sceneName = () => (/[?&]scene=dystopia(&|$)/.test(location.search) ? 'dystopia' : sceneWanted() ? 'neon' : null); // W18b：躁動（駭客／警察）原型旗標
+const sceneName = () => (/[?&]scene=dystopia(&|$)/.test(location.search) ? 'dystopia' : /[?&]scene=serene(&|$)/.test(location.search) ? 'serene' : sceneWanted() ? 'neon' : null); // W18c：靜謐（賜福）原型旗標 // W18b：躁動（駭客／警察）原型旗標
 // W18a：測試／截圖用，網址 sceneKind=(car|smoke|hack|police)、sceneRoute=(A|B)；種類只收該場景有的（躁動：hack|police），都沒有時 null
 const sceneForce = (scene = 'neon') => {
-  const k = (location.search.match(/[?&]sceneKind=(car|smoke|hack|police)(&|$)/) || [])[1], r = (location.search.match(/[?&]sceneRoute=(A|B)(&|$)/) || [])[1];
+  const k = (location.search.match(/[?&]sceneKind=(car|smoke|hack|police|card|lily)(&|$)/) || [])[1], r = (location.search.match(/[?&]sceneRoute=(A|B)(&|$)/) || [])[1];
   const kk = k && BA.SCENES[scene].kinds.includes(k) ? k : null;
   return kk || (r && scene === 'neon') ? { ...(kk ? { kind: kk } : {}), ...(r && scene === 'neon' ? { route: r } : {}) } : null;
 };
@@ -8314,8 +8361,139 @@ function scenePropsTarget(e) {
   return i >= 0 ? scenePropsRect(document.querySelectorAll('#rvTops .chip')[i]) : null;
 }
 scenePropsLoad();
-const sceneKindLabel = (kind) => { const el = $('#sceneKind'); if (el) el.textContent = { smoke: '悍馬・燻煙', hack: '駭客', police: '警察' }[kind] || '跑車'; };
+const sceneKindLabel = (kind) => { const bar = $('#sceneBar'); if (bar) bar.classList.toggle('serene', kind === 'card' || kind === 'lily'); const el = $('#sceneKind'); if (el) el.textContent = { smoke: '悍馬・燻煙', hack: '駭客', police: '警察', card: '賜福・牌', lily: '賜福・百合' }[kind] || '跑車'; };
+// ---- W18c 靜謐賜福畫面（賜牌／水晶百合；規則在引擎 sceneAct，這裡只吃事件）----
+// 預告期間（前一小節）：賜牌的軌邊泛起柔光（--bless-k 0→1），百合的光落在畫面中央（Task 6／7 接 3D 人形與粒子）。
+var sereneAim = null; // { from, to, ids } 預告進度；null＝沒有預告
+const sceneIsSerene = (kind) => kind === 'card' || kind === 'lily';
+const sceneLanesText = (tracks) => (tracks && tracks.length ? tracks.join('・') + ' 軌' : '');
+function sereneAimClear() { // 只收預告（WebGL 疊層的降臨／百合演出自己收尾；整個清掉用 sceneReset）
+  sereneAim = null;
+  if (sereneFx) sereneFx.cue({ phase: 'off' });
+  [0, 1].forEach((sd) => ['A', 'S', 'D', 'F'].forEach((id) => { const t = trackOf(sd, id); if (t) { t.el.classList.remove('bless-aim'); t.el.style.removeProperty('--bless-k'); } }));
+}
+var sereneFx = null; // 2D 光束／粒子圖層（減少動態不建）
+function sereneFxEnsure(forLily) { // 光束／粒子：減少動態不建；百合在減少動態下仍建（靜態淡入淡出）
+  if (sereneFx || !BA.createSereneFx || (sceneReduced() && !forLily)) return sereneFx;
+  const r = $('#viewport').getBoundingClientRect();
+  sereneFx = BA.createSereneFx($('#sereneFx'), { reduced: sceneReduced() }); sereneFx.resize(r.width, r.height);
+  return sereneFx;
+}
+var sereneGlTried = false;
+function sereneGlEnsure() { // W18c-2 WebGL 發光疊層：只建一次；減少動態、?noGl=1、建立失敗或 context lost → null（呼叫端走 2D）
+  if (sereneGl && sereneGl._stats().lost) sereneGl = null;
+  if (sereneGl || sereneGlTried) return sereneGl;
+  sereneGlTried = true;
+  if (sceneReduced() || /[?&]noGl=1/.test(location.search) || !BA.createSereneGl) return null;
+  sereneGl = BA.createSereneGl({ canvas: $('#sereneGl'), THREE: window.THREE, reduced: sceneReduced, maxPts: SERENE_PTS });
+  if (!sereneGl) return null;
+  const r = $('#viewport').getBoundingClientRect(); sereneGl.resize(r.width, r.height);
+  if (sereneCloud) sereneGl.setCloud(sereneCloud);
+  return sereneGl;
+}
+// 水晶百合模型（約 740 KB）只在 ?scene=serene 時載入；貼圖解碼成 canvas 給粒子查顏色
+var sereneLilyTex = null, sereneLily = null, sereneCloud = null, sereneGl = null; // sereneCloud：載入時預先算好的白金點雲（W18c-2）
+const SERENE_PTS = 8000; // sereneLily＝{ start, pts, gl } 進行中的百合（gl＝由 WebGL 疊層畫）
+(function sereneLilyLoad() {
+  if (sceneName() !== 'serene') return;
+  const s = document.createElement('script'); s.src = 'assets/models/prop-lily.js';
+  s.onload = () => { const L = BA.propModels && BA.propModels.LILY; if (!L) return; const idle = window.requestIdleCallback ? (f) => requestIdleCallback(f, { timeout: 1000 }) : (f) => setTimeout(f, 50); idle(() => { /* 對局中畫面忙、可能一直沒有空閒：最多等 1 秒 */ if (BA.buildLilyCloud) sereneCloud = BA.buildLilyCloud(L, SERENE_PTS, 7); const gl = sereneCloud && sereneGlEnsure(); if (gl) { gl.setCloud(sereneCloud); gl.warm(); } }); /* W18c-3：點雲一就緒就建疊層並預先編譯，開演時不卡 */ const im = new Image(); im.onload = () => { const cv = document.createElement('canvas'); cv.width = im.width; cv.height = im.height; cv.getContext('2d').drawImage(im, 0, 0); sereneLilyTex = cv; }; im.src = L.tex; };
+  document.head.appendChild(s);
+})();
+function sereneLilyPts() { // 百合底部中心、高度、能量條中心（相對 #viewport）；只在開演與 resize 時讀版面
+  const v = $('#viewport').getBoundingClientRect();
+  return { center: { x: v.width * 0.5, y: v.height * 0.8 }, height: Math.min(v.height * 0.66, 480), bar: serenePoint($('#enFill').closest('.energy')) };
+}
+function sereneLilyFrame(st) { // 每幀：依拍數推進百合（長出 4 拍 → 展示 4 拍 → 第 8 拍碎裂、2 拍注入能量條）
+  if (!sereneLily) return;
+  const b = (st - sereneLily.start) / 4;
+  if (b > 10.1) { sereneLily = null; if (sereneFx) sereneFx.cue({ phase: 'off' }); return; }
+  if (sereneLily.gl) return; // WebGL 疊層由 sereneGlFrame 每幀推進
+  const L = BA.propModels && BA.propModels.LILY, fx = sereneFxEnsure(true);
+  if (!fx || !L) return;
+  const t = b < 8 ? b * 0.5 : 4 + (b - 8) * 0.5, p = sereneLily.pts; // 2D 備援沿用秒數時間軸（2/2/1 秒），把拍數映射過去
+  fx.lily({ t, landT: 5, cx: p.center.x, cy: p.center.y, h: p.height, bx: p.bar.x, by: p.bar.y, model: L, texCanvas: sereneLilyTex });
+}
+function serenePoint(el) { // 元素中心（相對 #viewport）；沒有元素＝畫面中央偏上（百合落點）
+  const v = $('#viewport').getBoundingClientRect();
+  if (!el) return { x: v.width * 0.5, y: v.height * 0.45 };
+  const q = el.getBoundingClientRect();
+  return { x: q.left + q.width / 2 - v.left, y: q.top + q.height / 2 - v.top };
+}
+function sereneAimFrame(st) { // 每幀寫入預告進度（--bless-k：光條逐漸變強）；不讀版面、沒有預告時不碰 DOM
+  if (!sereneAim) return;
+  const k = BA.sereneStepK(st, sereneAim.from, sereneAim.to);
+  sereneAim.ids.forEach((id) => [0, 1].forEach((sd) => { const t = trackOf(sd, id); if (t) t.el.style.setProperty('--bless-k', k.toFixed(3)); }));
+}
+function sereneBeatVars(el) { // W18c-3：一拍秒數與相位，讓呼吸光條、光圈的峰值落在拍上（寫在軌道上，牌繼承）
+  const B = STEP * 4, frac = ((curStep() % 4) + 4) % 4 / 4;
+  el.style.setProperty('--beat-sec', B.toFixed(3) + 's'); el.style.setProperty('--bless-phase', (-frac * B).toFixed(3) + 's');
+}
+function serenePreview(e) {
+  const lilyAt = e.kind === 'lily' ? e.bar * 16 + match.world.sceneFx.lilySteps : e.bar * 16; // 百合：倒數到碎片注入能量條那一刻
+  sceneShow = { at: lilyAt, tracks: e.tracks, res: null };
+  sceneKindLabel(e.kind);
+  $('#sceneBar').classList.remove('res');
+  if (!$('#sceneBar').hidden) $('#sceneLanes').textContent = sceneLanesText(e.tracks);
+  sereneAimClear();
+  sereneAim = { from: Math.max(0, e.bar * 16 - 16), to: e.bar * 16, ids: e.kind === 'card' ? e.tracks.slice() : [] };
+  sereneAim.ids.forEach((id) => [0, 1].forEach((sd) => { const t = trackOf(sd, id); if (t && (sd === 0 || pveSplit())) { t.el.classList.add('bless-aim'); sereneBeatVars(t.el); } }));
+}
+function sereneRetarget() { // 視窗大小改變：重算百合的快取座標
+  if (sereneLily && sereneLily.pts) { sereneLily.pts = sereneLilyPts(); if (sereneGl) sereneGl.cue(Object.assign({ phase: 'retargetLily' }, sereneLily.pts)); }
+}
+let sereneSlow = 0, sereneLastT = 0;
+function sereneGlPerf(dtMs) { // 降級護欄：演出中連續 30 幀 > 20 ms → 點數減半、DPR 1（此局只降不升）
+  if (!sereneGl || !sereneGl.busy()) { sereneSlow = 0; return; }
+  sereneSlow = dtMs > 20 ? sereneSlow + 1 : 0;
+  if (sereneSlow >= 30) { sereneGl.degrade(1); sereneSlow = 0; }
+}
+function sereneGlFrame(st) { // 每幀：WebGL 疊層只更新 uniform（拍數＝curStep / 4）
+  const now = performance.now(); if (sereneLastT) sereneGlPerf(now - sereneLastT); sereneLastT = now;
+  if (!state.playing) { if (sereneGl) sereneGl.hide(); return; } // 暫停中（state.running 仍為真）不畫，恢復後接著演
+  if (sereneGl && sereneGl.busy()) sereneGl.frame(st / 4);
+  else if (sereneGl && sereneGl._stats().visible) sereneGl.frame(st / 4); // 收尾：最後一幀把畫面清掉
+}
+function sereneGoldFlash() { // W18c-3：能量條閃一次金光（拍中賜福牌、百合注入共用）
+  const box = $('#enFill') && $('#enFill').closest('.energy'); if (!box) return;
+  box.classList.remove('en-gold'); void box.offsetWidth; box.classList.add('en-gold');
+  clearTimeout(sereneGoldFlash.tm); sereneGoldFlash.tm = setTimeout(() => box.classList.remove('en-gold'), 350);
+}
+function sereneGoldFlow(from, n = 10) { // W18c-3：從 from（client rect）飛 n 顆金點到能量條，沿上拱的弧線；減少動態只閃能量條
+  const bar = $('#enFill') && $('#enFill').closest('.energy');
+  if (!bar || sceneReduced() || !document.body.animate) { sereneGoldFlash(); return; }
+  const q = bar.getBoundingClientRect(), tx = q.left + q.width / 2, ty = q.top + q.height / 2;
+  for (let i = 0; i < n; i++) {
+    const sx = from.left + from.width * (0.25 + 0.5 * Math.random()), sy = from.top + from.height * (0.3 + 0.4 * Math.random());
+    const cx = (sx + tx) / 2 + (Math.random() - 0.5) * 80, cy = Math.min(sy, ty) - 0.25 * Math.hypot(tx - sx, ty - sy);
+    const kf = []; for (let k = 0; k <= 8; k++) { const u = k / 8, v = 1 - u; kf.push({ transform: `translate(${v * v * sx + 2 * v * u * cx + u * u * tx - 4}px, ${v * v * sy + 2 * v * u * cy + u * u * ty - 4}px) scale(${1 - 0.5 * u})` }); }
+    const d = document.createElement('i'); d.className = 'gold-dot'; document.body.appendChild(d);
+    const a = d.animate(kf, { duration: 450, delay: i * 10, easing: 'cubic-bezier(.4,0,.9,.6)', fill: 'both' });
+    a.onfinish = () => { d.remove(); if (i === n - 1) sereneGoldFlash(); };
+  }
+}
+function sereneRes(text, hit) { if (sceneShow) sceneShow.res = { n: 0, text, hit, serene: true }; }
+function sceneBlessFx(e) { // 賜牌降臨：預告光條收掉，被賜福的頂牌換成金色的目標牌（cardEl 依 c.blessed）
+  sereneAimClear();
+  const lanes = e.lanes || {};
+  renderRival();
+  flushDeals();
+  Object.keys(lanes).forEach((k) => { const sd = +k; if (sd === 0 || pveSplit()) sceneRefreshTop(sd, lanes[k], false); });
+  if (lanes[0] || pveSplit() && lanes[1]) {
+    sereneRes(`${lanes[0] || lanes[1]} 軌賜福`, true);
+    [0, 1].forEach((sd) => { const id = lanes[sd]; const t = id && trackOf(sd, id); if (!t || !(sd === 0 || pveSplit())) return; sereneBeatVars(t.el); if (t.topEl && !sceneReduced()) t.topEl.classList.add('bless-land'); }); // W18c-3：只有牌本身的演出（翻面成金色），沒有全畫面效果
+  }
+  else sereneRes('光散了', false);
+}
+function sceneLilyFx(e) { // 百合：碎片注入能量條那一刻；能量條的延長由 energyCap 事件與 updateHud 呈現
+  sereneAimClear();
+  sereneLily = null;
+  sereneGoldFlash(); // W18c-3：與賜牌相同的能量條閃金
+  const g = (e.gain || {})[0] || 0, x = (e.ext || {})[0] || 0;
+  sereneRes(x > 0 ? `能量條延長 +${x}` : `能量 +${g}`, true);
+}
 function scenePreview(e) {
+  if (sceneIsSerene(e.kind)) { serenePreview(e); return; }
   const at = e.bar * 16;
   sceneShow = { at, tracks: e.tracks, res: null };
   sceneKindLabel(e.kind);
@@ -8328,6 +8506,13 @@ const sceneSmokeText = (r) => (r.n ? `被燻 ${r.n} 軌` : '沒被燻') + (r.blo
 function sceneGo(e) {
   sceneTargets(null, false);
   sceneKindLabel(e.kind);
+  if (e.kind === 'lily') { // W18c：百合在事件小節開頭開始長出，碎片抵達能量條那一刻（lilySteps 步後）規則生效
+    sereneAimClear(); sereneLily = { start: e.bar * 16, pts: sereneLilyPts(), gl: false };
+    const gl = sereneCloud && sereneGlEnsure();
+    if (gl) { gl.cue(Object.assign({ phase: 'lily', beat0: sereneLily.start / 4 }, sereneLily.pts)); sereneLily.gl = true; }
+    return;
+  }
+  if (sceneIsSerene(e.kind)) return; // 賜牌：開演沒有畫面動作（光與人形由預告進度帶；降臨在 sceneBless）
   if (e.kind === 'hack' || e.kind === 'police') { // W18b 躁動：不預告、沒有車；規則在 sceneHack／sceneBan 才生效
     sfx(e.kind === 'hack' ? 'hackKeys' : 'copFall');
     if (e.kind === 'police') scenePrewarmStamps(e.bar); // 第 8 步蓋章前先把印章產生好（RW2）
@@ -9416,6 +9601,7 @@ function pauseGame() {
     if (audio.currentAudioEl) audio.currentAudioEl.pause();
   }
   clearTimeout(tut.timer);
+  if (sereneGl) sereneGl.hide(); // W18c-2：暫停時暗場不蓋在暫停選單上（演出狀態保留，恢復後接著畫）
   show('#pause');
 }
 function resumeGame() {

@@ -15,8 +15,13 @@
     kindWeights: { car: 0.5, smoke: 0.5 }, // 【推測】載具種類比例（悍馬煙霧，見 docs/design/w18a-hummer-smoke-design.md）
     smokeSteps: 16,   // 【推測】煙霧留在軌道上的步數
     routes: ['B'],    // 悍馬路線（設計 §8 試玩裁決：只留路線 B；路線 A 程式保留，網址 sceneRoute=A 仍可強制；之後要輪替改回 ['A', 'B']）
-    actStep: { hack: 6, police: 8 }, // 【推測】躁動（W18b）：規則生效點＝小節內第幾步（駭客點下去、印章落下）；目標在那一刻才選
+    actStep: { hack: 6, police: 8, card: 6 }, // 【推測】躁動（W18b）：規則生效點＝小節內第幾步（駭客點下去、印章落下）；目標在那一刻才選
     policeMisfire: 0.5, // 【推測】躁動警察：桌上沒有小丑牌時誤傷一張普通牌的機率
+    // 靜謐（W18c）賜福：賜牌（card）在事件小節內 actStep.card 步轉牌；水晶百合（lily）依曲速算生效步（sceneLilySteps）。數值全部【推測】。
+    cardEnergy: 15,   // 拍中被賜福的牌額外補的能量
+    lilyEnergy: 20,   // 百合補的能量；超出上限的部分變成暫時延長
+    lilyCapSteps: 64, // 能量條延長維持的步數（4 小節）
+    lilyGrowBeats: 4, lilyShowBeats: 4, lilyPourBeats: 2, // 百合長出／展示／碎裂注入的拍數（W18c-2 改以拍計，演出對齊拍點；也決定生效步）
     // 躁動（W18b 設計 §10，取代 §9.1 的固定成組）：事件「群」＝駭客（＋pairChance 機率在 pairGap 小節後跟警察）或單獨警察；
     // 群種類比例 groupWeights【推測】；目標次數 E＝clamp(floor(候選小節數／perBars), minEvents, maxEvents)【推測】；
     // 沒配對的駭客感染 soloInfectSteps 步後自動結束；jokerRate＝躁動牌堆小丑牌機率（霓虹／無場景仍是 CONFIG.deal.jokerRate）
@@ -25,13 +30,14 @@
   };
 
   // 候選小節：扣掉前後各 margin 小節、link 段整段（Q-W18-8：不抵銷玩家對共鳴窗口的準備）。
-  BA.sceneCandidates = function (chart) {
+  // tail：尾端多排除幾個小節（靜謐的百合從開始到生效跨過數個小節，要在曲子結束前生效）；預設 0＝與以前相同。
+  BA.sceneCandidates = function (chart, tail) {
     var cfg = BA.SCENE_CFG, out = [], bar = 0, total = 0;
     (chart.sections || []).forEach(function (s) { total += s.bars; });
     (chart.sections || []).forEach(function (s) {
       for (var i = 0; i < s.bars; i++, bar++) {
         if (s.link === true) continue;
-        if (bar < cfg.margin || bar >= total - cfg.margin) continue;
+        if (bar < cfg.margin || bar >= total - cfg.margin - (tail || 0)) continue;
         out.push(bar);
       }
     });
@@ -41,9 +47,10 @@
   // 整局的事件小節（Q-W18-5：開局由種子一次算好）。回傳遞增的小節陣列；候選不夠時回傳較少的次數（可能為空）。
   // 作法：把候選範圍等分成 N 段，每段內用 eventRng 抽一個候選；抽到的與前一個相隔不足 minGap 時，往後找第一個夠遠的候選。
   // scene＝'dystopia' 時改走躁動排法（sceneDystopiaPlan）；省略或 'neon' 時與以前逐位元相同。
-  BA.sceneBars = function (chart, seed, scene) {
+  // tail：尾端多排除幾個小節（靜謐的百合從開始到生效跨過數個小節）；預設 0。
+  BA.sceneBars = function (chart, seed, scene, tail) {
     if (scene === 'dystopia') return BA.sceneDystopiaPlan(chart, seed).bars;
-    var cfg = BA.SCENE_CFG, cand = BA.sceneCandidates(chart);
+    var cfg = BA.SCENE_CFG, cand = BA.sceneCandidates(chart, tail);
     if (!cand.length) return [];
     var n = cfg.minCount + (BA.eventRng(seed, 'scene-count', 0, 0)() < 0.5 ? 0 : 1);
     // 候選不夠放 n 次（含最小間隔）時降低次數
@@ -119,6 +126,7 @@
   BA.SCENES = {
     neon: { kinds: ['car', 'smoke'], weights: BA.SCENE_CFG.kindWeights, preview: true },
     dystopia: { kinds: ['hack', 'police'], weights: BA.SCENE_CFG.dystopia.groupWeights, preview: false }, // 躁動不預告；種類由 sceneDystopiaPlan 依群決定（weights＝群種類比例）
+    serene: { kinds: ['card', 'lily'], weights: { card: 0.5, lily: 0.5 }, preview: true }, // W18c 靜謐賜福：賜牌／水晶百合；【推測】比例
   };
   BA.SCENE_KINDS = BA.SCENES.neon.kinds;
 
@@ -126,12 +134,14 @@
   // 躁動（設計 §10）：由 sceneDystopiaPlan 依群決定（不走 scene-kind 鍵）。
   BA.sceneKinds = function (chart, seed, scene) {
     if (scene === 'dystopia') return BA.sceneDystopiaPlan(chart, seed).kinds;
+    return BA.sceneBars(chart, seed).map(function (bar) { return BA.sceneKindAt(seed, bar, scene); });
+  };
+  // 單一事件小節的種類（依該場景 kinds 順序累加 weights；亂數鍵 'scene-kind'）。sceneFxMeta 直接對實際小節呼叫（靜謐排除尾端後小節與 sceneBars(chart, seed) 不同）。
+  BA.sceneKindAt = function (seed, bar, scene) {
     var sc = BA.SCENES[scene || 'neon'], kinds = sc.kinds, w = sc.weights;
-    return BA.sceneBars(chart, seed).map(function (bar) {
-      var u = BA.eventRng(seed, 'scene-kind', bar, 0)(), acc = 0, pick = kinds[kinds.length - 1];
-      for (var i = 0; i < kinds.length; i++) { acc += w[kinds[i]]; if (acc > u) { pick = kinds[i]; break; } }
-      return pick;
-    });
+    var u = BA.eventRng(seed, 'scene-kind', bar, 0)(), acc = 0, pick = kinds[kinds.length - 1];
+    for (var i = 0; i < kinds.length; i++) { acc += w[kinds[i]]; if (acc > u) { pick = kinds[i]; break; } }
+    return pick;
   };
 
   // 悍馬走哪條路線：從 SCENE_CFG.routes 等機率抽（亂數鍵不變；routes = ['A', 'B'] 時與舊的 u < 0.5 ? 'A' : 'B' 相同）。
@@ -140,15 +150,29 @@
     return r[Math.min(r.length - 1, Math.floor(u * r.length))];
   };
 
-  // 開局 meta：force 可省略，{ kind?, route? }（測試與截圖用）；scene＝'neon'（預設）或 'dystopia'（躁動，routes 全為 null，多一個 paired）。
+  // 靜謐：水晶百合從事件小節開頭到「碎片抵達能量條」的步數（以拍計，一拍 4 步；bpm 參數保留給呼叫端，目前不影響結果）。
+  BA.sceneLilySteps = function (bpm) { // eslint-disable-line no-unused-vars
+    var c = BA.SCENE_CFG;
+    return (c.lilyGrowBeats + c.lilyShowBeats + c.lilyPourBeats) * 4;
+  };
+
+  // 靜謐賜牌的預告軌：在作用中軌道均勻挑一條（新亂數鍵 'scene-bless'；預告與降臨用同一個結果）。
+  BA.sceneBlessLane = function (seed, bar, activeIds) {
+    var ids = typeof activeIds === 'string' ? activeIds.split('') : (activeIds || []).slice();
+    return ids[Math.min(ids.length - 1, Math.floor(BA.eventRng(seed, 'scene-bless', bar, 0)() * ids.length))];
+  };
+
+  // 開局 meta：force 可省略，{ kind?, route? }（測試與截圖用）；scene＝'neon'（預設）、'dystopia'（躁動，routes 全為 null，多一個 paired）或 'serene'（靜謐，多一個 lilySteps）。
   // 躁動 paired（設計 §10）：hack 項 true／false＝有沒有配警察，其他項 null；force.kind 時依強制後的 kinds 推定（下一項是 police 才算配對）。
   BA.sceneFxMeta = function (chart, seed, force, scene) {
     var sc = scene || 'neon', f = force || {}, plan = sc === 'dystopia' ? BA.sceneDystopiaPlan(chart, seed) : null;
-    var bars = plan ? plan.bars : BA.sceneBars(chart, seed, sc);
-    var kinds = f.kind ? bars.map(function () { return f.kind; }) : (plan ? plan.kinds : BA.sceneKinds(chart, seed, sc));
+    var lilySteps = sc === 'serene' ? BA.sceneLilySteps(chart.bpm) : 0;
+    var bars = plan ? plan.bars : BA.sceneBars(chart, seed, sc, sc === 'serene' ? Math.ceil(lilySteps / 16) : 0);
+    var kinds = f.kind ? bars.map(function () { return f.kind; }) : (plan ? plan.kinds : bars.map(function (bar) { return BA.sceneKindAt(seed, bar, sc); }));
     var routes = kinds.map(function (k, i) { return k === 'smoke' ? (f.route || BA.sceneRoute(seed, bars[i])) : null; });
     var m = { scene: sc, bars: bars, kinds: kinds, routes: routes, seed: seed };
     if (plan) m.paired = f.kind ? kinds.map(function (k, i) { return k === 'hack' ? kinds[i + 1] === 'police' : null; }) : plan.paired;
+    if (sc === 'serene') m.lilySteps = lilySteps; // 只有靜謐才有這個鍵（霓虹／躁動的輸出不變）
     return m;
   };
 

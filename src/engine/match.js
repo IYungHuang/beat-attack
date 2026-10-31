@@ -304,6 +304,9 @@
     function talOf(S, key) { var t = rivalOn() && S && S.growth && S.growth.talent; return (t && t[key]) || 0; }
     function secKey() { return env.secOfBar(Math.max(0, curStep()) >> 4).start; } // 「每段一次」的段落鍵
     var COUNTER_CARDS = { ABSORB: 1, MIRROR: 1, DECOY: 1, CLEANSE: 1 };
+    // W18c 靜謐・水晶百合：能量條暫時延長（side.energyCapBonus = { amt, until }，用到才設）。所有能量上限都是「原上限 + capBonus(S)」。
+    function capBonus(S) { return S && S.energyCapBonus ? S.energyCapBonus.amt : 0; }
+    function capOf(S) { return 100 + (rivalOn() && S && S.growth ? (S.growth.energyMax || 0) : 0) + capBonus(S); }
     function addEnergy(n) {
       if (has('FLOW') && side.combo >= 8) n *= 1.5;
       // W10b：PvE 成長（只在對 NOVA 時）
@@ -313,6 +316,7 @@
         maxE = 100 + (side.growth.energyMax || 0);
         regen = 1 + (side.growth.energyRegenPct || 0);
       }
+      maxE += capBonus(side);
       n = Math.round(n * regen);
       side.energy = Math.max(0, Math.min(maxE, side.energy + n));
     }
@@ -411,7 +415,8 @@
         if (kind === 'harm') S.harmonies++;
         S.maxCombo = Math.max(S.maxCombo, S.combo);
         if (!frozen) S.score += ((kind === 'hit' ? R.slapBase : R.harmBase) + Math.min(S.combo, 25) * R.harmComboK) * (kind === 'hit' && isDouble(S, tid) ? 2 : 1);
-        S.energy = Math.min(100, S.energy + (kind === 'harm' ? R.energyGain.harm : card.fx === 'RES' ? R.energyGain.res : R.energyGain.hit));
+        S.energy = Math.min(100 + capBonus(S), S.energy + (kind === 'harm' ? R.energyGain.harm : card.fx === 'RES' ? R.energyGain.res : R.energyGain.hit));
+        if (kind === 'hit' && card && card.blessed) S.energy = Math.min(100 + capBonus(S), S.energy + BA.SCENE_CFG.cardEnergy); // W18c：NOVA 拍中被賜福的牌也額外補能量
         var got = S.score - before;
         emit({ type: 'score', side: 1, score: S.score, combo: S.combo, energy: S.energy, delta: got });
         skimTake(1, got);
@@ -529,6 +534,7 @@
           } else {
             var label = c.fx === 'RES' ? '◈ 能量' : isTwin(c, side.prevs[id]) ? '雙生' : '法則';
             hit(id, label, 100, c.fx === 'RES' ? 20 : 8, grade);
+            if (c.blessed) addEnergy(BA.SCENE_CFG.cardEnergy); // W18c 靜謐賜牌：拍中被賜福的牌額外補能量（走 addEnergy，吃 FLOW／成長）
           }
           res = 'hit';
         }
@@ -765,7 +771,7 @@
         var refund = Math.round(((def.refund && def.refund[P.level || 1]) || 0) * mult);
         if (petResonates(D, def)) refund += BA.PET_RESONANCE.guard;
         if (refund > 0) {
-          var maxE = 100 + (rivalOn() && D.growth ? (D.growth.energyMax || 0) : 0);
+          var maxE = 100 + (rivalOn() && D.growth ? (D.growth.energyMax || 0) : 0) + capBonus(D);
           D.energy = Math.max(0, Math.min(maxE, (D.energy || 0) + refund));
         }
         var ev = { type: 'petAct', side: to, id: def.id, cleared: target, uses: P.uses, left: Math.max(0, def.uses - P.uses) };
@@ -844,7 +850,7 @@
     // 畫面上 'hud' 會重畫雙方，side 欄位不影響顯示；不改成 from 是為了單人局事件逐位元不變（NOVA 被抵抗時 me＝0）。
     function resist(from, to, id, reflected) {
       var C = sides[from];
-      if (!reflected) C.energy = Math.min(100, C.energy + Math.floor(cfg.abil[id].cost / 2)); // 排隊後才被抵抗：退一半能量（Q-F7）
+      if (!reflected) C.energy = Math.min(100 + capBonus(C), C.energy + Math.floor(cfg.abil[id].cost / 2)); // 排隊後才被抵抗：退一半能量（Q-F7）
       emit({ type: 'cast', from: from, to: to, id: id, result: 'resisted' });
       emit({ type: 'hud', side: me });
     }
@@ -903,7 +909,7 @@
       if (castBlockedAt(to, id, st)) { resist(from, to, id); return; } // Q-K4：排隊後別人先偷了同一目標，也算被抵抗（退一半能量）
       if (isControl(id)) applyControl(D, id, st, (id === 'LOCK' || id === 'NOISE') ? (lane || epick(activeIds(), id === 'LOCK' ? 'lock' : 'noise', 2, st)) : null, from);
       else if (id === 'SKIM') D.skim = skimOf(from, st);
-      else if (id === 'STEAL') { D.energy = Math.max(0, D.energy - 25); D.combo = 0; D.layerMeter = BA.layerDrop(D.layerMeter, cfg.layers.thresholds, 2); sides[from].energy = Math.min(100, sides[from].energy + 25); if (world.stolen) world.stolen[to] = true; }
+      else if (id === 'STEAL') { D.energy = Math.max(0, D.energy - 25); D.combo = 0; D.layerMeter = BA.layerDrop(D.layerMeter, cfg.layers.thresholds, 2); sides[from].energy = Math.min(100 + capBonus(sides[from]), sides[from].energy + 25); if (world.stolen) world.stolen[to] = true; }
       emit({ type: 'cast', from: from, to: to, id: id, result: 'hit' });
       if (isControl(id)) petReact(D, id, st, to); // W11：流明在 cast 之後、hud 之前解除
       if (id === 'STEAL' && hadCombo) emit({ type: 'feedback', side: to, id: 'comboDown', track: null }); // STEAL 歸零連擊並退 2 層（W6e2）；其餘卡不抽層
@@ -945,7 +951,7 @@
     function deal(tid, step, at) {
       if (at === undefined) at = T();
       if (!world.tracks[tid].active) return;
-      if (side.tops[tid] && !side.tops[tid].slapped && isTarget(tid)) miss(tid);
+      if (side.tops[tid] && !side.tops[tid].slapped && !side.tops[tid].blessed && isTarget(tid)) miss(tid); // W18c：被賜福的牌沒拍不算漏拍
       var st0 = Number.isFinite(step) ? step : curStep();
       var nx = side.nexts[tid];
       // 預知的牌只有步相符才沿用。被丟棄時（倍速／超頻追加落點插在它前面），預取時扣掉的偽訊號次數要退回，
@@ -1012,7 +1018,7 @@
     // 預告期間把那張牌拍掉（slapped）就安全。NOVA 排好的出手在 tick 時發現 tops 已不是該牌，自動取消。
     function sceneSweep(e) {
       if (e.kind === 'smoke') { sceneSmoke(e); return; }
-      if (e.kind === 'hack' || e.kind === 'police') { emit({ type: 'sceneGo', side: -1, bar: e.bar, kind: e.kind, tracks: [], swept: {} }); return; } // W18b：只讓畫面開演，規則在 sceneAct
+      if (e.kind === 'hack' || e.kind === 'police' || e.kind === 'card' || e.kind === 'lily') { emit({ type: 'sceneGo', side: -1, bar: e.bar, kind: e.kind, tracks: [], swept: {} }); return; } // W18b：只讓畫面開演，規則在 sceneAct
       var st = e.bar * 16, need = BA.SCENE_CFG.stayBeats * 4, swept = {}, hits = [];
       for (var si = 0; si < sides.length; si++) {
         var S = sides[si];
@@ -1056,7 +1062,7 @@
     }
     function sceneAct(e) {
       if (e.kind === 'police') delete world.sceneInfect; // 警察登場＝感染結束（RW8）；蓋章照常看當下桌上的小丑牌
-      var st = e.bar * 16 + BA.SCENE_CFG.actStep[e.kind], ids = activeIds(), ok = [];
+      var st = e.kind === 'lily' ? e.bar * 16 + world.sceneFx.lilySteps : e.bar * 16 + BA.SCENE_CFG.actStep[e.kind], ids = activeIds(), ok = [];
       for (var si = 0; si < sides.length; si++) {
         var S = sides[si];
         if (!S || (S.kind === 'ai' && !S.on) || st < S.stopUntil) continue;
@@ -1064,6 +1070,40 @@
       }
       var novaIdx = -1; // NOVA 是哪一側（不寫死索引）
       for (var ni = 0; ni < sides.length; ni++) if (sides[ni] && sides[ni].kind === 'ai') { novaIdx = ni; break; }
+      // W18c 靜謐・水晶百合：碎片抵達能量條那一刻，每個可受益的側 +lilyEnergy；超出目前上限的部分變成暫時延長（lilyCapSteps 步）。
+      if (e.kind === 'lily') {
+        var gain = {}, ext = {}, until = st + BA.SCENE_CFG.lilyCapSteps, g = BA.SCENE_CFG.lilyEnergy;
+        ok.forEach(function (si) {
+          var S = sides[si], over = Math.max(0, S.energy + g - capOf(S));
+          S.energy += g;
+          gain[si] = g; ext[si] = over;
+          if (over > 0) { S.energyCapBonus = { amt: capBonus(S) + over, until: until }; emit({ type: 'energyCap', side: si, cap: capOf(S), until: until }); }
+        });
+        emit({ type: 'sceneLily', side: -1, bar: e.bar, sides: ok.slice(), gain: gain, ext: ext, at: T() });
+        return;
+      }
+      // W18c 靜謐・賜牌：預告軌的頂牌在這一刻（依各側當下的牌與法則）轉成目標牌；預告軌不符合就往相鄰最近軌找，找不到該側落空。
+      if (e.kind === 'card') {
+        var LAW = world.law && BA.LAWS[world.law], pv = BA.sceneBlessLane(world.sceneFx.seed, e.bar, env.secOfBar(e.bar).tracks), pi = Math.max(0, ids.indexOf(pv));
+        var order = ids.slice().sort(function (a, b) { return Math.abs(ids.indexOf(a) - pi) - Math.abs(ids.indexOf(b) - pi) || ids.indexOf(a) - ids.indexOf(b); });
+        var lanes = {}, fizzled = [];
+        ok.forEach(function (si) {
+          var S = sides[si], got = null;
+          for (var oi = 0; oi < order.length && !got && LAW; oi++) {
+            var id = order[oi], c = S.tops[id], pc = S.prevs[id];
+            if (!c || c.slapped || c.trap || c.joker || c.banned || cardIsTarget(c, pc)) continue;
+            var tr = {}; for (var k in c) tr[k] = c[k]; // 先在複本上試：做得成目標牌才套用到原牌（例如 PAIR10 沒有殘影就做不成）
+            LAW.make(tr, pc);
+            if (!lawMatch(tr, pc)) continue;
+            LAW.make(c, pc); c.blessed = true; c.t0 = T(); // 反應時間從降臨這一刻起算（同駭客）
+            got = id;
+          }
+          if (got) lanes[si] = got; else fizzled.push(si);
+        });
+        if (ai && ai.onBless && lanes[novaIdx]) ai.onBless(lanes[novaIdx]); // NOVA 看到牌變了：對這張牌重新判定一次
+        emit({ type: 'sceneBless', side: -1, bar: e.bar, kind: 'card', lanes: lanes, fizzled: fizzled, at: T() });
+        return;
+      }
       var live = liveCard;
       if (e.kind === 'hack') {
         var cand = ids.filter(function (id) { return ok.some(function (si) { return live(sides[si].tops[id]); }); });
@@ -1161,13 +1201,21 @@
       else if (e.type === 'beat') { emit({ type: 'beat', side: -1, down: e.down }); if (ai) ai.onBeat(e.t, Math.round((e.t - env.songStart()) / env.step())); }
       else if (e.type === 'end') {
         // 曲尾：還沒生效的施法取消並退回能量（W6e2）
-        humanIdx.forEach(function (i) { var H = sides[i]; if (H.castQ) { H.energy = Math.min(100, H.energy + cfg.abil[H.castQ.id].cost); H.castQ = null; } });
-        if (!P2 && nova.cast) { nova.energy = Math.min(100, nova.energy + cfg.abil[nova.cast.id].cost); nova.cast = null; }
+        humanIdx.forEach(function (i) { var H = sides[i]; if (H.castQ) { H.energy = Math.min(100 + capBonus(H), H.energy + cfg.abil[H.castQ.id].cost); H.castQ = null; } });
+        if (!P2 && nova.cast) { nova.energy = Math.min(100 + capBonus(nova), nova.energy + cfg.abil[nova.cast.id].cost); nova.cast = null; }
         world.ended = true; emit({ type: 'end', side: -1 }); }
     }
     // 規則推進（共鳴邊緣＋停牌補發＋事件消化＋NOVA）＝舊 advanceRules(now)。
     function advance(now) {
       if (!(env.running() || env.mode() === 'tut')) return;
+      for (var ci = 0; ci < sides.length; ci++) { // W18c：能量條延長到期 → 收回，能量夾回原上限
+        var CS = sides[ci];
+        if (CS && CS.energyCapBonus && curStep() >= CS.energyCapBonus.until) {
+          delete CS.energyCapBonus;
+          CS.energy = Math.min(CS.energy, capOf(CS));
+          emit({ type: 'energyCap', side: ci, cap: capOf(CS), until: 0 });
+        }
+      }
       // link edge first, so a hold armed at a link-start step also covers that step's deals
       var st = curStep();
       // 全局停牌只由譜面 link 段的上升緣觸發（W6e1）
@@ -1213,7 +1261,7 @@
         side.stopReward = false;
         var TS = cfg.abil.TIMESTOP, thr = cfg.layers.thresholds, lv0 = BA.layerLevel(side.layerMeter, thr), reward;
         if (lv0 < thr.length) { side.layerMeter = BA.layerRaise(side.layerMeter, thr, TS.endLayers || 1); reward = 'layer'; }
-        else { side.energy = Math.min(100, side.energy + (TS.endEnergy || 0)); reward = 'energy'; }
+        else { side.energy = Math.min(100 + capBonus(side), side.energy + (TS.endEnergy || 0)); reward = 'energy'; }
         emit({ type: 'timestopEnd', side: me, reward: reward, level: BA.layerLevel(side.layerMeter, thr) });
         emit({ type: 'layers', side: me, level: BA.layerLevel(side.layerMeter, thr) });
         emit({ type: 'hud', side: me });
@@ -1295,6 +1343,7 @@
       cardIsTarget: cardIsTarget, activeIds: activeIds, harmonyInfo: harmonyInfoApi, jokerNeeded: jokerNeeded, mode: env.mode, cfg: cfg, emit: emit, trackCode: TRACK_CODE,
     });
     api.isBanned = function (c) { return !!(c && c.banned); }; // W18b：FORBIDDEN 失效牌（AI 共用）
+    api.isBlessed = function (c) { return !!(c && c.blessed); }; // W18c：被賜福的牌
     api.ai = ai;
     return api;
   };

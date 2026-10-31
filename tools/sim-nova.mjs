@@ -24,6 +24,7 @@
 //   node tools/sim-nova.mjs --scene neon          # W18a：霓虹跑車（模擬玩家不閃避，會高估影響）
 //   node tools/sim-nova.mjs --scene neon --scene-kind mix|car|smoke   # W18a：載具種類（預設 mix＝由種子決定）
 //   node tools/sim-nova.mjs --scene dystopia [--scene-kind mix|hack|police]   # W18b：躁動（駭客／警察；模擬玩家不拍 FORBIDDEN）
+//   node tools/sim-nova.mjs --scene serene [--scene-kind mix|card|lily]   # W18c：靜謐賜福（賜牌／水晶百合；模擬玩家不會特地搶被賜福的牌，只估下限）
 //   node tools/sim-nova.mjs --pet LUME            # W11：玩家帶流明（解除型寵物；只在對 NOVA 時生效）
 //   node tools/sim-nova.mjs shells --profile all # W15（Q-T11）：新手三層玩家 casual／regular／pro（隱含 --human、不帶卡；可單選 casual|regular|pro）
 //   node tools/sim-nova.mjs night --cast-mult-star "1:0.6,2:0.8"   # W15（Q-T7）試算：依曲目星級把 NOVA castChance 乘上倍率（預設取 CONFIG.novaCastMultByStar＝全 1）
@@ -71,7 +72,7 @@ args.forEach((a, i) => {
 const TALENT = argVal('--talent', '') ? Object.fromEntries(argVal('--talent').split(',').map((kv) => { const [k, v] = kv.split('='); return [k, Number(v)]; })) : null;
 const PETS = (argVal('--pet', '') || '').split(',').map((x) => x.trim()).filter(Boolean); // W16c：逗號分隔最多 2 隻
 const SCENE_NAME = argVal('--scene', '');
-if (SCENE_NAME && !['neon', 'dystopia'].includes(SCENE_NAME)) { console.error('--scene 只能是 neon|dystopia'); process.exit(2); }
+if (SCENE_NAME && !['neon', 'dystopia', 'serene'].includes(SCENE_NAME)) { console.error('--scene 只能是 neon|dystopia|serene'); process.exit(2); }
 const SCENE = SCENE_NAME !== ''; // W18a：霓虹・跑車穿越。注意：模擬玩家不會在預告期間閃避（拍掉那軌的牌），所以會高估跑車對玩家的影響（guidance Q-W18-7）
 const SCENE_KIND = argVal('--scene-kind', 'mix'); // 帶值旗標（不是布林，否則 CHART_ID 解析會吃掉下一個參數）
 const SCENE_KINDS_OK = ['mix', ...BA.SCENES[SCENE_NAME || 'neon'].kinds];

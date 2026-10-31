@@ -20,12 +20,14 @@
       if (SF && SF.bars.indexOf(bar) >= 0) {
         var ke = BA.sceneEventAt(SF, bar);
         // W18b 躁動：sceneSweep 只讓畫面開演（沒有軌），規則在 actStep 的 sceneAct 才生效
-        o.push({ t: t, type: 'sceneSweep', bar: bar, tracks: SF.scene === 'dystopia' ? [] : BA.sceneLanes(SF.seed, bar, sec.tracks), kind: ke.kind, route: ke.route });
+        o.push({ t: t, type: 'sceneSweep', bar: bar, tracks: SF.scene === 'dystopia' || SF.scene === 'serene' ? [] : BA.sceneLanes(SF.seed, bar, sec.tracks), kind: ke.kind, route: ke.route });
       }
     }
     if (W.sceneFx && BA.SCENES[W.sceneFx.scene || 'neon'].preview && s === BA.SCENE_CFG.previewStep && W.sceneFx.bars.indexOf(bar + 1) >= 0) { // 預告：前一小節第 4 拍
       var kp = BA.sceneEventAt(W.sceneFx, bar + 1);
-      o.push({ t: t, type: 'scenePreview', bar: bar + 1, tracks: BA.sceneLanes(W.sceneFx.seed, bar + 1, o.secOfBar(bar + 1).tracks), kind: kp.kind, route: kp.route });
+      // 靜謐（W18c）：賜牌預告一條軌（BA.sceneBlessLane），百合沒有軌（光落在畫面中央）
+      var pt = W.sceneFx.scene === 'serene' ? (kp.kind === 'card' ? [BA.sceneBlessLane(W.sceneFx.seed, bar + 1, o.secOfBar(bar + 1).tracks)] : []) : BA.sceneLanes(W.sceneFx.seed, bar + 1, o.secOfBar(bar + 1).tracks);
+      o.push({ t: t, type: 'scenePreview', bar: bar + 1, tracks: pt, kind: kp.kind, route: kp.route });
     }
     if (s % 4 === 0) o.push({ t: t, type: 'beat', down: s === 0 });
     var plan = W.dealPlan;
@@ -53,6 +55,13 @@
     if (W.sceneFx && W.sceneFx.scene === 'dystopia') {
       var ka = BA.sceneEventAt(W.sceneFx, bar);
       if (W.sceneFx.bars.indexOf(bar) >= 0 && s === BA.SCENE_CFG.actStep[ka.kind]) o.push({ t: t, type: 'sceneAct', bar: bar, kind: ka.kind });
+    }
+    // W18c 靜謐：賜牌在 actStep.card 步生效；百合在事件小節開頭之後 lilySteps 步生效（可能跨過數個小節），一樣排在這一步的 deal／rdeal 之後
+    if (W.sceneFx && W.sceneFx.scene === 'serene') {
+      var SS = W.sceneFx, kc = BA.sceneEventAt(SS, bar);
+      if (SS.bars.indexOf(bar) >= 0 && kc.kind === 'card' && s === BA.SCENE_CFG.actStep.card) o.push({ t: t, type: 'sceneAct', bar: bar, kind: 'card' });
+      var eb = step - SS.lilySteps;
+      if (eb >= 0 && (eb & 15) === 0 && SS.bars.indexOf(eb >> 4) >= 0 && BA.sceneEventAt(SS, eb >> 4).kind === 'lily') o.push({ t: t, type: 'sceneAct', bar: eb >> 4, kind: 'lily' });
     }
   };
 

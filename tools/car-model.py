@@ -8,6 +8,8 @@
 #   --out-name：輸出檔名（<name>.json、<name>.jpg），預設 car。
 #   --tris：減面目標三角面數，預設 22000。
 #   --panel：量「正面（three +Z）最前方的平面」外框（螢幕面板），寫進 JSON 的 panel = { x0, x1, y0, y1, z }（輸出座標）。
+#   --center-y：把 Y 方向置中（y ∈ [−H/2, H/2]）並在 JSON 寫 centerY: true。高度大於 0.5 × 三軸最大的道具（細高的花）要用：
+#                輸出用 int16 量化 ±0.5 × 三軸最大，底部 y = 0 的高個子會被截在 0.5 以上（預設行為不變）。
 #   --view-front：預覽多一張正面（three +Z 方向）的 prev_front.png（看帽帶文字、螢幕面板用）。
 # 輸出座標系（three 慣例）：Y 向上、車頭朝 +X、車寬沿 Z；車長 = 1，底部 y = 0，XZ 置中。
 # 原檔（Blender 匯入後）車長沿 X、高沿 Z、車頭朝 −X。
@@ -104,6 +106,10 @@ if PANEL:
     xs = [x for c in front for x in c[0]]; ys = [y for c in front for y in c[1]]; zs = [z for c in front for z in c[2]]
     out['panel'] = {'x0': min(xs), 'x1': max(xs), 'y0': min(ys), 'y1': max(ys), 'z': max(zs), 'area': sum(c[3] for c in front), 'tris': len(front)}
     print('PANEL', out['panel'])
+if '--center-y' in _args:
+    _ys = pos[1::3]; _mid = (min(_ys) + max(_ys)) / 2
+    for _i in range(1, len(pos), 3): pos[_i] -= _mid
+    out['centerY'] = True
 json.dump(out, open(os.path.join(outdir, NAME + '.json'), 'w'))
 
 # 貼圖：取 base color 圖，縮成 1024² 存 JPEG 85

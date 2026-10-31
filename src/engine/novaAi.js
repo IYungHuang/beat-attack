@@ -20,7 +20,7 @@
       var c = x.cardFor('nova', id, prev, st0);
       // W18b §9 感染：在任何判定與 LINK／DOUBLE 之前就改成駭客小丑牌（與玩家 deal() 在 applyFx 前套用一致），下面照鬼牌規則判定一次
       var infected = !!(x.sceneInfect && x.sceneInfect(S, id, st0, c, at));
-      if (prev && !prev.slapped && x.cardIsTarget(prev, S.prevs[id])) S.combo = 0; // 漏拍（rules：只歸零連擊）
+      if (prev && !prev.slapped && !prev.blessed && x.cardIsTarget(prev, S.prevs[id])) S.combo = 0; // 漏拍（rules：只歸零連擊）
       var ref = prev || S.prevs[id]; // W18a（Q-W18-2）：頂牌被跑車清空時沿用殘影；開局兩者皆 null，結果不變
       S.prevs[id] = ref;
       S.tops[id] = c;
@@ -137,7 +137,25 @@
       var now = x.now(), A = S.ai;
       S.pending.push({ t: now + A.delayMin + r() * (A.delayMax - A.delayMin) + JK.extraDelay, t0: now, id: id, card: c, act: act });
     }
-    return { onDeal: onDeal, tick: tick, onBar: onBar, onBeat: onBeat, onHack: onHack };
+    // W18c 靜謐賜牌：NOVA 這一軌的頂牌被賜福（變成目標牌）。取消這張牌原本排好的決策與含它的共鳴，照 onDeal 的目標牌規則重判一次；
+    // 亂數沿用 nova-deal 流但換一個步位（只在靜謐場景才會走到，不影響不開場景的取用順序）。
+    function onBless(id) {
+      var c = S.tops[id];
+      if (!c || !c.blessed) return;
+      for (var i = S.pending.length - 1; i >= 0; i--) {
+        var p = S.pending[i];
+        if (p.card === c || (p.act === 'harm' && p.snap.indexOf(c) >= 0)) S.pending.splice(i, 1);
+      }
+      if (S.harmKey) S.harmKey = null;
+      var st = x.curStep();
+      if (S.lock && st < S.lock.until && (S.lock.id === id || S.lock.id2 === id)) return;
+      var fog = st < S.fogUntil, smk = BA.sceneSmokeAt(S, id, st), rev = st < (S.reverseUntil || 0);
+      var FG = x.cfg.abil.FOG, RV = x.cfg.abil.REVERSE, NS = x.cfg.abil.NOISE, noi = !!S.noise && st < S.noise.until;
+      var r = x.erng('nova-deal', x.trackCode[id], c.step + 2000003), A = S.ai, now = x.now();
+      if (!(r() < A.skill * ((fog || smk) ? FG.novaHit : 1) * (rev ? RV.novaHit : 1) * (noi ? NS.novaHit : 1))) return;
+      S.pending.push({ t: now + A.delayMin + r() * (A.delayMax - A.delayMin), t0: now, id: id, card: c, act: 'hit' });
+    }
+    return { onDeal: onDeal, tick: tick, onBar: onBar, onBeat: onBeat, onHack: onHack, onBless: onBless };
   };
 
   if (typeof module !== 'undefined' && module.exports) module.exports = BA;

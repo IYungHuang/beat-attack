@@ -52,3 +52,16 @@
   blender -b --factory-startup -P tools/car-model.py -- "$HOME/Downloads/Meshy_AI_Shadow_Warden_20261030_texture_obj/Meshy_AI_Shadow_Warden_20261030_texture.obj" <outdir> --front -x
   node tools/build-car-model.mjs <outdir>/car.json <outdir>/car.jpg --name WARDEN --out assets/models/car-warden.js --title '悍馬「Shadow Warden」'
   ```
+
+## 水晶百合（W18c 靜謐・賜福）：prop-lily.js
+- **來源**：使用者提供的 Meshy AI 匯出 `Meshy_AI_Crystal_Blossom_20261031_texture_obj/*.obj`（含 PNG 貼圖與 MTL；不在 repo 內）。
+- **授權標註**：水晶百合模型「Crystal Blossom」— 作者：gavin，以 Meshy AI 生成；授權 CC BY 4.0（https://creativecommons.org/licenses/by/4.0/）（製作人 2026-10-31 確認）；本遊戲已減面並轉為點雲。
+- **面數**：原始 521,096 面 → 減面後 25,000 三角面（25,066 頂點）。貼圖 2048² PNG → 1024² JPEG。檔案約 743 KB。
+- **用途**：不是 3D 渲染的模型，而是粒子的形狀來源：`BA.sampleLilyParticles(model, n, seed)`（`src/sceneSerene.js`）在表面依面積加權取點，貼圖依 uv 查顏色，在 2D 圖層畫成粒子（長出、展示、碎裂注入能量條）。
+- **座標系**：Y 向上、花朵朝上（含花莖與葉）；高 = 1（寬 0.899、深 0.785）。**Y 置中儲存（`centerY: true`，y ∈ [−0.5, 0.5]）**：int16 量化只涵蓋 ±0.5 × 三軸最大，細高的道具若底部 y = 0 會在 0.5 處被截平，所以用 `tools/car-model.py --center-y`；解碼端（`sampleLilyParticles`）加上 H/2 還原成底部 y = 0。
+- **格式**：`BA.propModels.LILY = { verts, tris, size, centerY, pos, nrm, uv, idx, tex }`。
+- **重建**（`<outdir>` 為任意暫存目錄）：
+  ```bash
+  blender -b --factory-startup -P tools/car-model.py -- "$HOME/Downloads/Meshy_AI_Crystal_Blossom_20261031_texture_obj/Meshy_AI_Crystal_Blossom_20261031_texture.obj" <outdir> --norm height --out-name lily --tris 25000 --center-y
+  node tools/build-car-model.mjs <outdir>/lily.json <outdir>/lily.jpg --name LILY --out assets/models/prop-lily.js --global propModels --title '水晶百合（W18c 靜謐・賜福）'
+  ```
