@@ -17,6 +17,7 @@
     routes: ['B'],    // 悍馬路線（設計 §8 試玩裁決：只留路線 B；路線 A 程式保留，網址 sceneRoute=A 仍可強制；之後要輪替改回 ['A', 'B']）
     actStep: { hack: 6, police: 8 }, // 【推測】躁動（W18b）：規則生效點＝小節內第幾步（駭客點下去、印章落下）；目標在那一刻才選
     policeMisfire: 0.5, // 【推測】躁動警察：桌上沒有小丑牌時誤傷一張普通牌的機率
+    dystopia: { pairs: 3, pairGap: 2, jokerRate: 0.1625 }, // 躁動（W18b 設計 §9）：駭客 X 小節 → 警察 X+2 小節一組，每場最多 3 組；躁動牌堆小丑牌機率（霓虹／無場景仍是 CONFIG.deal.jokerRate）
     previewStep: 0,   // 預告在前一小節開頭（整個小節 ≈ 16 步）：讓車輛有時間出場、甩尾（試玩回饋：1 拍太短、看不懂）。原提案是 12（第 4 拍）
   };
 
@@ -36,7 +37,9 @@
 
   // 整局的事件小節（Q-W18-5：開局由種子一次算好）。回傳遞增的小節陣列；候選不夠時回傳較少的次數（可能為空）。
   // 作法：把候選範圍等分成 N 段，每段內用 eventRng 抽一個候選；抽到的與前一個相隔不足 minGap 時，往後找第一個夠遠的候選。
-  BA.sceneBars = function (chart, seed) {
+  // scene＝'dystopia' 時改走成組排法（sceneBarsPaired）；省略或 'neon' 時與以前逐位元相同。
+  BA.sceneBars = function (chart, seed, scene) {
+    if (scene === 'dystopia') return BA.sceneBarsPaired(chart, seed);
     var cfg = BA.SCENE_CFG, cand = BA.sceneCandidates(chart);
     if (!cand.length) return [];
     var n = cfg.minCount + (BA.eventRng(seed, 'scene-count', 0, 0)() < 0.5 ? 0 : 1);
@@ -55,6 +58,33 @@
     return out;
   };
 
+  // 躁動（設計 §9.2）：回傳 [X1, X1+g, X2, X2+g, …]（g＝pairGap），每組駭客 X、警察 X+g 都必須是候選小節；
+  // 上一組警察到下一組駭客至少 minGap。先試 pairs 組，排不滿就減一組重排（最少 1 組；沒有任何可成組的候選＝空陣列）。
+  // 排法同 sceneBars：把「可當駭客的候選」等分成 n 段，每段用 eventRng(seed, 'scene-pair', k, n) 抽一個，太近就往後找。
+  BA.sceneBarsPaired = function (chart, seed) {
+    var cfg = BA.SCENE_CFG, D = cfg.dystopia, g = D.pairGap, cand = BA.sceneCandidates(chart);
+    var starts = cand.filter(function (x) { return cand.indexOf(x + g) >= 0; });
+    for (var n = D.pairs; n >= 1; n--) {
+      if (!starts.length || (starts[starts.length - 1] - starts[0]) < (n - 1) * (g + cfg.minGap)) continue;
+      var out = [], seg = starts.length / n, lastPolice = -Infinity;
+      for (var k = 0; k < n; k++) {
+        var lo = Math.floor(k * seg), hi = Math.max(lo + 1, Math.floor((k + 1) * seg));
+        var pick = lo + Math.floor(BA.eventRng(seed, 'scene-pair', k, n)() * (hi - lo));
+        while (pick < starts.length && starts[pick] - lastPolice < cfg.minGap) pick++;
+        if (pick >= starts.length) break;
+        out.push(starts[pick], starts[pick] + g);
+        lastPolice = starts[pick] + g;
+      }
+      if (out.length === n * 2) return out;
+    }
+    return [];
+  };
+
+  // 躁動牌堆的小丑牌機率（設計 §9.1）：meta 是躁動時回傳 SCENE_CFG.dystopia.jokerRate，其他（霓虹、沒有 meta）回 undefined＝牌堆用 CONFIG 預設。
+  BA.sceneJokerRate = function (meta) {
+    return meta && meta.scene === 'dystopia' ? BA.SCENE_CFG.dystopia.jokerRate : undefined;
+  };
+
   // 這個小節撞哪兩軌：在「作用中的軌道」裡取相鄰兩軌（軌道順序 A S D F），由種子決定從哪一對開始。只有 1 條作用中軌時撞那一條。
   BA.sceneLanes = function (seed, bar, activeIds) {
     var ids = typeof activeIds === 'string' ? activeIds.split('') : (activeIds || []).slice();   // 段落的 tracks 可能是字串（如 "AS"）
@@ -66,12 +96,14 @@
   // 各場景的事件種類表（W18b）。neon 的 weights 與 SCENE_CFG.kindWeights 是同一個物件。
   BA.SCENES = {
     neon: { kinds: ['car', 'smoke'], weights: BA.SCENE_CFG.kindWeights, preview: true },
-    dystopia: { kinds: ['hack', 'police'], weights: { hack: 0.5, police: 0.5 }, preview: false }, // 【推測】比例；躁動不預告
+    dystopia: { kinds: ['hack', 'police'], weights: { hack: 0.5, police: 0.5 }, preview: false }, // 躁動不預告；§9 起成組交錯，weights 不再使用（保留給舊碼路徑）
   };
   BA.SCENE_KINDS = BA.SCENES.neon.kinds;
 
   // 每個事件小節的種類（與 sceneBars 一一對應）；由種子決定，依該場景 kinds 順序累加 weights。scene 省略＝'neon'。
+  // 躁動（設計 §9）成組：固定 hack、police 交錯，不抽亂數（weights 不再使用）。
   BA.sceneKinds = function (chart, seed, scene) {
+    if (scene === 'dystopia') return BA.sceneBars(chart, seed, scene).map(function (b, i) { return i % 2 ? 'police' : 'hack'; });
     var sc = BA.SCENES[scene || 'neon'], kinds = sc.kinds, w = sc.weights;
     return BA.sceneBars(chart, seed).map(function (bar) {
       var u = BA.eventRng(seed, 'scene-kind', bar, 0)(), acc = 0, pick = kinds[kinds.length - 1];
@@ -88,7 +120,7 @@
 
   // 開局 meta：force 可省略，{ kind?, route? }（測試與截圖用）；scene＝'neon'（預設）或 'dystopia'（躁動，routes 全為 null）。
   BA.sceneFxMeta = function (chart, seed, force, scene) {
-    var sc = scene || 'neon', bars = BA.sceneBars(chart, seed), f = force || {};
+    var sc = scene || 'neon', bars = BA.sceneBars(chart, seed, sc), f = force || {};
     var kinds = f.kind ? bars.map(function () { return f.kind; }) : BA.sceneKinds(chart, seed, sc);
     var routes = kinds.map(function (k, i) { return k === 'smoke' ? (f.route || BA.sceneRoute(seed, bars[i])) : null; });
     return { scene: sc, bars: bars, kinds: kinds, routes: routes, seed: seed };

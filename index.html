@@ -5033,7 +5033,7 @@ function newDealer(seed) {
 }
 function rebuildDeck() {
   deck = BA.buildDeck({ seed: dealSeed, chart: dealCfg.def, slots: dealCfg.slots, dropChance: dealCfg.dropChance,
-    ablPicker: (rnd) => drawOptions(1, WEIGHTS.drop, [], rnd)[0] });
+    ablPicker: (rnd) => drawOptions(1, WEIGHTS.drop, [], rnd)[0], jokerRate: dealCfg.jokerRate }); // W18b §9：躁動牌堆小丑牌機率（其他場合 undefined）
   return deck;
 }
 const ensureSeed = () => (dealSeed !== null ? dealSeed : (dealSeed = freshSeed()));
@@ -8035,7 +8035,8 @@ function startSong(def, opts) {
     : (opts.kind === 'match' && opts.rival && !opts.twoP && !online.on && sceneName() ? BA.sceneFxMeta(def, dealSeed, sceneForce(sceneName()), sceneName()) : null);
   if (sceneFx) match.world.sceneFx = sceneFx;
   // 開局一次產生整副牌：落點全集＝有計畫（對戰）用計畫的 list；沒有計畫（教學 2 實戰、練習）用不帶間隔、只排除靜態停牌的計畫
-  dealCfg = { def, slots: (match.world.dealPlan || BA.planDeals(def, { holdSteps: BA.CONFIG.linkHoldSteps })).list, dropChance: opts.kind === 'match' ? BA.CONFIG.dropChance : 0 };
+  dealCfg = { def, slots: (match.world.dealPlan || BA.planDeals(def, { holdSteps: BA.CONFIG.linkHoldSteps })).list, dropChance: opts.kind === 'match' ? BA.CONFIG.dropChance : 0,
+    jokerRate: BA.sceneJokerRate(sceneFx) };
   rebuildDeck();
   state.novaLevel = opts.novaLevel || null; // 本局套用的 NOVA 難度（結算畫面顯示）
   resetRival();

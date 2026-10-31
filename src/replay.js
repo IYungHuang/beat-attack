@@ -81,7 +81,8 @@
     var cfg = BA.CONFIG;
     var plan = rep.laneGapMs > 0 ? BA.planDeals(chart, { gapMs: rep.laneGapMs, maxEmptyMs: rep.maxEmptyMs, holdSteps: cfg.linkHoldSteps }) : null;
     var slots = (plan || BA.planDeals(chart, { holdSteps: cfg.linkHoldSteps })).list;
-    var deck = BA.buildDeck({ seed: rep.seed, chart: chart, slots: slots, dropChance: rep.dropChance, ablPicker: BA.dropPick });
+    var deck = BA.buildDeck({ seed: rep.seed, chart: chart, slots: slots, dropChance: rep.dropChance, ablPicker: BA.dropPick,
+      jokerRate: BA.sceneJokerRate ? BA.sceneJokerRate(rep.sceneFx) : undefined }); // W18b §9：躁動回放的牌堆用躁動小丑牌機率
     var env = BA.matchEnvFromChart(chart, { songStart: rep.s0, seed: rep.seed, mode: 'song', kind: rep.kind });
     env.deck = function () { return deck; };
     var sideInit = { loadout: rep.loadout.slice(), levels: rep.levels || {}, branches: rep.branches || {}, growth: rep.growth || null };
