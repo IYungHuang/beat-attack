@@ -28,6 +28,7 @@
       else if (c.fx === 'DOUBLE') S.doubleBar[id] = Math.floor(st0 / 16) + 1;
       var st = x.curStep();
       var fog = st < S.fogUntil;
+      var smk = BA.sceneSmokeAt(S, id, st); // W18a 燻煙：這一軌在煙裡＝比照霧化（沿用霧的係數，與霧不連乘）
       var locked = !!S.lock && st < S.lock.until && (S.lock.id === id || S.lock.id2 === id);
       var target = x.cardIsTarget(c, ref);
       var RV = x.cfg.abil.REVERSE, rev = st < (S.reverseUntil || 0); // W10a 反轉（Q-H9）：命中 ×0.75、誤拍 +0.1、共鳴 ×0.7
@@ -36,15 +37,15 @@
       var NS = x.cfg.abil.NOISE, noi = !!S.noise && st < S.noise.until;
       var act = null;
       if (!locked) {
-        if (target && r() < A.skill * (fog ? FG.novaHit : 1) * (rev ? RV.novaHit : 1) * (noi ? NS.novaHit : 1)) act = 'hit';
-        else if (c.trap && r() < (fog ? 0.5 : 0.18)) act = 'trap';
+        if (target && r() < A.skill * ((fog || smk) ? FG.novaHit : 1) * (rev ? RV.novaHit : 1) * (noi ? NS.novaHit : 1)) act = 'hit';
+        else if (c.trap && r() < ((fog || smk) ? 0.5 : 0.18)) act = 'trap';
         else if (!target && !c.trap && !c.joker && r() < 0.04 + (rev ? RV.novaWrong : 0)) act = 'wrong';
       }
       // W10a2：拍鬼牌（與 playerAi 同形狀，只差 skill）——只在鬼牌落下時判定一次；鬼牌是缺口→ hitK×skill 拍，否則 wrongK×(1−skill) 誤拍。不看比分。
       var JK = x.cfg.jokerAi, jx = 0;
       if (!locked && !act && c.joker && JK && x.jokerNeeded) {
         var need = x.jokerNeeded(x.harmonyInfo(S));
-        if (need) { if (r() < A.skill * (fog ? FG.novaHit : 1) * JK.hitK * (rev ? RV.novaHit : 1) * (noi ? NS.novaHit : 1)) act = 'hit'; }
+        if (need) { if (r() < A.skill * ((fog || smk) ? FG.novaHit : 1) * JK.hitK * (rev ? RV.novaHit : 1) * (noi ? NS.novaHit : 1)) act = 'hit'; }
         else if (r() < JK.wrongK * (1 - A.skill)) act = 'wrong';
         if (act) jx = JK.extraDelay;
       }
@@ -55,7 +56,7 @@
         if (delayBonus) S.delayBonus = 0;
         S.pending.push({ t: at + A.delayMin + r() * (A.delayMax - A.delayMin) + jx + delayBonus, t0: at, id: id, card: c, act: act });
       }
-      if (x.isLinked(1)) harmRoll(x.erng('nova-harm', x.trackCode[id], st0), at, fog, 'deal');
+      if (x.isLinked(1)) harmRoll(x.erng('nova-harm', x.trackCode[id], st0), at, fog || BA.sceneSmokeLive(S, st), 'deal');
       x.emit({ type: 'aiDeal', side: 1, track: id, step: st0 });
     }
     var beatEval = function () { return x.cfg.novaHarmBeat !== false; };
@@ -82,7 +83,7 @@
       if ((step & 15) === 12) castBeat(at, step >> 4);
       if (!S.on || !beatEval() || !x.isLinked(1)) return;
       var st = x.curStep();
-      harmRoll(x.erng('nova-harm-beat', 0, step), at, st < S.fogUntil, 'beat');
+      harmRoll(x.erng('nova-harm-beat', 0, step), at, st < S.fogUntil || BA.sceneSmokeLive(S, st), 'beat');
     }
     // 舊 rivalTick：到期的決策轉成輸入；排好的施法到時施放
     function tick(now) {

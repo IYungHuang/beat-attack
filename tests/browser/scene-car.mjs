@@ -122,15 +122,15 @@ async function hookGo(page) {
 
 // ---------------- 1／2／3／5：單人主流程 ----------------
 async function runMain() {
-  const g = await launchGame(DESKTOP, { url: GAME_URL + '?scene=neon' });
+  const g = await launchGame(DESKTOP, { url: GAME_URL + '?scene=neon&sceneKind=car' });
   const { page, errors } = g;
   try {
     await setup(page);
     await hookGo(page);
-    await engine(page, { type: 'scenePreview', bar: BAR, tracks: TARGETS });
+    await engine(page, { type: 'scenePreview', bar: BAR, tracks: TARGETS, kind: 'car' });
     const t0 = await page.evaluate(() => window.__tau);
     await waitTex(page);
-    await engine(page, { type: 'sceneSweep', bar: BAR, tracks: TARGETS });
+    await engine(page, { type: 'sceneSweep', bar: BAR, tracks: TARGETS, kind: 'car' });
     const swept = await sweptOf(page);
     console.log('swept', JSON.stringify(swept));
     assert.deepEqual((swept[0] || []).slice().sort(), TARGETS.slice().sort(), '引擎撞掉玩家兩條目標軌');
@@ -168,11 +168,11 @@ async function runMain() {
 
 // ---------------- 4／6：預告中改視窗大小、演出中 sceneReset ----------------
 async function runResize() {
-  const g = await launchGame(DESKTOP, { url: GAME_URL + '?scene=neon' });
+  const g = await launchGame(DESKTOP, { url: GAME_URL + '?scene=neon&sceneKind=car' });
   const { page, errors } = g;
   try {
     await setup(page);
-    await engine(page, { type: 'scenePreview', bar: BAR, tracks: TARGETS });
+    await engine(page, { type: 'scenePreview', bar: BAR, tracks: TARGETS, kind: 'car' });
     await waitTex(page);
     await setTau(page, -1.5);
     await page.setViewportSize({ width: 1100, height: 760 });
@@ -196,15 +196,15 @@ async function runResize() {
 
 // ---------------- split=pve：玩家側 C5、NOVA 側被撞的牌也飛走 ----------------
 async function runPve() {
-  const g = await launchGame(DESKTOP, { url: GAME_URL + '?scene=neon&split=pve' });
+  const g = await launchGame(DESKTOP, { url: GAME_URL + '?scene=neon&sceneKind=car&split=pve' });
   const { page, errors } = g;
   try {
     await setup(page, { pve: true });
     assert.ok(await page.evaluate(() => pveSplit()), 'pve-split 版面');
     await hookGo(page);
-    await engine(page, { type: 'scenePreview', bar: BAR, tracks: TARGETS });
+    await engine(page, { type: 'scenePreview', bar: BAR, tracks: TARGETS, kind: 'car' });
     await waitTex(page);
-    await engine(page, { type: 'sceneSweep', bar: BAR, tracks: TARGETS });
+    await engine(page, { type: 'sceneSweep', bar: BAR, tracks: TARGETS, kind: 'car' });
     const swept = await sweptOf(page);
     assert.deepEqual((swept[1] || []).slice().sort(), TARGETS.slice().sort(), 'pve：引擎撞掉 NOVA 兩條目標軌');
     await drive(page, -0.1);
@@ -228,7 +228,7 @@ async function runPve() {
 // ---------------- 7：只有 #sceneCar3d 拿不到 WebGL → 2D 版 ----------------
 async function runNoGL() {
   const g = await launchGame(DESKTOP, {
-    url: GAME_URL + '?scene=neon',
+    url: GAME_URL + '?scene=neon&sceneKind=car',
     beforeGoto: (page) => page.addInitScript(() => {
       const gc = HTMLCanvasElement.prototype.getContext;
       HTMLCanvasElement.prototype.getContext = function (type, ...a) {
@@ -244,12 +244,12 @@ async function runNoGL() {
     assert.ok(await page.evaluate(() => !!(BA.carModels && BA.carModels.PREDATOR)), '7: 模型有載入（null 是因為 WebGL，不是因為還沒載完）');
     await setup(page);
     await hookGo(page);
-    await engine(page, { type: 'scenePreview', bar: BAR, tracks: TARGETS });
+    await engine(page, { type: 'scenePreview', bar: BAR, tracks: TARGETS, kind: 'car' });
     await drive(page, -1.0);
     await frames(page, 2);
     const ink = await page.evaluate(() => { const c = document.getElementById('sceneFxCv'), g = c.getContext('2d'), d = g.getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 40) n++; return n; });
     assert.ok(ink > 2000, `7: 2D 車有畫出來（${ink} 像素）`);
-    await engine(page, { type: 'sceneSweep', bar: BAR, tracks: TARGETS });
+    await engine(page, { type: 'sceneSweep', bar: BAR, tracks: TARGETS, kind: 'car' });
     await drive(page, 1.0);
     await page.waitForTimeout(T(1500));
     const L = await checkLaunched(page, TARGETS);
@@ -262,14 +262,14 @@ async function runNoGL() {
 
 // ---------------- 8：減少動態 → 不建 3D、牌直接消失 ----------------
 async function runReduced() {
-  const g = await launchGame(DESKTOP, { url: GAME_URL + '?scene=neon', contextOptions: { reducedMotion: 'reduce' } });
+  const g = await launchGame(DESKTOP, { url: GAME_URL + '?scene=neon&sceneKind=car', contextOptions: { reducedMotion: 'reduce' } });
   const { page, errors } = g;
   try {
     await settled(page);
     assert.equal(await page.evaluate(() => window.__sceneCar3d), null, '8: reduced → __sceneCar3d === null');
     await setup(page);
-    await engine(page, { type: 'scenePreview', bar: BAR, tracks: TARGETS });
-    await engine(page, { type: 'sceneSweep', bar: BAR, tracks: TARGETS });
+    await engine(page, { type: 'scenePreview', bar: BAR, tracks: TARGETS, kind: 'car' });
+    await engine(page, { type: 'sceneSweep', bar: BAR, tracks: TARGETS, kind: 'car' });
     const L = await checkLaunched(page, TARGETS);
     assert.deepEqual(L.ids, TARGETS.slice().sort(), '8: 被撞的軌照樣處理');
     assert.ok(L.connected.every((c) => !c), '8: 牌直接消失');
@@ -279,7 +279,7 @@ async function runReduced() {
 
 // ---------------- 9：設定面板的素材授權標註（CC BY 4.0） ----------------
 async function runCredits() {
-  const g = await launchGame(DESKTOP, { url: GAME_URL + '?scene=neon' });
+  const g = await launchGame(DESKTOP, { url: GAME_URL + '?scene=neon&sceneKind=car' });
   const { page, errors } = g;
   try {
     await page.evaluate(() => openSettings());
@@ -287,7 +287,7 @@ async function runCredits() {
     await page.locator('#creditsBtn').click();
     assert.equal(await page.locator('#creditsPanel').isVisible(), true, '9: 點按鈕後 #creditsPanel 可見');
     const txt = await page.locator('#creditsPanel').textContent();
-    for (const k of ['Midnight Predator', '作者：gavin', 'CC BY 4.0', 'https://creativecommons.org/licenses/by/4.0/', 'Meshy AI']) {
+    for (const k of ['Midnight Predator', 'Shadow Warden', '作者：gavin', 'CC BY 4.0', 'https://creativecommons.org/licenses/by/4.0/', 'Meshy AI']) {
       assert.ok(txt.includes(k), '9: 標註含 ' + k + '（實得：' + txt.trim() + '）');
     }
     assert.ok(!txt.includes('署名待'), '9: 不再出現署名佔位字串');
@@ -304,14 +304,14 @@ async function runCredits() {
 
 // ---------------- 10／11：預告中軌道位置改變（3→4 軌、REVERSE）→ 車長、路徑重算，C5 仍成立，被撞的牌各飛一次 ----------------
 async function runLayoutChange(kind) {
-  const g = await launchGame(DESKTOP, { url: GAME_URL + '?scene=neon' });
+  const g = await launchGame(DESKTOP, { url: GAME_URL + '?scene=neon&sceneKind=car' });
   const { page, errors } = g;
   try {
     await setup(page, { n: kind === '3to4' ? 3 : 4 });
     await hookGo(page);
-    await engine(page, { type: 'scenePreview', bar: BAR, tracks: TARGETS });
+    await engine(page, { type: 'scenePreview', bar: BAR, tracks: TARGETS, kind: 'car' });
     await waitTex(page);
-    await engine(page, { type: 'sceneSweep', bar: BAR, tracks: TARGETS });
+    await engine(page, { type: 'sceneSweep', bar: BAR, tracks: TARGETS, kind: 'car' });
     await drive(page, -1.5);
     await page.evaluate((kind) => {
       if (kind === '3to4') match.world.tracks.F.active = true;
@@ -335,7 +335,7 @@ async function runLayoutChange(kind) {
 
 // ---------------- 12：遊戲內「減少動態」（profile，不是系統設定）→ 不畫車、不震動、牌直接消失 ----------------
 async function runProfileReduced() {
-  const g = await launchGame(DESKTOP, { url: GAME_URL + '?scene=neon' });
+  const g = await launchGame(DESKTOP, { url: GAME_URL + '?scene=neon&sceneKind=car' });
   const { page, errors } = g;
   try {
     await setup(page);
@@ -345,7 +345,7 @@ async function runProfileReduced() {
       const a = Element.prototype.animate;
       Element.prototype.animate = function (...x) { window.__anim.push(this.id || this.className); return a.apply(this, x); };
     });
-    await engine(page, { type: 'scenePreview', bar: BAR, tracks: TARGETS });
+    await engine(page, { type: 'scenePreview', bar: BAR, tracks: TARGETS, kind: 'car' });
     await waitTex(page);
     await drive(page, -1.0);
     const d0 = await page.evaluate(() => window.__sceneCar3d.stats.drawn);
@@ -359,7 +359,7 @@ async function runProfileReduced() {
     assert.equal(d2.drawn, d1, '12: 開減少動態後不再畫車');
     assert.equal(d2.running, false, '12: 演出已收掉');
     // 撞擊：牌直接消失、沒有震動、沒有飛牌動畫
-    await engine(page, { type: 'sceneSweep', bar: BAR, tracks: TARGETS });
+    await engine(page, { type: 'sceneSweep', bar: BAR, tracks: TARGETS, kind: 'car' });
     const L = await checkLaunched(page, TARGETS);
     assert.deepEqual(L.ids, TARGETS.slice().sort(), '12: 被撞的軌照樣處理');
     assert.ok(L.connected.every((c) => !c), '12: 牌直接消失');
@@ -368,7 +368,7 @@ async function runProfileReduced() {
     assert.deepEqual(an.filter((x) => /^(camera|camera2|sceneCar3d|sceneFxCv)$/.test(x) || /card/.test(x)), [], `12: 沒有震動或飛牌動畫（${an.join(',')}）`);
     // 開著減少動態再來一次預告：完全不畫
     await page.evaluate(() => { window.__tau = -2.5; });
-    await engine(page, { type: 'scenePreview', bar: BAR, tracks: TARGETS });
+    await engine(page, { type: 'scenePreview', bar: BAR, tracks: TARGETS, kind: 'car' });
     await drive(page, -1.0);
     assert.equal(await page.evaluate(() => window.__sceneCar3d.stats.drawn), d1, '12: 減少動態時的新預告不畫車');
     assert.deepEqual(errors, [], '12: 無頁面錯誤');
@@ -404,14 +404,14 @@ const stats = (iv) => {
   return { n, avg: +avg.toFixed(2), p95: +a[Math.floor(n * 0.95)].toFixed(1), max: +a[n - 1].toFixed(1), over25: a.filter((x) => x > 25).length };
 };
 async function runPerf(scene) {
-  const g = await launchGame(DESKTOP, { url: GAME_URL + (scene ? '?scene=neon' : '') });
+  const g = await launchGame(DESKTOP, { url: GAME_URL + (scene ? '?scene=neon&sceneKind=car' : '') });
   const { page, errors } = g;
   try {
     await setup(page);
     if (scene) {
-      await engine(page, { type: 'scenePreview', bar: BAR, tracks: TARGETS });
+      await engine(page, { type: 'scenePreview', bar: BAR, tracks: TARGETS, kind: 'car' });
       await waitTex(page);
-      await engine(page, { type: 'sceneSweep', bar: BAR, tracks: TARGETS });
+      await engine(page, { type: 'sceneSweep', bar: BAR, tracks: TARGETS, kind: 'car' });
     }
     await page.evaluate(() => { // 主執行緒每幀花在跑車（sceneFx.draw，含 3D render 送出）的時間
       window.__drawMs = []; const d = sceneFx.draw;
@@ -446,14 +446,14 @@ async function occluderCheck(page) {
   });
 }
 async function runChoreo() {
-  const g = await launchGame(DESKTOP, { url: GAME_URL + '?scene=neon' });
+  const g = await launchGame(DESKTOP, { url: GAME_URL + '?scene=neon&sceneKind=car' });
   const { page, errors } = g;
   try {
     await setup(page);
     await hookGo(page);
-    await engine(page, { type: 'scenePreview', bar: BAR, tracks: TARGETS });
+    await engine(page, { type: 'scenePreview', bar: BAR, tracks: TARGETS, kind: 'car' });
     await waitTex(page);
-    await engine(page, { type: 'sceneSweep', bar: BAR, tracks: TARGETS });
+    await engine(page, { type: 'sceneSweep', bar: BAR, tracks: TARGETS, kind: 'car' });
     const tl = await page.evaluate(() => sceneFx.timeline());
     console.log('timeline', JSON.stringify(tl));
     assert.ok(Math.abs(tl.tauEnd - TAU_END) < 1e-9, `測試的 TAU_END ${TAU_END} 與 sceneFx ${tl.tauEnd} 一致`);
@@ -563,14 +563,14 @@ async function runChoreo() {
 
 // ---------------- 15：撞後路線凍結：撞擊後軌道版面改變（3→4 軌），車位置不跳 ----------------
 async function runFreeze() {
-  const g = await launchGame(DESKTOP, { url: GAME_URL + '?scene=neon' });
+  const g = await launchGame(DESKTOP, { url: GAME_URL + '?scene=neon&sceneKind=car' });
   const { page, errors } = g;
   try {
     await setup(page, { n: 3 });
     await hookGo(page);
-    await engine(page, { type: 'scenePreview', bar: BAR, tracks: TARGETS });
+    await engine(page, { type: 'scenePreview', bar: BAR, tracks: TARGETS, kind: 'car' });
     await waitTex(page);
-    await engine(page, { type: 'sceneSweep', bar: BAR, tracks: TARGETS });
+    await engine(page, { type: 'sceneSweep', bar: BAR, tracks: TARGETS, kind: 'car' });
     const pos = async () => page.evaluate(() => { const c = sceneFx.lastCar(); return c && [c.x, c.z]; });
     const steps = [];
     let prev = null;

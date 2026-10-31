@@ -1053,6 +1053,17 @@ body.reduced-motion #pips.ts-end, body.reduced-motion #pips2.ts-end { animation:
     repeating-linear-gradient(115deg, rgba(255,255,255,.02) 0 2px, transparent 2px 7px);
 }
 body.low-q .fogged .track .pile::before { content: none; }
+/* W18a 悍馬燻煙：模糊比照霧化，但只套在被燻的那幾軌（.fogged 仍套在整個 camera，不改） */
+.track.smoked .card .big, .track.smoked .card .sym, .track.smoked .card .corner { filter: blur(14px) brightness(.55) contrast(.85); }
+.track.smoked .pile::before {
+  content: "";
+  position: absolute; inset: 0; z-index: 3; pointer-events: none;
+  transform: translateZ(6px);
+  background:
+    radial-gradient(120% 80% at 50% 40%, rgba(190,210,255,.06), rgba(120,140,190,.16) 70%),
+    repeating-linear-gradient(115deg, rgba(255,255,255,.02) 0 2px, transparent 2px 7px);
+}
+body.low-q .track.smoked .pile::before { content: none; }
 .track.locked .pile::after {
   content: "鎖";
   position: absolute; inset: 0;
@@ -1104,6 +1115,7 @@ body.cb .card.col-GOLD .face {
 .rv-tags span.imm { border-style: dashed; }
 @media (prefers-reduced-motion: reduce) { .track.cast-target .face { animation: none; } }
 .pill.fog { color: #b9c2ff; }
+.pill.smoke { color: #b9c2ff; }
 .pill.lock { color: var(--bad); }
 .pill.fake { color: var(--red); }
 .pill.mirror { color: #c9a6ff; }
@@ -3296,7 +3308,7 @@ document.documentElement.dataset.theme = window.__theme;
     <div id="edge"></div>
     <div id="pills"></div>
     <!-- W18a 場景列：預告＋倒數（霓虹・跑車）。純視覺、不攔觸控；位置在自己牌桌上緣，不與 #pills／#rival 重疊 -->
-    <div id="sceneBar" hidden role="status" aria-live="polite"><span class="sc-ico" aria-hidden="true"></span><b>跑車</b><i id="sceneLanes"></i><em id="sceneBeats"></em></div>
+    <div id="sceneBar" hidden role="status" aria-live="polite"><span class="sc-ico" aria-hidden="true"></span><b id="sceneKind">跑車</b><i id="sceneLanes"></i><em id="sceneBeats"></em></div>
     <canvas id="sceneCar3d" aria-hidden="true"></canvas>
     <canvas id="sceneFxCv" aria-hidden="true"></canvas>
     <div id="rival" hidden>
@@ -3642,6 +3654,7 @@ document.documentElement.dataset.theme = window.__theme;
           <div class="credits-panel" id="creditsPanel" hidden>
             <h4>素材授權</h4>
             <p>跑車模型「Midnight Predator」— 作者：gavin，以 Meshy AI 生成；授權 CC BY 4.0（<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">https://creativecommons.org/licenses/by/4.0/</a>）；本遊戲已減面、縮小貼圖並重新置中。</p>
+            <p>悍馬模型「Shadow Warden」— 作者：gavin，以 Meshy AI 生成；授權 CC BY 4.0（<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">https://creativecommons.org/licenses/by/4.0/</a>）；本遊戲已減面、縮小貼圖並重新置中。</p>
           </div>
         </div>
       </div>
@@ -4716,6 +4729,7 @@ function onSideEvent(e, sd) {
     case 'scenePreview': scenePreview(e); break; // W18a
     case 'sceneGo': sceneGo(e); break;
     case 'sceneSweep': break; // 牌的飛走由動畫在車經過那一軌時觸發（sceneFx.go 帶了結果）
+    case 'smokeBlow': sceneBlow(e); break; // W18a 悍馬：拍中吹散（單人局事件都進 side 0，要看 e.side）
     case 'aiDeal': renderRival(); if (pveSplit()) queueDeal(trackOf(1, e.track)); break; // renderDeal 讀 sideOf(1).tops＝NOVA 的頂牌
     case 'aiAct':
       if (pveSplit() && (e.res === 'hit' || e.res === 'late' || e.res === 'joker')) { const t2 = trackOf(1, e.track); if (t2 && t2.topEl) t2.topEl.classList.add('hit'); }
@@ -5210,6 +5224,7 @@ function renderRival() {
   if (st < (NV().reverseUntil || 0)) tags.push('<span style="color:#c9a6ff">反轉中</span>');
   if (NV().noise && st < NV().noise.until) tags.push(`<span style="color:#b9c2ff">${NV().noise.id} 軌雜訊</span>`);
   if (NV().skim && st < NV().skim.until) tags.push('<span style="color:var(--gold, #ffd75e)">被抽成 30%</span>');
+  if (BA.sceneSmokeLive(NV(), st)) tags.push('<span style="color:#b9c2ff">被燻</span>'); // W18a：煙不算控制（不進 nctl）
   const nctl = st < NV().fogUntil || (NV().lock && st < NV().lock.until) || NV().fakeLeft > 0 || st < (NV().reverseUntil || 0) || (NV().noise && st < NV().noise.until);
   if (!nctl && st < (NV().immuneUntil || 0)) tags.push(`<span class="imm" style="color:var(--good)">控制免疫 ${Math.ceil((NV().immuneUntil - st) / 4)} 拍</span>`);
   $('#rvTags').innerHTML = tags.join('');
@@ -5667,6 +5682,22 @@ function resetLayers() {
   audio.layerGains.forEach((g) => { g.gain.cancelScheduledValues(0); g.gain.setValueAtTime(0, ctx.currentTime); g.gain.value = 0; });
 }
 
+// V8 失真曲線（軟削波，算一次）
+function v8Curve() {
+  if (!audio.v8Curve) { const n = 1024, c = new Float32Array(n); for (let i = 0; i < n; i++) { const x = i / (n - 1) * 2 - 1; c[i] = 7 * x / (1 + 6 * Math.abs(x)); } audio.v8Curve = c; }
+  return audio.v8Curve;
+}
+// 收掉還在排程中的 hummerV8（sceneReset、stopAll 在恢復 AudioContext 之前呼叫）：音量歸零、振盪器立刻停。暫停→繼續不呼叫（接續播，相位不變）
+function stopHummerV8() {
+  const L = audio.v8;
+  audio.v8 = [];
+  if (!audio.ctx || !L || !L.length) return;
+  const now = audio.ctx.currentTime;
+  L.forEach((h) => {
+    h.g.gain.cancelScheduledValues(0); h.g.gain.setValueAtTime(0, now);
+    h.oscs.forEach((o) => { try { o.stop(now); } catch (e) { /* 已停 */ } });
+  });
+}
 function sfx(type, arg) {
   const ctx = audio.ctx;
   if (!ctx) return;
@@ -5693,6 +5724,37 @@ function sfx(type, arg) {
     fl.frequency.setValueAtTime(3400, t); fl.frequency.exponentialRampToValueAtTime(900, t + 0.5);
     const g = ctx.createGain(); s.connect(fl); fl.connect(g); g.connect(audio.master);
     env(g, t, 0.03, 0.2, 0.28); s.start(t, Math.random() * 1.5); s.stop(t + 0.6);
+  }
+  // W18a 悍馬（Task 9）：急停的一記重擊＋V8 低吼（兩支低頻鋸齒＋次低音方波 → 失真 → 低通）。急停到起步（arg：{ tau, until, burn0 }）之間
+  // 跟著催油包絡 BA.hummerRevEnv 一陣陣拉高轉速、音量、亮度（與車身細抖、燒胎煙同拍，排在音訊時間上）；結尾暴衝起步拉高轉速後收掉
+  else if (type === 'hummerV8') {
+    const a = arg || {}, dur = Math.max(0, (+a.until || 0) - (+a.tau || 0)), dest = audio.dest || audio.master;
+    const F0 = 44, G0 = 0.05, G1 = 0.15, C0 = 260, C1 = 900; // 怠速基頻（Hz）、怠速／催油音量、低通（Hz）【推測】
+    kick(t, dest);
+    const o1 = ctx.createOscillator(), o2 = ctx.createOscillator(), o3 = ctx.createOscillator(), pre = ctx.createGain(), sh = ctx.createWaveShaper(), fl = ctx.createBiquadFilter(), g = ctx.createGain();
+    o1.type = 'sawtooth'; o2.type = 'sawtooth'; o2.detune.value = 14; o3.type = 'square'; // 兩缸組略為不齊，聽起來比較粗
+    pre.gain.value = 0.45; sh.curve = v8Curve(); sh.oversample = '2x'; fl.type = 'lowpass'; fl.Q.value = 2;
+    [o1, o2, o3].forEach((o) => o.connect(pre)); pre.connect(sh); sh.connect(fl); fl.connect(g); g.connect(dest);
+    const n = Math.max(2, Math.ceil(dur * 60)), ev = dur > 0.05 && BA.hummerRevCurve ? BA.hummerRevCurve(+a.tau, +a.until, +a.burn0 || 0, n) : null;
+    let te = t;
+    if (ev) { // 催油：k = 0（怠速）～1（峰值）
+      const fq = new Float32Array(n), fq3 = new Float32Array(n), fc = new Float32Array(n), gc = new Float32Array(n);
+      for (let i = 0; i < n; i++) { const k = (ev[i] - 0.6) / 0.4; fq[i] = F0 * (1 + 0.7 * k); fq3[i] = fq[i] / 2; fc[i] = C0 + (C1 - C0) * k; gc[i] = G0 + (G1 - G0) * k; }
+      o1.frequency.setValueCurveAtTime(fq, t, dur); o2.frequency.setValueCurveAtTime(fq, t, dur); o3.frequency.setValueCurveAtTime(fq3, t, dur);
+      fl.frequency.setValueCurveAtTime(fc, t, dur); g.gain.setValueCurveAtTime(gc, t, dur);
+      te = t + dur;
+    } else { // 太晚才到（已過起步）：只剩起步那一下
+      [o1, o2].forEach((o) => o.frequency.setValueAtTime(F0, t)); o3.frequency.setValueAtTime(F0 / 2, t); fl.frequency.setValueAtTime(C0, t); g.gain.setValueAtTime(G0, t);
+    }
+    // 暴衝起步：0.45 秒轉速拉到 2.6 倍、亮起來，0.9 秒內收掉（事件時間都在曲線結束之後）
+    [o1, o2].forEach((o) => o.frequency.exponentialRampToValueAtTime(F0 * 2.6, te + 0.45)); o3.frequency.exponentialRampToValueAtTime(F0 * 1.3, te + 0.45);
+    fl.frequency.exponentialRampToValueAtTime(1800, te + 0.4);
+    g.gain.linearRampToValueAtTime(G1 * 1.1, te + 0.25); g.gain.exponentialRampToValueAtTime(0.0001, te + 0.9);
+    [o1, o2, o3].forEach((o) => { o.start(t); o.stop(te + 1); });
+    // 一次排好約 2.5 秒：留控制柄（可能重疊多場 → 清單），回主選單／新對局時 stopHummerV8 收掉；自然結束就從清單拿掉
+    const h = { g, oscs: [o1, o2, o3] };
+    (audio.v8 || (audio.v8 = [])).push(h);
+    o1.onended = () => { if (audio.v8) audio.v8 = audio.v8.filter((x) => x !== h); };
   }
   else if (type === 'carCrash') { kick(t); noiseHit(t, 0.18, 0.22, 'bandpass', 2400, 2); tone('square', 520, t, 0.1, 0.08, 0.003, { type: 'lowpass', f: 1800 }); tone('triangle', 180, t + 0.03, 0.18, 0.1); }
   else if (type === 'trap') { const o = tone('square', 400, t, 0.15, 0.14); o.frequency.exponentialRampToValueAtTime(150, t + 0.15); }
@@ -6011,6 +6073,7 @@ function updatePills(st, linked, side = 0) {
   if (rev !== (side ? lastRev2 : lastRev)) { if (side) lastRev2 = rev; else lastRev = rev; applyLayout(); } // W10a：反轉開始／結束時重排版面
   const ctl = st < S.fogUntil || (S.lock && st < S.lock.until) || S.fakeLeft > 0 || rev || (S.noise && st < S.noise.until);
   if (!ctl && st < (S.immuneUntil || 0)) list.push(['immune', `控制免疫 ${Math.ceil((S.immuneUntil - st) / 4)} 拍`]);
+  if (BA.sceneSmokeLive(S, st)) list.push(['smoke', `${S.smoke.ids.join('／')} 軌被燻`]); // W18a：煙不算控制（ctl 之後才加）
   if (linked) list.push(['link', '⚡ 電弧連線中']);
   if (st < S.fogUntil) list.push(['fog', '你被霧化']);
   if (S.lock && st < S.lock.until) list.push(['lock', `${[S.lock.id, S.lock.id2].filter(Boolean).join('／')} 軌被鎖住`]);
@@ -6049,6 +6112,7 @@ function stageFrame(side, st) {
   cam.classList.toggle('frozen', st < S.stopUntil);
   trs.forEach((t) => { const db = S.doubleBar[t.id], b = st >> 4; t.el.classList.toggle('dbl', db === b); t.el.classList.toggle('dbl-armed', db === b + 1); });
   cam.classList.toggle('fogged', st < S.fogUntil);
+  trs.forEach((t) => t.el.classList.toggle('smoked', BA.sceneSmokeAt(S, t.id, st))); // W18a 悍馬燻煙：逐軌模糊
   trs.forEach((t) => t.el.classList.toggle('locked', !!S.lock && (S.lock.id === t.id || S.lock.id2 === t.id) && st < S.lock.until));
   if (st >= S.foreUntil) trs.forEach((t) => { if (t.ghostEl.classList.contains('on')) t.ghostEl.classList.remove('on'); });
   const ncT = (twoP() || side === 1) ? match.sides[1 - side].castQ : NV().cast; // side 1 且非雙人＝PvE 的 NOVA 牌桌：看玩家對 NOVA 的施法預告，不是 NOVA 自己的 // W6e2：對手施法預告的目標軌閃爍（LOCK＝那一軌；FOG／FAKE＝所有軌）
@@ -7208,6 +7272,7 @@ function stopAll() {
   stopPreview();
   stopTrackAudio();
   stopMenuBgm(true);
+  stopHummerV8(); // 先收掉悍馬 V8，否則下一行恢復 AudioContext 後剩下的低吼會在主選單播出來
   if (audio.ctx && audio.ctx.state === 'suspended') audio.ctx.resume();
   match.queue().length = 0;
   resetLayers();
@@ -7904,7 +7969,7 @@ function startSong(def, opts) {
   match.world.dealPlan = opts.laneGapMs > 0 ? BA.planDeals(def, { gapMs: opts.laneGapMs, maxEmptyMs: opts.maxEmptyMs, holdSteps: BA.CONFIG.linkHoldSteps }) : null;
   // W18a 霓虹・跑車穿越（docs/construction/w18a-scene-fx-guidance.md）：原型期只在單人對 NOVA 且網址帶 ?scene=neon 時開；回放沿用原場的 sceneFx
   const sceneFx = opts.replay ? (opts.replay.sceneFx || null)
-    : (opts.kind === 'match' && opts.rival && !opts.twoP && !online.on && sceneWanted() ? { scene: 'neon', bars: BA.sceneBars(def, dealSeed), seed: dealSeed } : null);
+    : (opts.kind === 'match' && opts.rival && !opts.twoP && !online.on && sceneWanted() ? BA.sceneFxMeta(def, dealSeed, sceneForce()) : null);
   if (sceneFx) match.world.sceneFx = sceneFx;
   // 開局一次產生整副牌：落點全集＝有計畫（對戰）用計畫的 list；沒有計畫（教學 2 實戰、練習）用不帶間隔、只排除靜態停牌的計畫
   dealCfg = { def, slots: (match.world.dealPlan || BA.planDeals(def, { holdSteps: BA.CONFIG.linkHoldSteps })).list, dropChance: opts.kind === 'match' ? BA.CONFIG.dropChance : 0 };
@@ -7975,13 +8040,15 @@ function sceneBarHide() { // 只收場景列與目標軌標示（動畫自己收
 }
 function sceneReset() { // 新對局：連動畫一起清掉
   sceneBarHide();
+  tracks.concat(tracks2).forEach((t) => t.el.classList.remove('smoked'));
   if (sceneFx) sceneFx.reset();
+  stopHummerV8();
 }
 function sceneBarRender(st) {
   const el = $('#sceneBar');
   const left = sceneShow.at - st;
-  if (sceneShow.res) { // 撞擊之後：明確顯示有沒有觸發、撞到幾張（約 2 拍）
-    if (st >= sceneShow.at + 8) { sceneBarHide(); return; }
+  if (sceneShow.res) { // 撞擊之後：明確顯示有沒有觸發、撞到幾張（約 2 拍）；悍馬顯示到煙散後 2 拍
+    if (st >= sceneShow.at + (sceneShow.res.smoke ? 16 + 8 : 8)) { sceneBarHide(); return; }
     if (el.hidden) el.hidden = false;
     el.classList.toggle('res', sceneShow.res.hit);
     $('#sceneLanes').textContent = sceneShow.res.text; $('#sceneBeats').textContent = '';
@@ -8027,15 +8094,28 @@ function sceneFloorState(side = 0) {
 // W18a 3D 車（three）：只在 ?scene=neon 時才動態載入模型（650 KB）並建立；WebGL／模型失敗或減少動態時為 null → 2D 版。
 // 載入完成（成功或失敗）後 window.__sceneCarSettled = true。
 const sceneWanted = () => /[?&]scene=neon(&|$)/.test(location.search); // W18a 原型旗標
+// W18a：測試／截圖用，網址 sceneKind=(car|smoke)、sceneRoute=(A|B)；都沒有時 null
+const sceneForce = () => {
+  const k = (location.search.match(/[?&]sceneKind=(car|smoke)(&|$)/) || [])[1], r = (location.search.match(/[?&]sceneRoute=(A|B)(&|$)/) || [])[1];
+  return k || r ? { ...(k ? { kind: k } : {}), ...(r ? { route: r } : {}) } : null;
+};
 const sceneReduced = () => isReducedMotion() || !!profile.reducedMotion; // 系統設定或遊戲內「減少動態」
 var sceneCar3d = null;
 window.__sceneCar3d = null; window.__sceneCarSettled = false;
 function sceneCarLoad() {
   const settle = () => { window.__sceneCar3d = sceneCar3d; window.__sceneCarSettled = true; };
   if (!sceneWanted() || !BA.createSceneCar3d || sceneReduced()) { settle(); return; }
-  const s = document.createElement('script');
-  s.src = 'assets/models/car-predator.js';
-  s.onload = () => {
+  const load = (src, ok, fail) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = fail; document.head.appendChild(s); };
+  // 先載跑車（Predator），再載悍馬（Warden）；兩個都結束才 settle。悍馬失敗只影響悍馬（退回 2D），跑車照用 3D
+  const warden = () => {
+    if (!sceneCar3d || !sceneCar3d.addModel) { settle(); return; }
+    load('assets/models/car-warden.js', () => {
+      const W = BA.carModels && BA.carModels.WARDEN;
+      if (!W || !sceneCar3d.addModel('smoke', W)) console.warn('[sceneCar3d] 悍馬模型載入失敗，退回 2D');
+      settle();
+    }, () => { console.warn('[sceneCar3d] 悍馬模型載入失敗，退回 2D'); settle(); });
+  };
+  load('assets/models/car-predator.js', () => {
     const M = BA.carModels && BA.carModels.PREDATOR;
     sceneCar3d = M ? BA.createSceneCar3d({ canvas: $('#sceneCar3d'), THREE: window.THREE, model: M, reduced: sceneReduced }) : null;
     if (sceneCar3d) {
@@ -8043,10 +8123,8 @@ function sceneCarLoad() {
       sceneFx.setCar3d(sceneCar3d, M.size[1]);
       document.body.classList.add('scene-car');
     }
-    settle();
-  };
-  s.onerror = () => { console.warn('[sceneCar3d] 模型載入失敗，退回 2D'); settle(); };
-  document.head.appendChild(s);
+    warden();
+  }, () => { console.warn('[sceneCar3d] 模型載入失敗，退回 2D'); settle(); });
 }
 // 每軌：地板點 (x, z)（讀軌道計算後的 transform，跟著 1s 過場走）、牌堆底緣到地板距離 gap、牌堆底緣中心的畫面座標 (sx, sy)。
 // transform 讀 DOM 會強制排版：跟 sceneGeo 一樣快取（過場中每幀讀）。玩家側的 (sx, sy) 由地板投影算，不讀 DOM；NOVA 側沒有 3D 相機，讀 DOM。
@@ -8082,24 +8160,63 @@ var sceneFx = BA.createSceneFx({
     });
   },
   floor: (sd) => sceneFloorState(sd), car3d: null,
+  // W18a 悍馬：該側還在煙裡的軌（時鐘同動畫：sceneStepNow）。玩家側位置用 sceneLane 的快取；NOVA 側只在 pve-split 時回（只畫 2D），
+  // 畫面座標讀 DOM，跟著 sceneLaneM 的快取時刻一起更新。不透明度 ≤ 0（還沒起煙或已散）的軌不回。
+  smoke: (sd) => {
+    if (sd === 1 && !pveSplit()) return [];
+    const S = sideOf(sd), now = sceneStepNow();
+    if (!S || !BA.sceneSmokeLive(S, now)) return [];
+    const alpha = BA.smokeCloudAlpha(now, S.smoke.until, STEP);
+    if (!(alpha > 0)) return [];
+    const pn = performance.now(), st = sd === 0 ? sceneFloorState(0) : null;
+    return S.smoke.ids.map((id) => trackOf(sd, id)).filter((t) => t && TW(t).active).map((t) => {
+      let L;
+      if (sd === 0) L = sceneLane(t, 0, st, pn);
+      else { const c = sceneLaneM(t, pn); if (!t._sceneSm || t._sceneSm.at !== c.at) t._sceneSm = { at: c.at, L: sceneLane(t, 1, null, pn) }; L = t._sceneSm.L; }
+      return { id: t.id, x: L.x, z: L.z, gap: L.gap, sx: L.sx, sy: L.sy, alpha };
+    });
+  },
   launchCard: (sd, id) => sceneLaunchCard(sd, id),
   shake: () => sceneShake(),
-  sfx: (kind) => sfx(kind),
+  sfx: (kind, arg) => sfx(kind, arg),
+  jolt: (kind, ids) => sceneJolt(kind, ids),
 });
 { const r0 = viewport.getBoundingClientRect(); sceneFx.resize(r0.width, r0.height, Math.min(2, window.devicePixelRatio || 1)); }
 sceneCarLoad();
+const sceneKindLabel = (kind) => { const el = $('#sceneKind'); if (el) el.textContent = kind === 'smoke' ? '悍馬・燻煙' : '跑車'; };
 function scenePreview(e) {
   const at = e.bar * 16;
   sceneShow = { at, tracks: e.tracks, res: null };
+  sceneKindLabel(e.kind);
+  $('#sceneBar').classList.remove('res'); // 上一次結果的樣式不要留到新預告
+  if (!$('#sceneBar').hidden) $('#sceneLanes').textContent = e.tracks.join('・') + ' 軌';
   sceneTargets(e.tracks, true);
-  sceneFx.start(at, e.tracks, Math.max(2, at - sceneStepNow()));
+  sceneFx.start(at, e.tracks, Math.max(2, at - sceneStepNow()), e.kind || 'car', e.route || null);
 }
+const sceneSmokeText = (r) => (r.n ? `被燻 ${r.n} 軌` : '沒被燻') + (r.blown ? `／吹散 ${r.blown} 軌` : '');
 function sceneGo(e) {
   sceneTargets(null, false);
+  sceneKindLabel(e.kind);
+  if (e.kind === 'smoke') { // 悍馬：不撞牌；結果顯示被燻幾軌，之後每次吹散更新
+    const n0 = ((e.smoked || {})[0] || []).length;
+    const res = { n: n0, text: '', hit: n0 > 0, smoke: true, blown: 0 }; res.text = sceneSmokeText(res);
+    sceneShow = { at: e.bar * 16, tracks: e.tracks, res };
+    sceneFx.go(e.bar * 16, e.tracks, e.swept || {}, { kind: 'smoke', smoked: e.smoked || {} });
+    const st = curStep(); stageTracks(0).forEach((t) => t.el.classList.toggle('smoked', BA.sceneSmokeAt(sideOf(0), t.id, st)));
+    return;
+  }
   const n0 = (e.swept[0] || []).length, n1 = (e.swept[1] || []).length;
   const text = (n0 ? `撞飛 ${n0} 張` : '撞空') + (pveSplit() && n1 ? `・NOVA ${n1} 張` : '');
   sceneShow = { at: e.bar * 16, tracks: e.tracks, res: { text, hit: n0 > 0 } };
-  sceneFx.go(e.bar * 16, e.tracks, e.swept);
+  sceneFx.go(e.bar * 16, e.tracks, e.swept, { kind: 'car' });
+}
+// W18a 悍馬：某一方拍中吹散那一軌的煙。玩家側，或 pve-split 的 NOVA 側 → 吹散演出（含音效）；其餘（NOVA 小面板）只播音效
+function sceneBlow(e) {
+  const t = trackOf(e.side, e.track);
+  if (t && (e.side === 0 || pveSplit())) t.el.classList.remove('smoked');
+  if (e.side === 0 && sceneShow && sceneShow.res && sceneShow.res.smoke) { sceneShow.res.blown++; sceneShow.res.text = sceneSmokeText(sceneShow.res); }
+  if (e.side === 0 || pveSplit()) sceneFx.blow(e.side, e.track);
+  else sfx('whoosh');
 }
 // 被撞的牌飛走：沿用這張牌的 3D 位置（composite: add 疊在原本的 transform 上），向上甩出、翻轉、放大、淡出。
 function sceneLaunchCard(sd, id) {
@@ -8119,12 +8236,39 @@ function sceneLaunchCard(sd, id) {
 }
 // 撞擊震動（≤ 320ms）＋ #camera 縮放脈衝（≤ 150ms，見 scenePunchZ）。震動是 WAAPI 疊在 #camera 上、不在 cam 裡，
 // 所以同一組關鍵影格也套在車的 canvas（3D 或 2D 後備）上，車才會跟著地板一起晃。
-function sceneShake() {
+// amp／ms／punch：預設＝跑車撞擊（16px、300ms、有縮放脈衝）；悍馬震撼瞬間用較輕的（sceneJolt）。
+// 震動期間 body[data-scene-shake]＝振幅（WAAPI 不留 class；給測試看），ms 後移除。
+let sceneShakeTimer = 0;
+// car2d：車畫在 2D canvas（#sceneFxCv）上；預設＝沒有 3D 才是。悍馬 2D 後備（有 WebGL、模型載入失敗）由 sceneJolt 傳 true。
+function sceneShake(amp = 16, ms = 300, punch = true, car2d = !sceneCar3d) {
   if (sceneReduced()) return;
-  const kf = [{ transform: 'translate(0,0)' }, { transform: 'translate(-16px,9px)' }, { transform: 'translate(14px,-10px)' }, { transform: 'translate(-8px,5px)' }, { transform: 'translate(3px,-2px)' }, { transform: 'translate(0,0)' }];
-  const els = [camera, camera2, sceneCar3d ? $('#sceneCar3d') : $('#sceneFxCv')];
-  els.forEach((c) => c.animate(kf, { duration: 300, composite: 'add' }));
-  scenePunchT0 = performance.now();
+  const k = amp / 16, T = (x, y) => ({ transform: `translate(${x * k}px,${y * k}px)` });
+  const kf = [{ transform: 'translate(0,0)' }, T(-16, 9), T(14, -10), T(-8, 5), T(3, -2), { transform: 'translate(0,0)' }];
+  const els = [camera, camera2, car2d ? $('#sceneFxCv') : $('#sceneCar3d')];
+  els.forEach((c) => c.animate(kf, { duration: ms, composite: 'add' }));
+  if (punch) scenePunchT0 = performance.now();
+  document.body.dataset.sceneShake = String(amp);
+  clearTimeout(sceneShakeTimer);
+  sceneShakeTimer = setTimeout(() => { delete document.body.dataset.sceneShake; }, ms);
+}
+// W18a 悍馬震撼瞬間（Task 9）：急停（hummerSlam）、暴衝起步（hummerLaunch）→ 畫面輕震（≤ 6px、≤ 0.35s，沒有縮放脈衝）＋玩家側目標牌堆晃一下。
+// 牌堆晃：WAAPI composite add（疊在 .pile 原本的 transform／bump 動畫上），期間加 .jolt（只當標記，ms 後移除）。減少動態：都不做（聲音另由 hummerV8 播）。
+const SCENE_JOLT = { hummerSlam: { amp: 6, ms: 320, deg: 3.5, lift: 8, wob: 380 }, hummerLaunch: { amp: 5, ms: 260, deg: 2.5, lift: 5, wob: 320 } }; // 【推測】
+function sceneJolt(kind, ids) {
+  const J = SCENE_JOLT[kind];
+  if (!J || sceneReduced()) return;
+  sceneShake(J.amp, J.ms, false, !sceneCar3d || sceneFx.debug().hummer2d); // 悍馬用 2D 後備時，震畫著悍馬的 #sceneFxCv
+  const kf = [{ transform: 'translateY(0) rotateZ(0deg)' }, { transform: `translateY(${-J.lift}px) rotateZ(${-J.deg}deg)` }, { transform: `translateY(0) rotateZ(${J.deg * 0.6}deg)` },
+    { transform: `translateY(${-J.lift * 0.25}px) rotateZ(${-J.deg * 0.25}deg)` }, { transform: 'translateY(0) rotateZ(0deg)' }];
+  (ids || []).forEach((id) => {
+    const t = trackOf(0, id);
+    if (!t || !TW(t).active || !t.pileEl.animate) return;
+    const el = t.pileEl;
+    el.animate(kf, { duration: J.wob, easing: 'ease-out', composite: 'add' });
+    el.classList.add('jolt');
+    clearTimeout(el._joltT);
+    el._joltT = setTimeout(() => el.classList.remove('jolt'), J.wob);
+  });
 }
 const pveSplitWanted = () => /[?&]split=pve(&|$)/.test(location.search) && matchMedia('(min-width: 900px)').matches && !matchMedia('(pointer: coarse)').matches;
 function setPveSplit(on) {

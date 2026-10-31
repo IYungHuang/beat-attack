@@ -1,5 +1,7 @@
 # Handoff：W18a 霓虹・跑車穿越（3D 車已接入）
 
+> **現況（補記）：** 這份檔案現在也涵蓋悍馬燻煙的工作，在分支 `feat/w18a-hummer-smoke`，見 §9。§1 說「尚未 commit」是較早的狀態；跑車的工作已 commit 在 `feat/w18a-neon-sweep` 的 39f21d8。
+
 > 給下一個 session。先讀這份，再讀 `docs/design/w18a-car-3d-design.md`、`docs/construction/w18a-car-3d-plan.md` 與 `CLAUDE.md`。
 > **一句話：車已經換成真的 3D 模型（Meshy 生成的 Midnight Predator），接進對局並通過測試；製作人 2026-10-30 的動作調整（預告遠處駛來、撞後遠處甩尾離場、牌堆遮擋）已做完、**尚未 commit**，等製作人看過。「手機」「實機幀率」「動態中的貼片閃爍」都還沒驗證。**
 
@@ -120,3 +122,108 @@ BA_ONLY=credits node tests/browser/scene-car.mjs   # 只跑素材授權那一項
 3. 開 `PORT=8124 node tools/dev-server.mjs`，網址 `http://localhost:8124/index.html?scene=neon&split=pve`，玩一局看看現在的樣子（第一次跑車在第 2～6 小節附近）。
 4. **先把 §4 的問題給製作人看**（車的大小、動作調整的實際觀感），再決定要不要調。
 5. 動手前先通知製作人；有重大改動時更新 PR #128 描述與指引文件（§4）。
+
+---
+
+## 9. 悍馬燻煙（2026-10-30，`feat/w18a-hummer-smoke`，尚未推送）
+
+> 設計：`docs/design/w18a-hummer-smoke-design.md`；計畫：`docs/construction/w18a-hummer-smoke-plan.md`。分支從 `feat/w18a-neon-sweep` 開出；PR 尚未開，等製作人說。
+
+### 狀態
+- 場景事件現在是「跑車或悍馬」（種子決定，各 50%【推測】）。悍馬不撞牌，用燒胎的煙燻住兩條軌 16 步【推測】；雙方都受影響，在被燻的軌拍中牌（perfect／good／late）就吹散那一軌；CLEANSE 清掉整片煙。NOVA 在煙裡命中 × 0.70、陷阱 0.5、共鳴 × 0.7（沿用霧化係數，不連乘）；模擬玩家命中 × 0.75、陷阱 × 1.5。
+- 悍馬路線 A（開過去）、B（停在兩軌旁邊、車尾對牌堆）。路線 B 的停車點是折衷（RH7／RH8）。
+- 網址（測試／截圖用）：`?scene=neon&sceneKind=smoke&sceneRoute=A|B`。
+- 引擎有改（`src/engine/match.js` 燻煙狀態、`novaAi.js`、`playerAi.js`），`match-golden` 逐位元不變。
+
+### 新檔案
+- `assets/models/car-warden.js`（產物，Meshy「Shadow Warden」，約 754 KB、22000 面；轉檔沿用 `tools/car-model.py`、`tools/build-car-model.mjs`）
+- 測試：`tests/browser/scene-hummer.mjs`、`tests/scene-fx-path.test.mjs`、`tests/scene-smoke-ai.test.mjs`；其餘併入 `tests/scene-fx.test.mjs`、`tests/scene-car3d.test.mjs`、`tests/car-model.test.mjs`
+
+### 測試指令與結果
+```bash
+npm test                                          # 558 項全過
+node tests/browser/match-golden.mjs               # 逐位元不變
+BA_GPU=1 node tests/browser/scene-hummer.mjs      # 全部通過（13 段）
+BA_GPU=1 node tests/browser/scene-car.mjs         # 通過（Task 6 時）
+```
+- 實機 GPU 幀時間（`BA_GPU=1`，悍馬路線 A／B，預告到撞擊後 1 秒）：平均 16.67 ms、p95 16.7 ms、>25 ms 0 幀／168 幀；`sceneFx.draw` 平均約 1.8～2.0 ms。
+- 最後補了一個小修：`scenePreview` 開始時清掉 `#sceneBar` 上一次結果的 `res` 樣式。
+
+### sim 量測【推測】（只量測，沒有校正任何數值）
+指令（參考玩家 `--ref`、每曲 500 場、11 首曲目的中位數）：
+```bash
+node tools/sim-suite.mjs --runs 500                                      # 無場景
+node tools/sim-suite.mjs --runs 500 --scene neon --scene-kind car        # 全跑車
+node tools/sim-suite.mjs --runs 500 --scene neon --scene-kind smoke      # 全悍馬
+node tools/sim-suite.mjs --runs 500 --scene neon                         # 混合
+node tools/sim-nova.mjs full --human --scene neon --scene-kind smoke --runs 2000
+```
+
+| 勝率中位數 % | easy | normal | hard | hell |
+| --- | --- | --- | --- | --- |
+| 目標（±5） | 80 | 50 | 25 | 10 |
+| 無場景 | 81.0 | 53.0 | 27.6 | 9.2 |
+| 全跑車 | 80.4 | 53.0 | 27.6 | 9.8 |
+| 全悍馬 | 82.8 | 50.8 | 27.0 | 9.2 |
+| 混合 | 81.0 | 49.8 | 28.4 | 9.4 |
+| 全悍馬 − 無場景 | +1.8 | −2.2 | −0.6 | 0.0 |
+
+- 這整張表是【推測】，11 首曲目全部納入。模擬玩家**不會**「預告時先拍掉」，也**不會**「在煙裡拍中吹散」，所以悍馬的影響是**下限**（真人比較不吃虧）。
+- **舊的 7 首表是錯的，已作廢**（舊表顯示 normal 從 53 掉到 29～32）：`BA.sceneLanes` 在段落只有 ≤2 軌時回傳字串，引擎崩潰，`--scene neon` 下 echo／shells／abyssal／neural 四首 `Error: Command failed`，被 sim-suite 從中位數剔除，只剩 7 首、且剩下的偏難曲，中位數失真。修正（commit 365cfc4）後 11 首全跑，各情境與無場景只差 ±2.5 以內。
+- 煙的持續時間、50% 機率、NOVA 係數，都等試玩後才定案。依 w10e §3，這個工作包內不校正；只量測。中位數都在目標 ±5 內，不需動。
+- `full` 曲、`--human`、全悍馬（2000 場）：p0.7／0.60s 對 easy／normal／hard／hell = 97.8／83.3／61.1／35.9 %。
+
+### 未驗證事項（給製作人）
+1. **路線 B 的悍馬會蓋住畫面上「非目標」牌的下半**（Task 6 review m1；RH7／RH8 折衷：為了讓悍馬至少 70% 在畫面內，又要避開非目標牌堆，邊上兩軌只能用後備停車點）。需要試玩決定要不要調（縮短車、改停位）。
+2. **main 上本來就有的 bug**：`slotOf` 把 `curStep() < 0`（倒數進場）當成「反轉」處理，所以開場版面會先顯示 F D S A，到下一次 `applyLayout` 才變回來。與悍馬無關，需另開修正。
+3. **Meshy「Shadow Warden」授權**：合併前要再到 Meshy 頁面確認一次授權與署名（Q-H8）。
+4. 數字都是暫定【推測】：煙 16 步、悍馬 50%、車長 1.6 × 兩軌間距、預告最高速 1600 px/s、NOVA／模擬玩家係數。
+5. 手機、色弱、低畫質（`low-q`）沒有實機驗證；NOVA 側 2D 吹散沒有測試（Task 6 m6）。
+6. 其他已記在 `.superpowers/sdd/w18a-hummer-smoke-plan/progress.md` 的 minor（路線 B 重算節流在版面剛改變時可能漏、煙雲每幀配置、`.smoked` 的測試沒走 stageFrame）。
+
+## 10. 暫停點（2026-10-30）：悍馬重量感（Task 8–9）施工中
+
+**一句話：** 悍馬 Task 1–7 已完成並通過整體覆核（`456e8a6`）；製作人試玩後要求加強悍馬的重量感，新增 Task 8–9，Task 8 做到一半就暫停了。
+
+### 製作人試玩回饋與裁決（已寫進設計 §8、計畫 Task 8–9，commit `a6942d3`）
+- 路線 B（定點燒胎）比較好；但悍馬沒有威力、重量感、彪悍，移動不像真的車；跑車的動力感反而比較好。
+- 裁決：**只留路線 B**；做「懸吊重量感」「活的燒胎」「震撼瞬間」三項。輪子轉動這次不做。
+
+### 目前分支狀態（`feat/w18a-hummer-smoke`，worktree `/Users/appgongyong/beat-attack-wt-hummer`，未推送）
+- 最新 commit：`a6942d3`（只有文件）。
+- **工作目錄有 Task 8 未 commit 的半成品**（備份：`.superpowers/sdd/w18a-hummer-smoke-plan/task-8-partial.patch`）：
+  - `src/scene.js`：`SCENE_CFG.routes = ['B']`；`BA.sceneRoute` 改成從 `routes` 等機率抽（亂數鍵不變；`['A','B']` 時結果與舊版相同）。
+  - `src/sceneCar3d.js`：新增純函式 `BA.hummerPose(state, input, dt)`（俯仰／側傾彈簧—阻尼、燒胎細抖與甩尾、以輪胎著地點算 lift），常數全標【推測】。
+  - `tests/scene-car3d.test.mjs`、`tests/scene-fx.test.mjs`：對應的 Node 測試；這兩支 54/54 通過。整套 `npm test`、瀏覽器測試**還沒跑**。
+- **Task 8 還沒做的部分：**
+  1. `src/sceneFx.js` 的 `hummerAt` 輸出縱向／橫向加速度（由路徑點推得，同 tau 結果確定）。
+  2. 路線 B 進場改成急煞滑停、離場改成暴衝起步，讓姿態有真的輸入；車頭方向跟著速度方向、帶延遲（不要像沿軌道滑）。要保持 RH7／RH8 停車點測試通過。
+  3. `sceneCar3d` 的 `placeCar` 只對悍馬套用 `hummerPose`（跑車姿態不變）；凍結時鐘 30 幀姿態不變。
+  4. `scene-hummer.mjs` 加急停後、燒胎中兩張截圖；跑 `npm test`、`match-golden`、`BA_GPU=1 scene-hummer`、`BA_GPU=1 scene-car`，記錄平均幀時間。
+- **Task 9（未開始）：** 急停與起步的畫面輕震（≤ 6 px、≤ 0.35 s）、目標兩軌牌堆晃動、合成的 V8 重低音 `hummerV8`；減少動態只播音效。
+
+### 接手步驟
+1. 讀本節、設計 §8、計畫最後的「追加」段、施工帳本 `.superpowers/sdd/w18a-hummer-smoke-plan/progress.md`（git-ignored，含裁決 RH1–RH11）。
+2. 在 worktree 跑 `git status`，確認半成品還在（不在就 `git apply` 備份 patch）。
+3. 用 subagent-driven-development 接著做 Task 8（派**全新**的 subagent，帶 `task-8-brief.md` 與本節「還沒做的部分」），覆核後做 Task 9，再請製作人試玩。
+
+### 待製作人決定（沿用 §9）
+- 路線 B 停車時悍馬遮到非目標牌下半（RH10）——Task 8 改進場方式後再一起看。
+- main 既有 bug：倒數期間 `slotOf` 把軌道當成反轉（開場顯示 F D S A），建議另開分支修。
+- 合併前到 Meshy 確認 Shadow Warden 授權。
+- 推送、合併、開 PR、更新 PR #128 描述：等製作人說。
+
+### 本機
+- 開發伺服器：port 8125，從這個 worktree 跑（背景執行中；停止或重開前先確認）。
+
+### 進度更新（2026-10-30 晚）：Task 8、Task 9 完成
+- **Task 8**（`297b2b2`、`8ec6845`）：只留路線 B、懸吊姿態 `BA.hummerPose`、急停車頭下栽與回彈、燒胎下蹲／甩尾／細抖、暴衝起步、車頭方向帶延遲。覆核通過。
+- **Task 9**（`c04dfd4`、`5bdf050`）：急停與起步畫面輕震（沿用 `sceneShake`，≤ 6 px）、目標兩軌牌堆晃、合成 V8 低吼 `hummerV8` 跟燒胎細抖同拍一陣陣催油、燒胎煙同拍脈動；回主選單／新對局會立刻收掉 V8；減少動態只播 V8（裁決 RH12–RH14，見施工帳本）。覆核通過。
+- 驗收：`npm test` 571/571、`match-golden` 逐位元相同、`BA_GPU=1 scene-hummer`／`scene-car` 全過，平均幀 16.67 ms。
+- 已知：`scene-hummer` 的 cleanse 段在預設無頭模式會失敗（Task 9 之前就有：煙雲淡出每幀 dt 夾 0.1 秒，無頭一幀 0.5～1.5 秒），要加 `BA_GPU=1`。
+- **下一步：製作人試玩**（`?scene=neon`）。新的音效、震動、晃動數值都是【推測】，沒人實際聽過、玩過。仍待決：RH10 遮牌、slotOf 倒數反轉 bug、Shadow Warden 授權、推送與 PR。
+
+### 製作人試玩與裁決（2026-10-30 晚）
+- Task 8–9 試玩：效果 OK。
+- **每場場景專屬事件上限 4 次（所有載具合計）。** 霓虹之後加無人機時，也是跑車、悍馬、無人機共用這 3～4 次（`SCENE_CFG.minCount = 3`、`maxCount = 4`；載具比例由 `kindWeights` 分），不另外加次數。現行設定已符合，不用改程式。
+- **另外兩個場景（`dystopia` 躁動、`white` 靜謐）也要做場景專屬事件。** 對玩家是正向還是反向不限。還沒設計，要先跟製作人討論（提案起點：`docs/design/scene-fx-proposal.md`）。

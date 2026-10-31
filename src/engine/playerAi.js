@@ -45,7 +45,7 @@
     var lat = pp.lat || 0;
     // 看到新牌（引擎 deal 事件）：決定拍不拍、何時拍
     function sees(id, c, now) {
-      var st = m.curStep(now), fog = st < S.fogUntil, rev = st < (S.reverseUntil || 0);
+      var st = m.curStep(now), fog = st < S.fogUntil, smk = BA.sceneSmokeAt(S, id, st), rev = st < (S.reverseUntil || 0);
       var target = m.isTarget(id);
       // 預知（模擬假設）：牌已在軌道上方預告過 → 不需掃描／換軌注意力、不因同時落牌分心、反應快 foreRt 秒（不新增亂數抽取）
       var fore = st < (S.foreUntil || 0);
@@ -58,7 +58,7 @@
         var JK = cfg.jokerAi;
         if (!JK || lockedNow) return;
         var need = BA.jokerNeeded(m.harmonyInfo(S));
-        if (need) { if (R() >= pp.p * JK.hitK * AM * (fog ? FOG_MULT : 1) * (rev ? REV_MULT : 1)) return; }
+        if (need) { if (R() >= pp.p * JK.hitK * AM * ((fog || smk) ? FOG_MULT : 1) * (rev ? REV_MULT : 1)) return; }
         else if (R() >= JK.wrongK * (1 - pp.p) * wm) return;
         var rtj = rtDraw() + lat + AX + JK.extraDelay + (rev ? REV_RT : 0);
         at(now + rtj, function (t) { if (S.tops[id] === c && !c.slapped) { if (need) lastLane = id; input({ type: 'slap', track: id }, t); } });
@@ -67,11 +67,11 @@
       if (target) {
         stats.targets++;
         if (lockedNow) return;
-        if (R() >= pp.p * AM * (fog ? FOG_MULT : 1) * (rev ? REV_MULT : 1)) return;
+        if (R() >= pp.p * AM * ((fog || smk) ? FOG_MULT : 1) * (rev ? REV_MULT : 1)) return;
         var rt = Math.max(RT_MIN, rtDraw() - FR) + lat + AX + (rev ? REV_RT : 0);
         at(now + rt, function (t) { if (S.tops[id] === c && !c.slapped) { lastLane = id; input({ type: 'slap', track: id }, t); } });
       } else {
-        var pr = c.trap ? trapRate() * (fog ? 1.5 : 1) : wrongRate();
+        var pr = c.trap ? trapRate() * ((fog || smk) ? 1.5 : 1) : wrongRate();
         if (R() >= pr) return;
         var rt2 = rtDraw() + lat + AX;
         at(now + rt2, function (t) { if (S.tops[id] === c && !c.slapped) input({ type: 'slap', track: id }, t); });
@@ -123,7 +123,7 @@
           var st = m.curStep(now);
           if (x.a.hex) ok = N.on && W.sec && !!W.sec.hex;
           else if (id === 'ABSORB' || id === 'MIRROR' || id === 'DECOY') ok = why === 'castQueued' && !S.shield && !S.mirror && !S.decoy;
-          else if (id === 'CLEANSE') ok = st < S.fogUntil || (!!S.lock && st < S.lock.until) || S.fakeLeft > 0 || st < S.reverseUntil || (!!S.noise && st < S.noise.until);
+          else if (id === 'CLEANSE') ok = st < S.fogUntil || (!!S.lock && st < S.lock.until) || S.fakeLeft > 0 || st < S.reverseUntil || (!!S.noise && st < S.noise.until) || BA.sceneSmokeLive(S, st);
           else if (id === 'FORCELINK') ok = !m.isLinked(now);
           else if (id === 'OVERDRIVE') ok = (pp.odAny || S.combo >= 8) && st >= S.overUntil; // odAny：不等連擊 8（卡面沒有這個條件）
           else if (id === 'FORESIGHT') ok = st >= S.foreUntil;

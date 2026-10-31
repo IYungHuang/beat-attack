@@ -12,6 +12,9 @@
     minCount: 3,      // 每局 3～4 次（Q-W18-4）
     maxCount: 4,
     stayBeats: 2,     // 只撞「已停留 ≥ 2 拍」的頂牌（guidance §2.3）
+    kindWeights: { car: 0.5, smoke: 0.5 }, // 【推測】載具種類比例（悍馬煙霧，見 docs/design/w18a-hummer-smoke-design.md）
+    smokeSteps: 16,   // 【推測】煙霧留在軌道上的步數
+    routes: ['B'],    // 悍馬路線（設計 §8 試玩裁決：只留路線 B；路線 A 程式保留，網址 sceneRoute=A 仍可強制；之後要輪替改回 ['A', 'B']）
     previewStep: 0,   // 預告在前一小節開頭（整個小節 ≈ 16 步）：讓車輛有時間出場、甩尾（試玩回饋：1 拍太短、看不懂）。原提案是 12（第 4 拍）
   };
 
@@ -52,10 +55,42 @@
 
   // 這個小節撞哪兩軌：在「作用中的軌道」裡取相鄰兩軌（軌道順序 A S D F），由種子決定從哪一對開始。只有 1 條作用中軌時撞那一條。
   BA.sceneLanes = function (seed, bar, activeIds) {
-    var ids = (activeIds || []).slice();
+    var ids = typeof activeIds === 'string' ? activeIds.split('') : (activeIds || []).slice();   // 段落的 tracks 可能是字串（如 "AS"）
     if (ids.length <= 2) return ids;
     var start = Math.floor(BA.eventRng(seed, 'scene-lane', bar, 0)() * (ids.length - 1));
     return [ids[start], ids[start + 1]];
+  };
+
+  BA.SCENE_KINDS = ['car', 'smoke'];
+
+  // 每個事件小節的載具種類（與 sceneBars 一一對應）；由種子決定，依 SCENE_KINDS 順序累加 kindWeights。
+  BA.sceneKinds = function (chart, seed) {
+    var w = BA.SCENE_CFG.kindWeights;
+    return BA.sceneBars(chart, seed).map(function (bar) {
+      var u = BA.eventRng(seed, 'scene-kind', bar, 0)(), acc = 0, pick = BA.SCENE_KINDS[BA.SCENE_KINDS.length - 1];
+      for (var i = 0; i < BA.SCENE_KINDS.length; i++) { acc += w[BA.SCENE_KINDS[i]]; if (acc > u) { pick = BA.SCENE_KINDS[i]; break; } }
+      return pick;
+    });
+  };
+
+  // 悍馬走哪條路線：從 SCENE_CFG.routes 等機率抽（亂數鍵不變；routes = ['A', 'B'] 時與舊的 u < 0.5 ? 'A' : 'B' 相同）。
+  BA.sceneRoute = function (seed, bar) {
+    var r = BA.SCENE_CFG.routes, u = BA.eventRng(seed, 'scene-route', bar, 0)();
+    return r[Math.min(r.length - 1, Math.floor(u * r.length))];
+  };
+
+  // 開局 meta：force 可省略，{ kind?, route? }（測試與截圖用）。
+  BA.sceneFxMeta = function (chart, seed, force) {
+    var bars = BA.sceneBars(chart, seed), f = force || {};
+    var kinds = f.kind ? bars.map(function () { return f.kind; }) : BA.sceneKinds(chart, seed);
+    var routes = kinds.map(function (k, i) { return k === 'smoke' ? (f.route || BA.sceneRoute(seed, bars[i])) : null; });
+    return { scene: 'neon', bars: bars, kinds: kinds, routes: routes, seed: seed };
+  };
+
+  // 某小節的載具種類與路線。舊 meta（沒有 kinds／routes）一律當跑車。
+  BA.sceneEventAt = function (SF, bar) {
+    var i = SF.bars.indexOf(bar);
+    return { kind: (SF.kinds && SF.kinds[i]) || 'car', route: (SF.routes && SF.routes[i]) || null };
   };
 
   if (typeof module !== 'undefined' && module.exports) module.exports = BA;

@@ -40,3 +40,15 @@
   node tools/build-car-model.mjs <outdir>/car.json <outdir>/car.jpg
   ```
   `<outdir>` 內另有 `prev_*.png` 四角度預覽，用來確認車頭朝向與貼圖。
+
+## 悍馬（W18a）：car-warden.js
+- **來源**：使用者提供的 Meshy AI 匯出 `Meshy_AI_Shadow_Warden_20261030_texture_obj/*.obj`（含 PNG 貼圖與 MTL；不在 repo 內）。
+- **授權標註**：悍馬模型「Shadow Warden」— 作者：gavin，以 Meshy AI 生成；授權 CC BY 4.0（https://creativecommons.org/licenses/by/4.0/）；本遊戲已減面、縮小貼圖並重新置中。
+- **面數**：原始 378,154 面 → 減面後 22,000 三角面（18,336 頂點，依法線／UV 不連續處拆點）。貼圖 2048² PNG → 1024² JPEG（品質 85，平均色與原圖差 < 0.5）。檔案約 754 KB（上限 1,000,000）。
+- **座標系**：Y 向上、車頭朝 +X、車寬沿 Z；車長正規化為 1（高 0.511、寬 0.690），底部 y = 0，XZ 置中。原檔在 Blender 內車頭朝 −X（`--front -x`，與跑車相同），建置時繞 Z 轉 180° 並換軸。
+- **格式**：`BA.carModels.WARDEN = { verts, tris, size, pos, nrm, uv, idx, tex }`，與跑車同一格式與量化。
+- **重建**（`<outdir>` 為任意暫存目錄）：
+  ```bash
+  blender -b --factory-startup -P tools/car-model.py -- "$HOME/Downloads/Meshy_AI_Shadow_Warden_20261030_texture_obj/Meshy_AI_Shadow_Warden_20261030_texture.obj" <outdir> --front -x
+  node tools/build-car-model.mjs <outdir>/car.json <outdir>/car.jpg --name WARDEN --out assets/models/car-warden.js --title '悍馬「Shadow Warden」'
+  ```

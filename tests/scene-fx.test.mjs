@@ -1,4 +1,5 @@
 // W18a 霓虹・跑車穿越：小節清單（src/scene.js）與引擎撞牌（match.js sceneSweep／schedule.js／novaAi.js）。
+// 既有測試用的 { scene, bars, seed } 是「舊 meta」（沒有 kinds／routes）：它們就是「舊 meta 全部當跑車」的證明，形狀不要改。
 // 設計與裁決：docs/construction/w18a-scene-fx-guidance.md。沒開場景時所有行為必須與以前逐位元相同（另有 tests/browser/match-golden.mjs 把關）。
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -55,17 +56,25 @@ test('sceneLanes：在作用中的軌道裡取相鄰兩軌；只有 ≤2 軌時�
   assert.deepEqual(BA.sceneLanes(1, 5, ['A', 'S']), ['A', 'S']);
   assert.deepEqual(BA.sceneLanes(1, 5, ['D']), ['D']);
   assert.deepEqual(BA.sceneLanes(1, 5, []), []);
+  // 字串輸入（段落 tracks 常是 "AS"）一律回陣列，且與陣列輸入結果相同
+  for (const str of ['A', 'AS', 'ASD', 'ASDF']) for (let bar = 0; bar < 20; bar++) {
+    const a = BA.sceneLanes(7, bar, str);
+    assert.ok(Array.isArray(a));
+    assert.deepEqual(a, BA.sceneLanes(7, bar, str.split('')));
+  }
+  assert.deepEqual(BA.sceneLanes(1, 5, 'AS'), ['A', 'S']);
 });
 
 // ---- 引擎：用跟 tools/sim-nova.mjs 一樣的方式推進（scheduleRules → enqueue → advance），玩家完全不出手 ----
-function build(seed, chart, { scene, nova = true } = {}) {
+function build(seed, chart, { scene, sceneFx, nova = true, loadout = ['FOG'], side } = {}) {
   const plan = BA.planDeals(chart, { gapMs: 800, maxEmptyMs: 1250, holdSteps: BA.CONFIG.linkHoldSteps });
   const env = BA.matchEnvFromChart(chart, { songStart: 0, seed, mode: 'song', kind: 'match' });
   const deck = BA.buildDeck({ seed, chart, slots: plan.list, dropChance: 0, ablPicker: () => 'FOG' });
   env.deck = () => deck;
-  const m = BA.createMatch({ env, loadout: ['FOG'], init: { nova: { on: nova }, ai: { skill: 0.78, castChance: 0, harmChance: 0.5, delayMin: 0.25, delayMax: 0.65 } } });
+  const m = BA.createMatch({ env, loadout, init: { ...(side ? { side } : {}), nova: { on: nova }, ai: { skill: 0.78, castChance: 0, harmChance: 0.5, delayMin: 0.25, delayMax: 0.65 } } });
   m.world.dealPlan = plan; m.world.laneGapSteps = 4;
-  if (scene) m.world.sceneFx = { scene: 'neon', bars: BA.sceneBars(chart, seed), seed };
+  if (sceneFx) m.world.sceneFx = sceneFx;
+  else if (scene) m.world.sceneFx = { scene: 'neon', bars: BA.sceneBars(chart, seed), seed };
   return { m, env };
 }
 function drive(seed, chart, opts = {}) {
@@ -137,10 +146,10 @@ test('玩家完全不出手：被撞的牌不算 miss（連擊與分數不因撞
 });
 
 // ---- 直接擺牌：精確驗每一條規則 ----
-function rig({ nova = true } = {}) {
-  const { m, env } = build(1, BA.charts.full, { nova });
+function rig({ nova = true, loadout, side } = {}) {
+  const { m, env } = build(1, BA.charts.full, { nova, loadout, side });
   const card = (step, extra = {}) => ({ num: 3, color: 'RED', sym: '●', trap: false, fx: null, joker: false, slapped: false, step, ...extra });
-  const sweep = (bar, tracks) => { m.enqueue({ t: 0, type: 'sceneSweep', bar, tracks }); m.advance(0); };
+  const sweep = (bar, tracks, extra = {}) => { m.enqueue({ t: 0, type: 'sceneSweep', bar, tracks, ...extra }); m.advance(0); };
   const events = []; m.on((e) => events.push(e));
   return { m, env, card, sweep, events };
 }
@@ -237,4 +246,224 @@ test('回放：meta 有 sceneFx 就重建同一場；舊回放沒有這個欄位
   assert.equal(a.previews, 3, '預告 3 次');
   assert.ok(a.sweeps > 0, '有撞到牌');
   assert.equal(off.previews + off.sweeps, 0, '沒開場景＝沒有場景事件');
+});
+
+test('sceneKinds／sceneRoute：同種子同結果、與 sceneBars 一一對應、只有 car／smoke；路線只有 A／B', () => {
+  for (const c of SONGS) for (const seed of [1, 7, 4242, 99999]) {
+    const bars = BA.sceneBars(c, seed), kinds = BA.sceneKinds(c, seed);
+    assert.equal(kinds.length, bars.length);
+    assert.deepEqual(kinds, BA.sceneKinds(c, seed));
+    kinds.forEach((k) => assert.ok(BA.SCENE_KINDS.includes(k)));
+    bars.forEach((b) => assert.ok(['A', 'B'].includes(BA.sceneRoute(seed, b))));
+  }
+  assert.deepEqual(BA.SCENE_KINDS, ['car', 'smoke']);
+  assert.equal(BA.SCENE_CFG.smokeSteps, 16);
+});
+test('sceneRoute：照 SCENE_CFG.routes 抽（設計 §8：只留路線 B）；改回 [A, B] 時與舊的 < 0.5 ? A : B 相同', () => {
+  assert.deepEqual(BA.SCENE_CFG.routes, ['B']);
+  for (const c of SONGS) for (const seed of [1, 7, 4242, 99999]) BA.sceneBars(c, seed).forEach((b) => assert.equal(BA.sceneRoute(seed, b), 'B'));
+  const keep = BA.SCENE_CFG.routes;
+  try {
+    BA.SCENE_CFG.routes = ['A', 'B'];
+    for (const seed of [1, 7, 4242, 99999]) for (let bar = 0; bar < 40; bar++) {
+      assert.equal(BA.sceneRoute(seed, bar), BA.eventRng(seed, 'scene-route', bar, 0)() < 0.5 ? 'A' : 'B');
+    }
+  } finally { BA.SCENE_CFG.routes = keep; }
+  // 網址強制 sceneRoute=A（force.route）仍然有效
+  assert.ok(BA.sceneFxMeta(BA.charts.full, 5, { kind: 'smoke', route: 'A' }).routes.every((r) => r === 'A'));
+});
+test('sceneKinds：悍馬比例大約一半（全部曲目 × 200 種子：0.4～0.6）', () => {
+  let n = 0, s = 0;
+  for (const c of SONGS) for (let seed = 1; seed <= 200; seed++) BA.sceneKinds(c, seed).forEach((k) => { n++; if (k === 'smoke') s++; });
+  assert.ok(s / n > 0.4 && s / n < 0.6, `smoke 比例 ${(s / n).toFixed(3)}`);
+});
+test('sceneFxMeta：force 全悍馬／全跑車；routes 只在 smoke 有值；bars 與 sceneBars 相同', () => {
+  const c = BA.charts.full;
+  const a = BA.sceneFxMeta(c, 5, { kind: 'smoke', route: 'B' });
+  assert.deepEqual(a.bars, BA.sceneBars(c, 5));
+  assert.ok(a.kinds.every((k) => k === 'smoke') && a.routes.every((r) => r === 'B'));
+  const b = BA.sceneFxMeta(c, 5, { kind: 'car' });
+  assert.ok(b.kinds.every((k) => k === 'car') && b.routes.every((r) => r === null));
+  assert.deepEqual(Object.keys(BA.sceneFxMeta(c, 5)).sort(), ['bars', 'kinds', 'routes', 'scene', 'seed']);
+});
+test('舊 meta（只有 scene／bars／seed）：每個場景事件都是 car、route null', () => {
+  const { events } = drive(4242, BA.charts.full, { scene: true });
+  const ev = events.filter((e) => e.type === 'scenePreview' || e.type === 'sceneGo');
+  assert.ok(ev.length >= 6);
+  ev.forEach((e) => { assert.equal(e.kind, 'car'); assert.equal(e.route || null, null); });
+});
+test('新 meta：事件的 kind／route 與 meta 對應', () => {
+  const sf = BA.sceneFxMeta(BA.charts.full, 4242, { kind: 'smoke', route: 'A' });
+  const { events } = drive(4242, BA.charts.full, { sceneFx: sf });
+  const pv = events.filter((e) => e.type === 'scenePreview');
+  assert.ok(pv.length >= 3);
+  pv.forEach((e) => { assert.equal(e.kind, 'smoke'); assert.equal(e.route, 'A'); });
+});
+test('回放：舊 meta 沒有 kinds 時 scenePreview 全是 car；有 kinds 時重播兩次相同', () => {
+  const rep = { chart: 'full', seed: 5, s0: 0, kind: 'match', laneGapMs: 800, maxEmptyMs: 1250, dropChance: 0, loadout: ['FOG'], levels: {}, branches: {}, growth: null,
+    novaOn: true, ai: { skill: 0.78, castChance: 0, harmChance: 0.5, delayMin: 0.25, delayMax: 0.65 }, inputs: [] };
+  const old = { scene: 'neon', bars: [4, 12, 20], seed: 5 };
+  const sf = BA.sceneFxMeta(BA.charts.full, 5, { kind: 'smoke' });
+  const run = (r) => { const o = BA.replaySolo(r); return { sig: JSON.stringify([o.me, o.nova, o.events.length]), kinds: o.events.filter((e) => e.type === 'scenePreview').map((e) => e.kind) }; };
+  const o1 = run({ ...rep, sceneFx: old });
+  assert.ok(o1.kinds.length > 0 && o1.kinds.every((k) => k === 'car'));
+  const a = run({ ...rep, sceneFx: sf }), b = run({ ...rep, sceneFx: sf });
+  assert.deepEqual(a, b);
+  assert.ok(a.kinds.length > 0 && a.kinds.every((k) => k === 'smoke'));
+});
+
+
+// ---- W18a 悍馬燻煙（docs/design/w18a-hummer-smoke-design.md §3.2–3.6、§7 Q-H1／H2／H7） ----
+test('燻煙：雙方被燻兩軌 16 步；不撞牌、不動分數連擊；sceneGo 帶 smoked、swept 為空、沒有 sceneSweep', () => {
+  const { m, card, sweep, events } = rig();
+  const P = m.sides[0], N = m.sides[1];
+  m.place(0, 'A', null, card(0)); m.place(1, 'A', null, card(0));
+  P.combo = 5; P.score = 1000;
+  sweep(1, ['A', 'S'], { kind: 'smoke', route: 'A' });
+  assert.deepEqual(P.smoke, { ids: ['A', 'S'], until: 32 }); assert.deepEqual(N.smoke, { ids: ['A', 'S'], until: 32 });
+  assert.notEqual(P.smoke.ids, N.smoke.ids, '雙方各自一份 ids');
+  assert.ok(P.tops.A && N.tops.A, '不撞牌');
+  assert.deepEqual([P.combo, P.score], [5, 1000]);
+  const go = events.find((e) => e.type === 'sceneGo');
+  assert.deepEqual([go.kind, go.route, go.swept, go.smoked], ['smoke', 'A', {}, { 0: ['A', 'S'], 1: ['A', 'S'] }]);
+  assert.equal(events.filter((e) => e.type === 'sceneSweep').length, 0);
+  assert.equal(BA.sceneSmokeAt(P, 'A', 31), true); assert.equal(BA.sceneSmokeAt(P, 'A', 32), false); assert.equal(BA.sceneSmokeAt(P, 'D', 20), false);
+  assert.equal(BA.sceneSmokeLive(P, 31), true); assert.equal(BA.sceneSmokeLive(P, 32), false); assert.equal(BA.sceneSmokeLive({}, 0), false);
+});
+test('燻煙：時停中的一方、沒開的 NOVA 不被燻，也不設 smoke 欄位', () => {
+  const t = rig({ nova: false }); t.m.sides[0].stopUntil = 99999;
+  t.sweep(1, ['A'], { kind: 'smoke' });
+  assert.equal('smoke' in t.m.sides[0], false); assert.equal('smoke' in t.m.sides[1], false);
+  assert.deepEqual(t.events.find((e) => e.type === 'sceneGo').smoked, {});
+});
+test('燻煙不算控制：不給免疫；NOVA 對玩家的 FOG 照常命中（不被擋、不退能量）', () => {
+  const { m, sweep, events } = rig();
+  sweep(1, ['A', 'S'], { kind: 'smoke' });
+  assert.equal(m.sides[0].immuneUntil, 0);
+  m.cast(1, 0, 'FOG', 0);
+  assert.equal(events.filter((e) => e.type === 'cast').pop().result, 'hit');
+});
+
+// 吹散測試用：A（與 S）軌啟用、雙方都有煙；回傳目標／非目標牌
+function smokeRig(opts) {
+  const t = rig(opts);
+  const { m } = t;
+  ['A', 'S'].forEach((id) => { m.world.tracks[id].active = true; });
+  m.sides[0].smoke = { ids: ['A', 'S'], until: 99999 }; m.sides[1].smoke = { ids: ['A', 'S'], until: 99999 };
+  const prev = t.card(0, { num: 3, sym: '●' });
+  const target = t.card(0, { num: 3, sym: '●', t0: 0 }); // 雙生
+  const wrong = t.card(0, { num: 7, sym: '▲', color: 'BLUE', t0: 0 });
+  return { ...t, prev, target, wrong };
+}
+const blows = (events, side) => events.filter((e) => e.type === 'smokeBlow' && e.side === side);
+test('吹散（Q-H2）：perfect／good／late、能力牌命中會清該軌；只清自己那一方', () => {
+  for (const [T, extra] of [[0.5, {}], [1.5, {}], [2.5, {}], [0.5, { fx: 'ABL', abl: 'FOG', num: 9, sym: '■' }]]) {
+    const { m, prev, target, events } = smokeRig();
+    const P = m.sides[0], N = m.sides[1];
+    const c = { ...target, ...extra };
+    m.place(0, 'A', prev, c);
+    assert.ok(m.cardIsTarget(c, P.prevs.A), '是目標牌');
+    m.input(0, { type: 'slap', track: 'A' }, T);
+    const r = events.find((e) => e.type === 'slapResult');
+    assert.ok(r.res === 'hit' || r.res === 'late', `T=${T} res=${r.res}`);
+    assert.deepEqual(P.smoke.ids, ['S'], `T=${T}`);
+    assert.deepEqual(N.smoke.ids, ['A', 'S'], '對手不變');
+    assert.deepEqual(blows(events, 0).map((e) => e.track), ['A']);
+    assert.ok(events.indexOf(blows(events, 0)[0]) > events.indexOf(r), 'smokeBlow 在 slapResult 之後');
+  }
+  const grades = [0.5, 1.5, 2.5].map((T) => BA.judgeReaction(T * 1000));
+  assert.deepEqual(grades, ['perfect', 'good', 'late']);
+});
+test('吹散：缺口鬼牌命中會清；兩軌都吹散 → smoke 欄位刪除', () => {
+  const { m, card, events } = smokeRig();
+  const P = m.sides[0];
+  let found = false;
+  for (const color of ['RED', 'BLUE', 'GREEN', 'YELLOW']) {
+    for (let num = 1; num <= 10 && !found; num++) {
+      P.tops.S = card(0, { num, color, t0: 0 }); P.tops.A = card(0, { joker: true, num: 0, color: null, sym: '★', t0: 0 });
+      if (BA.jokerNeeded(m.harmonyInfo(P, ['A', 'S']))) found = true;
+    }
+    if (found) break;
+  }
+  assert.ok(found, '找得到缺口鬼牌的組合');
+  m.input(0, { type: 'slap', track: 'A' }, 0.5);
+  assert.equal(events.find((e) => e.type === 'slapResult').res, 'hit');
+  assert.deepEqual(P.smoke.ids, ['S']);
+  P.prevs.S = card(0, { num: 4, sym: '◆' }); P.tops.S = card(0, { num: 4, sym: '◆', t0: 0 });
+  m.input(0, { type: 'slap', track: 'S' }, 0.6);
+  assert.equal('smoke' in P, false, 'ids 空了就刪欄位');
+  assert.deepEqual(blows(events, 0).map((e) => e.track), ['A', 'S']);
+});
+test('吹散：拍錯、陷阱、按共鳴鍵、鎖住的軌、煙已到期都不會清', () => {
+  const cases = {
+    wrong: (t) => { t.m.place(0, 'A', t.prev, t.wrong); assert.equal(t.m.cardIsTarget(t.wrong, t.prev), false); t.m.input(0, { type: 'slap', track: 'A' }, 0.5); },
+    trap: (t) => { t.m.place(0, 'A', t.prev, { ...t.target, trap: true }); t.m.input(0, { type: 'slap', track: 'A' }, 0.5); },
+    harmony: (t) => { t.m.place(0, 'A', t.prev, t.target); t.m.place(0, 'S', t.prev, { ...t.target }); t.m.input(0, { type: 'harmony' }, 0.5); },
+    lock: (t) => { t.m.place(0, 'A', t.prev, t.target); t.m.sides[0].lock = { id: 'A', until: 99999 }; t.m.input(0, { type: 'slap', track: 'A' }, 0.5); },
+    expired: (t) => { t.m.place(0, 'A', t.prev, t.target); t.m.input(0, { type: 'slap', track: 'A' }, 0.5); },
+  };
+  for (const [k, fn] of Object.entries(cases)) {
+    const t = smokeRig();
+    if (k === 'expired') t.m.sides[0].smoke.until = 0;
+    const before = JSON.stringify(t.m.sides[0].smoke);
+    fn(t);
+    assert.equal(JSON.stringify(t.m.sides[0].smoke), before, k);
+    assert.equal(blows(t.events, 0).length, 0, k);
+  }
+});
+test('吹散：NOVA 在煙裡拍中（含 late）會清 NOVA 那一軌；誤拍、陷阱不會', () => {
+  for (const [act, tq, want] of [['hit', 0.5, true], ['hit', 2.5, true], ['trap', 0.5, false], ['wrong', 0.5, false]]) {
+    const { m, card, events } = smokeRig();
+    const N = m.sides[1], P = m.sides[0];
+    N.smoke = { ids: ['A'], until: 99999 };
+    const c = card(0, { t0: 0, trap: act === 'trap' });
+    N.tops.A = c;
+    m.input(1, { type: 'slap', p: { id: 'A', card: c, act, t: tq, t0: 0 } }, tq);
+    assert.ok(events.some((e) => e.type === 'aiAct'), `${act}/${tq} 有結算`);
+    if (want) {
+      assert.equal('smoke' in N, false, `${act}/${tq}`);
+      assert.deepEqual(blows(events, 1).map((e) => e.track), ['A']);
+      assert.ok(events.indexOf(blows(events, 1)[0]) > events.findIndex((e) => e.type === 'aiAct'), 'smokeBlow 在 aiAct 之後');
+    } else {
+      assert.deepEqual(N.smoke, { ids: ['A'], until: 99999 }, `${act}`);
+      assert.equal(blows(events, 1).length, 0);
+    }
+    assert.deepEqual(P.smoke.ids, ['A', 'S'], '玩家不變');
+  }
+});
+test('CLEANSE（Q-H7）：只有煙時可放；清煙、cleared === [\'SMOKE\']、給免疫；FOG＋煙 → [\'FOG\', \'SMOKE\']', () => {
+  for (const fog of [false, true]) {
+    const { m, events } = rig({ loadout: ['CLEANSE'] });
+    const P = m.sides[0];
+    P.energy = 100; P.smoke = { ids: ['A', 'S'], until: 99999 };
+    if (fog) P.fogUntil = 99999;
+    m.input(0, { type: 'ability', i: 0 }, 0);
+    const ev = events.find((e) => e.type === 'cleansed');
+    assert.ok(ev, '有 cleansed 事件');
+    assert.deepEqual(ev.cleared, fog ? ['FOG', 'SMOKE'] : ['SMOKE']);
+    assert.equal('smoke' in P, false);
+    assert.equal(P.immuneUntil, 0 + (BA.CONFIG.controlImmuneSteps || 16));
+    assert.ok(P.energy < 100, '扣能量');
+  }
+});
+test('CLEANSE：煙已到期（st ≥ until）、沒有其他控制 → reason nothing、不扣能量、不給免疫', () => {
+  const { m, events } = rig({ loadout: ['CLEANSE'] });
+  const P = m.sides[0];
+  P.energy = 100; P.smoke = { ids: ['A'], until: 0 };
+  m.input(0, { type: 'ability', i: 0 }, 0);
+  const ev = events.find((e) => e.type === 'ability');
+  assert.deepEqual([ev.ok, ev.reason], [false, 'nothing']);
+  assert.equal(P.energy, 100); assert.equal(P.immuneUntil, 0);
+});
+test('LUME 不清煙（Q-H1）：NOVA 放 FOG 時流明清 FOG，煙不動', () => {
+  const { m, events } = rig({ side: { pet: 'LUME' } });
+  const P = m.sides[0];
+  assert.ok(P.pet && P.pet.id === 'LUME');
+  P.smoke = { ids: ['A'], until: 99999 };
+  m.cast(1, 0, 'FOG', 0);
+  m.advance(0.1);
+  const pa = events.find((e) => e.type === 'petAct');
+  assert.ok(pa, '流明有出手');
+  assert.equal(pa.cleared, 'FOG');
+  assert.deepEqual(P.smoke, { ids: ['A'], until: 99999 });
 });
