@@ -9,7 +9,7 @@
   'use strict';
   var BA = root.BA = root.BA || {};
 
-  var GOLD = [1.0, 0.965, 0.878], BLUE = [0.812, 0.894, 1.0], VEIL = [0.04, 0.055, 0.11];
+  var GOLD = [1.0, 0.86, 0.56], BLUE = [0.66, 0.82, 1.0], VEIL = [0.04, 0.055, 0.11];
 
   var GLSL_SMOOTH = 'float sm(float x){x=clamp(x,0.0,1.0);return x*x*(3.0-2.0*x);}\n';
 
@@ -118,13 +118,13 @@
         '  float k = sm((b / 4.0 - aDelay * 0.8) / 0.2);\n' +
         '  float ang = aSeed * 43.98, rad = (0.25 + fract(aSeed * 13.7)) * uH * 0.55; vec2 st = tgt + vec2(cos(ang), sin(ang) * 0.6) * rad + vec2(0.0, uH * 0.25);\n' +
         '  vec2 p = mix(st, tgt, k);\n' +
-        '  float u = sm((b - 8.0 - aSeed * 0.5) / 1.5); vec2 ctl = (tgt + uBar) * 0.5 - vec2(0.0, 0.3 * length(uBar - tgt));\n' +
+        '  float u = sm((b - 8.0 - aSeed * 0.5) / 1.5); vec2 ctl = (tgt + uBar) * 0.5 - vec2(0.0, 0.18 * length(uBar - tgt)); ctl.y = max(ctl.y, 40.0);\n' +
         '  p = mix(p, (1.0 - u) * (1.0 - u) * tgt + 2.0 * (1.0 - u) * u * ctl + u * u * uBar, step(8.0, b));\n' +
         '  float front = smoothstep(0.55, 0.75, k) * (1.0 - smoothstep(0.85, 1.0, k));\n' +
         '  vA = k * (1.0 - smoothstep(0.85, 1.0, u)) * (b < 0.0 ? 0.0 : 1.0); vC = mix(vec3(' + BLUE.join(',') + '), vec3(' + GOLD.join(',') + '), aLum) * (1.0 + front * 1.6 + uPulse * 0.5 * aLum);\n' +
-        '  gl_PointSize = (1.6 + 1.8 * aLum + front * 2.5) * persp * uPx * max(0.8, uH / 380.0) * (1.0 - 0.4 * u);\n' +
+        '  gl_PointSize = (2.2 + 2.2 * aLum + front * 3.0) * persp * uPx * max(0.8, uH / 380.0) * (1.0 - 0.4 * u);\n' +
         '  gl_Position = projectionMatrix * modelViewMatrix * vec4(p.x, -p.y, 0.0, 1.0); }';
-      var LILY_FS = 'uniform float uAm; varying float vA; varying vec3 vC; void main(){ vec2 q = gl_PointCoord - 0.5; float d = dot(q, q); float a = (exp(-d * 18.0) + exp(-d * 60.0)) * 0.6 * vA * uAm; gl_FragColor = vec4(vC * a, a); }';
+      var LILY_FS = 'uniform float uAm; varying float vA; varying vec3 vC; void main(){ vec2 q = gl_PointCoord - 0.5; float d = dot(q, q); float a = (exp(-d * 14.0) * 0.55 + exp(-d * 70.0) * 0.6) * vA * uAm; gl_FragColor = vec4(vC * a, a); }';
       var lg = keep(new THREE.BufferGeometry()), lily = null, trail = null;
       function setCloud(cl) {
         if (!cl || lily) return;
@@ -148,13 +148,13 @@
         'void main(){ vP = vec2(position.x * 2.0, position.y * 2.0 + 0.55); vec2 p = uC + vec2(vP.x, -vP.y) * uH; gl_Position = projectionMatrix * modelViewMatrix * vec4(p.x, -p.y, 0.0, 1.0); }',
         'uniform float uRing, uGlyph, uT, uPulse; varying vec2 vP;\n' +
         'void main(){ vec2 fc = vP - vec2(0.0, 0.58); float r = length(fc); float ang = atan(fc.y, fc.x);\n' +
-        '  float R = 0.5 + 0.03 * uPulse; float ring = exp(-pow((r - R) * 40.0, 2.0)) + 0.35 * exp(-pow((r - R * 1.18) * 70.0, 2.0));\n' +
-        '  float rays = pow(max(0.0, cos(ang * 12.0 + uT * 0.4)), 24.0) * exp(-r * 2.2) * 0.5;\n' +
-        '  float glow = exp(-r * r * 6.0) * 0.25;\n' +
+        '  float R = 0.5 + 0.03 * uPulse; float ring = 0.55 * exp(-pow((r - R) * 110.0, 2.0)) + 0.25 * exp(-pow((r - R) * 22.0, 2.0)) + 0.18 * exp(-pow((r - R * 1.16) * 140.0, 2.0));\n' +
+        '  float rays = pow(max(0.0, cos(ang * 12.0 + uT * 0.4)), 60.0) * exp(-r * 3.0) * smoothstep(0.05, 0.3, r) * 0.18;\n' +
+        '  float glow = exp(-r * r * 7.0) * 0.18;\n' +
         '  float a = (ring + rays + glow) * uRing * (0.8 + 0.4 * uPulse);\n' +
         '  vec2 g = vP * vec2(1.0, 4.0); float gr = length(g); float gr2 = gr / max(0.05, uGlyph);\n' +
         '  float glyph = (exp(-pow((gr2 - 0.5) * 18.0, 2.0)) + 0.6 * exp(-pow((gr2 - 0.32) * 26.0, 2.0)) + exp(-gr * gr * 30.0) * 0.6) * min(1.0, uGlyph * 1.5);\n' +
-        '  a += glyph * 0.7; gl_FragColor = vec4(vec3(1.0, 0.95, 0.84) * a, min(a, 1.0)); }'), 5);
+        '  a += glyph * 0.7; gl_FragColor = vec4(vec3(1.0, 0.9, 0.68) * a, min(a, 1.0)); }'), 5);
 
       // ---- 狀態 ----
       var card = null;   // { from:{x,y}, to:{x,y}, beat0, land: beat|undefined, at:{x,y} }

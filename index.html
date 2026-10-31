@@ -8380,22 +8380,27 @@ function sereneGlEnsure() { // W18c-2 WebGL 發光疊層：只建一次；減少
 function sereneRetarget() {} // Task 4/5 填入：resize 後重算快取座標
 // 水晶百合模型（約 740 KB）只在 ?scene=serene 時載入；貼圖解碼成 canvas 給粒子查顏色
 var sereneLilyTex = null, sereneLily = null, sereneCloud = null, sereneGl = null; // sereneCloud：載入時預先算好的白金點雲（W18c-2）
-const SERENE_PTS = 12000; // sereneLily＝{ start, landT, shat } 進行中的百合
+const SERENE_PTS = 12000; // sereneLily＝{ start, shat, pts, gl } 進行中的百合（gl＝由 WebGL 疊層畫）
 (function sereneLilyLoad() {
   if (sceneName() !== 'serene') return;
   const s = document.createElement('script'); s.src = 'assets/models/prop-lily.js';
   s.onload = () => { const L = BA.propModels && BA.propModels.LILY; if (!L) return; const idle = window.requestIdleCallback || ((f) => setTimeout(f, 50)); idle(() => { if (BA.buildLilyCloud) sereneCloud = BA.buildLilyCloud(L, SERENE_PTS, 7); if (sereneGl && sereneCloud) sereneGl.setCloud(sereneCloud); }); const im = new Image(); im.onload = () => { const cv = document.createElement('canvas'); cv.width = im.width; cv.height = im.height; cv.getContext('2d').drawImage(im, 0, 0); sereneLilyTex = cv; }; im.src = L.tex; };
   document.head.appendChild(s);
 })();
-function sereneLilyFrame(st) { // 每幀：依音訊時間畫百合（長出 → 展示 → 碎裂注入能量條）
+function sereneLilyPts() { // 百合底部中心、高度、能量條中心（相對 #viewport）；只在開演與 resize 時讀版面
+  const v = $('#viewport').getBoundingClientRect();
+  return { center: { x: v.width * 0.5, y: v.height * 0.8 }, height: Math.min(v.height * 0.66, 480), bar: serenePoint($('#enFill').closest('.energy')) };
+}
+function sereneLilyFrame(st) { // 每幀：依拍數推進百合（長出 4 拍 → 展示 4 拍 → 第 8 拍碎裂、2 拍注入能量條）
   if (!sereneLily) return;
-  const L = BA.propModels && BA.propModels.LILY, t = (st - sereneLily.start) * STEP;
-  if (t > sereneLily.landT + 0.1) { sereneLily = null; if (sereneFx) sereneFx.cue({ phase: 'off' }); return; }
-  if (t >= 4 && !sereneLily.shat) { sereneLily.shat = true; if (!sceneReduced()) sfx('lilyShatter'); }
-  const fx = sereneFxEnsure(true);
+  const b = (st - sereneLily.start) / 4;
+  if (b > 10.1) { sereneLily = null; if (sereneFx) sereneFx.cue({ phase: 'off' }); return; }
+  if (b >= 8 && !sereneLily.shat) { sereneLily.shat = true; if (!sceneReduced()) sfx('lilyShatter'); }
+  if (sereneLily.gl) return; // WebGL 疊層由 sereneGlFrame 每幀推進
+  const L = BA.propModels && BA.propModels.LILY, fx = sereneFxEnsure(true);
   if (!fx || !L) return;
-  const v = $('#viewport').getBoundingClientRect(), bar = serenePoint($('#enFill').closest('.energy'));
-  fx.lily({ t, landT: sereneLily.landT, cx: v.width * 0.5, cy: v.height * 0.8, h: Math.min(v.height * 0.66, 480), bx: bar.x, by: bar.y, model: L, texCanvas: sereneLilyTex });
+  const t = b < 8 ? b * 0.5 : 4 + (b - 8) * 0.5, p = sereneLily.pts; // 2D 備援沿用秒數時間軸（2/2/1 秒），把拍數映射過去
+  fx.lily({ t, landT: 5, cx: p.center.x, cy: p.center.y, h: p.height, bx: p.bar.x, by: p.bar.y, model: L, texCanvas: sereneLilyTex });
 }
 function serenePoint(el) { // 元素中心（相對 #viewport）；沒有元素＝畫面中央偏上（百合落點）
   const v = $('#viewport').getBoundingClientRect();
@@ -8492,7 +8497,9 @@ function sceneGo(e) {
   sceneTargets(null, false);
   sceneKindLabel(e.kind);
   if (e.kind === 'lily') { // W18c：百合在事件小節開頭開始長出，碎片抵達能量條那一刻（lilySteps 步後）規則生效
-    sereneAimClear(); sereneLily = { start: e.bar * 16, landT: match.world.sceneFx.lilySteps * STEP, shat: false };
+    sereneAimClear(); sereneLily = { start: e.bar * 16, shat: false, pts: sereneLilyPts(), gl: false };
+    const gl = sereneCloud && sereneGlEnsure();
+    if (gl) { gl.cue(Object.assign({ phase: 'lily', beat0: sereneLily.start / 4 }, sereneLily.pts)); sereneLily.gl = true; }
     if (!sceneReduced()) sfx('lilyGrow');
     return;
   }

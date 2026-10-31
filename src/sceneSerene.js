@@ -100,6 +100,12 @@
     };
   };
 
+  // W18c-2 百合點雲（src/sereneGl.js 的 GLSL 與此一致）：beat＝百合開始起的拍數。
+  // 長出：每點依 delay（0..1，莖先、花瓣由內往外）在 0～4 拍間聚合到位，各自 0.8 拍內完成。
+  BA.lilyPointK = function (beat, delay) { return sm01((beat / 4 - delay * 0.8) / 0.2); };
+  // 注入：第 8 拍起飛，依種子錯開 ≤ 0.5 拍，各飛 1.5 拍；第 10 拍全部抵達能量條。
+  BA.lilyShard = function (beat, seed) { return sm01((beat - 8 - seed * 0.5) / 1.5); };
+
   // W18c-2 以拍計的時間軸（beat＝自百合開始起的拍數）：長出 [0,4)、展示 [4,8)、注入 [8,10)、之後 done。
   BA.lilyBeatPhase = function (beat) {
     var c = BA.SCENE_CFG || { lilyGrowBeats: 4, lilyShowBeats: 4, lilyPourBeats: 2 };

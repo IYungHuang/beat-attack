@@ -87,3 +87,14 @@ test('blessBeam：預告 4 拍分鏡（暗場→細線→變寬＋光塵→軌�
     p = q;
   }
 });
+
+test('lilyPointK：第 0 拍全散、第 4 拍全到位、延遲小的先聚合', () => {
+  for (const d of [0, 0.3, 0.7, 1]) { assert.equal(BA.lilyPointK(0, d), 0); assert.equal(BA.lilyPointK(4, d), 1); }
+  const half = (d) => { for (let b = 0; b <= 4; b += 0.01) if (BA.lilyPointK(b, d) >= 0.5) return b; return 99; };
+  assert.ok(half(0.1) < half(0.5) && half(0.5) < half(0.9));
+});
+
+test('lilyShard：第 8 拍起飛、第 10 拍全部抵達，種子錯開', () => {
+  for (const s of [0, 0.5, 0.999]) { assert.equal(BA.lilyShard(8, s), 0); assert.equal(BA.lilyShard(10, s), 1); }
+  assert.ok(BA.lilyShard(8.6, 0) > BA.lilyShard(8.6, 0.9));
+});

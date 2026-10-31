@@ -23,7 +23,7 @@ async function setup(page) {
     const os = sfx; sfx = (k, ...a) => { window.__sfx.push(k); return os(k, ...a); };
     window.__ev = [];
     match.on((e) => { if (['sceneBless', 'sceneLily', 'energyCap', 'scenePreview'].includes(e.type)) window.__ev.push({ type: e.type, side: e.side, kind: e.kind, lanes: e.lanes, fizzled: e.fizzled, gain: e.gain, ext: e.ext, cap: e.cap, until: e.until, tracks: e.tracks }); });
-    const hud = () => { if (!state.running && state.playing) { const st = curStep(); stageFrame(0, st); if (sceneShow) sceneBarRender(st); sereneAimFrame(st); sereneLilyFrame(st); updateHud(); } requestAnimationFrame(hud); };
+    const hud = () => { if (!state.running && state.playing) { const st = curStep(); stageFrame(0, st); if (sceneShow) sceneBarRender(st); sereneAimFrame(st); sereneLilyFrame(st); sereneGlFrame(st); updateHud(); } requestAnimationFrame(hud); };
     requestAnimationFrame(hud);
   });
   await page.waitForTimeout(T(1500)); // 軌道 transform 有 1s 過場
@@ -117,8 +117,9 @@ async function runFizzle() {
   } finally { await g.close(); }
 }
 
-async function runLily() {
-  const g = await launchGame(DESKTOP, { url: urlOf('lily') });
+async function runLily({ gl = true } = {}) {
+  const tag = gl ? 'lily' : 'lilyFallback';
+  const g = await launchGame(DESKTOP, { url: urlOf('lily') + (gl ? '' : '&noGl=1') });
   const { page, errors } = g;
   try {
     await setup(page);
@@ -126,20 +127,28 @@ async function runLily() {
     await frames(page, 3);
     assert.match(await page.evaluate(() => $('#sceneKind').textContent), /賜福・百合/, 'lily: 場景列文字');
     // 百合演出：開演 → 長出 → 展示 → 碎裂（用改寫 start 的方式把時間軸推到指定秒數；凍結規則時 curStep 不動）
-    await page.waitForFunction(() => !!(BA.propModels && BA.propModels.LILY) && !!sereneLilyTex, null, { timeout: T(20000) });
+    await page.waitForFunction(() => !!(BA.propModels && BA.propModels.LILY) && !!sereneLilyTex && !!sereneCloud, null, { timeout: T(20000) });
     await drive(page, { type: 'sceneSweep', tracks: [], kind: 'lily', route: null });
     assert.equal(await page.evaluate(() => !!sereneLily), true, 'lily: 開演後百合進行中');
+    assert.equal(await page.evaluate(() => sereneLily.gl), gl, `${tag}: ${gl ? '由 WebGL 疊層畫' : '退回 2D'}`);
     assert.ok((await sfxLog(page)).includes('lilyGrow'), 'lily: 長出音效');
     const fxPx = () => page.evaluate(() => { const c = $('#sereneFx'); if (!c || !c.width) return 0; const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 8) n++; return n; });
-    const at = async (t) => { await page.evaluate((t) => { sereneLily.start = curStep() - t / STEP; }, t); await frames(page, 3); return fxPx(); };
-    const start = await at(0.1), grow = await at(1.0), show = await at(3.0), shat = await at(4.9);
-    console.log(`  百合像素：剛開始 ${start}、長出中 ${grow}、展示 ${show}、碎裂尾聲 ${shat}`);
-    assert.ok(grow > 0, 'lily: 長出中有粒子');
-    assert.ok(show > start, `lily: 展示時（完整百合）比剛開始多（${show} > ${start}）`);
-    assert.ok(shat < show, `lily: 碎裂尾聲粒子已飛走大半（${shat} < ${show}）`);
-    assert.ok((await sfxLog(page)).includes('lilyShatter'), 'lily: 碎裂音效');
-    await at(3.0);
-    if (process.env.BA_GPU) await shot(page, 'serene-lily-show.png');
+    // 以拍推進：把 start 改成「現在 − 拍數 × 4 步」（凍結規則時 curStep 不動）
+    const at = async (b, name) => { await page.evaluate((b) => { sereneLily.start = curStep() - b * 4; if (sereneGl && sereneLily.gl) sereneGl.cue(Object.assign({ phase: 'lily', beat0: sereneLily.start / 4 }, sereneLily.pts)); }, b); await frames(page, 3); if (name && process.env.BA_GPU) await shot(page, name); return gl ? page.evaluate(() => sereneGl._stats()) : fxPx(); };
+    if (gl) {
+      const s2 = await at(2, 'serene-lily-grow.png'), s6 = await at(6, 'serene-lily-show.png');
+      assert.ok(s2.visible && s2.lily && s2.pts > 0, `${tag}: 長出中 WebGL 疊層在畫（${JSON.stringify(s2)}）`);
+      assert.ok(s6.visible && s6.drawCalls <= 6, `${tag}: 展示中 draw call ≤ 6（${s6.drawCalls}）`);
+      assert.equal((await sfxLog(page)).includes('lilyShatter'), false, `${tag}: 第 8 拍前不碎裂`);
+      const s9 = await at(9, 'serene-lily-pour.png');
+      assert.ok(s9.visible, `${tag}: 注入中仍可見`);
+    } else {
+      const start = await at(0.2), grow = await at(2), show = await at(6), shat = await at(9.8);
+      console.log(`  百合像素（2D 備援）：剛開始 ${start}、長出中 ${grow}、展示 ${show}、碎裂尾聲 ${shat}`);
+      assert.ok(grow > 0 && show > start && shat < show, `${tag}: 2D 備援時間軸（${start}/${grow}/${show}/${shat}）`);
+    }
+    assert.ok((await sfxLog(page)).includes('lilyShatter'), `${tag}: 碎裂音效`);
+    await at(6);
     const w0 = await page.evaluate(() => { match.sides[0].energy = 100; updateHud(); return document.querySelector('#enFill').closest('.energy').getBoundingClientRect().width; });
     await drive(page, { type: 'sceneAct', kind: 'lily' });
     await frames(page, 3);
@@ -258,7 +267,7 @@ async function runGlFallback() {
   } finally { await g.close(); }
 }
 
-const RUNS = { glBoot: runGlBoot, glFallback: runGlFallback, card: () => runCard(), cardReduced: () => runCard({ reduced: true }), fizzle: runFizzle, lily: runLily, lilyPerf: runLilyPerf, lilyReduced: runLilyReduced, noLoad: runNoLoad, ...(process.env.BA_GPU ? { white: runWhite } : {}) };
+const RUNS = { glBoot: runGlBoot, glFallback: runGlFallback, lilyFallback: () => runLily({ gl: false }), card: () => runCard(), cardReduced: () => runCard({ reduced: true }), fizzle: runFizzle, lily: () => runLily(), lilyPerf: runLilyPerf, lilyReduced: runLilyReduced, noLoad: runNoLoad, ...(process.env.BA_GPU ? { white: runWhite } : {}) };
 const only = (process.env.BA_ONLY || '').split(',').filter(Boolean);
 for (const [k, f] of Object.entries(RUNS)) {
   if (only.length && !only.includes(k)) continue;
