@@ -130,6 +130,14 @@
   };
   BA.SCENE_KINDS = BA.SCENES.neon.kinds;
 
+  // W18d 主題→場景登錄表（場景事件正式開放：一般對戰 NOVA、每日挑戰依玩家主題帶入）。
+  // 目前一主題一場景；之後要讓一個主題掛多個場景，值改成陣列並在 sceneForTheme 決定怎麼挑（它是唯一的讀取點）。
+  BA.THEME_SCENES = { neon: 'neon', dystopia: 'dystopia', white: 'serene' };
+  BA.sceneForTheme = function (theme) {
+    var v = Object.prototype.hasOwnProperty.call(BA.THEME_SCENES, theme) ? BA.THEME_SCENES[theme] : null;
+    return Array.isArray(v) ? (v[0] || null) : v;
+  };
+
   // 每個事件小節的種類（與 sceneBars 一一對應）；由種子決定，依該場景 kinds 順序累加 weights。scene 省略＝'neon'。
   // 躁動（設計 §10）：由 sceneDystopiaPlan 依群決定（不走 scene-kind 鍵）。
   BA.sceneKinds = function (chart, seed, scene) {
