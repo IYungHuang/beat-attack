@@ -33,7 +33,7 @@
 ## Global Constraints
 
 - 只在單人對 NOVA（含 `split=pve`）且網址帶 `?scene=dystopia` 時開；不綁 `profile.theme`、不進線上與本地雙人。`?scene=neon` 的行為、亂數、回放、`match-golden`、`scene-car`／`scene-hummer` 全部不變。
-- 每場事件次數沿用 `sceneBars`（3～4 次，合計上限 4）。**Task 7 起躁動改為 3 組＝6 次（設計 §9），霓虹不變。**躁動的種類表 `['hack', 'police']`，比例 `{ hack: 0.5, police: 0.5 }`【推測】，亂數鍵沿用 `'scene-kind'`。
+- 每場事件次數沿用 `sceneBars`（3～4 次，合計上限 4）。**Task 7 起躁動改為 3 組＝6 次（設計 §9）；Task 10 起改為不固定配對、依曲長 4～8 次（設計 §10）；霓虹不變。**躁動的種類表 `['hack', 'police']`，比例 `{ hack: 0.5, police: 0.5 }`【推測】，亂數鍵沿用 `'scene-kind'`。
 - **不預告**：躁動不推 `scenePreview`。
 - 規則生效點 `SCENE_CFG.actStep = { hack: 6, police: 8 }`（小節內第幾步）【推測】；目標在生效那一刻才選。
 - 新亂數鍵：`'scene-hack'`（`erng('scene-hack', bar, 0)` 挑軌）、`'scene-police'`（`erng('scene-police', bar, 0)` 判 50% 誤傷；`erng('scene-police', bar, 1)` 挑誤傷軌）。雙方共用同一個亂數結果。
@@ -263,6 +263,27 @@
 - [ ] `node tools/sim-suite.mjs --scene dystopia`（mix）與無場景對照，記錄四難度中位數與最差單曲；超出 ±5 只記錄、不改數值（交製作人）。標【推測】。
 - [ ] 更新 `docs/handoff-w18b-dystopia.md`（§9 調整、怎麼測、新數字）、`docs/construction/w18b-dystopia-guidance.md`（sim）、`docs/acceptance-tests.md` §C（感染、成組、小丑變多）。
 - [ ] `npm test` 全過；Commit `docs(w18b): 試玩調整 sim 與文件（Task 9）`
+
+### Task 10: 第二次試玩調整——不固定配對、依曲長 4～8 次（規則）
+
+依設計 §10。只動躁動；霓虹、無場景、`match-golden`、`scene-car`／`scene-hummer` 逐位元不變。小丑牌機率與感染機制沿用 Task 7。
+
+**Files:** `src/scene.js`（`SCENE_CFG.dystopia`：移除 `pairs`；新增 `groupWeights: { hack: 0.6, police: 0.4 }`、`pairChance: 0.7`、`pairGap: 2`、`perBars: 6`、`minEvents: 4`、`maxEvents: 8`、`soloInfectSteps: 16`；`sceneBars`／`sceneKinds` 躁動排法）、`src/engine/match.js`（感染 `untilStep`：有配對＝同群警察生效步；沒配對＝駭客生效步 + `soloInfectSteps`）、`index.html`（只在需要時：未配對駭客的螢幕保持時間用同一個 `untilStep`）、`tests/scene-dystopia.test.mjs`、`tests/browser/scene-dystopia.mjs`（若期望值因排法改變）
+
+**Interfaces:**
+- `BA.sceneFxMeta(chart, seed, force, 'dystopia')` → `{ scene, bars, kinds, routes, seed, paired }`；`paired[i]` 只在 hack 項出現（true＝下一項是它的警察）。舊 meta 沒有 `paired` → 依 Task 7 規則（hack 後一項是 police 就視為配對）推定，回放不壞。
+- 目標事件數 `E = clamp(floor(sceneCandidates(chart).length / perBars), minEvents, maxEvents)`；群間 ≥ `minGap`；配對警察在 X+`pairGap` 且必須是候選；總數不超過 E；排不下就少於 E（記錄各曲實際分布）。
+- 新亂數鍵 `'scene-group'`：`eventRng(seed, 'scene-group', k, 0)` 決定群種類、`(k, 1)` 決定是否配對。
+
+- [ ] **Step 1：測試先寫**：各曲 × 多種子，事件數在 [min(E, 可排上限), E]；長曲（redline、echo）能到 8；群間距；配對警察在 +2；單獨警察存在；未配對駭客的感染在 16 步後結束、之後落下的牌不感染；有配對的仍到警察為止；回放兩次一致；霓虹 meta 不變。
+- [ ] **Step 2：實作**，`npm test`、`match-golden`（PASS、不重擷）、`BA_GPU=1 scene-dystopia`。
+- [ ] **Step 3：Commit** `feat(w18b): 躁動不固定配對（70%）、單獨警察、依曲長 4～8 次（Task 10）`
+
+### Task 11: sim 與文件
+
+- [ ] `sim-suite` 無場景 vs `--scene dystopia`（mix），記錄四難度中位數、最差單曲、各曲平均事件數；不改數值，標【推測】。
+- [ ] 更新 handoff §9→§10、guidance（新節）、acceptance §C（單獨警察、警察犯錯、次數隨曲長）；把文件裡「3 組＝6 次」改成新規則。
+- [ ] `npm test`；Commit `docs(w18b): 第二次試玩調整 sim 與文件（Task 11）`
 
 ---
 
