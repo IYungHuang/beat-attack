@@ -259,6 +259,36 @@ async function runMeta() { // 網址決定場景與種類
   } finally { await g.close(); }
 }
 
+// 印章顏色在另外兩個介面主題（霓虹、靜謐）也要是鮮紅（主題 CSS 不能染色）；預設主題（躁動）在 ban 段落量
+async function runStampThemes() {
+  for (const theme of ['neon', 'white']) {
+    const g = await launchGame(DESKTOP, { url: URL0, beforeGoto: (page) => page.addInitScript((th) => { try { localStorage.setItem('beat-attack-proto-v03', JSON.stringify({ theme: th })); } catch (_) { /* 無 storage */ } }, theme) });
+    const { page, errors } = g;
+    try {
+      await setup(page);
+      assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), theme, `stampThemes: 主題是 ${theme}`);
+      await act(page, 'hack');
+      const hk = (await events(page, 'sceneHack'))[0].track;
+      await act(page, 'police');
+      await page.waitForTimeout(300);
+      const inkH = await stampInk(page, 0, hk);
+      await page.evaluate(() => {
+        const BAR = window.__BAR + 1, C = (num) => ({ num, color: 'RED', sym: '●', trap: false, fx: null, slapped: false, joker: false, step: BAR * 16 - 16 });
+        for (const sd of [0, 1]) ['A', 'S', 'D', 'F'].forEach((id, i) => { match.place(sd, id, null, C(5 + i)); if (sd === 0) renderDeal(trackOf(0, id), { instant: true }); });
+        window.__BAR = BAR; window.__mis = BA.SCENE_CFG.policeMisfire; BA.SCENE_CFG.policeMisfire = 1;
+      });
+      try { await act(page, 'police'); } finally { await page.evaluate(() => { BA.SCENE_CFG.policeMisfire = window.__mis; }); }
+      const e2 = (await events(page, 'sceneBan'))[1];
+      await page.waitForTimeout(300);
+      const inkN = await stampInk(page, 0, e2.hits[0][0]);
+      console.log(`  印章顏色（${theme}）：駭客牌 紅色比例 ${inkH.redFrac}、中位數 rgb(${inkH.median})；普通牌 紅色比例 ${inkN.redFrac}、中位數 rgb(${inkN.median})`);
+      assertRed(inkH, `stampThemes ${theme}: 駭客牌`); assertRed(inkN, `stampThemes ${theme}: 普通牌`);
+      await shot(page, `dystopia-ban-${theme}.png`);
+      assert.deepEqual(errors, [], `stampThemes ${theme}: 無頁面錯誤`);
+    } finally { await g.close(); }
+  }
+}
+
 // 幀時間（量測，不設門檻；3D 道具在 Task 5 才加，門檻也在那時）：開演 → 駭客 → 警察蓋章後 1 秒的 rAF 間隔
 async function runPerf() {
   for (const pve of [false, true]) {
@@ -276,7 +306,7 @@ async function runPerf() {
   }
 }
 
-const RUNS = { hack: runHack, ban: runBan, reduced: runReduced, reducedSetting: runReducedSetting, pve: runPve, neonUnchanged: runNeonUnchanged, meta: runMeta, perf: runPerf };
+const RUNS = { hack: runHack, ban: runBan, reduced: runReduced, reducedSetting: runReducedSetting, stampThemes: runStampThemes, pve: runPve, neonUnchanged: runNeonUnchanged, meta: runMeta, perf: runPerf };
 const only = (process.env.BA_ONLY || '').split(',').filter(Boolean);
 for (const [k, f] of Object.entries(RUNS)) {
   if (only.length && !only.includes(k)) continue;

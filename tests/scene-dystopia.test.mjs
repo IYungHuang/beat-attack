@@ -418,7 +418,7 @@ test('C1 駭客牌的反應時間從駭客那一刻起算：原牌早就發下�
   assert.equal(P.layerMeter, lm + 1, '疊層：與一般命中相同（+1）');
 });
 
-test('C1 霓虹／不開場景：一般鬼牌的 t0 不受影響（只有被駭的牌才重設）', () => {
+test('C1 只有被駭的牌才重設 t0：桌上既有的鬼牌（沒被駭）t0 不變', () => {
   const { m, act, P } = mk({ ids: ['A', 'S'] });
   const j = put(m, 0, 'A', { joker: true, num: 0, color: 'JOKER', sym: '★', t0: 1.25 }); put(m, 0, 'S', { trap: true });
   put(m, 1, 'A', { trap: true }); put(m, 1, 'S', { trap: true });
@@ -591,6 +591,32 @@ test('互動 REVERSE：banned 牌在反轉中拍了照樣沒作用；NOVA 反轉
   };
   const a = count(false), b = count(true);
   assert.ok(b < a, `反轉中 ${b} 次、平常 ${a} 次`);
+});
+
+test('互動 FOG（駭客牌）：NOVA 霧化中對駭客牌的出手少於平常（乘 FOG.novaHit，同 onDeal 鬼牌規則）', () => {
+  const count = (fog) => {
+    let n = 0;
+    for (let bar = 3; bar < 80; bar++) {
+      const { m, act, N } = mk({ ids: ['A', 'S', 'D'] });
+      N.ai.skill = 1;
+      if (fog) N.fogUntil = 100000;
+      [0, 1].forEach((si) => { put(m, si, 'A', { slapped: true, num: 3 }); put(m, si, 'S', { slapped: true, num: 3 }); put(m, si, 'D', { num: 5, step: bar * 16 - 3 }); });
+      act('hack', bar);
+      if (N.pending.some((p) => p.act === 'hit')) n++;
+    }
+    return n;
+  };
+  const a = count(false), b = count(true);
+  assert.ok(b < a, `霧化中 ${b} 次、平常 ${a} 次`);
+});
+
+test('互動 TIMESTOP（警察）：時停中的一方不被蓋章，另一方照常', () => {
+  const { m, act, P, N } = mk();
+  [0, 1].forEach((si) => { put(m, si, 'A', J); put(m, si, 'S'); put(m, si, 'D'); put(m, si, 'F'); });
+  P.stopUntil = 10 * 16 + 100;
+  act('police');
+  assert.ok(!P.tops.A.banned && ['S', 'D', 'F'].every((id) => !P.tops[id].banned), '玩家時停中，牌都沒被蓋');
+  assert.equal(N.tops.A.banned, true);
 });
 
 test('互動 駭客牌不再是目標：RES／雙生／法則資格全部失效（cardIsTarget false）', () => {
