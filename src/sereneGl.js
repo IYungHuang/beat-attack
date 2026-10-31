@@ -52,7 +52,7 @@
       var veil = mesh(quad(), mat(veilU,
         'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy * 2.0, 0.0, 1.0); }',
         'uniform float uVeil, uFlash; uniform vec3 uC; varying vec2 vUv;\n' +
-        'void main(){ float d = length(vUv - vec2(0.5, 0.45)) * 1.4; float a = uVeil * (0.55 + 0.45 * d);\n' +
+        'void main(){ float d = length(vUv - vec2(0.5, 0.45)) * 1.4; float a = min(0.85, uVeil * (0.85 + 0.75 * d));\n' +
         '  vec3 c = mix(uC, vec3(1.0, 0.97, 0.9), uFlash); a = max(a, uFlash * 0.85); gl_FragColor = vec4(c * a, a); }',
         THREE.CustomBlending), 0);
       veil.material.blendSrc = THREE.OneFactor; veil.material.blendDst = THREE.OneMinusSrcAlphaFactor;
@@ -61,13 +61,13 @@
       var beamU = { uFrom: { value: v2() }, uTo: { value: v2() }, uW: { value: 0 }, uA: { value: 0 }, uT: { value: 0 }, uMaxW: { value: 120 } };
       var beam = mesh(quad(), mat(beamU,
         'uniform vec2 uFrom, uTo; uniform float uW, uMaxW; varying vec2 vP;\n' +
-        'void main(){ vP = vec2(position.x * 2.0, position.y + 0.5); vec2 d = uTo - uFrom; float L = max(1.0, length(d)); vec2 dir = d / L, n = vec2(-dir.y, dir.x);\n' +
-        '  float w = uMaxW * mix(0.25, 1.0, vP.y) * max(uW, 0.04) * 1.6; vec2 p = uFrom + dir * vP.y * L + n * vP.x * w;\n' +
+        'void main(){ vP = vec2(position.x * 2.0, (position.y + 0.5) * 1.3); vec2 d = uTo - uFrom; float L = max(1.0, length(d)); vec2 dir = d / L, n = vec2(-dir.y, dir.x);\n' +
+        '  float w = uMaxW * mix(0.25, 1.0, min(vP.y, 1.0)) * max(uW, 0.04) * 1.6; vec2 p = uFrom + dir * vP.y * L + n * vP.x * w;\n' +
         '  gl_Position = projectionMatrix * modelViewMatrix * vec4(p.x, -p.y, 0.0, 1.0); }',
         'uniform float uW, uA, uT; varying vec2 vP;\n' +
-        'void main(){ float x = vP.x, y = vP.y; float body = exp(-x * x * 5.0) * uW; float core = exp(-x * x * 70.0 / max(uW, 0.08));\n' +
+        'void main(){ float x = vP.x, y = vP.y; float body = exp(-x * x * 3.5) * (0.35 + 0.65 * uW); float core = exp(-x * x * 140.0 / max(uW, 0.08)) * 0.75;\n' +
         '  float flow = 0.75 + 0.25 * sin(y * 18.0 - uT * 7.0 + x * 3.0) * sin(y * 7.0 + uT * 2.3);\n' +
-        '  float a = (body * 0.55 * flow + core) * smoothstep(0.0, 0.08, y) * (0.6 + 0.4 * y) * uA;\n' +
+        '  float end = 1.0 - smoothstep(0.78, 1.0, y); float tip = exp(-pow((1.0 - y) * 6.0, 2.0)) * exp(-x * x * 9.0) * 0.9 * (1.0 - smoothstep(1.2, 1.3, y)); float a = ((body * 0.7 * flow + core) * end + tip) * smoothstep(0.0, 0.1, y) * (0.55 + 0.45 * y) * uA;\n' +
         '  vec3 c = mix(vec3(1.0, 0.95, 0.82), vec3(1.0), core); gl_FragColor = vec4(c * a, a); }'), 2);
 
       // ---- 光塵（沿光柱緩升）----
@@ -237,6 +237,7 @@
       canvas.style.visibility = 'hidden';
       return {
         resize: resize, cue: cue, frame: frame, clear: clear, setCloud: setCloud,
+        hide: function () { if (visible) { renderer.clear(); canvas.style.visibility = 'hidden'; visible = false; } },
         degrade: function (lv) { if (lv > level) { level = lv; applyLevel(); } },
         busy: function () { return !!(card || lilyCue); },
         dispose: function () { disposables.forEach(function (d) { try { d.dispose(); } catch (e) { /* 略 */ } }); try { renderer.dispose(); } catch (e) { /* 略 */ } },

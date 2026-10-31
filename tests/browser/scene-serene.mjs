@@ -64,8 +64,16 @@ async function runCard({ reduced = false } = {}) {
     assert.equal((await sfxLog(page)).includes('blessHum'), !reduced, `${tag}: 預告環境音（減少動態不播）`);
     const fxPx = () => page.evaluate(() => { const c = $('#sereneFx'); if (!c || !c.width) return 0; const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 2) n++; return n; });
     await frames(page, 4);
-    if (reduced) assert.equal(await page.evaluate(() => sereneFx), null, `${tag}: 減少動態不建光束圖層`);
-    else assert.ok(await fxPx() > 0, `${tag}: 預告期間光束圖層有畫東西`);
+    if (reduced) { assert.equal(await page.evaluate(() => sereneFx), null, `${tag}: 減少動態不建光束圖層`); assert.equal(await page.evaluate(() => sereneGl), null, `${tag}: 減少動態不建 WebGL 疊層`); }
+    else {
+      // W18c-2：推到預告第 2.5 拍（光柱變寬中），檢查疊層可見、draw call 上限、落點＝預告軌頂牌中心
+      const r = await page.evaluate(() => { const st = sereneAim.from + 10; sereneAimFrame(st); sereneGlFrame(st); const t = trackOf(0, sereneAim.ids[0]), q = t.topEl.getBoundingClientRect(), v = $('#viewport').getBoundingClientRect(); return { now: sereneAimPts(), id: sereneAim.ids[0], stats: sereneGl._stats(), pts: sereneAim.pts, cx: q.left + q.width / 2 - v.left, cy: q.top + q.height / 2 - v.top }; });
+      assert.ok(r.stats.visible, `${tag}: 預告中段 WebGL 疊層可見`);
+      assert.ok(r.stats.drawCalls >= 3 && r.stats.drawCalls <= 6, `${tag}: draw call ${r.stats.drawCalls}（暗場＋光柱＋光塵，≤ 6）`);
+      assert.ok(Math.abs(r.pts.to.x - r.cx) <= 4 && Math.abs(r.pts.to.y - r.cy) <= 4, `${tag}: 光柱落點在頂牌中心（${JSON.stringify(r.pts.to)} vs ${r.cx},${r.cy}；現在 ${JSON.stringify(r.now)} ${r.id}）`);
+      assert.ok(r.pts.from.y < r.pts.to.y, `${tag}: 光從上方來`);
+      if (process.env.BA_GPU) await shot(page, 'serene-card-beam.png');
+    }
     await drive(page, { type: 'sceneSweep', tracks: [], kind: 'card', route: null });
     assert.deepEqual(await blessedIds(page), [], `${tag}: 規則生效前牌還是原樣`);
     await drive(page, { type: 'sceneAct', kind: 'card' });
@@ -84,7 +92,9 @@ async function runCard({ reduced = false } = {}) {
     assert.ok((await sfxLog(page)).includes('blessTake'), `${tag}: 拍中音效`);
     if (!reduced) {
       await frames(page, 6);
-      assert.ok(await fxPx() > 0, `${tag}: 降臨後粒子匯聚在畫`);
+      const ls = await page.evaluate(() => sereneGl._stats());
+      assert.ok(ls.visible && ls.card, `${tag}: 降臨後 WebGL 疊層在畫匯聚粒子與星芒（${JSON.stringify(ls)}）`);
+      assert.ok(await page.evaluate((id) => trackOf(0, id).topEl.classList.contains('bless-land'), e.lanes[0]), `${tag}: 降臨的牌翻面`);
       await shot(page, 'serene-card.png');
     }
     assert.deepEqual(errors, [], `${tag}: 無頁面錯誤`);
@@ -170,6 +180,9 @@ async function runWhite() {
     console.log(`  white：人形 phase=${st.phase} 轉頭 yaw=${st.headYaw} 目標=${JSON.stringify(st.headTarget)}`);
     assert.equal(st.phase, 'hold', 'white: 預告期間人形停在 HOLD（不進入拆解）');
     assert.ok(Math.abs(st.headYaw) > 0.02 || Math.abs(st.headTarget[0]) > 0.02, `white: 人形轉頭（yaw ${st.headYaw}、目標 ${st.headTarget[0]}）`);
+    const ey = await page.evaluate(() => ({ eye: bgWhite.eyeScreen(), from: sereneAimPts().from }));
+    assert.ok(ey.eye && Math.abs(ey.eye.x - ey.from.x) <= 8 && Math.abs(ey.eye.y - ey.from.y) <= 8, `white: 光柱從人形眼睛射出（${JSON.stringify(ey)}）`);
+    await page.evaluate(() => { const st = sereneAim.from + 10; sereneAimFrame(st); sereneGlFrame(st); });
     await shot(page, 'serene-white-preview.png');
     assert.deepEqual(errors, [], 'white: 無頁面錯誤');
   } finally { await g.close(); }

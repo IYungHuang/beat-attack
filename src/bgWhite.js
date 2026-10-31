@@ -1350,6 +1350,12 @@
         width = w || canvas.clientWidth || root.innerWidth; height = h || canvas.clientHeight || root.innerHeight;
         camera.aspect = width / height; camera.updateProjectionMatrix(); applyQuality();
       },
+      eyeScreen: function () { // W18c-2：人形眼睛在本 canvas 的 CSS px（原點左上、y 向下）；尚未就緒或在鏡頭後面回 null。賜牌光柱的起點
+        if (!ready) return null;
+        const h = (ctx.heads[seq.pose] || ctx.head).clone().add(figure.position).addScaledVector(ctx.faceF, 0.04).project(camera);
+        if (h.z >= 1 || Math.abs(h.x) > 1.2 || Math.abs(h.y) > 1.2) return null;
+        return { x: (h.x * 0.5 + 0.5) * width, y: (0.5 - h.y * 0.5) * height };
+      },
       isReady: function () { return ready; },
       snapshot: function () { return ready && BA.readbackFrame ? BA.readbackFrame(renderer, render) : null; },
       _stats: function () { return { ready, n: pts ? pts.geometry.drawRange.count : 0, max: MAX_N, mobile, mode: MODE_NAMES[seq.mode], phase: seq.phase, pose: POSE_KEYS[seq.pose], portrait: seq.portrait, seed: seq.seed, grow: +seq.grow.toFixed(3), heart: +pU.uHeart.value.toFixed(3), lines: lineMeshes.filter((m) => m.visible).length, linePts: lineMeshes.reduce((t, m) => t + m.geometry.attributes.position.count / 2, 0), rip: +pU.uRip.value.toFixed(3), headYaw: +HT.yaw.x.toFixed(4), headPitch: +HT.pitch.x.toFixed(4), headTarget: HT.target.map((v) => +v.toFixed(4)), strands: strands ? strands.geometry.drawRange.count === Infinity ? STRAND_N : Math.round(Math.min(strands.geometry.drawRange.count, strands.geometry.index.count) / ((STRAND_M - 1) * 6)) : 0, gust: +SU.uGust.value.toFixed(3), headLag: +(HT.yaw.x - HTL.x).toFixed(4), hairAmp: +pU.uHairAmp.value.toFixed(4), strandAmp: +SU.uSAmp.value.toFixed(3), shot: cam.cur && cam.cur.name, cat: cam.cur && SHOT_LIB[cam.cur.name].cat, prog: +pU.uProg.value.toFixed(3), bar: barCount, barSec, clock: +clock.toFixed(2), phaseDur: seq.dur, settle: +((() => { const W = pU.uWA.value || 1, pr = pU.uProg.value; return Math.max(0, Math.min(1, (pr * (1 + W) - 0.85 * W) / Math.max(0.15, 1 - 0.15 * W))); })()).toFixed(3) }; },

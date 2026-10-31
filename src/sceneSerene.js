@@ -88,6 +88,18 @@
     return { phase: 'shatter', k: Math.min(1, (t - 4) / Math.max(0.5, landT - 4)) };
   };
 
+  // W18c-2 賜牌預告分鏡（b＝預告開始起的拍數 0..4）：0–1 拍暗場 0→0.35、人形轉頭；1–2 拍光柱細線（寬 0→0.15）；
+  // 2–3 拍光柱變寬到 1、光塵浮現；3–4 拍軌道外框亮起。各值單調不減。數值【推測】。
+  function sm01(x) { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); }
+  BA.blessBeam = function (b) {
+    return {
+      veil: 0.35 * sm01(b),
+      width: b < 1 ? 0 : b < 2 ? 0.15 * sm01(b - 1) : 0.15 + 0.85 * sm01(b - 2),
+      dust: sm01(b - 2),
+      rim: sm01(b - 3),
+    };
+  };
+
   // W18c-2 以拍計的時間軸（beat＝自百合開始起的拍數）：長出 [0,4)、展示 [4,8)、注入 [8,10)、之後 done。
   BA.lilyBeatPhase = function (beat) {
     var c = BA.SCENE_CFG || { lilyGrowBeats: 4, lilyShowBeats: 4, lilyPourBeats: 2 };
