@@ -125,14 +125,14 @@ test('force：sceneFxMeta 的 kind 強制', () => {
 // ================= Task 2：賜牌（直接擺牌，送 sceneAct） =================
 const chart = BA.charts.full;
 const mkCard = (o = {}) => ({ num: 3, color: 'RED', sym: '●', trap: false, fx: null, joker: false, slapped: false, t0: 0, step: 0, ...o });
-function mk({ seed = 7, nova = true, ids = ['A', 'S', 'D', 'F'], law = 'SEVEN', kind = 'card', deck = false } = {}) {
+function mk({ seed = 7, nova = true, ids = ['A', 'S', 'D', 'F'], law = 'SEVEN', kind = 'card', deck = false, loadout = [] } = {}) {
   const env = BA.matchEnvFromChart(chart, { songStart: 0, seed });
   if (deck) { // 要走真的 deal()（dealNow）時才接牌堆
     const plan = BA.planDeals(chart, { gapMs: 800, maxEmptyMs: 1250, holdSteps: BA.CONFIG.linkHoldSteps });
     const dk = BA.buildDeck({ seed, chart, slots: plan.list, dropChance: 0, ablPicker: () => 'FOG' });
     env.deck = () => dk;
   }
-  const m = BA.createMatch({ env, loadout: [], init: { nova: { on: nova }, ai: { skill: 0, castChance: 0, harmChance: 0, delayMin: 9, delayMax: 9 } } });
+  const m = BA.createMatch({ env, loadout, init: { nova: { on: nova }, ai: { skill: 0, castChance: 0, harmChance: 0, delayMin: 9, delayMax: 9 } } });
   ids.forEach((id) => { m.world.tracks[id].active = true; });
   m.world.law = law;
   m.world.sceneFx = BA.sceneFxMeta(chart, seed, { kind }, 'serene');
@@ -254,4 +254,105 @@ test('no-scene-no-keys：不開場景跑完一首，tops 與 snapshot 沒有 ble
     for (const S of m.sides) for (const c of Object.values(S.tops)) if (c) assert.ok(!('blessed' in c));
   }
   assert.ok(!JSON.stringify(m.snapshot()).includes('blessed'));
+});
+
+// ================= Task 3：能量上限加成與水晶百合 =================
+const lilyStep = (m, bar = 10) => bar * 16 + m.world.sceneFx.lilySteps;
+
+test('lily-partial：能量沒滿 → 補 lilyEnergy，不延長、不發 energyCap、沒有 energyCapBonus 鍵', () => {
+  const { m, act, events, P, N } = mk({ kind: 'lily' });
+  P.energy = 50; N.energy = 50;
+  act('lily');
+  assert.equal(P.energy, 70); assert.equal(N.energy, 70);
+  const e = last(events, 'sceneLily');
+  assert.deepEqual(e.sides, [0, 1]); assert.deepEqual(e.gain, { 0: 20, 1: 20 }); assert.deepEqual(e.ext, { 0: 0, 1: 0 });
+  assert.equal(events.filter((x) => x.type === 'energyCap').length, 0);
+  assert.ok(!('energyCapBonus' in P) && !('energyCapBonus' in N));
+});
+
+test('lily-partial-overflow：能量 90 → 補到 110，超出的 10 變成延長，維持 lilyCapSteps 步', () => {
+  const { m, act, events, P } = mk({ kind: 'lily' });
+  P.energy = 90;
+  act('lily');
+  assert.equal(P.energy, 110);
+  assert.deepEqual(P.energyCapBonus, { amt: 10, until: lilyStep(m) + BA.SCENE_CFG.lilyCapSteps });
+  assert.equal(last(events, 'sceneLily').ext[0], 10);
+  assert.deepEqual(events.filter((x) => x.type === 'energyCap' && x.side === 0).map((x) => [x.cap, x.until]), [[110, P.energyCapBonus.until]]);
+});
+
+test('lily-full-extends：能量已滿 → 整筆變成延長，之後 addEnergy 可以加到新上限、不超過', () => {
+  const { m, act, P } = mk({ kind: 'lily', nova: false });
+  P.energy = 100;
+  act('lily');
+  assert.equal(P.energy, 120); assert.equal(P.energyCapBonus.amt, 20);
+  P.energy = 118;
+  fill(m); put(m, 0, 'A', { num: 7 }); P.tops.A.t0 = 0;
+  m.input(0, { type: 'slap', track: 'A' }, 0.1);
+  assert.ok(P.energy > 118 && P.energy <= 120, `energy ${P.energy}`);
+});
+
+test('cap-expiry-clips：到期時延長收回，能量夾回原上限並發 energyCap（until: 0）；期間花掉的不變', () => {
+  const a = mk({ kind: 'lily', nova: false });
+  a.P.energy = 100; a.act('lily');
+  const until = a.P.energyCapBonus.until;
+  a.m.advance((until - 1) * a.env.step());
+  assert.equal(a.P.energy, 120); assert.ok(a.P.energyCapBonus);
+  a.m.advance(until * a.env.step());
+  assert.equal(a.P.energy, 100); assert.ok(!('energyCapBonus' in a.P));
+  assert.deepEqual(a.events.filter((x) => x.type === 'energyCap' && x.side === 0).pop(), { type: 'energyCap', side: 0, cap: 100, until: 0 });
+  const b = mk({ kind: 'lily', nova: false });
+  b.P.energy = 100; b.act('lily'); b.P.energy = 60;
+  b.m.advance(b.P.energyCapBonus.until * b.env.step());
+  assert.equal(b.P.energy, 60);
+});
+
+test('lily-timestop-skip：生效步時停中的一側不加能量、不延長；沒開的 NOVA 不動', () => {
+  const a = mk({ kind: 'lily' });
+  a.P.energy = 100; a.N.energy = 100; a.N.stopUntil = lilyStep(a.m) + 5;
+  a.act('lily');
+  assert.equal(a.P.energy, 120); assert.equal(a.N.energy, 100); assert.ok(!('energyCapBonus' in a.N));
+  assert.deepEqual(last(a.events, 'sceneLily').sides, [0]);
+  const b = mk({ kind: 'lily', nova: false });
+  b.N.energy = 100; b.act('lily');
+  assert.equal(b.N.energy, 100); assert.ok(!('energyCapBonus' in b.N));
+});
+
+test('clamp-paths-honor-bonus：延長期間，NOVA 拍中與曲尾退還能量不被夾回 100', () => {
+  const a = mk({ kind: 'lily' });
+  a.N.energy = 100; a.act('lily');
+  fill(a.m); put(a.m, 1, 'A', { num: 7 });
+  a.N.energy = 118; a.N.pending.push({ t: 0.1, t0: 0, id: 'A', card: a.N.tops.A, act: 'hit' });
+  a.m.aiTick(1);
+  assert.ok(a.N.energy > 100 && a.N.energy <= 120, `NOVA energy ${a.N.energy}`);
+  const b = mk({ kind: 'lily', nova: false, loadout: ['FOG'] });
+  b.P.energy = 100; b.act('lily'); b.P.energy = 110; b.P.castQ = { id: 'FOG', t: Infinity };
+  const t = (lilyStep(b.m) + 4) * b.env.step();
+  b.m.enqueue({ t, type: 'end' }); b.m.advance(t);
+  assert.equal(b.P.energy, 120); // min(120, 110 + FOG 費用)，不是 100
+});
+
+test('deterministic-two-runs：同曲同種子跑兩次，事件序列完全相同', () => {
+  const run = () => {
+    const meta = BA.sceneFxMeta(chart, 11, null, 'serene');
+    const { m, env } = build(11, chart, { sceneFx: meta });
+    const evs = [];
+    m.on((e) => evs.push(e));
+    const STEP = env.step(), total = env.totalSteps;
+    for (let step = 0; step < total + 16; step++) {
+      const t = step * STEP;
+      if (step < total) BA.scheduleRules({ world: m.world, me: m.sides[0], secOfBar: env.secOfBar, step, t, novaOn: true, push: (e) => m.enqueue(e) });
+      m.advance(t);
+    }
+    return evs.filter((e) => /^scene|^energyCap$/.test(e.type));
+  };
+  const a = run(), b = run();
+  assert.ok(a.some((e) => e.type === 'sceneBless' || e.type === 'sceneLily'));
+  assert.deepEqual(a, b);
+});
+
+test('不開場景：snapshot 沒有 energyCapBonus', () => {
+  const { m, env } = build(7, chart, {});
+  const STEP = env.step();
+  for (let step = 0; step < 200; step++) { const t = step * STEP; BA.scheduleRules({ world: m.world, me: m.sides[0], secOfBar: env.secOfBar, step, t, novaOn: true, push: (e) => m.enqueue(e) }); m.advance(t); }
+  assert.ok(!JSON.stringify(m.snapshot()).includes('energyCapBonus'));
 });
