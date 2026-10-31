@@ -19,7 +19,8 @@
       var r = x.erng('nova-deal', x.trackCode[id], st0); // 同一事件的拍牌決策與延遲，依序取同一個流
       var c = x.cardFor('nova', id, prev, st0);
       if (prev && !prev.slapped && x.cardIsTarget(prev, S.prevs[id])) S.combo = 0; // 漏拍（rules：只歸零連擊）
-      S.prevs[id] = prev;
+      var ref = prev || S.prevs[id]; // W18a（Q-W18-2）：頂牌被跑車清空時沿用殘影；開局兩者皆 null，結果不變
+      S.prevs[id] = ref;
       S.tops[id] = c;
       x.recordTops(S, at); // 共鳴寬限的頂牌歷史（W6e2）
       // W6e1（Q-E1）：拿到 LINK／DOUBLE 特效牌的人各自生效（鏡像牌堆，雙方同一步拿到同一張）
@@ -28,7 +29,7 @@
       var st = x.curStep();
       var fog = st < S.fogUntil;
       var locked = !!S.lock && st < S.lock.until && (S.lock.id === id || S.lock.id2 === id);
-      var target = x.cardIsTarget(c, prev);
+      var target = x.cardIsTarget(c, ref);
       var RV = x.cfg.abil.REVERSE, rev = st < (S.reverseUntil || 0); // W10a 反轉（Q-H9）：命中 ×0.75、誤拍 +0.1、共鳴 ×0.7
       var FG = x.cfg.abil.FOG; // W10d（Q-N6）：霧化＝命中 skill × novaHit、共鳴 × novaHarm；陷阱維持 0.5
       // W16a 雜訊（NOISE）：NOVA 沒有畫面，改用「圖騰讀錯」的等價效果——命中 skill × novaHit、共鳴 × novaHarm（只在玩家對 NOVA 施放時存在）

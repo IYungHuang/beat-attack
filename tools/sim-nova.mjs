@@ -21,6 +21,7 @@
 //   node tools/sim-nova.mjs --player-cards smart --loadout FOG,LOCK,STEAL --hex-rotate   # smart 玩家輪流放干擾卡（預設關：每次放第一張買得起的）
 //   node tools/sim-nova.mjs --player-cards smart --loadout FOG,LOCK,STEAL --cast-log     # 輸出最後附上玩家每場平均成功施放各卡的次數
 //   node tools/sim-nova.mjs --player-cards smart --loadout OVERDRIVE --od-any            # smart 玩家買得起就放 OVERDRIVE（預設關：連擊 ≥ 8 才放）
+//   node tools/sim-nova.mjs --scene neon          # W18a：霓虹跑車（模擬玩家不閃避，會高估影響）
 //   node tools/sim-nova.mjs --pet LUME            # W11：玩家帶流明（解除型寵物；只在對 NOVA 時生效）
 //   node tools/sim-nova.mjs shells --profile all # W15（Q-T11）：新手三層玩家 casual／regular／pro（隱含 --human、不帶卡；可單選 casual|regular|pro）
 //   node tools/sim-nova.mjs night --cast-mult-star "1:0.6,2:0.8"   # W15（Q-T7）試算：依曲目星級把 NOVA castChance 乘上倍率（預設取 CONFIG.novaCastMultByStar＝全 1）
@@ -31,7 +32,7 @@ import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
 const BA = require('../src/config.js');
-['chart', 'deal', 'judge', 'layers', 'music', 'pets'].forEach((m) => require(`../src/${m}.js`));
+['chart', 'deal', 'judge', 'layers', 'scene', 'music', 'pets'].forEach((m) => require(`../src/${m}.js`));
 ['match', 'schedule', 'novaAi', 'playerAi'].forEach((m) => require(`../src/engine/${m}.js`));
 const CFG = JSON.parse(JSON.stringify(BA.CONFIG)); // 試算覆寫只動副本
 BA.CONFIG = Object.assign(BA.CONFIG, {}); // （引擎讀 opts.cfg；judgeReaction 讀 BA.CONFIG.judge，見下）
@@ -67,6 +68,7 @@ args.forEach((a, i) => {
 });
 const TALENT = argVal('--talent', '') ? Object.fromEntries(argVal('--talent').split(',').map((kv) => { const [k, v] = kv.split('='); return [k, Number(v)]; })) : null;
 const PETS = (argVal('--pet', '') || '').split(',').map((x) => x.trim()).filter(Boolean); // W16c：逗號分隔最多 2 隻
+const SCENE = argVal('--scene', '') === 'neon'; // W18a：霓虹・跑車穿越。注意：模擬玩家不會在預告期間閃避（拍掉那軌的牌），所以會高估跑車對玩家的影響（guidance Q-W18-7）
 const PET_LEVEL = Math.max(1, Math.min(3, Number(argVal('--pet-level', '1')) || 1)); // W12c：羈絆等級（1～3）
 for (const id of PETS) if (!BA.petById(id)) { console.error(`--pet ${id}：沒有這隻寵物`); process.exit(2); }
 if (PETS.length > 2) { console.error('--pet 最多 2 隻'); process.exit(2); }
@@ -167,6 +169,7 @@ function simMatch(player, nova) {
   const m = BA.createMatch({ env, cfg: CFG, loadout: LOADOUT.slice(), fast: FAST, init: { ...(Object.keys(sideInit).length ? { side: sideInit } : {}),
     nova: { on: true }, ai: { skill: nova.skill, castChance: nova.castChance, harmChance: nova.harmChance, delayMin: nova.delayMin, delayMax: nova.delayMax } } });
   m.world.dealPlan = plan; m.world.laneGapSteps = gapSteps;
+  if (SCENE) m.world.sceneFx = { scene: 'neon', bars: BA.sceneBars(CHART, seed), seed };
   const pl = BA.createPlayerAi(m, { p: player.p, rtMu: player.rtMu, rtSd: player.rtSd, logn: player.logn, lat: LAT, harmExtra: HARM_EXTRA,
     attLane: ATT_LANE, attW: ATT_W, attK: ATT_K, ruleCost: RULE_COST, ruleDur: RULE_DUR, scan: SCAN, wrongMult: WRONG_MULT, cards: CARDS, stepSec: STEP, songStart: 0, foreRt: FORE_RT, foreAtt: FORE_ATT, foreHarm: FORE_HARM, hexRotate: HEX_ROTATE, odAny: OD_ANY }, R);
   const N = m.sides[1];

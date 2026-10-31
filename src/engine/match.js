@@ -943,7 +943,7 @@
       if (nx && nx.step !== st0 && nx.overlay === 'FAKE') side.fakeLeft++;
       var c = (nx && nx.step === st0) ? nx : cardFor(sideKey(me), tid, side.tops[tid], st0);
       side.nexts[tid] = null;
-      side.prevs[tid] = side.tops[tid];
+      side.prevs[tid] = side.tops[tid] || side.prevs[tid]; // W18a（Q-W18-2）：頂牌被跑車清空（null）時保留殘影，下一張仍能雙生；開局兩者皆 null，結果不變
       side.tops[tid] = c;
       c.t0 = at;
       emit({ type: 'deal', side: me, track: tid, step: st0, at: at, card: c });
@@ -995,6 +995,26 @@
       var wt = world.tracks[tid];
       wt.lastDealStep = Math.max(wt.lastDealStep || 0, st);
     }
+    // W18a 霓虹・跑車穿越：小節開頭撞掉兩軌「未被拍且已停留 ≥ 2 拍」的頂牌（每一方各自判斷）。
+    // 不呼叫 miss、不動連擊／分數／能量：只把頂牌清成 null（Q-W18-1），殘影保留（Q-W18-2）。時停中的一方不動；沒開的 NOVA 不動。
+    // 預告期間把那張牌拍掉（slapped）就安全。NOVA 排好的出手在 tick 時發現 tops 已不是該牌，自動取消。
+    function sceneSweep(e) {
+      var st = e.bar * 16, need = BA.SCENE_CFG.stayBeats * 4, swept = {}, hits = [];
+      for (var si = 0; si < sides.length; si++) {
+        var S = sides[si];
+        if (!S || (S.kind === 'ai' && !S.on) || st < S.stopUntil) continue;
+        (e.tracks || []).forEach(function (id) {
+          var c = S.tops[id];
+          if (!c || c.slapped || !(st - c.step >= need)) return; // c.step 缺（測試直接擺牌）時不撞
+          S.prevs[id] = c; S.tops[id] = null;
+          (swept[si] = swept[si] || []).push(id);
+          hits.push({ side: si, track: id });
+        });
+      }
+      // 畫面：車開始掃過（不論有沒有撞到牌），並帶上這一刻的結果（哪一方的哪幾軌被撞），讓動畫在車經過時才讓牌飛走、並明確告訴玩家有沒有觸發
+      emit({ type: 'sceneGo', side: -1, bar: e.bar, tracks: e.tracks, swept: swept });
+      hits.forEach(function (h) { emit({ type: 'sceneSweep', side: h.side, track: h.track, bar: e.bar }); });
+    }
     // 排程事件（index.html scheduleStep／sim 經 match.enqueue 推入引擎自己的佇列 Q）。共鳴停牌期間不落牌（玩家 deal 與 NOVA rdeal 都跳過）。
     function consume(e) {
       var held = curStep() < world.holdUntil;
@@ -1032,6 +1052,8 @@
       else if (e.type === 'rdeal') { if (!held && ai) ai.onDeal(e.id, e.step, e.t); }
       else if (e.type === 'section') enterSection(e.sec);
       else if (e.type === 'bar') onBar(e.bar, e.t);
+      else if (e.type === 'scenePreview') emit({ type: 'scenePreview', side: -1, bar: e.bar, tracks: e.tracks }); // W18a：預告（只給畫面）
+      else if (e.type === 'sceneSweep') sceneSweep(e);
       else if (e.type === 'beat') { emit({ type: 'beat', side: -1, down: e.down }); if (ai) ai.onBeat(e.t, Math.round((e.t - env.songStart()) / env.step())); }
       else if (e.type === 'end') {
         // 曲尾：還沒生效的施法取消並退回能量（W6e2）

@@ -4,6 +4,9 @@ import { launchGame, DESKTOP, MOBILE } from './helpers.mjs';
 async function run(name, viewport) {
   const g = await launchGame(viewport);
   try {
+    // index.html 的 CSS 沒有被多餘的 } 吃掉規則（W18a 曾讓雙人局縮小地板的規則消失）
+    const sels = await g.page.evaluate(() => [...document.styleSheets].flatMap((ss) => { try { return [...ss.cssRules].map((r) => r.selectorText || ''); } catch (e) { return []; } }));
+    assert.ok(sels.some((s) => s.includes('body.two-p .floor')), `${name}: 找不到 body.two-p .floor 規則`);
     await g.page.evaluate(() => {
       startSong(BA.charts.practice, { kind: 'practice', loadout: [] });
       window.__slapper = setInterval(() => {

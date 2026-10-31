@@ -92,6 +92,7 @@
     if (rep.energy) m.sides[0].energy = rep.energy; // 開局能量（index：opts.energy）
     m.world.laneGapSteps = rep.laneGapMs > 0 ? Math.ceil(rep.laneGapMs / 1000 / env.step() - 1e-9) : 0;
     m.world.dealPlan = plan;
+    if (rep.sceneFx) m.world.sceneFx = rep.sceneFx; // W18a：舊回放沒有這個欄位＝不開場景，逐位元重播不變
     if (extra && extra.onMatch) extra.onMatch(m);
     var driver = BA.createSoloDriver({ match: m, S0: rep.s0, step: env.step(), totalSteps: env.totalSteps,
       schedule: function (step, t) { BA.scheduleRules({ world: m.world, me: m.sides[0], secOfBar: env.secOfBar, step: step, t: t, novaOn: m.sides[1].on, push: function (e) { m.enqueue(e); } }); } });

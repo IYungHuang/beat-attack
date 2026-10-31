@@ -170,6 +170,12 @@ node tools/audio-onsets.mjs <id|音檔路徑> [--bpm 180] [--offset 0.045] [--ga
 | `tests/` | 單元測試與 `tests/browser/` 瀏覽器測試 |
 | `docs/` | `progress-report.md` 進度報告；`design/` 設計文件（回饋矩陣、數值與效能、構築演化、音樂需求、v0.4 待辦） |
 
+## 素材授權
+
+跑車模型「Midnight Predator」— 作者：gavin，以 Meshy AI 生成；授權 CC BY 4.0（https://creativecommons.org/licenses/by/4.0/）；本遊戲已減面、縮小貼圖並重新置中。
+
+（遊戲內：設定面板底部「素材授權」。）
+
 ## 文件
 
 - 進度與後續加強項目：[docs/progress-report.md](docs/progress-report.md)
