@@ -220,7 +220,32 @@ async function runNoLoad() {
   } finally { await g.close(); }
 }
 
-const RUNS = { card: () => runCard(), cardReduced: () => runCard({ reduced: true }), fizzle: runFizzle, lily: runLily, lilyPerf: runLilyPerf, lilyReduced: runLilyReduced, noLoad: runNoLoad, ...(process.env.BA_GPU ? { white: runWhite } : {}) };
+// W18c-2 WebGL 賜福疊層：開局建立、閒置時隱藏；?noGl=1 強制失敗時退回 2D
+async function runGlBoot() {
+  const g = await launchGame(DESKTOP, { url: urlOf('card') });
+  const { page, errors } = g;
+  try {
+    await setup(page);
+    await page.evaluate(() => sereneGlEnsure());
+    const st = await page.evaluate(() => sereneGl && sereneGl._stats());
+    assert.ok(st, 'glBoot: 建立 WebGL 疊層');
+    assert.equal(st.visible, false, 'glBoot: 沒有演出時隱藏');
+    assert.equal(await page.evaluate(() => getComputedStyle($('#sereneGl')).zIndex), '4', 'glBoot: 疊層在牌上面');
+    assert.deepEqual(errors, [], 'glBoot: 無頁面錯誤');
+  } finally { await g.close(); }
+}
+async function runGlFallback() {
+  const g = await launchGame(DESKTOP, { url: urlOf('card') + '&noGl=1' });
+  const { page, errors } = g;
+  try {
+    await setup(page);
+    assert.equal(await page.evaluate(() => sereneGlEnsure()), null, 'glFallback: 強制失敗回 null');
+    assert.ok(await page.evaluate(() => !!sereneFxEnsure()), 'glFallback: 2D 圖層仍可建立');
+    assert.deepEqual(errors, [], 'glFallback: 無頁面錯誤');
+  } finally { await g.close(); }
+}
+
+const RUNS = { glBoot: runGlBoot, glFallback: runGlFallback, card: () => runCard(), cardReduced: () => runCard({ reduced: true }), fizzle: runFizzle, lily: runLily, lilyPerf: runLilyPerf, lilyReduced: runLilyReduced, noLoad: runNoLoad, ...(process.env.BA_GPU ? { white: runWhite } : {}) };
 const only = (process.env.BA_ONLY || '').split(',').filter(Boolean);
 for (const [k, f] of Object.entries(RUNS)) {
   if (only.length && !only.includes(k)) continue;
