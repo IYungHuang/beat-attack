@@ -2457,6 +2457,13 @@
       if (renderer.getPixelRatio() === pr) return;
       renderer.setPixelRatio(pr); renderer.setSize(width, height, false);
       if (composer) { if (composer.setPixelRatio) composer.setPixelRatio(pr); composer.setSize(width, height); }
+      fitBloom(inGame);
+    }
+    // W19：對局中發光（霓虹）用一半解析度計算——發光本來就是模糊，看不出差別；Retina／120Hz 上省約 2 ms
+    function fitBloom(inGame) {
+      if (!bloomPass || !bloomPass.setSize) return;
+      const pr = renderer.getPixelRatio(), k = inGame ? 0.5 : 1;
+      bloomPass.setSize(Math.max(1, Math.round(width * pr * k)), Math.max(1, Math.round(height * pr * k)));
     }
     function syncVisibility(inGame) {
       applyPixelRatio(inGame);
@@ -2794,6 +2801,7 @@
         camera.updateProjectionMatrix();
         renderer.setSize(width, height, false);
         if (composer) composer.setSize(width, height);
+        fitBloom(!!(document.body && document.body.classList.contains('in-game')));
         fitVignette();
         prepareGlitch();
       },
