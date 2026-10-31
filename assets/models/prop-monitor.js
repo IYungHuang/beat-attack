@@ -2,7 +2,7 @@
  * 8194 頂點 / 12000 三角面；int16 位置 + int8 法線 + uint16 UV + uint16 索引 + 1024² JPEG 貼圖，base64 內嵌（file:// 可載入、Node 可 require）。
  * 座標：Y 向上、螢幕正面朝 +Z；三軸最大（螢幕寬）= 1，底部 y = 0，XZ 置中；panel＝面板外框（tools/car-model.py --panel）。
  * UV：v 已翻成 glTF／three 慣例（原點在左上），貼圖請用 flipY = false。
- * 授權：AI 生成（Meshy），商用條款待確認（見 assets/art/README.md）。 */
+ * 授權：作者 gavin，以 Meshy AI 生成；CC BY 4.0（https://creativecommons.org/licenses/by/4.0/）。 */
 (globalThis.BA = globalThis.BA || {}).propModels = BA.propModels || {};
 BA.propModels.MONITOR = { verts: 8194, tris: 12000, size: [1, 0.814527, 0.281438],
   panel: { x0: -0.470272, x1: 0.470247, y0: 0.226404, y1: 0.781026, z: 0.061835, area: 0.515917, tris: 475 },

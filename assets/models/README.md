@@ -2,11 +2,11 @@
 
 | 檔案 | 來源 | 頂點 / 三角面 | 說明 |
 |---|---|---|---|
-| figure-a.glb / .js | model-a.glb（`asset.generator: meshy-scene`，Meshy AI） | 12,492 / 25,000（原 39,503 / 79,022） | 漂浮、後仰姿態 |
-| figure-b.glb / .js | model-b.glb（Meshy AI） | 12,494 / 25,000（原 42,549 / 85,110） | 舞蹈、抬腿姿態 |
-| figure-c.glb / .js | model-c.glb（使用者以 Meshy 製作，CC 授權；檔內 `asset.generator: Tripo`） | 12,496 / 25,000（原 86,556 / 160,314） | 站姿、正臉。臉部辨識度最高，用於臉部特寫 |
+| figure-a.glb / .js | model-a.glb（`asset.generator: meshy-scene`，Meshy AI；作者 gavin，CC BY 4.0） | 12,492 / 25,000（原 39,503 / 79,022） | 漂浮、後仰姿態 |
+| figure-b.glb / .js | model-b.glb（Meshy AI；作者 gavin，CC BY 4.0） | 12,494 / 25,000（原 42,549 / 85,110） | 舞蹈、抬腿姿態 |
+| figure-c.glb / .js | model-c.glb（作者 gavin 以 Meshy 製作，CC BY 4.0；檔內 `asset.generator: Tripo`） | 12,496 / 25,000（原 86,556 / 160,314） | 站姿、正臉。臉部辨識度最高，用於臉部特寫 |
 
-- **A/B 原始檔**：只有 POSITION 與索引，沒有 copyright 或 extras 欄位，授權依 Meshy 方案條款。
+- **A/B 原始檔**：只有 POSITION 與索引，沒有 copyright 或 extras 欄位；授權由製作人 2026-10-31 確認為 CC BY 4.0（https://creativecommons.org/licenses/by/4.0/），作者 gavin。
 - **C 原始檔**（8.4 MB）：
   - 內容：POSITION、NORMAL、TEXCOORD_0，加上 PBR 材質和 basecolor、rm、normal 三張貼圖，以及 KHR_materials_volume、FB_ngon_encoding 擴充。
   - 沒有骨架和動畫。
