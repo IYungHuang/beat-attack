@@ -365,7 +365,7 @@
       function ban(hits, at) {
         if (!copS) return false;
         var now = +nowFn();
-        if (now - copS.t0 < copS.tl) copS.t0 = now - copS.tl;
+        if (now - copS.t0 < copS.tl) copS.t0 = now - copS.tl - 1e-6; // 1e-6：浮點減法不會剛好差一點沒落地
         if (!copS.thud) { copS.thud = true; api.stats.thud++; sfx('copThud'); }
         copS.tBan = now;
         return true;

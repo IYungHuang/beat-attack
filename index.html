@@ -5072,11 +5072,32 @@ function cardEl(c) {
     <div class="glitch-layer" aria-hidden="true"></div>
   </div>`;
   if (c.banned) { // W18b：FORBIDDEN 印章依牌上的 banSeed 畫（重繪也畫得回同一個印章）
-    const cv = BA.stampCanvas(document, c.banSeed || 0, { w: 240, h: 96 });
+    const cv = stampFor(c.banSeed || 0);
     cv.className = 'stamp';
     el.querySelector('.face').appendChild(cv);
   }
   return el;
+}
+// W18b RW2：印章快取。產生一個印章約 3～6 ms（雜訊逐像素），蓋章那一幀雙方各一張會掉幀；同一個 banSeed 只產生一次，
+// 牌上用的是複本（drawImage，< 0.1 ms）。sceneGo(police) 時先在空檔把這一小節各軌的印章產生好（scenePrewarmStamps）。
+const stampCache = new Map();
+function stampMaster(seed) {
+  let m = stampCache.get(seed);
+  if (!m) {
+    m = BA.stampCanvas(document, seed, { w: 240, h: 96 });
+    stampCache.set(seed, m);
+    if (stampCache.size > 32) stampCache.delete(stampCache.keys().next().value);
+  }
+  return m;
+}
+function stampFor(seed) {
+  const m = stampMaster(seed), cv = document.createElement('canvas');
+  cv.width = m.width; cv.height = m.height; cv.getContext('2d').drawImage(m, 0, 0);
+  return cv;
+}
+// banSeed＝bar×8＋軌序（引擎 sceneAct 的 ban）；一個 task 產生一張，不集中在同一幀
+function scenePrewarmStamps(bar) {
+  (BA.MATCH_TRACK_IDS || ['A', 'S', 'D', 'F']).forEach((id, i) => setTimeout(() => { try { stampMaster(bar * 8 + i); } catch (e) { /* 略 */ } }, 30 * (i + 1)));
 }
 // 一幀內可能補消化多個逾期落點（例如切分頁、掉幀或音訊解碼造成主執行緒卡住）。
 // 規則仍照時間追上，但畫面只畫每軌最後一張；超過 DEAL_RENDER_SLACK 的逾期牌直接定位，不再播放 .34s 入場動畫，
@@ -7322,6 +7343,7 @@ function stopAll() {
   match.queue().length = 0;
   resetLayers();
   if (petFx) petFx.dispose(); // W13a：離開對局即釋放搭檔演出資源
+  if (sceneProps) sceneProps.clear(); // W18b：回主選單時收掉還在演的螢幕／警帽（resetRun 的 sceneReset 只在開新局時跑）
   NV().on = false;
   $('#rival').hidden = true;
   setTwoPMode(false);
@@ -8255,7 +8277,7 @@ function scenePropsLoad() {
 // RW2：事件第一次觸發時的掉幀——開場就先解碼駭客面具圖、畫一個用不到的印章（字型、雜訊路徑先暖好）。不論有沒有 3D 道具都做。
 function dystopiaPrewarm() {
   try { const im = new Image(); im.src = HACKER_IMG; if (im.decode) im.decode().then(() => { window.__hackerImg = im; }, () => {}); } catch (e) { /* 略 */ }
-  try { if (BA.stampCanvas) BA.stampCanvas(document, 1, { w: 240, h: 96 }); } catch (e) { /* 略 */ }
+  try { if (BA.stampCanvas) BA.stampCanvas(document, 1, { w: 240, h: 96 }); } catch (e) { /* 略 */ } // 用不到的一張：字型、程式路徑先暖好（不進快取）
 }
 // 道具的位置（#viewport 內的畫面 px）：玩家牌桌上作用中頂牌的中心（游標生效前在這附近懸停）、某一方某一軌的頂牌中心（游標要點的牌）
 function scenePropsRect(el) {
@@ -8295,6 +8317,7 @@ function sceneGo(e) {
   sceneKindLabel(e.kind);
   if (e.kind === 'hack' || e.kind === 'police') { // W18b 躁動：不預告、沒有車；規則在 sceneHack／sceneBan 才生效
     sfx(e.kind === 'hack' ? 'hackKeys' : 'copFall');
+    if (e.kind === 'police') scenePrewarmStamps(e.bar); // 第 8 步蓋章前先把印章產生好（RW2）
     if (sceneProps) sceneProps.show(e.kind, e.bar, { hover: e.kind === 'hack' ? scenePropsHover() : null }); // 螢幕從左下淡入／警帽從左上掉下
     return;
   }
@@ -8326,13 +8349,14 @@ function sceneRefreshTop(sd, id, fx) {
   return el;
 }
 function sceneHackFx(e) {
+  const pt = sceneProps && e.track ? scenePropsTarget(e) : null; // 游標要點的位置：在換牌面（改 DOM）之前讀，不強制重新排版
   sfx('hackClick');
   renderRival(); // NOVA 小面板（非分割畫面）：被駭的牌換成駭客小丑牌
   if (!e.track) { if (sceneProps) sceneProps.hack(null, e.at, null); return; } // 沒有可改的牌：點擊聲＋游標點空（3D 螢幕上顯示 ACCESS DENIED，不加文字橫幅）
   sfx('hackGlitch');
   flushDeals(); // 先補畫逾期的落牌，免得之後重繪蓋掉
   e.sides.forEach((sd) => { if (sd === 0 || pveSplit()) sceneRefreshTop(sd, e.track, true); });
-  if (sceneProps) sceneProps.hack(e.track, e.at, scenePropsTarget(e)); // 游標甩到被駭的牌、點下，螢幕顯示 > inject OK
+  if (sceneProps) sceneProps.hack(e.track, e.at, pt); // 游標甩到被駭的牌、點下，螢幕顯示 > inject OK
 }
 function sceneBanFx(e) {
   const hits = e.hits || {}, n0 = (hits[0] || []).length;

@@ -2,6 +2,8 @@
 // 做法同 scene-hummer.mjs：開局後凍結規則推進（state.running = false），直接開 4 軌、擺好頂牌，再經引擎佇列送出 sceneAct。
 // 建議以 BA_GPU=1 執行；預設無頭軟體繪圖一幀常 0.5～1.5 秒，只能驗證邏輯。BA_ONLY=hack,ban 可只跑指定段落。
 // Task 5（3D 道具）：props（螢幕、游標、警帽）、noWebGL／modelFail（退回：沒有道具、牌面照換）、hackThenBan（駭客後 0.3 秒內蓋章）、perf（門檻）。
+// 需要 BA_GPU=1 的段落：印章顏色（ban、stampThemes、hackThenBan 的 stampInk：軟體繪圖下截圖時機對不上，Task 4 起的 ban 段落就是如此）、
+// perf 門檻（只在 BA_GPU=1 檢查）、hackThenBan 的時間門檻。props 段落用 clockOverride 推進時間，軟體繪圖也能跑。
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { launchGame, GAME_URL, DESKTOP, OUT_DIR, T } from './helpers.mjs';
@@ -328,10 +330,13 @@ async function runProps() {
   try {
     await setup(page);
     assert.ok(await page.evaluate(() => !!window.__sceneProps && window.__sceneProps.stats.ready), 'props: 3D 道具建立並預熱完成（需要 WebGL）');
-    const S = await page.evaluate(() => STEP * 1000);
+    const S = await page.evaluate(() => STEP);
+    // 道具的動畫只看音訊時鐘：這段用 clockOverride 手動推進時間（adv），斷言與畫面幀率無關（預設無頭軟體繪圖也能跑）
+    await page.evaluate(() => { clockOverride = clockNow(); });
+    const adv = async (sec) => { await page.evaluate((sec) => { clockOverride += sec; }, sec); await frames(page, 2); };
     // 駭客：開演 → 螢幕從左下淡入、游標從螢幕中心移到牌桌上方
     await go(page, 'hack');
-    await page.waitForTimeout(6 * S);
+    await adv(6 * S);
     let st = await props(page);
     assert.ok(st.monitor && st.screen === 'code', `props: 螢幕出現、跑程式碼（${JSON.stringify(st)}）`);
     assert.ok(st.cursor && !st.cursor.down, `props: 游標出現（${JSON.stringify(st.cursor)}）`);
@@ -339,48 +344,46 @@ async function runProps() {
     assert.ok(lay.x < lay.w * 0.35 && lay.floor > lay.h * 0.9, `props: 螢幕在左下（${JSON.stringify(lay)}）`);
     await act(page, 'hack');
     const e = (await events(page, 'sceneHack'))[0];
+    await adv(0.1); // 甩到目標（flick 70ms）＋按下
     const c = await cardCenter(page, 0, e.track);
-    await page.waitForTimeout(110); // 甩到目標（flick 70ms）＋按下
     st = await props(page);
-    assert.ok(st.cursor && Math.hypot(st.cursor.x - c.x, st.cursor.y - c.y) < 2, `props: 游標點在被駭的牌（游標 ${JSON.stringify(st.cursor)}／牌 ${JSON.stringify(c)}）`);
+    // 容差 10 px：駭客牌的 hackIn 動畫會左右位移 ≤ 7 px，游標瞄的是生效那一刻的位置
+    assert.ok(st.cursor && st.cursor.down && Math.hypot(st.cursor.x - c.x, st.cursor.y - c.y) < 10, `props: 游標點在被駭的牌（游標 ${JSON.stringify(st.cursor)}／牌 ${JSON.stringify(c)}）`);
     assert.equal(st.screen, 'ok', 'props: 螢幕顯示 > inject OK');
     await shot(page, 'dystopia-hack-cursor.png');
-    await page.waitForTimeout(1400);
+    await adv(1.4);
     st = await props(page);
     assert.ok(!st.monitor && !st.cursor, `props: 點完螢幕淡出（${JSON.stringify(st)}）`);
     // 沒有目標：螢幕 ACCESS DENIED
     await page.evaluate(() => { [0, 1].forEach((sd) => ['A', 'S', 'D', 'F'].forEach((id) => { const c = match.sides[sd].tops[id]; if (c) c.trap = true; })); window.__BAR++; });
-    await go(page, 'hack'); await page.waitForTimeout(500); await act(page, 'hack'); await page.waitForTimeout(110);
+    await go(page, 'hack'); await adv(0.5); await act(page, 'hack'); await adv(0.1);
     st = await props(page);
     assert.equal(st.screen, 'denied', `props: 沒有可改的牌 → ACCESS DENIED（${JSON.stringify(st)}）`);
     await shot(page, 'dystopia-hack-denied.png');
-    await page.waitForTimeout(1400);
+    await adv(1.4);
     await page.evaluate(() => { [0, 1].forEach((sd) => ['A', 'S', 'D', 'F'].forEach((id) => { const c = match.sides[sd].tops[id]; if (c) c.trap = false; })); });
     // 警察：開演 → 警帽從左上掉下；第 8 步前落地（落地悶響只播一次，由道具播）
     const thud0 = await sfxCount(page, 'copThud');
     await go(page, 'police');
-    await page.waitForTimeout(120);
+    await adv(0.15);
     st = await props(page);
     assert.ok(st.cap && !st.capLanded && st.capY < lay.capFloor - 100, `props: 警帽從上方掉下（${JSON.stringify(st)}）`);
-    // 暫停（AudioContext 暫停）時警帽不動
-    await page.evaluate(() => audio.ctx.suspend()); await frames(page, 3);
-    const y1 = (await props(page)).capY; await page.waitForTimeout(250); const y2 = (await props(page)).capY;
-    await page.evaluate(() => audio.ctx.resume());
-    assert.equal(y1, y2, 'props: 暫停時警帽不動');
-    await page.waitForTimeout(8 * S - 120);
+    await adv(8 * S - 0.15 - 0.02);
     st = await props(page);
     assert.ok(st.cap && st.capLanded, `props: 第 8 步前已落地（${JSON.stringify(st)}）`);
     assert.equal(await sfxCount(page, 'copThud') - thud0, 1, 'props: 落地悶響在落地那一刻播一次');
+    await adv(0.02);
     await act(page, 'police');
     await frames(page, 3);
     assert.equal(await sfxCount(page, 'copThud') - thud0, 1, 'props: 蓋章時不重播落地悶響');
     const hk = e.track;
     assert.deepEqual(await bannedIds(page), [hk], 'props: 印章照蓋在駭客牌上');
-    await page.waitForTimeout(700);
+    await adv(0.7);
+    await page.waitForTimeout(250); // 印章落下動畫（CSS，160 ms）
     await shot(page, 'dystopia-cap-landed.png');
     st = await props(page);
     assert.ok(st.cap && Math.abs(st.capY - lay.capFloor) < 1, `props: 停在螢幕的位置（${JSON.stringify(st)}）`);
-    await page.waitForTimeout(1600);
+    await adv(1.6);
     st = await props(page);
     assert.ok(!st.cap, 'props: 警帽淡出');
     // 蓋章比落地早到（直接送 sceneAct）：帽子立刻落地、悶響播一次
@@ -390,10 +393,22 @@ async function runProps() {
     st = await props(page);
     assert.ok(st.cap && st.capLanded, `props: 蓋章先到 → 帽子直接落地（${JSON.stringify(st)}）`);
     assert.equal(await sfxCount(page, 'copThud') - thud1, 1, 'props: 悶響只播一次');
-    // 換曲／回主選單：清掉
+    // 換曲（resetRun → sceneReset）／回主選單（stopAll）：清掉
     await page.evaluate(() => sceneReset());
     st = await props(page);
     assert.ok(!st.cap && !st.monitor, 'props: sceneReset 清掉道具');
+    // 暫停：用真的音訊時鐘。先暫停 AudioContext 再開演，畫面停在起點；繼續後才往下掉
+    await page.evaluate(() => { clockOverride = null; });
+    await page.evaluate(() => audio.ctx.suspend());
+    await page.evaluate(() => { window.__BAR++; }); await go(page, 'police'); await frames(page, 3);
+    const y1 = (await props(page)).capY; await page.waitForTimeout(300); await frames(page, 2); const y2 = (await props(page)).capY;
+    assert.ok(Number.isFinite(y1) && y1 === y2, `props: 暫停時警帽不動（${y1} → ${y2}）`);
+    await page.evaluate(() => audio.ctx.resume()); await page.waitForTimeout(200); await frames(page, 2);
+    const y3 = (await props(page)).capY;
+    assert.ok(y3 > y1, `props: 繼續後往下掉（${y1} → ${y3}）`);
+    await page.evaluate(() => stopAll()); await frames(page, 3);
+    st = await props(page);
+    assert.ok(!st.cap && !st.monitor, 'props: 回主選單（stopAll）清掉道具');
     assert.deepEqual(errors, [], 'props: 無頁面錯誤');
   } finally { await g.close(); }
 }
@@ -447,14 +462,15 @@ async function runHackThenBan() {
     await page.waitForTimeout(80);
     await act(page, 'police');
     const dt = Date.now() - t0;
-    assert.ok(dt < 300, `hackThenBan: 蓋章在駭客後 ${dt} ms（< 300）`);
+    // 時間門檻只在 BA_GPU=1 檢查（預設無頭軟體繪圖一幀 0.5～1.5 秒，page.evaluate 本身就會超過）；新元素沒有 hack-fx 這項不受影響
+    if (process.env.BA_GPU) assert.ok(dt < 300, `hackThenBan: 蓋章在駭客後 ${dt} ms（< 300）`);
     const r = await page.evaluate((id) => { const el = trackOf(0, id).topEl; return { fx: el.classList.contains('hack-fx'), stamp: !!el.querySelector('canvas.stamp'), anim: getComputedStyle(el.querySelector('.face')).animationName }; }, hk);
     assert.deepEqual([r.fx, r.stamp], [false, true], `hackThenBan: 新元素沒有 hack-fx、有印章（${JSON.stringify(r)}）`);
     await page.waitForTimeout(180); // 印章落下動畫 160 ms
     const ink = await stampInk(page, 0, hk, { keepAnim: true });
     const dInk = Date.now() - t0;
     console.log(`  印章顏色（駭客後 ${dInk} ms 內量）：墨的內部 ${ink.n} px、紅色比例 ${ink.redFrac}、中位數 rgb(${ink.median})；face 動畫 ${r.anim}`);
-    assert.ok(dInk < 600, `hackThenBan: 量測在 hackIn（0.6 s）期間內（${dInk} ms）`);
+    if (process.env.BA_GPU) assert.ok(dInk < 600, `hackThenBan: 量測在 hackIn（0.6 s）期間內（${dInk} ms）`);
     assertRed(ink, 'hackThenBan: 駭客後立刻蓋的印章');
     assert.deepEqual(errors, [], 'hackThenBan: 無頁面錯誤');
   } finally { await g.close(); }
