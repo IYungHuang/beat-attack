@@ -4994,8 +4994,11 @@ if (BA.createPetFx) {
 const activeTracks = (side = 0) => stageTracks(side).filter((t) => TW(t).active);
 
 let xf = 1, baseScale = 1, baseScale2 = 1;
+let viewRect = { width: 0, height: 0 }; // W19：#viewport 大小快取（resize 時更新）；每幀的繪製不讀版面
+let fxDirty = true; // W19：特效畫布上一幀有沒有畫東西（沒有就不清，免得整張全螢幕畫布每幀被重新合成）
 function resize() {
   const r = viewport.getBoundingClientRect();
+  viewRect = { width: r.width, height: r.height }; fxDirty = true;
   // W8：雙人局每方只有半個畫面（左右分割＝半寬、上下分割＝半高）
   // 以畫面上的 two-p class 為準（不看 match）：離開雙人局時 match 可能還沒換掉
   const split2 = document.body.classList.contains('two-p');
@@ -6138,11 +6141,14 @@ function burst(t, color) {
   }
 }
 function drawFx(linked, linked2) {
-  const vr = viewport.getBoundingClientRect();
-  fx.clearRect(0, 0, vr.width, vr.height);
+  const busy = linked || linked2 || particles.length > 0;
+  if (!busy && !fxDirty) return; // 上一幀已清空、這一幀也沒東西：不碰畫布
+  if (!viewRect.width) { const r = viewport.getBoundingClientRect(); viewRect = { width: r.width, height: r.height }; }
+  fx.clearRect(0, 0, viewRect.width, viewRect.height);
   if (linked) drawArc(activeTracks(0));
   if (linked2) drawArc(activeTracks(1)); // W8：P2 的連線電弧
   drawParticles();
+  fxDirty = busy;
 }
 function drawArc(trs) {
   const pts = trs.filter((t) => t.topEl).map((t) => centerOf(t)).sort((a, b) => a.x - b.x);

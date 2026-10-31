@@ -132,7 +132,21 @@ async function runCastWarm() {
   } finally { await g.close(); }
 }
 
-const RUNS = { castWarm: runCastWarm, viewportStable: runViewportStable, bgScale: runBgScale, throughput: runThroughput, hitches: runHitches };
+// 每幀不得讀 #viewport 版面（drawFx 每幀 getBoundingClientRect：同一幀稍早改過樣式就會強制排版，開局第一幀 9.7 ms）
+async function runFrameReads() {
+  const g = await openGame();
+  const { page } = g;
+  try {
+    await setTheme(page, 'dystopia');
+    await page.evaluate(() => startMatch('full'));
+    await page.waitForTimeout(T(1500));
+    const n = await page.evaluate(() => new Promise((res) => { let c = 0; const o = viewport.getBoundingClientRect.bind(viewport); viewport.getBoundingClientRect = () => { c++; return o(); }; let k = 0; const f = () => { if (++k < 120) requestAnimationFrame(f); else { delete viewport.getBoundingClientRect; res(c); } }; requestAnimationFrame(f); }));
+    assert.ok(n <= 12, `frameReads: 120 幀內讀 #viewport 版面 ${n} 次（≤ 12，不應每幀讀）`);
+    assert.deepEqual(g.errors, [], 'frameReads: 無頁面錯誤');
+  } finally { await g.close(); }
+}
+
+const RUNS = { frameReads: runFrameReads, castWarm: runCastWarm, viewportStable: runViewportStable, bgScale: runBgScale, throughput: runThroughput, hitches: runHitches };
 const only = (process.env.BA_ONLY || '').split(',').filter(Boolean);
 for (const [k, f] of Object.entries(RUNS)) {
   if (only.length && !only.includes(k)) continue;
