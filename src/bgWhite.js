@@ -938,7 +938,7 @@
     function inGame() { return !!(document.body && document.body.classList.contains('in-game')); }
     function applyQuality() {
       const low = quality === 'low', ig = inGame();
-      const dpr = Math.min(root.devicePixelRatio || 1, low ? 1 : (mobile ? 1.5 : 2));
+      const dpr = Math.min(root.devicePixelRatio || 1, ig ? (low ? 0.75 : 1) : (low ? 1 : (mobile ? 1.5 : 2))); // W19：對局中 1 倍（背景調暗、被牌桌蓋住；Retina／120Hz 省顯示卡）
       renderer.setPixelRatio(dpr); renderer.setSize(width, height, false);
       if (composer) composer.setSize(width, height);
       pU.uPix.value = dpr * height / 2; pU.uDpr.value = dpr;

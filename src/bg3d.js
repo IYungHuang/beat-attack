@@ -2446,7 +2446,20 @@
 
     function setVis(o, v) { if (o.visible !== v) o.visible = v; }
 
+    // W19：解析度倍率。選單維持原畫質（高 2、低 1.5）；對局中背景被牌桌蓋住又調暗，改用 1 倍（低畫質 0.75），
+    // 在 Retina／120Hz 上省下大部分顯示卡負擔（docs/construction/w19-guidance.md）。canvas 的 CSS 大小不變，由瀏覽器放大。
+    function pixelRatioFor(inGame) {
+      const d = window.devicePixelRatio || 1, low = quality === 'low';
+      return inGame ? Math.min(d, low ? 0.75 : 1) : Math.min(d, low ? 1.5 : 2);
+    }
+    function applyPixelRatio(inGame) {
+      const pr = pixelRatioFor(inGame);
+      if (renderer.getPixelRatio() === pr) return;
+      renderer.setPixelRatio(pr); renderer.setSize(width, height, false);
+      if (composer) { if (composer.setPixelRatio) composer.setPixelRatio(pr); composer.setSize(width, height); }
+    }
     function syncVisibility(inGame) {
+      applyPixelRatio(inGame);
       const low = quality === 'low';
       setVis(buildingGroup, !inGame);
       spinners.forEach((s) => setVis(s.group, !inGame));
@@ -2760,7 +2773,6 @@
       setCalm: function (on) { calm = !!on; rainSystem.visible = !calm; },
       setQuality: function (q) {
         quality = q === 'low' ? 'low' : 'high';
-        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, quality === 'low' ? 1.5 : 2));
         const inGame = document.body && document.body.classList.contains('in-game');
         syncVisibility(!!inGame);
         prepareGlitch();
