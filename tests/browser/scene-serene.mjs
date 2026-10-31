@@ -93,7 +93,7 @@ async function runCard({ reduced = false } = {}) {
     if (!reduced) {
       await frames(page, 6);
       const ls = await page.evaluate(() => sereneGl._stats());
-      assert.ok(ls.visible && ls.card, `${tag}: 降臨後 WebGL 疊層在畫匯聚粒子與星芒（${JSON.stringify(ls)}）`);
+      assert.ok(ls.card && (ls.visible || !process.env.BA_GPU), `${tag}: 降臨後 WebGL 疊層在畫匯聚粒子與星芒（${JSON.stringify(ls)}；軟體繪圖一幀可能超過演出長度，只在 BA_GPU=1 檢查可見）`);
       assert.ok(await page.evaluate((id) => trackOf(0, id).topEl.classList.contains('bless-land'), e.lanes[0]), `${tag}: 降臨的牌翻面`);
       await shot(page, 'serene-card.png');
     }
@@ -267,7 +267,28 @@ async function runGlFallback() {
   } finally { await g.close(); }
 }
 
-const RUNS = { glBoot: runGlBoot, glFallback: runGlFallback, lilyFallback: () => runLily({ gl: false }), card: () => runCard(), cardReduced: () => runCard({ reduced: true }), fizzle: runFizzle, lily: () => runLily(), lilyPerf: runLilyPerf, lilyReduced: runLilyReduced, noLoad: runNoLoad, ...(process.env.BA_GPU ? { white: runWhite } : {}) };
+// W18c-2 神聖音效對齊節奏格（八分音符＝2 步；賜牌降臨在第 6 步，也在格上）：降臨鐘聲與百合碎裂的起音誤差 ≤ 5 ms
+async function runSfxBeat() {
+  const g = await launchGame(DESKTOP, { url: urlOf('lily') });
+  const { page, errors } = g;
+  try {
+    await setup(page);
+    const r = await page.evaluate(() => {
+      const out = {}; let cur = null; const ot = tone;
+      tone = (type, f, t, ...a) => { if (cur && out[cur] == null) out[cur] = t; return ot(type, f, t, ...a); };
+      for (const k of ['blessChime', 'lilyShatter']) { cur = k; sfx(k); cur = null; }
+      tone = ot;
+      const grid = STEP * 2, off = (t) => { const x = (t - songStart) / grid; return Math.abs(x - Math.round(x)) * grid * 1000; };
+      return { chime: off(out.blessChime), shat: off(out.lilyShatter), verb: !!sereneVerb() };
+    });
+    console.log(`  起音離格：鐘聲 ${r.chime.toFixed(2)} ms、碎裂 ${r.shat.toFixed(2)} ms`);
+    assert.ok(r.chime <= 5 && r.shat <= 5, `sfxBeat: 起音對齊節奏格（${JSON.stringify(r)}）`);
+    assert.ok(r.verb, 'sfxBeat: 混響建立');
+    assert.deepEqual(errors, [], 'sfxBeat: 無頁面錯誤');
+  } finally { await g.close(); }
+}
+
+const RUNS = { sfxBeat: runSfxBeat, glBoot: runGlBoot, glFallback: runGlFallback, lilyFallback: () => runLily({ gl: false }), card: () => runCard(), cardReduced: () => runCard({ reduced: true }), fizzle: runFizzle, lily: () => runLily(), lilyPerf: runLilyPerf, lilyReduced: runLilyReduced, noLoad: runNoLoad, ...(process.env.BA_GPU ? { white: runWhite } : {}) };
 const only = (process.env.BA_ONLY || '').split(',').filter(Boolean);
 for (const [k, f] of Object.entries(RUNS)) {
   if (only.length && !only.includes(k)) continue;
