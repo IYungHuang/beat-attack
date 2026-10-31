@@ -61,7 +61,7 @@ async function runCard({ reduced = false } = {}) {
     assert.equal(await page.evaluate(() => $('#sceneBar').hidden), false, `${tag}: 預告時場景列可見`);
     assert.match(await page.evaluate(() => $('#sceneKind').textContent), /賜福・牌/, `${tag}: 場景列文字`);
     assert.deepEqual(await page.evaluate(() => stageTracks(0).filter((t) => t.el.classList.contains('bless-aim')).map((t) => t.id)), [lane], `${tag}: 預告軌有柔光 class`);
-    assert.equal((await sfxLog(page)).includes('blessHum'), !reduced, `${tag}: 預告環境音（減少動態不播）`);
+    assert.equal((await sfxLog(page)).some((k) => /^(bless|lily)/.test(k)), false, `${tag}: 預告沒有音效（W18c-3 拿掉）`);
     const fxPx = () => page.evaluate(() => { const c = $('#sereneFx'); if (!c || !c.width) return 0; const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 2) n++; return n; });
     await frames(page, 4);
     if (reduced) { assert.equal(await page.evaluate(() => sereneFx), null, `${tag}: 減少動態不建光束圖層`); assert.equal(await page.evaluate(() => sereneGl), null, `${tag}: 減少動態不建 WebGL 疊層`); }
@@ -84,12 +84,12 @@ async function runCard({ reduced = false } = {}) {
     assert.equal(await page.evaluate((id) => !!trackOf(0, id).topEl.querySelector('.blessmark'), e.lanes[0]), true, `${tag}: 牌面有 ✦ 標記（不只靠顏色）`);
     assert.equal(await page.evaluate(() => stageTracks(0).some((t) => t.el.classList.contains('bless-aim')), `${tag}: 降臨後預告光收掉`), false);
     assert.equal(await page.evaluate(() => document.querySelectorAll('#rvTops .chip.blessed').length), 1, `${tag}: NOVA 小面板同步`);
-    assert.ok((await sfxLog(page)).includes('blessChime'), `${tag}: 降臨音效`);
+    assert.equal((await sfxLog(page)).some((k) => /^(bless|lily)/.test(k)), false, `${tag}: 降臨沒有音效`);
     assert.match(await page.evaluate(() => $('#sceneLanes').textContent), /賜福/, `${tag}: 場景列顯示結果`);
     // 拍中：額外能量 + 音效
     const d = await page.evaluate((id) => { const P = match.sides[0], before = P.energy; match.input(0, { type: 'slap', track: id }, clockNow()); return P.energy - before; }, e.lanes[0]);
     assert.ok(d >= BA_CARD_ENERGY, `${tag}: 拍中多得能量（+${d}）`);
-    assert.ok((await sfxLog(page)).includes('blessTake'), `${tag}: 拍中音效`);
+    assert.equal((await sfxLog(page)).some((k) => /^(bless|lily)/.test(k)), false, `${tag}: 拍中沒有音效`);
     if (!reduced) {
       await frames(page, 6);
       const ls = await page.evaluate(() => sereneGl._stats());
@@ -114,7 +114,7 @@ async function runFizzle() {
     const gl = await page.evaluate(() => { if (!sereneGl) return null; const b = curStep() / 4; sereneGl.frame(b + 3); return sereneGl._stats(); });
     if (gl) assert.ok(!gl.card && !gl.visible, `fizzle: 光柱在 2 拍內收掉，不會一直亮著（${JSON.stringify(gl)}）`);
     assert.deepEqual(await blessedIds(page), [], 'fizzle: 沒有任何牌被賜福');
-    assert.ok((await sfxLog(page)).includes('blessFizzle'), 'fizzle: 落空音效');
+    assert.equal((await sfxLog(page)).some((k) => /^(bless|lily)/.test(k)), false, 'fizzle: 落空沒有音效');
     assert.match(await page.evaluate(() => $('#sceneLanes').textContent || ''), /光散了|^$/, 'fizzle: 沒有失敗橫幅（最多一句柔和的話）');
     assert.deepEqual(errors, [], 'fizzle: 無頁面錯誤');
   } finally { await g.close(); }
@@ -134,7 +134,7 @@ async function runLily({ gl = true } = {}) {
     await drive(page, { type: 'sceneSweep', tracks: [], kind: 'lily', route: null });
     assert.equal(await page.evaluate(() => !!sereneLily), true, 'lily: 開演後百合進行中');
     assert.equal(await page.evaluate(() => sereneLily.gl), gl, `${tag}: ${gl ? '由 WebGL 疊層畫' : '退回 2D'}`);
-    assert.ok((await sfxLog(page)).includes('lilyGrow'), 'lily: 長出音效');
+    assert.equal((await sfxLog(page)).some((k) => /^(bless|lily)/.test(k)), false, 'lily: 長出沒有音效');
     const fxPx = () => page.evaluate(() => { const c = $('#sereneFx'); if (!c || !c.width) return 0; const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 8) n++; return n; });
     // 以拍推進：把 start 改成「現在 − 拍數 × 4 步」（凍結規則時 curStep 不動）
     const at = async (b, name) => { await page.evaluate((b) => { sereneLily.start = curStep() - b * 4; if (sereneGl && sereneLily.gl) sereneGl.cue(Object.assign({ phase: 'lily', beat0: sereneLily.start / 4 }, sereneLily.pts)); }, b); await frames(page, 3); if (name && process.env.BA_GPU) await shot(page, name); return gl ? page.evaluate(() => sereneGl._stats()) : fxPx(); };
@@ -142,7 +142,6 @@ async function runLily({ gl = true } = {}) {
       const s2 = await at(2, 'serene-lily-grow.png'), s6 = await at(6, 'serene-lily-show.png');
       assert.ok(s2.visible && s2.lily && s2.pts > 0, `${tag}: 長出中 WebGL 疊層在畫（${JSON.stringify(s2)}）`);
       assert.ok(s6.visible && s6.drawCalls <= 6, `${tag}: 展示中 draw call ≤ 6（${s6.drawCalls}）`);
-      assert.equal((await sfxLog(page)).includes('lilyShatter'), false, `${tag}: 第 8 拍前不碎裂`);
       const s9 = await at(9, 'serene-lily-pour.png');
       assert.ok(s9.visible, `${tag}: 注入中仍可見`);
     } else {
@@ -150,14 +149,14 @@ async function runLily({ gl = true } = {}) {
       console.log(`  百合像素（2D 備援）：剛開始 ${start}、長出中 ${grow}、展示 ${show}、碎裂尾聲 ${shat}`);
       assert.ok(grow > 0 && show > start && shat < show, `${tag}: 2D 備援時間軸（${start}/${grow}/${show}/${shat}）`);
     }
-    assert.ok((await sfxLog(page)).includes('lilyShatter'), `${tag}: 碎裂音效`);
+    assert.equal((await sfxLog(page)).some((k) => /^(bless|lily)/.test(k)), false, `${tag}: 碎裂沒有音效`);
     await at(6);
     const w0 = await page.evaluate(() => { match.sides[0].energy = 100; updateHud(); return document.querySelector('#enFill').closest('.energy').getBoundingClientRect().width; });
     await drive(page, { type: 'sceneAct', kind: 'lily' });
     await frames(page, 3);
     const e = (await events(page, 'sceneLily'))[0];
     assert.ok(e && e.gain[0] === 20 && e.ext[0] === 20, `lily: 能量滿時整筆變延長（${JSON.stringify(e)}）`);
-    assert.ok((await sfxLog(page)).includes('lilyPour'), 'lily: 注入音效');
+    assert.equal((await sfxLog(page)).some((k) => /^(bless|lily)/.test(k)), false, 'lily: 注入沒有音效');
     await page.waitForTimeout(T(500));
     const w1 = await page.evaluate(() => document.querySelector('#enFill').closest('.energy').getBoundingClientRect().width);
     assert.ok(Math.abs(w1 / w0 - 1.2) < 0.03, `lily: 能量條變長為 1.2 倍（${w0} → ${w1}）`);
@@ -311,7 +310,7 @@ async function runLilyReduced() {
     const n = await page.evaluate(() => { const c = $('#sereneFx'); const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let k = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 8) k++; return k; });
     assert.ok(n > 0, 'lilyReduced: 展示時畫出靜態百合');
     const sf = await sfxLog(page);
-    assert.ok(!sf.includes('lilyGrow') && !sf.includes('lilyShatter'), `lilyReduced: 不播長出／碎裂音效（${sf.join(',')}）`);
+    assert.ok(!sf.some((k) => /^(bless|lily)/.test(k)), `lilyReduced: 沒有音效（${sf.join(',')}）`);
     assert.deepEqual(errors, [], 'lilyReduced: 無頁面錯誤');
   } finally { await g.close(); }
 }
@@ -352,27 +351,6 @@ async function runGlFallback() {
   } finally { await g.close(); }
 }
 
-// W18c-2 神聖音效對齊節奏格（八分音符＝2 步；賜牌降臨在第 6 步，也在格上）：降臨鐘聲與百合碎裂的起音誤差 ≤ 5 ms
-async function runSfxBeat() {
-  const g = await launchGame(DESKTOP, { url: urlOf('lily') });
-  const { page, errors } = g;
-  try {
-    await setup(page);
-    const r = await page.evaluate(() => {
-      const out = {}; let cur = null; const ot = tone;
-      tone = (type, f, t, ...a) => { if (cur && out[cur] == null) out[cur] = t; return ot(type, f, t, ...a); };
-      for (const k of ['blessChime', 'lilyShatter']) { cur = k; sfx(k); cur = null; }
-      tone = ot;
-      const grid = STEP * 2, off = (t) => { const x = (t - songStart) / grid; return Math.abs(x - Math.round(x)) * grid * 1000; };
-      return { chime: off(out.blessChime), shat: off(out.lilyShatter), verb: !!sereneVerb() };
-    });
-    console.log(`  起音離格：鐘聲 ${r.chime.toFixed(2)} ms、碎裂 ${r.shat.toFixed(2)} ms`);
-    assert.ok(r.chime <= 5 && r.shat <= 5, `sfxBeat: 起音對齊節奏格（${JSON.stringify(r)}）`);
-    assert.ok(r.verb, 'sfxBeat: 混響建立');
-    assert.deepEqual(errors, [], 'sfxBeat: 無頁面錯誤');
-  } finally { await g.close(); }
-}
-
 // 降級護欄：演出中連續 30 幀 > 20 ms → 點數減半、DPR 1（此局只降不升）；沒有演出時不計
 async function runDegrade() {
   const g = await launchGame(DESKTOP, { url: urlOf('lily') });
@@ -391,7 +369,8 @@ async function runDegrade() {
   } finally { await g.close(); }
 }
 
-const RUNS = { degrade: runDegrade, sfxBeat: runSfxBeat, cardPerf: runCardPerf, resize: runResize, pause: runPause, backToBack: runBackToBack, glBoot: runGlBoot, glFallback: runGlFallback, lilyFallback: () => runLily({ gl: false }), card: () => runCard(), cardReduced: () => runCard({ reduced: true }), fizzle: runFizzle, lily: () => runLily(), lilyPerf: runLilyPerf, lilyReduced: runLilyReduced, noLoad: runNoLoad, ...(process.env.BA_GPU ? { white: runWhite } : {}) };
+
+const RUNS = { degrade: runDegrade, cardPerf: runCardPerf, resize: runResize, pause: runPause, backToBack: runBackToBack, glBoot: runGlBoot, glFallback: runGlFallback, lilyFallback: () => runLily({ gl: false }), card: () => runCard(), cardReduced: () => runCard({ reduced: true }), fizzle: runFizzle, lily: () => runLily(), lilyPerf: runLilyPerf, lilyReduced: runLilyReduced, noLoad: runNoLoad, ...(process.env.BA_GPU ? { white: runWhite } : {}) };
 const only = (process.env.BA_ONLY || '').split(',').filter(Boolean);
 for (const [k, f] of Object.entries(RUNS)) {
   if (only.length && !only.includes(k)) continue;

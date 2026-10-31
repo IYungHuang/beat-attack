@@ -4680,7 +4680,6 @@ function onSideEvent(e, sd) {
     case 'slapped': {
       flushDeals();
       t.topEl.classList.add('slapped');
-      if (t.topEl.classList.contains('blessed')) sfx('blessTake'); // W18c：拍中被賜福的牌
       if (e.trap) { const tm = t.topEl.querySelector('.trapmark'); if (tm) tm.style.display = 'block'; }
       break;
     }
@@ -5779,19 +5778,6 @@ function stopHummerV8() {
     h.oscs.forEach((o) => { try { o.stop(now); } catch (e) { /* 已停 */ } });
   });
 }
-let sereneVerbNode = null;
-function sereneVerb() { // W18c-2 靜謐混響：程式產生 2.5 秒指數衰減雜訊脈衝（立體聲），惰性建立一次；接在主輸出前
-  const ctx = audio.ctx; if (!ctx) return null;
-  if (sereneVerbNode) return sereneVerbNode;
-  try {
-    const len = Math.floor(ctx.sampleRate * 2.5), buf = ctx.createBuffer(2, len, ctx.sampleRate);
-    for (let c = 0; c < 2; c++) { const d = buf.getChannelData(c); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3.2); }
-    const cv = ctx.createConvolver(); cv.buffer = buf; const g = ctx.createGain(); g.gain.value = 0.5; cv.connect(g); g.connect(audio.dest || audio.master);
-    sereneVerbNode = cv;
-  } catch (e) { sereneVerbNode = null; }
-  return sereneVerbNode;
-}
-function sereneGridT(t) { const g = STEP * 2, k = Math.ceil((t - songStart) / g - 1e-3), r = songStart + k * g; return isFinite(r) && r >= t - 1e-3 ? r : t; } // 下一個八分音符格（≤ 2 步延遲）
 function sfx(type, arg) {
   const ctx = audio.ctx;
   if (!ctx) return;
@@ -5818,15 +5804,6 @@ function sfx(type, arg) {
   else if (type === 'copThud') { const o = tone('sine', 140, t, 0.2, 0.3, 0.003); o.frequency.exponentialRampToValueAtTime(55, t + 0.15); tone('sine', 120, t + 0.26, 0.12, 0.14, 0.003); tone('sine', 110, t + 0.42, 0.09, 0.07, 0.003); }
   else if (type === 'stampHit') { const o = tone('square', 95, t, 0.14, 0.2, 0.002, { type: 'lowpass', f: 320 }); o.frequency.exponentialRampToValueAtTime(48, t + 0.12); noiseHit(t, 0.07, 0.22, 'lowpass', 1100); }
   else if (type === 'bannedTap') tone('triangle', 110, t, 0.09, 0.14, 0.004, { type: 'lowpass', f: 260 });
-  // W18c 靜謐賜福（合成）：預告環境音、降臨、拍中、落空；百合的生長／碎裂／注入
-  // W18c-2：加混響（sereneVerb）與五度／八度 pad；鐘聲、碎裂落在八分音符格上（sereneGridT）
-  else if (type === 'blessHum') { const v = sereneVerb(), B = STEP * 4; [[1, 0.045], [1.5, 0.032], [2, 0.022]].forEach(([m, pk], i) => { tone('sine', root * m, t + i * 0.08, B * 4, pk, B, null); if (v) tone('sine', root * m, t + i * 0.08, B * 4, pk * 1.4, B, null, v); }); }
-  else if (type === 'blessChime') { const tg = sereneGridT(t), v = sereneVerb(); [1, 1.5, 2, 3].forEach((m, i) => { tone(i ? 'sine' : 'triangle', root * 2 * m, tg + i * 0.002, 1.1, 0.09 / (1 + i * 0.4), 0.003); if (v) tone('sine', root * 2 * m, tg, 1.6, 0.08 / (1 + i * 0.4), 0.003, null, v); }); }
-  else if (type === 'blessTake') { tone('triangle', root * 4, t, 0.25, 0.12, 0.004); tone('sine', root * 6, t + 0.05, 0.3, 0.07, 0.004); }
-  else if (type === 'blessFizzle') { const o = tone('sine', root * 3, t, 0.5, 0.05, 0.02); o.frequency.exponentialRampToValueAtTime(root, t + 0.45); }
-  else if (type === 'lilyGrow') { const v = sereneVerb(), B = STEP * 4, t0 = sereneGridT(t), ar = [1, 1.25, 1.5, 2, 2.5, 3, 4, 5]; ar.forEach((m, i) => { const ti = t0 + i * B / 2; tone('sine', root * 2 * m, ti, B * 0.9, 0.045, 0.02); if (v) tone('sine', root * 2 * m, ti, B * 1.5, 0.05, 0.02, null, v); }); } // 4 拍上行琶音（八分音符）
-  else if (type === 'lilyShatter') { const tg = sereneGridT(t), v = sereneVerb(); tone('triangle', root * 6, tg, 0.25, 0.08, 0.002); noiseHit(tg, 0.35, 0.12, 'highpass', 5000); for (let i = 1; i < 6; i++) tone('triangle', root * 6 * (1 + i * 0.12), tg + i * 0.04, 0.2, 0.05, 0.003); if (v) [1, 1.5, 2].forEach((m) => tone('sine', root * 4 * m, tg, 1.8, 0.06, 0.003, null, v)); }
-  else if (type === 'lilyPour') { const o = tone('sine', root * 2, t, 0.7, 0.09, 0.02); o.frequency.exponentialRampToValueAtTime(root * 6, t + 0.6); noiseHit(t, 0.4, 0.04, 'bandpass', 3000); }
   // W18a 跑車：引擎聲（鋸齒波音高上滑）、甩尾（帶通噪音下掃）、撞擊（低頻重擊＋金屬聲）。音量偏小，不蓋過節拍
   else if (type === 'carRev') { const o = tone('sawtooth', 70, t, 0.55, 0.09, 0.02, { type: 'lowpass', f: 700 }); o.frequency.exponentialRampToValueAtTime(190, t + 0.5); }
   else if (type === 'carDrift') {
@@ -8394,7 +8371,7 @@ function sereneGlEnsure() { // W18c-2 WebGL 發光疊層：只建一次；減少
 function sereneRetarget() {} // Task 4/5 填入：resize 後重算快取座標
 // 水晶百合模型（約 740 KB）只在 ?scene=serene 時載入；貼圖解碼成 canvas 給粒子查顏色
 var sereneLilyTex = null, sereneLily = null, sereneCloud = null, sereneGl = null; // sereneCloud：載入時預先算好的白金點雲（W18c-2）
-const SERENE_PTS = 12000; // sereneLily＝{ start, shat, pts, gl } 進行中的百合（gl＝由 WebGL 疊層畫）
+const SERENE_PTS = 12000; // sereneLily＝{ start, pts, gl } 進行中的百合（gl＝由 WebGL 疊層畫）
 (function sereneLilyLoad() {
   if (sceneName() !== 'serene') return;
   const s = document.createElement('script'); s.src = 'assets/models/prop-lily.js';
@@ -8409,7 +8386,6 @@ function sereneLilyFrame(st) { // 每幀：依拍數推進百合（長出 4 拍 
   if (!sereneLily) return;
   const b = (st - sereneLily.start) / 4;
   if (b > 10.1) { sereneLily = null; if (sereneFx) sereneFx.cue({ phase: 'off' }); return; }
-  if (b >= 8 && !sereneLily.shat) { sereneLily.shat = true; if (!sceneReduced()) sfx('lilyShatter'); }
   if (sereneLily.gl) return; // WebGL 疊層由 sereneGlFrame 每幀推進
   const L = BA.propModels && BA.propModels.LILY, fx = sereneFxEnsure(true);
   if (!fx || !L) return;
@@ -8446,7 +8422,6 @@ function serenePreview(e) {
   sereneAim = { from: Math.max(0, e.bar * 16 - 16), to: e.bar * 16, ids: e.kind === 'card' ? e.tracks.slice() : [] };
   sereneAim.ids.forEach((id) => [0, 1].forEach((sd) => { const t = trackOf(sd, id); if (t && (sd === 0 || pveSplit())) t.el.classList.add('bless-aim'); }));
   if (!sceneReduced()) {
-    sfx('blessHum');
     sereneAim.pts = sereneAimPts();
     const gl = sereneGlEnsure();
     if (gl && sereneAim.pts) gl.cue({ phase: 'aim', from: sereneAim.pts.from, to: sereneAim.pts.to, beat0: sereneAim.from / 4 });
@@ -8484,7 +8459,7 @@ function sceneBlessFx(e) { // 賜牌降臨：預告軌的光收掉，被賜福�
   flushDeals();
   Object.keys(lanes).forEach((k) => { const sd = +k; if (sd === 0 || pveSplit()) sceneRefreshTop(sd, lanes[k], false); });
   if (lanes[0] || pveSplit() && lanes[1]) {
-    sfx('blessChime'); sereneRes(`${lanes[0] || lanes[1]} 軌賜福`, true);
+    sereneRes(`${lanes[0] || lanes[1]} 軌賜福`, true);
     if (lanes[0] && !sceneReduced()) {
       const t = trackOf(0, lanes[0]), pt = serenePoint(t && t.topEl);
       if (t && t.topEl) { t.topEl.classList.add('bless-land'); t.topEl.style.setProperty('--beat-sec', (STEP * 4).toFixed(3) + 's'); }
@@ -8493,14 +8468,13 @@ function sceneBlessFx(e) { // 賜牌降臨：預告軌的光收掉，被賜福�
       if (bgWhite && profile.theme === 'white') bgWhite.bless({ phase: 'converge' });
     }
   }
-  else { sfx('blessFizzle'); sereneRes('光散了', false); if (sereneGl) sereneGl.cue({ phase: 'fizzle', beat0: curStep() / 4 }); } // W18c-2：光柔和散掉（沒有星芒與匯聚）
+  else { sereneRes('光散了', false); if (sereneGl) sereneGl.cue({ phase: 'fizzle', beat0: curStep() / 4 }); } // W18c-2：光柔和散掉（沒有星芒與匯聚）
 }
 function sceneLilyFx(e) { // 百合：碎片注入能量條那一刻；能量條的延長由 energyCap 事件與 updateHud 呈現
   sereneAimClear();
   sereneLily = null;
   const box = $('#enFill').closest('.energy');
   if (box) { box.classList.add('en-pulse'); setTimeout(() => box.classList.remove('en-pulse'), 700); }
-  sfx('lilyPour');
   const g = (e.gain || {})[0] || 0, x = (e.ext || {})[0] || 0;
   sereneRes(x > 0 ? `能量條延長 +${x}` : `能量 +${g}`, true);
 }
@@ -8519,10 +8493,9 @@ function sceneGo(e) {
   sceneTargets(null, false);
   sceneKindLabel(e.kind);
   if (e.kind === 'lily') { // W18c：百合在事件小節開頭開始長出，碎片抵達能量條那一刻（lilySteps 步後）規則生效
-    sereneAimClear(); sereneLily = { start: e.bar * 16, shat: false, pts: sereneLilyPts(), gl: false };
+    sereneAimClear(); sereneLily = { start: e.bar * 16, pts: sereneLilyPts(), gl: false };
     const gl = sereneCloud && sereneGlEnsure();
     if (gl) { gl.cue(Object.assign({ phase: 'lily', beat0: sereneLily.start / 4 }, sereneLily.pts)); sereneLily.gl = true; }
-    if (!sceneReduced()) sfx('lilyGrow');
     return;
   }
   if (sceneIsSerene(e.kind)) return; // 賜牌：開演沒有畫面動作（光與人形由預告進度帶；降臨在 sceneBless）
