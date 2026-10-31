@@ -80,7 +80,41 @@ async function runToggle() {
   } finally { await g.close(); }
 }
 
-const RUNS = { toggle: runToggle, theme: runTheme, oldSave: runOldSave, url: runUrl };
+// 模型依目前場景載入：新存檔（躁動）只載躁動道具；換到靜謐補載百合、換到霓虹補載兩台車；關掉開關＋重新整理就都不載
+const loaded = (page) => page.evaluate(() => ['car-predator', 'car-warden', 'prop-monitor', 'prop-cap', 'prop-lily'].filter((k) => document.querySelector(`script[src*="${k}"]`)));
+async function runAssets() {
+  const g = await open('', (page) => page.addInitScript(() => { if (!sessionStorage.getItem('__a')) { sessionStorage.setItem('__a', '1'); try { localStorage.clear(); } catch (e) { /* 略 */ } } }));
+  const { page, errors } = g;
+  try {
+    await page.waitForTimeout(T(800));
+    const a0 = await loaded(page);
+    assert.ok(a0.includes('prop-monitor') && !a0.includes('prop-lily') && !a0.includes('car-predator'), `assets: 躁動主題只載躁動道具（${a0}）`);
+    await page.evaluate(() => setTheme('white'));
+    await page.waitForTimeout(T(300));
+    assert.ok((await loaded(page)).includes('prop-lily'), 'assets: 換到靜謐補載百合');
+    await page.evaluate(() => setTheme('neon'));
+    await page.waitForFunction(() => !!document.querySelector('script[src*="car-predator"]'), null, { timeout: T(5000) });
+    await page.evaluate(() => { profile.sceneEvents = false; save(); });
+    await page.reload();
+    await page.waitForFunction(() => typeof startMatch === 'function', null, { timeout: T(20000) });
+    await page.waitForTimeout(T(800));
+    assert.deepEqual(await loaded(page), [], 'assets: 關掉開關後重新整理不載任何場景模型');
+    assert.deepEqual(errors, [], 'assets: 無頁面錯誤');
+  } finally { await g.close(); }
+}
+// 模型被擋掉（載入失敗）時開一般對戰：無頁面錯誤、引擎照常排場景
+async function runBlocked() {
+  const g = await open('', (page) => page.route(/assets\/models\/(car|prop)-[a-z]+\.js/, (r) => r.abort()));
+  const { page, errors } = g;
+  try {
+    await page.evaluate(() => setTheme('white'));
+    await page.waitForTimeout(T(500));
+    assert.equal(await sceneOf(page), 'serene', 'blocked: 照常排場景');
+    const bad = errors.filter((e) => !/net::ERR_FAILED|Failed to load resource/.test(e)); assert.deepEqual(bad, [], 'blocked: 除了載入失敗本身之外無頁面錯誤：' + bad.join(' | '));
+  } finally { await g.close(); }
+}
+
+const RUNS = { assets: runAssets, blocked: runBlocked, toggle: runToggle, theme: runTheme, oldSave: runOldSave, url: runUrl };
 const only = (process.env.BA_ONLY || '').split(',').filter(Boolean);
 for (const [k, f] of Object.entries(RUNS)) {
   if (only.length && !only.includes(k)) continue;

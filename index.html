@@ -4425,6 +4425,7 @@ function setTheme(t) {
   t = (t === 'neon' || t === 'white') ? t : 'dystopia';
   profile.theme = t;
   BA.artTheme = t;
+  sceneAssetsEnsure(); // W18d：換主題就補載新主題的場景模型
   document.documentElement.dataset.theme = t;
   const css = document.getElementById('themeCss'); if (css) css.disabled = (t !== 'dystopia');
   const wcss = document.getElementById('themeWhiteCss'); if (wcss) wcss.disabled = (t !== 'white');
@@ -8228,8 +8229,8 @@ function sceneFloorState(side = 0) {
 // 載入完成（成功或失敗）後 window.__sceneCarSettled = true。
 const sceneUrl = () => ((location.search.match(/[?&]scene=(neon|dystopia|serene|off)(&|$)/) || [])[1] || null); // 網址 ?scene=（測試用，優先於主題；off＝強制不開）
 const sceneForMatch = () => { const u = sceneUrl(); if (u) return u === 'off' ? null : u; if (window.__BA_TEST_NO_SCENE) return null; return profile.sceneEvents === false ? null : BA.sceneForTheme(profile.theme); }; // __BA_TEST_NO_SCENE：瀏覽器測試框架預設設定（tests/browser/helpers.mjs），既有測試以沒有場景為基準 // W18d：一般對戰與每日挑戰的場景（依主題、可關）
-const sceneWanted = () => /[?&]scene=neon(&|$)/.test(location.search); // W18a 原型旗標（跑車 3D 只在霓虹載入）
-const sceneName = () => (/[?&]scene=dystopia(&|$)/.test(location.search) ? 'dystopia' : /[?&]scene=serene(&|$)/.test(location.search) ? 'serene' : sceneWanted() ? 'neon' : null); // W18c：靜謐（賜福）原型旗標 // W18b：躁動（駭客／警察）原型旗標
+
+const sceneName = () => sceneForMatch(); // W18d：這個頁面下一局會用到的場景（網址優先，否則依主題與開關）；模型載入看它 // W18c：靜謐（賜福）原型旗標 // W18b：躁動（駭客／警察）原型旗標
 // W18a：測試／截圖用，網址 sceneKind=(car|smoke|hack|police)、sceneRoute=(A|B)；種類只收該場景有的（躁動：hack|police），都沒有時 null
 const sceneForce = (scene = 'neon') => {
   const k = (location.search.match(/[?&]sceneKind=(car|smoke|hack|police|card|lily)(&|$)/) || [])[1], r = (location.search.match(/[?&]sceneRoute=(A|B)(&|$)/) || [])[1];
@@ -8239,9 +8240,14 @@ const sceneForce = (scene = 'neon') => {
 const sceneReduced = () => isReducedMotion() || !!profile.reducedMotion; // 系統設定或遊戲內「減少動態」
 var sceneCar3d = null;
 window.__sceneCar3d = null; window.__sceneCarSettled = false;
+var sceneAssetsReady; // W18d：開機時載入函式都定義好才設 true（setTheme 在開機早期就會被呼叫）
+function sceneAssetsEnsure() { if (!sceneAssetsReady) return; sceneCarLoad(); scenePropsLoad(); sereneLilyLoad(); } // 依目前會用到的場景補載模型（已載入的不重載）
+var sceneCarStarted = false; // W18d：只載一次；換到霓虹主題時才補載
 function sceneCarLoad() {
   const settle = () => { window.__sceneCar3d = sceneCar3d; window.__sceneCarSettled = true; };
-  if (!sceneWanted() || !BA.createSceneCar3d || sceneReduced()) { settle(); return; }
+  if (sceneCarStarted) return;
+  if (sceneName() !== 'neon' || !BA.createSceneCar3d || sceneReduced()) { settle(); return; }
+  sceneCarStarted = true; window.__sceneCarSettled = false;
   const load = (src, ok, fail) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = fail; document.head.appendChild(s); };
   // 先載跑車（Predator），再載悍馬（Warden）；兩個都結束才 settle。悍馬失敗只影響悍馬（退回 2D），跑車照用 3D
   const warden = () => {
@@ -8319,14 +8325,16 @@ var sceneFx = BA.createSceneFx({
   jolt: (kind, ids) => sceneJolt(kind, ids),
 });
 { const r0 = viewport.getBoundingClientRect(); sceneFx.resize(r0.width, r0.height, Math.min(2, window.devicePixelRatio || 1)); }
-sceneCarLoad();
 // W18b 躁動 3D 道具（螢幕、警帽、游標）：只在 ?scene=dystopia 時才載入兩個模型（約 840 KB）並建立；three 已由 vendor/three.min.js 全域載入。
 // WebGL／模型失敗或減少動態時 sceneProps = null → 不畫 3D 道具，牌面規則、印章與音效照常。載入結束（成功或失敗）後 window.__scenePropsSettled = true。
 var sceneProps = null;
 window.__sceneProps = null; window.__scenePropsSettled = false;
+var scenePropsStarted = false; // W18d：只載一次；換到躁動主題時才補載
 function scenePropsLoad() {
   const settle = () => { window.__sceneProps = sceneProps; window.__scenePropsSettled = true; };
+  if (scenePropsStarted) return;
   if (sceneName() !== 'dystopia') { settle(); return; }
+  scenePropsStarted = true; window.__scenePropsSettled = false;
   dystopiaPrewarm();
   if (!BA.createSceneProps3d || sceneReduced()) { settle(); return; }
   const load = (src, ok, fail) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = fail; document.head.appendChild(s); };
@@ -8373,7 +8381,6 @@ function scenePropsTarget(e) {
   const i = activeTracks().findIndex((t) => t.id === e.track); // NOVA 小面板（#rival）的 chip
   return i >= 0 ? scenePropsRect(document.querySelectorAll('#rvTops .chip')[i]) : null;
 }
-scenePropsLoad();
 const sceneKindLabel = (kind) => { const bar = $('#sceneBar'); if (bar) bar.classList.toggle('serene', kind === 'card' || kind === 'lily'); const el = $('#sceneKind'); if (el) el.textContent = { smoke: '悍馬・燻煙', hack: '駭客', police: '警察', card: '賜福・牌', lily: '賜福・百合' }[kind] || '跑車'; };
 // ---- W18c 靜謐賜福畫面（賜牌／水晶百合；規則在引擎 sceneAct，這裡只吃事件）----
 // 預告期間（前一小節）：賜牌的軌邊泛起柔光（--bless-k 0→1），百合的光落在畫面中央（Task 6／7 接 3D 人形與粒子）。
@@ -8407,12 +8414,15 @@ function sereneGlEnsure() { // W18c-2 WebGL 發光疊層：只建一次；減少
 // 水晶百合模型（約 740 KB）只在 ?scene=serene 時載入；貼圖解碼成 canvas 給粒子查顏色
 var sereneLilyTex = null, sereneLily = null, sereneCloud = null, sereneGl = null; // sereneCloud：載入時預先算好的白金點雲（W18c-2）
 const SERENE_PTS = 8000; // sereneLily＝{ start, pts, gl } 進行中的百合（gl＝由 WebGL 疊層畫）
-(function sereneLilyLoad() {
-  if (sceneName() !== 'serene') return;
+var sereneLilyStarted = false; // W18d：只載一次；換到靜謐主題時才補載
+function sereneLilyLoad() {
+  if (sereneLilyStarted || sceneName() !== 'serene') return;
+  sereneLilyStarted = true;
   const s = document.createElement('script'); s.src = 'assets/models/prop-lily.js';
   s.onload = () => { const L = BA.propModels && BA.propModels.LILY; if (!L) return; const idle = window.requestIdleCallback ? (f) => requestIdleCallback(f, { timeout: 1000 }) : (f) => setTimeout(f, 50); idle(() => { /* 對局中畫面忙、可能一直沒有空閒：最多等 1 秒 */ if (BA.buildLilyCloud) sereneCloud = BA.buildLilyCloud(L, SERENE_PTS, 7); const gl = sereneCloud && sereneGlEnsure(); if (gl) { gl.setCloud(sereneCloud); gl.warm(); } }); /* W18c-3：點雲一就緒就建疊層並預先編譯，開演時不卡 */ const im = new Image(); im.onload = () => { const cv = document.createElement('canvas'); cv.width = im.width; cv.height = im.height; cv.getContext('2d').drawImage(im, 0, 0); sereneLilyTex = cv; }; im.src = L.tex; };
   document.head.appendChild(s);
-})();
+}
+sceneAssetsReady = true; sceneAssetsEnsure(); // 開機：依目前主題載入（三個載入函式都已定義）
 function sereneLilyPts() { // 百合底部中心、高度、能量條中心（相對 #viewport）；只在開演與 resize 時讀版面
   const v = $('#viewport').getBoundingClientRect();
   return { center: { x: v.width * 0.5, y: v.height * 0.8 }, height: Math.min(v.height * 0.66, 480), bar: serenePoint($('#enFill').closest('.energy')) };
@@ -10267,6 +10277,7 @@ document.querySelectorAll('.stg-tab').forEach((b) => b.addEventListener('click',
 $('#mSceneEvents').addEventListener('click', () => { // W18d：場景事件開關（只影響下一局）
   profile.sceneEvents = profile.sceneEvents === false;
   save();
+  sceneAssetsEnsure();
   updateSettingsUI();
 });
 $('#mReducedMotion').addEventListener('click', () => {
