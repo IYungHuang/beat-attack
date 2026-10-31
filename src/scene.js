@@ -15,19 +15,25 @@
     kindWeights: { car: 0.5, smoke: 0.5 }, // 【推測】載具種類比例（悍馬煙霧，見 docs/design/w18a-hummer-smoke-design.md）
     smokeSteps: 16,   // 【推測】煙霧留在軌道上的步數
     routes: ['B'],    // 悍馬路線（設計 §8 試玩裁決：只留路線 B；路線 A 程式保留，網址 sceneRoute=A 仍可強制；之後要輪替改回 ['A', 'B']）
-    actStep: { hack: 6, police: 8 }, // 【推測】躁動（W18b）：規則生效點＝小節內第幾步（駭客點下去、印章落下）；目標在那一刻才選
+    actStep: { hack: 6, police: 8, card: 6 }, // 【推測】躁動（W18b）：規則生效點＝小節內第幾步（駭客點下去、印章落下）；目標在那一刻才選
     policeMisfire: 0.5, // 【推測】躁動警察：桌上沒有小丑牌時誤傷一張普通牌的機率
+    // 靜謐（W18c）賜福：賜牌（card）在事件小節內 actStep.card 步轉牌；水晶百合（lily）依曲速算生效步（sceneLilySteps）。數值全部【推測】。
+    cardEnergy: 15,   // 拍中被賜福的牌額外補的能量
+    lilyEnergy: 20,   // 百合補的能量；超出上限的部分變成暫時延長
+    lilyCapSteps: 64, // 能量條延長維持的步數（4 小節）
+    lilyGrowSec: 2, lilyShowSec: 2, lilyPourSec: 1, // 百合長出／展示／碎裂注入的秒數（畫面時間軸，也決定生效步）
     previewStep: 0,   // 預告在前一小節開頭（整個小節 ≈ 16 步）：讓車輛有時間出場、甩尾（試玩回饋：1 拍太短、看不懂）。原提案是 12（第 4 拍）
   };
 
   // 候選小節：扣掉前後各 margin 小節、link 段整段（Q-W18-8：不抵銷玩家對共鳴窗口的準備）。
-  BA.sceneCandidates = function (chart) {
+  // tail：尾端多排除幾個小節（靜謐的百合從開始到生效跨過數個小節，要在曲子結束前生效）；預設 0＝與以前相同。
+  BA.sceneCandidates = function (chart, tail) {
     var cfg = BA.SCENE_CFG, out = [], bar = 0, total = 0;
     (chart.sections || []).forEach(function (s) { total += s.bars; });
     (chart.sections || []).forEach(function (s) {
       for (var i = 0; i < s.bars; i++, bar++) {
         if (s.link === true) continue;
-        if (bar < cfg.margin || bar >= total - cfg.margin) continue;
+        if (bar < cfg.margin || bar >= total - cfg.margin - (tail || 0)) continue;
         out.push(bar);
       }
     });
@@ -36,8 +42,8 @@
 
   // 整局的事件小節（Q-W18-5：開局由種子一次算好）。回傳遞增的小節陣列；候選不夠時回傳較少的次數（可能為空）。
   // 作法：把候選範圍等分成 N 段，每段內用 eventRng 抽一個候選；抽到的與前一個相隔不足 minGap 時，往後找第一個夠遠的候選。
-  BA.sceneBars = function (chart, seed) {
-    var cfg = BA.SCENE_CFG, cand = BA.sceneCandidates(chart);
+  BA.sceneBars = function (chart, seed, tail) {
+    var cfg = BA.SCENE_CFG, cand = BA.sceneCandidates(chart, tail);
     if (!cand.length) return [];
     var n = cfg.minCount + (BA.eventRng(seed, 'scene-count', 0, 0)() < 0.5 ? 0 : 1);
     // 候選不夠放 n 次（含最小間隔）時降低次數
@@ -67,6 +73,7 @@
   BA.SCENES = {
     neon: { kinds: ['car', 'smoke'], weights: BA.SCENE_CFG.kindWeights, preview: true },
     dystopia: { kinds: ['hack', 'police'], weights: { hack: 0.5, police: 0.5 }, preview: false }, // 【推測】比例；躁動不預告
+    serene: { kinds: ['card', 'lily'], weights: { card: 0.5, lily: 0.5 }, preview: true }, // W18c 靜謐賜福：賜牌／水晶百合；【推測】比例
   };
   BA.SCENE_KINDS = BA.SCENES.neon.kinds;
 
@@ -86,12 +93,28 @@
     return r[Math.min(r.length - 1, Math.floor(u * r.length))];
   };
 
+  // 靜謐：水晶百合從事件小節開頭到「碎片抵達能量條」的步數（引擎不讀 BPM，由 meta 帶進去）。
+  BA.sceneLilySteps = function (bpm) {
+    var c = BA.SCENE_CFG;
+    return Math.ceil((c.lilyGrowSec + c.lilyShowSec + c.lilyPourSec) / (60 / bpm / 4));
+  };
+
+  // 靜謐賜牌的預告軌：在作用中軌道均勻挑一條（新亂數鍵 'scene-bless'；預告與降臨用同一個結果）。
+  BA.sceneBlessLane = function (seed, bar, activeIds) {
+    var ids = typeof activeIds === 'string' ? activeIds.split('') : (activeIds || []).slice();
+    return ids[Math.min(ids.length - 1, Math.floor(BA.eventRng(seed, 'scene-bless', bar, 0)() * ids.length))];
+  };
+
   // 開局 meta：force 可省略，{ kind?, route? }（測試與截圖用）；scene＝'neon'（預設）或 'dystopia'（躁動，routes 全為 null）。
   BA.sceneFxMeta = function (chart, seed, force, scene) {
-    var sc = scene || 'neon', bars = BA.sceneBars(chart, seed), f = force || {};
+    var sc = scene || 'neon', f = force || {};
+    var lilySteps = sc === 'serene' ? BA.sceneLilySteps(chart.bpm) : 0;
+    var bars = BA.sceneBars(chart, seed, sc === 'serene' ? Math.ceil(lilySteps / 16) : 0);
     var kinds = f.kind ? bars.map(function () { return f.kind; }) : BA.sceneKinds(chart, seed, sc);
     var routes = kinds.map(function (k, i) { return k === 'smoke' ? (f.route || BA.sceneRoute(seed, bars[i])) : null; });
-    return { scene: sc, bars: bars, kinds: kinds, routes: routes, seed: seed };
+    var meta = { scene: sc, bars: bars, kinds: kinds, routes: routes, seed: seed };
+    if (sc === 'serene') meta.lilySteps = lilySteps; // 只有靜謐才有這個鍵（霓虹／躁動的輸出不變）
+    return meta;
   };
 
   // 某小節的載具種類與路線。舊 meta（沒有 kinds／routes）一律當跑車。
