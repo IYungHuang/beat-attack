@@ -100,10 +100,12 @@
 - Consumes: Task 1 的 `sceneSweep`／`sceneAct` 事件形狀、`SCENE_CFG.policeMisfire`。
 - Produces（事件，畫面與 AI 用）：
   - `{ type: 'sceneGo', side: -1, bar, kind: 'hack'|'police', tracks: [], swept: {} }`（小節開頭；`swept` 為空物件，沿用畫面端讀法）。
-  - `{ type: 'sceneHack', side: -1, bar, track: id|null, sides: [si…] }`：`track` 為 null 表示沒有可改的牌（畫面顯示 ACCESS DENIED）；`sides` 是實際被改的側。
+  - `{ type: 'sceneHack', side: -1, bar, track: id|null, sides: [si…], at }`：`track` 為 null 表示沒有可改的牌（Task 5 的 3D 螢幕顯示 ACCESS DENIED；製作人 2026-10-31 裁決：躁動不顯示場景列文字）；`sides` 是實際被改的側；`at`＝生效時刻（引擎時間，秒），模擬玩家重判用它當反應時間起點（修正 1 補記）。被駭的牌 `t0` 也重設為這個時刻。
   - `{ type: 'sceneBan', side: -1, bar, misfire: bool, hits: { [si]: [id…] } }`：`hits` 空＝警帽落地但沒蓋到牌。
   - `{ type: 'bannedSlap', side: si, track: id }`：拍到失效牌（只給畫面播音效）。
-  - 牌物件旗標：`hacked: true`（同時 `joker: true`）、`banned: true`。
+  - 牌物件旗標：`hacked: true`（同時 `joker: true`）、`banned: true`、`banSeed`（蓋章時才設，＝bar×8＋軌序，畫面重繪印章用；修正 1 補記）。
+  - `{ type: 'aiHarmVoid', side: 1, res: 'banned' }`：NOVA 已排好的共鳴快照裡有 banned，結算時作廢（修正 1 補記）。
+  - 排程順序（製作人裁決 RW1，修正 1）：`sceneAct` 排在同一步的 `deal`／`rdeal` 之後。
   - `match` API 加 `isBanned(card) → bool`（AI 共用）。
 
 - [ ] **Step 1: 寫失敗測試**（直接擺牌的寫法照 `tests/new-cards.test.mjs`／既有 smoke 測試；用 `m.input`／`m.enqueue` 送 `sceneAct`）
