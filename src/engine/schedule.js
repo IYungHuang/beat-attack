@@ -17,9 +17,17 @@
       if (bi === 0) o.push({ t: t, type: 'section', sec: sec });
       // W18a：場景效果（只有開了 world.sceneFx 才有；排在 bar／section 之後、這一步的落牌之前，所以撞的是落牌前就在場上的牌）
       var SF = W.sceneFx;
-      if (SF && SF.bars.indexOf(bar) >= 0) { var ke = BA.sceneEventAt(SF, bar); o.push({ t: t, type: 'sceneSweep', bar: bar, tracks: BA.sceneLanes(SF.seed, bar, sec.tracks), kind: ke.kind, route: ke.route }); }
+      if (SF && SF.bars.indexOf(bar) >= 0) {
+        var ke = BA.sceneEventAt(SF, bar);
+        // W18b 躁動：sceneSweep 只讓畫面開演（沒有軌），規則在 actStep 的 sceneAct 才生效
+        o.push({ t: t, type: 'sceneSweep', bar: bar, tracks: SF.scene === 'dystopia' ? [] : BA.sceneLanes(SF.seed, bar, sec.tracks), kind: ke.kind, route: ke.route });
+      }
     }
-    if (W.sceneFx && s === BA.SCENE_CFG.previewStep && W.sceneFx.bars.indexOf(bar + 1) >= 0) { // 預告：前一小節第 4 拍
+    if (W.sceneFx && W.sceneFx.scene === 'dystopia') { // W18b：事件小節內第 actStep 步推 sceneAct
+      var ka = BA.sceneEventAt(W.sceneFx, bar);
+      if (W.sceneFx.bars.indexOf(bar) >= 0 && s === BA.SCENE_CFG.actStep[ka.kind]) o.push({ t: t, type: 'sceneAct', bar: bar, kind: ka.kind });
+    }
+    if (W.sceneFx && BA.SCENES[W.sceneFx.scene || 'neon'].preview && s === BA.SCENE_CFG.previewStep && W.sceneFx.bars.indexOf(bar + 1) >= 0) { // 預告：前一小節第 4 拍
       var kp = BA.sceneEventAt(W.sceneFx, bar + 1);
       o.push({ t: t, type: 'scenePreview', bar: bar + 1, tracks: BA.sceneLanes(W.sceneFx.seed, bar + 1, o.secOfBar(bar + 1).tracks), kind: kp.kind, route: kp.route });
     }

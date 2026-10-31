@@ -15,6 +15,8 @@
     kindWeights: { car: 0.5, smoke: 0.5 }, // 【推測】載具種類比例（悍馬煙霧，見 docs/design/w18a-hummer-smoke-design.md）
     smokeSteps: 16,   // 【推測】煙霧留在軌道上的步數
     routes: ['B'],    // 悍馬路線（設計 §8 試玩裁決：只留路線 B；路線 A 程式保留，網址 sceneRoute=A 仍可強制；之後要輪替改回 ['A', 'B']）
+    actStep: { hack: 6, police: 8 }, // 【推測】躁動（W18b）：規則生效點＝小節內第幾步（駭客點下去、印章落下）；目標在那一刻才選
+    policeMisfire: 0.5, // 【推測】躁動警察：桌上沒有小丑牌時誤傷一張普通牌的機率
     previewStep: 0,   // 預告在前一小節開頭（整個小節 ≈ 16 步）：讓車輛有時間出場、甩尾（試玩回饋：1 拍太短、看不懂）。原提案是 12（第 4 拍）
   };
 
@@ -61,14 +63,19 @@
     return [ids[start], ids[start + 1]];
   };
 
-  BA.SCENE_KINDS = ['car', 'smoke'];
+  // 各場景的事件種類表（W18b）。neon 的 weights 與 SCENE_CFG.kindWeights 是同一個物件。
+  BA.SCENES = {
+    neon: { kinds: ['car', 'smoke'], weights: BA.SCENE_CFG.kindWeights, preview: true },
+    dystopia: { kinds: ['hack', 'police'], weights: { hack: 0.5, police: 0.5 }, preview: false }, // 【推測】比例；躁動不預告
+  };
+  BA.SCENE_KINDS = BA.SCENES.neon.kinds;
 
-  // 每個事件小節的載具種類（與 sceneBars 一一對應）；由種子決定，依 SCENE_KINDS 順序累加 kindWeights。
-  BA.sceneKinds = function (chart, seed) {
-    var w = BA.SCENE_CFG.kindWeights;
+  // 每個事件小節的種類（與 sceneBars 一一對應）；由種子決定，依該場景 kinds 順序累加 weights。scene 省略＝'neon'。
+  BA.sceneKinds = function (chart, seed, scene) {
+    var sc = BA.SCENES[scene || 'neon'], kinds = sc.kinds, w = sc.weights;
     return BA.sceneBars(chart, seed).map(function (bar) {
-      var u = BA.eventRng(seed, 'scene-kind', bar, 0)(), acc = 0, pick = BA.SCENE_KINDS[BA.SCENE_KINDS.length - 1];
-      for (var i = 0; i < BA.SCENE_KINDS.length; i++) { acc += w[BA.SCENE_KINDS[i]]; if (acc > u) { pick = BA.SCENE_KINDS[i]; break; } }
+      var u = BA.eventRng(seed, 'scene-kind', bar, 0)(), acc = 0, pick = kinds[kinds.length - 1];
+      for (var i = 0; i < kinds.length; i++) { acc += w[kinds[i]]; if (acc > u) { pick = kinds[i]; break; } }
       return pick;
     });
   };
@@ -79,12 +86,12 @@
     return r[Math.min(r.length - 1, Math.floor(u * r.length))];
   };
 
-  // 開局 meta：force 可省略，{ kind?, route? }（測試與截圖用）。
-  BA.sceneFxMeta = function (chart, seed, force) {
-    var bars = BA.sceneBars(chart, seed), f = force || {};
-    var kinds = f.kind ? bars.map(function () { return f.kind; }) : BA.sceneKinds(chart, seed);
+  // 開局 meta：force 可省略，{ kind?, route? }（測試與截圖用）；scene＝'neon'（預設）或 'dystopia'（躁動，routes 全為 null）。
+  BA.sceneFxMeta = function (chart, seed, force, scene) {
+    var sc = scene || 'neon', bars = BA.sceneBars(chart, seed), f = force || {};
+    var kinds = f.kind ? bars.map(function () { return f.kind; }) : BA.sceneKinds(chart, seed, sc);
     var routes = kinds.map(function (k, i) { return k === 'smoke' ? (f.route || BA.sceneRoute(seed, bars[i])) : null; });
-    return { scene: 'neon', bars: bars, kinds: kinds, routes: routes, seed: seed };
+    return { scene: sc, bars: bars, kinds: kinds, routes: routes, seed: seed };
   };
 
   // 某小節的載具種類與路線。舊 meta（沒有 kinds／routes）一律當跑車。
