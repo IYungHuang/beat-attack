@@ -2459,15 +2459,16 @@
       const key = curTheme + '/' + quality;
       if (prewarmBusy || prewarmDone === key) return Promise.resolve(false);
       prewarmBusy = true;
+      // compileAsync 在呼叫當下就同步收集物件、送出編譯，之後只是等完成——呼叫完立刻恢復選單的可見狀態與相機圖層
       syncVisibility(true);
       const mask = camera.layers.mask; camera.layers.enableAll(); // 躁動對局用的相機圖層與選單不同：預熱時全部看得到
       const texs = new Set();
       scene.traverseVisible((o) => { const ms = Array.isArray(o.material) ? o.material : [o.material]; ms.forEach((m) => { if (!m) return; Object.values(m).forEach((v) => { if (v && v.isTexture) texs.add(v); }); if (m.uniforms) Object.values(m.uniforms).forEach((u) => { if (u && u.value && u.value.isTexture) texs.add(u.value); }); }); });
-      const done = () => { texs.forEach((t) => { try { renderer.initTexture(t); } catch (e) { /* 略 */ } }); const ig = !!(document.body && document.body.classList.contains('in-game')); camera.layers.mask = mask; syncVisibility(ig); prewarmBusy = false; prewarmDone = key; return true; };
-      try {
-        if (renderer.compileAsync) return renderer.compileAsync(scene, camera).then(done, () => { camera.layers.mask = mask; prewarmBusy = false; return false; });
-        renderer.compile(scene, camera); return Promise.resolve(done());
-      } catch (e) { camera.layers.mask = mask; prewarmBusy = false; return Promise.resolve(false); }
+      let p;
+      try { p = renderer.compileAsync ? renderer.compileAsync(scene, camera) : (renderer.compile(scene, camera), Promise.resolve()); } catch (e) { p = Promise.reject(e); }
+      camera.layers.mask = mask; syncVisibility(!!(document.body && document.body.classList.contains('in-game')));
+      texs.forEach((t) => { try { renderer.initTexture(t); } catch (e) { /* 略 */ } });
+      return p.then(() => { prewarmBusy = false; prewarmDone = key; return true; }, () => { prewarmBusy = false; return false; });
     }
     function pixelRatioFor(inGame) {
       const d = window.devicePixelRatio || 1, low = quality === 'low';
@@ -2522,7 +2523,7 @@
     let paused = false; // 靜謐主題啟用時暫停城市場景（不渲染、不耗 GPU）
     function renderFrame(now) {
       animId = requestAnimationFrame(renderFrame);
-      if (document.hidden || paused || prewarmBusy) return; // W19：預熱中暫停重畫（畫面停在上一幀），免得選單露出對局中的可見狀態
+      if (document.hidden || paused) return;
 
       const dt = Math.min(0.1, (now - lastTime) / 1000);
       lastTime = now;
@@ -2545,7 +2546,7 @@
       marqueeTex.offset.x = (marqueeTex.offset.x + dt * 0.1) % 1;
 
       applyPixelRatio(inGame);
-      if (!prewarmBusy) syncVisibility(inGame);
+      syncVisibility(inGame);
       const flickerOn = flickerAllowed();
       syncDystoHome(inGame, tSec, flickerOn && !reducedMotion());
 
@@ -2797,8 +2798,7 @@
         },
       },
       prewarm: function () { return prewarmInGame(); },
-      _visible: function () { const out = []; scene.traverseVisible((o) => { if (o.isMesh || o.isPoints || o.isLine || o.isSprite) out.push((o.name || o.type) + ':' + (o.geometry && o.geometry.type) + ':' + (o.material && (o.material.type + (o.material.name || '')))); }); return out; }, // W19 調查用
-      _info: function () { return { programs: renderer.info.programs ? renderer.info.programs.length : -1, textures: renderer.info.memory.textures, geometries: renderer.info.memory.geometries }; }, // W19 測試／調查用
+      _info: function () { return { programs: renderer.info.programs ? renderer.info.programs.length : -1, textures: renderer.info.memory.textures, geometries: renderer.info.memory.geometries, warm: prewarmDone }; }, // W19 測試／調查用
       _dysto: function () { return { on: dystoOn, layer: camera.layers.mask, sun: dystoGroup.visible, rows: WAVE_ROWS, fog: scene.fog ? +scene.fog.density.toFixed(5) : 0, fogColor: scene.fog ? scene.fog.color.getHexString() : '' }; },
       // 主題切換轉場用：立即重畫一幀並讀回像素（不需 preserveDrawingBuffer；同一呼叫內讀取）
       snapshot: function () { return BA.readbackFrame ? BA.readbackFrame(renderer, drawNow) : null; },

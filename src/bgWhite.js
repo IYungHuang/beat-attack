@@ -858,6 +858,7 @@
       buildRibbons(sr);
       applyQuality();
       ready = true;
+      { const run = () => prewarmInGame(); if (root.requestIdleCallback) requestIdleCallback(run, { timeout: 2000 }); else setTimeout(run, 300); }
     }
 
     // 飄動髮絲（共用 growStrands）：每姿態從髮絲線取髮根；桌機 160 條（原 480 條之 1/3，其中 1/4 為長髮絲 ×2.6 長度）、低畫質 40%、手機 60
@@ -935,7 +936,18 @@
     }
 
     function alphaFor() { if (inGame()) return 0.36; const n = pts ? pts.geometry.drawRange.count : 0; return n > 60000 ? 0.6 : 0.85; }
-    function inGame() { return !!(document.body && document.body.classList.contains('in-game')); }
+    let forceIg = false, warmBusy = false, warmDone = false; // W19：預熱時暫時當成對局中
+    function inGame() { return forceIg || !!(document.body && document.body.classList.contains('in-game')); }
+    // W19：對局中第一次畫時才編譯繪圖程式（實測開局第一幀 288 ms、之後 3 秒連續掉幀）。選單閒置時用對局狀態 compileAsync 一次。
+    function prewarmInGame() {
+      if (warmBusy || warmDone || !ready || inGame()) return Promise.resolve(false);
+      // compileAsync 在呼叫當下就同步收集物件、送出編譯，之後只是等完成——所以呼叫完立刻恢復選單狀態（不讓「對局中」狀態外漏到其他邏輯）
+      warmBusy = true; forceIg = true; applyQuality();
+      let p;
+      try { p = renderer.compileAsync ? renderer.compileAsync(scene, camera) : (renderer.compile(scene, camera), Promise.resolve()); } catch (e) { p = Promise.reject(e); }
+      forceIg = false; applyQuality();
+      return p.then(() => { warmBusy = false; warmDone = true; return true; }, () => { warmBusy = false; return false; });
+    }
     function applyQuality() {
       const low = quality === 'low', ig = inGame();
       const dpr = Math.min(root.devicePixelRatio || 1, ig ? (low ? 0.75 : 1) : (low ? 1 : (mobile ? 1.5 : 2))); // W19：對局中 1 倍（背景調暗、被牌桌蓋住；Retina／120Hz 省顯示卡）
@@ -1342,6 +1354,8 @@
         camera.aspect = width / height; camera.updateProjectionMatrix(); applyQuality();
       },
       isReady: function () { return ready; },
+      prewarm: function () { return prewarmInGame(); },
+      _warm: function () { return { busy: warmBusy, done: warmDone, programs: renderer.info.programs ? renderer.info.programs.length : -1 }; }, // 測試用
       snapshot: function () { return ready && BA.readbackFrame ? BA.readbackFrame(renderer, render) : null; },
       _stats: function () { return { ready, n: pts ? pts.geometry.drawRange.count : 0, max: MAX_N, mobile, mode: MODE_NAMES[seq.mode], phase: seq.phase, pose: POSE_KEYS[seq.pose], portrait: seq.portrait, seed: seq.seed, grow: +seq.grow.toFixed(3), heart: +pU.uHeart.value.toFixed(3), lines: lineMeshes.filter((m) => m.visible).length, linePts: lineMeshes.reduce((t, m) => t + m.geometry.attributes.position.count / 2, 0), rip: +pU.uRip.value.toFixed(3), headYaw: +HT.yaw.x.toFixed(4), headPitch: +HT.pitch.x.toFixed(4), headTarget: HT.target.map((v) => +v.toFixed(4)), strands: strands ? strands.geometry.drawRange.count === Infinity ? STRAND_N : Math.round(Math.min(strands.geometry.drawRange.count, strands.geometry.index.count) / ((STRAND_M - 1) * 6)) : 0, gust: +SU.uGust.value.toFixed(3), headLag: +(HT.yaw.x - HTL.x).toFixed(4), hairAmp: +pU.uHairAmp.value.toFixed(4), strandAmp: +SU.uSAmp.value.toFixed(3), shot: cam.cur && cam.cur.name, cat: cam.cur && SHOT_LIB[cam.cur.name].cat, prog: +pU.uProg.value.toFixed(3), bar: barCount, barSec, clock: +clock.toFixed(2), phaseDur: seq.dur, settle: +((() => { const W = pU.uWA.value || 1, pr = pU.uProg.value; return Math.max(0, Math.min(1, (pr * (1 + W) - 0.85 * W) / Math.max(0.15, 1 - 0.15 * W))); })()).toFixed(3) }; },
       _vis: function () { return { shell: shells.map((m) => +(m.visible ? m.material.uniforms.uOpacity.value : 0).toFixed(4)), haze: hazes.map((h) => +h.material.opacity.toFixed(4)), occ: occs.map((o) => o.visible), lines: lineMeshes.map((m) => m.visible ? +m.material.uniforms.uVis.value.toFixed(3) : 0), seed: +(seedSprite.visible ? seedSprite.material.opacity : 0).toFixed(4), seedScale: +seedSprite.scale.x.toFixed(3), mix: +pU.uMix.value.toFixed(3), wa: pU.uWA.value, mode: seq.mode }; }, // 測試用：可見度讀值

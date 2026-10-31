@@ -146,7 +146,41 @@ async function runFrameReads() {
   } finally { await g.close(); }
 }
 
-const RUNS = { frameReads: runFrameReads, castWarm: runCastWarm, viewportStable: runViewportStable, bgScale: runBgScale, throughput: runThroughput, hitches: runHitches };
+// 靜謐主題開局：背景人形對局中第一次畫才編譯（實測開局第一幀 288 ms、之後 3 秒連續掉幀）。選單閒置時要預熱好；開局 3 秒內最大幀 ≤ 50 ms（BA_GPU=1）
+async function runWhiteStart() {
+  const g = await openGame();
+  const { page } = g;
+  try {
+    await setTheme(page, 'white');
+    await page.waitForFunction(() => bgWhite._warm && bgWhite._warm().done, null, { timeout: T(20000), polling: 200 });
+    const p0 = await page.evaluate(() => bgWhite._warm().programs);
+    const r = await page.evaluate(() => new Promise((res) => { const iv = []; let last = performance.now(); const t0 = last; startMatch('full'); const f = (n) => { iv.push(n - last); last = n; if (n - t0 < 3000) requestAnimationFrame(f); else res({ max: Math.round(Math.max(...iv.slice(1))), over25: iv.filter((v) => v > 25).length, programs: bgWhite._warm().programs }); }; requestAnimationFrame(f); }));
+    assert.equal(r.programs, p0, `whiteStart: 進對局後背景沒有再編譯新的繪圖程式（${p0} → ${r.programs}）`);
+    console.log(`  靜謐開局 3 秒：最大幀 ${r.max} ms、>25 ms ${r.over25} 幀`);
+    if (GPU) assert.ok(r.max <= 50 && r.over25 <= 3, `whiteStart: 最大 ${r.max} ms、>25 ms ${r.over25} 幀`);
+    assert.deepEqual(g.errors, [], 'whiteStart: 無頁面錯誤');
+  } finally { await g.close(); }
+}
+
+// 躁動／霓虹背景：對局中相機圖層看得到的物件第一次畫才編譯（實測 programs 9→14、首幀 renderFrame 48 ms）。選單閒置時要預熱好
+async function runBgWarm() {
+  for (const th of ['dystopia', 'neon']) {
+    const g = await openGame();
+    const { page } = g;
+    try {
+      await setTheme(page, th);
+      await page.waitForFunction((t) => bg3d && bg3d._info().warm === t + '/high', th, { timeout: T(20000), polling: 200 });
+      const p0 = await page.evaluate(() => bg3d._info().programs);
+      await page.evaluate(() => startMatch('full'));
+      await page.waitForTimeout(T(1500));
+      const p1 = await page.evaluate(() => bg3d._info().programs);
+      assert.equal(p1, p0, `bgWarm ${th}: 進對局後背景沒有再編譯新的繪圖程式（${p0} → ${p1}）`);
+      assert.deepEqual(g.errors, [], `bgWarm ${th}: 無頁面錯誤`);
+    } finally { await g.close(); }
+  }
+}
+
+const RUNS = { bgWarm: runBgWarm, whiteStart: runWhiteStart, frameReads: runFrameReads, castWarm: runCastWarm, viewportStable: runViewportStable, bgScale: runBgScale, throughput: runThroughput, hitches: runHitches };
 const only = (process.env.BA_ONLY || '').split(',').filter(Boolean);
 for (const [k, f] of Object.entries(RUNS)) {
   if (only.length && !only.includes(k)) continue;
