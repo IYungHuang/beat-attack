@@ -3611,6 +3611,10 @@ document.documentElement.dataset.theme = window.__theme;
               </button>
             </span>
           </div>
+          <button class="mbtn toggle" id="mSceneEvents" aria-pressed="true">
+            <b>場景事件（對戰 NOVA、每日挑戰；依主題：霓虹＝跑車／悍馬、躁動＝駭客／警察、靜謐＝賜福）</b>
+            <span>開</span>
+          </button>
           <div class="theme-preview-box" id="themePreviewBox">
             <div class="preview-card" id="themePreviewCard">
               <div class="preview-badge">// THEME PREVIEW</div>
@@ -6787,6 +6791,11 @@ function updateSettingsUI() {
   if (cbBtn) {
     cbBtn.setAttribute('aria-pressed', String(profile.cbSafe));
     cbBtn.querySelector('span').textContent = profile.cbSafe ? '開' : '關';
+  }
+  const seBtn = $('#mSceneEvents'); // W18d：未設定＝開
+  if (seBtn) {
+    seBtn.setAttribute('aria-pressed', String(profile.sceneEvents !== false));
+    seBtn.querySelector('span').textContent = profile.sceneEvents !== false ? '開' : '關';
   }
   const rmBtn = $('#mReducedMotion');
   if (rmBtn) {
@@ -10255,6 +10264,11 @@ if (new URLSearchParams(location.search).has('dev')) {
   };
 }
 document.querySelectorAll('.stg-tab').forEach((b) => b.addEventListener('click', () => switchSettingsTab(b.dataset.tab)));
+$('#mSceneEvents').addEventListener('click', () => { // W18d：場景事件開關（只影響下一局）
+  profile.sceneEvents = profile.sceneEvents === false;
+  save();
+  updateSettingsUI();
+});
 $('#mReducedMotion').addEventListener('click', () => {
   profile.reducedMotion = !profile.reducedMotion;
   save();

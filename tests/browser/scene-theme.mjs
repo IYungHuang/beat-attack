@@ -60,7 +60,27 @@ async function runUrl() {
   }
 }
 
-const RUNS = { theme: runTheme, oldSave: runOldSave, url: runUrl };
+// 設定面板「場景事件」開關：新存檔顯示開；點一下關、存檔、重新整理仍為關、下一局不開；再點回開
+async function runToggle() {
+  const g = await open('', (page) => page.addInitScript(() => { if (!sessionStorage.getItem('__t')) { sessionStorage.setItem('__t', '1'); try { localStorage.clear(); } catch (e) { /* 略 */ } } }));
+  const { page, errors } = g;
+  try {
+    const st = () => page.evaluate(() => { updateSettingsUI(); const b = $('#mSceneEvents'); return b ? { pressed: b.getAttribute('aria-pressed'), text: b.querySelector('span').textContent } : null; });
+    assert.deepEqual(await st(), { pressed: 'true', text: '開' }, 'toggle: 新存檔顯示開');
+    await page.evaluate(() => $('#mSceneEvents').click());
+    assert.equal(await page.evaluate(() => profile.sceneEvents), false, 'toggle: 點一下關');
+    assert.deepEqual(await st(), { pressed: 'false', text: '關' }, 'toggle: 按鈕顯示關');
+    await page.reload();
+    await page.waitForFunction(() => typeof startMatch === 'function', null, { timeout: T(20000) });
+    assert.equal(await page.evaluate(() => profile.sceneEvents), false, 'toggle: 重新整理後仍為關（有存檔）');
+    assert.equal(await sceneOf(page), null, 'toggle: 關掉時下一局不開');
+    await page.evaluate(() => $('#mSceneEvents').click());
+    assert.equal(await page.evaluate(() => profile.sceneEvents), true, 'toggle: 再點回開');
+    assert.deepEqual(errors, [], 'toggle: 無頁面錯誤');
+  } finally { await g.close(); }
+}
+
+const RUNS = { toggle: runToggle, theme: runTheme, oldSave: runOldSave, url: runUrl };
 const only = (process.env.BA_ONLY || '').split(',').filter(Boolean);
 for (const [k, f] of Object.entries(RUNS)) {
   if (only.length && !only.includes(k)) continue;
