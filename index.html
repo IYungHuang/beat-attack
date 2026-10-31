@@ -418,12 +418,12 @@ body.theme-xfade, body.theme-xfade * { transition: background-color .9s ease, co
 @keyframes hackIn { 0% { transform: translateX(-6px); clip-path: inset(10% 0 60% 0); } 20% { transform: translateX(7px); clip-path: inset(55% 0 12% 0); } 40% { transform: translateX(-4px); clip-path: inset(0 0 0 0); filter: hue-rotate(60deg); } 60% { transform: translateX(5px); clip-path: inset(30% 0 35% 0); } 80% { transform: translateX(-2px); clip-path: inset(0 0 0 0); } 100% { transform: none; clip-path: none; filter: none; } }
 @keyframes hackTear { 0%, 92%, 100% { transform: none; clip-path: none; } 94% { transform: translateX(5px); clip-path: inset(40% 0 38% 0); } 96% { transform: translateX(-5px); clip-path: inset(15% 0 70% 0); } 98% { transform: none; clip-path: none; } }
 .card.banned .face > :not(.stamp) { filter: saturate(.55) brightness(.78); }
-.card .stamp { position: absolute; left: 50%; top: 50%; width: 128%; height: auto; transform: translate(-50%, -50%); pointer-events: none; z-index: 5; }
+.card .stamp { position: absolute; left: 50%; top: 50%; width: 118%; height: auto; /* 【推測】字約佔牌寬 86%（整個字在牌內，不被 .face 的 overflow 切掉）；畫布含歪斜留白（STAMP_PAD） */ transform: translate(-50%, -50%); pointer-events: none; z-index: 5; }
 .card .stamp.drop { animation: stampDrop .16s cubic-bezier(.2,.9,.3,1.2) 1; }
 @keyframes stampDrop { 0% { opacity: 0; transform: translate(-50%, -50%) scale(1.9); } 70% { opacity: 1; transform: translate(-50%, -50%) scale(.96); } 85% { transform: translate(-48%, -52%) scale(1.02); } 100% { transform: translate(-50%, -50%) scale(1); } }
 .card.banned-tap .face { animation: bannedTap .18s steps(2) 1; }
 @keyframes bannedTap { 0%, 100% { transform: none; } 50% { transform: translateX(-2px); } }
-body.reduced-motion .card.banned-tap .face { animation: none; }
+body.reduced-motion .card.banned-tap .face { animation: none; } /* 另外 JS 端 sceneReduced()（系統或遊戲內設定）時根本不加 .banned-tap */
 .joker-art {
   position: absolute; left: 50%; top: 29px; width: 100px; height: 112px;
   transform: translateX(-50%);
@@ -1339,6 +1339,9 @@ body.two-p #hud .hud-l::before { content: 'P1'; font-family: var(--f-display); f
 .chip.col-RED { --c: var(--red); } .chip.col-GOLD { --c: var(--gold); } .chip.col-CYAN { --c: var(--cyan); }
 .chip.joker { --c: #fff; background: linear-gradient(145deg, rgba(255,61,110,.18), rgba(255,201,74,.14) 32%, rgba(55,232,255,.18) 66%, rgba(168,85,247,.2)); }
 .chip.hit { box-shadow: 0 0 14px var(--good); border-color: var(--good); }
+.chip.hacked { --c: #37e8ff; box-shadow: -2px 0 0 rgba(255,61,110,.55), 2px 0 0 rgba(55,232,255,.55); } /* W18b 駭客小丑牌 */
+.chip.banned b, .chip.banned i { filter: saturate(.55) brightness(.78); }
+.chip .chip-ban { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%) rotate(-11deg); padding: 0 3px; border: 1.5px solid rgb(200,34,30); border-radius: 2px; color: rgb(200,34,30); background: none; font: 900 8px/1.3 Impact, 'Arial Black', sans-serif; letter-spacing: .02em; pointer-events: none; } /* W18b FORBIDDEN（小面板版） */
 .chip.lockd::after { content: "鎖"; position: absolute; inset: 0; display: grid; place-items: center; color: #fff; font-family: var(--f-body); font-weight: 900; background: rgba(255,77,109,.55); border-radius: 5px; }
 #NV().fog .chip b, #NV().fog .chip i { filter: blur(8px); }
 .rv-tags { display: flex; flex-wrap: wrap; gap: 4px; min-height: 0; }
@@ -4746,7 +4749,7 @@ function onSideEvent(e, sd) {
     case 'sceneGo': sceneGo(e); break;
     case 'sceneHack': sceneHackFx(e); break; // W18b
     case 'sceneBan': sceneBanFx(e); break;   // W18b
-    case 'bannedSlap': sfx('bannedTap'); if (t && t.topEl) { t.topEl.classList.remove('banned-tap'); void t.topEl.offsetWidth; t.topEl.classList.add('banned-tap'); } break; // W18b：拍到 FORBIDDEN 的牌沒有作用
+    case 'bannedSlap': sfx('bannedTap'); if (t && t.topEl && !sceneReduced()) { t.topEl.classList.remove('banned-tap'); void t.topEl.offsetWidth; t.topEl.classList.add('banned-tap'); } break; // W18b：拍到 FORBIDDEN 的牌沒有作用
     case 'sceneSweep': break; // 牌的飛走由動畫在車經過那一軌時觸發（sceneFx.go 帶了結果）
     case 'smokeBlow': sceneBlow(e); break; // W18a 悍馬：拍中吹散（單人局事件都進 side 0，要看 e.side）
     case 'aiDeal': renderRival(); if (pveSplit()) queueDeal(trackOf(1, e.track)); break; // renderDeal 讀 sideOf(1).tops＝NOVA 的頂牌
@@ -4762,6 +4765,7 @@ function onSideEvent(e, sd) {
       renderRival();
       break;
     case 'aiHarmony': rivalFeed('NOVA 跨軌共鳴！', 'bad'); break;
+    case 'aiHarmVoid': rivalFeed('NOVA 的共鳴有 FORBIDDEN 牌，作廢', 'good'); break; // W18b
     case 'castQueued':
       if (e.side === 0) { popAbility(ABIL[e.id].name, 'info'); break; }
       rivalFeed(`NOVA 準備施放【${ABIL[e.id].name}】${e.lane ? ` → ${e.lane} 軌` : ''}`, 'warn'); renderRival();
@@ -5000,6 +5004,7 @@ function applyLayout(name) {
 // 牌
 // ======================================================================
 const JOKER_IMG = 'assets/art/joker-hat.png';
+const HACKER_IMG = 'assets/art/hacker-mask.png'; // W18b 躁動：駭客小丑牌
 const isTwin = (c, p) => !!p && !c.joker && !p.joker && (c.num === p.num || c.sym === p.sym);
 const lawMatch = (c, p) => !!match.world.law && !c.joker && !(match.world.law === 'PAIR10' && p && p.joker) && LAWS[match.world.law].test(c, p);
 const cardIsTarget = (c, p) => !!c && !c.trap && !c.joker && (c.fx === 'RES' || c.fx === 'ABL' || isTwin(c, p) || lawMatch(c, p));
@@ -5041,7 +5046,7 @@ function nextCard(side, trackId, prevView, step) { return match.cardFor(side, tr
 function cardEl(c) {
   const el = document.createElement('div');
   const isJoker = !!c.joker;
-  el.className = `card col-${c.color}${c.trap ? ' trap' : ''}${c.fx ? ' fx-' + c.fx : ''}${isJoker ? ' joker' : ''}${c.hacked ? ' hacked' : ''}${c.maskSym ? ' noised' : ''}`;
+  el.className = `card col-${c.color}${c.trap ? ' trap' : ''}${c.fx ? ' fx-' + c.fx : ''}${isJoker ? ' joker' : ''}${c.hacked ? ' hacked' : ''}${c.maskSym && !c.hacked ? ' noised' : ''}${c.banned ? ' banned' : ''}`; // W18b：被駭的牌不再帶雜訊外觀（圖騰已換成 ★）
   const badgeIco = c.fx ? (window.BA && BA.art ? BA.art.fxSvg(c.fx, { size: 14 }) : (FX[c.fx] ? FX[c.fx].icon : '')) : '';
   const badgeTxt = c.fx === 'ABL' ? (ABIL[c.abl] ? ABIL[c.abl].name : '能力卡') : (c.fx && FX[c.fx] ? FX[c.fx].label : '');
   // W16a 雜訊（NOISE）：只換顯示圖騰（maskSym），數字與判定仍看真牌
@@ -5061,6 +5066,11 @@ function cardEl(c) {
     ${c.trap ? '<div class="trapmark">⚠ 陷阱</div>' : ''}
     <div class="glitch-layer" aria-hidden="true"></div>
   </div>`;
+  if (c.banned) { // W18b：FORBIDDEN 印章依牌上的 banSeed 畫（重繪也畫得回同一個印章）
+    const cv = BA.stampCanvas(document, c.banSeed || 0, { w: 240, h: 96 });
+    cv.className = 'stamp';
+    el.querySelector('.face').appendChild(cv);
+  }
   return el;
 }
 // 一幀內可能補消化多個逾期落點（例如切分頁、掉幀或音訊解碼造成主執行緒卡住）。
@@ -5227,11 +5237,12 @@ function renderRival() {
     const c = NV().tops[id];
     const lk = NV().lock && st < NV().lock.until && (NV().lock.id === id || NV().lock.id2 === id) ? ' lockd' : '';
     if (!c) return `<div class="chip${lk}"><b>–</b><i>${id}</i></div>`;
+    const ban = c.banned ? ' banned' : '', banEl = c.banned ? '<em class="chip-ban">FORBIDDEN</em>' : ''; // W18b
     if (c.joker) {
-      const ico = `<img class="joker-img" src="${JOKER_IMG}" alt="" draggable="false">`;
-      return `<div class="chip joker${c.flash ? ' hit' : ''}${lk}"><b>${ico}</b><i>鬼牌</i></div>`;
+      const ico = `<img class="joker-img" src="${c.hacked ? HACKER_IMG : JOKER_IMG}" alt="" draggable="false">`;
+      return `<div class="chip joker${c.hacked ? ' hacked' : ''}${ban}${c.flash ? ' hit' : ''}${lk}"><b>${ico}</b><i>${c.hacked ? '駭客' : '鬼牌'}</i>${banEl}</div>`;
     }
-    return `<div class="chip col-${c.color}${c.flash ? ' hit' : ''}${lk}${c.maskSym ? ' noised' : ''}"><b>${c.num}</b><i>${c.maskSym || c.sym}</i></div>`;
+    return `<div class="chip col-${c.color}${ban}${c.flash ? ' hit' : ''}${lk}${c.maskSym ? ' noised' : ''}"><b>${c.num}</b><i>${c.maskSym || c.sym}</i>${banEl}</div>`;
   }).join('');
   const tags = [];
   if (st < NV().fogUntil) tags.push('<span style="color:#b9c2ff">霧化中</span>');
@@ -8242,45 +8253,41 @@ function sceneGo(e) {
   sceneFx.go(e.bar * 16, e.tracks, e.swept, { kind: 'car' });
 }
 // ---- W18b 躁動場景畫面（駭客小丑牌、FORBIDDEN 印章；規則在引擎 sceneAct，這裡只吃事件）----
-const HACKER_IMG = 'assets/art/hacker-mask.png';
-function sceneDysResult(text, hit) { sceneShow = { at: curStep(), tracks: [], res: { text, hit } }; }
-// 把某方某軌的頂牌換成引擎現在的樣子（駭客：牌面換成駭客小丑牌）。回傳新的牌元素。
-function sceneRefreshTop(sd, id) {
+// 製作人裁決（2026-10-31）：躁動事件不顯示場景列（前後都沒有文字），只有牌面、音效與 NOVA 小面板同步。
+// 把某方某軌的頂牌換成引擎現在的樣子（cardEl 依 hacked／banned 畫駭客牌與印章）。fx＝要不要加駭客入場動畫。回傳新的牌元素。
+function sceneRefreshTop(sd, id, fx) {
   const t = trackOf(sd, id);
   if (!t || !t.topEl) return null;
-  flushDeals();
   const c = sideOf(sd).tops[id], el = cardEl(c);
   el.classList.add('top');
-  if (c.hacked && !sceneReduced()) el.classList.add('hack-fx');
+  if (fx && c.hacked && !sceneReduced()) el.classList.add('hack-fx');
   t.topEl.replaceWith(el); t.topEl = el;
-  t.shadowEl.style.setProperty('--sc', 'rgba(255,255,255,.5)');
+  t.shadowEl.style.setProperty('--sc', c.joker ? 'rgba(255,255,255,.5)' : COLOR_GLOW[c.color]);
   updateSumChip();
   return el;
 }
 function sceneHackFx(e) {
   sfx('hackClick');
-  if (!e.track) { sceneDysResult('ACCESS DENIED', false); return; }
-  sceneDysResult(`駭客入侵 ${e.track} 軌`, e.sides.includes(0));
+  renderRival(); // NOVA 小面板（非分割畫面）：被駭的牌換成駭客小丑牌
+  if (!e.track) return; // 沒有可改的牌：只有點擊聲（不顯示 ACCESS DENIED 文字）
   sfx('hackGlitch');
-  e.sides.forEach((sd) => { if (sd === 0 || pveSplit()) sceneRefreshTop(sd, e.track); });
-}
-function addStamp(el, seed) {
-  const face = el.querySelector('.face');
-  if (!face || face.querySelector('.stamp')) return;
-  const cv = BA.stampCanvas(document, seed, { w: 240, h: 96 });
-  cv.className = 'stamp' + (sceneReduced() ? '' : ' drop');
-  face.appendChild(cv);
-  el.classList.add('banned');
+  flushDeals(); // 先補畫逾期的落牌，免得之後重繪蓋掉
+  e.sides.forEach((sd) => { if (sd === 0 || pveSplit()) sceneRefreshTop(sd, e.track, true); });
 }
 function sceneBanFx(e) {
   const hits = e.hits || {}, n0 = (hits[0] || []).length;
-  sceneDysResult(n0 ? `查禁 ${n0} 張` : '警帽落空', n0 > 0);
   if (n0) { sfx('copThud'); sfx('stampHit'); }
   else sfx('copThud');
+  renderRival(); // NOVA 小面板：被蓋章的牌顯示 FORBIDDEN
+  flushDeals(); // 先補畫逾期的落牌，再換成帶印章的牌面（印章由 cardEl 依 c.banned 畫，之後重繪不會掉）
   Object.keys(hits).forEach((k) => {
     const sd = +k;
     if (sd !== 0 && !pveSplit()) return;
-    hits[k].forEach((id) => { const t = trackOf(sd, id); if (t && t.topEl) addStamp(t.topEl, e.bar * 8 + 'ASDF'.indexOf(id)); });
+    hits[k].forEach((id) => {
+      const el = sceneRefreshTop(sd, id, false); // 不重播駭客入場動畫（hackIn 的 hue-rotate 會把印章染色）
+      const cv = el && el.querySelector('canvas.stamp');
+      if (cv && !sceneReduced()) cv.classList.add('drop');
+    });
   });
 }
 // W18a 悍馬：某一方拍中吹散那一軌的煙。玩家側，或 pve-split 的 NOVA 側 → 吹散演出（含音效）；其餘（NOVA 小面板）只播音效
