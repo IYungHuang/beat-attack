@@ -16,7 +16,7 @@ if (theme === 'white') await p.waitForFunction(() => bgWhite && bgWhite.isReady(
 await p.waitForTimeout(800);
 const browser = p.context().browser();
 await browser.startTracing(p, { path: out, categories: ['devtools.timeline', 'disabled-by-default-devtools.timeline', 'disabled-by-default-devtools.timeline.stack', 'toplevel', 'gpu', 'viz', 'cc', 'blink', 'v8'] });
-await p.evaluate(() => { startMatch('full'); window.__slapper = setInterval(() => { for (const t of tracks) { const c = SD(t).tops[t.id]; if (TW(t).active && c && !c.slapped && match.cardIsTarget(c, SD(t).prevs[t.id])) slap(t); } }, 150); });
+await p.evaluate((castAll) => { startMatch('full'); const N = match.sides[1]; if (castAll && N && N.ai) N.ai.castChance = 1; window.__slapper = setInterval(() => { for (const t of tracks) { const c = SD(t).tops[t.id]; if (TW(t).active && c && !c.slapped && match.cardIsTarget(c, SD(t).prevs[t.id])) slap(t); } }, 150); }, !!process.env.CAST);
 await p.waitForTimeout(+secs * 1000);
 await browser.stopTracing();
 await g.close();
