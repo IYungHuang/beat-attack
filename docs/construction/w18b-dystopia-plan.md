@@ -231,6 +231,7 @@
 - Test: `tests/scene-dystopia.test.mjs`、`tests/scene-fx.test.mjs`（霓虹不變）
 
 **Interfaces:**
+- **【已由 Task 10 取代】** 下列 `'scene-pair'`／固定成對（`bars:[X1, X1+2, …]`、組數 ≤ 3）是 Task 7 的介面。現行介面：群（駭客＋70% 警察、單獨警察）、事件數 `E=clamp(floor(候選/6),4,8)`、meta 多 `paired`、亂數鍵 `'scene-group'`；見設計 §10 與 Task 10。
 - `BA.sceneFxMeta(chart, seed, force, 'dystopia')` → `{ scene, bars:[X1, X1+2, X2, X2+2, …], kinds:['hack','police',…], routes, seed }`；組數 ≤ 3，上一組警察到下一組駭客 ≥ `minGap`；X、X+2 都要在 `sceneCandidates` 裡；排不下就減組（最少 1 組；候選不足 1 組則 0 次）。亂數鍵 `'scene-bar'` 類沿用現有 `sceneBars` 的鍵命名，新鍵用 `'scene-pair'`。
 - `BA.sceneJokerRate(meta)` → 躁動回 `SCENE_CFG.dystopia.jokerRate`，其他回 `undefined`。
 - 引擎狀態 `world.sceneInfect = { track, untilStep }`：只在駭客命中時設（用到才設，golden 不多欄位）；`untilStep` = 同組警察的 `bar*16 + actStep.police`。警察 `sceneAct` 開頭清掉（設為 null 或刪除，與 snapshot 慣例一致）。

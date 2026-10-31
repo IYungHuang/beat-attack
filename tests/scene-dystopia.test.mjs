@@ -55,6 +55,13 @@ test('sceneFxMeta 躁動群：配對警察在 +pairGap 且是候選、群間 ≥
   const mkChart = (bars) => ({ sections: [{ bars, tracks: 'AS' }] });
   const short = BA.sceneFxMeta(mkChart(2 + 7 + 2), 1, null, 'dystopia'); // 候選 2..8：只放得下 1～2 群
   assert.ok(short.bars.length >= 1 && short.bars.length <= 3, `${short.bars}`);
+  for (const sd of [1, 2, 3, 4, 5]) { // 結構不變量：全是候選、群間 ≥ minGap、配對警察在 +pairGap
+    const sm = BA.sceneFxMeta(mkChart(2 + 7 + 2), sd, null, 'dystopia'), sg = groupsOf(sm);
+    assert.ok(sm.bars.every((x) => [2, 3, 4, 5, 6, 7, 8].includes(x)), `${sm.bars}`);
+    for (let k = 1; k < sg.length; k++) assert.ok(sm.bars[sg[k][0]] - sm.bars[sg[k - 1].at(-1)] >= gap, `${sm.bars} 群間`);
+  }
+  const s1 = BA.sceneFxMeta(mkChart(2 + 7 + 2), 1, null, 'dystopia'); // 釘住：種子 1 的確切排法（候選 2..8）
+  assert.deepEqual([s1.bars, s1.kinds, s1.paired], [[2, 8], ['police', 'hack'], [null, false]]);
   assert.deepEqual(BA.sceneBars(mkChart(4), 1, 'dystopia'), []);
   // force.kind：paired 依強制後的 kinds 推定（全 hack＝全部沒配；全 police＝全 null）
   const fh = BA.sceneFxMeta(BA.charts.full, 3, { kind: 'hack' }, 'dystopia'), fp = BA.sceneFxMeta(BA.charts.full, 3, { kind: 'police' }, 'dystopia');
@@ -922,8 +929,10 @@ test('感染 Task 10：沒配對的駭客 → 駭客生效後 16 步結束，之
 test('感染 Task 10：有配對 → 到同群警察 actStep 為止；舊 meta（沒有 paired）照 Task 7 推定', () => {
   const pol = (bar) => bar * 16 + BA.SCENE_CFG.actStep.police;
   assert.equal(infectSetup({ sceneFx: dmeta([10, 12], ['hack', 'police'], [true, null]) }).m.world.sceneInfect.untilStep, pol(12));
-  assert.equal(infectSetup({ sceneFx: dmeta([10, 12], ['hack', 'police']) }).m.world.sceneInfect.untilStep, pol(12), '舊 meta：下一項 police＝同組');
-  assert.equal(infectSetup({ sceneFx: dmeta([10, 18], ['hack', 'hack']) }).m.world.sceneInfect.untilStep, pol(12), '舊 meta：下一項不是 police＝bar＋pairGap');
+  // 舊 meta（沒有 paired）的結果釘成寫死的數字（bar 10 駭客：12*16+8＝200），之後動到舊分支會在這裡被抓到
+  assert.equal(infectSetup({ sceneFx: dmeta([10, 12], ['hack', 'police']) }).m.world.sceneInfect.untilStep, 200, '舊 meta：下一項 police＝同組');
+  assert.equal(infectSetup({ sceneFx: dmeta([10, 18], ['hack', 'hack']) }).m.world.sceneInfect.untilStep, 200, '舊 meta：下一項不是 police＝bar＋pairGap');
+  assert.equal(pol(12), 200);
 });
 test('回放 Task 10：舊（Task 7 形狀、沒有 paired）的躁動 meta 照舊重播且兩次一致；新 meta 有沒配對駭客的一場也兩次一致', () => {
   const rep = { chart: 'full', seed: 5, s0: 0, kind: 'match', laneGapMs: 800, maxEmptyMs: 1250, dropChance: 0, loadout: ['FOG'], levels: {}, branches: {}, growth: null,
@@ -931,6 +940,8 @@ test('回放 Task 10：舊（Task 7 形狀、沒有 paired）的躁動 meta 照�
   const run = (sf) => { const o = BA.replaySolo({ ...rep, sceneFx: sf }); return JSON.stringify([o.me, o.nova, o.events.filter((e) => e.type === 'sceneHack' || e.type === 'sceneBan' || e.infected).length]); };
   const old = dmeta([8, 10, 22, 24, 30, 32], ['hack', 'police', 'hack', 'police', 'hack', 'police']);
   assert.equal(run(old), run(old));
+  // 釘住舊 meta 的重播簽名（Task 10 實測）：舊分支若改動，這個值會變
+  assert.equal(run(old), '[{"score":0,"maxCombo":0,"hits":0,"misses":40,"harmonies":0},{"score":7130},18]');
   let seed = 1; while (BA.sceneFxMeta(BA.charts.full, seed, null, 'dystopia').paired.every((p) => p !== false)) seed++;
   const sf = BA.sceneFxMeta(BA.charts.full, seed, null, 'dystopia');
   assert.equal(run(sf), run(sf));

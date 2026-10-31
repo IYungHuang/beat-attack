@@ -1,23 +1,23 @@
 # Handoff：W18b 躁動場景事件（駭客／警察）
 
 > 給製作人與下一個 session。先讀這份，再讀 `docs/design/w18b-dystopia-hacker-police-design.md`（設計）、`docs/construction/w18b-dystopia-guidance.md`（施工指引、互動表、sim）與 `CLAUDE.md`。
-> **一句話：Task 1–9（含製作人試玩後的調整，見 §9）全部做完、全部在本機分支 `feat/w18b-dystopia-impl`（worktree `/Users/appgongyong/beat-attack-wt-ccr`），尚未推送、尚未開 PR。動態演出（螢幕、游標、警帽彈跳、印章落下）還沒有人在實機上看過，所有演出時間與數值都是【推測】。**
+> **一句話：Task 1–11（含製作人兩次試玩後的調整，見 §9、§10）全部做完、全部在本機分支 `feat/w18b-dystopia-impl`（worktree `/Users/appgongyong/beat-attack-wt-ccr`），尚未推送、尚未開 PR。動態演出（螢幕、游標、警帽彈跳、印章落下）還沒有人在實機上看過，所有演出時間與數值都是【推測】。**
 
 ## 1. 現在的狀態
 
 | 項目 | 狀態 |
 | --- | --- |
 | 分支／worktree | `feat/w18b-dystopia-impl` → `/Users/appgongyong/beat-attack-wt-ccr`（未推送） |
-| 工作包 | Task 1 場景 meta／排程；Task 2 引擎 `sceneAct`；Task 3 互動表、NOVA／模擬玩家；Task 4 牌面與音效；Task 5 3D 螢幕與警帽；Task 6 sim、文件（本檔）；Task 7 成組、感染、小丑牌率；Task 8 感染演出（螢幕常駐、游標點擊、故障閃入）；Task 9 試玩調整 sim 與文件 |
+| 工作包 | Task 1 場景 meta／排程；Task 2 引擎 `sceneAct`；Task 3 互動表、NOVA／模擬玩家；Task 4 牌面與音效；Task 5 3D 螢幕與警帽；Task 6 sim、文件（本檔）；Task 7 成組、感染、小丑牌率；Task 8 感染演出（螢幕常駐、游標點擊、故障閃入）；Task 9 試玩調整 sim 與文件；Task 10 不固定配對、單獨警察、依曲長 4～8 次；Task 11 第二次調整 sim 與文件 |
 | 測試 | `npm test` 全過；`match-golden`、`music-golden` 逐位元不變（不開場景時沒有 `hacked`／`banned` 鍵）；`BA_GPU=1` 的 `scene-dystopia`、`scene-car`、`scene-hummer` 通過（Task 5 結束時；Task 7–9 的 `scene-dystopia` 瀏覽器測試含 `infect` 段，solo 與 `split=pve` 各一） |
-| sim | 舊（Task 6，未調整）見 guidance §五，差最大 -2.8；**新（Task 9，成組＋感染＋小丑 16.25%）見 guidance §六：normal 中位數 42.2，低於目標 50 超過 5，沒有調任何數值，交製作人**【推測】 |
+| sim | 舊（Task 6，未調整）見 guidance §五，差最大 -2.8；Task 9（固定成組）見 guidance §六：normal 42.2；**新（Task 11，不固定配對＋依曲長）見 guidance §七：easy 79.8／normal 44.8／hard 21.5／hell 6.3，normal 仍低於目標 50 超過 5（-5.2），沒有調任何數值；製作人決定試玩前維持目前勝率**【推測】 |
 
 ## 2. 怎麼開
 
 - `?scene=dystopia`：對戰 NOVA，由種子決定駭客或警察（mix）。
 - `?scene=dystopia&sceneKind=hack`、`&sceneKind=police`：只看其中一種。
 - 可加 `&split=pve` 看 NOVA 側。沒帶參數時什麼都不載入（兩個模型約 840 KB 只在躁動場景載入），預設行為完全不變。
-- sim：`node tools/sim-nova.mjs <曲id> --human --scene dystopia --scene-kind mix|hack|police`；全曲目 `node tools/sim-suite.mjs --scene dystopia --scene-kind mix`（成組之後單獨跑 hack／police 已無意義：強制 hack 會讓每個事件都是駭客，感染只靠 `bar+pairGap` 後備才結束）。
+- sim：`node tools/sim-nova.mjs <曲id> --human --scene dystopia --scene-kind mix|hack|police`；全曲目 `node tools/sim-suite.mjs --scene dystopia`（mix）。`sceneKind=hack`（網址）／`--scene-kind hack`（sim）現在會讓**每個駭客都沒配對**，感染固定 16 步（1 小節）就結束，警察不會出現；要看警察用 `police`（全是單獨警察）。單獨跑 hack／police 的勝率沒有代表性，只量 mix。
 
 ## 3. 規則一頁（細節在 guidance）
 
@@ -52,11 +52,11 @@
 - 靜謐場景事件。
 - 推送、合併、開 PR：等製作人說。
 
-## 9. 試玩後調整（Task 7–9）
+## 9. 試玩後調整（Task 7–9；第 1 項「成組」已被 §10 取代）
 
-製作人試玩後的調整，取代 §3 裡「駭客 6、警察 8 單次」的描述：
+製作人第一次試玩後的調整，取代 §3 裡「駭客 6、警察 8 單次」的描述：
 
-- **成組**：事件改成 3 組「駭客→警察」共 6 次（原本駭客、警察各自隨機）。
+- **成組**：（Task 7；**已被 §10 取代**，不再是固定 3 組＝6 次）事件改成「駭客→警察」成對。
 - **感染**：被駭的軌道在警察出手前持續感染，每張新落下的牌（該軌）也會變成駭客小丑牌，直到配對的警察出手才停（不感染：陷阱牌含 FAKE 偽裝、原本就是鬼牌的牌、時停中的一側、沒開的 NOVA）；被感染的牌是「故障閃入」出現，不是掉下來。
 - **螢幕**：電腦螢幕在感染期間常駐，到警察蓋章才關；游標對每張新感染的牌各點一下。
 - **小丑牌率**：躁動場景 `jokerRate` 16.25%（每張可變小丑的牌）；整副牌的實際占比約 4.1% → 約 11.0%。警察現在通常找得到鬼牌可蓋（sim 約三分之二的出手【推測】）；仍會落空的情況：駭客沒命中、被感染的牌已被拍掉而該軌沒有新牌落下、桌上沒有鬼牌；落空時照原本 50% 誤傷一般牌的規則。
@@ -66,6 +66,19 @@
 ### 待製作人決定
 
 1. **normal 勝率低於目標**（上述 sim）：降 `jokerRate`、或讓感染較短、或先用真人回放校正模擬玩家（w10e §3）。
-2. **有些種子／曲目只有 2 組**：貪婪挑選下，`overclock` 永遠只有 2 組；`night` 500 個種子中 179 個、`equator` 500 中 70 個也只有 2 組。要不要放寬挑選規則，等製作人決定。
+2. （已由 §10 取代：不再有固定組數，事件數依曲長，見 §10。）
 3. **`SCENE_CFG` 不在 `cfgHash` 裡**：舊的躁動回放在規則調整後會悄悄重播得不一樣，不會被拒絕。場景正式開放（搬進 `CONFIG`）時一併處理。
-4. **效能在閘門邊緣**：每組事件約有 1 幀超過 25 ms，閘門上限是整個事件期間 ≤ 1 幀；3 組事件時再多一點負載就可能超標，要在實機（關掉 Unity）確認。
+4. **效能在閘門邊緣**：每個事件約有 1 幀超過 25 ms，閘門上限是整個事件期間 ≤ 1 幀；長曲最多 8 次事件，再多一點負載就可能超標，要在實機（關掉 Unity）確認。
+
+## 10. 第二次試玩調整（Task 10–11）
+
+製作人第二次試玩：不要每次都駭客→警察配對（這樣警察才可能犯錯）；次數上限可調。取代 §9 的「成組」「3 組＝6 次」（感染與小丑牌率 16.25% 不變）：
+
+- **事件群**：一個群是「駭客（60%）」或「單獨警察（40%）」；駭客有 70% 機率在 2 小節後跟一個警察。群與群之間至少 6 小節。比例 0.6／0.4 與 70% 以外的細節都是我的決定【推測】。
+- **次數依曲長**：`E = clamp(floor(候選小節數 / 6), 4, 8)`。`full`／`night`／`overclock`／`equator`／`abyssal` 4 次，`goal`／`tempest`／`shells` 5 次，`neural` 6 次，`redline`／`echo` 8 次。`night` 約 3.2% 的種子只排得出 3 次。
+- **實際配對率不是 70%**：最後一群的警察若會超過 E 就不帶，且 X+2 必須是候選小節，所以實際配對率約 44～61%（依曲目；1000 種子量測【推測】）。這是 RW14 的決定：符合「不要每次都配對」，若製作人要真的 70%，改規則或常數即可。
+- **感染結束**：有配對到同群警察蓋章；沒配對則駭客生效後 16 步（1 小節）自動結束（螢幕淡出走後備淡出）。
+- **警察會犯錯**：單獨警察（前面沒有駭客）常找不到鬼牌，會有 50% 誤傷一般牌或落空；配對警察較常蓋到被感染的鬼牌。
+- **強制種類**：`sceneKind=hack`（網址）或 sim `--scene-kind hack` 會讓每個駭客都沒配對、16 步後結束；`police` 全是單獨警察。
+- **舊回放**：沒有 `paired` 欄位的躁動 meta 照 Task 7 規則重播（下一項是 police 即同組，否則 bar＋2 小節），逐位元不變；測試已釘住。
+- **sim（Task 11，【推測】）**：easy 79.8／normal 44.8／hard 21.5／hell 6.3（對照 82.0／52.2／27.5／8.8；Task 9 為 78.9／42.2／21.5／5.3）。normal 低於目標 -5.2，hard 比對照低 6.0。逐曲與警察結果比例見 guidance §七。**沒有改數值；製作人決定試玩前維持目前勝率。**
