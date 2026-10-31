@@ -23,7 +23,7 @@ async function setup(page) {
     const os = sfx; sfx = (k, ...a) => { window.__sfx.push(k); return os(k, ...a); };
     window.__ev = [];
     match.on((e) => { if (['sceneBless', 'sceneLily', 'energyCap', 'scenePreview'].includes(e.type)) window.__ev.push({ type: e.type, side: e.side, kind: e.kind, lanes: e.lanes, fizzled: e.fizzled, gain: e.gain, ext: e.ext, cap: e.cap, until: e.until, tracks: e.tracks }); });
-    const hud = () => { if (!state.running && state.playing) { const st = curStep(); stageFrame(0, st); if (sceneShow) sceneBarRender(st); sereneAimFrame(st); updateHud(); } requestAnimationFrame(hud); };
+    const hud = () => { if (!state.running && state.playing) { const st = curStep(); stageFrame(0, st); if (sceneShow) sceneBarRender(st); sereneAimFrame(st); sereneLilyFrame(st); updateHud(); } requestAnimationFrame(hud); };
     requestAnimationFrame(hud);
   });
   await page.waitForTimeout(T(1500)); // 軌道 transform 有 1s 過場
@@ -115,6 +115,21 @@ async function runLily() {
     await drive(page, { type: 'scenePreview', tracks: [], kind: 'lily', route: null });
     await frames(page, 3);
     assert.match(await page.evaluate(() => $('#sceneKind').textContent), /賜福・百合/, 'lily: 場景列文字');
+    // 百合演出：開演 → 長出 → 展示 → 碎裂（用改寫 start 的方式把時間軸推到指定秒數；凍結規則時 curStep 不動）
+    await page.waitForFunction(() => !!(BA.propModels && BA.propModels.LILY) && !!sereneLilyTex, null, { timeout: T(20000) });
+    await drive(page, { type: 'sceneSweep', tracks: [], kind: 'lily', route: null });
+    assert.equal(await page.evaluate(() => !!sereneLily), true, 'lily: 開演後百合進行中');
+    assert.ok((await sfxLog(page)).includes('lilyGrow'), 'lily: 長出音效');
+    const fxPx = () => page.evaluate(() => { const c = $('#sereneFx'); if (!c || !c.width) return 0; const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 8) n++; return n; });
+    const at = async (t) => { await page.evaluate((t) => { sereneLily.start = curStep() - t / STEP; }, t); await frames(page, 3); return fxPx(); };
+    const start = await at(0.1), grow = await at(1.0), show = await at(3.0), shat = await at(4.9);
+    console.log(`  百合像素：剛開始 ${start}、長出中 ${grow}、展示 ${show}、碎裂尾聲 ${shat}`);
+    assert.ok(grow > 0, 'lily: 長出中有粒子');
+    assert.ok(show > start, `lily: 展示時（完整百合）比剛開始多（${show} > ${start}）`);
+    assert.ok(shat < show, `lily: 碎裂尾聲粒子已飛走大半（${shat} < ${show}）`);
+    assert.ok((await sfxLog(page)).includes('lilyShatter'), 'lily: 碎裂音效');
+    await at(3.0);
+    if (process.env.BA_GPU) await shot(page, 'serene-lily-show.png');
     const w0 = await page.evaluate(() => { match.sides[0].energy = 100; updateHud(); return document.querySelector('#enFill').closest('.energy').getBoundingClientRect().width; });
     await drive(page, { type: 'sceneAct', kind: 'lily' });
     await frames(page, 3);
@@ -160,7 +175,52 @@ async function runWhite() {
   } finally { await g.close(); }
 }
 
-const RUNS = { card: () => runCard(), cardReduced: () => runCard({ reduced: true }), fizzle: runFizzle, lily: runLily, ...(process.env.BA_GPU ? { white: runWhite } : {}) };
+// 百合整段（長出 → 展示 → 碎裂注入，約 5 秒）期間的幀時間門檻：平均 ≤ 16.8 ms、>25 ms 的幀 ≤ 3（只在 BA_GPU=1 檢查；軟體繪圖不代表實機）
+async function runLilyPerf() {
+  const g = await launchGame(DESKTOP, { url: urlOf('lily') });
+  const { page, errors } = g;
+  try {
+    await setup(page);
+    await page.waitForFunction(() => !!(BA.propModels && BA.propModels.LILY) && !!sereneLilyTex, null, { timeout: T(20000) });
+    await page.evaluate(() => { match.queue().length = 0; match.enqueue({ t: -1, type: 'sceneSweep', bar: window.__BAR, tracks: [], kind: 'lily', route: null }); state.running = true; try { match.advance(clockNow()); } finally { state.running = false; } window.__iv = []; let last = performance.now(); const f = () => { const n = performance.now(); window.__iv.push(n - last); last = n; if (window.__iv.length < 100000) window.__ivId = requestAnimationFrame(f); }; window.__ivId = requestAnimationFrame(f); window.__t0 = performance.now(); });
+    // 以牆鐘時間推進時間軸：start 設成「現在 − 已過秒數」，每幀更新
+    await page.evaluate(() => { const h = () => { if (sereneLily) sereneLily.start = curStep() - (performance.now() - window.__t0) / 1000 / STEP; requestAnimationFrame(h); }; requestAnimationFrame(h); });
+    await page.waitForTimeout(T(5500));
+    const r = await page.evaluate(() => { cancelAnimationFrame(window.__ivId); const a = window.__iv.slice(5), n = a.length, avg = a.reduce((x, y) => x + y, 0) / n; return { n, avg: +avg.toFixed(2), over25: a.filter((v) => v > 25).length, max: +Math.max(...a).toFixed(1) }; });
+    console.log(`  百合幀時間：平均 ${r.avg}ms、最大 ${r.max}ms、>25ms ${r.over25} 幀／${r.n} 幀 ${process.env.BA_GPU ? '（BA_GPU=1 實機 GPU）' : '（無頭軟體繪圖，不代表實機）'}`);
+    if (process.env.BA_GPU) { assert.ok(r.avg <= 16.8, `lilyPerf: 平均 ${r.avg} ms`); assert.ok(r.over25 <= 3, `lilyPerf: >25 ms 的幀 ${r.over25}`); }
+    assert.deepEqual(errors, [], 'lilyPerf: 無頁面錯誤');
+  } finally { await g.close(); }
+}
+// 減少動態：百合靜態淡入淡出（不堆疊、不旋轉、不碎裂），不播長出／碎裂音效
+async function runLilyReduced() {
+  const g = await launchGame(DESKTOP, { url: urlOf('lily'), beforeGoto: (page) => page.emulateMedia({ reducedMotion: 'reduce' }) });
+  const { page, errors } = g;
+  try {
+    await setup(page);
+    await page.waitForFunction(() => !!(BA.propModels && BA.propModels.LILY) && !!sereneLilyTex, null, { timeout: T(20000) });
+    await drive(page, { type: 'sceneSweep', tracks: [], kind: 'lily', route: null });
+    await page.evaluate(() => { sereneLily.start = curStep() - 3 / STEP; }); await frames(page, 3);
+    const n = await page.evaluate(() => { const c = $('#sereneFx'); const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let k = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 8) k++; return k; });
+    assert.ok(n > 0, 'lilyReduced: 展示時畫出靜態百合');
+    const sf = await sfxLog(page);
+    assert.ok(!sf.includes('lilyGrow') && !sf.includes('lilyShatter'), `lilyReduced: 不播長出／碎裂音效（${sf.join(',')}）`);
+    assert.deepEqual(errors, [], 'lilyReduced: 無頁面錯誤');
+  } finally { await g.close(); }
+}
+// 不是 ?scene=serene 時不載入百合模型（約 740 KB）
+async function runNoLoad() {
+  const g = await launchGame(DESKTOP, { url: GAME_URL });
+  const { page, errors } = g;
+  try {
+    await page.waitForTimeout(T(1500));
+    assert.equal(await page.evaluate(() => !!(BA.propModels && BA.propModels.LILY)), false, 'noLoad: 沒有場景旗標時不載入百合模型');
+    assert.equal(await page.evaluate(() => document.querySelectorAll('script[src*="prop-lily"]').length), 0, 'noLoad: 沒有 script 標籤');
+    assert.deepEqual(errors, [], 'noLoad: 無頁面錯誤');
+  } finally { await g.close(); }
+}
+
+const RUNS = { card: () => runCard(), cardReduced: () => runCard({ reduced: true }), fizzle: runFizzle, lily: runLily, lilyPerf: runLilyPerf, lilyReduced: runLilyReduced, noLoad: runNoLoad, ...(process.env.BA_GPU ? { white: runWhite } : {}) };
 const only = (process.env.BA_ONLY || '').split(',').filter(Boolean);
 for (const [k, f] of Object.entries(RUNS)) {
   if (only.length && !only.includes(k)) continue;

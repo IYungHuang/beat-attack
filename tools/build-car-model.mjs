@@ -45,6 +45,7 @@ for (let i = 0; i < src.pos.length; i += 3) {
 }
 const size = [0, 1, 2].map((k) => mx[k] - mn[k]);
 const unit = 0.5 * Math.max(...size) / 32767;
+if (Math.max(...mx.map((v, k) => Math.max(Math.abs(v), Math.abs(mn[k])))) > 0.5 * Math.max(...size) * 1.001) console.warn('警告：有座標超出 ±0.5 × 三軸最大，int16 量化會被截斷；高個子道具請用 car-model.py --center-y');
 
 const b64 = (ta) => Buffer.from(ta.buffer, ta.byteOffset, ta.byteLength).toString('base64');
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
@@ -55,6 +56,7 @@ const idx = Uint16Array.from(src.idx);
 const tex = 'data:image/jpeg;base64,' + fs.readFileSync(jpgPath).toString('base64');
 const sz = size.map((v) => +v.toFixed(6));
 const G = opts.global;
+const centerY = src.centerY ? '\n  centerY: true,' : ''; // tools/car-model.py --center-y：Y 已置中（y ∈ [−H/2, H/2]），解碼端要加 H/2 才是「底部 y = 0」
 const panel = src.panel ? `\n  panel: { ${Object.entries(src.panel).map(([k, v]) => `${k}: ${+(+v).toFixed(6)}`).join(', ')} },` : '';
 
 const js = `/* Beat Attack W18a — ${opts.title}（由 tools/car-model.py 減面、tools/build-car-model.mjs 產出，勿手改）
@@ -63,7 +65,7 @@ const js = `/* Beat Attack W18a — ${opts.title}（由 tools/car-model.py 減�
  * UV：v 已翻成 glTF／three 慣例（原點在左上），貼圖請用 flipY = false。
  * ${opts.license} */
 (globalThis.BA = globalThis.BA || {}).${G} = BA.${G} || {};
-BA.${G}.${opts.name} = { verts: ${verts}, tris: ${tris}, size: [${sz.join(', ')}],${panel}
+BA.${G}.${opts.name} = { verts: ${verts}, tris: ${tris}, size: [${sz.join(', ')}],${centerY}${panel}
   pos: '${b64(pos)}',
   nrm: '${b64(nrm)}',
   uv: '${b64(uv)}',
