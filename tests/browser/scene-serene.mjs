@@ -108,8 +108,11 @@ async function runFizzle() {
   try {
     await setup(page);
     await page.evaluate(() => { match.world.law = null; });
+    await drive(page, { type: 'scenePreview', tracks: ['S'], kind: 'card', route: null });
     await drive(page, { type: 'sceneAct', kind: 'card' });
     await frames(page, 3);
+    const gl = await page.evaluate(() => { if (!sereneGl) return null; const b = curStep() / 4; sereneGl.frame(b + 3); return sereneGl._stats(); });
+    if (gl) assert.ok(!gl.card && !gl.visible, `fizzle: 光柱在 2 拍內收掉，不會一直亮著（${JSON.stringify(gl)}）`);
     assert.deepEqual(await blessedIds(page), [], 'fizzle: 沒有任何牌被賜福');
     assert.ok((await sfxLog(page)).includes('blessFizzle'), 'fizzle: 落空音效');
     assert.match(await page.evaluate(() => $('#sceneLanes').textContent || ''), /光散了|^$/, 'fizzle: 沒有失敗橫幅（最多一句柔和的話）');
@@ -270,6 +273,8 @@ async function runPause() {
     assert.equal(await page.evaluate(() => sereneGl._stats().visible), true, 'pause: 暫停前可見');
     await page.evaluate(() => { state.mode = 'match'; pauseGame(); });
     assert.equal(await page.evaluate(() => sereneGl._stats().visible), false, 'pause: 暫停後疊層隱藏');
+    await frames(page, 3);
+    assert.equal(await page.evaluate(() => { sereneGlFrame(curStep()); return sereneGl._stats().visible; }), false, 'pause: 暫停中主迴圈照跑也不重畫');
     await page.evaluate(() => sceneReset());
     assert.equal(await page.evaluate(() => sereneGl.busy()), false, 'pause: 新對局清掉演出');
     assert.deepEqual(errors, [], 'pause: 無頁面錯誤');

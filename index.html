@@ -8472,6 +8472,7 @@ function sereneGlPerf(dtMs) { // 降級護欄：演出中連續 30 幀 > 20 ms �
 }
 function sereneGlFrame(st) { // 每幀：WebGL 疊層只更新 uniform（拍數＝curStep / 4）
   const now = performance.now(); if (sereneLastT) sereneGlPerf(now - sereneLastT); sereneLastT = now;
+  if (!state.playing) { if (sereneGl) sereneGl.hide(); return; } // 暫停中（state.running 仍為真）不畫，恢復後接著演
   if (sereneGl && sereneGl.busy()) sereneGl.frame(st / 4);
   else if (sereneGl && sereneGl._stats().visible) sereneGl.frame(st / 4); // 收尾：最後一幀把畫面清掉
 }
@@ -8492,7 +8493,7 @@ function sceneBlessFx(e) { // 賜牌降臨：預告軌的光收掉，被賜福�
       if (bgWhite && profile.theme === 'white') bgWhite.bless({ phase: 'converge' });
     }
   }
-  else { sfx('blessFizzle'); sereneRes('光散了', false); }
+  else { sfx('blessFizzle'); sereneRes('光散了', false); if (sereneGl) sereneGl.cue({ phase: 'fizzle', beat0: curStep() / 4 }); } // W18c-2：光柔和散掉（沒有星芒與匯聚）
 }
 function sceneLilyFx(e) { // 百合：碎片注入能量條那一刻；能量條的延長由 energyCap 事件與 updateHud 呈現
   sereneAimClear();

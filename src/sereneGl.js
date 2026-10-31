@@ -179,6 +179,7 @@
         if (!c || lost) return;
         if (c.phase === 'aim') card = { from: c.from, to: c.to, beat0: c.beat0, land: null };
         else if (c.phase === 'land') { card = card || { from: c.at, to: c.at, beat0: c.beat0 - 4 }; card.land = c.beat0; card.at = c.at || card.to; card.to = card.at; }
+        else if (c.phase === 'fizzle') { if (card) { card.land = c.beat0; card.at = card.to; card.fizzle = true; } }
         else if (c.phase === 'lily') lilyCue = { center: c.center, height: c.height, bar: c.bar, beat0: c.beat0 };
         else if (c.phase === 'retarget' && card) { if (c.from) card.from = c.from; if (c.to) card.to = c.to; }
         else if (c.phase === 'retargetLily' && lilyCue) { if (c.center) lilyCue.center = c.center; if (c.height) lilyCue.height = c.height; if (c.bar) lilyCue.bar = c.bar; }
@@ -202,7 +203,7 @@
             beamU.uW.value = bb.width; beamU.uA.value = fade * (bb.width > 0 ? 1 : 0);
             beam.visible = beamU.uA.value > 0.002;
             dustU.uA.value = bb.dust * fade; dust.visible = dustU.uA.value > 0.002;
-            if (L >= 0) {
+            if (L >= 0 && !card.fizzle) {
               starU.uA.value = L < 0.25 ? L / 0.25 : Math.max(0, 1 - (L - 0.25) / 0.75); starU.uRot.value = L * 0.6;
               var sz = 300 + 120 * starU.uA.value; star.position.set(card.at.x, -card.at.y, 0); star.scale.set(sz, sz, 1); star.visible = starU.uA.value > 0.002;
               convU.uAt.value.set(card.at.x, card.at.y); convU.uL.value = L; conv.visible = L < 1.5;
