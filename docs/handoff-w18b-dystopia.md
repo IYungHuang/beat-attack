@@ -1,7 +1,7 @@
 # Handoff：W18b 躁動場景事件（駭客／警察）
 
 > 給製作人與下一個 session。先讀這份，再讀 `docs/design/w18b-dystopia-hacker-police-design.md`（設計）、`docs/construction/w18b-dystopia-guidance.md`（施工指引、互動表、sim）與 `CLAUDE.md`。
-> **一句話：Task 1–6 全部做完、全部在本機分支 `feat/w18b-dystopia-impl`（worktree `/Users/appgongyong/beat-attack-wt-ccr`），尚未推送、尚未開 PR。動態演出（螢幕、游標、警帽彈跳、印章落下）還沒有人在實機上看過，所有演出時間與數值都是【推測】。**
+> **一句話：Task 1–9（含製作人試玩後的調整，見 §9）全部做完、全部在本機分支 `feat/w18b-dystopia-impl`（worktree `/Users/appgongyong/beat-attack-wt-ccr`），尚未推送、尚未開 PR。動態演出（螢幕、游標、警帽彈跳、印章落下）還沒有人在實機上看過，所有演出時間與數值都是【推測】。**
 
 ## 1. 現在的狀態
 
@@ -10,7 +10,7 @@
 | 分支／worktree | `feat/w18b-dystopia-impl` → `/Users/appgongyong/beat-attack-wt-ccr`（未推送） |
 | 工作包 | Task 1 場景 meta／排程；Task 2 引擎 `sceneAct`；Task 3 互動表、NOVA／模擬玩家；Task 4 牌面與音效；Task 5 3D 螢幕與警帽；Task 6 sim、文件（本檔） |
 | 測試 | `npm test` 全過；`match-golden`、`music-golden` 逐位元不變（不開場景時沒有 `hacked`／`banned` 鍵）；`BA_GPU=1` 的 `scene-dystopia`、`scene-car`、`scene-hummer` 通過（Task 5 結束時） |
-| sim | 見 `docs/construction/w18b-dystopia-guidance.md` §五：mix／hack／police 對不開場景的中位數差最大 -2.8，都在 ±5 內，沒有調任何數值【推測】 |
+| sim | 舊（Task 6，未調整）見 guidance §五，差最大 -2.8；**新（Task 9，成組＋感染＋小丑 16.25%）見 guidance §六：normal 中位數 42.2，低於目標 50 超過 5，沒有調任何數值，交製作人**【推測】 |
 
 ## 2. 怎麼開
 
@@ -51,3 +51,21 @@
 - 模擬玩家「看到駭客牌／印章」的行為校正（需真人回放）。
 - 靜謐場景事件。
 - 推送、合併、開 PR：等製作人說。
+
+## 9. 試玩後調整（Task 7–9）
+
+製作人試玩後的調整，取代 §3 裡「駭客 6、警察 8 單次」的描述：
+
+- **成組**：事件改成 3 組「駭客→警察」共 6 次（原本駭客、警察各自隨機）。
+- **感染**：被駭的軌道在警察出手前持續感染，每拍會把該軌新出的牌也變成駭客小丑牌，直到配對的警察出手才停；被感染的牌是「故障閃入」出現，不是掉下來。
+- **螢幕**：電腦螢幕在感染期間常駐，到警察蓋章才關；游標對每張新感染的牌各點一下。
+- **小丑牌率**：躁動場景 `jokerRate` 16.25%（每張可變小丑的牌）；整副牌的實際占比約 4.1% → 約 11.0%。警察一定找得到鬼牌可蓋。
+- **怎麼測**：`?scene=dystopia`（可加 `&split=pve`）看整場；自動測試 `npm test`（`tests/scene-dystopia.test.mjs`）、`BA_GPU=1 node tests/browser/scene-dystopia.mjs`；驗收項見 `docs/acceptance-tests.md` §C 的 W18b 第 13–17 項。
+- **sim（Task 9，【推測】）**：對照 82.0／52.2／27.5／8.8，新 mix 78.9／42.2／21.5／5.3；normal 低於目標超過 ±5，hard 比對照低 6.0。逐曲表與最差單曲（`full` easy -11.7）見 guidance §六。**沒有改任何數值，要不要降小丑牌率或減少事件由製作人決定。**
+
+### 待製作人決定
+
+1. **normal 勝率低於目標**（上述 sim）：降 `jokerRate`、或讓感染較短、或先用真人回放校正模擬玩家（w10e §3）。
+2. **有些種子／曲目只有 2 組**：貪婪挑選下，`overclock` 永遠只有 2 組；`night` 500 個種子中 179 個、`equator` 500 中 70 個也只有 2 組。要不要放寬挑選規則，等製作人決定。
+3. **`SCENE_CFG` 不在 `cfgHash` 裡**：舊的躁動回放在規則調整後會悄悄重播得不一樣，不會被拒絕。場景正式開放（搬進 `CONFIG`）時一併處理。
+4. **效能在閘門邊緣**：每組事件約有 1 幀超過 25 ms，閘門上限是整個事件期間 ≤ 1 幀；3 組事件時再多一點負載就可能超標，要在實機（關掉 Unity）確認。
