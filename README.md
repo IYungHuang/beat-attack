@@ -176,6 +176,14 @@ node tools/audio-onsets.mjs <id|音檔路徑> [--bpm 180] [--offset 0.045] [--ga
 
 悍馬模型「Shadow Warden」— 作者：gavin，以 Meshy AI 生成；授權 CC BY 4.0（https://creativecommons.org/licenses/by/4.0/）；本遊戲已減面、縮小貼圖並重新置中。
 
+靜謐背景人形（三款） — 作者：gavin，以 Meshy AI 生成；授權 CC BY 4.0（https://creativecommons.org/licenses/by/4.0/）；本遊戲已減面並轉為點雲。
+
+警帽模型「Police Cap」 — 作者：gavin，以 Meshy AI 生成；授權 CC BY 4.0（https://creativecommons.org/licenses/by/4.0/）；本遊戲已減面、修正帽帶文字、縮小貼圖並重新置中。
+
+電腦螢幕模型「Silent Screen」 — 作者：gavin，以 Meshy AI 生成；授權 CC BY 4.0（https://creativecommons.org/licenses/by/4.0/）；本遊戲已減面、縮小貼圖並重新置中。
+
+駭客面具圖 — 作者：gavin，以 AI 生成；授權 CC BY 4.0（https://creativecommons.org/licenses/by/4.0/）。
+
 水晶百合模型「Crystal Blossom」 — 作者：gavin，以 Meshy AI 生成；授權 CC BY 4.0（https://creativecommons.org/licenses/by/4.0/）；本遊戲已減面並轉為點雲。
 
 （遊戲內：設定面板底部「素材授權」。）

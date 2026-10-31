@@ -2,6 +2,7 @@
 // 做法同 scene-hummer.mjs：開局後凍結規則推進（state.running = false），直接開 4 軌、擺好頂牌，再經引擎佇列送出 sceneAct。
 // 建議以 BA_GPU=1 執行；預設無頭軟體繪圖一幀常 0.5～1.5 秒，只能驗證邏輯。BA_ONLY=hack,ban 可只跑指定段落。
 // Task 5（3D 道具）：props（螢幕、游標、警帽）、noWebGL／modelFail（退回：沒有道具、牌面照換）、hackThenBan（駭客後 0.3 秒內蓋章）、perf（門檻）。
+// Task 8（§9.2 感染）：infect（被駭軌新牌是駭客牌面、游標點擊、螢幕到警察蓋章才關；單人與 split=pve）；perf 延長涵蓋一整組（含 3 張感染牌）。
 // 需要 BA_GPU=1 的段落：印章顏色（ban、stampThemes、hackThenBan 的 stampInk：軟體繪圖下截圖時機對不上，Task 4 起的 ban 段落就是如此）、
 // perf 門檻（只在 BA_GPU=1 檢查）、hackThenBan 的時間門檻。props 段落用 clockOverride 推進時間，軟體繪圖也能跑。
 import assert from 'node:assert/strict';
@@ -205,6 +206,14 @@ async function runReducedSetting() { // 遊戲內「減少動態」（profile.re
     assert.equal(await page.evaluate(() => sceneReduced() && !document.body.classList.contains('reduced-motion') && !matchMedia('(prefers-reduced-motion: reduce)').matches), true, 'reducedSetting: 前提——只有遊戲內設定');
     await act(page, 'hack');
     const hk = (await events(page, 'sceneHack'))[0].track;
+    // Task 8：感染的新牌只換牌面，不加入場動畫、游標不點
+    const si = await dealInfected(page, 0, hk, (await page.evaluate(() => window.__BAR)) * 16 + 7, await page.evaluate(() => match.world.sceneInfect.untilStep));
+    if (si !== null) {
+      await frames(page, 2);
+      const f = await page.evaluate((id) => { const el = trackOf(0, id).topEl, P = window.__sceneProps; return { hacked: el.classList.contains('hacked'), fx: el.classList.contains('hack-fx'), cursor: P ? P.stats.cursor : null, monitor: P ? P.stats.monitor : false }; }, hk);
+      assert.deepEqual(f, { hacked: true, fx: false, cursor: null, monitor: false }, `reducedSetting: 感染牌只換牌面（${JSON.stringify(f)}）`);
+    }
+    console.log(`  reducedSetting：感染落點 ${si}`);
     await act(page, 'police');
     await page.evaluate((id) => { match.input(0, { type: 'slap', track: id }, clockNow()); }, hk);
     const r = await page.evaluate((id) => { const el = trackOf(0, id).topEl; return { fx: el.classList.contains('hack-fx'), drop: !!el.querySelector('canvas.stamp.drop'), tap: el.classList.contains('banned-tap'), stamp: !!el.querySelector('canvas.stamp') }; }, hk);
@@ -304,10 +313,31 @@ async function runPerf() {
       const props = await page.evaluate(() => !!window.__sceneProps);
       const S = await page.evaluate(() => STEP * 1000);
       await page.evaluate(() => { window.__iv = []; let last = performance.now(); const f = () => { const n = performance.now(); window.__iv.push(n - last); last = n; if (window.__iv.length < 100000) window.__ivId = requestAnimationFrame(f); }; window.__ivId = requestAnimationFrame(f); });
-      await go(page, 'hack'); await page.waitForTimeout(6 * S); await act(page, 'hack'); await page.waitForTimeout(1500);
+      // Task 8：涵蓋一整組——駭客生效後感染期間（螢幕常駐）落 3 張感染牌（雙方，各隔 1 秒），再警察開演、蓋章
+      await page.evaluate(() => { // 駭客固定打在感染窗口內計畫落點最多的一軌（同 infect 段）
+        const B = window.__BAR * 16, n = (id) => { let k = 0; for (let st = deck.nextSlotAfter(id, B + 6); st !== null && st < B + 40; st = deck.nextSlotAfter(id, st)) k++; return k; };
+        const best = ['A', 'S', 'D', 'F'].sort((a, b) => n(b) - n(a))[0];
+        [0, 1].forEach((sd) => ['A', 'S', 'D', 'F'].forEach((id) => { if (id !== best) match.sides[sd].tops[id].slapped = true; }));
+      });
+      await go(page, 'hack'); await page.waitForTimeout(6 * S); await act(page, 'hack'); await page.waitForTimeout(800);
+      let nInf = 0;
+      for (let k = 0; k < 3; k++) {
+        nInf += await page.evaluate(() => {
+          const I = match.world.sceneInfect; if (!I) return 0;
+          for (let st = window.__BAR * 16 + 7 + (window.__infSt || 0); st < I.untilStep; st++) {
+            let ev = [];
+            try { for (const sd of [0, 1]) ev = ev.concat(match.dealNow(sd, I.track, st, clockNow(), clockNow()) || []); } catch (e) { return 0; } // 該軌之後沒有計畫落點
+            flushDeals();
+            if (ev.some((e) => e.infected)) { window.__infSt = st - window.__BAR * 16 - 7 + 1; return 1; }
+          }
+          return 0;
+        });
+        await page.waitForTimeout(1000);
+      }
       await go(page, 'police'); await page.waitForTimeout(8 * S); await act(page, 'police'); await page.waitForTimeout(2200);
+      if (process.env.BA_GPU) assert.ok(nInf >= 2, `perf: 感染牌至少落 2 張（${nInf}）`);
       const r = await page.evaluate(() => { cancelAnimationFrame(window.__ivId); const a = window.__iv.slice(1).sort((x, y) => x - y), n = a.length; return { n, avg: +(a.reduce((x, y) => x + y, 0) / n).toFixed(2), p95: +a[Math.floor(n * 0.95)].toFixed(1), max: +a[n - 1].toFixed(1), over25: a.filter((x) => x > 25).length }; });
-      const line = `幀時間（${pve ? 'split=pve' : '單人'}，${props ? '有 3D 道具' : '沒有 3D 道具'}，駭客＋警察 約 ${((6 + 8) * S / 1000 + 3.7).toFixed(1)} 秒）：平均 ${r.avg}ms、p95 ${r.p95}ms、最大 ${r.max}ms、>25ms ${r.over25} 幀／${r.n} 幀 ${process.env.BA_GPU ? '（BA_GPU=1 實機 GPU）' : '（無頭軟體繪圖，不代表實機）'}`;
+      const line = `幀時間（${pve ? 'split=pve' : '單人'}，${props ? '有 3D 道具' : '沒有 3D 道具'}，駭客＋感染 ${nInf} 張＋警察 約 ${((6 + 8) * S / 1000 + 6.0).toFixed(1)} 秒）：平均 ${r.avg}ms、p95 ${r.p95}ms、最大 ${r.max}ms、>25ms ${r.over25} 幀／${r.n} 幀 ${process.env.BA_GPU ? '（BA_GPU=1 實機 GPU）' : '（無頭軟體繪圖，不代表實機）'}`;
       console.log('  ' + line); out.push(line);
       assert.deepEqual(errors, [], 'perf: 無頁面錯誤');
       if (process.env.BA_GPU) {
@@ -353,7 +383,8 @@ async function runProps() {
     await shot(page, 'dystopia-hack-cursor.png');
     await adv(1.4);
     st = await props(page);
-    assert.ok(!st.monitor && !st.cursor, `props: 點完螢幕淡出（${JSON.stringify(st)}）`);
+    // Task 8（§9.2 感染）：駭客命中後螢幕不再點完就收，保持顯示、程式碼持續跑到警察蓋章（infect 段落驗完整流程）
+    assert.ok(st.monitor && st.screen === 'code' && st.infect && !st.infect.released, `props: 感染期間螢幕保持顯示（${JSON.stringify(st)}）`);
     // 沒有目標：螢幕 ACCESS DENIED
     await page.evaluate(() => { [0, 1].forEach((sd) => ['A', 'S', 'D', 'F'].forEach((id) => { const c = match.sides[sd].tops[id]; if (c) c.trap = true; })); window.__BAR++; });
     await go(page, 'hack'); await adv(0.5); await act(page, 'hack'); await adv(0.03);
@@ -429,6 +460,102 @@ async function runProps() {
   } finally { await g.close(); }
 }
 
+// Task 8（§9.2）：感染期間螢幕常駐、每張新感染的牌游標一幀內點一下；別條軌不點；警察蓋章時螢幕淡出。
+// 規則凍結（setup），落牌用 match.dealNow 走真的 deal()／NOVA onDeal（引擎判定感染），再 flushDeals 畫出來。
+// 找一個「落下來會被感染」的步：從 from 起逐步試，看引擎事件有沒有 infected（同 Node 測試的 plain()）
+const dealInfected = (page, sd, id, from, until) => page.evaluate(({ sd, id, from, until }) => {
+  for (let st = from; st < until; st++) {
+    let ev;
+    try { ev = match.dealNow(sd, id, st, clockNow(), clockNow()) || []; } catch (e) { return null; } // 該軌之後沒有計畫落點
+    flushDeals();
+    if (ev.some((e) => (e.type === 'deal' || e.type === 'aiDeal') && e.infected)) return st;
+  }
+  return null;
+}, { sd, id, from, until });
+async function runInfect() {
+  for (const pve of [false, true]) {
+    const g = await launchGame(DESKTOP, { url: URL0 + (pve ? '&split=pve' : '') });
+    const { page, errors } = g;
+    const tag = pve ? 'infect(pve)' : 'infect';
+    try {
+      await setup(page, { pve });
+      assert.ok(await page.evaluate(() => !!window.__sceneProps && window.__sceneProps.stats.ready), `${tag}: 3D 道具建立（需要 WebGL）`);
+      const S = await page.evaluate(() => STEP);
+      await page.evaluate(() => { clockOverride = clockNow(); });
+      const adv = async (sec) => { await page.evaluate((sec) => { clockOverride += sec; }, sec); await frames(page, 2); };
+      // 駭客目標是亂數：先挑感染窗口內計畫落點最多的一軌，其他軌頂牌標成已拍（不可駭），讓目標固定在這軌
+      await page.evaluate(() => {
+        const B = window.__BAR * 16, n = (id) => { let k = 0; for (let st = deck.nextSlotAfter(id, B + 6); st !== null && st < B + 40; st = deck.nextSlotAfter(id, st)) k++; return k; };
+        const best = ['A', 'S', 'D', 'F'].sort((a, b) => n(b) - n(a))[0];
+        [0, 1].forEach((sd) => ['A', 'S', 'D', 'F'].forEach((id) => { if (id !== best) match.sides[sd].tops[id].slapped = true; }));
+      });
+      await go(page, 'hack'); await adv(6 * S); await act(page, 'hack'); await adv(0.03);
+      const e = (await events(page, 'sceneHack'))[0], hk = e.track;
+      const until = await page.evaluate(() => match.world.sceneInfect && match.world.sceneInfect.untilStep);
+      assert.ok(hk && until, `${tag}: 前提——駭客命中、引擎進入感染（${hk}／${until}）`);
+      await adv(1.4);
+      let st = await props(page);
+      assert.ok(st.monitor && st.screen === 'code' && st.infect && st.infect.clicks === 0, `${tag}: 點完後螢幕保持顯示、程式碼持續跑（${JSON.stringify(st)}）`);
+      // 玩家側新感染牌：駭客牌面＋入場動畫，游標一幀內點到
+      const BAR = await page.evaluate(() => window.__BAR);
+      const s1 = await dealInfected(page, 0, hk, BAR * 16 + 7, until);
+      assert.ok(s1 !== null, `${tag}: 找得到會被感染的落點`);
+      await adv(0.03);
+      const face = await page.evaluate((id) => { const el = trackOf(0, id).topEl; return { hacked: el.classList.contains('hacked'), fx: el.classList.contains('hack-fx'), img: (el.querySelector('.hacker-img') || { getAttribute: () => '' }).getAttribute('src') }; }, hk);
+      assert.ok(face.hacked && face.fx && face.img.endsWith('hacker-mask.png'), `${tag}: 新牌是駭客牌面（${JSON.stringify(face)}）`);
+      let c = await cardCenter(page, 0, hk);
+      st = await props(page);
+      assert.ok(st.cursor && st.cursor.down && Math.hypot(st.cursor.x - c.x, st.cursor.y - c.y) < 10 && st.infect.clicks === 1, `${tag}: 游標點在新感染的牌（游標 ${JSON.stringify(st.cursor)}／牌 ${JSON.stringify(c)}／${JSON.stringify(st.infect)}）`);
+      assert.equal(st.screen, 'ok', `${tag}: 點下時螢幕顯示 > inject OK`);
+      if (!pve) { await page.waitForTimeout(650); await shot(page, 'dystopia-infect.png'); } // 等 hackIn（CSS，0.6 s）播完再截；道具的時間被 clockOverride 停住，游標仍是點下的那一幀
+      const ch = (await chips(page)).find((x) => x.id === hk);
+      if (!pve) assert.ok(ch && ch.hacked, `${tag}: NOVA 小面板的新牌也是駭客牌（${JSON.stringify(ch)}）`);
+      else assert.deepEqual(await hackedIds(page, 1), [hk], `${tag}: NOVA 牌桌的新牌也是駭客牌`);
+      // 重繪（逾期補畫）不重播入場動畫
+      await page.evaluate((id) => renderDeal(trackOf(0, id), { instant: true }), hk);
+      assert.equal(await page.evaluate((id) => trackOf(0, id).topEl.classList.contains('hack-fx'), hk), false, `${tag}: 重繪不再加 hack-fx`);
+      // 別條軌落牌：不感染、不點
+      const other = ['A', 'S', 'D', 'F'].find((id) => id !== hk);
+      await page.evaluate(({ id, st }) => { match.dealNow(0, id, st, clockNow(), clockNow()); flushDeals(); }, { id: other, st: s1 + 1 });
+      await adv(0.03);
+      st = await props(page);
+      assert.equal(st.infect.clicks, 1, `${tag}: 別條軌的新牌不點（${JSON.stringify(st.infect)}）`);
+      assert.equal(await page.evaluate((id) => trackOf(0, id).topEl.classList.contains('hacked'), other), false, `${tag}: 別條軌不是駭客牌`);
+      await adv(1.0);
+      st = await props(page);
+      assert.equal(st.screen, 'code', `${tag}: 點完一段時間後回到捲動的程式碼`);
+      // 第二張（下一小節）：同一步雙方都感染 → 只點一次（玩家側）
+      const s2 = await dealInfected(page, 0, hk, s1 + 1, until);
+      assert.ok(s2 !== null, `${tag}: 找得到第二個會被感染的落點`);
+      {
+        await page.evaluate(({ id, st }) => { match.dealNow(1, id, st, clockNow(), clockNow()); flushDeals(); }, { id: hk, st: s2 });
+        await adv(0.03);
+        c = await cardCenter(page, 0, hk); st = await props(page);
+        assert.ok(st.infect.clicks === 2 && st.cursor && Math.hypot(st.cursor.x - c.x, st.cursor.y - c.y) < 10, `${tag}: 第二張也點、同一步 NOVA 不重複點（${JSON.stringify(st)}）`);
+      }
+      // 只有 NOVA 感染（例如玩家在時停）：點 NOVA 那一張（分割畫面的牌／小面板的 chip）
+      const s3 = await dealInfected(page, 1, hk, (s2 ?? s1) + 1, until);
+      if (s3 !== null) {
+        await adv(0.03);
+        const tgt = await page.evaluate(({ pve, id }) => (pve ? scenePropsRect(trackOf(1, id).topEl) : scenePropsRect(document.querySelectorAll('#rvTops .chip')[activeTracks().findIndex((t) => t.id === id)])), { pve, id: hk });
+        st = await props(page);
+        assert.ok(st.cursor && Math.hypot(st.cursor.x - tgt.x, st.cursor.y - tgt.y) < 10, `${tag}: 只有 NOVA 感染時點 NOVA 的牌（游標 ${JSON.stringify(st.cursor)}／目標 ${JSON.stringify(tgt)}）`);
+      }
+      console.log(`  ${tag}：感染落點 玩家 ${s1}、雙方同步 ${s2}、只有 NOVA ${s3}（感染到 ${until} 步）`);
+      // 警察開演：螢幕還在（警察 bar 的前 8 步仍在感染）；蓋章 → 螢幕淡出，警帽照常
+      await go(page, 'police'); await adv(8 * S);
+      st = await props(page);
+      assert.ok(st.monitor && st.cap && st.infect && !st.infect.released, `${tag}: 警察開演到蓋章前螢幕還在（${JSON.stringify(st)}）`);
+      await act(page, 'police'); await frames(page, 2);
+      assert.equal(await page.evaluate(() => 'sceneInfect' in match.world), false, `${tag}: 前提——引擎結束感染`);
+      await adv(0.5);
+      st = await props(page);
+      assert.ok(!st.monitor && st.cap, `${tag}: 蓋章後螢幕關閉、警帽還在（${JSON.stringify(st)}）`);
+      assert.deepEqual(errors, [], `${tag}: 無頁面錯誤`);
+    } finally { await g.close(); }
+  }
+}
+
 // 退回：WebGL 不可用（只擋 #sceneProps3d 的 getContext，背景 3D 照常）／模型載不到 → 沒有 3D 道具、沒有錯誤，牌面、印章、音效照常
 async function runFallback(name, beforeGoto) {
   const g = await launchGame(DESKTOP, { url: URL0, beforeGoto });
@@ -493,7 +620,7 @@ async function runHackThenBan() {
 }
 
 const RUNS = { hack: runHack, ban: runBan, reduced: runReduced, reducedSetting: runReducedSetting, stampThemes: runStampThemes, pve: runPve, neonUnchanged: runNeonUnchanged, meta: runMeta,
-  props: runProps, noWebGL: runNoWebGL, modelFail: runModelFail, propsReduced: runPropsReduced, hackThenBan: runHackThenBan, perf: runPerf };
+  props: runProps, infect: runInfect, noWebGL: runNoWebGL, modelFail: runModelFail, propsReduced: runPropsReduced, hackThenBan: runHackThenBan, perf: runPerf };
 const only = (process.env.BA_ONLY || '').split(',').filter(Boolean);
 for (const [k, f] of Object.entries(RUNS)) {
   if (only.length && !only.includes(k)) continue;

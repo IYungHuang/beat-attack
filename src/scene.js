@@ -22,6 +22,10 @@
     lilyEnergy: 20,   // 百合補的能量；超出上限的部分變成暫時延長
     lilyCapSteps: 64, // 能量條延長維持的步數（4 小節）
     lilyGrowBeats: 4, lilyShowBeats: 4, lilyPourBeats: 2, // 百合長出／展示／碎裂注入的拍數（W18c-2 改以拍計，演出對齊拍點；也決定生效步）
+    // 躁動（W18b 設計 §10，取代 §9.1 的固定成組）：事件「群」＝駭客（＋pairChance 機率在 pairGap 小節後跟警察）或單獨警察；
+    // 群種類比例 groupWeights【推測】；目標次數 E＝clamp(floor(候選小節數／perBars), minEvents, maxEvents)【推測】；
+    // 沒配對的駭客感染 soloInfectSteps 步後自動結束；jokerRate＝躁動牌堆小丑牌機率（霓虹／無場景仍是 CONFIG.deal.jokerRate）
+    dystopia: { groupWeights: { hack: 0.6, police: 0.4 }, pairChance: 1, pairGap: 2, perBars: 4, minEvents: 6, maxEvents: 10, soloInfectSteps: 16, jokerRate: 0.1625 },
     previewStep: 0,   // 預告在前一小節開頭（整個小節 ≈ 16 步）：讓車輛有時間出場、甩尾（試玩回饋：1 拍太短、看不懂）。原提案是 12（第 4 拍）
   };
 
@@ -42,7 +46,10 @@
 
   // 整局的事件小節（Q-W18-5：開局由種子一次算好）。回傳遞增的小節陣列；候選不夠時回傳較少的次數（可能為空）。
   // 作法：把候選範圍等分成 N 段，每段內用 eventRng 抽一個候選；抽到的與前一個相隔不足 minGap 時，往後找第一個夠遠的候選。
-  BA.sceneBars = function (chart, seed, tail) {
+  // scene＝'dystopia' 時改走躁動排法（sceneDystopiaPlan）；省略或 'neon' 時與以前逐位元相同。
+  // tail：尾端多排除幾個小節（靜謐的百合從開始到生效跨過數個小節）；預設 0。
+  BA.sceneBars = function (chart, seed, scene, tail) {
+    if (scene === 'dystopia') return BA.sceneDystopiaPlan(chart, seed).bars;
     var cfg = BA.SCENE_CFG, cand = BA.sceneCandidates(chart, tail);
     if (!cand.length) return [];
     var n = cfg.minCount + (BA.eventRng(seed, 'scene-count', 0, 0)() < 0.5 ? 0 : 1);
@@ -61,6 +68,52 @@
     return out;
   };
 
+  // 躁動（設計 §10）：整局的事件排法，回傳 { bars, kinds, paired }（sceneBars／sceneKinds／sceneFxMeta 都由這裡來，不會對不上）。
+  // 群序列：第 k 群 eventRng(seed, 'scene-group', k, 0) 決定駭客／單獨警察（groupWeights），駭客再用 (k, 1) 決定是否想配警察（pairChance）。
+  // 排位置（同 sceneBars 的分段挑法）：候選等分成 n 段，第 k 段用 (k, 2) 抽一個起點；離上一群最後一個事件不足 minGap 就往後找。
+  // 配對警察在 X＋pairGap，必須也是候選，否則當作沒配（配對失敗）；帶警察會超過 E 也不帶。總數到 E 就停。
+  // n 從「全部配對成功時剛好到 E 的群數」起試；配對失敗讓總數不到 E 時多排一群重試（依序排群直到 E 或排不下），都到不了 E 就取總數最多的一次。
+  // paired[i]：hack 項 true＝下一項是它的警察、false＝沒配；police 項為 null（JSON 往返不變）。
+  BA.sceneDystopiaPlan = function (chart, seed) {
+    var cfg = BA.SCENE_CFG, D = cfg.dystopia, g = D.pairGap, cand = BA.sceneCandidates(chart);
+    var best = { bars: [], kinds: [], paired: [] };
+    if (!cand.length) return best;
+    var E = Math.max(D.minEvents, Math.min(D.maxEvents, Math.floor(cand.length / D.perBars)));
+    var groups = [];
+    var group = function (k) {
+      while (groups.length <= k) {
+        var j = groups.length, hack = BA.eventRng(seed, 'scene-group', j, 0)() < D.groupWeights.hack;
+        groups.push({ hack: hack, pair: hack && BA.eventRng(seed, 'scene-group', j, 1)() < D.pairChance });
+      }
+      return groups[k];
+    };
+    var n0 = 0;
+    for (var t = 0; t < E; n0++) t += (group(n0).pair && t + 2 <= E) ? 2 : 1;
+    for (var n = n0; n <= E; n++) {
+      var out = { bars: [], kinds: [], paired: [] }, seg = cand.length / n, last = -Infinity;
+      for (var k = 0; k < n && out.bars.length < E; k++) {
+        var lo = Math.floor(k * seg), hi = Math.max(lo + 1, Math.floor((k + 1) * seg));
+        var pick = lo + Math.floor(BA.eventRng(seed, 'scene-group', k, 2)() * (hi - lo));
+        while (pick < cand.length && cand[pick] - last < cfg.minGap) pick++;
+        if (pick >= cand.length) break;
+        var X = cand[pick], G = group(k);
+        if (!G.hack) { out.bars.push(X); out.kinds.push('police'); out.paired.push(null); last = X; continue; }
+        var p = G.pair && out.bars.length + 2 <= E && cand.indexOf(X + g) >= 0;
+        out.bars.push(X); out.kinds.push('hack'); out.paired.push(p);
+        if (p) { out.bars.push(X + g); out.kinds.push('police'); out.paired.push(null); }
+        last = p ? X + g : X;
+      }
+      if (out.bars.length > best.bars.length) best = out;
+      if (best.bars.length >= E) break;
+    }
+    return best;
+  };
+
+  // 躁動牌堆的小丑牌機率（設計 §9.1）：meta 是躁動時回傳 SCENE_CFG.dystopia.jokerRate，其他（霓虹、沒有 meta）回 undefined＝牌堆用 CONFIG 預設。
+  BA.sceneJokerRate = function (meta) {
+    return meta && meta.scene === 'dystopia' ? BA.SCENE_CFG.dystopia.jokerRate : undefined;
+  };
+
   // 這個小節撞哪兩軌：在「作用中的軌道」裡取相鄰兩軌（軌道順序 A S D F），由種子決定從哪一對開始。只有 1 條作用中軌時撞那一條。
   BA.sceneLanes = function (seed, bar, activeIds) {
     var ids = typeof activeIds === 'string' ? activeIds.split('') : (activeIds || []).slice();   // 段落的 tracks 可能是字串（如 "AS"）
@@ -72,19 +125,23 @@
   // 各場景的事件種類表（W18b）。neon 的 weights 與 SCENE_CFG.kindWeights 是同一個物件。
   BA.SCENES = {
     neon: { kinds: ['car', 'smoke'], weights: BA.SCENE_CFG.kindWeights, preview: true },
-    dystopia: { kinds: ['hack', 'police'], weights: { hack: 0.5, police: 0.5 }, preview: false }, // 【推測】比例；躁動不預告
+    dystopia: { kinds: ['hack', 'police'], weights: BA.SCENE_CFG.dystopia.groupWeights, preview: false }, // 躁動不預告；種類由 sceneDystopiaPlan 依群決定（weights＝群種類比例）
     serene: { kinds: ['card', 'lily'], weights: { card: 0.5, lily: 0.5 }, preview: true }, // W18c 靜謐賜福：賜牌／水晶百合；【推測】比例
   };
   BA.SCENE_KINDS = BA.SCENES.neon.kinds;
 
   // 每個事件小節的種類（與 sceneBars 一一對應）；由種子決定，依該場景 kinds 順序累加 weights。scene 省略＝'neon'。
+  // 躁動（設計 §10）：由 sceneDystopiaPlan 依群決定（不走 scene-kind 鍵）。
   BA.sceneKinds = function (chart, seed, scene) {
+    if (scene === 'dystopia') return BA.sceneDystopiaPlan(chart, seed).kinds;
+    return BA.sceneBars(chart, seed).map(function (bar) { return BA.sceneKindAt(seed, bar, scene); });
+  };
+  // 單一事件小節的種類（依該場景 kinds 順序累加 weights；亂數鍵 'scene-kind'）。sceneFxMeta 直接對實際小節呼叫（靜謐排除尾端後小節與 sceneBars(chart, seed) 不同）。
+  BA.sceneKindAt = function (seed, bar, scene) {
     var sc = BA.SCENES[scene || 'neon'], kinds = sc.kinds, w = sc.weights;
-    return BA.sceneBars(chart, seed).map(function (bar) {
-      var u = BA.eventRng(seed, 'scene-kind', bar, 0)(), acc = 0, pick = kinds[kinds.length - 1];
-      for (var i = 0; i < kinds.length; i++) { acc += w[kinds[i]]; if (acc > u) { pick = kinds[i]; break; } }
-      return pick;
-    });
+    var u = BA.eventRng(seed, 'scene-kind', bar, 0)(), acc = 0, pick = kinds[kinds.length - 1];
+    for (var i = 0; i < kinds.length; i++) { acc += w[kinds[i]]; if (acc > u) { pick = kinds[i]; break; } }
+    return pick;
   };
 
   // 悍馬走哪條路線：從 SCENE_CFG.routes 等機率抽（亂數鍵不變；routes = ['A', 'B'] 時與舊的 u < 0.5 ? 'A' : 'B' 相同）。
@@ -105,16 +162,18 @@
     return ids[Math.min(ids.length - 1, Math.floor(BA.eventRng(seed, 'scene-bless', bar, 0)() * ids.length))];
   };
 
-  // 開局 meta：force 可省略，{ kind?, route? }（測試與截圖用）；scene＝'neon'（預設）或 'dystopia'（躁動，routes 全為 null）。
+  // 開局 meta：force 可省略，{ kind?, route? }（測試與截圖用）；scene＝'neon'（預設）、'dystopia'（躁動，routes 全為 null，多一個 paired）或 'serene'（靜謐，多一個 lilySteps）。
+  // 躁動 paired（設計 §10）：hack 項 true／false＝有沒有配警察，其他項 null；force.kind 時依強制後的 kinds 推定（下一項是 police 才算配對）。
   BA.sceneFxMeta = function (chart, seed, force, scene) {
-    var sc = scene || 'neon', f = force || {};
+    var sc = scene || 'neon', f = force || {}, plan = sc === 'dystopia' ? BA.sceneDystopiaPlan(chart, seed) : null;
     var lilySteps = sc === 'serene' ? BA.sceneLilySteps(chart.bpm) : 0;
-    var bars = BA.sceneBars(chart, seed, sc === 'serene' ? Math.ceil(lilySteps / 16) : 0);
-    var kinds = f.kind ? bars.map(function () { return f.kind; }) : BA.sceneKinds(chart, seed, sc);
+    var bars = plan ? plan.bars : BA.sceneBars(chart, seed, sc, sc === 'serene' ? Math.ceil(lilySteps / 16) : 0);
+    var kinds = f.kind ? bars.map(function () { return f.kind; }) : (plan ? plan.kinds : bars.map(function (bar) { return BA.sceneKindAt(seed, bar, sc); }));
     var routes = kinds.map(function (k, i) { return k === 'smoke' ? (f.route || BA.sceneRoute(seed, bars[i])) : null; });
-    var meta = { scene: sc, bars: bars, kinds: kinds, routes: routes, seed: seed };
-    if (sc === 'serene') meta.lilySteps = lilySteps; // 只有靜謐才有這個鍵（霓虹／躁動的輸出不變）
-    return meta;
+    var m = { scene: sc, bars: bars, kinds: kinds, routes: routes, seed: seed };
+    if (plan) m.paired = f.kind ? kinds.map(function (k, i) { return k === 'hack' ? kinds[i + 1] === 'police' : null; }) : plan.paired;
+    if (sc === 'serene') m.lilySteps = lilySteps; // 只有靜謐才有這個鍵（霓虹／躁動的輸出不變）
+    return m;
   };
 
   // 某小節的載具種類與路線。舊 meta（沒有 kinds／routes）一律當跑車。

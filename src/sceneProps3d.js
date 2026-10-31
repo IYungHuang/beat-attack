@@ -275,7 +275,7 @@
       cursor.visible = false; ring.visible = false;
 
       // ---- 狀態 ----
-      var hackS = null, copS = null, lastNow = NaN, lastKey = '', drewEmpty = true, frames = 0;
+      var hackS = null, copS = null, lastCur = null, lastNow = NaN, lastKey = '', drewEmpty = true, frames = 0;
       var api = { stats: { cap: false, monitor: false, cursor: null, capLanded: false, screen: null, drawn: 0, ready: false, thud: 0 } };
 
       // 螢幕大小與位置：左下角，寬 ≈ 畫面高的 38%（夾 150～270 px）【推測】；底座稍微沉到畫面下緣外（不擋左邊那軌的牌）。
@@ -365,14 +365,42 @@
       }
       // 駭客生效：游標從目前位置甩到 pt（目標牌中心，畫面 px），點下；沒有目標（track null）→ 點空，螢幕 ACCESS DENIED
       // at：生效步的音訊時間（呼叫端換算）。結果只看 track（有被駭的牌＝ok）；pt 拿不到（牌不在畫面上）時點在懸停點附近
-      function hack(track, at, pt) {
+      // holdUntil（W18b §9.2 感染）：有目標時給感染結束的音訊時間 → 螢幕不在點完後收掉，保持顯示、程式碼持續跑，
+      // 直到 release()（警察蓋章）或 holdUntil（保險：警察沒來，例如曲子結束）。沒給＝舊行為（點完停留 monHold 後淡出）。
+      function hack(track, at, pt, holdUntil) {
         if (!hackS) return false;
         var now = +nowFn(), tH = evTime(at, now, CFG.flick);
         hackS.from = cursorAt(tH) || screenCenter();
         hackS.tHit = tH;
         hackS.to = pt || (function () { var h = hoverPt(); return { x: h.x + 24, y: h.y + 18 }; })();
         hackS.result = track ? 'ok' : 'denied';
+        hackS.hold = track && Number.isFinite(holdUntil) ? Math.max(holdUntil, tH + CFG.flick + CFG.monHold) : null;
+        hackS.rel = null;
         return true;
+      }
+      // 感染期間的新駭客牌：游標從目前位置一幀內甩過去點一下（同 RW4），螢幕再顯示一次 > inject OK。
+      // pt：目標牌中心，或回傳它的函式（第一次畫游標時才算：事件當下新牌還沒畫出來，也不在事件處理中讀版面）。
+      // 只在螢幕還開著的感染期間有效（hold 中、沒有 release）；減少動態時不跑。
+      function click(pt, at) {
+        if (!hackS || hackS.hold == null || hackS.rel != null || hackS.tHit == null) return false;
+        try { if (o.reduced && o.reduced()) return false; } catch (e) { return false; }
+        var now = +nowFn(), tH = evTime(at, now, CFG.flick);
+        hackS.from = lastCur ? { x: lastCur.x, y: lastCur.y } : screenCenter(); // 上一幀畫的位置（不重算目標、不讀版面）
+        hackS.tHit = tH; hackS.to = pt || null;
+        hackS.clicks = (hackS.clicks || 0) + 1;
+        return true;
+      }
+      // 感染結束（警察蓋章）：螢幕照 monOut 淡出
+      function release(at) {
+        if (!hackS || hackS.hold == null || hackS.rel != null) return false;
+        void at; hackS.rel = +nowFn();
+        return true;
+      }
+      function targetPt() { // 目標點：函式第一次用到時才算（之後沿用）；拿不到位置就點在懸停點附近
+        var t = hackS.to;
+        if (typeof t === 'function') { try { t = t(); } catch (e) { t = null; } hackS.to = t || 0; }
+        if (t) return t;
+        var h = hoverPt(); hackS.to = { x: h.x + 24, y: h.y + 18 }; return hackS.to;
       }
       // 警察蓋章：帽子還沒落地就直接落地（印章不等；Task 4 的蓋章照常）。回傳 true＝落地悶響由這裡播（呼叫端不要再播 copThud）
       function ban(hits, at) {
@@ -397,13 +425,13 @@
           var dt = Math.max(0, t - CFG.monIn - dur);
           return { x: p.x + 14 * Math.sin(dt * 5.3) * smooth(dt * 3), y: p.y + 8 * Math.sin(dt * 7.1 + 1) * smooth(dt * 3), down: false };
         }
-        return BA.cursorPath(now - hackS.tHit, hackS.from, hackS.to, CFG.flick);
+        return BA.cursorPath(now - hackS.tHit, hackS.from, targetPt(), CFG.flick);
       }
 
       function frame(now) {
         now = +now;
         if (!hackS && !copS) {
-          api.stats.cap = api.stats.monitor = false; api.stats.cursor = null; api.stats.screen = null;
+          api.stats.cap = api.stats.monitor = false; api.stats.cursor = null; api.stats.screen = null; api.stats.infect = null;
           if (!drewEmpty) { renderer.clear(); drewEmpty = true; }
           return false;
         }
@@ -411,7 +439,9 @@
         // 螢幕
         var ma = 0;
         if (hackS) {
-          var t = now - hackS.t0, end = hackS.tHit != null ? hackS.tHit + CFG.flick + CFG.monHold : hackS.t0 + CFG.maxWait;
+          var t = now - hackS.t0, end = hackS.tHit == null ? hackS.t0 + CFG.maxWait
+            : hackS.hold == null ? hackS.tHit + CFG.flick + CFG.monHold
+            : hackS.rel != null ? Math.max(hackS.rel, hackS.tHit + CFG.flick + CFG.click) : hackS.hold; // 感染：到 release（蓋章）或 hold 為止；最後一下點完才淡出
           ma = smooth(t / CFG.monIn) * (1 - smooth((now - end) / CFG.monOut));
           if (now > end + CFG.monOut) { hackS = null; ma = 0; }
           else live = true;
@@ -424,6 +454,7 @@
           monUnit.scale.setScalar(s);
           setOpacity(monMat, ma); setOpacity(scrMat, ma); glowMat.opacity = 0.9 * ma;
           var res = hackS && hackS.result && now >= hackS.tHit + CFG.flick ? hackS.result : null;
+          if (res && hackS.hold != null && now > hackS.tHit + CFG.flick + CFG.monHold) res = null; // 感染期間：每點一下顯示 monHold 秒，之後回到捲動的程式碼
           drawScreen(now - (hackS ? hackS.t0 : now), res);
           api.stats.screen = res || 'code';
         } else api.stats.screen = null;
@@ -444,6 +475,8 @@
           }
         }
         api.stats.cursor = cursor.visible ? { x: cp.x, y: cp.y, down: cp.down } : null;
+        lastCur = cp;
+        api.stats.infect = hackS && hackS.hold != null ? { clicks: hackS.clicks || 0, released: hackS.rel != null } : null;
         // 警帽
         var ca = 0;
         if (copS) {
@@ -483,9 +516,9 @@
       }
 
       function clear() {
-        hackS = null; copS = null; lastKey = ''; scrKey = '';
+        hackS = null; copS = null; lastCur = null; lastKey = ''; scrKey = '';
         monRoot.visible = capRoot.visible = shadow.visible = cursor.visible = ring.visible = false;
-        api.stats.cap = api.stats.monitor = false; api.stats.cursor = null; api.stats.screen = null; api.stats.capLanded = false;
+        api.stats.cap = api.stats.monitor = false; api.stats.cursor = null; api.stats.screen = null; api.stats.infect = null; api.stats.capLanded = false;
         renderer.clear(); drewEmpty = true;
       }
 
@@ -519,7 +552,7 @@
         } catch (e) { try { console.warn('[sceneProps3d] 預熱失敗：', e && e.message || e); } catch (e2) { /* 略 */ } }
       }, function () { try { console.warn('[sceneProps3d] 道具貼圖解碼失敗'); } catch (e2) { /* 略 */ } });
 
-      api.show = show; api.hack = hack; api.ban = ban; api.frame = frame; api.clear = clear; api.resize = resize; api.dispose = dispose;
+      api.show = show; api.hack = hack; api.click = click; api.release = release; api.ban = ban; api.frame = frame; api.clear = clear; api.resize = resize; api.dispose = dispose;
       api.ready = ready; api.active = function () { return !!(hackS || copS); };
       api.copActive = function () { return !!copS; };
       api._debug = { screenCenter: screenCenter, monLayout: monLayout, scrCanvas: scrCv };

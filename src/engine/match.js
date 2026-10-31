@@ -962,7 +962,9 @@
       side.prevs[tid] = side.tops[tid] || side.prevs[tid]; // W18a（Q-W18-2）：頂牌被跑車清空（null）時保留殘影，下一張仍能雙生；開局兩者皆 null，結果不變
       side.tops[tid] = c;
       c.t0 = at;
-      emit({ type: 'deal', side: me, track: tid, step: st0, at: at, card: c });
+      var inf = infectCard(me, tid, st0, c, at); // W18b §9 感染：被駭軌在警察登場前落下的新牌也變成駭客小丑牌（套在 applyFx 之前，fx 已清空）
+      if (inf) emit({ type: 'deal', side: me, track: tid, step: st0, at: at, card: c, infected: true });
+      else emit({ type: 'deal', side: me, track: tid, step: st0, at: at, card: c });
       recordTops(side, at, activeIds());
       if (isLinked()) side.harmonyClaimed = false;
       if (c.fx === 'ABL' || c.fx === 'RES') { if (env.kind() === 'tut1') emit({ type: 'fxTip', side: me, fx: c.fx }); }
@@ -1047,7 +1049,19 @@
     }
     // W18b 躁動：規則在 sceneAct（小節內 SCENE_CFG.actStep 步）才生效，目標在這一刻依各側「當下」的頂牌才選。
     // 只改各側自己那張牌物件的旗標（joker／hacked／banned），不碰共用牌堆；時停中的一方、沒開的 NOVA 跳過（同霓虹）。
+    var liveCard = function (c) { return !!c && !c.slapped && !c.trap && !c.joker && !c.banned; }; // 可被駭／可被誤傷／可被感染的牌
+    // 把一張牌改成駭客小丑牌（sceneAct 的駭客與 deal 的感染共用）：原本的 RES／ABL／雙生／法則全部失效；t0＝反應時間起點
+    function hackCard(c, t0) { c.joker = true; c.hacked = true; c.num = 0; c.color = 'JOKER'; c.sym = '★'; c.fx = null; c.t0 = t0; }
+    // W18b §9 感染（RW8）：world.sceneInfect＝{ track, untilStep }（只在駭客命中後存在）。sides[si] 在 step 落到 tid 的新牌 c
+    // 若在感染期間（step < untilStep）、可被駭（liveCard）、該側不在時停、不是沒開的 NOVA → 改成駭客小丑牌，回傳 true。
+    function infectCard(si, tid, step, c, at) {
+      var I = world.sceneInfect, S = sides[si];
+      if (!I || I.track !== tid || !(step < I.untilStep) || !liveCard(c) || !S || (S.kind === 'ai' && !S.on) || step < S.stopUntil) return false;
+      hackCard(c, at);
+      return true;
+    }
     function sceneAct(e) {
+      if (e.kind === 'police') delete world.sceneInfect; // 警察登場＝感染結束（RW8）；蓋章照常看當下桌上的小丑牌
       var st = e.kind === 'lily' ? e.bar * 16 + world.sceneFx.lilySteps : e.bar * 16 + BA.SCENE_CFG.actStep[e.kind], ids = activeIds(), ok = [];
       for (var si = 0; si < sides.length; si++) {
         var S = sides[si];
@@ -1090,7 +1104,7 @@
         emit({ type: 'sceneBless', side: -1, bar: e.bar, kind: 'card', lanes: lanes, fizzled: fizzled, at: T() });
         return;
       }
-      var live = function (c) { return !!c && !c.slapped && !c.trap && !c.joker && !c.banned; }; // 可被駭／可被誤傷的牌
+      var live = liveCard;
       if (e.kind === 'hack') {
         var cand = ids.filter(function (id) { return ok.some(function (si) { return live(sides[si].tops[id]); }); });
         if (!cand.length) { emit({ type: 'sceneHack', side: -1, bar: e.bar, track: null, sides: [] }); return; }
@@ -1098,10 +1112,15 @@
         ok.forEach(function (si) {
           var c = sides[si].tops[pick];
           if (!live(c)) return;
-          c.joker = true; c.hacked = true; c.num = 0; c.color = 'JOKER'; c.sym = '★'; c.fx = null; // 原本的 RES／ABL／雙生／法則全部失效
-          c.t0 = T(); // 反應時間從駭客這一刻起算（設計 §3.2／§3.4；NOVA onHack 也用駭客當下），否則放久的原牌一拍就判 late
+          hackCard(c, T()); // 反應時間從駭客這一刻起算（設計 §3.2／§3.4；NOVA onHack 也用駭客當下），否則放久的原牌一拍就判 late
           hit.push(si);
         });
+        // 感染（§9.2／§10）：這條軌到 untilStep 為止。meta 有 paired（§10）：配對＝同群警察（下一項）的 actStep；沒配對＝駭客生效步＋soloInfectSteps。
+        // 舊 meta 沒有 paired（Task 7）：緊接在後的 police 就是同組警察，找不到（測試強制 kind、沒有 meta）時用 bar＋pairGap
+        var SF = world.sceneFx, bi = SF && SF.bars ? SF.bars.indexOf(e.bar) : -1, D = BA.SCENE_CFG.dystopia, until;
+        if (bi >= 0 && SF.paired) until = SF.paired[bi] ? SF.bars[bi + 1] * 16 + BA.SCENE_CFG.actStep.police : st + D.soloInfectSteps;
+        else until = ((bi >= 0 && SF.kinds && SF.kinds[bi + 1] === 'police') ? SF.bars[bi + 1] : e.bar + D.pairGap) * 16 + BA.SCENE_CFG.actStep.police;
+        world.sceneInfect = { track: pick, untilStep: until };
         if (ai && ai.onHack && hit.indexOf(novaIdx) >= 0) ai.onHack(pick); // NOVA 看到牌變了：對這張牌重新判定一次（沿用鬼牌落下的判定）
         emit({ type: 'sceneHack', side: -1, bar: e.bar, track: pick, sides: hit, at: T() });
         return;
@@ -1320,7 +1339,7 @@
     };
     // NOVA 控制器：只讀狀態、產生 input(1, …)。沒載入 novaAi.js 時 NOVA 不動（Node 測試可單獨載引擎）。
     if (BA.createNovaController && !P2) ai = BA.createNovaController(api, { // W8：雙人局沒有 NOVA
-      erng: erng, cardFor: cardFor, curStep: function () { return curStep(); }, isLinked: function (who) { return isLinkedAt(curStep(), who); }, now: T, blocked: function (to, id, at) { return blocked(to, id, at) || skimBlocked(to, id, at); }, stepSec: function () { return env.step(); }, recordTops: function (S, at) { recordTops(S, at, activeIds()); },
+      erng: erng, cardFor: cardFor, curStep: function () { return curStep(); }, isLinked: function (who) { return isLinkedAt(curStep(), who); }, now: T, blocked: function (to, id, at) { return blocked(to, id, at) || skimBlocked(to, id, at); }, stepSec: function () { return env.step(); }, recordTops: function (S, at) { recordTops(S, at, activeIds()); }, sceneInfect: function (S, id, step, c, at) { return infectCard(sides.indexOf(S), id, step, c, at); },
       cardIsTarget: cardIsTarget, activeIds: activeIds, harmonyInfo: harmonyInfoApi, jokerNeeded: jokerNeeded, mode: env.mode, cfg: cfg, emit: emit, trackCode: TRACK_CODE,
     });
     api.isBanned = function (c) { return !!(c && c.banned); }; // W18b：FORBIDDEN 失效牌（AI 共用）

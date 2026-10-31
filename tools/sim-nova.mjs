@@ -166,7 +166,8 @@ function simMatch(player, nova) {
   const gapSteps = LANE_GAP && nova.laneGapMs > 0 ? Math.ceil(nova.laneGapMs / 1000 / STEP - 1e-9) : 0;
   const plan = gapSteps ? planOf(nova) : null;
   const seed = Math.floor(R() * 4294967296);
-  const deck = BA.buildDeck({ seed, chart: CHART, slots: (plan || STATIC_PLAN).list, dropChance: CFG.dropChance, ablPicker });
+  const sceneFx = SCENE ? (SCENE_KIND === 'mix' ? BA.sceneFxMeta(CHART, seed, null, SCENE_NAME) : BA.sceneFxMeta(CHART, seed, { kind: SCENE_KIND }, SCENE_NAME)) : null;
+  const deck = BA.buildDeck({ seed, chart: CHART, slots: (plan || STATIC_PLAN).list, dropChance: CFG.dropChance, ablPicker, jokerRate: BA.sceneJokerRate(sceneFx) }); // W18b §9：躁動牌堆小丑牌 16.25%
   const env = BA.matchEnvFromChart(CHART, { seed, mode: 'song', kind: 'match' });
   env.deck = () => deck;
   const sideInit = {};
@@ -177,7 +178,7 @@ function simMatch(player, nova) {
   const m = BA.createMatch({ env, cfg: CFG, loadout: LOADOUT.slice(), fast: FAST, init: { ...(Object.keys(sideInit).length ? { side: sideInit } : {}),
     nova: { on: true }, ai: { skill: nova.skill, castChance: nova.castChance, harmChance: nova.harmChance, delayMin: nova.delayMin, delayMax: nova.delayMax } } });
   m.world.dealPlan = plan; m.world.laneGapSteps = gapSteps;
-  if (SCENE) m.world.sceneFx = SCENE_KIND === 'mix' ? BA.sceneFxMeta(CHART, seed, null, SCENE_NAME) : BA.sceneFxMeta(CHART, seed, { kind: SCENE_KIND }, SCENE_NAME);
+  if (sceneFx) m.world.sceneFx = sceneFx;
   const pl = BA.createPlayerAi(m, { p: player.p, rtMu: player.rtMu, rtSd: player.rtSd, logn: player.logn, lat: LAT, harmExtra: HARM_EXTRA,
     attLane: ATT_LANE, attW: ATT_W, attK: ATT_K, ruleCost: RULE_COST, ruleDur: RULE_DUR, scan: SCAN, wrongMult: WRONG_MULT, cards: CARDS, stepSec: STEP, songStart: 0, foreRt: FORE_RT, foreAtt: FORE_ATT, foreHarm: FORE_HARM, hexRotate: HEX_ROTATE, odAny: OD_ANY }, R);
   const N = m.sides[1];

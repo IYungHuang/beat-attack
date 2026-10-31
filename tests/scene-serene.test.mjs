@@ -54,7 +54,7 @@ test('lily-lands-before-end：百合生效步一定在曲子結束前（扣掉 m
 test('霓虹與躁動 meta 不變（沒有 lilySteps、輸出與動工前相同）', () => {
   const c = BA.charts.full;
   assert.deepEqual(BA.sceneFxMeta(c, 7), { scene: 'neon', bars: [4, 11, 28, 34], kinds: ['smoke', 'smoke', 'smoke', 'car'], routes: ['B', 'B', 'B', null], seed: 7 });
-  assert.deepEqual(BA.sceneFxMeta(c, 7, null, 'dystopia'), { scene: 'dystopia', bars: [4, 11, 28, 34], kinds: ['police', 'police', 'police', 'hack'], routes: [null, null, null, null], seed: 7 });
+  // 躁動的 meta 內容由 tests/scene-dystopia.test.mjs 守住（W18b Task 7 起改走 sceneDystopiaPlan）；這裡只確認沒有 lilySteps
   for (const s of seeds(50)) {
     assert.deepEqual(BA.sceneFxMeta(c, s), BA.sceneFxMeta(c, s, null, 'neon'));
     assert.ok(!('lilySteps' in BA.sceneFxMeta(c, s)) && !('lilySteps' in BA.sceneFxMeta(c, s, null, 'dystopia')));

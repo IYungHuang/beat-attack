@@ -2,7 +2,7 @@
 
 - `joker-hat.png` — producer-supplied hand-painted jester hat, transparent RGBA, resized to 309×360 for the in-game joker card. Used by `index.html` on the main joker card, FORESIGHT `NEXT` ghost, and NOVA chip. Vector fallback: `BA.art.jokerSvg` / `BA.artNeon.jokerSvg`.
 - `skim-hand-neon.png`、`skim-hand-dystopia.png`、`skim-hand-white.png` — **AI 生成概念素材**（AI-generated concept assets，非最終美術）：竊分（SKIM）鬼手：五指人手（無臉）從傳送門伸出捏住硬幣，三主題各一張。來源 1024² JPG（`/workspace/skim-art/`），以亮度鍵（霓虹／躁動，黑底；內部暗部補洞）與背景色差鍵（靜謐，淺灰底，四角雙線性估背景）去背，縮為 512² RGBA。由 `src/skimHand.js` 以相對路徑 `<img>` 載入（同 joker-hat.png，file:// 可用、無 bundler）。
-- `dystopia-src/hacker-mask.webp` — **AI 生成**（製作人提供，2026-10-31）：賽博風蓋伊·福克斯面具（像素眼、電路紋、裂痕），1376×768 RGBA，駭客小丑牌的圖案來源（W18b，設計 `docs/design/w18b-dystopia-hacker-police-design.md`）。刻意與電影《V 怪客》版區隔。上線前確認生成工具商用條款。
+- `dystopia-src/hacker-mask.webp` — **AI 生成**（製作人提供，2026-10-31）：賽博風蓋伊·福克斯面具（像素眼、電路紋、裂痕），1376×768 RGBA，駭客小丑牌的圖案來源（W18b，設計 `docs/design/w18b-dystopia-hacker-police-design.md`）。刻意與電影《V 怪客》版區隔。授權：作者 gavin，以 AI 生成；CC BY 4.0（https://creativecommons.org/licenses/by/4.0/）。
 - `dystopia-src/forbidden-stamp-sample.png` — 程式產生的 FORBIDDEN 印章樣本 A「墨重」（製作人選定）；遊戲內每次蓋印由程式重新產生，此檔僅作外觀對照。
 - `../models/prop-cap.js`、`../models/prop-monitor.js` — **AI 生成 3D 模型**（製作人以 Meshy 生成，2026-10-31；W18b 躁動場景道具，設計 §6）：
   - 警帽 `Meshy_AI_Police_Cap_20261031`（原 213,698 面 → 減面 22,000 三角面）。帽帶貼圖用修好字的版本（原「ROLICE」→「POLICE」）：`.superpowers/brainstorm/assets/police-cap/police-cap-texture-fixed.png`（主 repo，修圖腳本同目錄）；徽章小字為亂碼，遊戲尺寸看不出，未處理。正面朝 +Z、三軸最大 = 1。
@@ -10,9 +10,9 @@
   - 原始 OBJ 只在製作人的「下載」資料夾，不在 repo。重建（`<outdir>` 為任意暫存目錄；警帽先把 OBJ 資料夾複製一份、`.mtl` 的 `map_Kd` 改指向修好字的貼圖）：
     ```bash
     blender -b --factory-startup -P tools/car-model.py -- <cap-src>/Meshy_AI_Police_Cap_20261031_texture.obj <outdir>/cap --out-name cap --front +x --norm max --view-front
-    node tools/build-car-model.mjs <outdir>/cap/cap.json <outdir>/cap/cap.jpg --name CAP --global propModels --out assets/models/prop-cap.js --title '警帽（W18b 躁動・警察）' --license '授權：AI 生成（Meshy），商用條款待確認（見 assets/art/README.md）。' --coord '座標：Y 向上、帽子正面（徽章、POLICE 帽帶）朝 +Z；三軸最大（帽寬）= 1，底部 y = 0，XZ 置中。'
+    node tools/build-car-model.mjs <outdir>/cap/cap.json <outdir>/cap/cap.jpg --name CAP --global propModels --out assets/models/prop-cap.js --title '警帽（W18b 躁動・警察）' --license '授權：作者 gavin，以 Meshy AI 生成；CC BY 4.0（https://creativecommons.org/licenses/by/4.0/）。' --coord '座標：Y 向上、帽子正面（徽章、POLICE 帽帶）朝 +Z；三軸最大（帽寬）= 1，底部 y = 0，XZ 置中。'
     blender -b --factory-startup -P tools/car-model.py -- "$HOME/Downloads/Meshy_AI_Silent_Screen_20261031_texture_obj/Meshy_AI_Silent_Screen_20261031_texture.obj" <outdir>/monitor --out-name monitor --front +x --norm max --tris 12000 --panel --view-front
-    node tools/build-car-model.mjs <outdir>/monitor/monitor.json <outdir>/monitor/monitor.jpg --name MONITOR --global propModels --out assets/models/prop-monitor.js --title '電腦螢幕（W18b 躁動・駭客）' --license '授權：AI 生成（Meshy），商用條款待確認（見 assets/art/README.md）。' --coord '座標：Y 向上、螢幕正面朝 +Z；三軸最大（螢幕寬）= 1，底部 y = 0，XZ 置中；panel＝面板外框（tools/car-model.py --panel）。'
+    node tools/build-car-model.mjs <outdir>/monitor/monitor.json <outdir>/monitor/monitor.jpg --name MONITOR --global propModels --out assets/models/prop-monitor.js --title '電腦螢幕（W18b 躁動・駭客）' --license '授權：作者 gavin，以 Meshy AI 生成；CC BY 4.0（https://creativecommons.org/licenses/by/4.0/）。' --coord '座標：Y 向上、螢幕正面朝 +Z；三軸最大（螢幕寬）= 1，底部 y = 0，XZ 置中；panel＝面板外框（tools/car-model.py --panel）。'
     ```
     `<outdir>/*/prev_front.png` 是正面預覽：確認帽帶讀作 `POLICE`（不是鏡像）。
-  - **授權待確認**：AI 生成，上線前確認 Meshy 方案的商用條款（同霓虹 Shadow Warden 的 Q-H8）；未標 CC BY。
+  - **授權**：作者 gavin，以 Meshy AI 生成；CC BY 4.0（https://creativecommons.org/licenses/by/4.0/）（製作人 2026-10-31 確認）。

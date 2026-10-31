@@ -210,13 +210,20 @@
   }
 
   // W6a：開局一次產生整副牌。
-  // opts：{ seed, chart, slots, cfg, dropChance, ablPicker }
+  // opts：{ seed, chart, slots, cfg, dropChance, ablPicker, jokerRate }
   //   slots＝[{id, step}]，依 (step, A→S→D→F) 排序（BA.planDeals(...).list；與 scheduleStep 的發牌順序相同）。
   //   dropChance＝每張牌掉能力卡的機率（對戰 CONFIG.dropChance，其他 0）；chart 小節的 dropAt 仍會保證掉一張。
+  //   jokerRate（W18b §9）＝覆寫鬼牌機率（躁動場景 BA.sceneJokerRate(meta)）；省略／undefined＝cfg.jokerRate，牌堆與以前逐張相同。
   // 回傳 { seed, cfg, cardAt, nextSlotAfter, view, log, size }。
   function buildDeck(opts) {
     opts = opts || {};
-    var d = createDealer({ seed: opts.seed, cfg: opts.cfg, ablPicker: opts.ablPicker });
+    var dcfg = opts.cfg;
+    if (opts.jokerRate != null) { // 只在有覆寫時合併一份新 cfg；其他欄位照原來的來源
+      var src0 = opts.cfg || (BA.CONFIG && BA.CONFIG.deal) || {};
+      dcfg = {}; Object.keys(src0).forEach(function (k) { dcfg[k] = src0[k]; });
+      dcfg.jokerRate = opts.jokerRate;
+    }
+    var d = createDealer({ seed: opts.seed, cfg: dcfg, ablPicker: opts.ablPicker });
     var seed = d.seed, cfg = d.cfg;
     var chart = opts.chart || { sections: [] };
     var slots = opts.slots || [];
