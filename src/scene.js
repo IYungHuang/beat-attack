@@ -21,7 +21,7 @@
     cardEnergy: 15,   // 拍中被賜福的牌額外補的能量
     lilyEnergy: 20,   // 百合補的能量；超出上限的部分變成暫時延長
     lilyCapSteps: 64, // 能量條延長維持的步數（4 小節）
-    lilyGrowSec: 2, lilyShowSec: 2, lilyPourSec: 1, // 百合長出／展示／碎裂注入的秒數（畫面時間軸，也決定生效步）
+    lilyGrowBeats: 4, lilyShowBeats: 4, lilyPourBeats: 2, // 百合長出／展示／碎裂注入的拍數（W18c-2 改以拍計，演出對齊拍點；也決定生效步）
     previewStep: 0,   // 預告在前一小節開頭（整個小節 ≈ 16 步）：讓車輛有時間出場、甩尾（試玩回饋：1 拍太短、看不懂）。原提案是 12（第 4 拍）
   };
 
@@ -93,10 +93,10 @@
     return r[Math.min(r.length - 1, Math.floor(u * r.length))];
   };
 
-  // 靜謐：水晶百合從事件小節開頭到「碎片抵達能量條」的步數（引擎不讀 BPM，由 meta 帶進去）。
-  BA.sceneLilySteps = function (bpm) {
+  // 靜謐：水晶百合從事件小節開頭到「碎片抵達能量條」的步數（以拍計，一拍 4 步；bpm 參數保留給呼叫端，目前不影響結果）。
+  BA.sceneLilySteps = function (bpm) { // eslint-disable-line no-unused-vars
     var c = BA.SCENE_CFG;
-    return Math.ceil((c.lilyGrowSec + c.lilyShowSec + c.lilyPourSec) / (60 / bpm / 4));
+    return (c.lilyGrowBeats + c.lilyShowBeats + c.lilyPourBeats) * 4;
   };
 
   // 靜謐賜牌的預告軌：在作用中軌道均勻挑一條（新亂數鍵 'scene-bless'；預告與降臨用同一個結果）。

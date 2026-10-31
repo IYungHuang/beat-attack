@@ -88,6 +88,16 @@
     return { phase: 'shatter', k: Math.min(1, (t - 4) / Math.max(0.5, landT - 4)) };
   };
 
+  // W18c-2 以拍計的時間軸（beat＝自百合開始起的拍數）：長出 [0,4)、展示 [4,8)、注入 [8,10)、之後 done。
+  BA.lilyBeatPhase = function (beat) {
+    var c = BA.SCENE_CFG || { lilyGrowBeats: 4, lilyShowBeats: 4, lilyPourBeats: 2 };
+    var g = c.lilyGrowBeats, s = g + c.lilyShowBeats, e = s + c.lilyPourBeats;
+    if (beat >= e) return { phase: 'done', k: 1 };
+    if (beat < g) return { phase: 'grow', k: Math.max(0, beat / g) };
+    if (beat < s) return { phase: 'show', k: (beat - g) / c.lilyShowBeats };
+    return { phase: 'pour', k: (beat - s) / c.lilyPourBeats };
+  };
+
   // 2D 圖層。cue＝{ phase: 'beam' | 'converge' | 'release' | 'off', k: 0..1, x, y }（x,y 為此 canvas 的 CSS 像素座標）。
   //   beam：光束從上方中央落向 (x,y)，亮度 sereneBeamLevel(k)；converge：粒子在 ~0.6 秒內匯聚到 (x,y)，接著 release 散開 ~0.9 秒（時間在圖層內走，與音訊無關）。
   //   減少動態的呼叫端不要建立圖層。
