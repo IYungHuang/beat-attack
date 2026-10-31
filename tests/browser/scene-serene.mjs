@@ -1,0 +1,140 @@
+// W18c 靜謐場景畫面（賜牌、水晶百合的場景列／牌面光暈／能量條延長／合成音效；規則在引擎 sceneAct，這裡驗畫面吃到事件）。
+// 做法同 scene-dystopia.mjs：開局後凍結規則推進（state.running = false），直接擺好頂牌，再經引擎佇列送出事件。
+// 建議以 BA_GPU=1 執行；預設無頭軟體繪圖一幀常 0.5～1.5 秒，只能驗證邏輯。BA_ONLY=card,lily 可只跑指定段落。
+// 3D 人形／光束（Task 6）與百合粒子（Task 7）另有各自的段落，不在這裡。
+import assert from 'node:assert/strict';
+import path from 'node:path';
+import { launchGame, GAME_URL, DESKTOP, OUT_DIR, T } from './helpers.mjs';
+
+const shot = (page, name) => page.screenshot({ path: path.join(OUT_DIR, name) });
+const urlOf = (kind) => GAME_URL + '?scene=serene' + (kind ? '&sceneKind=' + kind : '');
+const frames = (page, n) => page.evaluate((n) => new Promise((res) => { let k = 0; const f = () => (++k >= n ? res() : requestAnimationFrame(f)); requestAnimationFrame(f); }), n);
+
+async function setup(page) {
+  await page.waitForFunction(() => window.__sceneCarSettled === true, null, { timeout: T(20000) });
+  await page.evaluate(() => {
+    startSong(BA.charts.practice, { kind: 'match', loadout: [], rival: true, castChance: 0.0001, skill: 0.0001 });
+    state.running = false; state.playing = true; updateHud();
+    tracks.forEach((t) => { match.world.tracks[t.id].active = true; });
+    applyLayout();
+    match.world.law = 'SEVEN';
+    window.__BAR = Math.max(4, Math.ceil(curStep() / 16) + 10);
+    window.__sfx = [];
+    const os = sfx; sfx = (k, ...a) => { window.__sfx.push(k); return os(k, ...a); };
+    window.__ev = [];
+    match.on((e) => { if (['sceneBless', 'sceneLily', 'energyCap', 'scenePreview'].includes(e.type)) window.__ev.push({ type: e.type, side: e.side, kind: e.kind, lanes: e.lanes, fizzled: e.fizzled, gain: e.gain, ext: e.ext, cap: e.cap, until: e.until, tracks: e.tracks }); });
+    const hud = () => { if (!state.running && state.playing) { const st = curStep(); stageFrame(0, st); if (sceneShow) sceneBarRender(st); sereneAimFrame(st); updateHud(); } requestAnimationFrame(hud); };
+    requestAnimationFrame(hud);
+  });
+  await page.waitForTimeout(T(1500)); // 軌道 transform 有 1s 過場
+  await page.evaluate(() => {
+    const BAR = window.__BAR;
+    const C = (num, color, sym, step) => ({ num, color, sym, trap: false, fx: null, slapped: false, joker: false, step });
+    for (const sd of [0, 1]) {
+      ['A', 'S', 'D', 'F'].forEach((id, i) => {
+        match.place(sd, id, C(1 + i, 'CYAN', '★', BAR * 16 - 32), C(5 + i, 'RED', '●', BAR * 16 - 16));
+        const t = trackOf(sd, id); if (t && sd === 0) renderDeal(t, { instant: true });
+      });
+    }
+    renderRival();
+  });
+}
+const drive = (page, ev) => page.evaluate((ev) => {
+  match.queue().length = 0;
+  match.enqueue({ t: -1, bar: window.__BAR, ...ev });
+  state.running = true;
+  try { match.advance(clockNow()); } finally { state.running = false; }
+}, ev);
+const sfxLog = (page) => page.evaluate(() => window.__sfx.slice());
+const events = (page, type) => page.evaluate((type) => window.__ev.filter((e) => e.type === type), type);
+const blessedIds = (page, sd = 0) => page.evaluate((sd) => stageTracks(sd).filter((t) => t.topEl && t.topEl.classList.contains('blessed')).map((t) => t.id), sd);
+
+async function runCard({ reduced = false } = {}) {
+  const tag = reduced ? 'cardReduced' : 'card';
+  const g = await launchGame(DESKTOP, { url: urlOf('card'), ...(reduced ? { beforeGoto: (page) => page.emulateMedia({ reducedMotion: 'reduce' }) } : {}) });
+  const { page, errors } = g;
+  try {
+    await setup(page);
+    const lane = await page.evaluate(() => BA.sceneBlessLane(match.world.sceneFx.seed, window.__BAR, ['A', 'S', 'D', 'F']));
+    await drive(page, { type: 'scenePreview', tracks: [lane], kind: 'card', route: null });
+    await frames(page, 3);
+    assert.equal(await page.evaluate(() => $('#sceneBar').hidden), false, `${tag}: 預告時場景列可見`);
+    assert.match(await page.evaluate(() => $('#sceneKind').textContent), /賜福・牌/, `${tag}: 場景列文字`);
+    assert.deepEqual(await page.evaluate(() => stageTracks(0).filter((t) => t.el.classList.contains('bless-aim')).map((t) => t.id)), [lane], `${tag}: 預告軌有柔光 class`);
+    assert.equal((await sfxLog(page)).includes('blessHum'), !reduced, `${tag}: 預告環境音（減少動態不播）`);
+    await drive(page, { type: 'sceneSweep', tracks: [], kind: 'card', route: null });
+    assert.deepEqual(await blessedIds(page), [], `${tag}: 規則生效前牌還是原樣`);
+    await drive(page, { type: 'sceneAct', kind: 'card' });
+    await frames(page, 3);
+    const e = (await events(page, 'sceneBless'))[0];
+    assert.ok(e && e.lanes && e.lanes[0], `${tag}: 收到 sceneBless 且玩家側有目標`);
+    assert.deepEqual(await blessedIds(page), [e.lanes[0]], `${tag}: 只有被賜福的那軌有 .blessed`);
+    assert.equal(await page.evaluate((id) => !!trackOf(0, id).topEl.querySelector('.blessmark'), e.lanes[0]), true, `${tag}: 牌面有 ✦ 標記（不只靠顏色）`);
+    assert.equal(await page.evaluate(() => stageTracks(0).some((t) => t.el.classList.contains('bless-aim')), `${tag}: 降臨後預告光收掉`), false);
+    assert.equal(await page.evaluate(() => document.querySelectorAll('#rvTops .chip.blessed').length), 1, `${tag}: NOVA 小面板同步`);
+    assert.ok((await sfxLog(page)).includes('blessChime'), `${tag}: 降臨音效`);
+    assert.match(await page.evaluate(() => $('#sceneLanes').textContent), /賜福/, `${tag}: 場景列顯示結果`);
+    // 拍中：額外能量 + 音效
+    const d = await page.evaluate((id) => { const P = match.sides[0], before = P.energy; match.input(0, { type: 'slap', track: id }, clockNow()); return P.energy - before; }, e.lanes[0]);
+    assert.ok(d >= BA_CARD_ENERGY, `${tag}: 拍中多得能量（+${d}）`);
+    assert.ok((await sfxLog(page)).includes('blessTake'), `${tag}: 拍中音效`);
+    if (!reduced) await shot(page, 'serene-card.png');
+    assert.deepEqual(errors, [], `${tag}: 無頁面錯誤`);
+  } finally { await g.close(); }
+}
+const BA_CARD_ENERGY = 15;
+
+async function runFizzle() {
+  const g = await launchGame(DESKTOP, { url: urlOf('card') });
+  const { page, errors } = g;
+  try {
+    await setup(page);
+    await page.evaluate(() => { match.world.law = null; });
+    await drive(page, { type: 'sceneAct', kind: 'card' });
+    await frames(page, 3);
+    assert.deepEqual(await blessedIds(page), [], 'fizzle: 沒有任何牌被賜福');
+    assert.ok((await sfxLog(page)).includes('blessFizzle'), 'fizzle: 落空音效');
+    assert.match(await page.evaluate(() => $('#sceneLanes').textContent || ''), /光散了|^$/, 'fizzle: 沒有失敗橫幅（最多一句柔和的話）');
+    assert.deepEqual(errors, [], 'fizzle: 無頁面錯誤');
+  } finally { await g.close(); }
+}
+
+async function runLily() {
+  const g = await launchGame(DESKTOP, { url: urlOf('lily') });
+  const { page, errors } = g;
+  try {
+    await setup(page);
+    await drive(page, { type: 'scenePreview', tracks: [], kind: 'lily', route: null });
+    await frames(page, 3);
+    assert.match(await page.evaluate(() => $('#sceneKind').textContent), /賜福・百合/, 'lily: 場景列文字');
+    const w0 = await page.evaluate(() => { match.sides[0].energy = 100; updateHud(); return document.querySelector('#enFill').closest('.energy').getBoundingClientRect().width; });
+    await drive(page, { type: 'sceneAct', kind: 'lily' });
+    await frames(page, 3);
+    const e = (await events(page, 'sceneLily'))[0];
+    assert.ok(e && e.gain[0] === 20 && e.ext[0] === 20, `lily: 能量滿時整筆變延長（${JSON.stringify(e)}）`);
+    assert.ok((await sfxLog(page)).includes('lilyPour'), 'lily: 注入音效');
+    await page.waitForTimeout(T(500));
+    const w1 = await page.evaluate(() => document.querySelector('#enFill').closest('.energy').getBoundingClientRect().width);
+    assert.ok(Math.abs(w1 / w0 - 1.2) < 0.03, `lily: 能量條變長為 1.2 倍（${w0} → ${w1}）`);
+    assert.equal(await page.evaluate(() => match.sides[0].energy), 120, 'lily: 能量 120');
+    assert.match(await page.evaluate(() => $('#sceneLanes').textContent), /延長/, 'lily: 場景列顯示延長');
+    if (process.env.BA_GPU) await shot(page, 'serene-lily-bar.png');
+    // 到期：把 until 拉到現在，讓引擎在下一次 advance 收回
+    await page.evaluate(() => { match.sides[0].energyCapBonus.until = curStep(); state.running = true; try { match.advance(clockNow()); } finally { state.running = false; } });
+    await frames(page, 3);
+    await page.waitForTimeout(T(500));
+    const w2 = await page.evaluate(() => document.querySelector('#enFill').closest('.energy').getBoundingClientRect().width);
+    assert.ok(Math.abs(w2 / w0 - 1) < 0.03, `lily: 到期縮回原長（${w0} → ${w2}）`);
+    assert.equal(await page.evaluate(() => match.sides[0].energy), 100, 'lily: 能量夾回 100');
+    assert.deepEqual(errors, [], 'lily: 無頁面錯誤');
+  } finally { await g.close(); }
+}
+
+const RUNS = { card: () => runCard(), cardReduced: () => runCard({ reduced: true }), fizzle: runFizzle, lily: runLily };
+const only = (process.env.BA_ONLY || '').split(',').filter(Boolean);
+for (const [k, f] of Object.entries(RUNS)) {
+  if (only.length && !only.includes(k)) continue;
+  await f();
+  console.log(`${k} OK`);
+}
+console.log('scene-serene：' + (only.length ? only.join(',') : '全部') + ' 通過；截圖在 ' + OUT_DIR);
