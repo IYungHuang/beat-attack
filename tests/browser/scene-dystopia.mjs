@@ -1,6 +1,7 @@
 // W18b 躁動場景畫面（駭客小丑牌、FORBIDDEN 印章；規則在引擎 sceneAct，這裡驗畫面吃到事件）。
 // 做法同 scene-hummer.mjs：開局後凍結規則推進（state.running = false），直接開 4 軌、擺好頂牌，再經引擎佇列送出 sceneAct。
 // 建議以 BA_GPU=1 執行；預設無頭軟體繪圖一幀常 0.5～1.5 秒，只能驗證邏輯。BA_ONLY=hack,ban 可只跑指定段落。
+// Task 5（3D 道具）：props（螢幕、游標、警帽）、noWebGL／modelFail（退回：沒有道具、牌面照換）、hackThenBan（駭客後 0.3 秒內蓋章）、perf（門檻）。
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { launchGame, GAME_URL, DESKTOP, OUT_DIR, T } from './helpers.mjs';
@@ -10,7 +11,7 @@ const URL0 = GAME_URL + '?scene=dystopia';
 const frames = (page, n) => page.evaluate((n) => new Promise((res) => { let k = 0; const f = () => (++k >= n ? res() : requestAnimationFrame(f)); requestAnimationFrame(f); }), n);
 
 async function setup(page, { pve = false, n = 4 } = {}) {
-  await page.waitForFunction(() => window.__sceneCarSettled === true, null, { timeout: T(20000) });
+  await page.waitForFunction(() => window.__sceneCarSettled === true && window.__scenePropsSettled === true, null, { timeout: T(20000) });
   await page.evaluate(({ n }) => {
     startSong(BA.charts.practice, { kind: 'match', loadout: [], rival: true, castChance: 0.0001, skill: 0.0001 });
     state.running = false; state.playing = true; updateHud();
@@ -57,13 +58,13 @@ const barHidden = (page) => page.evaluate(() => $('#sceneBar').hidden);
 const chips = (page) => page.evaluate(() => [...document.querySelectorAll('#rvTops .chip')].map((el, i) => ({ id: activeTracks()[i].id, hacked: el.classList.contains('hacked'), banned: el.classList.contains('banned') && !!el.querySelector('.chip-ban'), img: (el.querySelector('img') || { getAttribute: () => '' }).getAttribute('src') || '', label: el.querySelector('i').textContent })));
 // 印章顏色（製作人裁決：要像樣本 A 的鮮紅重墨）：同一個區域截兩張（印章隱藏／顯示），變化大的像素＝印章的墨，取那些像素在畫面上的實際顏色。
 // 只看 clip 裡的畫面，所以 .face／主題／濾鏡／混色模式造成的染色都會被量到。
-async function stampInk(page, sd, id) {
-  const r = await page.evaluate(({ sd, id }) => {
+async function stampInk(page, sd, id, { keepAnim = false } = {}) {
+  const r = await page.evaluate(({ sd, id, keepAnim }) => {
     const el = trackOf(sd, id).topEl, cv = el.querySelector('canvas.stamp');
-    el.querySelector('.face').style.animation = 'none'; // 停掉撕裂動畫（clip-path／位移），兩張截圖才對得上
+    if (!keepAnim) el.querySelector('.face').style.animation = 'none'; // 停掉撕裂動畫（clip-path／位移），兩張截圖才對得上
     const q = cv.getBoundingClientRect();
     return { x: Math.floor(q.x), y: Math.floor(q.y), width: Math.ceil(q.width), height: Math.ceil(q.height) };
-  }, { sd, id });
+  }, { sd, id, keepAnim });
   const vis = (v) => page.evaluate(({ sd, id, v }) => { trackOf(sd, id).topEl.querySelector('canvas.stamp').style.visibility = v; }, { sd, id, v });
   await vis('hidden'); await frames(page, 2);
   const off = (await page.screenshot({ clip: r })).toString('base64');
@@ -289,24 +290,178 @@ async function runStampThemes() {
   }
 }
 
-// 幀時間（量測，不設門檻；3D 道具在 Task 5 才加，門檻也在那時）：開演 → 駭客 → 警察蓋章後 1 秒的 rAF 間隔
+// 幀時間（Task 5 門檻，BA_GPU=1 時才檢查）：開演 → 駭客生效（第 6 步）→ 道具收掉 → 開演 → 警察生效（第 8 步）→ 警帽淡出，含整段 3D 道具。
+// 事件間隔照 practice 曲的步長（120 BPM，一步 0.125 秒）。門檻：平均 ≤ 16.8 ms、>25 ms 的幀 ≤ 1。
 async function runPerf() {
+  const out = [];
   for (const pve of [false, true]) {
     const g = await launchGame(DESKTOP, { url: URL0 + (pve ? '&split=pve' : '') });
     const { page, errors } = g;
     try {
       await setup(page, { pve });
+      const props = await page.evaluate(() => !!window.__sceneProps);
+      const S = await page.evaluate(() => STEP * 1000);
       await page.evaluate(() => { window.__iv = []; let last = performance.now(); const f = () => { const n = performance.now(); window.__iv.push(n - last); last = n; if (window.__iv.length < 100000) window.__ivId = requestAnimationFrame(f); }; window.__ivId = requestAnimationFrame(f); });
-      await go(page, 'hack'); await page.waitForTimeout(400); await act(page, 'hack'); await page.waitForTimeout(900);
-      await go(page, 'police'); await page.waitForTimeout(500); await act(page, 'police'); await page.waitForTimeout(1000);
+      await go(page, 'hack'); await page.waitForTimeout(6 * S); await act(page, 'hack'); await page.waitForTimeout(1500);
+      await go(page, 'police'); await page.waitForTimeout(8 * S); await act(page, 'police'); await page.waitForTimeout(2200);
       const r = await page.evaluate(() => { cancelAnimationFrame(window.__ivId); const a = window.__iv.slice(1).sort((x, y) => x - y), n = a.length; return { n, avg: +(a.reduce((x, y) => x + y, 0) / n).toFixed(2), p95: +a[Math.floor(n * 0.95)].toFixed(1), max: +a[n - 1].toFixed(1), over25: a.filter((x) => x > 25).length }; });
-      console.log(`  幀時間（${pve ? 'split=pve' : '單人'}，駭客＋警察 約 2.8 秒）：平均 ${r.avg}ms、p95 ${r.p95}ms、最大 ${r.max}ms、>25ms ${r.over25} 幀／${r.n} 幀 ${process.env.BA_GPU ? '（BA_GPU=1 實機 GPU）' : '（無頭軟體繪圖，不代表實機）'}`);
+      const line = `幀時間（${pve ? 'split=pve' : '單人'}，${props ? '有 3D 道具' : '沒有 3D 道具'}，駭客＋警察 約 ${((6 + 8) * S / 1000 + 3.7).toFixed(1)} 秒）：平均 ${r.avg}ms、p95 ${r.p95}ms、最大 ${r.max}ms、>25ms ${r.over25} 幀／${r.n} 幀 ${process.env.BA_GPU ? '（BA_GPU=1 實機 GPU）' : '（無頭軟體繪圖，不代表實機）'}`;
+      console.log('  ' + line); out.push(line);
       assert.deepEqual(errors, [], 'perf: 無頁面錯誤');
+      if (process.env.BA_GPU) {
+        assert.ok(props, 'perf: 實機 GPU 下 3D 道具要建立成功（否則量的不是道具）');
+        assert.ok(r.avg <= 16.8 && r.over25 <= 1, `perf（${pve ? 'split=pve' : '單人'}）：平均 ${r.avg}ms（≤ 16.8）、>25ms ${r.over25} 幀（≤ 1）`);
+      }
     } finally { await g.close(); }
   }
+  return out;
 }
 
-const RUNS = { hack: runHack, ban: runBan, reduced: runReduced, reducedSetting: runReducedSetting, stampThemes: runStampThemes, pve: runPve, neonUnchanged: runNeonUnchanged, meta: runMeta, perf: runPerf };
+// ---- Task 5：3D 道具 ----
+const props = (page) => page.evaluate(() => { const P = window.__sceneProps; return P ? JSON.parse(JSON.stringify(P.stats)) : null; });
+const cardCenter = (page, sd, id) => page.evaluate(({ sd, id }) => scenePropsRect(trackOf(sd, id).topEl), { sd, id });
+const sfxCount = async (page, k) => (await sfxLog(page)).filter((x) => x === k).length;
+
+async function runProps() {
+  const g = await launchGame(DESKTOP, { url: URL0 });
+  const { page, errors } = g;
+  try {
+    await setup(page);
+    assert.ok(await page.evaluate(() => !!window.__sceneProps && window.__sceneProps.stats.ready), 'props: 3D 道具建立並預熱完成（需要 WebGL）');
+    const S = await page.evaluate(() => STEP * 1000);
+    // 駭客：開演 → 螢幕從左下淡入、游標從螢幕中心移到牌桌上方
+    await go(page, 'hack');
+    await page.waitForTimeout(6 * S);
+    let st = await props(page);
+    assert.ok(st.monitor && st.screen === 'code', `props: 螢幕出現、跑程式碼（${JSON.stringify(st)}）`);
+    assert.ok(st.cursor && !st.cursor.down, `props: 游標出現（${JSON.stringify(st.cursor)}）`);
+    const lay = await page.evaluate(() => { const L = window.__sceneProps._debug.monLayout(), vr = viewport.getBoundingClientRect(); return { x: L.x, floor: L.floor, capFloor: L.capFloor, w: vr.width, h: vr.height }; });
+    assert.ok(lay.x < lay.w * 0.35 && lay.floor > lay.h * 0.9, `props: 螢幕在左下（${JSON.stringify(lay)}）`);
+    await act(page, 'hack');
+    const e = (await events(page, 'sceneHack'))[0];
+    const c = await cardCenter(page, 0, e.track);
+    await page.waitForTimeout(110); // 甩到目標（flick 70ms）＋按下
+    st = await props(page);
+    assert.ok(st.cursor && Math.hypot(st.cursor.x - c.x, st.cursor.y - c.y) < 2, `props: 游標點在被駭的牌（游標 ${JSON.stringify(st.cursor)}／牌 ${JSON.stringify(c)}）`);
+    assert.equal(st.screen, 'ok', 'props: 螢幕顯示 > inject OK');
+    await shot(page, 'dystopia-hack-cursor.png');
+    await page.waitForTimeout(1400);
+    st = await props(page);
+    assert.ok(!st.monitor && !st.cursor, `props: 點完螢幕淡出（${JSON.stringify(st)}）`);
+    // 沒有目標：螢幕 ACCESS DENIED
+    await page.evaluate(() => { [0, 1].forEach((sd) => ['A', 'S', 'D', 'F'].forEach((id) => { const c = match.sides[sd].tops[id]; if (c) c.trap = true; })); window.__BAR++; });
+    await go(page, 'hack'); await page.waitForTimeout(500); await act(page, 'hack'); await page.waitForTimeout(110);
+    st = await props(page);
+    assert.equal(st.screen, 'denied', `props: 沒有可改的牌 → ACCESS DENIED（${JSON.stringify(st)}）`);
+    await shot(page, 'dystopia-hack-denied.png');
+    await page.waitForTimeout(1400);
+    await page.evaluate(() => { [0, 1].forEach((sd) => ['A', 'S', 'D', 'F'].forEach((id) => { const c = match.sides[sd].tops[id]; if (c) c.trap = false; })); });
+    // 警察：開演 → 警帽從左上掉下；第 8 步前落地（落地悶響只播一次，由道具播）
+    const thud0 = await sfxCount(page, 'copThud');
+    await go(page, 'police');
+    await page.waitForTimeout(120);
+    st = await props(page);
+    assert.ok(st.cap && !st.capLanded && st.capY < lay.capFloor - 100, `props: 警帽從上方掉下（${JSON.stringify(st)}）`);
+    // 暫停（AudioContext 暫停）時警帽不動
+    await page.evaluate(() => audio.ctx.suspend()); await frames(page, 3);
+    const y1 = (await props(page)).capY; await page.waitForTimeout(250); const y2 = (await props(page)).capY;
+    await page.evaluate(() => audio.ctx.resume());
+    assert.equal(y1, y2, 'props: 暫停時警帽不動');
+    await page.waitForTimeout(8 * S - 120);
+    st = await props(page);
+    assert.ok(st.cap && st.capLanded, `props: 第 8 步前已落地（${JSON.stringify(st)}）`);
+    assert.equal(await sfxCount(page, 'copThud') - thud0, 1, 'props: 落地悶響在落地那一刻播一次');
+    await act(page, 'police');
+    await frames(page, 3);
+    assert.equal(await sfxCount(page, 'copThud') - thud0, 1, 'props: 蓋章時不重播落地悶響');
+    const hk = e.track;
+    assert.deepEqual(await bannedIds(page), [hk], 'props: 印章照蓋在駭客牌上');
+    await page.waitForTimeout(700);
+    await shot(page, 'dystopia-cap-landed.png');
+    st = await props(page);
+    assert.ok(st.cap && Math.abs(st.capY - lay.capFloor) < 1, `props: 停在螢幕的位置（${JSON.stringify(st)}）`);
+    await page.waitForTimeout(1600);
+    st = await props(page);
+    assert.ok(!st.cap, 'props: 警帽淡出');
+    // 蓋章比落地早到（直接送 sceneAct）：帽子立刻落地、悶響播一次
+    const thud1 = await sfxCount(page, 'copThud');
+    await page.evaluate(() => { window.__BAR++; });
+    await go(page, 'police'); await act(page, 'police'); await frames(page, 3);
+    st = await props(page);
+    assert.ok(st.cap && st.capLanded, `props: 蓋章先到 → 帽子直接落地（${JSON.stringify(st)}）`);
+    assert.equal(await sfxCount(page, 'copThud') - thud1, 1, 'props: 悶響只播一次');
+    // 換曲／回主選單：清掉
+    await page.evaluate(() => sceneReset());
+    st = await props(page);
+    assert.ok(!st.cap && !st.monitor, 'props: sceneReset 清掉道具');
+    assert.deepEqual(errors, [], 'props: 無頁面錯誤');
+  } finally { await g.close(); }
+}
+
+// 退回：WebGL 不可用（只擋 #sceneProps3d 的 getContext，背景 3D 照常）／模型載不到 → 沒有 3D 道具、沒有錯誤，牌面、印章、音效照常
+async function runFallback(name, beforeGoto) {
+  const g = await launchGame(DESKTOP, { url: URL0, beforeGoto });
+  const { page, errors } = g;
+  try {
+    await setup(page);
+    assert.equal(await page.evaluate(() => window.__sceneProps), null, `${name}: 沒有 3D 道具`);
+    await go(page, 'hack'); await act(page, 'hack');
+    const hk = (await events(page, 'sceneHack'))[0].track;
+    assert.deepEqual(await hackedIds(page), [hk], `${name}: 牌面照換成駭客牌`);
+    await go(page, 'police'); await act(page, 'police');
+    assert.deepEqual(await bannedIds(page), [hk], `${name}: 印章照蓋`);
+    const sf = await sfxLog(page);
+    assert.ok(sf.includes('hackClick') && sf.includes('copFall') && sf.filter((k) => k === 'copThud').length === 1 && sf.includes('stampHit'), `${name}: 音效照播（${sf.join(',')}）`);
+    assert.deepEqual(errors, [], `${name}: 無頁面錯誤`);
+  } finally { await g.close(); }
+}
+const runNoWebGL = () => runFallback('noWebGL', (page) => page.addInitScript(() => {
+  const og = HTMLCanvasElement.prototype.getContext;
+  HTMLCanvasElement.prototype.getContext = function (type, ...a) { return this.id === 'sceneProps3d' && /webgl/.test(type) ? null : og.call(this, type, ...a); };
+}));
+const runModelFail = () => runFallback('modelFail', (page) => page.route('**/assets/models/prop-*.js', (r) => r.fulfill({ status: 200, contentType: 'application/javascript', body: '/* 模擬模型損壞：沒有 BA.propModels */' })));
+
+// 減少動態：不建 3D 道具（牌面、音效照常由 reduced 段落驗）
+async function runPropsReduced() {
+  const g = await launchGame(DESKTOP, { url: URL0, beforeGoto: (page) => page.emulateMedia({ reducedMotion: 'reduce' }) });
+  const { page, errors } = g;
+  try {
+    await setup(page);
+    assert.equal(await page.evaluate(() => window.__sceneProps), null, 'propsReduced: 減少動態不建 3D 道具');
+    await go(page, 'police'); await act(page, 'police');
+    assert.equal((await sfxLog(page)).filter((k) => k === 'copThud').length, 1, 'propsReduced: 落地悶響照播一次');
+    assert.deepEqual(errors, [], 'propsReduced: 無頁面錯誤');
+  } finally { await g.close(); }
+}
+
+// Tasks 1–4 審查補測：駭客後 0.3 秒內蓋章（被換掉的舊元素的 hackIn hue-rotate 還在播的時段）→ 新元素不帶 hack-fx、印章仍是鮮紅
+async function runHackThenBan() {
+  const g = await launchGame(DESKTOP, { url: URL0 });
+  const { page, errors } = g;
+  try {
+    await setup(page);
+    await act(page, 'hack');
+    const t0 = Date.now();
+    const hk = (await events(page, 'sceneHack'))[0].track;
+    assert.equal(await page.evaluate((id) => trackOf(0, id).topEl.classList.contains('hack-fx'), hk), true, 'hackThenBan: 前提——駭客牌在播 hack-fx');
+    await page.waitForTimeout(80);
+    await act(page, 'police');
+    const dt = Date.now() - t0;
+    assert.ok(dt < 300, `hackThenBan: 蓋章在駭客後 ${dt} ms（< 300）`);
+    const r = await page.evaluate((id) => { const el = trackOf(0, id).topEl; return { fx: el.classList.contains('hack-fx'), stamp: !!el.querySelector('canvas.stamp'), anim: getComputedStyle(el.querySelector('.face')).animationName }; }, hk);
+    assert.deepEqual([r.fx, r.stamp], [false, true], `hackThenBan: 新元素沒有 hack-fx、有印章（${JSON.stringify(r)}）`);
+    await page.waitForTimeout(180); // 印章落下動畫 160 ms
+    const ink = await stampInk(page, 0, hk, { keepAnim: true });
+    const dInk = Date.now() - t0;
+    console.log(`  印章顏色（駭客後 ${dInk} ms 內量）：墨的內部 ${ink.n} px、紅色比例 ${ink.redFrac}、中位數 rgb(${ink.median})；face 動畫 ${r.anim}`);
+    assert.ok(dInk < 600, `hackThenBan: 量測在 hackIn（0.6 s）期間內（${dInk} ms）`);
+    assertRed(ink, 'hackThenBan: 駭客後立刻蓋的印章');
+    assert.deepEqual(errors, [], 'hackThenBan: 無頁面錯誤');
+  } finally { await g.close(); }
+}
+
+const RUNS = { hack: runHack, ban: runBan, reduced: runReduced, reducedSetting: runReducedSetting, stampThemes: runStampThemes, pve: runPve, neonUnchanged: runNeonUnchanged, meta: runMeta,
+  props: runProps, noWebGL: runNoWebGL, modelFail: runModelFail, propsReduced: runPropsReduced, hackThenBan: runHackThenBan, perf: runPerf };
 const only = (process.env.BA_ONLY || '').split(',').filter(Boolean);
 for (const [k, f] of Object.entries(RUNS)) {
   if (only.length && !only.includes(k)) continue;
