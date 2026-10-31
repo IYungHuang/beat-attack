@@ -412,6 +412,7 @@
         S.maxCombo = Math.max(S.maxCombo, S.combo);
         if (!frozen) S.score += ((kind === 'hit' ? R.slapBase : R.harmBase) + Math.min(S.combo, 25) * R.harmComboK) * (kind === 'hit' && isDouble(S, tid) ? 2 : 1);
         S.energy = Math.min(100, S.energy + (kind === 'harm' ? R.energyGain.harm : card.fx === 'RES' ? R.energyGain.res : R.energyGain.hit));
+        if (kind === 'hit' && card && card.blessed) S.energy = Math.min(100, S.energy + BA.SCENE_CFG.cardEnergy); // W18c：NOVA 拍中被賜福的牌也額外補能量
         var got = S.score - before;
         emit({ type: 'score', side: 1, score: S.score, combo: S.combo, energy: S.energy, delta: got });
         skimTake(1, got);
@@ -529,6 +530,7 @@
           } else {
             var label = c.fx === 'RES' ? '◈ 能量' : isTwin(c, side.prevs[id]) ? '雙生' : '法則';
             hit(id, label, 100, c.fx === 'RES' ? 20 : 8, grade);
+            if (c.blessed) addEnergy(BA.SCENE_CFG.cardEnergy); // W18c 靜謐賜牌：拍中被賜福的牌額外補能量（走 addEnergy，吃 FLOW／成長）
           }
           res = 'hit';
         }
@@ -945,7 +947,7 @@
     function deal(tid, step, at) {
       if (at === undefined) at = T();
       if (!world.tracks[tid].active) return;
-      if (side.tops[tid] && !side.tops[tid].slapped && isTarget(tid)) miss(tid);
+      if (side.tops[tid] && !side.tops[tid].slapped && !side.tops[tid].blessed && isTarget(tid)) miss(tid); // W18c：被賜福的牌沒拍不算漏拍
       var st0 = Number.isFinite(step) ? step : curStep();
       var nx = side.nexts[tid];
       // 預知的牌只有步相符才沿用。被丟棄時（倍速／超頻追加落點插在它前面），預取時扣掉的偽訊號次數要退回，
@@ -1010,7 +1012,7 @@
     // 預告期間把那張牌拍掉（slapped）就安全。NOVA 排好的出手在 tick 時發現 tops 已不是該牌，自動取消。
     function sceneSweep(e) {
       if (e.kind === 'smoke') { sceneSmoke(e); return; }
-      if (e.kind === 'hack' || e.kind === 'police') { emit({ type: 'sceneGo', side: -1, bar: e.bar, kind: e.kind, tracks: [], swept: {} }); return; } // W18b：只讓畫面開演，規則在 sceneAct
+      if (e.kind === 'hack' || e.kind === 'police' || e.kind === 'card' || e.kind === 'lily') { emit({ type: 'sceneGo', side: -1, bar: e.bar, kind: e.kind, tracks: [], swept: {} }); return; } // W18b：只讓畫面開演，規則在 sceneAct
       var st = e.bar * 16, need = BA.SCENE_CFG.stayBeats * 4, swept = {}, hits = [];
       for (var si = 0; si < sides.length; si++) {
         var S = sides[si];
@@ -1050,6 +1052,27 @@
       }
       var novaIdx = -1; // NOVA 是哪一側（不寫死索引）
       for (var ni = 0; ni < sides.length; ni++) if (sides[ni] && sides[ni].kind === 'ai') { novaIdx = ni; break; }
+      // W18c 靜謐・賜牌：預告軌的頂牌在這一刻（依各側當下的牌與法則）轉成目標牌；預告軌不符合就往相鄰最近軌找，找不到該側落空。
+      if (e.kind === 'card') {
+        var LAW = world.law && BA.LAWS[world.law], pv = BA.sceneBlessLane(world.sceneFx.seed, e.bar, env.secOfBar(e.bar).tracks), pi = Math.max(0, ids.indexOf(pv));
+        var order = ids.slice().sort(function (a, b) { return Math.abs(ids.indexOf(a) - pi) - Math.abs(ids.indexOf(b) - pi) || ids.indexOf(a) - ids.indexOf(b); });
+        var lanes = {}, fizzled = [];
+        ok.forEach(function (si) {
+          var S = sides[si], got = null;
+          for (var oi = 0; oi < order.length && !got && LAW; oi++) {
+            var id = order[oi], c = S.tops[id], pc = S.prevs[id];
+            if (!c || c.slapped || c.trap || c.joker || c.banned || cardIsTarget(c, pc)) continue;
+            var tr = {}; for (var k in c) tr[k] = c[k]; // 先在複本上試：做得成目標牌才套用到原牌（例如 PAIR10 沒有殘影就做不成）
+            LAW.make(tr, pc);
+            if (!lawMatch(tr, pc)) continue;
+            LAW.make(c, pc); c.blessed = true; c.t0 = T(); // 反應時間從降臨這一刻起算（同駭客）
+            got = id;
+          }
+          if (got) lanes[si] = got; else fizzled.push(si);
+        });
+        emit({ type: 'sceneBless', side: -1, bar: e.bar, kind: 'card', lanes: lanes, fizzled: fizzled, at: T() });
+        return;
+      }
       var live = function (c) { return !!c && !c.slapped && !c.trap && !c.joker && !c.banned; }; // 可被駭／可被誤傷的牌
       if (e.kind === 'hack') {
         var cand = ids.filter(function (id) { return ok.some(function (si) { return live(sides[si].tops[id]); }); });
@@ -1276,6 +1299,7 @@
       cardIsTarget: cardIsTarget, activeIds: activeIds, harmonyInfo: harmonyInfoApi, jokerNeeded: jokerNeeded, mode: env.mode, cfg: cfg, emit: emit, trackCode: TRACK_CODE,
     });
     api.isBanned = function (c) { return !!(c && c.banned); }; // W18b：FORBIDDEN 失效牌（AI 共用）
+    api.isBlessed = function (c) { return !!(c && c.blessed); }; // W18c：被賜福的牌
     api.ai = ai;
     return api;
   };

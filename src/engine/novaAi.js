@@ -18,7 +18,7 @@
       var st0 = Number.isFinite(step) ? step : x.curStep();
       var r = x.erng('nova-deal', x.trackCode[id], st0); // 同一事件的拍牌決策與延遲，依序取同一個流
       var c = x.cardFor('nova', id, prev, st0);
-      if (prev && !prev.slapped && x.cardIsTarget(prev, S.prevs[id])) S.combo = 0; // 漏拍（rules：只歸零連擊）
+      if (prev && !prev.slapped && !prev.blessed && x.cardIsTarget(prev, S.prevs[id])) S.combo = 0; // 漏拍（rules：只歸零連擊）
       var ref = prev || S.prevs[id]; // W18a（Q-W18-2）：頂牌被跑車清空時沿用殘影；開局兩者皆 null，結果不變
       S.prevs[id] = ref;
       S.tops[id] = c;

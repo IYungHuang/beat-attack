@@ -121,3 +121,137 @@ test('force：sceneFxMeta 的 kind 強制', () => {
   assert.ok(BA.sceneFxMeta(BA.charts.full, 5, { kind: 'lily' }, 'serene').kinds.every((k) => k === 'lily'));
   assert.ok(BA.sceneFxMeta(BA.charts.full, 5, { kind: 'card' }, 'serene').kinds.every((k) => k === 'card'));
 });
+
+// ================= Task 2：賜牌（直接擺牌，送 sceneAct） =================
+const chart = BA.charts.full;
+const mkCard = (o = {}) => ({ num: 3, color: 'RED', sym: '●', trap: false, fx: null, joker: false, slapped: false, t0: 0, step: 0, ...o });
+function mk({ seed = 7, nova = true, ids = ['A', 'S', 'D', 'F'], law = 'SEVEN', kind = 'card', deck = false } = {}) {
+  const env = BA.matchEnvFromChart(chart, { songStart: 0, seed });
+  if (deck) { // 要走真的 deal()（dealNow）時才接牌堆
+    const plan = BA.planDeals(chart, { gapMs: 800, maxEmptyMs: 1250, holdSteps: BA.CONFIG.linkHoldSteps });
+    const dk = BA.buildDeck({ seed, chart, slots: plan.list, dropChance: 0, ablPicker: () => 'FOG' });
+    env.deck = () => dk;
+  }
+  const m = BA.createMatch({ env, loadout: [], init: { nova: { on: nova }, ai: { skill: 0, castChance: 0, harmChance: 0, delayMin: 9, delayMax: 9 } } });
+  ids.forEach((id) => { m.world.tracks[id].active = true; });
+  m.world.law = law;
+  m.world.sceneFx = BA.sceneFxMeta(chart, seed, { kind }, 'serene');
+  const events = [];
+  m.on((e) => events.push(e));
+  const act = (k = kind, bar = 10) => {
+    const st = bar * 16 + (k === 'card' ? BA.SCENE_CFG.actStep.card : m.world.sceneFx.lilySteps), t = st * env.step();
+    m.enqueue({ t, type: 'sceneAct', bar, kind: k });
+    m.advance(t);
+    return t;
+  };
+  return { m, env, events, act, P: m.sides[0], N: m.sides[1], lane: BA.sceneBlessLane(seed, 10, env.secOfBar(10).tracks) };
+}
+const put = (m, si, id, o) => { const c = mkCard(o); m.place(si, id, null, c); return c; };
+const last = (events, type) => events.filter((e) => e.type === type).pop();
+const fill = (m, o = {}) => { [0, 1].forEach((si) => ['A', 'S', 'D', 'F'].forEach((id) => put(m, si, id, o))); };
+
+test('card-picks-preview-lane：預告軌的頂牌變成當前法則的目標牌，其他牌不變，雙方同一軌', () => {
+  const { m, act, events, lane } = mk();
+  fill(m);
+  act('card');
+  const e = last(events, 'sceneBless');
+  assert.equal(e.kind, 'card'); assert.deepEqual(e.fizzled, []);
+  assert.deepEqual(e.lanes, { 0: lane, 1: lane });
+  for (const si of [0, 1]) for (const id of ['A', 'S', 'D', 'F']) {
+    const c = m.sides[si].tops[id];
+    if (id === lane) { assert.equal(c.num, 7); assert.equal(c.blessed, true); assert.equal(m.cardIsTarget(c, null), true); }
+    else { assert.equal(c.num, 3); assert.ok(!('blessed' in c)); }
+  }
+});
+
+test('card-fallback-adjacent：預告軌的頂牌不符合時改選相鄰最近軌（距離相同取前者）', () => {
+  for (const bad of [{ trap: true }, { joker: true, num: 0, color: 'JOKER' }, { banned: true }, { slapped: true }, { num: 7 }]) {
+    const { m, act, events, lane } = mk();
+    fill(m);
+    put(m, 0, lane, bad); put(m, 1, lane, bad);
+    act('card');
+    const ids = ['A', 'S', 'D', 'F'], k = ids.indexOf(lane);
+    const want = [k - 1, k + 1].filter((j) => j >= 0 && j < 4).map((j) => ids[j])[0];
+    const e = last(events, 'sceneBless');
+    assert.deepEqual(e.lanes, { 0: want, 1: want }, JSON.stringify(bad));
+    assert.equal(m.sides[0].tops[want].blessed, true);
+  }
+});
+
+test('card-fizzle-when-none：全軌都不符合 → 該側落空，沒有任何牌多出 blessed', () => {
+  const { m, act, events } = mk();
+  fill(m, { trap: true });
+  act('card');
+  const e = last(events, 'sceneBless');
+  assert.deepEqual(e.lanes, {}); assert.deepEqual(e.fizzled.sort(), [0, 1]);
+  for (const S of m.sides) for (const c of Object.values(S.tops)) assert.ok(!('blessed' in c));
+});
+
+test('card-act-time-law：以降臨當下的法則為準；法則為空則落空', () => {
+  const a = mk({ law: 'SEVEN' }); fill(a.m); a.m.world.law = 'STAR'; a.act('card');
+  assert.equal(a.m.sides[0].tops[a.lane].sym, '★');
+  const b = mk(); fill(b.m); b.m.world.law = null; b.act('card');
+  assert.deepEqual(last(b.events, 'sceneBless').fizzled.sort(), [0, 1]);
+});
+
+test('card-hit-energy：玩家拍中被賜福的牌，能量比拍中同樣的普通目標牌多 cardEnergy；沒拍不扣分', () => {
+  const run = (bless) => {
+    const { m, act, P, lane } = mk({ nova: false });
+    fill(m);
+    if (bless) { act('card'); } else { put(m, 0, lane, { num: 7 }); }
+    P.energy = 40;
+    const c = P.tops[lane]; c.t0 = 0;
+    m.input(0, { type: 'slap', track: lane }, 0.1);
+    return { energy: P.energy, score: P.score, combo: P.combo };
+  };
+  const a = run(true), b = run(false);
+  assert.equal(a.score, b.score); assert.equal(a.combo, b.combo);
+  assert.equal(a.energy - b.energy, BA.SCENE_CFG.cardEnergy);
+});
+
+test('card-miss-no-penalty：被賜福的牌沒拍就被新牌蓋過 → misses 與連擊不變（對照：沒賜福的目標牌會記漏拍）；NOVA 側同樣不斷連擊', () => {
+  const run = (bless) => {
+    const { m, P, N, env, act, lane } = mk({ deck: true });
+    fill(m);
+    if (bless) act('card'); else { put(m, 0, lane, { num: 7 }); put(m, 1, lane, { num: 7 }); }
+    P.combo = 4; N.combo = 4;
+    const st = 10 * 16 + 8, t = st * env.step();
+    m.dealNow(0, lane, st, t, t);
+    m.dealNow(1, lane, st, t, t);
+    return { p: [P.misses, P.combo], n: [N.combo] };
+  };
+  assert.deepEqual(run(false), { p: [1, 0], n: [0] }, '對照組：普通目標牌沒拍就被蓋過＝漏拍');
+  assert.deepEqual(run(true), { p: [0, 4], n: [4] });
+});
+
+test('card-nova-hit-energy：NOVA 拍中被賜福的牌也多得 cardEnergy', () => {
+  const run = (bless) => {
+    const { m, act, N, lane } = mk();
+    fill(m);
+    if (bless) act('card'); else put(m, 1, lane, { num: 7 });
+    N.energy = 40; N.pending.push({ t: 0.1, t0: 0, id: lane, card: N.tops[lane], act: 'hit' });
+    m.aiTick(1);
+    return N.energy;
+  };
+  assert.equal(run(true) - run(false), BA.SCENE_CFG.cardEnergy);
+});
+
+test('card-skips：時停中的一側、沒開的 NOVA 不被賜福', () => {
+  const a = mk(); fill(a.m); a.N.stopUntil = 10 * 16 + 100; a.act('card');
+  assert.ok(!('blessed' in a.N.tops.A) && a.m.sides[0].tops[a.lane].blessed === true);
+  assert.deepEqual(last(a.events, 'sceneBless').lanes, { 0: a.lane });
+  const b = mk({ nova: false }); fill(b.m); b.act('card');
+  assert.ok(!('blessed' in b.N.tops.A) && !('blessed' in b.N.tops.S));
+});
+
+test('no-scene-no-keys：不開場景跑完一首，tops 與 snapshot 沒有 blessed 鍵', () => {
+  const { m, env } = build(7, chart, {});
+  const STEP = env.step(), total = env.totalSteps;
+  for (let step = 0; step < total + 16; step++) {
+    const t = step * STEP;
+    if (step < total) BA.scheduleRules({ world: m.world, me: m.sides[0], secOfBar: env.secOfBar, step, t, novaOn: true, push: (e) => m.enqueue(e) });
+    m.advance(t);
+    for (const S of m.sides) for (const c of Object.values(S.tops)) if (c) assert.ok(!('blessed' in c));
+  }
+  assert.ok(!JSON.stringify(m.snapshot()).includes('blessed'));
+});
