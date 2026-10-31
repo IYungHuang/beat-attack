@@ -344,7 +344,7 @@ async function runProps() {
     assert.ok(lay.x < lay.w * 0.35 && lay.floor > lay.h * 0.9, `props: 螢幕在左下（${JSON.stringify(lay)}）`);
     await act(page, 'hack');
     const e = (await events(page, 'sceneHack'))[0];
-    await adv(0.1); // 甩到目標（flick 70ms）＋按下
+    await adv(0.03); // 裁決 RW4：一幀內跳到目標＋按下（flick ≤ 17 ms；若回到 70 ms 這裡會抓到）
     const c = await cardCenter(page, 0, e.track);
     st = await props(page);
     // 容差 10 px：駭客牌的 hackIn 動畫會左右位移 ≤ 7 px，游標瞄的是生效那一刻的位置
@@ -356,7 +356,7 @@ async function runProps() {
     assert.ok(!st.monitor && !st.cursor, `props: 點完螢幕淡出（${JSON.stringify(st)}）`);
     // 沒有目標：螢幕 ACCESS DENIED
     await page.evaluate(() => { [0, 1].forEach((sd) => ['A', 'S', 'D', 'F'].forEach((id) => { const c = match.sides[sd].tops[id]; if (c) c.trap = true; })); window.__BAR++; });
-    await go(page, 'hack'); await adv(0.5); await act(page, 'hack'); await adv(0.1);
+    await go(page, 'hack'); await adv(0.5); await act(page, 'hack'); await adv(0.03);
     st = await props(page);
     assert.equal(st.screen, 'denied', `props: 沒有可改的牌 → ACCESS DENIED（${JSON.stringify(st)}）`);
     await shot(page, 'dystopia-hack-denied.png');
@@ -393,6 +393,22 @@ async function runProps() {
     st = await props(page);
     assert.ok(st.cap && st.capLanded, `props: 蓋章先到 → 帽子直接落地（${JSON.stringify(st)}）`);
     assert.equal(await sfxCount(page, 'copThud') - thud1, 1, 'props: 悶響只播一次');
+    // 有被駭的牌但拿不到牌的位置（pt null）：照樣顯示 inject OK，游標點在懸停點附近（不是 ACCESS DENIED）
+    await page.evaluate(() => sceneReset());
+    await page.evaluate(() => { window.__sceneProps.show('hack', 0, {}); }); await adv(0.5);
+    await page.evaluate(() => { window.__sceneProps.hack('A', NaN, null); }); await adv(0.03);
+    st = await props(page);
+    assert.ok(st.screen === 'ok' && st.cursor && st.cursor.down, `props: 有目標但沒有位置 → 仍是 inject OK（${JSON.stringify(st)}）`);
+    // 晚到的事件：起點對齊事件本來的時刻，但最多往回補半段掉落（補畫時仍看得到帽子在掉，不會一出現就在地上）
+    await page.evaluate(() => sceneReset());
+    await page.evaluate(() => { window.__sceneProps.show('police', 0, { at: clockNow() - 10 }); }); await adv(0.01);
+    st = await props(page);
+    assert.ok(st.cap && !st.capLanded && st.capY > 0, `props: 晚 10 秒的事件從半空開始掉（${JSON.stringify(st)}）`);
+    await page.evaluate(() => { window.__sceneProps.show('police', 0, { at: clockNow() - 0.1 }); }); await adv(0);
+    const yLate = (await props(page)).capY;
+    await page.evaluate(() => { window.__sceneProps.show('police', 0, { at: clockNow() }); }); await adv(0);
+    const yNow = (await props(page)).capY;
+    assert.ok(yLate > yNow, `props: 晚 0.1 秒的事件補上那 0.1 秒（${yNow} → ${yLate}）`);
     // 換曲（resetRun → sceneReset）／回主選單（stopAll）：清掉
     await page.evaluate(() => sceneReset());
     st = await props(page);

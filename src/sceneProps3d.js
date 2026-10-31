@@ -23,7 +23,7 @@
     landSteps: 5.5,      // 警帽在開演後第幾步落地（警察 actStep = 8；夾在 landMin～landMax 秒）
     landMin: 0.4, landMax: 0.62,
     click: 0.12,         // 游標按下的時間（秒）
-    flick: 0.07,         // 駭客生效時游標從懸停點甩到目標牌的時間（秒）；目標在生效那一刻才選（設計 §5 Q8），所以點擊比規則晚這麼久
+    flick: 0.016,        // 駭客生效時游標從懸停點跳到目標牌的時間（秒，≤ 1 幀；裁決 RW4）。目標在生效那一刻才選（設計 §5 Q8），點擊落在生效那一幀
     monIn: 0.3, monOut: 0.35, monHold: 0.75,   // 螢幕淡入、淡出、點完後停留（秒）
     capHold: 1.4, capOut: 0.35,                // 警帽蓋章後停留、淡出（秒）
     maxWait: 3.5,        // 開演後等不到生效事件（例如曲子結束）就自己收掉（秒）
@@ -75,6 +75,7 @@
   };
 
   // 螢幕上跑的程式碼：專案內真的 shader（src/sceneCar3d.js 的車燈光束、火花），排成一行一行
+  // 註：這是手抄的顯示用快照（純外觀），sceneCar3d.js 之後改了也不會跟著變，對不上不影響任何行為
   var CODE = [
     '// sceneCar3d.js — headlight beam',
     'varying float d; varying float vh;',
@@ -336,35 +337,48 @@
       }
       function setOpacity(mat, a) { mat.opacity = a; mat.visible = a > 0.002; }
 
+      // 動畫起點：事件本來的音訊時間 at（小節開頭／生效步，由呼叫端換算）；沒給就用收到的時間。
+      // 夾在 [now − back, now]：晚到的事件最多往回補 back 秒（補畫時仍看得到掉落／移動，或乾脆落地），未來的時間（測試直接送事件）當作現在。
+      function evTime(at, now, back) { return Number.isFinite(at) ? clamp(at, now - back, now) : now; }
+      // info：{ at（小節開頭的音訊時間）, hover（懸停點，或回傳懸停點的函式：第一次畫游標時才算，不在事件處理中讀版面） }
       function show(kind, bar, info) {
         var now = +nowFn();
         try { if (o.reduced && o.reduced()) return false; } catch (e) { return false; }
         info = info || {};
         if (kind === 'hack') {
-          hackS = { t0: now, hover: info.hover || null, tHit: null, to: null, from: null, result: null, act: (BA.SCENE_CFG ? BA.SCENE_CFG.actStep.hack : 6) * stepSec() };
+          var act = (BA.SCENE_CFG ? BA.SCENE_CFG.actStep.hack : 6) * stepSec();
+          hackS = { t0: evTime(info.at, now, act), hover: info.hover || null, tHit: null, to: null, from: null, result: null, act: act };
           return true;
         }
         if (kind === 'police') {
           var tl = clamp(CFG.landSteps * stepSec(), CFG.landMin, CFG.landMax);
-          copS = { t0: now, tl: tl, tBan: null, thud: false };
+          copS = { t0: evTime(info.at, now, 0.5 * tl), tl: tl, tBan: null, thud: false }; // 最多補半段掉落：補畫時還看得到帽子在掉
           return true;
         }
         return false;
       }
+      function hoverPt() {
+        var h = hackS.hover;
+        if (typeof h === 'function') { try { h = h(); } catch (e) { h = null; } hackS.hover = h || 0; }
+        if (h) return h;
+        var c0 = screenCenter(); return { x: c0.x + 220, y: c0.y - 140 };
+      }
       // 駭客生效：游標從目前位置甩到 pt（目標牌中心，畫面 px），點下；沒有目標（track null）→ 點空，螢幕 ACCESS DENIED
+      // at：生效步的音訊時間（呼叫端換算）。結果只看 track（有被駭的牌＝ok）；pt 拿不到（牌不在畫面上）時點在懸停點附近
       function hack(track, at, pt) {
         if (!hackS) return false;
-        var now = +nowFn();
-        hackS.from = cursorAt(now) || screenCenter();
-        hackS.tHit = now;
-        hackS.to = pt || { x: hackS.from.x + 60, y: hackS.from.y - 30 };
-        hackS.result = track && pt ? 'ok' : 'denied';
+        var now = +nowFn(), tH = evTime(at, now, CFG.flick);
+        hackS.from = cursorAt(tH) || screenCenter();
+        hackS.tHit = tH;
+        hackS.to = pt || (function () { var h = hoverPt(); return { x: h.x + 24, y: h.y + 18 }; })();
+        hackS.result = track ? 'ok' : 'denied';
         return true;
       }
       // 警察蓋章：帽子還沒落地就直接落地（印章不等；Task 4 的蓋章照常）。回傳 true＝落地悶響由這裡播（呼叫端不要再播 copThud）
       function ban(hits, at) {
         if (!copS) return false;
         var now = +nowFn();
+        void at; // 蓋章當下（印章不等帽子）：一律用收到的時間
         if (now - copS.t0 < copS.tl) copS.t0 = now - copS.tl - 1e-6; // 1e-6：浮點減法不會剛好差一點沒落地
         if (!copS.thud) { copS.thud = true; api.stats.thud++; sfx('copThud'); }
         copS.tBan = now;
@@ -377,7 +391,7 @@
         var t = now - hackS.t0, c0 = screenCenter();
         if (t < CFG.monIn) return null;
         if (hackS.tHit == null) {
-          var hv = hackS.hover || { x: c0.x + 220, y: c0.y - 140 };
+          var hv = hoverPt();
           var dur = Math.max(0.25, hackS.act - CFG.monIn - 0.1);
           var p = BA.cursorPath(t - CFG.monIn, c0, hv, dur);
           var dt = Math.max(0, t - CFG.monIn - dur);
