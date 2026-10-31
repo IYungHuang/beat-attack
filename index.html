@@ -8112,6 +8112,7 @@ function sceneReset() { // 新對局：連動畫一起清掉
   tracks.concat(tracks2).forEach((t) => t.el.classList.remove('smoked'));
   if (sceneFx) sceneFx.reset();
   if (sceneProps) sceneProps.clear(); // W18b 躁動 3D 道具
+  sceneInfectLast = null;
   stopHummerV8();
 }
 function sceneBarRender(st) {
@@ -8364,7 +8365,7 @@ var sceneInfectLast = null; // { track, step, sd }：同一步的去重
 function sceneInfectFx(sd, id, step, card) {
   if (card) sceneInfected.add(card);
   if (!sceneProps) return;
-  const L = sceneInfectLast;
+  const L = sceneInfectLast; // 去重依賴引擎順序：schedule.js 先 deal 再 rdeal（玩家先、NOVA 後 aiDeal）；順序反了只會多點一下
   if (L && L.track === id && L.step === step && (L.sd === 0 || sd !== 0)) return; // 已點過玩家側（或同一側重複）
   sceneInfectLast = { track: id, step, sd };
   const pt = () => {

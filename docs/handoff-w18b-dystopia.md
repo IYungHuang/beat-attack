@@ -8,8 +8,8 @@
 | 項目 | 狀態 |
 | --- | --- |
 | 分支／worktree | `feat/w18b-dystopia-impl` → `/Users/appgongyong/beat-attack-wt-ccr`（未推送） |
-| 工作包 | Task 1 場景 meta／排程；Task 2 引擎 `sceneAct`；Task 3 互動表、NOVA／模擬玩家；Task 4 牌面與音效；Task 5 3D 螢幕與警帽；Task 6 sim、文件（本檔） |
-| 測試 | `npm test` 全過；`match-golden`、`music-golden` 逐位元不變（不開場景時沒有 `hacked`／`banned` 鍵）；`BA_GPU=1` 的 `scene-dystopia`、`scene-car`、`scene-hummer` 通過（Task 5 結束時） |
+| 工作包 | Task 1 場景 meta／排程；Task 2 引擎 `sceneAct`；Task 3 互動表、NOVA／模擬玩家；Task 4 牌面與音效；Task 5 3D 螢幕與警帽；Task 6 sim、文件（本檔）；Task 7 成組、感染、小丑牌率；Task 8 感染演出（螢幕常駐、游標點擊、故障閃入）；Task 9 試玩調整 sim 與文件 |
+| 測試 | `npm test` 全過；`match-golden`、`music-golden` 逐位元不變（不開場景時沒有 `hacked`／`banned` 鍵）；`BA_GPU=1` 的 `scene-dystopia`、`scene-car`、`scene-hummer` 通過（Task 5 結束時；Task 7–9 的 `scene-dystopia` 瀏覽器測試含 `infect` 段，solo 與 `split=pve` 各一） |
 | sim | 舊（Task 6，未調整）見 guidance §五，差最大 -2.8；**新（Task 9，成組＋感染＋小丑 16.25%）見 guidance §六：normal 中位數 42.2，低於目標 50 超過 5，沒有調任何數值，交製作人**【推測】 |
 
 ## 2. 怎麼開
@@ -17,7 +17,7 @@
 - `?scene=dystopia`：對戰 NOVA，由種子決定駭客或警察（mix）。
 - `?scene=dystopia&sceneKind=hack`、`&sceneKind=police`：只看其中一種。
 - 可加 `&split=pve` 看 NOVA 側。沒帶參數時什麼都不載入（兩個模型約 840 KB 只在躁動場景載入），預設行為完全不變。
-- sim：`node tools/sim-nova.mjs <曲id> --human --scene dystopia --scene-kind mix|hack|police`；全曲目 `node tools/sim-suite.mjs --scene dystopia --scene-kind hack`。
+- sim：`node tools/sim-nova.mjs <曲id> --human --scene dystopia --scene-kind mix|hack|police`；全曲目 `node tools/sim-suite.mjs --scene dystopia --scene-kind mix`（成組之後單獨跑 hack／police 已無意義：強制 hack 會讓每個事件都是駭客，感染只靠 `bar+pairGap` 後備才結束）。
 
 ## 3. 規則一頁（細節在 guidance）
 
@@ -57,9 +57,9 @@
 製作人試玩後的調整，取代 §3 裡「駭客 6、警察 8 單次」的描述：
 
 - **成組**：事件改成 3 組「駭客→警察」共 6 次（原本駭客、警察各自隨機）。
-- **感染**：被駭的軌道在警察出手前持續感染，每拍會把該軌新出的牌也變成駭客小丑牌，直到配對的警察出手才停；被感染的牌是「故障閃入」出現，不是掉下來。
+- **感染**：被駭的軌道在警察出手前持續感染，每張新落下的牌（該軌）也會變成駭客小丑牌，直到配對的警察出手才停（不感染：陷阱牌含 FAKE 偽裝、原本就是鬼牌的牌、時停中的一側、沒開的 NOVA）；被感染的牌是「故障閃入」出現，不是掉下來。
 - **螢幕**：電腦螢幕在感染期間常駐，到警察蓋章才關；游標對每張新感染的牌各點一下。
-- **小丑牌率**：躁動場景 `jokerRate` 16.25%（每張可變小丑的牌）；整副牌的實際占比約 4.1% → 約 11.0%。警察一定找得到鬼牌可蓋。
+- **小丑牌率**：躁動場景 `jokerRate` 16.25%（每張可變小丑的牌）；整副牌的實際占比約 4.1% → 約 11.0%。警察現在通常找得到鬼牌可蓋（sim 約三分之二的出手【推測】）；仍會落空的情況：駭客沒命中、被感染的牌已被拍掉而該軌沒有新牌落下、桌上沒有鬼牌；落空時照原本 50% 誤傷一般牌的規則。
 - **怎麼測**：`?scene=dystopia`（可加 `&split=pve`）看整場；自動測試 `npm test`（`tests/scene-dystopia.test.mjs`）、`BA_GPU=1 node tests/browser/scene-dystopia.mjs`；驗收項見 `docs/acceptance-tests.md` §C 的 W18b 第 13–17 項。
 - **sim（Task 9，【推測】）**：對照 82.0／52.2／27.5／8.8，新 mix 78.9／42.2／21.5／5.3；normal 低於目標超過 ±5，hard 比對照低 6.0。逐曲表與最差單曲（`full` easy -11.7）見 guidance §六。**沒有改任何數值，要不要降小丑牌率或減少事件由製作人決定。**
 

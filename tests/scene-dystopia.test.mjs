@@ -81,10 +81,10 @@ test('躁動組數：長曲每場 3 組（6 次）；全部曲目平均組數 > 
 });
 
 // ---- 引擎：照 tests/scene-fx.test.mjs 的作法推進（scheduleRules → enqueue → advance） ----
-export function build(seed, chart, { sceneFx, nova = true, loadout = ['FOG'], side } = {}) {
+export function build(seed, chart, { sceneFx, nova = true, loadout = ['FOG'], side, jokerRate } = {}) {
   const plan = BA.planDeals(chart, { gapMs: 800, maxEmptyMs: 1250, holdSteps: BA.CONFIG.linkHoldSteps });
   const env = BA.matchEnvFromChart(chart, { songStart: 0, seed, mode: 'song', kind: 'match' });
-  const deck = BA.buildDeck({ seed, chart, slots: plan.list, dropChance: 0, ablPicker: () => 'FOG' });
+  const deck = BA.buildDeck({ seed, chart, slots: plan.list, dropChance: 0, ablPicker: () => 'FOG', ...(jokerRate != null ? { jokerRate } : {}) });
   env.deck = () => deck;
   const m = BA.createMatch({ env, loadout, init: { ...(side ? { side } : {}), nova: { on: nova }, ai: { skill: 0.78, castChance: 0, harmChance: 0.5, delayMin: 0.25, delayMax: 0.65 } } });
   m.world.dealPlan = plan; m.world.laneGapSteps = 4;
@@ -847,7 +847,7 @@ test('感染整首（真 meta）：雙方都有感染牌、都在 [駭客 actSte
   let infP = 0, infN = 0, bannedSlaps = 0;
   for (const seed of [3, 4, 5, 6]) {
     const C = BA.charts.full, meta = BA.sceneFxMeta(C, seed, null, 'dystopia');
-    const { m, env } = build(seed, C, { sceneFx: meta });
+    const { m, env } = build(seed, C, { sceneFx: meta, jokerRate: BA.sceneJokerRate(meta) }); // 真牌堆小丑牌率（16.25%）
     const wins = [];
     for (let i = 0; i < meta.bars.length; i += 2) wins.push([meta.bars[i] * 16 + BA.SCENE_CFG.actStep.hack, meta.bars[i + 1] * 16 + BA.SCENE_CFG.actStep.police]);
     const inWin = (st) => wins.some(([a, b]) => st >= a && st < b);
