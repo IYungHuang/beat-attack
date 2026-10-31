@@ -20,32 +20,45 @@ for (const f of [...manifest.matchAll(/'([^']+\.js)'/g)].map((m) => m[1])) requi
 const SONGS = Object.values(BA.charts).filter((c) => c.meta);
 const seeds = (n) => Array.from({ length: n }, (_, i) => i + 1);
 
-// Task 7（設計 §9）：躁動改成「駭客 X → 警察 X+2」成組，每場最多 3 組；X、X+2 都是候選小節；上一組警察到下一組駭客 ≥ minGap
-test('sceneFxMeta 躁動成組：kinds 交錯 hack／police、bars[2k+1]−bars[2k]＝2、組間 ≥ minGap、≤ 3 組、routes 全 null', () => {
+// Task 10（設計 §10，取代 §9.1 的固定成組）：群＝駭客（70% 在 +2 小節帶警察）或單獨警察；目標 E＝clamp(floor(候選數／6), 4, 8)
+const targetE = (c) => { const D = BA.SCENE_CFG.dystopia; return Math.max(D.minEvents, Math.min(D.maxEvents, Math.floor(BA.sceneCandidates(c).length / D.perBars))); };
+const groupsOf = (m) => { // 把 meta 切成群：[[i]]（單獨）或 [[i, i+1]]（配對）
+  const g = [];
+  for (let i = 0; i < m.bars.length; i++) { if (m.kinds[i] === 'hack' && m.paired[i]) { g.push([i, i + 1]); i++; } else g.push([i]); }
+  return g;
+};
+test('sceneFxMeta 躁動群：配對警察在 +pairGap 且是候選、群間 ≥ minGap、事件數 ≤ E、paired 只在 hack 項、routes 全 null、JSON 往返不變', () => {
   const D = BA.SCENE_CFG.dystopia, gap = BA.SCENE_CFG.minGap;
   for (const c of SONGS) {
-    const cand = BA.sceneCandidates(c);
-    for (const s of seeds(50)) {
-      const m = BA.sceneFxMeta(c, s, null, 'dystopia'), b = m.bars, tag = `${c.id}/${s}`;
+    const cand = BA.sceneCandidates(c), E = targetE(c);
+    for (const s of seeds(100)) {
+      const m = BA.sceneFxMeta(c, s, null, 'dystopia'), b = m.bars, tag = `${c.id}/${s} ${b} ${m.kinds}`;
       assert.equal(m.scene, 'dystopia');
-      assert.ok(b.length % 2 === 0 && b.length >= 2 && b.length <= D.pairs * 2, `${tag} ${b}`);
-      assert.deepEqual(m.kinds, b.map((x, i) => (i % 2 ? 'police' : 'hack')), tag);
+      assert.ok(b.length >= 1 && b.length <= E, tag);
+      assert.ok(b.every((x) => cand.includes(x)), `${tag} 不是候選`);
       assert.ok(m.routes.every((r) => r === null));
-      for (let k = 0; k < b.length; k += 2) {
-        assert.equal(b[k + 1] - b[k], D.pairGap, tag);
-        assert.ok(cand.includes(b[k]) && cand.includes(b[k + 1]), `${tag} ${b[k]} 不是候選`);
-        if (k) assert.ok(b[k] - b[k - 1] >= gap, `${tag} 組間 ${b[k] - b[k - 1]}`);
-      }
+      assert.equal(m.paired.length, b.length);
+      m.kinds.forEach((k, i) => {
+        assert.ok(k === 'hack' || k === 'police', tag);
+        if (k === 'hack') assert.equal(typeof m.paired[i], 'boolean', tag); else assert.equal(m.paired[i], null, tag);
+        if (k === 'hack' && m.paired[i]) { assert.equal(m.kinds[i + 1], 'police', tag); assert.equal(b[i + 1] - b[i], D.pairGap, tag); }
+      });
+      const g = groupsOf(m);
+      for (let k = 1; k < g.length; k++) assert.ok(b[g[k][0]] - b[g[k - 1].at(-1)] >= gap, `${tag} 群間`);
       assert.deepEqual(m.bars, BA.sceneBars(c, s, 'dystopia'));
+      assert.deepEqual(m.kinds, BA.sceneKinds(c, s, 'dystopia'));
       assert.deepEqual(m, BA.sceneFxMeta(c, s, null, 'dystopia'), '同種子同結果');
+      assert.deepEqual(JSON.parse(JSON.stringify(m)), m, 'JSON 往返不變（回放存檔）');
     }
   }
-  // night（22 候選）：至少 2 組（實測 500 個種子：3 組 321、2 組 179）
-  for (const s of seeds(50)) assert.ok(BA.sceneFxMeta(BA.charts.night, s, null, 'dystopia').bars.length >= 4);
-  // 排不下時減組：候選太短只排得下 1 組；沒有任何可成組的候選＝0 次
+  // 候選太短：排不下就少於 E；沒有候選＝0 次
   const mkChart = (bars) => ({ sections: [{ bars, tracks: 'AS' }] });
-  assert.equal(BA.sceneBars(mkChart(2 + 3 + 2), 1, 'dystopia').length, 2); // 候選 2..4：只有 X=2 一組
-  assert.deepEqual(BA.sceneBars(mkChart(2 + 2 + 2), 1, 'dystopia'), []);   // 候選 2..3：X+2 不在候選
+  const short = BA.sceneFxMeta(mkChart(2 + 7 + 2), 1, null, 'dystopia'); // 候選 2..8：只放得下 1～2 群
+  assert.ok(short.bars.length >= 1 && short.bars.length <= 3, `${short.bars}`);
+  assert.deepEqual(BA.sceneBars(mkChart(4), 1, 'dystopia'), []);
+  // force.kind：paired 依強制後的 kinds 推定（全 hack＝全部沒配；全 police＝全 null）
+  const fh = BA.sceneFxMeta(BA.charts.full, 3, { kind: 'hack' }, 'dystopia'), fp = BA.sceneFxMeta(BA.charts.full, 3, { kind: 'police' }, 'dystopia');
+  assert.ok(fh.paired.every((p) => p === false)); assert.ok(fp.paired.every((p) => p === null));
 });
 
 test('霓虹 meta 不變：省略 scene＝neon，且與改動前量下來的結果相同', () => {
@@ -73,11 +86,28 @@ test('霓虹 meta 不變：省略 scene＝neon，且與改動前量下來的結�
   assert.equal(BA.SCENE_CFG.kindWeights, BA.SCENES.neon.weights);
 });
 
-test('躁動組數：長曲每場 3 組（6 次）；全部曲目平均組數 > 2.5', () => {
-  let n = 0, pairs = 0;
-  for (const c of SONGS) for (const s of seeds(100)) { n++; pairs += BA.sceneFxMeta(c, s, null, 'dystopia').bars.length / 2; }
-  assert.ok(pairs / n > 2.5, `平均 ${(pairs / n).toFixed(2)} 組`);
-  for (const s of seeds(100)) assert.equal(BA.sceneFxMeta(BA.charts.full, s, null, 'dystopia').bars.length, 6);
+test('躁動次數依曲長 4～8：幾乎每場都排滿 E；長曲（redline、echo）到 8；有配對、有沒配對的駭客、有單獨警察；配對比例合理', () => {
+  let games = 0, full = 0, hacks = 0, pairedH = 0, soloP = 0;
+  for (const c of SONGS) {
+    const E = targetE(c);
+    for (const s of seeds(200)) {
+      const m = BA.sceneFxMeta(c, s, null, 'dystopia'); games++;
+      if (m.bars.length === E) full++;
+      assert.ok(m.bars.length >= Math.min(E, 3), `${c.id}/${s} 只有 ${m.bars.length} 次（E＝${E}）`);
+      for (const g of groupsOf(m)) {
+        if (m.kinds[g[0]] === 'hack') { hacks++; if (g.length === 2) pairedH++; } else soloP++;
+      }
+    }
+  }
+  assert.ok(full / games > 0.98, `排滿 E 的比例 ${(full / games).toFixed(3)}`);
+  assert.equal(targetE(BA.charts.redline), 8); assert.equal(targetE(BA.charts.echo), 8);
+  for (const id of ['redline', 'echo']) assert.ok(seeds(200).filter((s) => BA.sceneFxMeta(BA.charts[id], s, null, 'dystopia').bars.length === 8).length >= 195, id);
+  assert.equal(targetE(BA.charts.full), 4);
+  // 配對：想配的 70% 會被「最後一群超過 E 不帶」與「X+2 不是候選」打折（實測各曲 46～62%）
+  const share = pairedH / hacks;
+  assert.ok(share > 0.4 && share < 0.7, `配對比例 ${share.toFixed(3)}`);
+  assert.ok(hacks - pairedH > 0 && soloP > 0, `沒配對駭客 ${hacks - pairedH}、單獨警察 ${soloP}`);
+  // 新亂數鍵只有 'scene-group'：與舊的 'scene-pair' 結果無關（霓虹鍵也沒動，見下一個測試）
 });
 
 // ---- 引擎：照 tests/scene-fx.test.mjs 的作法推進（scheduleRules → enqueue → advance） ----
@@ -397,7 +427,7 @@ test('NOVA 對駭客牌重新判定：缺口鬼牌在 JK 延遲內出手為 hit�
 test('playerAi 不拍 banned：躁動 police-only 整首，side 0 的 bannedSlap = 0（且守門確實擋過）', () => {
   let bans = 0, bannedSlaps = 0, skips = 0, banned = 0;
   for (const seed of [3, 4, 5, 6, 7, 8]) {
-    const C = BA.charts.full;
+    const C = BA.charts.redline; // Task 10：full 只剩 4 次，換長曲（8 次）讓守門有機會觸發
     const { m, env } = build(seed, C, { sceneFx: BA.sceneFxMeta(C, seed, { kind: 'police' }, 'dystopia') });
     let s = 1; const R = () => ((s = (s * 16807) % 2147483647) / 2147483647);
     const STEP = env.step();
@@ -740,6 +770,7 @@ const plain = (dk, id, from) => { // 該軌 from 之後第一個「基礎牌不�
 };
 function infectSetup(o = {}) {
   const x = mk({ deck: true, ids: ['A', 'S'], ...o });
+  if (o.sceneFx) x.m.world.sceneFx = o.sceneFx; // Task 10：給 meta 時依 paired 決定感染結束
   [0, 1].forEach((si) => { put(x.m, si, 'A'); put(x.m, si, 'S', { slapped: true }); });
   x.act('hack', 10); // 只有 A 可駭
   x.dk = x.env.deck();
@@ -843,13 +874,14 @@ test('NOVA 對感染牌照鬼牌規則判定：出手延遲含 jokerAi.extraDela
   assert.ok(n > 10 && hits > 0, `樣本 ${n}、hit ${hits}`);
 });
 
-test('感染整首（真 meta）：雙方都有感染牌、都在 [駭客 actStep, 同組警察 actStep) 內；playerAi 不拍 banned；回放兩次一致', () => {
-  let infP = 0, infN = 0, bannedSlaps = 0;
-  for (const seed of [3, 4, 5, 6]) {
+test('感染整首（真 meta）：雙方都有感染牌、都在 [駭客 actStep, 感染結束) 內（配對＝同群警察、沒配＝+16 步）；playerAi 不拍 banned；回放兩次一致', () => {
+  let infP = 0, infN = 0, bannedSlaps = 0, unpaired = 0;
+  for (const seed of [3, 4, 5, 6, 7, 8]) {
     const C = BA.charts.full, meta = BA.sceneFxMeta(C, seed, null, 'dystopia');
     const { m, env } = build(seed, C, { sceneFx: meta, jokerRate: BA.sceneJokerRate(meta) }); // 真牌堆小丑牌率（16.25%）
-    const wins = [];
-    for (let i = 0; i < meta.bars.length; i += 2) wins.push([meta.bars[i] * 16 + BA.SCENE_CFG.actStep.hack, meta.bars[i + 1] * 16 + BA.SCENE_CFG.actStep.police]);
+    const wins = []; // Task 10：配對＝到同群警察 actStep；沒配對＝駭客 actStep＋soloInfectSteps
+    meta.kinds.forEach((k, i) => { if (k !== 'hack') return; const a = meta.bars[i] * 16 + BA.SCENE_CFG.actStep.hack; wins.push([a, meta.paired[i] ? meta.bars[i + 1] * 16 + BA.SCENE_CFG.actStep.police : a + BA.SCENE_CFG.dystopia.soloInfectSteps]); });
+    if (meta.kinds.some((k, i) => k === 'hack' && !meta.paired[i])) unpaired++;
     const inWin = (st) => wins.some(([a, b]) => st >= a && st < b);
     let s = 1; const R = () => ((s = (s * 16807) % 2147483647) / 2147483647);
     const STEP = env.step();
@@ -865,9 +897,9 @@ test('感染整首（真 meta）：雙方都有感染牌、都在 [駭客 actSte
       m.advance(t); pl.run(t);
       for (;;) { const nt = pl.next(); if (!(nt < t + STEP)) break; m.advance(nt); pl.run(nt); }
     }
-    assert.ok(!('sceneInfect' in m.world), '曲尾最後一組警察已結束感染');
   }
   assert.ok(infP > 0 && infN > 0, `玩家感染 ${infP}、NOVA 感染 ${infN}`);
+  assert.ok(unpaired > 0, '樣本裡沒有沒配對的駭客，+16 步的窗口沒有被驗到');
   assert.equal(bannedSlaps, 0);
   const rep = { chart: 'full', seed: 5, s0: 0, kind: 'match', laneGapMs: 800, maxEmptyMs: 1250, dropChance: BA.CONFIG.dropChance, loadout: ['FOG'], levels: {}, branches: {}, growth: null,
     novaOn: true, ai: { skill: 0.78, castChance: 0, harmChance: 0.5, delayMin: 0.25, delayMax: 0.65 }, inputs: [], sceneFx: BA.sceneFxMeta(BA.charts.full, 5, null, 'dystopia') };
@@ -875,4 +907,31 @@ test('感染整首（真 meta）：雙方都有感染牌、都在 [駭客 actSte
   const a = run();
   assert.deepEqual(a, run());
   assert.ok(a.inf > 0, '回放裡有感染牌');
+});
+
+// ================= Task 10（設計 §10）：不固定配對的感染結束 =================
+const dmeta = (bars, kinds, paired) => ({ scene: 'dystopia', bars, kinds, routes: bars.map(() => null), seed: 1, ...(paired ? { paired } : {}) });
+test('感染 Task 10：沒配對的駭客 → 駭客生效後 16 步結束，之後落下的牌不感染（雙方）；警察沒來也一樣', () => {
+  const x = infectSetup({ sceneFx: dmeta([10, 20], ['hack', 'police'], [false, null]) }); // 下一項是單獨警察（不是同群）
+  const until = 10 * 16 + BA.SCENE_CFG.actStep.hack + BA.SCENE_CFG.dystopia.soloInfectSteps;
+  assert.deepEqual(x.m.world.sceneInfect, { track: 'A', untilStep: until });
+  for (const si of [0, 1]) assert.ok(!('hacked' in x.deal(si, 'A', until)), `side ${si}：step＝untilStep 不感染`);
+  for (const si of [0, 1]) assert.ok(!('hacked' in x.deal(si, 'A', until + 5)), `side ${si}：之後不感染`);
+  assert.ok(x.deal(0, 'A', until - 1).hacked, '對照：前一步會感染');
+});
+test('感染 Task 10：有配對 → 到同群警察 actStep 為止；舊 meta（沒有 paired）照 Task 7 推定', () => {
+  const pol = (bar) => bar * 16 + BA.SCENE_CFG.actStep.police;
+  assert.equal(infectSetup({ sceneFx: dmeta([10, 12], ['hack', 'police'], [true, null]) }).m.world.sceneInfect.untilStep, pol(12));
+  assert.equal(infectSetup({ sceneFx: dmeta([10, 12], ['hack', 'police']) }).m.world.sceneInfect.untilStep, pol(12), '舊 meta：下一項 police＝同組');
+  assert.equal(infectSetup({ sceneFx: dmeta([10, 18], ['hack', 'hack']) }).m.world.sceneInfect.untilStep, pol(12), '舊 meta：下一項不是 police＝bar＋pairGap');
+});
+test('回放 Task 10：舊（Task 7 形狀、沒有 paired）的躁動 meta 照舊重播且兩次一致；新 meta 有沒配對駭客的一場也兩次一致', () => {
+  const rep = { chart: 'full', seed: 5, s0: 0, kind: 'match', laneGapMs: 800, maxEmptyMs: 1250, dropChance: 0, loadout: ['FOG'], levels: {}, branches: {}, growth: null,
+    novaOn: true, ai: { skill: 0.78, castChance: 0, harmChance: 0.5, delayMin: 0.25, delayMax: 0.65 }, inputs: [] };
+  const run = (sf) => { const o = BA.replaySolo({ ...rep, sceneFx: sf }); return JSON.stringify([o.me, o.nova, o.events.filter((e) => e.type === 'sceneHack' || e.type === 'sceneBan' || e.infected).length]); };
+  const old = dmeta([8, 10, 22, 24, 30, 32], ['hack', 'police', 'hack', 'police', 'hack', 'police']);
+  assert.equal(run(old), run(old));
+  let seed = 1; while (BA.sceneFxMeta(BA.charts.full, seed, null, 'dystopia').paired.every((p) => p !== false)) seed++;
+  const sf = BA.sceneFxMeta(BA.charts.full, seed, null, 'dystopia');
+  assert.equal(run(sf), run(sf));
 });

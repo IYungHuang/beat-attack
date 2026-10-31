@@ -1075,10 +1075,12 @@
           hackCard(c, T()); // 反應時間從駭客這一刻起算（設計 §3.2／§3.4；NOVA onHack 也用駭客當下），否則放久的原牌一拍就判 late
           hit.push(si);
         });
-        // 感染（§9.2）：這條軌直到同組警察的 actStep 為止；同組警察＝meta 裡緊接在後的 police，找不到（測試強制 kind）時用 bar＋pairGap
-        var SF = world.sceneFx, bi = SF && SF.bars ? SF.bars.indexOf(e.bar) : -1;
-        var pBar = (bi >= 0 && SF.kinds && SF.kinds[bi + 1] === 'police') ? SF.bars[bi + 1] : e.bar + BA.SCENE_CFG.dystopia.pairGap;
-        world.sceneInfect = { track: pick, untilStep: pBar * 16 + BA.SCENE_CFG.actStep.police };
+        // 感染（§9.2／§10）：這條軌到 untilStep 為止。meta 有 paired（§10）：配對＝同群警察（下一項）的 actStep；沒配對＝駭客生效步＋soloInfectSteps。
+        // 舊 meta 沒有 paired（Task 7）：緊接在後的 police 就是同組警察，找不到（測試強制 kind、沒有 meta）時用 bar＋pairGap
+        var SF = world.sceneFx, bi = SF && SF.bars ? SF.bars.indexOf(e.bar) : -1, D = BA.SCENE_CFG.dystopia, until;
+        if (bi >= 0 && SF.paired) until = SF.paired[bi] ? SF.bars[bi + 1] * 16 + BA.SCENE_CFG.actStep.police : st + D.soloInfectSteps;
+        else until = ((bi >= 0 && SF.kinds && SF.kinds[bi + 1] === 'police') ? SF.bars[bi + 1] : e.bar + D.pairGap) * 16 + BA.SCENE_CFG.actStep.police;
+        world.sceneInfect = { track: pick, untilStep: until };
         if (ai && ai.onHack && hit.indexOf(novaIdx) >= 0) ai.onHack(pick); // NOVA 看到牌變了：對這張牌重新判定一次（沿用鬼牌落下的判定）
         emit({ type: 'sceneHack', side: -1, bar: e.bar, track: pick, sides: hit, at: T() });
         return;
