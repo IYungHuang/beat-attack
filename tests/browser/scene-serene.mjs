@@ -197,21 +197,101 @@ async function runWhite() {
   } finally { await g.close(); }
 }
 
-// 百合整段（長出 → 展示 → 碎裂注入，約 5 秒）期間的幀時間門檻：平均 ≤ 16.8 ms、>25 ms 的幀 ≤ 3（只在 BA_GPU=1 檢查；軟體繪圖不代表實機）
+// W18c-2 效能：以牆鐘時間推進演出（拍數 = 已過秒數 / 每拍秒數），量整段幀間隔。
+// 門檻（只在 BA_GPU=1 檢查；軟體繪圖不代表實機）：平均 ≤ 17.5 ms、> 25 ms 的幀 ≤ 2%、最大 ≤ 50 ms（含第一拍）。
+async function measure(page, ms) {
+  await page.evaluate(() => { window.__iv = []; let last = performance.now(); const f = () => { const n = performance.now(); window.__iv.push(n - last); last = n; window.__ivId = requestAnimationFrame(f); }; window.__ivId = requestAnimationFrame(f); });
+  await page.waitForTimeout(T(ms));
+  return page.evaluate(() => { cancelAnimationFrame(window.__ivId); const a = window.__iv.slice(2), n = a.length, avg = a.reduce((x, y) => x + y, 0) / n; return { n, avg: +avg.toFixed(2), over25: a.filter((v) => v > 25).length, max: +Math.max(...a).toFixed(1), level: sereneGl ? sereneGl._stats().level : -1 }; });
+}
+function perfAssert(tag, r) {
+  console.log(`  ${tag} 幀時間：平均 ${r.avg}ms、最大 ${r.max}ms、>25ms ${r.over25}／${r.n} 幀、降級 ${r.level} ${process.env.BA_GPU ? '（BA_GPU=1 實機 GPU）' : '（無頭軟體繪圖，不代表實機）'}`);
+  if (process.env.BA_GPU) { assert.ok(r.avg <= 17.5, `${tag}: 平均 ${r.avg} ms`); assert.ok(r.over25 <= Math.ceil(r.n * 0.02), `${tag}: >25 ms 的幀 ${r.over25}`); assert.ok(r.max <= 50, `${tag}: 最大 ${r.max} ms`); }
+}
 async function runLilyPerf() {
   const g = await launchGame(DESKTOP, { url: urlOf('lily') });
   const { page, errors } = g;
   try {
     await setup(page);
-    await page.waitForFunction(() => !!(BA.propModels && BA.propModels.LILY) && !!sereneLilyTex, null, { timeout: T(20000) });
-    await page.evaluate(() => { match.queue().length = 0; match.enqueue({ t: -1, type: 'sceneSweep', bar: window.__BAR, tracks: [], kind: 'lily', route: null }); state.running = true; try { match.advance(clockNow()); } finally { state.running = false; } window.__iv = []; let last = performance.now(); const f = () => { const n = performance.now(); window.__iv.push(n - last); last = n; if (window.__iv.length < 100000) window.__ivId = requestAnimationFrame(f); }; window.__ivId = requestAnimationFrame(f); window.__t0 = performance.now(); });
-    // 以牆鐘時間推進時間軸：start 設成「現在 − 已過秒數」，每幀更新
-    await page.evaluate(() => { const h = () => { if (sereneLily) sereneLily.start = curStep() - (performance.now() - window.__t0) / 1000 / STEP; requestAnimationFrame(h); }; requestAnimationFrame(h); });
-    await page.waitForTimeout(T(5500));
-    const r = await page.evaluate(() => { cancelAnimationFrame(window.__ivId); const a = window.__iv.slice(5), n = a.length, avg = a.reduce((x, y) => x + y, 0) / n; return { n, avg: +avg.toFixed(2), over25: a.filter((v) => v > 25).length, max: +Math.max(...a).toFixed(1) }; });
-    console.log(`  百合幀時間：平均 ${r.avg}ms、最大 ${r.max}ms、>25ms ${r.over25} 幀／${r.n} 幀 ${process.env.BA_GPU ? '（BA_GPU=1 實機 GPU）' : '（無頭軟體繪圖，不代表實機）'}`);
-    if (process.env.BA_GPU) { assert.ok(r.avg <= 16.8, `lilyPerf: 平均 ${r.avg} ms`); assert.ok(r.over25 <= 3, `lilyPerf: >25 ms 的幀 ${r.over25}`); }
+    await page.waitForFunction(() => !!sereneCloud, null, { timeout: T(20000) });
+    await page.evaluate(() => {
+      match.queue().length = 0; match.enqueue({ t: -1, type: 'sceneSweep', bar: window.__BAR, tracks: [], kind: 'lily', route: null }); state.running = true; try { match.advance(clockNow()); } finally { state.running = false; }
+      const t0 = performance.now(); const h = () => { if (sereneLily) { sereneLily.start = curStep() - (performance.now() - t0) / 1000 / STEP; if (sereneLily.gl) sereneGl.cue(Object.assign({ phase: 'lily', beat0: sereneLily.start / 4 }, sereneLily.pts)); } requestAnimationFrame(h); }; requestAnimationFrame(h);
+    });
+    const r = await measure(page, 10 * 4 * 0.125 * 1000 + 300); // 10 拍（practice 120 BPM）
+    perfAssert('lilyPerf', r);
     assert.deepEqual(errors, [], 'lilyPerf: 無頁面錯誤');
+  } finally { await g.close(); }
+}
+async function runCardPerf() {
+  const g = await launchGame(DESKTOP, { url: urlOf('card') });
+  const { page, errors } = g;
+  try {
+    await setup(page);
+    const lane = await page.evaluate(() => BA.sceneBlessLane(match.world.sceneFx.seed, window.__BAR, ['A', 'S', 'D', 'F']));
+    await drive(page, { type: 'scenePreview', tracks: [lane], kind: 'card', route: null });
+    await page.evaluate(() => { // 預告 4 拍 → 降臨 → 收尾 2 拍，以牆鐘推進
+      const t0 = performance.now(), from = sereneAim.from; let landed = false;
+      const h = () => { const b = (performance.now() - t0) / 1000 / (STEP * 4); const st = from + b * 4;
+        if (sereneAim) { sereneAim.from = from; sereneAim.to = from + 16; sereneGl.cue({ phase: 'aim', from: sereneAim.pts.from, to: sereneAim.pts.to, beat0: (curStep() - b * 4) / 4 }); }
+        if (b >= 4 && !landed) { landed = true; match.queue().length = 0; match.enqueue({ t: -1, bar: window.__BAR, type: 'sceneAct', kind: 'card' }); state.running = true; try { match.advance(clockNow()); } finally { state.running = false; } }
+        if (b < 7) requestAnimationFrame(h); }; requestAnimationFrame(h);
+    });
+    const r = await measure(page, 6 * 4 * 0.125 * 1000);
+    perfAssert('cardPerf', r);
+    assert.deepEqual(errors, [], 'cardPerf: 無頁面錯誤');
+  } finally { await g.close(); }
+}
+// Review Focus 3：演出中改視窗大小，光柱落點仍在頂牌中心、疊層大小跟著變
+async function runResize() {
+  const g = await launchGame(DESKTOP, { url: urlOf('card') });
+  const { page, errors } = g;
+  try {
+    await setup(page);
+    await drive(page, { type: 'scenePreview', tracks: ['S'], kind: 'card', route: null });
+    await frames(page, 3);
+    await page.setViewportSize({ width: 1000, height: 700 });
+    await page.waitForTimeout(T(1600));
+    const r = await page.evaluate(() => { const st = sereneAim.from + 10; sereneAimFrame(st); sereneGlFrame(st); const t = trackOf(0, 'S'), q = t.topEl.getBoundingClientRect(), v = $('#viewport').getBoundingClientRect(), c = $('#sereneGl'); return { to: sereneAim.pts.to, cx: q.left + q.width / 2 - v.left, cy: q.top + q.height / 2 - v.top, cw: parseFloat(c.style.width), vw: v.width }; });
+    assert.ok(Math.abs(r.to.x - r.cx) <= 4 && Math.abs(r.to.y - r.cy) <= 4, `resize: 落點跟著頂牌（${JSON.stringify(r)}）`);
+    assert.ok(Math.abs(r.cw - r.vw) <= 1, `resize: 疊層寬度跟著視窗（${r.cw} vs ${r.vw}）`);
+    assert.deepEqual(errors, [], 'resize: 無頁面錯誤');
+  } finally { await g.close(); }
+}
+// Review Focus 2：演出中暫停，暗場不蓋在暫停選單上
+async function runPause() {
+  const g = await launchGame(DESKTOP, { url: urlOf('lily') });
+  const { page, errors } = g;
+  try {
+    await setup(page);
+    await page.waitForFunction(() => !!sereneCloud, null, { timeout: T(20000) });
+    await drive(page, { type: 'sceneSweep', tracks: [], kind: 'lily', route: null });
+    await page.evaluate(() => { sereneLily.start = curStep() - 8; sereneGl.cue(Object.assign({ phase: 'lily', beat0: sereneLily.start / 4 }, sereneLily.pts)); sereneGlFrame(curStep()); });
+    assert.equal(await page.evaluate(() => sereneGl._stats().visible), true, 'pause: 暫停前可見');
+    await page.evaluate(() => { state.mode = 'match'; pauseGame(); });
+    assert.equal(await page.evaluate(() => sereneGl._stats().visible), false, 'pause: 暫停後疊層隱藏');
+    await page.evaluate(() => sceneReset());
+    assert.equal(await page.evaluate(() => sereneGl.busy()), false, 'pause: 新對局清掉演出');
+    assert.deepEqual(errors, [], 'pause: 無頁面錯誤');
+  } finally { await g.close(); }
+}
+// Review Focus 5：賜牌預告後下一小節接著百合；Review Focus 1：快歌（200 BPM）百合仍是 10 拍
+async function runBackToBack() {
+  const g = await launchGame(DESKTOP, { url: urlOf('card') });
+  const { page, errors } = g;
+  try {
+    await setup(page);
+    await page.waitForFunction(() => !!sereneCloud, null, { timeout: T(20000) });
+    await drive(page, { type: 'scenePreview', tracks: ['D'], kind: 'card', route: null });
+    await drive(page, { type: 'sceneAct', kind: 'card' });
+    await drive(page, { type: 'scenePreview', tracks: [], kind: 'lily', route: null });
+    await drive(page, { type: 'sceneSweep', tracks: [], kind: 'lily', route: null });
+    await frames(page, 3);
+    const st = await page.evaluate(() => sereneGl._stats());
+    assert.ok(st.lily, `backToBack: 百合接在賜牌之後（${JSON.stringify(st)}）`);
+    assert.equal(await page.evaluate(() => stageTracks(0).some((t) => t.el.classList.contains('bless-aim'))), false, 'backToBack: 賜牌預告已收');
+    assert.equal(await page.evaluate(() => BA.sceneFxMeta({ ...BA.charts.practice, bpm: 200 }, 1, null, 'serene').lilySteps), 40, 'fastBpm: 200 BPM 仍是 40 步（10 拍）');
+    assert.deepEqual(errors, [], 'backToBack: 無頁面錯誤');
   } finally { await g.close(); }
 }
 // 減少動態：百合靜態淡入淡出（不堆疊、不旋轉、不碎裂），不播長出／碎裂音效
@@ -288,7 +368,25 @@ async function runSfxBeat() {
   } finally { await g.close(); }
 }
 
-const RUNS = { sfxBeat: runSfxBeat, glBoot: runGlBoot, glFallback: runGlFallback, lilyFallback: () => runLily({ gl: false }), card: () => runCard(), cardReduced: () => runCard({ reduced: true }), fizzle: runFizzle, lily: () => runLily(), lilyPerf: runLilyPerf, lilyReduced: runLilyReduced, noLoad: runNoLoad, ...(process.env.BA_GPU ? { white: runWhite } : {}) };
+// 降級護欄：演出中連續 30 幀 > 20 ms → 點數減半、DPR 1（此局只降不升）；沒有演出時不計
+async function runDegrade() {
+  const g = await launchGame(DESKTOP, { url: urlOf('lily') });
+  const { page, errors } = g;
+  try {
+    await setup(page);
+    await page.waitForFunction(() => !!sereneCloud, null, { timeout: T(20000) });
+    await page.evaluate(() => sereneGlEnsure());
+    const idle = await page.evaluate(() => { for (let i = 0; i < 40; i++) sereneGlPerf(30); return sereneGl._stats().level; });
+    assert.equal(idle, 0, 'degrade: 沒有演出時不計');
+    await drive(page, { type: 'sceneSweep', tracks: [], kind: 'lily', route: null });
+    const r = await page.evaluate(() => { sereneSlow = 0; for (let i = 0; i < 29; i++) sereneGlPerf(25); const a = sereneGl._stats().level; sereneGlPerf(10); for (let i = 0; i < 29; i++) sereneGlPerf(25); const b = sereneGl._stats().level; sereneGlPerf(25); const c = sereneGl._stats(); return { a, b, c }; });
+    assert.equal(r.a, 0, 'degrade: 29 幀不降'); assert.equal(r.b, 0, 'degrade: 中間有一幀正常就重算');
+    assert.equal(r.c.level, 1, 'degrade: 連續 30 幀降級'); assert.equal(r.c.pts, 6000, `degrade: 點數減半（${r.c.pts}）`);
+    assert.deepEqual(errors, [], 'degrade: 無頁面錯誤');
+  } finally { await g.close(); }
+}
+
+const RUNS = { degrade: runDegrade, sfxBeat: runSfxBeat, cardPerf: runCardPerf, resize: runResize, pause: runPause, backToBack: runBackToBack, glBoot: runGlBoot, glFallback: runGlFallback, lilyFallback: () => runLily({ gl: false }), card: () => runCard(), cardReduced: () => runCard({ reduced: true }), fizzle: runFizzle, lily: () => runLily(), lilyPerf: runLilyPerf, lilyReduced: runLilyReduced, noLoad: runNoLoad, ...(process.env.BA_GPU ? { white: runWhite } : {}) };
 const only = (process.env.BA_ONLY || '').split(',').filter(Boolean);
 for (const [k, f] of Object.entries(RUNS)) {
   if (only.length && !only.includes(k)) continue;

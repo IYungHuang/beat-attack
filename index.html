@@ -8464,7 +8464,14 @@ function sereneRetarget() { // 視窗大小改變：重算快取座標
   if (sereneAim && sereneAim.pts) { sereneAim.pts = sereneAimPts(); if (sereneGl && sereneAim.pts) sereneGl.cue({ phase: 'retarget', from: sereneAim.pts.from, to: sereneAim.pts.to }); }
   if (sereneLily && sereneLily.pts) { sereneLily.pts = sereneLilyPts(); if (sereneGl) sereneGl.cue(Object.assign({ phase: 'retargetLily' }, sereneLily.pts)); }
 }
+let sereneSlow = 0, sereneLastT = 0;
+function sereneGlPerf(dtMs) { // 降級護欄：演出中連續 30 幀 > 20 ms → 點數減半、DPR 1（此局只降不升）
+  if (!sereneGl || !sereneGl.busy()) { sereneSlow = 0; return; }
+  sereneSlow = dtMs > 20 ? sereneSlow + 1 : 0;
+  if (sereneSlow >= 30) { sereneGl.degrade(1); sereneSlow = 0; }
+}
 function sereneGlFrame(st) { // 每幀：WebGL 疊層只更新 uniform（拍數＝curStep / 4）
+  const now = performance.now(); if (sereneLastT) sereneGlPerf(now - sereneLastT); sereneLastT = now;
   if (sereneGl && sereneGl.busy()) sereneGl.frame(st / 4);
   else if (sereneGl && sereneGl._stats().visible) sereneGl.frame(st / 4); // 收尾：最後一幀把畫面清掉
 }
