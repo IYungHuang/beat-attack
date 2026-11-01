@@ -26,6 +26,9 @@
     // 群種類比例 groupWeights【推測】；目標次數 E＝clamp(floor(候選小節數／perBars), minEvents, maxEvents)【推測】；
     // 沒配對的駭客感染 soloInfectSteps 步後自動結束；jokerRate＝躁動牌堆小丑牌機率（霓虹／無場景仍是 CONFIG.deal.jokerRate）
     dystopia: { groupWeights: { hack: 0.6, police: 0.4 }, pairChance: 1, pairGap: 2, perBars: 4, minEvents: 6, maxEvents: 10, soloInfectSteps: 16, jokerRate: 0.1625 },
+    // 靜謐（W18e）靜默：預告一小節後 2～3 小節內拍牌只扣能量；整段忍住的人結束時 +hushReward（滿則延長，維持同樣長度）。數值全部【推測】。
+    // 靜謐每首事件 minCount～maxCount 次；靜默固定 1 次，曲長 ≥ longSec 秒 2 次；長度 bpm ≥ fastBpm → 3 小節，否則 2 小節。
+    serene: { minCount: 4, maxCount: 5, longSec: 150, fastBpm: 160, hushCost: 10, hushMax: 30, hushReward: 20 },
     previewStep: 0,   // 預告在前一小節開頭（整個小節 ≈ 16 步）：讓車輛有時間出場、甩尾（試玩回饋：1 拍太短、看不懂）。原提案是 12（第 4 拍）
   };
 
@@ -52,20 +55,26 @@
     if (scene === 'dystopia') return BA.sceneDystopiaPlan(chart, seed).bars;
     var cfg = BA.SCENE_CFG, cand = BA.sceneCandidates(chart, tail);
     if (!cand.length) return [];
-    var n = cfg.minCount + (BA.eventRng(seed, 'scene-count', 0, 0)() < 0.5 ? 0 : 1);
+    var cnt = scene === 'serene' ? cfg.serene : cfg; // W18e：靜謐每首 4～5 次（計次亂數鍵不變）
+    var n = cnt.minCount + (BA.eventRng(seed, 'scene-count', 0, 0)() < 0.5 ? 0 : 1);
     // 候選不夠放 n 次（含最小間隔）時降低次數
     while (n > 0 && (cand[cand.length - 1] - cand[0]) < (n - 1) * cfg.minGap) n--;
     if (n <= 0) return [];
-    var out = [], seg = cand.length / n;
-    for (var k = 0; k < n; k++) {
-      var lo = Math.floor(k * seg), hi = Math.max(lo + 1, Math.floor((k + 1) * seg));
-      var pick = lo + Math.floor(BA.eventRng(seed, 'scene-bar', k, 0)() * (hi - lo));
-      var last = out.length ? out[out.length - 1] : -Infinity;
-      while (pick < cand.length && cand[pick] - last < cfg.minGap) pick++;
-      if (pick >= cand.length) break;
-      out.push(cand[pick]);
+    var seg = cand.length / n, best = [];
+    // W18e：靜謐要排滿 n 次，抽不滿時換一組亂數再試（第 0 輪與以前相同；霓虹只跑第 0 輪，輸出不變）
+    for (var a = 0; a < (scene === 'serene' ? 8 : 1) && best.length < n; a++) {
+      var out = [];
+      for (var k = 0; k < n; k++) {
+        var lo = Math.floor(k * seg), hi = Math.max(lo + 1, Math.floor((k + 1) * seg));
+        var pick = lo + Math.floor(BA.eventRng(seed, 'scene-bar', k + a * 16, 0)() * (hi - lo));
+        var last = out.length ? out[out.length - 1] : -Infinity;
+        while (pick < cand.length && cand[pick] - last < cfg.minGap) pick++;
+        if (pick >= cand.length) break;
+        out.push(cand[pick]);
+      }
+      if (out.length > best.length) best = out;
     }
-    return out;
+    return best;
   };
 
   // 躁動（設計 §10）：整局的事件排法，回傳 { bars, kinds, paired }（sceneBars／sceneKinds／sceneFxMeta 都由這裡來，不會對不上）。
@@ -126,7 +135,7 @@
   BA.SCENES = {
     neon: { kinds: ['car', 'smoke'], weights: BA.SCENE_CFG.kindWeights, preview: true },
     dystopia: { kinds: ['hack', 'police'], weights: BA.SCENE_CFG.dystopia.groupWeights, preview: false }, // 躁動不預告；種類由 sceneDystopiaPlan 依群決定（weights＝群種類比例）
-    serene: { kinds: ['card', 'lily'], weights: { card: 0.5, lily: 0.5 }, preview: true }, // W18c 靜謐賜福：賜牌／水晶百合；【推測】比例
+    serene: { kinds: ['card', 'lily', 'hush'], weights: { card: 0.5, lily: 0.5 }, preview: true }, // W18c 靜謐賜福：賜牌／水晶百合；【推測】比例。W18e 靜默（hush）不靠抽籤，由 sceneHushPick 決定位置
   };
   BA.SCENE_KINDS = BA.SCENES.neon.kinds;
 
@@ -164,6 +173,22 @@
     return (c.lilyGrowBeats + c.lilyShowBeats + c.lilyPourBeats) * 4;
   };
 
+  // 靜謐・靜默的長度（步）：bpm ≥ fastBpm → 3 小節，否則 2 小節（目標約 4 秒，對齊整小節）。
+  BA.sceneHushSteps = function (bpm) {
+    return (bpm >= BA.SCENE_CFG.serene.fastBpm ? 3 : 2) * 16;
+  };
+  // 靜謐・靜默放在哪幾次事件（索引）：第一次不放、兩個不相鄰；新亂數鍵 'scene-hush'。n＝事件數，count＝要放幾次。
+  // ok(i)（選填）：第 i 次能不能放靜默（例如會跨進共鳴段就不行）
+  BA.sceneHushPick = function (seed, n, count, ok) {
+    var all = []; // 所有合法組合：索引 1..n−1 取 count 個、兩兩不相鄰（n ≤ 5，組合很少）
+    (function walk(from, cur) {
+      if (cur.length === count) { all.push(cur.slice()); return; }
+      for (var i = from; i < n; i++) if ((!cur.length || i - cur[cur.length - 1] > 1) && (!ok || ok(i))) { cur.push(i); walk(i + 1, cur); cur.pop(); }
+    })(1, []);
+    if (!all.length) return count > 1 ? BA.sceneHushPick(seed, n, count - 1, ok) : [];
+    return all[Math.min(all.length - 1, Math.floor(BA.eventRng(seed, 'scene-hush', 0, 0)() * all.length))];
+  };
+
   // 靜謐賜牌的預告軌：在作用中軌道均勻挑一條（新亂數鍵 'scene-bless'；預告與降臨用同一個結果）。
   BA.sceneBlessLane = function (seed, bar, activeIds) {
     var ids = typeof activeIds === 'string' ? activeIds.split('') : (activeIds || []).slice();
@@ -174,13 +199,28 @@
   // 躁動 paired（設計 §10）：hack 項 true／false＝有沒有配警察，其他項 null；force.kind 時依強制後的 kinds 推定（下一項是 police 才算配對）。
   BA.sceneFxMeta = function (chart, seed, force, scene) {
     var sc = scene || 'neon', f = force || {}, plan = sc === 'dystopia' ? BA.sceneDystopiaPlan(chart, seed) : null;
-    var lilySteps = sc === 'serene' ? BA.sceneLilySteps(chart.bpm) : 0;
-    var bars = plan ? plan.bars : BA.sceneBars(chart, seed, sc, sc === 'serene' ? Math.ceil(lilySteps / 16) : 0);
+    var lilySteps = sc === 'serene' ? BA.sceneLilySteps(chart.bpm) : 0, hushSteps = sc === 'serene' ? BA.sceneHushSteps(chart.bpm) : 0;
+    var bars = plan ? plan.bars : BA.sceneBars(chart, seed, sc, sc === 'serene' ? Math.ceil(Math.max(lilySteps, hushSteps) / 16) : 0);
     var kinds = f.kind ? bars.map(function () { return f.kind; }) : (plan ? plan.kinds : bars.map(function (bar) { return BA.sceneKindAt(seed, bar, sc); }));
+    if (sc === 'serene' && !f.kind) { // W18e：靜默固定次數（長歌 2 次）；第一次不放、不相鄰；前一個是百合就改成賜牌（剛延長就被扣很怪）
+      var total = 0; (chart.sections || []).forEach(function (s) { total += s.bars; });
+      var H = BA.SCENE_CFG.serene, hc = total * 240 / chart.bpm >= H.longSec ? 2 : 1;
+      var link = {}, lb = 0; (chart.sections || []).forEach(function (s) { for (var q = 0; q < s.bars; q++, lb++) if (s.link === true) link[lb] = true; });
+      var hb = hushSteps / 16, noLink = function (i) { for (var q = bars[i]; q < bars[i] + hb; q++) if (link[q]) return false; return true; }; // 靜默不跨進共鳴段（Q-W18-8）
+      var hp = BA.sceneHushPick(seed, bars.length, hc, noLink), fixed = {};
+      hp.forEach(function (i) { kinds[i] = 'hush'; fixed[i] = fixed[i - 1] = true; });
+      hp.forEach(function (i) {
+        if (kinds[i - 1] !== 'lily') return;
+        kinds[i - 1] = 'card';
+        // 把一個不在靜默前面的賜牌換成百合，維持賜牌：百合約各半（找不到就算了）
+        for (var j = 0; j < kinds.length; j++) if (!fixed[j] && kinds[j] === 'card') { kinds[j] = 'lily'; fixed[j] = true; break; }
+      });
+    }
     var routes = kinds.map(function (k, i) { return k === 'smoke' ? (f.route || BA.sceneRoute(seed, bars[i])) : null; });
     var m = { scene: sc, bars: bars, kinds: kinds, routes: routes, seed: seed };
     if (plan) m.paired = f.kind ? kinds.map(function (k, i) { return k === 'hack' ? kinds[i + 1] === 'police' : null; }) : plan.paired;
     if (sc === 'serene') m.lilySteps = lilySteps; // 只有靜謐才有這個鍵（霓虹／躁動的輸出不變）
+    if (kinds.indexOf('hush') >= 0) m.hushSteps = hushSteps; // W18e：有靜默才有（舊回放沒有＝沒有靜默）
     return m;
   };
 

@@ -307,6 +307,25 @@
     // W18c 靜謐・水晶百合：能量條暫時延長（side.energyCapBonus = { amt, until }，用到才設）。所有能量上限都是「原上限 + capBonus(S)」。
     function capBonus(S) { return S && S.energyCapBonus ? S.energyCapBonus.amt : 0; }
     function capOf(S) { return 100 + (rivalOn() && S && S.growth ? (S.growth.energyMax || 0) : 0) + capBonus(S); }
+    // W18e 靜謐・靜默：step 落在哪個靜默窗口（由 meta 推算，不靠狀態；同一步的發牌與 sceneAct 先後不影響）。沒有回 null。
+    function hushAt(step) {
+      var SF = world.sceneFx;
+      if (!SF || !SF.hushSteps) return null;
+      for (var i = 0; i < SF.bars.length; i++) {
+        var from = SF.bars[i] * 16;
+        if (SF.kinds[i] === 'hush' && step >= from && step < from + SF.hushSteps) return { bar: SF.bars[i], from: from, to: from + SF.hushSteps };
+      }
+      return null;
+    }
+    // 靜默中拍了一下：只扣能量（每次靜默上限 hushMax），不判定、不得分、不動連擊；記下這一方這次拍過（沒有獎勵）。
+    function hushSlap(si, S, id, hz) {
+      var H = BA.SCENE_CFG.serene;
+      if (!S.hushLost || S.hushLost.bar !== hz.bar) S.hushLost = { bar: hz.bar, n: 0 }; // 用到才設
+      var due = Math.min(H.hushCost, H.hushMax - S.hushLost.n), lost = Math.min(due, S.energy);
+      S.hushLost.n += due; S.energy -= lost;
+      emit({ type: 'hushSlap', side: si, track: id, lost: lost, total: S.hushLost.n });
+      emit({ type: 'hud', side: si });
+    }
     function addEnergy(n) {
       if (has('FLOW') && side.combo >= 8) n *= 1.5;
       // W10b：PvE 成長（只在對 NOVA 時）
@@ -464,6 +483,12 @@
       } else if (act.type === 'slap') {
         var q = act.p;
         if (S.tops[q.id] !== q.card || q.card.slapped) return;
+        var hz = hushAt(curStep());
+        if (hz) { // W18e 靜默：NOVA 大多忍住（出手取消、沒有效果），依難度 hushSlip 失手＝同玩家只扣能量。舊回放沒有 hushSlip → 0.2【推測】
+          var slip = S.ai && S.ai.hushSlip != null ? S.ai.hushSlip : 0.2;
+          if (erng('nova-hush', TRACK_CODE[q.id], Number.isFinite(q.card.step) ? q.card.step : curStep())() < slip) hushSlap(1, S, q.id, hz);
+          return;
+        }
         if (q.card.banned) { emit({ type: 'aiAct', side: 1, res: 'banned', track: q.id }); return; } // W18b：出手前被蓋章＝沒有效果（不計分、不斷連擊、不標 slapped）
         // W10a2：NOVA 拍鬼牌——與玩家相同，在標記 slapped 之前於結算當下重算必要性
         if (q.card.joker) q.act = jokerNeeded(harmonyInfoApi(S)) ? 'joker' : 'jokerWrong';
@@ -486,6 +511,8 @@
 
     function slap(id) {
       if (!world.tracks[id] || !world.tracks[id].active) return;
+      var hz = hushAt(curStep());
+      if (hz) { hushSlap(me, side, id, hz); return; } // W18e 靜默：任何一拍都只扣能量
       var c = side.tops[id];
       if (!c || c.slapped) return;
       if (side.lock && (side.lock.id === id || side.lock.id2 === id) && curStep() < side.lock.until) { emit({ type: 'locked', side: me, track: id }); return; }
@@ -951,7 +978,7 @@
     function deal(tid, step, at) {
       if (at === undefined) at = T();
       if (!world.tracks[tid].active) return;
-      if (side.tops[tid] && !side.tops[tid].slapped && !side.tops[tid].blessed && isTarget(tid)) miss(tid); // W18c：被賜福的牌沒拍不算漏拍
+      if (side.tops[tid] && !side.tops[tid].slapped && !side.tops[tid].blessed && isTarget(tid) && !hushAt(Number.isFinite(step) ? step : curStep())) miss(tid); // W18c：被賜福的牌沒拍不算漏拍；W18e：靜默中被蓋掉也不算
       var st0 = Number.isFinite(step) ? step : curStep();
       var nx = side.nexts[tid];
       // 預知的牌只有步相符才沿用。被丟棄時（倍速／超頻追加落點插在它前面），預取時扣掉的偽訊號次數要退回，
@@ -1018,7 +1045,7 @@
     // 預告期間把那張牌拍掉（slapped）就安全。NOVA 排好的出手在 tick 時發現 tops 已不是該牌，自動取消。
     function sceneSweep(e) {
       if (e.kind === 'smoke') { sceneSmoke(e); return; }
-      if (e.kind === 'hack' || e.kind === 'police' || e.kind === 'card' || e.kind === 'lily') { emit({ type: 'sceneGo', side: -1, bar: e.bar, kind: e.kind, tracks: [], swept: {} }); return; } // W18b：只讓畫面開演，規則在 sceneAct
+      if (e.kind === 'hack' || e.kind === 'police' || e.kind === 'card' || e.kind === 'lily' || e.kind === 'hush') { emit({ type: 'sceneGo', side: -1, bar: e.bar, kind: e.kind, tracks: [], swept: {} }); return; } // W18b：只讓畫面開演，規則在 sceneAct
       var st = e.bar * 16, need = BA.SCENE_CFG.stayBeats * 4, swept = {}, hits = [];
       for (var si = 0; si < sides.length; si++) {
         var S = sides[si];
@@ -1062,7 +1089,7 @@
     }
     function sceneAct(e) {
       if (e.kind === 'police') delete world.sceneInfect; // 警察登場＝感染結束（RW8）；蓋章照常看當下桌上的小丑牌
-      var st = e.kind === 'lily' ? e.bar * 16 + world.sceneFx.lilySteps : e.bar * 16 + BA.SCENE_CFG.actStep[e.kind], ids = activeIds(), ok = [];
+      var st = e.kind === 'lily' ? e.bar * 16 + world.sceneFx.lilySteps : e.kind === 'hush' ? e.bar * 16 + world.sceneFx.hushSteps : e.bar * 16 + BA.SCENE_CFG.actStep[e.kind], ids = activeIds(), ok = [];
       for (var si = 0; si < sides.length; si++) {
         var S = sides[si];
         if (!S || (S.kind === 'ai' && !S.on) || st < S.stopUntil) continue;
@@ -1070,6 +1097,19 @@
       }
       var novaIdx = -1; // NOVA 是哪一側（不寫死索引）
       for (var ni = 0; ni < sides.length; ni++) if (sides[ni] && sides[ni].kind === 'ai') { novaIdx = ni; break; }
+      // W18e 靜謐・靜默結束：整段沒拍過的一方 +hushReward；超出上限的部分變成暫時延長，維持與靜默同樣的步數。
+      if (e.kind === 'hush') {
+        var hg = {}, hx = {}, held = [], hu = st + world.sceneFx.hushSteps, hr = BA.SCENE_CFG.serene.hushReward;
+        ok.forEach(function (si) {
+          var S = sides[si];
+          if (S.hushLost && S.hushLost.bar === e.bar) return;
+          var over = Math.max(0, S.energy + hr - capOf(S));
+          S.energy += hr; held.push(si); hg[si] = hr; hx[si] = over;
+          if (over > 0) { S.energyCapBonus = { amt: capBonus(S) + over, until: hu }; emit({ type: 'energyCap', side: si, cap: capOf(S), until: hu }); }
+        });
+        emit({ type: 'sceneHush', side: -1, bar: e.bar, held: held, gain: hg, ext: hx, at: T() });
+        return;
+      }
       // W18c 靜謐・水晶百合：碎片抵達能量條那一刻，每個可受益的側 +lilyEnergy；超出目前上限的部分變成暫時延長（lilyCapSteps 步）。
       if (e.kind === 'lily') {
         var gain = {}, ext = {}, until = st + BA.SCENE_CFG.lilyCapSteps, g = BA.SCENE_CFG.lilyEnergy;
@@ -1339,11 +1379,12 @@
     };
     // NOVA 控制器：只讀狀態、產生 input(1, …)。沒載入 novaAi.js 時 NOVA 不動（Node 測試可單獨載引擎）。
     if (BA.createNovaController && !P2) ai = BA.createNovaController(api, { // W8：雙人局沒有 NOVA
-      erng: erng, cardFor: cardFor, curStep: function () { return curStep(); }, isLinked: function (who) { return isLinkedAt(curStep(), who); }, now: T, blocked: function (to, id, at) { return blocked(to, id, at) || skimBlocked(to, id, at); }, stepSec: function () { return env.step(); }, recordTops: function (S, at) { recordTops(S, at, activeIds()); }, sceneInfect: function (S, id, step, c, at) { return infectCard(sides.indexOf(S), id, step, c, at); },
+      erng: erng, cardFor: cardFor, curStep: function () { return curStep(); }, isLinked: function (who) { return isLinkedAt(curStep(), who); }, now: T, blocked: function (to, id, at) { return blocked(to, id, at) || skimBlocked(to, id, at); }, stepSec: function () { return env.step(); }, recordTops: function (S, at) { recordTops(S, at, activeIds()); }, sceneInfect: function (S, id, step, c, at) { return infectCard(sides.indexOf(S), id, step, c, at); }, hushAt: hushAt,
       cardIsTarget: cardIsTarget, activeIds: activeIds, harmonyInfo: harmonyInfoApi, jokerNeeded: jokerNeeded, mode: env.mode, cfg: cfg, emit: emit, trackCode: TRACK_CODE,
     });
     api.isBanned = function (c) { return !!(c && c.banned); }; // W18b：FORBIDDEN 失效牌（AI 共用）
     api.isBlessed = function (c) { return !!(c && c.blessed); }; // W18c：被賜福的牌
+    api.hushAt = function (step) { return hushAt(step != null ? step : curStep()); }; // W18e：靜默窗口（畫面用）
     api.ai = ai;
     return api;
   };

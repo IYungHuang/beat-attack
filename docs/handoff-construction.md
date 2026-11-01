@@ -644,6 +644,14 @@ W2／W3 與 W4 互不衝突，可並行；W6 開工前 W1 與 W4 必須已合併
 - 定位（2026-10-29 裁決）：NOISE 是「看錯」、FOG 是「看不清楚」；NOISE 單軌、只換圖騰、數字不動，費用由 30 降為 **20**（FOG 25）。PvE 維持 `novaHit 0.9`／`novaHarm 0.7`，是否再調等 W15c。
 - 修正（2026-10-29，`fix/w16a-noise-novaharm`）：`NOISE.novaHarm` 漏設，`NaN` 讓 NOVA 在雜訊期間永不共鳴；已補 0.7 並加回歸測試（`npm test` 455/455、golden 不變）。
 
+### W18e　靜謐・靜默（負面事件）（2026-11-01，`feat/w18e-serene-silence`）
+- 設計與裁決：`docs/design/w18e-serene-silence-design.md` §9；計畫 `docs/construction/w18e-serene-silence-plan.md`；施工紀錄 `docs/construction/w18e-guidance.md`。
+- 規則：預告一小節後靜默 2 小節（bpm ≥ 160 為 3 小節）；靜默中拍牌不得分、每拍 −10 能量（每次上限 −30）；沒拍被蓋掉的目標牌不算漏拍；整段忍住的人結束時 +20，滿則延長上限、維持同樣長度。NOVA 依難度失手（`CONFIG.nova.*.hushSlip`）。
+- 排程：靜謐每首 4～5 次事件，靜默固定 1 次（曲長 ≥ 150 秒 2 次）；第一次不放、不緊接在百合之後。
+- 畫面：冷灰暗場、能量條銀霜、軌道底部銀色光條倒數、拍了＝波紋＋灰色碎片＋能量條殘影、忍住＝閃金；音樂經低通濾波器悶住（只在有靜默的對局建立）。
+- sim（全曲目中位數，靜謐，改前→改後）：easy 80.4→81.4、normal 49.8→50.8、hard 28.4→25.6、hell 9.4→7.8（±5 內，不調）。
+- 待製作人：試玩手感（暗場濃度、音樂悶住的程度、扣分與獎勵數值）。
+
 ### W19　Retina／120Hz 掉幀修正（2026-11-01，`perf/w19-retina-120hz`）
 - 成因與裁決：`docs/construction/w19-guidance.md`；計畫 `docs/construction/w19-retina-120hz-plan.md`。製作人機器 120Hz＋DPR 2，60Hz／DPR 1 的測試量不到。
 - 修正：對局中背景 1 倍解析度、霓虹發光一半解析度、`#viewport` 不再每小節改尺寸、背景與物理特效預先編譯、特效畫布不每幀讀版面與重畫。

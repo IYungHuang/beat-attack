@@ -36,6 +36,11 @@
         stats.bannedSkips = (stats.bannedSkips || 0) + 1; // 用到才設
         return;
       }
+      // W18e 靜默：模擬玩家大多忍住，pp.hushSlip（預設 0.2【推測】，沒有真人資料）的機率忍不住。只在靜默中取亂數，沒有靜默的局亂數流不變
+      if (act.type === 'slap' && m.hushAt && m.curStep && m.hushAt(m.curStep(t)) && R() >= (pp.hushSlip != null ? pp.hushSlip : 0.2)) {
+        stats.hushHolds = (stats.hushHolds || 0) + 1; // 用到才設
+        return;
+      }
       m.input(0, act, t);
     };
 
