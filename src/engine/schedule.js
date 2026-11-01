@@ -62,6 +62,9 @@
       if (SS.bars.indexOf(bar) >= 0 && kc.kind === 'card' && s === BA.SCENE_CFG.actStep.card) o.push({ t: t, type: 'sceneAct', bar: bar, kind: 'card' });
       var eb = step - SS.lilySteps;
       if (eb >= 0 && (eb & 15) === 0 && SS.bars.indexOf(eb >> 4) >= 0 && BA.sceneEventAt(SS, eb >> 4).kind === 'lily') o.push({ t: t, type: 'sceneAct', bar: eb >> 4, kind: 'lily' });
+      // W18e 靜默：事件小節開頭之後 hushSteps 步＝靜默結束（忍住的獎勵），排在這一步的 deal／rdeal 之後
+      var hb = SS.hushSteps ? step - SS.hushSteps : -1;
+      if (hb >= 0 && (hb & 15) === 0 && SS.bars.indexOf(hb >> 4) >= 0 && BA.sceneEventAt(SS, hb >> 4).kind === 'hush') o.push({ t: t, type: 'sceneAct', bar: hb >> 4, kind: 'hush' });
     }
   };
 

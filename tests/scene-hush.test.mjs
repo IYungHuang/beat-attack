@@ -1,0 +1,119 @@
+// W18e 靜謐・靜默（hush）：排程與 meta（Task 1）、規則（Task 2）、NOVA（Task 3）。
+// 設計：docs/design/w18e-serene-silence-design.md；計畫：docs/construction/w18e-serene-silence-plan.md。
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
+const require = createRequire(import.meta.url);
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+for (const f of ['config', 'chart', 'deal', 'judge', 'layers', 'scene']) require(`../src/${f}.js`);
+const BA = require('../src/engine/match.js');
+require('../src/engine/novaAi.js');
+require('../src/engine/schedule.js');
+require('../src/replay.js');
+const manifest = fs.readFileSync(path.join(root, 'charts/manifest.js'), 'utf8');
+for (const f of [...manifest.matchAll(/'([^']+\.js)'/g)].map((m) => m[1])) require(path.join(root, 'charts', f));
+const SONGS = Object.values(BA.charts).filter((c) => c.meta);
+const seeds = (n) => Array.from({ length: n }, (_, i) => i + 1);
+const totalBars = (c) => c.sections.reduce((a, s) => a + s.bars, 0);
+const songSec = (c) => totalBars(c) * 240 / c.bpm;
+
+// ================= Task 1：排程與 meta =================
+test('sceneHushSteps：bpm ≥ 160 → 3 小節，否則 2 小節', () => {
+  assert.equal(BA.sceneHushSteps(100), 32);
+  assert.equal(BA.sceneHushSteps(150), 32);
+  assert.equal(BA.sceneHushSteps(159), 32);
+  assert.equal(BA.sceneHushSteps(160), 48);
+  assert.equal(BA.sceneHushSteps(170), 48);
+  assert.equal(BA.sceneHushSteps(180), 48);
+});
+
+test('hush-count：每首 4～5 次事件；靜默 1 次，曲長 ≥ 150 秒 2 次；含靜默才有 hushSteps', () => {
+  const C = BA.SCENE_CFG.serene;
+  for (const c of SONGS) for (const s of seeds(200)) {
+    const m = BA.sceneFxMeta(c, s, null, 'serene');
+    assert.ok(m.bars.length >= C.minCount && m.bars.length <= C.maxCount, `${c.id}/${s}: 總數 ${m.bars.length}`);
+    const h = m.kinds.filter((k) => k === 'hush').length;
+    assert.equal(h, songSec(c) >= C.longSec ? 2 : 1, `${c.id}/${s}: 靜默 ${h} 次（${Math.round(songSec(c))} 秒）`);
+    assert.equal(m.hushSteps, BA.sceneHushSteps(c.bpm));
+  }
+});
+
+test('hush-order：第一次不是靜默；靜默前一個不是百合；兩個靜默不相鄰', () => {
+  for (const c of SONGS) for (const s of seeds(200)) {
+    const k = BA.sceneFxMeta(c, s, null, 'serene').kinds;
+    assert.notEqual(k[0], 'hush', `${c.id}/${s}: ${k}`);
+    k.forEach((x, i) => {
+      if (x !== 'hush') return;
+      assert.notEqual(k[i - 1], 'lily', `${c.id}/${s}: ${k}`);
+      assert.notEqual(k[i - 1], 'hush', `${c.id}/${s}: ${k}`);
+    });
+  }
+});
+
+test('hush-fits：靜默結束（獎勵）在曲子結束前，且不和下一個事件的預告重疊', () => {
+  for (const c of SONGS) for (const s of seeds(200)) {
+    const m = BA.sceneFxMeta(c, s, null, 'serene');
+    m.bars.forEach((bar, i) => {
+      if (m.kinds[i] !== 'hush') return;
+      const end = bar * 16 + m.hushSteps;
+      assert.ok(end < (totalBars(c) - BA.SCENE_CFG.margin) * 16, `${c.id}/${s}: 靜默結束步 ${end}`);
+      if (i + 1 < m.bars.length) assert.ok(end <= (m.bars[i + 1] - 1) * 16, `${c.id}/${s}: 下一個事件的預告在靜默結束前開始`);
+    });
+  }
+});
+
+test('hush-mix：其餘事件賜牌與百合約各半', () => {
+  let card = 0, n = 0;
+  for (const c of SONGS) for (const s of seeds(200)) for (const k of BA.sceneFxMeta(c, s, null, 'serene').kinds) { if (k === 'hush') continue; n++; if (k === 'card') card++; }
+  assert.ok(card / n > 0.4 && card / n < 0.65, `card 比例 ${(card / n).toFixed(3)}`);
+});
+
+test('hush-force：force.kind 為 hush 時全部是靜默、有 hushSteps；強制 card／lily 時沒有 hushSteps', () => {
+  const m = BA.sceneFxMeta(BA.charts.full, 5, { kind: 'hush' }, 'serene');
+  assert.ok(m.kinds.every((k) => k === 'hush'));
+  assert.equal(m.hushSteps, 32);
+  assert.ok(!('hushSteps' in BA.sceneFxMeta(BA.charts.full, 5, { kind: 'card' }, 'serene')));
+});
+
+test('hush-other-scenes：霓虹、躁動的 meta 沒有 hushSteps、種類不含 hush', () => {
+  for (const c of SONGS.slice(0, 4)) for (const s of seeds(20)) for (const sc of ['neon', 'dystopia']) {
+    const m = BA.sceneFxMeta(c, s, null, sc);
+    assert.ok(!('hushSteps' in m));
+    assert.ok(!m.kinds.includes('hush'));
+  }
+});
+
+function build(seed, chart, sceneFx) {
+  const plan = BA.planDeals(chart, { gapMs: 800, maxEmptyMs: 1250, holdSteps: BA.CONFIG.linkHoldSteps });
+  const env = BA.matchEnvFromChart(chart, { songStart: 0, seed, mode: 'song', kind: 'match' });
+  const deck = BA.buildDeck({ seed, chart, slots: plan.list, dropChance: 0, ablPicker: () => 'FOG' });
+  env.deck = () => deck;
+  const m = BA.createMatch({ env, loadout: ['FOG'], init: { nova: { on: true }, ai: { skill: 0.78, castChance: 0, harmChance: 0.5, delayMin: 0.25, delayMax: 0.65 } } });
+  m.world.dealPlan = plan; m.world.laneGapSteps = 4;
+  m.world.sceneFx = sceneFx;
+  return { m, env };
+}
+
+test('hush-schedule：前一小節預告（沒有軌）、小節開頭開演、結束步在發牌之後送 sceneAct', () => {
+  for (const chart of [BA.charts.full, BA.charts.shells]) for (const seed of [1, 7, 4242]) {
+    const meta = BA.sceneFxMeta(chart, seed, null, 'serene');
+    const { m, env } = build(seed, chart, meta);
+    const evs = [];
+    for (let step = 0; step < env.totalSteps; step++) BA.scheduleRules({ world: m.world, me: m.sides[0], secOfBar: env.secOfBar, step, t: step * env.step(), novaOn: true, push: (e) => evs.push({ ...e, step }) });
+    meta.bars.forEach((bar, i) => {
+      if (meta.kinds[i] !== 'hush') return;
+      const pre = evs.filter((e) => e.type === 'scenePreview' && e.bar === bar);
+      assert.equal(pre.length, 1); assert.equal(pre[0].kind, 'hush'); assert.deepEqual(pre[0].tracks, []);
+      assert.equal(pre[0].step, (bar - 1) * 16 + BA.SCENE_CFG.previewStep);
+      const sw = evs.filter((e) => e.type === 'sceneSweep' && e.bar === bar);
+      assert.equal(sw.length, 1); assert.equal(sw[0].kind, 'hush'); assert.equal(sw[0].step, bar * 16);
+      const act = evs.filter((e) => e.type === 'sceneAct' && e.bar === bar);
+      assert.equal(act.length, 1); assert.equal(act[0].kind, 'hush'); assert.equal(act[0].step, bar * 16 + meta.hushSteps);
+      const k = evs.indexOf(act[0]);
+      evs.forEach((e, j) => { if ((e.type === 'deal' || e.type === 'rdeal') && e.step === act[0].step) assert.ok(j < k); });
+    });
+  }
+});

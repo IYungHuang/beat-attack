@@ -27,18 +27,18 @@ test('sceneLilySteps：以拍計（長出 4＋展示 4＋注入 2＝10 拍＝40 
   assert.equal(BA.sceneLilySteps(200), 40);
 });
 
-test('serene meta：kinds 只有 card／lily、routes 全 null、lilySteps 與 BPM 對得上、比例約一半', () => {
+test('serene meta：kinds 只有 card／lily／hush、routes 全 null、lilySteps 與 BPM 對得上、賜牌與百合約各半', () => {
   let card = 0, n = 0;
   for (const c of SONGS) for (const s of seeds(50)) {
     const m = BA.sceneFxMeta(c, s, null, 'serene');
     assert.equal(m.scene, 'serene');
     assert.ok(m.kinds.length === m.bars.length && m.bars.length >= 1);
-    assert.ok(m.kinds.every((k) => k === 'card' || k === 'lily'));
+    assert.ok(m.kinds.every((k) => k === 'card' || k === 'lily' || k === 'hush')); // W18e：加了靜默
     assert.ok(m.routes.every((r) => r === null));
     assert.equal(m.lilySteps, BA.sceneLilySteps(c.bpm));
-    for (const k of m.kinds) { n++; if (k === 'card') card++; }
+    for (const k of m.kinds) { if (k === 'hush') continue; n++; if (k === 'card') card++; }
   }
-  assert.ok(card / n > 0.4 && card / n < 0.6, `card 比例 ${(card / n).toFixed(3)}`);
+  assert.ok(card / n > 0.4 && card / n < 0.65, `card 比例 ${(card / n).toFixed(3)}`);
 });
 
 test('lily-lands-before-end：百合生效步一定在曲子結束前（扣掉 margin）', () => {
@@ -108,7 +108,7 @@ test('scheduleRules serene：預告、開演、生效步與順序', () => {
       const act = evs.filter((e) => e.type === 'sceneAct' && e.bar === bar);
       assert.equal(act.length, 1);
       assert.equal(act[0].kind, kind);
-      assert.equal(act[0].step, kind === 'card' ? bar * 16 + BA.SCENE_CFG.actStep.card : bar * 16 + meta.lilySteps);
+      assert.equal(act[0].step, kind === 'card' ? bar * 16 + BA.SCENE_CFG.actStep.card : kind === 'hush' ? bar * 16 + meta.hushSteps : bar * 16 + meta.lilySteps); // W18e：靜默在結束步
       // 同一步的 deal／rdeal 先於 sceneAct
       const idxAct = evs.indexOf(act[0]);
       evs.forEach((e, k) => { if ((e.type === 'deal' || e.type === 'rdeal') && e.step === act[0].step) assert.ok(k < idxAct); });
