@@ -211,7 +211,7 @@ body:not(.in-game) #viewport {
 #ultAura[data-ult="ECLIPSE"] { background: radial-gradient(ellipse at 50% 50%, rgba(0,0,0,0) 45%, rgba(20,6,40,.6)); box-shadow: inset 0 0 60px 12px rgba(155,92,255,.45); }
 #ultAura[data-ult="SEVER"] { box-shadow: inset 0 0 50px 8px rgba(224,16,44,.3); }
 #ultAura[data-ult="BURN"] { background: linear-gradient(0deg, rgba(255,90,20,.3), rgba(255,90,20,0) 28%); box-shadow: inset 0 0 50px 8px rgba(255,106,20,.35); }
-#rival.ult-eclipse { filter: saturate(.3) brightness(.65); }
+#rival.ult-eclipse::before { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: 2; background: rgba(12,4,26,.55); box-shadow: inset 0 0 18px rgba(155,92,255,.6); } /* 不用 filter：面板整塊重新點陣化，落地那一幀可能卡 */
 #rival.ult-sever::after, #half2.ult-sever::after { content: ''; position: absolute; left: -6%; right: -6%; top: 50%; height: 6px; pointer-events: none; transform: rotate(-14deg); background: linear-gradient(90deg, rgba(224,16,44,0), #ff2a3d 20%, #fff 50%, #ff2a3d 80%, rgba(224,16,44,0)); box-shadow: 0 0 14px #e0102c; }
 #rival.ult-burn, #half2.ult-burn { box-shadow: 0 0 0 2px rgba(255,120,30,.8), 0 0 26px 6px rgba(255,90,20,.7); }
 body.reduced-motion .pet-chip.ult-ready { animation: none; box-shadow: 0 0 12px rgba(255,211,106,.6); }

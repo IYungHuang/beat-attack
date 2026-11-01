@@ -72,8 +72,8 @@
     // OVERDRIVE：mult＝得分倍率、steps＝持續步數（16 步＝1 小節）。
     // W10a2：NOVA 與 playerAi 共用的拍鬼牌決策（鏡像公平；只在鬼牌落下時判定一次；不看比分）
     jokerAi: { hitK: 0.6, wrongK: 0.08, extraDelay: 0.15 },
-    // W14c 寵物奧義：計量只靠拍中與被 NOVA 干擾／竊取（不靠時間）；第 8 小節前、剩不到 2 小節不能放；放了停發一小節。計量數字【推測】，sim 校正
-    ult: { max: 100, perfect: 2, good: 1, hitBy: 12, minBar: 8, endGuardBars: 2, pauseSteps: 16 },
+    // W14c 寵物奧義：計量只靠拍中與被 NOVA 干擾／竊取（不靠時間）；第 8 小節前、剩不到 2 小節不能放；放了停發一小節。計量：參考玩家（--ref）normal 約在曲長 30～36% 集滿（full／shells／overclock／night，2026-11-01 sim）
+    ult: { max: 100, perfect: 10, good: 6, hitBy: 25, minBar: 8, endGuardBars: 2, pauseSteps: 16 },
     abil: {
       FORESIGHT: { cost: 25 }, FORCELINK: { cost: 30 }, TIMESTOP: { cost: 25, maxUses: 3, endLayers: 1, endEnergy: 10 } /* W10d 步驟 4：費用 25、每場最多 3 次；W10a2：結束回升 1 層；最高層改 +10 能量 */, ABSORB: { cost: 20 }, MIRROR: { cost: 30 },
       OVERDRIVE: { cost: 30, mult: 1.5, steps: 16 },

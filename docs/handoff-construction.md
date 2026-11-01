@@ -644,6 +644,12 @@ W2／W3 與 W4 互不衝突，可並行；W6 開工前 W1 與 W4 必須已合併
 - 定位（2026-10-29 裁決）：NOISE 是「看錯」、FOG 是「看不清楚」；NOISE 單軌、只換圖騰、數字不動，費用由 30 降為 **20**（FOG 25）。PvE 維持 `novaHit 0.9`／`novaHarm 0.7`，是否再調等 W15c。
 - 修正（2026-10-29，`fix/w16a-noise-novaharm`）：`NOISE.novaHarm` 漏設，`NaN` 讓 NOVA 在雜訊期間永不共鳴；已補 0.7 並加回歸測試（`npm test` 455/455、golden 不變）。
 
+### W14c　寵物奧義（2026-11-01，`feat/w14c-pet-ult`）
+- 設計 `docs/design/w14c-pet-ult-design.md`（製作人定案）；計畫 `docs/construction/w14c-pet-ult-plan.md`；施工紀錄 `docs/construction/w14c-guidance.md`。
+- 規則：Lv3 寵物直接解鎖；計量只靠拍中（PERFECT 10／GOOD 6）與被 NOVA 干擾或竊取（25），滿 100 才能放；第 8 小節後、曲尾 2 小節前；一場一次（兩格擇一，R／T）；下一小節雙方停發；效果：曙光聖域 4 小節反彈、全蝕能量歸零 2 小節不回、斷界 NOVA 1 小節不能拍、焚天 NOVA 2 小節不得分。
+- 回放碼 U／V；新 golden `deck-ult`，既有 fixture 不變；`cfgHash` 改變（網頁與伺服器同 commit 部署）。
+- 待製作人：試玩手感（集滿時機、四個效果強度與持續時間）；寵物衝刺目前用晶片圖示（不是 Lv3 3D 形態）；毛筆字授權標示待確認。
+
 ### W18e　靜謐・靜默（負面事件）（2026-11-01，`feat/w18e-serene-silence`）
 - 設計與裁決：`docs/design/w18e-serene-silence-design.md` §9；計畫 `docs/construction/w18e-serene-silence-plan.md`；施工紀錄 `docs/construction/w18e-guidance.md`。
 - 規則：預告一小節後靜默 2 小節（bpm ≥ 160 為 3 小節）；靜默中拍牌不得分、每拍 −10 能量（每次上限 −30）；沒拍被蓋掉的目標牌不算漏拍；整段忍住的人結束時 +20，滿則延長上限、維持同樣長度。NOVA 依難度失手（`CONFIG.nova.*.hushSlip`）。

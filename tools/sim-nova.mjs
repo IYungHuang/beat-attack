@@ -81,6 +81,7 @@ if (!SCENE_KINDS_OK.includes(SCENE_KIND)) { console.error(`--scene-kind 只能�
 const PET_LEVEL = Math.max(1, Math.min(3, Number(argVal('--pet-level', '1')) || 1)); // W12c：羈絆等級（1～3）
 const PET_ULT = args.includes('--pet-ult'); // W14c：Lv3 奧義；沒開時模擬玩家不放（計量照算，不影響結果）
 const ULT_POLICY = argVal('--ult-policy', 'smart');
+if (argVal('--ult-gain', null)) { const [pf, gd, hb] = argVal('--ult-gain').split(',').map(Number); CFG.ult = { ...CFG.ult, perfect: pf, good: gd, hitBy: hb }; BA.CONFIG.ult = CFG.ult; } // W14c 校正用：--ult-gain 5,3,12
 if (PET_ULT && !['smart', 'first'].includes(ULT_POLICY)) { console.error('--ult-policy 只能是 smart 或 first'); process.exit(2); }
 const ULT = {}; // `${p}/${level}` → { full: [小節], fire: [小節], n }
 for (const id of PETS) if (!BA.petById(id)) { console.error(`--pet ${id}：沒有這隻寵物`); process.exit(2); }
