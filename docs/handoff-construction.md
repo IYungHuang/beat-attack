@@ -650,7 +650,7 @@ W2／W3 與 W4 互不衝突，可並行；W6 開工前 W1 與 W4 必須已合併
 - 新增 `tests/browser/perf-retina.mjs`（DPR 2；吞吐量、卡頓、預熱、版面穩定）、`tools/perf-trace.mjs`、`?perf=1` 面板。
 - 吞吐量（DPR 2）躁動 524／霓虹 423／靜謐 539 fps（修正前 174～281／127／249～412）。
 - W19b 百合卡頓：不是粒子數也不是掉幀，是百合吃整數十六分音符（120 BPM 每秒只動 8 格）；改用小數拍數 `sceneStepNow()`（`sereneFrame()`），粒子數不動。見 guidance §六。
-- 製作人實機：整體掉幀已改善（2026-11-01）；待確認百合是否變順、「下一段法則」取代說明那一行是否可接受。
+- 製作人實機：整體掉幀已改善，百合已變順（2026-11-01 試玩 OK）；待確認「下一段法則」取代說明那一行是否可接受。
 
 ### W18d　場景事件綁主題（2026-10-31，`feat/w18d-scene-by-theme`）
 - 裁決：場景事件只在 PVE（一般對戰 NOVA、每日挑戰）；綁主題、一主題一場景（`BA.THEME_SCENES`，可擴充）；設定「場景事件」預設開、可關；`?scene=` 留給測試（含 `off`）；次數以最新決定為準（霓虹 3～4、躁動 6～10）。指引 `docs/construction/w18d-guidance.md`，計畫 `docs/construction/w18d-scene-by-theme-plan.md`。
