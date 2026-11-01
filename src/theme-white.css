@@ -115,3 +115,12 @@ kbd { border-color: var(--w-line); color: var(--dim); background: rgba(255,255,2
 .home-deck.is-open > .sub-btn { box-shadow: 0 10px 26px rgba(70,86,110,.16); }
 .home-deck.is-open > .sub-btn.is-hot { background: #fff; border-color: var(--cyan); box-shadow: 0 18px 38px rgba(70,86,110,.22); }
 .home-deck.is-open.has-hot > .sub-btn:not(.is-hot) { opacity: .8; filter: saturate(.8); }
+
+/* 對局中的可讀性（2026-11-01 製作人回報「靜謐時有些顯示看不清楚，例如對手分數」；對比度實測見 docs/construction/w18e-guidance.md）
+ * 原因：上面把 --red／--gold／--cyan 調成適合白底的低彩度色，也把文字改成深墨；但牌面、NOVA 面板、法則條仍是深色底。 */
+.card { --red: #ff5a7e; --cyan: #37e8ff; --gold: #ffc94a; } /* 牌面仍是深色：數字與圖騰用原本的亮色（1.2～2.9 → 5 以上） */
+#rival { background: rgba(250, 250, 249, .92); border-color: rgba(196, 86, 106, .45); box-shadow: var(--w-shadow); } /* NOVA 面板改淡底：分數（深墨字）原本 1.05 */
+#lawRibbon { background: rgba(255, 255, 255, .9); border-color: rgba(168, 138, 82, .55); color: #2f4a66; box-shadow: var(--w-shadow); } /* 法則條：淡底深字（原本深底淡藍字 1.9） */
+.tlabel { color: #4a515c; } /* 軌道名稱：灰字放在淡地板上 2.5 → 加深 */
+#combo, #p2Combo { filter: brightness(.58) saturate(1.3); } /* 連擊數的顏色由 BA.comboColor 寫入（霓虹亮色），白底上壓暗保留色相（薄荷綠原本 1.16） */
+#rvTops .chip { --red: #b23a55; --gold: #86672a; --cyan: #3d6286; } /* NOVA 面板的小牌是白底：用較深的同色系（原本 2.2～2.9） */
