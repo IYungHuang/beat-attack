@@ -285,3 +285,36 @@ test('hush-old-replay：舊回放的靜謐 meta（沒有 hush、沒有 hushSteps
   assert.equal(c.slapped, true);
   assert.ok(!('hushLost' in m.sides[0]));
 });
+
+// ================= W18e 追加：靜默中按共鳴（製作人 2026-11-01：共鳴也不得分，也會龜裂） =================
+test('hush-harmony：靜默中按共鳴 → 不得分、不算失誤、能量 −10、發 hushSlap（track 為 null）、沒有獎勵', () => {
+  const k = mk({ nova: false });
+  ['A', 'S', 'D', 'F'].forEach((id) => put(k.m, 0, id, { num: 5, color: 'RED' }));
+  k.P.energy = 50; k.P.combo = 3; const sc = k.P.score;
+  k.m.input(0, { type: 'harmony' }, k.at(BAR * 16 + 4));
+  assert.equal(k.P.score, sc); assert.equal(k.P.combo, 3); assert.equal(k.P.energy, 40);
+  const e = of(k.events, 'hushSlap').pop();
+  assert.equal(e.track, null); assert.equal(e.lost, 10);
+  assert.equal(of(k.events, 'harmonyResult').length, 0);
+  k.end();
+  assert.ok(!of(k.events, 'sceneHush').pop().held.includes(0));
+});
+
+test('hush-harmony-cap：拍牌與共鳴共用每次上限 30', () => {
+  const k = mk({ nova: false }); put(k.m, 0, 'A'); k.P.energy = 80;
+  k.m.input(0, { type: 'slap', track: 'A' }, k.at(BAR * 16 + 2));
+  k.m.input(0, { type: 'harmony' }, k.at(BAR * 16 + 3));
+  k.m.input(0, { type: 'harmony' }, k.at(BAR * 16 + 4));
+  k.m.input(0, { type: 'harmony' }, k.at(BAR * 16 + 5));
+  assert.equal(k.P.energy, 50);
+});
+
+test('hush-nova-harmony：NOVA 在靜默中的共鳴同樣依 hushSlip（1＝扣能量不得分；0＝取消）', () => {
+  for (const [slip, want] of [[1, 40], [0, 50]]) {
+    const k = mk({ ai: { hushSlip: slip } });
+    const tops = ['A', 'S', 'D', 'F'].map((id) => put(k.m, 1, id, { num: 5, color: 'RED' }));
+    k.N.energy = 50; const sc = k.N.score;
+    k.m.input(1, { type: 'harmony', p: { snap: tops, t: k.at(BAR * 16 + 4) } }, k.at(BAR * 16 + 4));
+    assert.equal(k.N.energy, want, `slip ${slip}`); assert.equal(k.N.score, sc);
+  }
+});

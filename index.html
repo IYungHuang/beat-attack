@@ -8696,6 +8696,10 @@ function hushSlapFx(e) {
     const t = trackOf(0, e.track), pile = t && t.el.querySelector('.pile');
     if (pile && !sceneReduced()) { const r = document.createElement('i'); r.className = 'hush-ring'; pile.appendChild(r); setTimeout(() => r.remove(), 500); }
     if (t) hushCrackAt(t.topEl || pile);
+    else if (!e.track) { // W18e：靜默中按共鳴＝整個牌桌中央裂開（以作用中軌道的範圍為準）
+      const rs = tracks.filter((x) => TW(x).active && x.topEl).map((x) => x.topEl.getBoundingClientRect());
+      if (rs.length) { const l = Math.min(...rs.map((r) => r.left)), r = Math.max(...rs.map((q) => q.right)), tp = Math.min(...rs.map((q) => q.top)), b = Math.max(...rs.map((q) => q.bottom)); hushCrackAt({ getBoundingClientRect: () => ({ left: l, top: tp, width: r - l, height: b - tp }) }); }
+    }
   }
   if (!e.lost) return; // 已經扣滿：只有波紋
   const fill = e.side === 0 ? $('#enFill') : $('#rvEn'); if (!fill) return;

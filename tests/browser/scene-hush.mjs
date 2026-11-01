@@ -53,6 +53,10 @@ async function runSlap() {
     await page.evaluate(() => slap(tracks.find((x) => TW(x).active)));
     const p2 = await px();
     assert.ok(p2 > p1 && await page.evaluate(() => hushPaint.cracks) === 2, `slap: 再拍裂更多（${p1} → ${p2}）`);
+    const sc = await page.evaluate(() => match.sides[0].score);
+    await page.evaluate(() => harmony());
+    assert.equal(await page.evaluate(() => hushPaint.cracks), 3, 'slap: 按共鳴也龜裂');
+    assert.equal(await page.evaluate(() => match.sides[0].score), sc, 'slap: 共鳴不得分');
     await page.waitForTimeout(T(60));
     assert.ok(await page.evaluate(() => document.querySelectorAll('.grey-dot').length > 0), 'slap: 能量條掉灰色碎片');
     assert.ok(await page.evaluate(() => !!document.querySelector('.ebar .drain.hush.go')), 'slap: 能量條灰色殘影');
