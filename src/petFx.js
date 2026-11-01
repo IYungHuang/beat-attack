@@ -1,4 +1,4 @@
-// Beat Attack W13a — 戰鬥中的搭檔演出（流明解除控制、宵吸能量）
+// Beat Attack W13a — 戰鬥中的搭檔演出（流明解除控制、宵吸能量；W16c 裂爪／灼痕＝attack：圖示飛向 NOVA）
 // 規格：docs/construction/w13-guidance.md §3。純視覺：只吃引擎已發出的 petAct 事件，不讀寫規則狀態、不用 Math.random。
 // 3D：借用 hexPhysics 的 overlay（同一個 WebGL context、scene、camera），不另開 context；prepare() 在開局時建好所有
 //     物件並預編譯 shader，觸發時只改 transform／uniform（不新增幾何、材質、貼圖）。
@@ -12,13 +12,14 @@
   var TL = {
     dispel: { total: 1100, chip: 120, appear: [120, 250], fly: [250, 450], beam: [250, 450], hit: 450, shatter: [450, 750], tag: 450, tagMs: 900, ret: [750, 1100] },
     drain: { total: 900, chip: 0, appear: [0, 150], stream: [100, 650], travel: 300, absorb: [650, 850], tag: 650, tagMs: 900, ghostMs: 850, ret: [850, 900] },
+    attack: { total: 900, chip: 0, appear: [0, 150], fly: [150, 450], hit: 450, tag: 450, tagMs: 900 }, // 裂爪／灼痕：效果在 NOVA 身上，圖示飛到 NOVA 面板
     reduced: { total: 0, chip: 0, tag: 0, tagMs: 900 },
   };
   BA.PET_FX_TIMELINE = TL;
 
   // 事件 → 一次性步驟表（依 at 排序）。reduced：只有晶片色閃＋名牌（宵另有能量條立即跳）。
   BA.petFxPlan = function (e, reduced) {
-    var kind = e && e.cleared === 'ENERGY' ? 'drain' : 'dispel';
+    var kind = e && e.cleared === 'ENERGY' ? 'drain' : e && (e.cleared === 'DELAY' || e.cleared === 'CASTCOST') ? 'attack' : 'dispel';
     var steps;
     if (reduced) {
       steps = [{ at: 0, op: 'flash' }, { at: 0, op: 'tag', ms: TL.reduced.tagMs }];
@@ -26,7 +27,9 @@
       return { kind: kind, reduced: true, total: 0, steps: steps };
     }
     var T = TL[kind];
-    if (kind === 'dispel') {
+    if (kind === 'attack') {
+      steps = [{ at: T.chip, op: 'chip' }, { at: T.appear[0], op: 'totem' }, { at: T.tag, op: 'tag', ms: T.tagMs }, { at: T.total, op: 'end' }];
+    } else if (kind === 'dispel') {
       steps = [{ at: T.chip, op: 'chip' }, { at: T.appear[0], op: 'totem' }, { at: T.beam[0], op: 'beam' }, { at: T.hit, op: 'dispel' },
         { at: T.tag, op: 'tag', ms: T.tagMs }];
       if (e && e.refund) steps.push({ at: T.ret[0], op: 'refund' });
@@ -341,7 +344,16 @@
       var hx = pr.left + pr.width / 2 - vr.left - sz / 2, hy = 28;
       dom2.hidden = false;
       dom2.className = 'pet-fx2d ' + kind;
-      if (kind === 'dispel') {
+      if (kind === 'attack') { // 從晶片飛到 NOVA 面板中央、放大一下再淡出（效果作用在 NOVA 身上）
+        var rv = host.rect('rival');
+        var ax = rv ? rv.left + rv.width / 2 - vr.left - sz / 2 : vr.width - sz - 40, ay = rv ? rv.top + rv.height / 2 - vr.top - sz / 2 : hy;
+        beam.style.height = '0px';
+        ico.animate([{ transform: 'translate(' + hx + 'px,' + hy + 'px) scale(.4)', opacity: 0, offset: 0 },
+          { transform: 'translate(' + hx + 'px,' + hy + 'px) scale(1)', opacity: 1, offset: 150 / 900 },
+          { transform: 'translate(' + ax + 'px,' + ay + 'px) scale(1)', opacity: 1, offset: 450 / 900 },
+          { transform: 'translate(' + ax + 'px,' + ay + 'px) scale(1.35)', opacity: 1, offset: 600 / 900 },
+          { transform: 'translate(' + ax + 'px,' + ay + 'px) scale(.8)', opacity: 0, offset: 1 }], { duration: 900, fill: 'forwards' });
+      } else if (kind === 'dispel') {
         var tx = (lr ? lr.left + lr.width / 2 : vr.left + vr.width / 2) - vr.left - sz / 2;
         var top = lr ? lr.top - vr.top : vr.height * 0.45, ty = Math.max(hy, top - sz - 1.2 * 62 + sz);
         ico.animate([{ transform: 'translate(' + hx + 'px,' + hy + 'px) scale(.4)', opacity: 0, offset: 0 },
@@ -514,7 +526,7 @@
       var plan = BA.petFxPlan(e, red);
       run.plan = plan; run.kind = plan.kind; run.e = e; run.si = 0; run.t0 = now(); run.on = true; run.beamShown = false;
       run.chipEl = host.chip && host.chip(e.id);
-      run.mode3d = !red && api.mode === '3d' && !!g3 && cur.id === e.id && !!(L = getLayer ? getLayer() : L);
+      run.mode3d = !red && plan.kind !== 'attack' && api.mode === '3d' && !!g3 && cur.id === e.id && !!(L = getLayer ? getLayer() : L); // attack 沒有 3D 版（裂爪、灼痕沒有模型）
       api.stats.plays++; api.stats.last = { kind: plan.kind, mode: red ? 'reduced' : run.mode3d ? '3d' : '2d', at: run.t0 };
       if (doc.hidden) { finishNow(); return; } // 分頁在背景：不播動畫，直接到結尾狀態
       if (run.mode3d) {
