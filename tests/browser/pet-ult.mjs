@@ -113,7 +113,34 @@ async function runReduced() {
   } finally { await g.close(); }
 }
 
-const RUNS = { gauge: runGauge, fire: runFire, slot2: runSlot2, denied: runDenied, reduced: runReduced };
+async function runTestUrl() { // ?ult=REND,SCORCH：開局就是 Lv3、滿格、不限第 8 小節；放完補滿
+  const g = await launchGame(DESKTOP, { url: GAME_URL + '?ult=REND,SCORCH' }); const { page, errors } = g;
+  try {
+    await page.waitForFunction(() => typeof startMatch === 'function', null, { timeout: T(20000) });
+    await page.evaluate(() => new Promise((res) => {
+      Object.assign(profile, { wins: 0, pets: { LUME: false, NOCT: false, REND: false, SCORCH: false }, petsEquipped: [], petBond: {} }); // 存檔沒有寵物也能測
+      profile.loadout = ['FOG', 'ABSORB', 'OVERDRIVE']; window.__ult = [];
+      startMatch('full');
+      match.on((e) => { if (/^ult/.test(e.type)) window.__ult.push({ type: e.type, id: e.id }); });
+      const N = match.sides[1]; if (N && N.ai) { N.ai.skill = 0; N.ai.castChance = 0; N.ai.harmChance = 0; }
+      const f = () => { if (curStep() < 2) { requestAnimationFrame(f); return; } updatePetChip(); res(); }; f();
+    }));
+    const r = await page.evaluate(() => ({ ids: (match.sides[0].pets || []).map((p) => p.id + p.level), ready: $('#petChip').classList.contains('ult-ready') && $('#petChip2').classList.contains('ult-ready'), saved: profile.petsEquipped.length }));
+    assert.deepEqual(r.ids, ['REND3', 'SCORCH3'], 'testurl: 帶網址指定的兩隻 Lv3');
+    assert.ok(r.ready, 'testurl: 開局就能放'); assert.equal(r.saved, 0, 'testurl: 不寫進存檔');
+    await page.keyboard.press('r');
+    assert.equal((await evs(page, 'ultGo'))[0].id, 'SEVER', 'testurl: R＝斷界');
+    await page.waitForFunction(() => window.__ult.some((e) => e.type === 'ultEnd'), null, { timeout: T(20000), polling: 100 });
+    await page.waitForTimeout(T(100));
+    assert.ok(await page.evaluate(() => !match.sides[0].ult.used && $('#petChip2').classList.contains('ult-ready')), 'testurl: 放完補滿，可以再放');
+    await page.keyboard.press('t');
+    assert.equal((await evs(page, 'ultGo'))[1].id, 'BURN', 'testurl: 再按 T＝焚天');
+    assert.deepEqual(errors, [], 'testurl: 無頁面錯誤');
+    console.log('  testurl OK');
+  } finally { await g.close(); }
+}
+
+const RUNS = { testurl: runTestUrl, gauge: runGauge, fire: runFire, slot2: runSlot2, denied: runDenied, reduced: runReduced };
 const only = process.env.BA_ONLY ? process.env.BA_ONLY.split(',') : Object.keys(RUNS);
 for (const k of only) await RUNS[k]();
 console.log('PASS pet-ult');

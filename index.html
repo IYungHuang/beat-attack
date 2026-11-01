@@ -5184,6 +5184,14 @@ const HACKER_IMG = 'assets/art/hacker-mask.png'; // W18b 躁動：駭客小丑�
 // 牌堆只由「種子＋譜面＋落牌計畫」決定，與玩家行為、畫面幀時機無關；法則保底／陷阱上限在產生時處理；偽訊號只是單邊覆蓋，不改共用牌堆。
 // NOVA 行為／鎖軌選軌／換位等其他隨機一律由事件衍生（erng），不使用 Math.random。
 const URL_SEED = BA.parseSeed(new URLSearchParams(location.search).get('seed'));
+// W14c 測試用：?ult=LUME,NOCT（最多 2 隻；LUME／NOCT／REND／SCORCH）＝對 NOVA 時直接帶這幾隻 Lv3、計量滿格、不限第 8 小節，放完自動補滿。
+// 只給製作人驗證演出與效果；不寫進存檔。回放不會記下「開局滿格／補滿」，所以測試局的回放不保證重播一致。
+const ULT_TEST = (() => {
+  const v = new URLSearchParams(location.search).get('ult'); if (!v || !window.BA || !BA.petById) return null;
+  const ids = v.toUpperCase().split(',').map((x) => x.trim()).filter((x, i, a) => BA.petById(x) && BA.petById(x).ult && a.indexOf(x) === i).slice(0, 2);
+  return ids.length ? ids : null;
+})();
+if (ULT_TEST) BA.CONFIG.ult.minBar = 0;
 let deck = null, dealSeed = null, dealCfg = null;
 const TRACK_CODE = { A: 1, S: 2, D: 3, F: 4 };
 function freshSeed() {
@@ -8204,6 +8212,7 @@ function resetRun(loadout = ME().loadout, nova = { on: NV().on }, twoPOpts = nul
       ? { id: p, level: replayInit ? 1 : ((window.BA && BA.petLevel) ? BA.petLevel(profile, p) : 1) }
       : p)).filter((p) => p && p.id);
   }
+  if (ULT_TEST && !replayInit) petInits = ULT_TEST.map((id) => ({ id, level: 3 })); // W14c 測試網址
   if (twoPOpts || onlineMatch || !nova.on) petInits = [];
   const sideInit = { loadout, levels, branches, growth };
   if (petInits.length === 1) sideInit.pet = petInits[0];
@@ -8212,6 +8221,7 @@ function resetRun(loadout = ME().loadout, nova = { on: NV().on }, twoPOpts = nul
     ? makeMatch({ side: { loadout }, world: { sec: match.world.sec }, p2: { loadout: twoPOpts.p2 } })
     : makeMatch({ side: sideInit, world: { sec: match.world.sec }, nova: { on: !!nova.on }, ai: nova.ai || NOVA_DEFAULTS() }); // 每局一個新的對局引擎
   runInit = { levels, branches, growth, novaOn: !!nova.on, ai: nova.ai || NOVA_DEFAULTS(), pet: petInits[0] || null, pets: petInits.length ? petInits : null }; // W10c1：回放要重建同一場
+  if (ULT_TEST && !replayInit && match.sides[0] && match.sides[0].ult) match.sides[0].ult.g = BA.CONFIG.ult.max; // W14c 測試網址：開局滿格
   setTwoPMode(!!twoPOpts);
   setPveSplit(!twoPOpts && !onlineMatch && !!nova.on && pveSplitWanted()); // 必須在 setTwoPMode 之後：它會把 #half2 重新隱藏
   state.seenFx = {};
@@ -9001,6 +9011,7 @@ function ultEndFx(e) {
   if (e.side !== 0) return;
   ultAuraOff();
   ultFx = null;
+  if (ULT_TEST && !playback && ME().ult) { ME().ult = { g: BA.CONFIG.ult.max, used: false }; updatePetChip(); } // W14c 測試網址：放完補滿，同一場可以再放
 }
 function ultAuraOff() {
   const au = $('#ultAura'); if (au) au.classList.remove('on');
