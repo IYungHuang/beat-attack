@@ -722,12 +722,12 @@
     // ---- W11：寵物助手（流明，解除型）----
     // 只在對 NOVA 的單人 PvE 生效。資料在 src/pets.js；沒載入時用流明的固定值（Node 測試可只載引擎）。
     // 注意：這個函式在 createMatch 開頭（init 套用時）就會被呼叫，不能依賴後面才賦值的 var。
-    function petFallback() { return { id: 'LUME', role: 'cleanse', uses: 1, cooldown: 32, minSteps: 4, refund: [0, 0, 4, 8] }; }
+    function petFallback() { return { id: 'LUME', role: 'cleanse', uses: 1, cooldown: 32, minSteps: 4, refund: [0, 0, 4, 8], ult: { id: 'SANCT', name: '曙光聖域', steps: 64 } }; }
     function petFallbackById(id) {
       if (id === 'LUME') return petFallback();
-      if (id === 'NOCT') return { id: 'NOCT', role: 'drain', uses: 6, interval: 32, firstAt: 32, drain: 16, drainBonus: [0, 0, 1, 2] };
-      if (id === 'REND') return { id: 'REND', role: 'attack', target: 'delay', delay: 0.25, interval: 48, firstAt: 48, uses: 4, bonus: [0, 0, 0.05, 0.10] };
-      if (id === 'SCORCH') return { id: 'SCORCH', role: 'attack', target: 'castCost', costBonusBase: 12, interval: 64, firstAt: 64, uses: 3, bonus: [0, 0, 2, 4] };
+      if (id === 'NOCT') return { id: 'NOCT', role: 'drain', uses: 6, interval: 32, firstAt: 32, drain: 16, drainBonus: [0, 0, 1, 2], ult: { id: 'ECLIPSE', name: '全蝕', steps: 32 } };
+      if (id === 'REND') return { id: 'REND', role: 'attack', target: 'delay', delay: 0.25, interval: 48, firstAt: 48, uses: 4, bonus: [0, 0, 0.05, 0.10], ult: { id: 'SEVER', name: '斷界', steps: 16 } };
+      if (id === 'SCORCH') return { id: 'SCORCH', role: 'attack', target: 'castCost', costBonusBase: 12, interval: 64, firstAt: 64, uses: 3, bonus: [0, 0, 2, 4], ult: { id: 'BURN', name: '焚天', steps: 32 } };
       return null;
     }
     function petDefOf(P) {
