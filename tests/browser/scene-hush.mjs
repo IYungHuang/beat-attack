@@ -26,7 +26,7 @@ async function startWithHush(page, { reduced = false } = {}) {
     f();
   }), reduced);
 }
-const waitClass = (page, c, on = true, ms = 12000) => page.waitForFunction(([c, on]) => document.body.classList.contains(c) === on, [c, on], { timeout: T(ms), polling: 50 });
+const waitClass = (page, c, on = true, ms = 12000) => page.waitForFunction(([c, on]) => $('#hushVeil').classList.contains(c.replace('hush-', '')) === on, [c, on], { timeout: T(ms), polling: 50 }); // 狀態 class 掛在 #hushVeil（pre／on／end）
 const freq = (page) => page.evaluate(() => (audio.musicLp ? Math.round(audio.musicLp.frequency.value) : null));
 
 async function runSlap() {
@@ -39,6 +39,8 @@ async function runSlap() {
     await waitClass(page, 'hush-on');
     await page.waitForTimeout(T(300));
     assert.ok(await freq(page) < 1000, `slap: 靜默中音樂悶住（${await freq(page)} Hz）`);
+    assert.ok(await page.evaluate(() => audio.trackLp && audio.trackLp.frequency.value < 1000), 'slap: 音檔濾波器也悶住');
+    assert.ok(await page.evaluate(() => !audio.trackGain || audio.trackGain.numberOfOutputs === 1), 'slap: 音檔照樣有輸出');
     const k0 = await page.evaluate(() => parseFloat(tracks.find((t) => TW(t).active).el.style.getPropertyValue('--hush-k')));
     assert.ok(k0 > 0 && k0 <= 1, `slap: 光條比例 ${k0}`);
     const r = await page.evaluate(() => { match.sides[0].energy = 60; updateHud(); const t = tracks.find((x) => TW(x).active); const sc = match.sides[0].score; slap(t); return { e: match.sides[0].energy, sc0: sc, sc1: match.sides[0].score, ring: !!t.el.querySelector('.hush-ring') }; });
@@ -93,8 +95,8 @@ async function runMenu() {
     await startWithHush(page);
     await waitClass(page, 'hush-pre');
     await page.evaluate(() => toMenu());
-    const r = await page.evaluate(() => ({ lp: audio.musicLp, cls: ['hush-pre', 'hush-on', 'hush-end'].some((c) => document.body.classList.contains(c)) }));
-    assert.equal(r.lp, null, 'menu: 濾波器拆掉'); assert.equal(r.cls, false, 'menu: 畫面清掉');
+    const r = await page.evaluate(() => ({ lp: audio.musicLp, cls: ['pre', 'on', 'end'].some((c) => $('#hushVeil').classList.contains(c)) || tracks.some((t) => t.el.classList.contains('hush-on')) }));
+    assert.equal(r.lp, null, 'menu: 濾波器拆掉'); assert.equal(await page.evaluate(() => audio.trackLp), null, 'menu: 音檔濾波器拆掉'); assert.equal(r.cls, false, 'menu: 畫面清掉');
     await page.evaluate(() => { const u = new URL(location.href); history.replaceState(null, '', u.pathname + '?scene=off'); startMatch('full'); });
     assert.equal(await page.evaluate(() => audio.musicLp), null, 'menu: 沒有靜默的局不建濾波器');
     assert.deepEqual(errors, [], 'menu: 無頁面錯誤');

@@ -18,6 +18,20 @@
 - Ruling：靜默的暗場用冷灰壓暗（不是設計稿寫的「灰白」）——靜謐主題背景本來就淡，灰白薄紗在截圖裡幾乎看不出來。截圖 `test-screenshots/w18e/`（未追蹤）。
 - Ruling：瀏覽器測試 `tests/browser/scene-hush.mjs` 是畫面寫完才補的（沒有先看到失敗）；規則部分的單元測試都是先失敗再通過。
 
+- Ruling：整首音檔（8 首曲目）原本直接進 destination、不經 master／壓縮器。音樂濾波器若接 master 會讓整局音檔變小聲，所以音檔另外一個濾波器直接進 destination（`audio.trackLp`），兩個濾波器同時自動化。
+- Ruling：靜默只放在不會跨進共鳴段（link）的那幾次事件（Q-W18-8）。echo 在少數種子（200 個裡 3 個）放不下第二個靜默，就只有 1 次。
+- Ruling：靜默的狀態 class 掛在 `#hushVeil`、能量條、軌道上，不掛 `body`（掛 body 會整頁重算樣式，預告開始那一幀 25～32 ms）。
+- 已知：靜默中**共鳴（Σ）照常得分**——製作人裁決的是「拍牌」不得分；要不要連共鳴也擋，待製作人。
+- 已知：暫停中的靜默沒有自動化測試（暫停靠 AudioContext 暫停，濾波器自動化跟著停；畫面 class 不受影響），只靠推論。
+
+## 120Hz 實測（有視窗 Chromium、DPR 2、`Q='?scene=serene&sceneKind=hush' BA_HEADED=1 TH=14 BA_GPU=1 node tools/perf-lily-hitch.mjs 50`，三輪）
+
+| 階段 | p99 | 最大 |
+| --- | --- | --- |
+| 預告 | 10.3～16.7 ms | 24～25 ms（偶發一幀） |
+| 靜默中 | 10.1～10.4 ms | 10.4～17 ms |
+| 其他 | 10.3 ms | 75～92 ms（開局） |
+
 ## 三、sim（`node tools/sim-suite.mjs --runs 500 --scene serene`，全曲目中位數）
 
 | | easy | normal | hard | hell |

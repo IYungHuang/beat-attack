@@ -18,6 +18,7 @@ for (const f of [...manifest.matchAll(/'([^']+\.js)'/g)].map((m) => m[1])) requi
 const SONGS = Object.values(BA.charts).filter((c) => c.meta);
 const seeds = (n) => Array.from({ length: n }, (_, i) => i + 1);
 const totalBars = (c) => c.sections.reduce((a, s) => a + s.bars, 0);
+const linkBar = (c, b) => { let x = 0; for (const sec of c.sections) { if (b < x + sec.bars) return sec.link === true; x += sec.bars; } return false; };
 const songSec = (c) => totalBars(c) * 240 / c.bpm;
 
 // ================= Task 1：排程與 meta =================
@@ -30,15 +31,17 @@ test('sceneHushSteps：bpm ≥ 160 → 3 小節，否則 2 小節', () => {
   assert.equal(BA.sceneHushSteps(180), 48);
 });
 
-test('hush-count：每首 4～5 次事件；靜默 1 次，曲長 ≥ 150 秒 2 次；含靜默才有 hushSteps', () => {
-  const C = BA.SCENE_CFG.serene;
+test('hush-count：每首 4～5 次事件；靜默 1 次，曲長 ≥ 150 秒 2 次（放不下第二個時 1 次，≤ 2%）；含靜默才有 hushSteps', () => {
+  const C = BA.SCENE_CFG.serene; let short = 0, n = 0;
   for (const c of SONGS) for (const s of seeds(200)) {
     const m = BA.sceneFxMeta(c, s, null, 'serene');
     assert.ok(m.bars.length >= C.minCount && m.bars.length <= C.maxCount, `${c.id}/${s}: 總數 ${m.bars.length}`);
-    const h = m.kinds.filter((k) => k === 'hush').length;
-    assert.equal(h, songSec(c) >= C.longSec ? 2 : 1, `${c.id}/${s}: 靜默 ${h} 次（${Math.round(songSec(c))} 秒）`);
+    const h = m.kinds.filter((k) => k === 'hush').length, want = songSec(c) >= C.longSec ? 2 : 1;
+    assert.ok(h >= 1 && h <= want, `${c.id}/${s}: 靜默 ${h} 次（${Math.round(songSec(c))} 秒）`);
+    if (h < want) short++; n++;
     assert.equal(m.hushSteps, BA.sceneHushSteps(c.bpm));
   }
+  assert.ok(short / n <= 0.02, `靜默次數不足 ${short}/${n}`);
 });
 
 test('hush-order：第一次不是靜默；靜默前一個不是百合；兩個靜默不相鄰', () => {
@@ -61,6 +64,7 @@ test('hush-fits：靜默結束（獎勵）在曲子結束前，且不和下一�
       const end = bar * 16 + m.hushSteps;
       assert.ok(end < (totalBars(c) - BA.SCENE_CFG.margin) * 16, `${c.id}/${s}: 靜默結束步 ${end}`);
       if (i + 1 < m.bars.length) assert.ok(end <= (m.bars[i + 1] - 1) * 16, `${c.id}/${s}: 下一個事件的預告在靜默結束前開始`);
+      for (let b = bar; b < bar + m.hushSteps / 16; b++) assert.ok(!linkBar(c, b), `${c.id}/${s}: 靜默第 ${b} 小節是共鳴段（Q-W18-8 不抵銷共鳴準備）`);
     });
   }
 });
@@ -267,4 +271,17 @@ test('hush-nova-no-miss：NOVA 的目標牌在靜默中被蓋過不歸零連擊�
 
 test('novaProfile 帶 hushSlip：easy 0.35／normal 0.2／hard 0.1／hell 0.05', () => {
   assert.deepEqual(['easy', 'normal', 'hard', 'hell'].map((l) => BA.novaProfile(l).hushSlip), [0.35, 0.2, 0.1, 0.05]);
+});
+
+test('hush-old-replay：舊回放的靜謐 meta（沒有 hush、沒有 hushSteps）→ 任何一步都不是靜默，拍牌照常判定', () => {
+  const env = BA.matchEnvFromChart(chart, { songStart: 0, seed: 3 });
+  const m = BA.createMatch({ env, loadout: [], init: { nova: { on: false } } });
+  ['A', 'S', 'D', 'F'].forEach((id) => { m.world.tracks[id].active = true; });
+  m.world.law = 'SEVEN';
+  m.world.sceneFx = { scene: 'serene', bars: [4, 10, 20], kinds: ['card', 'lily', 'card'], routes: [null, null, null], seed: 3, lilySteps: 40 };
+  for (let st = 0; st < 400; st += 7) assert.equal(m.hushAt(st), null);
+  const c = put(m, 0, 'A', { num: 7 }); c.t0 = 10 * 16 * env.step();
+  m.input(0, { type: 'slap', track: 'A' }, c.t0 + 0.05);
+  assert.equal(c.slapped, true);
+  assert.ok(!('hushLost' in m.sides[0]));
 });

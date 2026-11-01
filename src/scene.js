@@ -178,13 +178,14 @@
     return (bpm >= BA.SCENE_CFG.serene.fastBpm ? 3 : 2) * 16;
   };
   // 靜謐・靜默放在哪幾次事件（索引）：第一次不放、兩個不相鄰；新亂數鍵 'scene-hush'。n＝事件數，count＝要放幾次。
-  BA.sceneHushPick = function (seed, n, count) {
+  // ok(i)（選填）：第 i 次能不能放靜默（例如會跨進共鳴段就不行）
+  BA.sceneHushPick = function (seed, n, count, ok) {
     var all = []; // 所有合法組合：索引 1..n−1 取 count 個、兩兩不相鄰（n ≤ 5，組合很少）
     (function walk(from, cur) {
       if (cur.length === count) { all.push(cur.slice()); return; }
-      for (var i = from; i < n; i++) if (!cur.length || i - cur[cur.length - 1] > 1) { cur.push(i); walk(i + 1, cur); cur.pop(); }
+      for (var i = from; i < n; i++) if ((!cur.length || i - cur[cur.length - 1] > 1) && (!ok || ok(i))) { cur.push(i); walk(i + 1, cur); cur.pop(); }
     })(1, []);
-    if (!all.length) return count > 1 ? BA.sceneHushPick(seed, n, count - 1) : [];
+    if (!all.length) return count > 1 ? BA.sceneHushPick(seed, n, count - 1, ok) : [];
     return all[Math.min(all.length - 1, Math.floor(BA.eventRng(seed, 'scene-hush', 0, 0)() * all.length))];
   };
 
@@ -204,7 +205,9 @@
     if (sc === 'serene' && !f.kind) { // W18e：靜默固定次數（長歌 2 次）；第一次不放、不相鄰；前一個是百合就改成賜牌（剛延長就被扣很怪）
       var total = 0; (chart.sections || []).forEach(function (s) { total += s.bars; });
       var H = BA.SCENE_CFG.serene, hc = total * 240 / chart.bpm >= H.longSec ? 2 : 1;
-      var hp = BA.sceneHushPick(seed, bars.length, hc), fixed = {};
+      var link = {}, lb = 0; (chart.sections || []).forEach(function (s) { for (var q = 0; q < s.bars; q++, lb++) if (s.link === true) link[lb] = true; });
+      var hb = hushSteps / 16, noLink = function (i) { for (var q = bars[i]; q < bars[i] + hb; q++) if (link[q]) return false; return true; }; // 靜默不跨進共鳴段（Q-W18-8）
+      var hp = BA.sceneHushPick(seed, bars.length, hc, noLink), fixed = {};
       hp.forEach(function (i) { kinds[i] = 'hush'; fixed[i] = fixed[i - 1] = true; });
       hp.forEach(function (i) {
         if (kinds[i - 1] !== 'lily') return;
