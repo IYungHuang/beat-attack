@@ -34,8 +34,10 @@ async function runSlap() {
   try {
     const { B, H } = await startWithHush(page);
     assert.ok(await freq(page) >= 19000, 'slap: 有靜默的局建了濾波器，平時 20 kHz');
+    assert.ok(await page.waitForFunction(() => hushPaint.w > 0, null, { timeout: T(3000) }).then(() => true), 'slap: 冷霜開局時就畫好');
     await waitClass(page, 'hush-pre');
     assert.match(await page.evaluate(() => $('#sceneKind').textContent), /靜默/, 'slap: 場景列名稱');
+    assert.ok(await page.evaluate(() => $('#hushFrost').classList.contains('pre') && getComputedStyle($('#hushFrost')).visibility === 'visible'), 'slap: 預告時冷霜出現');
     await waitClass(page, 'hush-on');
     await page.waitForTimeout(T(300));
     assert.ok(await freq(page) < 1000, `slap: 靜默中音樂悶住（${await freq(page)} Hz）`);
@@ -44,7 +46,13 @@ async function runSlap() {
     const k0 = await page.evaluate(() => parseFloat(tracks.find((t) => TW(t).active).el.style.getPropertyValue('--hush-k')));
     assert.ok(k0 > 0 && k0 <= 1, `slap: 光條比例 ${k0}`);
     const r = await page.evaluate(() => { match.sides[0].energy = 60; updateHud(); const t = tracks.find((x) => TW(x).active); const sc = match.sides[0].score; slap(t); return { e: match.sides[0].energy, sc0: sc, sc1: match.sides[0].score, ring: !!t.el.querySelector('.hush-ring') }; });
-    assert.equal(r.e, 50, 'slap: 能量 −10'); assert.equal(r.sc1, r.sc0, 'slap: 不得分'); assert.ok(r.ring, 'slap: 波紋');
+    assert.equal(r.e, 50, 'slap: 能量 −10'); // 之後還會再拍一下（−10） assert.equal(r.sc1, r.sc0, 'slap: 不得分'); assert.ok(r.ring, 'slap: 波紋');
+    const px = () => page.evaluate(() => { const c = $('#hushCrack'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 16) if (d[i] > 40) n++; return n; });
+    const p1 = await px();
+    assert.ok(p1 > 50 && await page.evaluate(() => hushPaint.cracks) === 1, `slap: 龜裂（${p1} 點）`);
+    await page.evaluate(() => slap(tracks.find((x) => TW(x).active)));
+    const p2 = await px();
+    assert.ok(p2 > p1 && await page.evaluate(() => hushPaint.cracks) === 2, `slap: 再拍裂更多（${p1} → ${p2}）`);
     await page.waitForTimeout(T(60));
     assert.ok(await page.evaluate(() => document.querySelectorAll('.grey-dot').length > 0), 'slap: 能量條掉灰色碎片');
     assert.ok(await page.evaluate(() => !!document.querySelector('.ebar .drain.hush.go')), 'slap: 能量條灰色殘影');
@@ -53,6 +61,9 @@ async function runSlap() {
     assert.ok(k1 < k0, `slap: 光條隨時間縮短（${k0} → ${k1}）`);
     await waitClass(page, 'hush-on', false, (H * 0.125 + 4) * 1000);
     assert.equal(await page.evaluate(() => $('.energy').classList.contains('en-gold')), false, 'slap: 拍過沒有閃金');
+    await page.waitForTimeout(T(500));
+    assert.equal(await page.evaluate(() => hushPaint.cracks), 0, 'slap: 結束後龜裂清掉');
+    assert.equal(await page.evaluate(() => getComputedStyle($('#hushFrost')).visibility), 'hidden', 'slap: 結束後冷霜收起');
     await page.waitForTimeout(T(400));
     assert.ok(await freq(page) > 15000, `slap: 結束後音樂恢復（${await freq(page)} Hz）`);
     assert.deepEqual(errors, [], 'slap: 無頁面錯誤');
