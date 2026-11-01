@@ -8585,6 +8585,12 @@ function sceneLilyFx(e) { // 百合：碎片注入能量條那一刻；能量條
 }
 // ---- W18e 靜謐・靜默（規則在引擎；這裡只吃 scenePreview／sceneGo／hushSlap／sceneHush）----
 var hush = null; // { bar, start, end, k } 進行中的靜默（含預告）；null＝沒有
+var hushTimer = 0; // 畫面的靜默開始／結束晚「輸入延遲」才切（判定用 inputNow＝扣掉音訊延遲的時間；不晚切的話冷霜剛出現時拍了不算靜默、退了之後拍了還在扣能量）
+function hushLater(fn) {
+  clearTimeout(hushTimer); hushTimer = 0;
+  const ms = inputLagSec() * 1000;
+  if (ms >= 1) hushTimer = setTimeout(() => { hushTimer = 0; fn(); }, ms); else fn();
+}
 const hushVeil = () => $('#hushVeil');
 function hushState(st) { // st：'pre'｜'on'｜'end'｜null；薄紗、能量條銀霜、軌道光條各自切換
   const v = hushVeil(); if (v) { v.classList.remove('pre', 'on', 'end'); if (st) v.classList.add(st); }
@@ -8605,16 +8611,18 @@ function hushPreview(e) {
 }
 function hushGo(e) {
   if (!hush || hush.bar !== e.bar) hushPreview(e); // 沒收到預告（例如中途載入）也照樣開始
-  hushState('on');
+  hushLater(() => hushState('on'));
 }
 function hushFrame(st) { // 每一步更新一次：光條長度＝剩下的比例（寫在軌道上，不寫整個牌桌）
   if (!hush || !hushIs('on')) return;
+  st = match.curStep(inputNow()); // 光條跟判定同一個時間（扣掉輸入延遲）
   const k = Math.max(0, Math.min(1, (hush.end - st) / (hush.end - hush.start)));
   if (k === hush.k) return;
   hush.k = k;
   tracks.forEach((t) => t.el.style.setProperty('--hush-k', k.toFixed(3)));
 }
 function hushClear() {
+  clearTimeout(hushTimer); hushTimer = 0;
   hush = null;
   hushThawStop();
   hushState(null);
@@ -8738,6 +8746,7 @@ function sereneGreyDrop(fill, n = 6) { // 能量條掉下灰色碎片（百合�
   }
 }
 function hushSlapFx(e) {
+  if (e.side === 0 && hush && !hushIs('on')) { clearTimeout(hushTimer); hushTimer = 0; hushState('on'); } // 保險：判定已經是靜默，畫面就跟上
   if (e.side === 0) {
     const t = trackOf(0, e.track), pile = t && t.el.querySelector('.pile');
     if (pile && !sceneReduced()) { const r = document.createElement('i'); r.className = 'hush-ring'; pile.appendChild(r); setTimeout(() => r.remove(), 500); }
@@ -8757,13 +8766,16 @@ function hushSlapFx(e) {
   });
 }
 function sceneHushFx(e) {
+  hushAudio(false); // 音樂本身就晚「輸出延遲」才聽到，不用再等
+  hushLater(() => hushEndFx(e));
+}
+function hushEndFx(e) {
   const held = (e.held || []).includes(0), x = (e.ext || {})[0] || 0, g = (e.gain || {})[0] || 0;
   hushThawStop();
   hushState('end');
   const mode = sceneReduced() || !document.body.animate ? null : held ? hushMelt() : hushShatter(); // 減少動態：照舊淡出
   setTimeout(() => { if (hushIs('end')) { hushThawStop(); hushState(null); hushCrackClear(); } }, mode ? 1300 : 400);
   hush = null;
-  hushAudio(false);
   if (held) { sereneGoldFlash(); sereneRes(x > 0 ? `能量條延長 +${x}` : `能量 +${g}`, true); }
   else sereneRes('靜默被打破', false);
 }

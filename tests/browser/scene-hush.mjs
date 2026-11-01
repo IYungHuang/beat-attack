@@ -1,6 +1,7 @@
 // W18e 靜謐・靜默的畫面與音樂（規則由 tests/scene-hush.test.mjs 守住）。
 // 真的開一局（?scene=serene&sceneKind=hush），把第一個靜默改排到幾小節後，照真實時間跑過預告 → 靜默 → 結束。
 // 段落：slap（拍了：波紋、灰色碎片、能量 −10、沒有獎勵；結束時冷霜碎成冰晶）、held（忍住：閃金、能量 +20；結束時融冰）、reduced（減少動態：沒有波紋與碎片）、menu（回選單拆掉濾波器）。
+// lag（音訊延遲 250 ms：冷霜一出現就拍＝靜默龜裂；冷霜一退就拍＝不再扣能量）。
 // BA_ONLY=slap,held 只跑指定段落。建議 BA_GPU=1。
 import assert from 'node:assert/strict';
 import { launchGame, GAME_URL, DESKTOP, T } from './helpers.mjs';
@@ -133,7 +134,31 @@ async function runMenu() {
   } finally { await g.close(); }
 }
 
-const RUNS = { slap: runSlap, held: runHeld, reduced: runReduced, menu: runMenu };
+async function runLag() { // 判定時間扣掉音訊延遲；畫面的靜默開始／結束要跟判定同一個時間點，否則開頭拍了不龜裂、結束後拍了還扣能量
+  const g = await open(); const { page, errors } = g;
+  try {
+    await page.evaluate(() => { LATENCY.ms = 250; });
+    await startWithHush(page);
+    const edge = (on) => page.evaluate((on) => new Promise((res) => { // 畫面切換的同一幀就拍
+      const f = () => {
+        if ($('#hushVeil').classList.contains('on') !== on) { requestAnimationFrame(f); return; }
+        match.sides[0].energy = 60; updateHud(); const sc = match.sides[0].score, c0 = hushPaint.cracks;
+        slap(tracks.find((x) => TW(x).active));
+        res({ e: match.sides[0].energy, sc0: sc, sc1: match.sides[0].score, c0, c1: hushPaint.cracks });
+      };
+      requestAnimationFrame(f);
+    }), on);
+    const a = await edge(true);
+    assert.equal(a.c1, a.c0 + 1, `lag: 冷霜一出現就拍＝龜裂（${a.c0} → ${a.c1}）`);
+    assert.equal(a.e, 50, 'lag: 冷霜一出現就拍＝扣能量'); assert.equal(a.sc1, a.sc0, 'lag: 不得分');
+    const b = await edge(false);
+    assert.ok(b.e >= 60, `lag: 冷霜退了才拍＝不再扣能量（${b.e}）`);
+    assert.deepEqual(errors, [], 'lag: 無頁面錯誤');
+    console.log('  lag OK');
+  } finally { await g.close(); }
+}
+
+const RUNS = { slap: runSlap, held: runHeld, reduced: runReduced, menu: runMenu, lag: runLag };
 const only = process.env.BA_ONLY ? process.env.BA_ONLY.split(',') : Object.keys(RUNS);
 for (const k of only) await RUNS[k]();
 console.log('PASS scene-hush');
