@@ -1,6 +1,6 @@
 // W18e 靜謐・靜默的畫面與音樂（規則由 tests/scene-hush.test.mjs 守住）。
 // 真的開一局（?scene=serene&sceneKind=hush），把第一個靜默改排到幾小節後，照真實時間跑過預告 → 靜默 → 結束。
-// 段落：slap（拍了：波紋、灰色碎片、能量 −10、沒有獎勵）、held（忍住：閃金、能量 +20）、reduced（減少動態：沒有波紋與碎片）、menu（回選單拆掉濾波器）。
+// 段落：slap（拍了：波紋、灰色碎片、能量 −10、沒有獎勵；結束時冷霜碎成冰晶）、held（忍住：閃金、能量 +20；結束時融冰）、reduced（減少動態：沒有波紋與碎片）、menu（回選單拆掉濾波器）。
 // BA_ONLY=slap,held 只跑指定段落。建議 BA_GPU=1。
 import assert from 'node:assert/strict';
 import { launchGame, GAME_URL, DESKTOP, T } from './helpers.mjs';
@@ -64,9 +64,14 @@ async function runSlap() {
     const k1 = await page.evaluate(() => parseFloat(tracks.find((t) => TW(t).active).el.style.getPropertyValue('--hush-k')));
     assert.ok(k1 < k0, `slap: 光條隨時間縮短（${k0} → ${k1}）`);
     await waitClass(page, 'hush-on', false, (H * 0.125 + 4) * 1000);
+    const sh = await page.evaluate(() => ({ n: document.querySelectorAll('#hushShards .shard').length, run: document.querySelectorAll('#hushShards').length && $('#hushShards').getAnimations({ subtree: true }).length, frost: getComputedStyle($('#hushFrost')).opacity, melt: document.querySelectorAll('.melt-drop').length }));
+    assert.ok(sh.n >= 20 && sh.run >= 20, `slap: 結束時冷霜碎成冰晶（${sh.n} 片、${sh.run} 個動畫）`);
+    assert.equal(sh.frost, '0', 'slap: 碎開的同時整張冷霜收起');
+    assert.equal(sh.melt, 0, 'slap: 拍過不融冰');
     assert.equal(await page.evaluate(() => $('.energy').classList.contains('en-gold')), false, 'slap: 拍過沒有閃金');
-    await page.waitForTimeout(T(500));
+    await page.waitForTimeout(T(1400)); // 碎冰演完（1.3 秒）才清
     assert.equal(await page.evaluate(() => hushPaint.cracks), 0, 'slap: 結束後龜裂清掉');
+    assert.equal(await page.evaluate(() => $('#hushShards').getAnimations({ subtree: true }).length), 0, 'slap: 碎冰演完收掉');
     assert.equal(await page.evaluate(() => getComputedStyle($('#hushFrost')).visibility), 'hidden', 'slap: 結束後冷霜收起');
     await page.waitForTimeout(T(400));
     assert.ok(await freq(page) > 15000, `slap: 結束後音樂恢復（${await freq(page)} Hz）`);
@@ -83,6 +88,12 @@ async function runHeld() {
     await page.evaluate(() => { match.sides[0].energy = 50; updateHud(); window.__gold = false; new MutationObserver(() => { if ($('.energy').classList.contains('en-gold')) window.__gold = true; }).observe($('.energy'), { attributes: true }); });
     await waitClass(page, 'hush-on', false, 12000);
     await page.waitForTimeout(T(50));
+    const m = await page.evaluate(() => ({ melt: $('#hushFrost').classList.contains('melt'), drops: document.querySelectorAll('.melt-drop').length, shards: $('#hushShards') ? $('#hushShards').getAnimations({ subtree: true }).length : 0 }));
+    assert.ok(m.melt && m.drops >= 6, `held: 忍住＝融冰（水珠 ${m.drops}）`);
+    assert.equal(m.shards, 0, 'held: 忍住不碎冰');
+    await page.waitForTimeout(T(1600));
+    assert.equal(await page.evaluate(() => getComputedStyle($('#hushFrost')).visibility), 'hidden', 'held: 融完收起');
+    assert.equal(await page.evaluate(() => document.querySelectorAll('.melt-drop').length), 0, 'held: 水珠清掉');
     assert.equal(await page.evaluate(() => window.__gold), true, 'held: 忍住閃金');
     assert.equal(await page.evaluate(() => match.sides[0].energy), 70, 'held: 能量 +20');
     assert.deepEqual(errors, [], 'held: 無頁面錯誤');
@@ -99,6 +110,9 @@ async function runReduced() {
     await page.waitForTimeout(T(60));
     assert.equal(r.ring, false, 'reduced: 沒有波紋');
     assert.equal(await page.evaluate(() => document.querySelectorAll('.grey-dot').length), 0, 'reduced: 沒有碎片');
+    await waitClass(page, 'hush-on', false, 12000);
+    await page.waitForTimeout(T(50));
+    assert.equal(await page.evaluate(() => ($('#hushShards') ? $('#hushShards').getAnimations({ subtree: true }).length : 0) + document.querySelectorAll('.melt-drop').length), 0, 'reduced: 結束時不碎冰、不融冰（照舊淡出）');
     assert.deepEqual(errors, [], 'reduced: 無頁面錯誤');
     console.log('  reduced OK');
   } finally { await g.close(); }
