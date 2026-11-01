@@ -471,7 +471,7 @@
     // NOVA 的輸入（控制器 novaAi.js 產生）：slap＝結算一個到期的拍牌決策；harmony＝快照仍相符才得分；queueCast／cast＝施法。
     function aiInput(act) {
       var S = nova;
-      if ((act.type === 'harmony' || act.type === 'slap') && ultOn('ultSever')) return; // W14c 斷界：NOVA 不能拍牌、不能共鳴（決策取消、沒有效果）
+      if ((act.type === 'harmony' || act.type === 'slap') && (ultOn('ultSever') || inUltPause(curStep()))) return; // W14c 斷界／奧義停發：NOVA 不能拍牌、不能共鳴（決策取消、沒有效果；共鳴寬限也不算）
       if (act.type === 'harmony') {
         var hzh = hushAt(curStep());
         if (hzh) { // W18e 靜默：NOVA 的共鳴同樣依 hushSlip（失手＝只扣能量，否則取消）；軌道碼用 9 和拍牌分開
@@ -612,6 +612,7 @@
     }
     function harmony() {
       var now = T();
+      if (inUltPause(curStep())) return; // W14c：停發中桌上沒有牌，共鳴不判
       var hz = hushAt(curStep());
       if (hz) { hushSlap(me, side, null, hz); return; } // W18e 靜默：共鳴也不得分，同拍牌只扣能量（製作人 2026-11-01）
       if (!isLinked() && !(now - side.linkOffT <= graceSec())) { mistake(null, '未連線', 50); emit({ type: 'harmonyResult', side: me, ok: false }); return; }
@@ -799,7 +800,7 @@
       if (bar < cfg.ult.minBar) return deny('early');
       if (env.totalSteps && env.totalSteps - st < cfg.ult.endGuardBars * 16) return deny('late');
       var from = (bar + 1) * 16, land = from + cfg.ult.pauseSteps;
-      U.used = true; U.id = def.ult.id; U.slot = slot | 0; U.land = land; U.until = land + def.ult.steps; U.phase = 'pause';
+      U.used = true; U.id = def.ult.id; U.slot = slot | 0; U.from = from; U.land = land; U.until = land + def.ult.steps; U.phase = 'pause';
       world.ultPause = { from: from, to: land };
       if (def.ult.id === 'SANCT') { side.fogUntil = 0; side.lock = null; side.reverseUntil = 0; side.noise = null; side.fakeLeft = 0; } // 曙光聖域：按下當下解除自己身上的控制
       emit({ type: 'ultGo', side: me, slot: U.slot, id: U.id, from: from, land: land });
@@ -809,6 +810,17 @@
     function ultTick(D) {
       var U = D.ult, st = curStep();
       if (!U || !U.phase) return;
+      // 停發一開始：雙方桌上的牌清掉（比照跑車撞牌：留殘影、不算漏拍、不動分數連擊）——演出時牌桌安靜，NOVA 也不能趁機得分
+      if (U.phase === 'pause' && !U.swept && st >= U.from) {
+        U.swept = true;
+        var swept = {};
+        for (var si = 0; si < sides.length; si++) {
+          var S = sides[si];
+          if (!S || (S.kind === 'ai' && !S.on)) continue;
+          activeIds().forEach(function (id) { var c = S.tops[id]; if (!c) return; S.prevs[id] = c; S.tops[id] = null; (swept[si] = swept[si] || []).push(id); });
+        }
+        emit({ type: 'ultSweep', side: -1, swept: swept });
+      }
       if (U.phase === 'pause' && st >= U.land) {
         U.phase = 'on';
         delete world.ultPause;

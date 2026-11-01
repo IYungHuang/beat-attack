@@ -133,26 +133,40 @@ test('ult-fire：按下 → ultGo（下一小節開頭停發一小節），兩�
   assert.equal(of(t.events, 'ultGauge').length, 0, '放過之後不再累積');
 });
 
-test('ult-pause：停發小節內的 deal／rdeal 都略過（雙方牌不變、不算漏拍、NOVA 連擊不斷），之後恢復', () => {
+test('ult-pause：停發開始時清掉雙方桌上的牌（不算漏拍、不動分數連擊）；停發中不發牌；之後第一張新牌也不斷連擊', () => {
   const t = ready(mk());
   fire(t, B8 + 2);
-  const pc = put(t.m, 0, 'A', { num: 7 }), nc = put(t.m, 1, 'A', { num: 7 });
-  t.P.combo = 5; t.N.combo = 4;
-  const from = B8 + 16, dk0 = t.env.deck(); let fed = 0;
-  for (let st = from; st < from + 16; st++) {
+  const pc = put(t.m, 0, 'A', { num: 7, step: B8 }), nc = put(t.m, 1, 'A', { num: 7, step: B8 });
+  t.P.combo = 5; t.N.combo = 4; const ps = t.P.score, ns = t.N.score;
+  const from = B8 + 16, land = B8 + 32, dk0 = t.env.deck();
+  tick(t, from);
+  assert.equal(t.P.tops.A, null); assert.equal(t.N.tops.A, null);
+  assert.equal(t.P.prevs.A, pc, '殘影保留'); assert.equal(t.N.prevs.A, nc);
+  const sw = of(t.events, 'ultSweep');
+  assert.equal(sw.length, 1); assert.deepEqual(sw[0].swept, { 0: ['A'], 1: ['A'] });
+  // NOVA 原本排好要拍那張牌：牌被清掉後無效
+  t.m.input(1, { type: 'slap', p: { id: 'A', card: nc, act: 'hit', t: t.at(from + 2), t0: t.at(B8) } }, t.at(from + 2));
+  assert.equal(t.N.score, ns, '停發中 NOVA 不得分');
+  // 停發中按共鳴：沒有效果（不扣分）
+  t.m.input(0, { type: 'harmony' }, t.at(from + 3));
+  assert.equal(t.P.score, ps);
+  let fed = 0;
+  for (let st = from; st < land; st++) {
     if (!dk0.cardAt('A', st)) continue;
     fed++;
     t.m.feed({ type: 'deal', tr: 'A', step: st, t: t.at(st) }, t.at(st));
     t.m.feed({ type: 'rdeal', id: 'A', step: st, t: t.at(st) }, t.at(st));
   }
   assert.ok(fed > 0, '這一小節 A 軌有落點');
-  assert.equal(t.P.tops.A, pc); assert.equal(t.N.tops.A, nc);
-  assert.equal(t.P.combo, 5); assert.equal(t.N.combo, 4);
+  assert.equal(t.P.tops.A, null); assert.equal(t.N.tops.A, null);
   assert.ok(of(t.events, 'ultSkip').length >= 1);
-  const step = from + 16 + 4, dk = t.env.deck();
-  const has = dk.cardAt('A', step);
-  t.m.feed({ type: 'deal', tr: 'A', step, t: t.at(step) }, t.at(step));
-  if (has) assert.notEqual(t.P.tops.A, pc, '停發結束後恢復發牌');
+  let st2 = land; while (!dk0.cardAt('A', st2)) st2++;
+  tick(t, st2);
+  t.m.feed({ type: 'deal', tr: 'A', step: st2, t: t.at(st2) }, t.at(st2));
+  t.m.feed({ type: 'rdeal', id: 'A', step: st2, t: t.at(st2) }, t.at(st2));
+  assert.ok(t.P.tops.A, '停發結束後恢復發牌');
+  assert.equal(t.P.combo, 5, '玩家連擊沒斷'); assert.equal(t.N.combo, 4, 'NOVA 連擊沒斷');
+  assert.equal(t.P.score, ps); assert.equal(t.N.score, ns);
 });
 
 test('ult-sanct：按下時解除自己身上的控制；落地後 NOVA 的干擾全部反彈（STEAL 反彈→玩家拿能量），到期結束', () => {

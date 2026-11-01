@@ -21,7 +21,7 @@ test('掉落卡表與 index.html 的 ABIL（順序、稀有度）一致、權重
 });
 
 // 用固定格點推進「錄」一場（bot 看牌拍牌、定期用卡，輸入時刻與推進節奏刻意不對齊），回傳回放
-function record({ chart = 'night', seed = 11, nova = 'hard', cadence = () => 0.025, s0 = 3.217, pet = null } = {}) {
+function record({ chart = 'night', seed = 11, nova = 'hard', cadence = () => 0.025, s0 = 3.217, pet = null, ult = false } = {}) {
   const np = BA.novaProfile(nova);
   const rep = { v: 1, cfg: BA.cfgHash(), chart, seed, kind: 'match', s0, laneGapMs: np.laneGapMs, maxEmptyMs: np.maxEmptyMs, dropChance: BA.CONFIG.dropChance,
     loadout: ['OVERDRIVE', 'FOG', 'LOCK'], levels: {}, branches: {}, growth: null, novaOn: true,
@@ -36,6 +36,7 @@ function record({ chart = 'night', seed = 11, nova = 'hard', cadence = () => 0.0
     const me = m.sides[0];
     for (const id of BA.MATCH_TRACK_IDS) { const c = me.tops[id]; if (c && !seen.has(c) && m.world.tracks[id].active) { seen.add(c); if (m.cardIsTarget(c, me.prevs[id]) && !c.trap) plan.push([now + 0.4 + rnd() * 0.5, id]); } }
     if (rnd() < 0.004) plan.push([now + 0.05, String(Math.floor(rnd() * 3))]);
+    if (ult && me.ult && !me.ult.used && me.ult.g >= BA.CONFIG.ult.max && !plan.some((p) => p[1] === 'U')) plan.push([now + 0.03, 'U']); // W14c：集滿就放
     plan.sort((x, y) => x[0] - y[0]);
     while (plan.length && plan[0][0] <= now) {
       const [, code] = plan.shift();
@@ -105,4 +106,14 @@ test('規則版本不同就拒絕重播', () => {
 
 test('動作碼往返', () => {
   for (const a of [{ type: 'slap', track: 'D' }, { type: 'harmony' }, { type: 'ability', i: 2 }]) assert.deepEqual(BA.replayAct(BA.replayCode(a)), a);
+});
+
+test('W14c：帶 Lv3 寵物、放了奧義的局，錄製與重播逐位元一致（碼 U）', () => {
+  for (const [pet, seed] of [[{ id: 'LUME', level: 3 }, 21], [{ id: 'NOCT', level: 3 }, 22]]) {
+    const rep = record({ chart: 'full', seed, nova: 'hell', pet, ult: true });
+    assert.ok(rep.inputs.some((x) => x[1] === 'U'), `${pet.id}: 有放奧義`);
+    const r = BA.replaySolo(JSON.parse(JSON.stringify(rep)));
+    assert.deepEqual(pick(r), rep.result, pet.id);
+    assert.ok(r.events.some((e) => e.type === 'ultLand'), `${pet.id}: 重播時奧義也落地`);
+  }
 });
