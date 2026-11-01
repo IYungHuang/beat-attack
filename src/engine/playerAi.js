@@ -176,15 +176,29 @@
       else if (e.type === 'section') { if (lawPrev !== e.law) { ruleT = sectionT; lawPrev = e.law; } }
       else if (e.type === 'bar') { sectionT = e.at; pendingBar = e.at; }
       else if (e.type === 'castQueued' && e.side === 1) pendingCast = true;
+      else if (e.type === 'ultGauge' && e.side === 0 && e.full) pendingUlt = true;
     });
-    var sectionT = 0, pendingBar = null, pendingCast = false;
+    var sectionT = 0, pendingBar = null, pendingCast = false, pendingUlt = false;
+    // W14c 奧義（pp.ult）：'first'＝一可以放就放；'smart'＝NOVA 能量 ≥ 60 或自己被控制時才放（被控制優先放曙光聖域）。
+    // 引擎會擋第 8 小節前與曲尾；被擋（ultDenied）就等下一小節再試。
+    function ultSlots() { var L = S.pets && S.pets.length ? S.pets : (S.pet ? [S.pet] : []), o = []; L.forEach(function (P, i) { var d = BA.petById && BA.petById(P.id); if ((P.level || 1) >= 3 && d && d.ult) o.push({ slot: i, id: d.ult.id }); }); return o; }
+    function ultTry(tt) {
+      if (!pp.ult || !S.ult || S.ult.used || S.ult.g < cfg.ult.max) return;
+      var st = Math.floor((tt - (pp.songStart || 0)) / pp.stepSec), ctl = st < S.fogUntil || (S.lock && st < S.lock.until) || st < (S.reverseUntil || 0) || (S.noise && st < S.noise.until) || S.fakeLeft > 0;
+      if (pp.ult === 'smart' && !(ctl || (N && N.energy >= 60))) return;
+      var L = ultSlots(); if (!L.length) return;
+      var sanct = L.filter(function (q) { return q.id === 'SANCT'; })[0], atk = L.filter(function (q) { return q.id !== 'SANCT'; })[0];
+      var pick = (ctl ? sanct : atk) || L[0]; // 被控制＝放防禦；否則放攻擊
+      input({ type: 'ult', slot: pick.slot }, tt);
+    }
     return {
       stats: stats,
       // 下一個動作時刻（沒有＝Infinity）
       next: function () { var t = Infinity; for (var i = 0; i < acts.length; i++) if (acts[i].t < t) t = acts[i].t; return t; },
       // 執行 ≤ t 的動作（依時間、加入順序）；並處理小節／施法預告觸發的用卡
       run: function (t) {
-        if (pendingBar !== null) { var b = pendingBar; pendingBar = null; useCards(Math.max(b, 0), 'bar'); }
+        if (pendingBar !== null) { var b = pendingBar; pendingBar = null; useCards(Math.max(b, 0), 'bar'); ultTry(Math.max(b, 0)); }
+        if (pendingUlt) { pendingUlt = false; ultTry(t); }
         if (pendingCast) { pendingCast = false; at(t + rtDraw() + lat, function (tt) { useCards(tt, 'castQueued'); }); }
         for (;;) {
           var bi = -1;

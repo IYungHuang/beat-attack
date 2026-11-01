@@ -26,6 +26,7 @@
 //   node tools/sim-nova.mjs --scene dystopia [--scene-kind mix|hack|police]   # W18b：躁動（駭客／警察；模擬玩家不拍 FORBIDDEN）
 //   node tools/sim-nova.mjs --scene serene [--scene-kind mix|card|lily]   # W18c：靜謐賜福（賜牌／水晶百合；模擬玩家不會特地搶被賜福的牌，只估下限）
 //   node tools/sim-nova.mjs --pet LUME            # W11：玩家帶流明（解除型寵物；只在對 NOVA 時生效）
+//   node tools/sim-nova.mjs --pet LUME --pet-level 3 --pet-ult [--ult-policy smart|first]   # W14c：Lv3 奧義（模擬玩家依策略放）；印出集滿／發動小節
 //   node tools/sim-nova.mjs shells --profile all # W15（Q-T11）：新手三層玩家 casual／regular／pro（隱含 --human、不帶卡；可單選 casual|regular|pro）
 //   node tools/sim-nova.mjs night --cast-mult-star "1:0.6,2:0.8"   # W15（Q-T7）試算：依曲目星級把 NOVA castChance 乘上倍率（預設取 CONFIG.novaCastMultByStar＝全 1）
 //   node tools/sim-nova.mjs --mirror              # 仍接受（W6d 起唯一模式：雙方同一副鏡像牌堆）
@@ -78,6 +79,10 @@ const SCENE_KIND = argVal('--scene-kind', 'mix'); // 帶值旗標（不是布林
 const SCENE_KINDS_OK = ['mix', ...BA.SCENES[SCENE_NAME || 'neon'].kinds];
 if (!SCENE_KINDS_OK.includes(SCENE_KIND)) { console.error(`--scene-kind 只能是 ${SCENE_KINDS_OK.join('|')}`); process.exit(2); }
 const PET_LEVEL = Math.max(1, Math.min(3, Number(argVal('--pet-level', '1')) || 1)); // W12c：羈絆等級（1～3）
+const PET_ULT = args.includes('--pet-ult'); // W14c：Lv3 奧義；沒開時模擬玩家不放（計量照算，不影響結果）
+const ULT_POLICY = argVal('--ult-policy', 'smart');
+if (PET_ULT && !['smart', 'first'].includes(ULT_POLICY)) { console.error('--ult-policy 只能是 smart 或 first'); process.exit(2); }
+const ULT = {}; // `${p}/${level}` → { full: [小節], fire: [小節], n }
 for (const id of PETS) if (!BA.petById(id)) { console.error(`--pet ${id}：沒有這隻寵物`); process.exit(2); }
 if (PETS.length > 2) { console.error('--pet 最多 2 隻'); process.exit(2); }
 const CARDS = argVal('--player-cards', 'none');
@@ -180,25 +185,30 @@ function simMatch(player, nova) {
   m.world.dealPlan = plan; m.world.laneGapSteps = gapSteps;
   if (sceneFx) m.world.sceneFx = sceneFx;
   const pl = BA.createPlayerAi(m, { p: player.p, rtMu: player.rtMu, rtSd: player.rtSd, logn: player.logn, lat: LAT, harmExtra: HARM_EXTRA,
-    attLane: ATT_LANE, attW: ATT_W, attK: ATT_K, ruleCost: RULE_COST, ruleDur: RULE_DUR, scan: SCAN, wrongMult: WRONG_MULT, cards: CARDS, stepSec: STEP, songStart: 0, foreRt: FORE_RT, foreAtt: FORE_ATT, foreHarm: FORE_HARM, hexRotate: HEX_ROTATE, odAny: OD_ANY }, R);
+    attLane: ATT_LANE, attW: ATT_W, attK: ATT_K, ruleCost: RULE_COST, ruleDur: RULE_DUR, scan: SCAN, wrongMult: WRONG_MULT, cards: CARDS, stepSec: STEP, songStart: 0, foreRt: FORE_RT, foreAtt: FORE_ATT, foreHarm: FORE_HARM, hexRotate: HEX_ROTATE, odAny: OD_ANY, ult: PET_ULT ? ULT_POLICY : null }, R);
+  const ultRec = { full: null, fire: null };
   const N = m.sides[1];
   let vTargets = 0, casts = 0;
   m.on((e) => {
     if (e.type === 'aiDeal' && m.cardIsTarget(N.tops[e.track], N.prevs[e.track])) vTargets++;
     else if (e.type === 'castQueued') casts++;
     if (CAST_LOG && e.type === 'ability' && e.side === 0 && e.ok) castCount[e.id] = (castCount[e.id] || 0) + 1;
+    if (e.type === 'ultGauge' && e.side === 0 && e.full && ultRec.full === null) ultRec.full = m.curStep(curT) / 16;
+    else if (e.type === 'ultGo' && e.side === 0) ultRec.fire = m.curStep(curT) / 16;
   });
+  let curT = 0;
   castMatches++;
   const novaNext = () => { let t = N.cast ? N.cast.t : Infinity; for (const p of N.pending) if (p.t < t) t = p.t; return t; };
   const push = (e) => m.enqueue(e);
   for (let step = 0; step < TOTAL_STEPS + 16; step++) { // 收尾 1 小節：讓延遲動作與施法跑完
     const t = step * STEP;
     if (step < TOTAL_STEPS) BA.scheduleRules({ world: m.world, me: m.sides[0], secOfBar: env.secOfBar, step, t, novaOn: true, push });
-    m.advance(t); pl.run(t);
+    curT = t; m.advance(t); pl.run(t);
     const tEnd = t + STEP;
-    for (;;) { const nt = Math.min(pl.next(), novaNext()); if (!(nt < tEnd)) break; m.advance(nt); pl.run(nt); }
+    for (;;) { const nt = Math.min(pl.next(), novaNext()); if (!(nt < tEnd)) break; curT = nt; m.advance(nt); pl.run(nt); }
   }
   const S = m.sides[0];
+  if (S.ult) { const k = ULT_KEY; (ULT[k] = ULT[k] || { full: [], fire: [], n: 0 }).n++; if (ultRec.full !== null) ULT[k].full.push(ultRec.full); if (ultRec.fire !== null) ULT[k].fire.push(ultRec.fire); }
   return { S: { ...S, targets: pl.stats.targets, harmOpps: pl.stats.harmOpps }, V: { ...N, targets: vTargets, harms: N.harmonies, casts } };
 }
 
@@ -206,8 +216,10 @@ function simMatch(player, nova) {
 const pct = (x) => `${(x * 100).toFixed(1)}%`;
 const quant = (arr, q) => arr[Math.min(arr.length - 1, Math.floor(q * arr.length))];
 
+let ULT_KEY = '';
 function runCell(player, level, seed) {
   R = mulberry32(seed);
+  ULT_KEY = `${plLabel(player)}|${level}`;
   const nova = NOVA[level];
   let win = 0, draw = 0, goal = 0, goalScore = 0, goalHarm = 0;
   const ps = [], vs = [];
@@ -268,5 +280,11 @@ out.push('');
 out.push('| p | NOVA | 兩者皆達成 | 分數達標 | 共鳴達標 |');
 out.push('| --- | --- | --- | --- | --- |');
 results.forEach(({ pl, lv, r }) => out.push(`| ${plLabel(pl)} | ${lv} | ${pct(r.goal)} | ${pct(r.goalScore)} | ${pct(r.goalHarm)} |`));
+if (Object.keys(ULT).length) {
+  const bars = TOTAL_STEPS / 16, q = (a, x) => (a.length ? a.slice().sort((u, v) => u - v)[Math.min(a.length - 1, Math.floor(x * a.length))].toFixed(1) : '-');
+  out.push(''); out.push(`### W14c 奧義計量（曲長 ${bars} 小節；集滿／發動小節 p25 / 中位數 / p75；百分比＝中位數佔曲長）`); out.push('');
+  out.push('| p | NOVA | 集滿率 | 集滿小節 | 集滿佔曲長 | 發動率 | 發動小節 |'); out.push('| --- | --- | --- | --- | --- | --- | --- |');
+  Object.entries(ULT).forEach(([k, u]) => { const [p, lv] = k.split("|"); out.push(`| ${p} | ${lv} | ${pct(u.full.length / u.n)} | ${q(u.full, 0.25)} / ${q(u.full, 0.5)} / ${q(u.full, 0.75)} | ${u.full.length ? pct(+q(u.full, 0.5) / bars) : '-'} | ${pct(u.fire.length / u.n)} | ${q(u.fire, 0.25)} / ${q(u.fire, 0.5)} / ${q(u.fire, 0.75)} |`); });
+}
 if (CAST_LOG) out.push(`player casts per match (all cells): ${Object.keys(castCount).sort().map((k) => `${k}=${(castCount[k] / castMatches).toFixed(2)}`).join(' ') || 'none'}`);
 console.log(out.join('\n'));

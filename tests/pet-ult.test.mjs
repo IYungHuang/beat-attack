@@ -221,3 +221,15 @@ test('ult-burn：期間 NOVA 拍中不得分、連擊照加', () => {
   t.m.input(1, { type: 'slap', p: { id: 'A', card: c, act: 'hit', t: t.at(land + 2), t0: t.at(land + 1) } }, t.at(land + 2));
   assert.equal(t.N.score, sc); assert.equal(t.N.combo, cb + 1);
 });
+
+// ================= Task 4：回放 =================
+test('ult-replay：U＝第 1 格、V＝第 2 格；舊碼不變', () => {
+  assert.equal(BA.replayCode({ type: 'ult', slot: 0 }), 'U');
+  assert.equal(BA.replayCode({ type: 'ult', slot: 1 }), 'V');
+  assert.deepEqual(BA.replayAct('U'), { type: 'ult', slot: 0 });
+  assert.deepEqual(BA.replayAct('V'), { type: 'ult', slot: 1 });
+  assert.deepEqual(BA.replayAct('H'), { type: 'harmony' });
+  assert.deepEqual(BA.replayAct('2'), { type: 'ability', i: 2 });
+  assert.deepEqual(BA.replayAct('A'), { type: 'slap', track: 'A' });
+  assert.equal(BA.replayCode({ type: 'slap', track: 'F' }), 'F');
+});

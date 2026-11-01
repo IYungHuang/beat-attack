@@ -53,9 +53,9 @@
     };
   };
 
-  // 動作碼：A／S／D／F＝拍該軌、H＝共鳴、0／1／2＝能力
-  BA.replayCode = function (act) { return act.type === 'slap' ? act.track : act.type === 'harmony' ? 'H' : String(act.i); };
-  BA.replayAct = function (code) { return code === 'H' ? { type: 'harmony' } : /^[0-2]$/.test(code) ? { type: 'ability', i: +code } : { type: 'slap', track: code }; };
+  // 動作碼：A／S／D／F＝拍該軌、H＝共鳴、0／1／2＝能力、U／V＝第 1／2 格寵物的奧義（W14c）
+  BA.replayCode = function (act) { return act.type === 'slap' ? act.track : act.type === 'harmony' ? 'H' : act.type === 'ult' ? (act.slot ? 'V' : 'U') : String(act.i); };
+  BA.replayAct = function (code) { return code === 'H' ? { type: 'harmony' } : code === 'U' || code === 'V' ? { type: 'ult', slot: code === 'V' ? 1 : 0 } : /^[0-2]$/.test(code) ? { type: 'ability', i: +code } : { type: 'slap', track: code }; };
 
   // 一場單人局的設定（開局時記下）＋輸入。meta 欄位見 docs/construction/w10c-guidance.md §2.1。
   BA.createRecorder = function (meta) {
