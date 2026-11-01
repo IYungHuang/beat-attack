@@ -38,22 +38,37 @@ test('fxSvg returns valid svg for all special types', () => {
   }
 });
 
-test('abilitySvg returns distinct valid svg for all 13 abilities', () => {
-  const abilities = [
-    'FORESIGHT', 'FORCELINK', 'TIMESTOP',
-    'ABSORB', 'MIRROR', 'GLITCHSIGHT',
-    'FLOW', 'HARMONYCALC', 'OVERDRIVE',
-    'FOG', 'FAKE', 'LOCK', 'STEAL'
-  ];
+// 卡庫畫面顯示的能力卡＝CONFIG.abil 全部，加上沒進 config 的三張舊卡
+const { CONFIG } = require('../src/config.js');
+const ABILITY_IDS = [...Object.keys(CONFIG.abil), 'GLITCHSIGHT', 'FLOW', 'HARMONYCALC'];
+
+test('abilitySvg returns distinct valid svg for every ability (dystopia)', () => {
+  const fallback = art.abilitySvg('__none__');
   const rendered = new Set();
-  for (const id of abilities) {
+  for (const id of ABILITY_IDS) {
     const svg = art.abilitySvg(id);
     assert.ok(svg.startsWith('<svg'), `abilitySvg starts with <svg for ${id}`);
     assert.ok(svg.endsWith('</svg>'), `abilitySvg ends with </svg> for ${id}`);
+    assert.notEqual(svg, fallback, `abilitySvg for ${id} has its own art (not the fallback circle)`);
     assert.ok(!rendered.has(svg), `abilitySvg for ${id} is unique`);
     rendered.add(svg);
   }
-  assert.equal(rendered.size, 13, 'all 13 abilities produce unique illustrations');
+  assert.equal(rendered.size, ABILITY_IDS.length);
+});
+
+test('neon abilitySvg has its own art for every ability', () => {
+  require('../src/art-neon.js'); // 掛在同一個全域 BA 上
+  const neon = globalThis.BA.artNeon;
+  const fallback = neon.abilitySvg('__none__');
+  const rendered = new Set();
+  for (const id of ABILITY_IDS) {
+    const svg = neon.abilitySvg(id);
+    assert.ok(svg.startsWith('<svg') && svg.endsWith('</svg>'), `neon abilitySvg is svg for ${id}`);
+    assert.notEqual(svg, fallback, `neon abilitySvg for ${id} has its own art (not the fallback circle)`);
+    assert.ok(!rendered.has(svg), `neon abilitySvg for ${id} is unique`);
+    rendered.add(svg);
+  }
+  assert.equal(rendered.size, ABILITY_IDS.length);
 });
 
 test('cardBackSvg returns valid svg', () => {
