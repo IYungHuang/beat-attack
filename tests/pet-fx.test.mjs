@@ -75,3 +75,15 @@ test('內嵌灰階貼圖（src/petFxTex.js）：2～3 張、每張 ≤ 20KB、PN
     assert.equal(buf[25], 0, 'color type 0＝灰階');
   }
 });
+
+test('攻擊型（裂爪 DELAY／灼痕 CASTCOST）＝attack：圖示飛向 NOVA，不走流明的解除路線（沒有 beam／dispel）', () => {
+  for (const cleared of ['DELAY', 'CASTCOST']) {
+    const p = BA.petFxPlan({ type: 'petAct', side: 0, id: cleared === 'DELAY' ? 'REND' : 'SCORCH', cleared, amount: 0.25, uses: 1, left: 3 }, false);
+    assert.equal(p.kind, 'attack', cleared);
+    const ops = p.steps.map((s) => s.op);
+    assert.ok(ops.includes('totem') && ops.includes('tag') && ops.includes('end'), cleared);
+    assert.ok(!ops.includes('beam') && !ops.includes('dispel'), cleared);
+    assert.equal(p.total, BA.PET_FX_TIMELINE.attack.total);
+  }
+  assert.equal(BA.petFxPlan({ type: 'petAct', id: 'REND', cleared: 'DELAY' }, true).kind, 'attack');
+});
