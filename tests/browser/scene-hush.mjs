@@ -1,0 +1,108 @@
+// W18e 靜謐・靜默的畫面與音樂（規則由 tests/scene-hush.test.mjs 守住）。
+// 真的開一局（?scene=serene&sceneKind=hush），把第一個靜默改排到幾小節後，照真實時間跑過預告 → 靜默 → 結束。
+// 段落：slap（拍了：波紋、灰色碎片、能量 −10、沒有獎勵）、held（忍住：閃金、能量 +20）、reduced（減少動態：沒有波紋與碎片）、menu（回選單拆掉濾波器）。
+// BA_ONLY=slap,held 只跑指定段落。建議 BA_GPU=1。
+import assert from 'node:assert/strict';
+import { launchGame, GAME_URL, DESKTOP, T } from './helpers.mjs';
+
+async function open() {
+  const g = await launchGame(DESKTOP, { url: GAME_URL + '?scene=serene&sceneKind=hush', scenes: true });
+  await g.page.waitForFunction(() => typeof startMatch === 'function', null, { timeout: T(20000) });
+  return g;
+}
+// 開局後把靜默改排在 lead 小節之後（只留一個），回傳那個小節
+async function startWithHush(page, { reduced = false } = {}) {
+  return page.evaluate((reduced) => new Promise((res) => {
+    profile.loadout = ['FOG', 'ABSORB', 'OVERDRIVE']; profile.reducedMotion = reduced;
+    startMatch('full');
+    const N = match.sides[1]; if (N && N.ai) { N.ai.skill = 0; N.ai.castChance = 0; N.ai.harmChance = 0; } // NOVA 不出手，畫面只看玩家
+    const f = () => {
+      const st = curStep();
+      if (st < 0) { requestAnimationFrame(f); return; }
+      const B = (st >> 4) + 3, SF = match.world.sceneFx;
+      SF.bars = [B]; SF.kinds = ['hush']; SF.routes = [null];
+      res({ B, H: SF.hushSteps, step: STEP });
+    };
+    f();
+  }), reduced);
+}
+const waitClass = (page, c, on = true, ms = 12000) => page.waitForFunction(([c, on]) => document.body.classList.contains(c) === on, [c, on], { timeout: T(ms), polling: 50 });
+const freq = (page) => page.evaluate(() => (audio.musicLp ? Math.round(audio.musicLp.frequency.value) : null));
+
+async function runSlap() {
+  const g = await open(); const { page, errors } = g;
+  try {
+    const { B, H } = await startWithHush(page);
+    assert.ok(await freq(page) >= 19000, 'slap: 有靜默的局建了濾波器，平時 20 kHz');
+    await waitClass(page, 'hush-pre');
+    assert.match(await page.evaluate(() => $('#sceneKind').textContent), /靜默/, 'slap: 場景列名稱');
+    await waitClass(page, 'hush-on');
+    await page.waitForTimeout(T(300));
+    assert.ok(await freq(page) < 1000, `slap: 靜默中音樂悶住（${await freq(page)} Hz）`);
+    const k0 = await page.evaluate(() => parseFloat(tracks.find((t) => TW(t).active).el.style.getPropertyValue('--hush-k')));
+    assert.ok(k0 > 0 && k0 <= 1, `slap: 光條比例 ${k0}`);
+    const r = await page.evaluate(() => { match.sides[0].energy = 60; updateHud(); const t = tracks.find((x) => TW(x).active); const sc = match.sides[0].score; slap(t); return { e: match.sides[0].energy, sc0: sc, sc1: match.sides[0].score, ring: !!t.el.querySelector('.hush-ring') }; });
+    assert.equal(r.e, 50, 'slap: 能量 −10'); assert.equal(r.sc1, r.sc0, 'slap: 不得分'); assert.ok(r.ring, 'slap: 波紋');
+    await page.waitForTimeout(T(60));
+    assert.ok(await page.evaluate(() => document.querySelectorAll('.grey-dot').length > 0), 'slap: 能量條掉灰色碎片');
+    assert.ok(await page.evaluate(() => !!document.querySelector('.ebar .drain.hush.go')), 'slap: 能量條灰色殘影');
+    await page.waitForTimeout(T(800));
+    const k1 = await page.evaluate(() => parseFloat(tracks.find((t) => TW(t).active).el.style.getPropertyValue('--hush-k')));
+    assert.ok(k1 < k0, `slap: 光條隨時間縮短（${k0} → ${k1}）`);
+    await waitClass(page, 'hush-on', false, (H * 0.125 + 4) * 1000);
+    assert.equal(await page.evaluate(() => $('.energy').classList.contains('en-gold')), false, 'slap: 拍過沒有閃金');
+    await page.waitForTimeout(T(400));
+    assert.ok(await freq(page) > 15000, `slap: 結束後音樂恢復（${await freq(page)} Hz）`);
+    assert.deepEqual(errors, [], 'slap: 無頁面錯誤');
+    console.log(`  slap OK（靜默小節 ${B}，${H} 步）`);
+  } finally { await g.close(); }
+}
+
+async function runHeld() {
+  const g = await open(); const { page, errors } = g;
+  try {
+    await startWithHush(page);
+    await waitClass(page, 'hush-on');
+    await page.evaluate(() => { match.sides[0].energy = 50; updateHud(); window.__gold = false; new MutationObserver(() => { if ($('.energy').classList.contains('en-gold')) window.__gold = true; }).observe($('.energy'), { attributes: true }); });
+    await waitClass(page, 'hush-on', false, 12000);
+    await page.waitForTimeout(T(50));
+    assert.equal(await page.evaluate(() => window.__gold), true, 'held: 忍住閃金');
+    assert.equal(await page.evaluate(() => match.sides[0].energy), 70, 'held: 能量 +20');
+    assert.deepEqual(errors, [], 'held: 無頁面錯誤');
+    console.log('  held OK');
+  } finally { await g.close(); }
+}
+
+async function runReduced() {
+  const g = await open(); const { page, errors } = g;
+  try {
+    await startWithHush(page, { reduced: true });
+    await waitClass(page, 'hush-on');
+    const r = await page.evaluate(() => { const t = tracks.find((x) => TW(x).active); slap(t); return { ring: !!t.el.querySelector('.hush-ring') }; });
+    await page.waitForTimeout(T(60));
+    assert.equal(r.ring, false, 'reduced: 沒有波紋');
+    assert.equal(await page.evaluate(() => document.querySelectorAll('.grey-dot').length), 0, 'reduced: 沒有碎片');
+    assert.deepEqual(errors, [], 'reduced: 無頁面錯誤');
+    console.log('  reduced OK');
+  } finally { await g.close(); }
+}
+
+async function runMenu() {
+  const g = await open(); const { page, errors } = g;
+  try {
+    await startWithHush(page);
+    await waitClass(page, 'hush-pre');
+    await page.evaluate(() => toMenu());
+    const r = await page.evaluate(() => ({ lp: audio.musicLp, cls: ['hush-pre', 'hush-on', 'hush-end'].some((c) => document.body.classList.contains(c)) }));
+    assert.equal(r.lp, null, 'menu: 濾波器拆掉'); assert.equal(r.cls, false, 'menu: 畫面清掉');
+    await page.evaluate(() => { const u = new URL(location.href); history.replaceState(null, '', u.pathname + '?scene=off'); startMatch('full'); });
+    assert.equal(await page.evaluate(() => audio.musicLp), null, 'menu: 沒有靜默的局不建濾波器');
+    assert.deepEqual(errors, [], 'menu: 無頁面錯誤');
+    console.log('  menu OK');
+  } finally { await g.close(); }
+}
+
+const RUNS = { slap: runSlap, held: runHeld, reduced: runReduced, menu: runMenu };
+const only = process.env.BA_ONLY ? process.env.BA_ONLY.split(',') : Object.keys(RUNS);
+for (const k of only) await RUNS[k]();
+console.log('PASS scene-hush');

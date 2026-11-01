@@ -439,6 +439,20 @@ body.theme-xfade, body.theme-xfade * { transition: background-color .9s ease, co
 body.reduced-motion .card.blessed:not(.slapped):not(.prev) .face::after, body.reduced-motion .track.bless-aim .pile::after { animation: none; }
 .gold-dot { position: fixed; left: 0; top: 0; width: 8px; height: 8px; border-radius: 50%; pointer-events: none; z-index: 60; background: radial-gradient(circle, #fff8dc 0 35%, #ffc94a 60%, rgba(255,190,60,0) 100%); box-shadow: 0 0 10px 3px rgba(255,200,90,.8); } /* W18c-3 拍中賜福牌的金光 */
 .energy.en-gold .ebar { box-shadow: 0 0 20px 4px rgba(255,205,100,.95); background-color: rgba(255,210,110,.35); } /* W18c-3：能量條閃金 */
+/* W18e 靜謐・靜默：預告褪色（背景蓋一層灰白薄紗，牌桌在上面不受影響）、能量條結銀霜；靜默中軌道底部銀色光條隨時間縮短；拍了＝波紋＋能量條掉灰色碎片 */
+#hushVeil { position: absolute; inset: 0; pointer-events: none; opacity: 0; background: radial-gradient(ellipse at 50% 55%, rgba(150,160,178,.28), rgba(112,122,142,.72)); transition: opacity var(--hush-in, 2s) ease-in; } /* 冷灰暗場（靜謐主題背景本來就淡，用壓暗＋去色才看得出「安靜了」） */
+body.hush-pre #hushVeil { opacity: .6; }
+body.hush-on #hushVeil { opacity: .9; transition-duration: .4s; }
+body.hush-end #hushVeil { opacity: 0; transition: opacity .25s ease-out; }
+body.hush-pre .energy .ebar, body.hush-on .energy .ebar { border-color: rgba(226,234,246,.95); box-shadow: inset 0 0 0 1px rgba(240,245,252,.9), 0 0 10px 2px rgba(200,214,236,.75); }
+body.hush-on .track .pile::after { content: ''; position: absolute; left: 8%; right: 8%; bottom: -24px; height: 6px; border-radius: 6px; pointer-events: none; transform: translateZ(40px) scaleX(var(--hush-k, 1)); background: linear-gradient(90deg, rgba(220,228,240,0), #eef3fb 30%, #fff 50%, #eef3fb 70%, rgba(220,228,240,0)); box-shadow: 0 0 18px 6px rgba(210,222,240,.7); }
+.pile .hush-ring { position: absolute; left: 50%; top: 50%; width: 40px; height: 40px; margin: -20px 0 0 -20px; border-radius: 50%; border: 2px solid rgba(238,244,252,.95); box-shadow: 0 0 12px rgba(200,214,236,.9); pointer-events: none; transform: translateZ(42px) scale(.3); animation: hushRing .45s ease-out forwards; }
+@keyframes hushRing { to { transform: translateZ(42px) scale(3.2); opacity: 0; } }
+.energy .ebar { position: relative; } /* W18e：灰色殘影以能量條定位 */
+.ebar .drain.hush { background: #d6deea; box-shadow: 0 0 8px rgba(200,214,236,.9); }
+.grey-dot { position: fixed; left: 0; top: 0; width: 7px; height: 7px; border-radius: 2px; pointer-events: none; z-index: 60; background: #cfd8e6; box-shadow: 0 0 6px rgba(200,214,236,.8); }
+body.reduced-motion #hushVeil { transition: none; }
+@media (prefers-reduced-motion: reduce) { #hushVeil { transition: none; } }
 .card.bless-land .face { animation: blessFlip var(--beat-sec, .5s) cubic-bezier(.2,.8,.3,1) both; } /* W18c-2 降臨：牌翻面露出 ✦ */
 @keyframes blessFlip { 0% { transform: rotateY(90deg) scale(1.06); filter: brightness(2.2); } 60% { filter: brightness(1.6); } 100% { transform: rotateY(0) scale(1.06); filter: none; } }
 @media (prefers-reduced-motion: reduce) { .card.bless-land .face { animation: none; } }
@@ -3346,6 +3360,7 @@ document.documentElement.dataset.theme = window.__theme;
     <canvas id="bgWhite" style="display:none"></canvas>
     <canvas id="themeFx" style="display:none"></canvas>
     <div class="horizon"></div>
+    <div id="hushVeil" aria-hidden="true"></div>
     <div id="scaler"><div id="camera"><div class="floor" id="floor"></div></div></div>
     <!-- W8 本地雙人：P2 的牌桌（單人局隱藏；左右／上下分割由 body.two-p.split-* 決定） -->
     <div id="half2" hidden>
@@ -4799,6 +4814,8 @@ function onSideEvent(e, sd) {
     case 'sceneGo': sceneGo(e); break;
     case 'sceneBless': sceneBlessFx(e); break; // W18c
     case 'sceneLily': sceneLilyFx(e); break;   // W18c
+    case 'hushSlap': hushSlapFx(e); break;     // W18e 靜默中拍了
+    case 'sceneHush': sceneHushFx(e); break;   // W18e 靜默結束
     case 'energyCap': updateHud(); break;      // W18c：能量條延長／收回（寬度由 updateHud 依上限算）
     case 'sceneHack': sceneHackFx(e); break; // W18b
     case 'sceneBan': sceneBanFx(e); break;   // W18b
@@ -5436,7 +5453,7 @@ function startTrackSource(buf, t0, offset) {
   if (pos >= buf.duration) return;
   const gain = ctx.createGain();
   gain.gain.value = 0.85; // 直接接 destination，不經 master／壓縮器，響度與原 HTMLAudio 相同
-  gain.connect(ctx.destination);
+  gain.connect(audio.musicLp || ctx.destination); // W18e：有靜默的對局經過音樂濾波器
   const src = ctx.createBufferSource();
   src.buffer = buf;
   src.connect(gain);
@@ -5909,6 +5926,11 @@ function sfx(type, arg) {
 }
 
 function scheduleStep(step, t, audioOnly = false) {
+  const md = audio.musicLp && !audio.dest ? audio.musicLp : null; // W18e：有靜默的對局，音樂（墊、鼓、樂器）改接濾波器；音效不受影響
+  if (md) audio.dest = md;
+  try { scheduleStepMusic(step, t, audioOnly); } finally { if (md) audio.dest = null; }
+}
+function scheduleStepMusic(step, t, audioOnly) {
   const bar = step >> 4, s = step & 15;
   const sec = secOfBar(bar), bi = bar - sec.start;
   if (s === 0 && !audio.trackPlaying) {
@@ -7398,6 +7420,7 @@ function toMenu() {
   show('#menu');
 }
 function stopAll() {
+  hushClear(); hushAudioDrop(); // W18e：回選單時拆掉靜默的畫面與音樂濾波器
   leaveOnline();
   soloDrv = null; soloShadow = null; recorder = null; playback = null; dailyRun = null; lead = null; // W10c1／W10c2／W10c3；B7①
   state.running = false; state.playing = false; state.mode = 'menu';
@@ -8109,6 +8132,7 @@ function startSong(def, opts) {
   const sceneFx = opts.replay ? (opts.replay.sceneFx || null)
     : (opts.kind === 'match' && opts.rival && !opts.twoP && !online.on && scSel ? BA.sceneFxMeta(def, dealSeed, sceneForce(scSel), scSel) : null);
   if (sceneFx) match.world.sceneFx = sceneFx;
+  hushAudioSetup(); // W18e：有靜默的對局才建音樂濾波器（其他局音訊路由與以前相同）
   // 開局一次產生整副牌：落點全集＝有計畫（對戰）用計畫的 list；沒有計畫（教學 2 實戰、練習）用不帶間隔、只排除靜態停牌的計畫
   dealCfg = { def, slots: (match.world.dealPlan || BA.planDeals(def, { holdSteps: BA.CONFIG.linkHoldSteps })).list, dropChance: opts.kind === 'match' ? BA.CONFIG.dropChance : 0,
     jokerRate: BA.sceneJokerRate(sceneFx) };
@@ -8179,6 +8203,7 @@ function sceneBarHide() { // 只收場景列與目標軌標示（動畫自己收
 }
 function sceneReset() { // 新對局：連動畫一起清掉
   sceneBarHide();
+  hushClear(); hushAudioDrop(); // W18e
   sereneAimClear();
   sereneLily = null;
   if (sereneGl) sereneGl.clear(); // W18c-2
@@ -8243,7 +8268,7 @@ const sceneForMatch = () => { const u = sceneUrl(); if (u) return u === 'off' ? 
 const sceneName = () => sceneForMatch(); // W18d：這個頁面下一局會用到的場景（網址優先，否則依主題與開關）；模型載入看它 // W18c：靜謐（賜福）原型旗標 // W18b：躁動（駭客／警察）原型旗標
 // W18a：測試／截圖用，網址 sceneKind=(car|smoke|hack|police)、sceneRoute=(A|B)；種類只收該場景有的（躁動：hack|police），都沒有時 null
 const sceneForce = (scene = 'neon') => {
-  const k = (location.search.match(/[?&]sceneKind=(car|smoke|hack|police|card|lily)(&|$)/) || [])[1], r = (location.search.match(/[?&]sceneRoute=(A|B)(&|$)/) || [])[1];
+  const k = (location.search.match(/[?&]sceneKind=(car|smoke|hack|police|card|lily|hush)(&|$)/) || [])[1], r = (location.search.match(/[?&]sceneRoute=(A|B)(&|$)/) || [])[1];
   const kk = k && BA.SCENES[scene].kinds.includes(k) ? k : null;
   return kk || (r && scene === 'neon') ? { ...(kk ? { kind: kk } : {}), ...(r && scene === 'neon' ? { route: r } : {}) } : null;
 };
@@ -8391,11 +8416,11 @@ function scenePropsTarget(e) {
   const i = activeTracks().findIndex((t) => t.id === e.track); // NOVA 小面板（#rival）的 chip
   return i >= 0 ? scenePropsRect(document.querySelectorAll('#rvTops .chip')[i]) : null;
 }
-const sceneKindLabel = (kind) => { const bar = $('#sceneBar'); if (bar) bar.classList.toggle('serene', kind === 'card' || kind === 'lily'); const el = $('#sceneKind'); if (el) el.textContent = { smoke: '悍馬・燻煙', hack: '駭客', police: '警察', card: '賜福・牌', lily: '賜福・百合' }[kind] || '跑車'; };
+const sceneKindLabel = (kind) => { const bar = $('#sceneBar'); if (bar) bar.classList.toggle('serene', kind === 'card' || kind === 'lily' || kind === 'hush'); const el = $('#sceneKind'); if (el) el.textContent = { smoke: '悍馬・燻煙', hack: '駭客', police: '警察', card: '賜福・牌', lily: '賜福・百合', hush: '靜默' }[kind] || '跑車'; };
 // ---- W18c 靜謐賜福畫面（賜牌／水晶百合；規則在引擎 sceneAct，這裡只吃事件）----
 // 預告期間（前一小節）：賜牌的軌邊泛起柔光（--bless-k 0→1），百合的光落在畫面中央（Task 6／7 接 3D 人形與粒子）。
 var sereneAim = null; // { from, to, ids } 預告進度；null＝沒有預告
-const sceneIsSerene = (kind) => kind === 'card' || kind === 'lily';
+const sceneIsSerene = (kind) => kind === 'card' || kind === 'lily' || kind === 'hush';
 const sceneLanesText = (tracks) => (tracks && tracks.length ? tracks.join('・') + ' 軌' : '');
 function sereneAimClear() { // 只收預告（WebGL 疊層的降臨／百合演出自己收尾；整個清掉用 sceneReset）
   sereneAim = null;
@@ -8463,6 +8488,13 @@ function sereneBeatVars(el) { // W18c-3：一拍秒數與相位，讓呼吸光�
   el.style.setProperty('--beat-sec', B.toFixed(3) + 's'); el.style.setProperty('--bless-phase', (-frac * B).toFixed(3) + 's');
 }
 function serenePreview(e) {
+  if (e.kind === 'hush') { // W18e：倒數到靜默開始
+    sceneShow = { at: e.bar * 16, tracks: [], res: null };
+    sceneKindLabel(e.kind); $('#sceneBar').classList.remove('res');
+    if (!$('#sceneBar').hidden) $('#sceneLanes').textContent = '';
+    sereneAimClear(); hushPreview(e);
+    return;
+  }
   const lilyAt = e.kind === 'lily' ? e.bar * 16 + match.world.sceneFx.lilySteps : e.bar * 16; // 百合：倒數到碎片注入能量條那一刻
   sceneShow = { at: lilyAt, tracks: e.tracks, res: null };
   sceneKindLabel(e.kind);
@@ -8482,7 +8514,7 @@ function sereneGlPerf(dtMs) { // 降級護欄：演出中連續 30 幀 > 20 ms �
   if (sereneSlow >= 30) { sereneGl.degrade(1); sereneSlow = 0; }
 }
 function sereneFrame() { // W19b：百合用小數拍數（sceneStepNow）。curStep() 取整數十六分音符，120 BPM 下百合每秒只動 8 格，看起來就是卡頓；預告光條每格寫一次 CSS 變數就夠
-  const st = curStep(), sf = sceneStepNow(); sereneAimFrame(st); sereneLilyFrame(sf); sereneGlFrame(sf);
+  const st = curStep(), sf = sceneStepNow(); sereneAimFrame(st); sereneLilyFrame(sf); sereneGlFrame(sf); hushFrame(st);
 }
 function sereneGlFrame(st) { // 每幀：WebGL 疊層只更新 uniform（拍數＝curStep / 4）
   const now = performance.now(); if (sereneLastT) sereneGlPerf(now - sereneLastT); sereneLastT = now;
@@ -8528,6 +8560,96 @@ function sceneLilyFx(e) { // 百合：碎片注入能量條那一刻；能量條
   const g = (e.gain || {})[0] || 0, x = (e.ext || {})[0] || 0;
   sereneRes(x > 0 ? `能量條延長 +${x}` : `能量 +${g}`, true);
 }
+// ---- W18e 靜謐・靜默（規則在引擎；這裡只吃 scenePreview／sceneGo／hushSlap／sceneHush）----
+var hush = null; // { bar, start, end, k } 進行中的靜默（含預告）；null＝沒有
+function hushPreview(e) {
+  const H = match.world.sceneFx && match.world.sceneFx.hushSteps; if (!H) return;
+  hush = { bar: e.bar, start: e.bar * 16, end: e.bar * 16 + H, k: null };
+  document.body.classList.remove('hush-end', 'hush-on');
+  document.body.style.setProperty('--hush-in', (STEP * 16).toFixed(2) + 's'); // 褪色花一整個預告小節
+  document.body.classList.add('hush-pre');
+  hushAudio(true, hush.start);
+}
+function hushGo(e) {
+  if (!hush || hush.bar !== e.bar) hushPreview(e); // 沒收到預告（例如中途載入）也照樣開始
+  document.body.classList.remove('hush-pre'); document.body.classList.add('hush-on');
+}
+function hushFrame(st) { // 每一步更新一次：光條長度＝剩下的比例（寫在作用中的軌道上，不寫整個牌桌）
+  if (!hush || !document.body.classList.contains('hush-on')) return;
+  const k = Math.max(0, Math.min(1, (hush.end - st) / (hush.end - hush.start)));
+  if (k === hush.k) return;
+  hush.k = k;
+  tracks.forEach((t) => t.el.style.setProperty('--hush-k', k.toFixed(3)));
+}
+function hushClear() {
+  hush = null;
+  document.body.classList.remove('hush-pre', 'hush-on', 'hush-end');
+  tracks.forEach((t) => t.el.style.removeProperty('--hush-k'));
+}
+function hushGhost(fill, before) { // 能量條掉下的那一段留灰色殘影（before／after 都是百分比寬度）
+  const after = parseFloat(fill.style.width) || 0, bar = fill.parentNode;
+  if (!bar || before <= after) return;
+  let g = bar.querySelector('.drain.hush');
+  if (!g) { g = document.createElement('i'); g.className = 'drain hush'; g.setAttribute('aria-hidden', 'true'); bar.appendChild(g); }
+  g.style.left = after + '%'; g.style.width = (before - after) + '%';
+  g.classList.remove('go'); void g.offsetWidth; g.classList.add('go');
+}
+function sereneGreyDrop(fill, n = 6) { // 能量條掉下灰色碎片（百合金光飛進來的反向）；減少動態不做
+  if (sceneReduced() || !document.body.animate) return;
+  const q = fill.getBoundingClientRect(), x0 = q.left + q.width;
+  for (let i = 0; i < n; i++) {
+    const sx = x0 - Math.random() * 24, sy = q.top + q.height / 2, dx = (Math.random() - 0.5) * 60, dy = 60 + Math.random() * 60;
+    const d = document.createElement('i'); d.className = 'grey-dot'; document.body.appendChild(d);
+    const a = d.animate([{ transform: `translate(${sx}px, ${sy}px) rotate(0deg)`, opacity: 1 }, { transform: `translate(${sx + dx}px, ${sy + dy}px) rotate(${Math.round(dx * 6)}deg)`, opacity: 0 }], { duration: 520, delay: i * 18, easing: 'cubic-bezier(.3,0,.8,.6)', fill: 'both' });
+    a.onfinish = () => d.remove();
+  }
+}
+function hushSlapFx(e) {
+  if (e.side === 0) {
+    const t = trackOf(0, e.track), pile = t && t.el.querySelector('.pile');
+    if (pile && !sceneReduced()) { const r = document.createElement('i'); r.className = 'hush-ring'; pile.appendChild(r); setTimeout(() => r.remove(), 500); }
+  }
+  if (!e.lost) return; // 已經扣滿：只有波紋
+  const fill = e.side === 0 ? $('#enFill') : $('#rvEn'); if (!fill) return;
+  const before = parseFloat(fill.style.width) || 0;
+  Promise.resolve().then(() => { // 同一輪事件裡的 hud 更新完再量
+    if (e.side === 1) renderRival();
+    hushGhost(fill, before);
+    if (e.side === 0) sereneGreyDrop(fill);
+  });
+}
+function sceneHushFx(e) {
+  const held = (e.held || []).includes(0), x = (e.ext || {})[0] || 0, g = (e.gain || {})[0] || 0;
+  document.body.classList.remove('hush-pre', 'hush-on'); document.body.classList.add('hush-end');
+  tracks.forEach((t) => t.el.style.removeProperty('--hush-k'));
+  setTimeout(() => document.body.classList.remove('hush-end'), 400);
+  hush = null;
+  hushAudio(false);
+  if (held) { sereneGoldFlash(); sereneRes(x > 0 ? `能量條延長 +${x}` : `能量 +${g}`, true); }
+  else sereneRes('靜默被打破', false);
+}
+// 音樂悶住：有靜默的對局在開局時插一個低通濾波器在音樂與 master 之間（疊層、墊、鼓、樂器、整首音檔）；平時 20 kHz 等於沒作用
+function hushAudioSetup() {
+  hushAudioDrop();
+  if (!audio.ctx || !(match.world.sceneFx && match.world.sceneFx.hushSteps)) return;
+  const lp = audio.ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 20000; lp.Q.value = 0.7;
+  lp.connect(audio.master);
+  audio.layerGains.forEach((g) => { g.disconnect(); g.connect(lp); });
+  audio.musicLp = lp;
+}
+function hushAudioDrop() {
+  const lp = audio.musicLp; if (!lp) return;
+  audio.layerGains.forEach((g) => { try { g.disconnect(); } catch (err) { /* 略 */ } g.connect(audio.master); });
+  try { lp.disconnect(); } catch (err) { /* 略 */ }
+  audio.musicLp = null;
+}
+function hushAudio(on, atStep) { // 預告：到靜默開始那一刻降到 500 Hz；結束：0.15 秒回到 20 kHz【推測】
+  const lp = audio.musicLp; if (!lp) return;
+  const f = lp.frequency, now = audio.ctx.currentTime;
+  f.cancelScheduledValues(now); f.setValueAtTime(Math.max(20, f.value), now);
+  if (on) f.exponentialRampToValueAtTime(500, now + Math.max(0.05, (atStep - sceneStepNow()) * STEP));
+  else f.exponentialRampToValueAtTime(20000, now + 0.15);
+}
 function scenePreview(e) {
   if (sceneIsSerene(e.kind)) { serenePreview(e); return; }
   const at = e.bar * 16;
@@ -8548,6 +8670,7 @@ function sceneGo(e) {
     if (gl) { gl.cue(Object.assign({ phase: 'lily', beat0: sereneLily.start / 4 }, sereneLily.pts)); sereneLily.gl = true; }
     return;
   }
+  if (e.kind === 'hush') { hushGo(e); return; } // W18e 靜默開始
   if (sceneIsSerene(e.kind)) return; // 賜牌：開演沒有畫面動作（光與人形由預告進度帶；降臨在 sceneBless）
   if (e.kind === 'hack' || e.kind === 'police') { // W18b 躁動：不預告、沒有車；規則在 sceneHack／sceneBan 才生效
     sfx(e.kind === 'hack' ? 'hackKeys' : 'copFall');
