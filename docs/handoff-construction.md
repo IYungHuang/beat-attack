@@ -644,6 +644,14 @@ W2／W3 與 W4 互不衝突，可並行；W6 開工前 W1 與 W4 必須已合併
 - 定位（2026-10-29 裁決）：NOISE 是「看錯」、FOG 是「看不清楚」；NOISE 單軌、只換圖騰、數字不動，費用由 30 降為 **20**（FOG 25）。PvE 維持 `novaHit 0.9`／`novaHarm 0.7`，是否再調等 W15c。
 - 修正（2026-10-29，`fix/w16a-noise-novaharm`）：`NOISE.novaHarm` 漏設，`NaN` 讓 NOVA 在雜訊期間永不共鳴；已補 0.7 並加回歸測試（`npm test` 455/455、golden 不變）。
 
+### W19　Retina／120Hz 掉幀修正（2026-11-01，`perf/w19-retina-120hz`）
+- 成因與裁決：`docs/construction/w19-guidance.md`；計畫 `docs/construction/w19-retina-120hz-plan.md`。製作人機器 120Hz＋DPR 2，60Hz／DPR 1 的測試量不到。
+- 修正：對局中背景 1 倍解析度、霓虹發光一半解析度、`#viewport` 不再每小節改尺寸、背景與物理特效預先編譯、特效畫布不每幀讀版面與重畫。
+- 新增 `tests/browser/perf-retina.mjs`（DPR 2；吞吐量、卡頓、預熱、版面穩定）、`tools/perf-trace.mjs`、`?perf=1` 面板。
+- 吞吐量（DPR 2）躁動 524／霓虹 423／靜謐 539 fps（修正前 174～281／127／249～412）。
+- W19b 百合卡頓：不是粒子數也不是掉幀，是百合吃整數十六分音符（120 BPM 每秒只動 8 格）；改用小數拍數 `sceneStepNow()`（`sereneFrame()`），粒子數不動。見 guidance §六。
+- 製作人實機：整體掉幀已改善，百合已變順（2026-11-01 試玩 OK）；待確認「下一段法則」取代說明那一行是否可接受。
+
 ### W18d　場景事件綁主題（2026-10-31，`feat/w18d-scene-by-theme`）
 - 裁決：場景事件只在 PVE（一般對戰 NOVA、每日挑戰）；綁主題、一主題一場景（`BA.THEME_SCENES`，可擴充）；設定「場景事件」預設開、可關；`?scene=` 留給測試（含 `off`）；次數以最新決定為準（霓虹 3～4、躁動 6～10）。指引 `docs/construction/w18d-guidance.md`，計畫 `docs/construction/w18d-scene-by-theme-plan.md`。
 - 前置：W18a 跑車（#128）、悍馬（#129）、W18b 躁動（#130）、W18c 靜謐（#131）已合併。

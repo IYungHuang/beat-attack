@@ -2446,6 +2446,47 @@
 
     function setVis(o, v) { if (o.visible !== v) o.visible = v; }
 
+    // W19：解析度倍率。選單維持原畫質（高 2、低 1.5）；對局中背景被牌桌蓋住又調暗，改用 1 倍（低畫質 0.75），
+    // 在 Retina／120Hz 上省下大部分顯示卡負擔（docs/construction/w19-guidance.md）。canvas 的 CSS 大小不變，由瀏覽器放大。
+    // W19：對局中才顯示的物件，第一次畫時才編譯繪圖程式、上傳貼圖（實測進對局第一幀 renderFrame 48 ms，programs 9→14）。
+    // 選單閒置時先用「對局中」的可見狀態編譯一次（compileAsync 不擋主執行緒），貼圖一併上傳，再恢復選單狀態。
+    let prewarmBusy = false, prewarmDone = '';
+    function schedulePrewarm() { // 閒置時才做；對局中不做（要在選單先準備好）
+      const run = () => { if (!(document.body && document.body.classList.contains('in-game'))) prewarmInGame(); };
+      if (window.requestIdleCallback) requestIdleCallback(run, { timeout: 2000 }); else setTimeout(run, 300);
+    }
+    function prewarmInGame() {
+      const key = curTheme + '/' + quality;
+      if (prewarmBusy || prewarmDone === key) return Promise.resolve(false);
+      prewarmBusy = true;
+      // compileAsync 在呼叫當下就同步收集物件、送出編譯，之後只是等完成——呼叫完立刻恢復選單的可見狀態與相機圖層
+      syncVisibility(true);
+      const mask = camera.layers.mask; camera.layers.enableAll(); // 躁動對局用的相機圖層與選單不同：預熱時全部看得到
+      const texs = new Set();
+      scene.traverseVisible((o) => { const ms = Array.isArray(o.material) ? o.material : [o.material]; ms.forEach((m) => { if (!m) return; Object.values(m).forEach((v) => { if (v && v.isTexture) texs.add(v); }); if (m.uniforms) Object.values(m.uniforms).forEach((u) => { if (u && u.value && u.value.isTexture) texs.add(u.value); }); }); });
+      let p;
+      try { p = renderer.compileAsync ? renderer.compileAsync(scene, camera) : (renderer.compile(scene, camera), Promise.resolve()); } catch (e) { p = Promise.reject(e); }
+      camera.layers.mask = mask; syncVisibility(!!(document.body && document.body.classList.contains('in-game')));
+      texs.forEach((t) => { try { renderer.initTexture(t); } catch (e) { /* 略 */ } });
+      return p.then(() => { prewarmBusy = false; prewarmDone = key; return true; }, () => { prewarmBusy = false; return false; });
+    }
+    function pixelRatioFor(inGame) {
+      const d = window.devicePixelRatio || 1, low = quality === 'low';
+      return inGame ? Math.min(d, low ? 0.75 : 1) : Math.min(d, low ? 1.5 : 2);
+    }
+    function applyPixelRatio(inGame) {
+      const pr = pixelRatioFor(inGame);
+      if (renderer.getPixelRatio() === pr) return;
+      renderer.setDrawingBufferSize(width, height, pr); // 一次設定尺寸與倍率（setPixelRatio＋setSize 會重新配置兩次）
+      if (composer) { if (composer.setPixelRatio) composer.setPixelRatio(pr); composer.setSize(width, height); }
+      fitBloom(inGame);
+    }
+    // W19：對局中發光（霓虹）用一半解析度計算——發光本來就是模糊，看不出差別；Retina／120Hz 上省約 2 ms
+    function fitBloom(inGame) {
+      if (!bloomPass || !bloomPass.setSize) return;
+      const pr = renderer.getPixelRatio(), k = inGame ? 0.5 : 1;
+      bloomPass.setSize(Math.max(1, Math.round(width * pr * k)), Math.max(1, Math.round(height * pr * k)));
+    }
     function syncVisibility(inGame) {
       const low = quality === 'low';
       setVis(buildingGroup, !inGame);
@@ -2504,6 +2545,7 @@
       groundSheenMat.uniforms.uOpacity.value = inGame ? 0.18 : (curTheme === 'dystopia' ? 0.35 : 0.52);
       marqueeTex.offset.x = (marqueeTex.offset.x + dt * 0.1) % 1;
 
+      applyPixelRatio(inGame);
       syncVisibility(inGame);
       const flickerOn = flickerAllowed();
       syncDystoHome(inGame, tSec, flickerOn && !reducedMotion());
@@ -2715,8 +2757,10 @@
     // ======================================================================
     // 7. API 介面
     // ======================================================================
+    schedulePrewarm();
     return {
       setTheme: function (theme) {
+        schedulePrewarm();
         curTheme = theme === 'dystopia' ? 'dystopia' : 'neon';
         scene.fog = curTheme === 'dystopia' ? fogDystopia : fogNeon;
         layerTex.forEach((t, i) => setTexImage(t, generateLayerCanvas(i, curTheme)));
@@ -2753,16 +2797,18 @@
           setTimeout(() => { glitchForce = -1; }, ms || 450);
         },
       },
+      prewarm: function () { return prewarmInGame(); },
+      _info: function () { return { programs: renderer.info.programs ? renderer.info.programs.length : -1, textures: renderer.info.memory.textures, geometries: renderer.info.memory.geometries, warm: prewarmDone }; }, // W19 測試／調查用
       _dysto: function () { return { on: dystoOn, layer: camera.layers.mask, sun: dystoGroup.visible, rows: WAVE_ROWS, fog: scene.fog ? +scene.fog.density.toFixed(5) : 0, fogColor: scene.fog ? scene.fog.color.getHexString() : '' }; },
       // 主題切換轉場用：立即重畫一幀並讀回像素（不需 preserveDrawingBuffer；同一呼叫內讀取）
       snapshot: function () { return BA.readbackFrame ? BA.readbackFrame(renderer, drawNow) : null; },
       // W8 雙人局：關掉雨絲與 10 秒一次的全螢幕故障（與 setQuality('low') 一起用，關閉招牌／窗戶閃爍）
       setCalm: function (on) { calm = !!on; rainSystem.visible = !calm; },
       setQuality: function (q) {
+        schedulePrewarm();
         quality = q === 'low' ? 'low' : 'high';
-        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, quality === 'low' ? 1.5 : 2));
         const inGame = document.body && document.body.classList.contains('in-game');
-        syncVisibility(!!inGame);
+        applyPixelRatio(!!inGame); syncVisibility(!!inGame);
         prepareGlitch();
       },
       updateParallax: function (sway, tilt) {
@@ -2780,8 +2826,10 @@
         height = h || canvas.clientHeight || window.innerHeight;
         camera.aspect = width / height;
         camera.updateProjectionMatrix();
-        renderer.setSize(width, height, false);
+        const ig = !!(document.body && document.body.classList.contains('in-game'));
+        renderer.setDrawingBufferSize(width, height, pixelRatioFor(ig)); // W19：直接用目前狀態的倍率，只配置一次（canvas 的 CSS 大小由頁面決定）
         if (composer) composer.setSize(width, height);
+        fitBloom(!!(document.body && document.body.classList.contains('in-game')));
         fitVignette();
         prepareGlitch();
       },

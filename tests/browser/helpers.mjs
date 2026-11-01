@@ -20,7 +20,7 @@ export const OUT_DIR = (() => {
 })();
 // W6f Q-G11：PW_CHROMIUM＝自訂 Chromium／headless shell 執行檔路徑（環境裝的 Playwright 瀏覽器版本不符時用）；未設定時行為不變。
 export const launchOptions = (extra = {}) => ({ args: ['--autoplay-policy=no-user-gesture-required', '--disable-audio-output', ...(process.env.BA_GPU ? ['--use-angle=metal', '--ignore-gpu-blocklist', '--enable-gpu-rasterization'] : [])], // BA_GPU=1：macOS 用 Metal 實機 GPU；預設無頭軟體繪圖（SwiftShader）一幀常 0.5～1.5 秒，寵物演出的效能／取樣測試會失敗
-  ...(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {}), ...extra });
+  ...(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {}), ...(process.env.BA_HEADED ? { headless: false } : {}), ...extra }); // BA_HEADED=1：開視窗（實機螢幕更新率，例如 120Hz；W19b 量百合用）
 const JUDGE_SRC = `window.__J = (() => {
   const now = () => MATCH_ENV.now();
   const C = (o) => Object.assign({ num: 3, color: 'RED', sym: '●', trap: false, fx: null, slapped: false }, o);
