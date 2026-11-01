@@ -222,7 +222,9 @@
       var g = geometry(part, model);
       var m = material(THREE, pal, part.mat);
       geos.push(g); mats.push(m);
-      group.add(new THREE.Mesh(g, m));
+      var mesh = new THREE.Mesh(g, m);
+      mesh.userData.mat = part.mat; // W14c：奧義光翼要從 shard 切出左右翼
+      group.add(mesh);
       // 霓虹線框：讓小尺寸也讀得出輪廓（黑核不描線）
       if (part.mat === 'void') return;
       var edges = new THREE.EdgesGeometry(g, 28);

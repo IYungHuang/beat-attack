@@ -56,10 +56,15 @@ async function runFire() {
     await page.waitForTimeout(T(700));
     assert.ok(await page.evaluate(() => parseFloat(getComputedStyle($('#ultStage .us-name')).opacity) > 0.5), 'fire: 奧義字砸下來');
     assert.ok(await page.evaluate(() => document.querySelectorAll('#ultStage .us-dot').length > 0), 'fire: 墨點');
+    assert.ok(await page.evaluate(() => $('#ultStage .us-ink').getAnimations().length === 1 && [...document.querySelectorAll('#ultStage .us-glow .ug')].filter((u) => u.getAnimations().length === 1).length === 4), 'fire: 筆順（字一段筆鋒掃動；四個字各一塊光暈依序亮起）');
     await page.keyboard.press('t');
     assert.deepEqual((await evs(page, 'ultDenied')).map((e) => e.why), ['used'], 'fire: 放過之後 T 被擋（一場一次）');
+    assert.ok(await page.evaluate(() => ultWings && ultWings._state().ready && ultWings._state().wings === 2 && $('#ultStage').classList.contains('has3d') && !!document.querySelector('#ultStage #ultWings')), 'fire: 流明 Lv3 3D 光翼在演出中升起（左右兩翼）');
     await page.waitForFunction(() => $('#ultAura').classList.contains('on'), null, { timeout: T(8000), polling: 30 });
     assert.equal(await page.evaluate(() => $('#ultAura').dataset.ult), 'SANCT', 'fire: 落地＝聖域光罩');
+    await page.waitForTimeout(T(600));
+    const w = await page.evaluate(() => ({ s: ultWings._state(), behind: document.querySelector('#viewport > #ultWings.behind') && document.querySelector('#ultWings').nextElementSibling === $('#scaler') }));
+    assert.ok(w.behind, 'fire: 落地後光翼退到牌桌後方（#scaler 前）'); assert.ok(w.s.k > 0.7 && w.s.op > 0.3, `fire: 光翼展開（k ${w.s.k.toFixed(2)}，透明度 ${w.s.op.toFixed(2)}）`);
     assert.equal(await page.evaluate(() => $('#ultStage').classList.contains('on')), false, 'fire: 落地時演出層收掉');
     assert.ok((await evs(page, 'ultSkip')).length >= 0);
     assert.ok(await page.evaluate(() => audio.musicLp && audio.musicLp.frequency.value > 0), 'fire: 有奧義的局建了音樂濾波器');
@@ -108,12 +113,40 @@ async function runReduced() {
     await page.waitForTimeout(T(500));
     const r = await page.evaluate(() => ({ still: $('#ultStage').classList.contains('still'), dots: document.querySelectorAll('#ultStage .us-dot').length, pet: getComputedStyle($('#ultStage .us-pet')).display }));
     assert.ok(r.still, 'reduced: still'); assert.equal(r.dots, 0, 'reduced: 沒有墨點'); assert.equal(r.pet, 'none', 'reduced: 沒有衝刺');
+    assert.equal(await page.evaluate(() => $('#ultStage .us-ink').getAnimations().length), 0, 'reduced: 沒有筆順動畫（字直接出現）');
     assert.deepEqual(errors, [], 'reduced: 無頁面錯誤');
     console.log('  reduced OK');
   } finally { await g.close(); }
 }
 
-const RUNS = { gauge: runGauge, fire: runFire, slot2: runSlot2, denied: runDenied, reduced: runReduced };
+async function runTestUrl() { // ?ult=REND,SCORCH：開局就是 Lv3、滿格、不限第 8 小節；放完補滿
+  const g = await launchGame(DESKTOP, { url: GAME_URL + '?ult=REND,SCORCH' }); const { page, errors } = g;
+  try {
+    await page.waitForFunction(() => typeof startMatch === 'function', null, { timeout: T(20000) });
+    await page.evaluate(() => new Promise((res) => {
+      Object.assign(profile, { wins: 0, pets: { LUME: false, NOCT: false, REND: false, SCORCH: false }, petsEquipped: [], petBond: {} }); // 存檔沒有寵物也能測
+      profile.loadout = ['FOG', 'ABSORB', 'OVERDRIVE']; window.__ult = [];
+      startMatch('full');
+      match.on((e) => { if (/^ult/.test(e.type)) window.__ult.push({ type: e.type, id: e.id }); });
+      const N = match.sides[1]; if (N && N.ai) { N.ai.skill = 0; N.ai.castChance = 0; N.ai.harmChance = 0; }
+      const f = () => { if (curStep() < 2) { requestAnimationFrame(f); return; } updatePetChip(); res(); }; f();
+    }));
+    const r = await page.evaluate(() => ({ ids: (match.sides[0].pets || []).map((p) => p.id + p.level), ready: $('#petChip').classList.contains('ult-ready') && $('#petChip2').classList.contains('ult-ready'), saved: profile.petsEquipped.length }));
+    assert.deepEqual(r.ids, ['REND3', 'SCORCH3'], 'testurl: 帶網址指定的兩隻 Lv3');
+    assert.ok(r.ready, 'testurl: 開局就能放'); assert.equal(r.saved, 0, 'testurl: 不寫進存檔');
+    await page.keyboard.press('r');
+    assert.equal((await evs(page, 'ultGo'))[0].id, 'SEVER', 'testurl: R＝斷界');
+    await page.waitForFunction(() => window.__ult.some((e) => e.type === 'ultEnd'), null, { timeout: T(20000), polling: 100 });
+    await page.waitForTimeout(T(100));
+    assert.ok(await page.evaluate(() => !match.sides[0].ult.used && $('#petChip2').classList.contains('ult-ready')), 'testurl: 放完補滿，可以再放');
+    await page.keyboard.press('t');
+    assert.equal((await evs(page, 'ultGo'))[1].id, 'BURN', 'testurl: 再按 T＝焚天');
+    assert.deepEqual(errors, [], 'testurl: 無頁面錯誤');
+    console.log('  testurl OK');
+  } finally { await g.close(); }
+}
+
+const RUNS = { testurl: runTestUrl, gauge: runGauge, fire: runFire, slot2: runSlot2, denied: runDenied, reduced: runReduced };
 const only = process.env.BA_ONLY ? process.env.BA_ONLY.split(',') : Object.keys(RUNS);
 for (const k of only) await RUNS[k]();
 console.log('PASS pet-ult');
