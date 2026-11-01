@@ -28,7 +28,9 @@ const SONGS = [['full', 'full', 4242], ['night', 'night', 4242], ['overclock', '
   // W11 寵物情境：流明要在 NOVA 放控制時真的觸發
   ['deck-pet', 'full', 4244, { loadout: ['DECOY', 'REVERSE', 'OVERDRIVE'], lvl: 'hell', every: 4, pet: 'LUME' }],
   // W12 寵物情境：宵要真的吸到 NOVA 能量（不帶反制卡，讓 NOVA 照常施法）
-  ['deck-noct', 'full', 4245, { loadout: ['FORESIGHT', 'OVERDRIVE', 'ABSORB'], lvl: 'hell', every: 4, pet: 'NOCT' }]];
+  ['deck-noct', 'full', 4245, { loadout: ['FORESIGHT', 'OVERDRIVE', 'ABSORB'], lvl: 'hell', every: 4, pet: 'NOCT' }],
+  // W14c 奧義情境：Lv3 流明，集滿就放曙光聖域（停發一小節、NOVA 干擾反彈）
+  ['deck-ult', 'full', 4246, { loadout: ['FORESIGHT', 'OVERDRIVE', 'FOG'], lvl: 'hell', every: 4, pet: 'LUME', bond: { LUME: 9 }, ult: true }]];
 const ONLY = (process.argv.find((a) => a.startsWith('--only=')) || '').slice(7).split(',').filter(Boolean);
 
 
@@ -66,6 +68,7 @@ try {
       if (id === 'deck-skim') assert.ok(a.final.extra.casts.some((x) => x[3] === 'SKIM' && x[2] === 'nova' && x[4] === 'hit'), `${id}: SKIM never landed`);
       if (id === 'deck-pet') assert.ok(a.final.extra.pet.length > 0, `${id}: LUME never triggered`);
       if (id === 'deck-noct') assert.ok(a.final.extra.pet.length > 0, `${id}: NOCT never drained`);
+      if (id === 'deck-ult') assert.ok(a.final.extra.ult.some((u) => u[1] === 'ultLand'), `${id}: 奧義沒有落地`);
     }
     const got = JSON.parse(JSON.stringify(sc ? { id, chart: chartId, seed, scenario: sc, ...a } : { id, seed, ...a })); // 與 fixture 同一種 JSON 往返
     if (capture) {

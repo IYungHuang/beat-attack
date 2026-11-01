@@ -170,6 +170,8 @@
     var seats = opts.init && (opts.init.humans || (opts.init.p2 ? [opts.init.p2] : null));
     var P2 = !!(seats && seats.length); // 多人類局（本地雙人以上）；名稱沿用，api.twoPlayer 也是這個旗標
     if (seats && seats.length > 3) throw new Error('createMatch: init.humans 最多 3 個（共 4 個人類 side）');
+    // W14c：任一隻寵物 Lv3 → 奧義計量（只在單人局；用到才設，沒有 Lv3 時快照不變）
+    if (!P2 && cfg.ult && petsOf(side).some(function (q) { return (q.level || 1) >= 3 && petDefOf(q) && petDefOf(q).ult; })) side.ult = { g: 0, used: false };
     var sides = [side];
     if (P2) {
       seats.forEach(function (o) {
@@ -359,6 +361,7 @@
       var pts = Math.round((base + Math.min(side.combo, 25) * 10) * mult() * gm * dbl * tm);
       side.score += pts;
       addEnergy(en + (grade === 'perfect' ? talOf(side, 'perfectEnergy') : 0));
+      if (tr && (grade === 'perfect' || grade === 'good')) ultGain(side, cfg.ult[grade]); // W14c：拍中累積奧義計量（共鳴不算）
       // W16a 充能（CHARGE）：16 步內每次 PERFECT 額外 +3 能量，每小節最多 10 次（走 addEnergy，吃 FLOW／成長）
       if (tr && grade === 'perfect' && side.chargeUntil && curStep() < side.chargeUntil) {
         var chBar = Math.floor(curStep() / 16);
@@ -427,6 +430,8 @@
       // W10d 步驟 4（Q-N2）：人類對 NOVA 的 TIMESTOP 凍結期間，NOVA 不加分也不扣分；
       // 連擊、能量、命中數、共鳴數照算（只擋分數）。多人類局（Q-N7）不套用。
       var frozen = !P2 && rivalOn() && sides[0].stopUntil > 0 && curStep() < sides[0].stopUntil;
+      if (ultOn('ultBurn')) frozen = true; // W14c 焚天：拍中也不得分（連擊照算）
+      var eclipsed = ultOn('ultEclipse'); // W14c 全蝕：期間不回能量
       if (kind === 'joker') kind = 'hit'; // W10a2：NOVA 拍中缺口鬼牌＝+100 基礎（同 slapBase）＋連擊項，與一般命中同規則
       if (kind === 'hit' || kind === 'harm') {
         S.combo++;
@@ -434,8 +439,8 @@
         if (kind === 'harm') S.harmonies++;
         S.maxCombo = Math.max(S.maxCombo, S.combo);
         if (!frozen) S.score += ((kind === 'hit' ? R.slapBase : R.harmBase) + Math.min(S.combo, 25) * R.harmComboK) * (kind === 'hit' && isDouble(S, tid) ? 2 : 1);
-        S.energy = Math.min(100 + capBonus(S), S.energy + (kind === 'harm' ? R.energyGain.harm : card.fx === 'RES' ? R.energyGain.res : R.energyGain.hit));
-        if (kind === 'hit' && card && card.blessed) S.energy = Math.min(100 + capBonus(S), S.energy + BA.SCENE_CFG.cardEnergy); // W18c：NOVA 拍中被賜福的牌也額外補能量
+        if (!eclipsed) S.energy = Math.min(100 + capBonus(S), S.energy + (kind === 'harm' ? R.energyGain.harm : card.fx === 'RES' ? R.energyGain.res : R.energyGain.hit));
+        if (!eclipsed && kind === 'hit' && card && card.blessed) S.energy = Math.min(100 + capBonus(S), S.energy + BA.SCENE_CFG.cardEnergy); // W18c：NOVA 拍中被賜福的牌也額外補能量
         var got = S.score - before;
         emit({ type: 'score', side: 1, score: S.score, combo: S.combo, energy: S.energy, delta: got });
         skimTake(1, got);
@@ -466,6 +471,7 @@
     // NOVA 的輸入（控制器 novaAi.js 產生）：slap＝結算一個到期的拍牌決策；harmony＝快照仍相符才得分；queueCast／cast＝施法。
     function aiInput(act) {
       var S = nova;
+      if ((act.type === 'harmony' || act.type === 'slap') && (ultOn('ultSever') || inUltPause(curStep()))) return; // W14c 斷界／奧義停發：NOVA 不能拍牌、不能共鳴（決策取消、沒有效果；共鳴寬限也不算）
       if (act.type === 'harmony') {
         var hzh = hushAt(curStep());
         if (hzh) { // W18e 靜默：NOVA 的共鳴同樣依 hushSlip（失手＝只扣能量，否則取消）；軌道碼用 9 和拍牌分開
@@ -606,6 +612,7 @@
     }
     function harmony() {
       var now = T();
+      if (inUltPause(curStep())) return; // W14c：停發中桌上沒有牌，共鳴不判
       var hz = hushAt(curStep());
       if (hz) { hushSlap(me, side, null, hz); return; } // W18e 靜默：共鳴也不得分，同拍牌只扣能量（製作人 2026-11-01）
       if (!isLinked() && !(now - side.linkOffT <= graceSec())) { mistake(null, '未連線', 50); emit({ type: 'harmonyResult', side: me, ok: false }); return; }
@@ -722,12 +729,12 @@
     // ---- W11：寵物助手（流明，解除型）----
     // 只在對 NOVA 的單人 PvE 生效。資料在 src/pets.js；沒載入時用流明的固定值（Node 測試可只載引擎）。
     // 注意：這個函式在 createMatch 開頭（init 套用時）就會被呼叫，不能依賴後面才賦值的 var。
-    function petFallback() { return { id: 'LUME', role: 'cleanse', uses: 1, cooldown: 32, minSteps: 4, refund: [0, 0, 4, 8] }; }
+    function petFallback() { return { id: 'LUME', role: 'cleanse', uses: 1, cooldown: 32, minSteps: 4, refund: [0, 0, 4, 8], ult: { id: 'SANCT', name: '曙光聖域', steps: 64 } }; }
     function petFallbackById(id) {
       if (id === 'LUME') return petFallback();
-      if (id === 'NOCT') return { id: 'NOCT', role: 'drain', uses: 6, interval: 32, firstAt: 32, drain: 16, drainBonus: [0, 0, 1, 2] };
-      if (id === 'REND') return { id: 'REND', role: 'attack', target: 'delay', delay: 0.25, interval: 48, firstAt: 48, uses: 4, bonus: [0, 0, 0.05, 0.10] };
-      if (id === 'SCORCH') return { id: 'SCORCH', role: 'attack', target: 'castCost', costBonusBase: 12, interval: 64, firstAt: 64, uses: 3, bonus: [0, 0, 2, 4] };
+      if (id === 'NOCT') return { id: 'NOCT', role: 'drain', uses: 6, interval: 32, firstAt: 32, drain: 16, drainBonus: [0, 0, 1, 2], ult: { id: 'ECLIPSE', name: '全蝕', steps: 32 } };
+      if (id === 'REND') return { id: 'REND', role: 'attack', target: 'delay', delay: 0.25, interval: 48, firstAt: 48, uses: 4, bonus: [0, 0, 0.05, 0.10], ult: { id: 'SEVER', name: '斷界', steps: 16 } };
+      if (id === 'SCORCH') return { id: 'SCORCH', role: 'attack', target: 'castCost', costBonusBase: 12, interval: 64, firstAt: 64, uses: 3, bonus: [0, 0, 2, 4], ult: { id: 'BURN', name: '焚天', steps: 32 } };
       return null;
     }
     function petDefOf(P) {
@@ -771,6 +778,66 @@
       if (def.role === 'drain' || def.role === 'attack') st.nextAt = Math.max(0, (o.nextAt != null ? o.nextAt : (def.firstAt || def.interval || 32)) | 0);
       return st;
     }
+    // W14c 奧義計量：只在對 NOVA 的單人局、還沒放過；值變了才發事件（滿格 full=true）
+    function ultGain(D, n) {
+      if (!D || !D.ult || D.ult.used || P2 || !rivalOn() || !(n > 0)) return;
+      var g = Math.min(cfg.ult.max, D.ult.g + n);
+      if (g === D.ult.g) return;
+      D.ult.g = g;
+      emit({ type: 'ultGauge', side: sides.indexOf(D), g: g, full: g >= cfg.ult.max });
+    }
+    // W14c 奧義發動：計量滿、第 minBar 小節後、曲子剩 ≥ endGuardBars 小節；該格是 Lv3 且有奧義。一場一次（兩格擇一）。
+    // 下一小節開頭起停發 pauseSteps（雙方），停發結束那一步（land）效果落地，持續 def.ult.steps。
+    function ultFire(slot) {
+      var U = side.ult;
+      if (!U || P2 || !rivalOn()) return;
+      var deny = function (why) { emit({ type: 'ultDenied', side: me, slot: slot, why: why }); };
+      if (U.used) return deny('used');
+      var P = petsOf(side)[slot | 0], def = P && petDefOf(P);
+      if (!P || (P.level || 1) < 3 || !def || !def.ult) return deny('slot');
+      if (U.g < cfg.ult.max) return deny('gauge');
+      var st = curStep(), bar = Math.floor(st / 16);
+      if (bar < cfg.ult.minBar) return deny('early');
+      if (env.totalSteps && env.totalSteps - st < cfg.ult.endGuardBars * 16) return deny('late');
+      var from = (bar + 1) * 16, land = from + cfg.ult.pauseSteps;
+      U.used = true; U.id = def.ult.id; U.slot = slot | 0; U.from = from; U.land = land; U.until = land + def.ult.steps; U.phase = 'pause';
+      world.ultPause = { from: from, to: land };
+      if (def.ult.id === 'SANCT') { side.fogUntil = 0; side.lock = null; side.reverseUntil = 0; side.noise = null; side.fakeLeft = 0; } // 曙光聖域：按下當下解除自己身上的控制
+      emit({ type: 'ultGo', side: me, slot: U.slot, id: U.id, from: from, land: land });
+      emit({ type: 'hud', side: me });
+    }
+    // 每次推進：停發結束→效果落地；到期→收尾（欄位用完就刪，快照乾淨）
+    function ultTick(D) {
+      var U = D.ult, st = curStep();
+      if (!U || !U.phase) return;
+      // 停發一開始：雙方桌上的牌清掉（比照跑車撞牌：留殘影、不算漏拍、不動分數連擊）——演出時牌桌安靜，NOVA 也不能趁機得分
+      if (U.phase === 'pause' && !U.swept && st >= U.from) {
+        U.swept = true;
+        var swept = {};
+        for (var si = 0; si < sides.length; si++) {
+          var S = sides[si];
+          if (!S || (S.kind === 'ai' && !S.on)) continue;
+          activeIds().forEach(function (id) { var c = S.tops[id]; if (!c) return; S.prevs[id] = c; S.tops[id] = null; (swept[si] = swept[si] || []).push(id); });
+        }
+        emit({ type: 'ultSweep', side: -1, swept: swept });
+      }
+      if (U.phase === 'pause' && st >= U.land) {
+        U.phase = 'on';
+        delete world.ultPause;
+        if (U.id === 'SANCT') D.ultSanct = U.until;
+        else if (U.id === 'ECLIPSE') { nova.energy = 0; nova.cast = null; nova.ultEclipse = U.until; } // 已排隊的施法取消、能量不退
+        else if (U.id === 'SEVER') nova.ultSever = U.until;
+        else if (U.id === 'BURN') nova.ultBurn = U.until;
+        emit({ type: 'ultLand', side: me, id: U.id, until: U.until });
+        emit({ type: 'hud', side: me });
+      } else if (U.phase === 'on' && st >= U.until) {
+        U.phase = 'done';
+        delete D.ultSanct; delete nova.ultEclipse; delete nova.ultSever; delete nova.ultBurn;
+        emit({ type: 'ultEnd', side: me, id: U.id });
+      }
+    }
+    var ultOn = function (key) { var u = nova && nova[key]; return !!u && curStep() < u; };
+    function inUltPause(step) { var p = world.ultPause; return !!p && Number.isFinite(step) && step >= p.from && step < p.to; }
     // NOVA 的控制命中玩家後呼叫：依 FOG → LOCK → REVERSE → NOISE → FAKE 解除 1 個。
     // 不改 immuneUntil、不改分數／能量／連擊／疊層，也不新增亂數。
     function petReact(D, id, st, to) {
@@ -909,6 +976,13 @@
         emit({ type: 'cast', from: from, to: to, id: id, reflected: !!reflected, result: 'hit' });
         return;
       }
+      // W14c 曙光聖域：期間 NOVA 的任何干擾都反彈回 NOVA（反彈回去的 reflected=true 走 NOVA 分支，不會再彈）
+      if (sides[from].kind === 'ai' && D.ultSanct && curStep() < D.ultSanct) {
+        emit({ type: 'cast', from: from, to: to, id: id, result: 'sanct' });
+        cast(to, from, id, true, null);
+        emit({ type: 'hud', side: to });
+        return;
+      }
       // W10c5 天賦「鐵壁」：每段開頭第一次 NOVA 的干擾自動擋下（不給能量、不給免疫）
       if (sides[from].kind === 'ai' && talOf(D, 'ironWall') && D.talWallSec !== secKey()) {
         D.talWallSec = secKey();
@@ -946,6 +1020,7 @@
       else if (id === 'SKIM') D.skim = skimOf(from, st);
       else if (id === 'STEAL') { D.energy = Math.max(0, D.energy - 25); D.combo = 0; D.layerMeter = BA.layerDrop(D.layerMeter, cfg.layers.thresholds, 2); sides[from].energy = Math.min(100 + capBonus(sides[from]), sides[from].energy + 25); if (world.stolen) world.stolen[to] = true; }
       emit({ type: 'cast', from: from, to: to, id: id, result: 'hit' });
+      if (sides[from].kind === 'ai') ultGain(D, cfg.ult && cfg.ult.hitBy); // W14c：被 NOVA 干擾／竊取命中＝奧義計量一大格（擋下的不算）
       if (isControl(id)) petReact(D, id, st, to); // W11：流明在 cast 之後、hud 之前解除
       if (id === 'STEAL' && hadCombo) emit({ type: 'feedback', side: to, id: 'comboDown', track: null }); // STEAL 歸零連擊並退 2 層（W6e2）；其餘卡不抽層
       emit({ type: 'layers', side: to, level: BA.layerLevel(D.layerMeter, cfg.layers.thresholds) });
@@ -1034,6 +1109,7 @@
 
     // 動態共鳴停牌期間被吃掉的牌，停牌結束時若等下一個計畫落點會超過 maxEmpty，就補發（以原計畫步 h.step 為鍵）。
     function releaseHeldDeal(st) {
+      if (world.ultPause && inUltPause(st)) { world.heldDeal = null; return; } // W14c：停發中不補發
       var h = world.heldDeal, plan = world.dealPlan;
       if (!h || !plan || st < world.holdUntil) return;
       world.heldDeal = null;
@@ -1212,6 +1288,11 @@
       // 不在牌堆計畫中的落點（沒有牌）一律略過（W6e1 起沒有追加落點；保險：個人連線與譜面停牌重疊等邊角）
       var dk = env.deck();
       if (dk && (e.type === 'deal' || e.type === 'rdeal') && Number.isFinite(e.step) && !dk.cardAt(trId(e.type === 'deal' ? e.tr : e.id), e.step)) return;
+      // W14c 奧義停發：這一小節雙方都不發新牌（不算略過次數、不算漏拍；停牌中留著的牌也丟掉，不在停發後補出）
+      if ((e.type === 'deal' || e.type === 'rdeal') && inUltPause(e.step)) {
+        if (e.type === 'deal') { world.lastDealtStep = e.step; world.heldDeal = null; emit({ type: 'ultSkip', side: -1, track: trId(e.tr), step: e.step }); }
+        return;
+      }
       if (e.type === 'deal') {
         var tid0 = trId(e.tr);
         // REST（全局，W6e1）：排程時就生效，不論玩家是否凍結／共鳴停牌（雙方一致）
@@ -1318,6 +1399,7 @@
       if (side.castQ && env.running() && curStep() >= side.castQ.at) { var pq = side.castQ; side.castQ = null; if (rivalOn()) cast(me, pq.to !== undefined ? pq.to : targetOf(me), pq.id, false, pq.lane); }
       // W12：吸能量型寵物（宵）按間隔觸發；只在單人 PvE，沒裝備時 side.pet 不存在。
       if (env.running() && petsOf(side).length) petTick(side);
+      if (side.ult && side.ult.phase) ultTick(side); // W14c
     }
 
     function harmonyInfoApi(S, ids) {
@@ -1338,6 +1420,7 @@
             if (act.type === 'slap') slap(act.track);
             else if (act.type === 'harmony') harmony();
             else if (act.type === 'ability') useAbility(act.i);
+            else if (act.type === 'ult') ultFire(act.slot); // W14c
           });
         } finally { var ev = leave(p); }
         return ev;
@@ -1388,6 +1471,7 @@
     // NOVA 控制器：只讀狀態、產生 input(1, …)。沒載入 novaAi.js 時 NOVA 不動（Node 測試可單獨載引擎）。
     if (BA.createNovaController && !P2) ai = BA.createNovaController(api, { // W8：雙人局沒有 NOVA
       erng: erng, cardFor: cardFor, curStep: function () { return curStep(); }, isLinked: function (who) { return isLinkedAt(curStep(), who); }, now: T, blocked: function (to, id, at) { return blocked(to, id, at) || skimBlocked(to, id, at); }, stepSec: function () { return env.step(); }, recordTops: function (S, at) { recordTops(S, at, activeIds()); }, sceneInfect: function (S, id, step, c, at) { return infectCard(sides.indexOf(S), id, step, c, at); }, hushAt: hushAt,
+      ultSevered: function (st) { return !!nova.ultSever && st < nova.ultSever; }, // W14c 斷界：被斬斷期間被蓋掉的目標牌不算 NOVA 漏拍
       cardIsTarget: cardIsTarget, activeIds: activeIds, harmonyInfo: harmonyInfoApi, jokerNeeded: jokerNeeded, mode: env.mode, cfg: cfg, emit: emit, trackCode: TRACK_CODE,
     });
     api.isBanned = function (c) { return !!(c && c.banned); }; // W18b：FORBIDDEN 失效牌（AI 共用）

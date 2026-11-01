@@ -78,7 +78,7 @@
 | W11 | 寵物助手第一批：流明（解除型） | `feat/w11-pet-assistant` | W10a、W10b、W10e | S～M 共 5 步【推測】 | ✅ **#105 已合併**（2026-10-28，`57462f0`，與 W12 同一個 PR）；`npm test` 383/383、golden 10/10、sim 校正 normal +2.4 pp；真機手感仍待製作人試玩 |
 | W12 | 寵物系統第二批：發現、收藏、第二隻、養成、美術 | `feat/w11-pet-assistant`（延續） | W11 | 待估 | ✅ **#105 已合併**（2026-10-28，`57462f0`）：W12a 解鎖／揭示 ✅、W12b 收藏＋宵 ✅（`npm test` 391/391、golden 11/11）、W12c 羈絆 ✅（`npm test` 398/398、`pet-bond` PASS、golden 11/11、宵基礎 18→16）；W12d Blender 美術 ✅（`pet-art` 桌機＋手機 PASS、`npm test` 398/398、golden 11/11）；指引 `docs/construction/w12-guidance.md` |
 | W13 | 寵物生效演出（流明光束打碎控制、宵抽 NOVA 能量）與升級演出 | `docs/w13-pet-vfx`（PR #106，指引＋施工同一分支） | W12（W12d 3D 圖騰）、W10a hexPhysics | W13a 3～4、W13b 1～1.5 人日【推測】 | ✅ **#106 已合併**（2026-10-28，`50159bb`）：Q-P22～Q-P47 全部裁決（照建議）；W13a ✅、W13b ✅；W14 只含設計；指引 `docs/construction/w13-guidance.md` |
-| W14 | 寵物形態（每階段）、Lv3 目標任務＋材料、特殊奧義 | `feat/w14a-pet-forms`（#109）、`feat/w14d-pet-showcase`（#110）；W14b／c 待開 | W13、B6（已合併） | 6.5～9 人日【推測】 | 🔧 **W14a ✅ #109（`cae92c0`）、W14d ✅ #110（`77eb391`）**；W14b／W14c 設計已裁決、**等真人試玩**；W14c 另等奧義鍵 `R` 裁決；W14b 發材料前必須呼叫 `BA.punish.canEarnProgress`（B6 已合併）；W14c 影響平衡，必跑 sim |
+| W14 | 寵物形態（每階段）、Lv3 目標任務＋材料、特殊奧義 | `feat/w14a-pet-forms`（#109）、`feat/w14d-pet-showcase`（#110）；W14b／c 待開 | W13、B6（已合併） | 6.5～9 人日【推測】 | 🔧 **W14a ✅ #109（`cae92c0`）、W14d ✅ #110（`77eb391`）**；**W14c 奧義重新設計已定案（2026-11-01，`docs/design/w14c-pet-ult-design.md`）**：四隻寵物各一招、集滿計量才能放、一場一次、R／T 鍵、演出那一小節雙方停發、Lv3 直接解鎖；W14b 材料／試煉暫不施工；W14c 影響平衡，必跑 sim |
 | B6 | 存檔篡改判定與懲罰（🤡）修正：演出外洩、checksum v2（`_ckv: 2`）、懲罰語意 | `docs/b6-save-tamper` | — | 2～3.25 人日【推測】 | ✅ **#107 已合併**（2026-10-28，`b817a33`）：Q-S1～Q-S11 方案 B；`src/saveguard.js`、🎭 說明＋重置存檔、移除小丑與偷錢；R1～R8 回歸；施工紀錄 [b6-guidance.md](construction/b6-guidance.md) §10 |
 | B7 | 重開／退出後開場追趕多步；寵物裝備快速雙擊 SFX 疊音 | `fix/audio-restart-catchup-sfx-overlap` | — | — | ✅ **#111 已合併**（2026-10-28，`7037aff`）：① 已修（`guardLead()`＋第 0 步才起播音軌）；② 無法重現，只留限音護欄；見 [backlog.md](backlog.md) B7 |
 | W15 | 新手難度曲線：曲目星級自動計算（D14 密度帶）、新手推薦、新存檔預設 easy、流明提早 | `feat/w15-difficulty-curve`（指引 `docs/construction/w15-guidance.md`） | W10e、W12 | W15a／b 2～3 人日、W15c 2～3 人日【推測】 | ✅ **#112 已合併**（2026-10-28，`d178d79`）：W15a ✅、W15b ✅；W15c（譜面／平衡）⏸ 等 PM 確認與 3～5 份真人新手回放 |
@@ -643,6 +643,12 @@ W2／W3 與 W4 互不衝突，可並行；W6 開工前 W1 與 W4 必須已合併
 - 模擬【推測】：基線 FOG,ABSORB,OVERDRIVE 98.8／89.8／72.1／51.1%；EMBER,CHARGE,FINALE 97.9／84.7／64.1／40.1%；WARD,NOISE,GAMBLE 98.4／89.5／69.9／46.5%（full、2000 場、種子 20261018、參考玩家 0.7／0.60s）。
 - 定位（2026-10-29 裁決）：NOISE 是「看錯」、FOG 是「看不清楚」；NOISE 單軌、只換圖騰、數字不動，費用由 30 降為 **20**（FOG 25）。PvE 維持 `novaHit 0.9`／`novaHarm 0.7`，是否再調等 W15c。
 - 修正（2026-10-29，`fix/w16a-noise-novaharm`）：`NOISE.novaHarm` 漏設，`NaN` 讓 NOVA 在雜訊期間永不共鳴；已補 0.7 並加回歸測試（`npm test` 455/455、golden 不變）。
+
+### W14c　寵物奧義（2026-11-01，`feat/w14c-pet-ult`）
+- 設計 `docs/design/w14c-pet-ult-design.md`（製作人定案）；計畫 `docs/construction/w14c-pet-ult-plan.md`；施工紀錄 `docs/construction/w14c-guidance.md`。
+- 規則：Lv3 寵物直接解鎖；計量只靠拍中（PERFECT 10／GOOD 6）與被 NOVA 干擾或竊取（25），滿 100 才能放；第 8 小節後、曲尾 2 小節前；一場一次（兩格擇一，R／T）；下一小節雙方停發；效果：曙光聖域 4 小節反彈、全蝕能量歸零 2 小節不回、斷界 NOVA 1 小節不能拍、焚天 NOVA 2 小節不得分。
+- 回放碼 U／V；新 golden `deck-ult`，既有 fixture 不變；`cfgHash` 改變（網頁與伺服器同 commit 部署）。
+- 待製作人：試玩手感（集滿時機、四個效果強度與持續時間）；寵物衝刺目前用晶片圖示（不是 Lv3 3D 形態）；毛筆字授權標示待確認。
 
 ### W18e　靜謐・靜默（負面事件）（2026-11-01，`feat/w18e-serene-silence`）
 - 設計與裁決：`docs/design/w18e-serene-silence-design.md` §9；計畫 `docs/construction/w18e-serene-silence-plan.md`；施工紀錄 `docs/construction/w18e-guidance.md`。

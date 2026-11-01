@@ -3,6 +3,8 @@ export // 在頁面內執行（字串化送進去）：回傳 { trace, final }�
 const RUN = (chartId, seed, sc) => {
   profile.loadout = sc ? sc.loadout.slice() : ['OVERDRIVE', 'FOG', 'ABSORB']; profile.novaLevel = sc ? sc.lvl : 'normal';
   profile.pet = sc && sc.pet ? sc.pet : null; // W11：沒有 sc.pet 的既有情境明確不帶寵物（golden 不變）
+  profile.petsEquipped = profile.pet ? [profile.pet] : []; // W14c：一律只用 sc.pet（避免上一個情境留下的裝備）
+  profile.petBond = sc && sc.bond ? { ...sc.bond } : {}; // W14c：Lv3 奧義情境用 bond；其餘情境＝新存檔的 Lv1（與以前相同）
   // W10b：黃金向量／NOVA 校正以無成長玩家為基準（w10b-guidance §2.7）；卡牌等級維持 Lv1（新存檔）
   profile.wins = 0; // 0 勝＝PvE 成長 0 階
   startMatch(chartId);
@@ -20,6 +22,7 @@ const RUN = (chartId, seed, sc) => {
   const S = match.sides[0], W = match.world, N = match.sides[1];
   const extra = { casts: [], abilities: [] }; // 只有多卡組情境寫進 fixture
   if (sc && sc.pet) extra.pet = []; // W11：只有寵物情境記錄；既有 fixture 不受影響
+  if (sc && sc.ult) extra.ult = []; // W14c：只有奧義情境記錄
   // 逐事件（Q-B6）：玩家每次計分變動 ['s', 步, 細分, delta] 與每次拍牌／共鳴結果 ['r', 步, 細分, res, grade]
   const perEvent = [], at = { step: -1, k: 0 };
   match.on((e) => {
@@ -32,6 +35,7 @@ const RUN = (chartId, seed, sc) => {
     if (e.type === 'cast') extra.casts.push([match.curStep(clockOverride), nv(e.from), nv(e.to), e.id, e.result]);
     else if (e.type === 'ability' && e.ok) extra.abilities.push([match.curStep(clockOverride), e.id]);
     else if (sc.pet && e.type === 'petAct') extra.pet.push([match.curStep(clockOverride), e.id, e.cleared, e.uses]);
+    else if (sc.ult && /^ult(Go|Land|End)$/.test(e.type)) extra.ult.push([match.curStep(clockOverride), e.type, e.id]);
   });
   const vec = () => [S.score, S.combo, S.energy, S.hits, S.misses, N.score, N.combo, N.energy,
     BA.layerLevel(S.combo, BA.CONFIG.layers.thresholds)];
@@ -56,6 +60,7 @@ const RUN = (chartId, seed, sc) => {
         acts.push({ at: base + 0.3, fn: () => { if (match.isLinked(clockOverride) && state.playing) match.input(0, { type: 'harmony' }, clockOverride); } });
         const ai = sc ? (bar > 0 && bar % sc.every === 0 ? (bar / sc.every - 1) % 3 : -1) : [8, 24, 40].indexOf(bar);
         if (ai >= 0) acts.push({ at: base, fn: () => { if (state.playing) match.input(0, { type: 'ability', i: ai }, clockOverride); } });
+        if (sc && sc.ult) acts.push({ at: base + 0.1, fn: () => { if (state.playing && S.ult && !S.ult.used && S.ult.g >= BA.CONFIG.ult.max) match.input(0, { type: 'ult', slot: 0 }, clockOverride); } }); // W14c：集滿的下一小節就放
       }
       for (let k = 0; k * TICK < STEP - 1e-9; k++) {
         const now = base + k * TICK;

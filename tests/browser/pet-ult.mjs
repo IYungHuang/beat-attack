@@ -1,0 +1,119 @@
+// W14c 寵物奧義的畫面（規則由 tests/pet-ult.test.mjs 守住）。
+// 真的開一局：帶 Lv3 流明＋宵（兩格），把計量設滿、minBar 調成 0，照真實時間跑過發動 → 停發演出 → 落地 → 結束。
+// 段落：gauge（計量環、滿格可按）、fire（R → 演出、停發、落地光罩、結束收掉；T 被擋）、slot2（T → 全蝕、NOVA 面板變暗）、
+// denied（未滿按 R 沒有演出、晶片抖一下）、reduced（減少動態：沒有衝刺與墨點）。BA_ONLY=fire 只跑指定段落。建議 BA_GPU=1。
+import assert from 'node:assert/strict';
+import { launchGame, GAME_URL, DESKTOP, T } from './helpers.mjs';
+
+async function open() {
+  const g = await launchGame(DESKTOP, { url: GAME_URL });
+  await g.page.waitForFunction(() => typeof startMatch === 'function', null, { timeout: T(20000) });
+  return g;
+}
+// 開局：兩格 Lv3（流明、宵）；NOVA 不出手；奧義第 0 小節就能放
+async function start(page, { reduced = false, full = true } = {}) {
+  await page.evaluate(([reduced, full]) => new Promise((res) => {
+    Object.assign(profile, { wins: 20, pets: { LUME: true, NOCT: true, REND: false, SCORCH: false }, petsEquipped: ['LUME', 'NOCT'], petBond: { LUME: 9, NOCT: 9 }, reducedMotion: reduced });
+    profile.loadout = ['FOG', 'ABSORB', 'OVERDRIVE'];
+    BA.CONFIG.ult.minBar = 0;
+    window.__ult = [];
+    startMatch('full');
+    match.on((e) => { if (/^ult/.test(e.type)) window.__ult.push({ type: e.type, id: e.id, why: e.why, step: e.step }); });
+    const N = match.sides[1]; if (N && N.ai) { N.ai.skill = 0; N.ai.castChance = 0; N.ai.harmChance = 0; }
+    const f = () => { if (curStep() < 2) { requestAnimationFrame(f); return; } if (full) { match.sides[0].ult.g = BA.CONFIG.ult.max; updatePetChip(); } res(); };
+    f();
+  }), [reduced, full]);
+}
+const evs = (page, type) => page.evaluate((type) => window.__ult.filter((e) => e.type === type), type);
+
+async function runGauge() {
+  const g = await open(); const { page, errors } = g;
+  try {
+    await start(page, { full: false });
+    const r0 = await page.evaluate(() => ({ has: $('#petChip').classList.contains('has-ult') && $('#petChip2').classList.contains('has-ult'), ready: $('#petChip').classList.contains('ult-ready') }));
+    assert.ok(r0.has, 'gauge: 兩格 Lv3 都有計量環'); assert.equal(r0.ready, false, 'gauge: 沒滿不能按');
+    await page.evaluate(() => { match.sides[0].ult.g = 50; updatePetChip(); });
+    assert.equal(await page.evaluate(() => $('#petChip').style.getPropertyValue('--ult')), '0.500', 'gauge: 環填一半');
+    await page.evaluate(() => { match.sides[0].ult.g = BA.CONFIG.ult.max; updatePetChip(); });
+    const r1 = await page.evaluate(() => ({ ready: $('#petChip').classList.contains('ult-ready'), key: getComputedStyle($('#petChip .ult-key')).display, key2: $('#petChip2 .ult-key').textContent }));
+    assert.ok(r1.ready && r1.key !== 'none', 'gauge: 滿格亮起並顯示 R'); assert.equal(r1.key2, 'T', 'gauge: 第二格是 T');
+    assert.deepEqual(errors, [], 'gauge: 無頁面錯誤');
+    console.log('  gauge OK');
+  } finally { await g.close(); }
+}
+
+async function runFire() {
+  const g = await open(); const { page, errors } = g;
+  try {
+    await start(page);
+    await page.keyboard.press('r');
+    const go = await evs(page, 'ultGo');
+    assert.equal(go.length, 1, 'fire: 按 R 發動'); assert.equal(go[0].id, 'SANCT');
+    await page.waitForFunction(() => $('#ultStage').classList.contains('on'), null, { timeout: T(8000), polling: 30 });
+    const s = await page.evaluate(() => ({ ult: $('#ultStage').dataset.ult, vis: getComputedStyle($('#ultStage')).visibility, svg: getComputedStyle($('#ultStage .us-ink')).maskImage || getComputedStyle($('#ultStage .us-ink')).webkitMaskImage, pet: !!$('#ultStage .us-pet svg') }));
+    assert.equal(s.ult, 'SANCT'); assert.equal(s.vis, 'visible', 'fire: 演出層顯示');
+    assert.match(s.svg, /data:image\/svg\+xml/, 'fire: 奧義字遮罩已載入（ult-art.js）'); assert.ok(s.pet, 'fire: 寵物圖示衝出來');
+    await page.waitForTimeout(T(700));
+    assert.ok(await page.evaluate(() => parseFloat(getComputedStyle($('#ultStage .us-name')).opacity) > 0.5), 'fire: 奧義字砸下來');
+    assert.ok(await page.evaluate(() => document.querySelectorAll('#ultStage .us-dot').length > 0), 'fire: 墨點');
+    await page.keyboard.press('t');
+    assert.deepEqual((await evs(page, 'ultDenied')).map((e) => e.why), ['used'], 'fire: 放過之後 T 被擋（一場一次）');
+    await page.waitForFunction(() => $('#ultAura').classList.contains('on'), null, { timeout: T(8000), polling: 30 });
+    assert.equal(await page.evaluate(() => $('#ultAura').dataset.ult), 'SANCT', 'fire: 落地＝聖域光罩');
+    assert.equal(await page.evaluate(() => $('#ultStage').classList.contains('on')), false, 'fire: 落地時演出層收掉');
+    assert.ok((await evs(page, 'ultSkip')).length >= 0);
+    assert.ok(await page.evaluate(() => audio.musicLp && audio.musicLp.frequency.value > 0), 'fire: 有奧義的局建了音樂濾波器');
+    await page.waitForFunction(() => !$('#ultAura').classList.contains('on'), null, { timeout: T(20000), polling: 100 });
+    assert.equal((await evs(page, 'ultEnd')).length, 1, 'fire: 到期結束');
+    assert.ok(await page.evaluate(() => $('#petChip').classList.contains('ult-spent') && !$('#petChip').classList.contains('ult-ready')), 'fire: 晶片顯示已用');
+    assert.deepEqual(errors, [], 'fire: 無頁面錯誤');
+    console.log('  fire OK');
+  } finally { await g.close(); }
+}
+
+async function runSlot2() {
+  const g = await open(); const { page, errors } = g;
+  try {
+    await start(page);
+    await page.keyboard.press('t');
+    assert.equal((await evs(page, 'ultGo'))[0].id, 'ECLIPSE', 'slot2: T＝第二格（宵・全蝕）');
+    await page.waitForFunction(() => $('#ultAura').classList.contains('on'), null, { timeout: T(8000), polling: 30 });
+    const r = await page.evaluate(() => ({ eclipse: $('#rival').classList.contains('ult-eclipse'), en: match.sides[1].energy }));
+    assert.ok(r.eclipse, 'slot2: NOVA 面板變暗'); assert.equal(r.en, 0, 'slot2: NOVA 能量歸零');
+    assert.deepEqual(errors, [], 'slot2: 無頁面錯誤');
+    console.log('  slot2 OK');
+  } finally { await g.close(); }
+}
+
+async function runDenied() {
+  const g = await open(); const { page, errors } = g;
+  try {
+    await start(page, { full: false });
+    await page.keyboard.press('r');
+    assert.deepEqual((await evs(page, 'ultDenied')).map((e) => e.why), ['gauge'], 'denied: 未滿');
+    assert.ok(await page.evaluate(() => $('#petChip').classList.contains('ult-denied')), 'denied: 晶片抖一下');
+    await page.waitForTimeout(T(300));
+    assert.equal(await page.evaluate(() => $('#ultStage').classList.contains('on')), false, 'denied: 沒有演出');
+    assert.deepEqual(errors, [], 'denied: 無頁面錯誤');
+    console.log('  denied OK');
+  } finally { await g.close(); }
+}
+
+async function runReduced() {
+  const g = await open(); const { page, errors } = g;
+  try {
+    await start(page, { reduced: true });
+    await page.keyboard.press('r');
+    await page.waitForFunction(() => $('#ultStage').classList.contains('on'), null, { timeout: T(8000), polling: 30 });
+    await page.waitForTimeout(T(500));
+    const r = await page.evaluate(() => ({ still: $('#ultStage').classList.contains('still'), dots: document.querySelectorAll('#ultStage .us-dot').length, pet: getComputedStyle($('#ultStage .us-pet')).display }));
+    assert.ok(r.still, 'reduced: still'); assert.equal(r.dots, 0, 'reduced: 沒有墨點'); assert.equal(r.pet, 'none', 'reduced: 沒有衝刺');
+    assert.deepEqual(errors, [], 'reduced: 無頁面錯誤');
+    console.log('  reduced OK');
+  } finally { await g.close(); }
+}
+
+const RUNS = { gauge: runGauge, fire: runFire, slot2: runSlot2, denied: runDenied, reduced: runReduced };
+const only = process.env.BA_ONLY ? process.env.BA_ONLY.split(',') : Object.keys(RUNS);
+for (const k of only) await RUNS[k]();
+console.log('PASS pet-ult');
