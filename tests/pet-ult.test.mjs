@@ -98,3 +98,126 @@ test('ult-gauge-cap：最多 max，滿了 full=true 只發一次', () => {
   const full = of(t.events, 'ultGauge').filter((e) => e.full);
   assert.equal(full.length, 1);
 });
+
+// ================= Task 3：發動、停發、四種效果 =================
+const B8 = C.minBar * 16;
+function ready(t) { t.P.ult.g = C.max; return t; }
+const fire = (t, step, slot = 0) => t.m.input(0, { type: 'ult', slot }, t.at(step));
+const tick = (t, step) => t.m.advance(t.at(step));
+
+test('ult-denied：未滿、第 8 小節前、剩不到 2 小節、空格、Lv3 以外的格 → ultDenied，狀態不變', () => {
+  let t = mk(); fire(t, B8 + 4);
+  assert.deepEqual(of(t.events, 'ultDenied').map((e) => e.why), ['gauge']); assert.equal(t.P.ult.used, false);
+  t = ready(mk()); fire(t, B8 - 1);
+  assert.deepEqual(of(t.events, 'ultDenied').map((e) => e.why), ['early']);
+  t = ready(mk()); fire(t, t.env.totalSteps - 16);
+  assert.deepEqual(of(t.events, 'ultDenied').map((e) => e.why), ['late']);
+  t = ready(mk()); fire(t, B8 + 4, 1);
+  assert.deepEqual(of(t.events, 'ultDenied').map((e) => e.why), ['slot']);
+  t = ready(mk({ pets: [{ id: 'REND', level: 2 }, { id: 'SCORCH', level: 3 }] })); fire(t, B8 + 4, 0);
+  assert.deepEqual(of(t.events, 'ultDenied').map((e) => e.why), ['slot']);
+  assert.equal(t.m.world.ultPause, undefined);
+});
+
+test('ult-fire：按下 → ultGo（下一小節開頭停發一小節），兩格都用掉', () => {
+  const t = ready(mk({ pets: [{ id: 'LUME', level: 3 }, { id: 'NOCT', level: 3 }] }));
+  fire(t, B8 + 5, 1);
+  const go = of(t.events, 'ultGo');
+  assert.equal(go.length, 1);
+  assert.deepEqual({ ...go[0] }, { type: 'ultGo', side: 0, slot: 1, id: 'ECLIPSE', from: B8 + 16, land: B8 + 32 });
+  assert.deepEqual(t.m.world.ultPause, { from: B8 + 16, to: B8 + 32 });
+  assert.equal(t.P.ult.used, true);
+  fire(t, B8 + 6, 0);
+  assert.deepEqual(of(t.events, 'ultDenied').map((e) => e.why), ['used']);
+  t.m.cast(1, 0, 'FOG', t.at(B8 + 7));
+  assert.equal(of(t.events, 'ultGauge').length, 0, '放過之後不再累積');
+});
+
+test('ult-pause：停發小節內的 deal／rdeal 都略過（雙方牌不變、不算漏拍、NOVA 連擊不斷），之後恢復', () => {
+  const t = ready(mk());
+  fire(t, B8 + 2);
+  const pc = put(t.m, 0, 'A', { num: 7 }), nc = put(t.m, 1, 'A', { num: 7 });
+  t.P.combo = 5; t.N.combo = 4;
+  const from = B8 + 16, dk0 = t.env.deck(); let fed = 0;
+  for (let st = from; st < from + 16; st++) {
+    if (!dk0.cardAt('A', st)) continue;
+    fed++;
+    t.m.feed({ type: 'deal', tr: 'A', step: st, t: t.at(st) }, t.at(st));
+    t.m.feed({ type: 'rdeal', id: 'A', step: st, t: t.at(st) }, t.at(st));
+  }
+  assert.ok(fed > 0, '這一小節 A 軌有落點');
+  assert.equal(t.P.tops.A, pc); assert.equal(t.N.tops.A, nc);
+  assert.equal(t.P.combo, 5); assert.equal(t.N.combo, 4);
+  assert.ok(of(t.events, 'ultSkip').length >= 1);
+  const step = from + 16 + 4, dk = t.env.deck();
+  const has = dk.cardAt('A', step);
+  t.m.feed({ type: 'deal', tr: 'A', step, t: t.at(step) }, t.at(step));
+  if (has) assert.notEqual(t.P.tops.A, pc, '停發結束後恢復發牌');
+});
+
+test('ult-sanct：按下時解除自己身上的控制；落地後 NOVA 的干擾全部反彈（STEAL 反彈→玩家拿能量），到期結束', () => {
+  const t = ready(mk());
+  t.P.fogUntil = B8 + 40;
+  fire(t, B8 + 2);
+  assert.equal(t.P.fogUntil, 0);
+  const land = B8 + 32;
+  tick(t, land);
+  const L = of(t.events, 'ultLand');
+  assert.equal(L.length, 1); assert.equal(L[0].id, 'SANCT'); assert.equal(L[0].until, land + 64);
+  t.N.immuneUntil = 0;
+  t.m.cast(1, 0, 'LOCK', t.at(land + 2));
+  assert.equal(t.P.lock, null, '玩家沒被鎖');
+  assert.ok(t.N.lock && t.N.lock.until > land + 2, 'NOVA 被自己的鎖軌鎖住');
+  t.N.energy = 60; const pe = t.P.energy;
+  t.m.cast(1, 0, 'STEAL', t.at(land + 6));
+  assert.ok(t.P.energy > pe, '反彈的竊取讓玩家拿到能量');
+  assert.ok(of(t.events, 'cast').some((e) => e.result === 'sanct'));
+  tick(t, land + 64);
+  assert.equal(of(t.events, 'ultEnd').length, 1);
+  const n0 = of(t.events, 'cast').length;
+  t.m.cast(1, 0, 'FOG', t.at(land + 70));
+  assert.equal(of(t.events, 'cast').slice(n0)[0].result, 'hit', '結束後恢復正常（之後流明照常可能解除）');
+});
+
+test('ult-eclipse：落地時 NOVA 能量歸零、排隊施法取消；期間拍中不回能量但照常得分；到期恢復', () => {
+  const t = ready(mk({ pets: [{ id: 'NOCT', level: 3 }] }));
+  fire(t, B8 + 2);
+  const land = B8 + 32;
+  t.N.energy = 80; t.N.cast = { id: 'FOG', t: t.at(land + 8), at: land + 8, lane: null };
+  tick(t, land);
+  assert.equal(t.N.energy, 0); assert.equal(t.N.cast, null);
+  const c = put(t.m, 1, 'S', { num: 7, t0: t.at(land + 2) });
+  const sc = t.N.score;
+  t.m.input(1, { type: 'slap', p: { id: 'S', card: c, act: 'hit', t: t.at(land + 3), t0: t.at(land + 2) } }, t.at(land + 3));
+  assert.equal(t.N.energy, 0); assert.ok(t.N.score > sc);
+  tick(t, land + 32);
+  const c2 = put(t.m, 1, 'D', { num: 7, t0: t.at(land + 33) });
+  t.m.input(1, { type: 'slap', p: { id: 'D', card: c2, act: 'hit', t: t.at(land + 34), t0: t.at(land + 33) } }, t.at(land + 34));
+  assert.ok(t.N.energy > 0, '全蝕結束後恢復回能量');
+});
+
+test('ult-sever：期間 NOVA 拍牌／共鳴無效（不標 slapped、不得分）；被蓋掉的目標牌不斷 NOVA 連擊', () => {
+  const t = ready(mk({ pets: [{ id: 'REND', level: 3 }] }));
+  fire(t, B8 + 2);
+  const land = B8 + 32;
+  tick(t, land);
+  const c = put(t.m, 1, 'A', { num: 7, t0: t.at(land + 1) });
+  const sc = t.N.score; t.N.combo = 6;
+  t.m.input(1, { type: 'slap', p: { id: 'A', card: c, act: 'hit', t: t.at(land + 2), t0: t.at(land + 1) } }, t.at(land + 2));
+  assert.equal(c.slapped, false); assert.equal(t.N.score, sc);
+  t.m.feed({ type: 'rdeal', id: 'A', step: land + 8, t: t.at(land + 8) }, t.at(land + 8));
+  assert.equal(t.N.combo, 6);
+  tick(t, land + 16);
+  assert.equal(of(t.events, 'ultEnd').length, 1);
+});
+
+test('ult-burn：期間 NOVA 拍中不得分、連擊照加', () => {
+  const t = ready(mk({ pets: [{ id: 'SCORCH', level: 3 }] }));
+  fire(t, B8 + 2);
+  const land = B8 + 32;
+  tick(t, land);
+  const c = put(t.m, 1, 'A', { num: 7, t0: t.at(land + 1) });
+  const sc = t.N.score, cb = t.N.combo;
+  t.m.input(1, { type: 'slap', p: { id: 'A', card: c, act: 'hit', t: t.at(land + 2), t0: t.at(land + 1) } }, t.at(land + 2));
+  assert.equal(t.N.score, sc); assert.equal(t.N.combo, cb + 1);
+});
