@@ -170,6 +170,8 @@
     var seats = opts.init && (opts.init.humans || (opts.init.p2 ? [opts.init.p2] : null));
     var P2 = !!(seats && seats.length); // 多人類局（本地雙人以上）；名稱沿用，api.twoPlayer 也是這個旗標
     if (seats && seats.length > 3) throw new Error('createMatch: init.humans 最多 3 個（共 4 個人類 side）');
+    // W14c：任一隻寵物 Lv3 → 奧義計量（只在單人局；用到才設，沒有 Lv3 時快照不變）
+    if (!P2 && cfg.ult && petsOf(side).some(function (q) { return (q.level || 1) >= 3 && petDefOf(q) && petDefOf(q).ult; })) side.ult = { g: 0, used: false };
     var sides = [side];
     if (P2) {
       seats.forEach(function (o) {
@@ -359,6 +361,7 @@
       var pts = Math.round((base + Math.min(side.combo, 25) * 10) * mult() * gm * dbl * tm);
       side.score += pts;
       addEnergy(en + (grade === 'perfect' ? talOf(side, 'perfectEnergy') : 0));
+      if (tr && (grade === 'perfect' || grade === 'good')) ultGain(side, cfg.ult[grade]); // W14c：拍中累積奧義計量（共鳴不算）
       // W16a 充能（CHARGE）：16 步內每次 PERFECT 額外 +3 能量，每小節最多 10 次（走 addEnergy，吃 FLOW／成長）
       if (tr && grade === 'perfect' && side.chargeUntil && curStep() < side.chargeUntil) {
         var chBar = Math.floor(curStep() / 16);
@@ -771,6 +774,14 @@
       if (def.role === 'drain' || def.role === 'attack') st.nextAt = Math.max(0, (o.nextAt != null ? o.nextAt : (def.firstAt || def.interval || 32)) | 0);
       return st;
     }
+    // W14c 奧義計量：只在對 NOVA 的單人局、還沒放過；值變了才發事件（滿格 full=true）
+    function ultGain(D, n) {
+      if (!D || !D.ult || D.ult.used || P2 || !rivalOn() || !(n > 0)) return;
+      var g = Math.min(cfg.ult.max, D.ult.g + n);
+      if (g === D.ult.g) return;
+      D.ult.g = g;
+      emit({ type: 'ultGauge', side: sides.indexOf(D), g: g, full: g >= cfg.ult.max });
+    }
     // NOVA 的控制命中玩家後呼叫：依 FOG → LOCK → REVERSE → NOISE → FAKE 解除 1 個。
     // 不改 immuneUntil、不改分數／能量／連擊／疊層，也不新增亂數。
     function petReact(D, id, st, to) {
@@ -946,6 +957,7 @@
       else if (id === 'SKIM') D.skim = skimOf(from, st);
       else if (id === 'STEAL') { D.energy = Math.max(0, D.energy - 25); D.combo = 0; D.layerMeter = BA.layerDrop(D.layerMeter, cfg.layers.thresholds, 2); sides[from].energy = Math.min(100 + capBonus(sides[from]), sides[from].energy + 25); if (world.stolen) world.stolen[to] = true; }
       emit({ type: 'cast', from: from, to: to, id: id, result: 'hit' });
+      if (sides[from].kind === 'ai') ultGain(D, cfg.ult && cfg.ult.hitBy); // W14c：被 NOVA 干擾／竊取命中＝奧義計量一大格（擋下的不算）
       if (isControl(id)) petReact(D, id, st, to); // W11：流明在 cast 之後、hud 之前解除
       if (id === 'STEAL' && hadCombo) emit({ type: 'feedback', side: to, id: 'comboDown', track: null }); // STEAL 歸零連擊並退 2 層（W6e2）；其餘卡不抽層
       emit({ type: 'layers', side: to, level: BA.layerLevel(D.layerMeter, cfg.layers.thresholds) });

@@ -27,3 +27,74 @@ test('ult-data：四隻寵物各有奧義（id、名字、持續步數）', () =
   assert.equal(C.max, 100); assert.ok(C.perfect > C.good && C.good > 0 && C.hitBy > C.perfect);
   assert.equal(C.minBar, 8); assert.equal(C.endGuardBars, 2); assert.equal(C.pauseSteps, 16);
 });
+
+// ================= Task 2：計量 =================
+const chart = BA.charts.full;
+const mkCard = (o = {}) => ({ num: 7, color: 'RED', sym: '●', trap: false, fx: null, joker: false, slapped: false, t0: 0, step: 0, ...o });
+function mk({ seed = 7, nova = true, pets = [{ id: 'LUME', level: 3 }], ai = {}, side = {} } = {}) {
+  const env = BA.matchEnvFromChart(chart, { songStart: 0, seed });
+  const plan = BA.planDeals(chart, { gapMs: 800, maxEmptyMs: 1250, holdSteps: BA.CONFIG.linkHoldSteps });
+  const dk = BA.buildDeck({ seed, chart, slots: plan.list, dropChance: 0, ablPicker: () => 'FOG' });
+  env.deck = () => dk;
+  const s0 = { ...side };
+  if (pets.length === 1) s0.pet = pets[0]; else if (pets.length > 1) s0.pets = pets;
+  const m = BA.createMatch({ env, loadout: [], init: { side: s0, nova: { on: nova }, ai: { skill: 0, castChance: 0, harmChance: 0, delayMin: 9, delayMax: 9, ...ai } } });
+  ['A', 'S', 'D', 'F'].forEach((id) => { m.world.tracks[id].active = true; });
+  m.world.law = 'SEVEN';
+  const events = [];
+  m.on((e) => events.push(e));
+  const S = env.step();
+  return { m, env, events, at: (step) => step * S, P: m.sides[0], N: m.sides[1] };
+}
+const put = (m, si, id, o) => { const c = mkCard(o); m.place(si, id, null, c); return c; };
+const of = (events, type) => events.filter((e) => e.type === type);
+const C = BA.CONFIG.ult;
+// 在 step 拍一張剛出現 ms 毫秒的目標牌
+function slapAt(t, track, step, ms) { const now = t.at(step); put(t.m, 0, track, { t0: now - ms / 1000, step }); return t.m.input(0, { type: 'slap', track }, now); }
+
+test('ult-gauge-absent：沒寵物、Lv1／Lv2 寵物、雙人局 → 沒有 ult 欄位（快照不變）', () => {
+  for (const pets of [[], [{ id: 'LUME', level: 1 }], [{ id: 'NOCT', level: 2 }], ['REND']]) {
+    const { m } = mk({ pets });
+    assert.equal(m.snapshot().sides[0].ult, undefined, JSON.stringify(pets));
+  }
+});
+
+test('ult-gauge-init：任一隻 Lv3 → side.ult = { g: 0, used: false }（兩格也只有一條）', () => {
+  assert.deepEqual(mk().P.ult, { g: 0, used: false });
+  assert.deepEqual(mk({ pets: [{ id: 'REND', level: 2 }, { id: 'SCORCH', level: 3 }] }).P.ult, { g: 0, used: false });
+});
+
+test('ult-gauge-hit：PERFECT +perfect、GOOD +good、late 不加；發 ultGauge；沒開 NOVA 不累積', () => {
+  const t0 = mk({ nova: false });
+  slapAt(t0, 'A', 100, 30);
+  assert.equal(t0.P.ult.g, 0);
+  const t = mk();
+  slapAt(t, 'A', 100, 30);
+  assert.equal(t.P.ult.g, C.perfect);
+  slapAt(t, 'S', 110, (BA.CONFIG.judge.perfectMs + BA.CONFIG.judge.goodMs) / 2);
+  assert.equal(t.P.ult.g, C.perfect + C.good);
+  slapAt(t, 'D', 120, BA.CONFIG.judge.goodMs + 200);
+  assert.equal(t.P.ult.g, C.perfect + C.good);
+  const ev = of(t.events, 'ultGauge');
+  assert.equal(ev.length, 2); assert.equal(ev[1].side, 0); assert.equal(ev[1].g, C.perfect + C.good); assert.equal(ev[1].full, false);
+});
+
+test('ult-gauge-hitBy：NOVA 干擾命中 +hitBy；被吸收擋下不加；STEAL／SKIM 命中也加', () => {
+  const t = mk();
+  t.m.cast(1, 0, 'FOG', t.at(100));
+  assert.equal(t.P.ult.g, C.hitBy);
+  t.P.shield = true;
+  t.m.cast(1, 0, 'LOCK', t.at(200));
+  assert.equal(t.P.ult.g, C.hitBy);
+  t.m.cast(1, 0, 'STEAL', t.at(300));
+  t.m.cast(1, 0, 'SKIM', t.at(400));
+  assert.equal(t.P.ult.g, C.hitBy * 3);
+});
+
+test('ult-gauge-cap：最多 max，滿了 full=true 只發一次', () => {
+  const t = mk();
+  for (let i = 0; i < 12; i++) t.m.cast(1, 0, 'STEAL', t.at(100 + i * 40));
+  assert.equal(t.P.ult.g, C.max);
+  const full = of(t.events, 'ultGauge').filter((e) => e.full);
+  assert.equal(full.length, 1);
+});
