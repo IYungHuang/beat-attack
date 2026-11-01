@@ -467,6 +467,12 @@
     function aiInput(act) {
       var S = nova;
       if (act.type === 'harmony') {
+        var hzh = hushAt(curStep());
+        if (hzh) { // W18e 靜默：NOVA 的共鳴同樣依 hushSlip（失手＝只扣能量，否則取消）；軌道碼用 9 和拍牌分開
+          var slipH = S.ai && S.ai.hushSlip != null ? S.ai.hushSlip : 0.2;
+          if (erng('nova-hush', 9, curStep())() < slipH) hushSlap(1, S, null, hzh);
+          return;
+        }
         var p = act.p, ids = activeIds();
         if (p.snap.some(function (c) { return c.banned; })) { emit({ type: 'aiHarmVoid', side: 1, res: 'banned' }); return; } // W18b：快照裡有 FORBIDDEN 失效牌，不再算共鳴（發事件讓畫面／量測看得到作廢）
         if (!ids.every(function (k, j) { return S.tops[k] === p.snap[j]; })) {
@@ -600,6 +606,8 @@
     }
     function harmony() {
       var now = T();
+      var hz = hushAt(curStep());
+      if (hz) { hushSlap(me, side, null, hz); return; } // W18e 靜默：共鳴也不得分，同拍牌只扣能量（製作人 2026-11-01）
       if (!isLinked() && !(now - side.linkOffT <= graceSec())) { mistake(null, '未連線', 50); emit({ type: 'harmonyResult', side: me, ok: false }); return; }
       if (side.harmonyClaimed) return;
       var act = activeIds();

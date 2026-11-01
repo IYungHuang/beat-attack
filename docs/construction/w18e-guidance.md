@@ -21,7 +21,7 @@
 - Ruling：整首音檔（8 首曲目）原本直接進 destination、不經 master／壓縮器。音樂濾波器若接 master 會讓整局音檔變小聲，所以音檔另外一個濾波器直接進 destination（`audio.trackLp`），兩個濾波器同時自動化。
 - Ruling：靜默只放在不會跨進共鳴段（link）的那幾次事件（Q-W18-8）。echo 在少數種子（200 個裡 3 個）放不下第二個靜默，就只有 1 次。
 - Ruling：靜默的狀態 class 掛在 `#hushVeil`、能量條、軌道上，不掛 `body`（掛 body 會整頁重算樣式，預告開始那一幀 25～32 ms）。
-- 已知：靜默中**共鳴（Σ）照常得分**——製作人裁決的是「拍牌」不得分；要不要連共鳴也擋，待製作人。
+- 共鳴（2026-11-01 製作人追加）：靜默中按共鳴也不得分、牌桌中央龜裂。Ruling：同拍牌扣 10 能量、共用上限 30、失去獎勵（製作人只說「不得分、會龜裂」，比照拍牌最一致）；NOVA 共鳴依 hushSlip（亂數鍵 `'nova-hush'` 軌道碼 9）；模擬玩家的共鳴同樣以 0.2 機率忍不住。
 - 已知：暫停中的靜默沒有自動化測試（暫停靠 AudioContext 暫停，濾波器自動化跟著停；畫面 class 不受影響），只靠推論。
 
 ## 120Hz 實測（有視窗 Chromium、DPR 2、`Q='?scene=serene&sceneKind=hush' BA_HEADED=1 TH=14 BA_GPU=1 node tools/perf-lily-hitch.mjs 50`，三輪）
