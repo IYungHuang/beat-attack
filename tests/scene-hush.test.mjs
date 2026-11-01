@@ -117,3 +117,107 @@ test('hush-schedule：前一小節預告（沒有軌）、小節開頭開演、�
     });
   }
 });
+
+// ================= Task 2：規則（玩家） =================
+const chart = BA.charts.full;
+const mkCard = (o = {}) => ({ num: 3, color: 'RED', sym: '●', trap: false, fx: null, joker: false, slapped: false, t0: 0, step: 0, ...o });
+const BAR = 10;
+function mk({ seed = 7, nova = true, ai = {} } = {}) {
+  const env = BA.matchEnvFromChart(chart, { songStart: 0, seed });
+  const plan = BA.planDeals(chart, { gapMs: 800, maxEmptyMs: 1250, holdSteps: BA.CONFIG.linkHoldSteps });
+  const dk = BA.buildDeck({ seed, chart, slots: plan.list, dropChance: 0, ablPicker: () => 'FOG' });
+  env.deck = () => dk;
+  const m = BA.createMatch({ env, loadout: [], init: { nova: { on: nova }, ai: { skill: 0, castChance: 0, harmChance: 0, delayMin: 9, delayMax: 9, ...ai } } });
+  ['A', 'S', 'D', 'F'].forEach((id) => { m.world.tracks[id].active = true; });
+  m.world.law = 'SEVEN';
+  const meta = BA.sceneFxMeta(chart, seed, { kind: 'hush' }, 'serene');
+  meta.bars = [BAR]; meta.kinds = ['hush']; meta.routes = [null];
+  m.world.sceneFx = meta;
+  const events = [];
+  m.on((e) => events.push(e));
+  const S = env.step(), H = meta.hushSteps;
+  const at = (step) => step * S;
+  const end = () => { const t = at(BAR * 16 + H); m.enqueue({ t, type: 'sceneAct', bar: BAR, kind: 'hush' }); m.advance(t); };
+  return { m, env, events, at, end, H, P: m.sides[0], N: m.sides[1] };
+}
+const put = (m, si, id, o) => { const c = mkCard(o); m.place(si, id, null, c); return c; };
+const of = (events, type) => events.filter((e) => e.type === type);
+
+test('hush-slap：靜默中拍目標牌 → 不得分、連擊不變、牌沒被拍掉、能量 −10、發 hushSlap', () => {
+  const { m, events, at, P } = mk({ nova: false });
+  const c = put(m, 0, 'A', { num: 7 });
+  P.energy = 50; P.combo = 3; const sc = P.score;
+  m.input(0, { type: 'slap', track: 'A' }, at(BAR * 16 + 4));
+  assert.equal(P.score, sc); assert.equal(P.combo, 3); assert.equal(c.slapped, false);
+  assert.equal(P.energy, 50 - BA.SCENE_CFG.serene.hushCost);
+  const e = of(events, 'hushSlap');
+  assert.equal(e.length, 1); assert.equal(e[0].side, 0); assert.equal(e[0].track, 'A'); assert.equal(e[0].lost, 10); assert.equal(e[0].total, 10);
+  assert.equal(of(events, 'slapResult').length, 0);
+});
+
+test('hush-cap：連拍 4 次總共只扣 30；第 4 次 lost 為 0；能量不低於 0', () => {
+  const { m, events, at, P } = mk({ nova: false });
+  put(m, 0, 'A'); P.energy = 50;
+  for (let i = 0; i < 4; i++) m.input(0, { type: 'slap', track: 'A' }, at(BAR * 16 + 2 + i));
+  assert.equal(P.energy, 20);
+  assert.deepEqual(of(events, 'hushSlap').map((e) => e.lost), [10, 10, 10, 0]);
+  const b = mk({ nova: false }); put(b.m, 0, 'A'); b.P.energy = 15;
+  for (let i = 0; i < 3; i++) b.m.input(0, { type: 'slap', track: 'A' }, b.at(BAR * 16 + 2 + i));
+  assert.equal(b.P.energy, 0);
+});
+
+test('hush-outside：靜默前、結束後拍牌照常判定', () => {
+  for (const step of [BAR * 16 - 2, BAR * 16 + 32 + 1]) {
+    const { m, events, at, P } = mk({ nova: false });
+    const c = put(m, 0, 'A', { num: 7 }); c.t0 = at(step);
+    m.input(0, { type: 'slap', track: 'A' }, at(step) + 0.05);
+    assert.equal(c.slapped, true, `step ${step}`);
+    assert.equal(of(events, 'hushSlap').length, 0);
+    assert.ok(P.score > 0);
+  }
+});
+
+test('hush-no-miss：靜默中目標牌被新牌蓋過 → 不算漏拍、連擊保留（對照：靜默外算漏拍）', () => {
+  const run = (step) => {
+    const { m, at, P } = mk({ nova: false });
+    put(m, 0, 'A', { num: 7 }); P.combo = 4;
+    m.dealNow(0, 'A', step, at(step), at(step));
+    return [P.misses, P.combo];
+  };
+  assert.deepEqual(run(BAR * 16 - 4), [1, 0], '對照組');
+  assert.deepEqual(run(BAR * 16 + 8), [0, 4]);
+});
+
+test('hush-reward：整段沒拍 → 結束 +20；滿了變延長，維持 hushSteps 步；拍過的一方沒有', () => {
+  const { m, events, end, P, H } = mk({ nova: false });
+  P.energy = 50; end();
+  assert.equal(P.energy, 70);
+  const e = of(events, 'sceneHush').pop();
+  assert.deepEqual(e.held, [0]); assert.deepEqual(e.gain, { 0: 20 }); assert.deepEqual(e.ext, { 0: 0 });
+  assert.ok(!('energyCapBonus' in P));
+
+  const f = mk({ nova: false }); f.P.energy = 100; f.end();
+  assert.equal(f.P.energy, 120);
+  assert.deepEqual(f.P.energyCapBonus, { amt: 20, until: BAR * 16 + H + H });
+  assert.equal(of(f.events, 'energyCap').pop().cap, 120);
+
+  const s = mk({ nova: false }); put(s.m, 0, 'A'); s.P.energy = 50;
+  s.m.input(0, { type: 'slap', track: 'A' }, s.at(BAR * 16 + 3));
+  s.end();
+  assert.equal(s.P.energy, 40);
+  assert.deepEqual(of(s.events, 'sceneHush').pop().held, []);
+});
+
+test('hush-timestop：結束那一刻時停中的一方不拿獎勵', () => {
+  const { end, P, H } = mk({ nova: false });
+  P.energy = 50; P.stopUntil = BAR * 16 + H + 4;
+  end();
+  assert.equal(P.energy, 50);
+});
+
+test('hush-no-keys：沒有靜默的局，side 沒有 hushLost 鍵', () => {
+  const { m, at, P } = mk({ nova: false });
+  put(m, 0, 'A', { num: 7 });
+  m.input(0, { type: 'slap', track: 'A' }, at(BAR * 16 - 3));
+  assert.ok(!('hushLost' in P));
+});
