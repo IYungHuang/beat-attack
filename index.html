@@ -6265,9 +6265,7 @@ function frame() {
     stageFrame(0, st);
     updatePills(st, linked);
     if (sceneShow) sceneBarRender(st);
-    sereneAimFrame(st); // W18c 靜謐預告進度
-    sereneLilyFrame(st); // W18c 水晶百合
-    sereneGlFrame(st); // W18c-2 WebGL 發光疊層
+    sereneFrame(); // W18c 靜謐：預告光條、水晶百合、WebGL 發光疊層
     if (twoP()) { linked2 = !!NV().linkedVis; stageFrame(1, st); updatePills(st, linked2, 1); }
     else if (pveSplit()) stageFrame(1, st); // V0：不畫 NOVA 的狀態列（updatePills 文字是第二人稱）；已知限制：NOVA 被 REVERSE 時右側版面不會翻轉
   }
@@ -8482,6 +8480,9 @@ function sereneGlPerf(dtMs) { // 降級護欄：演出中連續 30 幀 > 20 ms �
   if (!sereneGl || !sereneGl.busy()) { sereneSlow = 0; return; }
   sereneSlow = dtMs > 20 ? sereneSlow + 1 : 0;
   if (sereneSlow >= 30) { sereneGl.degrade(1); sereneSlow = 0; }
+}
+function sereneFrame() { // W19b：百合用小數拍數（sceneStepNow）。curStep() 取整數十六分音符，120 BPM 下百合每秒只動 8 格，看起來就是卡頓；預告光條每格寫一次 CSS 變數就夠
+  const st = curStep(), sf = sceneStepNow(); sereneAimFrame(st); sereneLilyFrame(sf); sereneGlFrame(sf);
 }
 function sereneGlFrame(st) { // 每幀：WebGL 疊層只更新 uniform（拍數＝curStep / 4）
   const now = performance.now(); if (sereneLastT) sereneGlPerf(now - sereneLastT); sereneLastT = now;

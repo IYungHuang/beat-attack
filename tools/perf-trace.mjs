@@ -1,6 +1,6 @@
 // W19：錄一段 Chrome trace（DPR 2、對局中），印出各執行緒工作耗時與 > 8 ms 的單一工作（含其中的 JS 函式）。
 // 用法：BA_GPU=1 node tools/perf-trace.mjs [theme=dystopia] [秒數=10] [網址參數=?scene=off]
-// 成因調查用（docs/construction/w19-guidance.md）；不是測試，沒有門檻。
+// UNCAP=1：解除幀率上限（看顯示卡塞車時誰在等）。成因調查用（docs/construction/w19-guidance.md）；不是測試，沒有門檻。
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -8,15 +8,16 @@ import { launchGame, GAME_URL } from '../tests/browser/helpers.mjs';
 
 const [theme = 'dystopia', secs = '10', q = '?scene=off'] = process.argv.slice(2);
 const out = path.join(os.tmpdir(), `ba-trace-${Date.now()}.json`);
-const g = await launchGame({ width: 1512, height: 758 }, { url: GAME_URL + q, contextOptions: { deviceScaleFactor: 2 }, scenes: /scene=(neon|dystopia|serene)/.test(q) });
+const g = await launchGame({ width: 1512, height: 758 }, { url: GAME_URL + q, contextOptions: { deviceScaleFactor: 2 }, scenes: /scene=(neon|dystopia|serene)/.test(q), ...(process.env.UNCAP ? { chromiumArgs: ['--disable-frame-rate-limit', '--disable-gpu-vsync'] } : {}) });
 const p = g.page;
 await p.waitForFunction(() => typeof startMatch === 'function', null, { timeout: 30000 });
 await p.evaluate((t) => { setTheme(t); profile.loadout = ['FOG', 'ABSORB', 'OVERDRIVE']; }, theme);
 if (theme === 'white') await p.waitForFunction(() => bgWhite && bgWhite.isReady(), null, { timeout: 60000, polling: 300 });
 await p.waitForTimeout(800);
 const browser = p.context().browser();
-await browser.startTracing(p, { path: out, categories: ['devtools.timeline', 'disabled-by-default-devtools.timeline', 'disabled-by-default-devtools.timeline.stack', 'toplevel', 'gpu', 'viz', 'cc', 'blink', 'v8'] });
 await p.evaluate((castAll) => { startMatch('full'); const N = match.sides[1]; if (castAll && N && N.ai) N.ai.castChance = 1; window.__slapper = setInterval(() => { for (const t of tracks) { const c = SD(t).tops[t.id]; if (TW(t).active && c && !c.slapped && match.cardIsTarget(c, SD(t).prevs[t.id])) slap(t); } }, 150); }, !!process.env.CAST);
+if (process.env.DELAY) await p.waitForTimeout(+process.env.DELAY * 1000); // DELAY：開局後等幾秒才開始錄（只錄某一段，避免 trace 太大）
+await browser.startTracing(p, { path: out, categories: process.env.UNCAP ? ['devtools.timeline', 'toplevel', 'v8.execute'] : ['devtools.timeline', 'disabled-by-default-devtools.timeline', 'disabled-by-default-devtools.timeline.stack', 'toplevel', 'gpu', 'viz', 'cc', 'blink', 'v8'] });
 await p.waitForTimeout(+secs * 1000);
 await browser.stopTracing();
 await g.close();

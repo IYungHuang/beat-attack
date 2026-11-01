@@ -135,7 +135,7 @@
         degrade: function (lv) { if (lv > level) { level = lv; applyLevel(); } },
         busy: function () { return !!lilyCue; },
         dispose: function () { disposables.forEach(function (d) { try { d.dispose(); } catch (e) { /* 略 */ } }); try { renderer.dispose(); } catch (e) { /* 略 */ } },
-        _stats: function () { return { visible: visible, drawCalls: calls, pts: lily ? Math.min(lg.attributes.position.count, lg.drawRange.count) : 0, level: level, lost: lost, lily: !!lilyCue, warmed: warmed }; },
+        _stats: function () { return { visible: visible, drawCalls: calls, pts: lily ? Math.min(lg.attributes.position.count, lg.drawRange.count) : 0, level: level, lost: lost, lily: !!lilyCue, warmed: warmed, beat: lilyU.uBeat.value }; },
       };
     }
   };

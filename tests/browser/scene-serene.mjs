@@ -23,7 +23,7 @@ async function setup(page) {
     const os = sfx; sfx = (k, ...a) => { window.__sfx.push(k); return os(k, ...a); };
     window.__ev = [];
     match.on((e) => { if (['sceneBless', 'sceneLily', 'energyCap', 'scenePreview'].includes(e.type)) window.__ev.push({ type: e.type, side: e.side, kind: e.kind, lanes: e.lanes, fizzled: e.fizzled, gain: e.gain, ext: e.ext, cap: e.cap, until: e.until, tracks: e.tracks }); });
-    const hud = () => { if (!state.running && state.playing) { const st = curStep(); stageFrame(0, st); if (sceneShow) sceneBarRender(st); sereneAimFrame(st); sereneLilyFrame(st); sereneGlFrame(st); updateHud(); } requestAnimationFrame(hud); };
+    const hud = () => { if (!state.running && state.playing) { const st = curStep(); stageFrame(0, st); if (sceneShow) sceneBarRender(st); sereneFrame(); updateHud(); } requestAnimationFrame(hud); };
     requestAnimationFrame(hud);
   });
   await page.waitForTimeout(T(1500)); // 軌道 transform 有 1s 過場
@@ -195,6 +195,22 @@ async function whiteTheme(page) { // W18c-3：效能一律在靜謐主題下量�
   await page.evaluate(() => { setTheme('white'); document.body.classList.add('in-game'); });
   await page.waitForFunction(() => typeof bgWhite !== 'undefined' && bgWhite && bgWhite.isReady(), null, { timeout: T(60000), polling: 200 });
   await page.waitForTimeout(T(1500));
+}
+async function runLilySmooth() { // W19b：百合每一幀都要前進（以前吃 curStep 取整數的十六分音符，120 BPM 只剩每秒 8 格）
+  const g = await launchGame(DESKTOP, { url: urlOf('lily') });
+  const { page, errors } = g;
+  try {
+    await setup(page);
+    await page.waitForFunction(() => !!sereneCloud, null, { timeout: T(20000) });
+    await drive(page, { type: 'sceneSweep', tracks: [], kind: 'lily', route: null });
+    assert.equal(await page.evaluate(() => sereneLily && sereneLily.gl), true, 'lilySmooth: 由 WebGL 疊層畫');
+    const r = await page.evaluate(() => new Promise((res) => { sereneLily.start = curStep() - 8; sereneGl.cue(Object.assign({ phase: 'lily', beat0: sereneLily.start / 4 }, sereneLily.pts)); const b = []; const f = () => { b.push(sereneGl._stats().beat); if (b.length < 30) requestAnimationFrame(f); else res({ b, stepMs: STEP * 1000 }); }; requestAnimationFrame(f); }));
+    const distinct = new Set(r.b).size, inc = r.b.slice(1).every((x, i) => x >= r.b[i]);
+    console.log(`  lilySmooth：30 幀內百合拍數 ${distinct} 種（一個十六分音符 ${r.stepMs.toFixed(0)} ms）`);
+    assert.ok(distinct >= 25, `lilySmooth: 每幀拍數都要不同（${distinct}/30：${r.b.slice(0, 8).map((x) => x.toFixed(3)).join(' ')}…）`);
+    assert.ok(inc, 'lilySmooth: 拍數不倒退');
+    assert.deepEqual(errors, [], 'lilySmooth: 無頁面錯誤');
+  } finally { await g.close(); }
 }
 async function runLilyPerf() {
   const g = await launchGame(DESKTOP, { url: urlOf('lily') });
@@ -407,7 +423,7 @@ async function runGoldNormal() {
   } finally { await g.close(); }
 }
 
-const RUNS = { warm: runWarm, goldNormal: runGoldNormal, cover: runCover, degrade: runDegrade, cardPerf: runCardPerf, resize: runResize, pause: runPause, backToBack: runBackToBack, glBoot: runGlBoot, glFallback: runGlFallback, lilyFallback: () => runLily({ gl: false }), card: () => runCard(), cardReduced: () => runCard({ reduced: true }), fizzle: runFizzle, lily: () => runLily(), lilyPerf: runLilyPerf, lilyReduced: runLilyReduced, noLoad: runNoLoad };
+const RUNS = { warm: runWarm, goldNormal: runGoldNormal, cover: runCover, degrade: runDegrade, cardPerf: runCardPerf, resize: runResize, pause: runPause, backToBack: runBackToBack, glBoot: runGlBoot, glFallback: runGlFallback, lilyFallback: () => runLily({ gl: false }), card: () => runCard(), cardReduced: () => runCard({ reduced: true }), fizzle: runFizzle, lily: () => runLily(), lilyPerf: runLilyPerf, lilySmooth: runLilySmooth, lilyReduced: runLilyReduced, noLoad: runNoLoad };
 const only = (process.env.BA_ONLY || '').split(',').filter(Boolean);
 for (const [k, f] of Object.entries(RUNS)) {
   if (only.length && !only.includes(k)) continue;
