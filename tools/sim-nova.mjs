@@ -176,7 +176,7 @@ function simMatch(player, nova) {
   if (PETS.length === 1) sideInit.pet = PET_LEVEL > 1 ? { id: PETS[0], level: PET_LEVEL } : PETS[0];
   else if (PETS.length > 1) sideInit.pets = PETS.map((id) => (PET_LEVEL > 1 ? { id, level: PET_LEVEL } : id));
   const m = BA.createMatch({ env, cfg: CFG, loadout: LOADOUT.slice(), fast: FAST, init: { ...(Object.keys(sideInit).length ? { side: sideInit } : {}),
-    nova: { on: true }, ai: { skill: nova.skill, castChance: nova.castChance, harmChance: nova.harmChance, delayMin: nova.delayMin, delayMax: nova.delayMax } } });
+    nova: { on: true }, ai: { skill: nova.skill, castChance: nova.castChance, harmChance: nova.harmChance, delayMin: nova.delayMin, delayMax: nova.delayMax, hushSlip: nova.hushSlip } } });
   m.world.dealPlan = plan; m.world.laneGapSteps = gapSteps;
   if (sceneFx) m.world.sceneFx = sceneFx;
   const pl = BA.createPlayerAi(m, { p: player.p, rtMu: player.rtMu, rtSd: player.rtSd, logn: player.logn, lat: LAT, harmExtra: HARM_EXTRA,

@@ -483,6 +483,12 @@
       } else if (act.type === 'slap') {
         var q = act.p;
         if (S.tops[q.id] !== q.card || q.card.slapped) return;
+        var hz = hushAt(curStep());
+        if (hz) { // W18e 靜默：NOVA 大多忍住（出手取消、沒有效果），依難度 hushSlip 失手＝同玩家只扣能量。舊回放沒有 hushSlip → 0.2【推測】
+          var slip = S.ai && S.ai.hushSlip != null ? S.ai.hushSlip : 0.2;
+          if (erng('nova-hush', TRACK_CODE[q.id], Number.isFinite(q.card.step) ? q.card.step : curStep())() < slip) hushSlap(1, S, q.id, hz);
+          return;
+        }
         if (q.card.banned) { emit({ type: 'aiAct', side: 1, res: 'banned', track: q.id }); return; } // W18b：出手前被蓋章＝沒有效果（不計分、不斷連擊、不標 slapped）
         // W10a2：NOVA 拍鬼牌——與玩家相同，在標記 slapped 之前於結算當下重算必要性
         if (q.card.joker) q.act = jokerNeeded(harmonyInfoApi(S)) ? 'joker' : 'jokerWrong';

@@ -8096,7 +8096,7 @@ function startSong(def, opts) {
   state.mode = 'song';
   resetRun(opts.loadout.slice(0, 3), { on: !!opts.rival, ai: {
     skill: opts.skill || 0.78, castChance: opts.castChance || 0.35, harmChance: opts.harmChance != null ? opts.harmChance : 0.5,
-    delayMin: opts.delayMin != null ? opts.delayMin : 0.25, delayMax: opts.delayMax != null ? opts.delayMax : 0.65 } }, opts.twoP ? { p2: opts.p2Loadout.slice(0, 3) } : null, null, opts.replay || (opts.daily ? { levels: {}, branches: {}, growth: null } : null), opts.pets || (opts.pet ? [opts.pet] : null)); // 每日挑戰：標準化配裝（D5）
+    delayMin: opts.delayMin != null ? opts.delayMin : 0.25, delayMax: opts.delayMax != null ? opts.delayMax : 0.65, ...(opts.hushSlip != null ? { hushSlip: opts.hushSlip } : {}) } }, opts.twoP ? { p2: opts.p2Loadout.slice(0, 3) } : null, null, opts.replay || (opts.daily ? { levels: {}, branches: {}, growth: null } : null), opts.pets || (opts.pet ? [opts.pet] : null)); // 每日挑戰：標準化配裝（D5）
   if (opts.energy) ME().energy = opts.energy;
   newDealer(opts.seed); // 每局新種子（或 ?seed=／opts.seed）；牌堆在下面落牌計畫決定後才建
   setSong(def);
@@ -8158,7 +8158,7 @@ function startMatch(chartId) {
   const lvl = BA.novaLevelKey(profile.novaLevel);
   const np = BA.novaProfile(lvl, chart.meta && chart.meta.difficulty); // W15 Q-T7：星級施法倍率（預設全 1）
   const pets = BA.petEquippedList(profile);
-  startSong(chart, { kind: 'match', scene: sceneForMatch(), loadout: profile.loadout, rival: true, novaLevel: lvl, skill: np.skill, castChance: np.castChance, harmChance: np.harmChance, delayMin: np.delayMin, delayMax: np.delayMax, laneGapMs: np.laneGapMs, maxEmptyMs: np.maxEmptyMs, pets: pets.length ? pets : (profile.pet ? [profile.pet] : []) });
+  startSong(chart, { kind: 'match', scene: sceneForMatch(), loadout: profile.loadout, rival: true, novaLevel: lvl, skill: np.skill, castChance: np.castChance, harmChance: np.harmChance, delayMin: np.delayMin, delayMax: np.delayMax, laneGapMs: np.laneGapMs, maxEmptyMs: np.maxEmptyMs, hushSlip: np.hushSlip, pets: pets.length ? pets : (profile.pet ? [profile.pet] : []) });
 }
 
 // ======================================================================
@@ -9462,7 +9462,7 @@ function playReplay(rep) {
   const ai = rep.ai || {};
   $('#coach').hidden = true;
   startSong(def, { kind: rep.kind, loadout: rep.loadout, rival: rep.novaOn, novaLevel: rep.nova, skill: ai.skill, castChance: ai.castChance, harmChance: ai.harmChance,
-    delayMin: ai.delayMin, delayMax: ai.delayMax, laneGapMs: rep.laneGapMs, maxEmptyMs: rep.maxEmptyMs, energy: rep.energy, seed: rep.seed, replay: rep });
+    delayMin: ai.delayMin, delayMax: ai.delayMax, hushSlip: ai.hushSlip, laneGapMs: rep.laneGapMs, maxEmptyMs: rep.maxEmptyMs, energy: rep.energy, seed: rep.seed, replay: rep });
 }
 function finishPlayback() {
   const rep = playback.rep, r = rep.result || {};
@@ -9513,7 +9513,7 @@ function startDaily() {
   const d = todayDaily(), dm = BA.charts[d.chart] && BA.charts[d.chart].meta, np = BA.novaProfile('normal', dm && dm.difficulty); // W15 Q-T7
   $('#coach').hidden = true;
   startSong(BA.charts[d.chart], { kind: 'match', scene: sceneForMatch(), loadout: d.loadout, rival: true, novaLevel: 'normal', skill: np.skill, castChance: np.castChance, harmChance: np.harmChance,
-    delayMin: np.delayMin, delayMax: np.delayMax, laneGapMs: np.laneGapMs, maxEmptyMs: np.maxEmptyMs, seed: d.seed, daily: d });
+    delayMin: np.delayMin, delayMax: np.delayMax, laneGapMs: np.laneGapMs, maxEmptyMs: np.maxEmptyMs, hushSlip: np.hushSlip, seed: d.seed, daily: d });
 }
 function finishDaily() {
   const d = dailyRun, rec = dailyRecord(d.date);

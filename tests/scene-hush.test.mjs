@@ -221,3 +221,50 @@ test('hush-no-keys：沒有靜默的局，side 沒有 hushLost 鍵', () => {
   m.input(0, { type: 'slap', track: 'A' }, at(BAR * 16 - 3));
   assert.ok(!('hushLost' in P));
 });
+
+// ================= Task 3：NOVA =================
+const novaSlap = (k, id, step) => { const c = k.N.tops[id]; k.m.input(1, { type: 'slap', p: { id, card: c, act: 'hit', t: k.at(step), t0: k.at(step) - 0.1 } }, k.at(step)); return c; };
+
+test('hush-nova-slip：hushSlip 1 → NOVA 每次都忍不住（扣能量、不得分、牌沒拍掉、沒有獎勵）', () => {
+  const k = mk({ ai: { hushSlip: 1 } });
+  put(k.m, 1, 'A', { num: 7 }); k.N.energy = 50; const sc = k.N.score;
+  const c = novaSlap(k, 'A', BAR * 16 + 4);
+  assert.equal(k.N.energy, 40); assert.equal(k.N.score, sc); assert.equal(c.slapped, false);
+  assert.equal(of(k.events, 'hushSlap').pop().side, 1);
+  k.end();
+  assert.ok(!of(k.events, 'sceneHush').pop().held.includes(1));
+});
+
+test('hush-nova-hold：hushSlip 0 → NOVA 的出手取消（沒有效果），結束拿到 +20', () => {
+  const k = mk({ ai: { hushSlip: 0 } });
+  put(k.m, 1, 'A', { num: 7 }); k.N.energy = 50; const sc = k.N.score;
+  const c = novaSlap(k, 'A', BAR * 16 + 4);
+  assert.equal(k.N.energy, 50); assert.equal(k.N.score, sc); assert.equal(c.slapped, false);
+  assert.equal(of(k.events, 'hushSlap').length, 0);
+  k.end();
+  assert.equal(k.N.energy, 70);
+  assert.ok(of(k.events, 'sceneHush').pop().held.includes(1));
+});
+
+test('hush-nova-rate：預設失手率 0.2（ai 沒有 hushSlip 時，舊回放）；同種子結果相同', () => {
+  let slips = 0, n = 0;
+  for (let seed = 1; seed <= 40; seed++) for (const id of ['A', 'S', 'D', 'F']) {
+    const k = mk({ seed });
+    put(k.m, 1, id, { num: 7, step: BAR * 16 + 2 }); k.N.energy = 50;
+    novaSlap(k, id, BAR * 16 + 4); n++;
+    if (k.N.energy < 50) slips++;
+    const k2 = mk({ seed }); put(k2.m, 1, id, { num: 7, step: BAR * 16 + 2 }); k2.N.energy = 50; novaSlap(k2, id, BAR * 16 + 4);
+    assert.equal(k2.N.energy, k.N.energy);
+  }
+  assert.ok(slips / n > 0.08 && slips / n < 0.35, `失手率 ${slips}/${n}`);
+});
+
+test('hush-nova-no-miss：NOVA 的目標牌在靜默中被蓋過不歸零連擊（對照：靜默外歸零）', () => {
+  const run = (step) => { const k = mk(); put(k.m, 1, 'A', { num: 7 }); k.N.combo = 4; k.m.dealNow(1, 'A', step, k.at(step), k.at(step)); return k.N.combo; };
+  assert.equal(run(BAR * 16 - 4), 0, '對照組');
+  assert.equal(run(BAR * 16 + 8), 4);
+});
+
+test('novaProfile 帶 hushSlip：easy 0.35／normal 0.2／hard 0.1／hell 0.05', () => {
+  assert.deepEqual(['easy', 'normal', 'hard', 'hell'].map((l) => BA.novaProfile(l).hushSlip), [0.35, 0.2, 0.1, 0.05]);
+});

@@ -20,7 +20,7 @@
       var c = x.cardFor('nova', id, prev, st0);
       // W18b §9 感染：在任何判定與 LINK／DOUBLE 之前就改成駭客小丑牌（與玩家 deal() 在 applyFx 前套用一致），下面照鬼牌規則判定一次
       var infected = !!(x.sceneInfect && x.sceneInfect(S, id, st0, c, at));
-      if (prev && !prev.slapped && !prev.blessed && x.cardIsTarget(prev, S.prevs[id])) S.combo = 0; // 漏拍（rules：只歸零連擊）
+      if (prev && !prev.slapped && !prev.blessed && x.cardIsTarget(prev, S.prevs[id]) && !(x.hushAt && x.hushAt(st0))) S.combo = 0; // 漏拍（rules：只歸零連擊）；W18e：靜默中被蓋掉不算
       var ref = prev || S.prevs[id]; // W18a（Q-W18-2）：頂牌被跑車清空時沿用殘影；開局兩者皆 null，結果不變
       S.prevs[id] = ref;
       S.tops[id] = c;
