@@ -1,5 +1,7 @@
 # W14：寵物形態、Lv3 目標任務與特殊奧義（施工指引骨架）
 
+> **2026-11-01 更新：W14c 奧義已重新設計並由製作人定案，見 [`docs/design/w14c-pet-ult-design.md`](../design/w14c-pet-ult-design.md)。它取代本文件與 w13-guidance 的奧義部分（Q-P39～Q-P43）；W14b 改為暫不施工（Lv3 直接解鎖奧義）。**
+>
 > 狀態（2026-10-28）：W14a **已合併**（PR #109，merge `cae92c0`）；W14d **已合併**（PR #110，merge `77eb391`）；W14b／W14c 設計已裁決、**等真人試玩後施工**（W14c 另等奧義鍵 `R` 裁決）。完整設計與裁決見 [w13-guidance.md](w13-guidance.md) §5、§9（Q-P22、Q-P26、Q-P32～Q-P47，全部照建議）。
 > 依賴：W13a（戰鬥圖騰 `buildTotem`、`petFx`）、W13b（升級卡、`petSeen`）。
 > 施工前要先把本文件補成完整指引（照 w11／w12／w13 格式：範圍、檔案指標、測試、sim 表）。
