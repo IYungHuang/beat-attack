@@ -56,6 +56,7 @@ async function runFire() {
     await page.waitForTimeout(T(700));
     assert.ok(await page.evaluate(() => parseFloat(getComputedStyle($('#ultStage .us-name')).opacity) > 0.5), 'fire: 奧義字砸下來');
     assert.ok(await page.evaluate(() => document.querySelectorAll('#ultStage .us-dot').length > 0), 'fire: 墨點');
+    assert.ok(await page.evaluate(() => $('#ultStage .us-ink').getAnimations().length === 1 && $('#ultStage .us-glow i').getAnimations().length === 1), 'fire: 筆順（字與光暈各一段筆鋒掃動）');
     await page.keyboard.press('t');
     assert.deepEqual((await evs(page, 'ultDenied')).map((e) => e.why), ['used'], 'fire: 放過之後 T 被擋（一場一次）');
     await page.waitForFunction(() => $('#ultAura').classList.contains('on'), null, { timeout: T(8000), polling: 30 });
@@ -108,6 +109,7 @@ async function runReduced() {
     await page.waitForTimeout(T(500));
     const r = await page.evaluate(() => ({ still: $('#ultStage').classList.contains('still'), dots: document.querySelectorAll('#ultStage .us-dot').length, pet: getComputedStyle($('#ultStage .us-pet')).display }));
     assert.ok(r.still, 'reduced: still'); assert.equal(r.dots, 0, 'reduced: 沒有墨點'); assert.equal(r.pet, 'none', 'reduced: 沒有衝刺');
+    assert.equal(await page.evaluate(() => $('#ultStage .us-ink').getAnimations().length), 0, 'reduced: 沒有筆順動畫（字直接出現）');
     assert.deepEqual(errors, [], 'reduced: 無頁面錯誤');
     console.log('  reduced OK');
   } finally { await g.close(); }
