@@ -179,14 +179,13 @@ body:not(.in-game) #viewport {
 #ultStage .us-pet svg { width: 100%; height: 100%; display: block; }
 #ultStage .us-name { position: absolute; left: 50%; top: 50%; opacity: 0; transform: translate(-50%, -50%); }
 #ultStage .us-name i { position: absolute; inset: 0; -webkit-mask: var(--ult-svg) center / contain no-repeat; mask: var(--ult-svg) center / contain no-repeat; }
-#ultStage .us-name .us-glow { position: absolute; inset: 0; filter: blur(18px); opacity: .95; } /* 模糊在外層：遮罩若和 filter 同一層，光暈會被裁回字形裡 */
-#ultStage .us-name .us-glow i { background: var(--ult-glow); }
-/* 筆順：整排字一道斜筆鋒依書寫方向掃過（字形遮罩 ∩ 筆鋒漸層），每寫完一個字停一下；光暈跟著同一道筆鋒亮。掃動用 WAAPI 動 mask-position（ultWrite） */
-#ultStage .us-name .us-ink, #ultStage .us-name .us-glow i { --brush: linear-gradient(var(--ba, 100deg), #000 46%, transparent 54%); }
-#ultStage .us-name .us-ink { position: absolute; inset: 0; background: var(--ult-ink); }
-#ultStage .us-name .us-ink, #ultStage .us-name .us-glow i {
-  -webkit-mask: var(--ult-svg) center / contain no-repeat, var(--brush) var(--bp0, 78% 50%) / var(--bs, 300% 100%) no-repeat; -webkit-mask-composite: source-in;
-  mask: var(--ult-svg) center / contain no-repeat, var(--brush) var(--bp0, 78% 50%) / var(--bs, 300% 100%) no-repeat; mask-composite: intersect; }
+/* 光暈：每個字一塊，事先模糊好（只在暖身時點陣化一次），那個字寫完時才淡入——只動 opacity，不隨筆鋒每幀重畫模糊（120Hz 下會掉格） */
+#ultStage .us-name .us-glow { position: absolute; inset: 0; }
+#ultStage .us-name .us-glow .ug { position: absolute; inset: -60px; filter: blur(18px); opacity: 0; will-change: opacity; } /* 往外留 60px：模糊擴散不會被硬切成方框 */
+#ultStage .us-name .us-glow .ug i { inset: 60px; background: var(--ult-glow); clip-path: var(--cell); } /* 遮罩和 filter 不同層：同層時光暈會被裁回字形裡 */
+/* 筆順：整排字一道斜筆鋒依書寫方向掃過（字形遮罩 ∩ 筆鋒漸層），每寫完一個字停一下。掃動用 WAAPI 動 mask-position（ultWrite） */
+#ultStage .us-name .us-ink { position: absolute; inset: 0; background: var(--ult-ink); --brush: linear-gradient(var(--ba, 100deg), #000 46%, transparent 54%);
+  mask: var(--ult-svg) center / contain no-repeat, var(--brush) var(--bp0, 78% 50%) / var(--bs, 300% 100%) no-repeat; mask-composite: intersect; } /* 只用標準 mask：和 -webkit-mask-composite 並用時，刷過的範圍會透出淡方框 */
 #ultStage .us-flash { position: absolute; inset: 0; opacity: 0; background: radial-gradient(circle at 50% 50%, rgba(255,255,255,.9), rgba(255,255,255,0) 60%); }
 #ultStage .us-dot { position: absolute; left: 50%; top: 50%; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; background: var(--ult-glow); box-shadow: 0 0 10px var(--ult-glow); opacity: 0; }
 #ultStage.on .us-dim { animation: usDim var(--ult-dur) linear both; }
@@ -208,12 +207,18 @@ body:not(.in-game) #viewport {
 /* 減少動態：不衝、不砸，奧義名直接出現再淡出 */
 #ultStage.still .us-pet, #ultStage.still .us-flash { display: none; }
 #ultStage.still.on .us-name { animation: usStill var(--ult-dur) linear both; }
-#ultStage.still .us-name .us-ink, #ultStage.still .us-name .us-glow i, #ultStage.warm .us-name .us-ink, #ultStage.warm .us-name .us-glow i { -webkit-mask-position: center, var(--bp1); mask-position: center, var(--bp1); } /* 暖身時要整個字都畫到（否則筆鋒遮罩讓它是空的，第一次出現才點陣化） */
+#ultStage.still .us-name .us-ink, #ultStage.warm .us-name .us-ink { mask-position: center, var(--bp1); } /* 暖身時要整個字都畫到（否則筆鋒遮罩讓它是空的，第一次出現才點陣化） */
+#ultStage.still .us-name .us-glow .ug, #ultStage.warm .us-name .us-glow .ug { opacity: .95; }
 #ultStage.warm .us-name { opacity: 1; }
 #ultStage.still.on .us-dim { animation: usStill var(--ult-dur) linear both; }
 @keyframes usStill { 0% { opacity: 0; } 5%, 85% { opacity: 1; } 100% { opacity: 0; } }
 /* 效果持續期間：曙光聖域＝金色光罩邊框；全蝕＝紫黑暗角；斷界、焚天＝NOVA 面板被斬斷／燃燒 */
-#ultAura { position: fixed; inset: 0; z-index: 4; pointer-events: none; opacity: 0; transition: opacity .35s; }
+/* 曙光聖域的 3D 光翼（src/ultWings.js）：演出中在字的後方升起；落地後退到牌桌後方（背景之上、牌之下） */
+#ultWings { pointer-events: none; opacity: 0; }
+#ultWings.in-stage { position: fixed; }
+#ultWings.behind { position: absolute; inset: 0; width: 100% !important; height: 100% !important; left: 0 !important; top: 0 !important; }
+#ultStage.has3d .us-pet { display: none; } /* 有 3D 光翼時不用晶片圖示衝刺 */
+#ultAura { position: fixed; inset: 0; z-index: 4; pointer-events: none; opacity: 0; transition: opacity .35s; will-change: opacity; } /* 獨立圖層：大範圍模糊陰影不要隨底下的牌每幀重畫 */
 #ultAura.on { opacity: 1; }
 #ultAura[data-ult="SANCT"] { box-shadow: inset 0 0 70px 16px rgba(255,201,74,.5), inset 0 0 0 3px rgba(255,236,170,.85); }
 #ultAura[data-ult="ECLIPSE"] { background: radial-gradient(ellipse at 50% 50%, rgba(0,0,0,0) 45%, rgba(20,6,40,.6)); box-shadow: inset 0 0 60px 12px rgba(155,92,255,.45); }
@@ -3441,7 +3446,7 @@ document.documentElement.dataset.theme = window.__theme;
   </header>
   <div id="prog"><i id="head"></i></div>
 
-  <div id="ultStage" aria-hidden="true"><div class="us-dim"></div><div class="us-pet"></div><div class="us-flash"></div><div class="us-name"><span class="us-glow"><i></i></span><i class="us-ink"></i></div></div>
+  <div id="ultStage" aria-hidden="true"><div class="us-dim"></div><div class="us-pet"></div><div class="us-flash"></div><div class="us-name"><span class="us-glow"></span><i class="us-ink"></i></div></div>
   <div id="ultAura" aria-hidden="true"></div>
   <main id="viewport">
     <canvas id="bg3d"></canvas>
@@ -4340,6 +4345,7 @@ document.documentElement.dataset.theme = window.__theme;
 <script src="src/hexPhysics.js"></script>
 <script src="src/petFxTex.js"></script>
 <script src="src/petFx.js"></script>
+<script src="src/ultWings.js"></script>
 <script src="src/skimHand.js"></script>
 <script src="charts/manifest.js"></script>
 <script>
@@ -8946,6 +8952,9 @@ function hushMelt() {
   }
   return 'melt';
 }
+// W14c 曙光聖域的 3D 光翼（流明 Lv3 模型切出光翼展開）；開局時趁空檔建好，只在顯示時繪製
+const ultWings = BA.createUltWings ? BA.createUltWings({ parent: () => viewport, anchor: () => $('#scaler'), stage: () => $('#ultStage'), rect: () => viewport.getBoundingClientRect() }) : null;
+addEventListener('resize', () => { if (ultWings && ultWings.ready) ultWings.resize(); });
 // ---- W14c 寵物奧義（規則在引擎；這裡吃 ultGauge／ultGo／ultLand／ultEnd／ultDenied）----
 var ultFx = null; // { id, slot, from, land, started } 進行中的演出；null＝沒有
 const ULT_STAGE = () => $('#ultStage');
@@ -8963,6 +8972,16 @@ function ultCells(st, id) { // 筆鋒方向；--we＝全部寫完的時間點（
   st.style.setProperty('--bs', h ? '300% 100%' : '100% 300%');
   st.style.setProperty('--bp0', h ? '78% 50%' : '50% 78%'); st.style.setProperty('--bp1', h ? '22% 50%' : '50% 22%');
   st.style.setProperty('--we', (0.3 + ULT_W(L) * L.n).toFixed(3));
+  const gl = st.querySelector('.us-glow'); // 每個字一塊光暈（直書上下、橫書左右；格與格重疊 6%，模糊後看不出接縫）
+  if (gl && gl.dataset.id !== id) {
+    gl.dataset.id = id; gl.textContent = '';
+    for (let i = 0; i < L.n; i++) {
+      const a = Math.max(0, i / L.n * 100 - 3).toFixed(2), b = Math.max(0, (L.n - 1 - i) / L.n * 100 - 3).toFixed(2);
+      const u = document.createElement('span'), c = document.createElement('i'); u.className = 'ug';
+      c.style.setProperty('--cell', h ? `inset(0 ${b}% 0 ${a}%)` : `inset(${a}% 0 ${b}% 0)`);
+      u.appendChild(c); gl.appendChild(u);
+    }
+  }
 }
 const ULT_W = (L) => (L.n > 2 ? 0.07 : 0.1) + 0.012; // 每個字（含停頓）佔一小節的比例
 function ultWrite(st, id) { // 停發小節開演時呼叫：一個字一段，段與段之間停一下（p 0→1 ＝ mask-position 78%→22%）
@@ -8974,7 +8993,9 @@ function ultWrite(st, id) { // 停發小節開演時呼叫：一個字一段，�
     kf.push({ ...pos(i / L.n), offset: (i * seg + gap) / total, easing: 'cubic-bezier(.45,.05,.3,1)' });
     kf.push({ ...pos((i + 1) / L.n), offset: (i + 1) * seg / total });
   }
-  st.querySelectorAll('.us-ink, .us-glow i').forEach((el) => el.animate(kf, { duration: dur * total, delay: dur * 0.3, fill: 'both' }));
+  st.querySelector('.us-ink').animate(kf, { duration: dur * total, delay: dur * 0.3, fill: 'both' });
+  st.querySelectorAll('.us-glow .ug').forEach((u, i) => u.animate([{ opacity: 0 }, { opacity: 1, offset: 0.25 }, { opacity: 0.95 }], // 這個字寫完的那一刻光暈亮起
+    { duration: dur * 0.25, delay: dur * (0.3 + (i + 1) * seg - 0.02), fill: 'both' }));
 }
 function ultSetArt(st, id) {
   st.dataset.ult = id;
@@ -9012,6 +9033,9 @@ function ultFrame() { // 停發小節一開始就開演（一次切 class；之�
   if (chip) { const r = chip.getBoundingClientRect(); st.style.setProperty('--ux', `${Math.round(r.left + r.width / 2 - innerWidth / 2)}px`); st.style.setProperty('--uy', `${Math.round(r.top + r.height / 2 - innerHeight / 2)}px`); }
   st.style.setProperty('--ult-dur', `${(STEP * BA.CONFIG.ult.pauseSteps).toFixed(3)}s`);
   st.classList.toggle('still', sceneReduced());
+  const wings3d = ultFx.id === 'SANCT' && ultWings && ultWings.ready && !sceneReduced();
+  st.classList.toggle('has3d', wings3d);
+  if (wings3d) ultWings.show('rise'); // 流明 Lv3 從字的後方升起、光翼開始展開
   st.classList.remove('on', 'warm'); void st.offsetWidth; st.classList.add('on');
   if (!sceneReduced() && document.body.animate) ultWrite(st, ultFx.id); // 筆順：逐字刷出
   sfx('ultRise');
@@ -9030,6 +9054,7 @@ function ultLandFx(e) {
   if (e.side !== 0) return;
   const st = ULT_STAGE(); if (st) st.classList.remove('on');
   const au = $('#ultAura'); if (au) { au.dataset.ult = e.id; au.classList.add('on'); }
+  if (e.id === 'SANCT' && ultWings && ultWings.visible) ultWings.show('open'); // 退到牌桌後方、光翼全展開罩住牌桌
   const cls = { ECLIPSE: 'ult-eclipse', SEVER: 'ult-sever', BURN: 'ult-burn' }[e.id];
   if (cls) { const rv = $('#rival'); if (rv) rv.classList.add(cls); const h2 = $('#half2'); if (h2 && pveSplit()) h2.classList.add(cls); }
   const name = (BA.PETS || []).map((p) => p.ult).find((u) => u && u.id === e.id);
@@ -9043,6 +9068,7 @@ function ultEndFx(e) {
   if (ULT_TEST && !playback && ME().ult) { ME().ult = { g: BA.CONFIG.ult.max, used: false }; updatePetChip(); } // W14c 測試網址：放完補滿，同一場可以再放
 }
 function ultAuraOff() {
+  if (ultWings && ultWings.visible) ultWings.show('off');
   const au = $('#ultAura'); if (au) au.classList.remove('on');
   ['#rival', '#half2'].forEach((sel) => { const el = $(sel); if (el) el.classList.remove('ult-eclipse', 'ult-sever', 'ult-burn'); });
 }
@@ -9053,7 +9079,8 @@ function ultDeniedFx(e) {
 }
 function ultClear() {
   ultFx = null;
-  const st = ULT_STAGE(); if (st) { st.classList.remove('on', 'warm', 'still'); st.querySelectorAll('.us-dot').forEach((d) => d.remove()); st.querySelectorAll('.us-ink, .us-glow i').forEach((el) => el.getAnimations().forEach((a) => a.cancel())); }
+  if (ultWings) ultWings.reset();
+  const st = ULT_STAGE(); if (st) { st.classList.remove('on', 'warm', 'still'); st.querySelectorAll('.us-dot').forEach((d) => d.remove()); st.querySelectorAll('.us-ink, .us-glow .ug').forEach((el) => el.getAnimations().forEach((a) => a.cancel())); }
   ultAuraOff();
 }
 function ultWarm() { // 開局趁空檔把可能用到的奧義字與光暈先畫一次（第一次顯示時顯示卡不必現場點陣化）
@@ -9066,6 +9093,7 @@ function ultWarm() { // 開局趁空檔把可能用到的奧義字與光暈先�
     ultSetArt(st, ids[i++]); st.classList.add('warm');
     requestAnimationFrame(() => requestAnimationFrame(step));
   };
+  if (ultWings && !ultWings.ready && !sceneReduced() && ids.includes('SANCT')) (window.requestIdleCallback || ((f) => setTimeout(f, 300)))(() => { try { ultWings.prepare(profile.theme); } catch (err) { console.warn('ultWings', err); } }, { timeout: 2500 });
   const p = ultArtLoad() || Promise.resolve(true);
   p.then(() => (window.requestIdleCallback || ((f) => setTimeout(f, 300)))(step, { timeout: 2000 }));
 }

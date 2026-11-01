@@ -56,11 +56,15 @@ async function runFire() {
     await page.waitForTimeout(T(700));
     assert.ok(await page.evaluate(() => parseFloat(getComputedStyle($('#ultStage .us-name')).opacity) > 0.5), 'fire: 奧義字砸下來');
     assert.ok(await page.evaluate(() => document.querySelectorAll('#ultStage .us-dot').length > 0), 'fire: 墨點');
-    assert.ok(await page.evaluate(() => $('#ultStage .us-ink').getAnimations().length === 1 && $('#ultStage .us-glow i').getAnimations().length === 1), 'fire: 筆順（字與光暈各一段筆鋒掃動）');
+    assert.ok(await page.evaluate(() => $('#ultStage .us-ink').getAnimations().length === 1 && [...document.querySelectorAll('#ultStage .us-glow .ug')].filter((u) => u.getAnimations().length === 1).length === 4), 'fire: 筆順（字一段筆鋒掃動；四個字各一塊光暈依序亮起）');
     await page.keyboard.press('t');
     assert.deepEqual((await evs(page, 'ultDenied')).map((e) => e.why), ['used'], 'fire: 放過之後 T 被擋（一場一次）');
+    assert.ok(await page.evaluate(() => ultWings && ultWings._state().ready && ultWings._state().wings === 2 && $('#ultStage').classList.contains('has3d') && !!document.querySelector('#ultStage #ultWings')), 'fire: 流明 Lv3 3D 光翼在演出中升起（左右兩翼）');
     await page.waitForFunction(() => $('#ultAura').classList.contains('on'), null, { timeout: T(8000), polling: 30 });
     assert.equal(await page.evaluate(() => $('#ultAura').dataset.ult), 'SANCT', 'fire: 落地＝聖域光罩');
+    await page.waitForTimeout(T(600));
+    const w = await page.evaluate(() => ({ s: ultWings._state(), behind: document.querySelector('#viewport > #ultWings.behind') && document.querySelector('#ultWings').nextElementSibling === $('#scaler') }));
+    assert.ok(w.behind, 'fire: 落地後光翼退到牌桌後方（#scaler 前）'); assert.ok(w.s.k > 0.7 && w.s.op > 0.3, `fire: 光翼展開（k ${w.s.k.toFixed(2)}，透明度 ${w.s.op.toFixed(2)}）`);
     assert.equal(await page.evaluate(() => $('#ultStage').classList.contains('on')), false, 'fire: 落地時演出層收掉');
     assert.ok((await evs(page, 'ultSkip')).length >= 0);
     assert.ok(await page.evaluate(() => audio.musicLp && audio.musicLp.frequency.value > 0), 'fire: 有奧義的局建了音樂濾波器');

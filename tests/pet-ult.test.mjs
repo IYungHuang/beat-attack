@@ -247,3 +247,13 @@ test('ult-replay：U＝第 1 格、V＝第 2 格；舊碼不變', () => {
   assert.deepEqual(BA.replayAct('A'), { type: 'slap', track: 'A' });
   assert.equal(BA.replayCode({ type: 'slap', track: 'F' }), 'F');
 });
+
+// ================= 光翼姿態（src/ultWings.js 的純函式） =================
+test('ult-wing-pose：收起時只有本體翼、不轉；全展開時一層比一層轉得開、光羽淡入', () => {
+  require('../src/ultWings.js');
+  const c = BA.ultWingPose(0), o = BA.ultWingPose(1);
+  assert.equal(c.length, 5);
+  c.forEach((p, j) => { assert.equal(p[0], 0); assert.equal(p[1], 1); assert.equal(p[2], j === 0 ? 1 : 0); });
+  for (let j = 1; j < o.length; j++) { assert.ok(o[j][0] > o[j - 1][0], `第 ${j} 層轉得更開`); assert.ok(o[j][2] > 0 && o[j][2] < 1); }
+  assert.ok(o[o.length - 1][0] > 1.3 && o[o.length - 1][0] < 1.8, '最外層約 80～100°');
+});
