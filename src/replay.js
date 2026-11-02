@@ -53,9 +53,10 @@
     };
   };
 
-  // 動作碼：A／S／D／F＝拍該軌、H＝共鳴、0／1／2＝能力、U／V＝第 1／2 格寵物的奧義（W14c）
-  BA.replayCode = function (act) { return act.type === 'slap' ? act.track : act.type === 'harmony' ? 'H' : act.type === 'ult' ? (act.slot ? 'V' : 'U') : String(act.i); };
-  BA.replayAct = function (code) { return code === 'H' ? { type: 'harmony' } : code === 'U' || code === 'V' ? { type: 'ult', slot: code === 'V' ? 1 : 0 } : /^[0-2]$/.test(code) ? { type: 'ability', i: +code } : { type: 'slap', track: code }; };
+  // 動作碼：A／S／D／F＝拍該軌、H＝共鳴、0／1／2＝能力、U／V＝第 1／2 格寵物的奧義（W14c）、< v ^ >＝甩牌 ← ↓ ↑ →（W20）
+  var FLICK_CODES = ['<', 'v', '^', '>'];
+  BA.replayCode = function (act) { return act.type === 'slap' ? act.track : act.type === 'harmony' ? 'H' : act.type === 'ult' ? (act.slot ? 'V' : 'U') : act.type === 'flick' ? FLICK_CODES[act.dir] : String(act.i); };
+  BA.replayAct = function (code) { var fd = FLICK_CODES.indexOf(code); return fd >= 0 ? { type: 'flick', dir: fd } : code === 'H' ? { type: 'harmony' } : code === 'U' || code === 'V' ? { type: 'ult', slot: code === 'V' ? 1 : 0 } : /^[0-2]$/.test(code) ? { type: 'ability', i: +code } : { type: 'slap', track: code }; };
 
   // 一場單人局的設定（開局時記下）＋輸入。meta 欄位見 docs/construction/w10c-guidance.md §2.1。
   BA.createRecorder = function (meta) {
@@ -88,8 +89,10 @@
     var sideInit = { loadout: rep.loadout.slice(), levels: rep.levels || {}, branches: rep.branches || {}, growth: rep.growth || null };
     if (rep.pets && rep.pets.length) sideInit.pets = rep.pets; // W16c：兩格寵物
     else if (rep.pet) sideInit.pet = rep.pet; // W11：舊回放沒有 pet 欄位，不建立 side.pet
+    var wInit = { sec: env.secOfBar(0) };
+    if (rep.flick) wInit.flick = rep.flick; // W20：舊回放沒有 flick＝不出甩牌，逐位元重播不變
     var m = BA.createMatch({ env: env, init: { side: sideInit,
-      world: { sec: env.secOfBar(0) }, nova: { on: !!rep.novaOn }, ai: rep.ai } });
+      world: wInit, nova: { on: !!rep.novaOn }, ai: rep.ai } });
     if (rep.energy) m.sides[0].energy = rep.energy; // 開局能量（index：opts.energy）
     m.world.laneGapSteps = rep.laneGapMs > 0 ? Math.ceil(rep.laneGapMs / 1000 / env.step() - 1e-9) : 0;
     m.world.dealPlan = plan;

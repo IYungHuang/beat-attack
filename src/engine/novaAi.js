@@ -33,13 +33,15 @@
       var smk = BA.sceneSmokeAt(S, id, st); // W18a 燻煙：這一軌在煙裡＝比照霧化（沿用霧的係數，與霧不連乘）
       var locked = !!S.lock && st < S.lock.until && (S.lock.id === id || S.lock.id2 === id);
       var target = x.cardIsTarget(c, ref);
+      if (x.flickMark) x.flickMark(S, id, st0, c, ref); // W20：甩牌箭頭（自己的亂數流）
+      var fk = x.flickSlow ? x.flickSlow(S, id) : 1; // W20：被玩家甩中的軌，下一張牌命中門檻打折（NOVA 沒畫面的等價效果）
       var RV = x.cfg.abil.REVERSE, rev = st < (S.reverseUntil || 0); // W10a 反轉（Q-H9）：命中 ×0.75、誤拍 +0.1、共鳴 ×0.7
       var FG = x.cfg.abil.FOG; // W10d（Q-N6）：霧化＝命中 skill × novaHit、共鳴 × novaHarm；陷阱維持 0.5
       // W16a 雜訊（NOISE）：NOVA 沒有畫面，改用「圖騰讀錯」的等價效果——命中 skill × novaHit、共鳴 × novaHarm（只在玩家對 NOVA 施放時存在）
       var NS = x.cfg.abil.NOISE, noi = !!S.noise && st < S.noise.until;
       var act = null;
       if (!locked) {
-        if (target && r() < A.skill * ((fog || smk) ? FG.novaHit : 1) * (rev ? RV.novaHit : 1) * (noi ? NS.novaHit : 1)) act = 'hit';
+        if (target && r() < A.skill * ((fog || smk) ? FG.novaHit : 1) * (rev ? RV.novaHit : 1) * (noi ? NS.novaHit : 1) * fk) act = 'hit';
         else if (c.trap && r() < ((fog || smk) ? 0.5 : 0.18)) act = 'trap';
         else if (!target && !c.trap && !c.joker && r() < 0.04 + (rev ? RV.novaWrong : 0)) act = 'wrong';
       }

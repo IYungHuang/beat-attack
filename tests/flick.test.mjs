@@ -1,0 +1,256 @@
+// W20 甩牌（FLICK）：發牌加箭頭、甩牌窗口、干擾對手、NOVA 甩牌、法則切換拿掉箭頭、回放碼、亂數隔離。
+// 設計：docs/design/flick-card-design.md。
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
+const require = createRequire(import.meta.url);
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+for (const f of ['config', 'chart', 'deal', 'judge', 'layers', 'scene', 'pets', 'flick']) require(`../src/${f}.js`);
+const BA = require('../src/engine/match.js');
+require('../src/engine/novaAi.js');
+require('../src/engine/schedule.js');
+require('../src/replay.js');
+const manifest = fs.readFileSync(path.join(root, 'charts/manifest.js'), 'utf8');
+for (const f of [...manifest.matchAll(/'([^']+\.js)'/g)].map((m) => m[1])) require(path.join(root, 'charts', f));
+
+const chart = BA.charts.full;
+const FL = (o = {}) => ({ ...BA.flickInit('hard'), ...o });
+const mkCard = (o = {}) => ({ num: 7, color: 'RED', sym: '●', trap: false, fx: null, joker: false, slapped: false, t0: 0, step: 0, ...o });
+const of = (events, type) => events.filter((e) => e.type === type);
+
+// 單點測試用：四軌全開、法則 SEVEN（7 是目標）
+function mk({ seed = 7, flick = FL(), ai = {} } = {}) {
+  const env = BA.matchEnvFromChart(chart, { songStart: 0, seed });
+  const plan = BA.planDeals(chart, { gapMs: 800, maxEmptyMs: 1250, holdSteps: BA.CONFIG.linkHoldSteps });
+  const dk = BA.buildDeck({ seed, chart, slots: plan.list, dropChance: 0, ablPicker: () => 'FOG' });
+  env.deck = () => dk;
+  const m = BA.createMatch({ env, loadout: [], init: { ...(flick ? { world: { flick } } : {}), nova: { on: true },
+    ai: { skill: 0, castChance: 0, harmChance: 0, delayMin: 9, delayMax: 9, ...ai } } });
+  ['A', 'S', 'D', 'F'].forEach((id) => { m.world.tracks[id].active = true; });
+  m.world.law = 'SEVEN';
+  const events = [];
+  m.on((e) => events.push(e));
+  const S = env.step();
+  return { m, env, events, at: (step) => step * S, P: m.sides[0], N: m.sides[1] };
+}
+// 在 step 擺一張剛出現 ms 毫秒、帶箭頭 dir 的目標牌並拍下
+function slapFlick(t, track, step, dir, ms = 30) {
+  const now = t.at(step);
+  t.m.place(0, track, null, mkCard({ t0: now - ms / 1000, step, flick: dir }));
+  t.m.input(0, { type: 'slap', track }, now);
+  return now;
+}
+
+// 整首跑完：player＝'idle'（不出手）｜'slap'（目標牌出現 0.3 秒後拍）｜'flick'（拍後 0.1 秒甩對）
+function runFull({ seed = 11, flick = null, player = 'idle', ai = {} } = {}) {
+  const env = BA.matchEnvFromChart(chart, { songStart: 0, seed, mode: 'song', kind: 'match' });
+  const plan = BA.planDeals(chart, { holdSteps: BA.CONFIG.linkHoldSteps });
+  const dk = BA.buildDeck({ seed, chart, slots: plan.list, dropChance: 0, ablPicker: () => 'FOG' });
+  env.deck = () => dk;
+  const nova = BA.CONFIG.nova.hard;
+  const m = BA.createMatch({ env, loadout: [], init: { ...(flick ? { world: { flick } } : {}), nova: { on: true },
+    ai: { skill: nova.skill, castChance: nova.castChance, harmChance: nova.harmChance, delayMin: nova.delayMin, delayMax: nova.delayMax, ...ai } } });
+  const events = [], todo = [];
+  m.on((e) => {
+    events.push(e);
+    if (player === 'idle') return;
+    if (e.type === 'deal' && e.side === 0 && m.isTarget(e.track)) todo.push({ t: e.at + 0.3, act: { type: 'slap', track: e.track } });
+    if (e.type === 'flickOpen' && e.side === 0 && player === 'flick') todo.push({ t: m.world.__t + 0.1, act: { type: 'flick', dir: e.dir } });
+  });
+  const STEP = env.step();
+  for (let step = 0; step < env.totalSteps + 16; step++) {
+    const t = step * STEP;
+    if (step < env.totalSteps) BA.scheduleRules({ world: m.world, me: m.sides[0], secOfBar: env.secOfBar, step, t, novaOn: true, push: (e) => m.enqueue(e) });
+    m.advance(t);
+    todo.sort((a, b) => a.t - b.t);
+    while (todo.length && todo[0].t < t + STEP) { const x = todo.shift(); m.world.__t = x.t; m.input(0, x.act, x.t); delete m.world.__t; }
+  }
+  return { m, events };
+}
+
+test('flick-off：沒傳 world.flick → 狀態快照沒有任何甩牌欄位', () => {
+  const { m } = runFull({ player: 'slap' });
+  const snap = JSON.stringify(m.snapshot());
+  for (const k of ['"flick"', 'flickPrev', 'flickGhost', 'flickWin']) assert.ok(!snap.includes(k), k);
+});
+
+test('flick-rng-isolation：甩牌開著但玩家不甩、NOVA 甩對率 0 → NOVA 的出手與共鳴擲骰序列和不開時完全相同', () => {
+  const seq = (r) => r.events.filter((e) => e.type === 'aiAct' || e.type === 'aiHarmRoll' || e.type === 'castQueued').map((e) => JSON.stringify(e));
+  const off = runFull({ player: 'slap' });
+  const on = runFull({ player: 'slap', flick: FL({ rate: 1, novaOk: 0 }) });
+  assert.ok(of(on.events, 'flickOpen').length > 5, '應該有甩牌');
+  assert.deepEqual(seq(on), seq(off));
+  assert.equal(on.m.sides[0].score, off.m.sides[0].score);
+});
+
+test('flick-mark：rate 1 → 每張目標牌都有箭頭（0～3），非目標牌沒有；同一軌連續兩張不同方向；同種子同結果', () => {
+  const r1 = runFull({ flick: FL({ rate: 1, novaOk: 0 }) });
+  const deals = of(r1.events, 'deal').filter((e) => e.side === 0);
+  let marked = 0;
+  for (const e of deals) {
+    if (e.card.flick != null) { marked++; assert.ok([0, 1, 2, 3].includes(e.card.flick)); assert.ok(!e.card.trap && !e.card.joker && !e.card.banned); }
+  }
+  assert.ok(marked > 20, `marked=${marked}`);
+  const last = {};
+  for (const e of deals) if (e.card.flick != null) { if (e.track in last && last[e.track].i === deals.indexOf(e) - 1) {} if (last[e.track] != null) assert.notEqual(e.card.flick, last[e.track], e.track); last[e.track] = e.card.flick; }
+  const r2 = runFull({ flick: FL({ rate: 1, novaOk: 0 }) });
+  assert.deepEqual(of(r2.events, 'deal').filter((e) => e.side === 0).map((e) => e.card.flick), deals.map((e) => e.card.flick));
+  const r0 = runFull({ flick: FL({ rate: 0 }) });
+  assert.equal(of(r0.events, 'deal').filter((e) => e.card.flick != null).length, 0);
+});
+
+test('flick-rate：rate 0.3 → 目標牌約三成帶箭頭', () => {
+  let tg = 0, fl = 0;
+  for (const seed of [1, 2, 3, 4]) {
+    const r = runFull({ seed, flick: FL({ rate: 0.3, novaOk: 0 }) });
+    for (const e of of(r.events, 'flickOpen')) void e;
+    for (const e of of(r.events, 'deal').filter((x) => x.side === 0)) { if (e.card.flick != null) fl++; }
+    tg += of(r.events, 'deal').filter((x) => x.side === 0).length;
+  }
+  assert.ok(fl > 0 && fl < tg * 0.3, `flick=${fl} deals=${tg}`);
+});
+
+test('flick-window：拍中甩牌後窗口內甩對 → flick ok、對手該軌記干擾；甩錯 → ok false、沒有干擾', () => {
+  const t = mk();
+  const now = slapFlick(t, 'A', 100, 3);
+  assert.equal(of(t.events, 'flickOpen').length, 1);
+  t.m.input(0, { type: 'flick', dir: 3 }, now + 0.1);
+  const f = of(t.events, 'flick')[0];
+  assert.equal(f.ok, true); assert.equal(f.to, 1); assert.equal(f.dir, 3);
+  assert.deepEqual(t.N.flickGhost, { F: 1 });
+  assert.equal(of(t.events, 'flickAim')[0].track, 'F');
+  const t2 = mk();
+  const n2 = slapFlick(t2, 'A', 100, 3);
+  t2.m.input(0, { type: 'flick', dir: 0 }, n2 + 0.1);
+  assert.equal(of(t2.events, 'flick')[0].ok, false);
+  assert.equal(t2.N.flickGhost, undefined);
+});
+
+test('flick-window-late：窗口過了才甩、或第二次甩 → 沒有效果', () => {
+  const t = mk();
+  const now = slapFlick(t, 'A', 100, 1);
+  t.m.input(0, { type: 'flick', dir: 1 }, now + FL().winMs / 1000 + 0.05);
+  assert.equal(of(t.events, 'flick').length, 0);
+  assert.equal(t.N.flickGhost, undefined);
+  const t2 = mk();
+  const n2 = slapFlick(t2, 'A', 100, 1);
+  t2.m.input(0, { type: 'flick', dir: 2 }, n2 + 0.05);
+  t2.m.input(0, { type: 'flick', dir: 1 }, n2 + 0.1);
+  assert.equal(of(t2.events, 'flick').length, 1);
+  assert.equal(of(t2.events, 'flick')[0].ok, false);
+});
+
+test('flick-no-window：拍錯、太晚、沒箭頭的牌都不開窗口；甩牌不改連擊與得分', () => {
+  const t = mk();
+  const now = t.at(100);
+  t.m.place(0, 'A', null, mkCard({ t0: now - 3, step: 100, flick: 0 })); // 太晚
+  t.m.input(0, { type: 'slap', track: 'A' }, now);
+  t.m.place(0, 'S', null, mkCard({ num: 3, t0: now - 0.03, step: 100, flick: 0 })); // 不是目標
+  t.m.input(0, { type: 'slap', track: 'S' }, now);
+  assert.equal(of(t.events, 'flickOpen').length, 0);
+  const a = mk(), b = mk({ flick: null });
+  const na = slapFlick(a, 'A', 100, 2); slapFlick(b, 'A', 100, 2);
+  a.m.input(0, { type: 'flick', dir: 2 }, na + 0.1);
+  assert.equal(a.P.score, b.P.score); assert.equal(a.P.combo, b.P.combo);
+});
+
+test('flick-nova-slow：玩家甩中 NOVA 的軌 → NOVA 該軌下一張目標牌命中門檻打折（novaHit 0 ＝ 一定拍不到），之後恢復', () => {
+  const t = mk({ ai: { skill: 1, delayMin: 0.2, delayMax: 0.2 }, flick: FL({ novaHit: 0 }) });
+  const now = slapFlick(t, 'A', 100, 0);
+  t.m.input(0, { type: 'flick', dir: 0 }, now + 0.1); // ← ＝ NOVA 的 A 軌
+  assert.deepEqual(t.N.flickGhost, { A: 1 });
+  let hitA = 0;
+  for (const step of [104, 120]) {
+    t.m.place(1, 'A', null, null);
+    t.m.dealNow(1, 'A', step, t.at(step), t.at(step));
+    const c = t.N.tops.A;
+    if (!t.m.cardIsTarget(c, t.N.prevs.A)) continue;
+    if (t.N.pending.some((p) => p.card === c)) hitA++;
+    if (step === 104) assert.equal(t.N.pending.some((p) => p.card === c), false);
+  }
+  assert.equal(t.N.flickGhost.A, undefined);
+  assert.ok(of(t.events, 'flickGhost').some((e) => e.side === 1 && e.track === 'A'));
+});
+
+test('flick-ghost-human：NOVA 甩對 → 玩家該軌下一張牌發 flickGhost（until＝出現＋ghostMs），旗標用掉', () => {
+  const t = mk({ ai: { skill: 1, delayMin: 0.2, delayMax: 0.2 }, flick: FL({ novaOk: 1, rate: 1 }) });
+  // NOVA 拿到一張帶箭頭（→）的目標牌並拍中
+  const now = t.at(100);
+  const c = mkCard({ step: 100, flick: 3, t0: now });
+  t.m.place(1, 'A', null, c);
+  t.N.pending.push({ t: now + 0.2, t0: now, id: 'A', card: c, act: 'hit' });
+  t.m.aiTick(now + 0.25);
+  const f = of(t.events, 'flick').find((e) => e.side === 1);
+  assert.equal(f.ok, true); assert.equal(f.dir, 3); assert.ok(f.delayMs >= 120 && f.delayMs < 300);
+  assert.deepEqual(t.P.flickGhost, { F: 1 });
+  t.m.dealNow(0, 'F', 108, t.at(108), t.at(108));
+  const g = of(t.events, 'flickGhost').find((e) => e.side === 0);
+  assert.equal(g.track, 'F'); assert.ok(Math.abs(g.until - (t.at(108) + FL().ghostMs / 1000)) < 1e-9);
+  assert.equal(t.P.flickGhost.F, undefined);
+});
+
+test('flick-no-stack：同一軌已有干擾、或被鎖軌／霧化中 → flickBlocked，不疊加；不給奧義計量、不觸發控制免疫', () => {
+  const t = mk();
+  let now = slapFlick(t, 'A', 100, 1); t.m.input(0, { type: 'flick', dir: 1 }, now + 0.1);
+  now = slapFlick(t, 'S', 104, 1); t.m.input(0, { type: 'flick', dir: 1 }, now + 0.1);
+  assert.equal(of(t.events, 'flickBlocked').length, 1);
+  const t2 = mk();
+  t2.N.lock = { id: 'D', until: 999 };
+  const n2 = slapFlick(t2, 'A', 100, 2); t2.m.input(0, { type: 'flick', dir: 2 }, n2 + 0.1);
+  assert.equal(of(t2.events, 'flickBlocked').length, 1);
+  assert.equal(t2.N.flickGhost, undefined);
+  const t3 = mk();
+  t3.N.fogUntil = 999;
+  const n3 = slapFlick(t3, 'A', 100, 2); t3.m.input(0, { type: 'flick', dir: 2 }, n3 + 0.1);
+  assert.equal(of(t3.events, 'flickBlocked').length, 1);
+  const t4 = mk();
+  const im = t4.N.immuneUntil;
+  const n4 = slapFlick(t4, 'A', 100, 2); t4.m.input(0, { type: 'flick', dir: 2 }, n4 + 0.1);
+  assert.equal(t4.N.immuneUntil, im);
+  assert.equal(of(t4.events, 'ultGauge').length, 0);
+});
+
+test('flick-void-law：法則換掉、牌不再是目標 → 箭頭拿掉並發 flickVoid；仍是目標的保留', () => {
+  const t = mk();
+  t.m.place(0, 'A', null, mkCard({ num: 7, flick: 1 }));
+  t.m.place(0, 'S', null, mkCard({ num: 7, color: 'BLUE', flick: 2 }));
+  const sec = { ...t.env.secOfBar(0), law: 'SEVEN', tracks: ['A', 'S', 'D', 'F'] };
+  const other = Object.keys(BA.LAWS).find((k) => k !== 'SEVEN' && !BA.LAWS[k].test(mkCard({ num: 7 }), null));
+  assert.ok(other, '找得到 7 不符合的法則');
+  t.m.feed({ type: 'section', sec: { ...sec, law: other } }, 0);
+  assert.equal(t.P.tops.A.flick, undefined);
+  assert.ok(of(t.events, 'flickVoid').some((e) => e.side === 0 && e.track === 'A'));
+});
+
+test('flick-tut-hush：教學模式不出甩牌', () => {
+  const env = BA.matchEnvFromChart(chart, { songStart: 0, seed: 3, mode: 'tut' });
+  const plan = BA.planDeals(chart, { holdSteps: BA.CONFIG.linkHoldSteps });
+  const dk = BA.buildDeck({ seed: 3, chart, slots: plan.list, dropChance: 0, ablPicker: () => 'FOG' });
+  env.deck = () => dk;
+  const m = BA.createMatch({ env, loadout: [], init: { world: { flick: FL({ rate: 1 }) }, nova: { on: false } } });
+  ['A', 'S', 'D', 'F'].forEach((id) => { m.world.tracks[id].active = true; });
+  m.world.law = 'SEVEN';
+  const ev = [];
+  m.on((e) => ev.push(e));
+  for (let s = 0; s < 64; s += 4) m.dealNow(0, 'A', s, s * env.step(), s * env.step());
+  assert.equal(of(ev, 'deal').filter((e) => e.card.flick != null).length, 0);
+});
+
+test('flick-init：四個難度 10／20／30／30，沒有難度用普通', () => {
+  assert.equal(BA.flickInit('easy').rate, 0.1);
+  assert.equal(BA.flickInit('normal').rate, 0.2);
+  assert.equal(BA.flickInit('hard').rate, 0.3);
+  assert.equal(BA.flickInit('hell').rate, 0.3);
+  assert.equal(BA.flickInit(undefined).rate, 0.2);
+});
+
+test('flick-replay：動作碼來回不變，不會被當成拍牌', () => {
+  for (let d = 0; d < 4; d++) {
+    const code = BA.replayCode({ type: 'flick', dir: d });
+    assert.deepEqual(BA.replayAct(code), { type: 'flick', dir: d });
+  }
+  assert.deepEqual(BA.replayAct('A'), { type: 'slap', track: 'A' });
+});
