@@ -330,6 +330,7 @@ test('flick-init：玩家不分難度 50%；NOVA 的牌維持 25／35／45／45�
   assert.equal(BA.flickInit('hard').novaRate, 0.45);
   assert.equal(BA.flickInit('hell').novaRate, 0.45);
   assert.equal(BA.flickInit(undefined).novaRate, 0.35);
+  assert.deepEqual(['easy', 'normal', 'hard', 'hell'].map((lv) => BA.flickInit(lv).novaOk), [0.2, 0.28, 0.35, 0.4], 'NOVA 拍中後甩的機率減半（牌背改等該拍的牌後調弱，製作人 2026-11-02）');
   assert.equal(BA.flickInit('normal').winMs, 875, '拍中才出扇形，選方向 0.7 秒再加 25%＝0.875 秒（製作人 2026-11-02）');
 });
 
