@@ -4,6 +4,7 @@ BA.charts["redline"] = {
   "bpm": 170,
   "audio": "assets/music/redline.mp3",
   "offset": 0.102,
+  "feel": 2,
   "meta": {
     "title": "紅線脈衝",
     "difficulty": 5,

@@ -4,6 +4,7 @@ BA.charts["goal"] = {
   "bpm": 150,
   "audio": "assets/music/goal.mp3",
   "offset": 0.414,
+  "feel": 2,
   "meta": {
     "title": "キミとゴールイン！",
     "difficulty": 4,

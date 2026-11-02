@@ -4568,8 +4568,10 @@ function chartUsable(chart) {
 }
 let song = [], TOTAL_STEPS = 0;
 let MUSIC = BA.musicOf({}); // 當前曲目的音樂參數（和弦／根音／音階／鼓型／動機），setSong 時依譜面設定
+let FEEL = 1; // 體感拍速：2＝半速曲（地板光、牌桌脈動每兩拍一次；譜面 feel，製作人 2026-11-02）
 function setSong(chart) {
   MUSIC = BA.musicOf(chart);
+  FEEL = chart.feel === 2 ? 2 : 1;
   BPM = chart.bpm;
   STEP = 60 / BPM / 4;
   song = chart.sections.map((s) => ({ ...s })); // 複本：start 不寫回 BA.charts
@@ -5025,7 +5027,9 @@ function onSideEvent(e, sd) {
       updateSumChip();
       if (e.on) sfx('whoosh');
       break;
-    case 'beat': pulse = e.down ? 1 : 0.55; beatFloor(e.down); break;
+    case 'beat': // 半速曲（FEEL 2）只在小節第 1、3 拍脈動，跟著耳朵聽到的大拍
+      if (FEEL === 2 && !e.down && ((Math.round((clockNow() - songStart) / STEP) & 15) >> 2) % 2 === 1) break;
+      pulse = e.down ? 1 : 0.55; beatFloor(e.down); break;
     case 'end': finish(); break;
     case 'scenePreview': scenePreview(e); break; // W18a
     case 'sceneGo': sceneGo(e); break;

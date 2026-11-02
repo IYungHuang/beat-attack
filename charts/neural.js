@@ -4,6 +4,7 @@ BA.charts["neural"] = {
   "bpm": 144,
   "audio": "assets/music/neural.mp3",
   "offset": -0.006,
+  "feel": 2,
   "meta": {
     "title": "神經虛空",
     "difficulty": 4,

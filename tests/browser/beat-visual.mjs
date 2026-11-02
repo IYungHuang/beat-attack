@@ -36,6 +36,22 @@ try {
   assert.ok(r.beats.some((b) => b.id === 'beat'), '有一般拍的地板光');
   assert.ok(r.beats.some((b) => b.id === 'beat-down'), '有小節第一拍的地板光');
   for (const b of r.beats) assert.ok(b.delay >= 90 && b.delay <= 170, `地板光延後到聽到拍子（delay ${b.delay}ms，lag 150）`);
+  const nb = r.beats.filter((b) => b.id === 'beat').length, nd = r.beats.filter((b) => b.id === 'beat-down').length;
+  assert.ok(nb >= nd * 2, `一般曲每拍都亮（一般 ${nb}、小節頭 ${nd}）`);
+
+  // 半速曲（feel 2）：地板光只在第 1、3 拍亮（每兩拍一次）
+  const half = await page.evaluate(() => new Promise((res) => {
+    startMatch('redline');
+    const seen = []; const t0 = clockNow(); const end = t0 + 3.2;
+    const f = () => {
+      document.querySelectorAll('.bf-pulse').forEach((el) => el.getAnimations().forEach((a) => { if (!a.__seen) { a.__seen = true; seen.push({ id: a.id, beat: Math.round(((clockNow() - songStart) / STEP) % 16) >> 2 }); } }));
+      if (clockNow() < end) requestAnimationFrame(f); else res(seen);
+    };
+    f();
+  }));
+  const hn = half.filter((b) => b.id === 'beat').length, hd = half.filter((b) => b.id === 'beat-down').length;
+  assert.ok(hd >= 1 && hn <= hd * 1.5 + 4, `半速曲每兩拍亮（一般 ${hn}、小節頭 ${hd}）`);
+  assert.ok(half.every((b) => b.beat % 2 === 0), '半速曲只在第 1、3 拍亮 ' + JSON.stringify(half.map((b) => b.beat)));
   assert.deepEqual(errors, [], '無頁面錯誤');
-  console.log(`PASS beat-visual（發牌 ${r.drops.length}、地板光 ${r.beats.length}）`);
+  console.log(`PASS beat-visual（發牌 ${r.drops.length}、地板光 ${r.beats.length}；半速曲 ${half.length}）`);
 } finally { await g.close(); }

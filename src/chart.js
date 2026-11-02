@@ -71,6 +71,7 @@
     if (typeof id !== 'string' || !id) e.push('id 必須是非空字串');
     var p = '譜面 ' + id + '：';
     if (typeof chart.bpm !== 'number' || !(chart.bpm >= 60 && chart.bpm <= 200)) e.push(p + 'bpm 必須在 60–200（目前 ' + chart.bpm + '）');
+    if (chart.feel !== undefined && chart.feel !== 1 && chart.feel !== 2) e.push(p + 'feel 必須是 1 或 2（2＝半速曲，畫面每兩拍脈動一次；目前 ' + chart.feel + '）');
     if (chart.meta !== undefined) checkMeta(chart.meta, e, p);
     if (chart.music !== undefined) checkMusic(chart.music, e, p);
     if (!Array.isArray(chart.sections) || chart.sections.length === 0) { e.push(p + 'sections 不可為空'); return e; }
