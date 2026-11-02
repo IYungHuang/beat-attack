@@ -66,3 +66,16 @@ test('鬼鍵檢查', () => {
   assert.deepEqual(I.ghostCheck(['KeyA', 'KeyJ'], new Set(['KeyA', 'KeyJ'])), { ok: true, missing: [] });
   assert.deepEqual(I.ghostCheck(['KeyA', 'KeyS', 'KeyJ'], new Set(['KeyA'])), { ok: false, missing: ['KeyS', 'KeyJ'] });
 });
+
+test('W20 手把甩牌：十字鍵 ← ↓ ↑ → ＝按鍵碼 0～3；左搖桿推到底送一次方向向量，回中才再送', () => {
+  const P = I.createPadPoller();
+  P.autoAssign([pad()], 2);
+  assert.deepEqual(P.poll([pad([14])]), [{ pad: 0, pid: 0, type: 'flick', dir: 0 }]);
+  assert.deepEqual([13, 12, 15].map((b) => { P.poll([pad([])]); return P.poll([pad([b])])[0].dir; }), [1, 2, 3]);
+  P.poll([pad([])]);
+  const st = (x, y) => { const g = pad(); g.axes = [x, y]; return g; };
+  assert.deepEqual(P.poll([st(0.9, 0.1)]).map((a) => [a.type, a.vec]), [['flick', [0.9, 0.1]]]);
+  assert.deepEqual(P.poll([st(0.95, 0)]), [], 'held: no repeat');
+  assert.deepEqual(P.poll([st(0.1, 0)]), []);
+  assert.deepEqual(P.poll([st(-0.2, -0.8)]).map((a) => a.vec), [[-0.2, -0.8]], '回中後再推');
+});

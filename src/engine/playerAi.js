@@ -41,8 +41,12 @@
         stats.hushHolds = (stats.hushHolds || 0) + 1; // 用到才設
         return;
       }
+      lastInT = t;
       m.input(0, act, t);
     };
+    // W20 甩牌（pp.flick＝{ ok, best, rt }，模擬假設【推測】）：拍中甩牌後 rt 秒時以 ok 的機率甩，甩時以 best 的機率照推薦那一份。
+    // 被 NOVA 的牌背蓋住：牌背停在那一軌，下一張發到底下要等掀開才看得到（新牌的反應從掀開起算）。沒開甩牌的局都不會走到。
+    var coverUntil = {}, lastInT = 0;
 
     function attExtra(id, now) {
       var x = (pp.attLane || 0) * Math.max(0, active().length - 1);
@@ -82,6 +86,7 @@
         if (lockedNow) return;
         if (R() >= pp.p * AM * ((fog || smk) ? FOG_MULT : 1) * (rev ? REV_MULT : 1)) return;
         var rt = Math.max(RT_MIN, rtDraw() - FR) + lat + AX + (rev ? REV_RT : 0);
+        if (coverUntil[id] > now) rt += coverUntil[id] - now; // W20：被牌背蓋住，掀開後才開始看（不新增亂數抽取）
         at(now + rt, function (t) { if (S.tops[id] === c && !c.slapped) { lastLane = id; input({ type: 'slap', track: id }, t); } }, { card: c });
       } else {
         var pr = c.trap ? trapRate() * ((fog || smk) ? 1.5 : 1) : wrongRate();
@@ -177,6 +182,15 @@
       else if (e.type === 'bar') { sectionT = e.at; pendingBar = e.at; }
       else if (e.type === 'castQueued' && e.side === 1) pendingCast = true;
       else if (e.type === 'ultGauge' && e.side === 0 && e.full) pendingUlt = true;
+      else if (e.type === 'flickOpen' && e.side === 0 && pp.flick) { // 以 ok 的機率甩；甩時以 best 的機率照推薦，否則選對手有開的另一軌
+        var fd = e.dir, ft = lastInT + (pp.flick.rt || 0.15);
+        if (R() < pp.flick.ok) {
+          if (!(R() < (pp.flick.best != null ? pp.flick.best : 1))) { var FL = IDS.map(function (k, j) { return j; }).filter(function (j) { return W.tracks[IDS[j]].active && j !== fd; }); if (FL.length) fd = FL[Math.floor(R() * FL.length)]; }
+          at(ft, function (t) { input({ type: 'flick', dir: fd }, t); });
+        }
+      }
+      else if (e.type === 'flickCoverNext' && e.side === 0) coverUntil[e.track] = e.until; // 下一張發在牌背底下：掀開後才看得到（已排好的拍牌＝蓋上前看過，照記憶拍）
+      else if (e.type === 'flickCoverEnd' && e.side === 0) delete coverUntil[e.track];
     });
     var sectionT = 0, pendingBar = null, pendingCast = false, pendingUlt = false;
     // W14c 奧義（pp.ult）：'first'＝一可以放就放；'smart'＝NOVA 能量 ≥ 60 或自己被控制時才放（被控制優先放曙光聖域）。

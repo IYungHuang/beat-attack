@@ -33,16 +33,19 @@
       var smk = BA.sceneSmokeAt(S, id, st); // W18a 燻煙：這一軌在煙裡＝比照霧化（沿用霧的係數，與霧不連乘）
       var locked = !!S.lock && st < S.lock.until && (S.lock.id === id || S.lock.id2 === id);
       var target = x.cardIsTarget(c, ref);
+      if (x.flickMark) x.flickMark(S, id, st0, c, ref); // W20：甩牌箭頭（自己的亂數流）
+      var fk = x.flickSlow ? x.flickSlow(S, id, target) : 1; // W20：牌背蓋下來的這張，命中門檻打折（NOVA 沒畫面的等價效果）
       var RV = x.cfg.abil.REVERSE, rev = st < (S.reverseUntil || 0); // W10a 反轉（Q-H9）：命中 ×0.75、誤拍 +0.1、共鳴 ×0.7
       var FG = x.cfg.abil.FOG; // W10d（Q-N6）：霧化＝命中 skill × novaHit、共鳴 × novaHarm；陷阱維持 0.5
       // W16a 雜訊（NOISE）：NOVA 沒有畫面，改用「圖騰讀錯」的等價效果——命中 skill × novaHit、共鳴 × novaHarm（只在玩家對 NOVA 施放時存在）
       var NS = x.cfg.abil.NOISE, noi = !!S.noise && st < S.noise.until;
       var act = null;
       if (!locked) {
-        if (target && r() < A.skill * ((fog || smk) ? FG.novaHit : 1) * (rev ? RV.novaHit : 1) * (noi ? NS.novaHit : 1)) act = 'hit';
+        if (target && r() < A.skill * ((fog || smk) ? FG.novaHit : 1) * (rev ? RV.novaHit : 1) * (noi ? NS.novaHit : 1) * fk) act = 'hit';
         else if (c.trap && r() < ((fog || smk) ? 0.5 : 0.18)) act = 'trap';
         else if (!target && !c.trap && !c.joker && r() < 0.04 + (rev ? RV.novaWrong : 0)) act = 'wrong';
       }
+      if (fk < 1 && target && !locked && act !== 'hit') x.emit({ type: 'flickFoil', side: 1, track: id }); // W20：牌背蓋住害 NOVA 沒拍到（畫面用；不取亂數）
       // W10a2：拍鬼牌（與 playerAi 同形狀，只差 skill）——只在鬼牌落下時判定一次；鬼牌是缺口→ hitK×skill 拍，否則 wrongK×(1−skill) 誤拍。不看比分。
       var JK = x.cfg.jokerAi, jx = 0;
       if (!locked && !act && c.joker && JK && x.jokerNeeded) {
