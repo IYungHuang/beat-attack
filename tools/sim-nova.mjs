@@ -27,6 +27,7 @@
 //   node tools/sim-nova.mjs --scene serene [--scene-kind mix|card|lily]   # W18c：靜謐賜福（賜牌／水晶百合；模擬玩家不會特地搶被賜福的牌，只估下限）
 //   node tools/sim-nova.mjs --pet LUME            # W11：玩家帶流明（解除型寵物；只在對 NOVA 時生效）
 //   node tools/sim-nova.mjs --pet LUME --pet-level 3 --pet-ult [--ult-policy smart|first]   # W14c：Lv3 奧義（模擬玩家依策略放）；印出集滿／發動小節
+//   node tools/sim-nova.mjs --flick [--flick-ok 0.6] [--flick-rt 0.15]   # W20：甩牌（依難度機率；模擬玩家甩對率【推測】）
 //   node tools/sim-nova.mjs shells --profile all # W15（Q-T11）：新手三層玩家 casual／regular／pro（隱含 --human、不帶卡；可單選 casual|regular|pro）
 //   node tools/sim-nova.mjs night --cast-mult-star "1:0.6,2:0.8"   # W15（Q-T7）試算：依曲目星級把 NOVA castChance 乘上倍率（預設取 CONFIG.novaCastMultByStar＝全 1）
 //   node tools/sim-nova.mjs --mirror              # 仍接受（W6d 起唯一模式：雙方同一副鏡像牌堆）
@@ -36,7 +37,7 @@ import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
 const BA = require('../src/config.js');
-['chart', 'deal', 'judge', 'layers', 'scene', 'music', 'pets'].forEach((m) => require(`../src/${m}.js`));
+['chart', 'deal', 'judge', 'layers', 'scene', 'music', 'pets', 'flick'].forEach((m) => require(`../src/${m}.js`));
 ['match', 'schedule', 'novaAi', 'playerAi'].forEach((m) => require(`../src/engine/${m}.js`));
 const CFG = JSON.parse(JSON.stringify(BA.CONFIG)); // 試算覆寫只動副本
 BA.CONFIG = Object.assign(BA.CONFIG, {}); // （引擎讀 opts.cfg；judgeReaction 讀 BA.CONFIG.judge，見下）
@@ -81,6 +82,10 @@ if (!SCENE_KINDS_OK.includes(SCENE_KIND)) { console.error(`--scene-kind 只能�
 const PET_LEVEL = Math.max(1, Math.min(3, Number(argVal('--pet-level', '1')) || 1)); // W12c：羈絆等級（1～3）
 const PET_ULT = args.includes('--pet-ult'); // W14c：Lv3 奧義；沒開時模擬玩家不放（計量照算，不影響結果）
 const ULT_POLICY = argVal('--ult-policy', 'smart');
+// W20 甩牌：--flick＝依難度開甩牌（10／20／30／30%）；--flick-ok＝模擬玩家拍中甩牌後甩對的機率【推測，預設 0.6】；--flick-rt＝甩的延遲秒數
+const FLICK = args.includes('--flick');
+const FLICK_OK = Number(argVal('--flick-ok', 0.6)), FLICK_RT = Number(argVal('--flick-rt', 0.15));
+let CUR_LEVEL = null;
 if (argVal('--ult-gain', null)) { const [pf, gd, hb] = argVal('--ult-gain').split(',').map(Number); CFG.ult = { ...CFG.ult, perfect: pf, good: gd, hitBy: hb }; BA.CONFIG.ult = CFG.ult; } // W14c 校正用：--ult-gain 5,3,12
 if (PET_ULT && !['smart', 'first'].includes(ULT_POLICY)) { console.error('--ult-policy 只能是 smart 或 first'); process.exit(2); }
 const ULT = {}; // `${p}/${level}` → { full: [小節], fire: [小節], n }
@@ -181,12 +186,12 @@ function simMatch(player, nova) {
   // W11：只在有 --pet 時建立寵物；W16c：1 隻走 side.pet、2 隻走 side.pets
   if (PETS.length === 1) sideInit.pet = PET_LEVEL > 1 ? { id: PETS[0], level: PET_LEVEL } : PETS[0];
   else if (PETS.length > 1) sideInit.pets = PETS.map((id) => (PET_LEVEL > 1 ? { id, level: PET_LEVEL } : id));
-  const m = BA.createMatch({ env, cfg: CFG, loadout: LOADOUT.slice(), fast: FAST, init: { ...(Object.keys(sideInit).length ? { side: sideInit } : {}),
+  const m = BA.createMatch({ env, cfg: CFG, loadout: LOADOUT.slice(), fast: FAST, init: { ...(Object.keys(sideInit).length ? { side: sideInit } : {}), ...(FLICK ? { world: { flick: BA.flickInit(CUR_LEVEL) } } : {}),
     nova: { on: true }, ai: { skill: nova.skill, castChance: nova.castChance, harmChance: nova.harmChance, delayMin: nova.delayMin, delayMax: nova.delayMax, hushSlip: nova.hushSlip } } });
   m.world.dealPlan = plan; m.world.laneGapSteps = gapSteps;
   if (sceneFx) m.world.sceneFx = sceneFx;
   const pl = BA.createPlayerAi(m, { p: player.p, rtMu: player.rtMu, rtSd: player.rtSd, logn: player.logn, lat: LAT, harmExtra: HARM_EXTRA,
-    attLane: ATT_LANE, attW: ATT_W, attK: ATT_K, ruleCost: RULE_COST, ruleDur: RULE_DUR, scan: SCAN, wrongMult: WRONG_MULT, cards: CARDS, stepSec: STEP, songStart: 0, foreRt: FORE_RT, foreAtt: FORE_ATT, foreHarm: FORE_HARM, hexRotate: HEX_ROTATE, odAny: OD_ANY, ult: PET_ULT ? ULT_POLICY : null }, R);
+    attLane: ATT_LANE, attW: ATT_W, attK: ATT_K, ruleCost: RULE_COST, ruleDur: RULE_DUR, scan: SCAN, wrongMult: WRONG_MULT, cards: CARDS, stepSec: STEP, songStart: 0, foreRt: FORE_RT, foreAtt: FORE_ATT, foreHarm: FORE_HARM, hexRotate: HEX_ROTATE, odAny: OD_ANY, ult: PET_ULT ? ULT_POLICY : null, ...(FLICK ? { flick: { ok: FLICK_OK, rt: FLICK_RT } } : {}) }, R);
   const ultRec = { full: null, fire: null };
   const N = m.sides[1];
   let vTargets = 0, casts = 0;
@@ -221,6 +226,7 @@ let ULT_KEY = '';
 function runCell(player, level, seed) {
   R = mulberry32(seed);
   ULT_KEY = `${plLabel(player)}|${level}`;
+  CUR_LEVEL = level;
   const nova = NOVA[level];
   let win = 0, draw = 0, goal = 0, goalScore = 0, goalHarm = 0;
   const ps = [], vs = [];
