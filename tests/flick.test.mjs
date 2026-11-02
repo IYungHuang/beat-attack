@@ -277,7 +277,7 @@ test('flick-init：四個難度 25／35／45／45（扇形拍中才出現後提�
   assert.equal(BA.flickInit('hard').rate, 0.45);
   assert.equal(BA.flickInit('hell').rate, 0.45);
   assert.equal(BA.flickInit(undefined).rate, 0.35);
-  assert.equal(BA.flickInit('normal').winMs, 700, '拍中才出扇形，選方向放寬到 0.7 秒（製作人 2026-11-02）');
+  assert.equal(BA.flickInit('normal').winMs, 875, '拍中才出扇形，選方向 0.7 秒再加 25%＝0.875 秒（製作人 2026-11-02）');
 });
 
 test('flick-replay：動作碼來回不變，不會被當成拍牌', () => {

@@ -10,7 +10,7 @@
 ## 2. 規則（引擎，`src/engine/match.js`、`src/engine/novaAi.js`）
 - `world.flick`＝`BA.flickInit(level)`（`src/flick.js`），開局傳入才有；沒有時所有甩牌程式碼不動，既有 golden 逐位元不變。
 - 發牌當下決定箭頭：`flickMark`（只用 `erng('flick', 席位×8＋軌碼, 步)`）；同一軌連續兩張不同方向。陷阱、鬼牌、失效牌、賜福牌、偽訊號、靜默、奧義停發、教學不出。
-- 拍中（PERFECT／GOOD）甩牌 → `side.flickWins` 加一個窗口（`winMs` 700，每張各自一個；製作人 2026-11-02：扇形拍中才出現，放寬窗口）＋ `flickOpen`；`input(0, {type:'flick', dir})` 的 `dir`＝選的扇形＝對手的軌序（0～3），給最早、還沒過期的那個窗口，發 `flick {best}`。
+- 拍中（PERFECT／GOOD）甩牌 → `side.flickWins` 加一個窗口（`winMs` 875，每張各自一個；製作人 2026-11-02：扇形拍中才出現，0.5→0.7，試玩後再加 25%）＋ `flickOpen`；`input(0, {type:'flick', dir})` 的 `dir`＝選的扇形＝對手的軌序（0～3），給最早、還沒過期的那個窗口，發 `flick {best}`。
 - 甩 → `flickHit`：牌背飛到對手選中的那一軌上方**飄著**（`side.flickCover[軌]＝{ ms, until: null }`，發 `flickCover`），不影響現在那張牌；那一軌**下一張**發下的那一刻蓋下去並計時 `ms`（推薦份 `coverBestMs` 900、其他 `coverMs` 600；發 `flickCoverNext { until }`），時間到掀開。飄著時那一軌被關掉＝`flickCoverEnd`。同一軌飄著或蓋著時不接第二張（`flickBlocked`）。（製作人 2026-11-02：「打下一張」；牌在空中旋轉飄蕩，要作用時再蓋上去。）
   - 已被蓋住或正被鎖軌／霧化／雜訊壓著 → `flickBlocked`。不走 `cast()`：不算控制、不給奧義計量、不觸發控制免疫。
   - NOVA 被蓋住的牌（蓋下去那張與蓋住期間的新牌）命中門檻 ×`novaHit`（0.7）（`novaAi` 的 `x.flickSlow`，不取 nova-deal 亂數）；該拍卻沒拍到時發 `flickFoil`（畫面：NOVA 那一格紅閃＋抖＋✕）。
