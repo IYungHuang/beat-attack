@@ -67,7 +67,7 @@
             if (!now[b] || was[b]) continue;
             if (b === I.PAD_PAUSE) { if (assign[i] !== undefined) out.push({ pad: i, pid: assign[i], type: 'pause' }); continue; }
             var a = I.PAD[b];
-            if (a && assign[i] !== undefined) out.push({ pad: i, pid: assign[i], type: a.type, track: a.track, i: a.i, dir: a.dir });
+            if (a && assign[i] !== undefined) out.push(a.type === 'flick' ? { pad: i, pid: assign[i], type: 'flick', dir: a.dir } : { pad: i, pid: assign[i], type: a.type, track: a.track, i: a.i });
           }
           prev[i] = now;
           // W20：左搖桿撥一下＝甩牌（取較大的軸；回中才重新上膛）
