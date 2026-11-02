@@ -9,7 +9,7 @@
 
 - **來源**：作者 gavin，以 AI 生成（製作人 2026-11-01 提供，確認無版權問題）。
   - 原圖是透明底黑墨的 PNG／WebP，保存在 repo 外：`/Users/appgongyong/beat-attack-ult-art/`。
-- **授權**：比照其他製作人提供的 AI 素材，標 CC BY 4.0（https://creativecommons.org/licenses/by/4.0/）。**待製作人確認。**
+- **授權**：製作人自己生成（2026-11-02 確認），不另做授權標示，也不列入「素材授權」。
 - **轉檔**：
   1. 原圖疊白底，放大 4 倍（LANCZOS），高斯模糊 2 px，以 140 為門檻二值化。
   2. 用 `potrace`（npm `potrace@2.1.8`，參數 turdSize 20、optTolerance 0.4）描成向量。

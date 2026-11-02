@@ -228,6 +228,9 @@ body:not(.in-game) #viewport {
 #rival.ult-sever::after { content: ''; position: absolute; left: -6%; right: -6%; top: 50%; height: 6px; pointer-events: none; transform: rotate(-14deg); background: linear-gradient(90deg, rgba(224,16,44,0), #ff2a3d 20%, #fff 50%, #ff2a3d 80%, rgba(224,16,44,0)); box-shadow: 0 0 14px #e0102c; }
 #rival.ult-burn { box-shadow: 0 0 0 2px rgba(255,120,30,.8), 0 0 26px 6px rgba(255,90,20,.7); }
 /* PvE 對戰檢視：攻擊 NOVA 的奧義直接演在右邊 NOVA 的牌桌上（#half2 > #novaUlt；只動 transform／opacity） */
+#novaUltGl { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 4; pointer-events: none; opacity: 0; } /* 即時撕裂／燃燒（src/novaUltGl.js） */
+#novaUlt.gl .nu-slash, #novaUlt.gl .nu-fire { display: none; } /* 有即時特效時不用 CSS 版的爪痕／火舌 */
+.nu-spark { position: absolute; left: 0; top: 0; width: 26px; height: 3px; border-radius: 2px; pointer-events: none; z-index: 5; background: linear-gradient(90deg, rgba(255,120,40,0), #fff2c0); box-shadow: 0 0 8px rgba(255,90,30,.9); transform-origin: 100% 50%; }
 #novaUlt { position: absolute; inset: 0; z-index: 3; pointer-events: none; overflow: hidden; opacity: 0; transition: opacity .3s; }
 #novaUlt.on { opacity: 1; }
 #novaUlt > i { position: absolute; display: block; pointer-events: none; }
@@ -3860,7 +3863,6 @@ document.documentElement.dataset.theme = window.__theme;
             <p>電腦螢幕模型「Silent Screen」 — 作者：gavin，以 Meshy AI 生成；授權 CC BY 4.0（<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">https://creativecommons.org/licenses/by/4.0/</a>）；本遊戲已減面、縮小貼圖並重新置中。</p>
             <p>駭客面具圖 — 作者：gavin，以 AI 生成；授權 CC BY 4.0（<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">https://creativecommons.org/licenses/by/4.0/</a>）。</p>
             <p>水晶百合模型「Crystal Blossom」 — 作者：gavin，以 Meshy AI 生成；授權 CC BY 4.0（<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">https://creativecommons.org/licenses/by/4.0/</a>）；本遊戲已減面並轉為點雲。</p>
-            <p>奧義名毛筆字（曙光聖域、全蝕、斷界、焚天） — 作者：gavin，以 AI 生成；授權 CC BY 4.0（<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">https://creativecommons.org/licenses/by/4.0/</a>）；本遊戲已轉為向量並上色。</p>
           </div>
         </div>
       </div>
@@ -4377,6 +4379,7 @@ document.documentElement.dataset.theme = window.__theme;
 <script src="src/petFxTex.js"></script>
 <script src="src/petFx.js"></script>
 <script src="src/ultWings.js"></script>
+<script src="src/novaUltGl.js"></script>
 <script src="src/skimHand.js"></script>
 <script src="charts/manifest.js"></script>
 <script>
@@ -9106,7 +9109,25 @@ function ultEndFx(e) {
   ultFx = null;
   if (ULT_TEST && !playback && ME().ult) { ME().ult = { g: BA.CONFIG.ult.max, used: false }; updatePetChip(); } // W14c 測試網址：放完補滿，同一場可以再放
 }
-// ---- PvE 對戰檢視：NOVA 牌桌上的奧義特效（#half2 > #novaUlt） ----
+// ---- PvE 對戰檢視：NOVA 牌桌上的奧義特效（#half2 > #novaUlt；斷界／焚天另有即時撕裂與燃燒 #novaUltGl） ----
+const novaUltGl = BA.createNovaUltGl ? BA.createNovaUltGl({ parent: () => $('#half2'), rect: () => $('#half2').getBoundingClientRect() }) : null;
+addEventListener('resize', () => { if (novaUltGl && novaUltGl.ready) novaUltGl.resize(); });
+function novaTearFx() { // 撕開的瞬間：NOVA 牌桌震動、火花沿三道爪痕往外噴（位置與先後跟著著色器裡的 SLASH）
+  const h2 = $('#half2'); if (!h2 || !h2.animate) return;
+  h2.animate([{ transform: 'translate(0,0)' }, { transform: 'translate(-7px, 4px)' }, { transform: 'translate(6px, -5px)' }, { transform: 'translate(-4px, 3px)' }, { transform: 'translate(2px, -1px)' }, { transform: 'translate(0,0)' }], { duration: 340, delay: 40, easing: 'ease-out' });
+  const r = h2.getBoundingClientRect(), box = $('#novaUlt');
+  (BA.NOVA_ULT_SLASH || []).forEach((S, si) => {
+    const cx = S.c[0] * r.width, cy = (1 - S.c[1]) * r.height, dx = Math.cos(S.a), dy = -Math.sin(S.a), L = S.len * 0.5 * r.height;
+    for (let k = 0; k < 9; k++) {
+      const u = (k / 8) * 2 - 1, x = cx + dx * u * L * 0.9, y = cy + dy * u * L * 0.9;
+      const ang = Math.atan2(dy, dx) + (k % 2 ? 1 : -1) * (Math.PI / 2) + (((k * 37) % 10) / 10 - 0.5) * 0.9, dist = 40 + ((k * 53) % 50);
+      const sp = document.createElement('i'); sp.className = 'nu-spark'; box.appendChild(sp);
+      const rot = ang * 180 / Math.PI;
+      sp.animate([{ transform: `translate(${x}px, ${y}px) rotate(${rot}deg) scaleX(.3)`, opacity: 1 }, { transform: `translate(${x + Math.cos(ang) * dist}px, ${y + Math.sin(ang) * dist}px) rotate(${rot}deg) scaleX(1)`, opacity: 0 }],
+        { duration: 380, delay: (S.delay + 0.04 + (k / 8) * 0.12) * 1000, easing: 'cubic-bezier(.2,.8,.3,1)', fill: 'both' }).onfinish = () => sp.remove();
+    }
+  });
+}
 function novaUltEl() {
   let el = $('#novaUlt'); if (el) return el;
   const h2 = $('#half2'); if (!h2) return null;
@@ -9117,12 +9138,16 @@ function novaUltOn(id) {
   const el = novaUltEl(); if (!el) return;
   el.dataset.ult = id; el.textContent = '';
   const add = (cls, vars) => { const i = document.createElement('i'); i.className = cls; Object.entries(vars || {}).forEach(([k, v]) => i.style.setProperty(k, v)); el.appendChild(i); };
-  if (id === 'SEVER') [['28%', '0s'], ['46%', '.08s'], ['64%', '.16s']].forEach(([y, d]) => add('nu-slash', { '--y': y, '--d': d })); // 三道爪痕依序劃過
+  if (id === 'SEVER') [['30%', '0s'], ['50%', '.08s'], ['70%', '.16s']].forEach(([y, d]) => add('nu-slash', { '--y': y, '--d': d })); // 三道爪痕依序劃過
   else if (id === 'BURN') [0, 1, 2, 3, 4].forEach((k) => add('nu-fire', { '--x': `${-4 + k * 21}%`, '--d': `${(k * 0.11).toFixed(2)}s`, '--t': `${(0.32 + (k % 3) * 0.07).toFixed(2)}s` })); // 底部火舌
   else if (id === 'ECLIPSE') add('nu-sun');
+  const gl3 = (id === 'SEVER' || id === 'BURN') && novaUltGl && novaUltGl.ready && !sceneReduced() && novaUltGl.start(id); // 即時撕裂／燃燒
+  el.classList.toggle('gl', !!gl3);
+  if (gl3 && id === 'SEVER') novaTearFx();
   el.classList.remove('on', 'flash'); void el.offsetWidth; el.classList.add('on');
 }
 function novaUltOff() {
+  if (novaUltGl) novaUltGl.stop();
   const el = $('#novaUlt'); if (!el) return;
   el.classList.remove('on', 'flash');
   setTimeout(() => { if (!el.classList.contains('on')) el.textContent = ''; }, 400);
@@ -9157,6 +9182,7 @@ function ultDeniedFx(e) {
 }
 function ultClear() {
   ultFx = null;
+  if (novaUltGl) novaUltGl.reset();
   if (ultWings) ultWings.reset();
   const st = ULT_STAGE(); if (st) { st.classList.remove('on', 'warm', 'still'); st.querySelectorAll('.us-dot').forEach((d) => d.remove()); st.querySelectorAll('.us-ink, .us-glow .ug').forEach((el) => el.getAnimations().forEach((a) => a.cancel())); }
   ultAuraOff();
@@ -9171,6 +9197,7 @@ function ultWarm() { // 開局趁空檔把可能用到的奧義字與光暈先�
     ultSetArt(st, ids[i++]); st.classList.add('warm');
     requestAnimationFrame(() => requestAnimationFrame(step));
   };
+  if (novaUltGl && !novaUltGl.ready && !sceneReduced() && pveSplit() && (ids.includes('SEVER') || ids.includes('BURN'))) (window.requestIdleCallback || ((f) => setTimeout(f, 300)))(() => { try { novaUltGl.prepare(); } catch (err) { console.warn('novaUltGl', err); } }, { timeout: 2500 }); // 對戰檢視：開局先編譯
   if (ultWings && !ultWings.ready && !sceneReduced() && ids.includes('SANCT')) (window.requestIdleCallback || ((f) => setTimeout(f, 300)))(() => { try { ultWings.prepare(profile.theme); } catch (err) { console.warn('ultWings', err); } }, { timeout: 2500 });
   const p = ultArtLoad() || Promise.resolve(true);
   p.then(() => (window.requestIdleCallback || ((f) => setTimeout(f, 300)))(step, { timeout: 2000 }));
