@@ -95,22 +95,21 @@ test('flick-mark：rate 1 → 每張目標牌都有箭頭（0～3），非目標
   }
   assert.ok(marked > 20, `marked=${marked}`);
   const last = {};
-  for (const e of deals) if (e.card.flick != null) { if (e.track in last && last[e.track].i === deals.indexOf(e) - 1) {} if (last[e.track] != null) assert.notEqual(e.card.flick, last[e.track], e.track); last[e.track] = e.card.flick; }
+  for (const e of deals) if (e.card.flick != null) { if (last[e.track] != null) assert.notEqual(e.card.flick, last[e.track], e.track); last[e.track] = e.card.flick; }
   const r2 = runFull({ flick: FL({ rate: 1, novaOk: 0 }) });
   assert.deepEqual(of(r2.events, 'deal').filter((e) => e.side === 0).map((e) => e.card.flick), deals.map((e) => e.card.flick));
   const r0 = runFull({ flick: FL({ rate: 0 }) });
   assert.equal(of(r0.events, 'deal').filter((e) => e.card.flick != null).length, 0);
 });
 
-test('flick-rate：rate 0.3 → 目標牌約三成帶箭頭', () => {
-  let tg = 0, fl = 0;
+test('flick-rate：rate 0.3 → 帶箭頭的牌約是 rate 1 時的三成', () => {
+  let all = 0, fl = 0;
   for (const seed of [1, 2, 3, 4]) {
-    const r = runFull({ seed, flick: FL({ rate: 0.3, novaOk: 0 }) });
-    for (const e of of(r.events, 'flickOpen')) void e;
-    for (const e of of(r.events, 'deal').filter((x) => x.side === 0)) { if (e.card.flick != null) fl++; }
-    tg += of(r.events, 'deal').filter((x) => x.side === 0).length;
+    const cnt = (r) => of(r.events, 'deal').filter((x) => x.side === 0 && x.card.flick != null).length;
+    all += cnt(runFull({ seed, flick: FL({ rate: 1, novaOk: 0 }) }));
+    fl += cnt(runFull({ seed, flick: FL({ rate: 0.3, novaOk: 0 }) }));
   }
-  assert.ok(fl > 0 && fl < tg * 0.3, `flick=${fl} deals=${tg}`);
+  assert.ok(fl > all * 0.2 && fl < all * 0.4, `rate0.3=${fl} rate1=${all}`);
 });
 
 test('flick-window：拍中甩牌後窗口內甩對 → flick ok、對手該軌記干擾；甩錯 → ok false、沒有干擾', () => {
@@ -162,16 +161,23 @@ test('flick-nova-slow：玩家甩中 NOVA 的軌 → NOVA 該軌下一張目標�
   const now = slapFlick(t, 'A', 100, 0);
   t.m.input(0, { type: 'flick', dir: 0 }, now + 0.1); // ← ＝ NOVA 的 A 軌
   assert.deepEqual(t.N.flickGhost, { A: 1 });
-  let hitA = 0;
-  for (const step of [104, 120]) {
+  // 找 NOVA 在 A 軌、法則 SEVEN 下是目標牌的兩個計畫落點（不靠運氣）
+  const steps = [];
+  for (let s = 104; s < 4000 && steps.length < 2; s++) {
+    const c = t.m.cardFor('nova', 'A', null, s);
+    if (c && c.step === s && t.m.cardIsTarget(c, null)) steps.push(s);
+  }
+  assert.equal(steps.length, 2);
+  const pendingFor = (step) => {
     t.m.place(1, 'A', null, null);
     t.m.dealNow(1, 'A', step, t.at(step), t.at(step));
     const c = t.N.tops.A;
-    if (!t.m.cardIsTarget(c, t.N.prevs.A)) continue;
-    if (t.N.pending.some((p) => p.card === c)) hitA++;
-    if (step === 104) assert.equal(t.N.pending.some((p) => p.card === c), false);
-  }
+    assert.ok(t.m.cardIsTarget(c, t.N.prevs.A));
+    return t.N.pending.some((p) => p.card === c);
+  };
+  assert.equal(pendingFor(steps[0]), false, '被甩中：skill 1 × novaHit 0 → 拍不到');
   assert.equal(t.N.flickGhost.A, undefined);
+  assert.equal(pendingFor(steps[1]), true, '干擾用掉後恢復：skill 1 一定拍');
   assert.ok(of(t.events, 'flickGhost').some((e) => e.side === 1 && e.track === 'A'));
 });
 
