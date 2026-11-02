@@ -33,13 +33,13 @@ async function runFlick() {
     assert.deepEqual(meta.rec, meta.w, 'flick: 回放 meta 記下甩牌參數');
     // 等到玩家桌上出現一張帶箭頭、還沒拍的目標牌
     const tr = await page.waitForFunction(() => {
-      const t = tracks.find((x) => TW(x).active && x.topEl && x.topEl.querySelector('.flickmark') && ME().tops[x.id] && !ME().tops[x.id].slapped && match.isTarget(x.id));
+      const t = tracks.find((x) => TW(x).active && x.el.classList.contains('flick-on') && ME().tops[x.id] && !ME().tops[x.id].slapped && match.isTarget(x.id));
       return t ? { id: t.id, key: t.key, dir: ME().tops[t.id].flick } : null;
     }, null, { timeout: T(20000), polling: 30 }).then((h) => h.jsonValue());
     await page.waitForTimeout(T(400)); // 等入場動畫（dropIn .34s）結束再量
-    const arrow = await page.evaluate((id) => { const m = tracks.find((x) => x.id === id).topEl.querySelector('.flickmark'); const r = m.getBoundingClientRect(); return { w: r.width, h: r.height, rot: m.style.getPropertyValue('--rot') }; }, tr.id);
+    const arrow = await page.evaluate((id) => { const tk = tracks.find((x) => x.id === id), m = tk.el.querySelector('.flickfloor'); if (!tk.el.classList.contains('flick-on')) return { w: 0, h: 0 }; const r = m.getBoundingClientRect(); return { w: r.width, h: r.height, rot: tk.el.style.getPropertyValue('--frot') }; }, tr.id);
     assert.ok(arrow.w > 18 && arrow.h > 14, `flick: 箭頭看得到（${arrow.w.toFixed(0)}×${arrow.h.toFixed(0)}）`);
-    assert.equal(arrow.rot, ['180deg', '90deg', '-90deg', '0deg'][tr.dir], 'flick: 箭頭方向對');
+    assert.equal(arrow.rot, ['90deg', '0deg', '180deg', '-90deg'][tr.dir], 'flick: 箭頭方向對');
     await page.keyboard.press(tr.key);
     assert.equal((await evs(page, 'flickOpen')).length, 1, 'flick: 拍中開窗口');
     await page.keyboard.press(['ArrowLeft', 'ArrowDown', 'ArrowUp', 'ArrowRight'][tr.dir]);
