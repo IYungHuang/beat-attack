@@ -38,7 +38,7 @@ async function runFlick() {
       const L = flickLanes(), best = ME().tops[t.id].flick, k = L.indexOf(best), keys = L.length >= 4 ? ['ArrowLeft', 'ArrowDown', 'ArrowUp', 'ArrowRight'] : ['ArrowLeft', 'ArrowUp', 'ArrowRight'];
       return { id: t.id, key: t.key, dir: best, n: L.length, arrowKey: keys[k] };
     }, null, { timeout: T(20000), polling: 30 }).then((h) => h.jsonValue());
-    const fan = await page.evaluate((id) => { const tk = tracks.find((x) => x.id === id), m = tk.el.querySelector('.flickfloor .fh-fan'), r = m.getBoundingClientRect(); return { w: r.width, h: r.height, parts: m.querySelectorAll('path').length, best: [...m.querySelectorAll('path.best')].map((p) => +p.dataset.lane) }; }, tr.id);
+    const fan = await page.evaluate((id) => { const tk = tracks.find((x) => x.id === id), m = tk.el.querySelector('.flickfloor .fh-fan'), r = m.getBoundingClientRect(); return { w: r.width, h: r.height, parts: m.querySelectorAll('svg > path').length, best: [...m.querySelectorAll('path.best')].map((p) => +p.dataset.lane) }; }, tr.id);
     assert.ok(fan.w > 40 && fan.h > 10, `flick: 扇形看得到（${fan.w.toFixed(0)}×${fan.h.toFixed(0)}）`);
     assert.equal(fan.parts, tr.n, 'flick: 扇形份數＝對手開著的軌數');
     assert.deepEqual(fan.best, [tr.dir], 'flick: 推薦那一份金色');
