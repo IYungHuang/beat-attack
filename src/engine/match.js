@@ -335,8 +335,9 @@
       if (!F || !F.rate || env.mode() === 'tut' || !cardIsTarget(c, ref) || c.blessed || c.overlay === 'FAKE' || hushAt(st) || inUltPause(st)) return;
       var r = erng('flick', si * 8 + TRACK_CODE[tid], st);
       if (!(r() < F.rate)) return;
-      var dir = Math.floor(r() * 4);
-      if (S.flickPrev && S.flickPrev[tid] === dir) dir = (dir + 1) % 4; // 同一軌連續兩張甩牌不同方向
+      var dirs = [0, 1, 2, 3].filter(function (d) { return world.tracks[TRACK_IDS[d]].active; }); // 只指向有開的軌（甩過去才有牌可蓋）
+      var di = Math.floor(r() * dirs.length), dir = dirs[di];
+      if (S.flickPrev && S.flickPrev[tid] === dir && dirs.length > 1) dir = dirs[(di + 1) % dirs.length]; // 同一軌連續兩張甩牌不同方向
       (S.flickPrev = S.flickPrev || {})[tid] = dir;
       c.flick = dir;
     }
@@ -1304,7 +1305,8 @@
         ok.forEach(function (si) {
           var c = sides[si].tops[pick];
           if (!live(c)) return;
-          hackCard(c, T()); // 反應時間從駭客這一刻起算（設計 §3.2／§3.4；NOVA onHack 也用駭客當下），否則放久的原牌一拍就判 late
+          var hadF = c.flick != null; // W20：被駭的牌拿掉箭頭，通知畫面熄掉地板箭頭
+          hackCard(c, T()); if (hadF) emit({ type: 'flickVoid', side: si, track: pick }); // 反應時間從駭客這一刻起算（設計 §3.2／§3.4；NOVA onHack 也用駭客當下），否則放久的原牌一拍就判 late
           hit.push(si);
         });
         // 感染（§9.2／§10）：這條軌到 untilStep 為止。meta 有 paired（§10）：配對＝同群警察（下一項）的 actStep；沒配對＝駭客生效步＋soloInfectSteps。
@@ -1319,7 +1321,7 @@
       }
       // police：各側各自看——有小丑牌（存在、未拍、未 banned）就全蓋；沒有就走共用的 50% 誤傷
       // banSeed＝印章斑駁的種子（bar×8＋軌序，雙方相同）：存在牌上，畫面重繪時才畫得回同一個印章；只在蓋章時設
-      var ban = function (c, id) { c.banned = true; c.banSeed = e.bar * 8 + TRACK_IDS.indexOf(id); if (c.flick != null) delete c.flick; }; // W20：失效牌不帶箭頭
+      var ban = function (c, id, si) { c.banned = true; c.banSeed = e.bar * 8 + TRACK_IDS.indexOf(id); if (c.flick != null) { delete c.flick; emit({ type: 'flickVoid', side: si, track: id }); } }; // W20：失效牌不帶箭頭
       var hasJoker = {}, hits = {}, noJoker = [];
       ok.forEach(function (si) {
         var T0 = sides[si].tops;
@@ -1328,14 +1330,14 @@
       });
       ok.forEach(function (si) {
         if (!hasJoker[si]) return;
-        ids.forEach(function (id) { var c = sides[si].tops[id]; if (c && c.joker && !c.slapped && !c.banned) { ban(c, id); (hits[si] = hits[si] || []).push(id); } });
+        ids.forEach(function (id) { var c = sides[si].tops[id]; if (c && c.joker && !c.slapped && !c.banned) { ban(c, id, si); (hits[si] = hits[si] || []).push(id); } });
       });
       var misfire = noJoker.length > 0 && erng('scene-police', e.bar, 0)() < BA.SCENE_CFG.policeMisfire;
       if (misfire) {
         var mc = ids.filter(function (id) { return noJoker.some(function (si) { return live(sides[si].tops[id]); }); });
         if (mc.length) {
           var mp = epick(mc, 'scene-police', e.bar, 1);
-          noJoker.forEach(function (si) { var c = sides[si].tops[mp]; if (live(c)) { ban(c, mp); (hits[si] = hits[si] || []).push(mp); } });
+          noJoker.forEach(function (si) { var c = sides[si].tops[mp]; if (live(c)) { ban(c, mp, si); (hits[si] = hits[si] || []).push(mp); } });
         }
       }
       emit({ type: 'sceneBan', side: -1, bar: e.bar, misfire: misfire, hits: hits });

@@ -271,3 +271,26 @@ test('flick-replay：動作碼來回不變，不會被當成拍牌', () => {
   }
   assert.deepEqual(BA.replayAct('A'), { type: 'slap', track: 'A' });
 });
+
+test('flick-void-hack：牌被駭成小丑牌 → 箭頭拿掉並發 flickVoid（畫面才熄得掉地板箭頭）', () => {
+  const t = mk();
+  ['S', 'D', 'F'].forEach((id) => t.m.place(0, id, null, null));
+  t.m.place(0, 'A', null, mkCard({ num: 7, flick: 2 }));
+  t.m.feed({ type: 'sceneAct', kind: 'hack', bar: 10 }, t.at(160));
+  assert.equal(t.P.tops.A.joker, true);
+  assert.equal(t.P.tops.A.flick, undefined);
+  assert.ok(of(t.events, 'flickVoid').some((e) => e.side === 0 && e.track === 'A'));
+});
+
+test('flick-active-dirs：只開三軌時，箭頭只指向有開的軌（甩過去才有牌可蓋）', () => {
+  const r = runFull({ flick: FL({ rate: 1, novaOk: 0 }) });
+  const deals = of(r.events, 'deal').filter((e) => e.side === 0 && e.card.flick != null);
+  assert.ok(deals.length > 20);
+  // 依事件順序重建當下有開的軌：section 事件帶 sec.tracks
+  let on = null, bad = 0, checked = 0;
+  for (const e of r.events) {
+    if (e.type === 'section') on = e.sec.tracks;
+    else if (e.type === 'deal' && e.side === 0 && e.card.flick != null && on) { checked++; if (!on.includes(['A', 'S', 'D', 'F'][e.card.flick])) bad++; }
+  }
+  assert.ok(checked > 20); assert.equal(bad, 0);
+});

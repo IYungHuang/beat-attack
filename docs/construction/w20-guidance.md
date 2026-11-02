@@ -15,13 +15,15 @@
   - 已被蓋住或正被鎖軌／霧化／雜訊壓著 → `flickBlocked`。不走 `cast()`：不算控制、不給奧義計量、不觸發控制免疫。
   - NOVA 被蓋住：那張牌排好的拍牌以 `novaHit`（0.7）留下、否則取消（`erng('flick-cover')`，發 `flickCancel`）；期間新發的牌命中門檻 ×`novaHit`（`novaAi` 的 `x.flickSlow`，不取 nova-deal 亂數）。
 - NOVA 拍中甩牌 → 以 `novaOk`（難度 0.40／0.55／0.70／0.80【推測】）甩對（`erng('flick-nova')`），發 `flick { side: 1, delayMs }`。
-- 箭頭作廢：法則換掉後不再是目標（`flickVoidAll`，發 `flickVoid`）、駭客改小丑牌、警察蓋章。
+- 方向只指向對手有開的軌（只開三軌的段落不會指向沒開的那一軌）。
+- 箭頭作廢（都發 `flickVoid`，畫面才熄得掉地板箭頭）：法則換掉後不再是目標（`flickVoidAll`，發 `flickVoid`）、駭客改小丑牌、警察蓋章。
 - 回放：動作碼 `< v ^ >`；`flick` 參數寫進 meta（舊回放沒有＝不出甩牌）。
 
 ## 3. 畫面與操作（`index.html`、`src/input.js`）
 - 方向：牌正下方地板的大箭頭（`.flickfloor`，`.track.flick-on`／`.flick-go`）。不放牌面（製作人：太擠）。
-- 甩對：牌往該方向飛走（`flickFly`）。被蓋：牌背飛來蓋上、時間到掀走（`flickCoverFx`；我甩的青色、NOVA 的桃紅）。
+- 甩對：牌往該方向飛走（`flickFly`）；預設單人畫面時 NOVA 小面板那一軌蓋上青色牌背（`.chip.fcover`）。被蓋：牌背飛來蓋上、時間到掀走（`flickCoverFx`；我甩的青色、NOVA 的桃紅）。
 - 操作：方向鍵；手把十字鍵 12～15、左搖桿（推過 0.6 觸發、回 0.3 內重新上膛）；觸控在軌道上點下後滑 28px。
+- 地板箭頭在換牌、拍過、法則換段、駭客、蓋章、跑車清桌、NOVA 拍過（分割畫面）時熄掉。閃亮只動 opacity（120Hz 規則）；120Hz 實機未量。
 - 測試網址：`?flick=1`／`?flick=0`／`?flick=0.5`。
 
 ## 4. 測試

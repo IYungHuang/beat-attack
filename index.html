@@ -582,7 +582,7 @@ body.reduced-motion #hushVeil { transition: none; }
 .flickfloor path { fill: none; stroke: #fff; stroke-width: 11; stroke-linecap: round; stroke-linejoin: round; }
 .track.flick-on .flickfloor { opacity: .9; transform: translateY(var(--fy, 210px)) translateZ(-70px) rotateX(90deg) rotateZ(var(--frot, 0deg)) scale(1); }
 .track.flick-go .flickfloor { opacity: 1; animation: flickGo .2s ease-in-out infinite alternate; }
-@keyframes flickGo { from { filter: brightness(1); } to { filter: brightness(1.8); } }
+@keyframes flickGo { from { opacity: .75; } to { opacity: 1; } } /* 120Hz：只動 opacity（不動 filter） */
 [data-theme="white"] .flickfloor path { stroke: #1d2333; }
 body.reduced-motion .track.flick-go .flickfloor { animation: none; }
 .pile .flickback { position: absolute; inset: -3%; border-radius: 13px; pointer-events: none; transform: translateZ(46px); box-sizing: border-box;
@@ -1503,6 +1503,11 @@ body.two-p #hud .hud-l::before { content: 'P1'; font-family: var(--f-display); f
 .ebar.small { height: 6px; margin-top: 0; }
 .ebar.small i { background: linear-gradient(90deg, var(--red), var(--gold)); box-shadow: none; }
 .rv-tops { display: flex; gap: 6px; }
+.chip.fcover::after { content: ''; position: absolute; inset: -2px; border-radius: inherit; z-index: 3; pointer-events: none; border: 2px solid #37e8ff; box-shadow: 0 0 10px rgba(55,232,255,.6);
+  background: radial-gradient(circle, #37e8ff 0 12%, transparent 13%), repeating-linear-gradient(45deg, rgba(255,255,255,.08) 0 4px, transparent 4px 9px), repeating-linear-gradient(-45deg, rgba(255,255,255,.08) 0 4px, transparent 4px 9px), #1b1030;
+ } /* W20：NOVA 小面板被我甩的牌背蓋住（只有剛蓋上那次重繪播落下動畫） */
+.chip.fcover.fnew::after { animation: fcoverIn .16s cubic-bezier(.3,.6,.4,1); }
+@keyframes fcoverIn { from { transform: translateY(-14px) rotate(-12deg) scale(1.2); opacity: 0; } }
 .chip {
   position: relative;
   flex: 1;
@@ -4984,12 +4989,15 @@ function onSideEvent(e, sd) {
         if (e.ok) { sfx('whoosh'); popAt(ft, `${arrow} 甩中 NOVA ${BA.MATCH_TRACK_IDS[e.dir]} 軌`, 'gold'); }
       } else {
         rivalFeed(e.ok ? `NOVA 甩牌 ${arrow} 打你的 ${BA.MATCH_TRACK_IDS[e.dir]} 軌` : `NOVA 甩歪了（${arrow}）`, e.ok ? 'bad' : 'good');
-        if (pveSplit()) setTimeout(() => flickFly(ft, e.dir, e.ok), e.delayMs || 0);
+        if (pveSplit()) { flickFloorOff(ft); setTimeout(() => flickFly(ft, e.dir, e.ok), e.delayMs || 0); }
       }
       break;
     }
     case 'flickBlocked': if (e.from === 0) popAbility('甩牌被擋下（那一軌已受干擾）', 'info'); break;
-    case 'flickCover': if (e.side === 0 || pveSplit()) flickCoverFx(trackOf(e.side, e.track), e.until, e.from === 0); if (e.side === 1) rivalFeed(`你的牌蓋住 NOVA 的 ${e.track} 軌`, 'good'); break;
+    case 'flickCover':
+      if (e.side === 0 || pveSplit()) flickCoverFx(trackOf(e.side, e.track), e.until, e.from === 0);
+      if (e.side === 1) { rivalFeed(`你的牌蓋住 NOVA 的 ${e.track} 軌`, 'good'); renderRival(); setTimeout(renderRival, Math.max(0, (e.until - clockNow()) * 1000) + 20); } // 小面板的牌也蓋上牌背
+      break;
     case 'flickCancel': rivalFeed(`NOVA 的 ${e.track} 軌被牌蓋住，沒拍到`, 'good'); break;
     case 'flickVoid': flickFloorSync(trackOf(e.side, e.track)); break;
     case 'sceneHush': sceneHushFx(e); break;   // W18e 靜默結束
@@ -4997,10 +5005,11 @@ function onSideEvent(e, sd) {
     case 'sceneHack': sceneHackFx(e); break; // W18b
     case 'sceneBan': sceneBanFx(e); break;   // W18b
     case 'bannedSlap': sfx('bannedTap'); if (t && t.topEl && !sceneReduced()) { t.topEl.classList.remove('banned-tap'); void t.topEl.offsetWidth; t.topEl.classList.add('banned-tap'); } break; // W18b：拍到 FORBIDDEN 的牌沒有作用
-    case 'sceneSweep': break; // 牌的飛走由動畫在車經過那一軌時觸發（sceneFx.go 帶了結果）
+    case 'sceneSweep': [0, 1].forEach((s2) => (s2 === 0 || pveSplit()) && activeTracks(s2).forEach(flickFloorSync)); break; // 牌的飛走由動畫在車經過那一軌時觸發（sceneFx.go 帶了結果）；W20：清掉的牌熄掉地板箭頭
     case 'smokeBlow': sceneBlow(e); break; // W18a 悍馬：拍中吹散（單人局事件都進 side 0，要看 e.side）
     case 'aiDeal': renderRival(); if (pveSplit()) queueDeal(trackOf(1, e.track)); if (e.infected) sceneInfectFx(1, e.track, e.step, NV().tops[e.track]); break; // renderDeal 讀 sideOf(1).tops＝NOVA 的頂牌
     case 'aiAct':
+      if (pveSplit()) flickFloorSync(trackOf(1, e.track)); // W20：NOVA 拍過的牌熄掉地板箭頭
       if (pveSplit() && (e.res === 'hit' || e.res === 'late' || e.res === 'joker')) { const t2 = trackOf(1, e.track); if (t2 && t2.topEl) t2.topEl.classList.add('hit'); }
       if (pveSplit() && (e.res === 'hit' || e.res === 'joker') && NV().ultBurn && curStep() < NV().ultBurn) novaUltZero(e.track); // W14c 焚天：拍中不得分
       if (e.res === 'late') rivalFeed(`NOVA 慢了一拍（${e.track} 軌）`, 'good');
@@ -5616,7 +5625,7 @@ function renderRival() {
   const ids = activeTracks().map((t) => t.id);
   $('#rvTops').innerHTML = ids.map((id) => {
     const c = NV().tops[id];
-    const lk = NV().lock && st < NV().lock.until && (NV().lock.id === id || NV().lock.id2 === id) ? ' lockd' : '';
+    const lk = (NV().lock && st < NV().lock.until && (NV().lock.id === id || NV().lock.id2 === id) ? ' lockd' : '') + (NV().flickCover && NV().flickCover[id] > clockNow() ? ' fcover' + (clockNow() - (NV().flickCover[id] - match.world.flick.coverMs / 1000) < 0.05 ? ' fnew' : '') : ''); // W20：被我甩的牌背蓋住
     if (!c) return `<div class="chip${lk}"><b>–</b><i>${id}</i></div>`;
     const ban = c.banned ? ' banned' : '', banEl = c.banned ? '<em class="chip-ban">FORBIDDEN</em>' : ''; // W18b
     if (c.joker) {
@@ -8445,7 +8454,7 @@ function startSong(def, opts) {
   if (sceneFx) match.world.sceneFx = sceneFx;
   // W20 甩牌：只在單人對 NOVA（一般對戰與每日挑戰；依 NOVA 難度）。回放沿用原場的參數；?flick=0～1 強制機率（測試用）
   const flick = opts.replay ? (opts.replay.flick || null)
-    : (opts.kind === 'match' && opts.rival && !opts.twoP && !online.on && FLICK_TEST !== 0 ? { ...BA.flickInit(opts.novaLevel), ...(FLICK_TEST != null ? { rate: FLICK_TEST } : {}) } : null);
+    : (opts.kind === 'match' && opts.rival && !opts.twoP && !online.on && FLICK_TEST !== 0 && BA.flickInit ? { ...BA.flickInit(opts.novaLevel), ...(FLICK_TEST != null ? { rate: FLICK_TEST } : {}) } : null);
   if (flick) match.world.flick = flick;
   hushAudioSetup(); // W18e：有靜默的對局才建音樂濾波器（其他局音訊路由與以前相同）；W14c：有奧義的局也建
   ultClear(); ultWarm(); // W14c
