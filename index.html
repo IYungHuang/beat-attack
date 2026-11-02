@@ -585,8 +585,8 @@ body.reduced-motion #hushVeil { transition: none; }
   background: radial-gradient(closest-side, rgba(150,240,255,.75), rgba(55,232,255,.35) 38%, rgba(55,232,255,.08) 70%, transparent); }
 .fh-beam { width: 132px; height: 26px; left: -66px; top: -26px; clip-path: polygon(30% 100%, 70% 100%, 100% 0, 0 0);
   background: linear-gradient(to top, rgba(120,235,255,.5), rgba(55,232,255,.12) 70%, rgba(55,232,255,0)); }
-.fh-fan, .fh-echo { width: 132px; height: 74px; left: -66px; top: -96px; transform-origin: 50% 100%; transform: translateY(18px) rotateX(52deg); }
-.fh-echo { transform: translateY(18px) translateZ(-10px) rotateX(52deg) scale(1.03); opacity: .35; }
+.fh-fan, .fh-echo { width: 132px; height: 74px; left: -66px; top: -96px; transform-origin: 50% 100%; transform: translateY(18px) rotateX(68deg); }
+.fh-echo { transform: translateY(18px) translateZ(-10px) rotateX(68deg) scale(1.03); opacity: .35; }
 .fh-fan svg, .fh-echo svg { width: 100%; height: 100%; overflow: visible; }
 .fh-fan svg { filter: drop-shadow(0 0 5px rgba(55,232,255,.85)); }
 .flickfloor path { fill: rgba(80,220,255,.22); stroke: rgba(190,250,255,.95); stroke-width: 1.3; stroke-linejoin: round; transition: fill .08s; }
@@ -596,7 +596,7 @@ body.reduced-motion #hushVeil { transition: none; }
 .fh-echo text, .fh-echo .fh-scan { display: none; }
 .track.flick-on .fh-fan { animation: fhFloat 1.6s ease-in-out infinite alternate; }
 .track.flick-on .fh-beam { animation: fhFlicker 2.3s steps(1) infinite; }
-@keyframes fhFloat { from { transform: translateY(18px) rotateX(52deg); } to { transform: translateY(12px) rotateX(52deg); } }
+@keyframes fhFloat { from { transform: translateY(18px) rotateX(68deg); } to { transform: translateY(12px) rotateX(68deg); } }
 @keyframes fhFlicker { 0%, 100% { opacity: 1; } 47% { opacity: .55; } 50% { opacity: .9; } 53% { opacity: .65; } }
 .track.flick-go .fh-fan, .track.flick-go .fh-base { animation: flickGo .2s ease-in-out infinite alternate; }
 .track.flick-pick .fh-fan { animation: none; }
