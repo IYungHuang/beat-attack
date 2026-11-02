@@ -1121,11 +1121,16 @@
       if (env.kind() === 'tut1') emit({ type: 'fxTip', side: me, fx: c.fx });
       var tr = world.tracks[tid];
       if (c.fx === 'SWAP') {
+        var tier = world.swapTier; // 換位等級（製作人 2026-11-03）：沒給＝舊規則（任何一軌、永久）
+        if (tier === 0) return;
+        if (tier != null && side.swapBack) swapRestore(me, st); // 前一次還沒換回：先換回再換新的（同時只有一組換位）
         var others = activeIds().filter(function (o) { return o !== tid; });
+        if (tier === 1) { var adj = others.filter(function (o) { return Math.abs(side.slots[o] - side.slots[tid]) === 1; }); if (adj.length) others = adj; } // 等級 1：只換相鄰軌
         if (!others.length) return;
         var o = epick(others, 'fx-swap', TRACK_CODE[tid], st);
         var s = side.slots[tid]; // W10a：只換收到這張牌的那一方的版面（Q-H1；NOVA 沒有畫面、不收 fx）
         side.slots[tid] = side.slots[o]; side.slots[o] = s;
+        if (tier != null) side.swapBack = { a: tid, b: o, bar: Math.ceil((st + 48) / 16) }; // 維持 3 小節，滿 3 小節後的小節第一拍換回
         emit({ type: 'fx', side: me, track: tid, fx: 'SWAP', step: st, other: o });
       } else if (c.fx === 'LINK') {
         side.linkUntil = Math.max(side.linkUntil, (Math.floor(st / 16) + 2) * 16);
@@ -1186,8 +1191,17 @@
       flickCoverPrune(); // W20：關掉的軌，等待中的牌背直接掀開
       emit({ type: 'section', side: -1, sec: sec, lawChanged: lawChanged, law: sec.law, layout: sec.layout });
     }
+    // 換位到期（或被新換位取代）：把那兩軌換回來並發 fx（back＝true，畫面重排版面）
+    function swapRestore(si, st) {
+      var S = sides[si], b = S.swapBack;
+      if (!b) return;
+      var s = S.slots[b.a]; S.slots[b.a] = S.slots[b.b]; S.slots[b.b] = s;
+      delete S.swapBack;
+      emit({ type: 'fx', side: si, track: b.a, fx: 'SWAP', step: st, other: b.b, back: true });
+    }
     function onBar(bar, at) {
       if (at === undefined) at = T();
+      sides.forEach(function (S, si) { if (S && S.swapBack && bar >= S.swapBack.bar) swapRestore(si, bar * 16); });
       var sec = env.secOfBar(bar);
       var next = env.secOfBar(bar + 1);
       if (next.start === bar + 1 && next.law && next.law !== world.law) emit({ type: 'lawNext', side: -1, law: next.law });

@@ -31,7 +31,8 @@ const SONGS = [['full', 'full', 4242], ['night', 'night', 4242], ['overclock', '
   ['deck-noct', 'full', 4245, { loadout: ['FORESIGHT', 'OVERDRIVE', 'ABSORB'], lvl: 'hell', every: 4, pet: 'NOCT' }],
   // W14c 奧義情境：Lv3 流明，集滿就放曙光聖域（停發一小節、NOVA 干擾反彈）
   ['deck-ult', 'full', 4246, { loadout: ['FORESIGHT', 'OVERDRIVE', 'FOG'], lvl: 'hell', every: 4, pet: 'LUME', bond: { LUME: 9 }, ult: true }],
-  ['deck-flick', 'full', 5150, { loadout: ['FOG', 'ABSORB', 'OVERDRIVE'], lvl: 'hard', every: 6, flick: true }]]; // W20 甩牌（困難 30%）
+  ['deck-flick', 'full', 5150, { loadout: ['FOG', 'ABSORB', 'OVERDRIVE'], lvl: 'hard', every: 6, flick: true }], // W20 甩牌（困難 30%）
+  ['deck-swap', 'tempest', 6060, { loadout: ['FOG', 'ABSORB', 'OVERDRIVE'], lvl: 'normal', every: 4, swap: true }]]; // 換位分級：★4 × 普通＝等級 1（只換相鄰、3 小節換回）
 const ONLY = (process.argv.find((a) => a.startsWith('--only=')) || '').slice(7).split(',').filter(Boolean);
 
 
@@ -70,6 +71,7 @@ try {
       if (id === 'deck-pet') assert.ok(a.final.extra.pet.length > 0, `${id}: LUME never triggered`);
       if (id === 'deck-noct') assert.ok(a.final.extra.pet.length > 0, `${id}: NOCT never drained`);
       if (id === 'deck-flick') { const fl = a.final.extra.flick; assert.ok(fl.some((x) => x[1] === 'flick' && x[2] === 0 && x[5] === true) && fl.some((x) => x[1] === 'flick' && x[2] === 1) && fl.some((x) => x[1] === 'flickCover' && x[2] === 0) && fl.some((x) => x[1] === 'flickCover' && x[2] === 1), `${id}: 甩牌雙方都有出手、互相蓋牌`); }
+      if (id === 'deck-swap') { const sw = a.final.extra.swap; assert.ok(sw.some((x) => x[3] === 0) && sw.some((x) => x[3] === 1), `${id}: 沒有換位與換回 ${JSON.stringify(sw)}`); }
       if (id === 'deck-ult') assert.ok(a.final.extra.ult.some((u) => u[1] === 'ultLand'), `${id}: 奧義沒有落地`);
     }
     const got = JSON.parse(JSON.stringify(sc ? { id, chart: chartId, seed, scenario: sc, ...a } : { id, seed, ...a })); // 與 fixture 同一種 JSON 往返
