@@ -576,21 +576,37 @@ body.reduced-motion #hushVeil { transition: none; }
 .card.bless-land .face { animation: blessFlip var(--beat-sec, .5s) cubic-bezier(.2,.8,.3,1) both; } /* W18c-2 降臨：牌翻面露出 ✦ */
 @keyframes blessFlip { 0% { transform: rotateY(90deg) scale(1.06); filter: brightness(2.2); } 60% { filter: brightness(1.6); } 100% { transform: rotateY(0) scale(1.06); filter: none; } }
 @media (prefers-reduced-motion: reduce) { .card.bless-land .face { animation: none; } }
-/* W20 甩牌：牌正下方地板上的扇形（平躺在地板，同 .tshadow 的地板平面），切成對手開著的軌數；推薦那一份金色；拍中開窗口時閃亮、甩了選中那份爆光 */
-.flickfloor { position: absolute; width: 176px; height: 99px; left: -88px; top: -50px; pointer-events: none; opacity: 0; transform: translateY(var(--fy, 195px)) translateZ(-90px) rotateX(58deg) scale(.92); transition: opacity .12s, transform .12s; }
-.flickfloor svg { width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 0 6px var(--sc, rgba(55,232,255,.7))); }
-.flickfloor path { fill: rgba(255,255,255,.2); stroke: rgba(255,255,255,.9); stroke-width: 1.4; stroke-linejoin: round; transition: fill .08s; }
+/* W20 甩牌：牌正下方的全息投影扇形（製作人 2026-11-02 選）。地板上一圈投影光盤（fh-base）往上打出光錐（fh-beam），
+   扇形（fh-fan）浮在上方、略往後仰，後面疊一層淡殘影（fh-echo）做出厚度；扇形內有掃描線。全部只動 transform／opacity（120Hz）。 */
+.flickfloor { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; transform-style: preserve-3d; opacity: 0; transition: opacity .12s; transform: translateY(var(--fy, 200px)) translateZ(-28px); }
+.track.flick-on .flickfloor { opacity: 1; }
+.flickfloor > div { position: absolute; pointer-events: none; }
+.fh-base { width: 130px; height: 130px; left: -65px; top: -65px; border-radius: 50%; transform: rotateX(90deg);
+  background: radial-gradient(closest-side, rgba(150,240,255,.75), rgba(55,232,255,.35) 38%, rgba(55,232,255,.08) 70%, transparent); }
+.fh-beam { width: 132px; height: 26px; left: -66px; top: -26px; clip-path: polygon(30% 100%, 70% 100%, 100% 0, 0 0);
+  background: linear-gradient(to top, rgba(120,235,255,.5), rgba(55,232,255,.12) 70%, rgba(55,232,255,0)); }
+.fh-fan, .fh-echo { width: 132px; height: 74px; left: -66px; top: -96px; transform-origin: 50% 100%; transform: translateY(18px) rotateX(28deg); }
+.fh-echo { transform: translateY(18px) translateZ(-10px) rotateX(28deg) scale(1.03); opacity: .35; }
+.fh-fan svg, .fh-echo svg { width: 100%; height: 100%; overflow: visible; }
+.fh-fan svg { filter: drop-shadow(0 0 5px rgba(55,232,255,.85)); }
+.flickfloor path { fill: rgba(80,220,255,.22); stroke: rgba(190,250,255,.95); stroke-width: 1.3; stroke-linejoin: round; transition: fill .08s; }
 .flickfloor path.best { fill: rgba(255,214,94,.5); stroke: #ffe39a; stroke-width: 1.8; }
 .flickfloor path.pick { fill: rgba(255,255,255,.95); stroke: #fff; }
 .flickfloor text { font: 900 13px/1 system-ui, sans-serif; fill: #fff; text-anchor: middle; }
-.track.flick-on .flickfloor { opacity: .95; transform: translateY(var(--fy, 195px)) translateZ(-90px) rotateX(58deg) scale(1); }
-.track.flick-go .flickfloor { opacity: 1; animation: flickGo .2s ease-in-out infinite alternate; }
-.track.flick-pick .flickfloor { opacity: 1; animation: none; }
-@keyframes flickGo { from { opacity: .75; } to { opacity: 1; } } /* 120Hz：只動 opacity（不動 filter） */
-[data-theme="white"] .flickfloor path { fill: rgba(29,35,51,.12); stroke: rgba(29,35,51,.75); }
+.fh-echo text, .fh-echo .fh-scan { display: none; }
+.track.flick-on .fh-fan { animation: fhFloat 1.6s ease-in-out infinite alternate; }
+.track.flick-on .fh-beam { animation: fhFlicker 2.3s steps(1) infinite; }
+@keyframes fhFloat { from { transform: translateY(18px) rotateX(28deg); } to { transform: translateY(12px) rotateX(28deg); } }
+@keyframes fhFlicker { 0%, 100% { opacity: 1; } 47% { opacity: .55; } 50% { opacity: .9; } 53% { opacity: .65; } }
+.track.flick-go .fh-fan, .track.flick-go .fh-base { animation: flickGo .2s ease-in-out infinite alternate; }
+.track.flick-pick .fh-fan { animation: none; }
+@keyframes flickGo { from { opacity: .7; } to { opacity: 1; } } /* 120Hz：只動 opacity（不動 filter） */
+[data-theme="white"] .flickfloor path { fill: rgba(40,120,170,.18); stroke: rgba(20,70,110,.85); }
 [data-theme="white"] .flickfloor path.best { fill: rgba(255,190,40,.55); stroke: #a87400; }
-[data-theme="white"] .flickfloor text { fill: #1d2333; }
-body.reduced-motion .track.flick-go .flickfloor { animation: none; }
+[data-theme="white"] .flickfloor text { fill: #10324a; }
+[data-theme="white"] .fh-base { background: radial-gradient(closest-side, rgba(40,150,210,.45), rgba(40,150,210,.15) 50%, transparent); }
+[data-theme="white"] .fh-beam { background: linear-gradient(to top, rgba(40,150,210,.3), rgba(40,150,210,0)); }
+body.reduced-motion .track.flick-on .fh-fan, body.reduced-motion .track.flick-on .fh-beam, body.reduced-motion .track.flick-go .fh-fan, body.reduced-motion .track.flick-go .fh-base { animation: none; }
 .pile .flickback { position: absolute; inset: -3%; border-radius: 13px; pointer-events: none; transform: translateZ(46px) translateX(var(--fb-x, 0px)) rotateZ(var(--fb-rot, 0deg)); box-sizing: border-box; /* 斜斜蓋上（45～70°）：露出底下牌的角落 */
   border: 3px solid var(--fb-edge, #ff4d8d); box-shadow: 0 10px 26px rgba(0,0,0,.6), 0 0 18px var(--fb-glow, rgba(255,77,141,.55));
   background: radial-gradient(circle at 50% 50%, var(--fb-edge, #ff4d8d) 0 9%, transparent 9.5% 15%, var(--fb-edge, #ff4d8d) 15.5% 17%, transparent 17.5%),
@@ -5098,7 +5114,7 @@ const buildTracks = (cam, side) => TRACK_DEFS.map((d, i) => {
   el.className = 'track off';
   el.innerHTML = `
     <div class="tshadow"></div>
-    <div class="flickfloor" aria-hidden="true"><svg viewBox="0 0 100 100"><path d="M14 30 L50 62 L86 30 M14 52 L50 84 L86 52" /></svg></div>
+    <div class="flickfloor" aria-hidden="true"><div class="fh-base"></div><div class="fh-beam"></div><div class="fh-echo"></div><div class="fh-fan"></div></div>
     <div class="pile"><div class="plate p3"></div><div class="plate p2"></div><div class="plate p1"></div></div>
     <div class="ghost"><small>NEXT</small><b></b><span></span></div>
     <div class="dbl-badge">×2</div>
@@ -5520,6 +5536,7 @@ function flickSwipeStart(e) {
 // 上半圓切成「對手有開的軌數」份，由左到右＝對手的軌；每份標方向鍵；推薦那一份金色（照它甩蓋比較久）。
 // 頂牌是甩牌且還沒拍＝亮；拍中開窗口＝閃（flick-go）；甩了＝選中那份爆光後熄；窗口過了、換牌＝熄。
 const FAN_KEYS = { 4: ['←', '↓', '↑', '→'], 3: ['←', '↑', '→'], 2: ['←', '→'], 1: ['↑'] };
+flickFanSvg.n = 0;
 function flickFanSvg(lanes, best) {
   const n = lanes.length, cx = 50, cy = 54, R = 50, r = 17, gap = 0.035, keys = FAN_KEYS[n] || [];
   const pt = (rad, a) => `${(cx + rad * Math.cos(a)).toFixed(2)} ${(cy - rad * Math.sin(a)).toFixed(2)}`;
@@ -5529,19 +5546,23 @@ function flickFanSvg(lanes, best) {
     out += `<path data-lane="${ln}" class="${ln === best ? 'best' : ''}" d="M${pt(r, a0)} L${pt(R, a0)} A${R} ${R} 0 0 1 ${pt(R, a1)} L${pt(r, a1)} A${r} ${r} 0 0 0 ${pt(r, a0)} Z"/>`;
     out += `<text x="${(cx + 34 * Math.cos(am)).toFixed(2)}" y="${(cy - 34 * Math.sin(am) + 4).toFixed(2)}">${keys[k] || ''}</text>`;
   });
-  return `<svg viewBox="0 0 100 56">${out}</svg>`;
+  const shapes = out.match(/<path[^>]*\/>/g).join('').replace(/ class="[^"]*"/g, '').replace(/ data-lane="\d"/g, '');
+  const uid = 'fh' + (++flickFanSvg.n);
+  return `<svg viewBox="0 0 100 56"><defs><clipPath id="${uid}c">${shapes}</clipPath><pattern id="${uid}p" width="4" height="2.2" patternUnits="userSpaceOnUse"><rect width="4" height=".7" fill="rgba(255,255,255,.35)"/></pattern></defs>${out}<g clip-path="url(#${uid}c)" class="fh-scan"><rect x="0" y="0" width="100" height="56" fill="url(#${uid}p)"/></g></svg>`;
 }
+// 全息投影：fh-fan＝主體，fh-echo＝稍後方的殘影（同一張圖，較淡），疊出厚度
+function flickFanPut(t, L, best) { const svg = flickFanSvg(L, best); t.el.querySelector('.flickfloor .fh-fan').innerHTML = svg; t.el.querySelector('.flickfloor .fh-echo').innerHTML = svg; }
 function flickFloorSync(t) {
   if (!t) return;
   const c = SD(t).tops[t.id], on = !!c && c.flick != null && !c.slapped;
-  if (on) { const L = flickLanes(), key = L.join('') + ':' + c.flick; if (t._fanKey !== key) { t._fanKey = key; t.el.querySelector('.flickfloor').innerHTML = flickFanSvg(L, c.flick); } }
+  if (on) { const L = flickLanes(), key = L.join('') + ':' + c.flick; if (t._fanKey !== key) { t._fanKey = key; flickFanPut(t, L, c.flick); } }
   t.el.classList.toggle('flick-on', on);
   if (!on && !t._flickGo) t.el.classList.remove('flick-go');
 }
 function flickFloorGo(t, best) {
   if (!t) return;
   const L = flickLanes(), key = L.join('') + ':' + best;
-  if (t._fanKey !== key) { t._fanKey = key; t.el.querySelector('.flickfloor').innerHTML = flickFanSvg(L, best); }
+  if (t._fanKey !== key) { t._fanKey = key; flickFanPut(t, L, best); }
   t.el.classList.add('flick-on', 'flick-go');
   clearTimeout(t._flickGo);
   t._flickGo = setTimeout(() => { t._flickGo = 0; t.el.classList.remove('flick-go'); flickFloorSync(t); }, match.world.flick ? match.world.flick.winMs : 400);
@@ -5550,7 +5571,7 @@ function flickFloorGo(t, best) {
 function flickFloorOff(t, lane) {
   if (!t) return;
   clearTimeout(t._flickGo); t._flickGo = 0; t.el.classList.remove('flick-go');
-  const p = lane != null && t.el.querySelector(`.flickfloor path[data-lane="${lane}"]`);
+  const p = lane != null && t.el.querySelector(`.flickfloor .fh-fan path[data-lane="${lane}"]`);
   if (p) { p.classList.add('pick'); t.el.classList.add('flick-on', 'flick-pick'); setTimeout(() => { p.classList.remove('pick'); t.el.classList.remove('flick-pick'); flickFloorSync(t); }, 220); }
   else flickFloorSync(t);
 }
