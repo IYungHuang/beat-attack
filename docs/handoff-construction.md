@@ -89,6 +89,7 @@
 | W20b | 拍過的牌留記號：拍中沉下變淡＋綠勾、太慢灰勾、拍錯灰階＋紅叉 | `feat/slapped-mark`（驗收 `docs/acceptance-tests.md` W20b） | W20 | 半天 | ✅ 製作人 2026-11-02 選 A；`tests/browser/slapped-mark.mjs`；三主題截圖確認數字可讀；縮小後露出牌堆邊（像按進牌堆），待試玩決定是否保留 |
 | W21a | 畫面對拍：牌在聽到拍子時落定＋落地光圈、地板每拍亮光（小節第一拍更亮），都扣輸出延遲 | `feat/beat-visual`（驗收 `docs/acceptance-tests.md` W21a） | — | 半天 | 🔍 待製作人試玩；之後再談 B 踩拍加分（改計分，需 sim）。perf-retina whiteStart 在 main 本來就偶發超標（main 實測 183 ms），非本分支造成；後續：半速曲 redline／goal／tempest／neural 標 `feel: 2`（每兩拍脈動）；製作人 A/B 試聽選定 offset abyssal -0.032、equator 0.166、neural -0.046；echo 實為 180 BPM，重寫譜面 132 小節 279 張（★3 1.59 牌/秒），sim echo 97.8／79.7／47.9／17.8（舊譜 93.3／66.3／32.8／8.2，變簡單；全曲中位數 82.0／52.2／27.5／10.8 在目標內未調） |
 | W22 | 換位牌分級：NOVA 難度與曲子星級取較簡單的；0＝不出、1＝只換相鄰、2＝任何一軌；換位 3 小節後自動換回（不預告）；NOVA 反轉不受影響 | `feat/swap-tier`（驗收 `docs/acceptance-tests.md` W22） | — | 1 天 | 🔍 施工完成待試玩（2026-11-03）；sim 中位數 81.0／52.2／27.5／8.8（main 82.0／52.2／27.5／8.8；模擬玩家不受換位影響，只差在等級 0 換位牌改連線）；線上對戰未套用（伺服器牌堆另做）。設定頁難度說明與新手教學另開分支（製作人） |
+| W23 | 節奏模式正式化：所有模式預設（教學除外）規律發牌、踩拍 ON BEAT、律動倍率、長按、FEVER；律動分進總分；NOVA 依難度踩拍 | `feat/w23-rhythm`（設計 `docs/design/w23-rhythm-mode.md`、指引 `docs/construction/w23-guidance.md`、驗收 W23） | W21a、#149 原型 | 1 天 | 🔍 施工完成待試玩（2026-11-03）；`npm test` 758/758、golden 既有逐位元不變＋`deck-rhythm`、`rhythm-mode.mjs`、lan-mp 通過。**平衡未校正**：sim 中位數依模擬玩家踩拍率（【推測】）—0%：70.8／43.8／14.5／3.4；25%：84.3／59.1／26.9／8.0；50%：93.7／74.9／43.7／17.4（舊玩法 81.0／52.2／27.5／10.8 不變）。需製作人真人 `.bareplay` 量出 ON BEAT 率與長按成功率後校正 NOVA 表與 sim |
 W2／W3 與 W4 互不衝突，可並行；W6 開工前 W1 與 W4 必須已合併。
 
 ---
