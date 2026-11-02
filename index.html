@@ -5515,13 +5515,18 @@ function renderDeal(t, opts = {}) {
   const instant = !!opts.instant;
   t.pileEl.querySelectorAll('.card.prev').forEach((e) => e.remove());
   const old = t.pileEl.querySelector('.card.top:not(.flying)'); // W18a：被跑車撞飛、還在飛的牌不算頂牌
+  const d = instant ? 0 : dropSec(opts.at);
   if (old) {
     if (instant) old.remove();
-    else { old.classList.remove('top', 'enter', 'hit'); old.classList.add('prev'); }
+    else {
+      old.classList.remove('top', 'enter', 'hit'); old.classList.add('prev');
+      // 舊牌等新牌落定（d 秒）才往後退成殘影：新牌還在落下時不會露出空白的牌堆底板（製作人 2026-11-03 看到「整面空白的牌」）
+      old.style.transitionDelay = d.toFixed(3) + 's';
+    }
   }
   const el = cardEl(SD(t).tops[t.id]);
   el.classList.add('top');
-  if (!instant) { const d = dropSec(opts.at); el.style.setProperty('--drop', d.toFixed(3) + 's'); el.classList.add('enter'); beatLand(t, d); if (RHYTHM_TEST && !t.side) { rhythmRing(el, d); if (isHoldCard(SD(t).tops[t.id])) rhythmHoldMark(el); } }
+  if (!instant) { el.style.setProperty('--drop', d.toFixed(3) + 's'); el.classList.add('enter'); beatLand(t, d); if (RHYTHM_TEST && !t.side) { rhythmRing(el, d); if (isHoldCard(SD(t).tops[t.id])) rhythmHoldMark(el); } }
   const c0 = SD(t).tops[t.id];
   if (sceneInfected && sceneInfected.has(c0)) { // W18b §9：感染的新牌第一次畫出來時播駭客入場動畫（之後重繪、蓋章後不再播，免得 hue-rotate 染到印章）
     sceneInfected.delete(c0);
