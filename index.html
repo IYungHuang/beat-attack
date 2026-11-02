@@ -772,7 +772,7 @@ body.reduced-motion .card.banned-tap .face { animation: none; } /* 另外 JS 端
 .ghost.joker { --c: #fff; border-color: #fff; background: linear-gradient(145deg, rgba(255,61,110,.18), rgba(255,201,74,.14) 32%, rgba(55,232,255,.18) 66%, rgba(168,85,247,.2)); }
 .tlabel {
   position: absolute;
-  left: -96px; width: 108px; top: 104px;
+  left: -96px; width: 108px; top: 104px; /* W20：只留按鍵字母（製作人 2026-11-02）；留在牌左下，不被甩牌扇形擋住 */
   display: flex; justify-content: center; align-items: center; gap: 6px;
   font-family: var(--f-display);
   font-size: 12px; letter-spacing: .16em;
@@ -5118,7 +5118,7 @@ const buildTracks = (cam, side) => TRACK_DEFS.map((d, i) => {
     <div class="pile"><div class="plate p3"></div><div class="plate p2"></div><div class="plate p1"></div></div>
     <div class="ghost"><small>NEXT</small><b></b><span></span></div>
     <div class="dbl-badge">×2</div>
-    <div class="tlabel"><span class="key">${d.id}</span>${d.name}</div>`;
+    <div class="tlabel"><span class="key">${d.id}</span></div>`;
   cam.appendChild(el);
   const tr = { ...d, side, el, topEl: null, pileEl: el.querySelector('.pile'), shadowEl: el.querySelector('.tshadow'), ghostEl: el.querySelector('.ghost') };
   el.addEventListener('pointerdown', (e) => { e.preventDefault(); slapSide(side, tr); if (side === 0) flickSwipeStart(e); });
