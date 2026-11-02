@@ -215,7 +215,7 @@
       st.ending = false; st.end = 0;
       st.mode = id === 'SEVER' ? 1 : id === 'BURN' ? 2 : 3; st.t0 = now; st.land = 0; st.k = id === 'SEVER' ? 1 : 0; st.kTo = 1; st.last = 0;
       gl.uniform1f(loc.uMode, st.mode);
-      api.active = true; api.id = id;
+      api.active = true; api.id = id; cv.style.opacity = '1';
       if (!raf) raf = root.requestAnimationFrame(loop);
       return true;
     };
