@@ -8609,19 +8609,20 @@ function resetRun(loadout = ME().loadout, nova = { on: NV().on }, twoPOpts = nul
 }
 // 【原型 spike/rhythm-deal】?rhythm=1：規律發牌——每段每拍一張，在該段開放的軌道間輪流（A→S→D→…）；取消同軌最短間隔。
 // 只給製作人試手感（2026-11-02），不進正式規則；回放、平衡未處理。
-const RHYTHM_TEST = /[?&]rhythm=1(&|$)/.test(location.search);
-function rhythmChart(def) {
+// ?rhythm=2：每兩拍一張（密度接近原譜，製作人覺得每拍一張太難）
+const RHYTHM_TEST = (() => { const m = location.search.match(/[?&]rhythm=([12])(&|$)/); return m ? Number(m[1]) : 0; })();
+function rhythmChart(def, every) {
   const c = JSON.parse(JSON.stringify(def));
   c.sections.forEach((s) => {
-    const ids = s.tracks.split(''), n = ids.length;
+    const ids = s.tracks.split(''), n = ids.length, L = n * every; // 一輪 n×every 拍，最多 L 小節就循環
     s.deal = {};
-    ids.forEach((id, k) => { s.deal[id] = Array.from({ length: n }, (_, bi) => [0, 1, 2, 3].filter((b) => (bi * 4 + b) % n === k).map((b) => b * 4)); });
+    ids.forEach((id, k) => { s.deal[id] = Array.from({ length: L }, (_, bi) => [0, 1, 2, 3].filter((b) => { const g = bi * 4 + b; return g % every === 0 && (g / every) % n === k; }).map((b) => b * 4)); });
   });
   return c;
 }
 function startSong(def, opts) {
   if (!chartUsable(def)) return;
-  if (RHYTHM_TEST && !opts.replay && !opts.twoP) { def = rhythmChart(def); opts = { ...opts, laneGapMs: 0 }; }
+  if (RHYTHM_TEST && !opts.replay && !opts.twoP) { def = rhythmChart(def, RHYTHM_TEST); opts = { ...opts, laneGapMs: 0 }; }
   stopPreview();
   stopTrackAudio();
   initAudio();
