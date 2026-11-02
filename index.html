@@ -578,7 +578,7 @@ body.reduced-motion #hushVeil { transition: none; }
 @media (prefers-reduced-motion: reduce) { .card.bless-land .face { animation: none; } }
 /* W20 甩牌：牌正下方的全息投影扇形（製作人 2026-11-02 選）。地板上一圈投影光盤（fh-base）往上打出光錐（fh-beam），
    扇形（fh-fan）浮在上方、略往後仰，後面疊一層淡殘影（fh-echo）做出厚度；扇形內有掃描線。全部只動 transform／opacity（120Hz）。 */
-.flickfloor { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; transform-style: preserve-3d; opacity: 0; transition: opacity .12s; transform: translateY(var(--fy, 200px)) translateZ(-28px); }
+.flickfloor { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; transform-style: preserve-3d; opacity: 0; transition: opacity .12s; transform: translateY(var(--fy, 200px)) translateZ(-28px) scale(var(--fanK, 1)); transform-origin: 50% 0; }
 .track.flick-on .flickfloor { opacity: 1; }
 .flickfloor > div { position: absolute; pointer-events: none; }
 .fh-base { width: 130px; height: 130px; left: -65px; top: -65px; border-radius: 50%; transform: rotateX(90deg);
@@ -603,7 +603,7 @@ body.reduced-motion #hushVeil { transition: none; }
 @keyframes flickGo { from { opacity: .7; } to { opacity: 1; } } /* 120Hz：只動 opacity（不動 filter） */
 [data-theme="white"] .flickfloor path { fill: rgba(13,58,88,.24); stroke: #0d3a58; }
 [data-theme="white"] .flickfloor path.best { fill: rgba(255,170,0,.8); stroke: #7a4d00; }
-[data-theme="white"] .flickfloor text { fill: #fff; stroke: rgba(13,40,60,.8); }
+[data-theme="white"] .flickfloor text { fill: #fff; stroke: #0d2a40; stroke-width: 3.5px; }
 [data-theme="white"] .fh-base { background: radial-gradient(closest-side, rgba(40,150,210,.45), rgba(40,150,210,.15) 50%, transparent); }
 [data-theme="white"] .fh-beam { background: linear-gradient(to top, rgba(40,150,210,.3), rgba(40,150,210,0)); }
 body.reduced-motion .track.flick-on .fh-fan, body.reduced-motion .track.flick-on .fh-beam, body.reduced-motion .track.flick-go .fh-fan, body.reduced-motion .track.flick-go .fh-base { animation: none; }
@@ -1531,10 +1531,13 @@ body.two-p #hud .hud-l::before { content: 'P1'; font-family: var(--f-display); f
   background: radial-gradient(circle, #37e8ff 0 12%, transparent 13%), repeating-linear-gradient(45deg, rgba(255,255,255,.08) 0 4px, transparent 4px 9px), repeating-linear-gradient(-45deg, rgba(255,255,255,.08) 0 4px, transparent 4px 9px), #1b1030;
  } /* W20：NOVA 小面板被我甩的牌背蓋住（只有剛蓋上那次重繪播落下動畫） */
 .chip.fcover.fnew::after { animation: fcoverIn .16s cubic-bezier(.3,.6,.4,1); }
+.flick-courier { position: fixed; width: 28px; height: 40px; border-radius: 5px; z-index: 60; pointer-events: none; border: 2px solid #37e8ff; box-shadow: 0 0 12px rgba(55,232,255,.8); background: radial-gradient(circle, #37e8ff 0 14%, transparent 15%), #1b1030; }
 .chip.fhover::after { content: ''; position: absolute; left: 18%; right: 18%; top: -16px; height: 22px; border-radius: 4px; z-index: 3; pointer-events: none; border: 1.5px solid #37e8ff; box-shadow: 0 0 8px rgba(55,232,255,.6); background: radial-gradient(circle, #37e8ff 0 14%, transparent 15%), #1b1030; animation: fhoverBob .7s ease-in-out infinite alternate; } /* 小牌背飄在格子上方 */
 @keyframes fhoverBob { from { transform: translateY(0) rotate(-10deg); } to { transform: translateY(-5px) rotate(10deg); } }
-.chip.ffoil { animation: ffoilShake .32s; box-shadow: 0 0 0 2px #ff3b5c, 0 0 16px rgba(255,59,92,.8); }
-.chip.ffoil::before { content: '✕'; position: absolute; right: 3px; top: 1px; z-index: 4; font: 900 14px/1 system-ui, sans-serif; color: #ff3b5c; text-shadow: 0 0 6px rgba(255,59,92,.9); pointer-events: none; }
+.chip.ffoil { animation: ffoilShake .4s; box-shadow: 0 0 0 2px #ff3b5c, 0 0 18px rgba(255,59,92,.9); }
+.chip.ffoil::before { content: '✕'; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 4; font: 900 28px/1 system-ui, sans-serif; color: #ff3b5c; text-shadow: 0 0 8px rgba(255,59,92,1), 0 0 2px #000; pointer-events: none; }
+#rival.foilflash { animation: rivalFoil .5s ease-out; }
+@keyframes rivalFoil { 0% { box-shadow: 0 0 0 3px #ff3b5c, 0 0 36px rgba(255,59,92,.9); } 100% { box-shadow: none; } }
 @keyframes ffoilShake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
 @keyframes fcoverIn { from { transform: translateY(-14px) rotate(-12deg) scale(1.2); opacity: 0; } }
 .chip {
@@ -5013,7 +5016,7 @@ function onSideEvent(e, sd) {
     case 'flickOpen': if (t) flickFloorGo(t, e.dir); break;
     case 'flick': {
       const ft = trackOf(e.side, e.track);
-      if (e.side === 0) { flickFloorOff(ft, e.dir); flickFly(ft, e.dir, true); sfx('whoosh'); }
+      if (e.side === 0) { flickFloorOff(ft, e.dir); if (!pveSplit()) flickToRival(ft, e.dir); flickFly(ft, e.dir, true); sfx('whoosh'); }
       else if (pveSplit()) { flickFloorOff(ft, e.dir); setTimeout(() => flickFly(ft, e.dir, true), e.delayMs || 0); }
       break;
     }
@@ -5028,10 +5031,14 @@ function onSideEvent(e, sd) {
       break;
     }
     case 'flickCoverEnd': if (e.side === 0 || pveSplit()) flickCoverLift(trackOf(e.side, e.track), 0); if (e.side === 1) renderRival(); break;
-    case 'flickFoil': // 牌背害 NOVA 沒拍到：那一格紅閃＋抖＋✕
-      rivalFoilAt[e.track] = clockNow(); renderRival(); setTimeout(renderRival, 700);
-      if (pveSplit()) { const ft = trackOf(1, e.track); if (ft && ft._fb) { ft._fb.classList.remove('foil'); void ft._fb.offsetWidth; ft._fb.classList.add('foil'); } }
+    case 'flickFoil': { // 牌背害 NOVA 沒拍到：在 NOVA 本來會拍的時刻（約它的平均反應）才在那一格紅閃＋抖＋大 ✕
+      const A = NV().ai || {}, d = Math.max(0.15, ((A.delayMin || 0.3) + (A.delayMax || 0.5)) / 2);
+      rivalFoilAt[e.track] = clockNow() + d;
+      setTimeout(() => { renderRival(); const rv = $('#rival'); rv.classList.remove('foilflash'); void rv.offsetWidth; rv.classList.add('foilflash'); }, d * 1000);
+      setTimeout(renderRival, d * 1000 + 850);
+      if (pveSplit()) setTimeout(() => { const ft = trackOf(1, e.track); if (ft && ft._fb) { ft._fb.classList.remove('foil'); void ft._fb.offsetWidth; ft._fb.classList.add('foil'); } }, d * 1000);
       break;
+    }
     case 'flickVoid': flickFloorSync(trackOf(e.side, e.track)); break;
     case 'sceneHush': sceneHushFx(e); break;   // W18e 靜默結束
     case 'energyCap': updateHud(); break;      // W18c：能量條延長／收回（寬度由 updateHud 依上限算）
@@ -5297,6 +5304,8 @@ function applyLayout(name) {
     t.el.classList.remove('off');
     t.el.style.transform = `translate3d(${x * xf}px, ${y}px, ${z}px) rotateY(${ry}deg)`;
     t.shadowEl.style.setProperty('--fy', `${210 - y}px`);
+    // W20：甩牌扇形依這一軌的遠近補償大小——推遠（z 負）放大、拉近或壓低（z、y 正）縮小，畫面上大小差不多、近牌也不壓到法則條
+    t.el.style.setProperty('--fanK', Math.max(0.68, Math.min(1.5, (1100 - z) / 1100 * (1 - Math.max(0, y) / 120))).toFixed(3));
   }
 }
 
@@ -5587,6 +5596,24 @@ function flickFloorOff(t, lane) {
   if (p) { p.classList.add('pick'); t.el.classList.add('flick-on', 'flick-pick'); setTimeout(() => { p.classList.remove('pick'); t.el.classList.remove('flick-pick'); flickFloorSync(t); }, 220); }
   else flickFloorSync(t);
 }
+// 單人畫面：從我的牌飛一張小牌背到右上 NOVA 小面板那一格（讓眼睛跟著看到「甩到哪」）；純畫面
+function flickToRival(t, lane) {
+  if (!t || sceneReduced()) return;
+  const ids = activeTracks().map((x) => x.id), k = ids.indexOf(BA.MATCH_TRACK_IDS[lane]);
+  const chip = k >= 0 && document.querySelectorAll('#rvTops .chip')[k], src = t.topEl || t.pileEl;
+  if (!chip || !src || !document.body.animate) return;
+  const a = src.getBoundingClientRect(), b = chip.getBoundingClientRect();
+  const el = document.createElement('div');
+  el.className = 'flick-courier';
+  el.style.left = (a.left + a.width / 2 - 14) + 'px'; el.style.top = (a.top + a.height / 2 - 20) + 'px';
+  document.body.appendChild(el);
+  const dx = b.left + b.width / 2 - (a.left + a.width / 2), dy = b.top - 14 - (a.top + a.height / 2);
+  el.animate([
+    { transform: 'translate(0,0) rotate(0deg) scale(1.6)', opacity: 0 },
+    { transform: `translate(${dx * 0.5}px,${dy * 0.5 - 60}px) rotate(300deg) scale(1.2)`, opacity: 1, offset: 0.5 },
+    { transform: `translate(${dx}px,${dy}px) rotate(540deg) scale(1)`, opacity: 1 },
+  ], { duration: 420, easing: 'cubic-bezier(.4,.1,.3,1)' }).onfinish = () => el.remove();
+}
 // 甩出去：拍中的牌往扇形上選中那一份的方向飛走（WAAPI 疊在牌原本的 3D transform 上，同跑車撞飛）
 function flickFly(t, dir, ok) {
   const L = flickLanes(), n = Math.max(1, L.length), ki = Math.max(0, L.indexOf(dir)), am = Math.PI - (ki + 0.5) * Math.PI / n;
@@ -5612,7 +5639,8 @@ function flickFly(t, dir, ok) {
 const flickUiCovered = (S, id) => { const c = S && S.flickCover && S.flickCover[id]; return !!c && c.until != null && c.until > clockNow(); }; // 真的蓋著（飄著不算）
 const flickUiHover = (S, id) => { const c = S && S.flickCover && S.flickCover[id]; return !!c && c.until == null; };
 // 飄著：牌背在牌堆上方旋轉、上下飄（WAAPI 無限循環，只動 transform）
-const FB_HOVER = 'translateZ(90px) translate3d(0,-150px,40px) scale(.72)';
+// 飄在牌堆上方（不擋現在那張牌的角標）；推遠的軌（--fanK > 1.2，例如 DRIFT）飄低一點，免得跑出畫面上緣
+const fbHover = (t) => `translateZ(90px) translate3d(0,${parseFloat(t.el.style.getPropertyValue('--fanK') || 1) > 1.2 ? -128 : -168}px,10px) scale(.46)`;
 function flickHoverStart(t, mine) {
   if (!t) return;
   flickCoverLift(t, 0, true);
@@ -5620,6 +5648,7 @@ function flickHoverStart(t, mine) {
   el.className = 'flickback hover' + (mine ? ' mine' : '');
   const rot = 45 + Math.random() * 25; // 蓋下去時順時針斜 45～70°：露出左上、右下的角標
   el._rest = `translateZ(46px) rotateZ(${rot.toFixed(1)}deg)`;
+  const FB_HOVER = el._hover = fbHover(t);
   el.style.transform = FB_HOVER;
   t.pileEl.appendChild(el); t._fb = el;
   if (sceneReduced() || !el.animate) return;
@@ -5639,7 +5668,7 @@ function flickSlam(t, ms) {
   if (el._spin) { el._spin.cancel(); el._spin = null; }
   el.style.transform = el._rest;
   if (!sceneReduced() && el.animate) {
-    el.animate([{ transform: FB_HOVER, opacity: 1 }, { transform: `${el._rest} scale(1.08)`, opacity: 1, offset: 0.8 }, { transform: el._rest, opacity: 1 }], { duration: 150, easing: 'cubic-bezier(.6,0,.9,.5)' });
+    el.animate([{ transform: el._hover || fbHover(t), opacity: 1 }, { transform: `${el._rest} scale(1.08)`, opacity: 1, offset: 0.8 }, { transform: el._rest, opacity: 1 }], { duration: 150, easing: 'cubic-bezier(.6,0,.9,.5)' });
     setTimeout(() => { t.pileEl.classList.remove('bump'); void t.pileEl.offsetWidth; t.pileEl.classList.add('bump'); }, 120); // 啪
   }
   flickFloorSync(t);
@@ -5655,7 +5684,7 @@ function flickCoverLift(t, delayMs, now) {
     if (el._spin) { el._spin.cancel(); el._spin = null; }
     const done = () => { el.remove(); flickFloorSync(t); };
     if (now || sceneReduced() || !el.animate) { done(); return; }
-    const from = el.classList.contains('hover') ? FB_HOVER : el._rest;
+    const from = el.classList.contains('hover') ? (el._hover || fbHover(t)) : el._rest;
     el.animate([{ transform: `${from} translate3d(0,0,0) rotateX(0deg)`, opacity: 1 }, { transform: `${from} translate3d(0,-120px,120px) rotateX(-75deg)`, opacity: 0 }],
       { duration: 180, easing: 'ease-in', fill: 'forwards' }).onfinish = done;
   };
@@ -5721,7 +5750,7 @@ function renderRival() {
   const ids = activeTracks().map((t) => t.id);
   $('#rvTops').innerHTML = ids.map((id) => {
     const c = NV().tops[id];
-    const lk = (NV().lock && st < NV().lock.until && (NV().lock.id === id || NV().lock.id2 === id) ? ' lockd' : '') + (flickUiCovered(NV(), id) ? ' fcover' : flickUiHover(NV(), id) ? ' fhover' : '') + (clockNow() - (rivalCoverAt[id] || -9) < 0.05 ? ' fnew' : '') + (clockNow() - (rivalFoilAt[id] || -9) < 0.6 ? ' ffoil' : ''); // W20：被我甩的牌背蓋住
+    const lk = (NV().lock && st < NV().lock.until && (NV().lock.id === id || NV().lock.id2 === id) ? ' lockd' : '') + (flickUiCovered(NV(), id) ? ' fcover' : flickUiHover(NV(), id) ? ' fhover' : '') + (clockNow() - (rivalCoverAt[id] || -9) < 0.05 ? ' fnew' : '') + (clockNow() - (rivalFoilAt[id] || -9) >= -0.02 && clockNow() - (rivalFoilAt[id] || -9) < 0.8 ? ' ffoil' : ''); // W20：被我甩的牌背蓋住
     if (!c) return `<div class="chip${lk}"><b>–</b><i>${id}</i></div>`;
     const ban = c.banned ? ' banned' : '', banEl = c.banned ? '<em class="chip-ban">FORBIDDEN</em>' : ''; // W18b
     if (c.joker) {
@@ -6452,6 +6481,7 @@ function popAt(t, text, cls, opts) {
   if (t) el.dataset.track = t.id;
   // 有軌：牌框下緣外（W7a UX：戰鬥飄字移到牌面下方）；無軌能力卡：所有牌面下緣外。
   let y = t ? p.y + (p.h || 100) * 0.5 + 14 : p.y;
+  if (t && t.el.classList.contains('flick-on')) y = p.y - (p.h || 100) * 0.5 - 22; // W20：甩牌扇形在牌下方，浮字改到牌上方免得疊在扇形上
   if (t) {
     t.el.classList.add('pop-active');
     clearTimeout(t._popTimer);

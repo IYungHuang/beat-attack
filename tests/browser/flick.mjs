@@ -18,7 +18,7 @@ async function start(page, nova = {}) {
     startMatch('full');
     match.on((e) => { if (/^flick/.test(e.type) || e.type === 'slapResult' || e.type === 'deal' || e.type === 'law') window.__fl.push({ type: e.type, side: e.side, track: e.track, dir: e.dir, best: e.best, res: e.res, grade: e.grade, from: e.from, until: e.until, t: clockNow() }); });
     const N = match.sides[1]; Object.assign(N.ai, { castChance: 0, harmChance: 0 }, nova);
-    const f = () => { if (curStep() < 2) { requestAnimationFrame(f); return; } res(); };
+    const f = () => { if (curStep() < 16) { requestAnimationFrame(f); return; } res(); }; // 避開開場第一段法則的邊界
     f();
   }), nova);
 }
