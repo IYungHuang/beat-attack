@@ -25,7 +25,9 @@ try {
       return r;
     };
     // 模擬掉幀／切分頁回來：排程會一次補消化多個逾期落點。
-    const end = performance.now() + 2200;
+    // 卡住的時間要讓「解除時各軌最新的落點」已逾期超過 DEAL_RENDER_SLACK（同一軌只畫最新一張）。
+    // echo 2026-11-02 改 180 BPM 後前奏落點是 A 1.83／3.50 s、S 2.00／3.67 s：2.2 s 會停在 3.5 s 剛好都沒逾期，改 2.6 s。
+    const end = performance.now() + 2600;
     while (performance.now() < end) {}
     await new Promise((r) => setTimeout(r, 500));
     renderDeal = oldRender;
