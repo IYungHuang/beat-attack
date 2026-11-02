@@ -23,7 +23,7 @@
 
 ### T3 回放、線上、模擬
 - `src/replay.js`：release 碼 `a s d f`；`buildSoloMatch` 有 `rep.rhythm` 時用 `BA.rhythmChart` 的譜面、`init.world.rhythm`。
-- `src/engine/online.js`：線上一律節奏模式（`BA.ONLINE_RHYTHM`），`cleanAct` 收 `release`。
+- `src/engine/online.js`：線上一律節奏模式（`BA.onlineRhythm()`／`BA.onlineChart()`，伺服器與客戶端同一份），`cleanAct` 收 `release`。
 - `src/engine/playerAi.js`：`pp.rhythm = { onBeat, hold }`【推測】；沒有時亂數流不變。
 - `tools/sim-nova.mjs`：預設節奏模式（與遊戲一致），`--no-rhythm` 關閉；`--rhythm-onbeat`、`--rhythm-hold` 調模擬玩家。
 
