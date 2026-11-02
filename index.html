@@ -576,6 +576,13 @@ body.reduced-motion #hushVeil { transition: none; }
 .card.bless-land .face { animation: blessFlip var(--beat-sec, .5s) cubic-bezier(.2,.8,.3,1) both; } /* W18c-2 降臨：牌翻面露出 ✦ */
 @keyframes blessFlip { 0% { transform: rotateY(90deg) scale(1.06); filter: brightness(2.2); } 60% { filter: brightness(1.6); } 100% { transform: rotateY(0) scale(1.06); filter: none; } }
 @media (prefers-reduced-motion: reduce) { .card.bless-land .face { animation: none; } }
+/* W20 甩牌：程式畫的粗 V 形箭頭，放在跨牌下緣的圓形徽章裡（不遮數字與圖騰）、外圈用牌的色系發光；被甩中的軌下一張牌蓋一層殘影 */
+.card .flickmark { position: absolute; left: 50%; bottom: 2.5%; width: 27%; aspect-ratio: 1; margin-left: -13.5%; transform: rotate(var(--rot)); pointer-events: none; overflow: visible; z-index: 4; border-radius: 50%; background: radial-gradient(circle, #1a1626 58%, var(--c) 61%, var(--c) 66%, rgba(0,0,0,0) 70%); filter: drop-shadow(0 0 8px var(--cg)); }
+.card .flickmark path { fill: none; stroke: #fff; stroke-width: 12; stroke-linecap: round; stroke-linejoin: round; transform: scale(.62); transform-origin: 50% 50%; }
+[data-theme="white"] .card .flickmark { background: radial-gradient(circle, #ffffff 58%, var(--c) 61%, var(--c) 66%, rgba(0,0,0,0) 70%); }
+[data-theme="white"] .card .flickmark path { stroke: #1d2333; }
+.track.flick-ghost .card.top .face::after { content: ''; position: absolute; inset: -4%; border-radius: inherit; z-index: 5; pointer-events: none; background: repeating-linear-gradient(115deg, rgba(20,16,34,.94) 0 9px, rgba(70,58,110,.9) 9px 13px); box-shadow: inset 0 0 26px rgba(255,255,255,.25); }
+[data-theme="white"] .track.flick-ghost .card.top .face::after { background: repeating-linear-gradient(115deg, rgba(232,232,240,.96) 0 9px, rgba(190,190,210,.94) 9px 13px); }
 .card .blessmark { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); font-size: 96px; line-height: 1; color: #fff; opacity: .2; pointer-events: none; } /* W18c-3：✦ 置中淡浮水印 */
 .chip.blessed { box-shadow: 0 0 10px rgba(255,217,138,.7); }
 .track.bless-aim .tlabel .key { border-color: #ffd98a; color: #ffd98a; }
@@ -4346,6 +4353,7 @@ document.documentElement.dataset.theme = window.__theme;
 <script src="src/feedback.js"></script>
 <script src="src/chart.js"></script>
 <script src="src/scene.js"></script>
+<script src="src/flick.js"></script>
 <script src="src/forbiddenStamp.js"></script>
 <script src="src/sceneFloor.js"></script>
 <script src="src/sceneCar3d.js"></script>
@@ -4957,6 +4965,23 @@ function onSideEvent(e, sd) {
     case 'ultLand': ultLandFx(e); break;
     case 'ultEnd': ultEndFx(e); break;
     case 'ultDenied': ultDeniedFx(e); break;
+    // W20 甩牌
+    case 'flickOpen': if (t) popAt(t, `${BA.FLICK_ARROWS[e.dir]} 甩！`, 'info'); break;
+    case 'flick': {
+      const ft = trackOf(e.side, e.track), arrow = BA.FLICK_ARROWS[e.dir];
+      if (e.side === 0) {
+        flickFly(ft, e.dir, e.ok);
+        if (e.ok) { sfx('whoosh'); popAt(ft, `${arrow} 甩中 NOVA ${BA.MATCH_TRACK_IDS[e.dir]} 軌`, 'gold'); }
+      } else {
+        rivalFeed(e.ok ? `NOVA 甩牌 ${arrow} 打你的 ${BA.MATCH_TRACK_IDS[e.dir]} 軌` : `NOVA 甩歪了（${arrow}）`, e.ok ? 'bad' : 'good');
+        if (pveSplit()) setTimeout(() => flickFly(ft, e.dir, e.ok), e.delayMs || 0);
+      }
+      break;
+    }
+    case 'flickAim': if (e.side === 0) { const at = trackOf(0, e.track); if (at) popAt(at, '↯ 被甩中', 'miss'); } else rivalFeed(`你甩中 NOVA 的 ${e.track} 軌：下一張會慢`, 'good'); break;
+    case 'flickBlocked': if (e.from === 0) popAbility('甩牌被擋下（那一軌已受干擾）', 'info'); break;
+    case 'flickGhost': if (e.side === 0 || pveSplit()) flickVeil(trackOf(e.side, e.track), e.until); break;
+    case 'flickVoid': { const vt = trackOf(e.side, e.track); if (vt && vt.topEl && (e.side === 0 || pveSplit())) { const m = vt.topEl.querySelector('.flickmark'); if (m) m.remove(); } break; }
     case 'sceneHush': sceneHushFx(e); break;   // W18e 靜默結束
     case 'energyCap': updateHud(); break;      // W18c：能量條延長／收回（寬度由 updateHud 依上限算）
     case 'sceneHack': sceneHackFx(e); break; // W18b
@@ -5054,7 +5079,7 @@ const buildTracks = (cam, side) => TRACK_DEFS.map((d, i) => {
     <div class="tlabel"><span class="key">${d.id}</span>${d.name}</div>`;
   cam.appendChild(el);
   const tr = { ...d, side, el, topEl: null, pileEl: el.querySelector('.pile'), shadowEl: el.querySelector('.tshadow'), ghostEl: el.querySelector('.ghost') };
-  el.addEventListener('pointerdown', (e) => { e.preventDefault(); slapSide(side, tr); });
+  el.addEventListener('pointerdown', (e) => { e.preventDefault(); slapSide(side, tr); if (side === 0) flickSwipeStart(e); });
   return tr;
 });
 const tracks = buildTracks(camera, 0);
@@ -5241,6 +5266,11 @@ const ULT_TEST = (() => {
   return ids.length ? ids : null;
 })();
 if (ULT_TEST) BA.CONFIG.ult.minBar = 0;
+// W20 測試用：?flick=1＝每張目標牌都是甩牌；?flick=0＝關掉；?flick=0.5＝五成。不寫進存檔；回放照實際機率記下。
+const FLICK_TEST = (() => {
+  const v = new URLSearchParams(location.search).get('flick'); if (v == null || v === '') return null;
+  const n = Number(v); return Number.isFinite(n) ? Math.max(0, Math.min(1, n)) : null;
+})();
 let deck = null, dealSeed = null, dealCfg = null;
 const TRACK_CODE = { A: 1, S: 2, D: 3, F: 4 };
 function freshSeed() {
@@ -5291,6 +5321,7 @@ function cardEl(c) {
     ${isJoker ? `<div class="jokerbadge">${c.hacked ? '駭客 · 萬用' : '鬼牌 · 萬用'}</div>` : ''}
     ${c.trap ? '<div class="trapmark">⚠ 陷阱</div>' : ''}
     ${c.blessed ? '<div class="blessmark" aria-label="賜福">✦</div>' : ''}
+    ${c.flick != null ? flickArrowSvg(c.flick) : ''}
     <div class="glitch-layer" aria-hidden="true"></div>
   </div>`;
   if (c.banned) { // W18b：FORBIDDEN 印章依牌上的 banSeed 畫（重繪也畫得回同一個印章）
@@ -5424,6 +5455,7 @@ function slapSide(pid, t) {
 }
 function actFor(pid, a) {
   if (!state.playing) return;
+  if (a.type === 'flick') { if (pid === 0) fireFlick(a.dir); return; } // W20：雙人局還沒有甩牌
   if (a.type === 'slap') { const t = trackOf(pid, a.track); if (t) slapSide(pid, t); }
   else if (pid === 0) { if (a.type === 'harmony') harmony(); else if (a.type === 'ability') useAbility(a.i); }
   else if (twoP()) match.input(1, a.type === 'harmony' ? { type: 'harmony' } : { type: 'ability', i: a.i }, inputNow());
@@ -5433,6 +5465,54 @@ function harmony() {
   if (online.on) { onlinePress({ type: 'harmony' }); return; }
   if (soloDrv) { soloInput({ type: 'harmony' }); return; }
   match.input(0, { type: 'harmony' }, inputNow());
+}
+// W20 甩牌：dir＝0～3（← ↓ ↑ →）。鍵盤方向鍵、手把十字鍵／左搖桿、觸控在牌上滑。窗口與對錯都在引擎（flick 事件）
+function fireFlick(dir) {
+  if (!state.playing || twoP() || online.on || !match.world.flick) return;
+  if (soloDrv) { soloInput({ type: 'flick', dir }); return; }
+  match.input(0, { type: 'flick', dir }, inputNow());
+}
+const FLICK_KEYS = ['ArrowLeft', 'ArrowDown', 'ArrowUp', 'ArrowRight'];
+// 觸控：點下牌（＝拍）後同一指滑出 28px 以上＝甩（取位移較大的軸）
+function flickSwipeStart(e) {
+  if (!match.world.flick || e.pointerType === 'mouse') return;
+  const x0 = e.clientX, y0 = e.clientY, id = e.pointerId;
+  const move = (ev) => {
+    if (ev.pointerId !== id) return;
+    const dx = ev.clientX - x0, dy = ev.clientY - y0;
+    if (Math.max(Math.abs(dx), Math.abs(dy)) < 28) return;
+    done(); fireFlick(Math.abs(dx) >= Math.abs(dy) ? (dx < 0 ? 0 : 3) : (dy > 0 ? 1 : 2));
+  };
+  const done = () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', done); window.removeEventListener('pointercancel', done); };
+  window.addEventListener('pointermove', move); window.addEventListener('pointerup', done); window.addEventListener('pointercancel', done);
+}
+// 甩牌箭頭（程式畫，製作人 2026-11-02：先試手感再出美術）：粗 V 形，dir 決定旋轉
+const FLICK_ROT = [180, 90, -90, 0];
+const flickArrowSvg = (dir) => `<svg class="flickmark" viewBox="0 0 100 100" aria-label="甩${BA.FLICK_ARROWS[dir]}" style="--rot:${FLICK_ROT[dir]}deg"><path d="M18 22 L58 50 L18 78 M44 22 L84 50 L44 78" /></svg>`;
+// 甩出去：拍中的牌往 dir 方向飛走（WAAPI 疊在牌原本的 3D transform 上，同跑車撞飛）
+const FLICK_VEC = [[-1, 0], [0, 1], [0, -1], [1, 0]];
+function flickFly(t, dir, ok) {
+  if (!t || !t.topEl) return;
+  const el = t.topEl;
+  if (sceneReduced() || !el.animate) { if (ok) { t.topEl = null; el.remove(); } return; }
+  if (!ok) { el.animate([{ transform: 'translate3d(0,0,0)' }, { transform: `translate3d(${FLICK_VEC[dir][0] * 26}px,${FLICK_VEC[dir][1] * 26}px,0)` }, { transform: 'translate3d(0,0,0)' }], { duration: 200, composite: 'add' }); return; }
+  t.topEl = null;
+  el.classList.add('flying', 'flicked');
+  const k = t.side === 1 ? 0.6 : 1, [vx, vy] = FLICK_VEC[dir];
+  const a = el.animate([
+    { transform: 'translate3d(0,0,0) rotateZ(0deg) scale(1)', opacity: 1 },
+    { transform: `translate3d(${vx * 120 * k}px,${vy * 120 * k}px,${60 * k}px) rotateZ(${(vx || vy) * 25}deg) scale(1.12)`, opacity: 1, offset: 0.35 },
+    { transform: `translate3d(${vx * 520 * k}px,${vy * 420 * k}px,${120 * k}px) rotateZ(${(vx || vy) * 80}deg) scale(.7)`, opacity: 0 },
+  ], { duration: 420, easing: 'cubic-bezier(.3,.7,.3,1)', composite: 'add', fill: 'forwards' });
+  a.onfinish = () => el.remove();
+}
+// 被甩中：這一軌下一張牌被殘影蓋住到 until（引擎時間）
+function flickVeil(t, until) {
+  if (!t) return;
+  const ms = Math.max(0, (until - clockNow()) * 1000);
+  t.el.classList.add('flick-ghost');
+  clearTimeout(t._flickVeil);
+  t._flickVeil = setTimeout(() => t.el.classList.remove('flick-ghost'), ms);
 }
 // W14c 奧義：R＝第 1 格、T＝第 2 格（手機點寵物晶片）。規則與擋下的原因都在引擎（ultDenied）
 function fireUlt(slot) {
@@ -8321,6 +8401,10 @@ function startSong(def, opts) {
   const sceneFx = opts.replay ? (opts.replay.sceneFx || null)
     : (opts.kind === 'match' && opts.rival && !opts.twoP && !online.on && scSel ? BA.sceneFxMeta(def, dealSeed, sceneForce(scSel), scSel) : null);
   if (sceneFx) match.world.sceneFx = sceneFx;
+  // W20 甩牌：只在單人對 NOVA（一般對戰與每日挑戰；依 NOVA 難度）。回放沿用原場的參數；?flick=0～1 強制機率（測試用）
+  const flick = opts.replay ? (opts.replay.flick || null)
+    : (opts.kind === 'match' && opts.rival && !opts.twoP && !online.on && FLICK_TEST !== 0 ? { ...BA.flickInit(opts.novaLevel), ...(FLICK_TEST != null ? { rate: FLICK_TEST } : {}) } : null);
+  if (flick) match.world.flick = flick;
   hushAudioSetup(); // W18e：有靜默的對局才建音樂濾波器（其他局音訊路由與以前相同）；W14c：有奧義的局也建
   ultClear(); ultWarm(); // W14c
   if (match.world.sceneFx && match.world.sceneFx.hushSteps) (window.requestIdleCallback || ((f) => setTimeout(f, 200)))(() => hushFrostPaint(), { timeout: 1500 }); // W18e：冷霜開局時趁空檔先畫好，預告那一刻不卡
@@ -8345,7 +8429,7 @@ function startSong(def, opts) {
     soloShadow = BA.createMatch({ env: BA.matchEnvFromChart(def, { songStart, seed: dealSeed }), init: { world: { dealPlan: match.world.dealPlan } } });
     recorder = BA.createRecorder({ cfg: BA.cfgHash(), chart: def.id, seed: dealSeed, kind: opts.kind, s0: songStart, laneGapMs: opts.laneGapMs || 0, maxEmptyMs: opts.maxEmptyMs || 0,
       dropChance: dealCfg.dropChance, loadout: ME().loadout.slice(), levels: runInit.levels, branches: runInit.branches, growth: runInit.growth,
-      novaOn: runInit.novaOn, ai: runInit.ai, nova: state.novaLevel, energy: opts.energy || 0, ...(match.world.sceneFx ? { sceneFx: match.world.sceneFx } : {}), ...(runInit.pet ? { pet: runInit.pet } : {}), ...(runInit.pets && runInit.pets.length > 1 ? { pets: runInit.pets } : {}) });
+      novaOn: runInit.novaOn, ai: runInit.ai, nova: state.novaLevel, energy: opts.energy || 0, ...(match.world.sceneFx ? { sceneFx: match.world.sceneFx } : {}), ...(match.world.flick ? { flick: match.world.flick } : {}), ...(runInit.pet ? { pet: runInit.pet } : {}), ...(runInit.pets && runInit.pets.length > 1 ? { pets: runInit.pets } : {}) });
   }
   resetLayers();
   state.running = true; state.playing = true;
@@ -11229,6 +11313,8 @@ window.addEventListener('keydown', (e) => {
   }
   const t = tracks.find((x) => x.key === k);
   if (t) { slap(t); return; }
+  const fd = FLICK_KEYS.indexOf(e.key); // W20：方向鍵甩牌（右手）
+  if (fd >= 0) { e.preventDefault(); if (!e.repeat) fireFlick(fd); return; }
   if (e.code === 'Space') { e.preventDefault(); harmony(); return; }
   if (k === 'enter' && !$('#cNext').hidden && state.mode === 'tut') { e.preventDefault(); coachNext(); return; }
   const ai = ['q', 'w', 'e'].indexOf(k);

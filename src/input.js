@@ -32,6 +32,9 @@
   // LB／RB／LT＝能力卡 1／2／3，RT＝共鳴。Start（9）＝暫停，由呼叫端處理。
   I.PAD = { 2: { type: 'slap', track: 'A' }, 0: { type: 'slap', track: 'S' }, 1: { type: 'slap', track: 'D' }, 3: { type: 'slap', track: 'F' },
     4: { type: 'ability', i: 0 }, 5: { type: 'ability', i: 1 }, 6: { type: 'ability', i: 2 }, 7: { type: 'harmony' } };
+  // W20 甩牌：十字鍵 12↑ 13↓ 14← 15→，方向碼 0～3＝← ↓ ↑ →（左搖桿推到底也算，見 poll）
+  I.PAD[12] = { type: 'flick', dir: 2 }; I.PAD[13] = { type: 'flick', dir: 1 }; I.PAD[14] = { type: 'flick', dir: 0 }; I.PAD[15] = { type: 'flick', dir: 3 };
+  I.STICK_ON = 0.6; I.STICK_OFF = 0.3; // 搖桿推過 0.6 觸發一次，回到 0.3 內才能再觸發
   I.PAD_PAUSE = 9;
   I.PAD_LABELS = { tracks: { A: 'X', S: 'A', D: 'B', F: 'Y' }, harmony: 'RT', abil: ['LB', 'RB', 'LT'] };
   var pressed = function (b) { return !!b && (b.pressed || (typeof b.value === 'number' && b.value > 0.5)); };
@@ -39,7 +42,7 @@
   // 手把輪詢器：每次 poll(pads) 回傳「這次剛按下」的動作（邊緣觸發，按住不重複）。
   // pads＝navigator.getGamepads() 的結果（可含 null）。assign＝{ 手把 index: pid }，沒列到的手把依連線順序補（Q-J 預設）。
   I.createPadPoller = function () {
-    var prev = {}, assign = {};
+    var prev = {}, assign = {}, stick = {};
     var P = {
       assign: assign,
       // 依連線順序把還沒分配的手把補到空的 pid（0 → 1）；回傳目前的對應
@@ -64,9 +67,17 @@
             if (!now[b] || was[b]) continue;
             if (b === I.PAD_PAUSE) { if (assign[i] !== undefined) out.push({ pad: i, pid: assign[i], type: 'pause' }); continue; }
             var a = I.PAD[b];
-            if (a && assign[i] !== undefined) out.push({ pad: i, pid: assign[i], type: a.type, track: a.track, i: a.i });
+            if (a && assign[i] !== undefined) out.push({ pad: i, pid: assign[i], type: a.type, track: a.track, i: a.i, dir: a.dir });
           }
           prev[i] = now;
+          // W20：左搖桿撥一下＝甩牌（取較大的軸；回中才重新上膛）
+          var ax = g.axes || [], x = ax[0] || 0, y = ax[1] || 0, mag = Math.max(Math.abs(x), Math.abs(y));
+          if (mag < I.STICK_OFF) stick[i] = false;
+          else if (mag > I.STICK_ON && !stick[i]) {
+            stick[i] = true;
+            var sd = Math.abs(x) >= Math.abs(y) ? (x < 0 ? 0 : 3) : (y > 0 ? 1 : 2);
+            if (assign[i] !== undefined) out.push({ pad: i, pid: assign[i], type: 'flick', dir: sd });
+          }
         }
         return out;
       },
