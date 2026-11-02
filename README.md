@@ -190,8 +190,6 @@ node tools/audio-onsets.mjs <id|音檔路徑> [--bpm 180] [--offset 0.045] [--ga
 
 水晶百合模型「Crystal Blossom」 — 作者：gavin，以 Meshy AI 生成；授權 CC BY 4.0（https://creativecommons.org/licenses/by/4.0/）；本遊戲已減面並轉為點雲。
 
-奧義名毛筆字（曙光聖域、全蝕、斷界、焚天） — 作者：gavin，以 AI 生成；授權 CC BY 4.0（https://creativecommons.org/licenses/by/4.0/）；本遊戲已轉為向量並上色。
-
 （遊戲內：設定面板底部「素材授權」。）
 
 ## 文件
