@@ -100,6 +100,9 @@
         });
       });
       totem.group.position.y = -0.55 + st.rise * 0.55;
+      // 對齊自己的牌桌中心（PvE 對戰檢視時牌桌在左 70%，不在畫面正中）：像素偏移換成 z=0 平面上的世界座標
+      var cx = host.centerX ? host.centerX() : 0, viewH = 2 * camera.position.z * Math.tan(camera.fov * Math.PI / 360);
+      totem.group.position.x = cx * viewH * camera.aspect;
       totem.group.rotation.y = Math.sin(st.last * 0.0004) * 0.12;
       cv.style.opacity = st.op.toFixed(3);
     }
