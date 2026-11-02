@@ -53,10 +53,10 @@
     };
   };
 
-  // 動作碼：A／S／D／F＝拍該軌、H＝共鳴、0／1／2＝能力、U／V＝第 1／2 格寵物的奧義（W14c）、< v ^ >＝甩牌 ← ↓ ↑ →（W20）
+  // 動作碼：A／S／D／F＝拍該軌、H＝共鳴、0／1／2＝能力、U／V＝第 1／2 格寵物的奧義（W14c）、< v ^ >＝甩牌 ← ↓ ↑ →（W20）、a／s／d／f＝放開該軌（W23 長按）
   var FLICK_CODES = ['<', 'v', '^', '>'];
-  BA.replayCode = function (act) { return act.type === 'slap' ? act.track : act.type === 'harmony' ? 'H' : act.type === 'ult' ? (act.slot ? 'V' : 'U') : act.type === 'flick' ? FLICK_CODES[act.dir] : String(act.i); };
-  BA.replayAct = function (code) { var fd = FLICK_CODES.indexOf(code); return fd >= 0 ? { type: 'flick', dir: fd } : code === 'H' ? { type: 'harmony' } : code === 'U' || code === 'V' ? { type: 'ult', slot: code === 'V' ? 1 : 0 } : /^[0-2]$/.test(code) ? { type: 'ability', i: +code } : { type: 'slap', track: code }; };
+  BA.replayCode = function (act) { return act.type === 'release' ? act.track.toLowerCase() : act.type === 'slap' ? act.track : act.type === 'harmony' ? 'H' : act.type === 'ult' ? (act.slot ? 'V' : 'U') : act.type === 'flick' ? FLICK_CODES[act.dir] : String(act.i); };
+  BA.replayAct = function (code) { var fd = FLICK_CODES.indexOf(code); return fd >= 0 ? { type: 'flick', dir: fd } : /^[asdf]$/.test(code) ? { type: 'release', track: code.toUpperCase() } : code === 'H' ? { type: 'harmony' } : code === 'U' || code === 'V' ? { type: 'ult', slot: code === 'V' ? 1 : 0 } : /^[0-2]$/.test(code) ? { type: 'ability', i: +code } : { type: 'slap', track: code }; };
 
   // 一場單人局的設定（開局時記下）＋輸入。meta 欄位見 docs/construction/w10c-guidance.md §2.1。
   BA.createRecorder = function (meta) {

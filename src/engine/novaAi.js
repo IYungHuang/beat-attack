@@ -20,7 +20,7 @@
       var c = x.cardFor('nova', id, prev, st0);
       // W18b §9 感染：在任何判定與 LINK／DOUBLE 之前就改成駭客小丑牌（與玩家 deal() 在 applyFx 前套用一致），下面照鬼牌規則判定一次
       var infected = !!(x.sceneInfect && x.sceneInfect(S, id, st0, c, at));
-      if (prev && !prev.slapped && !prev.blessed && x.cardIsTarget(prev, S.prevs[id]) && !(x.hushAt && x.hushAt(st0)) && !(x.ultSevered && x.ultSevered(st0))) S.combo = 0; // 漏拍（rules：只歸零連擊）；W18e：靜默中被蓋掉不算
+      if (prev && !prev.slapped && !prev.blessed && x.cardIsTarget(prev, S.prevs[id]) && !(x.hushAt && x.hushAt(st0)) && !(x.ultSevered && x.ultSevered(st0))) { S.combo = 0; if (x.rhythmReset) x.rhythmReset(S); } // W23：漏拍也讓律動歸零 // 漏拍（rules：只歸零連擊）；W18e：靜默中被蓋掉不算
       var ref = prev || S.prevs[id]; // W18a（Q-W18-2）：頂牌被跑車清空時沿用殘影；開局兩者皆 null，結果不變
       S.prevs[id] = ref;
       S.tops[id] = c;
@@ -34,6 +34,7 @@
       var locked = !!S.lock && st < S.lock.until && (S.lock.id === id || S.lock.id2 === id);
       var target = x.cardIsTarget(c, ref);
       if (x.flickMark) x.flickMark(S, id, st0, c, ref); // W20：甩牌箭頭（自己的亂數流）
+      if (x.rhythmMark) x.rhythmMark(S, id, st0, c); // W23：長按牌（與玩家同一張）
       var fk = x.flickSlow ? x.flickSlow(S, id, target) : 1; // W20：牌背蓋下來的這張，命中門檻打折（NOVA 沒畫面的等價效果）
       var RV = x.cfg.abil.REVERSE, rev = st < (S.reverseUntil || 0); // W10a 反轉（Q-H9）：命中 ×0.75、誤拍 +0.1、共鳴 ×0.7
       var FG = x.cfg.abil.FOG; // W10d（Q-N6）：霧化＝命中 skill × novaHit、共鳴 × novaHarm；陷阱維持 0.5
@@ -59,7 +60,16 @@
       if (act) {
         var delayBonus = S.delayBonus || 0;
         if (delayBonus) S.delayBonus = 0;
-        S.pending.push({ t: at + A.delayMin + r() * (A.delayMax - A.delayMin) + jx + delayBonus, t0: at, id: id, card: c, act: act });
+        var q = { t: at + A.delayMin + r() * (A.delayMax - A.delayMin) + jx + delayBonus, t0: at, id: id, card: c, act: act };
+        var RM = x.rhythm && x.rhythm();
+        if (RM && act === 'hit') { // W23：依難度踩在拍擊點（牌落下後一拍）；長按成不成功先擲好。自己的亂數流，不動 nova-deal
+          var rr = x.erng('rhythm-nova', x.trackCode[id], st0), beatT = at + 4 * x.stepSec(), win = RM.winMs / 1000;
+          if (rr() < RM.novaOnBeat) q.t = beatT;
+          // 沒選中踩拍：反應延遲常剛好落在窗口（120 BPM 一拍 0.5 s，延遲 0.35～0.70 s），移到窗口外，踩拍率才真的由難度決定
+          else if (Math.abs(q.t - beatT) <= win) q.t = q.t < beatT ? Math.max(at + 0.05, beatT - win - 0.02) : beatT + win + 0.02;
+          if (c.hold && rr() < RM.novaHold) q.hold = true;
+        }
+        S.pending.push(q);
       }
       if (x.isLinked(1)) harmRoll(x.erng('nova-harm', x.trackCode[id], st0), at, fog || BA.sceneSmokeLive(S, st), 'deal');
       if (infected) x.emit({ type: 'aiDeal', side: 1, track: id, step: st0, infected: true });
