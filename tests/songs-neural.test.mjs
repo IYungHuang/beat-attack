@@ -14,8 +14,8 @@ const neural = b.charts.neural;
 test('neural：校正後的 offset／bpm／目標鎖定，且通過驗證', () => {
   assert.deepEqual(BA.validateChart(neural), []);
   assert.equal(neural.bpm, 144);
-  assert.equal(neural.offset, -0.006);
-  assert.equal(neural.meta.offset, -0.006);
+  assert.equal(neural.offset, -0.046);
+  assert.equal(neural.meta.offset, -0.046);
   assert.equal(neural.audio, 'assets/music/neural.mp3');
   assert.equal(neural.meta.audio, neural.audio);
   assert.deepEqual(neural.meta.goal, { score: 3240, harmonies: 1 });

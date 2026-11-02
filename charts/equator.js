@@ -3,7 +3,7 @@ BA.charts["equator"] = {
   "id": "equator",
   "bpm": 125,
   "audio": "assets/music/equator.mp3",
-  "offset": 0.197,
+  "offset": 0.166,
   "meta": {
     "title": "赤道脈動",
     "difficulty": 3,
@@ -17,7 +17,7 @@ BA.charts["equator"] = {
       "harmonies": 1
     },
     "audio": "assets/music/equator.mp3",
-    "offset": 0.197,
+    "offset": 0.166,
     "preview": {
       "startBar": 9,
       "bars": 8

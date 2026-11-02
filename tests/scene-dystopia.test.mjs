@@ -80,9 +80,9 @@ test('霓虹 meta 不變：省略 scene＝neon，且與改動前量下來的結�
     full1: [['smoke', 'smoke', 'smoke', 'car'], ['B', 'B', 'B', null]],
     full7: [['smoke', 'smoke', 'smoke', 'car'], ['B', 'B', 'B', null]],
     full4242: [['smoke', 'car', 'car', 'smoke'], ['B', null, null, 'B']],
-    echo1: [['smoke', 'car', 'smoke', 'car'], ['B', null, 'B', null]],
-    echo7: [['car', 'smoke', 'car', 'smoke'], [null, 'B', null, 'B']],
-    echo4242: [['smoke', 'car', 'smoke', 'car'], ['B', null, 'B', null]],
+    echo1: [['smoke', 'smoke', 'car', 'smoke'], ['B', 'B', null, 'B']], // 2026-11-02 echo 改 180 BPM／132 小節後重量
+    echo7: [['car', 'car', 'car', 'car'], [null, null, null, null]],
+    echo4242: [['smoke', 'car', 'car', 'car'], ['B', null, null, null]],
   };
   for (const [k, [kinds, routes]] of Object.entries(base)) {
     const id = k.startsWith('full') ? 'full' : 'echo', seed = Number(k.slice(id.length));
