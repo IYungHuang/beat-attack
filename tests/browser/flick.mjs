@@ -16,7 +16,7 @@ async function start(page, nova = {}) {
     profile.novaLevel = 'hard';
     window.__fl = [];
     startMatch('full');
-    match.on((e) => { if (/^flick/.test(e.type)) window.__fl.push({ ...e }); });
+    match.on((e) => { if (/^flick/.test(e.type) || e.type === 'slapResult' || e.type === 'deal' || e.type === 'law') window.__fl.push({ type: e.type, side: e.side, track: e.track, dir: e.dir, best: e.best, res: e.res, grade: e.grade, from: e.from, until: e.until, t: clockNow() }); });
     const N = match.sides[1]; Object.assign(N.ai, { castChance: 0, harmChance: 0 }, nova);
     const f = () => { if (curStep() < 2) { requestAnimationFrame(f); return; } res(); };
     f();
@@ -43,13 +43,13 @@ async function runFlick() {
     assert.equal(fan.parts, tr.n, 'flick: 扇形份數＝對手開著的軌數');
     assert.deepEqual(fan.best, [tr.dir], 'flick: 推薦那一份金色');
     await page.keyboard.press(tr.key);
-    assert.equal((await evs(page, 'flickOpen')).length, 1, 'flick: 拍中開窗口');
+    assert.ok((await evs(page, 'flickOpen')).some((e) => e.track === tr.id), 'flick: 拍中開窗口 ' + JSON.stringify({ tr, last: await page.evaluate((id) => window.__fl.filter((e) => e.track === id || e.type === 'law').slice(-6), tr.id) }));
     await page.keyboard.press(tr.arrowKey);
-    const f = await evs(page, 'flick');
+    const f = (await evs(page, 'flick')).filter((e) => e.side === 0);
     assert.equal(f.length, 1); assert.equal(f[0].best, true, 'flick: 方向鍵選到推薦那一份');
     assert.ok(await page.evaluate(() => !!document.querySelector('.card.flicked')), 'flick: 牌飛出去');
-    assert.ok(await page.evaluate(() => !!document.querySelector('#rvTops .chip.fcover')), 'flick: NOVA 小面板那一軌蓋上牌背');
-    const aim = await evs(page, 'flickCover');
+    assert.ok(await page.evaluate(() => !!document.querySelector('#rvTops .chip.fhover, #rvTops .chip.fcover')), 'flick: NOVA 小面板那一格上方飄著牌背');
+    const aim = (await evs(page, 'flickCover')).filter((e) => e.from === 0);
     assert.equal(aim.length, 1); assert.equal(aim[0].side, 1); assert.equal(aim[0].track, ['A', 'S', 'D', 'F'][tr.dir], 'flick: 蓋住 NOVA 對應的那一軌');
     assert.ok(await page.evaluate(() => recorder.inputs.some((x) => ['<', 'v', '^', '>'].includes(x[1]))), 'flick: 回放記下甩牌輸入');
     assert.deepEqual(errors, [], 'flick: 無頁面錯誤');

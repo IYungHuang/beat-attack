@@ -356,11 +356,12 @@
     function trackControlled(D, tid, st) {
       return st < D.fogUntil || (!!D.lock && st < D.lock.until && (D.lock.id === tid || D.lock.id2 === tid)) || (!!D.noise && st < D.noise.until && D.noise.id === tid);
     }
-    // 牌背的生命週期（製作人 2026-11-02：「打下一張」，而且畫面要合理）：
-    //   甩中 → 牌背壓住那一軌現在的牌並「停在那一軌」（until＝null）→ 那一軌發下一張牌時，新牌發在牌背底下，
-    //   從那一刻起再蓋 ms（推薦份 coverBestMs、其他 coverMs）→ 掀開。等待中那一軌被關掉＝直接掀開。
-    // sides[si].flickCover[tid]＝{ ms, until }（until＝null＝還在等下一張）。
-    function flickCovered(S, tid, t) { var c = S.flickCover && S.flickCover[tid]; return !!c && (c.until == null || c.until > t); }
+    // 牌背的生命週期（製作人 2026-11-02：「打下一張」；牌在空中旋轉飄著，要作用時才蓋下去）：
+    //   甩中 → 牌背飄在那一軌上方（until＝null，不影響現在的牌）→ 那一軌發下一張牌的那一刻蓋下去，
+    //   從那一刻起蓋 ms（推薦份 coverBestMs、其他 coverMs）→ 掀開。飄著時那一軌被關掉＝直接飛走。
+    // sides[si].flickCover[tid]＝{ ms, until }（until＝null＝還飄著）。
+    function flickCovered(S, tid, t) { var c = S.flickCover && S.flickCover[tid]; return !!c && c.until != null && c.until > t; } // 真的蓋著牌
+    function flickBusy(S, tid, t) { var c = S.flickCover && S.flickCover[tid]; return !!c && (c.until == null || c.until > t); } // 飄著或蓋著（同一軌不再接第二張）
     // 那一軌發了新牌（at＝發牌時刻）：等待中的牌背開始計時；回傳這張新牌是否被蓋住
     function flickCoverOnDeal(si, tid, at) {
       var S = sides[si], c = S.flickCover && S.flickCover[tid];
@@ -376,23 +377,15 @@
         Object.keys(S.flickCover).forEach(function (tid) { if (S.flickCover[tid].until == null && !world.tracks[tid].active) { delete S.flickCover[tid]; emit({ type: 'flickCoverEnd', side: si, track: tid }); } });
       });
     }
-    // from 甩中 to 的第 tid 軌。真人＝看不到牌（純畫面，反應時間照算）；NOVA＝被蓋住的牌（現在那張還沒拍的、下一張）命中門檻 ×novaHit、
-    // 現在那張已排好的拍牌依 novaHit 留下或取消。不走 cast()：不算控制、不觸發控制免疫、不給奧義計量（設計 §10）。
+    // from 甩中 to 的第 tid 軌。蓋下去之後：真人＝看不到牌（純畫面，反應時間照算）；NOVA＝被蓋住的牌命中門檻 ×novaHit（novaAi 的 flickSlow）。
+    // 不走 cast()：不算控制、不觸發控制免疫、不給奧義計量（設計 §10）。
     function flickHit(from, to, tid, best) {
       var D = sides[to], now = T();
       if (!D || (D.kind === 'ai' && !D.on)) return;
-      if (flickCovered(D, tid, now) || trackControlled(D, tid, curStep())) { emit({ type: 'flickBlocked', side: to, from: from, track: tid }); return; }
+      if (flickBusy(D, tid, now) || trackControlled(D, tid, curStep())) { emit({ type: 'flickBlocked', side: to, from: from, track: tid }); return; }
       var ms = best ? world.flick.coverBestMs : world.flick.coverMs;
       (D.flickCover = D.flickCover || {})[tid] = { ms: ms, until: null };
       emit({ type: 'flickCover', side: to, from: from, track: tid, at: now, ms: ms });
-      if (D.kind === 'ai' && D.pending) { // NOVA：被蓋住的那張牌，排好的拍牌依 novaHit 留下或取消（自己的亂數流）
-        var c = D.tops[tid];
-        for (var i = D.pending.length - 1; i >= 0; i--) {
-          var p = D.pending[i];
-          if (p.card !== c || p.id !== tid || p.act === 'harm') continue;
-          if (!(erng('flick-cover', TRACK_CODE[tid], Number.isFinite(c.step) ? c.step : curStep())() < world.flick.novaHit)) { D.pending.splice(i, 1); emit({ type: 'flickCancel', side: to, track: tid }); }
-        }
-      }
     }
     // 人類的甩牌輸入：dir＝選的那一份扇形＝對手的軌序 0～3（製作人 2026-11-02：自由選要蓋哪一軌；照推薦甩蓋比較久）。
     // 每張拍中的甩牌各自有窗口（side.flickWins，依拍中先後）；一個輸入給最早、還沒過期的那張。選到沒開的軌不算（畫面不會送，回放保險）。

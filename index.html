@@ -585,8 +585,8 @@ body.reduced-motion #hushVeil { transition: none; }
   background: radial-gradient(closest-side, rgba(150,240,255,.75), rgba(55,232,255,.35) 38%, rgba(55,232,255,.08) 70%, transparent); }
 .fh-beam { width: 132px; height: 26px; left: -66px; top: -26px; clip-path: polygon(30% 100%, 70% 100%, 100% 0, 0 0);
   background: linear-gradient(to top, rgba(120,235,255,.5), rgba(55,232,255,.12) 70%, rgba(55,232,255,0)); }
-.fh-fan, .fh-echo { width: 146px; height: 82px; left: -73px; top: -104px; transform-origin: 50% 100%; transform: translateY(18px) rotateX(68deg); }
-.fh-echo { transform: translateY(18px) translateZ(-10px) rotateX(68deg) scale(1.03); opacity: .35; }
+.fh-fan, .fh-echo { width: 160px; height: 90px; left: -80px; top: -112px; transform-origin: 50% 100%; transform: translateY(18px) rotateX(62deg); }
+.fh-echo { transform: translateY(18px) translateZ(-10px) rotateX(62deg) scale(1.03); opacity: .35; }
 .fh-fan svg, .fh-echo svg { width: 100%; height: 100%; overflow: visible; }
 .fh-fan svg { filter: drop-shadow(0 0 5px rgba(55,232,255,.85)); }
 .flickfloor path { fill: rgba(80,220,255,.32); stroke: rgba(200,252,255,1); stroke-width: 1.8; stroke-linejoin: round; transition: fill .08s; }
@@ -596,7 +596,7 @@ body.reduced-motion #hushVeil { transition: none; }
 .fh-echo text, .fh-echo .fh-scan { display: none; }
 .track.flick-on .fh-fan { animation: fhFloat 1.6s ease-in-out infinite alternate; }
 .track.flick-on .fh-beam { animation: fhFlicker 2.3s steps(1) infinite; }
-@keyframes fhFloat { from { transform: translateY(18px) rotateX(68deg); } to { transform: translateY(12px) rotateX(68deg); } }
+@keyframes fhFloat { from { transform: translateY(18px) rotateX(62deg); } to { transform: translateY(12px) rotateX(62deg); } }
 @keyframes fhFlicker { 0%, 100% { opacity: 1; } 47% { opacity: .55; } 50% { opacity: .9; } 53% { opacity: .65; } }
 .track.flick-go .fh-fan, .track.flick-go .fh-base { animation: flickGo .2s ease-in-out infinite alternate; }
 .track.flick-pick .fh-fan { animation: none; }
@@ -613,6 +613,8 @@ body.reduced-motion .track.flick-on .fh-fan, body.reduced-motion .track.flick-on
     repeating-linear-gradient(45deg, rgba(255,255,255,.07) 0 6px, transparent 6px 14px), repeating-linear-gradient(-45deg, rgba(255,255,255,.07) 0 6px, transparent 6px 14px), #1b1030; }
 .pile .flickback::before { content: ''; position: absolute; inset: 8px; border-radius: 8px; border: 1.5px solid rgba(255,255,255,.28); }
 .pile .flickback.mine { --fb-edge: #37e8ff; --fb-glow: rgba(55,232,255,.55); }
+.pile .flickback.foil::after { content: '✕'; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); font: 900 64px/1 system-ui, sans-serif; color: #ff3b5c; text-shadow: 0 0 14px rgba(255,59,92,.9); animation: fbFoil .6s ease-out forwards; }
+@keyframes fbFoil { from { opacity: 1; transform: translate(-50%, -50%) scale(1.4); } to { opacity: 0; transform: translate(-50%, -50%) scale(1); } }
 [data-theme="white"] .pile .flickback { background: radial-gradient(circle at 50% 50%, var(--fb-edge, #ff4d8d) 0 9%, transparent 9.5% 15%, var(--fb-edge, #ff4d8d) 15.5% 17%, transparent 17.5%), repeating-linear-gradient(45deg, rgba(30,30,60,.08) 0 6px, transparent 6px 14px), repeating-linear-gradient(-45deg, rgba(30,30,60,.08) 0 6px, transparent 6px 14px), #f4f2fb; }
 .card .blessmark { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); font-size: 96px; line-height: 1; color: #fff; opacity: .2; pointer-events: none; } /* W18c-3：✦ 置中淡浮水印 */
 .chip.blessed { box-shadow: 0 0 10px rgba(255,217,138,.7); }
@@ -1529,6 +1531,11 @@ body.two-p #hud .hud-l::before { content: 'P1'; font-family: var(--f-display); f
   background: radial-gradient(circle, #37e8ff 0 12%, transparent 13%), repeating-linear-gradient(45deg, rgba(255,255,255,.08) 0 4px, transparent 4px 9px), repeating-linear-gradient(-45deg, rgba(255,255,255,.08) 0 4px, transparent 4px 9px), #1b1030;
  } /* W20：NOVA 小面板被我甩的牌背蓋住（只有剛蓋上那次重繪播落下動畫） */
 .chip.fcover.fnew::after { animation: fcoverIn .16s cubic-bezier(.3,.6,.4,1); }
+.chip.fhover::after { content: ''; position: absolute; left: 18%; right: 18%; top: -16px; height: 22px; border-radius: 4px; z-index: 3; pointer-events: none; border: 1.5px solid #37e8ff; box-shadow: 0 0 8px rgba(55,232,255,.6); background: radial-gradient(circle, #37e8ff 0 14%, transparent 15%), #1b1030; animation: fhoverBob .7s ease-in-out infinite alternate; } /* 小牌背飄在格子上方 */
+@keyframes fhoverBob { from { transform: translateY(0) rotate(-10deg); } to { transform: translateY(-5px) rotate(10deg); } }
+.chip.ffoil { animation: ffoilShake .32s; box-shadow: 0 0 0 2px #ff3b5c, 0 0 16px rgba(255,59,92,.8); }
+.chip.ffoil::before { content: '✕'; position: absolute; right: 3px; top: 1px; z-index: 4; font: 900 14px/1 system-ui, sans-serif; color: #ff3b5c; text-shadow: 0 0 6px rgba(255,59,92,.9); pointer-events: none; }
+@keyframes ffoilShake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
 @keyframes fcoverIn { from { transform: translateY(-14px) rotate(-12deg) scale(1.2); opacity: 0; } }
 .chip {
   position: relative;
@@ -5002,32 +5009,29 @@ function onSideEvent(e, sd) {
     case 'ultEnd': ultEndFx(e); break;
     case 'ultDenied': ultDeniedFx(e); break;
     // W20 甩牌
-    case 'flickOpen': if (t) { flickFloorGo(t, e.dir); popAt(t, '甩！', 'info'); } break;
+    // W20 甩牌：只用畫面動作說明（製作人 2026-11-02：少一點解說文字）
+    case 'flickOpen': if (t) flickFloorGo(t, e.dir); break;
     case 'flick': {
-      const ft = trackOf(e.side, e.track), lane = BA.MATCH_TRACK_IDS[e.dir];
-      if (e.side === 0) {
-        flickFloorOff(ft, e.dir);
-        flickFly(ft, e.dir, e.ok);
-        sfx('whoosh'); popAt(ft, `甩向 NOVA ${lane} 軌${e.best ? '・推薦' : ''}`, 'gold');
-      } else {
-        rivalFeed(`NOVA 甩牌蓋你的 ${lane} 軌`, 'bad');
-        if (pveSplit()) { flickFloorOff(ft, e.dir); setTimeout(() => flickFly(ft, e.dir, e.ok), e.delayMs || 0); }
-      }
+      const ft = trackOf(e.side, e.track);
+      if (e.side === 0) { flickFloorOff(ft, e.dir); flickFly(ft, e.dir, true); sfx('whoosh'); }
+      else if (pveSplit()) { flickFloorOff(ft, e.dir); setTimeout(() => flickFly(ft, e.dir, true), e.delayMs || 0); }
       break;
     }
-    case 'flickBlocked': if (e.from === 0) popAbility('甩牌被擋下（那一軌已受干擾）', 'info'); break;
-    case 'flickCover':
-      if (e.side === 0 || pveSplit()) flickCoverLand(trackOf(e.side, e.track), e.from === 0);
-      if (e.side === 1) { rivalCoverAt[e.track] = clockNow(); rivalFeed(`你的牌背壓住 NOVA 的 ${e.track} 軌：下一張也蓋住`, 'good'); renderRival(); } // 小面板的牌也蓋上牌背
+    case 'flickCover': // 牌背飛到那一軌上方，旋轉飄著等下一張
+      if (e.side === 0 || pveSplit()) setTimeout(() => flickHoverStart(trackOf(e.side, e.track), e.from === 0), e.side === 0 && e.from === 1 ? 0 : 120);
+      if (e.side === 1) { rivalCoverAt[e.track] = clockNow(); renderRival(); }
       break;
-    case 'flickCoverNext': {
+    case 'flickCoverNext': { // 下一張發下：牌背蓋下去，蓋滿時間掀開
       const ms = Math.max(0, (e.until - clockNow()) * 1000);
-      if (e.side === 0 || pveSplit()) flickCoverLift(trackOf(e.side, e.track), ms);
-      if (e.side === 1) setTimeout(renderRival, ms + 20);
+      if (e.side === 0 || pveSplit()) flickSlam(trackOf(e.side, e.track), ms);
+      if (e.side === 1) { rivalCoverAt[e.track] = clockNow(); renderRival(); setTimeout(renderRival, ms + 20); }
       break;
     }
     case 'flickCoverEnd': if (e.side === 0 || pveSplit()) flickCoverLift(trackOf(e.side, e.track), 0); if (e.side === 1) renderRival(); break;
-    case 'flickCancel': rivalFeed(`NOVA 的 ${e.track} 軌被牌蓋住，沒拍到`, 'good'); break;
+    case 'flickFoil': // 牌背害 NOVA 沒拍到：那一格紅閃＋抖＋✕
+      rivalFoilAt[e.track] = clockNow(); renderRival(); setTimeout(renderRival, 700);
+      if (pveSplit()) { const ft = trackOf(1, e.track); if (ft && ft._fb) { ft._fb.classList.remove('foil'); void ft._fb.offsetWidth; ft._fb.classList.add('foil'); } }
+      break;
     case 'flickVoid': flickFloorSync(trackOf(e.side, e.track)); break;
     case 'sceneHush': sceneHushFx(e); break;   // W18e 靜默結束
     case 'energyCap': updateHud(); break;      // W18c：能量條延長／收回（寬度由 updateHud 依上限算）
@@ -5517,7 +5521,7 @@ function harmony() {
 }
 // W20 甩牌：選扇形的哪一份＝蓋對手的哪一軌（製作人 2026-11-02）。key＝方向鍵碼 0～3（← ↓ ↑ →，鍵盤／十字鍵），vec＝[x, y]（搖桿／觸控滑動）。
 // 送進引擎的是對手的軌序（0～3＝A／S／D／F）；窗口與蓋多久都在引擎（flick 事件）。
-const rivalCoverAt = {}; // NOVA 小面板：各軌牌背蓋上的時刻（只有剛蓋上那次重繪播落下動畫）
+const rivalCoverAt = {}, rivalFoilAt = {}; // NOVA 小面板：各軌牌背飄來／蓋下的時刻（只有剛發生那次重繪播動畫）、被蓋住沒拍到的時刻
 const flickLanes = () => [0, 1, 2, 3].filter((d) => match.world.tracks[BA.MATCH_TRACK_IDS[d]].active);
 function fireFlick(key, vec) {
   if (!state.playing || twoP() || online.on || !match.world.flick) return;
@@ -5602,28 +5606,44 @@ function flickFly(t, dir, ok) {
   a.onfinish = () => el.remove();
 }
 // 被甩中：甩過去的牌背面朝上飛來、啪地蓋住這一軌，到 until（引擎時間）掀開飛走。mine＝我甩的（青色牌背）、否則 NOVA 的（桃紅）
-// 牌背（製作人 2026-11-02：「打下一張」且畫面要合理）：甩中＝牌背飛來壓住那一軌並停著（flickCoverLand）；
-// 那一軌下一張牌發到牌背底下時引擎發 flickCoverNext（until）→ 時間到掀開（flickCoverLift）；等待中那一軌被關掉＝flickCoverEnd 直接掀。
-// 斜 45～70° 順時針：露出底下牌左上、右下的角標（數字＋圖騰）。純畫面，不影響規則。
-const flickUiCovered = (S, id) => { const c = S && S.flickCover && S.flickCover[id]; return !!c && (c.until == null || c.until > clockNow()); };
-function flickCoverLand(t, mine) {
+// 牌背（製作人 2026-11-02：「打下一張」；牌在空中旋轉飄著，要作用時才蓋下去；少文字、用動作說明）：
+// flickCover＝牌背飛到那一軌上方飄著（flickHoverStart）→ flickCoverNext＝下一張發下時蓋下去（flickSlam）→ 蓋滿時間掀開（flickCoverLift）；
+// 飄著時那一軌被關掉＝flickCoverEnd 直接飛走。純畫面，不影響規則。
+const flickUiCovered = (S, id) => { const c = S && S.flickCover && S.flickCover[id]; return !!c && c.until != null && c.until > clockNow(); }; // 真的蓋著（飄著不算）
+const flickUiHover = (S, id) => { const c = S && S.flickCover && S.flickCover[id]; return !!c && c.until == null; };
+// 飄著：牌背在牌堆上方旋轉、上下飄（WAAPI 無限循環，只動 transform）
+const FB_HOVER = 'translateZ(90px) translate3d(0,-150px,40px) scale(.72)';
+function flickHoverStart(t, mine) {
   if (!t) return;
   flickCoverLift(t, 0, true);
   const el = document.createElement('div');
-  el.className = 'flickback' + (mine ? ' mine' : '');
-  const rot = 45 + Math.random() * 25; // 順時針：牌背長軸落在右上—左下，露出左上、右下的角標
-  el.style.setProperty('--fb-rot', rot.toFixed(1) + 'deg'); el.style.setProperty('--fb-x', '0px');
+  el.className = 'flickback hover' + (mine ? ' mine' : '');
+  const rot = 45 + Math.random() * 25; // 蓋下去時順時針斜 45～70°：露出左上、右下的角標
   el._rest = `translateZ(46px) rotateZ(${rot.toFixed(1)}deg)`;
+  el.style.transform = FB_HOVER;
   t.pileEl.appendChild(el); t._fb = el;
-  flickFloorSync(t);
-  if (t.side === 0 && !mine) popAt(t, '被蓋牌！', 'miss');
   if (sceneReduced() || !el.animate) return;
-  el.animate([
-    { transform: `translateZ(46px) translate3d(0,-260px,180px) rotateZ(${(rot - 120).toFixed(1)}deg) rotateX(40deg) scale(1.15)`, opacity: 0 },
-    { transform: `translateZ(46px) translate3d(0,-60px,60px) rotateZ(${(rot - 25).toFixed(1)}deg) rotateX(10deg) scale(1.05)`, opacity: 1, offset: 0.6 },
-    { transform: `${el._rest} scale(1)`, opacity: 1 },
-  ], { duration: 160, easing: 'cubic-bezier(.3,.6,.4,1)' });
-  t.pileEl.classList.remove('bump'); void t.pileEl.offsetWidth; t.pileEl.classList.add('bump'); // 啪：牌堆震一下
+  el.animate([{ transform: `translateZ(46px) translate3d(0,40px,160px) rotateZ(-90deg) scale(.6)`, opacity: 0 }, { transform: FB_HOVER, opacity: 1 }], { duration: 220, easing: 'cubic-bezier(.3,.6,.4,1)' });
+  el._spin = el.animate([
+    { transform: `${FB_HOVER} translateY(0) rotateY(0deg) rotateZ(-8deg)` },
+    { transform: `${FB_HOVER} translateY(-10px) rotateY(180deg) rotateZ(8deg)` },
+    { transform: `${FB_HOVER} translateY(0) rotateY(360deg) rotateZ(-8deg)` },
+  ], { duration: 1400, delay: 220, iterations: Infinity, easing: 'linear' });
+}
+// 蓋下去：從飄著的位置俯衝壓到牌上（牌堆震一下），ms 後掀開
+function flickSlam(t, ms) {
+  if (!t) return;
+  if (!t._fb) flickHoverStart(t, false); // 保險：沒看到飄著那一段（例如畫面剛開）
+  const el = t._fb; if (!el) return;
+  el.classList.remove('hover');
+  if (el._spin) { el._spin.cancel(); el._spin = null; }
+  el.style.transform = el._rest;
+  if (!sceneReduced() && el.animate) {
+    el.animate([{ transform: FB_HOVER, opacity: 1 }, { transform: `${el._rest} scale(1.08)`, opacity: 1, offset: 0.8 }, { transform: el._rest, opacity: 1 }], { duration: 150, easing: 'cubic-bezier(.6,0,.9,.5)' });
+    setTimeout(() => { t.pileEl.classList.remove('bump'); void t.pileEl.offsetWidth; t.pileEl.classList.add('bump'); }, 120); // 啪
+  }
+  flickFloorSync(t);
+  flickCoverLift(t, ms + 150);
 }
 // 掀開：delayMs 後牌背往上翻走；now＝true 時直接拿掉（換一張新的牌背）
 function flickCoverLift(t, delayMs, now) {
@@ -5632,9 +5652,11 @@ function flickCoverLift(t, delayMs, now) {
   clearTimeout(t._fbTimer);
   const go = () => {
     if (t._fb === el) t._fb = null;
+    if (el._spin) { el._spin.cancel(); el._spin = null; }
     const done = () => { el.remove(); flickFloorSync(t); };
     if (now || sceneReduced() || !el.animate) { done(); return; }
-    el.animate([{ transform: `${el._rest} translate3d(0,0,0) rotateX(0deg)`, opacity: 1 }, { transform: `${el._rest} translate3d(0,-120px,120px) rotateX(-75deg)`, opacity: 0 }],
+    const from = el.classList.contains('hover') ? FB_HOVER : el._rest;
+    el.animate([{ transform: `${from} translate3d(0,0,0) rotateX(0deg)`, opacity: 1 }, { transform: `${from} translate3d(0,-120px,120px) rotateX(-75deg)`, opacity: 0 }],
       { duration: 180, easing: 'ease-in', fill: 'forwards' }).onfinish = done;
   };
   if (now || !delayMs) go(); else t._fbTimer = setTimeout(go, Math.max(0, delayMs - 180));
@@ -5699,7 +5721,7 @@ function renderRival() {
   const ids = activeTracks().map((t) => t.id);
   $('#rvTops').innerHTML = ids.map((id) => {
     const c = NV().tops[id];
-    const lk = (NV().lock && st < NV().lock.until && (NV().lock.id === id || NV().lock.id2 === id) ? ' lockd' : '') + (flickUiCovered(NV(), id) ? ' fcover' + (clockNow() - (rivalCoverAt[id] || 0) < 0.05 ? ' fnew' : '') : ''); // W20：被我甩的牌背蓋住
+    const lk = (NV().lock && st < NV().lock.until && (NV().lock.id === id || NV().lock.id2 === id) ? ' lockd' : '') + (flickUiCovered(NV(), id) ? ' fcover' : flickUiHover(NV(), id) ? ' fhover' : '') + (clockNow() - (rivalCoverAt[id] || -9) < 0.05 ? ' fnew' : '') + (clockNow() - (rivalFoilAt[id] || -9) < 0.6 ? ' ffoil' : ''); // W20：被我甩的牌背蓋住
     if (!c) return `<div class="chip${lk}"><b>–</b><i>${id}</i></div>`;
     const ban = c.banned ? ' banned' : '', banEl = c.banned ? '<em class="chip-ban">FORBIDDEN</em>' : ''; // W18b
     if (c.joker) {

@@ -190,19 +190,21 @@ test('flick-nova-cover：玩家甩中 NOVA 的軌 → 牌背停著，下一張�
   assert.equal(pendingFor(steps[1], t.N.flickCover.A.until + 0.01), true, '掀開後：skill 1 一定拍');
 });
 
-test('flick-nova-cancel：蓋住當下 NOVA 已排好的拍牌依 novaHit 取消（0＝全取消、1＝全留下）', () => {
-  for (const [nh, left] of [[0, 0], [1, 1]]) {
-    const t = mk({ flick: FL({ novaHit: nh }) });
-    const now = t.at(100);
-    const c = mkCard({ step: 100, t0: now });
-    t.m.place(1, 'D', null, c);
-    t.N.pending.push({ t: now + 0.5, t0: now, id: 'D', card: c, act: 'hit' });
-    t.N.pending.push({ t: now + 0.5, t0: now, id: 'A', card: mkCard(), act: 'hit' });
-    const n = slapFlick(t, 'A', 100, 2); t.m.input(0, { type: 'flick', dir: 2 }, n + 0.05);
-    assert.equal(t.N.pending.filter((p) => p.id === 'D').length, left, `novaHit ${nh}`);
-    assert.equal(t.N.pending.filter((p) => p.id === 'A').length, 1, '別軌不受影響');
-    assert.equal(of(t.events, 'flickCancel').length, 1 - left);
-  }
+test('flick-hover：牌背飄著時不影響那一軌現在的牌（NOVA 已排好的拍牌照留）；蓋下去的那張沒拍到 → flickFoil', () => {
+  const t = mk({ flick: FL({ novaHit: 0 }) });
+  const now = t.at(100);
+  const c = mkCard({ step: 100, t0: now });
+  t.m.place(1, 'D', null, c);
+  t.N.pending.push({ t: now + 0.5, t0: now, id: 'D', card: c, act: 'hit' });
+  const n = slapFlick(t, 'A', 100, 2); t.m.input(0, { type: 'flick', dir: 2 }, n + 0.05);
+  assert.equal(t.N.pending.filter((p) => p.id === 'D').length, 1, '飄著：現在那張照拍');
+  assert.equal(of(t.events, 'flickCancel').length, 0);
+  // 下一張 D 軌目標牌發下 → 蓋下去，novaHit 0 → 沒拍到 → flickFoil
+  t.N.ai = { ...t.N.ai, skill: 1 };
+  let st = 104; for (; st < 4000; st++) { const cc = t.m.cardFor('nova', 'D', null, st); if (cc && cc.step === st && t.m.cardIsTarget(cc, null)) break; }
+  t.m.place(1, 'D', null, null);
+  t.m.dealNow(1, 'D', st, n + 1, n + 1);
+  assert.ok(of(t.events, 'flickFoil').some((e) => e.track === 'D'));
 });
 
 test('flick-cover-human：NOVA 甩 → 照推薦那一份，牌背停在玩家那一軌，下一張發到底下再蓋 coverBestMs', () => {
