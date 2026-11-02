@@ -454,6 +454,32 @@ body.theme-xfade, body.theme-xfade * { transition: background-color .9s ease, co
   background: radial-gradient(closest-side, var(--sc, rgba(55,232,255,.4)), transparent);
   pointer-events: none;
 }
+/* 地板節拍光（beatFloor）＋落地光圈（beatLand）：躺在牌影同一個地板平面上，平時透明，由 WAAPI 每拍打亮 */
+/* 【原型】踩拍光環：收到牌框＝最佳拍擊點；律動分 HUD */
+.card .rb-ring { position: absolute; inset: -5px; border: 3px solid #ffd75e; border-radius: 15px; box-shadow: 0 0 12px rgba(255,215,94,.7); opacity: 0; pointer-events: none; }
+.card.prev .rb-ring { display: none; }
+[data-theme="white"] .card .rb-ring { border-color: #e08a00; }
+.rb-stat i { font-style: normal; color: var(--gold, #ffd75e); }
+.rb-stat.fever i, .rb-stat.fever b { color: #ffd75e; text-shadow: 0 0 10px rgba(255,190,60,.9); }
+/* 長按牌：牌面下緣外一條光帶，按住時由左往右充能，右端刻度＝放開點；左上角小長條記號 */
+.card .rb-bar { position: absolute; left: 8%; right: 8%; bottom: -16px; height: 8px; border-radius: 6px; background: rgba(255,255,255,.14); box-shadow: inset 0 0 0 1.5px rgba(255,215,94,.75); overflow: hidden; pointer-events: none; }
+.card .rb-bar b { position: absolute; inset: 0; background: linear-gradient(90deg, #ffb340, #ffe9a0); transform: scaleX(0); transform-origin: 0 50%; }
+.card .rb-bar u { position: absolute; right: 0; top: -4px; bottom: -4px; width: 3px; background: #fff; box-shadow: 0 0 8px #ffd75e; }
+.card.rb-hold .face::before { content: ''; position: absolute; left: 34px; top: 12px; width: 26px; height: 6px; border-radius: 3px; background: linear-gradient(90deg, #ffb340, #ffe9a0); box-shadow: 0 0 6px rgba(255,200,80,.8); z-index: 3; }
+.card.holding .rb-bar { box-shadow: inset 0 0 0 1.5px #fff, 0 0 12px rgba(255,215,94,.9); }
+.card.held .rb-bar b { background: #fff; }
+.card.prev .rb-bar { display: none; }
+[data-theme="white"] .card .rb-bar { background: rgba(0,0,0,.08); }
+/* FEVER 邊框光 */
+#rbEdge { position: absolute; inset: 0; pointer-events: none; z-index: 40; opacity: 0; box-shadow: inset 0 0 70px 18px rgba(255,190,60,.75), inset 0 0 0 3px rgba(255,225,130,.9); border-radius: inherit; }
+body:not(.rb-fever) #rbEdge { display: none; }
+.tshadow > i { position: absolute; left: 50%; top: 50%; border-radius: 50%; opacity: 0; pointer-events: none; will-change: transform, opacity; } /* 一開始就建好圖層：第一拍才建層會讓開局卡一幀（perf-retina whiteStart 實測） */
+.bf-pulse { width: 240px; height: 140px; margin: -70px 0 0 -120px; background: radial-gradient(closest-side, rgba(150,245,255,.95), rgba(55,232,255,.45) 45%, rgba(55,232,255,0)); }
+.bf-land { width: 170px; height: 100px; margin: -50px 0 0 -85px; border: 3px solid rgba(255,255,255,.95); box-shadow: 0 0 14px rgba(150,245,255,.8), inset 0 0 10px rgba(150,245,255,.6); }
+[data-theme="dystopia"] .bf-pulse { background: radial-gradient(closest-side, rgba(255,200,140,.95), rgba(255,130,50,.45) 45%, rgba(255,130,50,0)); }
+[data-theme="dystopia"] .bf-land { box-shadow: 0 0 14px rgba(255,160,80,.8), inset 0 0 10px rgba(255,160,80,.6); }
+[data-theme="white"] .bf-pulse { background: radial-gradient(closest-side, rgba(40,140,210,.75), rgba(40,140,210,.3) 45%, rgba(40,140,210,0)); }
+[data-theme="white"] .bf-land { border-color: rgba(30,110,180,.9); box-shadow: 0 0 10px rgba(40,140,210,.5); }
 .pile {
   position: absolute;
   left: -66px; top: -92px;
@@ -654,7 +680,8 @@ body.reduced-motion .card.banned-tap .face { animation: none; } /* 另外 JS 端
   box-shadow: 0 0 22px var(--cg), inset 0 0 16px var(--cg);
   overflow: hidden;
 }
-.card.enter .face { animation: dropIn .34s cubic-bezier(.15,.9,.3,1.12); }
+/* 畫面對拍（製作人 2026-11-02）：牌加速落下，在「聽到拍子」那一刻落定（--drop＝發牌時刻＋輸出延遲－現在，0.06～0.3 秒，renderDeal 設），落地輕壓一下 */
+.card.enter .face { animation: dropIn var(--drop, .12s) cubic-bezier(.55,0,1,.45) both, landSquash .16s ease-out var(--drop, .12s); }
 .card.hit .face { animation: hitPop .4s; }
 /* 拍過的牌留記號（製作人 2026-11-02 選 A）：拍中＝彈跳完沉下去、變淡、右上角綠勾；太慢＝同樣沉下、灰勾；拍錯／陷阱＝灰階、紅叉。
    數字與圖騰要讀得清楚（雙生法則拿新牌比殘影），透明度不低於 0.8。只在頂牌顯示，成為殘影（prev）後照殘影樣式。只動 transform／opacity（120Hz），灰階是靜態濾鏡不做過渡。 */
@@ -1106,10 +1133,11 @@ body:not(.in-game) #skimHandLayer { display: none; }
 
 @keyframes floorScroll { to { transform: translateY(90px); } }
 @keyframes dropIn {
-  0% { transform: translate3d(0, -80px, -560px) rotateX(-60deg); opacity: 0; }
-  70% { opacity: 1; }
+  0% { transform: translateY(-90px) scale(.82); opacity: 0; } /* 不用 translateZ／rotateX：牌面內容會在 3D 層被遮掉（實測落下途中整面空白） */
+  45% { opacity: 1; }
   100% { transform: none; opacity: 1; }
 }
+@keyframes landSquash { 0% { transform: scale(1.05, .93); } 100% { transform: none; } }
 @keyframes hitPop {
   0% { transform: scale(1); }
   35% { transform: scale(1.1); box-shadow: 0 0 46px var(--good), inset 0 0 26px var(--good); border-color: var(--good); }
@@ -3502,6 +3530,7 @@ document.documentElement.dataset.theme = window.__theme;
     <div class="hud-l">
       <div class="stat"><span class="lbl">Score</span><b id="score">0</b></div>
       <div class="stat combo"><span class="lbl">Combo</span><b id="combo">0</b></div>
+      <div class="stat rb-stat" id="rbStat" hidden><span class="lbl">律動 <i id="rbMult">×1</i></span><b id="rbBonus">0</b></div>
       <!-- W11：搭檔晶片；W16c：最多兩顆並排。沒裝備或非 PvE 時 hidden -->
       <div class="pet-chips" id="petChips">
         <div class="pet-chip" id="petChip" hidden>
@@ -4558,8 +4587,10 @@ function chartUsable(chart) {
 }
 let song = [], TOTAL_STEPS = 0;
 let MUSIC = BA.musicOf({}); // 當前曲目的音樂參數（和弦／根音／音階／鼓型／動機），setSong 時依譜面設定
+let FEEL = 1; // 體感拍速：2＝半速曲（地板光、牌桌脈動每兩拍一次；譜面 feel，製作人 2026-11-02）
 function setSong(chart) {
   MUSIC = BA.musicOf(chart);
+  FEEL = chart.feel === 2 ? 2 : 1;
   BPM = chart.bpm;
   STEP = 60 / BPM / 4;
   song = chart.sections.map((s) => ({ ...s })); // 複本：start 不寫回 BA.charts
@@ -4908,6 +4939,7 @@ function onSideEvent(e, sd) {
   switch (e.type) {
     case 'feedback':
       fireFeedback(e.id, t, { side: sd, text: e.drop ? `★${ABIL[e.drop].name} +${e.pts}` : e.text && e.dbl ? `×2 ${e.text}` : e.text });
+      if (RHYTHM_TEST && sd === 0 && e.id === 'miss') rhythmReset(); // 漏拍：律動連擊歸零
       break;
     case 'skip': iceGhost(t); break; // W6e1：個人時停略過的落點
     case 'layers': syncLayers(); break;
@@ -4930,6 +4962,7 @@ function onSideEvent(e, sd) {
     case 'drop': sfx('harmony'); break;
     case 'slapResult': // 拍過的牌留記號：拍中 sm-hit、太慢 sm-late、拍錯／陷阱 sm-bad（樣式見 .card.top.sm-*）
       if (t && t.topEl) t.topEl.classList.add(e.res === 'hit' ? 'sm-hit' : e.res === 'late' ? 'sm-late' : 'sm-bad');
+      if (RHYTHM_TEST && sd === 0 && t) rhythmSlap(e, t);
       tutEvent({ type: 'slap', id: e.track, res: e.res }); flickFloorSync(t); break; // W20：拍過的牌熄掉地板箭頭（拍中甩牌時 flickOpen 已讓它閃）
     case 'harmonyResult': tutEvent({ type: 'harmony', ok: e.ok }); break;
     case 'ability': {
@@ -5015,7 +5048,9 @@ function onSideEvent(e, sd) {
       updateSumChip();
       if (e.on) sfx('whoosh');
       break;
-    case 'beat': pulse = e.down ? 1 : 0.55; break;
+    case 'beat': // 半速曲（FEEL 2）只在小節第 1、3 拍脈動，跟著耳朵聽到的大拍
+      if (FEEL === 2 && !e.down && ((Math.round((clockNow() - songStart) / STEP) & 15) >> 2) % 2 === 1) break;
+      pulse = e.down ? 1 : 0.55; beatFloor(e.down); break;
     case 'end': finish(); break;
     case 'scenePreview': scenePreview(e); break; // W18a
     case 'sceneGo': sceneGo(e); break;
@@ -5148,7 +5183,7 @@ const buildTracks = (cam, side) => TRACK_DEFS.map((d, i) => {
   const el = document.createElement('div');
   el.className = 'track off';
   el.innerHTML = `
-    <div class="tshadow"></div>
+    <div class="tshadow"><i class="bf-pulse"></i><i class="bf-land"></i></div>
     <div class="flickfloor" aria-hidden="true"><div class="fh-base"></div><div class="fh-beam"></div><div class="fh-echo"></div><div class="fh-fan"></div></div>
     <div class="pile"><div class="plate p3"></div><div class="plate p2"></div><div class="plate p1"></div></div>
     <div class="ghost"><small>NEXT</small><b></b><span></span></div>
@@ -5444,21 +5479,54 @@ function flushDeals() {
   const now = audio.ctx ? clockNow() : 0;
   for (const [t, at] of pendingDealAt) {
     if (!t || !SD(t).tops[t.id]) continue;
-    renderDeal(t, { instant: now - at > DEAL_RENDER_SLACK });
+    renderDeal(t, { instant: now - at > DEAL_RENDER_SLACK, at });
   }
   pendingDealAt.clear();
 }
+// 畫面對拍（製作人 2026-11-02 選 C 的 A：牌在拍點落定＋地板節拍光，強度中等）。引擎在音訊排程時間發事件，
+// 喇叭聽到的聲音晚 inputLagSec() 秒，所以地板光與落地光圈都延後到「聽到」那一刻。WAAPI 只動 transform／opacity（120Hz），不強制重排。
+function beatFloor(down) {
+  const lag = Math.round(inputLagSec() * 1000);
+  const list = twoP() || pveSplit() ? tracks.concat(tracks2) : tracks;
+  const fev = RHYTHM_TEST && feverOn(), F = fev ? 1.35 : 1; // 【原型】FEVER：地板光更亮更大
+  if (RHYTHM_TEST) { if (!fev && rb.feverUntil) feverEnd(); rhythmHud(); }
+  const peak = (down ? 1 : 0.7) * (fev ? 1 : 1);
+  const k = REDUCED ? [{ opacity: peak * 0.6 }, { opacity: 0 }]
+    : [{ opacity: 0, transform: `scale(${0.7 * F})` }, { opacity: peak, transform: `scale(${0.85 * F})`, offset: 0.12 }, { opacity: peak * (fev ? 0.8 : 0.55), transform: `scale(${(down ? 1.05 : 0.98) * F})`, offset: 0.45 }, { opacity: 0, transform: `scale(${(down ? 1.3 : 1.12) * F})` }];
+  for (const t of list) {
+    if (t.el.classList.contains('off')) continue;
+    const a = t.shadowEl.querySelector('.bf-pulse').animate(k, { duration: (down ? 520 : 400) * (fev ? 1.2 : 1), delay: lag, easing: 'ease-out' });
+    a.id = down ? 'beat-down' : 'beat';
+  }
+  if (fev) { // 【原型】FEVER 邊框光：畫面四周跟拍子脈動
+    let edge = $('#rbEdge');
+    if (!edge) { edge = document.createElement('div'); edge.id = 'rbEdge'; edge.setAttribute('aria-hidden', 'true'); viewport.appendChild(edge); }
+    edge.animate(REDUCED ? [{ opacity: 0.5 }, { opacity: 0.25 }] : [{ opacity: down ? 1 : 0.75 }, { opacity: 0.2 }], { duration: down ? 520 : 400, delay: lag, easing: 'ease-out', fill: 'both' });
+  }
+}
+// 牌落地那一刻（d 秒後）地板閃一圈白光
+function beatLand(t, d) {
+  if (REDUCED || !t.shadowEl) return;
+  t.shadowEl.querySelector('.bf-land').animate([{ opacity: 0.85, transform: 'scale(.45)' }, { opacity: 0, transform: 'scale(1.2)' }], { duration: 260, delay: Math.round(d * 1000), easing: 'ease-out' });
+}
+// 落牌動畫長度：讓牌在「聽到這一拍」時落定＝發牌時刻＋輸出延遲－現在（0.06～0.3 秒）
+const dropSec = (at) => (Number.isFinite(at) && audio.ctx ? Math.max(0.06, Math.min(0.3, at + inputLagSec() - clockNow())) : 0.12);
 function renderDeal(t, opts = {}) {
   const instant = !!opts.instant;
   t.pileEl.querySelectorAll('.card.prev').forEach((e) => e.remove());
   const old = t.pileEl.querySelector('.card.top:not(.flying)'); // W18a：被跑車撞飛、還在飛的牌不算頂牌
+  const d = instant ? 0 : dropSec(opts.at);
   if (old) {
     if (instant) old.remove();
-    else { old.classList.remove('top', 'enter', 'hit'); old.classList.add('prev'); }
+    else {
+      old.classList.remove('top', 'enter', 'hit'); old.classList.add('prev');
+      // 舊牌等新牌落定（d 秒）才往後退成殘影：新牌還在落下時不會露出空白的牌堆底板（製作人 2026-11-03 看到「整面空白的牌」）
+      old.style.transitionDelay = d.toFixed(3) + 's';
+    }
   }
   const el = cardEl(SD(t).tops[t.id]);
   el.classList.add('top');
-  if (!instant) el.classList.add('enter');
+  if (!instant) { el.style.setProperty('--drop', d.toFixed(3) + 's'); el.classList.add('enter'); beatLand(t, d); if (RHYTHM_TEST && !t.side) { rhythmRing(el, d); if (isHoldCard(SD(t).tops[t.id])) rhythmHoldMark(el); } }
   const c0 = SD(t).tops[t.id];
   if (sceneInfected && sceneInfected.has(c0)) { // W18b §9：感染的新牌第一次畫出來時播駭客入場動畫（之後重繪、蓋章後不再播，免得 hue-rotate 染到印章）
     sceneInfected.delete(c0);
@@ -8572,8 +8640,103 @@ function resetRun(loadout = ME().loadout, nova = { on: NV().on }, twoPOpts = nul
   renderDockAbilities();
   updateHud();
 }
+// 【原型 spike/rhythm-deal】?rhythm=1：規律發牌——每段每拍一張，在該段開放的軌道間輪流（A→S→D→…）；取消同軌最短間隔。
+// 只給製作人試手感（2026-11-02），不進正式規則；回放、平衡未處理。
+// ?rhythm=2：每兩拍一張（密度接近原譜，製作人覺得每拍一張太難）
+const RHYTHM_TEST = (() => { const m = location.search.match(/[?&]rhythm=([12])(&|$)/); return m ? Number(m[1]) : 0; })();
+function rhythmChart(def, every) {
+  const c = JSON.parse(JSON.stringify(def));
+  c.sections.forEach((s) => {
+    const ids = s.tracks.split(''), n = ids.length, L = n * every; // 一輪 n×every 拍，最多 L 小節就循環
+    s.deal = {};
+    ids.forEach((id, k) => { s.deal[id] = Array.from({ length: L }, (_, bi) => [0, 1, 2, 3].filter((b) => { const g = bi * 4 + b; return g % every === 0 && (g / every) % n === k; }).map((b) => b * 4)); });
+  });
+  return c;
+}
+// 【原型】踩拍＋律動（製作人 2026-11-02 選 1＋2）：牌落下後再一拍＝最佳拍擊點（光環收到牌框）；
+// 在 ±BEAT_WIN 毫秒內拍中＝ON BEAT，連續 ON BEAT 倍率 ×1→×2（每次 +0.25）；拍歪、拍錯、漏拍歸零。
+// 律動分另外顯示（不進引擎分數、不影響勝負）；?beatwin=毫秒 調寬窄。
+const BEAT_WIN = (() => { const m = location.search.match(/[?&]beatwin=(\d+)/); return m ? Number(m[1]) : 120; })() / 1000;
+// 【原型】長按牌（製作人選「光帶充能」）：約兩成的牌（該拍、不該拍都可能，不洩漏目標）帶長按記號；
+// 拍擊點按下、按住兩拍、在第二拍放開（±BEAT_WIN）＝HOLD 成功加律動分；太早／太晚放開沒有長按獎勵。
+// 【原型】FEVER（製作人選「邊框光＋地板光」）：連續 8 次 ON BEAT 進入 FEVER 16 拍，律動分 ×2；拍歪、拍錯、漏拍立刻結束。
+const rb = { streak: 0, bonus: 0, hold: {}, feverUntil: 0 };
+const HOLD_BEATS = 2, FEVER_AT = 8, FEVER_BEATS = 16;
+const rbMult = () => 1 + 0.25 * Math.min(Math.max(rb.streak - 1, 0), 4);
+const feverOn = () => RHYTHM_TEST && rb.feverUntil > 0 && !!audio.ctx && rb.feverUntil > clockNow(); // 開局重置時音訊可能還沒啟動，不能先讀時鐘
+const isHoldCard = (c) => !!c && !c.joker && ((c.step * 7 + c.num * 3) % 5 === 0); // 固定挑法：同一張牌每次重畫都一樣
+function rhythmHud() {
+  const el = $('#rbStat'); if (!el) return;
+  el.hidden = !RHYTHM_TEST;
+  const f = feverOn();
+  el.classList.toggle('fever', f);
+  $('#rbMult').textContent = f ? `FEVER ${Math.max(0, Math.ceil((rb.feverUntil - clockNow()) / (4 * STEP)))}` : '×' + rbMult().toFixed(2).replace(/\.?0+$/, '');
+  $('#rbBonus').textContent = rb.bonus;
+}
+// FEVER 結束後要再連續 FEVER_AT 次 ON BEAT 才會再進（否則一直踩拍就永遠在 FEVER）
+function feverEnd() { if (rb.feverUntil) { rb.feverUntil = 0; rb.feverNeed = rb.streak + FEVER_AT; document.body.classList.remove('rb-fever'); } }
+function rhythmReset() { rb.feverNeed = FEVER_AT; if (rb.streak || rb.feverUntil) { rb.streak = 0; feverEnd(); rb.feverNeed = FEVER_AT; rhythmHud(); } }
+function rbGain(base) { const b = Math.round(base * rbMult() * (feverOn() ? 2 : 1)); rb.bonus += b; return b; }
+function rhythmSlap(e, t) {
+  const c = ME().tops[e.track];
+  if (e.res !== 'hit' || !c) { rhythmReset(); return; }
+  const hitAt = c.t0 + 4 * STEP, err = inputNow() - hitAt; // 牌落下（t0＝那一拍）後再一拍
+  if (Math.abs(err) <= BEAT_WIN) {
+    rb.streak++;
+    const b = rbGain(40);
+    popAt(t, `ON BEAT${feverOn() ? ' FEVER' : ''} ×${rbMult().toFixed(2).replace(/\.?0+$/, '')} +${b}`, 'gold');
+    const ring = t.topEl && t.topEl.querySelector('.rb-ring');
+    if (ring) ring.animate([{ opacity: 1, transform: 'scale(1)', borderColor: '#fff' }, { opacity: 0, transform: 'scale(1.25)', borderColor: '#ffd75e' }], { duration: 260, easing: 'ease-out' });
+    if (rb.streak >= (rb.feverNeed || FEVER_AT) && !feverOn()) { rb.feverUntil = clockNow() + FEVER_BEATS * 4 * STEP; document.body.classList.add('rb-fever'); popAbility('FEVER!', 'gold'); }
+  } else {
+    rb.streak = 0; feverEnd(); rb.feverNeed = FEVER_AT;
+    popAt(t, err < 0 ? '早了一點' : '晚了一點', 'info');
+  }
+  if (isHoldCard(c) && t.topEl) { // 開始長按：光帶從現在充到放開點
+    const releaseAt = hitAt + HOLD_BEATS * 4 * STEP, fill = t.topEl.querySelector('.rb-bar b');
+    rb.hold[t.id] = { releaseAt, el: t.topEl };
+    t.topEl.classList.add('holding');
+    if (fill) fill.animate([{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], { duration: Math.max(60, (releaseAt - inputNow()) * 1000), easing: 'linear', fill: 'forwards' });
+  }
+  rhythmHud();
+}
+function rhythmRelease(t) {
+  const h = rb.hold[t.id]; if (!h) return;
+  delete rb.hold[t.id];
+  h.el.classList.remove('holding');
+  const err = inputNow() - h.releaseAt;
+  if (Math.abs(err) <= BEAT_WIN) {
+    const b = rbGain(60);
+    h.el.classList.add('held');
+    popAt(t, `HOLD ✓ +${b}`, 'gold');
+  } else {
+    h.el.querySelectorAll('.rb-bar b').forEach((x) => x.getAnimations().forEach((a) => a.cancel()));
+    popAt(t, err < 0 ? '放太早' : '放太晚', 'info');
+  }
+  rhythmHud();
+}
+// 長按牌的光帶與記號（牌面下緣外；按住時充能）
+function rhythmHoldMark(el) {
+  el.classList.add('rb-hold');
+  const bar = document.createElement('i'); bar.className = 'rb-bar'; bar.innerHTML = '<b></b><u></u>';
+  el.appendChild(bar);
+}
+window.addEventListener('keyup', (e) => {
+  if (!RHYTHM_TEST || !state.playing || twoP()) return;
+  const t = tracks.find((x) => x.key === (e.key || '').toLowerCase());
+  if (t) rhythmRelease(t);
+});
+// 牌落定後，光環從外往內收，收到牌框＝下一拍（含輸出延遲：落定 d 秒後再一拍）
+function rhythmRing(el, d) {
+  const ring = document.createElement('i'); ring.className = 'rb-ring'; el.appendChild(ring);
+  const beatMs = 4 * STEP * 1000, k = beatMs / (beatMs + 120); // 第 k 處＝收到牌框（下一拍），之後 0.12 秒淡掉
+  ring.animate([{ opacity: 0, transform: 'scale(1.7)' }, { opacity: 0.9, transform: 'scale(1.5)', offset: k * 0.25 }, { opacity: 1, transform: 'scale(1)', offset: k }, { opacity: 0, transform: 'scale(1)' }],
+    { duration: beatMs + 120, delay: Math.round(d * 1000), easing: 'linear', fill: 'both' });
+}
 function startSong(def, opts) {
   if (!chartUsable(def)) return;
+  rb.streak = 0; rb.bonus = 0; rb.hold = {}; feverEnd(); rb.feverNeed = FEVER_AT; rhythmHud();
+  if (RHYTHM_TEST && !opts.replay && !opts.twoP) { def = rhythmChart(def, RHYTHM_TEST); opts = { ...opts, laneGapMs: 0 }; }
   stopPreview();
   stopTrackAudio();
   initAudio();

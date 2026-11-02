@@ -4,6 +4,7 @@ BA.charts["tempest"] = {
   "bpm": 180,
   "audio": "assets/music/tempest.mp3",
   "offset": 0.045,
+  "feel": 2,
   "meta": {
     "title": "暴風堡壘",
     "difficulty": 4,

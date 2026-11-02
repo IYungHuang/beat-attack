@@ -3,7 +3,7 @@ BA.charts["abyssal"] = {
   "id": "abyssal",
   "bpm": 120,
   "audio": "assets/music/abyssal.mp3",
-  "offset": 0.005,
+  "offset": -0.032,
   "meta": {
     "title": "深淵虛空",
     "difficulty": 3,
@@ -17,7 +17,7 @@ BA.charts["abyssal"] = {
       "harmonies": 1
     },
     "audio": "assets/music/abyssal.mp3",
-    "offset": 0.005,
+    "offset": -0.032,
     "preview": {
       "startBar": 28,
       "bars": 8

@@ -1,5 +1,5 @@
 // W3：echo 照 mp3 重新對拍後的鎖定（仿 songs.test.mjs 的 tempest 段落）。
-// 音檔 120 BPM、88 小節；offset 0.19 與通量最佳 +0.190、時域起音 +0.193 一致。
+// 2026-11-02 製作人用耳朵確認：音檔實為 180 BPM（拍點強度比 5.16 vs 120 時 2.45），132 小節、offset 0.027（試聽 A/B 選定）。
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
@@ -15,13 +15,13 @@ const normal = () => { const n = CFG.nova.normal; return BA.planDeals(echo, { ga
 
 test('echo：bpm／offset／目標鎖定，總小節數對到音檔長度，且通過驗證', () => {
   assert.deepEqual(BA.validateChart(echo), []);
-  assert.equal(echo.bpm, 120);
-  assert.equal(echo.offset, 0.19);
-  assert.equal(echo.meta.offset, 0.19);
+  assert.equal(echo.bpm, 180);
+  assert.equal(echo.offset, 0.027);
+  assert.equal(echo.meta.offset, 0.027);
   assert.equal(echo.audio, echo.meta.audio);
   assert.deepEqual(echo.meta.goal, { score: 6600, harmonies: 1 });
   assert.equal(echo.meta.difficulty, 3);
-  assert.equal(echo.sections.reduce((n, s) => n + s.bars, 0), 88);
+  assert.equal(echo.sections.reduce((n, s) => n + s.bars, 0), 132);
 });
 
 test('echo：至少 2 段攻防（hex）、2 段連線（link）；預覽落在副歌開頭', () => {
@@ -47,7 +47,7 @@ test('echo：normal 的同軌間隔下，planDeals 刪牌 ≤ 10%', () => {
   const plan = normal();
   const all = BA.planDeals(echo, { holdSteps: CFG.linkHoldSteps });
   assert.ok(plan.list.length >= 0.9 * all.list.length, `${plan.list.length}/${all.list.length}`);
-  assert.ok(plan.maxEmptySteps <= 14, 'maxEmpty ' + plan.maxEmptySteps);
+  assert.ok(plan.maxEmptySteps <= Math.floor(CFG.nova.normal.maxEmptyMs / 1000 / (60 / echo.bpm / 4)), 'maxEmpty ' + plan.maxEmptySteps);
 });
 
 test('echo：★3 密度帶 1.45–1.70 牌／秒（normal 保留後）', () => {

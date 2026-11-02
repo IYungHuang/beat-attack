@@ -3,7 +3,8 @@ BA.charts["neural"] = {
   "id": "neural",
   "bpm": 144,
   "audio": "assets/music/neural.mp3",
-  "offset": -0.006,
+  "offset": -0.046,
+  "feel": 2,
   "meta": {
     "title": "神經虛空",
     "difficulty": 4,
@@ -17,7 +18,7 @@ BA.charts["neural"] = {
       "harmonies": 1
     },
     "audio": "assets/music/neural.mp3",
-    "offset": -0.006,
+    "offset": -0.046,
     "preview": {
       "startBar": 24,
       "bars": 8

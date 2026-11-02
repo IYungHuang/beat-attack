@@ -12,8 +12,8 @@ const equator = loadChart('equator');
 test('equator：校正後的 offset／bpm／目標鎖定，且通過驗證', () => {
   assert.deepEqual(BA.validateChart(equator), []);
   assert.equal(equator.bpm, 125);
-  assert.equal(equator.offset, 0.197);
-  assert.equal(equator.meta.offset, 0.197);
+  assert.equal(equator.offset, 0.166);
+  assert.equal(equator.meta.offset, 0.166);
   assert.deepEqual(equator.meta.goal, { score: 2700, harmonies: 1 });
   assert.equal(equator.sections.reduce((n, s) => n + s.bars, 0), 49);
 });
