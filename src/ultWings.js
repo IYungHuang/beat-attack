@@ -1,4 +1,5 @@
 // Beat Attack W14c — 曙光聖域的光翼：流明 Lv3 模型（BA.petArt.buildTotem）切出左右光翼，展開成扇形罩住牌桌。
+// 也用在全蝕的發動演出：host.pet＝'NOCT'、host.wings＝false＝只把宵 Lv3 在字的後方升起（不切翼、不退到牌桌後方）。
 // 純視覺：只由 index.html 依 ultGo／ultLand／ultEnd 呼叫，不讀寫規則狀態、不用 Math.random。
 // 自己一張 WebGL 畫布（低解析度、只在顯示時繪製）；開局時 prepare() 先建好物件並預編譯 shader，觸發時只改 transform／opacity。
 (function (root) {
@@ -40,14 +41,15 @@
 
     api.prepare = function (theme) {
       if (api.ready || !THREE || !BA.petArt || !BA.petArt.buildTotem || !host.parent) return false;
-      totem = BA.petArt.buildTotem('LUME', { form: 3, theme: theme, glow: false }); // 不要背後柔光：全畫面放大時貼圖方框邊緣會露出來
+      var pet = host.pet || 'LUME', wings = host.wings !== false;
+      totem = BA.petArt.buildTotem(pet, { form: 3, theme: theme, glow: false }); // 不要背後柔光：全畫面放大時貼圖方框邊緣會露出來
       if (!totem || totem.form !== 3) { if (totem) totem.dispose(); totem = null; return false; }
       try { renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, powerPreference: 'high-performance' }); } catch (e) { renderer = null; }
       if (!renderer || !renderer.getContext()) { totem.dispose(); totem = null; return false; }
       renderer.setPixelRatio(1); // 柔光圖騰：1 倍解析度就夠（120Hz 實測：有無光翼 p99 都是 16.7 ms，光翼不是瓶頸）
       renderer.setClearColor(0x000000, 0);
       if ('outputColorSpace' in renderer && THREE.SRGBColorSpace) renderer.outputColorSpace = THREE.SRGBColorSpace;
-      cv = renderer.domElement; cv.id = 'ultWings'; cv.setAttribute('aria-hidden', 'true');
+      cv = renderer.domElement; cv.id = host.id || 'ultWings'; cv.classList.add('ult-totem'); cv.setAttribute('aria-hidden', 'true');
       host.parent().insertBefore(cv, host.anchor());
       scene = new THREE.Scene();
       camera = new THREE.PerspectiveCamera(28, 1, 0.1, 30);
@@ -57,7 +59,7 @@
       var rim = new THREE.PointLight(pal.rim, 3.0, 9); rim.position.set(-1.6, -0.9, 1.5);
       scene.add(new THREE.AmbientLight(0xffffff, 0.8), key, rim);
       // 切出光翼：shard 網格換成「剩下的部分」，左右翼各掛在翼根的轉軸上，再複製成往外展開的光羽
-      var shard = totem.group.children.filter(function (o) { return o.isMesh && o.userData.mat === 'shard'; })[0];
+      var shard = wings ? totem.group.children.filter(function (o) { return o.isMesh && o.userData.mat === 'shard'; })[0] : null;
       if (shard) {
         var sp = split(shard.geometry);
         shard.geometry = sp.rest; totem.geos.push(sp.rest, sp.L, sp.R);
@@ -123,8 +125,8 @@
     // mode：'rise'＝演出中升起並開始展開（在演出層裡、字的後方）；'open'＝落地後退到牌桌後方、全展開；'off'＝收翼淡出
     api.show = function (mode) {
       if (!api.ready) return;
-      if (mode === 'rise') { var r = host.rect(); host.stage().insertBefore(cv, host.stage().querySelector('.us-name')); cv.className = 'in-stage'; cv.style.left = r.left + 'px'; cv.style.top = r.top + 'px'; cv.style.width = r.width + 'px'; cv.style.height = r.height + 'px'; st.riseTo = 1; st.kTo = 0.6; st.opTo = 1; }
-      else if (mode === 'open') { host.parent().insertBefore(cv, host.anchor()); cv.className = 'behind'; st.riseTo = 1; st.kTo = 1; st.opTo = 0.6; }
+      if (mode === 'rise') { var r = host.rect(); host.stage().insertBefore(cv, host.stage().querySelector('.us-name')); cv.className = 'ult-totem in-stage'; cv.style.left = r.left + 'px'; cv.style.top = r.top + 'px'; cv.style.width = r.width + 'px'; cv.style.height = r.height + 'px'; st.riseTo = 1; st.kTo = 0.6; st.opTo = 1; }
+      else if (mode === 'open') { host.parent().insertBefore(cv, host.anchor()); cv.className = 'ult-totem behind'; st.riseTo = 1; st.kTo = 1; st.opTo = 0.6; }
       else { st.kTo = 0; st.opTo = 0; st.riseTo = 0; }
       api.visible = mode !== 'off';
       kick();

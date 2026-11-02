@@ -82,6 +82,8 @@ async function runSlot2() {
     await start(page);
     await page.keyboard.press('t');
     assert.equal((await evs(page, 'ultGo'))[0].id, 'ECLIPSE', 'slot2: T＝第二格（宵・全蝕）');
+    await page.waitForFunction(() => $('#ultStage').classList.contains('on'), null, { timeout: T(8000), polling: 30 });
+    assert.ok(await page.evaluate(() => ultTotemNoct && ultTotemNoct._state().ready && $('#ultStage').classList.contains('has3d') && !!document.querySelector('#ultStage #ultNoct')), 'slot2: 宵 Lv3 3D 在字的後方升起');
     await page.waitForFunction(() => $('#ultAura').classList.contains('on'), null, { timeout: T(8000), polling: 30 });
     const r = await page.evaluate(() => ({ eclipse: $('#rival').classList.contains('ult-eclipse'), en: match.sides[1].energy }));
     assert.ok(r.eclipse, 'slot2: NOVA 面板變暗'); assert.equal(r.en, 0, 'slot2: NOVA 能量歸零');
@@ -179,7 +181,22 @@ async function runSplit() { // 設定「顯示 NOVA 的牌桌」→ 分割畫面
   } finally { await g.close(); }
 }
 
-const RUNS = { split: runSplit, testurl: runTestUrl, gauge: runGauge, fire: runFire, slot2: runSlot2, denied: runDenied, reduced: runReduced };
+async function runSplitEclipse() { // 分割畫面：全蝕＝NOVA 牌桌上的即時全蝕
+  const g = await launchGame(DESKTOP, { url: GAME_URL + '?split=pve&ult=LUME,NOCT' }); const { page, errors } = g;
+  try {
+    await page.waitForFunction(() => typeof startMatch === 'function', null, { timeout: T(20000) });
+    await page.evaluate(() => new Promise((res) => { profile.loadout = ['FOG', 'ABSORB', 'OVERDRIVE']; startMatch('full'); const f = () => { if (curStep() < 2) { requestAnimationFrame(f); return; } res(); }; f(); }));
+    await page.waitForFunction(() => novaUltGl && novaUltGl.ready, null, { timeout: T(8000) });
+    await page.keyboard.press('t');
+    await page.waitForFunction(() => $('#novaUlt') && $('#novaUlt').classList.contains('on'), null, { timeout: T(8000), polling: 30 });
+    const r = await page.evaluate(() => ({ id: $('#novaUlt').dataset.ult, gl: novaUltGl._state(), cls: $('#novaUlt').classList.contains('gl') }));
+    assert.ok(r.id === 'ECLIPSE' && r.cls && r.gl.active && r.gl.mode === 3, `split-eclipse: 即時全蝕（${JSON.stringify(r)}）`);
+    assert.deepEqual(errors, [], 'split-eclipse: 無頁面錯誤');
+    console.log('  split-eclipse OK');
+  } finally { await g.close(); }
+}
+
+const RUNS = { split: runSplit, splitEclipse: runSplitEclipse, testurl: runTestUrl, gauge: runGauge, fire: runFire, slot2: runSlot2, denied: runDenied, reduced: runReduced };
 const only = process.env.BA_ONLY ? process.env.BA_ONLY.split(',') : Object.keys(RUNS);
 for (const k of only) await RUNS[k]();
 console.log('PASS pet-ult');

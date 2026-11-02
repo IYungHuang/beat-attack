@@ -214,9 +214,9 @@ body:not(.in-game) #viewport {
 @keyframes usStill { 0% { opacity: 0; } 5%, 85% { opacity: 1; } 100% { opacity: 0; } }
 /* 效果持續期間：曙光聖域＝金色光罩邊框；全蝕＝紫黑暗角；斷界、焚天＝NOVA 面板被斬斷／燃燒 */
 /* 曙光聖域的 3D 光翼（src/ultWings.js）：演出中在字的後方升起；落地後退到牌桌後方（背景之上、牌之下） */
-#ultWings { pointer-events: none; opacity: 0; }
-#ultWings.in-stage { position: fixed; }
-#ultWings.behind { position: absolute; inset: 0; width: 100% !important; height: 100% !important; left: 0 !important; top: 0 !important; }
+#ultWings, .ult-totem { pointer-events: none; opacity: 0; }
+.ult-totem.in-stage { position: fixed; }
+.ult-totem.behind { position: absolute; inset: 0; width: 100% !important; height: 100% !important; left: 0 !important; top: 0 !important; }
 #ultStage.has3d .us-pet { display: none; } /* 有 3D 光翼時不用晶片圖示衝刺 */
 #ultAura { position: fixed; inset: 0; z-index: 4; pointer-events: none; opacity: 0; transition: opacity .35s; will-change: opacity; } /* 獨立圖層：大範圍模糊陰影不要隨底下的牌每幀重畫 */
 #ultAura.on { opacity: 1; }
@@ -229,7 +229,8 @@ body:not(.in-game) #viewport {
 #rival.ult-burn { box-shadow: 0 0 0 2px rgba(255,120,30,.8), 0 0 26px 6px rgba(255,90,20,.7); }
 /* PvE 對戰檢視：攻擊 NOVA 的奧義直接演在右邊 NOVA 的牌桌上（#half2 > #novaUlt；只動 transform／opacity） */
 #novaUltGl { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 4; pointer-events: none; opacity: 0; } /* 即時撕裂／燃燒（src/novaUltGl.js） */
-#novaUlt.gl .nu-slash, #novaUlt.gl .nu-fire { display: none; } /* 有即時特效時不用 CSS 版的爪痕／火舌 */
+#novaUlt.gl .nu-slash, #novaUlt.gl .nu-fire, #novaUlt.gl .nu-sun { display: none; }
+#novaUlt.gl[data-ult="ECLIPSE"] { background: none; box-shadow: inset 0 0 60px 12px rgba(155,92,255,.45); } /* 即時全蝕自己畫暗影 */ /* 有即時特效時不用 CSS 版的爪痕／火舌 */
 .nu-spark { position: absolute; left: 0; top: 0; width: 26px; height: 3px; border-radius: 2px; pointer-events: none; z-index: 5; background: linear-gradient(90deg, rgba(255,120,40,0), #fff2c0); box-shadow: 0 0 8px rgba(255,90,30,.9); transform-origin: 100% 50%; }
 #novaUlt { position: absolute; inset: 0; z-index: 3; pointer-events: none; overflow: hidden; opacity: 0; transition: opacity .3s; }
 #novaUlt.on { opacity: 1; }
@@ -8995,7 +8996,9 @@ function hushMelt() {
 // W14c 曙光聖域的 3D 光翼（流明 Lv3 模型切出光翼展開）；開局時趁空檔建好，只在顯示時繪製
 const ultWings = BA.createUltWings ? BA.createUltWings({ parent: () => viewport, anchor: () => $('#scaler'), stage: () => $('#ultStage'), rect: () => viewport.getBoundingClientRect(),
   centerX: () => { if (!pveSplit()) return 0; const v = viewport.getBoundingClientRect(), a = lanesRect(); return (a.left + a.width / 2 - v.left) / v.width - 0.5; } }) : null;
-addEventListener('resize', () => { if (ultWings && ultWings.ready) ultWings.resize(); });
+// 全蝕：宵 Lv3 在字的後方升起（同一個模組，不切翼）
+const ultTotemNoct = BA.createUltWings ? BA.createUltWings({ pet: 'NOCT', wings: false, id: 'ultNoct', parent: () => viewport, anchor: () => $('#scaler'), stage: () => $('#ultStage'), rect: () => viewport.getBoundingClientRect() }) : null;
+addEventListener('resize', () => { if (ultWings && ultWings.ready) ultWings.resize(); if (ultTotemNoct && ultTotemNoct.ready) ultTotemNoct.resize(); });
 // ---- W14c 寵物奧義（規則在引擎；這裡吃 ultGauge／ultGo／ultLand／ultEnd／ultDenied）----
 var ultFx = null; // { id, slot, from, land, started } 進行中的演出；null＝沒有
 const ULT_STAGE = () => $('#ultStage');
@@ -9075,8 +9078,10 @@ function ultFrame() { // 停發小節一開始就開演（一次切 class；之�
   st.style.setProperty('--ult-dur', `${(STEP * BA.CONFIG.ult.pauseSteps).toFixed(3)}s`);
   st.classList.toggle('still', sceneReduced());
   const wings3d = ultFx.id === 'SANCT' && ultWings && ultWings.ready && !sceneReduced();
-  st.classList.toggle('has3d', wings3d);
+  const noct3d = ultFx.id === 'ECLIPSE' && ultTotemNoct && ultTotemNoct.ready && !sceneReduced();
+  st.classList.toggle('has3d', wings3d || noct3d);
   if (wings3d) ultWings.show('rise'); // 流明 Lv3 從字的後方升起、光翼開始展開
+  if (noct3d) ultTotemNoct.show('rise'); // 宵 Lv3（蝕月）從字的後方升起
   st.classList.remove('on', 'warm'); void st.offsetWidth; st.classList.add('on');
   if (!sceneReduced() && document.body.animate) ultWrite(st, ultFx.id); // 筆順：逐字刷出
   sfx('ultRise');
@@ -9096,6 +9101,7 @@ function ultLandFx(e) {
   const st = ULT_STAGE(); if (st) st.classList.remove('on');
   const au = $('#ultAura'); if (au) { au.dataset.ult = e.id; au.classList.add('on'); }
   if (e.id === 'SANCT' && ultWings && ultWings.visible) ultWings.show('open'); // 退到牌桌後方、光翼全展開罩住牌桌
+  if (e.id === 'ECLIPSE' && ultTotemNoct && ultTotemNoct.visible) ultTotemNoct.show('off'); // 宵沉下去，換 NOVA 那邊全蝕
   const cls = { ECLIPSE: 'ult-eclipse', SEVER: 'ult-sever', BURN: 'ult-burn' }[e.id];
   if (cls) { const rv = $('#rival'); if (rv) rv.classList.add(cls); const h2 = $('#half2'); if (h2 && pveSplit()) h2.classList.add(cls); }
   if (cls && pveSplit()) novaUltOn(e.id); // 對戰檢視：效果直接演在 NOVA 的牌桌上
@@ -9112,6 +9118,11 @@ function ultEndFx(e) {
 // ---- PvE 對戰檢視：NOVA 牌桌上的奧義特效（#half2 > #novaUlt；斷界／焚天另有即時撕裂與燃燒 #novaUltGl） ----
 const novaUltGl = BA.createNovaUltGl ? BA.createNovaUltGl({ parent: () => $('#half2'), rect: () => $('#half2').getBoundingClientRect() }) : null;
 addEventListener('resize', () => { if (novaUltGl && novaUltGl.ready) novaUltGl.resize(); });
+function novaEnergyUv() { // NOVA 能量條中心在 #half2 畫布上的 uv（y 向上）；全蝕的能量光粒從這裡被吸走
+  const h = $('#half2').getBoundingClientRect(), b = ($('#rvEn') && $('#rvEn').parentNode) ? $('#rvEn').parentNode.getBoundingClientRect() : null;
+  if (!b || !h.width) return [0.5, 0.9];
+  return [Math.max(0, Math.min(1, (b.left + b.width / 2 - h.left) / h.width)), Math.max(0, Math.min(1, 1 - (b.top + b.height / 2 - h.top) / h.height))];
+}
 function novaTearFx() { // 撕開的瞬間：NOVA 牌桌震動、火花沿三道爪痕往外噴（位置與先後跟著著色器裡的 SLASH）
   const h2 = $('#half2'); if (!h2 || !h2.animate) return;
   h2.animate([{ transform: 'translate(0,0)' }, { transform: 'translate(-7px, 4px)' }, { transform: 'translate(6px, -5px)' }, { transform: 'translate(-4px, 3px)' }, { transform: 'translate(2px, -1px)' }, { transform: 'translate(0,0)' }], { duration: 340, delay: 40, easing: 'ease-out' });
@@ -9141,7 +9152,7 @@ function novaUltOn(id) {
   if (id === 'SEVER') [['30%', '0s'], ['50%', '.08s'], ['70%', '.16s']].forEach(([y, d]) => add('nu-slash', { '--y': y, '--d': d })); // 三道爪痕依序劃過
   else if (id === 'BURN') [0, 1, 2, 3, 4].forEach((k) => add('nu-fire', { '--x': `${-4 + k * 21}%`, '--d': `${(k * 0.11).toFixed(2)}s`, '--t': `${(0.32 + (k % 3) * 0.07).toFixed(2)}s` })); // 底部火舌
   else if (id === 'ECLIPSE') add('nu-sun');
-  const gl3 = (id === 'SEVER' || id === 'BURN') && novaUltGl && novaUltGl.ready && !sceneReduced() && novaUltGl.start(id); // 即時撕裂／燃燒
+  const gl3 = (id === 'SEVER' || id === 'BURN' || id === 'ECLIPSE') && novaUltGl && novaUltGl.ready && !sceneReduced() && novaUltGl.start(id, id === 'ECLIPSE' ? novaEnergyUv() : null); // 即時撕裂／燃燒／全蝕
   el.classList.toggle('gl', !!gl3);
   if (gl3 && id === 'SEVER') novaTearFx();
   el.classList.remove('on', 'flash'); void el.offsetWidth; el.classList.add('on');
@@ -9184,6 +9195,7 @@ function ultClear() {
   ultFx = null;
   if (novaUltGl) novaUltGl.reset();
   if (ultWings) ultWings.reset();
+  if (ultTotemNoct) ultTotemNoct.reset();
   const st = ULT_STAGE(); if (st) { st.classList.remove('on', 'warm', 'still'); st.querySelectorAll('.us-dot').forEach((d) => d.remove()); st.querySelectorAll('.us-ink, .us-glow .ug').forEach((el) => el.getAnimations().forEach((a) => a.cancel())); }
   ultAuraOff();
 }
@@ -9197,7 +9209,8 @@ function ultWarm() { // 開局趁空檔把可能用到的奧義字與光暈先�
     ultSetArt(st, ids[i++]); st.classList.add('warm');
     requestAnimationFrame(() => requestAnimationFrame(step));
   };
-  if (novaUltGl && !novaUltGl.ready && !sceneReduced() && pveSplit() && (ids.includes('SEVER') || ids.includes('BURN'))) (window.requestIdleCallback || ((f) => setTimeout(f, 300)))(() => { try { novaUltGl.prepare(); } catch (err) { console.warn('novaUltGl', err); } }, { timeout: 2500 }); // 對戰檢視：開局先編譯
+  if (novaUltGl && !novaUltGl.ready && !sceneReduced() && pveSplit() && (ids.includes('SEVER') || ids.includes('BURN') || ids.includes('ECLIPSE'))) (window.requestIdleCallback || ((f) => setTimeout(f, 300)))(() => { try { novaUltGl.prepare(); } catch (err) { console.warn('novaUltGl', err); } }, { timeout: 2500 }); // 對戰檢視：開局先編譯
+  if (ultTotemNoct && !ultTotemNoct.ready && !sceneReduced() && ids.includes('ECLIPSE')) (window.requestIdleCallback || ((f) => setTimeout(f, 300)))(() => { try { ultTotemNoct.prepare(profile.theme); } catch (err) { console.warn('ultNoct', err); } }, { timeout: 2500 });
   if (ultWings && !ultWings.ready && !sceneReduced() && ids.includes('SANCT')) (window.requestIdleCallback || ((f) => setTimeout(f, 300)))(() => { try { ultWings.prepare(profile.theme); } catch (err) { console.warn('ultWings', err); } }, { timeout: 2500 });
   const p = ultArtLoad() || Promise.resolve(true);
   p.then(() => (window.requestIdleCallback || ((f) => setTimeout(f, 300)))(step, { timeout: 2000 }));

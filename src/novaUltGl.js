@@ -19,6 +19,7 @@
     'uniform vec2 uRes; uniform float uTime; uniform float uMode; uniform float uK; uniform float uAge;',
     'uniform vec4 uS0; uniform vec4 uS1; uniform vec4 uS2;', // 爪痕：xy 中心、z 方向角、w 長度
     'uniform vec3 uDelay;',
+    'uniform vec2 uSrc;', // 全蝕：NOVA 能量條在畫布上的位置（uv，y 向上），能量光粒從這裡被吸進黑洞
     'float hash(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }',
     'float noise(vec2 p){ vec2 i = floor(p), f = fract(p); vec2 u = f * f * (3.0 - 2.0 * f);',
     '  return mix(mix(hash(i), hash(i + vec2(1, 0)), u.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), u.x), u.y); }',
@@ -76,6 +77,46 @@
     '  col += vec3(1.0) * flash * 2.0; a = max(a, flash);',
     '  return vec4(col * a, a);',
     '}',
+    // ---------- 全蝕：黑色天體滑入遮住光源、日冕翻騰、暗影吞噬、能量被吸入 ----------
+    'void over(inout vec4 o, vec3 c, float a){ a = clamp(a, 0.0, 1.0); o = vec4(c * a, a) + o * (1.0 - a); }',
+    'vec4 eclipse(vec2 uv){',
+    '  float asp = uRes.x / uRes.y; vec2 C = vec2(0.5, 0.56);',
+    '  vec2 p = vec2((uv.x - C.x) * asp, uv.y - C.y); float r = length(p), ang = atan(p.y, p.x);',
+    '  float R = 0.12, t = uTime, age = uAge;',
+    '  float slide = clamp(age / 0.6, 0.0, 1.0); slide = 1.0 - pow(1.0 - slide, 3.0);',
+    '  vec2 mc = vec2((slide - 1.0) * R * 3.2, (slide - 1.0) * R * 0.6);', // 從左下滑入
+    '  float moon = smoothstep(R * 1.015, R * 0.985, length(p - mc));',
+    '  vec4 o = vec4(0.0);',
+    // 暗影：從中心往外吞，緩慢旋轉的渦
+    '  float sw = fbm(vec2(ang * 2.0 - t * 0.35 + r * 4.0, r * 5.0 - t * 0.25));',
+    '  float reach = smoothstep(0.0, 0.9, age) * 1.4;',
+    '  float shade = smoothstep(reach, reach - 0.5, r) * (0.66 + 0.26 * sw) * uK;',
+    '  over(o, vec3(0.03, 0.0, 0.07), shade);',
+    // 日冕：遮得越多越亮，極座標噪聲做出往外竄的光焰
+    '  float cn = fbm(vec2(ang * 3.2 + t * 0.18, r * 7.0 - t * 0.7)), cn2 = fbm(vec2(ang * 7.0 - t * 0.3, r * 14.0 - t * 1.3));',
+    '  float corona = exp(-max(0.0, r - R) * (7.0 - 3.0 * cn)) * (0.45 + 0.9 * cn + 0.35 * cn2) * step(R * 0.98, r);',
+    '  float ca = corona * slide * uK;',
+    '  over(o, mix(vec3(0.42, 0.16, 1.0), vec3(0.96, 0.88, 1.0), clamp(corona * 0.9, 0.0, 1.0)), ca);',
+    // 光源（還沒被遮住的部分）
+    '  float sun = smoothstep(R, R * 0.9, r) * (1.0 - moon);',
+    '  over(o, vec3(1.0, 0.94, 1.0), sun * uK);',
+    // 黑色天體
+    '  over(o, vec3(0.01, 0.0, 0.025), moon * uK);',
+    // 鑽石環：完全遮住那一刻，邊緣一個亮點
+    '  float dr = exp(-abs(age - 0.6) * 10.0) * exp(-length(p - vec2(R * 0.72, R * 0.69)) * 55.0) * 2.2;',
+    '  over(o, vec3(1.0), dr);',
+    // 能量光粒：從 NOVA 能量條沿弧線被吸進黑洞（開頭一波最多，之後零星）
+    '  vec2 S = vec2((uSrc.x - C.x) * asp, uSrc.y - C.y); float burst = exp(-age * 0.9);',
+    '  for (int i = 0; i < 22; i++) {',
+    '    float fi = float(i), h = hash(vec2(fi, 3.7)), ph = fract(age * (0.55 + 0.4 * h) + h);',
+    '    float e = ph * ph; vec2 q = mix(S, vec2(0.0), e); vec2 n = normalize(vec2(-(S.y), S.x) + 1e-4);',
+    '    q += n * sin(ph * 3.14159) * (h - 0.5) * 0.22;',
+    '    float on = step(fi / 22.0, burst + 0.25);',
+    '    float dd = length(p - q), g = (exp(-dd * 90.0) * 1.4 + exp(-dd * 28.0) * 0.35) * (1.0 - smoothstep(0.75, 1.0, ph)) * on * uK;', // 光點＋外圈光暈
+    '    over(o, vec3(0.88, 0.74, 1.0), g * 1.8);',
+    '  }',
+    '  return o;',
+    '}',
     'void main(){',
     '  vec2 uv = gl_FragCoord.xy / uRes;',
     '  vec4 o = vec4(0.0);',
@@ -84,7 +125,8 @@
     '    o = a; o = o + b * (1.0 - o.a); o = o + c * (1.0 - o.a);',
     '    float vig = smoothstep(0.2, 0.9, length(uv - 0.5)) * 0.35 * uK;', // 整個牌桌泛暗紅
     '    o = o + vec4(0.25, 0.0, 0.02, 1.0) * vig * (1.0 - o.a);',
-    '  } else o = burn(uv);',
+    '  } else if (uMode < 2.5) o = burn(uv);',
+    '  else o = eclipse(uv);',
     '  gl_FragColor = o;',
     '}',
   ].join('\n');
@@ -107,7 +149,7 @@
       gl.useProgram(prog);
       var buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
       var pl = gl.getAttribLocation(prog, 'p'); gl.enableVertexAttribArray(pl); gl.vertexAttribPointer(pl, 2, gl.FLOAT, false, 0, 0);
-      ['uRes', 'uTime', 'uMode', 'uK', 'uAge', 'uS0', 'uS1', 'uS2', 'uDelay'].forEach(function (n) { loc[n] = gl.getUniformLocation(prog, n); });
+      ['uRes', 'uTime', 'uMode', 'uK', 'uAge', 'uS0', 'uS1', 'uS2', 'uDelay', 'uSrc'].forEach(function (n) { loc[n] = gl.getUniformLocation(prog, n); });
       gl.uniform4f(loc.uS0, SLASH[0].c[0], SLASH[0].c[1], SLASH[0].a, SLASH[0].len);
       gl.uniform4f(loc.uS1, SLASH[1].c[0], SLASH[1].c[1], SLASH[1].a, SLASH[1].len);
       gl.uniform4f(loc.uS2, SLASH[2].c[0], SLASH[2].c[1], SLASH[2].a, SLASH[2].len);
@@ -115,7 +157,8 @@
       gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
       parent.appendChild(cv);
       resize();
-      gl.uniform1f(loc.uMode, 2); gl.uniform1f(loc.uK, 0); draw(0); // 預熱：第一次繪製在開局時做
+      [1, 2, 3].forEach(function (m) { gl.uniform1f(loc.uMode, m); st.k = 0.01; st.land = -0.3; draw(0.4); }); st.k = 0; st.land = 0; // 預熱：三種特效各畫一次（顯示卡第一次走某段分支時才準備，落地那一幀會卡）
+      gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
       api.ready = true;
       return true;
     };
@@ -143,12 +186,13 @@
       if (st.kTo > 0 || st.k > 0.02) raf = root.requestAnimationFrame(loop);
       else { st.k = 0; cv.style.opacity = '0'; api.active = false; }
     }
-    // id：'SEVER'（撕裂）｜'BURN'（燃燒）
-    api.start = function (id) {
+    // id：'SEVER'（撕裂）｜'BURN'（燃燒）｜'ECLIPSE'（全蝕；src＝NOVA 能量條在畫布上的 uv）
+    api.start = function (id, src) {
       if (!api.ready) return false;
       resize();
       var now = (root.performance ? root.performance.now() : Date.now()) / 1000;
-      st.mode = id === 'SEVER' ? 1 : 2; st.t0 = now; st.land = 0; st.k = id === 'SEVER' ? 1 : 0; st.kTo = 1; st.last = 0;
+      if (src) gl.uniform2f(loc.uSrc, src[0], src[1]);
+      st.mode = id === 'SEVER' ? 1 : id === 'BURN' ? 2 : 3; st.t0 = now; st.land = 0; st.k = id === 'SEVER' ? 1 : 0; st.kTo = 1; st.last = 0;
       gl.uniform1f(loc.uMode, st.mode);
       api.active = true; api.id = id;
       if (!raf) raf = root.requestAnimationFrame(loop);
