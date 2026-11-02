@@ -356,19 +356,35 @@
     function trackControlled(D, tid, st) {
       return st < D.fogUntil || (!!D.lock && st < D.lock.until && (D.lock.id === tid || D.lock.id2 === tid)) || (!!D.noise && st < D.noise.until && D.noise.id === tid);
     }
-    // sides[si] 第 tid 軌在 t（秒）是否被甩過來的牌背蓋著
-    function flickCovered(S, tid, t) { return !!S.flickCover && S.flickCover[tid] > t; }
-    // from 甩中 to 的第 tid 軌：甩過去的牌背面朝上蓋住那一軌「現在桌上的牌」coverMs（期間新發的牌也被蓋住；製作人 2026-11-02）。
-    // 真人＝看不到牌（純畫面，反應時間照算）；NOVA＝那一軌已排好的出手依 novaHit 機率取消、期間新發的牌命中門檻 ×novaHit。
-    // 不走 cast()：不算控制、不觸發控制免疫、不給奧義計量（設計 §10）。
-    // best＝甩向推薦（金色）那一份：蓋 coverBestMs，否則 coverMs。
+    // 牌背的生命週期（製作人 2026-11-02：「打下一張」，而且畫面要合理）：
+    //   甩中 → 牌背壓住那一軌現在的牌並「停在那一軌」（until＝null）→ 那一軌發下一張牌時，新牌發在牌背底下，
+    //   從那一刻起再蓋 ms（推薦份 coverBestMs、其他 coverMs）→ 掀開。等待中那一軌被關掉＝直接掀開。
+    // sides[si].flickCover[tid]＝{ ms, until }（until＝null＝還在等下一張）。
+    function flickCovered(S, tid, t) { var c = S.flickCover && S.flickCover[tid]; return !!c && (c.until == null || c.until > t); }
+    // 那一軌發了新牌（at＝發牌時刻）：等待中的牌背開始計時；回傳這張新牌是否被蓋住
+    function flickCoverOnDeal(si, tid, at) {
+      var S = sides[si], c = S.flickCover && S.flickCover[tid];
+      if (!c) return false;
+      if (c.until == null) { c.until = at + c.ms / 1000; emit({ type: 'flickCoverNext', side: si, track: tid, until: c.until }); return true; }
+      return c.until > at;
+    }
+    // 段落換掉後關掉的軌：等待中的牌背直接掀開
+    function flickCoverPrune() {
+      if (!world.flick) return;
+      sides.forEach(function (S, si) {
+        if (!S || !S.flickCover) return;
+        Object.keys(S.flickCover).forEach(function (tid) { if (S.flickCover[tid].until == null && !world.tracks[tid].active) { delete S.flickCover[tid]; emit({ type: 'flickCoverEnd', side: si, track: tid }); } });
+      });
+    }
+    // from 甩中 to 的第 tid 軌。真人＝看不到牌（純畫面，反應時間照算）；NOVA＝被蓋住的牌（現在那張還沒拍的、下一張）命中門檻 ×novaHit、
+    // 現在那張已排好的拍牌依 novaHit 留下或取消。不走 cast()：不算控制、不觸發控制免疫、不給奧義計量（設計 §10）。
     function flickHit(from, to, tid, best) {
       var D = sides[to], now = T();
       if (!D || (D.kind === 'ai' && !D.on)) return;
       if (flickCovered(D, tid, now) || trackControlled(D, tid, curStep())) { emit({ type: 'flickBlocked', side: to, from: from, track: tid }); return; }
-      var until = now + (best ? world.flick.coverBestMs : world.flick.coverMs) / 1000;
-      (D.flickCover = D.flickCover || {})[tid] = until;
-      emit({ type: 'flickCover', side: to, from: from, track: tid, at: now, until: until });
+      var ms = best ? world.flick.coverBestMs : world.flick.coverMs;
+      (D.flickCover = D.flickCover || {})[tid] = { ms: ms, until: null };
+      emit({ type: 'flickCover', side: to, from: from, track: tid, at: now, ms: ms });
       if (D.kind === 'ai' && D.pending) { // NOVA：被蓋住的那張牌，排好的拍牌依 novaHit 留下或取消（自己的亂數流）
         var c = D.tops[tid];
         for (var i = D.pending.length - 1; i >= 0; i--) {
@@ -379,13 +395,15 @@
       }
     }
     // 人類的甩牌輸入：dir＝選的那一份扇形＝對手的軌序 0～3（製作人 2026-11-02：自由選要蓋哪一軌；照推薦甩蓋比較久）。
-    // 只看窗口內第一個輸入；選到沒開的軌不算（畫面不會送，回放保險）。
+    // 每張拍中的甩牌各自有窗口（side.flickWins，依拍中先後）；一個輸入給最早、還沒過期的那張。選到沒開的軌不算（畫面不會送，回放保險）。
     function flickInput(dir) {
-      var W = side.flickWin;
-      if (!W) return;
+      var Ws = side.flickWins, now = T();
+      if (!Ws) return;
+      while (Ws.length && now > Ws[0].until) Ws.shift();
+      if (!Ws.length) { delete side.flickWins; return; }
       if (!world.tracks[TRACK_IDS[dir]] || !world.tracks[TRACK_IDS[dir]].active) return;
-      side.flickWin = null;
-      if (T() > W.until) return;
+      var W = Ws.shift();
+      if (!Ws.length) delete side.flickWins;
       var best = dir === W.dir, to = targetOf(me);
       emit({ type: 'flick', side: me, track: W.tid, dir: dir, ok: true, best: best, to: to });
       flickHit(me, to, TRACK_IDS[dir], best);
@@ -642,7 +660,7 @@
           } else {
             var label = c.fx === 'RES' ? '◈ 能量' : isTwin(c, side.prevs[id]) ? '雙生' : '法則';
             hit(id, label, 100, c.fx === 'RES' ? 20 : 8, grade);
-            if (c.flick != null && world.flick) { side.flickWin = { tid: id, dir: c.flick, until: T() + world.flick.winMs / 1000 }; emit({ type: 'flickOpen', side: me, track: id, dir: c.flick }); } // W20：開甩牌窗口（新的甩牌蓋掉舊窗口）
+            if (c.flick != null && world.flick) { (side.flickWins = side.flickWins || []).push({ tid: id, dir: c.flick, until: T() + world.flick.winMs / 1000 }); emit({ type: 'flickOpen', side: me, track: id, dir: c.flick }); } // W20：開甩牌窗口（每張各自一個）
             if (c.blessed) addEnergy(BA.SCENE_CFG.cardEnergy); // W18c 靜謐賜牌：拍中被賜福的牌額外補能量（走 addEnergy，吃 FLOW／成長）
           }
           res = 'hit';
@@ -1143,7 +1161,7 @@
       side.tops[tid] = c;
       c.t0 = at;
       var inf = infectCard(me, tid, st0, c, at); // W18b §9 感染：被駭軌在警察登場前落下的新牌也變成駭客小丑牌（套在 applyFx 之前，fx 已清空）
-      if (world.flick) flickMark(me, tid, st0, c, side.prevs[tid]); // W20
+      if (world.flick) { flickMark(me, tid, st0, c, side.prevs[tid]); flickCoverOnDeal(me, tid, at); } // W20：新牌發在停著的牌背底下
       if (inf) emit({ type: 'deal', side: me, track: tid, step: st0, at: at, card: c, infected: true });
       else emit({ type: 'deal', side: me, track: tid, step: st0, at: at, card: c });
       recordTops(side, at, activeIds());
@@ -1167,6 +1185,7 @@
         if (on && !t.active) { t.active = true; if (id === 'F') emit({ type: 'trackOn', side: -1, track: id }); }
         if (!on && t.active) t.active = false;
       });
+      flickCoverPrune(); // W20：關掉的軌，等待中的牌背直接掀開
       emit({ type: 'section', side: -1, sec: sec, lawChanged: lawChanged, law: sec.law, layout: sec.layout });
     }
     function onBar(bar, at) {
@@ -1548,7 +1567,7 @@
       ultSevered: function (st) { return !!nova.ultSever && st < nova.ultSever; }, // W14c 斷界：被斬斷期間被蓋掉的目標牌不算 NOVA 漏拍
       // W20 甩牌：NOVA 新牌加箭頭；被甩中的軌回傳命中門檻倍率（沒有就 1）。都不取 nova-deal 流的亂數。
       flickMark: function (S, id, st, c, ref) { if (world.flick) flickMark(sides.indexOf(S), id, st, c, ref); },
-      flickSlow: function (S, id) { return world.flick && flickCovered(S, id, T()) ? world.flick.novaHit : 1; },
+      flickSlow: function (S, id) { return world.flick && flickCoverOnDeal(sides.indexOf(S), id, T()) ? world.flick.novaHit : 1; },
       cardIsTarget: cardIsTarget, activeIds: activeIds, harmonyInfo: harmonyInfoApi, jokerNeeded: jokerNeeded, mode: env.mode, cfg: cfg, emit: emit, trackCode: TRACK_CODE,
     });
     api.isBanned = function (c) { return !!(c && c.banned); }; // W18b：FORBIDDEN 失效牌（AI 共用）

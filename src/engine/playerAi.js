@@ -45,7 +45,7 @@
       m.input(0, act, t);
     };
     // W20 甩牌（pp.flick＝{ ok, best, rt }，模擬假設【推測】）：拍中甩牌後 rt 秒時以 ok 的機率甩，甩時以 best 的機率照推薦那一份。
-    // 被 NOVA 的牌背蓋住：那一軌到掀開前看不到——新牌的反應從掀開起算、已排好的拍牌延到掀開後。沒開甩牌的局都不會走到。
+    // 被 NOVA 的牌背蓋住：牌背停在那一軌，下一張發到底下要等掀開才看得到（新牌的反應從掀開起算）。沒開甩牌的局都不會走到。
     var coverUntil = {}, lastInT = 0;
 
     function attExtra(id, now) {
@@ -189,11 +189,8 @@
           at(ft, function (t) { input({ type: 'flick', dir: fd }, t); });
         }
       }
-      else if (e.type === 'flickCover' && e.side === 0) {
-        coverUntil[e.track] = e.until;
-        var cc = S.tops[e.track];
-        acts.forEach(function (a) { if (a.tag && a.tag.card === cc && a.t < e.until) a.t = e.until + (a.t - e.at); });
-      }
+      else if (e.type === 'flickCoverNext' && e.side === 0) coverUntil[e.track] = e.until; // 下一張發在牌背底下：掀開後才看得到（已排好的拍牌＝蓋上前看過，照記憶拍）
+      else if (e.type === 'flickCoverEnd' && e.side === 0) delete coverUntil[e.track];
     });
     var sectionT = 0, pendingBar = null, pendingCast = false, pendingUlt = false;
     // W14c 奧義（pp.ult）：'first'＝一可以放就放；'smart'＝NOVA 能量 ≥ 60 或自己被控制時才放（被控制優先放曙光聖域）。

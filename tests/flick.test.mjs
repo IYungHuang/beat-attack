@@ -74,7 +74,7 @@ function runFull({ seed = 11, flick = null, player = 'idle', ai = {} } = {}) {
 test('flick-off：沒傳 world.flick → 狀態快照沒有任何甩牌欄位', () => {
   const { m } = runFull({ player: 'slap' });
   const snap = JSON.stringify(m.snapshot());
-  for (const k of ['"flick"', 'flickPrev', 'flickCover', 'flickWin']) assert.ok(!snap.includes(k), k);
+  for (const k of ['"flick"', 'flickPrev', 'flickCover', 'flickWins']) assert.ok(!snap.includes(k), k);
 });
 
 test('flick-rng-isolation：甩牌開著但玩家不甩、NOVA 甩對率 0 → NOVA 的出手與共鳴擲骰序列和不開時完全相同', () => {
@@ -119,14 +119,14 @@ test('flick-window：拍中甩牌後窗口內甩向任一份 → 蓋住對手那
   t.m.input(0, { type: 'flick', dir: 3 }, now + 0.1);
   const f = of(t.events, 'flick')[0];
   assert.equal(f.best, true); assert.equal(f.to, 1); assert.equal(f.dir, 3);
-  assert.ok(Math.abs(t.N.flickCover.F - (now + 0.1 + FL().coverBestMs / 1000)) < 1e-9);
+  assert.deepEqual(t.N.flickCover.F, { ms: FL().coverBestMs, until: null }, '牌背停在 F 軌等下一張');
   const cv = of(t.events, 'flickCover')[0];
   assert.equal(cv.track, 'F'); assert.equal(cv.side, 1); assert.equal(cv.from, 0);
   const t2 = mk();
   const n2 = slapFlick(t2, 'A', 100, 3);
   t2.m.input(0, { type: 'flick', dir: 1 }, n2 + 0.1); // 自己選 S 軌
   assert.equal(of(t2.events, 'flick')[0].best, false);
-  assert.ok(Math.abs(t2.N.flickCover.S - (n2 + 0.1 + FL().coverMs / 1000)) < 1e-9);
+  assert.deepEqual(t2.N.flickCover.S, { ms: FL().coverMs, until: null });
   assert.equal(t2.N.flickCover.F, undefined);
 });
 
@@ -164,7 +164,7 @@ test('flick-no-window：拍錯、太晚、沒箭頭的牌都不開窗口；甩�
   assert.equal(a.P.score, b.P.score); assert.equal(a.P.combo, b.P.combo);
 });
 
-test('flick-nova-cover：玩家甩中 NOVA 的軌 → 蓋住期間新發的目標牌命中門檻 ×novaHit（0＝拍不到）；蓋住結束後恢復', () => {
+test('flick-nova-cover：玩家甩中 NOVA 的軌 → 牌背停著，下一張（隔再久）發到底下：命中門檻 ×novaHit（0＝拍不到），蓋 ms 後掀開、再下一張恢復', () => {
   const t = mk({ ai: { skill: 1, delayMin: 0.2, delayMax: 0.2 }, flick: FL({ novaHit: 0 }) });
   // 找 NOVA 在 A 軌、法則 SEVEN 下是目標牌的計畫落點（不靠運氣）
   const steps = [];
@@ -173,9 +173,9 @@ test('flick-nova-cover：玩家甩中 NOVA 的軌 → 蓋住期間新發的目�
     if (c && c.step === s && t.m.cardIsTarget(c, null)) steps.push(s);
   }
   assert.equal(steps.length, 2);
-  const now = slapFlick(t, 'S', steps[0] - 1, 0);
-  t.m.input(0, { type: 'flick', dir: 0 }, now + 0.05); // ← ＝ NOVA 的 A 軌
-  assert.ok(t.N.flickCover.A > now);
+  const now = slapFlick(t, 'S', 100, 0);
+  t.m.input(0, { type: 'flick', dir: 0 }, now + 0.05); // ← ＝ NOVA 的 A 軌（推薦份）
+  assert.equal(t.N.flickCover.A.until, null);
   const pendingFor = (step, at) => {
     t.m.place(1, 'A', null, null);
     t.m.dealNow(1, 'A', step, at, at);
@@ -183,8 +183,11 @@ test('flick-nova-cover：玩家甩中 NOVA 的軌 → 蓋住期間新發的目�
     assert.ok(t.m.cardIsTarget(c, t.N.prevs.A));
     return t.N.pending.some((p) => p.card === c);
   };
-  assert.equal(pendingFor(steps[0], now + 0.1), false, '蓋住中：skill 1 × novaHit 0 → 拍不到');
-  assert.equal(pendingFor(steps[1], Math.max(t.at(steps[1]), t.N.flickCover.A + 0.01)), true, '蓋住結束：skill 1 一定拍');
+  const at0 = now + 5; // 隔 5 秒才發下一張：照樣被蓋
+  assert.equal(pendingFor(steps[0], at0), false, '下一張發到牌背底下：skill 1 × novaHit 0 → 拍不到');
+  assert.ok(Math.abs(t.N.flickCover.A.until - (at0 + FL().coverBestMs / 1000)) < 1e-9, '從下一張發下起算蓋 coverBestMs');
+  assert.ok(of(t.events, 'flickCoverNext').some((e) => e.side === 1 && e.track === 'A'));
+  assert.equal(pendingFor(steps[1], t.N.flickCover.A.until + 0.01), true, '掀開後：skill 1 一定拍');
 });
 
 test('flick-nova-cancel：蓋住當下 NOVA 已排好的拍牌依 novaHit 取消（0＝全取消、1＝全留下）', () => {
@@ -202,7 +205,7 @@ test('flick-nova-cancel：蓋住當下 NOVA 已排好的拍牌依 novaHit 取消
   }
 });
 
-test('flick-cover-human：NOVA 甩 → 照推薦那一份，玩家那一軌立刻被蓋住（until＝甩中＋coverBestMs）', () => {
+test('flick-cover-human：NOVA 甩 → 照推薦那一份，牌背停在玩家那一軌，下一張發到底下再蓋 coverBestMs', () => {
   const t = mk({ ai: { skill: 1, delayMin: 0.2, delayMax: 0.2 }, flick: FL({ novaOk: 1, rate: 1 }) });
   const now = t.at(100);
   const c = mkCard({ step: 100, flick: 3, t0: now });
@@ -212,8 +215,11 @@ test('flick-cover-human：NOVA 甩 → 照推薦那一份，玩家那一軌立�
   const f = of(t.events, 'flick').find((e) => e.side === 1);
   assert.equal(f.best, true); assert.equal(f.dir, 3); assert.ok(f.delayMs >= 120 && f.delayMs < 300);
   const cv = of(t.events, 'flickCover').find((e) => e.side === 0);
-  assert.equal(cv.track, 'F'); assert.equal(cv.from, 1);
-  assert.ok(Math.abs(cv.until - (now + 0.25 + FL().coverBestMs / 1000)) < 1e-9, 'NOVA 照推薦甩＝蓋 coverBestMs');
+  assert.equal(cv.track, 'F'); assert.equal(cv.from, 1); assert.equal(cv.ms, FL().coverBestMs, 'NOVA 照推薦甩＝蓋 coverBestMs');
+  assert.equal(t.P.flickCover.F.until, null, '牌背停著等下一張');
+  t.m.dealNow(0, 'F', 108, t.at(108), t.at(108));
+  const nx = of(t.events, 'flickCoverNext').find((e) => e.side === 0);
+  assert.ok(nx && Math.abs(nx.until - (t.at(108) + FL().coverBestMs / 1000)) < 1e-9, '玩家的下一張發到牌背底下，從那一刻蓋 coverBestMs');
 });
 
 test('flick-no-stack：同一軌已有干擾、或被鎖軌／霧化中 → flickBlocked，不疊加；不給奧義計量、不觸發控制免疫', () => {
@@ -311,4 +317,24 @@ test('flick-lanes：方向鍵／向量對到扇形（四份 ← ↓ ↑ →；�
   assert.equal(BA.flickLaneOfVec(-0.3, -1, L4), 1); assert.equal(BA.flickLaneOfVec(0.3, -1, L4), 2);
   assert.equal(BA.flickLaneOfVec(0, -1, [0, 1, 2]), 1);
   assert.equal(BA.flickLaneOfVec(-0.5, 1, L4), 0, '往下推只看左右');
+});
+
+test('flick-windows：連續兩張甩牌，第一個輸入給先拍中的那張（推薦依那張判斷），第二個給後一張', () => {
+  const t = mk();
+  const n1 = slapFlick(t, 'A', 100, 2);
+  slapFlick(t, 'S', 101, 0);
+  t.m.input(0, { type: 'flick', dir: 2 }, n1 + 0.12);
+  t.m.input(0, { type: 'flick', dir: 0 }, n1 + 0.2);
+  const fl = of(t.events, 'flick');
+  assert.deepEqual(fl.map((e) => [e.track, e.dir, e.best]), [['A', 2, true], ['S', 0, true]]);
+});
+
+test('flick-cover-prune：牌背等待中、那一軌在換段時被關掉 → 直接掀開（flickCoverEnd）', () => {
+  const t = mk();
+  const n = slapFlick(t, 'A', 100, 3);
+  t.m.input(0, { type: 'flick', dir: 3 }, n + 0.1);
+  assert.equal(t.N.flickCover.F.until, null);
+  t.m.feed({ type: 'section', sec: { ...t.env.secOfBar(0), law: 'SEVEN', tracks: ['A', 'S', 'D'] } }, n + 1);
+  assert.equal(t.N.flickCover.F, undefined);
+  assert.ok(of(t.events, 'flickCoverEnd').some((e) => e.side === 1 && e.track === 'F'));
 });

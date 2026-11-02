@@ -66,8 +66,12 @@ async function runGhost() {
     const gh = (await evs(page, 'flickCover')).find((e) => e.side === 0);
     const on = await page.evaluate((id) => !!tracks.find((x) => x.id === id).pileEl.querySelector('.flickback:not(.mine)'), gh.track);
     assert.ok(on, 'cover: NOVA 甩中 → 玩家那一軌被牌背蓋住');
-    await page.waitForTimeout(T(1000));
-    assert.equal(await page.evaluate((id) => !!tracks.find((x) => x.id === id).pileEl.querySelector('.flickback'), gh.track), false, 'cover: 時間到牌背掀走');
+    await page.evaluate((id) => { window.__fb = tracks.find((x) => x.id === id)._fb; }, gh.track);
+    // 牌背停著，等那一軌下一張發到底下（flickCoverNext）才計時；時間到這一張牌背要掀走
+    const nx = await page.waitForFunction((id) => window.__fl.find((e) => e.type === 'flickCoverNext' && e.side === 0 && e.track === id), gh.track, { timeout: T(30000), polling: 20 }).then((h) => h.jsonValue());
+    assert.ok(await page.evaluate(() => window.__fb.isConnected), 'cover: 下一張發下時牌背還壓著');
+    await page.waitForFunction((u) => clockNow() > u + 0.3, nx.until, { timeout: T(10000), polling: 30 });
+    assert.equal(await page.evaluate(() => window.__fb.isConnected), false, 'cover: 下一張蓋滿時間後牌背掀走');
     assert.deepEqual(errors, [], 'cover: 無頁面錯誤');
     console.log('  cover OK');
   } finally { await g.close(); }
