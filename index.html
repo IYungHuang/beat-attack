@@ -598,7 +598,9 @@ body.reduced-motion #hushVeil { transition: none; }
 .track.flick-on .fh-beam { animation: fhFlicker 2.3s steps(1) infinite; }
 @keyframes fhFloat { from { transform: translateY(18px) rotateX(62deg); } to { transform: translateY(12px) rotateX(62deg); } }
 @keyframes fhFlicker { 0%, 100% { opacity: 1; } 47% { opacity: .55; } 50% { opacity: .9; } 53% { opacity: .65; } }
-.track.flick-go .fh-fan, .track.flick-go .fh-base { animation: flickGo .2s ease-in-out infinite alternate; }
+.track.flick-go .fh-base { animation: flickGo .2s ease-in-out infinite alternate; }
+.track.flick-go .fh-fan { animation: flickPop .14s cubic-bezier(.2,1.6,.4,1) both, flickGo .2s .14s ease-in-out infinite alternate; } /* 拍中那一刻從牌底下彈出來 */
+@keyframes flickPop { from { transform: translateY(30px) rotateX(62deg) scale(.45); opacity: 0; } to { transform: translateY(18px) rotateX(62deg) scale(1); opacity: 1; } }
 .track.flick-pick .fh-fan { animation: none; }
 @keyframes flickGo { from { opacity: .7; } to { opacity: 1; } } /* 120Hz：只動 opacity（不動 filter） */
 [data-theme="white"] .flickfloor path { fill: rgba(13,58,88,.24); stroke: #0d3a58; }
@@ -5555,7 +5557,7 @@ function flickSwipeStart(e) {
 }
 // 甩牌扇形（程式畫，製作人 2026-11-02：先試手感再出美術；不放牌面上——太擠——放牌正下方地板）。
 // 上半圓切成「對手有開的軌數」份，由左到右＝對手的軌；每份標方向鍵；推薦那一份金色（照它甩蓋比較久）。
-// 頂牌是甩牌且還沒拍＝亮；拍中開窗口＝閃（flick-go）；甩了＝選中那份爆光後熄；窗口過了、換牌＝熄。
+// 拍之前不亮（看不出是甩牌）；拍中開窗口＝從牌底下彈出來並閃（flick-go）；甩了＝選中那份爆光後熄；窗口過了＝熄。
 const FAN_KEYS = { 4: ['←', '↓', '↑', '→'], 3: ['←', '↑', '→'], 2: ['←', '→'], 1: ['↑'] };
 flickFanSvg.n = 0;
 function flickFanSvg(lanes, best) {
@@ -5573,18 +5575,20 @@ function flickFanSvg(lanes, best) {
 }
 // 全息投影：fh-fan＝主體，fh-echo＝稍後方的殘影（同一張圖，較淡），疊出厚度
 function flickFanPut(t, L, best) { const svg = flickFanSvg(L, best); t.el.querySelector('.flickfloor .fh-fan').innerHTML = svg; t.el.querySelector('.flickfloor .fh-echo').innerHTML = svg; }
+// 製作人 2026-11-02：扇形只在拍中甩牌後的窗口內出現（flickFloorGo），拍之前看不出哪張是甩牌，免得變成「按這張」的提示。
+// 這裡只負責收掉：窗口還開著、或選中那份正在爆光時不動。
 function flickFloorSync(t) {
-  if (!t) return;
-  const c = SD(t).tops[t.id], on = !!c && c.flick != null && !c.slapped && !flickUiCovered(SD(t), t.id); // 被牌背蓋住的軌不顯示扇形（否則等於洩漏底下是甩牌）
-  if (on) { const L = flickLanes(), key = L.join('') + ':' + c.flick; if (t._fanKey !== key) { t._fanKey = key; flickFanPut(t, L, c.flick); } }
-  t.el.classList.toggle('flick-on', on);
-  if (!on && !t._flickGo) t.el.classList.remove('flick-go');
+  if (!t || t._flickGo || t.el.classList.contains('flick-pick')) return;
+  t.el.classList.remove('flick-on', 'flick-go');
 }
 function flickFloorGo(t, best) {
   if (!t) return;
   const L = flickLanes(), key = L.join('') + ':' + best;
   if (t._fanKey !== key) { t._fanKey = key; flickFanPut(t, L, best); }
   t.el.classList.add('flick-on', 'flick-go');
+  // 引擎先發拍中（飄字已放在牌下方）才發 flickOpen：把這一軌剛冒出的飄字搬到牌上方，免得疊在彈出的扇形上
+  const pop = document.querySelector(`.pop[data-slot="t:${t.id}${t.side ? '@2' : ''}"]`), p = pop && centerOf(t, t.side || 0);
+  if (pop) pop.style.top = `${p.y - (p.h || 100) * 0.5 - 22}px`;
   clearTimeout(t._flickGo);
   t._flickGo = setTimeout(() => { t._flickGo = 0; t.el.classList.remove('flick-go'); flickFloorSync(t); }, match.world.flick ? match.world.flick.winMs : 400);
 }

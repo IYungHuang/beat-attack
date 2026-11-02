@@ -31,19 +31,22 @@ async function runFlick() {
     const meta = await page.evaluate(() => ({ w: match.world.flick, rec: recorder && recorder.meta.flick }));
     assert.equal(meta.w.rate, 1, 'flick: ?flick=1 → 每張目標牌都是甩牌');
     assert.deepEqual(meta.rec, meta.w, 'flick: 回放 meta 記下甩牌參數');
-    // 等到玩家桌上出現一張帶箭頭、還沒拍的目標牌
+    // 等到玩家桌上出現一張還沒拍的甩牌目標牌
     const tr = await page.waitForFunction(() => {
-      const t = tracks.find((x) => TW(x).active && x.el.classList.contains('flick-on') && ME().tops[x.id] && !ME().tops[x.id].slapped && match.isTarget(x.id) && clockNow() - ME().tops[x.id].t0 > 0.35 && clockNow() - ME().tops[x.id].t0 < 0.6); // 入場動畫已結束、離 PERFECT 窗口還遠
+      const t = tracks.find((x) => TW(x).active && ME().tops[x.id] && ME().tops[x.id].flick != null && !ME().tops[x.id].slapped && match.isTarget(x.id) && clockNow() - ME().tops[x.id].t0 > 0.35 && clockNow() - ME().tops[x.id].t0 < 0.6); // 入場動畫已結束、離 PERFECT 窗口還遠
       if (!t) return null;
       const L = flickLanes(), best = ME().tops[t.id].flick, k = L.indexOf(best), keys = L.length >= 4 ? ['ArrowLeft', 'ArrowDown', 'ArrowUp', 'ArrowRight'] : ['ArrowLeft', 'ArrowUp', 'ArrowRight'];
       return { id: t.id, key: t.key, dir: best, n: L.length, arrowKey: keys[k] };
     }, null, { timeout: T(20000), polling: 30 }).then((h) => h.jsonValue());
-    const fan = await page.evaluate((id) => { const tk = tracks.find((x) => x.id === id), m = tk.el.querySelector('.flickfloor .fh-fan'), r = m.getBoundingClientRect(); return { w: r.width, h: r.height, parts: m.querySelectorAll('svg > path').length, best: [...m.querySelectorAll('path.best')].map((p) => +p.dataset.lane) }; }, tr.id);
+    // 製作人 2026-11-02：拍之前看不出是甩牌（扇形不亮，免得變成「按這張」的提示）
+    assert.equal(await page.evaluate(() => tracks.some((x) => x.el.classList.contains('flick-on'))), false, 'flick: 拍之前扇形不出現');
+    await page.keyboard.press(tr.key);
+    assert.ok((await evs(page, 'flickOpen')).some((e) => e.track === tr.id), 'flick: 拍中開窗口 ' + JSON.stringify({ tr, last: await page.evaluate((id) => window.__fl.filter((e) => e.track === id || e.type === 'law').slice(-6), tr.id) }));
+    const fan = await page.evaluate((id) => { const tk = tracks.find((x) => x.id === id), m = tk.el.querySelector('.flickfloor .fh-fan'), r = m.getBoundingClientRect(); return { on: tk.el.classList.contains('flick-on'), w: r.width, h: r.height, parts: m.querySelectorAll('svg > path').length, best: [...m.querySelectorAll('path.best')].map((p) => +p.dataset.lane) }; }, tr.id);
+    assert.ok(fan.on, 'flick: 拍中後扇形冒出來');
     assert.ok(fan.w > 40 && fan.h > 10, `flick: 扇形看得到（${fan.w.toFixed(0)}×${fan.h.toFixed(0)}）`);
     assert.equal(fan.parts, tr.n, 'flick: 扇形份數＝對手開著的軌數');
     assert.deepEqual(fan.best, [tr.dir], 'flick: 推薦那一份金色');
-    await page.keyboard.press(tr.key);
-    assert.ok((await evs(page, 'flickOpen')).some((e) => e.track === tr.id), 'flick: 拍中開窗口 ' + JSON.stringify({ tr, last: await page.evaluate((id) => window.__fl.filter((e) => e.track === id || e.type === 'law').slice(-6), tr.id) }));
     await page.keyboard.press(tr.arrowKey);
     const f = (await evs(page, 'flick')).filter((e) => e.side === 0);
     assert.equal(f.length, 1); assert.equal(f[0].best, true, 'flick: 方向鍵選到推薦那一份');

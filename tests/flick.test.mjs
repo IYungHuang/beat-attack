@@ -277,6 +277,7 @@ test('flick-init：四個難度 10／20／30／30，沒有難度用普通', () =
   assert.equal(BA.flickInit('hard').rate, 0.3);
   assert.equal(BA.flickInit('hell').rate, 0.3);
   assert.equal(BA.flickInit(undefined).rate, 0.2);
+  assert.equal(BA.flickInit('normal').winMs, 700, '拍中才出扇形，選方向放寬到 0.7 秒（製作人 2026-11-02）');
 });
 
 test('flick-replay：動作碼來回不變，不會被當成拍牌', () => {
