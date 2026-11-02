@@ -13,13 +13,16 @@
   ];
   BA.NOVA_ULT_SLASH = SLASH;
 
+  var END_S = 1.0; // 全蝕吸入收尾的秒數
+  var IDLE_OP = '0.001'; // 平常幾乎看不見但仍合成：透明度 0 時瀏覽器可能跳過這層，第一次顯示才建圖層，落地那一幀會卡
   var VS = 'attribute vec2 p; void main(){ gl_Position = vec4(p, 0.0, 1.0); }';
   var FS = [
     'precision highp float;',
     'uniform vec2 uRes; uniform float uTime; uniform float uMode; uniform float uK; uniform float uAge;',
     'uniform vec4 uS0; uniform vec4 uS1; uniform vec4 uS2;', // 爪痕：xy 中心、z 方向角、w 長度
     'uniform vec3 uDelay;',
-    'uniform vec2 uSrc;', // 全蝕：NOVA 能量條在畫布上的位置（uv，y 向上），能量光粒從這裡被吸進黑洞
+    'uniform vec2 uSrc;',
+    'uniform float uEnd;', // 全蝕結束：0→1，漩渦吸入、縮小到無 // 全蝕：NOVA 能量條在畫布上的位置（uv，y 向上），能量光粒從這裡被吸進黑洞
     'float hash(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }',
     'float noise(vec2 p){ vec2 i = floor(p), f = fract(p); vec2 u = f * f * (3.0 - 2.0 * f);',
     '  return mix(mix(hash(i), hash(i + vec2(1, 0)), u.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), u.x), u.y); }',
@@ -81,7 +84,13 @@
     'void over(inout vec4 o, vec3 c, float a){ a = clamp(a, 0.0, 1.0); o = vec4(c * a, a) + o * (1.0 - a); }',
     'vec4 eclipse(vec2 uv){',
     '  float asp = uRes.x / uRes.y; vec2 C = vec2(0.5, 0.56);',
-    '  vec2 p = vec2((uv.x - C.x) * asp, uv.y - C.y); float r = length(p), ang = atan(p.y, p.x);',
+    '  vec2 p0 = vec2((uv.x - C.x) * asp, uv.y - C.y), p = p0; float r0 = length(p0);',
+    // 結束：越靠近中心轉得越快的漩渦＋往中心收縮（取樣座標放大＝畫面縮小），外圈逐步被吃掉
+    '  float E = uEnd * uEnd;',
+    '  float tw = E * 4.2 / (r0 + 0.12) + E * 2.5;', // 中心扭轉不要過頭：太大會變成同心圓紋，保留一縷縷的旋臂
+    '  p = mat2(cos(tw), -sin(tw), sin(tw), cos(tw)) * p * (1.0 + E * 7.0);',
+    '  float keep = smoothstep(mix(1.6, 0.0, uEnd), mix(1.2, 0.0, uEnd) * 0.55, r0);',
+    '  float r = length(p), ang = atan(p.y, p.x);',
     '  float R = 0.12, t = uTime, age = uAge;',
     '  float slide = clamp(age / 0.6, 0.0, 1.0); slide = 1.0 - pow(1.0 - slide, 3.0);',
     '  vec2 mc = vec2((slide - 1.0) * R * 3.2, (slide - 1.0) * R * 0.6);', // 從左下滑入
@@ -115,7 +124,15 @@
     '    float dd = length(p - q), g = (exp(-dd * 90.0) * 1.4 + exp(-dd * 28.0) * 0.35) * (1.0 - smoothstep(0.75, 1.0, ph)) * on * uK;', // 光點＋外圈光暈
     '    over(o, vec3(0.88, 0.74, 1.0), g * 1.8);',
     '  }',
-    '  return o;',
+    // 漩渦煙霧：只在結束時出現，沿著扭轉後的極座標流向中心
+    '  if (uEnd > 0.0) {',
+    '    float sm = fbm(vec2(ang * 2.5 + r0 * 6.0 * (1.0 + E * 4.0) - t * 0.6, r0 * 5.0 - t * (0.5 + uEnd * 3.0)));',
+    '    float swirlA = smoothstep(0.35, 0.8, sm) * sin(3.14159 * min(1.0, uEnd * 1.3)) * smoothstep(0.9, 0.05, r0) * 0.75;',
+    '    over(o, mix(vec3(0.2, 0.18, 0.28), vec3(0.62, 0.5, 0.9), sm), swirlA * keep);',
+    '    float pin = exp(-r0 * 60.0) * smoothstep(0.82, 1.0, uEnd) * (1.0 - smoothstep(0.97, 1.0, uEnd)) * 3.0;', // 最後一刻中心一點光
+    '    over(o, vec3(0.9, 0.82, 1.0), pin);',
+    '  }',
+    '  return o * keep;',
     '}',
     'void main(){',
     '  vec2 uv = gl_FragCoord.xy / uRes;',
@@ -149,13 +166,13 @@
       gl.useProgram(prog);
       var buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
       var pl = gl.getAttribLocation(prog, 'p'); gl.enableVertexAttribArray(pl); gl.vertexAttribPointer(pl, 2, gl.FLOAT, false, 0, 0);
-      ['uRes', 'uTime', 'uMode', 'uK', 'uAge', 'uS0', 'uS1', 'uS2', 'uDelay', 'uSrc'].forEach(function (n) { loc[n] = gl.getUniformLocation(prog, n); });
+      ['uRes', 'uTime', 'uMode', 'uK', 'uAge', 'uS0', 'uS1', 'uS2', 'uDelay', 'uSrc', 'uEnd'].forEach(function (n) { loc[n] = gl.getUniformLocation(prog, n); });
       gl.uniform4f(loc.uS0, SLASH[0].c[0], SLASH[0].c[1], SLASH[0].a, SLASH[0].len);
       gl.uniform4f(loc.uS1, SLASH[1].c[0], SLASH[1].c[1], SLASH[1].a, SLASH[1].len);
       gl.uniform4f(loc.uS2, SLASH[2].c[0], SLASH[2].c[1], SLASH[2].a, SLASH[2].len);
       gl.uniform3f(loc.uDelay, SLASH[0].delay, SLASH[1].delay, SLASH[2].delay);
       gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-      parent.appendChild(cv);
+      parent.appendChild(cv); cv.style.opacity = IDLE_OP;
       resize();
       [1, 2, 3].forEach(function (m) { gl.uniform1f(loc.uMode, m); st.k = 0.01; st.land = -0.3; draw(0.4); }); st.k = 0; st.land = 0; // 預熱：三種特效各畫一次（顯示卡第一次走某段分支時才準備，落地那一幀會卡）
       gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
@@ -172,19 +189,22 @@
     api.resize = resize;
     function draw(t) {
       gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
-      gl.uniform1f(loc.uTime, t); gl.uniform1f(loc.uAge, (t - st.land)); gl.uniform1f(loc.uK, st.k);
+      gl.uniform1f(loc.uTime, t); gl.uniform1f(loc.uAge, (t - st.land)); gl.uniform1f(loc.uK, st.k); gl.uniform1f(loc.uEnd, st.end);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     }
     function loop(now) {
       raf = 0;
       if (!api.ready) return;
       var t = now / 1000, dt = st.last ? Math.min(0.05, t - st.last) : 0.016; st.last = t;
-      st.k += (st.kTo - st.k) * Math.min(1, dt * (st.kTo > st.k ? 9 : 3));
+      if (st.ending) { // 全蝕：不是淡出，而是 END_S 秒內漩渦吸入、縮小到無
+        st.end = Math.min(1, st.end + dt / END_S);
+        if (st.end >= 1) { st.ending = false; st.kTo = 0; st.k = 0; }
+      } else st.k += (st.kTo - st.k) * Math.min(1, dt * (st.kTo > st.k ? 9 : 3));
       if (st.mode === 2 && st.kTo > 0) st.k = Math.max(st.k, Math.min(1.25, 1.25 - (t - st.land) * 0.8)); // 點燃那一下火勢衝高再回到 1
       cv.style.opacity = '1';
       draw(t - st.t0);
       if (st.kTo > 0 || st.k > 0.02) raf = root.requestAnimationFrame(loop);
-      else { st.k = 0; cv.style.opacity = '0'; api.active = false; }
+      else { st.k = 0; cv.style.opacity = IDLE_OP; api.active = false; }
     }
     // id：'SEVER'（撕裂）｜'BURN'（燃燒）｜'ECLIPSE'（全蝕；src＝NOVA 能量條在畫布上的 uv）
     api.start = function (id, src) {
@@ -192,15 +212,20 @@
       resize();
       var now = (root.performance ? root.performance.now() : Date.now()) / 1000;
       if (src) gl.uniform2f(loc.uSrc, src[0], src[1]);
+      st.ending = false; st.end = 0;
       st.mode = id === 'SEVER' ? 1 : id === 'BURN' ? 2 : 3; st.t0 = now; st.land = 0; st.k = id === 'SEVER' ? 1 : 0; st.kTo = 1; st.last = 0;
       gl.uniform1f(loc.uMode, st.mode);
       api.active = true; api.id = id;
       if (!raf) raf = root.requestAnimationFrame(loop);
       return true;
     };
-    api.stop = function () { st.kTo = 0; if (api.active && !raf) raf = root.requestAnimationFrame(loop); };
-    api.reset = function () { st.k = st.kTo = 0; if (raf) { root.cancelAnimationFrame(raf); raf = 0; } if (cv) cv.style.opacity = '0'; api.active = false; };
-    api._state = function () { return { ready: api.ready, active: api.active, id: api.id, k: st.k, mode: st.mode }; };
+    api.stop = function () {
+      if (st.mode === 3 && api.active && st.k > 0.05) { st.ending = true; st.end = 0; } // 全蝕的收尾＝吸入
+      else st.kTo = 0;
+      if (api.active && !raf) raf = root.requestAnimationFrame(loop);
+    };
+    api.reset = function () { st.k = st.kTo = 0; st.end = 0; st.ending = false; if (raf) { root.cancelAnimationFrame(raf); raf = 0; } if (cv) cv.style.opacity = IDLE_OP; api.active = false; };
+    api._state = function () { return { ready: api.ready, active: api.active, id: api.id, k: st.k, mode: st.mode, end: st.end, ending: !!st.ending }; };
     return api;
   };
 

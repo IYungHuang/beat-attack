@@ -191,6 +191,10 @@ async function runSplitEclipse() { // 分割畫面：全蝕＝NOVA 牌桌上的�
     await page.waitForFunction(() => $('#novaUlt') && $('#novaUlt').classList.contains('on'), null, { timeout: T(8000), polling: 30 });
     const r = await page.evaluate(() => ({ id: $('#novaUlt').dataset.ult, gl: novaUltGl._state(), cls: $('#novaUlt').classList.contains('gl') }));
     assert.ok(r.id === 'ECLIPSE' && r.cls && r.gl.active && r.gl.mode === 3, `split-eclipse: 即時全蝕（${JSON.stringify(r)}）`);
+    await page.waitForFunction(() => novaUltGl._state().ending, null, { timeout: T(20000), polling: 20 }); // 結束：漩渦吸入
+    assert.ok(await page.evaluate(() => { const st = novaUltGl._state(); return st.active && st.end > 0 && st.end < 1; }), 'split-eclipse: 結束時漩渦吸入（不是直接淡出）');
+    await page.waitForFunction(() => !novaUltGl._state().active, null, { timeout: T(3000), polling: 50 });
+    assert.equal(await page.evaluate(() => novaUltGl._state().end), 1, 'split-eclipse: 吸入縮小到無後收掉');
     assert.deepEqual(errors, [], 'split-eclipse: 無頁面錯誤');
     console.log('  split-eclipse OK');
   } finally { await g.close(); }
