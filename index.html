@@ -8607,8 +8607,21 @@ function resetRun(loadout = ME().loadout, nova = { on: NV().on }, twoPOpts = nul
   renderDockAbilities();
   updateHud();
 }
+// 【原型 spike/rhythm-deal】?rhythm=1：規律發牌——每段每拍一張，在該段開放的軌道間輪流（A→S→D→…）；取消同軌最短間隔。
+// 只給製作人試手感（2026-11-02），不進正式規則；回放、平衡未處理。
+const RHYTHM_TEST = /[?&]rhythm=1(&|$)/.test(location.search);
+function rhythmChart(def) {
+  const c = JSON.parse(JSON.stringify(def));
+  c.sections.forEach((s) => {
+    const ids = s.tracks.split(''), n = ids.length;
+    s.deal = {};
+    ids.forEach((id, k) => { s.deal[id] = Array.from({ length: n }, (_, bi) => [0, 1, 2, 3].filter((b) => (bi * 4 + b) % n === k).map((b) => b * 4)); });
+  });
+  return c;
+}
 function startSong(def, opts) {
   if (!chartUsable(def)) return;
+  if (RHYTHM_TEST && !opts.replay && !opts.twoP) { def = rhythmChart(def); opts = { ...opts, laneGapMs: 0 }; }
   stopPreview();
   stopTrackAudio();
   initAudio();
