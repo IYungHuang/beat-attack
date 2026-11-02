@@ -146,7 +146,37 @@ async function runTestUrl() { // ?ult=REND,SCORCH：開局就是 Lv3、滿格、
   } finally { await g.close(); }
 }
 
-const RUNS = { testurl: runTestUrl, gauge: runGauge, fire: runFire, slot2: runSlot2, denied: runDenied, reduced: runReduced };
+async function runSplit() { // 設定「顯示 NOVA 的牌桌」→ 分割畫面；斷界、焚天直接演在 NOVA 的牌桌上
+  const g = await launchGame(DESKTOP, { url: GAME_URL + '?ult=REND,SCORCH' }); const { page, errors } = g;
+  try {
+    await page.waitForFunction(() => typeof startMatch === 'function', null, { timeout: T(20000) });
+    await page.evaluate(() => { profile.pveSplit = false; updateSettingsUI(); $('#mPveSplit').click(); });
+    assert.equal(await page.evaluate(() => [profile.pveSplit, $('#mPveSplit').getAttribute('aria-pressed')].join()), 'true,true', 'split: 設定開關');
+    await page.evaluate(() => new Promise((res) => {
+      profile.loadout = ['FOG', 'ABSORB', 'OVERDRIVE']; window.__ult = [];
+      startMatch('full');
+      match.on((e) => { if (/^ult/.test(e.type)) window.__ult.push({ type: e.type, id: e.id }); });
+      const N = match.sides[1]; if (N && N.ai) { N.ai.castChance = 0; N.ai.harmChance = 0; }
+      const f = () => { if (curStep() < 2) { requestAnimationFrame(f); return; } res(); }; f();
+    }));
+    assert.ok(await page.evaluate(() => document.body.classList.contains('pve-split') && !$('#half2').hidden), 'split: 下一局是分割畫面');
+    await page.keyboard.press('r');
+    await page.waitForFunction(() => $('#novaUlt') && $('#novaUlt').classList.contains('on'), null, { timeout: T(8000), polling: 30 });
+    const a = await page.evaluate(() => ({ id: $('#novaUlt').dataset.ult, slashes: document.querySelectorAll('#novaUlt .nu-slash').length, cut: $('#half2').classList.contains('ult-sever'), inHalf: $('#novaUlt').parentNode === $('#half2') }));
+    assert.deepEqual(a, { id: 'SEVER', slashes: 3, cut: true, inHalf: true }, 'split: 斷界＝NOVA 牌桌三道爪痕、牌變淡');
+    await page.waitForFunction(() => window.__ult.some((e) => e.type === 'ultEnd'), null, { timeout: T(20000), polling: 100 });
+    await page.waitForTimeout(T(100));
+    assert.equal(await page.evaluate(() => $('#novaUlt').classList.contains('on') || $('#half2').classList.contains('ult-sever')), false, 'split: 斷界結束收掉');
+    await page.keyboard.press('t');
+    await page.waitForFunction(() => $('#novaUlt').classList.contains('on') && $('#novaUlt').dataset.ult === 'BURN', null, { timeout: T(8000), polling: 30 });
+    assert.equal(await page.evaluate(() => document.querySelectorAll('#novaUlt .nu-fire').length), 5, 'split: 焚天＝NOVA 牌桌底部火舌');
+    await page.evaluate(() => { profile.pveSplit = false; });
+    assert.deepEqual(errors, [], 'split: 無頁面錯誤');
+    console.log('  split OK');
+  } finally { await g.close(); }
+}
+
+const RUNS = { split: runSplit, testurl: runTestUrl, gauge: runGauge, fire: runFire, slot2: runSlot2, denied: runDenied, reduced: runReduced };
 const only = process.env.BA_ONLY ? process.env.BA_ONLY.split(',') : Object.keys(RUNS);
 for (const k of only) await RUNS[k]();
 console.log('PASS pet-ult');

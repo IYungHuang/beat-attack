@@ -225,8 +225,35 @@ body:not(.in-game) #viewport {
 #ultAura[data-ult="SEVER"] { box-shadow: inset 0 0 50px 8px rgba(224,16,44,.3); }
 #ultAura[data-ult="BURN"] { background: linear-gradient(0deg, rgba(255,90,20,.3), rgba(255,90,20,0) 28%); box-shadow: inset 0 0 50px 8px rgba(255,106,20,.35); }
 #rival.ult-eclipse::before { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: 2; background: rgba(12,4,26,.55); box-shadow: inset 0 0 18px rgba(155,92,255,.6); } /* 不用 filter：面板整塊重新點陣化，落地那一幀可能卡 */
-#rival.ult-sever::after, #half2.ult-sever::after { content: ''; position: absolute; left: -6%; right: -6%; top: 50%; height: 6px; pointer-events: none; transform: rotate(-14deg); background: linear-gradient(90deg, rgba(224,16,44,0), #ff2a3d 20%, #fff 50%, #ff2a3d 80%, rgba(224,16,44,0)); box-shadow: 0 0 14px #e0102c; }
-#rival.ult-burn, #half2.ult-burn { box-shadow: 0 0 0 2px rgba(255,120,30,.8), 0 0 26px 6px rgba(255,90,20,.7); }
+#rival.ult-sever::after { content: ''; position: absolute; left: -6%; right: -6%; top: 50%; height: 6px; pointer-events: none; transform: rotate(-14deg); background: linear-gradient(90deg, rgba(224,16,44,0), #ff2a3d 20%, #fff 50%, #ff2a3d 80%, rgba(224,16,44,0)); box-shadow: 0 0 14px #e0102c; }
+#rival.ult-burn { box-shadow: 0 0 0 2px rgba(255,120,30,.8), 0 0 26px 6px rgba(255,90,20,.7); }
+/* PvE 對戰檢視：攻擊 NOVA 的奧義直接演在右邊 NOVA 的牌桌上（#half2 > #novaUlt；只動 transform／opacity） */
+#novaUlt { position: absolute; inset: 0; z-index: 3; pointer-events: none; overflow: hidden; opacity: 0; transition: opacity .3s; }
+#novaUlt.on { opacity: 1; }
+#novaUlt > i { position: absolute; display: block; pointer-events: none; }
+#novaUlt[data-ult="SEVER"] { background: radial-gradient(ellipse at 50% 50%, rgba(90,0,14,.2), rgba(70,0,10,.5)); }
+#novaUlt .nu-slash { left: -15%; width: 130%; height: 9px; top: var(--y); border-radius: 6px; transform: rotate(-26deg) scaleX(0); transform-origin: 0 50%;
+  background: linear-gradient(90deg, rgba(255,40,60,0), #ff2a3d 14%, #fff 50%, #ff2a3d 86%, rgba(255,40,60,0)); box-shadow: 0 0 16px 4px rgba(224,16,44,.85); }
+#novaUlt.on .nu-slash { animation: nuSlash .26s cubic-bezier(.2,.85,.2,1) var(--d) both; }
+@keyframes nuSlash { to { transform: rotate(-26deg) scaleX(1); } }
+#half2.ult-sever .track .card { opacity: .4; } /* 被斬斷：NOVA 的牌變淡 */
+#novaUlt[data-ult="BURN"] { background: linear-gradient(0deg, rgba(255,70,10,.55), rgba(255,120,30,.18) 40%, rgba(255,120,30,0) 68%); box-shadow: inset 0 0 40px 6px rgba(255,100,20,.55); }
+#novaUlt .nu-fire { bottom: -6%; width: 22%; height: 46%; left: var(--x); border-radius: 50% 50% 30% 30%; transform-origin: 50% 100%;
+  background: radial-gradient(ellipse at 50% 85%, #fff2b0 0, #ffb030 22%, rgba(255,80,10,.85) 48%, rgba(200,30,0,0) 72%); }
+#novaUlt.on .nu-fire { animation: nuFire var(--t) ease-in-out var(--d) infinite alternate; }
+@keyframes nuFire { from { transform: scale(1, .7); opacity: .75; } to { transform: scale(.85, 1.15); opacity: 1; } }
+#novaUlt .nu-zero { font: 900 42px/1 var(--f-display, sans-serif); color: #d8d8d8; text-shadow: 0 0 10px rgba(255,90,20,.9); transform: translate(-50%, -50%); }
+#novaUlt[data-ult="ECLIPSE"] { background: radial-gradient(ellipse at 50% 42%, rgba(4,0,10,.86) 30%, rgba(14,4,30,.94)); box-shadow: inset 0 0 60px 12px rgba(155,92,255,.55); }
+#novaUlt .nu-sun { left: 50%; top: 40%; width: 46%; aspect-ratio: 1; border-radius: 50%; transform: translate(-50%, -50%) scale(.6); background: #050008;
+  box-shadow: 0 0 0 2px rgba(214,190,255,.9), 0 0 30px 10px rgba(155,92,255,.85), 0 0 90px 30px rgba(110,50,220,.5); }
+#novaUlt.on .nu-sun { animation: nuSun .5s cubic-bezier(.2,.8,.2,1) both; }
+@keyframes nuSun { to { transform: translate(-50%, -50%) scale(1); } }
+#novaUlt.flash { opacity: 1; animation: nuFlash .45s ease-out both; }
+@keyframes nuFlash { 0% { background: rgba(255,214,120,.55); } 100% { background: rgba(255,214,120,0); } }
+.nu-beam { position: absolute; z-index: 6; height: 6px; left: 0; top: 0; border-radius: 4px; pointer-events: none; transform-origin: 0 50%;
+  background: linear-gradient(90deg, rgba(255,214,120,.2), #fff6d0 60%, #fff); box-shadow: 0 0 14px 4px rgba(255,201,74,.85); }
+body.reduced-motion #novaUlt .nu-fire, body.reduced-motion #novaUlt .nu-slash, body.reduced-motion #novaUlt .nu-sun { animation: none; transform: none; }
+body.reduced-motion #novaUlt .nu-slash { transform: rotate(-26deg); }
 body.reduced-motion .pet-chip.ult-ready { animation: none; box-shadow: 0 0 12px rgba(255,211,106,.6); }
 body.reduced-motion .pet-chip.act { background: rgba(255,215,94,.16); }
 body.reduced-motion .pet-chip.act::after { display: none; }
@@ -3727,6 +3754,10 @@ document.documentElement.dataset.theme = window.__theme;
               </button>
             </span>
           </div>
+          <button class="mbtn toggle" id="mPveSplit" aria-pressed="false">
+            <b>對戰 NOVA 時顯示 NOVA 的牌桌（左 70% 自己、右 30% NOVA；寬螢幕、滑鼠操作才生效）</b>
+            <span>關</span>
+          </button>
           <button class="mbtn toggle" id="mSceneEvents" aria-pressed="true">
             <b>場景事件（對戰 NOVA、每日挑戰；依主題：霓虹＝跑車／悍馬、躁動＝駭客／警察、靜謐＝賜福）</b>
             <span>開</span>
@@ -4863,7 +4894,7 @@ function onSideEvent(e, sd) {
         fireFeedback('castBlocked', null, { text: `${a.name} ✕ +15`, below: true });
         rivalFeed(`你擋下了【${a.name}】`, 'good');
       } else if (e.result === 'reflected') fireFeedback('castBlocked', null, { text: 'REFLECT', below: true });
-      else if (e.result === 'sanct') { fireFeedback('castBlocked', null, { text: '聖域 ↩', below: true }); rivalFeed(`曙光聖域彈回了【${a.name}】`, 'good'); } // W14c
+      else if (e.result === 'sanct') { fireFeedback('castBlocked', null, { text: '聖域 ↩', below: true }); rivalFeed(`曙光聖域彈回了【${a.name}】`, 'good'); if (pveSplit()) novaUltBeam(); } // W14c；對戰檢視：金光打回 NOVA 牌桌
       else if (e.result === 'decoyed') { // W10a 誘餌
         fireFeedback('castBlocked', null, { text: "誘餌", below: true });
         rivalFeed(`NOVA 的【${a.name}】打在誘餌上`, 'good');
@@ -4932,6 +4963,7 @@ function onSideEvent(e, sd) {
     case 'aiDeal': renderRival(); if (pveSplit()) queueDeal(trackOf(1, e.track)); if (e.infected) sceneInfectFx(1, e.track, e.step, NV().tops[e.track]); break; // renderDeal 讀 sideOf(1).tops＝NOVA 的頂牌
     case 'aiAct':
       if (pveSplit() && (e.res === 'hit' || e.res === 'late' || e.res === 'joker')) { const t2 = trackOf(1, e.track); if (t2 && t2.topEl) t2.topEl.classList.add('hit'); }
+      if (pveSplit() && (e.res === 'hit' || e.res === 'joker') && NV().ultBurn && curStep() < NV().ultBurn) novaUltZero(e.track); // W14c 焚天：拍中不得分
       if (e.res === 'late') rivalFeed(`NOVA 慢了一拍（${e.track} 軌）`, 'good');
       else if (e.res === 'hit') rivalFeed(`NOVA 拍中 ${e.track} 軌`, '');
       else if (e.res === 'trap') rivalFeed('NOVA 踩到陷阱 −200', 'good');
@@ -6970,6 +7002,11 @@ function updateSettingsUI() {
     cbBtn.setAttribute('aria-pressed', String(profile.cbSafe));
     cbBtn.querySelector('span').textContent = profile.cbSafe ? '開' : '關';
   }
+  const psBtn = $('#mPveSplit'); // PvE 對戰檢視：未設定＝關
+  if (psBtn) {
+    psBtn.setAttribute('aria-pressed', String(!!profile.pveSplit));
+    psBtn.querySelector('span').textContent = profile.pveSplit ? '開' : (pveSplitDevice() ? '關' : '關（需寬螢幕＋滑鼠）');
+  }
   const seBtn = $('#mSceneEvents'); // W18d：未設定＝開
   if (seBtn) {
     seBtn.setAttribute('aria-pressed', String(profile.sceneEvents !== false));
@@ -8953,7 +8990,8 @@ function hushMelt() {
   return 'melt';
 }
 // W14c 曙光聖域的 3D 光翼（流明 Lv3 模型切出光翼展開）；開局時趁空檔建好，只在顯示時繪製
-const ultWings = BA.createUltWings ? BA.createUltWings({ parent: () => viewport, anchor: () => $('#scaler'), stage: () => $('#ultStage'), rect: () => viewport.getBoundingClientRect() }) : null;
+const ultWings = BA.createUltWings ? BA.createUltWings({ parent: () => viewport, anchor: () => $('#scaler'), stage: () => $('#ultStage'), rect: () => viewport.getBoundingClientRect(),
+  centerX: () => { if (!pveSplit()) return 0; const v = viewport.getBoundingClientRect(), a = lanesRect(); return (a.left + a.width / 2 - v.left) / v.width - 0.5; } }) : null;
 addEventListener('resize', () => { if (ultWings && ultWings.ready) ultWings.resize(); });
 // ---- W14c 寵物奧義（規則在引擎；這裡吃 ultGauge／ultGo／ultLand／ultEnd／ultDenied）----
 var ultFx = null; // { id, slot, from, land, started } 進行中的演出；null＝沒有
@@ -9057,6 +9095,7 @@ function ultLandFx(e) {
   if (e.id === 'SANCT' && ultWings && ultWings.visible) ultWings.show('open'); // 退到牌桌後方、光翼全展開罩住牌桌
   const cls = { ECLIPSE: 'ult-eclipse', SEVER: 'ult-sever', BURN: 'ult-burn' }[e.id];
   if (cls) { const rv = $('#rival'); if (rv) rv.classList.add(cls); const h2 = $('#half2'); if (h2 && pveSplit()) h2.classList.add(cls); }
+  if (cls && pveSplit()) novaUltOn(e.id); // 對戰檢視：效果直接演在 NOVA 的牌桌上
   const name = (BA.PETS || []).map((p) => p.ult).find((u) => u && u.id === e.id);
   if (name) rivalFeed(`【${name.name}】`, 'good');
   if (e.id === 'ECLIPSE') renderRival();
@@ -9067,7 +9106,46 @@ function ultEndFx(e) {
   ultFx = null;
   if (ULT_TEST && !playback && ME().ult) { ME().ult = { g: BA.CONFIG.ult.max, used: false }; updatePetChip(); } // W14c 測試網址：放完補滿，同一場可以再放
 }
+// ---- PvE 對戰檢視：NOVA 牌桌上的奧義特效（#half2 > #novaUlt） ----
+function novaUltEl() {
+  let el = $('#novaUlt'); if (el) return el;
+  const h2 = $('#half2'); if (!h2) return null;
+  el = document.createElement('div'); el.id = 'novaUlt'; el.setAttribute('aria-hidden', 'true'); h2.appendChild(el);
+  return el;
+}
+function novaUltOn(id) {
+  const el = novaUltEl(); if (!el) return;
+  el.dataset.ult = id; el.textContent = '';
+  const add = (cls, vars) => { const i = document.createElement('i'); i.className = cls; Object.entries(vars || {}).forEach(([k, v]) => i.style.setProperty(k, v)); el.appendChild(i); };
+  if (id === 'SEVER') [['28%', '0s'], ['46%', '.08s'], ['64%', '.16s']].forEach(([y, d]) => add('nu-slash', { '--y': y, '--d': d })); // 三道爪痕依序劃過
+  else if (id === 'BURN') [0, 1, 2, 3, 4].forEach((k) => add('nu-fire', { '--x': `${-4 + k * 21}%`, '--d': `${(k * 0.11).toFixed(2)}s`, '--t': `${(0.32 + (k % 3) * 0.07).toFixed(2)}s` })); // 底部火舌
+  else if (id === 'ECLIPSE') add('nu-sun');
+  el.classList.remove('on', 'flash'); void el.offsetWidth; el.classList.add('on');
+}
+function novaUltOff() {
+  const el = $('#novaUlt'); if (!el) return;
+  el.classList.remove('on', 'flash');
+  setTimeout(() => { if (!el.classList.contains('on')) el.textContent = ''; }, 400);
+}
+function novaUltZero(track) { // 焚天中 NOVA 拍中：那張牌上跳出灰色的「0」
+  const el = $('#novaUlt'), t = trackOf(1, track); if (!el || !t || !t.topEl || !el.animate) return;
+  const r = t.topEl.getBoundingClientRect(), h = $('#half2').getBoundingClientRect();
+  const z = document.createElement('i'); z.className = 'nu-zero'; z.textContent = '0'; z.style.left = `${r.left + r.width / 2 - h.left}px`; z.style.top = `${r.top + r.height * 0.4 - h.top}px`; el.appendChild(z);
+  z.animate([{ opacity: 0, transform: 'translate(-50%, -30%) scale(.6)' }, { opacity: 1, transform: 'translate(-50%, -50%) scale(1.1)', offset: 0.25 }, { opacity: 0, transform: 'translate(-50%, -120%) scale(1)' }], { duration: 700, easing: 'ease-out', fill: 'both' }).onfinish = () => z.remove();
+}
+function novaUltBeam() { // 曙光聖域反彈：金光從自己的牌桌射向 NOVA 的牌桌，NOVA 那邊閃一下
+  const el = novaUltEl(), h2 = $('#half2'); if (!el || !h2 || !viewport.animate) return;
+  const v = viewport.getBoundingClientRect(), a = lanesRect(), b = h2.getBoundingClientRect();
+  const x1 = a.left + a.width / 2 - v.left, y1 = a.top + a.height * 0.45 - v.top, x2 = b.left + b.width / 2 - v.left, y2 = b.top + b.height * 0.42 - v.top;
+  const len = Math.hypot(x2 - x1, y2 - y1), ang = Math.atan2(y2 - y1, x2 - x1) * 180 / Math.PI;
+  if (!sceneReduced()) {
+    const beam = document.createElement('i'); beam.className = 'nu-beam'; beam.style.width = `${len}px`; viewport.appendChild(beam);
+    beam.animate([{ transform: `translate(${x1}px, ${y1}px) rotate(${ang}deg) scaleX(0)`, opacity: 1 }, { transform: `translate(${x1}px, ${y1}px) rotate(${ang}deg) scaleX(1)`, opacity: 1, offset: 0.4 }, { transform: `translate(${x1}px, ${y1}px) rotate(${ang}deg) scaleX(1)`, opacity: 0 }], { duration: 450, easing: 'ease-out', fill: 'both' }).onfinish = () => beam.remove();
+  }
+  el.dataset.ult = 'SANCT'; el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash');
+}
 function ultAuraOff() {
+  novaUltOff();
   if (ultWings && ultWings.visible) ultWings.show('off');
   const au = $('#ultAura'); if (au) au.classList.remove('on');
   ['#rival', '#half2'].forEach((sel) => { const el = $(sel); if (el) el.classList.remove('ult-eclipse', 'ult-sever', 'ult-burn'); });
@@ -9292,7 +9370,9 @@ function sceneJolt(kind, ids) {
     el._joltT = setTimeout(() => el.classList.remove('jolt'), J.wob);
   });
 }
-const pveSplitWanted = () => /[?&]split=pve(&|$)/.test(location.search) && matchMedia('(min-width: 900px)').matches && !matchMedia('(pointer: coarse)').matches;
+// PvE 對戰檢視：設定「顯示 NOVA 的牌桌」（profile.pveSplit）或測試網址 ?split=pve；只在寬螢幕＋滑鼠（手機牌太小、會擋操作）。?split=off 強制關
+function pveSplitDevice() { return matchMedia('(min-width: 900px)').matches && !matchMedia('(pointer: coarse)').matches; } // function：設定面板開機就會讀
+const pveSplitWanted = () => !/[?&]split=off(&|$)/.test(location.search) && (/[?&]split=pve(&|$)/.test(location.search) || !!profile.pveSplit) && pveSplitDevice();
 function setPveSplit(on) {
   const was = pveSplit();
   document.body.classList.toggle('pve-split', on);
@@ -10888,6 +10968,11 @@ if (new URLSearchParams(location.search).has('dev')) {
   };
 }
 document.querySelectorAll('.stg-tab').forEach((b) => b.addEventListener('click', () => switchSettingsTab(b.dataset.tab)));
+$('#mPveSplit').addEventListener('click', () => { // PvE 對戰檢視開關（只影響下一局）
+  profile.pveSplit = !profile.pveSplit;
+  save();
+  updateSettingsUI();
+});
 $('#mSceneEvents').addEventListener('click', () => { // W18d：場景事件開關（只影響下一局）
   profile.sceneEvents = profile.sceneEvents === false;
   save();
