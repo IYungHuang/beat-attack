@@ -4999,7 +4999,7 @@ function onSideEvent(e, sd) {
     case 'deal': queueDeal(t, e.at); if (e.infected) sceneInfectFx(sd, e.track, e.step, e.card); break; // W18b §9 感染：新牌已是駭客牌（引擎），這裡加入場動畫＋游標點擊
     case 'fxTip': if (!state.seenFx[e.fx]) { state.seenFx[e.fx] = true; coachSay(FX[e.fx].tip); } break;
     case 'fx':
-      if (e.fx === 'SWAP') { applyLayout(); popAt(t, '⇄ 換位', 'info'); sfx('whoosh'); }
+      if (e.fx === 'SWAP') { applyLayout(); popAt(t, e.back ? '⇄ 歸位' : '⇄ 換位', 'info'); sfx('whoosh'); } // back＝換位 3 小節到期換回
       else if (e.fx === 'LINK') popAt(t, '≈ 連線', 'info');
       else if (e.fx === 'SHIFT') { popAt(t, '↻ 視角偏轉', 'info'); sfx('whoosh'); }
       else if (e.fx === 'DOUBLE') popAt(t, '×2 加倍', 'info');
@@ -5367,7 +5367,7 @@ function newDealer(seed) {
 }
 function rebuildDeck() {
   deck = BA.buildDeck({ seed: dealSeed, chart: dealCfg.def, slots: dealCfg.slots, dropChance: dealCfg.dropChance,
-    ablPicker: (rnd) => drawOptions(1, WEIGHTS.drop, [], rnd)[0], jokerRate: dealCfg.jokerRate }); // W18b §9：躁動牌堆小丑牌機率（其他場合 undefined）
+    ablPicker: (rnd) => drawOptions(1, WEIGHTS.drop, [], rnd)[0], jokerRate: dealCfg.jokerRate, noSwap: !!dealCfg.noSwap }); // W18b §9：躁動牌堆小丑牌機率（其他場合 undefined）；換位等級 0 不出換位牌
   return deck;
 }
 const ensureSeed = () => (dealSeed !== null ? dealSeed : (dealSeed = freshSeed()));
@@ -8601,12 +8601,17 @@ function startSong(def, opts) {
   const flick = opts.replay ? (opts.replay.flick || null)
     : (opts.kind === 'match' && opts.rival && !opts.twoP && !online.on && FLICK_TEST !== 0 && BA.flickInit ? { ...BA.flickInit(opts.novaLevel), ...(FLICK_TEST != null ? { rate: FLICK_TEST, novaRate: FLICK_TEST } : {}) } : null);
   if (flick) match.world.flick = flick;
+  // 換位牌等級（製作人 2026-11-03）：對戰 NOVA、每日挑戰、本地雙人；NOVA 難度與曲子星級取較簡單的（雙人只看星級）。
+  // 線上、教學、練習不設＝舊規則。回放沿用原場等級（舊回放沒有＝舊規則）。
+  const swapTier = opts.replay ? opts.replay.swapTier
+    : ((opts.kind === 'match' || opts.kind === 'pvp') && !online.on ? BA.swapTier(opts.twoP ? null : opts.novaLevel, def.meta && def.meta.difficulty) : undefined);
+  if (swapTier != null) match.world.swapTier = swapTier;
   hushAudioSetup(); // W18e：有靜默的對局才建音樂濾波器（其他局音訊路由與以前相同）；W14c：有奧義的局也建
   ultClear(); ultWarm(); // W14c
   if (match.world.sceneFx && match.world.sceneFx.hushSteps) (window.requestIdleCallback || ((f) => setTimeout(f, 200)))(() => hushFrostPaint(), { timeout: 1500 }); // W18e：冷霜開局時趁空檔先畫好，預告那一刻不卡
   // 開局一次產生整副牌：落點全集＝有計畫（對戰）用計畫的 list；沒有計畫（教學 2 實戰、練習）用不帶間隔、只排除靜態停牌的計畫
   dealCfg = { def, slots: (match.world.dealPlan || BA.planDeals(def, { holdSteps: BA.CONFIG.linkHoldSteps })).list, dropChance: opts.kind === 'match' ? BA.CONFIG.dropChance : 0,
-    jokerRate: BA.sceneJokerRate(sceneFx) };
+    jokerRate: BA.sceneJokerRate(sceneFx), noSwap: swapTier === 0 };
   rebuildDeck();
   state.novaLevel = opts.novaLevel || null; // 本局套用的 NOVA 難度（結算畫面顯示）
   resetRival();
@@ -8625,7 +8630,7 @@ function startSong(def, opts) {
     soloShadow = BA.createMatch({ env: BA.matchEnvFromChart(def, { songStart, seed: dealSeed }), init: { world: { dealPlan: match.world.dealPlan } } });
     recorder = BA.createRecorder({ cfg: BA.cfgHash(), chart: def.id, seed: dealSeed, kind: opts.kind, s0: songStart, laneGapMs: opts.laneGapMs || 0, maxEmptyMs: opts.maxEmptyMs || 0,
       dropChance: dealCfg.dropChance, loadout: ME().loadout.slice(), levels: runInit.levels, branches: runInit.branches, growth: runInit.growth,
-      novaOn: runInit.novaOn, ai: runInit.ai, nova: state.novaLevel, energy: opts.energy || 0, ...(match.world.sceneFx ? { sceneFx: match.world.sceneFx } : {}), ...(match.world.flick ? { flick: match.world.flick } : {}), ...(runInit.pet ? { pet: runInit.pet } : {}), ...(runInit.pets && runInit.pets.length > 1 ? { pets: runInit.pets } : {}) });
+      novaOn: runInit.novaOn, ai: runInit.ai, nova: state.novaLevel, energy: opts.energy || 0, ...(match.world.sceneFx ? { sceneFx: match.world.sceneFx } : {}), ...(match.world.flick ? { flick: match.world.flick } : {}), ...(swapTier != null ? { swapTier } : {}), ...(runInit.pet ? { pet: runInit.pet } : {}), ...(runInit.pets && runInit.pets.length > 1 ? { pets: runInit.pets } : {}) });
   }
   resetLayers();
   state.running = true; state.playing = true;

@@ -126,6 +126,14 @@
     hard:   { name: '困難', blurb: '極高侵略性施法與搶拍。' },
     hell:   { name: '地獄', blurb: '神經反應極限，極難勝過。' },
   };
+  // 換位牌等級（製作人 2026-11-03）：NOVA 難度與曲子星級取較簡單的。0＝不出換位牌；1＝只換相鄰軌；2＝任何一軌。
+  // 等級 1、2 換位維持 3 小節後換回（引擎 world.swapTier）。沒有 NOVA 難度（本地雙人）只看星級。NOVA 的反轉不受影響。
+  BA.swapTier = function (level, star) {
+    var byStar = !(star >= 3) ? 0 : star >= 4 ? 2 : 1;
+    if (BA.novaLevels.indexOf(level) < 0) return byStar;
+    var byLevel = level === 'easy' ? 0 : level === 'normal' ? 1 : 2;
+    return Math.min(byLevel, byStar);
+  };
   BA.novaLevelKey = function (level) {
     return BA.novaLevels.indexOf(level) >= 0 ? level : 'normal';
   };

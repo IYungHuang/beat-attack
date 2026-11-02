@@ -9,6 +9,7 @@ const RUN = (chartId, seed, sc) => {
   profile.wins = 0; // 0 勝＝PvE 成長 0 階
   startMatch(chartId);
   if (window.__onMatch) window.__onMatch(match); // 探針（tools/nova-harm-probe.mjs）掛事件用
+  if (!(sc && sc.swap)) { delete match.world.swapTier; dealCfg.noSwap = false; } // 換位分級（2026-11-03）：既有情境固定舊規則（golden 不隨遊戲預設變動）；下一行重建牌堆時生效
   newDealer(seed); // 以固定種子重建牌堆；NOVA 決策亂數同樣由此種子衍生
   if (typeof stopTrackAudio === 'function') stopTrackAudio();
   const TICK = 0.005, RT = [0.45, 0.70, 1.10, 2.10];
@@ -24,6 +25,7 @@ const RUN = (chartId, seed, sc) => {
   if (sc && sc.pet) extra.pet = []; // W11：只有寵物情境記錄；既有 fixture 不受影響
   if (sc && sc.ult) extra.ult = []; // W14c：只有奧義情境記錄
   if (sc && sc.flick) extra.flick = []; // W20：只有甩牌情境記錄
+  if (sc && sc.swap) extra.swap = []; // 換位分級：只有換位情境記錄
   if (!(sc && sc.flick)) delete match.world.flick; // W20：既有情境固定不出甩牌（golden 不隨遊戲預設變動）
   // 逐事件（Q-B6）：玩家每次計分變動 ['s', 步, 細分, delta] 與每次拍牌／共鳴結果 ['r', 步, 細分, res, grade]
   const perEvent = [], at = { step: -1, k: 0 };
@@ -39,6 +41,7 @@ const RUN = (chartId, seed, sc) => {
     else if (sc.pet && e.type === 'petAct') extra.pet.push([match.curStep(clockOverride), e.id, e.cleared, e.uses]);
     else if (sc.ult && /^ult(Go|Land|End)$/.test(e.type)) extra.ult.push([match.curStep(clockOverride), e.type, e.id]);
     else if (sc.flick && /^flick(Open|Cover|Cancel|Blocked|Void)?$/.test(e.type)) extra.flick.push([match.curStep(clockOverride), e.type, e.side, e.track, e.dir == null ? null : e.dir, e.ok == null ? null : e.ok]);
+    else if (sc.swap && e.type === 'fx' && e.fx === 'SWAP' && e.side === 0) extra.swap.push([e.step, e.track, e.other, e.back ? 1 : 0, ['A', 'S', 'D', 'F'].map((k) => S.slots[k]).join('')]); // 換位分級：每次換位／換回與換後的版面
     if (sc.flick && e.type === 'flickOpen' && e.side === 0) { const d = e.dir, k = match.curStep(clockOverride) % 3; acts.push({ at: clockOverride + 0.12, fn: () => { if (!state.playing) return; const L = [0, 1, 2, 3].filter((x) => W.tracks[BA.MATCH_TRACK_IDS[x]].active); match.input(0, { type: 'flick', dir: k === 0 ? L[(L.indexOf(d) + 1) % L.length] : d }, clockOverride); } }); } // W20：三張照推薦兩張、自選別軌一張
   });
   const vec = () => [S.score, S.combo, S.energy, S.hits, S.misses, N.score, N.combo, N.energy,

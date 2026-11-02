@@ -178,7 +178,8 @@ function simMatch(player, nova) {
   const plan = gapSteps ? planOf(nova) : null;
   const seed = Math.floor(R() * 4294967296);
   const sceneFx = SCENE ? (SCENE_KIND === 'mix' ? BA.sceneFxMeta(CHART, seed, null, SCENE_NAME) : BA.sceneFxMeta(CHART, seed, { kind: SCENE_KIND }, SCENE_NAME)) : null;
-  const deck = BA.buildDeck({ seed, chart: CHART, slots: (plan || STATIC_PLAN).list, dropChance: CFG.dropChance, ablPicker, jokerRate: BA.sceneJokerRate(sceneFx) }); // W18b §9：躁動牌堆小丑牌 16.25%
+  const swapTier = BA.swapTier(CUR_LEVEL, CHART.meta && CHART.meta.difficulty); // 換位分級（2026-11-03）：與遊戲同規則產生牌堆
+  const deck = BA.buildDeck({ seed, chart: CHART, slots: (plan || STATIC_PLAN).list, dropChance: CFG.dropChance, ablPicker, jokerRate: BA.sceneJokerRate(sceneFx), noSwap: swapTier === 0 }); // W18b §9：躁動牌堆小丑牌 16.25%
   const env = BA.matchEnvFromChart(CHART, { seed, mode: 'song', kind: 'match' });
   env.deck = () => deck;
   const sideInit = {};
@@ -190,6 +191,7 @@ function simMatch(player, nova) {
     nova: { on: true }, ai: { skill: nova.skill, castChance: nova.castChance, harmChance: nova.harmChance, delayMin: nova.delayMin, delayMax: nova.delayMax, hushSlip: nova.hushSlip } } });
   m.world.dealPlan = plan; m.world.laneGapSteps = gapSteps;
   if (sceneFx) m.world.sceneFx = sceneFx;
+  m.world.swapTier = swapTier;
   const pl = BA.createPlayerAi(m, { p: player.p, rtMu: player.rtMu, rtSd: player.rtSd, logn: player.logn, lat: LAT, harmExtra: HARM_EXTRA,
     attLane: ATT_LANE, attW: ATT_W, attK: ATT_K, ruleCost: RULE_COST, ruleDur: RULE_DUR, scan: SCAN, wrongMult: WRONG_MULT, cards: CARDS, stepSec: STEP, songStart: 0, foreRt: FORE_RT, foreAtt: FORE_ATT, foreHarm: FORE_HARM, hexRotate: HEX_ROTATE, odAny: OD_ANY, ult: PET_ULT ? ULT_POLICY : null, ...(FLICK ? { flick: { ok: FLICK_OK, best: FLICK_BEST, rt: FLICK_RT } } : {}) }, R);
   const ultRec = { full: null, fire: null };

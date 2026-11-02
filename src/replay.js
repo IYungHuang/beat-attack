@@ -83,7 +83,7 @@
     var plan = rep.laneGapMs > 0 ? BA.planDeals(chart, { gapMs: rep.laneGapMs, maxEmptyMs: rep.maxEmptyMs, holdSteps: cfg.linkHoldSteps }) : null;
     var slots = (plan || BA.planDeals(chart, { holdSteps: cfg.linkHoldSteps })).list;
     var deck = BA.buildDeck({ seed: rep.seed, chart: chart, slots: slots, dropChance: rep.dropChance, ablPicker: BA.dropPick,
-      jokerRate: BA.sceneJokerRate ? BA.sceneJokerRate(rep.sceneFx) : undefined }); // W18b §9：躁動回放的牌堆用躁動小丑牌機率
+      jokerRate: BA.sceneJokerRate ? BA.sceneJokerRate(rep.sceneFx) : undefined, noSwap: rep.swapTier === 0 }); // W18b §9：躁動回放的牌堆用躁動小丑牌機率；換位等級 0 不出換位牌
     var env = BA.matchEnvFromChart(chart, { songStart: rep.s0, seed: rep.seed, mode: 'song', kind: rep.kind });
     env.deck = function () { return deck; };
     var sideInit = { loadout: rep.loadout.slice(), levels: rep.levels || {}, branches: rep.branches || {}, growth: rep.growth || null };
@@ -91,6 +91,7 @@
     else if (rep.pet) sideInit.pet = rep.pet; // W11：舊回放沒有 pet 欄位，不建立 side.pet
     var wInit = { sec: env.secOfBar(0) };
     if (rep.flick) wInit.flick = rep.flick; // W20：舊回放沒有 flick＝不出甩牌，逐位元重播不變
+    if (rep.swapTier != null) wInit.swapTier = rep.swapTier; // 換位等級：舊回放沒有＝舊規則（任何一軌、永久），逐位元重播不變
     var m = BA.createMatch({ env: env, init: { side: sideInit,
       world: wInit, nova: { on: !!rep.novaOn }, ai: rep.ai } });
     if (rep.energy) m.sides[0].energy = rep.energy; // 開局能量（index：opts.energy）

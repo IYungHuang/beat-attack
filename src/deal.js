@@ -93,7 +93,7 @@
     function maybeSpecial(c, specials) {
       var r = deck();
       if (r < cfg.resRate) c.fx = 'RES';
-      else if (specials && r < cfg.resRate + cfg.fxRate) c.fx = pick(['SWAP', 'LINK', 'SHIFT']);
+      else if (specials && r < cfg.resRate + cfg.fxRate) c.fx = pick(opts.noSwap ? ['LINK', 'LINK', 'SHIFT'] : ['SWAP', 'LINK', 'SHIFT']); // 換位等級 0：抽到換位改成連線（同一次抽籤，其他牌不變）
       else if (specials && r < cfg.resRate + cfg.fxRate + cfg.fx2Rate) c.fx = pick(['DOUBLE', 'REST']);
     }
     function biasHarmony(c, trackId, activeIds) {
@@ -223,7 +223,7 @@
       dcfg = {}; Object.keys(src0).forEach(function (k) { dcfg[k] = src0[k]; });
       dcfg.jokerRate = opts.jokerRate;
     }
-    var d = createDealer({ seed: opts.seed, cfg: dcfg, ablPicker: opts.ablPicker });
+    var d = createDealer({ seed: opts.seed, cfg: dcfg, ablPicker: opts.ablPicker, noSwap: !!opts.noSwap });
     var seed = d.seed, cfg = d.cfg;
     var chart = opts.chart || { sections: [] };
     var slots = opts.slots || [];
