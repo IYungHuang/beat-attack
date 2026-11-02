@@ -454,6 +454,14 @@ body.theme-xfade, body.theme-xfade * { transition: background-color .9s ease, co
   background: radial-gradient(closest-side, var(--sc, rgba(55,232,255,.4)), transparent);
   pointer-events: none;
 }
+/* 地板節拍光（beatFloor）＋落地光圈（beatLand）：躺在牌影同一個地板平面上，平時透明，由 WAAPI 每拍打亮 */
+.tshadow > i { position: absolute; left: 50%; top: 50%; border-radius: 50%; opacity: 0; pointer-events: none; will-change: transform, opacity; } /* 一開始就建好圖層：第一拍才建層會讓開局卡一幀（perf-retina whiteStart 實測） */
+.bf-pulse { width: 240px; height: 140px; margin: -70px 0 0 -120px; background: radial-gradient(closest-side, rgba(150,245,255,.95), rgba(55,232,255,.45) 45%, rgba(55,232,255,0)); }
+.bf-land { width: 170px; height: 100px; margin: -50px 0 0 -85px; border: 3px solid rgba(255,255,255,.95); box-shadow: 0 0 14px rgba(150,245,255,.8), inset 0 0 10px rgba(150,245,255,.6); }
+[data-theme="dystopia"] .bf-pulse { background: radial-gradient(closest-side, rgba(255,200,140,.95), rgba(255,130,50,.45) 45%, rgba(255,130,50,0)); }
+[data-theme="dystopia"] .bf-land { box-shadow: 0 0 14px rgba(255,160,80,.8), inset 0 0 10px rgba(255,160,80,.6); }
+[data-theme="white"] .bf-pulse { background: radial-gradient(closest-side, rgba(40,140,210,.75), rgba(40,140,210,.3) 45%, rgba(40,140,210,0)); }
+[data-theme="white"] .bf-land { border-color: rgba(30,110,180,.9); box-shadow: 0 0 10px rgba(40,140,210,.5); }
 .pile {
   position: absolute;
   left: -66px; top: -92px;
@@ -654,7 +662,8 @@ body.reduced-motion .card.banned-tap .face { animation: none; } /* 另外 JS 端
   box-shadow: 0 0 22px var(--cg), inset 0 0 16px var(--cg);
   overflow: hidden;
 }
-.card.enter .face { animation: dropIn .34s cubic-bezier(.15,.9,.3,1.12); }
+/* 畫面對拍（製作人 2026-11-02）：牌加速落下，在「聽到拍子」那一刻落定（--drop＝發牌時刻＋輸出延遲－現在，0.06～0.3 秒，renderDeal 設），落地輕壓一下 */
+.card.enter .face { animation: dropIn var(--drop, .12s) cubic-bezier(.55,0,1,.45) both, landSquash .16s ease-out var(--drop, .12s); }
 .card.hit .face { animation: hitPop .4s; }
 /* 拍過的牌留記號（製作人 2026-11-02 選 A）：拍中＝彈跳完沉下去、變淡、右上角綠勾；太慢＝同樣沉下、灰勾；拍錯／陷阱＝灰階、紅叉。
    數字與圖騰要讀得清楚（雙生法則拿新牌比殘影），透明度不低於 0.8。只在頂牌顯示，成為殘影（prev）後照殘影樣式。只動 transform／opacity（120Hz），灰階是靜態濾鏡不做過渡。 */
@@ -1106,10 +1115,11 @@ body:not(.in-game) #skimHandLayer { display: none; }
 
 @keyframes floorScroll { to { transform: translateY(90px); } }
 @keyframes dropIn {
-  0% { transform: translate3d(0, -80px, -560px) rotateX(-60deg); opacity: 0; }
-  70% { opacity: 1; }
+  0% { transform: translateY(-90px) scale(.82); opacity: 0; } /* 不用 translateZ／rotateX：牌面內容會在 3D 層被遮掉（實測落下途中整面空白） */
+  45% { opacity: 1; }
   100% { transform: none; opacity: 1; }
 }
+@keyframes landSquash { 0% { transform: scale(1.05, .93); } 100% { transform: none; } }
 @keyframes hitPop {
   0% { transform: scale(1); }
   35% { transform: scale(1.1); box-shadow: 0 0 46px var(--good), inset 0 0 26px var(--good); border-color: var(--good); }
@@ -5015,7 +5025,7 @@ function onSideEvent(e, sd) {
       updateSumChip();
       if (e.on) sfx('whoosh');
       break;
-    case 'beat': pulse = e.down ? 1 : 0.55; break;
+    case 'beat': pulse = e.down ? 1 : 0.55; beatFloor(e.down); break;
     case 'end': finish(); break;
     case 'scenePreview': scenePreview(e); break; // W18a
     case 'sceneGo': sceneGo(e); break;
@@ -5148,7 +5158,7 @@ const buildTracks = (cam, side) => TRACK_DEFS.map((d, i) => {
   const el = document.createElement('div');
   el.className = 'track off';
   el.innerHTML = `
-    <div class="tshadow"></div>
+    <div class="tshadow"><i class="bf-pulse"></i><i class="bf-land"></i></div>
     <div class="flickfloor" aria-hidden="true"><div class="fh-base"></div><div class="fh-beam"></div><div class="fh-echo"></div><div class="fh-fan"></div></div>
     <div class="pile"><div class="plate p3"></div><div class="plate p2"></div><div class="plate p1"></div></div>
     <div class="ghost"><small>NEXT</small><b></b><span></span></div>
@@ -5444,10 +5454,31 @@ function flushDeals() {
   const now = audio.ctx ? clockNow() : 0;
   for (const [t, at] of pendingDealAt) {
     if (!t || !SD(t).tops[t.id]) continue;
-    renderDeal(t, { instant: now - at > DEAL_RENDER_SLACK });
+    renderDeal(t, { instant: now - at > DEAL_RENDER_SLACK, at });
   }
   pendingDealAt.clear();
 }
+// 畫面對拍（製作人 2026-11-02 選 C 的 A：牌在拍點落定＋地板節拍光，強度中等）。引擎在音訊排程時間發事件，
+// 喇叭聽到的聲音晚 inputLagSec() 秒，所以地板光與落地光圈都延後到「聽到」那一刻。WAAPI 只動 transform／opacity（120Hz），不強制重排。
+function beatFloor(down) {
+  const lag = Math.round(inputLagSec() * 1000);
+  const list = twoP() || pveSplit() ? tracks.concat(tracks2) : tracks;
+  const peak = down ? 1 : 0.7;
+  const k = REDUCED ? [{ opacity: peak * 0.6 }, { opacity: 0 }]
+    : [{ opacity: 0, transform: 'scale(.7)' }, { opacity: peak, transform: 'scale(.85)', offset: 0.12 }, { opacity: peak * 0.55, transform: down ? 'scale(1.05)' : 'scale(.98)', offset: 0.45 }, { opacity: 0, transform: down ? 'scale(1.3)' : 'scale(1.12)' }];
+  for (const t of list) {
+    if (t.el.classList.contains('off')) continue;
+    const a = t.shadowEl.querySelector('.bf-pulse').animate(k, { duration: down ? 520 : 400, delay: lag, easing: 'ease-out' });
+    a.id = down ? 'beat-down' : 'beat';
+  }
+}
+// 牌落地那一刻（d 秒後）地板閃一圈白光
+function beatLand(t, d) {
+  if (REDUCED || !t.shadowEl) return;
+  t.shadowEl.querySelector('.bf-land').animate([{ opacity: 0.85, transform: 'scale(.45)' }, { opacity: 0, transform: 'scale(1.2)' }], { duration: 260, delay: Math.round(d * 1000), easing: 'ease-out' });
+}
+// 落牌動畫長度：讓牌在「聽到這一拍」時落定＝發牌時刻＋輸出延遲－現在（0.06～0.3 秒）
+const dropSec = (at) => (Number.isFinite(at) && audio.ctx ? Math.max(0.06, Math.min(0.3, at + inputLagSec() - clockNow())) : 0.12);
 function renderDeal(t, opts = {}) {
   const instant = !!opts.instant;
   t.pileEl.querySelectorAll('.card.prev').forEach((e) => e.remove());
@@ -5458,7 +5489,7 @@ function renderDeal(t, opts = {}) {
   }
   const el = cardEl(SD(t).tops[t.id]);
   el.classList.add('top');
-  if (!instant) el.classList.add('enter');
+  if (!instant) { const d = dropSec(opts.at); el.style.setProperty('--drop', d.toFixed(3) + 's'); el.classList.add('enter'); beatLand(t, d); }
   const c0 = SD(t).tops[t.id];
   if (sceneInfected && sceneInfected.has(c0)) { // W18b §9：感染的新牌第一次畫出來時播駭客入場動畫（之後重繪、蓋章後不再播，免得 hue-rotate 染到印章）
     sceneInfected.delete(c0);
