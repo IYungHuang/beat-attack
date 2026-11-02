@@ -11,9 +11,9 @@
 - `world.flick`＝`BA.flickInit(level)`（`src/flick.js`），開局傳入才有；沒有時所有甩牌程式碼不動，既有 golden 逐位元不變。
 - 發牌當下決定箭頭：`flickMark`（只用 `erng('flick', 席位×8＋軌碼, 步)`）；同一軌連續兩張不同方向。陷阱、鬼牌、失效牌、賜福牌、偽訊號、靜默、奧義停發、教學不出。
 - 拍中（PERFECT／GOOD）甩牌 → `side.flickWins` 加一個窗口（`winMs` 500，每張各自一個）＋ `flickOpen`；`input(0, {type:'flick', dir})` 的 `dir`＝選的扇形＝對手的軌序（0～3），給最早、還沒過期的那個窗口，發 `flick {best}`。
-- 甩 → `flickHit`：牌背停在對手選中的那一軌（`side.flickCover[軌]＝{ ms, until: null }`，發 `flickCover`），壓住現在的牌；那一軌**下一張**發到牌背底下時開始計時 `ms`（推薦份 `coverBestMs` 900、其他 `coverMs` 600；發 `flickCoverNext { until }`），時間到掀開。等待中那一軌被關掉＝`flickCoverEnd`。（製作人 2026-11-02：「打下一張」，畫面要合理。）
+- 甩 → `flickHit`：牌背飛到對手選中的那一軌上方**飄著**（`side.flickCover[軌]＝{ ms, until: null }`，發 `flickCover`），不影響現在那張牌；那一軌**下一張**發下的那一刻蓋下去並計時 `ms`（推薦份 `coverBestMs` 900、其他 `coverMs` 600；發 `flickCoverNext { until }`），時間到掀開。飄著時那一軌被關掉＝`flickCoverEnd`。同一軌飄著或蓋著時不接第二張（`flickBlocked`）。（製作人 2026-11-02：「打下一張」；牌在空中旋轉飄蕩，要作用時再蓋上去。）
   - 已被蓋住或正被鎖軌／霧化／雜訊壓著 → `flickBlocked`。不走 `cast()`：不算控制、不給奧義計量、不觸發控制免疫。
-  - NOVA 被蓋住：現在那張牌排好的拍牌以 `novaHit`（0.7）留下、否則取消（`erng('flick-cover')`，發 `flickCancel`）；發到牌背底下的下一張（以及蓋住期間的新牌）命中門檻 ×`novaHit`（`novaAi` 的 `x.flickSlow`，不取 nova-deal 亂數）。
+  - NOVA 被蓋住的牌（蓋下去那張與蓋住期間的新牌）命中門檻 ×`novaHit`（0.7）（`novaAi` 的 `x.flickSlow`，不取 nova-deal 亂數）；該拍卻沒拍到時發 `flickFoil`（畫面：NOVA 那一格紅閃＋抖＋✕）。
 - NOVA 拍中甩牌 → 以 `novaOk`（難度 0.40／0.55／0.70／0.80【推測】）出手，一律照推薦那一份（所以蓋玩家都是 0.9 秒）（`erng('flick-nova')`），發 `flick { side: 1, delayMs }`。
 - 方向只指向對手有開的軌（只開三軌的段落不會指向沒開的那一軌）。
 - 箭頭作廢（都發 `flickVoid`，畫面才熄得掉地板箭頭）：法則換掉後不再是目標（`flickVoidAll`，發 `flickVoid`）、駭客改小丑牌、警察蓋章。
@@ -21,7 +21,7 @@
 
 ## 3. 畫面與操作（`index.html`、`src/input.js`）
 - 扇形：牌正下方的全息投影（`.flickfloor`：地板光盤、光錐、往後仰 68° 的扇形＋殘影、掃描線），份數＝對手開著的軌數、推薦那一份金色；被牌背蓋住的軌不顯示（否則洩漏底下是甩牌）。不放牌面（製作人：太擠）。軌道標頭只留按鍵字母。
-- 甩：牌往扇形選中那一份的方向飛走（`flickFly`）；預設單人畫面時 NOVA 小面板那一軌蓋上青色牌背（`.chip.fcover`）。被蓋：牌背飛來斜 45～70°（順時針，露出左上、右下角標）壓住並停著（`flickCoverLand`），下一張發到底下後計時掀開（`flickCoverLift`）。
+- 甩：牌往扇形選中那一份的方向飛走（`flickFly`）。牌背飄著（`flickHoverStart`，旋轉＋上下飄）→ 下一張發下時俯衝蓋下、斜 45～70° 順時針露出左上與右下角標（`flickSlam`）→ 掀開（`flickCoverLift`）。NOVA 小面板：飄著＝格子上方一張小牌背（`.chip.fhover`）、蓋著＝`.chip.fcover`、沒拍到＝`.chip.ffoil`。甩牌相關的說明文字全部拿掉，只用動作（製作人：少一點解說）。
 - 操作：方向鍵 ← ↓ ↑ → 依序對扇形由左到右（三份時 ← ↑ →，↓ 也算中間）；手把十字鍵同鍵盤、左搖桿依推的角度選（推過 0.6 觸發、回 0.3 內重新上膛）；觸控在軌道上點下後依滑的角度選。
 - 地板箭頭在換牌、拍過、法則換段、駭客、蓋章、跑車清桌、NOVA 拍過（分割畫面）時熄掉。閃亮只動 opacity（120Hz 規則）；120Hz 實機未量。
 - 測試網址：`?flick=1`／`?flick=0`／`?flick=0.5`。
