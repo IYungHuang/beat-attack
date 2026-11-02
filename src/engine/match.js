@@ -328,13 +328,14 @@
       emit({ type: 'hushSlap', side: si, track: id, lost: lost, total: S.hushLost.n });
       emit({ type: 'hud', side: si });
     }
-    // ---- W20 甩牌（FLICK）：world.flick＝{ rate, novaOk, winMs, coverMs, coverBestMs, novaHit }，開局傳入才有（沒有時全部不動，golden 不變） ----
+    // ---- W20 甩牌（FLICK）：world.flick＝{ rate, novaRate?, novaOk, winMs, coverMs, coverBestMs, novaHit }，開局傳入才有（沒有時全部不動，golden 不變） ----
     // 發牌當下替 sides[si] 的新牌 c 決定要不要帶箭頭（c.flick＝方向碼 0～3）。只用自己的 erng('flick')，不動其他亂數流。
     function flickMark(si, tid, st, c, ref) {
       var F = world.flick, S = sides[si];
-      if (!F || !F.rate || env.mode() === 'tut' || !cardIsTarget(c, ref) || c.blessed || c.overlay === 'FAKE' || hushAt(st) || inUltPause(st)) return;
+      var rate = F && (si === 1 && S.kind === 'ai' && F.novaRate != null ? F.novaRate : F.rate); // NOVA 的牌用 novaRate（製作人 2026-11-02：玩家 50%、NOVA 維持原機率）；舊參數沒有就用 rate
+      if (!F || !rate || env.mode() === 'tut' || !cardIsTarget(c, ref) || c.blessed || c.overlay === 'FAKE' || hushAt(st) || inUltPause(st)) return;
       var r = erng('flick', si * 8 + TRACK_CODE[tid], st);
-      if (!(r() < F.rate)) return;
+      if (!(r() < rate)) return;
       var dirs = [0, 1, 2, 3].filter(function (d) { return world.tracks[TRACK_IDS[d]].active; }); // 只指向有開的軌（甩過去才有牌可蓋）
       var di = Math.floor(r() * dirs.length), dir = dirs[di];
       if (S.flickPrev && S.flickPrev[tid] === dir && dirs.length > 1) dir = dirs[(di + 1) % dirs.length]; // 同一軌連續兩張甩牌不同方向

@@ -112,6 +112,17 @@ test('flick-rate：rate 0.3 → 帶箭頭的牌約是 rate 1 時的三成', () =
   assert.ok(fl > all * 0.2 && fl < all * 0.4, `rate0.3=${fl} rate1=${all}`);
 });
 
+test('flick-nova-rate：NOVA 的牌用 novaRate（製作人 2026-11-02：玩家 50%、NOVA 維持原機率）；沒有 novaRate 的舊參數兩邊都用 rate', () => {
+  // NOVA 的牌沒有 deal 事件帶牌面：看 NOVA 拍中甩牌後甩出來的次數（novaOk 1＝拍中就甩）
+  const novaFlicks = (r) => of(r.events, 'flickCover').filter((x) => x.from === 1).length;
+  const marks = (r) => of(r.events, 'deal').filter((x) => x.side === 0 && x.card.flick != null).map((x) => x.card.flick);
+  const both = runFull({ flick: FL({ rate: 1, novaRate: undefined, novaOk: 1 }) });
+  const split = runFull({ flick: FL({ rate: 1, novaRate: 0, novaOk: 1 }) });
+  assert.ok(novaFlicks(both) > 5, `NOVA 沒有 novaRate → 跟著 rate（${novaFlicks(both)}）`);
+  assert.equal(novaFlicks(split), 0, 'novaRate 0 → NOVA 的牌不出甩牌');
+  assert.deepEqual(marks(split), marks(both), '玩家這邊不受 novaRate 影響');
+});
+
 test('flick-window：拍中甩牌後窗口內甩向任一份 → 蓋住對手那一軌；照推薦那一份蓋 coverBestMs，別份蓋 coverMs', () => {
   const t = mk();
   const now = slapFlick(t, 'A', 100, 3);
@@ -271,12 +282,13 @@ test('flick-tut-hush：教學模式不出甩牌', () => {
   assert.equal(of(ev, 'deal').filter((e) => e.card.flick != null).length, 0);
 });
 
-test('flick-init：四個難度 25／35／45／45（扇形拍中才出現後提高，製作人 2026-11-02），沒有難度用普通', () => {
-  assert.equal(BA.flickInit('easy').rate, 0.25);
-  assert.equal(BA.flickInit('normal').rate, 0.35);
-  assert.equal(BA.flickInit('hard').rate, 0.45);
-  assert.equal(BA.flickInit('hell').rate, 0.45);
-  assert.equal(BA.flickInit(undefined).rate, 0.35);
+test('flick-init：玩家不分難度 50%；NOVA 的牌維持 25／35／45／45（製作人 2026-11-02），沒有難度用普通', () => {
+  for (const lv of ['easy', 'normal', 'hard', 'hell', undefined]) assert.equal(BA.flickInit(lv).rate, 0.5, String(lv));
+  assert.equal(BA.flickInit('easy').novaRate, 0.25);
+  assert.equal(BA.flickInit('normal').novaRate, 0.35);
+  assert.equal(BA.flickInit('hard').novaRate, 0.45);
+  assert.equal(BA.flickInit('hell').novaRate, 0.45);
+  assert.equal(BA.flickInit(undefined).novaRate, 0.35);
   assert.equal(BA.flickInit('normal').winMs, 875, '拍中才出扇形，選方向 0.7 秒再加 25%＝0.875 秒（製作人 2026-11-02）');
 });
 

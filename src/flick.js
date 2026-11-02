@@ -11,8 +11,10 @@
   BA.FLICK_ARROWS = ['←', '↓', '↑', '→'];
 
   BA.FLICK_CFG = {
-    // 目標牌變甩牌的機率（製作人 2026-11-02：先定 10／20／30／30；扇形改成拍中才出現、拍前不增加負擔後提高到 25／35／45／45；雙人與線上用普通）
-    rate: { easy: 0.25, normal: 0.35, hard: 0.45, hell: 0.45 },
+    // 玩家目標牌變甩牌的機率（製作人 2026-11-02：10／20／30／30 → 25／35／45／45 → 不分難度 50%；人反應比模擬慢，靠多出現補手感）
+    rate: { easy: 0.50, normal: 0.50, hard: 0.50, hell: 0.50 },
+    // NOVA 的目標牌變甩牌的機率：維持 25／35／45／45（製作人：NOVA 的甩牌先不調整）。雙人與線上用普通
+    novaRate: { easy: 0.25, normal: 0.35, hard: 0.45, hell: 0.45 },
     // NOVA 拍中甩牌後出手甩的機率（甩就照推薦那一份）【推測，待 sim 與試玩校正】
     novaOk: { easy: 0.40, normal: 0.55, hard: 0.70, hell: 0.80 },
     winMs: 875,    // 拍中後的甩牌窗口（0.4→0.5 試玩代理人；0.5→0.7 製作人 2026-11-02：扇形改成拍中才出現；試玩後再加 25%＝0.875）
@@ -24,7 +26,7 @@
   // 開局參數：level＝NOVA 難度（easy／normal／hard／hell）。沒有難度（雙人、線上）用 normal 的機率。回傳 null＝這場不出甩牌。
   BA.flickInit = function (level) {
     var C = BA.FLICK_CFG, lv = C.rate[level] != null ? level : 'normal';
-    return { rate: C.rate[lv], novaOk: C.novaOk[lv], winMs: C.winMs, coverMs: C.coverMs, coverBestMs: C.coverBestMs, novaHit: C.novaHit };
+    return { rate: C.rate[lv], novaRate: C.novaRate[lv], novaOk: C.novaOk[lv], winMs: C.winMs, coverMs: C.coverMs, coverBestMs: C.coverBestMs, novaHit: C.novaHit };
   };
 
   // 扇形：active＝對手有開的軌序（由左到右），回傳選中的軌序。key＝方向鍵碼 0～3（← ↓ ↑ →）。

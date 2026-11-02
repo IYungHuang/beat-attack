@@ -8584,7 +8584,7 @@ function startSong(def, opts) {
   if (sceneFx) match.world.sceneFx = sceneFx;
   // W20 甩牌：只在單人對 NOVA（一般對戰與每日挑戰；依 NOVA 難度）。回放沿用原場的參數；?flick=0～1 強制機率（測試用）
   const flick = opts.replay ? (opts.replay.flick || null)
-    : (opts.kind === 'match' && opts.rival && !opts.twoP && !online.on && FLICK_TEST !== 0 && BA.flickInit ? { ...BA.flickInit(opts.novaLevel), ...(FLICK_TEST != null ? { rate: FLICK_TEST } : {}) } : null);
+    : (opts.kind === 'match' && opts.rival && !opts.twoP && !online.on && FLICK_TEST !== 0 && BA.flickInit ? { ...BA.flickInit(opts.novaLevel), ...(FLICK_TEST != null ? { rate: FLICK_TEST, novaRate: FLICK_TEST } : {}) } : null);
   if (flick) match.world.flick = flick;
   hushAudioSetup(); // W18e：有靜默的對局才建音樂濾波器（其他局音訊路由與以前相同）；W14c：有奧義的局也建
   ultClear(); ultWarm(); // W14c
