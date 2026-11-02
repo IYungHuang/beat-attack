@@ -585,8 +585,13 @@ body.reduced-motion #hushVeil { transition: none; }
 @keyframes flickGo { from { filter: brightness(1); } to { filter: brightness(1.8); } }
 [data-theme="white"] .flickfloor path { stroke: #1d2333; }
 body.reduced-motion .track.flick-go .flickfloor { animation: none; }
-.track.flick-ghost .card.top .face::after { content: ''; position: absolute; inset: -4%; border-radius: inherit; z-index: 5; pointer-events: none; background: repeating-linear-gradient(115deg, rgba(20,16,34,.94) 0 9px, rgba(70,58,110,.9) 9px 13px); box-shadow: inset 0 0 26px rgba(255,255,255,.25); }
-[data-theme="white"] .track.flick-ghost .card.top .face::after { background: repeating-linear-gradient(115deg, rgba(232,232,240,.96) 0 9px, rgba(190,190,210,.94) 9px 13px); }
+.pile .flickback { position: absolute; inset: -3%; border-radius: 13px; pointer-events: none; transform: translateZ(46px); box-sizing: border-box;
+  border: 3px solid var(--fb-edge, #ff4d8d); box-shadow: 0 10px 26px rgba(0,0,0,.6), 0 0 18px var(--fb-glow, rgba(255,77,141,.55));
+  background: radial-gradient(circle at 50% 50%, var(--fb-edge, #ff4d8d) 0 9%, transparent 9.5% 15%, var(--fb-edge, #ff4d8d) 15.5% 17%, transparent 17.5%),
+    repeating-linear-gradient(45deg, rgba(255,255,255,.07) 0 6px, transparent 6px 14px), repeating-linear-gradient(-45deg, rgba(255,255,255,.07) 0 6px, transparent 6px 14px), #1b1030; }
+.pile .flickback::before { content: ''; position: absolute; inset: 8px; border-radius: 8px; border: 1.5px solid rgba(255,255,255,.28); }
+.pile .flickback.mine { --fb-edge: #37e8ff; --fb-glow: rgba(55,232,255,.55); }
+[data-theme="white"] .pile .flickback { background: radial-gradient(circle at 50% 50%, var(--fb-edge, #ff4d8d) 0 9%, transparent 9.5% 15%, var(--fb-edge, #ff4d8d) 15.5% 17%, transparent 17.5%), repeating-linear-gradient(45deg, rgba(30,30,60,.08) 0 6px, transparent 6px 14px), repeating-linear-gradient(-45deg, rgba(30,30,60,.08) 0 6px, transparent 6px 14px), #f4f2fb; }
 .card .blessmark { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); font-size: 96px; line-height: 1; color: #fff; opacity: .2; pointer-events: none; } /* W18c-3：✦ 置中淡浮水印 */
 .chip.blessed { box-shadow: 0 0 10px rgba(255,217,138,.7); }
 .track.bless-aim .tlabel .key { border-color: #ffd98a; color: #ffd98a; }
@@ -4983,9 +4988,9 @@ function onSideEvent(e, sd) {
       }
       break;
     }
-    case 'flickAim': if (e.side === 0) { const at = trackOf(0, e.track); if (at) popAt(at, '↯ 被甩中', 'miss'); } else rivalFeed(`你甩中 NOVA 的 ${e.track} 軌：下一張會慢`, 'good'); break;
     case 'flickBlocked': if (e.from === 0) popAbility('甩牌被擋下（那一軌已受干擾）', 'info'); break;
-    case 'flickGhost': if (e.side === 0 || pveSplit()) flickVeil(trackOf(e.side, e.track), e.until); break;
+    case 'flickCover': if (e.side === 0 || pveSplit()) flickCoverFx(trackOf(e.side, e.track), e.until, e.from === 0); if (e.side === 1) rivalFeed(`你的牌蓋住 NOVA 的 ${e.track} 軌`, 'good'); break;
+    case 'flickCancel': rivalFeed(`NOVA 的 ${e.track} 軌被牌蓋住，沒拍到`, 'good'); break;
     case 'flickVoid': flickFloorSync(trackOf(e.side, e.track)); break;
     case 'sceneHush': sceneHushFx(e); break;   // W18e 靜默結束
     case 'energyCap': updateHud(); break;      // W18c：能量條延長／收回（寬度由 updateHud 依上限算）
@@ -5527,13 +5532,29 @@ function flickFly(t, dir, ok) {
   ], { duration: 420, easing: 'cubic-bezier(.3,.7,.3,1)', composite: 'add', fill: 'forwards' });
   a.onfinish = () => el.remove();
 }
-// 被甩中：這一軌下一張牌被殘影蓋住到 until（引擎時間）
-function flickVeil(t, until) {
+// 被甩中：甩過去的牌背面朝上飛來、啪地蓋住這一軌，到 until（引擎時間）掀開飛走。mine＝我甩的（青色牌背）、否則 NOVA 的（桃紅）
+function flickCoverFx(t, until, mine) {
   if (!t) return;
   const ms = Math.max(0, (until - clockNow()) * 1000);
-  t.el.classList.add('flick-ghost');
-  clearTimeout(t._flickVeil);
-  t._flickVeil = setTimeout(() => t.el.classList.remove('flick-ghost'), ms);
+  const old = t.pileEl.querySelector('.flickback'); if (old) old.remove();
+  const el = document.createElement('div');
+  el.className = 'flickback' + (mine ? ' mine' : '');
+  t.pileEl.appendChild(el);
+  if (t.side === 0 && !mine) popAt(t, '被蓋牌！', 'miss');
+  const done = () => el.remove();
+  if (sceneReduced() || !el.animate) { setTimeout(done, ms); return; }
+  const land = Math.min(160, ms * 0.3);
+  el.animate([
+    { transform: 'translateZ(46px) translate3d(0,-260px,180px) rotateZ(-38deg) rotateX(40deg) scale(1.15)', opacity: 0 },
+    { transform: 'translateZ(46px) translate3d(0,-60px,60px) rotateZ(-8deg) rotateX(10deg) scale(1.05)', opacity: 1, offset: 0.6 },
+    { transform: 'translateZ(46px) translate3d(0,0,0) rotateZ(0deg) rotateX(0deg) scale(1)', opacity: 1 },
+  ], { duration: land, easing: 'cubic-bezier(.3,.6,.4,1)' });
+  t.pileEl.classList.remove('bump'); void t.pileEl.offsetWidth; t.pileEl.classList.add('bump'); // 啪：牌堆震一下
+  const off = el.animate([
+    { transform: 'translateZ(46px) translate3d(0,0,0) rotateX(0deg)', opacity: 1 },
+    { transform: 'translateZ(46px) translate3d(0,-120px,120px) rotateX(-75deg)', opacity: 0 },
+  ], { duration: 180, delay: Math.max(0, ms - 180), easing: 'ease-in', fill: 'forwards' });
+  off.onfinish = done;
 }
 // W14c 奧義：R＝第 1 格、T＝第 2 格（手機點寵物晶片）。規則與擋下的原因都在引擎（ultDenied）
 function fireUlt(slot) {

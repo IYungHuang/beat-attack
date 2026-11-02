@@ -38,7 +38,7 @@ const RUN = (chartId, seed, sc) => {
     else if (e.type === 'ability' && e.ok) extra.abilities.push([match.curStep(clockOverride), e.id]);
     else if (sc.pet && e.type === 'petAct') extra.pet.push([match.curStep(clockOverride), e.id, e.cleared, e.uses]);
     else if (sc.ult && /^ult(Go|Land|End)$/.test(e.type)) extra.ult.push([match.curStep(clockOverride), e.type, e.id]);
-    else if (sc.flick && /^flick(Open|Aim|Ghost|Blocked|Void)?$/.test(e.type)) extra.flick.push([match.curStep(clockOverride), e.type, e.side, e.track, e.dir == null ? null : e.dir, e.ok == null ? null : e.ok]);
+    else if (sc.flick && /^flick(Open|Cover|Cancel|Blocked|Void)?$/.test(e.type)) extra.flick.push([match.curStep(clockOverride), e.type, e.side, e.track, e.dir == null ? null : e.dir, e.ok == null ? null : e.ok]);
     if (sc.flick && e.type === 'flickOpen' && e.side === 0) { const d = e.dir, k = match.curStep(clockOverride) % 3; acts.push({ at: clockOverride + 0.12, fn: () => { if (state.playing) match.input(0, { type: 'flick', dir: k === 0 ? (d + 1) % 4 : d }, clockOverride); } }); } // W20：三張甩對兩張、甩錯一張
   });
   const vec = () => [S.score, S.combo, S.energy, S.hits, S.misses, N.score, N.combo, N.energy,

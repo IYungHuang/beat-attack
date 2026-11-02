@@ -46,8 +46,8 @@ async function runFlick() {
     const f = await evs(page, 'flick');
     assert.equal(f.length, 1); assert.equal(f[0].ok, true, 'flick: 方向鍵甩對');
     assert.ok(await page.evaluate(() => !!document.querySelector('.card.flicked')), 'flick: 牌飛出去');
-    const aim = await evs(page, 'flickAim');
-    assert.equal(aim.length, 1); assert.equal(aim[0].side, 1); assert.equal(aim[0].track, ['A', 'S', 'D', 'F'][tr.dir], 'flick: 打 NOVA 對應的那一軌');
+    const aim = await evs(page, 'flickCover');
+    assert.equal(aim.length, 1); assert.equal(aim[0].side, 1); assert.equal(aim[0].track, ['A', 'S', 'D', 'F'][tr.dir], 'flick: 蓋住 NOVA 對應的那一軌');
     assert.ok(await page.evaluate(() => recorder.inputs.some((x) => ['<', 'v', '^', '>'].includes(x[1]))), 'flick: 回放記下甩牌輸入');
     assert.deepEqual(errors, [], 'flick: 無頁面錯誤');
     console.log('  flick OK');
@@ -59,14 +59,14 @@ async function runGhost() {
   try {
     await start(page, { skill: 1, delayMin: 0.15, delayMax: 0.2 });
     await page.evaluate(() => { match.world.flick.novaOk = 1; });
-    await page.waitForFunction(() => window.__fl.some((e) => e.type === 'flickGhost' && e.side === 0), null, { timeout: T(30000), polling: 20 });
-    const gh = (await evs(page, 'flickGhost')).find((e) => e.side === 0);
-    const on = await page.evaluate((id) => tracks.find((x) => x.id === id).el.classList.contains('flick-ghost'), gh.track);
-    assert.ok(on, 'ghost: NOVA 甩中 → 玩家那一軌蓋殘影');
-    await page.waitForTimeout(T(600));
-    assert.equal(await page.evaluate((id) => tracks.find((x) => x.id === id).el.classList.contains('flick-ghost'), gh.track), false, 'ghost: 殘影時間到就拿掉');
-    assert.deepEqual(errors, [], 'ghost: 無頁面錯誤');
-    console.log('  ghost OK');
+    await page.waitForFunction(() => window.__fl.some((e) => e.type === 'flickCover' && e.side === 0), null, { timeout: T(30000), polling: 20 });
+    const gh = (await evs(page, 'flickCover')).find((e) => e.side === 0);
+    const on = await page.evaluate((id) => !!tracks.find((x) => x.id === id).pileEl.querySelector('.flickback:not(.mine)'), gh.track);
+    assert.ok(on, 'cover: NOVA 甩中 → 玩家那一軌被牌背蓋住');
+    await page.waitForTimeout(T(1000));
+    assert.equal(await page.evaluate((id) => !!tracks.find((x) => x.id === id).pileEl.querySelector('.flickback'), gh.track), false, 'cover: 時間到牌背掀走');
+    assert.deepEqual(errors, [], 'cover: 無頁面錯誤');
+    console.log('  cover OK');
   } finally { await g.close(); }
 }
 
@@ -83,5 +83,5 @@ async function runOff() {
 }
 
 const only = process.env.BA_ONLY;
-for (const [name, fn] of [['flick', runFlick], ['ghost', runGhost], ['off', runOff]]) if (!only || only === name) await fn();
+for (const [name, fn] of [['flick', runFlick], ['cover', runGhost], ['off', runOff]]) if (!only || only === name) await fn();
 console.log('PASS flick');

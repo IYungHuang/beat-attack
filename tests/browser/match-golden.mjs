@@ -69,7 +69,7 @@ try {
       if (id === 'deck-skim') assert.ok(a.final.extra.casts.some((x) => x[3] === 'SKIM' && x[2] === 'nova' && x[4] === 'hit'), `${id}: SKIM never landed`);
       if (id === 'deck-pet') assert.ok(a.final.extra.pet.length > 0, `${id}: LUME never triggered`);
       if (id === 'deck-noct') assert.ok(a.final.extra.pet.length > 0, `${id}: NOCT never drained`);
-      if (id === 'deck-flick') { const fl = a.final.extra.flick; assert.ok(fl.some((x) => x[1] === 'flick' && x[2] === 0 && x[5] === true) && fl.some((x) => x[1] === 'flick' && x[2] === 1) && fl.some((x) => x[1] === 'flickGhost'), `${id}: 甩牌雙方都有出手與殘影`); }
+      if (id === 'deck-flick') { const fl = a.final.extra.flick; assert.ok(fl.some((x) => x[1] === 'flick' && x[2] === 0 && x[5] === true) && fl.some((x) => x[1] === 'flick' && x[2] === 1) && fl.some((x) => x[1] === 'flickCover' && x[2] === 0) && fl.some((x) => x[1] === 'flickCover' && x[2] === 1), `${id}: 甩牌雙方都有出手、互相蓋牌`); }
       if (id === 'deck-ult') assert.ok(a.final.extra.ult.some((u) => u[1] === 'ultLand'), `${id}: 奧義沒有落地`);
     }
     const got = JSON.parse(JSON.stringify(sc ? { id, chart: chartId, seed, scenario: sc, ...a } : { id, seed, ...a })); // 與 fixture 同一種 JSON 往返

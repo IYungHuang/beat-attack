@@ -74,7 +74,7 @@ function runFull({ seed = 11, flick = null, player = 'idle', ai = {} } = {}) {
 test('flick-off：沒傳 world.flick → 狀態快照沒有任何甩牌欄位', () => {
   const { m } = runFull({ player: 'slap' });
   const snap = JSON.stringify(m.snapshot());
-  for (const k of ['"flick"', 'flickPrev', 'flickGhost', 'flickWin']) assert.ok(!snap.includes(k), k);
+  for (const k of ['"flick"', 'flickPrev', 'flickCover', 'flickWin']) assert.ok(!snap.includes(k), k);
 });
 
 test('flick-rng-isolation：甩牌開著但玩家不甩、NOVA 甩對率 0 → NOVA 的出手與共鳴擲骰序列和不開時完全相同', () => {
@@ -119,13 +119,14 @@ test('flick-window：拍中甩牌後窗口內甩對 → flick ok、對手該軌�
   t.m.input(0, { type: 'flick', dir: 3 }, now + 0.1);
   const f = of(t.events, 'flick')[0];
   assert.equal(f.ok, true); assert.equal(f.to, 1); assert.equal(f.dir, 3);
-  assert.deepEqual(t.N.flickGhost, { F: 1 });
-  assert.equal(of(t.events, 'flickAim')[0].track, 'F');
+  assert.ok(Math.abs(t.N.flickCover.F - (now + 0.1 + FL().coverMs / 1000)) < 1e-9);
+  const cv = of(t.events, 'flickCover')[0];
+  assert.equal(cv.track, 'F'); assert.equal(cv.side, 1); assert.equal(cv.from, 0);
   const t2 = mk();
   const n2 = slapFlick(t2, 'A', 100, 3);
   t2.m.input(0, { type: 'flick', dir: 0 }, n2 + 0.1);
   assert.equal(of(t2.events, 'flick')[0].ok, false);
-  assert.equal(t2.N.flickGhost, undefined);
+  assert.equal(t2.N.flickCover, undefined);
 });
 
 test('flick-window-late：窗口過了才甩、或第二次甩 → 沒有效果', () => {
@@ -133,7 +134,7 @@ test('flick-window-late：窗口過了才甩、或第二次甩 → 沒有效果'
   const now = slapFlick(t, 'A', 100, 1);
   t.m.input(0, { type: 'flick', dir: 1 }, now + FL().winMs / 1000 + 0.05);
   assert.equal(of(t.events, 'flick').length, 0);
-  assert.equal(t.N.flickGhost, undefined);
+  assert.equal(t.N.flickCover, undefined);
   const t2 = mk();
   const n2 = slapFlick(t2, 'A', 100, 1);
   t2.m.input(0, { type: 'flick', dir: 2 }, n2 + 0.05);
@@ -156,34 +157,46 @@ test('flick-no-window：拍錯、太晚、沒箭頭的牌都不開窗口；甩�
   assert.equal(a.P.score, b.P.score); assert.equal(a.P.combo, b.P.combo);
 });
 
-test('flick-nova-slow：玩家甩中 NOVA 的軌 → NOVA 該軌下一張目標牌命中門檻打折（novaHit 0 ＝ 一定拍不到），之後恢復', () => {
+test('flick-nova-cover：玩家甩中 NOVA 的軌 → 蓋住期間新發的目標牌命中門檻 ×novaHit（0＝拍不到）；蓋住結束後恢復', () => {
   const t = mk({ ai: { skill: 1, delayMin: 0.2, delayMax: 0.2 }, flick: FL({ novaHit: 0 }) });
-  const now = slapFlick(t, 'A', 100, 0);
-  t.m.input(0, { type: 'flick', dir: 0 }, now + 0.1); // ← ＝ NOVA 的 A 軌
-  assert.deepEqual(t.N.flickGhost, { A: 1 });
-  // 找 NOVA 在 A 軌、法則 SEVEN 下是目標牌的兩個計畫落點（不靠運氣）
+  // 找 NOVA 在 A 軌、法則 SEVEN 下是目標牌的計畫落點（不靠運氣）
   const steps = [];
   for (let s = 104; s < 4000 && steps.length < 2; s++) {
     const c = t.m.cardFor('nova', 'A', null, s);
     if (c && c.step === s && t.m.cardIsTarget(c, null)) steps.push(s);
   }
   assert.equal(steps.length, 2);
-  const pendingFor = (step) => {
+  const now = slapFlick(t, 'S', steps[0] - 1, 0);
+  t.m.input(0, { type: 'flick', dir: 0 }, now + 0.05); // ← ＝ NOVA 的 A 軌
+  assert.ok(t.N.flickCover.A > now);
+  const pendingFor = (step, at) => {
     t.m.place(1, 'A', null, null);
-    t.m.dealNow(1, 'A', step, t.at(step), t.at(step));
+    t.m.dealNow(1, 'A', step, at, at);
     const c = t.N.tops.A;
     assert.ok(t.m.cardIsTarget(c, t.N.prevs.A));
     return t.N.pending.some((p) => p.card === c);
   };
-  assert.equal(pendingFor(steps[0]), false, '被甩中：skill 1 × novaHit 0 → 拍不到');
-  assert.equal(t.N.flickGhost.A, undefined);
-  assert.equal(pendingFor(steps[1]), true, '干擾用掉後恢復：skill 1 一定拍');
-  assert.ok(of(t.events, 'flickGhost').some((e) => e.side === 1 && e.track === 'A'));
+  assert.equal(pendingFor(steps[0], now + 0.1), false, '蓋住中：skill 1 × novaHit 0 → 拍不到');
+  assert.equal(pendingFor(steps[1], Math.max(t.at(steps[1]), t.N.flickCover.A + 0.01)), true, '蓋住結束：skill 1 一定拍');
 });
 
-test('flick-ghost-human：NOVA 甩對 → 玩家該軌下一張牌發 flickGhost（until＝出現＋ghostMs），旗標用掉', () => {
+test('flick-nova-cancel：蓋住當下 NOVA 已排好的拍牌依 novaHit 取消（0＝全取消、1＝全留下）', () => {
+  for (const [nh, left] of [[0, 0], [1, 1]]) {
+    const t = mk({ flick: FL({ novaHit: nh }) });
+    const now = t.at(100);
+    const c = mkCard({ step: 100, t0: now });
+    t.m.place(1, 'D', null, c);
+    t.N.pending.push({ t: now + 0.5, t0: now, id: 'D', card: c, act: 'hit' });
+    t.N.pending.push({ t: now + 0.5, t0: now, id: 'A', card: mkCard(), act: 'hit' });
+    const n = slapFlick(t, 'A', 100, 2); t.m.input(0, { type: 'flick', dir: 2 }, n + 0.05);
+    assert.equal(t.N.pending.filter((p) => p.id === 'D').length, left, `novaHit ${nh}`);
+    assert.equal(t.N.pending.filter((p) => p.id === 'A').length, 1, '別軌不受影響');
+    assert.equal(of(t.events, 'flickCancel').length, 1 - left);
+  }
+});
+
+test('flick-cover-human：NOVA 甩對 → 玩家那一軌立刻被蓋住（until＝甩中＋coverMs）', () => {
   const t = mk({ ai: { skill: 1, delayMin: 0.2, delayMax: 0.2 }, flick: FL({ novaOk: 1, rate: 1 }) });
-  // NOVA 拿到一張帶箭頭（→）的目標牌並拍中
   const now = t.at(100);
   const c = mkCard({ step: 100, flick: 3, t0: now });
   t.m.place(1, 'A', null, c);
@@ -191,11 +204,9 @@ test('flick-ghost-human：NOVA 甩對 → 玩家該軌下一張牌發 flickGhost
   t.m.aiTick(now + 0.25);
   const f = of(t.events, 'flick').find((e) => e.side === 1);
   assert.equal(f.ok, true); assert.equal(f.dir, 3); assert.ok(f.delayMs >= 120 && f.delayMs < 300);
-  assert.deepEqual(t.P.flickGhost, { F: 1 });
-  t.m.dealNow(0, 'F', 108, t.at(108), t.at(108));
-  const g = of(t.events, 'flickGhost').find((e) => e.side === 0);
-  assert.equal(g.track, 'F'); assert.ok(Math.abs(g.until - (t.at(108) + FL().ghostMs / 1000)) < 1e-9);
-  assert.equal(t.P.flickGhost.F, undefined);
+  const cv = of(t.events, 'flickCover').find((e) => e.side === 0);
+  assert.equal(cv.track, 'F'); assert.equal(cv.from, 1);
+  assert.ok(Math.abs(cv.until - (now + 0.25 + FL().coverMs / 1000)) < 1e-9);
 });
 
 test('flick-no-stack：同一軌已有干擾、或被鎖軌／霧化中 → flickBlocked，不疊加；不給奧義計量、不觸發控制免疫', () => {
@@ -207,7 +218,7 @@ test('flick-no-stack：同一軌已有干擾、或被鎖軌／霧化中 → flic
   t2.N.lock = { id: 'D', until: 999 };
   const n2 = slapFlick(t2, 'A', 100, 2); t2.m.input(0, { type: 'flick', dir: 2 }, n2 + 0.1);
   assert.equal(of(t2.events, 'flickBlocked').length, 1);
-  assert.equal(t2.N.flickGhost, undefined);
+  assert.equal(t2.N.flickCover, undefined);
   const t3 = mk();
   t3.N.fogUntil = 999;
   const n3 = slapFlick(t3, 'A', 100, 2); t3.m.input(0, { type: 'flick', dir: 2 }, n3 + 0.1);

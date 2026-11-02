@@ -328,7 +328,7 @@
       emit({ type: 'hushSlap', side: si, track: id, lost: lost, total: S.hushLost.n });
       emit({ type: 'hud', side: si });
     }
-    // ---- W20 甩牌（FLICK）：world.flick＝{ rate, novaOk, winMs, ghostMs, novaHit }，開局傳入才有（沒有時全部不動，golden 不變） ----
+    // ---- W20 甩牌（FLICK）：world.flick＝{ rate, novaOk, winMs, coverMs, novaHit }，開局傳入才有（沒有時全部不動，golden 不變） ----
     // 發牌當下替 sides[si] 的新牌 c 決定要不要帶箭頭（c.flick＝方向碼 0～3）。只用自己的 erng('flick')，不動其他亂數流。
     function flickMark(si, tid, st, c, ref) {
       var F = world.flick, S = sides[si];
@@ -355,20 +355,26 @@
     function trackControlled(D, tid, st) {
       return st < D.fogUntil || (!!D.lock && st < D.lock.until && (D.lock.id === tid || D.lock.id2 === tid)) || (!!D.noise && st < D.noise.until && D.noise.id === tid);
     }
-    // from 甩中 to 的第 tid 軌：記一個「下一張牌被干擾」的旗標（真人＝殘影、NOVA＝命中門檻打折，在該軌下一次發牌時消費）。
+    // sides[si] 第 tid 軌在 t（秒）是否被甩過來的牌背蓋著
+    function flickCovered(S, tid, t) { return !!S.flickCover && S.flickCover[tid] > t; }
+    // from 甩中 to 的第 tid 軌：甩過去的牌背面朝上蓋住那一軌「現在桌上的牌」coverMs（期間新發的牌也被蓋住；製作人 2026-11-02）。
+    // 真人＝看不到牌（純畫面，反應時間照算）；NOVA＝那一軌已排好的出手依 novaHit 機率取消、期間新發的牌命中門檻 ×novaHit。
     // 不走 cast()：不算控制、不觸發控制免疫、不給奧義計量（設計 §10）。
     function flickHit(from, to, tid) {
-      var D = sides[to];
+      var D = sides[to], now = T();
       if (!D || (D.kind === 'ai' && !D.on)) return;
-      if ((D.flickGhost && D.flickGhost[tid]) || trackControlled(D, tid, curStep())) { emit({ type: 'flickBlocked', side: to, from: from, track: tid }); return; }
-      (D.flickGhost = D.flickGhost || {})[tid] = 1;
-      emit({ type: 'flickAim', side: to, from: from, track: tid });
-    }
-    // 消費 sides[si] 第 tid 軌的干擾旗標；回傳是否有
-    function flickTake(S, tid) {
-      if (!S.flickGhost || !S.flickGhost[tid]) return false;
-      delete S.flickGhost[tid];
-      return true;
+      if (flickCovered(D, tid, now) || trackControlled(D, tid, curStep())) { emit({ type: 'flickBlocked', side: to, from: from, track: tid }); return; }
+      var until = now + world.flick.coverMs / 1000;
+      (D.flickCover = D.flickCover || {})[tid] = until;
+      emit({ type: 'flickCover', side: to, from: from, track: tid, at: now, until: until });
+      if (D.kind === 'ai' && D.pending) { // NOVA：被蓋住的那張牌，排好的拍牌依 novaHit 留下或取消（自己的亂數流）
+        var c = D.tops[tid];
+        for (var i = D.pending.length - 1; i >= 0; i--) {
+          var p = D.pending[i];
+          if (p.card !== c || p.id !== tid || p.act === 'harm') continue;
+          if (!(erng('flick-cover', TRACK_CODE[tid], Number.isFinite(c.step) ? c.step : curStep())() < world.flick.novaHit)) { D.pending.splice(i, 1); emit({ type: 'flickCancel', side: to, track: tid }); }
+        }
+      }
     }
     // 人類的甩牌輸入：只看窗口內第一個方向
     function flickInput(dir) {
@@ -1133,7 +1139,7 @@
       side.tops[tid] = c;
       c.t0 = at;
       var inf = infectCard(me, tid, st0, c, at); // W18b §9 感染：被駭軌在警察登場前落下的新牌也變成駭客小丑牌（套在 applyFx 之前，fx 已清空）
-      if (world.flick) { flickMark(me, tid, st0, c, side.prevs[tid]); if (flickTake(side, tid)) emit({ type: 'flickGhost', side: me, track: tid, at: at, until: at + world.flick.ghostMs / 1000 }); } // W20
+      if (world.flick) flickMark(me, tid, st0, c, side.prevs[tid]); // W20
       if (inf) emit({ type: 'deal', side: me, track: tid, step: st0, at: at, card: c, infected: true });
       else emit({ type: 'deal', side: me, track: tid, step: st0, at: at, card: c });
       recordTops(side, at, activeIds());
@@ -1537,7 +1543,7 @@
       ultSevered: function (st) { return !!nova.ultSever && st < nova.ultSever; }, // W14c 斷界：被斬斷期間被蓋掉的目標牌不算 NOVA 漏拍
       // W20 甩牌：NOVA 新牌加箭頭；被甩中的軌回傳命中門檻倍率（沒有就 1）。都不取 nova-deal 流的亂數。
       flickMark: function (S, id, st, c, ref) { if (world.flick) flickMark(sides.indexOf(S), id, st, c, ref); },
-      flickSlow: function (S, id) { if (!world.flick || !flickTake(S, id)) return 1; emit({ type: 'flickGhost', side: sides.indexOf(S), track: id, at: T(), until: T() + world.flick.ghostMs / 1000 }); return world.flick.novaHit; },
+      flickSlow: function (S, id) { return world.flick && flickCovered(S, id, T()) ? world.flick.novaHit : 1; },
       cardIsTarget: cardIsTarget, activeIds: activeIds, harmonyInfo: harmonyInfoApi, jokerNeeded: jokerNeeded, mode: env.mode, cfg: cfg, emit: emit, trackCode: TRACK_CODE,
     });
     api.isBanned = function (c) { return !!(c && c.banned); }; // W18b：FORBIDDEN 失效牌（AI 共用）
