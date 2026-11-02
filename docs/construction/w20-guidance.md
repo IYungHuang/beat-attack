@@ -4,7 +4,7 @@
 > 狀態：施工完成，待製作人試玩。
 
 ## 1. 範圍
-- 單人對 NOVA（一般對戰、每日挑戰）：目標牌依 NOVA 難度變成甩牌（簡單 10／普通 20／困難 30／地獄 30%，`BA.FLICK_CFG.rate`）。
+- 單人對 NOVA（一般對戰、每日挑戰）：目標牌依 NOVA 難度變成甩牌（簡單 25／普通 35／困難 45／地獄 45%，`BA.FLICK_CFG.rate`；原 10／20／30／30，製作人 2026-11-02 扇形改拍中才出現後提高）。
 - 不做：本地雙人、線上（留給寵物開放本地雙人的工作包；雙人限定 P2 用手把也在那裡做）、教學與練習。
 
 ## 2. 規則（引擎，`src/engine/match.js`、`src/engine/novaAi.js`）
@@ -29,7 +29,7 @@
 ## 4. 測試
 - `tests/flick.test.mjs`（15 項，含亂數隔離：甩牌開著但不甩時 NOVA 決策序列不變）、`tests/input.test.mjs`（手把甩牌）。
 - `tests/browser/flick.mjs`（箭頭、方向鍵甩、蓋牌、回放 meta、?flick=0）。建議 `BA_GPU=1`。
-- `tests/browser/match-golden.mjs`：新增 `deck-flick`（困難 30%，三張甩對兩張）；既有情境在 bot 裡明確關掉甩牌。
+- `tests/browser/match-golden.mjs`：新增 `deck-flick`（困難 45%，三張甩對兩張；2026-11-02 機率提高後重擷）；既有情境在 bot 裡明確關掉甩牌。
 
 ## 5. 平衡（sim，2026-11-02，`--ref`，每曲 300 場；模擬玩家甩對率 0.6【推測】）
 | | easy | normal | hard | hell |

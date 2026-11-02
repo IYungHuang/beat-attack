@@ -271,12 +271,12 @@ test('flick-tut-hush：教學模式不出甩牌', () => {
   assert.equal(of(ev, 'deal').filter((e) => e.card.flick != null).length, 0);
 });
 
-test('flick-init：四個難度 10／20／30／30，沒有難度用普通', () => {
-  assert.equal(BA.flickInit('easy').rate, 0.1);
-  assert.equal(BA.flickInit('normal').rate, 0.2);
-  assert.equal(BA.flickInit('hard').rate, 0.3);
-  assert.equal(BA.flickInit('hell').rate, 0.3);
-  assert.equal(BA.flickInit(undefined).rate, 0.2);
+test('flick-init：四個難度 25／35／45／45（扇形拍中才出現後提高，製作人 2026-11-02），沒有難度用普通', () => {
+  assert.equal(BA.flickInit('easy').rate, 0.25);
+  assert.equal(BA.flickInit('normal').rate, 0.35);
+  assert.equal(BA.flickInit('hard').rate, 0.45);
+  assert.equal(BA.flickInit('hell').rate, 0.45);
+  assert.equal(BA.flickInit(undefined).rate, 0.35);
   assert.equal(BA.flickInit('normal').winMs, 700, '拍中才出扇形，選方向放寬到 0.7 秒（製作人 2026-11-02）');
 });
 
