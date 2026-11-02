@@ -577,15 +577,15 @@ body.reduced-motion #hushVeil { transition: none; }
 @keyframes blessFlip { 0% { transform: rotateY(90deg) scale(1.06); filter: brightness(2.2); } 60% { filter: brightness(1.6); } 100% { transform: rotateY(0) scale(1.06); filter: none; } }
 @media (prefers-reduced-motion: reduce) { .card.bless-land .face { animation: none; } }
 /* W20 甩牌：牌正下方地板上的大箭頭（平躺在地板，同 .tshadow 的地板平面）；拍中開窗口時閃亮；被甩中的軌下一張牌蓋一層殘影 */
-.flickfloor { position: absolute; width: 190px; height: 190px; left: -95px; top: -95px; pointer-events: none; opacity: 0; transform: translateY(var(--fy, 210px)) translateZ(-70px) rotateX(90deg) rotateZ(var(--frot, 0deg)) scale(.9); transition: opacity .12s, transform .12s; }
+.flickfloor { position: absolute; width: 140px; height: 140px; left: -70px; top: -70px; pointer-events: none; opacity: 0; transform: translateY(var(--fy, 210px)) translateZ(-105px) rotateX(90deg) rotateZ(var(--frot, 0deg)) scale(.9); transition: opacity .12s, transform .12s; }
 .flickfloor svg { width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 0 10px var(--sc, rgba(55,232,255,.8))) drop-shadow(0 0 3px #fff); }
 .flickfloor path { fill: none; stroke: #fff; stroke-width: 11; stroke-linecap: round; stroke-linejoin: round; }
-.track.flick-on .flickfloor { opacity: .9; transform: translateY(var(--fy, 210px)) translateZ(-70px) rotateX(90deg) rotateZ(var(--frot, 0deg)) scale(1); }
+.track.flick-on .flickfloor { opacity: .9; transform: translateY(var(--fy, 210px)) translateZ(-105px) rotateX(90deg) rotateZ(var(--frot, 0deg)) scale(1); }
 .track.flick-go .flickfloor { opacity: 1; animation: flickGo .2s ease-in-out infinite alternate; }
 @keyframes flickGo { from { opacity: .75; } to { opacity: 1; } } /* 120Hz：只動 opacity（不動 filter） */
 [data-theme="white"] .flickfloor path { stroke: #1d2333; }
 body.reduced-motion .track.flick-go .flickfloor { animation: none; }
-.pile .flickback { position: absolute; inset: -3%; border-radius: 13px; pointer-events: none; transform: translateZ(46px); box-sizing: border-box;
+.pile .flickback { position: absolute; inset: -3%; border-radius: 13px; pointer-events: none; transform: translateZ(46px) translateX(var(--fb-x, 0px)) rotateZ(var(--fb-rot, 0deg)); box-sizing: border-box; /* 斜斜蓋上（45～70°）：露出底下牌的角落 */
   border: 3px solid var(--fb-edge, #ff4d8d); box-shadow: 0 10px 26px rgba(0,0,0,.6), 0 0 18px var(--fb-glow, rgba(255,77,141,.55));
   background: radial-gradient(circle at 50% 50%, var(--fb-edge, #ff4d8d) 0 9%, transparent 9.5% 15%, var(--fb-edge, #ff4d8d) 15.5% 17%, transparent 17.5%),
     repeating-linear-gradient(45deg, rgba(255,255,255,.07) 0 6px, transparent 6px 14px), repeating-linear-gradient(-45deg, rgba(255,255,255,.07) 0 6px, transparent 6px 14px), #1b1030; }
@@ -5548,20 +5548,23 @@ function flickCoverFx(t, until, mine) {
   const old = t.pileEl.querySelector('.flickback'); if (old) old.remove();
   const el = document.createElement('div');
   el.className = 'flickback' + (mine ? ' mine' : '');
+  const sg = Math.random() < 0.5 ? -1 : 1, rot = sg * (45 + Math.random() * 25), dx = sg * 16; // 純畫面：斜 45～70°，不對齊（製作人 2026-11-02）
+  el.style.setProperty('--fb-rot', rot.toFixed(1) + 'deg'); el.style.setProperty('--fb-x', dx + 'px');
+  const rest = `translateZ(46px) translateX(${dx}px) rotateZ(${rot.toFixed(1)}deg)`;
   t.pileEl.appendChild(el);
   if (t.side === 0 && !mine) popAt(t, '被蓋牌！', 'miss');
   const done = () => el.remove();
   if (sceneReduced() || !el.animate) { setTimeout(done, ms); return; }
   const land = Math.min(160, ms * 0.3);
   el.animate([
-    { transform: 'translateZ(46px) translate3d(0,-260px,180px) rotateZ(-38deg) rotateX(40deg) scale(1.15)', opacity: 0 },
-    { transform: 'translateZ(46px) translate3d(0,-60px,60px) rotateZ(-8deg) rotateX(10deg) scale(1.05)', opacity: 1, offset: 0.6 },
-    { transform: 'translateZ(46px) translate3d(0,0,0) rotateZ(0deg) rotateX(0deg) scale(1)', opacity: 1 },
+    { transform: `translateZ(46px) translate3d(${dx}px,-260px,180px) rotateZ(${(rot - sg * 120).toFixed(1)}deg) rotateX(40deg) scale(1.15)`, opacity: 0 },
+    { transform: `translateZ(46px) translate3d(${dx}px,-60px,60px) rotateZ(${(rot - sg * 25).toFixed(1)}deg) rotateX(10deg) scale(1.05)`, opacity: 1, offset: 0.6 },
+    { transform: `${rest} scale(1)`, opacity: 1 },
   ], { duration: land, easing: 'cubic-bezier(.3,.6,.4,1)' });
   t.pileEl.classList.remove('bump'); void t.pileEl.offsetWidth; t.pileEl.classList.add('bump'); // 啪：牌堆震一下
   const off = el.animate([
-    { transform: 'translateZ(46px) translate3d(0,0,0) rotateX(0deg)', opacity: 1 },
-    { transform: 'translateZ(46px) translate3d(0,-120px,120px) rotateX(-75deg)', opacity: 0 },
+    { transform: `${rest} translate3d(0,0,0) rotateX(0deg)`, opacity: 1 },
+    { transform: `${rest} translate3d(0,-120px,120px) rotateX(-75deg)`, opacity: 0 },
   ], { duration: 180, delay: Math.max(0, ms - 180), easing: 'ease-in', fill: 'forwards' });
   off.onfinish = done;
 }
