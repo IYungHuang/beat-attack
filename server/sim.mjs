@@ -2,7 +2,7 @@
 // 這裡載入引擎與全部譜面，並維持原本的 ESM 介面。確定性規則與遲到判定見 online.js 的說明。
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
-require('../src/config.js'); require('../src/chart.js'); require('../src/deal.js'); require('../src/judge.js'); require('../src/layers.js');
+require('../src/config.js'); require('../src/chart.js'); require('../src/deal.js'); require('../src/judge.js'); require('../src/layers.js'); require('../src/rhythm.js'); // W23 節奏模式
 require('../src/engine/schedule.js');
 require('../src/engine/match.js');
 require('../src/engine/online.js');

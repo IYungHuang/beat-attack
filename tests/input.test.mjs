@@ -79,3 +79,16 @@ test('W20 手把甩牌：十字鍵 ← ↓ ↑ → ＝按鍵碼 0～3；左搖�
   assert.deepEqual(P.poll([st(0.1, 0)]), []);
   assert.deepEqual(P.poll([st(-0.2, -0.8)]).map((a) => a.vec), [[-0.2, -0.8]], '回中後再推');
 });
+
+test('手把：releases 選項開啟時，軌道按鈕放開送 release（W23 長按牌）；沒開時照舊不送', () => {
+  const P = I.createPadPoller({ releases: true });
+  P.autoAssign([pad()], 1);
+  assert.deepEqual(P.poll([pad([2])]).map((a) => a.type), ['slap']);
+  assert.deepEqual(P.poll([pad([])]), [{ pad: 0, pid: 0, type: 'release', track: 'A' }]);
+  P.poll([pad([7])]);
+  assert.deepEqual(P.poll([pad([])]), [], '共鳴鈕放開不送');
+  const Q = I.createPadPoller();
+  Q.autoAssign([pad()], 1);
+  Q.poll([pad([2])]);
+  assert.deepEqual(Q.poll([pad([])]), [], '沒開 releases：舊行為');
+});

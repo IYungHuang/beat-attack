@@ -79,6 +79,7 @@
   BA.buildSoloMatch = function (rep, extra) {
     var chart = BA.charts[rep.chart];
     if (!chart) throw new Error('replay: unknown chart ' + rep.chart);
+    if (rep.rhythm) chart = BA.rhythmChart(chart, rep.rhythm.every); // W23：節奏模式回放用規律發牌的譜面（舊回放沒有＝原譜）
     var cfg = BA.CONFIG;
     var plan = rep.laneGapMs > 0 ? BA.planDeals(chart, { gapMs: rep.laneGapMs, maxEmptyMs: rep.maxEmptyMs, holdSteps: cfg.linkHoldSteps }) : null;
     var slots = (plan || BA.planDeals(chart, { holdSteps: cfg.linkHoldSteps })).list;
@@ -91,6 +92,7 @@
     else if (rep.pet) sideInit.pet = rep.pet; // W11：舊回放沒有 pet 欄位，不建立 side.pet
     var wInit = { sec: env.secOfBar(0) };
     if (rep.flick) wInit.flick = rep.flick; // W20：舊回放沒有 flick＝不出甩牌，逐位元重播不變
+    if (rep.rhythm) wInit.rhythm = rep.rhythm; // W23：舊回放沒有＝舊玩法，逐位元重播不變
     if (rep.swapTier != null) wInit.swapTier = rep.swapTier; // 換位等級：舊回放沒有＝舊規則（任何一軌、永久），逐位元重播不變
     var m = BA.createMatch({ env: env, init: { side: sideInit,
       world: wInit, nova: { on: !!rep.novaOn }, ai: rep.ai } });

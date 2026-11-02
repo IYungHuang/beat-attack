@@ -87,7 +87,15 @@
         if (R() >= pp.p * AM * ((fog || smk) ? FOG_MULT : 1) * (rev ? REV_MULT : 1)) return;
         var rt = Math.max(RT_MIN, rtDraw() - FR) + lat + AX + (rev ? REV_RT : 0);
         if (coverUntil[id] > now) rt += coverUntil[id] - now; // W20：被牌背蓋住，掀開後才開始看（不新增亂數抽取）
-        at(now + rt, function (t) { if (S.tops[id] === c && !c.slapped) { lastLane = id; input({ type: 'slap', track: id }, t); } }, { card: c });
+        var RM = pp.rhythm && W.rhythm, hitT = now + rt, relT = null;
+        if (RM) { // W23（pp.rhythm＝{ onBeat, hold }，模擬假設【推測】，待真人回放校正）：以 onBeat 的機率在拍擊點拍；沒選中時避開窗口。長按牌以 hold 的機率準時放開
+          var B = 4 * m.stepSec(), beatT = c.t0 + B, win = RM.winMs / 1000;
+          if (R() < pp.rhythm.onBeat) hitT = Math.max(beatT, now + RT_MIN); // 踩拍（快歌一拍短於最短反應時就踩不到）
+          else if (Math.abs(hitT - beatT) <= win) hitT = hitT < beatT ? Math.max(now + RT_MIN, beatT - win - 0.02) : beatT + win + 0.02;
+          if (c.hold && R() < pp.rhythm.hold) relT = beatT + RM.holdBeats * B; // 拍擊點後再 holdBeats 拍放開
+        }
+        at(hitT, function (t) { if (S.tops[id] === c && !c.slapped) { lastLane = id; input({ type: 'slap', track: id }, t); } }, { card: c });
+        if (relT !== null) at(relT, function (t) { m.input(0, { type: 'release', track: id }, t); });
       } else {
         var pr = c.trap ? trapRate() * ((fog || smk) ? 1.5 : 1) : wrongRate();
         if (R() >= pr) return;

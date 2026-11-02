@@ -30,7 +30,7 @@
 ### T4 畫面（`index.html`）
 - 開局：教學以外一律 `world.rhythm = BA.rhythmInit(level)`、譜面轉換、`laneGapMs 0`；`?rhythm=0|1|2`；回放沿用 meta；測試旗標 `__BA_TEST_NO_RHYTHM`。
 - 移除原型的畫面端判定；光環、長按光帶、HUD（律動倍率、FEVER 倒數、律動分改為「其中律動分」）、邊框光由引擎狀態與事件驅動。NOVA 小面板顯示 NOVA 的律動倍率／FEVER。
-- 鍵盤 keyup、觸控 pointerup、手把放開 → `release`；錄進回放。
+- 鍵盤 keyup、觸控 pointerup、手把放開（`createPadPoller({ releases: true })`）→ `release`；只在那一軌真的有長按中的牌才送；錄進回放。
 
 ### T5 golden、瀏覽器測試、sim、文件
 - `match-bot`：既有情境 `__BA_TEST_NO_RHYTHM`；新增 `deck-rhythm`。

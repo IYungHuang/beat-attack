@@ -455,11 +455,12 @@ body.theme-xfade, body.theme-xfade * { transition: background-color .9s ease, co
   pointer-events: none;
 }
 /* 地板節拍光（beatFloor）＋落地光圈（beatLand）：躺在牌影同一個地板平面上，平時透明，由 WAAPI 每拍打亮 */
-/* 【原型】踩拍光環：收到牌框＝最佳拍擊點；律動分 HUD */
+/* W23 踩拍光環：收到牌框＝最佳拍擊點；律動 HUD */
 .card .rb-ring { position: absolute; inset: -5px; border: 3px solid #ffd75e; border-radius: 15px; box-shadow: 0 0 12px rgba(255,215,94,.7); opacity: 0; pointer-events: none; }
 .card.prev .rb-ring { display: none; }
 [data-theme="white"] .card .rb-ring { border-color: #e08a00; }
 .rb-stat i { font-style: normal; color: var(--gold, #ffd75e); }
+#rival.rb-fever { box-shadow: 0 0 0 2px rgba(255,200,80,.85), 0 0 22px rgba(255,190,60,.55); } /* W23：NOVA 在 FEVER */
 .rb-stat.fever i, .rb-stat.fever b { color: #ffd75e; text-shadow: 0 0 10px rgba(255,190,60,.9); }
 /* 長按牌：牌面下緣外一條光帶，按住時由左往右充能，右端刻度＝放開點；左上角小長條記號 */
 .card .rb-bar { position: absolute; left: 8%; right: 8%; bottom: -16px; height: 8px; border-radius: 6px; background: rgba(255,255,255,.14); box-shadow: inset 0 0 0 1.5px rgba(255,215,94,.75); overflow: hidden; pointer-events: none; }
@@ -4444,6 +4445,7 @@ document.documentElement.dataset.theme = window.__theme;
 <script src="src/chart.js"></script>
 <script src="src/scene.js"></script>
 <script src="src/flick.js"></script>
+<script src="src/rhythm.js"></script>
 <script src="src/forbiddenStamp.js"></script>
 <script src="src/sceneFloor.js"></script>
 <script src="src/sceneCar3d.js"></script>
@@ -4939,7 +4941,6 @@ function onSideEvent(e, sd) {
   switch (e.type) {
     case 'feedback':
       fireFeedback(e.id, t, { side: sd, text: e.drop ? `★${ABIL[e.drop].name} +${e.pts}` : e.text && e.dbl ? `×2 ${e.text}` : e.text });
-      if (RHYTHM_TEST && sd === 0 && e.id === 'miss') rhythmReset(); // 漏拍：律動連擊歸零
       break;
     case 'skip': iceGhost(t); break; // W6e1：個人時停略過的落點
     case 'layers': syncLayers(); break;
@@ -4960,9 +4961,10 @@ function onSideEvent(e, sd) {
       break;
     }
     case 'drop': sfx('harmony'); break;
+    case 'rhythm': rhythmEvent(e, sd, t); break; // W23 節奏模式
     case 'slapResult': // 拍過的牌留記號：拍中 sm-hit、太慢 sm-late、拍錯／陷阱 sm-bad（樣式見 .card.top.sm-*）
       if (t && t.topEl) t.topEl.classList.add(e.res === 'hit' ? 'sm-hit' : e.res === 'late' ? 'sm-late' : 'sm-bad');
-      if (RHYTHM_TEST && sd === 0 && t) rhythmSlap(e, t);
+      if (e.res === 'hit' && t && match.world.rhythm) rhythmHoldStart(sd, t); // W23：長按牌開始充能（判定在引擎）
       tutEvent({ type: 'slap', id: e.track, res: e.res }); flickFloorSync(t); break; // W20：拍過的牌熄掉地板箭頭（拍中甩牌時 flickOpen 已讓它閃）
     case 'harmonyResult': tutEvent({ type: 'harmony', ok: e.ok }); break;
     case 'ability': {
@@ -5192,6 +5194,7 @@ const buildTracks = (cam, side) => TRACK_DEFS.map((d, i) => {
   cam.appendChild(el);
   const tr = { ...d, side, el, topEl: null, pileEl: el.querySelector('.pile'), shadowEl: el.querySelector('.tshadow'), ghostEl: el.querySelector('.ghost') };
   el.addEventListener('pointerdown', (e) => { e.preventDefault(); slapSide(side, tr); if (side === 0) flickSwipeStart(e); });
+  el.addEventListener('pointerup', () => releaseSide(side, tr)); // W23：觸控／滑鼠放開＝長按放開
   return tr;
 });
 const tracks = buildTracks(camera, 0);
@@ -5488,8 +5491,8 @@ function flushDeals() {
 function beatFloor(down) {
   const lag = Math.round(inputLagSec() * 1000);
   const list = twoP() || pveSplit() ? tracks.concat(tracks2) : tracks;
-  const fev = RHYTHM_TEST && feverOn(), F = fev ? 1.35 : 1; // 【原型】FEVER：地板光更亮更大
-  if (RHYTHM_TEST) { if (!fev && rb.feverUntil) feverEnd(); rhythmHud(); }
+  const fev = !!match.world.rhythm && rbFever(ME().rb), F = fev ? 1.35 : 1; // W23 FEVER：地板光更亮更大
+  if (match.world.rhythm) rhythmHud(); // FEVER 倒數每拍更新
   const peak = (down ? 1 : 0.7) * (fev ? 1 : 1);
   const k = REDUCED ? [{ opacity: peak * 0.6 }, { opacity: 0 }]
     : [{ opacity: 0, transform: `scale(${0.7 * F})` }, { opacity: peak, transform: `scale(${0.85 * F})`, offset: 0.12 }, { opacity: peak * (fev ? 0.8 : 0.55), transform: `scale(${(down ? 1.05 : 0.98) * F})`, offset: 0.45 }, { opacity: 0, transform: `scale(${(down ? 1.3 : 1.12) * F})` }];
@@ -5498,7 +5501,7 @@ function beatFloor(down) {
     const a = t.shadowEl.querySelector('.bf-pulse').animate(k, { duration: (down ? 520 : 400) * (fev ? 1.2 : 1), delay: lag, easing: 'ease-out' });
     a.id = down ? 'beat-down' : 'beat';
   }
-  if (fev) { // 【原型】FEVER 邊框光：畫面四周跟拍子脈動
+  if (fev) { // W23 FEVER 邊框光：畫面四周跟拍子脈動
     let edge = $('#rbEdge');
     if (!edge) { edge = document.createElement('div'); edge.id = 'rbEdge'; edge.setAttribute('aria-hidden', 'true'); viewport.appendChild(edge); }
     edge.animate(REDUCED ? [{ opacity: 0.5 }, { opacity: 0.25 }] : [{ opacity: down ? 1 : 0.75 }, { opacity: 0.2 }], { duration: down ? 520 : 400, delay: lag, easing: 'ease-out', fill: 'both' });
@@ -5526,7 +5529,7 @@ function renderDeal(t, opts = {}) {
   }
   const el = cardEl(SD(t).tops[t.id]);
   el.classList.add('top');
-  if (!instant) { el.style.setProperty('--drop', d.toFixed(3) + 's'); el.classList.add('enter'); beatLand(t, d); if (RHYTHM_TEST && !t.side) { rhythmRing(el, d); if (isHoldCard(SD(t).tops[t.id])) rhythmHoldMark(el); } }
+  if (!instant) { el.style.setProperty('--drop', d.toFixed(3) + 's'); el.classList.add('enter'); beatLand(t, d); if (match.world.rhythm) { rhythmRing(el, d); if (SD(t).tops[t.id].hold) rhythmHoldMark(el); } } // W23：拍擊點光環、長按牌記號（長按旗標在引擎）
   const c0 = SD(t).tops[t.id];
   if (sceneInfected && sceneInfected.has(c0)) { // W18b §9：感染的新牌第一次畫出來時播駭客入場動畫（之後重繪、蓋章後不再播，免得 hue-rotate 染到印章）
     sceneInfected.delete(c0);
@@ -5603,6 +5606,7 @@ function slapSide(pid, t) {
 function actFor(pid, a) {
   if (!state.playing) return;
   if (a.type === 'flick') { if (pid === 0) fireFlick(a.dir, a.vec); return; } // W20：雙人局還沒有甩牌
+  if (a.type === 'release') { releaseSide(pid, trackOf(pid, a.track)); return; } // W23：手把放開
   if (a.type === 'slap') { const t = trackOf(pid, a.track); if (t) slapSide(pid, t); }
   else if (pid === 0) { if (a.type === 'harmony') harmony(); else if (a.type === 'ability') useAbility(a.i); }
   else if (twoP()) match.input(1, a.type === 'harmony' ? { type: 'harmony' } : { type: 'ability', i: a.i }, inputNow());
@@ -8640,80 +8644,63 @@ function resetRun(loadout = ME().loadout, nova = { on: NV().on }, twoPOpts = nul
   renderDockAbilities();
   updateHud();
 }
-// 【原型 spike/rhythm-deal】?rhythm=1：規律發牌——每段每拍一張，在該段開放的軌道間輪流（A→S→D→…）；取消同軌最短間隔。
-// 只給製作人試手感（2026-11-02），不進正式規則；回放、平衡未處理。
-// ?rhythm=2：每兩拍一張（密度接近原譜，製作人覺得每拍一張太難）
-const RHYTHM_TEST = (() => { const m = location.search.match(/[?&]rhythm=([12])(&|$)/); return m ? Number(m[1]) : 0; })();
-function rhythmChart(def, every) {
-  const c = JSON.parse(JSON.stringify(def));
-  c.sections.forEach((s) => {
-    const ids = s.tracks.split(''), n = ids.length, L = n * every; // 一輪 n×every 拍，最多 L 小節就循環
-    s.deal = {};
-    ids.forEach((id, k) => { s.deal[id] = Array.from({ length: L }, (_, bi) => [0, 1, 2, 3].filter((b) => { const g = bi * 4 + b; return g % every === 0 && (g / every) % n === k; }).map((b) => b * 4)); });
-  });
-  return c;
-}
-// 【原型】踩拍＋律動（製作人 2026-11-02 選 1＋2）：牌落下後再一拍＝最佳拍擊點（光環收到牌框）；
-// 在 ±BEAT_WIN 毫秒內拍中＝ON BEAT，連續 ON BEAT 倍率 ×1→×2（每次 +0.25）；拍歪、拍錯、漏拍歸零。
-// 律動分另外顯示（不進引擎分數、不影響勝負）；?beatwin=毫秒 調寬窄。
-const BEAT_WIN = (() => { const m = location.search.match(/[?&]beatwin=(\d+)/); return m ? Number(m[1]) : 120; })() / 1000;
-// 【原型】長按牌（製作人選「光帶充能」）：約兩成的牌（該拍、不該拍都可能，不洩漏目標）帶長按記號；
-// 拍擊點按下、按住兩拍、在第二拍放開（±BEAT_WIN）＝HOLD 成功加律動分；太早／太晚放開沒有長按獎勵。
-// 【原型】FEVER（製作人選「邊框光＋地板光」）：連續 8 次 ON BEAT 進入 FEVER 16 拍，律動分 ×2；拍歪、拍錯、漏拍立刻結束。
-const rb = { streak: 0, bonus: 0, hold: {}, feverUntil: 0 };
-const HOLD_BEATS = 2, FEVER_AT = 8, FEVER_BEATS = 16;
-const rbMult = () => 1 + 0.25 * Math.min(Math.max(rb.streak - 1, 0), 4);
-const feverOn = () => RHYTHM_TEST && rb.feverUntil > 0 && !!audio.ctx && rb.feverUntil > clockNow(); // 開局重置時音訊可能還沒啟動，不能先讀時鐘
-const isHoldCard = (c) => !!c && !c.joker && ((c.step * 7 + c.num * 3) % 5 === 0); // 固定挑法：同一張牌每次重畫都一樣
+// ---- W23 節奏模式（設計 docs/design/w23-rhythm-mode.md；製作人 2026-11-03 設為所有模式預設）----
+// 規則都在引擎（world.rhythm、side.rb、side.holds、rhythm 事件）；這裡只有開局設定、輸入（放開按鍵）與畫面。
+// ?rhythm=0 關閉（舊玩法，測試用）、1 每拍一張、2 每兩拍一張（預設）。瀏覽器測試預設關（helpers.mjs 設 __BA_TEST_NO_RHYTHM），要測的明確打開。
+const RHYTHM_URL = (() => { const m = location.search.match(/[?&]rhythm=([012])(&|$)/); return m ? Number(m[1]) : null; })();
+const rhythmEvery = () => (RHYTHM_URL != null ? RHYTHM_URL : window.__BA_TEST_NO_RHYTHM ? 0 : BA.RHYTHM_CFG.every);
+const RB_UI = { bonus: 0 }; // 這局玩家累積的律動分（只顯示「其中多少是律動分」；分數本身在引擎）
+const fmtMult = (m) => '×' + m.toFixed(2).replace(/\.?0+$/, '');
+const rbMultOf = (R) => (!R ? 1 : 1 + match.world.rhythm.multStep * Math.min(Math.max(R.streak - 1, 0), Math.round((match.world.rhythm.multMax - 1) / match.world.rhythm.multStep)));
+const rbFever = (R) => !!R && R.feverUntil > 0 && !!audio.ctx && clockNow() < R.feverUntil;
 function rhythmHud() {
   const el = $('#rbStat'); if (!el) return;
-  el.hidden = !RHYTHM_TEST;
-  const f = feverOn();
+  const W = match && match.world.rhythm;
+  el.hidden = !W;
+  if (!W) return;
+  const R = ME().rb, f = rbFever(R);
   el.classList.toggle('fever', f);
-  $('#rbMult').textContent = f ? `FEVER ${Math.max(0, Math.ceil((rb.feverUntil - clockNow()) / (4 * STEP)))}` : '×' + rbMult().toFixed(2).replace(/\.?0+$/, '');
-  $('#rbBonus').textContent = rb.bonus;
+  $('#rbMult').textContent = f ? `FEVER ${Math.max(0, Math.ceil((R.feverUntil - clockNow()) / (4 * STEP)))}` : fmtMult(rbMultOf(R));
+  $('#rbBonus').textContent = RB_UI.bonus;
 }
-// FEVER 結束後要再連續 FEVER_AT 次 ON BEAT 才會再進（否則一直踩拍就永遠在 FEVER）
-function feverEnd() { if (rb.feverUntil) { rb.feverUntil = 0; rb.feverNeed = rb.streak + FEVER_AT; document.body.classList.remove('rb-fever'); } }
-function rhythmReset() { rb.feverNeed = FEVER_AT; if (rb.streak || rb.feverUntil) { rb.streak = 0; feverEnd(); rb.feverNeed = FEVER_AT; rhythmHud(); } }
-function rbGain(base) { const b = Math.round(base * rbMult() * (feverOn() ? 2 : 1)); rb.bonus += b; return b; }
-function rhythmSlap(e, t) {
-  const c = ME().tops[e.track];
-  if (e.res !== 'hit' || !c) { rhythmReset(); return; }
-  const hitAt = c.t0 + 4 * STEP, err = inputNow() - hitAt; // 牌落下（t0＝那一拍）後再一拍
-  if (Math.abs(err) <= BEAT_WIN) {
-    rb.streak++;
-    const b = rbGain(40);
-    popAt(t, `ON BEAT${feverOn() ? ' FEVER' : ''} ×${rbMult().toFixed(2).replace(/\.?0+$/, '')} +${b}`, 'gold');
-    const ring = t.topEl && t.topEl.querySelector('.rb-ring');
-    if (ring) ring.animate([{ opacity: 1, transform: 'scale(1)', borderColor: '#fff' }, { opacity: 0, transform: 'scale(1.25)', borderColor: '#ffd75e' }], { duration: 260, easing: 'ease-out' });
-    if (rb.streak >= (rb.feverNeed || FEVER_AT) && !feverOn()) { rb.feverUntil = clockNow() + FEVER_BEATS * 4 * STEP; document.body.classList.add('rb-fever'); popAbility('FEVER!', 'gold'); }
-  } else {
-    rb.streak = 0; feverEnd(); rb.feverNeed = FEVER_AT;
-    popAt(t, err < 0 ? '早了一點' : '晚了一點', 'info');
+// 引擎 rhythm 事件 → 畫面。sd＝畫面的一方；單人局 NOVA 的事件（e.side 1）只更新 NOVA 小面板
+function rhythmEvent(e, sd, t) {
+  if (!twoP() && e.side === 1) {
+    if (e.kind === 'onbeat') rivalFeed(`NOVA ON BEAT ${fmtMult(e.mult)}`, '');
+    else if (e.kind === 'hold') rivalFeed('NOVA HOLD ✓', '');
+    else if (e.kind === 'fever') rivalFeed('NOVA FEVER!', 'bad');
+    $('#rival') && $('#rival').classList.toggle('rb-fever', e.kind === 'fever' || (e.kind !== 'feverEnd' && rbFever(NV().rb)));
+    return;
   }
-  if (isHoldCard(c) && t.topEl) { // 開始長按：光帶從現在充到放開點
-    const releaseAt = hitAt + HOLD_BEATS * 4 * STEP, fill = t.topEl.querySelector('.rb-bar b');
-    rb.hold[t.id] = { releaseAt, el: t.topEl };
-    t.topEl.classList.add('holding');
-    if (fill) fill.animate([{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], { duration: Math.max(60, (releaseAt - inputNow()) * 1000), easing: 'linear', fill: 'forwards' });
-  }
-  rhythmHud();
+  const mine = sd === 0;
+  if (e.kind === 'onbeat') {
+    if (mine) RB_UI.bonus += e.pts;
+    if (t) {
+      popAt(t, `ON BEAT${rbFever(sideOf(sd).rb) ? ' FEVER' : ''} ${fmtMult(e.mult)} +${e.pts}`, 'gold');
+      const ring = t.topEl && t.topEl.querySelector('.rb-ring');
+      if (ring) ring.animate([{ opacity: 1, transform: 'scale(1)', borderColor: '#fff' }, { opacity: 0, transform: 'scale(1.25)', borderColor: '#ffd75e' }], { duration: 260, easing: 'ease-out' });
+    }
+  } else if (e.kind === 'off') { if (t) popAt(t, e.early ? '早了一點' : '晚了一點', 'info'); }
+  else if (e.kind === 'hold' || e.kind === 'holdFail') {
+    if (e.kind === 'hold' && mine) RB_UI.bonus += e.pts;
+    const el = t && t.pileEl.querySelector('.card.holding') || (t && t.topEl);
+    if (el) {
+      el.classList.remove('holding');
+      if (e.kind === 'hold') el.classList.add('held');
+      else el.querySelectorAll('.rb-bar b').forEach((x) => x.getAnimations().forEach((a) => a.cancel()));
+    }
+    if (t) popAt(t, e.kind === 'hold' ? `HOLD ✓ +${e.pts}` : e.early ? '放太早' : '放太晚', e.kind === 'hold' ? 'gold' : 'info');
+  } else if (e.kind === 'fever') { if (mine) { document.body.classList.add('rb-fever'); popAbility('FEVER!', 'gold', sd); } }
+  else if (e.kind === 'feverEnd') { if (mine) document.body.classList.remove('rb-fever'); }
+  if (mine) rhythmHud();
 }
-function rhythmRelease(t) {
-  const h = rb.hold[t.id]; if (!h) return;
-  delete rb.hold[t.id];
-  h.el.classList.remove('holding');
-  const err = inputNow() - h.releaseAt;
-  if (Math.abs(err) <= BEAT_WIN) {
-    const b = rbGain(60);
-    h.el.classList.add('held');
-    popAt(t, `HOLD ✓ +${b}`, 'gold');
-  } else {
-    h.el.querySelectorAll('.rb-bar b').forEach((x) => x.getAnimations().forEach((a) => a.cancel()));
-    popAt(t, err < 0 ? '放太早' : '放太晚', 'info');
-  }
-  rhythmHud();
+// 拍中長按牌：光帶從現在充到該放開的時刻（引擎 side.holds[軌].at；畫面扣輸出延遲，與聽到的拍子對齊）
+function rhythmHoldStart(sd, t) {
+  const h = sideOf(sd).holds && sideOf(sd).holds[t.id], el = t.topEl;
+  if (!h || !el) return;
+  el.classList.add('holding');
+  const fill = el.querySelector('.rb-bar b');
+  if (fill) fill.animate([{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], { duration: Math.max(60, (h.at - inputNow()) * 1000), easing: 'linear', fill: 'forwards' });
 }
 // 長按牌的光帶與記號（牌面下緣外；按住時充能）
 function rhythmHoldMark(el) {
@@ -8721,11 +8708,6 @@ function rhythmHoldMark(el) {
   const bar = document.createElement('i'); bar.className = 'rb-bar'; bar.innerHTML = '<b></b><u></u>';
   el.appendChild(bar);
 }
-window.addEventListener('keyup', (e) => {
-  if (!RHYTHM_TEST || !state.playing || twoP()) return;
-  const t = tracks.find((x) => x.key === (e.key || '').toLowerCase());
-  if (t) rhythmRelease(t);
-});
 // 牌落定後，光環從外往內收，收到牌框＝下一拍（含輸出延遲：落定 d 秒後再一拍）
 function rhythmRing(el, d) {
   const ring = document.createElement('i'); ring.className = 'rb-ring'; el.appendChild(ring);
@@ -8733,10 +8715,29 @@ function rhythmRing(el, d) {
   ring.animate([{ opacity: 0, transform: 'scale(1.7)' }, { opacity: 0.9, transform: 'scale(1.5)', offset: k * 0.25 }, { opacity: 1, transform: 'scale(1)', offset: k }, { opacity: 0, transform: 'scale(1)' }],
     { duration: beatMs + 120, delay: Math.round(d * 1000), easing: 'linear', fill: 'both' });
 }
+// 放開按鍵＝長按放開（鍵盤 keyup、觸控 pointerup、手把放開）。只在那一軌真的有長按中的牌時才送（回放不記多餘輸入）
+function releaseSide(pid, t) {
+  if (!state.playing || !t || !match.world.rhythm) return;
+  const S = online.on ? ME() : match.sides[pid];
+  if (!S || !S.holds || !S.holds[t.id]) return;
+  const act = { type: 'release', track: t.id };
+  if (pid !== 0) { if (twoP()) match.input(1, act, inputNow()); return; }
+  if (online.on) { onlinePress(act); return; }
+  if (soloDrv) { soloInput(act); return; }
+  match.input(0, act, inputNow());
+}
+window.addEventListener('keyup', (e) => {
+  if (!state.playing || !match.world.rhythm) return;
+  if (twoP()) { const a = BA.input.fromKey(e.code); if (a && a.type === 'slap') releaseSide(a.pid, trackOf(a.pid, a.track)); return; }
+  releaseSide(0, tracks.find((x) => x.key === (e.key || '').toLowerCase()));
+});
 function startSong(def, opts) {
   if (!chartUsable(def)) return;
-  rb.streak = 0; rb.bonus = 0; rb.hold = {}; feverEnd(); rb.feverNeed = FEVER_AT; rhythmHud();
-  if (RHYTHM_TEST && !opts.replay && !opts.twoP) { def = rhythmChart(def, RHYTHM_TEST); opts = { ...opts, laneGapMs: 0 }; }
+  RB_UI.bonus = 0; document.body.classList.remove('rb-fever');
+  // W23 節奏模式：教學以外預設開（設計 §3：教學腳本另在教學分支重寫）；回放沿用原場（舊回放沒有＝舊玩法）
+  const rhythmEv = opts.replay ? (opts.replay.rhythm ? opts.replay.rhythm.every : 0) : (/^tut/.test(opts.kind) ? 0 : rhythmEvery());
+  const rhythm = !rhythmEv ? null : opts.replay ? opts.replay.rhythm : BA.rhythmInit(opts.twoP ? null : opts.novaLevel, rhythmEv);
+  if (rhythm) { def = BA.rhythmChart(def, rhythmEv); opts = { ...opts, laneGapMs: 0 }; } // 規律發牌，不套同軌最短間隔
   stopPreview();
   stopTrackAudio();
   initAudio();
@@ -8764,6 +8765,7 @@ function startSong(def, opts) {
   const flick = opts.replay ? (opts.replay.flick || null)
     : (opts.kind === 'match' && opts.rival && !opts.twoP && !online.on && FLICK_TEST !== 0 && BA.flickInit ? { ...BA.flickInit(opts.novaLevel), ...(FLICK_TEST != null ? { rate: FLICK_TEST, novaRate: FLICK_TEST } : {}) } : null);
   if (flick) match.world.flick = flick;
+  if (rhythm) match.world.rhythm = rhythm; // W23
   // 換位牌等級（製作人 2026-11-03）：對戰 NOVA、每日挑戰、本地雙人；NOVA 難度與曲子星級取較簡單的（雙人只看星級）。
   // 線上、教學、練習不設＝舊規則。回放沿用原場等級（舊回放沒有＝舊規則）。
   const swapTier = opts.replay ? opts.replay.swapTier
@@ -8793,7 +8795,7 @@ function startSong(def, opts) {
     soloShadow = BA.createMatch({ env: BA.matchEnvFromChart(def, { songStart, seed: dealSeed }), init: { world: { dealPlan: match.world.dealPlan } } });
     recorder = BA.createRecorder({ cfg: BA.cfgHash(), chart: def.id, seed: dealSeed, kind: opts.kind, s0: songStart, laneGapMs: opts.laneGapMs || 0, maxEmptyMs: opts.maxEmptyMs || 0,
       dropChance: dealCfg.dropChance, loadout: ME().loadout.slice(), levels: runInit.levels, branches: runInit.branches, growth: runInit.growth,
-      novaOn: runInit.novaOn, ai: runInit.ai, nova: state.novaLevel, energy: opts.energy || 0, ...(match.world.sceneFx ? { sceneFx: match.world.sceneFx } : {}), ...(match.world.flick ? { flick: match.world.flick } : {}), ...(swapTier != null ? { swapTier } : {}), ...(runInit.pet ? { pet: runInit.pet } : {}), ...(runInit.pets && runInit.pets.length > 1 ? { pets: runInit.pets } : {}) });
+      novaOn: runInit.novaOn, ai: runInit.ai, nova: state.novaLevel, energy: opts.energy || 0, ...(match.world.sceneFx ? { sceneFx: match.world.sceneFx } : {}), ...(match.world.flick ? { flick: match.world.flick } : {}), ...(swapTier != null ? { swapTier } : {}), ...(rhythm ? { rhythm } : {}), ...(runInit.pet ? { pet: runInit.pet } : {}), ...(runInit.pets && runInit.pets.length > 1 ? { pets: runInit.pets } : {}) });
   }
   resetLayers();
   state.running = true; state.playing = true;
@@ -9887,7 +9889,7 @@ function start2P(chartId) {
   startSong(chart, { kind: 'pvp', loadout: P1_DECK(), rival: false, twoP: true, p2Loadout: P2_DECK(), laneGapMs: np.laneGapMs, maxEmptyMs: np.maxEmptyMs });
 }
 // 準備畫面：選曲、分割方向、鍵位與按鍵測試（必經但可直接按開始，Q-J12）
-const tp = { held: new Set(), ready: [false, false], timer: null, pads: BA.input.createPadPoller() };
+const tp = { held: new Set(), ready: [false, false], timer: null, pads: BA.input.createPadPoller({ releases: true }) }; // W23：軌道按鈕放開＝長按放開
 function keyCaps(pid) {
   const L = BA.input.LABELS_2P[pid];
   const codes = Object.entries(BA.input.KEYS_2P).filter(([, a]) => a.pid === pid);
