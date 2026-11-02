@@ -656,7 +656,20 @@ body.reduced-motion .card.banned-tap .face { animation: none; } /* 另外 JS 端
 }
 .card.enter .face { animation: dropIn .34s cubic-bezier(.15,.9,.3,1.12); }
 .card.hit .face { animation: hitPop .4s; }
-.card.slapped:not(.hit) .face { filter: brightness(.75); }
+/* 拍過的牌留記號（製作人 2026-11-02 選 A）：拍中＝彈跳完沉下去、變淡、右上角綠勾；太慢＝同樣沉下、灰勾；拍錯／陷阱＝灰階、紅叉。
+   數字與圖騰要讀得清楚（雙生法則拿新牌比殘影），透明度不低於 0.8。只在頂牌顯示，成為殘影（prev）後照殘影樣式。只動 transform／opacity（120Hz），灰階是靜態濾鏡不做過渡。 */
+.card.top.sm-hit .face, .card.top.sm-late .face, .card.top.sm-bad .face { opacity: .82; transform: translateY(6px) scale(.94); /* 不能用 translateZ 往後推：牌面內容會被同一張牌的 3D 層遮掉（實測整面變空白） */ transition: transform .22s ease-out .4s, opacity .22s ease-out .4s; }
+.card.top.sm-bad .face { filter: grayscale(.9) brightness(.62); transition-delay: .15s; }
+.card.top.sm-hit::after, .card.top.sm-late::after, .card.top.sm-bad::after { position: absolute; right: 6px; top: 6px; width: 24px; height: 24px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center; font: 900 15px/1 system-ui, sans-serif; color: #fff; pointer-events: none;
+  box-shadow: 0 0 0 2px rgba(0,0,0,.45), 0 0 10px rgba(0,0,0,.35); transform: translateZ(2px); animation: smPop .22s cubic-bezier(.2,1.6,.4,1) .4s both; }
+.card.top.sm-hit::after { content: '✓'; background: #22c574; }
+.card.top.sm-late::after { content: '✓'; background: #7d8494; }
+.card.top.sm-bad::after { content: '✕'; background: #e8325f; animation-delay: .15s; }
+@keyframes smPop { from { transform: translateZ(2px) scale(0); opacity: 0; } to { transform: translateZ(2px) scale(1); opacity: 1; } }
+body.reduced-motion .card.top.sm-hit .face, body.reduced-motion .card.top.sm-late .face, body.reduced-motion .card.top.sm-bad .face { transition: none; }
+body.reduced-motion .card.top.sm-hit::after, body.reduced-motion .card.top.sm-late::after, body.reduced-motion .card.top.sm-bad::after { animation: none; }
+@media (prefers-reduced-motion: reduce) { .card.top.sm-hit .face, .card.top.sm-late .face, .card.top.sm-bad .face { transition: none; } .card.top.sm-hit::after, .card.top.sm-late::after, .card.top.sm-bad::after { animation: none; } }
 .corner {
   position: absolute;
   display: flex; flex-direction: column; align-items: center;
@@ -4915,7 +4928,9 @@ function onSideEvent(e, sd) {
       break;
     }
     case 'drop': sfx('harmony'); break;
-    case 'slapResult': tutEvent({ type: 'slap', id: e.track, res: e.res }); flickFloorSync(t); break; // W20：拍過的牌熄掉地板箭頭（拍中甩牌時 flickOpen 已讓它閃）
+    case 'slapResult': // 拍過的牌留記號：拍中 sm-hit、太慢 sm-late、拍錯／陷阱 sm-bad（樣式見 .card.top.sm-*）
+      if (t && t.topEl) t.topEl.classList.add(e.res === 'hit' ? 'sm-hit' : e.res === 'late' ? 'sm-late' : 'sm-bad');
+      tutEvent({ type: 'slap', id: e.track, res: e.res }); flickFloorSync(t); break; // W20：拍過的牌熄掉地板箭頭（拍中甩牌時 flickOpen 已讓它閃）
     case 'harmonyResult': tutEvent({ type: 'harmony', ok: e.ok }); break;
     case 'ability': {
       const a = ABIL[e.id];
