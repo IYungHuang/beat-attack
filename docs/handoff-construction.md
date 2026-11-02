@@ -87,6 +87,7 @@
 
 | W20 | 甩牌（FLICK）：目標牌帶方向、拍中後甩、甩對用牌背蓋住對手那一軌 | `feat/w20-flick`（設計 `docs/design/flick-card-design.md`、指引 `docs/construction/w20-guidance.md`） | W14c | 約 1 週【推測】 | ✅ **#146 已合併**（2026-11-02）：拍中才彈扇形、0.875 秒選方向；玩家 50%／NOVA 25～45%；牌背等該拍的牌才蓋；NOVA 甩的機率減半；`npm test` 739/739；sim 會甩 82.2／53.7／25.4／9.3、不甩 79.8／48.5／22.4／6.7。待製作人試玩手感；曲尾偶發 classList pageerror 未重現 |
 | W20b | 拍過的牌留記號：拍中沉下變淡＋綠勾、太慢灰勾、拍錯灰階＋紅叉 | `feat/slapped-mark`（驗收 `docs/acceptance-tests.md` W20b） | W20 | 半天 | ✅ 製作人 2026-11-02 選 A；`tests/browser/slapped-mark.mjs`；三主題截圖確認數字可讀；縮小後露出牌堆邊（像按進牌堆），待試玩決定是否保留 |
+| W21a | 畫面對拍：牌在聽到拍子時落定＋落地光圈、地板每拍亮光（小節第一拍更亮），都扣輸出延遲 | `feat/beat-visual`（驗收 `docs/acceptance-tests.md` W21a） | — | 半天 | 🔍 待製作人試玩；之後再談 B 踩拍加分（改計分，需 sim）。perf-retina whiteStart 在 main 本來就偶發超標（main 實測 183 ms），非本分支造成；後續：半速曲 redline／goal／tempest／neural 標 `feel: 2`（每兩拍脈動）；製作人 A/B 試聽選定 offset abyssal -0.032、equator 0.166、neural -0.046；echo 實為 180 BPM，重寫譜面 132 小節 279 張（★3 1.59 牌/秒），sim echo 97.8／79.7／47.9／17.8（舊譜 93.3／66.3／32.8／8.2，變簡單；全曲中位數 82.0／52.2／27.5／10.8 在目標內未調） |
 W2／W3 與 W4 互不衝突，可並行；W6 開工前 W1 與 W4 必須已合併。
 
 ---

@@ -145,3 +145,12 @@ test('chartDensity = total deals per bar, bar patterns cycled over the section',
   assert.equal(BA.chartDensity(mk([sec({ bars: 2, deal: { A: [[0, 1, 2]] } })])), 3);
   assert.equal(BA.chartDensity(mk([sec({ bars: 2, deal: { A: [] } })])), 0);
 });
+
+test('feel（體感拍速）：可缺省；1＝每拍、2＝半速曲每兩拍；其他值報錯（製作人 2026-11-02：半速曲地板光太快）', () => {
+  assert.deepEqual(BA.validateChart({ ...mk([sec()]), feel: 2 }), []);
+  assert.deepEqual(BA.validateChart({ ...mk([sec()]), feel: 1 }), []);
+  assert.ok(BA.validateChart({ ...mk([sec()]), feel: 3 }).some((m) => /feel/.test(m)));
+  const ch = load('charts/redline.js').redline;
+  assert.equal(ch.feel, 2, 'redline 是半速曲（BPM 掃描最強 85＝170 的一半）');
+  for (const id of ['goal', 'tempest', 'neural']) assert.equal(load(`charts/${id}.js`)[id].feel, 2, id);
+});
