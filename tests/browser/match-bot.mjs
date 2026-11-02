@@ -23,6 +23,8 @@ const RUN = (chartId, seed, sc) => {
   const extra = { casts: [], abilities: [] }; // 只有多卡組情境寫進 fixture
   if (sc && sc.pet) extra.pet = []; // W11：只有寵物情境記錄；既有 fixture 不受影響
   if (sc && sc.ult) extra.ult = []; // W14c：只有奧義情境記錄
+  if (sc && sc.flick) extra.flick = []; // W20：只有甩牌情境記錄
+  if (!(sc && sc.flick)) delete match.world.flick; // W20：既有情境固定不出甩牌（golden 不隨遊戲預設變動）
   // 逐事件（Q-B6）：玩家每次計分變動 ['s', 步, 細分, delta] 與每次拍牌／共鳴結果 ['r', 步, 細分, res, grade]
   const perEvent = [], at = { step: -1, k: 0 };
   match.on((e) => {
@@ -36,6 +38,8 @@ const RUN = (chartId, seed, sc) => {
     else if (e.type === 'ability' && e.ok) extra.abilities.push([match.curStep(clockOverride), e.id]);
     else if (sc.pet && e.type === 'petAct') extra.pet.push([match.curStep(clockOverride), e.id, e.cleared, e.uses]);
     else if (sc.ult && /^ult(Go|Land|End)$/.test(e.type)) extra.ult.push([match.curStep(clockOverride), e.type, e.id]);
+    else if (sc.flick && /^flick(Open|Aim|Ghost|Blocked|Void)?$/.test(e.type)) extra.flick.push([match.curStep(clockOverride), e.type, e.side, e.track, e.dir == null ? null : e.dir, e.ok == null ? null : e.ok]);
+    if (sc.flick && e.type === 'flickOpen' && e.side === 0) { const d = e.dir, k = match.curStep(clockOverride) % 3; acts.push({ at: clockOverride + 0.12, fn: () => { if (state.playing) match.input(0, { type: 'flick', dir: k === 0 ? (d + 1) % 4 : d }, clockOverride); } }); } // W20：三張甩對兩張、甩錯一張
   });
   const vec = () => [S.score, S.combo, S.energy, S.hits, S.misses, N.score, N.combo, N.energy,
     BA.layerLevel(S.combo, BA.CONFIG.layers.thresholds)];
