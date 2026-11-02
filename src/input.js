@@ -32,7 +32,7 @@
   // LB／RB／LT＝能力卡 1／2／3，RT＝共鳴。Start（9）＝暫停，由呼叫端處理。
   I.PAD = { 2: { type: 'slap', track: 'A' }, 0: { type: 'slap', track: 'S' }, 1: { type: 'slap', track: 'D' }, 3: { type: 'slap', track: 'F' },
     4: { type: 'ability', i: 0 }, 5: { type: 'ability', i: 1 }, 6: { type: 'ability', i: 2 }, 7: { type: 'harmony' } };
-  // W20 甩牌：十字鍵 12↑ 13↓ 14← 15→，方向碼 0～3＝← ↓ ↑ →（左搖桿推到底也算，見 poll）
+  // W20 甩牌：十字鍵 12↑ 13↓ 14← 15→，按鍵碼 0～3＝← ↓ ↑ →（畫面再對應到扇形；左搖桿送角度，見 poll）
   I.PAD[12] = { type: 'flick', dir: 2 }; I.PAD[13] = { type: 'flick', dir: 1 }; I.PAD[14] = { type: 'flick', dir: 0 }; I.PAD[15] = { type: 'flick', dir: 3 };
   I.STICK_ON = 0.6; I.STICK_OFF = 0.3; // 搖桿推過 0.6 觸發一次，回到 0.3 內才能再觸發
   I.PAD_PAUSE = 9;
@@ -70,13 +70,12 @@
             if (a && assign[i] !== undefined) out.push(a.type === 'flick' ? { pad: i, pid: assign[i], type: 'flick', dir: a.dir } : { pad: i, pid: assign[i], type: a.type, track: a.track, i: a.i });
           }
           prev[i] = now;
-          // W20：左搖桿撥一下＝甩牌（取較大的軸；回中才重新上膛）
+          // W20：左搖桿撥一下＝甩牌，送出推的方向向量（畫面依角度選扇形的哪一份；回中才重新上膛）
           var ax = g.axes || [], x = ax[0] || 0, y = ax[1] || 0, mag = Math.max(Math.abs(x), Math.abs(y));
           if (mag < I.STICK_OFF) stick[i] = false;
           else if (mag > I.STICK_ON && !stick[i]) {
             stick[i] = true;
-            var sd = Math.abs(x) >= Math.abs(y) ? (x < 0 ? 0 : 3) : (y > 0 ? 1 : 2);
-            if (assign[i] !== undefined) out.push({ pad: i, pid: assign[i], type: 'flick', dir: sd });
+            if (assign[i] !== undefined) out.push({ pad: i, pid: assign[i], type: 'flick', vec: [x, y] });
           }
         }
         return out;

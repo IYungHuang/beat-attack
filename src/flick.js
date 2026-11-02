@@ -1,28 +1,46 @@
-// Beat Attack W20 — 甩牌（FLICK）：少數目標牌帶方向箭頭，拍中後在窗口內往箭頭方向甩，甩對＝干擾對手對應的那一軌。
+// Beat Attack W20 — 甩牌（FLICK）：少數目標牌可以甩；拍中後在窗口內往扇形的某一份甩，牌背就蓋住對手那一軌（推薦那一份蓋比較久）。
 // 設計：docs/design/flick-card-design.md。本檔只放數值表與純函式；規則在 src/engine/match.js（world.flick 有值才生效）。
 // 數值不放 CONFIG：開局時整包寫進 world.flick（也寫進回放 meta），引擎只讀 world.flick，舊回放與 cfgHash 都不受影響。
 (function (root) {
   'use strict';
   var BA = root.BA = root.BA || {};
 
-  // 方向碼 0～3＝← ↓ ↑ →，同時是對手被干擾的軌序（A／S／D／F，製作人 2026-11-02 定案 §10 方案 A）
+  // 甩牌選的是「對手的哪一軌」：0～3＝A／S／D／F。鍵盤 ← ↓ ↑ → 依序對應扇形由左到右（只開三軌時 ← ↑ →，↓ 也算中間）。
+  // 牌上的 flick＝推薦（金色）那一份；照推薦甩蓋 coverBestMs，甩別份蓋 coverMs（製作人 2026-11-02）。
   BA.FLICK_DIRS = ['L', 'D', 'U', 'R'];
   BA.FLICK_ARROWS = ['←', '↓', '↑', '→'];
 
   BA.FLICK_CFG = {
     // 目標牌變甩牌的機率（製作人 2026-11-02：簡單 10／普通 20／困難 30，地獄沿用 30；雙人與線上 20）
     rate: { easy: 0.10, normal: 0.20, hard: 0.30, hell: 0.30 },
-    // NOVA 拍中甩牌後甩對的機率【推測，待 sim 與試玩校正】
+    // NOVA 拍中甩牌後出手甩的機率（甩就照推薦那一份）【推測，待 sim 與試玩校正】
     novaOk: { easy: 0.40, normal: 0.55, hard: 0.70, hell: 0.80 },
     winMs: 400,    // 拍中後的甩牌窗口【推測】
-    coverMs: 600,  // 被甩中：甩過去的牌背面朝上蓋住那一軌的時間（製作人 2026-11-02 同意 0.6 秒）【推測，待試玩】
+    coverMs: 600,      // 甩向非推薦的那一份：牌背蓋住對手那一軌的時間（製作人 2026-11-02 同意 0.6 秒）【推測，待試玩】
+    coverBestMs: 900,  // 照推薦（金色）那一份甩：蓋比較久【推測，待試玩】
     novaHit: 0.7,  // NOVA 被蓋住：那一軌排好的出手留下的機率、期間新牌的命中門檻倍率（NOVA 沒有畫面的等價效果）【推測】
   };
 
   // 開局參數：level＝NOVA 難度（easy／normal／hard／hell）。沒有難度（雙人、線上）用 normal 的機率。回傳 null＝這場不出甩牌。
   BA.flickInit = function (level) {
     var C = BA.FLICK_CFG, lv = C.rate[level] != null ? level : 'normal';
-    return { rate: C.rate[lv], novaOk: C.novaOk[lv], winMs: C.winMs, coverMs: C.coverMs, novaHit: C.novaHit };
+    return { rate: C.rate[lv], novaOk: C.novaOk[lv], winMs: C.winMs, coverMs: C.coverMs, coverBestMs: C.coverBestMs, novaHit: C.novaHit };
+  };
+
+  // 扇形：active＝對手有開的軌序（由左到右），回傳選中的軌序。key＝方向鍵碼 0～3（← ↓ ↑ →）。
+  BA.flickLaneOfKey = function (key, active) {
+    var n = active.length; if (!n) return null;
+    if (n >= 4) return active[key];
+    if (n === 3) return active[key === 0 ? 0 : key === 3 ? 2 : 1];
+    return active[key === 0 || key === 1 ? 0 : n - 1];
+  };
+  // vec＝[x, y]（螢幕座標，y 往下為正；搖桿或觸控滑動）：扇形是上半圓，左→右對應 active 由左到右；往下推只看左右。
+  BA.flickLaneOfVec = function (x, y, active) {
+    var n = active.length; if (!n) return null;
+    var a = Math.atan2(-y, x); // 右＝0、上＝π/2、左＝π
+    if (a < 0) a = x < 0 ? Math.PI : 0;
+    var k = Math.min(n - 1, Math.floor((Math.PI - a) / Math.PI * n));
+    return active[k];
   };
 
   if (typeof module !== 'undefined' && module.exports) module.exports = BA;

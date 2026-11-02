@@ -44,7 +44,7 @@
       lastInT = t;
       m.input(0, act, t);
     };
-    // W20 甩牌（pp.flick＝{ ok, rt }，模擬假設【推測】）：拍中甩牌後 rt 秒內以 ok 的機率甩對（甩不對＝不甩，沒有損失）。
+    // W20 甩牌（pp.flick＝{ ok, best, rt }，模擬假設【推測】）：拍中甩牌後 rt 秒時以 ok 的機率甩，甩時以 best 的機率照推薦那一份。
     // 被 NOVA 的牌背蓋住：那一軌到掀開前看不到——新牌的反應從掀開起算、已排好的拍牌延到掀開後。沒開甩牌的局都不會走到。
     var coverUntil = {}, lastInT = 0;
 
@@ -182,7 +182,13 @@
       else if (e.type === 'bar') { sectionT = e.at; pendingBar = e.at; }
       else if (e.type === 'castQueued' && e.side === 1) pendingCast = true;
       else if (e.type === 'ultGauge' && e.side === 0 && e.full) pendingUlt = true;
-      else if (e.type === 'flickOpen' && e.side === 0 && pp.flick) { var fd = e.dir, ft = lastInT + (pp.flick.rt || 0.15); if (R() < pp.flick.ok) at(ft, function (t) { input({ type: 'flick', dir: fd }, t); }); }
+      else if (e.type === 'flickOpen' && e.side === 0 && pp.flick) { // 以 ok 的機率甩；甩時以 best 的機率照推薦，否則選對手有開的另一軌
+        var fd = e.dir, ft = lastInT + (pp.flick.rt || 0.15);
+        if (R() < pp.flick.ok) {
+          if (!(R() < (pp.flick.best != null ? pp.flick.best : 1))) { var FL = IDS.map(function (k, j) { return j; }).filter(function (j) { return W.tracks[IDS[j]].active && j !== fd; }); if (FL.length) fd = FL[Math.floor(R() * FL.length)]; }
+          at(ft, function (t) { input({ type: 'flick', dir: fd }, t); });
+        }
+      }
       else if (e.type === 'flickCover' && e.side === 0) {
         coverUntil[e.track] = e.until;
         var cc = S.tops[e.track];

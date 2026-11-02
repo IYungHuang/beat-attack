@@ -34,16 +34,19 @@ async function runFlick() {
     // 等到玩家桌上出現一張帶箭頭、還沒拍的目標牌
     const tr = await page.waitForFunction(() => {
       const t = tracks.find((x) => TW(x).active && x.el.classList.contains('flick-on') && ME().tops[x.id] && !ME().tops[x.id].slapped && match.isTarget(x.id) && clockNow() - ME().tops[x.id].t0 > 0.35 && clockNow() - ME().tops[x.id].t0 < 0.6); // 入場動畫已結束、離 PERFECT 窗口還遠
-      return t ? { id: t.id, key: t.key, dir: ME().tops[t.id].flick } : null;
+      if (!t) return null;
+      const L = flickLanes(), best = ME().tops[t.id].flick, k = L.indexOf(best), keys = L.length >= 4 ? ['ArrowLeft', 'ArrowDown', 'ArrowUp', 'ArrowRight'] : ['ArrowLeft', 'ArrowUp', 'ArrowRight'];
+      return { id: t.id, key: t.key, dir: best, n: L.length, arrowKey: keys[k] };
     }, null, { timeout: T(20000), polling: 30 }).then((h) => h.jsonValue());
-    const arrow = await page.evaluate((id) => { const tk = tracks.find((x) => x.id === id), m = tk.el.querySelector('.flickfloor'); if (!tk.el.classList.contains('flick-on')) return { w: 0, h: 0 }; const r = m.getBoundingClientRect(); return { w: r.width, h: r.height, rot: tk.el.style.getPropertyValue('--frot') }; }, tr.id);
-    assert.ok(arrow.w > 18 && arrow.h > 14, `flick: 箭頭看得到（${arrow.w.toFixed(0)}×${arrow.h.toFixed(0)}）`);
-    assert.equal(arrow.rot, ['90deg', '0deg', '180deg', '-90deg'][tr.dir], 'flick: 箭頭方向對');
+    const fan = await page.evaluate((id) => { const tk = tracks.find((x) => x.id === id), m = tk.el.querySelector('.flickfloor'), r = m.getBoundingClientRect(); return { w: r.width, h: r.height, parts: m.querySelectorAll('path').length, best: [...m.querySelectorAll('path.best')].map((p) => +p.dataset.lane) }; }, tr.id);
+    assert.ok(fan.w > 40 && fan.h > 10, `flick: 扇形看得到（${fan.w.toFixed(0)}×${fan.h.toFixed(0)}）`);
+    assert.equal(fan.parts, tr.n, 'flick: 扇形份數＝對手開著的軌數');
+    assert.deepEqual(fan.best, [tr.dir], 'flick: 推薦那一份金色');
     await page.keyboard.press(tr.key);
     assert.equal((await evs(page, 'flickOpen')).length, 1, 'flick: 拍中開窗口');
-    await page.keyboard.press(['ArrowLeft', 'ArrowDown', 'ArrowUp', 'ArrowRight'][tr.dir]);
+    await page.keyboard.press(tr.arrowKey);
     const f = await evs(page, 'flick');
-    assert.equal(f.length, 1); assert.equal(f[0].ok, true, 'flick: 方向鍵甩對');
+    assert.equal(f.length, 1); assert.equal(f[0].best, true, 'flick: 方向鍵選到推薦那一份');
     assert.ok(await page.evaluate(() => !!document.querySelector('.card.flicked')), 'flick: 牌飛出去');
     assert.ok(await page.evaluate(() => !!document.querySelector('#rvTops .chip.fcover')), 'flick: NOVA 小面板那一軌蓋上牌背');
     const aim = await evs(page, 'flickCover');

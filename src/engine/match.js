@@ -328,7 +328,7 @@
       emit({ type: 'hushSlap', side: si, track: id, lost: lost, total: S.hushLost.n });
       emit({ type: 'hud', side: si });
     }
-    // ---- W20 甩牌（FLICK）：world.flick＝{ rate, novaOk, winMs, coverMs, novaHit }，開局傳入才有（沒有時全部不動，golden 不變） ----
+    // ---- W20 甩牌（FLICK）：world.flick＝{ rate, novaOk, winMs, coverMs, coverBestMs, novaHit }，開局傳入才有（沒有時全部不動，golden 不變） ----
     // 發牌當下替 sides[si] 的新牌 c 決定要不要帶箭頭（c.flick＝方向碼 0～3）。只用自己的 erng('flick')，不動其他亂數流。
     function flickMark(si, tid, st, c, ref) {
       var F = world.flick, S = sides[si];
@@ -361,11 +361,12 @@
     // from 甩中 to 的第 tid 軌：甩過去的牌背面朝上蓋住那一軌「現在桌上的牌」coverMs（期間新發的牌也被蓋住；製作人 2026-11-02）。
     // 真人＝看不到牌（純畫面，反應時間照算）；NOVA＝那一軌已排好的出手依 novaHit 機率取消、期間新發的牌命中門檻 ×novaHit。
     // 不走 cast()：不算控制、不觸發控制免疫、不給奧義計量（設計 §10）。
-    function flickHit(from, to, tid) {
+    // best＝甩向推薦（金色）那一份：蓋 coverBestMs，否則 coverMs。
+    function flickHit(from, to, tid, best) {
       var D = sides[to], now = T();
       if (!D || (D.kind === 'ai' && !D.on)) return;
       if (flickCovered(D, tid, now) || trackControlled(D, tid, curStep())) { emit({ type: 'flickBlocked', side: to, from: from, track: tid }); return; }
-      var until = now + world.flick.coverMs / 1000;
+      var until = now + (best ? world.flick.coverBestMs : world.flick.coverMs) / 1000;
       (D.flickCover = D.flickCover || {})[tid] = until;
       emit({ type: 'flickCover', side: to, from: from, track: tid, at: now, until: until });
       if (D.kind === 'ai' && D.pending) { // NOVA：被蓋住的那張牌，排好的拍牌依 novaHit 留下或取消（自己的亂數流）
@@ -377,16 +378,17 @@
         }
       }
     }
-    // 人類的甩牌輸入：只看窗口內第一個方向
+    // 人類的甩牌輸入：dir＝選的那一份扇形＝對手的軌序 0～3（製作人 2026-11-02：自由選要蓋哪一軌；照推薦甩蓋比較久）。
+    // 只看窗口內第一個輸入；選到沒開的軌不算（畫面不會送，回放保險）。
     function flickInput(dir) {
       var W = side.flickWin;
       if (!W) return;
+      if (!world.tracks[TRACK_IDS[dir]] || !world.tracks[TRACK_IDS[dir]].active) return;
       side.flickWin = null;
       if (T() > W.until) return;
-      var ok = dir === W.dir;
-      var to = targetOf(me);
-      emit({ type: 'flick', side: me, track: W.tid, dir: dir, ok: ok, to: to });
-      if (ok) flickHit(me, to, TRACK_IDS[dir]);
+      var best = dir === W.dir, to = targetOf(me);
+      emit({ type: 'flick', side: me, track: W.tid, dir: dir, ok: true, best: best, to: to });
+      flickHit(me, to, TRACK_IDS[dir], best);
     }
     function addEnergy(n) {
       if (has('FLOW') && side.combo >= 8) n *= 1.5;
@@ -568,11 +570,12 @@
         // 公平規則：反應（排程時刻 t − 看到牌 t0）超過 Good 窗口＝late，與玩家相同：不得分、連擊歸零。
         if ((q.act === 'hit' || q.act === 'joker') && BA.judgeReaction((q.t - q.t0) * 1000) === 'late') { aiScore('late'); emit({ type: 'aiAct', side: 1, res: 'late', track: q.id }); blowSmoke(1, q.id); return; }
         aiScore(q.act, q.card, q.id);
-        if (q.act === 'hit' && q.card.flick != null && world.flick) { // W20：NOVA 拍中甩牌後依難度甩對（自己的亂數流；甩錯也發事件，畫面看得到它甩了）
+        if (q.act === 'hit' && q.card.flick != null && world.flick) { // W20：NOVA 拍中甩牌後依難度（novaOk）甩，照推薦那一份甩（自己的亂數流）
           var fr = erng('flick-nova', TRACK_CODE[q.id], Number.isFinite(q.card.step) ? q.card.step : curStep());
-          var fok = fr() < world.flick.novaOk, fdir = fok ? q.card.flick : (q.card.flick + 1 + Math.floor(fr() * 3)) % 4;
-          emit({ type: 'flick', side: 1, track: q.id, dir: fdir, ok: fok, to: 0, delayMs: 120 + Math.floor(fr() * 180) });
-          if (fok) flickHit(1, 0, TRACK_IDS[fdir]);
+          if (fr() < world.flick.novaOk && world.tracks[TRACK_IDS[q.card.flick]].active) {
+            emit({ type: 'flick', side: 1, track: q.id, dir: q.card.flick, ok: true, best: true, to: 0, delayMs: 120 + Math.floor(fr() * 180) });
+            flickHit(1, 0, TRACK_IDS[q.card.flick], true);
+          }
         }
         if (q.act === 'hit' || q.act === 'joker') q.card.flash = true;
         emit({ type: 'aiAct', side: 1, res: q.act, track: q.id });

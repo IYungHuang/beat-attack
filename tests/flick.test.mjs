@@ -86,7 +86,7 @@ test('flick-rng-isolation：甩牌開著但玩家不甩、NOVA 甩對率 0 → N
   assert.equal(on.m.sides[0].score, off.m.sides[0].score);
 });
 
-test('flick-mark：rate 1 → 每張目標牌都有箭頭（0～3），非目標牌沒有；同一軌連續兩張不同方向；同種子同結果', () => {
+test('flick-mark：rate 1 → 每張目標牌都有推薦方向（0～3），非目標牌沒有；同一軌連續兩張不同方向；同種子同結果', () => {
   const r1 = runFull({ flick: FL({ rate: 1, novaOk: 0 }) });
   const deals = of(r1.events, 'deal').filter((e) => e.side === 0);
   let marked = 0;
@@ -112,24 +112,25 @@ test('flick-rate：rate 0.3 → 帶箭頭的牌約是 rate 1 時的三成', () =
   assert.ok(fl > all * 0.2 && fl < all * 0.4, `rate0.3=${fl} rate1=${all}`);
 });
 
-test('flick-window：拍中甩牌後窗口內甩對 → flick ok、對手該軌記干擾；甩錯 → ok false、沒有干擾', () => {
+test('flick-window：拍中甩牌後窗口內甩向任一份 → 蓋住對手那一軌；照推薦那一份蓋 coverBestMs，別份蓋 coverMs', () => {
   const t = mk();
   const now = slapFlick(t, 'A', 100, 3);
   assert.equal(of(t.events, 'flickOpen').length, 1);
   t.m.input(0, { type: 'flick', dir: 3 }, now + 0.1);
   const f = of(t.events, 'flick')[0];
-  assert.equal(f.ok, true); assert.equal(f.to, 1); assert.equal(f.dir, 3);
-  assert.ok(Math.abs(t.N.flickCover.F - (now + 0.1 + FL().coverMs / 1000)) < 1e-9);
+  assert.equal(f.best, true); assert.equal(f.to, 1); assert.equal(f.dir, 3);
+  assert.ok(Math.abs(t.N.flickCover.F - (now + 0.1 + FL().coverBestMs / 1000)) < 1e-9);
   const cv = of(t.events, 'flickCover')[0];
   assert.equal(cv.track, 'F'); assert.equal(cv.side, 1); assert.equal(cv.from, 0);
   const t2 = mk();
   const n2 = slapFlick(t2, 'A', 100, 3);
-  t2.m.input(0, { type: 'flick', dir: 0 }, n2 + 0.1);
-  assert.equal(of(t2.events, 'flick')[0].ok, false);
-  assert.equal(t2.N.flickCover, undefined);
+  t2.m.input(0, { type: 'flick', dir: 1 }, n2 + 0.1); // 自己選 S 軌
+  assert.equal(of(t2.events, 'flick')[0].best, false);
+  assert.ok(Math.abs(t2.N.flickCover.S - (n2 + 0.1 + FL().coverMs / 1000)) < 1e-9);
+  assert.equal(t2.N.flickCover.F, undefined);
 });
 
-test('flick-window-late：窗口過了才甩、或第二次甩 → 沒有效果', () => {
+test('flick-window-late：窗口過了才甩、第二次甩、或選到沒開的軌 → 沒有效果', () => {
   const t = mk();
   const now = slapFlick(t, 'A', 100, 1);
   t.m.input(0, { type: 'flick', dir: 1 }, now + FL().winMs / 1000 + 0.05);
@@ -140,7 +141,13 @@ test('flick-window-late：窗口過了才甩、或第二次甩 → 沒有效果'
   t2.m.input(0, { type: 'flick', dir: 2 }, n2 + 0.05);
   t2.m.input(0, { type: 'flick', dir: 1 }, n2 + 0.1);
   assert.equal(of(t2.events, 'flick').length, 1);
-  assert.equal(of(t2.events, 'flick')[0].ok, false);
+  assert.deepEqual(Object.keys(t2.N.flickCover), ['D']);
+  const t3 = mk();
+  t3.m.world.tracks.F.active = false;
+  const n3 = slapFlick(t3, 'A', 100, 1);
+  t3.m.input(0, { type: 'flick', dir: 3 }, n3 + 0.05); // F 沒開：不算，窗口還在
+  t3.m.input(0, { type: 'flick', dir: 0 }, n3 + 0.1);
+  assert.deepEqual(of(t3.events, 'flick').map((e) => e.dir), [0]);
 });
 
 test('flick-no-window：拍錯、太晚、沒箭頭的牌都不開窗口；甩牌不改連擊與得分', () => {
@@ -195,7 +202,7 @@ test('flick-nova-cancel：蓋住當下 NOVA 已排好的拍牌依 novaHit 取消
   }
 });
 
-test('flick-cover-human：NOVA 甩對 → 玩家那一軌立刻被蓋住（until＝甩中＋coverMs）', () => {
+test('flick-cover-human：NOVA 甩 → 照推薦那一份，玩家那一軌立刻被蓋住（until＝甩中＋coverBestMs）', () => {
   const t = mk({ ai: { skill: 1, delayMin: 0.2, delayMax: 0.2 }, flick: FL({ novaOk: 1, rate: 1 }) });
   const now = t.at(100);
   const c = mkCard({ step: 100, flick: 3, t0: now });
@@ -203,10 +210,10 @@ test('flick-cover-human：NOVA 甩對 → 玩家那一軌立刻被蓋住（until
   t.N.pending.push({ t: now + 0.2, t0: now, id: 'A', card: c, act: 'hit' });
   t.m.aiTick(now + 0.25);
   const f = of(t.events, 'flick').find((e) => e.side === 1);
-  assert.equal(f.ok, true); assert.equal(f.dir, 3); assert.ok(f.delayMs >= 120 && f.delayMs < 300);
+  assert.equal(f.best, true); assert.equal(f.dir, 3); assert.ok(f.delayMs >= 120 && f.delayMs < 300);
   const cv = of(t.events, 'flickCover').find((e) => e.side === 0);
   assert.equal(cv.track, 'F'); assert.equal(cv.from, 1);
-  assert.ok(Math.abs(cv.until - (now + 0.25 + FL().coverMs / 1000)) < 1e-9);
+  assert.ok(Math.abs(cv.until - (now + 0.25 + FL().coverBestMs / 1000)) < 1e-9, 'NOVA 照推薦甩＝蓋 coverBestMs');
 });
 
 test('flick-no-stack：同一軌已有干擾、或被鎖軌／霧化中 → flickBlocked，不疊加；不給奧義計量、不觸發控制免疫', () => {
@@ -293,4 +300,15 @@ test('flick-active-dirs：只開三軌時，箭頭只指向有開的軌（甩過
     else if (e.type === 'deal' && e.side === 0 && e.card.flick != null && on) { checked++; if (!on.includes(['A', 'S', 'D', 'F'][e.card.flick])) bad++; }
   }
   assert.ok(checked > 20); assert.equal(bad, 0);
+});
+
+test('flick-lanes：方向鍵／向量對到扇形（四份 ← ↓ ↑ →；三份 ← ↑ →，↓ 也算中間）', () => {
+  assert.deepEqual([0, 1, 2, 3].map((k) => BA.flickLaneOfKey(k, [0, 1, 2, 3])), [0, 1, 2, 3]);
+  assert.deepEqual([0, 1, 2, 3].map((k) => BA.flickLaneOfKey(k, [0, 1, 2])), [0, 1, 1, 2]);
+  assert.deepEqual([0, 1, 2, 3].map((k) => BA.flickLaneOfKey(k, [1, 2, 3])), [1, 2, 2, 3]);
+  const L4 = [0, 1, 2, 3];
+  assert.equal(BA.flickLaneOfVec(-1, 0, L4), 0); assert.equal(BA.flickLaneOfVec(1, 0, L4), 3);
+  assert.equal(BA.flickLaneOfVec(-0.3, -1, L4), 1); assert.equal(BA.flickLaneOfVec(0.3, -1, L4), 2);
+  assert.equal(BA.flickLaneOfVec(0, -1, [0, 1, 2]), 1);
+  assert.equal(BA.flickLaneOfVec(-0.5, 1, L4), 0, '往下推只看左右');
 });
