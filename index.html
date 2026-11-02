@@ -455,6 +455,11 @@ body.theme-xfade, body.theme-xfade * { transition: background-color .9s ease, co
   pointer-events: none;
 }
 /* 地板節拍光（beatFloor）＋落地光圈（beatLand）：躺在牌影同一個地板平面上，平時透明，由 WAAPI 每拍打亮 */
+/* 【原型】踩拍光環：收到牌框＝最佳拍擊點；律動分 HUD */
+.card .rb-ring { position: absolute; inset: -5px; border: 3px solid #ffd75e; border-radius: 15px; box-shadow: 0 0 12px rgba(255,215,94,.7); opacity: 0; pointer-events: none; }
+.card.prev .rb-ring { display: none; }
+[data-theme="white"] .card .rb-ring { border-color: #e08a00; }
+.rb-stat i { font-style: normal; color: var(--gold, #ffd75e); }
 .tshadow > i { position: absolute; left: 50%; top: 50%; border-radius: 50%; opacity: 0; pointer-events: none; will-change: transform, opacity; } /* 一開始就建好圖層：第一拍才建層會讓開局卡一幀（perf-retina whiteStart 實測） */
 .bf-pulse { width: 240px; height: 140px; margin: -70px 0 0 -120px; background: radial-gradient(closest-side, rgba(150,245,255,.95), rgba(55,232,255,.45) 45%, rgba(55,232,255,0)); }
 .bf-land { width: 170px; height: 100px; margin: -50px 0 0 -85px; border: 3px solid rgba(255,255,255,.95); box-shadow: 0 0 14px rgba(150,245,255,.8), inset 0 0 10px rgba(150,245,255,.6); }
@@ -3512,6 +3517,7 @@ document.documentElement.dataset.theme = window.__theme;
     <div class="hud-l">
       <div class="stat"><span class="lbl">Score</span><b id="score">0</b></div>
       <div class="stat combo"><span class="lbl">Combo</span><b id="combo">0</b></div>
+      <div class="stat rb-stat" id="rbStat" hidden><span class="lbl">律動 <i id="rbMult">×1</i></span><b id="rbBonus">0</b></div>
       <!-- W11：搭檔晶片；W16c：最多兩顆並排。沒裝備或非 PvE 時 hidden -->
       <div class="pet-chips" id="petChips">
         <div class="pet-chip" id="petChip" hidden>
@@ -4920,6 +4926,7 @@ function onSideEvent(e, sd) {
   switch (e.type) {
     case 'feedback':
       fireFeedback(e.id, t, { side: sd, text: e.drop ? `★${ABIL[e.drop].name} +${e.pts}` : e.text && e.dbl ? `×2 ${e.text}` : e.text });
+      if (RHYTHM_TEST && sd === 0 && e.id === 'miss') rhythmReset(); // 漏拍：律動連擊歸零
       break;
     case 'skip': iceGhost(t); break; // W6e1：個人時停略過的落點
     case 'layers': syncLayers(); break;
@@ -4942,6 +4949,7 @@ function onSideEvent(e, sd) {
     case 'drop': sfx('harmony'); break;
     case 'slapResult': // 拍過的牌留記號：拍中 sm-hit、太慢 sm-late、拍錯／陷阱 sm-bad（樣式見 .card.top.sm-*）
       if (t && t.topEl) t.topEl.classList.add(e.res === 'hit' ? 'sm-hit' : e.res === 'late' ? 'sm-late' : 'sm-bad');
+      if (RHYTHM_TEST && sd === 0 && t) rhythmSlap(e, t);
       tutEvent({ type: 'slap', id: e.track, res: e.res }); flickFloorSync(t); break; // W20：拍過的牌熄掉地板箭頭（拍中甩牌時 flickOpen 已讓它閃）
     case 'harmonyResult': tutEvent({ type: 'harmony', ok: e.ok }); break;
     case 'ability': {
@@ -5493,7 +5501,7 @@ function renderDeal(t, opts = {}) {
   }
   const el = cardEl(SD(t).tops[t.id]);
   el.classList.add('top');
-  if (!instant) { const d = dropSec(opts.at); el.style.setProperty('--drop', d.toFixed(3) + 's'); el.classList.add('enter'); beatLand(t, d); }
+  if (!instant) { const d = dropSec(opts.at); el.style.setProperty('--drop', d.toFixed(3) + 's'); el.classList.add('enter'); beatLand(t, d); if (RHYTHM_TEST && !t.side) rhythmRing(el, d); }
   const c0 = SD(t).tops[t.id];
   if (sceneInfected && sceneInfected.has(c0)) { // W18b §9：感染的新牌第一次畫出來時播駭客入場動畫（之後重繪、蓋章後不再播，免得 hue-rotate 染到印章）
     sceneInfected.delete(c0);
@@ -8620,8 +8628,45 @@ function rhythmChart(def, every) {
   });
   return c;
 }
+// 【原型】踩拍＋律動（製作人 2026-11-02 選 1＋2）：牌落下後再一拍＝最佳拍擊點（光環收到牌框）；
+// 在 ±BEAT_WIN 毫秒內拍中＝ON BEAT，連續 ON BEAT 倍率 ×1→×2（每次 +0.25）；拍歪、拍錯、漏拍歸零。
+// 律動分另外顯示（不進引擎分數、不影響勝負）；?beatwin=毫秒 調寬窄。
+const BEAT_WIN = (() => { const m = location.search.match(/[?&]beatwin=(\d+)/); return m ? Number(m[1]) : 120; })() / 1000;
+const rb = { streak: 0, bonus: 0 };
+function rhythmHud() {
+  const el = $('#rbStat'); if (!el) return;
+  el.hidden = !RHYTHM_TEST;
+  $('#rbMult').textContent = '×' + (1 + 0.25 * Math.min(Math.max(rb.streak - 1, 0), 4)).toFixed(2).replace(/\.?0+$/, '');
+  $('#rbBonus').textContent = rb.bonus;
+}
+function rhythmReset() { if (rb.streak) { rb.streak = 0; rhythmHud(); } }
+function rhythmSlap(e, t) {
+  const c = ME().tops[e.track];
+  if (e.res !== 'hit' || !c) { rhythmReset(); return; }
+  const err = inputNow() - (c.t0 + 4 * STEP); // 牌落下（t0＝那一拍）後再一拍
+  if (Math.abs(err) <= BEAT_WIN) {
+    rb.streak++;
+    const mult = 1 + 0.25 * Math.min(rb.streak - 1, 4), b = Math.round(40 * mult);
+    rb.bonus += b;
+    popAt(t, `ON BEAT ×${mult.toFixed(2).replace(/\.?0+$/, '')} +${b}`, 'gold');
+    const ring = t.topEl && t.topEl.querySelector('.rb-ring');
+    if (ring) ring.animate([{ opacity: 1, transform: 'scale(1)', borderColor: '#fff' }, { opacity: 0, transform: 'scale(1.25)', borderColor: '#ffd75e' }], { duration: 260, easing: 'ease-out' });
+  } else {
+    rb.streak = 0;
+    popAt(t, err < 0 ? '早了一點' : '晚了一點', 'info');
+  }
+  rhythmHud();
+}
+// 牌落定後，光環從外往內收，收到牌框＝下一拍（含輸出延遲：落定 d 秒後再一拍）
+function rhythmRing(el, d) {
+  const ring = document.createElement('i'); ring.className = 'rb-ring'; el.appendChild(ring);
+  const beatMs = 4 * STEP * 1000, k = beatMs / (beatMs + 120); // 第 k 處＝收到牌框（下一拍），之後 0.12 秒淡掉
+  ring.animate([{ opacity: 0, transform: 'scale(1.7)' }, { opacity: 0.9, transform: 'scale(1.5)', offset: k * 0.25 }, { opacity: 1, transform: 'scale(1)', offset: k }, { opacity: 0, transform: 'scale(1)' }],
+    { duration: beatMs + 120, delay: Math.round(d * 1000), easing: 'linear', fill: 'both' });
+}
 function startSong(def, opts) {
   if (!chartUsable(def)) return;
+  rb.streak = 0; rb.bonus = 0; rhythmHud();
   if (RHYTHM_TEST && !opts.replay && !opts.twoP) { def = rhythmChart(def, RHYTHM_TEST); opts = { ...opts, laneGapMs: 0 }; }
   stopPreview();
   stopTrackAudio();
