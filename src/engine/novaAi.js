@@ -34,7 +34,7 @@
       var locked = !!S.lock && st < S.lock.until && (S.lock.id === id || S.lock.id2 === id);
       var target = x.cardIsTarget(c, ref);
       if (x.flickMark) x.flickMark(S, id, st0, c, ref); // W20：甩牌箭頭（自己的亂數流）
-      var fk = x.flickSlow ? x.flickSlow(S, id) : 1; // W20：牌背蓋下來的這張，命中門檻打折（NOVA 沒畫面的等價效果）
+      var fk = x.flickSlow ? x.flickSlow(S, id, target) : 1; // W20：牌背蓋下來的這張，命中門檻打折（NOVA 沒畫面的等價效果）
       var RV = x.cfg.abil.REVERSE, rev = st < (S.reverseUntil || 0); // W10a 反轉（Q-H9）：命中 ×0.75、誤拍 +0.1、共鳴 ×0.7
       var FG = x.cfg.abil.FOG; // W10d（Q-N6）：霧化＝命中 skill × novaHit、共鳴 × novaHarm；陷阱維持 0.5
       // W16a 雜訊（NOISE）：NOVA 沒有畫面，改用「圖騰讀錯」的等價效果——命中 skill × novaHit、共鳴 × novaHarm（只在玩家對 NOVA 施放時存在）

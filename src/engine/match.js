@@ -364,10 +364,14 @@
     function flickCovered(S, tid, t) { var c = S.flickCover && S.flickCover[tid]; return !!c && c.until != null && c.until > t; } // 真的蓋著牌
     function flickBusy(S, tid, t) { var c = S.flickCover && S.flickCover[tid]; return !!c && (c.until == null || c.until > t); } // 飄著或蓋著（同一軌不再接第二張）
     // 那一軌發了新牌（at＝發牌時刻）：等待中的牌背開始計時；回傳這張新牌是否被蓋住
-    function flickCoverOnDeal(si, tid, at) {
+    // 製作人 2026-11-02 選 A：牌背飄著等到那一軌發下「該拍的牌」才蓋（target）；不該拍的牌發下時繼續飄（蓋了也沒效果）
+    function flickCoverOnDeal(si, tid, at, target) {
       var S = sides[si], c = S.flickCover && S.flickCover[tid];
       if (!c) return false;
-      if (c.until == null) { c.until = at + c.ms / 1000; emit({ type: 'flickCoverNext', side: si, track: tid, until: c.until }); return true; }
+      if (c.until == null) {
+        if (!target) return false;
+        c.until = at + c.ms / 1000; emit({ type: 'flickCoverNext', side: si, track: tid, until: c.until }); return true;
+      }
       return c.until > at;
     }
     // 段落換掉後關掉的軌：等待中的牌背直接掀開
@@ -1155,7 +1159,7 @@
       side.tops[tid] = c;
       c.t0 = at;
       var inf = infectCard(me, tid, st0, c, at); // W18b §9 感染：被駭軌在警察登場前落下的新牌也變成駭客小丑牌（套在 applyFx 之前，fx 已清空）
-      if (world.flick) { flickMark(me, tid, st0, c, side.prevs[tid]); flickCoverOnDeal(me, tid, at); } // W20：新牌發在停著的牌背底下
+      if (world.flick) { flickMark(me, tid, st0, c, side.prevs[tid]); flickCoverOnDeal(me, tid, at, cardIsTarget(c, side.prevs[tid])); } // W20：該拍的新牌發在停著的牌背底下才蓋
       if (inf) emit({ type: 'deal', side: me, track: tid, step: st0, at: at, card: c, infected: true });
       else emit({ type: 'deal', side: me, track: tid, step: st0, at: at, card: c });
       recordTops(side, at, activeIds());
@@ -1561,7 +1565,7 @@
       ultSevered: function (st) { return !!nova.ultSever && st < nova.ultSever; }, // W14c 斷界：被斬斷期間被蓋掉的目標牌不算 NOVA 漏拍
       // W20 甩牌：NOVA 新牌加箭頭；被甩中的軌回傳命中門檻倍率（沒有就 1）。都不取 nova-deal 流的亂數。
       flickMark: function (S, id, st, c, ref) { if (world.flick) flickMark(sides.indexOf(S), id, st, c, ref); },
-      flickSlow: function (S, id) { return world.flick && flickCoverOnDeal(sides.indexOf(S), id, T()) ? world.flick.novaHit : 1; },
+      flickSlow: function (S, id, target) { return world.flick && flickCoverOnDeal(sides.indexOf(S), id, T(), target) ? world.flick.novaHit : 1; },
       cardIsTarget: cardIsTarget, activeIds: activeIds, harmonyInfo: harmonyInfoApi, jokerNeeded: jokerNeeded, mode: env.mode, cfg: cfg, emit: emit, trackCode: TRACK_CODE,
     });
     api.isBanned = function (c) { return !!(c && c.banned); }; // W18b：FORBIDDEN 失效牌（AI 共用）
