@@ -134,9 +134,14 @@ async function run(name, viewport) {
     await waitFor(page, () => profile.tut2 === true, 'tut2 flag after pack pick', 15000);
     assert.equal(await page.evaluate(() => profile.tut1 && profile.tut2), true);
     assert.equal(await petGetUp(), false, 'pet reveal never covers the pack pick');
+    // W24：第一次完成教學 → 選難度（預設簡單，直接確定）→ 延遲校正（略過）→ 主選單
+    await waitFor(page, () => !document.querySelector('#onboardModal').hidden, 'level pick after tutorial', 5000);
+    assert.equal(await page.evaluate(() => document.querySelector('#obLevels [aria-pressed="true"]').dataset.level), 'easy', 'level pick defaults to easy');
+    await page.click('#obNext');
+    await page.click('#obCta .btn-ghost');
+    await waitFor(page, () => document.querySelector('#onboardModal').hidden && !document.querySelector('#menu').hidden, 'menu after onboarding', 5000);
 
     // ---- build ----
-    await page.click('#sBack');
     // W15 Q-T10：不論 bot 在教學贏或輸，勝場都還是 0、也不揭示流明
     const tutWins = await page.evaluate(() => profile.wins || 0);
     assert.equal(tutWins, 0, 'tutorial wins do not count (Q-T10)');

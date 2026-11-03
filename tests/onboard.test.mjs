@@ -90,3 +90,19 @@ test('levelAdvice：只在一般對戰給建議；延遲優先、連輸降級（
   assert.equal(f(hist({ level: 'hell', streakWin: 5 }), run({ level: 'hell', win: true, score: 2000, novaScore: 1000 })), null, '已是地獄');
   assert.equal(f(hist({ streakWin: 4, upDeclined: true }), run({ win: true, score: 2000, novaScore: 1000 })), null, '升級拒絕過：這個難度不再問');
 });
+
+test('levelCard：四級都有「適合誰」與 4 列白話（NOVA／干擾／換位／金幣）；技術數字只在 details', () => {
+  require('../src/config.js'); require('../src/rhythm.js'); require('../src/flick.js');
+  const fit = { easy: '第一次玩、還在熟悉規則', normal: '規則都懂、想要有來有往', hard: '踩拍穩定、能應付干擾', hell: '每拍都準、想挑戰極限' };
+  for (const lv of ['easy', 'normal', 'hard', 'hell']) {
+    const c = BA.levelCard(lv);
+    assert.equal(c.fit, fit[lv]);
+    assert.deepEqual(c.rows.map((r) => r[0]), ['NOVA', '干擾', '換位牌', '金幣']);
+    for (const [, t] of c.rows) assert.ok(t && !/延遲 0\.|命中率|%|\d\.\d\ds/.test(t), `${lv} 白話：${t}`);
+    assert.ok(/命中率/.test(c.details) && /延遲/.test(c.details), c.details);
+    assert.ok(!/同軌落牌間隔/.test(BA.novaDescribe(lv)), '拿掉過時的同軌間隔');
+  }
+  assert.match(BA.levelCard('easy').rows[2][1], /不出/, '簡單不出換位牌');
+  assert.match(BA.levelCard('hell').rows[3][1], /×1\.6/, '金幣倍率跟著設定');
+  assert.notEqual(BA.levelCard('easy').rows[1][1], BA.levelCard('hell').rows[1][1], '干擾頻率有差');
+});

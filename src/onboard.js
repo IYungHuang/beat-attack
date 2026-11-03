@@ -87,5 +87,27 @@
     return null;
   };
 
+  // 設定頁難度卡片（設計 §7）：fit＝適合誰；rows＝白話（依實際參數產生，數字改了文字跟著變）；details＝技術數字（收在「詳細」）
+  var FIT = { easy: '第一次玩、還在熟悉規則', normal: '規則都懂、想要有來有往', hard: '踩拍穩定、能應付干擾', hell: '每拍都準、想挑戰極限' };
+  function pct(x) { return Math.round(x * 100) + '%'; }
+  BA.levelCard = function (level) {
+    var lv = BA.novaLevelKey(level), p = BA.novaProfile(lv), F = BA.FLICK_CFG, beat = BA.RHYTHM_CFG.novaOnBeat[lv];
+    var flick = F.novaRate[lv] * F.novaOk[lv], tier = BA.swapTier(lv, 5), mult = BA.CONFIG.coins.levelMult[lv];
+    var acc = p.skill < 0.38 ? '常漏拍' : p.skill < 0.46 ? '拍得穩' : '很少失手';
+    var speed = p.delayMax >= 0.75 ? '出手慢' : p.delayMax >= 0.6 ? '出手中等' : p.delayMax >= 0.4 ? '出手快' : '出手極快';
+    var cast = p.castChance < 0.1 ? '很少施法' : p.castChance < 0.27 ? '偶爾施法' : p.castChance < 0.35 ? '常常施法' : '頻繁施法';
+    var fl = flick < 0.07 ? '很少甩牌' : flick < 0.12 ? '偶爾甩牌' : '常甩牌';
+    return {
+      fit: FIT[lv],
+      rows: [
+        ['NOVA', acc + '、' + speed + '、' + (beat < 0.6 ? '踩拍常歪' : '踩拍準')],
+        ['干擾', cast + '、' + fl],
+        ['換位牌', tier === 0 ? '不出換位牌' : tier === 1 ? '相鄰兩軌互換，3 小節換回' : '任兩軌互換，3 小節換回'], // 3 星以下曲目不出（BA.swapTier 取較簡單的）
+        ['金幣', '×' + mult],
+      ],
+      details: BA.novaDescribe(lv) + ' NOVA 踩拍機率 ' + pct(beat) + '、拍中甩牌後出手 ' + pct(F.novaOk[lv]) + '（甩牌出現率 ' + pct(F.novaRate[lv]) + '）。',
+    };
+  };
+
   if (typeof module !== 'undefined' && module.exports) module.exports = BA;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

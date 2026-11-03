@@ -1403,6 +1403,22 @@ body.cb .card.col-GOLD .face {
 .nova-sel .seg { display: flex; gap: 6px; }
 .nova-sel .seg button { flex: 1; font: inherit; font-size: 13px; font-weight: 700; color: var(--dim); background: transparent; border: 1px solid var(--dim); border-radius: 8px; padding: 6px 0; cursor: pointer; }
 .nova-sel .seg button[aria-pressed="true"] { color: var(--cyan); border-color: var(--cyan); }
+#onboardModal { z-index: 55; }
+#obText { margin: 0; line-height: 1.6; }
+.ss-lat { text-align: center; margin: 0 auto 10px; color: var(--dim); }
+body:not(.dev) .dev-only { display: none !important; } /* W24：一鍵解鎖只在 ?dev 測試網址 */
+/* W24 難度卡片：適合誰＋白話（BA.levelCard）；技術數字收在 #lvDetails */
+.lv-cards { display: block; white-space: normal; }
+.lv-cards .seg { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.lv-cards .seg button { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; text-align: left; padding: 10px 12px; min-width: 0; white-space: normal; }
+.lv-cards .seg button b { font-size: 15px; }
+.lv-cards .seg button small { font-weight: 600; color: inherit; opacity: .9; }
+.lv-rows { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 3px; font-size: 12px; font-weight: 500; color: var(--dim); }
+.lv-cards .seg button[aria-pressed="true"] .lv-rows { color: inherit; opacity: .85; } /* 選中的卡底色可能是亮色（躁動），列文字跟著按鈕字色 */
+.lv-rows i { font-style: normal; opacity: .7; margin-right: 4px; }
+#lvDetails summary { cursor: pointer; }
+#lvDetails #novaDescText { margin-top: 6px; }
+@media (max-width: 680px) { .lv-cards .seg { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .pill.warn { color: var(--bad); animation: blink .35s steps(2) infinite; }
 /* W6e2：施法預告目標軌（NOVA 的 LOCK 指向哪一軌；FOG／FAKE 是整片牌軌）＋ 控制免疫 ＋ 自己排隊中的施法 */
 .track.cast-target .face { outline: 3px dashed var(--bad); outline-offset: 4px; animation: blink .35s steps(2) infinite; }
@@ -3867,21 +3883,21 @@ document.documentElement.dataset.theme = window.__theme;
         <!-- 分頁 1: 遊戲難度 -->
         <div class="tab-pane on" id="paneDifficulty" role="tabpanel" aria-labelledby="tabDifficulty">
           <div class="pane-head">
-            <h3>NOVA 威脅等級（只影響對戰）</h3>
-            <p>調校 AI 拍牌命中率、施法侵略度與反應延遲時間。</p>
+            <h3>NOVA 難度（只影響對戰 NOVA）</h3>
+            <p>選一個適合你的。隨時可以改；每日挑戰固定普通難度。</p>
           </div>
-          <div class="mbtn toggle nova-sel" id="mNova" role="group" aria-label="NOVA 難度">
+          <div class="mbtn toggle nova-sel lv-cards" id="mNova" role="group" aria-label="NOVA 難度">
             <span class="seg">
-              <button type="button" data-level="easy" aria-pressed="false"><b>簡單</b><small>延遲 0.35~0.80s</small></button>
-              <button type="button" data-level="normal" aria-pressed="true"><b>普通</b><small>延遲 0.35~0.70s</small></button>
-              <button type="button" data-level="hard" aria-pressed="false"><b>困難</b><small>延遲 0.25~0.50s</small></button>
-              <button type="button" data-level="hell" aria-pressed="false"><b>地獄</b><small>延遲 0.12~0.30s</small></button>
+              <button type="button" data-level="easy" aria-pressed="false"><b>簡單</b><small></small><ul class="lv-rows"></ul></button>
+              <button type="button" data-level="normal" aria-pressed="true"><b>普通</b><small></small><ul class="lv-rows"></ul></button>
+              <button type="button" data-level="hard" aria-pressed="false"><b>困難</b><small></small><ul class="lv-rows"></ul></button>
+              <button type="button" data-level="hell" aria-pressed="false"><b>地獄</b><small></small><ul class="lv-rows"></ul></button>
             </span>
           </div>
-          <div class="box telemetry-box" id="novaTelemInfo">
-            <span class="lbl">ENEMY BEHAVIOR PROFILE</span>
-            <div id="novaDescText" aria-live="polite">普通難度：NOVA 出手命中率 51%、每小節施法機率 25%、反應延遲 0.35~0.70s；同軌落牌間隔至少 1.25s（你和 NOVA 相同）。平衡天梯對戰。</div>
-          </div>
+          <details class="box telemetry-box" id="lvDetails">
+            <summary class="lbl">詳細（NOVA 的實際參數）</summary>
+            <div id="novaDescText" aria-live="polite"></div>
+          </details>
         </div>
 
         <!-- 分頁 2: 介面風格 -->
@@ -3897,11 +3913,11 @@ document.documentElement.dataset.theme = window.__theme;
                 <small>6色平塗印刷·網點顆粒·硬陰影·無光暈</small>
               </button>
               <button type="button" data-theme="neon" aria-pressed="false">
-                <b>霓虹（原版）</b>
+                <b>霓虹</b>
                 <small>深紫藍色階·發光漸層·電弧流光</small>
               </button>
               <button type="button" data-theme="white" aria-pressed="false">
-                <b>靜謐（原型）</b>
+                <b>靜謐</b>
                 <small>純白粒子人形·柔和緞帶·樣條運鏡</small>
               </button>
             </span>
@@ -3991,7 +4007,7 @@ document.documentElement.dataset.theme = window.__theme;
           <div class="data-actions">
             <button class="btn-ghost" id="btnExportSave" type="button">導出存檔字串 (JSON)</button>
             <button class="btn-ghost" id="btnImportSave" type="button">匯入存檔代碼</button>
-            <button class="btn-ghost" id="btnQuickUnlockStg" type="button" style="color:var(--cyan);border-color:var(--cyan);">⚡ 一鍵解鎖全部模式與初始卡庫</button>
+            <button class="btn-ghost dev-only" id="btnQuickUnlockStg" type="button" style="color:var(--cyan);border-color:var(--cyan);">⚡ 一鍵解鎖全部模式與初始卡庫</button>
           </div>
           <div class="danger-zone">
             <h4>危險區域</h4>
@@ -4082,6 +4098,7 @@ document.documentElement.dataset.theme = window.__theme;
   <div class="ss-bgs" id="ssBgs" aria-hidden="true"></div>
   <div class="wrap">
     <div class="title">選曲<small>SELECT SONG</small></div>
+    <p class="ss-lat" id="ssLatency" hidden>還沒做過<b>延遲校正</b>：戴藍牙耳機一定要做，踩拍才會準。 <button class="btn-ghost" id="ssLatGo" type="button">去延遲校正</button> <button class="linkbtn" id="ssLatSkip" type="button">略過</button></p>
     <div id="ssRow">
       <button class="ss-arrow" id="ssPrev" aria-label="上一首">‹</button>
       <div id="ssStage">
@@ -4170,6 +4187,21 @@ document.documentElement.dataset.theme = window.__theme;
 </section>
 
 <!-- 核心戰術示範彈窗 (Interactive Tactical Diagram Modal) -->
+<section class="modal-overlay" id="onboardModal" hidden>
+  <div class="training-dialog" role="dialog" aria-modal="true" aria-labelledby="obTitle">
+    <header class="dialog-header">
+      <div class="dialog-title-box">
+        <span class="lbl">READY // FIRST MATCH</span>
+        <h2 id="obTitle">選難度</h2>
+      </div>
+    </header>
+    <div class="training-body">
+      <p id="obText"></p>
+      <div class="mbtn toggle nova-sel lv-cards" id="obLevels" role="group" aria-label="NOVA 難度"><span class="seg"><button type="button" data-level="easy" aria-pressed="false"><b>簡單</b><small></small><ul class="lv-rows"></ul></button><button type="button" data-level="normal" aria-pressed="false"><b>普通</b><small></small><ul class="lv-rows"></ul></button><button type="button" data-level="hard" aria-pressed="false"><b>困難</b><small></small><ul class="lv-rows"></ul></button><button type="button" data-level="hell" aria-pressed="false"><b>地獄</b><small></small><ul class="lv-rows"></ul></button></span></div>
+      <div class="cta" id="obCta"></div>
+    </div>
+  </div>
+</section>
 <section class="modal-overlay" id="codexModal" hidden>
   <div class="training-dialog" role="dialog" aria-modal="true" aria-labelledby="cxTitle">
     <header class="dialog-header">
@@ -4827,13 +4859,39 @@ function setGraphicsQuality(q) {
 // NOVA 難度選擇器：按鈕高亮、按鈕延遲標籤、ENEMY BEHAVIOR PROFILE 文字全部由 BA.CONFIG.nova（BA.novaDelayLabel／BA.novaDescribe）產生。
 function renderNovaSel() {
   const cur = BA.novaLevelKey(profile.novaLevel);
-  document.querySelectorAll('#mNova [data-level]').forEach((b) => {
-    b.setAttribute('aria-pressed', String(b.dataset.level === cur));
-    const sm = b.querySelector('small');
-    if (sm) sm.textContent = BA.novaDelayLabel(b.dataset.level);
-  });
+  document.querySelectorAll('#mNova [data-level]').forEach((b) => { b.setAttribute('aria-pressed', String(b.dataset.level === cur)); fillLevelCard(b); });
   const descEl = document.querySelector('#novaDescText');
-  if (descEl) { descEl.textContent = BA.novaDescribe(cur); descEl.dataset.level = cur; }
+  if (descEl) { descEl.textContent = BA.levelCard(cur).details; descEl.dataset.level = cur; }
+}
+// W24 第一次完成教學（設計 §5）：選難度（預設簡單）→ 延遲校正（可略過）→ 主選單。profile.levelPicked／latencyPrompted 用到才設。
+function openOnboard(note) {
+  let pick = 'easy';
+  const L = $('#obLevels'), cta = $('#obCta');
+  const paint = () => L.querySelectorAll('[data-level]').forEach((b) => { b.setAttribute('aria-pressed', String(b.dataset.level === pick)); fillLevelCard(b); });
+  L.onclick = (e) => { const b = e.target.closest('[data-level]'); if (b) { pick = b.dataset.level; paint(); } };
+  $('#obTitle').textContent = '選難度';
+  $('#obText').textContent = `${note}最後選一個 NOVA 難度（之後隨時可以在設定裡改）：`;
+  L.hidden = false; paint();
+  cta.innerHTML = '<button class="btn-main" id="obNext" type="button">就選這個</button>';
+  $('#obNext').onclick = () => { setNovaLevel(pick); profile.levelPicked = true; save(); onboardLatency(); };
+  $('#onboardModal').hidden = false;
+}
+function onboardLatency() {
+  $('#obTitle').textContent = '延遲校正';
+  $('#obText').textContent = '跟著節拍按 16 下，讓遊戲知道你的聲音延遲多少。戴藍牙耳機一定要做（藍牙延遲大，踩拍會一直差一點）；用喇叭或有線耳機可以略過，之後在設定的「音訊主控」也能做。';
+  $('#obLevels').hidden = true;
+  profile.latencyPrompted = true; save();
+  const cta = $('#obCta'); cta.innerHTML = '';
+  const mk = (t, cls, fn) => { const b = document.createElement('button'); b.type = 'button'; b.className = cls; b.textContent = t; b.addEventListener('click', fn); cta.appendChild(b); };
+  const done = () => { $('#onboardModal').hidden = true; toMenu(); };
+  mk('開始校正', 'btn-main', () => { done(); openSettings('audio'); });
+  mk('略過', 'btn-ghost', done);
+}
+// W24 難度卡片內容（設定頁與教學後選難度共用）：第一行適合誰，下面白話列出 NOVA／干擾／換位／金幣
+function fillLevelCard(b) {
+  const c = BA.levelCard(b.dataset.level);
+  b.querySelector('small').textContent = c.fit;
+  b.querySelector('.lv-rows').innerHTML = c.rows.map(([k, v]) => `<li><i>${k}</i>${v}</li>`).join('');
 }
 function setNovaLevel(l) {
   profile.novaLevel = BA.novaLevelKey(l);
@@ -8015,8 +8073,8 @@ function renderMenu() {
   ['#mBuild', '#mShop'].forEach((s) => { const el = $(s); if (el) el.disabled = !unlocked; });
   $('#lockNote').hidden = unlocked;
   $('#lockNote').innerHTML = !profile.tut1
-    ? '⚔️ 推薦先至 <a href="#" id="linkToTrain1" style="color:var(--cyan);text-decoration:underline;">【戰術訓練所】</a> 熟悉特訓，或直接點上方【對戰 NOVA】出擊！ <button id="btnSkipTut" class="mbtn secondary compact" style="margin-left:8px;padding:2px 8px;font-size:12px;cursor:pointer;">⚡ 一鍵解鎖全部模式</button>'
-    : '⚔️ 推薦先至 <a href="#" id="linkToTrain2" style="color:var(--cyan);text-decoration:underline;">【戰術訓練所】</a> 完成教學 2，或直接點上方【對戰 NOVA】出擊！ <button id="btnSkipTut" class="mbtn secondary compact" style="margin-left:8px;padding:2px 8px;font-size:12px;cursor:pointer;">⚡ 一鍵解鎖全部模式</button>';
+    ? '⚔️ 推薦先至 <a href="#" id="linkToTrain1" style="color:var(--cyan);text-decoration:underline;">【戰術訓練所】</a> 熟悉特訓，或直接點上方【對戰 NOVA】出擊！ <button id="btnSkipTut" class="mbtn secondary compact dev-only" style="margin-left:8px;padding:2px 8px;font-size:12px;cursor:pointer;">⚡ 一鍵解鎖全部模式</button>'
+    : '⚔️ 推薦先至 <a href="#" id="linkToTrain2" style="color:var(--cyan);text-decoration:underline;">【戰術訓練所】</a> 完成教學 2，或直接點上方【對戰 NOVA】出擊！ <button id="btnSkipTut" class="mbtn secondary compact dev-only" style="margin-left:8px;padding:2px 8px;font-size:12px;cursor:pointer;">⚡ 一鍵解鎖全部模式</button>';
   const l1 = $('#linkToTrain1'); if (l1) l1.onclick = (e) => { e.preventDefault(); openTraining(); };
   const l2 = $('#linkToTrain2'); if (l2) l2.onclick = (e) => { e.preventDefault(); openTraining(); };
   const bSkip = $('#btnSkipTut'); if (bSkip) bSkip.onclick = (e) => { e.preventDefault(); quickUnlockAll(); };
@@ -8689,6 +8747,7 @@ function buyPack(kind) {
       shopTutorial = false;
       profile.tut2 = true; profile.tutV2 = true; save(); // W24 tutV2：完成新版教學
       openShop(`教學 2 完成！${grantText(id, g)}。四種取卡方式都走過了，對戰、構築、商城已開放。`);
+      if (!profile.levelPicked) openOnboard(`教學 2 完成！${grantText(id, g)}。`); // W24：第一次完成教學 → 選難度 → 延遲校正
       return;
     }
     openShop(grantText(id, g));
@@ -10752,6 +10811,9 @@ function ssCovers() { // 只在畫面可見時繪製（display:none 容器內漸
 }
 function openSongSelect() {
   stopAll();
+  const lat = !!profile.tut2 && !profile.latencyPrompted; // W24 §9：舊玩家（完成過教學、沒被問過）第一次選曲提示一次延遲校正
+  $('#ssLatency').hidden = !lat;
+  if (lat) { profile.latencyPrompted = true; save(); }
   const list = songList(), empty = !list.length;
   ssRender();
   $('#ssEmpty').hidden = !empty; $('#ssList').hidden = empty;
@@ -11459,6 +11521,8 @@ $('#cText').addEventListener('click', (e) => {
   }
 });
 $('#mCodex').addEventListener('click', openCodex);
+$('#ssLatGo').addEventListener('click', () => { $('#ssLatency').hidden = true; openSettings('audio'); });
+$('#ssLatSkip').addEventListener('click', () => { $('#ssLatency').hidden = true; });
 $('#cxClose').addEventListener('click', closeCodex);
 $('#codexModal').addEventListener('click', (e) => { if (e.target === $('#codexModal')) { closeCodex(); return; } const b = e.target.closest('[data-demo],[data-drill]'); if (!b) return; startMechRun(b.dataset.demo || b.dataset.drill, !!b.dataset.demo, () => { toMenu(); openCodex(); }); });
 $('#rNewList').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; startMechRun(b.dataset.demo || b.dataset.drill, !!b.dataset.demo, () => show('#results')); }); // W24
@@ -11899,6 +11963,7 @@ window.addEventListener('keydown', (e) => {
 updateTamperUI();
 // B6 Q-S11：?dev 時提供 BA.dev.patchProfile(patch)——改欄位後照正常 save() 重新簽章（改完不會因此被判篡改；原有篡改標記保留），測試／除錯用
 if (new URLSearchParams(location.search).has('dev')) {
+  document.body.classList.add('dev'); // W24：顯示 .dev-only（一鍵解鎖）
   BA.dev = BA.dev || {};
   BA.dev.patchProfile = (patch) => {
     Object.assign(profile, patch || {});
@@ -12102,6 +12167,7 @@ window.addEventListener('keydown', (e) => {
       return;
     }
   }
+  if (!$('#onboardModal').hidden) { if (k === 'escape') e.preventDefault(); return; } // W24：教學後流程要選完
   if (k === 'escape' && !$('#codexModal').hidden) { e.preventDefault(); closeCodex(); return; }
   if (k === 'escape' && state.mode === 'menu' && !$('#menu').hidden && $('#settingsModal').hidden && $('#trainingModal').hidden && deckOwnsEsc()) { e.preventDefault(); setDeck(false); return; }
   if (k === 'escape' && homeThemeOpen()) { e.preventDefault(); setHomeThemeMenu(false); $('#btnHomeTheme').focus(); return; }

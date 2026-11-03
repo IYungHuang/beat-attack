@@ -148,7 +148,7 @@
     var p = BA.novaProfile(key);
     var m = BA.novaLevelMeta[key];
     return m.name + '難度：NOVA 出手命中率 ' + pct(p.skill) + '、每小節施法機率 ' + pct(p.castChance) +
-      '、反應延遲 ' + sec(p.delayMin) + '~' + sec(p.delayMax) + 's；同軌落牌間隔至少 ' + sec(p.laneGapMs / 1000) + 's（你和 NOVA 相同）。' + m.blurb;
+      '、反應延遲 ' + sec(p.delayMin) + '~' + sec(p.delayMax) + 's。' + m.blurb; // W24：拿掉「同軌落牌間隔」（節奏模式依拍發牌，已不適用）
   };
 
   if (typeof module !== 'undefined' && module.exports) module.exports = BA;
