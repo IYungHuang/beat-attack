@@ -456,9 +456,10 @@ body.theme-xfade, body.theme-xfade * { transition: background-color .9s ease, co
 }
 /* 地板節拍光（beatFloor）＋落地光圈（beatLand）：躺在牌影同一個地板平面上，平時透明，由 WAAPI 每拍打亮 */
 /* W23 踩拍光環：收到牌框＝最佳拍擊點；律動 HUD */
-.card .rb-ring { position: absolute; inset: -5px; border: 3px solid #ffd75e; border-radius: 15px; box-shadow: 0 0 12px rgba(255,215,94,.7); opacity: 0; pointer-events: none; }
+/* W23 節奏色（製作人 2026-11-03）：光環、律動字與溫度計液體同色——躁動亮黃、霓虹青、靜謐琥珀 */
+html { --rb-col: #ffe476; } html[data-theme="neon"] { --rb-col: #3fefff; } html[data-theme="white"] { --rb-col: #ff8a27; }
+.card .rb-ring { position: absolute; inset: -5px; border: 3px solid var(--rb-col); border-radius: 15px; box-shadow: 0 0 12px var(--rb-col); opacity: 0; pointer-events: none; }
 .card.prev .rb-ring { display: none; }
-[data-theme="white"] .card .rb-ring { border-color: #e08a00; }
 .rb-stat i { font-style: normal; color: var(--gold, #ffd75e); }
 #rival.rb-fever { box-shadow: 0 0 0 2px rgba(255,200,80,.85), 0 0 22px rgba(255,190,60,.55); } /* W23：NOVA 在 FEVER */
 .rb-stat.fever i, .rb-stat.fever b { color: #ffd75e; text-shadow: 0 0 10px rgba(255,190,60,.9); }
@@ -894,9 +895,8 @@ body:not(.in-game) #skimHandLayer { display: none; }
 .pop.gold { color: var(--link); font-size: 24px; }
 .pop.info { color: #c9a6ff; font-size: 15px; }
 /* W23 律動字（製作人 2026-11-03 選 A）：牌正上方、最上層、深色描邊 */
-.pop.rb { color: #ffd75e; font-size: 26px; z-index: 5; text-shadow: 0 0 2px #2a1800, 0 2px 0 #2a1800, 0 -1px 0 #2a1800, 0 0 14px rgba(255,190,60,.8); }
+.pop.rb { color: var(--rb-col); font-size: 26px; z-index: 5; text-shadow: 0 0 2px #1a1208, 0 2px 0 #1a1208, 0 -1px 0 #1a1208, 0 0 14px var(--rb-col); }
 .pop.rbinfo { color: #9fe1ff; font-size: 17px; z-index: 5; text-shadow: 0 0 2px #06202c, 0 2px 0 #06202c, 0 0 10px rgba(120,210,255,.6); }
-[data-theme="white"] .pop.rb { color: #ffc23a; }
 
 #banner {
   position: absolute;
@@ -8698,7 +8698,7 @@ function rhythmEvent(e, sd, t) {
     if (t) {
       popAt(t, `ON BEAT${rbFever(sideOf(sd).rb) ? ' FEVER' : ''} ${fmtMult(e.mult)} +${e.pts}`, 'rb', { above: true });
       const ring = t.topEl && t.topEl.querySelector('.rb-ring');
-      if (ring) ring.animate([{ opacity: 1, transform: 'scale(1)', borderColor: '#fff' }, { opacity: 0, transform: 'scale(1.25)', borderColor: '#ffd75e' }], { duration: 260, easing: 'ease-out' });
+      if (ring) ring.animate([{ opacity: 1, transform: 'scale(1)', borderColor: '#fff' }, { opacity: 0, transform: 'scale(1.25)', borderColor: getComputedStyle(document.documentElement).getPropertyValue('--rb-col').trim() || '#ffd75e' }], { duration: 260, easing: 'ease-out' });
     }
   } else if (e.kind === 'off') { if (t) popAt(t, e.early ? '早了一點' : '晚了一點', 'rbinfo', { above: true }); }
   else if (e.kind === 'hold' || e.kind === 'holdFail') {
