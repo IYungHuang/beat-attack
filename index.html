@@ -475,6 +475,8 @@ html { --rb-col: #ffe476; } html[data-theme="neon"] { --rb-col: #59ff70; } html[
 .card .rb-bar em { position: absolute; inset: 0; background: var(--th-shell) center / 100% 100% no-repeat; }
 .card .rb-bar u { position: absolute; left: -60%; right: -60%; top: -3%; height: 9%; border-radius: 50%; background: radial-gradient(closest-side, rgba(255,255,255,.95), rgba(255,215,94,.55) 55%, rgba(255,215,94,0)); opacity: 0; }
 .card.held .rb-bar u { opacity: .85; }
+.card .rb-bar .rb-spill { position: absolute; left: -130%; right: -130%; top: -12%; height: 24%; border-radius: 50%; background: radial-gradient(closest-side, rgba(255,80,60,.95), rgba(255,40,40,.5) 55%, rgba(255,40,40,0)); opacity: 0; }
+.card .rb-bar .rb-drop { position: absolute; left: 50%; top: 0; width: 10px; height: 10px; margin-left: -5px; border-radius: 50%; background: var(--rb-col); box-shadow: 0 0 6px var(--rb-col); opacity: 0; }
 .card.prev .rb-bar { display: none; }
 /* FEVER 邊框光 */
 #rbEdge { position: absolute; inset: 0; pointer-events: none; z-index: 40; opacity: 0; box-shadow: inset 0 0 70px 18px rgba(255,190,60,.75), inset 0 0 0 3px rgba(255,225,130,.9); border-radius: inherit; }
@@ -8708,12 +8710,26 @@ function rhythmEvent(e, sd, t) {
     if (el) {
       el.classList.remove('holding');
       if (e.kind === 'hold') el.classList.add('held');
-      else el.querySelectorAll('.rb-bar b').forEach((x) => x.getAnimations().forEach((a) => a.cancel()));
+      else if (e.early) el.querySelectorAll('.rb-bar b').forEach((x) => x.getAnimations().forEach((a) => a.cancel()));
+      else rhythmOverflow(el);
     }
-    if (t) popAt(t, e.kind === 'hold' ? `HOLD ✓ +${e.pts}` : e.early ? '放太早' : '放太晚', e.kind === 'hold' ? 'rb' : 'rbinfo', { above: true });
+    if (t) popAt(t, e.kind === 'hold' ? `HOLD ✓ +${e.pts}` : e.early ? '放太早' : '按太久', e.kind === 'hold' ? 'rb' : 'rbinfo', { above: true });
   } else if (e.kind === 'fever') { if (mine) { document.body.classList.add('rb-fever'); popAbility('FEVER!', 'gold', sd); } }
   else if (e.kind === 'feverEnd') { if (mine) document.body.classList.remove('rb-fever'); }
   if (mine) rhythmHud();
+}
+// 按太久（製作人 2026-11-03）：溫度計抖一下、頂環冒紅光、液滴從頂環噴出，液柱再流回去（只動 transform／opacity）
+function rhythmOverflow(el) {
+  const bar = el.querySelector('.rb-bar'); if (!bar) return;
+  bar.animate([{ transform: 'translateX(0)' }, { transform: 'translateX(-3px) rotate(-3deg)' }, { transform: 'translateX(3px) rotate(3deg)' }, { transform: 'translateX(-2px)' }, { transform: 'translateX(0)' }], { duration: 300 });
+  const sp = document.createElement('i'); sp.className = 'rb-spill'; bar.appendChild(sp);
+  sp.animate([{ opacity: 0, transform: 'scale(.5)' }, { opacity: 1, transform: 'scale(1.2)', offset: 0.3 }, { opacity: 0, transform: 'scale(1.5)' }], { duration: 500 }).onfinish = () => sp.remove();
+  [[-1, 1], [0.2, 1.3], [1, 0.9]].forEach(([dx, k], i) => {
+    const d = document.createElement('i'); d.className = 'rb-drop'; bar.appendChild(d);
+    d.animate([{ opacity: 1, transform: 'translate(0,0) scale(1)' }, { opacity: 1, transform: `translate(${dx * 14}px,${-22 * k}px) scale(1)`, offset: 0.45 }, { opacity: 0, transform: `translate(${dx * 22}px,${10 * k}px) scale(.6)` }], { duration: 520, delay: i * 40, easing: 'cubic-bezier(.2,.7,.4,1)', fill: 'backwards' }).onfinish = () => d.remove();
+  });
+  const fill = bar.querySelector('b');
+  if (fill) { fill.getAnimations().forEach((a) => a.cancel()); fill.animate([{ transform: 'translateY(0)' }, { transform: 'translateY(0)', offset: 0.4 }, { transform: 'translateY(79.1%)' }], { duration: 650, easing: 'ease-in' }); }
 }
 // 拍中長按牌：光帶從現在充到該放開的時刻（引擎 side.holds[軌].at；畫面扣輸出延遲，與聽到的拍子對齊）
 function rhythmHoldStart(sd, t) {
