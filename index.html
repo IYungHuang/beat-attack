@@ -375,6 +375,7 @@ body.reduced-motion .pet-chip.act::after { display: none; }
 @keyframes lawBreatheSoft { 0%, 100% { opacity: .85; } 50% { opacity: 1; } }
 @keyframes lawPulseSoft { 0% { border-color: #fff; } 100% { border-color: rgba(255,215,94,.5); } }
 body.reduced-motion #lawRibbon { animation: lawBreatheSoft 4s ease-in-out infinite; }
+body:has(#coach:not([hidden])) #lawRibbon { display: none; } /* W24：教學文字在畫面下方，法則膠囊會壓到它；法則仍寫在上方法則框 */
 body.reduced-motion #lawRibbon.changed { animation: lawPulseSoft .6s ease-out, lawBreatheSoft 4s ease-in-out infinite; }
 @keyframes lawPulse { 0% { transform: translateX(-50%) scale(.94); border-color: #fff; } 100% { transform: translateX(-50%) scale(1); } }
 /* 主題切換：UI 顏色與 3D 粒子轉場同步柔和過渡（避免閃白／閃黑） */
@@ -1093,6 +1094,13 @@ body:not(.in-game) #skimHandLayer { display: none; }
 .hint { font-size: 12px; color: var(--dim); }
 .results { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 10px; }
 /* W23d 結算律動統計（製作人 2026-11-03）：你和 NOVA 並排 */
+.mech-list { display: grid; gap: 10px; } /* W24 這局新發現／機制圖鑑 */
+.mech-item { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; align-items: center; padding: 10px 0; border-top: 1px solid var(--faint); }
+.mech-item:first-child { border-top: 0; padding-top: 0; }
+.mech-item b { color: var(--rb-col); } .mech-item p { margin: 0; grid-column: 1; color: var(--dim); font-size: 13px; line-height: 1.5; }
+.mech-item .acts { grid-column: 2; grid-row: 1 / span 2; display: flex; gap: 8px; }
+.mech-item .acts button { border: 1px solid var(--link); color: var(--link); background: transparent; border-radius: 18px; padding: 5px 12px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+.mech-item.unseen b { color: var(--dim); }
 .rb-table { width: 100%; border-collapse: collapse; font-size: 14px; }
 .rb-table th, .rb-table td { padding: 6px 4px; border-top: 1px solid var(--faint); text-align: right; font-variant-numeric: tabular-nums; }
 .rb-table th:first-child, .rb-table td:first-child { text-align: left; color: var(--dim); font-weight: 400; }
@@ -1395,6 +1403,22 @@ body.cb .card.col-GOLD .face {
 .nova-sel .seg { display: flex; gap: 6px; }
 .nova-sel .seg button { flex: 1; font: inherit; font-size: 13px; font-weight: 700; color: var(--dim); background: transparent; border: 1px solid var(--dim); border-radius: 8px; padding: 6px 0; cursor: pointer; }
 .nova-sel .seg button[aria-pressed="true"] { color: var(--cyan); border-color: var(--cyan); }
+#onboardModal { z-index: 55; }
+#obText { margin: 0; line-height: 1.6; }
+.ss-lat { text-align: center; margin: 0 auto 10px; color: var(--dim); }
+body:not(.dev) .dev-only { display: none !important; } /* W24：一鍵解鎖只在 ?dev 測試網址 */
+/* W24 難度卡片：適合誰＋白話（BA.levelCard）；技術數字收在 #lvDetails */
+.lv-cards { display: block; white-space: normal; }
+.lv-cards .seg { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.lv-cards .seg button { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; text-align: left; padding: 10px 12px; min-width: 0; white-space: normal; }
+.lv-cards .seg button b { font-size: 15px; }
+.lv-cards .seg button small { font-weight: 600; color: inherit; opacity: .9; }
+.lv-rows { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 3px; font-size: 12px; font-weight: 500; color: var(--dim); }
+.lv-cards .seg button[aria-pressed="true"] .lv-rows { color: inherit; opacity: .85; } /* 選中的卡底色可能是亮色（躁動），列文字跟著按鈕字色 */
+.lv-rows i { font-style: normal; opacity: .7; margin-right: 4px; }
+#lvDetails summary { cursor: pointer; }
+#lvDetails #novaDescText { margin-top: 6px; }
+@media (max-width: 680px) { .lv-cards .seg { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .pill.warn { color: var(--bad); animation: blink .35s steps(2) infinite; }
 /* W6e2：施法預告目標軌（NOVA 的 LOCK 指向哪一軌；FOG／FAKE 是整片牌軌）＋ 控制免疫 ＋ 自己排隊中的施法 */
 .track.cast-target .face { outline: 3px dashed var(--bad); outline-offset: 4px; animation: blink .35s steps(2) infinite; }
@@ -1663,6 +1687,13 @@ body.two-p #hud .hud-l::before { content: 'P1'; font-family: var(--f-display); f
   display: flex; flex-direction: column; gap: 8px;
   z-index: 4;
 }
+/* W24 對戰中第一次碰到的機制：一行提示（不暫停，約 3.5 秒） */
+#mechTip { position: absolute; left: 50%; bottom: 64px; /* 在法則標籤（#lawRibbon）上方 */ transform: translateX(-50%); max-width: min(560px, calc(100% - 32px));
+  padding: 8px 16px; border-radius: 10px; border: 1px solid var(--link); background: var(--panel); color: inherit;
+  font-size: 15px; font-weight: 700; line-height: 1.5; text-align: center; z-index: 4; pointer-events: none; animation: mechTipIn .25s ease-out; }
+#mechTip b { color: var(--link); }
+@keyframes mechTipIn { from { opacity: 0; transform: translate(-50%, 8px); } to { opacity: 1; transform: translate(-50%, 0); } }
+body.reduced-motion #mechTip { animation: none; }
 #coach .ctop { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
 #coach .cstep { font-family: var(--f-display); font-size: 11px; letter-spacing: .14em; color: var(--link); }
 #coach .ctext { font-size: 15px; line-height: 1.6; }
@@ -3659,6 +3690,7 @@ document.documentElement.dataset.theme = window.__theme;
     <div id="petTag" role="status" aria-live="polite" hidden></div>
     <div id="lanPanels" hidden aria-label="其他玩家"></div>
     <div id="banner"><b id="bannerT"></b><span id="bannerS"></span></div>
+    <div id="mechTip" role="status" aria-live="polite" hidden></div>
     <div id="coach" hidden>
       <div class="ctop"><span class="cstep" id="cStep">教學</span><button class="cskip" id="cExit">離開教學</button></div>
       <div class="ctext" id="cText"></div>
@@ -3859,21 +3891,21 @@ document.documentElement.dataset.theme = window.__theme;
         <!-- 分頁 1: 遊戲難度 -->
         <div class="tab-pane on" id="paneDifficulty" role="tabpanel" aria-labelledby="tabDifficulty">
           <div class="pane-head">
-            <h3>NOVA 威脅等級（只影響對戰）</h3>
-            <p>調校 AI 拍牌命中率、施法侵略度與反應延遲時間。</p>
+            <h3>NOVA 難度（只影響對戰 NOVA）</h3>
+            <p>選一個適合你的。隨時可以改；每日挑戰固定普通難度。</p>
           </div>
-          <div class="mbtn toggle nova-sel" id="mNova" role="group" aria-label="NOVA 難度">
+          <div class="mbtn toggle nova-sel lv-cards" id="mNova" role="group" aria-label="NOVA 難度">
             <span class="seg">
-              <button type="button" data-level="easy" aria-pressed="false"><b>簡單</b><small>延遲 0.35~0.80s</small></button>
-              <button type="button" data-level="normal" aria-pressed="true"><b>普通</b><small>延遲 0.35~0.70s</small></button>
-              <button type="button" data-level="hard" aria-pressed="false"><b>困難</b><small>延遲 0.25~0.50s</small></button>
-              <button type="button" data-level="hell" aria-pressed="false"><b>地獄</b><small>延遲 0.12~0.30s</small></button>
+              <button type="button" data-level="easy" aria-pressed="false"><b>簡單</b><small></small><ul class="lv-rows"></ul></button>
+              <button type="button" data-level="normal" aria-pressed="true"><b>普通</b><small></small><ul class="lv-rows"></ul></button>
+              <button type="button" data-level="hard" aria-pressed="false"><b>困難</b><small></small><ul class="lv-rows"></ul></button>
+              <button type="button" data-level="hell" aria-pressed="false"><b>地獄</b><small></small><ul class="lv-rows"></ul></button>
             </span>
           </div>
-          <div class="box telemetry-box" id="novaTelemInfo">
-            <span class="lbl">ENEMY BEHAVIOR PROFILE</span>
-            <div id="novaDescText" aria-live="polite">普通難度：NOVA 出手命中率 51%、每小節施法機率 25%、反應延遲 0.35~0.70s；同軌落牌間隔至少 1.25s（你和 NOVA 相同）。平衡天梯對戰。</div>
-          </div>
+          <details class="box telemetry-box" id="lvDetails">
+            <summary class="lbl">詳細（NOVA 的實際參數）</summary>
+            <div id="novaDescText" aria-live="polite"></div>
+          </details>
         </div>
 
         <!-- 分頁 2: 介面風格 -->
@@ -3889,11 +3921,11 @@ document.documentElement.dataset.theme = window.__theme;
                 <small>6色平塗印刷·網點顆粒·硬陰影·無光暈</small>
               </button>
               <button type="button" data-theme="neon" aria-pressed="false">
-                <b>霓虹（原版）</b>
+                <b>霓虹</b>
                 <small>深紫藍色階·發光漸層·電弧流光</small>
               </button>
               <button type="button" data-theme="white" aria-pressed="false">
-                <b>靜謐（原型）</b>
+                <b>靜謐</b>
                 <small>純白粒子人形·柔和緞帶·樣條運鏡</small>
               </button>
             </span>
@@ -3983,7 +4015,7 @@ document.documentElement.dataset.theme = window.__theme;
           <div class="data-actions">
             <button class="btn-ghost" id="btnExportSave" type="button">導出存檔字串 (JSON)</button>
             <button class="btn-ghost" id="btnImportSave" type="button">匯入存檔代碼</button>
-            <button class="btn-ghost" id="btnQuickUnlockStg" type="button" style="color:var(--cyan);border-color:var(--cyan);">⚡ 一鍵解鎖全部模式與初始卡庫</button>
+            <button class="btn-ghost dev-only" id="btnQuickUnlockStg" type="button" style="color:var(--cyan);border-color:var(--cyan);">⚡ 一鍵解鎖全部模式與初始卡庫</button>
           </div>
           <div class="danger-zone">
             <h4>危險區域</h4>
@@ -4029,6 +4061,7 @@ document.documentElement.dataset.theme = window.__theme;
           <div class="tr-card-left">
             <div class="tr-card-head">
               <span class="tr-badge" id="tagTut1">★ 推薦先玩</span>
+              <span class="tr-badge rec" id="tagTutNew" hidden>教學已更新</span>
               <h3>教學 1 · 操作玩法</h3>
             </div>
             <p class="tr-card-desc">掌握雙生拍牌、花色法則判定、跨軌共鳴（Space）與基礎防禦。</p>
@@ -4048,16 +4081,16 @@ document.documentElement.dataset.theme = window.__theme;
           <button class="btn-main tr-act-btn" id="mTut2" type="button" disabled>🔒 鎖定中</button>
         </div>
 
-        <!-- 核心示範卡片 -->
+        <!-- W24 機制圖鑑（取代核心戰術示範入口；戰術圖解是圖鑑第一項） -->
         <div class="training-card demo-card" id="trCardDemo">
           <div class="tr-card-left">
             <div class="tr-card-head">
-              <span class="tr-badge demo-badge">戰術圖解</span>
-              <h3>核心戰術示範</h3>
+              <span class="tr-badge demo-badge">機制圖鑑</span>
+              <h3>機制圖鑑</h3>
             </div>
-            <p class="tr-card-desc">向量圖解拆解雙生、法則、搶拍、連擊、共鳴與避坑 6 大關鍵機制。</p>
+            <p class="tr-card-desc">教學教過、對戰中碰過的機制都在這裡：看說明、看示範、練一下。</p>
           </div>
-          <button class="btn-ghost tr-act-btn" id="mDemo" type="button">查看圖解</button>
+          <button class="btn-ghost tr-act-btn" id="mCodex" type="button">打開圖鑑</button>
         </div>
       </div>
 
@@ -4073,6 +4106,7 @@ document.documentElement.dataset.theme = window.__theme;
   <div class="ss-bgs" id="ssBgs" aria-hidden="true"></div>
   <div class="wrap">
     <div class="title">選曲<small>SELECT SONG</small></div>
+    <p class="ss-lat" id="ssLatency" hidden>還沒做過<b>延遲校正</b>：戴藍牙耳機一定要做，踩拍才會準。 <button class="btn-ghost" id="ssLatGo" type="button">去延遲校正</button> <button class="linkbtn" id="ssLatSkip" type="button">略過</button></p>
     <div id="ssRow">
       <button class="ss-arrow" id="ssPrev" aria-label="上一首">‹</button>
       <div id="ssStage">
@@ -4161,6 +4195,38 @@ document.documentElement.dataset.theme = window.__theme;
 </section>
 
 <!-- 核心戰術示範彈窗 (Interactive Tactical Diagram Modal) -->
+<section class="modal-overlay" id="onboardModal" hidden>
+  <div class="training-dialog" role="dialog" aria-modal="true" aria-labelledby="obTitle">
+    <header class="dialog-header">
+      <div class="dialog-title-box">
+        <span class="lbl">READY // FIRST MATCH</span>
+        <h2 id="obTitle">選難度</h2>
+      </div>
+    </header>
+    <div class="training-body">
+      <p id="obText"></p>
+      <div class="mbtn toggle nova-sel lv-cards" id="obLevels" role="group" aria-label="NOVA 難度"><span class="seg"><button type="button" data-level="easy" aria-pressed="false"><b>簡單</b><small></small><ul class="lv-rows"></ul></button><button type="button" data-level="normal" aria-pressed="false"><b>普通</b><small></small><ul class="lv-rows"></ul></button><button type="button" data-level="hard" aria-pressed="false"><b>困難</b><small></small><ul class="lv-rows"></ul></button><button type="button" data-level="hell" aria-pressed="false"><b>地獄</b><small></small><ul class="lv-rows"></ul></button></span></div>
+      <div class="cta" id="obCta"></div>
+    </div>
+  </div>
+</section>
+<section class="modal-overlay" id="codexModal" hidden>
+  <div class="training-dialog" role="dialog" aria-modal="true" aria-labelledby="cxTitle">
+    <header class="dialog-header">
+      <div class="dialog-title-box">
+        <span class="lbl">MECHANICS // CODEX</span>
+        <h2 id="cxTitle">📖 機制圖鑑</h2>
+      </div>
+      <button class="btn-dialog-close" id="cxClose" type="button" aria-label="關閉圖鑑 (ESC)">✕</button>
+    </header>
+    <div class="training-body">
+      <div class="mech-list">
+        <div class="mech-item"><b>核心戰術圖解</b><p>向量圖解拆解雙生、法則、搶拍、連擊、共鳴與避坑 6 大關鍵機制。</p><div class="acts"><button type="button" id="mDemo">查看圖解</button></div></div>
+      </div>
+      <div class="mech-list" id="cxList"></div>
+    </div>
+  </div>
+</section>
 <section class="screen" id="demoModal" hidden>
   <div class="demo-wrap">
     <!-- 頂部標頭 -->
@@ -4342,6 +4408,10 @@ document.documentElement.dataset.theme = window.__theme;
       <div class="rs"><span class="lbl">拍錯</span><b id="rWrong">0</b></div>
       <div class="rs"><span class="lbl">踩陷阱</span><b id="rTrap">0</b></div>
     </div>
+    <div class="box" id="rNew" hidden>
+      <h3>這局新發現</h3>
+      <div class="mech-list" id="rNewList"></div>
+    </div>
     <div class="box" id="rRhythm" hidden>
       <h3>律動</h3>
       <table class="rb-table" id="rRhythmT"></table>
@@ -4492,6 +4562,7 @@ document.documentElement.dataset.theme = window.__theme;
 <script src="src/scene.js"></script>
 <script src="src/flick.js"></script>
 <script src="src/rhythm.js"></script>
+<script src="src/onboard.js"></script>
 <script src="src/forbiddenStamp.js"></script>
 <script src="src/sceneFloor.js"></script>
 <script src="src/sceneCar3d.js"></script>
@@ -4796,13 +4867,39 @@ function setGraphicsQuality(q) {
 // NOVA 難度選擇器：按鈕高亮、按鈕延遲標籤、ENEMY BEHAVIOR PROFILE 文字全部由 BA.CONFIG.nova（BA.novaDelayLabel／BA.novaDescribe）產生。
 function renderNovaSel() {
   const cur = BA.novaLevelKey(profile.novaLevel);
-  document.querySelectorAll('#mNova [data-level]').forEach((b) => {
-    b.setAttribute('aria-pressed', String(b.dataset.level === cur));
-    const sm = b.querySelector('small');
-    if (sm) sm.textContent = BA.novaDelayLabel(b.dataset.level);
-  });
+  document.querySelectorAll('#mNova [data-level]').forEach((b) => { b.setAttribute('aria-pressed', String(b.dataset.level === cur)); fillLevelCard(b); });
   const descEl = document.querySelector('#novaDescText');
-  if (descEl) { descEl.textContent = BA.novaDescribe(cur); descEl.dataset.level = cur; }
+  if (descEl) { descEl.textContent = BA.levelCard(cur).details; descEl.dataset.level = cur; }
+}
+// W24 第一次完成教學（設計 §5）：選難度（預設簡單）→ 延遲校正（可略過）→ 主選單。profile.levelPicked／latencyPrompted 用到才設。
+function openOnboard(note) {
+  let pick = 'easy';
+  const L = $('#obLevels'), cta = $('#obCta');
+  const paint = () => L.querySelectorAll('[data-level]').forEach((b) => { b.setAttribute('aria-pressed', String(b.dataset.level === pick)); fillLevelCard(b); });
+  L.onclick = (e) => { const b = e.target.closest('[data-level]'); if (b) { pick = b.dataset.level; paint(); } };
+  $('#obTitle').textContent = '選難度';
+  $('#obText').textContent = `${note}最後選一個 NOVA 難度（之後隨時可以在設定裡改）：`;
+  L.hidden = false; paint();
+  cta.innerHTML = '<button class="btn-main" id="obNext" type="button">就選這個</button>';
+  $('#obNext').onclick = () => { setNovaLevel(pick); profile.levelPicked = true; save(); onboardLatency(); };
+  $('#onboardModal').hidden = false;
+}
+function onboardLatency() {
+  $('#obTitle').textContent = '延遲校正';
+  $('#obText').textContent = '跟著節拍按 16 下，讓遊戲知道你的聲音延遲多少。戴藍牙耳機一定要做（藍牙延遲大，踩拍會一直差一點）；用喇叭或有線耳機可以略過，之後在設定的「音訊主控」也能做。';
+  $('#obLevels').hidden = true;
+  profile.latencyPrompted = true; save();
+  const cta = $('#obCta'); cta.innerHTML = '';
+  const mk = (t, cls, fn) => { const b = document.createElement('button'); b.type = 'button'; b.className = cls; b.textContent = t; b.addEventListener('click', fn); cta.appendChild(b); };
+  const done = () => { $('#onboardModal').hidden = true; toMenu(); };
+  mk('開始校正', 'btn-main', () => { done(); openSettings('audio'); });
+  mk('略過', 'btn-ghost', done);
+}
+// W24 難度卡片內容（設定頁與教學後選難度共用）：第一行適合誰，下面白話列出 NOVA／干擾／換位／金幣
+function fillLevelCard(b) {
+  const c = BA.levelCard(b.dataset.level);
+  b.querySelector('small').textContent = c.fit;
+  b.querySelector('.lv-rows').innerHTML = c.rows.map(([k, v]) => `<li><i>${k}</i>${v}</li>`).join('');
 }
 function setNovaLevel(l) {
   profile.novaLevel = BA.novaLevelKey(l);
@@ -4970,6 +5067,7 @@ const TW = (t) => match.world.tracks[t.id]; // 軌道的規則狀態（active／
 // 引擎事件 → 畫面／音效（同步、依產生順序；每一種事件對應原本 index.html 裡的 DOM／sfx 呼叫）。
 // W8：雙人局的事件依 e.side 找那一方的牌桌；音效依 side 左右聲像（上下分割不聲像，Q-J8）。
 function onMatchEvent(e) {
+  mechHook(e); // W24：第一次碰到的機制
   if (online.on) { onOnlineEvent(e); return; }
   if (!twoP()) { onSideEvent(e, 0); return; }
   const sd = e.side === 1 ? 1 : 0;
@@ -5117,6 +5215,7 @@ function onSideEvent(e, sd) {
     // W20 甩牌：只用畫面動作說明（製作人 2026-11-02：少一點解說文字）
     case 'flickOpen': if (t) { flickFloorGo(t, e.dir); flickArm(t); } break;
     case 'flick': {
+      if (state.mode === 'tut') tutEvent({ type: 'flick', side: e.side }); // W24：教學甩牌步
       const ft = trackOf(e.side, e.track);
       if (e.side === 0) { flickFloorOff(ft, e.dir); if (!pveSplit()) flickToRival(ft, e.dir); flickFly(ft, e.dir, true); sfx('whoosh'); }
       else if (pveSplit()) { flickFloorOff(ft, e.dir); setTimeout(() => flickFly(ft, e.dir, true), e.delayMs || 0); }
@@ -7286,6 +7385,7 @@ function stopMenuBgm(fadeOut = false) {
 const SCREENS = ['#menu', '#songSelect', '#build', '#shop', '#pickModal', '#pause', '#results', '#demoModal', '#twoP', '#result2p', '#lan', '#resultLan', '#replayView', '#daily', '#talents', '#petDex', '#petDetail'];
 function show(sel) {
   closeDemo();
+  $('#codexModal').hidden = true;
   closeSettings();
   closeTraining();
   SCREENS.forEach((s) => { $(s).hidden = s !== sel; });
@@ -7306,6 +7406,8 @@ function show(sel) {
 }
 function hideScreens() {
   closeDemo();
+  $('#mechTip').hidden = true;
+  $('#codexModal').hidden = true;
   closeSettings();
   closeTraining();
   SCREENS.forEach((s) => { $(s).hidden = true; });
@@ -7362,6 +7464,13 @@ function openTraining() {
   $('#trainingModal').hidden = false;
   renderTrainingUI();
 }
+// W24 機制圖鑑：教學教過（taughtIn）與碰過（profile.mechSeen）的顯示說明＋示範＋練習；其他「？？？」。教學中打開只看說明。
+function openCodex() { closeTraining(); renderCodex(); $('#codexModal').hidden = false; }
+function closeCodex() { $('#codexModal').hidden = true; if (state.mode === 'menu') openTraining(); }
+function renderCodex() {
+  const seen = profile.mechSeen || {}, live = state.mode !== 'tut';
+  $('#cxList').innerHTML = Object.keys(BA.MECHS).map((id) => mechItemHtml(id, { seen: !!(BA.MECHS[id].taughtIn || seen[id]), acts: live })).join('');
+}
 function closeTraining() {
   $('#trainingModal').hidden = true;
   if (isMenuScreenActive() && !menuBgm.audioEl && !menuBgm.timer) {
@@ -7383,6 +7492,7 @@ function renderTrainingUI() {
   if (btn1) {
     btn1.textContent = t1 ? '重新特訓 1' : '開始特訓 1';
   }
+  $('#tagTutNew').hidden = !(t1 && t2 && !profile.tutV2); // W24：舊玩家完成過舊教學，標示可重玩新教學
 
   if (tag2) {
     tag2.className = 'tr-badge ' + (t2 ? 'done' : (!t1 ? 'locked' : 'rec'));
@@ -7972,8 +8082,8 @@ function renderMenu() {
   ['#mBuild', '#mShop'].forEach((s) => { const el = $(s); if (el) el.disabled = !unlocked; });
   $('#lockNote').hidden = unlocked;
   $('#lockNote').innerHTML = !profile.tut1
-    ? '⚔️ 推薦先至 <a href="#" id="linkToTrain1" style="color:var(--cyan);text-decoration:underline;">【戰術訓練所】</a> 熟悉特訓，或直接點上方【對戰 NOVA】出擊！ <button id="btnSkipTut" class="mbtn secondary compact" style="margin-left:8px;padding:2px 8px;font-size:12px;cursor:pointer;">⚡ 一鍵解鎖全部模式</button>'
-    : '⚔️ 推薦先至 <a href="#" id="linkToTrain2" style="color:var(--cyan);text-decoration:underline;">【戰術訓練所】</a> 完成教學 2，或直接點上方【對戰 NOVA】出擊！ <button id="btnSkipTut" class="mbtn secondary compact" style="margin-left:8px;padding:2px 8px;font-size:12px;cursor:pointer;">⚡ 一鍵解鎖全部模式</button>';
+    ? '⚔️ 推薦先至 <a href="#" id="linkToTrain1" style="color:var(--cyan);text-decoration:underline;">【戰術訓練所】</a> 熟悉特訓，或直接點上方【對戰 NOVA】出擊！ <button id="btnSkipTut" class="mbtn secondary compact dev-only" style="margin-left:8px;padding:2px 8px;font-size:12px;cursor:pointer;">⚡ 一鍵解鎖全部模式</button>'
+    : '⚔️ 推薦先至 <a href="#" id="linkToTrain2" style="color:var(--cyan);text-decoration:underline;">【戰術訓練所】</a> 完成教學 2，或直接點上方【對戰 NOVA】出擊！ <button id="btnSkipTut" class="mbtn secondary compact dev-only" style="margin-left:8px;padding:2px 8px;font-size:12px;cursor:pointer;">⚡ 一鍵解鎖全部模式</button>';
   const l1 = $('#linkToTrain1'); if (l1) l1.onclick = (e) => { e.preventDefault(); openTraining(); };
   const l2 = $('#linkToTrain2'); if (l2) l2.onclick = (e) => { e.preventDefault(); openTraining(); };
   const bSkip = $('#btnSkipTut'); if (bSkip) bSkip.onclick = (e) => { e.preventDefault(); quickUnlockAll(); };
@@ -8644,8 +8754,9 @@ function buyPack(kind) {
   openPick(kind === 'basic' ? '基本包 · 3 選 1' : '進階包 · 5 選 1', '來源 3：商城卡牌包。選一張收進卡庫；已擁有的卡會分解成金幣。', drawOptions(n, WEIGHTS[kind]), (id, g) => {
     if (shopTutorial) {
       shopTutorial = false;
-      profile.tut2 = true; save();
+      profile.tut2 = true; profile.tutV2 = true; save(); // W24 tutV2：完成新版教學
       openShop(`教學 2 完成！${grantText(id, g)}。四種取卡方式都走過了，對戰、構築、商城已開放。`);
+      if (!profile.levelPicked) openOnboard(`教學 2 完成！${grantText(id, g)}。`); // W24：第一次完成教學 → 選難度 → 延遲校正
       return;
     }
     openShop(grantText(id, g));
@@ -8788,6 +8899,7 @@ function rhythmHud() {
 // 引擎 rhythm 事件 → 畫面。sd＝畫面的一方；單人局 NOVA 的事件（e.side 1）只更新 NOVA 小面板
 function rhythmEvent(e, sd, t) {
   rbCount(e); // W23d 結算統計（雙方）
+  if (state.mode === 'tut' && e.side === 0) tutEvent({ type: 'rhythm', kind: e.kind, id: e.track, early: e.early }); // W24：教學步驟可以等踩拍／長按
   if (!twoP() && e.side === 1) {
     if (pveSplit()) { // W23d：對戰檢視時 NOVA 半邊也跳律動字、進 FEVER 跳字（地板光／邊框光由 beatFloor 畫）
       if (e.kind === 'onbeat' && t) popAt(t, `ON BEAT ${fmtMult(e.mult)}`, 'rb', { above: true });
@@ -8821,7 +8933,7 @@ function rhythmEvent(e, sd, t) {
       else rhythmOverflow(el);
     }
     if (t) popAt(t, e.kind === 'hold' ? `HOLD ✓ +${e.pts}` : e.early ? '放太早' : '按太久', e.kind === 'hold' ? 'rb' : 'rbinfo', { above: true });
-  } else if (e.kind === 'fever') { if (mine) document.body.classList.add('rb-fever'); popAbility('FEVER!', 'gold', sd); } // W23d：P2 進 FEVER 也跳字（邊框光由 beatFloor 依每一方畫）
+  } else if (e.kind === 'fever') { if (mine) document.body.classList.add('rb-fever'); popAbility('FEVER!', 'gold', sd); if (mine && /^tut/.test(state.kind)) coachSay('<b>FEVER！</b>連續踩中 8 次就會進入：律動分 ×2、拍牌分 ×1.2，踩拍還會延長時間。斷掉就結束。'); } // W23d：P2 進 FEVER 也跳字（邊框光由 beatFloor 依每一方畫）
   else if (e.kind === 'feverEnd') { if (mine) document.body.classList.remove('rb-fever'); else if ($('#half2')) $('#half2').classList.remove('rb-fever'); }
   rhythmHud();
 }
@@ -8849,6 +8961,80 @@ function rhythmHoldStart(sd, t) {
   if (fill) fill.animate([{ transform: 'translateY(79.1%)' }, { transform: 'translateY(0)' }], { duration: ms, easing: 'linear', fill: 'forwards' });
   const tb = el.querySelector('.rb-bar'); if (tb) { tb._f0 = performance.now(); tb._f1 = tb._f0 + ms; } // W23b：3D 液柱用
   if (tag) tag.animate([{ opacity: 0, transform: 'scale(.6)' }, { opacity: 1, transform: 'scale(1.4)', offset: 0.4 }, { opacity: 0, transform: 'scale(1)' }], { duration: 300, delay: Math.max(0, ms - 120) }); // 液柱升到頂環＝放開點：頂環閃一下
+}
+// ---- W24 第一次碰到的機制（設計 docs/design/w24-onboarding-settings.md §6）----
+// 對戰中：BA.mechFromEvent 認出機制，第一次碰到（profile.mechSeen 沒有）就跳一行提示（不暫停）、記進 RUN_NEW；結算列出「這局新發現」。
+const RUN_NEW = [], RUN_RE = []; // RUN_RE：這局一直出錯、重提過的（結算標「建議練習」）
+let RUN_ERR = {}; // 這局各機制出錯次數（BA.mechStruggle 的 counts）；cover：被蓋住的軌道到何時算「蓋後拍錯」
+function mechSeen(id) { const m = profile.mechSeen || (profile.mechSeen = {}); if (m[id]) return false; m[id] = true; save(); return true; }
+function mechHook(e) {
+  if (state.mode !== 'song' || playback || twoP() || /^tut/.test(state.kind || '')) return; // 看回放不算碰到
+  const me = online.on ? online.seat : 0;
+  mechErr(e, me);
+  const id = BA.mechFromEvent(e, me);
+  if (!id || !BA.MECHS[id] || BA.MECHS[id].taughtIn || !mechSeen(id)) return;
+  RUN_NEW.push(id);
+  mechTipShow(id);
+}
+// 看狀況重提（設計 §6.4）：按太久、LATE、被蓋住後在那一軌拍錯，這局累計到 BA.ONBOARD_CFG.struggleAt 次就再提示一次
+function mechErr(e, me) {
+  if (e.side !== me) return;
+  const R = RUN_ERR; let id = null;
+  if (e.type === 'rhythm' && e.kind === 'holdFail' && !e.early) id = 'overflow';
+  else if (e.type === 'slapResult' && e.res === 'late') id = 'judge';
+  else if (e.type === 'flickCover') { (R.cover || (R.cover = {}))[e.track] = performance.now() + (e.ms || 0) + 3000; return; } // 掀開後 3 秒內拍錯也算
+  else if (e.type === 'slapResult' && (e.res === 'wrong' || e.res === 'trap') && R.cover && R.cover[e.track] > performance.now()) id = 'covered';
+  if (!id) return;
+  R[id] = (R[id] || 0) + 1;
+  for (const k of BA.mechStruggle(R)) { (R.re || (R.re = {}))[k] = true; RUN_RE.push(k); mechTipShow(k); }
+}
+let mechTipTimer = null;
+function mechTipShow(id) {
+  const el = $('#mechTip'), m = BA.MECHS[id];
+  el.innerHTML = `💡 <b>${m.name}</b>：${m.tip}`;
+  el.hidden = false; el.style.animation = 'none'; void el.offsetWidth; el.style.animation = '';
+  clearTimeout(mechTipTimer); mechTipTimer = setTimeout(() => { el.hidden = true; }, 3500);
+}
+function mechItemHtml(id, opts = {}) {
+  const m = BA.MECHS[id], seen = opts.seen !== false, d = MECH_DRILLS[id], acts = opts.acts !== false && d;
+  if (!seen) return `<div class="mech-item unseen"><b>？？？</b><p>還沒碰過</p></div>`;
+  const btns = acts ? [d.noDemo ? '' : `<button type="button" data-demo="${id}">看示範</button>`, `<button type="button" data-drill="${id}">練習一下</button>`].join('') : '';
+  return `<div class="mech-item"><b>${m.name}${opts.tag ? ` <small>${opts.tag}</small>` : ''}</b><p>${m.desc}</p><div class="acts">${btns}</div></div>`;
+}
+function renderNewMechs() {
+  const box = $('#rNew'); if (!box) return;
+  const ids = RUN_NEW.concat(RUN_RE.filter((id) => !RUN_NEW.includes(id)));
+  box.hidden = !ids.length;
+  $('#rNewList').innerHTML = ids.map((id) => mechItemHtml(id, { tag: RUN_RE.includes(id) ? '建議練習' : '' })).join('');
+}
+// 示範與練習：用教學執行環境跑 MECH_DRILLS[id]；離開或做完回到原本的畫面（結算），不重新結算
+let coachBack = null;
+function coachExit() {
+  const f = tut.onExit; tut.onExit = null;
+  const cur = tut.steps[tut.i]; if (cur && cur.cleanup) cur.cleanup();
+  stopAll(); tut.active = false; $('#coach').hidden = true;
+  if (coachBack) { state.chartId = coachBack.chartId; state.kind = coachBack.kind; state.novaLevel = coachBack.novaLevel; coachBack = null; }
+  if (f) f();
+}
+function startMechRun(id, demo, back) {
+  const steps = MECH_DRILLS[id]; if (!steps) return;
+  coachBack = { chartId: state.chartId, kind: state.kind, novaLevel: state.novaLevel };
+  const m = BA.MECHS[id];
+  const run = demo
+    ? [{ ...steps[0], text: `<b>示範：${m.name}</b>　${m.desc}`, hint: null, setup() { steps[0].setup(); mechAutoAct(steps[0]); } }]
+    : steps.concat([{ text: `做到了！<b>${m.name}</b>：${m.desc}`, button: '回去', onButton() { coachExit(); } }]);
+  startCoachRun(run, { id: 0, kind: 'drill', title: m.name, label: demo ? '示範' : '練習', demo, onExit: back });
+}
+// 示範自動操作：照 expect 推出該做什麼（同 full-flow 機器人的做法），在拍擊點出手
+function mechAutoAct(s) {
+  const at = (id) => { const c = ME().tops[id]; return c && Number.isFinite(c.t0) ? c.t0 + 4 * STEP : inputNow() + 0.6; };
+  const when = (t, fn) => { const iv = setInterval(() => { if (!tut.active) { clearInterval(iv); return; } if (inputNow() >= t) { clearInterval(iv); fn(); } }, 8); };
+  if (!s.expect) return;
+  for (const id of ['A', 'S', 'D']) {
+    if (s.expect({ type: 'rhythm', kind: 'hold', id }) === true) { const t = at(id); when(t, () => { slap(trackById(id)); when(t + 8 * STEP, () => releaseSide(0, trackById(id))); }); return; }
+    if (s.expect({ type: 'rhythm', kind: 'onbeat', id }) === true || s.expect({ type: 'rhythm', kind: 'fever', id }) === true || s.expect({ type: 'slap', id, res: 'hit' }) === true) { when(at(id), () => slap(trackById(id))); return; }
+  }
+  if (s.expect({ type: 'harmony', ok: true }) === true) when(inputNow() + 0.8, () => harmony());
 }
 // ---- W23b 長按溫度計即時 3D（設計 docs/design/w23b-thermo-3d.md）----
 // 玩家側（#camera 底下）的 .rb-bar 只當定位框：每幀沿 DOM 鏈乘出它在 #camera 空間的矩陣（offset 快取；transform 讀計算值，含動畫），
@@ -8949,9 +9135,9 @@ window.addEventListener('keyup', (e) => {
 });
 function startSong(def, opts) {
   if (!chartUsable(def)) return;
-  RB_UI.bonus = 0; RB_UI.st = []; document.body.classList.remove('rb-fever'); if ($('#rival')) $('#rival').classList.remove('rb-fever');
+  RB_UI.bonus = 0; RB_UI.st = []; RUN_NEW.length = 0; RUN_RE.length = 0; RUN_ERR = {}; document.body.classList.remove('rb-fever'); if ($('#rival')) $('#rival').classList.remove('rb-fever');
   // W23 節奏模式：教學以外預設開（設計 §3：教學腳本另在教學分支重寫）；回放沿用原場（舊回放沒有＝舊玩法）
-  const rhythmEv = opts.replay ? (opts.replay.rhythm ? opts.replay.rhythm.every : 0) : (/^tut/.test(opts.kind) ? 0 : rhythmEvery());
+  const rhythmEv = opts.replay ? (opts.replay.rhythm ? opts.replay.rhythm.every : 0) : rhythmEvery();
   const rhythm = !rhythmEv ? null : opts.replay ? opts.replay.rhythm : BA.rhythmInit(opts.twoP ? null : opts.novaLevel, rhythmEv);
   if (rhythm) opts = { ...opts, laneGapMs: 0 }; // 規律發牌，不套同軌最短間隔（譜面在種子決定後才轉，見下方 newDealer）
   stopPreview();
@@ -10641,6 +10827,9 @@ function ssCovers() { // 只在畫面可見時繪製（display:none 容器內漸
 }
 function openSongSelect() {
   stopAll();
+  const lat = !!profile.tut2 && !profile.latencyPrompted; // W24 §9：舊玩家（完成過教學、沒被問過）第一次選曲提示一次延遲校正
+  $('#ssLatency').hidden = !lat;
+  if (lat) { profile.latencyPrompted = true; save(); }
   const list = songList(), empty = !list.length;
   ssRender();
   $('#ssEmpty').hidden = !empty; $('#ssList').hidden = empty;
@@ -10716,6 +10905,7 @@ function finish() {
   $('#rWrong').textContent = ME().wrongs;
   $('#rTrap').textContent = ME().traps;
   rhythmResults();
+  renderNewMechs(); // W24
   $('#rSeed').textContent = deck ? `牌局種子 #${deck.seed} · 你和 NOVA 拿到同一副牌（網址加 ?seed=${deck.seed} 可重打同一副）` : '';
   $('#rLoadout').textContent = ME().loadout.length ? '本局能力：' + ME().loadout.map((id) => ABIL[id].name).join('、') : '';
 
@@ -10814,29 +11004,46 @@ function finish() {
     if (free > 0) btn(!profile.talentIntroSeen ? '天賦樹已解鎖！' : `天賦樹 · ${free} 點可用`, talentGain > 0 ? 'btn-main' : 'btn-ghost', () => openTalents(() => show('#results')));
     btn('回主選單', 'btn-ghost', toMenu);
   }
-  renderLevelHint(kind);
+  renderLevelHint(kind, verdict);
   $('#coach').hidden = true;
   $('#rShare').hidden = true;
   show('#results');
   setTimeout(checkPetUnlock, 700); // W12：先讓結算的勝負進場，再揭示搭檔
 }
 
-// W15（Q-T6）：在簡單難度贏滿 3 場後，結算畫面提示一次改成普通（不自動切換；只顯示一次，之後仍可在設定頁改）。
-const NORMAL_HINT_WINS = 3;
-function renderLevelHint(kind) {
+// W24 難度建議（設計 §8，規則 BA.levelAdvice）：一般對戰結算後更新 profile.levelHist（同一難度的連輸／連贏），
+// 依結果問「要不要改成〇〇難度？」或「先做延遲校正」。取代 W15 只在簡單→普通、只問一次的提示（normalHintSeen 不再使用）。
+function renderLevelHint(kind, verdict) {
   const box = $('#rLevelHint');
   if (!box) return;
-  const show = kind === 'match' && !dailyRun && state.novaLevel === 'easy' && BA.novaLevelKey(profile.novaLevel) === 'easy'
-    && (profile.wins || 0) >= NORMAL_HINT_WINS && !profile.normalHintSeen;
-  box.hidden = !show;
-  if (!show) return;
-  profile.normalHintSeen = true; save();
-  $('#rLevelHintText').textContent = `你已經贏了 ${profile.wins} 場。普通難度的 NOVA 出手更快、施法更多，獎勵金幣也更多。要改成普通嗎？（隨時可以在設定裡改回來）`;
-  const cta = $('#rLevelHintCta');
+  box.hidden = true;
+  if (kind !== 'match' || dailyRun) return; // 每日挑戰固定普通；教學、雙人、線上不走這裡
+  const S = rbStat(0), W = match && match.world.rhythm;
+  const run = { kind, level: BA.novaLevelKey(state.novaLevel || profile.novaLevel), chartId: state.chartId, win: verdict === 'win', score: ME().score, novaScore: NV().score,
+    onBeat: W ? S.on : 0, rhythmHits: W ? S.on + S.off : 0, hits: ME().hits, judged: ME().hits + ME().misses + ME().wrongs + ME().traps };
+  const hist = profile.levelHist = BA.levelHistNext(profile.levelHist, run);
+  save();
+  const adv = BA.levelAdvice(hist, run);
+  if (!adv) return;
+  box.hidden = false;
+  const cta = $('#rLevelHintCta'), txt = $('#rLevelHintText');
   cta.innerHTML = '';
-  const mk = (txt, cls, fn) => { const b = document.createElement('button'); b.className = cls; b.textContent = txt; b.addEventListener('click', fn); cta.appendChild(b); return b; };
-  mk('改為普通', 'btn-main', () => { setNovaLevel('normal'); $('#rLevelHintText').textContent = '已改為普通難度，下一場開始生效。'; cta.innerHTML = ''; });
-  mk('先維持簡單', 'btn-ghost', () => { box.hidden = true; });
+  const mk = (t, cls, fn) => { const b = document.createElement('button'); b.className = cls; b.textContent = t; b.addEventListener('click', fn); cta.appendChild(b); return b; };
+  if (adv.action === 'latency') {
+    txt.textContent = '這局拍中不少，但幾乎沒踩在拍上：可能是聲音延遲（藍牙耳機特別明顯）。先做一次延遲校正，再看要不要換難度。';
+    mk('去做延遲校正', 'btn-main', () => openSettings('audio'));
+    mk('不用', 'btn-ghost', () => { box.hidden = true; });
+    return;
+  }
+  const name = BA.novaLevelMeta[adv.to].name, loss = Math.max(hist.streakLoss, hist.songLoss[run.chartId] || 0);
+  txt.textContent = adv.action === 'down'
+    ? `這個難度已經輸了 ${loss} 場。要不要改成${name}難度？（隨時可以在設定裡改回來）`
+    : `連贏 ${hist.streakWin} 場，而且贏得輕鬆。要不要改成${name}難度？NOVA 更強，金幣也更多。`;
+  mk(`改為${name}`, 'btn-main', () => { setNovaLevel(adv.to); txt.textContent = `已改為${name}難度，下一場開始生效。`; cta.innerHTML = ''; });
+  mk('不用', 'btn-ghost', () => {
+    if (adv.action === 'down') profile.levelHist.declinedAt = loss; else profile.levelHist.upDeclined = true;
+    save(); box.hidden = true;
+  });
 }
 
 // ======================================================================
@@ -11078,12 +11285,16 @@ function place(id, prev, top) {
   const p = { ...prev, slapped: false };
   match.place(0, id, null, p);
   renderDeal(t);
-  match.place(0, id, p, { ...top, slapped: false });
+  const c = { ...top, slapped: false };
+  if (match.world.rhythm) { c.t0 = MATCH_ENV.now(); c.step = curStep(); } // W24：節奏模式的拍擊點從放下這一刻算（光環同步）
+  match.place(0, id, p, c);
   renderDeal(t);
 }
 function setSlots(map) { Object.entries(map).forEach(([id, slot]) => { ME().slots[id] = slot; }); applyLayout(); }
 function setLink(on) { match.world.tutLink = on; ME().harmonyClaimed = false; }
 const slapIs = (id) => (e) => (e.type === 'slap' ? (e.id === id && e.res === 'hit') : e.type === 'harmony' ? false : undefined);
+const onBeatIs = (id) => (e) => (e.type === 'rhythm' && e.id === id ? e.kind === 'onbeat' : e.type === 'slap' && e.id !== id ? false : undefined); // W24：要踩在拍上
+const holdOk = (id) => (e) => (e.type === 'rhythm' && e.id === id && (e.kind === 'hold' || e.kind === 'holdFail') ? e.kind === 'hold' : e.type === 'slap' && e.id !== id ? false : undefined); // W24：長按到頂放開
 const harmonyOk = (e) => (e.type === 'harmony' ? e.ok : e.type === 'slap' ? false : undefined);
 const abilityIs = (id) => (e) => (e.type === 'ability' ? e.id === id : e.type === 'slap' ? false : undefined);
 function baseBoard() {
@@ -11097,90 +11308,145 @@ function rivalBoard(sTop) {
   renderRival();
 }
 
+// W24 教學 1「節奏與雙生」（設計 docs/design/w24-onboarding-settings.md §5）：節奏模式、慢速譜，6 步
+// 踩拍步：拍歪不過、提示早／晚；連續 BA.ONBOARD_CFG.tutBeatGrace 次沒踩到就放寬成拍中即過，並建議延遲校正（藍牙耳機延遲大時不會卡死）
+const beatStep = (id) => (e) => {
+  if (e.type === 'slap' && e.id !== id) return false;
+  if (e.type !== 'rhythm' || e.id !== id) return undefined;
+  if (e.kind === 'onbeat') return true;
+  if (e.kind !== 'off') return undefined;
+  tut.beatMiss = (tut.beatMiss || 0) + 1; tut.lastEarly = !!e.early;
+  if (tut.beatMiss >= BA.ONBOARD_CFG.tutBeatGrace) { tut.graceHit = true; return true; }
+  return false;
+};
+// 長按步：到頂放開才過；早放、按太久都不過（各有提示）
+const holdStep = (id) => (e) => {
+  if (e.type === 'slap' && e.id !== id) return false;
+  if (e.type !== 'rhythm' || e.id !== id) return undefined;
+  if (e.kind === 'hold') return true;
+  if (e.kind === 'holdFail') { tut.holdLate = !e.early; return false; }
+  return undefined;
+};
 const TUT1 = [
-  { text: '三條軌道各有一疊牌。亮的是<b>新牌</b>，後面暗的是<b>殘影</b>（上一張）。心臟病的核心就是比較新牌和殘影。<br><a href="#" id="tutDemoLink" style="display:inline-block;margin-top:6px;color:var(--cyan);font-weight:700">📐 查看核心戰術圖解</a>', button: '下一步',
-    setup() { setLaw(null); setLink(false); baseBoard(); } },
-  { text: '左軌新牌 <b>4</b> 和殘影 <b>4</b> 同數字，這叫<b>雙生</b>。按 <b>A</b> 或直接點左邊的牌堆。', hint: '要拍的是左軌：按 A',
-    setup() { place('A', K(4, 'CYAN', '●'), K(4, 'RED', '★')); }, expect: slapIs('A') },
-  { text: '雙生也可以是<b>同圖騰</b>：中軌 6▲ 和 2▲。按 <b>S</b>。', hint: '要拍的是中軌：按 S',
-    setup() { place('S', K(6, 'GOLD', '▲'), K(2, 'CYAN', '▲')); }, expect: slapIs('S') },
-  { text: '右軌 5◆ 和 8● 沒有任何關係，<b>不要拍</b>。等 3 秒。', hint: '沒關係的牌拍下去會扣分，再來一次', wait: 3000,
-    setup() { place('D', K(5, 'RED', '◆'), K(8, 'GOLD', '●')); } },
+  { text: '三條軌道各有一疊牌：亮的是<b>新牌</b>，後面暗的是<b>殘影</b>（上一張）。新牌和殘影<b>同數字</b>或<b>同圖騰</b>叫<b>雙生</b>，就拍。左軌 4 和 4：按 <b>A</b>。<br><a href="#" id="tutDemoLink" style="display:inline-block;margin-top:6px;color:var(--cyan);font-weight:700">📖 機制圖鑑</a>', hint: '要拍的是左軌：按 A',
+    setup() { setLaw(null); setLink(false); baseBoard(); place('A', K(4, 'CYAN', '●'), K(4, 'RED', '★')); }, expect: slapIs('A') },
+  { text: '牌落下時會出現<b>光環</b>，光環縮到牌框的那一刻就是<b>拍點</b>。踩在拍點上拍＝<b>ON BEAT</b>：額外加分，連續踩中倍率會往上升。中軌 6▲ 和 2▲（同圖騰）：等光環收到牌框再按 <b>S</b>。',
+    hint: () => (tut.lastEarly ? '早了一點：等光環收到牌框再按' : '晚了一點：光環收到牌框那一刻就按'),
+    setup() { place('S', K(6, 'GOLD', '▲'), K(2, 'CYAN', '▲')); }, expect: beatStep('S'),
+    after() { if (tut.graceHit) tut.note = $('#cHint').textContent = '先過關。一直差一點的話，可能是聲音延遲：之後到設定做「延遲校正」。'; tut.graceHit = false; } }, // tut.note：帶到下一步的提示列，玩家看得到
+  { text: '右邊有<b>溫度計</b>的是<b>長按牌</b>：拍下去後<b>按住</b>，液柱升到頂端閃光時<b>放開</b>。按太久會中斷踩拍的連續次數。右軌 5 和 5：按住 <b>D</b>，到頂放開。',
+    hint: () => (tut.holdLate ? '按太久了：液柱到頂閃光那一刻就放開' : '放太早了：按住，等液柱升到頂端再放'),
+    setup() { place('D', K(9, 'RED', '◆'), K(5, 'GOLD', '◆', { hold: true })); }, expect: holdStep('D') },
   { text: '每段樂曲有一條<b>法則</b>，寫在上方。現在是「見【7】即拍」：右軌落下 7，按 <b>D</b>。', hint: '右軌的 7 符合法則：按 D',
     setup() { setLaw('SEVEN'); $('#lawBox').classList.add('changed'); setTimeout(() => $('#lawBox').classList.remove('changed'), 1600); place('D', K(2, 'CYAN', '✚'), K(7, 'GOLD', '◆')); }, expect: slapIs('D') },
-  { text: '左軌看起來是雙生（3 和 3），但數字在<b>故障閃爍</b>：這是<b>陷阱牌</b>。別拍，等 4 秒。', hint: '那是陷阱，仔細看數字的閃爍', wait: 4000,
-    setup() { place('A', K(3, 'CYAN', '★'), K(3, 'RED', '●', { trap: true })); } },
-  { text: '帶 <b>◈ 能量</b> 標記的牌永遠可以拍，拍到會補右上角的 Groove 能量。按 <b>S</b>。', hint: '中軌是能量牌：按 S',
-    setup() { place('S', K(2, 'CYAN', '▲'), K(9, 'RED', '●', { fx: 'RES' })); }, expect: slapIs('S') },
-  { text: '軌道之間出現<b>金色電弧</b>時，可以發動<b>跨軌共鳴</b>。三張新牌 2 + 3 + 5 = 10，按 <b>Space</b> 或下方的共鳴鈕。', hint: '用共鳴：按 Space，不是拍單軌',
-    setup() { setLink(true); place('A', K(7, 'GOLD', '●'), K(2, 'CYAN', '★')); place('S', K(1, 'RED', '◆'), K(3, 'GOLD', '▲')); place('D', K(9, 'CYAN', '✚'), K(5, 'RED', '●')); }, expect: harmonyOk },
-  { text: '三張<b>同色</b>也能共鳴，不用管數字。現在三張都是紅色，按 <b>Space</b>。', hint: '三張都是紅色：按 Space',
-    setup() { setLink(true); place('A', K(2, 'CYAN', '●'), K(6, 'RED', '◆')); place('S', K(4, 'GOLD', '✚'), K(8, 'RED', '●')); place('D', K(3, 'CYAN', '▲'), K(1, 'RED', '★')); }, expect: harmonyOk },
-  { text: '⇄ <b>換位牌</b>會讓兩條軌道交換空間位置。看中軌：它落下換位牌後，和右軌對調了。<b>按鍵跟著軌道走</b>，看牌堆下方的字母，不是看左中右。', button: '下一步',
-    setup() { setLink(false); setSlots({ A: 0, S: 1, D: 2 }); place('S', K(4, 'GOLD', '●'), K(9, 'CYAN', '◆', { fx: 'SWAP' })); setTimeout(() => { if (tut.active && state.mode === 'tut') { setSlots({ A: 0, S: 2, D: 1 }); popAt(trackById('S'), '⇄ S ↔ D 換位', 'info'); sfx('whoosh'); } }, 700); } },
-  { text: 'S 軌現在在右邊，而且出現了雙生（9 和 9）。按 <b>S</b> 或點 S 軌的牌堆。', hint: 'S 軌已經移到右邊：看牌堆下的字母，按 S',
-    setup() { setSlots({ A: 0, S: 2, D: 1 }); place('S', K(9, 'CYAN', '◆'), K(9, 'RED', '▲')); }, expect: slapIs('S'),
-    cleanup() { setSlots({ A: 0, S: 1, D: 2 }); } },
-  { text: '最後跟著音樂練習約 25 秒。<b>牌只在樂器發聲時落下</b>：主歌稀疏、漸強變密、副歌三軌同時落牌。換位、加倍這類特殊牌第一次出現時，這裡會告訴你它的作用。', button: '開始練習',
+  { text: '不是每張都要拍：左軌的 3 在<b>故障閃爍</b>，是<b>陷阱牌</b>；中軌 5◆ 和 8● 沒有任何關係。兩張都<b>別拍</b>，等 4 秒。', hint: '陷阱和沒關係的牌拍了會扣分，再來一次', wait: 4000,
+    setup() { setLaw(null); place('A', K(3, 'CYAN', '★'), K(3, 'RED', '●', { trap: true })); place('S', K(5, 'RED', '◆'), K(8, 'GOLD', '●')); } },
+  { text: '最後跟著音樂<b>練習</b>約 30 秒：牌每兩拍落一張，看光環踩拍。踩得準有機會進 <b>FEVER</b>。特殊牌第一次出現時，畫面會告訴你它是什麼。', button: '開始練習',
     setup() { setLink(false); }, live: 'tut1' },
 ];
 
+// W24 教學 2「對戰 NOVA」（設計 §5）：共鳴＋能量牌／選第一張卡／能力卡（霧化→擋預告）／甩牌／FEVER／實戰
+// 能力卡步：先放霧化，NOVA 接著預告偽訊號，再用干擾吸收擋下才過
+const cardStep = (e) => {
+  if (e.type === 'slap') return false;
+  if (e.type !== 'ability') return undefined;
+  if (e.id === 'FOG' && !tut.fogDone) {
+    if (!tut.evReal) return true; // 測試機器人用假事件探詢「這一步要做什麼」：回答要放霧化，但不觸發後續
+    tut.fogDone = true;
+    setTimeout(() => { tutFlushCast(); rivalFeed('NOVA 看不清牌面，漏拍了', 'good'); }, 400);
+    setTimeout(() => { if (!tut.active) return; ME().energy = 100; updateHud(); NV().cast = { id: 'FAKE', t: Infinity }; rivalFeed('NOVA 準備施放【偽訊號】', 'warn'); coachSay('NOVA 施法前會<b>預告</b>（右上角）：她要對你放<b>偽訊號</b>。按 <b>E</b> 開<b>干擾吸收</b>擋下來。'); }, 1300);
+    return undefined;
+  }
+  if (e.id === 'ABSORB' && tut.fogDone) return true;
+  return tut.fogDone ? false : undefined;
+};
+// 甩牌步：拍中甩牌、把牌背甩到 NOVA 那一軌才過
+const flickStep = (e) => (e.type === 'flick' ? e.side === 0 : undefined);
+// FEVER 步：已經連續踩中 7 次，再踩準一次就進 FEVER；拍歪照踩拍步的規則（連續 tutBeatGrace 次放寬）
+const feverStep = (id) => (e) => {
+  if (e.type === 'slap' && e.id !== id) return false;
+  if (e.type !== 'rhythm' || e.id !== id) return e.type === 'rhythm' && e.kind === 'fever' ? true : undefined;
+  if (e.kind === 'fever') return true;
+  if (e.kind !== 'off') return undefined;
+  tut.beatMiss = (tut.beatMiss || 0) + 1; tut.lastEarly = !!e.early;
+  if (tut.beatMiss >= BA.ONBOARD_CFG.tutBeatGrace) return true;
+  return false;
+};
 const TUT2 = [
-  { text: '能力卡分成預知、操控、反制、連擊、冒險、干擾六類。先拿你的<b>第一張卡</b>：從 3 張裡選 1 張。', button: '選第一張卡',
-    setup() { setLaw(null); baseBoard(); }, onButton() { if (profile.starter) { stepDone(); return; } starterPick(() => stepDone()); } },
-  { text: '上場最多帶 3 張，對應 Q / W / E。這一關先借你<b>教學卡組</b>：霧化、偽訊號、干擾吸收，能量也補滿了。右上角是 AI 對手 <b>NOVA</b>，她跟你打同一首歌、拿<b>同一副牌</b>（同樣的牌、軌道與時機），干擾效果則各算各的。', button: '下一步',
-    setup() { tutLoadout(); NV().on = true; resetRival(); rivalBoard(); } },
-  { text: 'NOVA 的中軌剛出現雙生（5 和 5）。按 <b>Q</b> 對她施放<b>霧化</b>：她 1 小節內看不清牌。', hint: '按 Q，或點下方第一張能力卡',
-    setup() { ME().energy = 100; updateHud(); rivalBoard(K(5, 'CYAN', '▲')); }, expect: abilityIs('FOG'), delay: 1700,
-    after() { setTimeout(() => { tutFlushCast(); rivalFeed('NOVA 看不清牌面，漏拍了', 'good'); }, 500); } },
-  { text: '再按 <b>W</b> 施放<b>偽訊號</b>：她接下來的牌會混入偽裝陷阱。', hint: '按 W，或點下方第二張能力卡',
-    setup() { ME().energy = 100; tutFlushCast(); NV().fogUntil = 0; NV().immuneUntil = 0; renderRival(); updateHud(); }, expect: abilityIs('FAKE'), delay: 1900,
-    after() {
-      setTimeout(() => {
-        tutFlushCast(); NV().immuneUntil = 0;
-        // 偽訊號是 NOVA 那一邊的覆蓋層：共用的基礎牌（base）不變，只有 NOVA 看到的這張被偽裝成陷阱。
-        const base = K(3, 'GOLD', '●');
-        NV().prevs.D = NV().tops.D; NV().tops.D = { ...base, trap: true, overlay: 'FAKE', base }; NV().fakeLeft = Math.max(0, NV().fakeLeft - 1);
-        NV().score = Math.max(0, NV().score - 200); NV().combo = 0;
-        renderRival(); rivalFeed('NOVA 踩到陷阱 −200', 'good');
-      }, 500);
-    } },
-  { text: '注意！NOVA 施法前會<b>預告</b>（右上角倒數，下一小節開頭才生效）：她準備對你施放<b>偽訊號</b>。先按 <b>E</b> 開啟<b>干擾吸收</b>，把它擋下來。', hint: '按 E，或點最右邊的能力卡',
-    setup() { ME().energy = 100; updateHud(); NV().cast = { id: 'FAKE', t: Infinity }; rivalFeed('NOVA 準備施放【偽訊號】', 'warn'); },
-    expect: abilityIs('ABSORB'), delay: 1900,
-    after() { NV().cast = null; setTimeout(() => match.cast(1, 0, 'FAKE', MATCH_ENV.now()), 400); } },
-  { text: '沒擋住會怎樣？NOVA 這次成功了：你中軌的新牌看起來是雙生，其實是她塞進來的<b>陷阱</b>。別拍，等 4 秒。', hint: '那是 NOVA 塞的陷阱，別拍', wait: 4000,
-    setup() { ME().shield = false; rivalFeed('NOVA 施放【偽訊號】', 'bad'); place('S', K(6, 'CYAN', '◆'), K(6, 'GOLD', '▲', { trap: true })); } },
-  { text: '被<b>霧化</b>時你的牌面會模糊，只能看顏色和輪廓。<b>鎖軌</b>會讓一條軌道暫時拍不了（右軌），<b>竊取律動</b>會偷走你的能量。反制卡可以擋下這些。', button: '下一步',
-    setup() { ME().fogUntil = curStep() + 400; ME().lock = { id: 'D', until: curStep() + 400 }; },
-    cleanup() { ME().fogUntil = 0; ME().lock = null; } },
-  { text: '實戰：和 NOVA 打一首約 25 秒的短曲。副歌會落下一張<b>★ 能力卡</b>，拍到就收進你的卡庫（來源 1：局內掉落）。NOVA 也會出手，記得留能量防守。', button: '開始對戰',
+  { text: '軌道之間出現<b>金色電弧</b>時可以發動<b>跨軌共鳴</b>：三張新牌加起來 = 10，或三張<b>同色</b>。現在 2 + 3 + 5 = 10，按 <b>Space</b>。（帶 <b>◈</b> 的能量牌永遠可以拍，會補右上角的 Groove 能量。）', hint: '按 Space，或下方的共鳴鈕',
+    setup() { setLaw(null); setLink(true); place('A', K(7, 'GOLD', '●'), K(2, 'CYAN', '★')); place('S', K(1, 'RED', '◆'), K(3, 'GOLD', '▲')); place('D', K(9, 'CYAN', '✚'), K(5, 'RED', '●')); }, expect: harmonyOk,
+    cleanup() { setLink(false); } },
+  { text: '用 Groove 能量放<b>能力卡</b>干擾對手。先拿你的<b>第一張卡</b>：從 3 張裡選 1 張。', button: '選第一張卡',
+    setup() { baseBoard(); }, onButton() { if (profile.starter) { stepDone(); return; } starterPick(() => stepDone()); } },
+  { text: '右上角是 AI 對手 <b>NOVA</b>，她跟你打同一首歌、拿同一副牌。這一關借你 3 張卡（Q／W／E）。NOVA 中軌出現雙生：按 <b>Q</b> 放<b>霧化</b>，讓她 1 小節看不清牌。', hint: '依說明按 Q，接著按 E',
+    setup() { tut.fogDone = false; tutLoadout(); NV().on = true; resetRival(); ME().energy = 100; updateHud(); rivalBoard(K(5, 'CYAN', '▲')); }, expect: cardStep, delay: 1900,
+    after() { NV().cast = null; ME().shield = false; } },
+  { text: '有些牌拍中後會出現<b>扇形</b>：這是<b>甩牌</b>。用<b>方向鍵</b>選一份，把牌背甩過去<b>蓋住 NOVA 的軌道</b>（金色那份蓋得最久）。中軌 6 和 6：按 <b>S</b>，再按方向鍵。', hint: '按 S 拍中，扇形出現後按方向鍵',
+    setup() { match.world.flick = BA.flickInit('easy'); NV().on = true; Object.assign(NV(), { fogUntil: 0, lock: null, fakeLeft: 0, reverseUntil: 0, noise: null, immuneUntil: 0 }); renderRival(); place('S', K(6, 'CYAN', '▲'), K(6, 'GOLD', '◆', { flick: 1 })); }, expect: flickStep, delay: 2400, // 上一步的霧化還在 NOVA 身上時甩牌會被擋（控制與牌背不疊），先清掉
+    after() { const t = trackById('A'); setTimeout(() => { if (!tut.active) return; coachSay('NOVA 也會這樣甩你：<b>牌背蓋住時看不到底下的牌</b>，掀開後再判斷要不要拍。'); flickHoverStart(t, false); setTimeout(() => flickSlam(t, 1200), 500); }, 600); } },
+  { text: '連續踩中 <b>8 次</b>會進入 <b>FEVER</b>：律動分 ×2、拍牌分 ×1.2，踩拍還會延長時間；斷掉就結束。你已經連續 7 次了，左軌 4 和 4：<b>踩在拍上</b>按 <b>A</b>。',
+    hint: () => (tut.lastEarly ? '早了一點：等光環收到牌框再按' : '晚了一點：光環收到牌框那一刻就按'),
+    setup() { const R = ME().rb || (ME().rb = { streak: 0, feverUntil: 0, feverNeed: 8 }); R.streak = 7; R.feverUntil = 0; R.feverNeed = 8; rhythmHud(); place('A', K(4, 'CYAN', '●'), K(4, 'RED', '★')); }, expect: feverStep('A') },
+  { text: '實戰：和 NOVA（簡單）打一首約 30 秒的短曲。副歌會落下一張<b>★ 能力卡</b>，拍到就收進卡庫。NOVA 也會出手，記得留能量防守。', button: '開始對戰',
     live: 'tut2' },
 ];
+// 各機制的小練習（1～3 張牌，做對才過）；第一步同時是示範的內容。場景、寵物、奧義沒有練習（要整個場景引擎），只在圖鑑與結算顯示說明。
+const MECH_DRILLS = {
+  swap: [{ text: '換位牌讓 S 軌移到了右邊。按鍵跟著軌道走：S 軌出現雙生（9 和 9），按 <b>S</b>。', hint: '看牌堆下方的字母：按 S',
+    setup() { setLaw(null); setSlots({ A: 0, S: 2, D: 1 }); baseBoard(); place('S', K(9, 'CYAN', '◆'), K(9, 'RED', '▲')); }, expect: slapIs('S'), cleanup() { setSlots({ A: 0, S: 1, D: 2 }); } }],
+  joker: [{ text: '鬼牌可以當任何數字或顏色，只在共鳴時有用。電弧出現了：3 + 5 + 鬼牌 = 10，按 <b>Space</b>。', hint: '按 Space',
+    setup() { setLaw(null); setLink(true); place('A', K(6, 'GOLD', '●'), K(3, 'CYAN', '★')); place('S', K(2, 'RED', '◆'), K(5, 'GOLD', '▲')); place('D', K(9, 'CYAN', '✚'), { num: 0, color: 'JOKER', sym: '★', joker: true, trap: false, fx: null }); }, expect: harmonyOk, cleanup() { setLink(false); } }],
+  'law-STAR': [{ text: '法則「見【★】即拍」：中軌落下 ★，按 <b>S</b>。', hint: '中軌的 ★ 符合法則：按 S',
+    setup() { setLaw('STAR'); baseBoard(); place('S', K(4, 'GOLD', '●'), K(8, 'CYAN', '★')); }, expect: slapIs('S') }],
+  'law-PAIR10': [{ text: '法則「與殘影相加 = 10」：左軌殘影 3、新牌 7，加起來 10，按 <b>A</b>。', hint: '3 + 7 = 10：按 A',
+    setup() { setLaw('PAIR10'); baseBoard(); place('A', K(3, 'RED', '◆'), K(7, 'CYAN', '●')); }, expect: slapIs('A') }],
+  'law-THREE': [{ text: '法則「見【3】即拍」：右軌落下 3，按 <b>D</b>。', hint: '右軌的 3 符合法則：按 D',
+    setup() { setLaw('THREE'); baseBoard(); place('D', K(8, 'GOLD', '▲'), K(3, 'RED', '✚')); }, expect: slapIs('D') }],
+  judge: [{ text: '牌落下後要在時限內拍，拖太久是 <b>LATE</b>（不得分）。左軌雙生：馬上按 <b>A</b>。', hint: '太慢了：牌落下就按',
+    setup() { setLaw(null); baseBoard(); place('A', K(5, 'CYAN', '●'), K(5, 'GOLD', '▲')); }, expect: slapIs('A') }],
+  overflow: [{ text: '長按牌：按住 <b>D</b>，液柱到頂閃光時<b>放開</b>，別按太久。', hint: () => (tut.holdLate ? '按太久了：到頂閃光那一刻就放開' : '放太早了：等液柱升到頂端'),
+    setup() { setLaw(null); baseBoard(); place('D', K(9, 'RED', '◆'), K(5, 'GOLD', '◆', { hold: true })); }, expect: holdStep('D') }],
+  covered: [{ text: 'NOVA 甩來的牌背蓋住了左軌。<b>等它掀開</b>，看清楚是雙生再按 <b>A</b>。', hint: '掀開後是雙生：按 A',
+    setup() { setLaw(null); baseBoard(); const t = trackById('A'); place('A', K(7, 'CYAN', '●'), K(7, 'RED', '★')); flickHoverStart(t, false); setTimeout(() => flickSlam(t, 1400), 300); }, expect: slapIs('A') }],
+};
+// 教學教過的也能從圖鑑練：沿用教學步驟（說明文字換成不帶圖鑑連結的版本）。noDemo：示範機器人做不出來的（能力卡、甩牌要選方向；陷阱是「不拍」）
+Object.assign(MECH_DRILLS, {
+  twin: [{ ...TUT1[0], text: '新牌和殘影<b>同數字</b>或<b>同圖騰</b>叫<b>雙生</b>，就拍。左軌 4 和 4：按 <b>A</b>。' }],
+  onbeat: [TUT1[1]], hold: [TUT1[2]], 'law-SEVEN': [TUT1[3]], trap: Object.assign([TUT1[4]], { noDemo: true }),
+  energy: [{ text: '帶 <b>◈</b> 的<b>能量牌</b>永遠可以拍，會補 Groove 能量。中軌落下 ◈：按 <b>S</b>。', hint: '◈ 永遠可以拍：按 S',
+    setup() { setLaw(null); baseBoard(); place('S', K(3, 'GOLD', '●'), K(8, 'CYAN', '●', { fx: 'RES' })); }, expect: slapIs('S') }],
+  harmony: [TUT2[0]], ability: Object.assign([TUT2[2]], { noDemo: true }), flick: Object.assign([TUT2[3]], { noDemo: true }), fever: [TUT2[4]],
+});
 // W6e2：玩家施法經引擎排入下一小節；教學是靜態畫面（音樂不推進），由步驟在示範時直接結算排隊中的施法
 function tutFlushCast() { const q = ME().castQ; if (!q) return; ME().castQ = null; match.cast(0, 1, q.id, MATCH_ENV.now()); }
 function tutLoadout() { ME().loadout = ['FOG', 'FAKE', 'ABSORB']; renderDockAbilities(); updateHud(); }
 
 const tut = { active: false, id: 0, steps: [], i: 0, timer: null, busy: false };
-function startTutorial(id) {
+// W24：教學用慢速譜（練習曲放慢成 BA.ONBOARD_CFG.tutBpm；不進選曲）
+const tutChart = () => ({ ...JSON.parse(JSON.stringify(PRACTICE_CHART)), id: 'tutorial', bpm: BA.ONBOARD_CFG.tutBpm });
+function startTutorial(id) { startCoachRun(id === 1 ? TUT1 : TUT2, { id, kind: id === 1 ? 'tut1' : 'tut2', title: id === 1 ? '教學 1' : '教學 2' }); }
+// 逐步教學執行環境（教學、機制示範、小練習共用）：節奏模式＋慢速譜，steps 照 TUT1 的格式
+function startCoachRun(steps, o) {
   if (!chartUsable(PRACTICE_CHART)) return;
   stopAll();
   initAudio();
   audio.ctx.resume();
   hideScreens();
   state.mode = 'tut';
-  state.kind = id === 1 ? 'tut1' : 'tut2';
-  setSong(PRACTICE_CHART);
+  state.kind = o.kind;
+  setSong(tutChart());
   resetRun([], { on: false });
+  match.world.rhythm = BA.rhythmInit(null); // W24：教學也是節奏模式（拍擊點光環、ON BEAT、長按）
+  rhythmHud();
   resetRival();
   songStart = audio.ctx.currentTime;
   ['A', 'S', 'D'].forEach((k) => { match.world.tracks[k].active = true; });
   applyLayout('SPREAD');
   const cam0 = CAMS.SPREAD;
   camTarget.tilt = cam0.tilt; camTarget.zoom = cam0.zoom; camTarget.sway = 0;
-  $('#secName').textContent = id === 1 ? '教學 1' : '教學 2';
+  $('#secName').textContent = o.title;
   state.playing = true;
-  tut.active = true; tut.id = id; tut.steps = id === 1 ? TUT1 : TUT2;
+  tut.active = true; tut.id = o.id; tut.steps = steps; tut.onExit = o.onExit || null; tut.demo = !!o.demo; tut.label = o.label || `教學 ${o.id}`;
   $('#coach').hidden = false;
   goStep(0);
 }
@@ -11188,12 +11454,13 @@ function goStep(i) {
   clearTimeout(tut.timer);
   const prev = tut.steps[tut.i];
   if (prev && prev.cleanup && i !== tut.i) prev.cleanup();
+  if (i !== tut.i) tut.beatMiss = 0; // W24：換到別的步驟才重算踩拍失敗次數（重試同一步不歸零）
   tut.i = i; tut.busy = false;
   const s = tut.steps[i];
   $('#coach').classList.remove('ok');
-  $('#cStep').textContent = `教學 ${tut.id} · ${i + 1} / ${tut.steps.length}`;
+  $('#cStep').textContent = `${tut.label} · ${i + 1} / ${tut.steps.length}`;
   $('#cText').innerHTML = s.text;
-  $('#cHint').textContent = '';
+  $('#cHint').textContent = tut.note || ''; tut.note = null; // W24：上一步留下的提示（例：建議延遲校正）
   const nb = $('#cNext');
   nb.hidden = !s.button;
   nb.textContent = s.button || '';
@@ -11216,7 +11483,7 @@ function stepFail() {
   if (tut.busy) return;
   tut.busy = true;
   clearTimeout(tut.timer);
-  $('#cHint').textContent = tut.steps[tut.i].hint || '再試一次';
+  const h = tut.steps[tut.i].hint; $('#cHint').textContent = (typeof h === 'function' ? h() : h) || '再試一次'; // W24：提示可以依失敗原因變（早／晚、早放／按太久）
   setTimeout(() => { if (tut.active) { const keep = $('#cHint').textContent; goStep(tut.i); $('#cHint').textContent = keep; } }, 1500);
 }
 function tutEvent(e) {
@@ -11224,7 +11491,8 @@ function tutEvent(e) {
   const s = tut.steps[tut.i];
   if (s.wait) { if (e.type === 'slap' || e.type === 'harmony') stepFail(); return; }
   if (!s.expect) return;
-  const r = s.expect(e);
+  tut.evReal = true; const r = s.expect(e); tut.evReal = false; // 真的事件（有副作用的 expect 只在這時動作）
+  if (tut.demo) { if (r === true) { tut.busy = true; $('#coach').classList.add('ok'); tut.timer = setTimeout(() => { if (tut.active) goStep(tut.i); }, 1600); } return; } // W24 示範：做完自動重播
   if (r === true) stepDone();
   else if (r === false) stepFail();
 }
@@ -11240,8 +11508,8 @@ function runLiveTutorial(kind) {
   $('#cStep').textContent = kind === 'tut1' ? '教學 1 · 實戰練習' : '教學 2 · 對戰 NOVA';
   $('#cText').innerHTML = kind === 'tut1' ? '跟著音樂拍。特殊牌第一次出現時，這裡會說明。' : '拍到 <b>★ 能力卡</b> 就收進卡庫。NOVA 施放干擾前，左上角會先警告。';
   $('#coach').classList.remove('ok');
-  if (kind === 'tut1') startSong(PRACTICE_CHART, { kind: 'tut1', loadout: [] });
-  else startSong(PRACTICE_CHART, { kind: 'tut2', loadout: ['FOG', 'FAKE', 'ABSORB'], rival: true, skill: 0.65, castChance: 0.5, energy: 70 });
+  if (kind === 'tut1') startSong(tutChart(), { kind: 'tut1', loadout: [] }); // W24：慢速譜、節奏模式
+  else { const np = BA.novaProfile('easy'); startSong(tutChart(), { kind: 'tut2', loadout: ['FOG', 'FAKE', 'ABSORB'], rival: true, novaLevel: 'easy', skill: np.skill, castChance: np.castChance, harmChance: np.harmChance, delayMin: np.delayMin, delayMax: np.delayMax, energy: 70 }); } // W24：簡單 NOVA、慢速譜、節奏模式
   $('#coach').hidden = false;
 }
 function coachSay(html) {
@@ -11265,9 +11533,15 @@ $('#btnDemoNext').addEventListener('click', nextDemoStep);
 $('#cText').addEventListener('click', (e) => {
   if (e.target && e.target.id === 'tutDemoLink') {
     e.preventDefault();
-    openDemo();
+    openCodex(); // W24：戰術圖解併入機制圖鑑
   }
 });
+$('#mCodex').addEventListener('click', openCodex);
+$('#ssLatGo').addEventListener('click', () => { $('#ssLatency').hidden = true; openSettings('audio'); });
+$('#ssLatSkip').addEventListener('click', () => { $('#ssLatency').hidden = true; });
+$('#cxClose').addEventListener('click', closeCodex);
+$('#codexModal').addEventListener('click', (e) => { if (e.target === $('#codexModal')) { closeCodex(); return; } const b = e.target.closest('[data-demo],[data-drill]'); if (!b) return; startMechRun(b.dataset.demo || b.dataset.drill, !!b.dataset.demo, () => { toMenu(); openCodex(); }); });
+$('#rNewList').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; startMechRun(b.dataset.demo || b.dataset.drill, !!b.dataset.demo, () => show('#results')); }); // W24
 $('#mTut1').addEventListener('click', () => startTutorial(1));
 $('#mTut2').addEventListener('click', () => startTutorial(2));
 $('#mMatch').addEventListener('click', openSongSelect);
@@ -11366,7 +11640,7 @@ function lanStart(m) {
   resetRun(online.replica.sim.sides[online.seat].loadout, { on: false }, null, online.replica.sim.match);
   dealSeed = online.prepare.seed; deck = online.replica.sim.deck;
   // W23d：線上開局不經 startSong——律動統計、FEVER 光框、溫度計狀態要在這裡重設（否則沿用上一局）。線上效能精簡模式，溫度計用預渲染圖
-  RB_UI.bonus = 0; RB_UI.st = []; document.body.classList.remove('rb-fever'); if ($('#rival')) $('#rival').classList.remove('rb-fever');
+  RB_UI.bonus = 0; RB_UI.st = []; RUN_NEW.length = 0; RUN_RE.length = 0; RUN_ERR = {}; document.body.classList.remove('rb-fever'); if ($('#rival')) $('#rival').classList.remove('rb-fever');
   thermoReset(false); rhythmHud(); rivalRhythm();
   setSong(def);
   // 影子世界：只給 scheduleStep 判斷「哪一步要出聲」用，不進引擎
@@ -11705,6 +11979,7 @@ window.addEventListener('keydown', (e) => {
 updateTamperUI();
 // B6 Q-S11：?dev 時提供 BA.dev.patchProfile(patch)——改欄位後照正常 save() 重新簽章（改完不會因此被判篡改；原有篡改標記保留），測試／除錯用
 if (new URLSearchParams(location.search).has('dev')) {
+  document.body.classList.add('dev'); // W24：顯示 .dev-only（一鍵解鎖）
   BA.dev = BA.dev || {};
   BA.dev.patchProfile = (patch) => {
     Object.assign(profile, patch || {});
@@ -11884,7 +12159,7 @@ $('#btnResume').addEventListener('click', resumeGame);
 $('#btnQuit').addEventListener('click', toMenu);
 $('#btnPause').addEventListener('click', pauseGame);
 $('#cNext').addEventListener('click', coachNext);
-$('#cExit').addEventListener('click', toMenu);
+$('#cExit').addEventListener('click', () => (tut.onExit ? coachExit() : toMenu())); // W24：示範／練習從結算進來就回結算
 $('#btnHarmony').addEventListener('pointerdown', (e) => { e.preventDefault(); harmony(); });
 [0, 1, 2].forEach((i) => $(`#ab${i}`).addEventListener('pointerdown', (e) => { e.preventDefault(); useAbility(i); }));
 // W8：P2 的操作列（觸控）
@@ -11908,6 +12183,8 @@ window.addEventListener('keydown', (e) => {
       return;
     }
   }
+  if (!$('#onboardModal').hidden) { if (k === 'escape') e.preventDefault(); return; } // W24：教學後流程要選完
+  if (k === 'escape' && !$('#codexModal').hidden) { e.preventDefault(); closeCodex(); return; }
   if (k === 'escape' && state.mode === 'menu' && !$('#menu').hidden && $('#settingsModal').hidden && $('#trainingModal').hidden && deckOwnsEsc()) { e.preventDefault(); setDeck(false); return; }
   if (k === 'escape' && homeThemeOpen()) { e.preventDefault(); setHomeThemeMenu(false); $('#btnHomeTheme').focus(); return; }
   if (k === 'escape' || k === 'p') {
@@ -11925,7 +12202,7 @@ window.addEventListener('keydown', (e) => {
     if (k === '2') { e.preventDefault(); open2P(); return; } // W8 本地雙人
     if (k === 'd') { e.preventDefault(); openDemo(); return; }
     if (k === 'o') { e.preventDefault(); openSettings(); return; }
-    if (k === 'c' && !e.ctrlKey && !e.metaKey && !e.altKey && $('#settingsModal').hidden && $('#trainingModal').hidden && $('#demoModal').hidden) { e.preventDefault(); cycleTheme(e.shiftKey ? -1 : 1); return; }
+    if (k === 'c' && !e.ctrlKey && !e.metaKey && !e.altKey && $('#settingsModal').hidden && $('#trainingModal').hidden && $('#demoModal').hidden && $('#codexModal').hidden) { e.preventDefault(); cycleTheme(e.shiftKey ? -1 : 1); return; }
     if (k === 'g' && !e.ctrlKey && !e.metaKey && !e.altKey && $('#settingsModal').hidden) { if (bg3d && bg3d._glitch) { bg3d._glitch.trigger(500); return; } }
   }
   if (!state.playing) return;

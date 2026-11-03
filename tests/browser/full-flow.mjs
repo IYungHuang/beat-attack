@@ -42,6 +42,24 @@ const BOT = () => {
       const key = tut.id + ':' + tut.i;
       if (B.acted === key && performance.now() - B.actedAt < 3000) return;
       if (s.expect) {
+        // W24：節奏模式的教學步——踩拍步在拍擊點拍；長按步在拍擊點拍、到放開點放開
+        for (const id of ['A', 'S', 'D']) {
+          const beat = s.expect({ type: 'rhythm', kind: 'onbeat', id }) === true || s.expect({ type: 'rhythm', kind: 'fever', id }) === true, hold = s.expect({ type: 'rhythm', kind: 'hold', id }) === true;
+          if (!beat && !hold) continue;
+          const c = match.sides[0].tops[id]; if (!c || !Number.isFinite(c.t0)) return;
+          B.acted = key; B.actedAt = performance.now();
+          const B4 = 4 * STEP, at = c.t0 + B4, t = trackById(id);
+          const iv = setInterval(() => { if (inputNow() >= at) { clearInterval(iv); slap(t); if (hold) { const iv2 = setInterval(() => { if (inputNow() >= at + 2 * B4) { clearInterval(iv2); releaseSide(0, t); } }, 4); } } }, 4);
+          return;
+        }
+        if (s.expect({ type: 'flick', side: 0 }) === true) { // W24 甩牌步：拍中甩牌，扇形出現後按推薦方向
+          const id = ['A', 'S', 'D'].find((k) => match.sides[0].tops[k] && match.sides[0].tops[k].flick != null);
+          if (!id) return;
+          B.acted = key; B.actedAt = performance.now();
+          const t = trackById(id), dir = match.sides[0].tops[id].flick; slap(t);
+          setTimeout(() => { const L = flickLanes(), keys = L.length >= 4 ? ['ArrowLeft', 'ArrowDown', 'ArrowUp', 'ArrowRight'] : ['ArrowLeft', 'ArrowUp', 'ArrowRight']; window.dispatchEvent(new KeyboardEvent('keydown', { key: keys[L.indexOf(dir)], bubbles: true })); }, 300);
+          return;
+        }
         for (const id of ['A', 'S', 'D']) {
           if (s.expect({ type: 'slap', id, res: 'hit' }) === true) { B.acted = key; B.actedAt = performance.now(); slap(trackById(id)); return; }
         }
@@ -116,9 +134,14 @@ async function run(name, viewport) {
     await waitFor(page, () => profile.tut2 === true, 'tut2 flag after pack pick', 15000);
     assert.equal(await page.evaluate(() => profile.tut1 && profile.tut2), true);
     assert.equal(await petGetUp(), false, 'pet reveal never covers the pack pick');
+    // W24：第一次完成教學 → 選難度（預設簡單，直接確定）→ 延遲校正（略過）→ 主選單
+    await waitFor(page, () => !document.querySelector('#onboardModal').hidden, 'level pick after tutorial', 5000);
+    assert.equal(await page.evaluate(() => document.querySelector('#obLevels [aria-pressed="true"]').dataset.level), 'easy', 'level pick defaults to easy');
+    await page.click('#obNext');
+    await page.click('#obCta .btn-ghost');
+    await waitFor(page, () => document.querySelector('#onboardModal').hidden && !document.querySelector('#menu').hidden, 'menu after onboarding', 5000);
 
     // ---- build ----
-    await page.click('#sBack');
     // W15 Q-T10：不論 bot 在教學贏或輸，勝場都還是 0、也不揭示流明
     const tutWins = await page.evaluate(() => profile.wins || 0);
     assert.equal(tutWins, 0, 'tutorial wins do not count (Q-T10)');

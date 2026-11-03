@@ -15,9 +15,11 @@ async function testDemo() {
     await page.click('#mTrain');
     await page.waitForSelector('#trainingModal:not([hidden])');
 
-    // 2. 訓練所內有 #mDemo 按鈕，點擊開啟 #demoModal
+    // 2. W24：訓練所內有機制圖鑑 #mCodex，圖鑑第一項是核心戰術圖解 #mDemo，點擊開啟 #demoModal
+    await page.click('#mCodex');
+    await page.waitForSelector('#codexModal:not([hidden])');
     const demoBtn = await page.$('#mDemo');
-    assert.ok(demoBtn, '#mDemo button exists in training modal');
+    assert.ok(demoBtn, '#mDemo button exists in codex');
     assert.ok(await demoBtn.isVisible(), '#mDemo is visible');
     await page.click('#mDemo');
     await page.waitForSelector('#demoModal:not([hidden])');
@@ -63,16 +65,24 @@ async function testDemo() {
     await page.mouse.click(10, 10);
     await page.waitForFunction(() => document.querySelector('#demoModal').hidden);
 
-    // 7. 進入教學 1，點擊步驟 1 的 #tutDemoLink 連結
+    // 7. Esc 關圖鑑回訓練所；進入教學 1，點擊步驟 1 的 #tutDemoLink 連結（W24：開機制圖鑑，教學中只看說明）
+    await page.keyboard.press('Escape');
+    await page.waitForSelector('#trainingModal:not([hidden])');
+    assert.equal(await page.evaluate(() => $('#codexModal').hidden), true, 'Esc closes codex back to training');
     await page.click('#mTut1');
     await page.waitForSelector('#cText:not([hidden])');
     const tutLink = await page.$('#tutDemoLink');
     assert.ok(tutLink, '#tutDemoLink exists in TUT1 step 1');
     await tutLink.click();
+    await page.waitForSelector('#codexModal:not([hidden])');
+    assert.equal(await page.evaluate(() => document.querySelectorAll('#cxList [data-drill]').length), 0, 'no drills from inside a tutorial');
+    await page.click('#mDemo');
     await page.waitForSelector('#demoModal:not([hidden])');
     assert.equal(await page.evaluate(() => document.querySelector('#demoModal').hidden), false, 'demo opened from TUT1');
     await page.click('#btnDemoClose');
     await page.waitForFunction(() => document.querySelector('#demoModal').hidden);
+    await page.click('#cxClose');
+    await page.waitForFunction(() => document.querySelector('#codexModal').hidden && document.querySelector('#trainingModal').hidden);
     assert.equal(await page.evaluate(() => state.mode), 'tut', 'still in tutorial mode after closing demo');
 
     // 8. 驗證無任何 console 或 page error

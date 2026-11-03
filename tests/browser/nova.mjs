@@ -122,7 +122,7 @@ try {
     const open = await page.evaluate(() => ({ desc: $('#novaDescText').textContent,
       sel: [...document.querySelectorAll('#mNova [data-level]')].filter((b) => b.getAttribute('aria-pressed') === 'true').map((b) => b.dataset.level) }));
     assert.deepEqual(open.sel, [saved], `open with saved ${saved}: highlight`);
-    assert.equal(open.desc, await page.evaluate((l) => BA.novaDescribe(l), saved), `open with saved ${saved}: profile text`);
+    assert.equal(open.desc, await page.evaluate((l) => BA.levelCard(l).details, saved), `open with saved ${saved}: profile text（W24：收在「詳細」）`);
     for (const l of ['easy', 'normal', 'hard', 'hell']) {
       await page.click(`#mNova [data-level="${l}"]`);
       const ui = await page.evaluate((lvl) => {
@@ -148,13 +148,13 @@ try {
       const d = `${ui.P.delayMin.toFixed(2)}~${ui.P.delayMax.toFixed(2)}s`;
       assert.ok(ui.desc.includes(`命中率 ${pct(ui.P.skill)}`) && ui.desc.includes(`施法機率 ${pct(ui.P.castChance)}`) && ui.desc.includes(`反應延遲 ${d}`), `${l}: profile text ${ui.desc}`);
       assert.ok(ui.desc.startsWith({ easy: '簡單', normal: '普通', hard: '困難', hell: '地獄' }[l] + '難度'), `${l}: profile name ${ui.desc}`);
-      for (const [k, txt] of ui.labels) assert.equal(txt, await page.evaluate((x) => BA.novaDelayLabel(x), k), `${k} button label`);
+      for (const [k, txt] of ui.labels) assert.equal(txt, await page.evaluate((x) => BA.levelCard(x).fit, k), `${k} button label（W24：適合誰）`);
       assert.equal(ui.saved, l, `${l}: persisted`);
       assert.deepEqual(ui.used, { skill: ui.P.skill, castChance: ui.P.castChance, delayMin: ui.P.delayMin, delayMax: ui.P.delayMax, lvl: l }, `${l}: next match params`);
     }
     await page.click('#stgClose');
   }
-  assert.equal(await page.evaluate(() => document.querySelector('#mNova [data-level="easy"] small').textContent), '延遲 0.35~0.80s');
+  assert.equal(await page.evaluate(() => document.querySelector('#mNova [data-level="easy"] small').textContent), '第一次玩、還在熟悉規則');
 
   // ---- rdeal follows the player's per-lane step set ----
   const sched = await page.evaluate(() => {

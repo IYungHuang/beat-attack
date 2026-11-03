@@ -139,8 +139,7 @@ test('v0.7: laneGapMs per level (easy widest), NOVA delays inside the Good windo
   assert.deepEqual(g, [1500, 1250, 1250, 1250]);
   for (const l of LEVELS) assert.ok(CONFIG.nova[l].delayMax * 1000 < CONFIG.judge.goodMs, l + ' delay < goodMs');
   assert.equal(novaProfile('easy').laneGapMs, 1500);
-  assert.ok(BA.novaDescribe('easy').includes('同軌落牌間隔至少 1.50s'));
-  assert.ok(BA.novaDescribe('hell').includes('同軌落牌間隔至少 1.25s'));
+  assert.ok(!BA.novaDescribe('easy').includes('同軌落牌間隔'), 'W24：設定頁不再顯示同軌間隔（節奏模式依拍發牌）');
 });
 
 test('W15 Q-T7: per-star cast multiplier table defaults to 1 (balance unchanged)', () => {
