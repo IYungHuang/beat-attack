@@ -126,7 +126,7 @@ test('FEVER 到期：16 拍後 advance 發 feverEnd；到期後再連 8 次才�
   assert.ok(!of(ev, 'rhythm').some((e) => e.kind === 'fever'), '到期後不會馬上再進');
 });
 
-test('長按牌：拍中後在拍擊點＋2 拍放開（±120ms）＝HOLD 加 60×倍率；早放、晚放、不放沒有獎勵也不歸零', () => {
+test('長按牌：拍中後在拍擊點＋2 拍放開（±120ms）＝HOLD 加 60×倍率；早放沒有獎勵也不歸零；按太久（過了放開點還沒放）＝歸零、FEVER 結束', () => {
   const t = mk();
   t.place('A', 64, true);
   const hitT = 64 * t.S + t.B;
@@ -144,7 +144,18 @@ test('長按牌：拍中後在拍擊點＋2 拍放開（±120ms）＝HOLD 加 60
   t3.place('A', 64, true); t3.slapAt('A', 64 * t3.S + t3.B);
   const late = t3.m.advance(64 * t3.S + 3 * t3.B + 0.2);
   assert.ok(of(late, 'rhythm').some((e) => e.kind === 'holdFail' && e.early === false), '一直不放：到期收掉');
+  assert.equal(t3.P.rb.streak, 0, '按太久：連續次數歸零（製作人 2026-11-03）');
   assert.equal(t3.m.input(0, { type: 'release', track: 'A' }, 64 * t3.S + 3 * t3.B + 0.3).filter((e) => e.type === 'rhythm').length, 0, '收掉後再放開沒有事件');
+});
+
+test('按太久會結束 FEVER', () => {
+  const t = mk();
+  let step = 64;
+  for (let k = 0; k < 8; k++) { t.place('A', step); t.slapAt('A', step * t.S + t.B); step += 16; }
+  assert.ok(t.P.rb.feverUntil > 0, '先進 FEVER');
+  t.place('A', step, true); t.slapAt('A', step * t.S + t.B);
+  const ev = t.m.advance(step * t.S + 3 * t.B + 0.2);
+  assert.ok(of(ev, 'rhythm').some((e) => e.kind === 'feverEnd'), '按太久 → FEVER 結束');
 });
 
 test('被遮住的牌（霧化、煙霧、甩牌牌背）沒拍到：不打斷玩家的連續次數；沒被遮住的漏拍照舊歸零', () => {

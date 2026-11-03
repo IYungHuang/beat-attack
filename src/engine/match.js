@@ -624,7 +624,7 @@
     function rhythmTick(si) {
       var S = sides[si], t = T();
       if (S.holds) Object.keys(S.holds).forEach(function (tid) {
-        if (t > S.holds[tid].at + world.rhythm.winMs / 1000) { delete S.holds[tid]; emit({ type: 'rhythm', side: si, kind: 'holdFail', track: tid, early: false }); }
+        if (t > S.holds[tid].at + world.rhythm.winMs / 1000) { delete S.holds[tid]; emit({ type: 'rhythm', side: si, kind: 'holdFail', track: tid, early: false }); rhythmReset(si); } // 按太久（製作人 2026-11-03）：歸零、FEVER 結束；早放照舊不歸零
       });
       if (S.rb && S.rb.feverUntil && t >= S.rb.feverUntil) feverStop(si, S.rb);
     }

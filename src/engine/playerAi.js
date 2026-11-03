@@ -92,7 +92,11 @@
           var B = 4 * m.stepSec(), beatT = c.t0 + B, win = RM.winMs / 1000;
           if (R() < pp.rhythm.onBeat) hitT = Math.max(beatT, now + RT_MIN); // 踩拍（快歌一拍短於最短反應時就踩不到）
           else if (Math.abs(hitT - beatT) <= win) hitT = hitT < beatT ? Math.max(now + RT_MIN, beatT - win - 0.02) : beatT + win + 0.02;
-          if (c.hold && R() < pp.rhythm.hold) relT = beatT + RM.holdBeats * B; // 拍擊點後再 holdBeats 拍放開
+          if (c.hold) { // 拍擊點後再 holdBeats 拍放開；失敗時一半早放（提早一拍）、一半按太久（不放）【推測】——同一次抽取，亂數順序不變
+            var hu = R(), hp = pp.rhythm.hold;
+            if (hu < hp) relT = beatT + RM.holdBeats * B;
+            else if (hu < hp + (1 - hp) / 2) relT = beatT + (RM.holdBeats - 1) * B;
+          }
         }
         at(hitT, function (t) { if (S.tops[id] === c && !c.slapped) { lastLane = id; input({ type: 'slap', track: id }, t); } }, { card: c });
         if (relT !== null) at(relT, function (t) { m.input(0, { type: 'release', track: id }, t); });
