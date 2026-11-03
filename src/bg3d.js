@@ -1070,21 +1070,27 @@
     // W25 霓虹 1982：Blender 預先算好的四層（assets/art/neon-city-layers.js，data URL；file:// 也能給 WebGL 用）。
     // 只在 neon 主題套用；載入前、躁動主題、網址 ?neon1982=0 時照舊用程式畫的天際線。
     const NEON_BAKED_OFF = /[?&]neon1982=0\b/.test(location.search);
-    let neonBaked = null; // [Image×4]，全部載入後才設
+    let neonBaked = null; // { L1…L4, facadeA-base… }：全部載入後才設
     function applyNeonBaked() {
       const on = curTheme === 'neon' && !!neonBaked;
       layerMeshes.forEach((m, i) => {
-        if (on) setTexImage(layerTex[i], neonBaked[i]);
+        if (on) setTexImage(layerTex[i], neonBaked['L' + (i + 1)]);
         m.material.uniforms.uBaked.value = on ? 1 : 0;
+      });
+      // 兩側巨構外牆：牆面（混凝土、空調機、管線）＋窗光遮罩；非霓虹時由 setTheme 先畫回程式版
+      if (on) winSets.forEach((s, i) => {
+        const k = i === 0 ? 'facadeA' : 'facadeB';
+        setTexImage(s.baseTex, neonBaked[k + '-base']); setTexImage(s.maskTex, neonBaked[k + '-mask']);
       });
     }
     function loadNeonBaked() {
       if (NEON_BAKED_OFF || neonBaked) return;
       const go = () => {
         const L = root.BA && root.BA.neonLayers; if (!L) return;
-        const imgs = ['L1', 'L2', 'L3', 'L4'].map((k) => { const im = new Image(); im.src = L[k]; return im; });
+        const keys = Object.keys(L);
+        const imgs = keys.map((k) => { const im = new Image(); im.src = L[k]; return im; });
         Promise.all(imgs.map((im) => (im.decode ? im.decode() : new Promise((r) => { im.onload = r; })))).then(() => {
-          neonBaked = imgs;
+          neonBaked = {}; keys.forEach((k, i) => { neonBaked[k] = imgs[i]; });
           if (curTheme === 'neon') applyNeonBaked();
         }).catch((e) => console.warn('[BG3D] neon layers', e));
       };
@@ -2798,7 +2804,6 @@
         curTheme = theme === 'dystopia' ? 'dystopia' : 'neon';
         scene.fog = curTheme === 'dystopia' ? fogDystopia : fogNeon;
         layerTex.forEach((t, i) => setTexImage(t, generateLayerCanvas(i, curTheme)));
-        applyNeonBaked(); // W25：霓虹換回 Blender 分層圖
         setTexImage(heroTex, generateHeroCanvas(curTheme));
         for (let i = 0; i < 8; i++) setTexImage(billboardTexPool[i], generateBillboardCanvas(curTheme, i));
         SIGN_SPECS_V.forEach((sp, i) => setTexImage(signTexV[i], generateSignCanvas(sp.word, true, pal(curTheme).signs[sp.col], sp.dead)));
@@ -2813,6 +2818,7 @@
         setTexImage(spotlightDecalTex, generateSpotlightDecalCanvas(curTheme));
         setTexImage(marqueeTex, generateMarqueeCanvas(curTheme));
         setTexImage(fgTex, generateForegroundCanvas(curTheme));
+        applyNeonBaked(); // W25：霓虹換回 Blender 分層圖與外牆（要在程式版重畫之後）
         applyThemeUniforms(curTheme);
         prepareGlitch();
       },
