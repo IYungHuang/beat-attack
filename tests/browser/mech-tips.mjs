@@ -97,6 +97,39 @@ try {
   // 本地雙人、教學不提示
   const twoP = await page.evaluate(() => { const s = state.kind; const n = RUN_NEW.length; state.kind = 'tut1'; state.mode = 'song'; mechHook({ type: 'deal', side: 0, card: { joker: true } }); state.kind = s; return RUN_NEW.length - n + (profile.mechSeen.joker ? 1 : 0); });
   assert.equal(twoP, 0, '教學中不提示');
+  // Task 6 機制圖鑑（特訓選單）：全部機制；教學教過＋碰過的有名稱、說明、兩個按鈕；沒碰過顯示？？？；核心戰術圖解保留
+  await page.evaluate(() => { toMenu(); openTraining(); });
+  await page.click('#mCodex');
+  await page.waitForFunction(() => !$('#codexModal').hidden && $('#trainingModal').hidden, null, { timeout: T(3000) });
+  const codex = () => page.evaluate(() => {
+    const items = [...document.querySelectorAll('#codexModal .mech-item')];
+    const by = (name) => items.find((it) => it.querySelector('b').textContent.startsWith(name));
+    return { n: items.length, total: Object.keys(BA.MECHS).length + 1, unseen: items.filter((it) => it.classList.contains('unseen')).length,
+      twin: by('雙生') ? by('雙生').querySelectorAll('button').length : -1, swap: by('換位牌') ? by('換位牌').querySelectorAll('button').length : -1,
+      expectUnseen: Object.keys(BA.MECHS).filter((id) => !BA.MECHS[id].taughtIn && !(profile.mechSeen || {})[id]).length };
+  });
+  let cx = await codex();
+  assert.equal(cx.n, cx.total, '全部機制＋核心戰術圖解');
+  assert.equal(cx.twin, 2, '教學教過：示範＋練習'); assert.equal(cx.swap, 2, '碰過：示範＋練習');
+  assert.equal(cx.unseen, cx.expectUnseen, '沒碰過的顯示？？？');
+  await page.click('#mDemo');
+  await page.waitForFunction(() => !$('#demoModal').hidden, null, { timeout: T(3000) });
+  await page.evaluate(() => closeDemo());
+  // 舊存檔沒有 mechSeen：不報錯，只有教學教過的解鎖
+  await page.evaluate(() => { delete profile.mechSeen; renderCodex(); });
+  cx = await codex();
+  assert.equal(cx.unseen, cx.expectUnseen); assert.equal(cx.swap, -1, '換位牌變回？？？');
+  // 從圖鑑練習雙生：做對 → 回去 → 回到圖鑑
+  await page.click('#codexModal [data-drill="twin"]');
+  await page.waitForFunction(() => tut.active && $('#codexModal').hidden, null, { timeout: T(5000) });
+  await page.evaluate(() => slap(trackById('A')));
+  await page.waitForFunction(() => tut.i === 1, null, { timeout: T(4000) });
+  await page.click('#cNext');
+  await page.waitForFunction(() => !$('#codexModal').hidden && !tut.active && !$('#menu').hidden, null, { timeout: T(4000) });
+  // 「教學已更新」：舊玩家完成過舊教學、沒完成新教學才顯示
+  const tag = await page.evaluate(() => { profile.tut1 = profile.tut2 = true; delete profile.tutV2; renderTrainingUI(); const a = !$('#tagTutNew').hidden; profile.tutV2 = true; renderTrainingUI(); return [a, !$('#tagTutNew').hidden]; });
+  assert.deepEqual(tag, [true, false], '教學已更新標籤');
+
   assert.deepEqual(errors, [], `page errors:\n${errors.join('\n')}`);
   console.log('PASS mech-tips: 一行提示一次、結算新發現、練習回結算（不重發金幣、換回軌道）、示範自動重播、看過不再提示');
 } finally {

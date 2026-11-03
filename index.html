@@ -4037,6 +4037,7 @@ document.documentElement.dataset.theme = window.__theme;
           <div class="tr-card-left">
             <div class="tr-card-head">
               <span class="tr-badge" id="tagTut1">★ 推薦先玩</span>
+              <span class="tr-badge rec" id="tagTutNew" hidden>教學已更新</span>
               <h3>教學 1 · 操作玩法</h3>
             </div>
             <p class="tr-card-desc">掌握雙生拍牌、花色法則判定、跨軌共鳴（Space）與基礎防禦。</p>
@@ -4056,16 +4057,16 @@ document.documentElement.dataset.theme = window.__theme;
           <button class="btn-main tr-act-btn" id="mTut2" type="button" disabled>🔒 鎖定中</button>
         </div>
 
-        <!-- 核心示範卡片 -->
+        <!-- W24 機制圖鑑（取代核心戰術示範入口；戰術圖解是圖鑑第一項） -->
         <div class="training-card demo-card" id="trCardDemo">
           <div class="tr-card-left">
             <div class="tr-card-head">
-              <span class="tr-badge demo-badge">戰術圖解</span>
-              <h3>核心戰術示範</h3>
+              <span class="tr-badge demo-badge">機制圖鑑</span>
+              <h3>機制圖鑑</h3>
             </div>
-            <p class="tr-card-desc">向量圖解拆解雙生、法則、搶拍、連擊、共鳴與避坑 6 大關鍵機制。</p>
+            <p class="tr-card-desc">教學教過、對戰中碰過的機制都在這裡：看說明、看示範、練一下。</p>
           </div>
-          <button class="btn-ghost tr-act-btn" id="mDemo" type="button">查看圖解</button>
+          <button class="btn-ghost tr-act-btn" id="mCodex" type="button">打開圖鑑</button>
         </div>
       </div>
 
@@ -4169,6 +4170,23 @@ document.documentElement.dataset.theme = window.__theme;
 </section>
 
 <!-- 核心戰術示範彈窗 (Interactive Tactical Diagram Modal) -->
+<section class="modal-overlay" id="codexModal" hidden>
+  <div class="training-dialog" role="dialog" aria-modal="true" aria-labelledby="cxTitle">
+    <header class="dialog-header">
+      <div class="dialog-title-box">
+        <span class="lbl">MECHANICS // CODEX</span>
+        <h2 id="cxTitle">📖 機制圖鑑</h2>
+      </div>
+      <button class="btn-dialog-close" id="cxClose" type="button" aria-label="關閉圖鑑 (ESC)">✕</button>
+    </header>
+    <div class="training-body">
+      <div class="mech-list">
+        <div class="mech-item"><b>核心戰術圖解</b><p>向量圖解拆解雙生、法則、搶拍、連擊、共鳴與避坑 6 大關鍵機制。</p><div class="acts"><button type="button" id="mDemo">查看圖解</button></div></div>
+      </div>
+      <div class="mech-list" id="cxList"></div>
+    </div>
+  </div>
+</section>
 <section class="screen" id="demoModal" hidden>
   <div class="demo-wrap">
     <!-- 頂部標頭 -->
@@ -7301,6 +7319,7 @@ function stopMenuBgm(fadeOut = false) {
 const SCREENS = ['#menu', '#songSelect', '#build', '#shop', '#pickModal', '#pause', '#results', '#demoModal', '#twoP', '#result2p', '#lan', '#resultLan', '#replayView', '#daily', '#talents', '#petDex', '#petDetail'];
 function show(sel) {
   closeDemo();
+  $('#codexModal').hidden = true;
   closeSettings();
   closeTraining();
   SCREENS.forEach((s) => { $(s).hidden = s !== sel; });
@@ -7321,6 +7340,7 @@ function show(sel) {
 }
 function hideScreens() {
   closeDemo();
+  $('#codexModal').hidden = true;
   closeSettings();
   closeTraining();
   SCREENS.forEach((s) => { $(s).hidden = true; });
@@ -7377,6 +7397,13 @@ function openTraining() {
   $('#trainingModal').hidden = false;
   renderTrainingUI();
 }
+// W24 機制圖鑑：教學教過（taughtIn）與碰過（profile.mechSeen）的顯示說明＋示範＋練習；其他「？？？」。教學中打開只看說明。
+function openCodex() { closeTraining(); renderCodex(); $('#codexModal').hidden = false; }
+function closeCodex() { $('#codexModal').hidden = true; if (state.mode === 'menu') openTraining(); }
+function renderCodex() {
+  const seen = profile.mechSeen || {}, live = state.mode !== 'tut';
+  $('#cxList').innerHTML = Object.keys(BA.MECHS).map((id) => mechItemHtml(id, { seen: !!(BA.MECHS[id].taughtIn || seen[id]), acts: live })).join('');
+}
 function closeTraining() {
   $('#trainingModal').hidden = true;
   if (isMenuScreenActive() && !menuBgm.audioEl && !menuBgm.timer) {
@@ -7398,6 +7425,7 @@ function renderTrainingUI() {
   if (btn1) {
     btn1.textContent = t1 ? '重新特訓 1' : '開始特訓 1';
   }
+  $('#tagTutNew').hidden = !(t1 && t2 && !profile.tutV2); // W24：舊玩家完成過舊教學，標示可重玩新教學
 
   if (tag2) {
     tag2.className = 'tr-badge ' + (t2 ? 'done' : (!t1 ? 'locked' : 'rec'));
@@ -8659,7 +8687,7 @@ function buyPack(kind) {
   openPick(kind === 'basic' ? '基本包 · 3 選 1' : '進階包 · 5 選 1', '來源 3：商城卡牌包。選一張收進卡庫；已擁有的卡會分解成金幣。', drawOptions(n, WEIGHTS[kind]), (id, g) => {
     if (shopTutorial) {
       shopTutorial = false;
-      profile.tut2 = true; save();
+      profile.tut2 = true; profile.tutV2 = true; save(); // W24 tutV2：完成新版教學
       openShop(`教學 2 完成！${grantText(id, g)}。四種取卡方式都走過了，對戰、構築、商城已開放。`);
       return;
     }
@@ -8893,10 +8921,10 @@ function mechErr(e, me) {
   for (const k of BA.mechStruggle(R)) { (R.re || (R.re = {}))[k] = true; RUN_RE.push(k); popAbility(`💡 ${BA.MECHS[k].name}：${BA.MECHS[k].tip}`, 'info'); }
 }
 function mechItemHtml(id, opts = {}) {
-  const m = BA.MECHS[id], seen = opts.seen !== false;
+  const m = BA.MECHS[id], seen = opts.seen !== false, d = MECH_DRILLS[id], acts = opts.acts !== false && d;
   if (!seen) return `<div class="mech-item unseen"><b>？？？</b><p>還沒碰過</p></div>`;
-  const acts = [MECH_DRILLS[id] ? `<button type="button" data-demo="${id}">看示範</button>` : '', MECH_DRILLS[id] ? `<button type="button" data-drill="${id}">練習一下</button>` : ''].join('');
-  return `<div class="mech-item"><b>${m.name}${opts.tag ? ` <small>${opts.tag}</small>` : ''}</b><p>${m.desc}</p><div class="acts">${acts}</div></div>`;
+  const btns = acts ? [d.noDemo ? '' : `<button type="button" data-demo="${id}">看示範</button>`, `<button type="button" data-drill="${id}">練習一下</button>`].join('') : '';
+  return `<div class="mech-item"><b>${m.name}${opts.tag ? ` <small>${opts.tag}</small>` : ''}</b><p>${m.desc}</p><div class="acts">${btns}</div></div>`;
 }
 function renderNewMechs() {
   const box = $('#rNew'); if (!box) return;
@@ -8929,7 +8957,7 @@ function mechAutoAct(s) {
   if (!s.expect) return;
   for (const id of ['A', 'S', 'D']) {
     if (s.expect({ type: 'rhythm', kind: 'hold', id }) === true) { const t = at(id); when(t, () => { slap(trackById(id)); when(t + 8 * STEP, () => releaseSide(0, trackById(id))); }); return; }
-    if (s.expect({ type: 'rhythm', kind: 'onbeat', id }) === true || s.expect({ type: 'slap', id, res: 'hit' }) === true) { when(at(id), () => slap(trackById(id))); return; }
+    if (s.expect({ type: 'rhythm', kind: 'onbeat', id }) === true || s.expect({ type: 'rhythm', kind: 'fever', id }) === true || s.expect({ type: 'slap', id, res: 'hit' }) === true) { when(at(id), () => slap(trackById(id))); return; }
   }
   if (s.expect({ type: 'harmony', ok: true }) === true) when(inputNow() + 0.8, () => harmony());
 }
@@ -11205,7 +11233,7 @@ const holdStep = (id) => (e) => {
   return undefined;
 };
 const TUT1 = [
-  { text: '三條軌道各有一疊牌：亮的是<b>新牌</b>，後面暗的是<b>殘影</b>（上一張）。新牌和殘影<b>同數字</b>或<b>同圖騰</b>叫<b>雙生</b>，就拍。左軌 4 和 4：按 <b>A</b>。<br><a href="#" id="tutDemoLink" style="display:inline-block;margin-top:6px;color:var(--cyan);font-weight:700">📐 查看核心戰術圖解</a>', hint: '要拍的是左軌：按 A',
+  { text: '三條軌道各有一疊牌：亮的是<b>新牌</b>，後面暗的是<b>殘影</b>（上一張）。新牌和殘影<b>同數字</b>或<b>同圖騰</b>叫<b>雙生</b>，就拍。左軌 4 和 4：按 <b>A</b>。<br><a href="#" id="tutDemoLink" style="display:inline-block;margin-top:6px;color:var(--cyan);font-weight:700">📖 機制圖鑑</a>', hint: '要拍的是左軌：按 A',
     setup() { setLaw(null); setLink(false); baseBoard(); place('A', K(4, 'CYAN', '●'), K(4, 'RED', '★')); }, expect: slapIs('A') },
   { text: '牌落下時會出現<b>光環</b>，光環縮到牌框的那一刻就是<b>拍點</b>。踩在拍點上拍＝<b>ON BEAT</b>：額外加分，連續踩中倍率會往上升。中軌 6▲ 和 2▲（同圖騰）：等光環收到牌框再按 <b>S</b>。',
     hint: () => (tut.lastEarly ? '早了一點：等光環收到牌框再按' : '晚了一點：光環收到牌框那一刻就按'),
@@ -11286,6 +11314,14 @@ const MECH_DRILLS = {
   covered: [{ text: 'NOVA 甩來的牌背蓋住了左軌。<b>等它掀開</b>，看清楚是雙生再按 <b>A</b>。', hint: '掀開後是雙生：按 A',
     setup() { setLaw(null); baseBoard(); const t = trackById('A'); place('A', K(7, 'CYAN', '●'), K(7, 'RED', '★')); flickHoverStart(t, false); setTimeout(() => flickSlam(t, 1400), 300); }, expect: slapIs('A') }],
 };
+// 教學教過的也能從圖鑑練：沿用教學步驟（說明文字換成不帶圖鑑連結的版本）。noDemo：示範機器人做不出來的（能力卡、甩牌要選方向；陷阱是「不拍」）
+Object.assign(MECH_DRILLS, {
+  twin: [{ ...TUT1[0], text: '新牌和殘影<b>同數字</b>或<b>同圖騰</b>叫<b>雙生</b>，就拍。左軌 4 和 4：按 <b>A</b>。' }],
+  onbeat: [TUT1[1]], hold: [TUT1[2]], 'law-SEVEN': [TUT1[3]], trap: Object.assign([TUT1[4]], { noDemo: true }),
+  energy: [{ text: '帶 <b>◈</b> 的<b>能量牌</b>永遠可以拍，會補 Groove 能量。中軌落下 ◈：按 <b>S</b>。', hint: '◈ 永遠可以拍：按 S',
+    setup() { setLaw(null); baseBoard(); place('S', K(3, 'GOLD', '●'), K(8, 'CYAN', '●', { fx: 'RES' })); }, expect: slapIs('S') }],
+  harmony: [TUT2[0]], ability: Object.assign([TUT2[2]], { noDemo: true }), flick: Object.assign([TUT2[3]], { noDemo: true }), fever: [TUT2[4]],
+});
 // W6e2：玩家施法經引擎排入下一小節；教學是靜態畫面（音樂不推進），由步驟在示範時直接結算排隊中的施法
 function tutFlushCast() { const q = ME().castQ; if (!q) return; ME().castQ = null; match.cast(0, 1, q.id, MATCH_ENV.now()); }
 function tutLoadout() { ME().loadout = ['FOG', 'FAKE', 'ABSORB']; renderDockAbilities(); updateHud(); }
@@ -11402,9 +11438,12 @@ $('#btnDemoNext').addEventListener('click', nextDemoStep);
 $('#cText').addEventListener('click', (e) => {
   if (e.target && e.target.id === 'tutDemoLink') {
     e.preventDefault();
-    openDemo();
+    openCodex(); // W24：戰術圖解併入機制圖鑑
   }
 });
+$('#mCodex').addEventListener('click', openCodex);
+$('#cxClose').addEventListener('click', closeCodex);
+$('#codexModal').addEventListener('click', (e) => { if (e.target === $('#codexModal')) { closeCodex(); return; } const b = e.target.closest('[data-demo],[data-drill]'); if (!b) return; startMechRun(b.dataset.demo || b.dataset.drill, !!b.dataset.demo, () => { toMenu(); openCodex(); }); });
 $('#rNewList').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; startMechRun(b.dataset.demo || b.dataset.drill, !!b.dataset.demo, () => show('#results')); }); // W24
 $('#mTut1').addEventListener('click', () => startTutorial(1));
 $('#mTut2').addEventListener('click', () => startTutorial(2));
@@ -12046,6 +12085,7 @@ window.addEventListener('keydown', (e) => {
       return;
     }
   }
+  if (k === 'escape' && !$('#codexModal').hidden) { e.preventDefault(); closeCodex(); return; }
   if (k === 'escape' && state.mode === 'menu' && !$('#menu').hidden && $('#settingsModal').hidden && $('#trainingModal').hidden && deckOwnsEsc()) { e.preventDefault(); setDeck(false); return; }
   if (k === 'escape' && homeThemeOpen()) { e.preventDefault(); setHomeThemeMenu(false); $('#btnHomeTheme').focus(); return; }
   if (k === 'escape' || k === 'p') {
@@ -12063,7 +12103,7 @@ window.addEventListener('keydown', (e) => {
     if (k === '2') { e.preventDefault(); open2P(); return; } // W8 本地雙人
     if (k === 'd') { e.preventDefault(); openDemo(); return; }
     if (k === 'o') { e.preventDefault(); openSettings(); return; }
-    if (k === 'c' && !e.ctrlKey && !e.metaKey && !e.altKey && $('#settingsModal').hidden && $('#trainingModal').hidden && $('#demoModal').hidden) { e.preventDefault(); cycleTheme(e.shiftKey ? -1 : 1); return; }
+    if (k === 'c' && !e.ctrlKey && !e.metaKey && !e.altKey && $('#settingsModal').hidden && $('#trainingModal').hidden && $('#demoModal').hidden && $('#codexModal').hidden) { e.preventDefault(); cycleTheme(e.shiftKey ? -1 : 1); return; }
     if (k === 'g' && !e.ctrlKey && !e.metaKey && !e.altKey && $('#settingsModal').hidden) { if (bg3d && bg3d._glitch) { bg3d._glitch.trigger(500); return; } }
   }
   if (!state.playing) return;
