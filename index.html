@@ -1444,6 +1444,9 @@ body.pve-split #sceneBar { left: 35%; }
 #sceneFxCv { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 4; pointer-events: none; }
 /* W18a 3D 車：在牌桌（#scaler z 2）之上、HUD 之下；大小由 sceneCar3d.resize 寫入（等於 #viewport） */
 #sceneCar3d { position: absolute; left: 0; top: 0; z-index: 3; pointer-events: none; }
+/* W23b 長按溫度計即時 3D：疊在牌桌上（DOM 順序在 3D 車之後）；開著時玩家側 .rb-bar 只當定位框，預渲染圖藏起來 */
+#thermo3d { position: absolute; left: 0; top: 0; z-index: 3; pointer-events: none; }
+body.thermo3d #camera .card .rb-bar > * { visibility: hidden; }
 /* W18b 躁動 3D 道具（電腦螢幕、警帽、游標）：在牌上面（游標要點在牌上），大小由 sceneProps3d.resize 寫入（等於 #viewport） */
 #sceneProps3d { position: absolute; left: 0; top: 0; z-index: 4; pointer-events: none; }
 /* 狀態膠囊、NOVA 面板蓋在 3D 車之上；只在 3D 車存在時（body.scene-car）。pve-split 的 #rival 維持 z 3（DOM 在車之後，已在車上面） */
@@ -3609,6 +3612,7 @@ document.documentElement.dataset.theme = window.__theme;
     <!-- W18a 場景列：預告＋倒數（霓虹・跑車）。純視覺、不攔觸控；位置在自己牌桌上緣，不與 #pills／#rival 重疊 -->
     <div id="sceneBar" hidden role="status" aria-live="polite"><span class="sc-ico" aria-hidden="true"></span><b id="sceneKind">跑車</b><i id="sceneLanes"></i><em id="sceneBeats"></em></div>
     <canvas id="sceneCar3d" aria-hidden="true"></canvas>
+    <canvas id="thermo3d" aria-hidden="true"></canvas>
     <canvas id="sceneFxCv" aria-hidden="true"></canvas>
     <canvas id="sereneFx" aria-hidden="true"></canvas>
     <canvas id="sereneGl" aria-hidden="true"></canvas>
@@ -4461,6 +4465,7 @@ document.documentElement.dataset.theme = window.__theme;
 <script src="src/forbiddenStamp.js"></script>
 <script src="src/sceneFloor.js"></script>
 <script src="src/sceneCar3d.js"></script>
+<script src="src/thermo3d.js"></script>
 <script src="src/sceneProps3d.js"></script>
 <script src="src/sceneFx.js"></script>
 <script src="src/songHints.js"></script>
@@ -4694,6 +4699,7 @@ function setTheme(t) {
   BA.artTheme = t;
   sceneAssetsEnsure(); // W18d：換主題就補載新主題的場景模型
   document.documentElement.dataset.theme = t;
+  if (typeof thermo3d !== 'undefined' && thermo3d) thermo3d.setTheme(t); // W23b
   const css = document.getElementById('themeCss'); if (css) css.disabled = (t !== 'dystopia');
   const wcss = document.getElementById('themeWhiteCss'); if (wcss) wcss.disabled = (t !== 'white');
   if (bg3d && t !== 'white') bg3d.setTheme(t);
@@ -5334,6 +5340,7 @@ function resize() {
   sceneGeoDirty();
   if (sceneFx) sceneFx.resize(r.width, r.height, dpr);
   if (sceneCar3d) sceneCar3d.resize(r.width, r.height, window.devicePixelRatio || 1); // W18a：大小等於 FloorState 的 vw／vh
+  if (thermo3d) thermo3d.resize(r.width, r.height, window.devicePixelRatio || 1); // W23b
   if (sceneProps) sceneProps.resize(r.width, r.height, window.devicePixelRatio || 1); // W18b 躁動 3D 道具
   applyLayout();
   if (bg3d) bg3d.resize(r.width, r.height);
@@ -6855,6 +6862,7 @@ function frame() {
   }
   drawFx(linked, linked2);
   if (sceneFx) sceneFx.draw(); // W18a：跑車動畫（含撞擊後的火花、煙、文字收尾）
+  thermoFrame(); // W23b：長按溫度計（即時 3D）
   if (sceneProps) sceneProps.frame(audio.ctx ? clockNow() : 0); // W18b：螢幕、警帽、游標（音訊時鐘；暫停時不動）
   if (bg3d) {
     bg3d.updateParallax(sway + shift, cam.tilt);
@@ -8712,7 +8720,7 @@ function rhythmEvent(e, sd, t) {
     if (el) {
       el.classList.remove('holding');
       if (e.kind === 'hold') el.classList.add('held');
-      else if (e.early) el.querySelectorAll('.rb-bar b').forEach((x) => x.getAnimations().forEach((a) => a.cancel()));
+      else if (e.early) { el.querySelectorAll('.rb-bar b').forEach((x) => x.getAnimations().forEach((a) => a.cancel())); el.querySelectorAll('.rb-bar').forEach((x) => { x._f0 = null; }); }
       else rhythmOverflow(el);
     }
     if (t) popAt(t, e.kind === 'hold' ? `HOLD ✓ +${e.pts}` : e.early ? '放太早' : '按太久', e.kind === 'hold' ? 'rb' : 'rbinfo', { above: true });
@@ -8723,6 +8731,8 @@ function rhythmEvent(e, sd, t) {
 // 按太久（製作人 2026-11-03）：溫度計抖一下、頂環冒紅光、液滴從頂環噴出，液柱再流回去（只動 transform／opacity）
 function rhythmOverflow(el) {
   const bar = el.querySelector('.rb-bar'); if (!bar) return;
+  bar._of = performance.now(); bar._f0 = null;
+  if (thermoOn && thermoBars.has(bar)) { const g = thermoGeo(bar); if (g) thermo3d.spill(g.m, g.w, g.h, (bar._of | 0) + 7); }
   bar.animate([{ transform: 'translateX(0)' }, { transform: 'translateX(-3px) rotate(-3deg)' }, { transform: 'translateX(3px) rotate(3deg)' }, { transform: 'translateX(-2px)' }, { transform: 'translateX(0)' }], { duration: 300 });
   const sp = document.createElement('i'); sp.className = 'rb-spill'; bar.appendChild(sp);
   sp.animate([{ opacity: 0, transform: 'scale(.5)' }, { opacity: 1, transform: 'scale(1.2)', offset: 0.3 }, { opacity: 0, transform: 'scale(1.5)' }], { duration: 500 }).onfinish = () => sp.remove();
@@ -8740,13 +8750,72 @@ function rhythmHoldStart(sd, t) {
   el.classList.add('holding');
   const fill = el.querySelector('.rb-bar b'), tag = el.querySelector('.rb-bar u'), ms = Math.max(60, (h.at - inputNow()) * 1000);
   if (fill) fill.animate([{ transform: 'translateY(79.1%)' }, { transform: 'translateY(0)' }], { duration: ms, easing: 'linear', fill: 'forwards' });
+  const tb = el.querySelector('.rb-bar'); if (tb) { tb._f0 = performance.now(); tb._f1 = tb._f0 + ms; } // W23b：3D 液柱用
   if (tag) tag.animate([{ opacity: 0, transform: 'scale(.6)' }, { opacity: 1, transform: 'scale(1.4)', offset: 0.4 }, { opacity: 0, transform: 'scale(1)' }], { duration: 300, delay: Math.max(0, ms - 120) }); // 液柱升到頂環＝放開點：頂環閃一下
+}
+// ---- W23b 長按溫度計即時 3D（設計 docs/design/w23b-thermo-3d.md）----
+// 玩家側（#camera 底下）的 .rb-bar 只當定位框：每幀沿 DOM 鏈乘出它在 #camera 空間的矩陣（offset 快取；transform 讀計算值，含動畫），
+// 交給 BA.createThermo3d 畫。沒有 WebGL、減少動態、本地雙人 → thermoOn＝false，沿用預渲染圖（.rb-bar 內容照常顯示）。
+var thermo3d = null, thermoTried = false, thermoOn = false;
+const thermoBars = new Set(), thermoOff = new WeakMap();
+function thermoReset(want) {
+  thermoBars.clear();
+  if (want && !thermoTried && !sceneReduced() && window.THREE && BA.createThermo3d) {
+    thermoTried = true;
+    thermo3d = BA.createThermo3d({ canvas: $('#thermo3d'), THREE: window.THREE });
+    if (thermo3d) { const r = viewport.getBoundingClientRect(); thermo3d.resize(r.width, r.height, window.devicePixelRatio || 1); thermo3d.setTheme(profile.theme); thermo3d.warm(); }
+  }
+  if (thermo3d) thermo3d.clear();
+  thermoOn = !!(want && thermo3d && !sceneReduced());
+  document.body.classList.toggle('thermo3d', thermoOn);
+}
+function thermoGeo(bar) {
+  if (!bar.isConnected) return null;
+  let M = new DOMMatrix();
+  for (let e = bar; e && e !== camera; e = e.parentElement) {
+    let o = thermoOff.get(e); if (!o) { o = [e.offsetLeft, e.offsetTop]; thermoOff.set(e, o); }
+    const cs = getComputedStyle(e), tf = cs.transform;
+    let L = new DOMMatrix().translate(o[0], o[1]);
+    if (tf && tf !== 'none') { const og = cs.transformOrigin.split(' ').map(parseFloat); L = L.translate(og[0], og[1], og[2] || 0).multiply(new DOMMatrix(tf)).translate(-og[0], -og[1], -(og[2] || 0)); }
+    M = L.multiply(M);
+    if (!e.parentElement) return null; // 不在 #camera 底下
+  }
+  if (!bar._wh || !bar._wh[0]) bar._wh = [bar.offsetWidth, bar.offsetHeight]; // 盒子大小固定（CSS 依牌高），量一次
+  return { m: M.toFloat32Array(), w: bar._wh[0], h: bar._wh[1] };
+}
+function thermoFill(bar, now) {
+  if (bar._of != null) return 1 - Math.min(1, Math.max(0, (now - bar._of - 260) / 390)); // 按太久：停一下再流回去
+  if (bar.closest('.card.held')) return 1;
+  if (bar._f0 == null) return 0;
+  return Math.min(1, Math.max(0, (now - bar._f0) / Math.max(1, bar._f1 - bar._f0)));
+}
+let thermoLastT = 0;
+function thermoFrame() {
+  if (!thermo3d || (!thermoOn && !thermo3d.busy())) return;
+  const now = performance.now(), dt = thermoLastT ? (now - thermoLastT) / 1000 : 0; thermoLastT = now;
+  const items = [];
+  for (const bar of thermoBars) {
+    if (!bar.isConnected) { thermoBars.delete(bar); continue; }
+    const card = bar.parentElement;
+    if (!card || card.classList.contains('prev') || items.length >= 8) continue;
+    const g = thermoGeo(bar); if (!g || g.w < 1) continue;
+    const of = bar._of != null ? (now - bar._of) / 1000 : null;
+    const held = card.classList.contains('held');
+    const nearEnd = bar._f1 && Math.abs(now - bar._f1) < 160 ? 1 - Math.abs(now - bar._f1) / 160 : 0;
+    g.fill = thermoFill(bar, now);
+    g.glow = Math.max(held ? 0.85 : 0, nearEnd);
+    g.red = of != null ? Math.max(0, 1 - of / 0.5) : 0;
+    g.shake = of != null && of < 0.3 ? Math.sin(of * 70) * 3 * (1 - of / 0.3) : 0;
+    items.push(g);
+  }
+  thermo3d.frame(sceneFloorState(0), items, dt);
 }
 // 長按牌的溫度計（牌右側；按住時液柱上升）
 function rhythmHoldMark(el) {
   el.classList.add('rb-hold');
   const bar = document.createElement('i'); bar.className = 'rb-bar'; bar.innerHTML = '<s><b></b></s><em></em><u></u>';
   el.appendChild(bar);
+  if (thermoOn) thermoBars.add(bar);
 }
 // 牌落定後，光環從外往內收，收到牌框＝下一拍（含輸出延遲：落定 d 秒後再一拍）
 function rhythmRing(el, d) {
@@ -8815,6 +8884,7 @@ function startSong(def, opts) {
   if (flick) match.world.flick = flick;
   if (rhythm) match.world.rhythm = rhythm; // W23
   rhythmHud(); // 舊玩法的局（教學、?rhythm=0、舊回放）把律動欄藏起來
+  thermoReset(!!rhythm && !opts.twoP); // W23b：即時 3D 溫度計（本地雙人沿用預渲染圖）
   // 換位牌等級（製作人 2026-11-03）：對戰 NOVA、每日挑戰、本地雙人；NOVA 難度與曲子星級取較簡單的（雙人只看星級）。
   // 線上、教學、練習不設＝舊規則。回放沿用原場等級（舊回放沒有＝舊規則）。
   const swapTier = opts.replay ? opts.replay.swapTier
@@ -9864,6 +9934,11 @@ const THERMO_FX = ['shatter', 'snap'], THERMO_FRAMES = 12;
 function thermoShatter(el) {
   const bar = el.querySelector('.rb-bar');
   if (!bar) return;
+  if (thermoOn && thermoBars.has(bar)) { // W23b：即時 3D 碎片
+    const g = thermoGeo(bar); thermoBars.delete(bar); bar.remove();
+    if (g) thermo3d.shatter(g.m, g.w, g.h, THERMO_FX[Math.floor(Math.random() * THERMO_FX.length)], thermoFill(bar, performance.now()), (performance.now() * 1000) | 0);
+    return;
+  }
   const r = bar.getBoundingClientRect(), vr = viewport.getBoundingClientRect();
   bar.remove();
   if (r.width < 2) return;
