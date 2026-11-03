@@ -12,12 +12,12 @@
     onBeat: 40,       // ON BEAT 基礎律動分
     hold: 60,         // HOLD 成功基礎律動分
     holdBeats: 2,     // 長按：拍擊點後再 2 拍放開
-    holdRate: 0.2,    // 長按牌比例（該拍、不該拍都可能）
+    holdRate: 0.3,    // 長按牌比例（該拍、不該拍都可能）
     multStep: 0.25, multMax: 2, // 律動倍率：連續 n 次 → ×(1 + 0.25×min(n−1, 4))
     feverAt: 8, feverBeats: 16, feverMult: 2, // 連續 8 次進 FEVER 16 拍，律動分 ×2
     // NOVA 拍中時踩在拍擊點的機率、長按成功率（依難度）【推測，待真人回放校正】
-    novaOnBeat: { easy: 0.2, normal: 0.35, hard: 0.5, hell: 0.65 },
-    novaHold: { easy: 0.3, normal: 0.5, hard: 0.65, hell: 0.8 },
+    novaOnBeat: { easy: 0.6, normal: 0.85, hard: 0.85, hell: 0.85 },
+    novaHold: { easy: 0.55, normal: 0.75, hard: 0.8, hell: 0.9 },
   };
 
   // 開局參數：level＝NOVA 難度（沒有＝普通，例如雙人、線上）；every 可覆寫（?rhythm=1 測試用）

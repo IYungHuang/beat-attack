@@ -125,9 +125,9 @@ const HARM_EXTRA = Number(argVal('--harm-extra', REF ? REF_HARM_EXTRA : 0.25));
 const FORE_RT = Number(argVal('--fore-rt', 0)), FORE_ATT = argVal('--fore-att', '0') === '1', FORE_HARM = Number(argVal('--fore-harm', 0));
 const HEX_ROTATE = args.includes('--hex-rotate'), OD_ANY = args.includes('--od-any');
 const CAST_LOG = args.includes('--cast-log'), castCount = {}; let castMatches = 0;
-// W23 節奏模式（遊戲預設）：--no-rhythm 關閉（舊玩法）；--rhythm-every 1｜2；模擬玩家 --rhythm-onbeat／--rhythm-hold【推測，待真人回放校正，預設 0.5／0.5】
+// W23 節奏模式（遊戲預設）：--no-rhythm 關閉（舊玩法）；--rhythm-every 1｜2；模擬玩家 --rhythm-onbeat／--rhythm-hold【製作人估計 40%，待真人回放確認；預設 0.4／0.4】
 const RHYTHM = !args.includes('--no-rhythm');
-const RHYTHM_EVERY = Number(argVal('--rhythm-every', 2)), RHYTHM_ONBEAT = Number(argVal('--rhythm-onbeat', 0.5)), RHYTHM_HOLD = Number(argVal('--rhythm-hold', 0.5));
+const RHYTHM_EVERY = Number(argVal('--rhythm-every', 2)), RHYTHM_ONBEAT = Number(argVal('--rhythm-onbeat', 0.4)), RHYTHM_HOLD = Number(argVal('--rhythm-hold', 0.4));
 const LANE_GAP = !args.includes('--no-lane-gap') && !RHYTHM; // 節奏模式不套同軌最短間隔（與遊戲相同）
 const plLabel = (pl) => `${pl.name ? pl.name + ' ' : ''}${pl.p} / ${pl.rtMu.toFixed(2)}s${pl.logn ? ` ln${pl.rtSd}` : ''}`;
 

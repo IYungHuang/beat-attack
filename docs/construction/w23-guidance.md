@@ -5,7 +5,7 @@
 ## 任務
 
 ### T1 參數與譜面轉換（`src/rhythm.js`，新檔）
-- `BA.RHYTHM_CFG`：`every 2、winMs 120、onBeat 40、hold 60、holdBeats 2、holdRate 0.2、multStep 0.25、multMax 2、feverAt 8、feverBeats 16、feverMult 2、novaOnBeat{easy .2, normal .35, hard .5, hell .65}、novaHold{.3,.5,.65,.8}`。
+- `BA.RHYTHM_CFG`：`every 2、winMs 120、onBeat 40、hold 60、holdBeats 2、holdRate 0.3、multStep 0.25、multMax 2、feverAt 8、feverBeats 16、feverMult 2、novaOnBeat{easy .6, normal .85, hard .85, hell .85}、novaHold{.55,.75,.8,.9}（以踩拍 40% 校正後）`。
 - `BA.rhythmInit(level, every?)` → `world.rhythm` 物件（含該難度的 `novaOnBeat`／`novaHold`；沒難度用普通）。
 - `BA.rhythmChart(chart, every)`：複本，每段 `deal` 改成每 `every` 拍一張、開放軌輪流。
 - 測試 `tests/rhythm.test.mjs`：轉換後相鄰兩張間隔恰為 `every` 拍（連線停牌除外）、輪流順序、原譜不被改。

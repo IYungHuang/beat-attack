@@ -19,10 +19,10 @@ const of = (ev, t) => ev.filter((e) => e.type === t);
 // ---------------- T1 參數與譜面轉換 ----------------
 test('rhythmInit：依難度帶 NOVA 踩拍／長按機率；沒有難度用普通', () => {
   const C = BA.RHYTHM_CFG;
-  assert.equal(C.every, 2); assert.equal(C.winMs, 120); assert.equal(C.onBeat, 40); assert.equal(C.hold, 60);
-  assert.deepEqual(['easy', 'normal', 'hard', 'hell'].map((l) => BA.rhythmInit(l).novaOnBeat), [0.2, 0.35, 0.5, 0.65]);
-  assert.deepEqual(['easy', 'normal', 'hard', 'hell'].map((l) => BA.rhythmInit(l).novaHold), [0.3, 0.5, 0.65, 0.8]);
-  assert.equal(BA.rhythmInit(undefined).novaOnBeat, 0.35);
+  assert.equal(C.every, 2); assert.equal(C.winMs, 120); assert.equal(C.onBeat, 40); assert.equal(C.hold, 60); assert.equal(C.holdRate, 0.3);
+  assert.deepEqual(['easy', 'normal', 'hard', 'hell'].map((l) => BA.rhythmInit(l).novaOnBeat), [0.6, 0.85, 0.85, 0.85]);
+  assert.deepEqual(['easy', 'normal', 'hard', 'hell'].map((l) => BA.rhythmInit(l).novaHold), [0.55, 0.75, 0.8, 0.9]);
+  assert.equal(BA.rhythmInit(undefined).novaOnBeat, 0.85);
   assert.equal(BA.rhythmInit('hard', 1).every, 1);
 });
 
