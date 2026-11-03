@@ -463,14 +463,16 @@ body.theme-xfade, body.theme-xfade * { transition: background-color .9s ease, co
 #rival.rb-fever { box-shadow: 0 0 0 2px rgba(255,200,80,.85), 0 0 22px rgba(255,190,60,.55); } /* W23：NOVA 在 FEVER */
 .rb-stat.fever i, .rb-stat.fever b { color: #ffd75e; text-shadow: 0 0 10px rgba(255,190,60,.9); }
 /* 長按牌：牌面下緣外一條光帶，按住時由左往右充能，右端刻度＝放開點；左上角小長條記號 */
-.card .rb-bar { position: absolute; left: 8%; right: 8%; bottom: -16px; height: 8px; border-radius: 6px; background: rgba(255,255,255,.14); box-shadow: inset 0 0 0 1.5px rgba(255,215,94,.75); overflow: hidden; pointer-events: none; }
+/* W23 長按牌（製作人 2026-11-03 選 D2，放大、移到上緣避開甩牌扇形與按鍵字母）：牌上緣外一條刻度，尾端是 HOLD 字＝放開點；按住時亮條往字衝，到字閃一下 */
+.card .rb-bar { position: absolute; left: 2%; right: 2%; top: -34px; height: 26px; display: flex; align-items: center; pointer-events: none; }
+.card .rb-bar s { position: relative; flex: 1; height: 11px; border-radius: 6px 0 0 6px; background: rgba(255,255,255,.14); box-shadow: inset 0 0 0 1.5px rgba(255,215,94,.75); overflow: hidden; }
 .card .rb-bar b { position: absolute; inset: 0; background: linear-gradient(90deg, #ffb340, #ffe9a0); transform: scaleX(0); transform-origin: 0 50%; }
-.card .rb-bar u { position: absolute; right: 0; top: -4px; bottom: -4px; width: 3px; background: #fff; box-shadow: 0 0 8px #ffd75e; }
-.card.rb-hold .face::before { content: ''; position: absolute; left: 34px; top: 12px; width: 26px; height: 6px; border-radius: 3px; background: linear-gradient(90deg, #ffb340, #ffe9a0); box-shadow: 0 0 6px rgba(255,200,80,.8); z-index: 3; }
-.card.holding .rb-bar { box-shadow: inset 0 0 0 1.5px #fff, 0 0 12px rgba(255,215,94,.9); }
-.card.held .rb-bar b { background: #fff; }
+.card .rb-bar em { font-style: normal; font-size: 17px; font-weight: 800; letter-spacing: 1.5px; line-height: 1; padding: 4px 9px; border-radius: 6px; background: #ffb340; color: #3a2600; box-shadow: 0 0 8px rgba(255,190,60,.6); }
+.card.holding .rb-bar s { box-shadow: inset 0 0 0 1.5px #fff, 0 0 12px rgba(255,215,94,.9); }
+.card.held .rb-bar b, .card.held .rb-bar em { background: #fff; }
 .card.prev .rb-bar { display: none; }
-[data-theme="white"] .card .rb-bar { background: rgba(0,0,0,.08); }
+[data-theme="white"] .card .rb-bar s { background: rgba(0,0,0,.08); box-shadow: inset 0 0 0 1.5px #e08a00; }
+[data-theme="white"] .card .rb-bar em { background: #e08a00; color: #fff; box-shadow: none; }
 /* FEVER 邊框光 */
 #rbEdge { position: absolute; inset: 0; pointer-events: none; z-index: 40; opacity: 0; box-shadow: inset 0 0 70px 18px rgba(255,190,60,.75), inset 0 0 0 3px rgba(255,225,130,.9); border-radius: inherit; }
 body:not(.rb-fever) #rbEdge { display: none; }
@@ -8699,13 +8701,14 @@ function rhythmHoldStart(sd, t) {
   const h = sideOf(sd).holds && sideOf(sd).holds[t.id], el = t.topEl;
   if (!h || !el) return;
   el.classList.add('holding');
-  const fill = el.querySelector('.rb-bar b');
-  if (fill) fill.animate([{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], { duration: Math.max(60, (h.at - inputNow()) * 1000), easing: 'linear', fill: 'forwards' });
+  const fill = el.querySelector('.rb-bar b'), tag = el.querySelector('.rb-bar em'), ms = Math.max(60, (h.at - inputNow()) * 1000);
+  if (fill) fill.animate([{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], { duration: ms, easing: 'linear', fill: 'forwards' });
+  if (tag) tag.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.3)', offset: 0.5 }, { transform: 'scale(1)' }], { duration: 240, delay: Math.max(0, ms - 120) }); // 亮條到字＝放開點：字閃一下
 }
 // 長按牌的光帶與記號（牌面下緣外；按住時充能）
 function rhythmHoldMark(el) {
   el.classList.add('rb-hold');
-  const bar = document.createElement('i'); bar.className = 'rb-bar'; bar.innerHTML = '<b></b><u></u>';
+  const bar = document.createElement('i'); bar.className = 'rb-bar'; bar.innerHTML = '<s><b></b></s><em>HOLD</em>';
   el.appendChild(bar);
 }
 // 牌落定後，光環從外往內收，收到牌框＝下一拍（含輸出延遲：落定 d 秒後再一拍）
