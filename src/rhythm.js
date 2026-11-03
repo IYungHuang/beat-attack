@@ -16,8 +16,8 @@
     multStep: 0.25, multMax: 2, // 律動倍率：連續 n 次 → ×(1 + 0.25×min(n−1, 4))
     feverAt: 8, feverBeats: 16, feverMult: 2, // 連續 8 次進 FEVER 16 拍，律動分 ×2
     // NOVA 拍中時踩在拍擊點的機率、長按成功率（依難度）【推測，待真人回放校正】
-    novaOnBeat: { easy: 0.6, normal: 0.85, hard: 0.85, hell: 0.85 },
-    novaHold: { easy: 0.55, normal: 0.75, hard: 0.8, hell: 0.9 },
+    novaOnBeat: { easy: 0.5, normal: 0.7, hard: 0.7, hell: 0.75 },
+    novaHold: { easy: 0.5, normal: 0.7, hard: 0.75, hell: 0.85 },
   };
 
   // 開局參數：level＝NOVA 難度（沒有＝普通，例如雙人、線上）；every 可覆寫（?rhythm=1 測試用）

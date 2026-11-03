@@ -20,9 +20,9 @@ const of = (ev, t) => ev.filter((e) => e.type === t);
 test('rhythmInit：依難度帶 NOVA 踩拍／長按機率；沒有難度用普通', () => {
   const C = BA.RHYTHM_CFG;
   assert.equal(C.every, 2); assert.equal(C.winMs, 120); assert.equal(C.onBeat, 40); assert.equal(C.hold, 60); assert.equal(C.holdRate, 0.3);
-  assert.deepEqual(['easy', 'normal', 'hard', 'hell'].map((l) => BA.rhythmInit(l).novaOnBeat), [0.6, 0.85, 0.85, 0.85]);
-  assert.deepEqual(['easy', 'normal', 'hard', 'hell'].map((l) => BA.rhythmInit(l).novaHold), [0.55, 0.75, 0.8, 0.9]);
-  assert.equal(BA.rhythmInit(undefined).novaOnBeat, 0.85);
+  assert.deepEqual(['easy', 'normal', 'hard', 'hell'].map((l) => BA.rhythmInit(l).novaOnBeat), [0.5, 0.7, 0.7, 0.75]);
+  assert.deepEqual(['easy', 'normal', 'hard', 'hell'].map((l) => BA.rhythmInit(l).novaHold), [0.5, 0.7, 0.75, 0.85]);
+  assert.equal(BA.rhythmInit(undefined).novaOnBeat, 0.7);
   assert.equal(BA.rhythmInit('hard', 1).every, 1);
 });
 
@@ -54,6 +54,8 @@ const RC = (o = {}) => ({ ...BA.rhythmInit('normal'), ...o });
 // 單點：三軌、法則 SEVEN；deck 固定給目標牌 7（可指定 hold）
 function mk({ rhythm = RC(), ai = {} } = {}) {
   const env = BA.matchEnvFromChart(chart, { songStart: 0, seed: 7 });
+  const dk = BA.buildDeck({ seed: 7, chart, slots: BA.planDeals(chart, { holdSteps: BA.CONFIG.linkHoldSteps }).list, dropChance: 0, ablPicker: () => 'FOG' });
+  env.deck = () => dk; // dealNow 用
   const m = BA.createMatch({ env, loadout: [], init: { ...(rhythm ? { world: { rhythm } } : {}), nova: { on: true }, ai: { skill: 0, castChance: 0, harmChance: 0, delayMin: 9, delayMax: 9, ...ai } } });
   ['A', 'S', 'D'].forEach((id) => { m.world.tracks[id].active = true; });
   m.world.law = 'SEVEN';
@@ -145,7 +147,35 @@ test('長按牌：拍中後在拍擊點＋2 拍放開（±120ms）＝HOLD 加 60
   assert.equal(t3.m.input(0, { type: 'release', track: 'A' }, 64 * t3.S + 3 * t3.B + 0.3).filter((e) => e.type === 'rhythm').length, 0, '收掉後再放開沒有事件');
 });
 
-test('發牌時長按旗標：約 20%，雙方同一步同一張；不是長按牌拍中不開長按', () => {
+test('被遮住的牌（霧化、煙霧、甩牌牌背）沒拍到：不打斷玩家的連續次數；沒被遮住的漏拍照舊歸零', () => {
+  const run = (hide) => {
+    const t = mk();
+    t.place('A', 64); t.slapAt('A', 64 * t.S + t.B);
+    t.place('A', 80); t.slapAt('A', 80 * t.S + t.B);
+    const c = t.place('A', 96);
+    hide(t, c);
+    const ev = t.m.dealNow(0, 'A', 112, 112 * t.S, 112 * t.S);
+    assert.ok(of(ev, 'feedback').some((e) => e.id === 'miss' && e.side === 0), '有漏拍');
+    return t.P.rb.streak;
+  };
+  assert.equal(run(() => {}), 0, '沒被遮住 → 歸零');
+  assert.equal(run((t) => { t.P.fogUntil = 104; }), 2, '霧化中');
+  assert.equal(run((t) => { t.P.smoke = { until: 104, ids: ['A'] }; }), 2, '煙霧蓋住這一軌');
+  assert.equal(run((t) => { t.P.smoke = { until: 104, ids: ['S'] }; }), 0, '煙霧在別軌不算');
+  assert.equal(run((t, c) => { t.P.flickCover = { A: { ms: 600, until: c.t0 + 0.6 } }; }), 2, '甩牌牌背蓋住');
+  assert.equal(run((t) => { t.P.fogUntil = 90; }), 0, '霧化在這張牌落下前就結束 → 歸零');
+});
+
+test('NOVA 漏拍不打斷 NOVA 的連續次數（拍歪、拍錯、太慢照舊歸零）', () => {
+  const t = mk();
+  t.N.rb = { streak: 3, feverUntil: 0, feverNeed: 8 };
+  t.m.place(1, 'A', null, { num: 7, color: 'RED', sym: '●', trap: false, fx: null, slapped: false, t0: 96 * t.S, step: 96 });
+  t.m.dealNow(1, 'A', 112, 112 * t.S, 112 * t.S);
+  assert.equal(t.N.combo, 0, '連擊照舊歸零');
+  assert.equal(t.N.rb.streak, 3, '律動連續次數保留');
+});
+
+test('發牌時長按旗標：約 30%，雙方同一步同一張；不是長按牌拍中不開長按', () => {
   const env = BA.matchEnvFromChart(chart, { songStart: 0, seed: 11, mode: 'song', kind: 'match' });
   const plan = BA.planDeals(chart, { holdSteps: BA.CONFIG.linkHoldSteps });
   const dk = BA.buildDeck({ seed: 11, chart, slots: plan.list, dropChance: 0, ablPicker: () => 'FOG' });
@@ -157,7 +187,7 @@ test('發牌時長按旗標：約 20%，雙方同一步同一張；不是長按�
   for (let step = 0; step < env.totalSteps; step++) { BA.scheduleRules({ world: m.world, me: m.sides[0], secOfBar: env.secOfBar, step, t: step * STEP, novaOn: true, push: (e) => m.enqueue(e) }); m.advance(step * STEP); }
   const keys = Object.keys(mine), holds = keys.filter((k) => mine[k]).length;
   assert.ok(keys.length > 50);
-  assert.ok(holds / keys.length > 0.12 && holds / keys.length < 0.3, `長按比例 ${holds}/${keys.length}`);
+  assert.ok(holds / keys.length > 0.2 && holds / keys.length < 0.4, `長按比例 ${holds}/${keys.length}`);
   for (const k of keys) if (k in novas) assert.equal(novas[k], mine[k], '雙方同一張 ' + k);
 });
 

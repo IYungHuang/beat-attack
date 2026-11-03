@@ -491,7 +491,7 @@
     function miss(tr, id) {
       id = id || 'miss';
       side.misses++;
-      rhythmReset(me); // W23：漏拍、太慢 → 律動歸零
+      if (!(id === 'miss' && rhythmHidden(side, tr, side.tops[tr]))) rhythmReset(me); // W23：漏拍、太慢 → 律動歸零；被遮住的牌沒拍到不算（試玩回饋）
       var hadCombo = side.combo > 0;
       emit({ type: 'feedback', side: me, id: id, track: tr, text: env.mode() === 'tut' && id === 'miss' ? '漏拍' : undefined });
       if (talOf(side, 'comboGuard') && hadCombo && side.talGuardSec !== secKey()) { side.talGuardSec = secKey(); hadCombo = false; } // 天賦「連擊護身」
@@ -597,6 +597,12 @@
         emit({ type: 'rhythm', side: si, kind: 'off', track: tid, early: err < 0 });
         rhythmReset(si);
       }
+    }
+    // 這張牌在場上時被遮住過（霧化、這一軌的煙霧、甩牌牌背）：沒拍到不打斷律動連續次數
+    function rhythmHidden(S, tid, c) {
+      if (!world.rhythm || !c) return false;
+      var fc = S.flickCover && S.flickCover[tid];
+      return S.fogUntil > c.step || (!!S.smoke && S.smoke.until > c.step && S.smoke.ids.indexOf(tid) >= 0) || (!!fc && fc.until != null && fc.until > c.t0);
     }
     // 發牌時決定長按牌（雙方同一步同一張：鍵只看軌與步）。鬼牌不當長按牌。
     function rhythmMark(tid, st, c) {
