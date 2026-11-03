@@ -1419,6 +1419,12 @@ body:not(.dev) .dev-only { display: none !important; } /* W24：一鍵解鎖只�
 #lvDetails summary { cursor: pointer; }
 #lvDetails #novaDescText { margin-top: 6px; }
 @media (max-width: 680px) { .lv-cards .seg { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* 介面風格按鈕：只有名稱，三張等寬 */
+#mTheme { display: block; white-space: normal; }
+#mTheme .seg { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+#mTheme .seg button { padding: 10px 12px; min-width: 0; text-align: center; }
+#mTheme .seg button b { font-size: 15px; }
+@media (max-width: 680px) { #mTheme .seg { grid-template-columns: minmax(0, 1fr); } }
 .pill.warn { color: var(--bad); animation: blink .35s steps(2) infinite; }
 /* W6e2：施法預告目標軌（NOVA 的 LOCK 指向哪一軌；FOG／FAKE 是整片牌軌）＋ 控制免疫 ＋ 自己排隊中的施法 */
 .track.cast-target .face { outline: 3px dashed var(--bad); outline-offset: 4px; animation: blink .35s steps(2) infinite; }
@@ -3912,21 +3918,17 @@ document.documentElement.dataset.theme = window.__theme;
         <div class="tab-pane" id="paneTheme" role="tabpanel" aria-labelledby="tabTheme" hidden>
           <div class="pane-head">
             <h3>介面視覺風格</h3>
-            <p>即時切換躁動限色印刷風與夜城霓虹合成波風格。</p>
           </div>
           <div class="mbtn toggle nova-sel" id="mTheme" role="group" aria-label="介面風格">
             <span class="seg">
               <button type="button" data-theme="dystopia" aria-pressed="true">
                 <b>躁動</b>
-                <small>6色平塗印刷·網點顆粒·硬陰影·無光暈</small>
               </button>
               <button type="button" data-theme="neon" aria-pressed="false">
                 <b>霓虹</b>
-                <small>深紫藍色階·發光漸層·電弧流光</small>
               </button>
               <button type="button" data-theme="white" aria-pressed="false">
                 <b>靜謐</b>
-                <small>純白粒子人形·柔和緞帶·樣條運鏡</small>
               </button>
             </span>
           </div>
