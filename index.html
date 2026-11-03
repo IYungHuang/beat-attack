@@ -463,8 +463,8 @@ body.theme-xfade, body.theme-xfade * { transition: background-color .9s ease, co
 #rival.rb-fever { box-shadow: 0 0 0 2px rgba(255,200,80,.85), 0 0 22px rgba(255,190,60,.55); } /* W23：NOVA 在 FEVER */
 .rb-stat.fever i, .rb-stat.fever b { color: #ffd75e; text-shadow: 0 0 10px rgba(255,190,60,.9); }
 /* 長按牌：牌面下緣外一條光帶，按住時由左往右充能，右端刻度＝放開點；左上角小長條記號 */
-/* W23 長按牌（製作人 2026-11-03）：牌左側一支溫度計——底部圓球、按住時液柱往上升，升到頂端刻度＝放開點（頂端閃一下）；意義在教學說明 */
-.card .rb-bar { position: absolute; left: -26px; top: 6%; bottom: 3%; width: 18px; display: flex; flex-direction: column; align-items: center; pointer-events: none; }
+/* W23 長按牌（製作人 2026-11-03）：牌右側一支溫度計（避開左上的 ON BEAT 跳字；頂端讓出右上的拍過勾勾）——底部圓球、按住時液柱往上升，升到頂端刻度＝放開點（頂端閃一下）；意義在教學說明 */
+.card .rb-bar { position: absolute; right: -26px; top: 14%; bottom: 3%; width: 18px; display: flex; flex-direction: column; align-items: center; pointer-events: none; }
 .card .rb-bar u { width: 18px; height: 4px; border-radius: 2px; background: #fff; box-shadow: 0 0 8px #ffd75e; margin-bottom: 3px; }
 .card .rb-bar s { position: relative; flex: 1; width: 10px; border-radius: 6px 6px 0 0; background: rgba(255,255,255,.14); box-shadow: inset 0 0 0 1.5px rgba(255,215,94,.8); overflow: hidden; }
 .card .rb-bar b { position: absolute; inset: 0; background: linear-gradient(0deg, #ffb340, #ffe9a0); transform: scaleY(0); transform-origin: 50% 100%; }
@@ -8707,7 +8707,7 @@ function rhythmHoldStart(sd, t) {
   if (fill) fill.animate([{ transform: 'scaleY(0)' }, { transform: 'scaleY(1)' }], { duration: ms, easing: 'linear', fill: 'forwards' });
   if (tag) tag.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.6)', offset: 0.5 }, { transform: 'scale(1)' }], { duration: 240, delay: Math.max(0, ms - 120) }); // 液柱升到頂端刻度＝放開點：刻度閃一下
 }
-// 長按牌的溫度計（牌左側；按住時液柱上升）
+// 長按牌的溫度計（牌右側；按住時液柱上升）
 function rhythmHoldMark(el) {
   el.classList.add('rb-hold');
   const bar = document.createElement('i'); bar.className = 'rb-bar'; bar.innerHTML = '<u></u><s><b></b></s><em></em>';
