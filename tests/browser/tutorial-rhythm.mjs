@@ -4,6 +4,62 @@ import assert from 'node:assert/strict';
 import { launchGame, DESKTOP, T } from './helpers.mjs';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// 教學 1（設計 §5）：6 步；踩拍步拍歪不過、提示早／晚，連續 tutBeatGrace 次沒踩到就放寬並建議延遲校正；長按步早放／按太久不過、到頂放開過
+async function tutorial1Steps(page, errors) {
+  await page.evaluate(() => { stopAll(); startTutorial(1); });
+  await sleep(T(600));
+  const info = await page.evaluate(() => ({ n: tut.steps.length, texts: tut.steps.map((x) => x.text.replace(/<[^>]*>/g, '')) }));
+  assert.equal(info.n, 6, '教學 1 共 6 步');
+  const find = (kw) => info.texts.findIndex((x) => x.includes(kw));
+  for (const kw of ['雙生', '光環', '長按', '法則', '陷阱', '練習']) assert.ok(find(kw) >= 0, `教學 1 有「${kw}」`);
+  assert.ok(!info.texts.some((x) => x.includes('主歌稀疏')), '刪掉過時的發牌說明');
+  // 在頁面裡：等到 at（inputNow）按下 key，hold 秒後放開
+  await page.evaluate(() => {
+    window.__press = (k, at, hold) => new Promise((res) => {
+      const iv = setInterval(() => { if (inputNow() >= at) { clearInterval(iv); window.dispatchEvent(new KeyboardEvent('keydown', { key: k, code: 'Key' + k.toUpperCase(), bubbles: true })); setTimeout(() => { window.dispatchEvent(new KeyboardEvent('keyup', { key: k, code: 'Key' + k.toUpperCase(), bubbles: true })); res(); }, Math.max(40, hold * 1000)); } }, 2);
+    });
+    window.__topOf = (id) => ME().tops[id];
+  });
+  const stepAt = async (i) => { await page.evaluate((i) => goStep(i), i); await sleep(T(300)); };
+  const keyOf = (i) => page.evaluate((i) => { const s = tut.steps[i]; for (const id of ['A', 'S', 'D']) { if (s.expect && s.expect({ type: 'rhythm', kind: 'onbeat', id }) === true) return id; if (s.expect && s.expect({ type: 'rhythm', kind: 'hold', id }) === true) return id; } return null; }, i);
+  // 踩拍步
+  const ob = find('光環'), obId = await keyOf(ob);
+  assert.ok(obId, '踩拍步要求某一軌 ON BEAT');
+  await stepAt(ob);
+  await page.evaluate((id) => __press(id.toLowerCase(), __topOf(id).t0 + 0.05, 0.05), obId); // 太早
+  await sleep(T(300));
+  assert.match(await page.evaluate(() => $('#cHint').textContent), /早/, '拍太早：提示早了');
+  assert.equal(await page.evaluate(() => tut.i), ob, '拍歪不過關');
+  await sleep(T(1600));
+  await page.evaluate((id) => __press(id.toLowerCase(), __topOf(id).t0 + 4 * STEP, 0.05), obId);
+  await page.waitForFunction((ob) => tut.i > ob, ob, { timeout: T(5000) }); // 等真的換到下一步（stepDone 0.9 秒後才換）
+  // 放寬：連續 grace 次沒踩到
+  await stepAt(ob);
+  const grace = await page.evaluate(() => BA.ONBOARD_CFG.tutBeatGrace);
+  for (let k = 0; k < grace; k++) {
+    await page.evaluate((id) => __press(id.toLowerCase(), __topOf(id).t0 + 0.05, 0.05), obId);
+    await sleep(T(1900));
+  }
+  await page.waitForFunction((ob) => tut.i > ob, ob, { timeout: T(5000) });
+  assert.match(await page.evaluate(() => $('#cText').textContent + $('#cHint').textContent), /延遲校正/, '放寬時建議延遲校正');
+  // 長按步
+  const hd = find('長按'), hdId = await keyOf(hd);
+  assert.ok(hdId, '長按步要求某一軌長按成功');
+  await stepAt(hd);
+  await page.evaluate((id) => __press(id.toLowerCase(), __topOf(id).t0 + 4 * STEP, 4 * STEP * 0.6), hdId); // 放太早
+  await sleep(T(700));
+  assert.match(await page.evaluate(() => $('#cHint').textContent), /早/, '放太早：提示');
+  await sleep(T(1500));
+  await page.evaluate((id) => __press(id.toLowerCase(), __topOf(id).t0 + 4 * STEP, 4 * STEP * 3.6), hdId); // 按太久
+  await sleep(T(4000));
+  assert.match(await page.evaluate(() => $('#cHint').textContent), /太久/, '按太久：提示');
+  await sleep(T(1500));
+  await stepAt(hd); // 重新放一張新的長按牌（上一張早就過了拍點）
+  await page.evaluate((id) => __press(id.toLowerCase(), __topOf(id).t0 + 4 * STEP, 4 * STEP * 2), hdId); // 到頂放開
+  await page.waitForFunction((hd) => tut.i > hd, hd, { timeout: T(8000) });
+  assert.deepEqual(errors, [], '教學 1：無頁面錯誤');
+}
 const g = await launchGame(DESKTOP, { rhythm: true });
 const { page, errors } = g;
 try {
@@ -47,5 +103,6 @@ try {
   assert.equal(after.bpm, after.want, '正式對戰用正式譜的拍長');
   assert.equal(after.tut, false, '教學已結束');
   assert.deepEqual(errors, [], '無頁面錯誤');
+  await tutorial1Steps(page, errors);
   console.log('PASS tutorial-rhythm');
 } finally { await g.close(); }

@@ -42,6 +42,16 @@ const BOT = () => {
       const key = tut.id + ':' + tut.i;
       if (B.acted === key && performance.now() - B.actedAt < 3000) return;
       if (s.expect) {
+        // W24：節奏模式的教學步——踩拍步在拍擊點拍；長按步在拍擊點拍、到放開點放開
+        for (const id of ['A', 'S', 'D']) {
+          const beat = s.expect({ type: 'rhythm', kind: 'onbeat', id }) === true, hold = s.expect({ type: 'rhythm', kind: 'hold', id }) === true;
+          if (!beat && !hold) continue;
+          const c = match.sides[0].tops[id]; if (!c || !Number.isFinite(c.t0)) return;
+          B.acted = key; B.actedAt = performance.now();
+          const B4 = 4 * STEP, at = c.t0 + B4, t = trackById(id);
+          const iv = setInterval(() => { if (inputNow() >= at) { clearInterval(iv); slap(t); if (hold) { const iv2 = setInterval(() => { if (inputNow() >= at + 2 * B4) { clearInterval(iv2); releaseSide(0, t); } }, 4); } } }, 4);
+          return;
+        }
         for (const id of ['A', 'S', 'D']) {
           if (s.expect({ type: 'slap', id, res: 'hit' }) === true) { B.acted = key; B.actedAt = performance.now(); slap(trackById(id)); return; }
         }

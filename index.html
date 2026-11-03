@@ -8824,7 +8824,7 @@ function rhythmEvent(e, sd, t) {
       else rhythmOverflow(el);
     }
     if (t) popAt(t, e.kind === 'hold' ? `HOLD ✓ +${e.pts}` : e.early ? '放太早' : '按太久', e.kind === 'hold' ? 'rb' : 'rbinfo', { above: true });
-  } else if (e.kind === 'fever') { if (mine) document.body.classList.add('rb-fever'); popAbility('FEVER!', 'gold', sd); } // W23d：P2 進 FEVER 也跳字（邊框光由 beatFloor 依每一方畫）
+  } else if (e.kind === 'fever') { if (mine) document.body.classList.add('rb-fever'); popAbility('FEVER!', 'gold', sd); if (mine && /^tut/.test(state.kind)) coachSay('<b>FEVER！</b>連續踩中 8 次就會進入：律動分 ×2、拍牌分 ×1.2，踩拍還會延長時間。斷掉就結束。'); } // W23d：P2 進 FEVER 也跳字（邊框光由 beatFloor 依每一方畫）
   else if (e.kind === 'feverEnd') { if (mine) document.body.classList.remove('rb-fever'); else if ($('#half2')) $('#half2').classList.remove('rb-fever'); }
   rhythmHud();
 }
@@ -11104,31 +11104,40 @@ function rivalBoard(sTop) {
   renderRival();
 }
 
+// W24 教學 1「節奏與雙生」（設計 docs/design/w24-onboarding-settings.md §5）：節奏模式、慢速譜，6 步
+// 踩拍步：拍歪不過、提示早／晚；連續 BA.ONBOARD_CFG.tutBeatGrace 次沒踩到就放寬成拍中即過，並建議延遲校正（藍牙耳機延遲大時不會卡死）
+const beatStep = (id) => (e) => {
+  if (e.type === 'slap' && e.id !== id) return false;
+  if (e.type !== 'rhythm' || e.id !== id) return undefined;
+  if (e.kind === 'onbeat') return true;
+  if (e.kind !== 'off') return undefined;
+  tut.beatMiss = (tut.beatMiss || 0) + 1; tut.lastEarly = !!e.early;
+  if (tut.beatMiss >= BA.ONBOARD_CFG.tutBeatGrace) { tut.graceHit = true; return true; }
+  return false;
+};
+// 長按步：到頂放開才過；早放、按太久都不過（各有提示）
+const holdStep = (id) => (e) => {
+  if (e.type === 'slap' && e.id !== id) return false;
+  if (e.type !== 'rhythm' || e.id !== id) return undefined;
+  if (e.kind === 'hold') return true;
+  if (e.kind === 'holdFail') { tut.holdLate = !e.early; return false; }
+  return undefined;
+};
 const TUT1 = [
-  { text: '三條軌道各有一疊牌。亮的是<b>新牌</b>，後面暗的是<b>殘影</b>（上一張）。心臟病的核心就是比較新牌和殘影。<br><a href="#" id="tutDemoLink" style="display:inline-block;margin-top:6px;color:var(--cyan);font-weight:700">📐 查看核心戰術圖解</a>', button: '下一步',
-    setup() { setLaw(null); setLink(false); baseBoard(); } },
-  { text: '左軌新牌 <b>4</b> 和殘影 <b>4</b> 同數字，這叫<b>雙生</b>。按 <b>A</b> 或直接點左邊的牌堆。', hint: '要拍的是左軌：按 A',
-    setup() { place('A', K(4, 'CYAN', '●'), K(4, 'RED', '★')); }, expect: slapIs('A') },
-  { text: '雙生也可以是<b>同圖騰</b>：中軌 6▲ 和 2▲。按 <b>S</b>。', hint: '要拍的是中軌：按 S',
-    setup() { place('S', K(6, 'GOLD', '▲'), K(2, 'CYAN', '▲')); }, expect: slapIs('S') },
-  { text: '右軌 5◆ 和 8● 沒有任何關係，<b>不要拍</b>。等 3 秒。', hint: '沒關係的牌拍下去會扣分，再來一次', wait: 3000,
-    setup() { place('D', K(5, 'RED', '◆'), K(8, 'GOLD', '●')); } },
+  { text: '三條軌道各有一疊牌：亮的是<b>新牌</b>，後面暗的是<b>殘影</b>（上一張）。新牌和殘影<b>同數字</b>或<b>同圖騰</b>叫<b>雙生</b>，就拍。左軌 4 和 4：按 <b>A</b>。<br><a href="#" id="tutDemoLink" style="display:inline-block;margin-top:6px;color:var(--cyan);font-weight:700">📐 查看核心戰術圖解</a>', hint: '要拍的是左軌：按 A',
+    setup() { setLaw(null); setLink(false); baseBoard(); place('A', K(4, 'CYAN', '●'), K(4, 'RED', '★')); }, expect: slapIs('A') },
+  { text: '牌落下時會出現<b>光環</b>，光環縮到牌框的那一刻就是<b>拍點</b>。踩在拍點上拍＝<b>ON BEAT</b>：額外加分，連續踩中倍率會往上升。中軌 6▲ 和 2▲（同圖騰）：等光環收到牌框再按 <b>S</b>。',
+    hint: () => (tut.lastEarly ? '早了一點：等光環收到牌框再按' : '晚了一點：光環收到牌框那一刻就按'),
+    setup() { place('S', K(6, 'GOLD', '▲'), K(2, 'CYAN', '▲')); }, expect: beatStep('S'),
+    after() { if (tut.graceHit) tut.note = $('#cHint').textContent = '先過關。一直差一點的話，可能是聲音延遲：之後到設定做「延遲校正」。'; tut.graceHit = false; } }, // tut.note：帶到下一步的提示列，玩家看得到
+  { text: '右邊有<b>溫度計</b>的是<b>長按牌</b>：拍下去後<b>按住</b>，液柱升到頂端閃光時<b>放開</b>。按太久會中斷踩拍的連續次數。右軌 5 和 5：按住 <b>D</b>，到頂放開。',
+    hint: () => (tut.holdLate ? '按太久了：液柱到頂閃光那一刻就放開' : '放太早了：按住，等液柱升到頂端再放'),
+    setup() { place('D', K(9, 'RED', '◆'), K(5, 'GOLD', '◆', { hold: true })); }, expect: holdStep('D') },
   { text: '每段樂曲有一條<b>法則</b>，寫在上方。現在是「見【7】即拍」：右軌落下 7，按 <b>D</b>。', hint: '右軌的 7 符合法則：按 D',
     setup() { setLaw('SEVEN'); $('#lawBox').classList.add('changed'); setTimeout(() => $('#lawBox').classList.remove('changed'), 1600); place('D', K(2, 'CYAN', '✚'), K(7, 'GOLD', '◆')); }, expect: slapIs('D') },
-  { text: '左軌看起來是雙生（3 和 3），但數字在<b>故障閃爍</b>：這是<b>陷阱牌</b>。別拍，等 4 秒。', hint: '那是陷阱，仔細看數字的閃爍', wait: 4000,
-    setup() { place('A', K(3, 'CYAN', '★'), K(3, 'RED', '●', { trap: true })); } },
-  { text: '帶 <b>◈ 能量</b> 標記的牌永遠可以拍，拍到會補右上角的 Groove 能量。按 <b>S</b>。', hint: '中軌是能量牌：按 S',
-    setup() { place('S', K(2, 'CYAN', '▲'), K(9, 'RED', '●', { fx: 'RES' })); }, expect: slapIs('S') },
-  { text: '軌道之間出現<b>金色電弧</b>時，可以發動<b>跨軌共鳴</b>。三張新牌 2 + 3 + 5 = 10，按 <b>Space</b> 或下方的共鳴鈕。', hint: '用共鳴：按 Space，不是拍單軌',
-    setup() { setLink(true); place('A', K(7, 'GOLD', '●'), K(2, 'CYAN', '★')); place('S', K(1, 'RED', '◆'), K(3, 'GOLD', '▲')); place('D', K(9, 'CYAN', '✚'), K(5, 'RED', '●')); }, expect: harmonyOk },
-  { text: '三張<b>同色</b>也能共鳴，不用管數字。現在三張都是紅色，按 <b>Space</b>。', hint: '三張都是紅色：按 Space',
-    setup() { setLink(true); place('A', K(2, 'CYAN', '●'), K(6, 'RED', '◆')); place('S', K(4, 'GOLD', '✚'), K(8, 'RED', '●')); place('D', K(3, 'CYAN', '▲'), K(1, 'RED', '★')); }, expect: harmonyOk },
-  { text: '⇄ <b>換位牌</b>會讓兩條軌道交換空間位置。看中軌：它落下換位牌後，和右軌對調了。<b>按鍵跟著軌道走</b>，看牌堆下方的字母，不是看左中右。', button: '下一步',
-    setup() { setLink(false); setSlots({ A: 0, S: 1, D: 2 }); place('S', K(4, 'GOLD', '●'), K(9, 'CYAN', '◆', { fx: 'SWAP' })); setTimeout(() => { if (tut.active && state.mode === 'tut') { setSlots({ A: 0, S: 2, D: 1 }); popAt(trackById('S'), '⇄ S ↔ D 換位', 'info'); sfx('whoosh'); } }, 700); } },
-  { text: 'S 軌現在在右邊，而且出現了雙生（9 和 9）。按 <b>S</b> 或點 S 軌的牌堆。', hint: 'S 軌已經移到右邊：看牌堆下的字母，按 S',
-    setup() { setSlots({ A: 0, S: 2, D: 1 }); place('S', K(9, 'CYAN', '◆'), K(9, 'RED', '▲')); }, expect: slapIs('S'),
-    cleanup() { setSlots({ A: 0, S: 1, D: 2 }); } },
-  { text: '最後跟著音樂練習約 25 秒。<b>牌只在樂器發聲時落下</b>：主歌稀疏、漸強變密、副歌三軌同時落牌。換位、加倍這類特殊牌第一次出現時，這裡會告訴你它的作用。', button: '開始練習',
+  { text: '不是每張都要拍：左軌的 3 在<b>故障閃爍</b>，是<b>陷阱牌</b>；中軌 5◆ 和 8● 沒有任何關係。兩張都<b>別拍</b>，等 4 秒。', hint: '陷阱和沒關係的牌拍了會扣分，再來一次', wait: 4000,
+    setup() { setLaw(null); place('A', K(3, 'CYAN', '★'), K(3, 'RED', '●', { trap: true })); place('S', K(5, 'RED', '◆'), K(8, 'GOLD', '●')); } },
+  { text: '最後跟著音樂<b>練習</b>約 30 秒：牌每兩拍落一張，看光環踩拍。踩得準有機會進 <b>FEVER</b>。特殊牌第一次出現時，畫面會告訴你它是什麼。', button: '開始練習',
     setup() { setLink(false); }, live: 'tut1' },
 ];
 
@@ -11201,12 +11210,13 @@ function goStep(i) {
   clearTimeout(tut.timer);
   const prev = tut.steps[tut.i];
   if (prev && prev.cleanup && i !== tut.i) prev.cleanup();
+  if (i !== tut.i) tut.beatMiss = 0; // W24：換到別的步驟才重算踩拍失敗次數（重試同一步不歸零）
   tut.i = i; tut.busy = false;
   const s = tut.steps[i];
   $('#coach').classList.remove('ok');
   $('#cStep').textContent = `教學 ${tut.id} · ${i + 1} / ${tut.steps.length}`;
   $('#cText').innerHTML = s.text;
-  $('#cHint').textContent = '';
+  $('#cHint').textContent = tut.note || ''; tut.note = null; // W24：上一步留下的提示（例：建議延遲校正）
   const nb = $('#cNext');
   nb.hidden = !s.button;
   nb.textContent = s.button || '';
@@ -11229,7 +11239,7 @@ function stepFail() {
   if (tut.busy) return;
   tut.busy = true;
   clearTimeout(tut.timer);
-  $('#cHint').textContent = tut.steps[tut.i].hint || '再試一次';
+  const h = tut.steps[tut.i].hint; $('#cHint').textContent = (typeof h === 'function' ? h() : h) || '再試一次'; // W24：提示可以依失敗原因變（早／晚、早放／按太久）
   setTimeout(() => { if (tut.active) { const keep = $('#cHint').textContent; goStep(tut.i); $('#cHint').textContent = keep; } }, 1500);
 }
 function tutEvent(e) {
@@ -11253,7 +11263,7 @@ function runLiveTutorial(kind) {
   $('#cStep').textContent = kind === 'tut1' ? '教學 1 · 實戰練習' : '教學 2 · 對戰 NOVA';
   $('#cText').innerHTML = kind === 'tut1' ? '跟著音樂拍。特殊牌第一次出現時，這裡會說明。' : '拍到 <b>★ 能力卡</b> 就收進卡庫。NOVA 施放干擾前，左上角會先警告。';
   $('#coach').classList.remove('ok');
-  if (kind === 'tut1') startSong(PRACTICE_CHART, { kind: 'tut1', loadout: [] });
+  if (kind === 'tut1') startSong(tutChart(), { kind: 'tut1', loadout: [] }); // W24：慢速譜、節奏模式
   else startSong(PRACTICE_CHART, { kind: 'tut2', loadout: ['FOG', 'FAKE', 'ABSORB'], rival: true, skill: 0.65, castChance: 0.5, energy: 70 });
   $('#coach').hidden = false;
 }
