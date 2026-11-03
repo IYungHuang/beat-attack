@@ -878,6 +878,8 @@ body:not(.in-game) #skimHandLayer { display: none; }
 .skim-hand.still { animation: shFade var(--sh-ms) linear forwards !important; }
 @keyframes shFade { 0% { opacity: 0; } 15% { opacity: 1; } 75% { opacity: 1; } 100% { opacity: 0; } }
 #pops { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.thermo-shatter { position: absolute; overflow: hidden; pointer-events: none; z-index: 4; }
+.thermo-shatter > i { position: absolute; left: 0; top: 0; width: 1200%; height: 100%; background: center / 100% 100% no-repeat; }
 .pop {
   position: absolute;
   --pop-x: -50%;
@@ -9856,11 +9858,32 @@ function sceneBlow(e) {
   else sfx('whoosh');
 }
 // 被撞的牌飛走：沿用這張牌的 3D 位置（composite: add 疊在原本的 transform 上），向上甩出、翻轉、放大、淡出。
+// W23 長按溫度計被撞飛：拿掉牌上的溫度計，在原地播 Blender 預渲染的碎裂動畫（製作人 2026-11-03：碎成片／攔腰折斷，隨機播放）。
+// 圖：assets/art/thermo-<效果>-<主題>.png，12 格橫條，每格＝靜止溫度計圖框的 4 倍寬、1.5 倍高（同中心）；只動 transform（steps 換格）／opacity。
+const THERMO_FX = ['shatter', 'snap'], THERMO_FRAMES = 12;
+function thermoShatter(el) {
+  const bar = el.querySelector('.rb-bar');
+  if (!bar) return;
+  const r = bar.getBoundingClientRect(), vr = viewport.getBoundingClientRect();
+  bar.remove();
+  if (r.width < 2) return;
+  const theme = document.documentElement.dataset.theme || 'dystopia';
+  const fx = THERMO_FX[Math.floor(Math.random() * THERMO_FX.length)];
+  const K = 1.35, w = r.width * 4 * K, h = r.height * 1.5 * K; // 放大一點：溫度計很小，碎片要看得到
+  const box = document.createElement('div'); box.className = 'thermo-shatter';
+  box.style.cssText = `left:${r.left - vr.left + r.width / 2 - w / 2}px;top:${r.top - vr.top + r.height / 2 - h / 2}px;width:${w}px;height:${h}px`;
+  const strip = document.createElement('i'); strip.style.backgroundImage = `url(assets/art/thermo-${fx}-${theme}.png)`;
+  box.appendChild(strip); $('#pops').appendChild(box);
+  const dur = THERMO_FRAMES * 1000 / 20; // 每秒 20 格（渲染是 30 格／秒的物理，放慢一點讀得出碎裂）
+  strip.animate([{ transform: 'translateX(0)' }, { transform: `translateX(-${(THERMO_FRAMES - 1) / THERMO_FRAMES * 100}%)` }], { duration: dur, easing: `steps(${THERMO_FRAMES - 1}, end)`, fill: 'forwards' });
+  box.animate([{ opacity: 1 }, { opacity: 1, offset: 0.7 }, { opacity: 0 }], { duration: dur + 120 }).onfinish = () => box.remove();
+}
 function sceneLaunchCard(sd, id) {
   const t = trackOf(sd === 1 ? 1 : 0, id);
   if (!t || !t.topEl) return;
   const el = t.topEl; t.topEl = null;
   if (sceneReduced() || !el.animate) { el.remove(); return; }
+  thermoShatter(el); // W23：長按牌的溫度計被撞碎（隨機兩種），不跟著牌平平地飛走
   el.classList.add('flying'); // renderDeal 不會把它當成要換掉的頂牌
   const k = sd === 1 ? 0.6 : 1;
   const a = el.animate([
