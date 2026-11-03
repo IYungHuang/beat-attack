@@ -9,7 +9,8 @@ const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const dir = path.join(root, 'assets/art/neon-city');
 const out = path.join(root, 'assets/art/neon-city-layers.js');
 // L1～L4：四層天際線；facadeA／B-base、-mask：兩側巨構外牆（牆面＋窗光遮罩）
-const keys = ['L1', 'L2', 'L3', 'L4', 'facadeA-base', 'facadeA-mask', 'facadeB-base', 'facadeB-mask'];
+// street：霓虹主選單的整張預算街景（W25，取代流動大樓與網格地板；鏡頭同遊戲：高 15、水平、垂直視角 48°、21:9）
+const keys = ['street', 'L1', 'L2', 'L3', 'L4', 'facadeA-base', 'facadeA-mask', 'facadeB-base', 'facadeB-mask'];
 const layers = keys.map((k) => {
   const b = fs.readFileSync(path.join(dir, `neon-${k}.webp`));
   return `  '${k}': 'data:image/webp;base64,${b.toString('base64')}',`;

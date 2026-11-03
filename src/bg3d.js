@@ -1082,13 +1082,25 @@
     // W25 霓虹 1982：Blender 預先算好的四層（assets/art/neon-city-layers.js，data URL；file:// 也能給 WebGL 用）。
     // 只在 neon 主題套用；載入前、躁動主題、網址 ?neon1982=0 時照舊用程式畫的天際線。
     const NEON_BAKED_OFF = /[?&]neon1982=0\b/.test(location.search);
-    let neonBaked = null; // { L1…L4, facadeA-base… }：全部載入後才設
+    let neonBaked = null; // { street, L1…L4, facadeA-base… }：全部載入後才設
+    // W25 街景模式：霓虹主選單改用一整張 Blender 預算街景（鏡頭同遊戲：高 15、水平、垂直視角 48°、21:9），
+    // 關掉流動巨構、四層天際線、霧層、網格地板與天空；雨、無人機、全息人像、全息面板、飛車照舊即時畫。對局中照舊。
+    const STREET_Z = -1500, STREET_H = 2 * Math.tan(THREE.MathUtils.degToRad(24)) * (120 - STREET_Z);
+    const streetTex = new THREE.Texture(); streetTex.colorSpace = THREE.SRGBColorSpace;
+    const streetMesh = new THREE.Mesh(new THREE.PlaneGeometry(STREET_H * 2560 / 1097, STREET_H),
+      new THREE.MeshBasicMaterial({ map: streetTex, toneMapped: false, fog: false, depthWrite: false }));
+    streetMesh.position.set(0, 15, STREET_Z); streetMesh.renderOrder = -30; streetMesh.visible = false;
+    scene.add(streetMesh);
+    const streetActive = () => curTheme === 'neon' && !!(neonBaked && neonBaked.street);
+    let HOLO_AD_HOME = null; // 全息人像原本的位置（離開街景模式時還原）
     function applyNeonBaked() {
       const on = curTheme === 'neon' && !!neonBaked;
       layerMeshes.forEach((m, i) => {
         if (on) setTexImage(layerTex[i], neonBaked['L' + (i + 1)]);
         m.material.uniforms.uBaked.value = on ? 1 : 0;
       });
+      if (on && neonBaked.street && streetTex.image !== neonBaked.street) { streetTex.image = neonBaked.street; streetTex.needsUpdate = true; }
+      syncVisibility(!!(document.body && document.body.classList.contains('in-game')));
       // 兩側巨構外牆：牆面（混凝土、空調機、管線）＋窗光遮罩；非霓虹時由 setTheme 先畫回程式版
       if (on) winSets.forEach((s, i) => {
         const k = i === 0 ? 'facadeA' : 'facadeB';
@@ -2613,11 +2625,18 @@
       prewarmBusy = true;
       // compileAsync 在呼叫當下就同步收集物件、送出編譯，之後只是等完成——呼叫完立刻恢復選單的可見狀態與相機圖層
       syncVisibility(true);
+      streetMesh.visible = true; // W25：街景平面只在選單出現、圖又比預熱晚到；先一起編譯，免得之後多編一個程式（下面 syncVisibility 會還原）
       const mask = camera.layers.mask; camera.layers.enableAll(); // 躁動對局用的相機圖層與選單不同：預熱時全部看得到
       const texs = new Set();
       scene.traverseVisible((o) => { const ms = Array.isArray(o.material) ? o.material : [o.material]; ms.forEach((m) => { if (!m) return; Object.values(m).forEach((v) => { if (v && v.isTexture) texs.add(v); }); if (m.uniforms) Object.values(m.uniforms).forEach((u) => { if (u && u.value && u.value.isTexture) texs.add(u.value); }); }); });
       let p;
+      // 霓虹＋泛光時對局是畫進後處理的中間畫布（線性色彩空間），程式要照那個目標編譯；
+      // 以前選單也看得到最遠層所以自然編好了，W25 街景模式把它藏起來後要在這裡補（否則進對局才多編一個）
+      const viaComposer = !!composer && curTheme === 'neon' && quality !== 'low';
+      const prevRT = renderer.getRenderTarget();
+      if (viaComposer) renderer.setRenderTarget(composer.readBuffer);
       try { p = renderer.compileAsync ? renderer.compileAsync(scene, camera) : (renderer.compile(scene, camera), Promise.resolve()); } catch (e) { p = Promise.reject(e); }
+      if (viaComposer) renderer.setRenderTarget(prevRT);
       camera.layers.mask = mask; syncVisibility(!!(document.body && document.body.classList.contains('in-game')));
       texs.forEach((t) => { try { renderer.initTexture(t); } catch (e) { /* 略 */ } });
       return p.then(() => { prewarmBusy = false; prewarmDone = key; return true; }, () => { prewarmBusy = false; return false; });
@@ -2670,6 +2689,16 @@
       winUniforms.uWinFlicker.value = fl;
       layerMeshes.forEach((m) => { m.material.uniforms.uFlicker.value = fl; });
       heroMat.uniforms.uGlitch.value = low ? 0.3 : 1.0;
+      // W25 街景模式（只在選單）：顯示預算街景，關掉被它取代的城市元件
+      const st = streetActive() && !inGame;
+      setVis(streetMesh, st);
+      // 全息人像：街景模式站在街道中央的地面上（街景地面 y 0、離鏡頭約 320 m、高約 95 m）；否則回原位
+      if (holoAd && holoAd.place) {
+        const P = holoAd.place, H0 = HOLO_AD_HOME || (HOLO_AD_HOME = { x: P.x, z: P.z, ground: P.ground });
+        const x = st ? -4 : H0.x, z = st ? -200 : H0.z, gy = st ? 0 : H0.ground;
+        P.x = x; P.z = z; holoAd.group.position.set(x, gy, z); holoAd.group.scale.setScalar(st ? 0.35 : 1);
+      }
+      if (st) [buildingGroup, floorMesh, horizonLine, groundMesh, groundSheen, glowMesh, skyMesh, heroGroup, heroSpill].concat(layerMeshes, hazeMeshes, mistMeshes).forEach((o) => setVis(o, false));
     }
 
     let paused = false; // 靜謐主題啟用時暫停城市場景（不渲染、不耗 GPU）
@@ -2895,7 +2924,12 @@
     function drawNow(allowGlitch) {
       const useBloom = curTheme === 'neon' && quality !== 'low';
       if (composer && useBloom) {
-        if (bloomPass) bloomPass.strength = 0.85 * (1.0 + curPulse * 0.3);
+        if (bloomPass) {
+          // W25 街景模式：預算街景的招牌已經有光暈，泛光調弱、門檻調高，免得糊成一團
+          const st = streetMesh.visible;
+          bloomPass.strength = (st ? 0.38 : 0.85) * (1.0 + curPulse * 0.3);
+          bloomPass.threshold = st ? 0.82 : 0.6;
+        }
         composer.render();
       } else {
         renderer.render(scene, camera);
@@ -2968,7 +3002,8 @@
       updateParallax: function (sway, tilt) {
         // sway 為 CSS 鏡頭擺動（度），選單待機約 ±2.2，對局 shift 可達 ±26 → 夾限避免 ±910 的暴衝
         const tx = (sway || 0) * 14;
-        parTarget.x = Math.max(-PAR_MAX_X, Math.min(PAR_MAX_X, tx));
+        const pk = streetActive() ? 0.15 : 1; // 街景是一張平面：視差縮小，免得露出是平的
+        parTarget.x = Math.max(-PAR_MAX_X, Math.min(PAR_MAX_X, tx)) * pk;
         const ty = ((typeof tilt === 'number' ? tilt : 15) - 15) * 1.2;
         parTarget.y = Math.max(-30, Math.min(30, ty));
       },
