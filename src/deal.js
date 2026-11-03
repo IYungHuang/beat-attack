@@ -72,6 +72,7 @@
     var piles = {};          // trackId -> [base cards]
     var law = null;          // 目前法則 key（null＝雙生即拍）
     var win = { dry: 0, hits: 0, lastStep: 0, id: 0 };
+    var laneHits = {}, deferN = 0, laneKey = ''; // 節奏模式 v2：各軌累計目標數、保底已延次數（opts.spread）
     var sinceTrap = 1e9;     // 距上一張陷阱的張數
     var log = [];            // 產生順序紀錄（測試／模擬統計用）
 
@@ -133,6 +134,14 @@
         if (law && win.hits === 0 && win.dry >= cfg.openDeals - 1) force = 'open';
         else if (win.dry >= cfg.pityDeals) force = 'pity';
         else if (step - win.lastStep >= cfg.floorSteps) force = 'floor';
+        // 節奏模式 v2（opts.spread，製作人 2026-11-03）：規律輪流時保底會固定落在同一軌（1.5 小節＝3 張後＝同一軌），目標全擠在一軌。
+        // 保底只給「目前目標最少」的開放軌：輪到目標較多的軌就延到下一張，最多延（開放軌數 − 1）次。不取亂數，其他抽取順序不變。
+        if (opts.spread) { var ak = (ctx.activeIds || []).join(''); if (ak !== laneKey) { laneKey = ak; laneHits = {}; deferN = 0; } } // 開放的軌一變就重新計（新開的軌不會一直被補）
+        if (force && opts.spread) {
+          var act = (ctx.activeIds || []).filter(function (id) { return id !== trackId; });
+          var mine = laneHits[trackId] || 0, least = Math.min.apply(null, act.map(function (id) { return laneHits[id] || 0; }).concat([mine]));
+          if (mine > least && deferN < act.length) { force = null; deferN++; } else deferN = 0;
+        }
       }
       if (isDrop) {
         c.fx = 'ABL';
@@ -178,7 +187,7 @@
         if (!c.trap) maybeSpecial(c, ctx.specials);
       }
       var hit = ruleHit(c, p);
-      if (hit) { win.dry = 0; win.hits++; win.lastStep = step; } else win.dry++;
+      if (hit) { win.dry = 0; win.hits++; win.lastStep = step; if (opts.spread) { laneHits[trackId] = (laneHits[trackId] || 0) + 1; deferN = 0; } } else win.dry++;
       if (c.trap) sinceTrap = 0; else sinceTrap++;
       c.why = why;
       pile(trackId).push(c);
@@ -223,9 +232,9 @@
       dcfg = {}; Object.keys(src0).forEach(function (k) { dcfg[k] = src0[k]; });
       dcfg.jokerRate = opts.jokerRate;
     }
-    var d = createDealer({ seed: opts.seed, cfg: dcfg, ablPicker: opts.ablPicker, noSwap: !!opts.noSwap });
-    var seed = d.seed, cfg = d.cfg;
     var chart = opts.chart || { sections: [] };
+    var d = createDealer({ seed: opts.seed, cfg: dcfg, ablPicker: opts.ablPicker, noSwap: !!opts.noSwap, spread: !!chart.rhythmSpread });
+    var seed = d.seed, cfg = d.cfg;
     var slots = opts.slots || [];
     var secs = [], b = 0;
     (chart.sections || []).forEach(function (s) { secs.push({ sec: s, start: b, end: b + s.bars }); b += s.bars; });
