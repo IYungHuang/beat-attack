@@ -1745,11 +1745,64 @@
       });
     }
     const holoTexText = [mkTex(generateHoloCanvas(0, true)), null, mkTex(generateHoloCanvas(2, true))];
+    // W25 中央全息半身像（取代街景模式的巨幅看板）：半人半機械，約 40 秒轉一圈。
+    // 人的那半邊洋紅＋邊光；機械那半邊（aU＝1）青色＋電路格線；機械零件（aFin＝1）亮青白。
+    const BUST = { x: 100, y: 50, z: -440, h: 86, period: 40 }; // 街道右上方（全息人像在中央，不重疊）
+    let bust = null;
+    function buildBust() {
+      const M = root.BA && root.BA.holoProps; if (!M || !M.bust || bust) return;
+      const mat = new THREE.ShaderMaterial({
+        uniforms: { uHuman: { value: new THREE.Color() }, uMech: { value: new THREE.Color() }, uTime: { value: 0 }, uSeed: { value: Math.random() * 10 }, uOpacity: { value: 0.95 } },
+        vertexShader: [
+          'attribute float aU; attribute float aFin;',
+          'varying vec3 vN; varying vec3 vV; varying float vU; varying float vFin; varying vec3 vL;',
+          'void main() {',
+          '  vU = aU; vFin = aFin; vL = position;',
+          '  vN = normalize(normalMatrix * normal);',
+          '  vec4 mv = modelViewMatrix * vec4(position, 1.0); vV = -mv.xyz;',
+          '  gl_Position = projectionMatrix * mv;',
+          '}',
+        ].join('\n'),
+        fragmentShader: [
+          'uniform vec3 uHuman; uniform vec3 uMech; uniform float uTime; uniform float uSeed; uniform float uOpacity;',
+          'varying vec3 vN; varying vec3 vV; varying float vU; varying float vFin; varying vec3 vL;',
+          NOISE_GLSL,
+          'void main() {',
+          '  float fres = pow(1.0 - abs(dot(normalize(vN), normalize(vV))), 2.0);',
+          '  float scan = 0.62 + 0.38 * sin(vL.y * 160.0 - uTime * 5.0);',
+          '  float sweep = exp(-pow((vL.y - fract(uTime * 0.12 + uSeed)) * 18.0, 2.0));',
+          // 機械半邊：電路格線（局部座標的細網格）
+          '  vec3 g = abs(fract(vL * 20.0) - 0.5);',
+          '  float grid = 1.0 - smoothstep(0.0, 0.05, min(min(g.x, g.y), g.z));',
+          '  float fl = 0.86 + 0.14 * vnoise(vec2(uTime * 8.0, uSeed * 7.0));',
+          '  fl *= 1.0 - 0.55 * step(0.965, hash12(vec2(floor(uTime * 6.0), uSeed)));',
+          '  vec3 human = uHuman * (0.04 + fres * 0.95);',
+          '  vec3 mech = uMech * (0.05 + fres * 0.8 + grid * 0.45) + vec3(0.5, 0.92, 1.0) * vFin * 0.7;',
+          '  vec3 col = mix(human, mech, vU) * scan + mix(uHuman, uMech, vU) * sweep * 0.5;',
+          '  gl_FragColor = vec4(col * fl * uOpacity, 1.0);',
+          OUT_GLSL,
+          '}',
+        ].join('\n'),
+        transparent: true, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false, fog: false,
+      });
+      const mesh = new THREE.Mesh(holoPropGeo(M.bust), mat);
+      mesh.scale.setScalar(BUST.h);
+      const group = new THREE.Group(); group.add(mesh); group.position.set(BUST.x, BUST.y, BUST.z);
+      group.visible = false; scene.add(group);
+      bust = { group, mesh, mat };
+      mat.uniforms.uHuman.value.setRGB(1.0, 0.22, 0.62); mat.uniforms.uMech.value.setRGB(0.25, 0.9, 1.0); // 人：洋紅；機械：青（固定，不跟主題強調色）
+      setTimeout(() => syncVisibility(!!(document.body && document.body.classList.contains('in-game'))), 0); // 可能在初始化途中被呼叫：等全部物件建好再同步
+    }
     if (!isMobile) {
-      if (root.BA && root.BA.holoProps) buildHoloProps();
-      else { const s = document.createElement('script'); s.src = 'assets/models/holo-props.js'; s.onload = buildHoloProps; document.head.appendChild(s); }
+      if (root.BA && root.BA.holoProps) { buildHoloProps(); buildBust(); }
+      else { const s = document.createElement('script'); s.src = 'assets/models/holo-props.js'; s.onload = () => { buildHoloProps(); buildBust(); }; document.head.appendChild(s); }
     }
     function updateHoloProps(t) {
+      if (bust && bust.group.visible) {
+        bust.mat.uniforms.uTime.value = t;
+        bust.mesh.rotation.y = (t / BUST.period) * Math.PI * 2 * (reducedMotion() ? 0.35 : 1);
+        bust.group.position.y = BUST.y + Math.sin(t * 0.5) * 1.5;
+      }
       holoProps.forEach((p) => {
         p.mats.forEach((m) => { m.uniforms.uTime.value = t; });
         if (p.kind === 'koi') {
@@ -2692,6 +2745,7 @@
       // W25 街景模式（只在選單）：顯示預算街景，關掉被它取代的城市元件
       const st = streetActive() && !inGame;
       setVis(streetMesh, st);
+      if (bust) setVis(bust.group, st);
       // 全息人像：街景模式站在街道中央的地面上（街景地面 y 0、離鏡頭約 320 m、高約 95 m）；否則回原位
       if (holoAd && holoAd.place) {
         const P = holoAd.place, H0 = HOLO_AD_HOME || (HOLO_AD_HOME = { x: P.x, z: P.z, ground: P.ground });
