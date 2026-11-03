@@ -4,7 +4,8 @@
 //
 // 座標：
 //   世界＝#camera 空間（px，x 向右、y 向下、z 朝觀者），相機矩陣由 BA.sceneFloor.matrices(st) 給（鏡像世界，材質一律雙面）。
-//   錨點：牌上 .rb-bar 的盒子（寬 w、高 h，x 向右、y 向下）；m＝錨點本地 → 世界的 4×4（column-major，DOMMatrix.toFloat32Array()）。
+//   錨點：牌上 .rb-bar 的盒子（寬 w、高 h，x 向右、y 向下）；m＝錨點本地 → 世界的 4×4（column-major，DOMMatrix.toFloat32Array()）；
+//   alpha＝牌那條 DOM 鏈的不透明度乘積（牌淡出時溫度計一起淡）。
 //   模型座標：Blender 檔（assets/art/thermo-src/thermometer.blend）的單位，y 向上，液體球底在 y＝0、頂環頂在 y＝H_ALL。
 //   模型 → 錨點：底部對齊盒子底、水平置中、高度縮放成 h（y 翻轉）。
 // 時間：一切以呼叫端給的 dt（秒）推進；碎片亂數用 xorshift（不碰 Math.random）。
@@ -302,6 +303,8 @@
         P.inner.rotation.z = (it.shake || 0) * 0.05;
         var f = Math.max(0, Math.min(1, it.fill || 0));
         P.col.visible = f > 0.002; P.col.scale.y = Math.max(0.001, f * COL_LEN);
+        var al = it.alpha == null ? 1 : Math.max(0, Math.min(1, it.alpha)); // 跟著牌的不透明度（牌淡出時一起淡）
+        P.G.uniforms.uOp.value = al; P.Gi.uniforms.uOp.value = 0.5 * al; P.M.uniforms.uOp.value = al; P.Lq.uniforms.uOp.value = al;
         P.M.uniforms.uGlow.value = it.glow || 0;
         P.M.uniforms.uRed.value = it.red || 0; P.Lq.uniforms.uRed.value = (it.red || 0) * 0.5;
       }

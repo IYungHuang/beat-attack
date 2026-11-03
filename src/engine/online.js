@@ -22,7 +22,7 @@
   var ACT_TYPES = { slap: 1, harmony: 1, ability: 1, release: 1 }; // W23：release＝長按放開
   // W23 節奏模式（製作人 2026-11-03：所有模式預設）：線上一律開，伺服器與客戶端同一份規則（沒有 NOVA，難度用普通）。
   BA.onlineRhythm = function () { return BA.rhythmInit ? BA.rhythmInit(null) : null; };
-  BA.onlineChart = function (chartId) { var c = BA.charts[chartId], r = BA.onlineRhythm(); return c && r ? BA.rhythmChart(c, r.every) : c; };
+  BA.onlineChart = function (chartId) { var c = BA.charts[chartId], r = BA.onlineRhythm(); return c && r ? BA.rhythmChart(c, r.every, r.rot) : c; };
 
   // 驗證輸入動作的形狀；回傳乾淨的動作物件或 null。
   BA.cleanAct = function (a) {

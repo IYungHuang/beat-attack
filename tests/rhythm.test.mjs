@@ -20,9 +20,9 @@ const of = (ev, t) => ev.filter((e) => e.type === t);
 test('rhythmInit：依難度帶 NOVA 踩拍／長按機率；沒有難度用普通', () => {
   const C = BA.RHYTHM_CFG;
   assert.equal(C.every, 2); assert.equal(C.winMs, 120); assert.equal(C.onBeat, 40); assert.equal(C.hold, 60); assert.equal(C.holdRate, 0.3);
-  assert.deepEqual(['easy', 'normal', 'hard', 'hell'].map((l) => BA.rhythmInit(l).novaOnBeat), [0.5, 0.7, 0.7, 0.75]);
-  assert.deepEqual(['easy', 'normal', 'hard', 'hell'].map((l) => BA.rhythmInit(l).novaHold), [0.5, 0.7, 0.75, 0.85]);
-  assert.equal(BA.rhythmInit(undefined).novaOnBeat, 0.7);
+  assert.deepEqual(['easy', 'normal', 'hard', 'hell'].map((l) => BA.rhythmInit(l).novaOnBeat), [0.5, 0.6, 0.7, 0.75]);
+  assert.deepEqual(['easy', 'normal', 'hard', 'hell'].map((l) => BA.rhythmInit(l).novaHold), [0.5, 0.6, 0.75, 0.85]);
+  assert.equal(BA.rhythmInit(undefined).novaOnBeat, 0.6);
   assert.equal(BA.rhythmInit('hard', 1).every, 1);
 });
 
@@ -46,6 +46,55 @@ test('rhythmChart：每段每 2 拍一張、開放的軌輪流；原譜不被改
   const s0 = r1.sections[1], n = s0.tracks.length;
   const per = s0.tracks.split('').reduce((a, t) => a + (s0.deal[t][0] || []).length, 0);
   assert.equal(per, 4, '每拍一張：一小節 4 張'); void n;
+});
+
+test('rhythmChart v2（製作人 2026-11-03：4 軌時第三軌常不發牌）：連線段被共鳴停牌吃掉的位置不輪到任何軌，輪流照常；各軌張數相差 ≤ 1', () => {
+  const H = BA.CONFIG.linkHoldSteps;
+  for (const id of ['full', 'echo', 'redline', 'tempest', 'neural']) {
+    const r = BA.rhythmChart(BA.charts[id], 2, 2);
+    assert.equal(r.rhythmSpread, true, '標記給牌堆用');
+    assert.deepEqual(BA.validateChart(r), [], id);
+    let b = 0;
+    for (const s of r.sections) {
+      const ids = s.tracks.split(''), steps = [];
+      for (let bi = 0; bi < s.bars; bi++) ids.forEach((t) => (s.deal[t][bi % s.deal[t].length] || []).forEach((x) => steps.push({ t, st: (b + bi) * 16 + x, bi, x })));
+      steps.sort((p, q) => p.st - q.st);
+      for (const q of steps) assert.ok(!(s.link && q.bi % 2 === 1 && q.x < H), `${id} ${s.key} 停牌位置不發牌`);
+      for (let i = 1; i < steps.length; i++) assert.equal(steps[i].t, ids[(ids.indexOf(steps[i - 1].t) + 1) % ids.length], `${id} ${s.key} 輪流`);
+      const cnt = ids.map((t) => steps.filter((q) => q.t === t).length);
+      assert.ok(Math.max(...cnt) - Math.min(...cnt) <= 1, `${id} ${s.key} 各軌張數 ${cnt}`);
+      b += s.bars;
+    }
+  }
+  assert.equal(BA.rhythmChart(BA.charts.full, 2).rhythmSpread, undefined, '舊版（沒有版本）不標記：舊回放逐位元不變');
+  assert.equal(BA.rhythmInit('normal').rot, 2, '新局記下版本 2');
+});
+
+// 各軌的目標張數（牌堆紀錄 ruleHit），依「開放的軌」分組，20 個種子加總
+function laneHits(id, rot) {
+  const out = {};
+  for (let seed = 1; seed <= 20; seed++) {
+    const ch = BA.rhythmChart(BA.charts[id], 2, rot);
+    const plan = BA.planDeals(ch, { holdSteps: BA.CONFIG.linkHoldSteps });
+    const dk = BA.buildDeck({ seed, chart: ch, slots: plan.list, dropChance: 0 });
+    let b = 0; const secAt = [];
+    ch.sections.forEach((s) => { for (let i = 0; i < s.bars; i++) secAt.push(s.tracks); b += s.bars; });
+    for (const e of dk.log) {
+      const key = secAt[e.step >> 4], o = out[key] = out[key] || {};
+      const L = o[e.trackId] = o[e.trackId] || { n: 0, hit: 0 }; L.n++; if (e.ruleHit) L.hit++;
+    }
+  }
+  return out;
+}
+test('牌堆 v2（製作人 2026-11-03：要拍的牌常集中在某一軌）：保底目標避開上一張目標那一軌，各軌目標比例接近', () => {
+  for (const id of ['full', 'echo', 'tempest', 'equator']) {
+    const H = laneHits(id, 2);
+    for (const [key, o] of Object.entries(H)) {
+      const rate = Object.values(o).filter((L) => L.n >= 60).map((L) => L.hit / L.n);
+      if (rate.length < 2) continue;
+      assert.ok(Math.max(...rate) - Math.min(...rate) <= 0.2, `${id} ${key} 各軌目標比例 ${rate.map((x) => x.toFixed(2))}`);
+    }
+  }
 });
 
 // ---------------- T2 引擎 ----------------

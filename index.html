@@ -8769,19 +8769,21 @@ function thermoReset(want) {
   thermoOn = !!(want && thermo3d && !sceneReduced());
   document.body.classList.toggle('thermo3d', thermoOn);
 }
+// 也回傳 alpha＝這條鏈上計算後 opacity 的乘積（牌飛走淡出、軌道關閉淡出時溫度計跟著淡；製作人 2026-11-03：撞飛後遠方留著一支完整的溫度計）
 function thermoGeo(bar) {
-  if (!bar.isConnected) return null;
-  let M = new DOMMatrix();
+  if (!bar.isConnected || !bar.offsetParent) return null; // display:none 的祖先 → 不畫
+  let M = new DOMMatrix(), alpha = 1;
   for (let e = bar; e && e !== camera; e = e.parentElement) {
     let o = thermoOff.get(e); if (!o) { o = [e.offsetLeft, e.offsetTop]; thermoOff.set(e, o); }
     const cs = getComputedStyle(e), tf = cs.transform;
+    if (e !== bar) { alpha *= +cs.opacity; if (cs.visibility === 'hidden' && e === bar.parentElement) alpha = 0; }
     let L = new DOMMatrix().translate(o[0], o[1]);
     if (tf && tf !== 'none') { const og = cs.transformOrigin.split(' ').map(parseFloat); L = L.translate(og[0], og[1], og[2] || 0).multiply(new DOMMatrix(tf)).translate(-og[0], -og[1], -(og[2] || 0)); }
     M = L.multiply(M);
     if (!e.parentElement) return null; // 不在 #camera 底下
   }
   if (!bar._wh || !bar._wh[0]) bar._wh = [bar.offsetWidth, bar.offsetHeight]; // 盒子大小固定（CSS 依牌高），量一次
-  return { m: M.toFloat32Array(), w: bar._wh[0], h: bar._wh[1] };
+  return { m: M.toFloat32Array(), w: bar._wh[0], h: bar._wh[1], alpha };
 }
 function thermoFill(bar, now) {
   if (bar._of != null) return 1 - Math.min(1, Math.max(0, (now - bar._of - 260) / 390)); // 按太久：停一下再流回去
@@ -8798,7 +8800,7 @@ function thermoFrame() {
     if (!bar.isConnected) { thermoBars.delete(bar); continue; }
     const card = bar.parentElement;
     if (!card || card.classList.contains('prev') || items.length >= 8) continue;
-    const g = thermoGeo(bar); if (!g || g.w < 1) continue;
+    const g = thermoGeo(bar); if (!g || g.w < 1 || g.alpha < 0.03) continue;
     const of = bar._of != null ? (now - bar._of) / 1000 : null;
     const held = card.classList.contains('held');
     const nearEnd = bar._f1 && Math.abs(now - bar._f1) < 160 ? 1 - Math.abs(now - bar._f1) / 160 : 0;
@@ -8854,7 +8856,7 @@ function startSong(def, opts) {
   // W23 節奏模式：教學以外預設開（設計 §3：教學腳本另在教學分支重寫）；回放沿用原場（舊回放沒有＝舊玩法）
   const rhythmEv = opts.replay ? (opts.replay.rhythm ? opts.replay.rhythm.every : 0) : (/^tut/.test(opts.kind) ? 0 : rhythmEvery());
   const rhythm = !rhythmEv ? null : opts.replay ? opts.replay.rhythm : BA.rhythmInit(opts.twoP ? null : opts.novaLevel, rhythmEv);
-  if (rhythm) { def = BA.rhythmChart(def, rhythmEv); opts = { ...opts, laneGapMs: 0 }; } // 規律發牌，不套同軌最短間隔
+  if (rhythm) { def = BA.rhythmChart(def, rhythmEv, rhythm.rot); opts = { ...opts, laneGapMs: 0 }; } // 規律發牌，不套同軌最短間隔；rot：輪流版本（舊回放沒有＝v1）
   stopPreview();
   stopTrackAudio();
   initAudio();

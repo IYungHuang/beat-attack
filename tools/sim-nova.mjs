@@ -149,7 +149,7 @@ const CHART = (() => {
   if (!c) throw new Error(`charts/${CHART_ID}.js 沒有定義 BA.charts[${JSON.stringify(CHART_ID)}]`);
   const errs = BA.validateChart(c);
   if (errs.length) throw new Error(errs.join('\n'));
-  return RHYTHM ? BA.rhythmChart(c, RHYTHM_EVERY) : c; // W23：規律發牌
+  return RHYTHM ? BA.rhythmChart(c, RHYTHM_EVERY, BA.RHYTHM_CFG.rot) : c; // W23：規律發牌（輪流版本同遊戲）
 })();
 // W15（Q-T7）：星級施法倍率。--set 先套用，再乘倍率（與遊戲 BA.novaProfile(level, star) 同序）。倍率＝1 時完全不動。
 const STAR = CHART.meta ? CHART.meta.difficulty : undefined;
