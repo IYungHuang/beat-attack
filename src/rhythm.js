@@ -17,8 +17,8 @@
     multStep: 0.25, multMax: 2, // 律動倍率：連續 n 次 → ×(1 + 0.25×min(n−1, 4))
     feverAt: 8, feverBeats: 16, feverMult: 2, // 連續 8 次進 FEVER 16 拍，律動分 ×2
     // NOVA 拍中時踩在拍擊點的機率、長按成功率（依難度）【推測，待真人回放校正】
-    novaOnBeat: { easy: 0.5, normal: 0.6, hard: 0.7, hell: 0.75 },
-    novaHold: { easy: 0.5, normal: 0.6, hard: 0.75, hell: 0.85 },
+    novaOnBeat: { easy: 0.5, normal: 0.72, hard: 0.7, hell: 0.75 },
+    novaHold: { easy: 0.5, normal: 0.72, hard: 0.75, hell: 0.85 },
   };
 
   // 開局參數：level＝NOVA 難度（沒有＝普通，例如雙人、線上）；every 可覆寫（?rhythm=1 測試用）
@@ -73,7 +73,7 @@
 
   // ---- v3（製作人 2026-11-03）：每輪洗牌、段落節奏、4 星以上前奏隨機法則 ----
   // 段落節奏（拍）：平穩段（前奏、主歌、間奏、橋段、尾奏）每 every 拍一張；副歌類（DROP、CHORUS、CLIMAX、FINAL、OVERDRIVE）
-  // 一拍、一拍、兩拍循環；漸強（BUILD、PRECHORUS）前半平穩、後半前段一拍一拍兩拍、最後四分之一每拍一張。
+  // 切分：一拍、三拍交替（平均仍兩拍一張；sim：一拍一拍兩拍讓普通勝率掉到 33%，製作人選切分）；漸強（BUILD、PRECHORUS）前半平穩、後半前段一拍一拍兩拍、最後四分之一每拍一張。
   // 輪流：每段開始重新洗牌，每輪各軌一張、順序隨機，新的一輪第一張不和上一張同軌。連線段停牌位置照 v2 不佔輪次。
   // 前奏法則：曲子 4 星以上（meta.difficulty ≥ 4）且第一段沒有法則 → 從 BA.LAWS 隨機抽一個（盡量不和下一段相同）；3 星以下維持雙生。
   // 亂數：xorshift(order)，不動對局的其他亂數流。
@@ -95,8 +95,8 @@
       s.deal = {}; ids.forEach(function (id) { s.deal[id] = []; for (var b = 0; b < s.bars; b++) s.deal[id].push([]); });
       function gapAt(beat) {
         var total = s.bars * 4, p = beat / total;
-        if (HOT.test(s.key)) return null;
-        if (BUILD.test(s.key)) return p < 0.5 ? every : p < 0.75 ? null : half;
+        if (HOT.test(s.key)) return 'hot';
+        if (BUILD.test(s.key)) return p < 0.5 ? every : p < 0.75 ? 'build' : half;
         return every;
       }
       var hotK = 0, beat = 0;
@@ -113,7 +113,8 @@
           s.deal[last][bi].push(x);
         }
         var g = gapAt(beat);
-        if (g === null) { g = [half, half, every][hotK % 3]; hotK++; } // 一拍、一拍、兩拍
+        if (g === 'hot') { g = [half, every + half][hotK % 2]; hotK++; } // 副歌類：切分，一拍、三拍（密度同主歌；製作人 2026-11-03 選，一拍一拍兩拍太難）
+        else if (g === 'build') { g = [half, half, every][hotK % 3]; hotK++; } // 漸強後段：一拍、一拍、兩拍
         beat += g;
       }
     });

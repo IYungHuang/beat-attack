@@ -20,9 +20,9 @@ const of = (ev, t) => ev.filter((e) => e.type === t);
 test('rhythmInit：依難度帶 NOVA 踩拍／長按機率；沒有難度用普通', () => {
   const C = BA.RHYTHM_CFG;
   assert.equal(C.every, 2); assert.equal(C.winMs, 120); assert.equal(C.onBeat, 40); assert.equal(C.hold, 60); assert.equal(C.holdRate, 0.3);
-  assert.deepEqual(['easy', 'normal', 'hard', 'hell'].map((l) => BA.rhythmInit(l).novaOnBeat), [0.5, 0.6, 0.7, 0.75]);
-  assert.deepEqual(['easy', 'normal', 'hard', 'hell'].map((l) => BA.rhythmInit(l).novaHold), [0.5, 0.6, 0.75, 0.85]);
-  assert.equal(BA.rhythmInit(undefined).novaOnBeat, 0.6);
+  assert.deepEqual(['easy', 'normal', 'hard', 'hell'].map((l) => BA.rhythmInit(l).novaOnBeat), [0.5, 0.72, 0.7, 0.75]);
+  assert.deepEqual(['easy', 'normal', 'hard', 'hell'].map((l) => BA.rhythmInit(l).novaHold), [0.5, 0.72, 0.75, 0.85]);
+  assert.equal(BA.rhythmInit(undefined).novaOnBeat, 0.72);
   assert.equal(BA.rhythmInit('hard', 1).every, 1);
 });
 
@@ -129,12 +129,16 @@ test('rhythmChart v3：每輪各軌一張、順序洗牌、同軌不連發；不
   }
 });
 
-test('rhythmChart v3：段落節奏——前奏／主歌兩拍一張、副歌類（DROP／CHORUS…）一拍一拍兩拍、漸強後段加快', () => {
+test('rhythmChart v3：段落節奏——前奏／主歌兩拍一張、副歌類（DROP／CHORUS…）切分一拍三拍（密度同主歌）、漸強後段加快', () => {
   for (const id of ['full', 'echo', 'goal', 'tempest']) {
     const r = BA.rhythmChart(BA.charts[id], 2, 3, 7);
     for (const { s, st } of slotsOf(r)) {
       const perBar = st.length / s.bars;
-      if (HOT.test(s.key)) assert.ok(perBar > 2.4, `${id} ${s.key} 副歌類比較密（每小節 ${perBar.toFixed(2)} 張）`);
+      if (HOT.test(s.key)) { // 製作人 2026-11-03 選切分：一拍、三拍交替（一拍一拍兩拍太難）
+        const gaps = new Set(); for (let i = 1; i < st.length; i++) if (st[i].st - st[i - 1].st < 16) gaps.add(st[i].st - st[i - 1].st);
+        assert.ok(gaps.has(4) && gaps.has(12), `${id} ${s.key} 切分（間隔 ${[...gaps]} 步）`);
+        assert.ok(perBar <= 2.1, `${id} ${s.key} 密度同主歌（每小節 ${perBar.toFixed(2)} 張）`);
+      }
       else if (/BUILD|PRECHORUS/.test(s.key)) {
         const half = s.bars / 2, a = st.filter((q) => q.bi < half).length / half, z = st.filter((q) => q.bi >= half).length / (s.bars - half);
         assert.ok(z > a, `${id} ${s.key} 後半比前半密（${a.toFixed(1)}→${z.toFixed(1)}）`);
