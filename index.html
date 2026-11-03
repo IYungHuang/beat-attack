@@ -456,10 +456,11 @@ body.theme-xfade, body.theme-xfade * { transition: background-color .9s ease, co
 }
 /* 地板節拍光（beatFloor）＋落地光圈（beatLand）：躺在牌影同一個地板平面上，平時透明，由 WAAPI 每拍打亮 */
 /* W23 踩拍光環：收到牌框＝最佳拍擊點；律動 HUD */
-/* W23 節奏色（製作人 2026-11-03）：光環、律動字與溫度計液體同色——躁動亮黃、霓虹青、靜謐琥珀 */
-html { --rb-col: #ffe476; } html[data-theme="neon"] { --rb-col: #3fefff; } html[data-theme="white"] { --rb-col: #ff8a27; }
+/* W23 節奏色（製作人 2026-11-03）：光環、律動字與溫度計液體同色——躁動亮黃、霓虹薄荷綠（青色會和青色牌混在一起）、靜謐琥珀 */
+html { --rb-col: #ffe476; } html[data-theme="neon"] { --rb-col: #59ff70; } html[data-theme="white"] { --rb-col: #ff8a27; }
 .card .rb-ring { position: absolute; inset: -5px; border: 3px solid var(--rb-col); border-radius: 15px; box-shadow: 0 0 12px var(--rb-col); opacity: 0; pointer-events: none; }
 .card.prev .rb-ring { display: none; }
+.card .rb-ring.rb-trail { border-width: 2px; box-shadow: none; } /* 收縮時拖在後面的淡殘影 */
 .rb-stat i { font-style: normal; color: var(--gold, #ffd75e); }
 #rival.rb-fever { box-shadow: 0 0 0 2px rgba(255,200,80,.85), 0 0 22px rgba(255,190,60,.55); } /* W23：NOVA 在 FEVER */
 .rb-stat.fever i, .rb-stat.fever b { color: #ffd75e; text-shadow: 0 0 10px rgba(255,190,60,.9); }
@@ -8697,7 +8698,7 @@ function rhythmEvent(e, sd, t) {
     if (mine) RB_UI.bonus += e.pts;
     if (t) {
       popAt(t, `ON BEAT${rbFever(sideOf(sd).rb) ? ' FEVER' : ''} ${fmtMult(e.mult)} +${e.pts}`, 'rb', { above: true });
-      const ring = t.topEl && t.topEl.querySelector('.rb-ring');
+      const ring = t.topEl && t.topEl.querySelector('.rb-ring:not(.rb-trail)');
       if (ring) ring.animate([{ opacity: 1, transform: 'scale(1)', borderColor: '#fff' }, { opacity: 0, transform: 'scale(1.25)', borderColor: getComputedStyle(document.documentElement).getPropertyValue('--rb-col').trim() || '#ffd75e' }], { duration: 260, easing: 'ease-out' });
     }
   } else if (e.kind === 'off') { if (t) popAt(t, e.early ? '早了一點' : '晚了一點', 'rbinfo', { above: true }); }
@@ -8733,8 +8734,16 @@ function rhythmHoldMark(el) {
 function rhythmRing(el, d) {
   const ring = document.createElement('i'); ring.className = 'rb-ring'; el.appendChild(ring);
   const beatMs = 4 * STEP * 1000, k = beatMs / (beatMs + 120); // 第 k 處＝收到牌框（下一拍），之後 0.12 秒淡掉
+  const D = beatMs + 120, at = Math.round(d * 1000);
   ring.animate([{ opacity: 0, transform: 'scale(1.7)' }, { opacity: 0.9, transform: 'scale(1.5)', offset: k * 0.25 }, { opacity: 1, transform: 'scale(1)', offset: k }, { opacity: 0, transform: 'scale(1)' }],
-    { duration: beatMs + 120, delay: Math.round(d * 1000), easing: 'linear', fill: 'both' });
+    { duration: D, delay: at, easing: 'linear', fill: 'both' });
+  // 淡殘影（製作人 2026-11-03）：晚一點出發、走快一點，和主光環在同一刻收到牌框——拖尾往牌框收斂，不會比拍點晚到
+  [[110, 0.55], [220, 0.3]].forEach(([lag, a]) => {
+    const g = document.createElement('i'); g.className = 'rb-ring rb-trail'; el.appendChild(g);
+    const kg = (k * D - lag) / (D - lag);
+    g.animate([{ opacity: 0, transform: 'scale(1.7)' }, { opacity: 0.9 * a, transform: 'scale(1.5)', offset: kg * 0.25 }, { opacity: a, transform: 'scale(1)', offset: kg }, { opacity: 0, transform: 'scale(1)' }],
+      { duration: D - lag, delay: at + lag, easing: 'linear', fill: 'both' });
+  });
 }
 // 放開按鍵＝長按放開（鍵盤 keyup、觸控 pointerup、手把放開）。只在那一軌真的有長按中的牌時才送（回放不記多餘輸入）
 function releaseSide(pid, t) {
