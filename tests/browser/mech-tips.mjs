@@ -20,15 +20,15 @@ const fire = () => page.evaluate(() => {
 });
 try {
   await page.evaluate(() => {
-    const orig = popAbility;
-    // 攔一行提示的文字（popAbility 是全域函式；mechHook 用名字呼叫）
-    window.popAbility = (text, cls, side) => { if (cls === 'info' && /^💡/.test(text)) window.__tips.push(text); return orig(text, cls, side); };
+    const orig = mechTipShow;
+    // 攔一行提示（mechTipShow 是全域函式；mechHook 用名字呼叫），記下畫面上的文字
+    window.mechTipShow = (id) => { orig(id); window.__tips.push($('#mechTip').textContent); };
   });
   await startMatch();
   await fire();
   let t = await tips();
   assert.equal(t.length, 2, `兩個新機制各提示一次：${t}`);
-  assert.match(t[0], /換位牌/); assert.match(t[1], /按太久/);
+  assert.match(t[0], /換位牌：⇄ 按鍵跟著軌道走/, '整句提示都在畫面上'); assert.match(t[1], /按太久/);
   assert.deepEqual(await page.evaluate(() => RUN_NEW.slice()), ['swap', 'overflow']);
   assert.deepEqual(await page.evaluate(() => Object.keys(profile.mechSeen).sort()), ['overflow', 'swap'], '寫進存檔');
 

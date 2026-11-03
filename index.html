@@ -1687,6 +1687,13 @@ body.two-p #hud .hud-l::before { content: 'P1'; font-family: var(--f-display); f
   display: flex; flex-direction: column; gap: 8px;
   z-index: 4;
 }
+/* W24 對戰中第一次碰到的機制：一行提示（不暫停，約 3.5 秒） */
+#mechTip { position: absolute; left: 50%; bottom: 64px; /* 在法則標籤（#lawRibbon）上方 */ transform: translateX(-50%); max-width: min(560px, calc(100% - 32px));
+  padding: 8px 16px; border-radius: 10px; border: 1px solid var(--link); background: var(--panel); color: inherit;
+  font-size: 15px; font-weight: 700; line-height: 1.5; text-align: center; z-index: 4; pointer-events: none; animation: mechTipIn .25s ease-out; }
+#mechTip b { color: var(--link); }
+@keyframes mechTipIn { from { opacity: 0; transform: translate(-50%, 8px); } to { opacity: 1; transform: translate(-50%, 0); } }
+body.reduced-motion #mechTip { animation: none; }
 #coach .ctop { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
 #coach .cstep { font-family: var(--f-display); font-size: 11px; letter-spacing: .14em; color: var(--link); }
 #coach .ctext { font-size: 15px; line-height: 1.6; }
@@ -3683,6 +3690,7 @@ document.documentElement.dataset.theme = window.__theme;
     <div id="petTag" role="status" aria-live="polite" hidden></div>
     <div id="lanPanels" hidden aria-label="其他玩家"></div>
     <div id="banner"><b id="bannerT"></b><span id="bannerS"></span></div>
+    <div id="mechTip" role="status" aria-live="polite" hidden></div>
     <div id="coach" hidden>
       <div class="ctop"><span class="cstep" id="cStep">教學</span><button class="cskip" id="cExit">離開教學</button></div>
       <div class="ctext" id="cText"></div>
@@ -7398,6 +7406,7 @@ function show(sel) {
 }
 function hideScreens() {
   closeDemo();
+  $('#mechTip').hidden = true;
   $('#codexModal').hidden = true;
   closeSettings();
   closeTraining();
@@ -8965,7 +8974,7 @@ function mechHook(e) {
   const id = BA.mechFromEvent(e, me);
   if (!id || !BA.MECHS[id] || BA.MECHS[id].taughtIn || !mechSeen(id)) return;
   RUN_NEW.push(id);
-  popAbility(`💡 ${BA.MECHS[id].name}：${BA.MECHS[id].tip}`, 'info');
+  mechTipShow(id);
 }
 // 看狀況重提（設計 §6.4）：按太久、LATE、被蓋住後在那一軌拍錯，這局累計到 BA.ONBOARD_CFG.struggleAt 次就再提示一次
 function mechErr(e, me) {
@@ -8977,7 +8986,14 @@ function mechErr(e, me) {
   else if (e.type === 'slapResult' && (e.res === 'wrong' || e.res === 'trap') && R.cover && R.cover[e.track] > performance.now()) id = 'covered';
   if (!id) return;
   R[id] = (R[id] || 0) + 1;
-  for (const k of BA.mechStruggle(R)) { (R.re || (R.re = {}))[k] = true; RUN_RE.push(k); popAbility(`💡 ${BA.MECHS[k].name}：${BA.MECHS[k].tip}`, 'info'); }
+  for (const k of BA.mechStruggle(R)) { (R.re || (R.re = {}))[k] = true; RUN_RE.push(k); mechTipShow(k); }
+}
+let mechTipTimer = null;
+function mechTipShow(id) {
+  const el = $('#mechTip'), m = BA.MECHS[id];
+  el.innerHTML = `💡 <b>${m.name}</b>：${m.tip}`;
+  el.hidden = false; el.style.animation = 'none'; void el.offsetWidth; el.style.animation = '';
+  clearTimeout(mechTipTimer); mechTipTimer = setTimeout(() => { el.hidden = true; }, 3500);
 }
 function mechItemHtml(id, opts = {}) {
   const m = BA.MECHS[id], seen = opts.seen !== false, d = MECH_DRILLS[id], acts = opts.acts !== false && d;
