@@ -436,7 +436,8 @@
       // W16a 終曲（FINALE）：32 步內共鳴分 ×1.5（與 OVERDRIVE／天賦相乘）
       var finaleOn = !tr && side.finaleUntil && curStep() < side.finaleUntil;
       if (finaleOn) tm *= (cfg.abil.FINALE.mult || 1.5);
-      var pts = Math.round((base + Math.min(side.combo, 25) * 10) * mult() * gm * dbl * tm);
+      var fv = tr && world.rhythm && world.rhythm.feverScore && side.rb && feverLive(side.rb, T()) ? world.rhythm.feverScore : 1; // W23d：FEVER 中拍牌分 ×feverScore（共鳴不算；舊回放沒有＝1）
+      var pts = Math.round((base + Math.min(side.combo, 25) * 10) * mult() * gm * dbl * tm * fv);
       side.score += pts;
       addEnergy(en + (grade === 'perfect' ? talOf(side, 'perfectEnergy') : 0));
       if (tr && (grade === 'perfect' || grade === 'good')) ultGain(side, cfg.ult[grade]); // W14c：拍中累積奧義計量（共鳴不算）
@@ -518,7 +519,9 @@
         if (kind === 'hit' || R.hitsCountHarmony) S.hits++;
         if (kind === 'harm') S.harmonies++;
         S.maxCombo = Math.max(S.maxCombo, S.combo);
-        if (!frozen) S.score += ((kind === 'hit' ? R.slapBase : R.harmBase) + Math.min(S.combo, 25) * R.harmComboK) * (kind === 'hit' && isDouble(S, tid) ? 2 : 1);
+        var fv = kind === 'hit' && world.rhythm && world.rhythm.feverScore && S.rb && feverLive(S.rb, T()) ? world.rhythm.feverScore : 1; // W23d：NOVA 在 FEVER 中拍牌分同樣 ×feverScore
+        if (!frozen) S.score += fv === 1 ? ((kind === 'hit' ? R.slapBase : R.harmBase) + Math.min(S.combo, 25) * R.harmComboK) * (kind === 'hit' && isDouble(S, tid) ? 2 : 1)
+          : Math.round(((kind === 'hit' ? R.slapBase : R.harmBase) + Math.min(S.combo, 25) * R.harmComboK) * (kind === 'hit' && isDouble(S, tid) ? 2 : 1) * fv);
         if (!eclipsed) S.energy = Math.min(100 + capBonus(S), S.energy + (kind === 'harm' ? R.energyGain.harm : card.fx === 'RES' ? R.energyGain.res : R.energyGain.hit));
         if (!eclipsed && kind === 'hit' && card && card.blessed) S.energy = Math.min(100 + capBonus(S), S.energy + BA.SCENE_CFG.cardEnergy); // W18c：NOVA 拍中被賜福的牌也額外補能量
         var got = S.score - before;
@@ -589,6 +592,7 @@
         R.streak++;
         var pts = rhythmGain(si, W.onBeat, tHit);
         emit({ type: 'rhythm', side: si, kind: 'onbeat', track: tid, pts: pts, mult: rhythmMult(R), streak: R.streak });
+        if (W.feverExtend && feverLive(R, tHit)) R.feverUntil += W.feverExtend * rhythmBeat(); // W23d：FEVER 中踩拍延長（舊回放沒有＝不延長）
         if (!feverLive(R, tHit) && R.streak >= R.feverNeed) {
           R.feverUntil = tHit + W.feverBeats * rhythmBeat();
           emit({ type: 'rhythm', side: si, kind: 'fever', until: R.feverUntil });

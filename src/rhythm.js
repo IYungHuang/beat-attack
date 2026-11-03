@@ -16,6 +16,8 @@
     holdRate: 0.3,    // 長按牌比例（該拍、不該拍都可能）
     multStep: 0.25, multMax: 2, // 律動倍率：連續 n 次 → ×(1 + 0.25×min(n−1, 4))
     feverAt: 8, feverBeats: 16, feverMult: 2, // 連續 8 次進 FEVER 16 拍，律動分 ×2
+    feverScore: 1.2,  // FEVER 中拍牌分倍率（製作人 2026-11-03：FEVER 加強；律動分照舊 ×feverMult）【推測】
+    feverExtend: 1,   // FEVER 中每次踩拍延長幾拍（製作人 2026-11-03）
     // NOVA 拍中時踩在拍擊點的機率、長按成功率（依難度）【推測，待真人回放校正】
     novaOnBeat: { easy: 0.5, normal: 0.72, hard: 0.7, hell: 0.75 },
     novaHold: { easy: 0.5, normal: 0.72, hard: 0.75, hell: 0.85 },
@@ -27,7 +29,7 @@
   BA.rhythmInit = function (level, every) {
     var C = BA.RHYTHM_CFG, lv = C.novaOnBeat[level] != null ? level : 'normal';
     return { every: every || C.every, rot: C.rot, winMs: C.winMs, onBeat: C.onBeat, hold: C.hold, holdBeats: C.holdBeats, holdRate: C.holdRate,
-      multStep: C.multStep, multMax: C.multMax, feverAt: C.feverAt, feverBeats: C.feverBeats, feverMult: C.feverMult,
+      multStep: C.multStep, multMax: C.multMax, feverAt: C.feverAt, feverBeats: C.feverBeats, feverMult: C.feverMult, feverScore: C.feverScore, feverExtend: C.feverExtend,
       novaOnBeat: C.novaOnBeat[lv], novaHold: C.novaHold[lv] };
   };
 

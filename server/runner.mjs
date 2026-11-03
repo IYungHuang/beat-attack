@@ -51,10 +51,12 @@ export function createRunner(room, opts = {}) {
     }
     sim.sides.forEach((s, i) => {
       const p = PATCH.map((k) => s[k]);
+      if (s.rb) p.push(s.rb.streak, s.rb.feverUntil, s.rb.feverNeed); // W23d：律動（其他玩家小面板的倍率／FEVER）
       const key = p.join(',');
       if (lastPatch[i] === key) return;
       lastPatch[i] = key;
       const o = { type: 'seat', i, T: sim.time }; PATCH.forEach((k, j) => { o[k] = p[j]; });
+      if (s.rb) { o.rbStreak = s.rb.streak; o.rbFever = s.rb.feverUntil; o.rbNeed = s.rb.feverNeed; }
       send(o);
     });
     if (sim.ended) finish();
