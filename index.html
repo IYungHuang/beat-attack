@@ -1419,12 +1419,13 @@ body:not(.dev) .dev-only { display: none !important; } /* W24：一鍵解鎖只�
 #lvDetails summary { cursor: pointer; }
 #lvDetails #novaDescText { margin-top: 6px; }
 @media (max-width: 680px) { .lv-cards .seg { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-/* 介面風格按鈕：只有名稱，三張等寬 */
-#mTheme { display: block; white-space: normal; }
+/* 介面風格、3D 畫質按鈕：只有名稱，等寬 */
+#mTheme, #mQuality { display: block; white-space: normal; }
 #mTheme .seg { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-#mTheme .seg button { padding: 10px 12px; min-width: 0; text-align: center; }
-#mTheme .seg button b { font-size: 15px; }
-@media (max-width: 680px) { #mTheme .seg { grid-template-columns: minmax(0, 1fr); } }
+#mQuality .seg { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+#mTheme .seg button, #mQuality .seg button { padding: 10px 12px; min-width: 0; text-align: center; }
+#mTheme .seg button b, #mQuality .seg button b { font-size: 15px; }
+@media (max-width: 680px) { #mTheme .seg, #mQuality .seg { grid-template-columns: minmax(0, 1fr); } }
 .pill.warn { color: var(--bad); animation: blink .35s steps(2) infinite; }
 /* W6e2：施法預告目標軌（NOVA 的 LOCK 指向哪一軌；FOG／FAKE 是整片牌軌）＋ 控制免疫 ＋ 自己排隊中的施法 */
 .track.cast-target .face { outline: 3px dashed var(--bad); outline-offset: 4px; animation: blink .35s steps(2) infinite; }
@@ -3954,11 +3955,9 @@ document.documentElement.dataset.theme = window.__theme;
             <span class="seg">
               <button type="button" data-quality="high" aria-pressed="true">
                 <b>高畫質 (High)</b>
-                <small>UnrealBloom 光暈·全量雨絲·全特效</small>
               </button>
               <button type="button" data-quality="low" aria-pressed="false">
                 <b>流暢 (Performance)</b>
-                <small>關閉光暈·省電抗延遲·手機優先</small>
               </button>
             </span>
           </div>
