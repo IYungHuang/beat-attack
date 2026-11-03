@@ -1094,6 +1094,13 @@ body:not(.in-game) #skimHandLayer { display: none; }
 .hint { font-size: 12px; color: var(--dim); }
 .results { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 10px; }
 /* W23d 結算律動統計（製作人 2026-11-03）：你和 NOVA 並排 */
+.mech-list { display: grid; gap: 10px; } /* W24 這局新發現／機制圖鑑 */
+.mech-item { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; align-items: center; padding: 10px 0; border-top: 1px solid var(--faint); }
+.mech-item:first-child { border-top: 0; padding-top: 0; }
+.mech-item b { color: var(--rb-col); } .mech-item p { margin: 0; grid-column: 1; color: var(--dim); font-size: 13px; line-height: 1.5; }
+.mech-item .acts { grid-column: 2; grid-row: 1 / span 2; display: flex; gap: 8px; }
+.mech-item .acts button { border: 1px solid var(--link); color: var(--link); background: transparent; border-radius: 18px; padding: 5px 12px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+.mech-item.unseen b { color: var(--dim); }
 .rb-table { width: 100%; border-collapse: collapse; font-size: 14px; }
 .rb-table th, .rb-table td { padding: 6px 4px; border-top: 1px solid var(--faint); text-align: right; font-variant-numeric: tabular-nums; }
 .rb-table th:first-child, .rb-table td:first-child { text-align: left; color: var(--dim); font-weight: 400; }
@@ -4343,6 +4350,10 @@ document.documentElement.dataset.theme = window.__theme;
       <div class="rs"><span class="lbl">拍錯</span><b id="rWrong">0</b></div>
       <div class="rs"><span class="lbl">踩陷阱</span><b id="rTrap">0</b></div>
     </div>
+    <div class="box" id="rNew" hidden>
+      <h3>這局新發現</h3>
+      <div class="mech-list" id="rNewList"></div>
+    </div>
     <div class="box" id="rRhythm" hidden>
       <h3>律動</h3>
       <table class="rb-table" id="rRhythmT"></table>
@@ -4972,6 +4983,7 @@ const TW = (t) => match.world.tracks[t.id]; // 軌道的規則狀態（active／
 // 引擎事件 → 畫面／音效（同步、依產生順序；每一種事件對應原本 index.html 裡的 DOM／sfx 呼叫）。
 // W8：雙人局的事件依 e.side 找那一方的牌桌；音效依 side 左右聲像（上下分割不聲像，Q-J8）。
 function onMatchEvent(e) {
+  mechHook(e); // W24：第一次碰到的機制
   if (online.on) { onOnlineEvent(e); return; }
   if (!twoP()) { onSideEvent(e, 0); return; }
   const sd = e.side === 1 ? 1 : 0;
@@ -8854,6 +8866,57 @@ function rhythmHoldStart(sd, t) {
   const tb = el.querySelector('.rb-bar'); if (tb) { tb._f0 = performance.now(); tb._f1 = tb._f0 + ms; } // W23b：3D 液柱用
   if (tag) tag.animate([{ opacity: 0, transform: 'scale(.6)' }, { opacity: 1, transform: 'scale(1.4)', offset: 0.4 }, { opacity: 0, transform: 'scale(1)' }], { duration: 300, delay: Math.max(0, ms - 120) }); // 液柱升到頂環＝放開點：頂環閃一下
 }
+// ---- W24 第一次碰到的機制（設計 docs/design/w24-onboarding-settings.md §6）----
+// 對戰中：BA.mechFromEvent 認出機制，第一次碰到（profile.mechSeen 沒有）就跳一行提示（不暫停）、記進 RUN_NEW；結算列出「這局新發現」。
+const RUN_NEW = [];
+function mechSeen(id) { const m = profile.mechSeen || (profile.mechSeen = {}); if (m[id]) return false; m[id] = true; save(); return true; }
+function mechHook(e) {
+  if (state.mode !== 'song' || twoP() || /^tut/.test(state.kind || '')) return;
+  const id = BA.mechFromEvent(e, online.on ? online.seat : 0);
+  if (!id || !BA.MECHS[id] || BA.MECHS[id].taughtIn || !mechSeen(id)) return;
+  RUN_NEW.push(id);
+  popAbility(`💡 ${BA.MECHS[id].name}：${BA.MECHS[id].tip}`, 'info');
+}
+function mechItemHtml(id, opts = {}) {
+  const m = BA.MECHS[id], seen = opts.seen !== false;
+  if (!seen) return `<div class="mech-item unseen"><b>？？？</b><p>還沒碰過</p></div>`;
+  const acts = [MECH_DRILLS[id] ? `<button type="button" data-demo="${id}">看示範</button>` : '', MECH_DRILLS[id] ? `<button type="button" data-drill="${id}">練習一下</button>` : ''].join('');
+  return `<div class="mech-item"><b>${m.name}${opts.tag ? ` <small>${opts.tag}</small>` : ''}</b><p>${m.desc}</p><div class="acts">${acts}</div></div>`;
+}
+function renderNewMechs() {
+  const box = $('#rNew'); if (!box) return;
+  box.hidden = !RUN_NEW.length;
+  $('#rNewList').innerHTML = RUN_NEW.map((id) => mechItemHtml(id)).join('');
+}
+// 示範與練習：用教學執行環境跑 MECH_DRILLS[id]；離開或做完回到原本的畫面（結算），不重新結算
+let coachBack = null;
+function coachExit() {
+  const f = tut.onExit; tut.onExit = null;
+  const cur = tut.steps[tut.i]; if (cur && cur.cleanup) cur.cleanup();
+  stopAll(); tut.active = false; $('#coach').hidden = true;
+  if (coachBack) { state.chartId = coachBack.chartId; state.kind = coachBack.kind; state.novaLevel = coachBack.novaLevel; coachBack = null; }
+  if (f) f();
+}
+function startMechRun(id, demo, back) {
+  const steps = MECH_DRILLS[id]; if (!steps) return;
+  coachBack = { chartId: state.chartId, kind: state.kind, novaLevel: state.novaLevel };
+  const m = BA.MECHS[id];
+  const run = demo
+    ? [{ ...steps[0], text: `<b>示範：${m.name}</b>　${m.desc}`, hint: null, setup() { steps[0].setup(); mechAutoAct(steps[0]); } }]
+    : steps.concat([{ text: `做到了！<b>${m.name}</b>：${m.desc}`, button: '回去', onButton() { coachExit(); } }]);
+  startCoachRun(run, { id: 0, kind: 'drill', title: m.name, label: demo ? '示範' : '練習', demo, onExit: back });
+}
+// 示範自動操作：照 expect 推出該做什麼（同 full-flow 機器人的做法），在拍擊點出手
+function mechAutoAct(s) {
+  const at = (id) => { const c = ME().tops[id]; return c && Number.isFinite(c.t0) ? c.t0 + 4 * STEP : inputNow() + 0.6; };
+  const when = (t, fn) => { const iv = setInterval(() => { if (!tut.active) { clearInterval(iv); return; } if (inputNow() >= t) { clearInterval(iv); fn(); } }, 8); };
+  if (!s.expect) return;
+  for (const id of ['A', 'S', 'D']) {
+    if (s.expect({ type: 'rhythm', kind: 'hold', id }) === true) { const t = at(id); when(t, () => { slap(trackById(id)); when(t + 8 * STEP, () => releaseSide(0, trackById(id))); }); return; }
+    if (s.expect({ type: 'rhythm', kind: 'onbeat', id }) === true || s.expect({ type: 'slap', id, res: 'hit' }) === true) { when(at(id), () => slap(trackById(id))); return; }
+  }
+  if (s.expect({ type: 'harmony', ok: true }) === true) when(inputNow() + 0.8, () => harmony());
+}
 // ---- W23b 長按溫度計即時 3D（設計 docs/design/w23b-thermo-3d.md）----
 // 玩家側（#camera 底下）的 .rb-bar 只當定位框：每幀沿 DOM 鏈乘出它在 #camera 空間的矩陣（offset 快取；transform 讀計算值，含動畫），
 // 交給 BA.createThermo3d 畫。沒有 WebGL、減少動態、本地雙人 → thermoOn＝false，沿用預渲染圖（.rb-bar 內容照常顯示）。
@@ -8953,7 +9016,7 @@ window.addEventListener('keyup', (e) => {
 });
 function startSong(def, opts) {
   if (!chartUsable(def)) return;
-  RB_UI.bonus = 0; RB_UI.st = []; document.body.classList.remove('rb-fever'); if ($('#rival')) $('#rival').classList.remove('rb-fever');
+  RB_UI.bonus = 0; RB_UI.st = []; RUN_NEW.length = 0; document.body.classList.remove('rb-fever'); if ($('#rival')) $('#rival').classList.remove('rb-fever');
   // W23 節奏模式：教學以外預設開（設計 §3：教學腳本另在教學分支重寫）；回放沿用原場（舊回放沒有＝舊玩法）
   const rhythmEv = opts.replay ? (opts.replay.rhythm ? opts.replay.rhythm.every : 0) : rhythmEvery();
   const rhythm = !rhythmEv ? null : opts.replay ? opts.replay.rhythm : BA.rhythmInit(opts.twoP ? null : opts.novaLevel, rhythmEv);
@@ -10720,6 +10783,7 @@ function finish() {
   $('#rWrong').textContent = ME().wrongs;
   $('#rTrap').textContent = ME().traps;
   rhythmResults();
+  renderNewMechs(); // W24
   $('#rSeed').textContent = deck ? `牌局種子 #${deck.seed} · 你和 NOVA 拿到同一副牌（網址加 ?seed=${deck.seed} 可重打同一副）` : '';
   $('#rLoadout').textContent = ME().loadout.length ? '本局能力：' + ME().loadout.map((id) => ABIL[id].name).join('、') : '';
 
@@ -11187,6 +11251,25 @@ const TUT2 = [
   { text: '實戰：和 NOVA（簡單）打一首約 30 秒的短曲。副歌會落下一張<b>★ 能力卡</b>，拍到就收進卡庫。NOVA 也會出手，記得留能量防守。', button: '開始對戰',
     live: 'tut2' },
 ];
+// 各機制的小練習（1～3 張牌，做對才過）；第一步同時是示範的內容。場景、寵物、奧義沒有練習（要整個場景引擎），只在圖鑑與結算顯示說明。
+const MECH_DRILLS = {
+  swap: [{ text: '換位牌讓 S 軌移到了右邊。按鍵跟著軌道走：S 軌出現雙生（9 和 9），按 <b>S</b>。', hint: '看牌堆下方的字母：按 S',
+    setup() { setLaw(null); setSlots({ A: 0, S: 2, D: 1 }); baseBoard(); place('S', K(9, 'CYAN', '◆'), K(9, 'RED', '▲')); }, expect: slapIs('S'), cleanup() { setSlots({ A: 0, S: 1, D: 2 }); } }],
+  joker: [{ text: '鬼牌可以當任何數字或顏色，只在共鳴時有用。電弧出現了：3 + 5 + 鬼牌 = 10，按 <b>Space</b>。', hint: '按 Space',
+    setup() { setLaw(null); setLink(true); place('A', K(6, 'GOLD', '●'), K(3, 'CYAN', '★')); place('S', K(2, 'RED', '◆'), K(5, 'GOLD', '▲')); place('D', K(9, 'CYAN', '✚'), { num: 0, color: 'JOKER', sym: '★', joker: true, trap: false, fx: null }); }, expect: harmonyOk, cleanup() { setLink(false); } }],
+  'law-STAR': [{ text: '法則「見【★】即拍」：中軌落下 ★，按 <b>S</b>。', hint: '中軌的 ★ 符合法則：按 S',
+    setup() { setLaw('STAR'); baseBoard(); place('S', K(4, 'GOLD', '●'), K(8, 'CYAN', '★')); }, expect: slapIs('S') }],
+  'law-PAIR10': [{ text: '法則「與殘影相加 = 10」：左軌殘影 3、新牌 7，加起來 10，按 <b>A</b>。', hint: '3 + 7 = 10：按 A',
+    setup() { setLaw('PAIR10'); baseBoard(); place('A', K(3, 'RED', '◆'), K(7, 'CYAN', '●')); }, expect: slapIs('A') }],
+  'law-THREE': [{ text: '法則「見【3】即拍」：右軌落下 3，按 <b>D</b>。', hint: '右軌的 3 符合法則：按 D',
+    setup() { setLaw('THREE'); baseBoard(); place('D', K(8, 'GOLD', '▲'), K(3, 'RED', '✚')); }, expect: slapIs('D') }],
+  judge: [{ text: '牌落下後要在時限內拍，拖太久是 <b>LATE</b>（不得分）。左軌雙生：馬上按 <b>A</b>。', hint: '太慢了：牌落下就按',
+    setup() { setLaw(null); baseBoard(); place('A', K(5, 'CYAN', '●'), K(5, 'GOLD', '▲')); }, expect: slapIs('A') }],
+  overflow: [{ text: '長按牌：按住 <b>D</b>，液柱到頂閃光時<b>放開</b>，別按太久。', hint: () => (tut.holdLate ? '按太久了：到頂閃光那一刻就放開' : '放太早了：等液柱升到頂端'),
+    setup() { setLaw(null); baseBoard(); place('D', K(9, 'RED', '◆'), K(5, 'GOLD', '◆', { hold: true })); }, expect: holdStep('D') }],
+  covered: [{ text: 'NOVA 甩來的牌背蓋住了左軌。<b>等它掀開</b>，看清楚是雙生再按 <b>A</b>。', hint: '掀開後是雙生：按 A',
+    setup() { setLaw(null); baseBoard(); const t = trackById('A'); place('A', K(7, 'CYAN', '●'), K(7, 'RED', '★')); flickHoverStart(t, false); setTimeout(() => flickSlam(t, 1400), 300); }, expect: slapIs('A') }],
+};
 // W6e2：玩家施法經引擎排入下一小節；教學是靜態畫面（音樂不推進），由步驟在示範時直接結算排隊中的施法
 function tutFlushCast() { const q = ME().castQ; if (!q) return; ME().castQ = null; match.cast(0, 1, q.id, MATCH_ENV.now()); }
 function tutLoadout() { ME().loadout = ['FOG', 'FAKE', 'ABSORB']; renderDockAbilities(); updateHud(); }
@@ -11216,7 +11299,7 @@ function startCoachRun(steps, o) {
   camTarget.tilt = cam0.tilt; camTarget.zoom = cam0.zoom; camTarget.sway = 0;
   $('#secName').textContent = o.title;
   state.playing = true;
-  tut.active = true; tut.id = o.id; tut.steps = steps; tut.onExit = o.onExit || null;
+  tut.active = true; tut.id = o.id; tut.steps = steps; tut.onExit = o.onExit || null; tut.demo = !!o.demo; tut.label = o.label || `教學 ${o.id}`;
   $('#coach').hidden = false;
   goStep(0);
 }
@@ -11228,7 +11311,7 @@ function goStep(i) {
   tut.i = i; tut.busy = false;
   const s = tut.steps[i];
   $('#coach').classList.remove('ok');
-  $('#cStep').textContent = `教學 ${tut.id} · ${i + 1} / ${tut.steps.length}`;
+  $('#cStep').textContent = `${tut.label} · ${i + 1} / ${tut.steps.length}`;
   $('#cText').innerHTML = s.text;
   $('#cHint').textContent = tut.note || ''; tut.note = null; // W24：上一步留下的提示（例：建議延遲校正）
   const nb = $('#cNext');
@@ -11262,6 +11345,7 @@ function tutEvent(e) {
   if (s.wait) { if (e.type === 'slap' || e.type === 'harmony') stepFail(); return; }
   if (!s.expect) return;
   tut.evReal = true; const r = s.expect(e); tut.evReal = false; // 真的事件（有副作用的 expect 只在這時動作）
+  if (tut.demo) { if (r === true) { tut.busy = true; $('#coach').classList.add('ok'); tut.timer = setTimeout(() => { if (tut.active) goStep(tut.i); }, 1600); } return; } // W24 示範：做完自動重播
   if (r === true) stepDone();
   else if (r === false) stepFail();
 }
@@ -11305,6 +11389,7 @@ $('#cText').addEventListener('click', (e) => {
     openDemo();
   }
 });
+$('#rNewList').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; startMechRun(b.dataset.demo || b.dataset.drill, !!b.dataset.demo, () => show('#results')); }); // W24
 $('#mTut1').addEventListener('click', () => startTutorial(1));
 $('#mTut2').addEventListener('click', () => startTutorial(2));
 $('#mMatch').addEventListener('click', openSongSelect);
@@ -11403,7 +11488,7 @@ function lanStart(m) {
   resetRun(online.replica.sim.sides[online.seat].loadout, { on: false }, null, online.replica.sim.match);
   dealSeed = online.prepare.seed; deck = online.replica.sim.deck;
   // W23d：線上開局不經 startSong——律動統計、FEVER 光框、溫度計狀態要在這裡重設（否則沿用上一局）。線上效能精簡模式，溫度計用預渲染圖
-  RB_UI.bonus = 0; RB_UI.st = []; document.body.classList.remove('rb-fever'); if ($('#rival')) $('#rival').classList.remove('rb-fever');
+  RB_UI.bonus = 0; RB_UI.st = []; RUN_NEW.length = 0; document.body.classList.remove('rb-fever'); if ($('#rival')) $('#rival').classList.remove('rb-fever');
   thermoReset(false); rhythmHud(); rivalRhythm();
   setSong(def);
   // 影子世界：只給 scheduleStep 判斷「哪一步要出聲」用，不進引擎
@@ -11921,7 +12006,7 @@ $('#btnResume').addEventListener('click', resumeGame);
 $('#btnQuit').addEventListener('click', toMenu);
 $('#btnPause').addEventListener('click', pauseGame);
 $('#cNext').addEventListener('click', coachNext);
-$('#cExit').addEventListener('click', toMenu);
+$('#cExit').addEventListener('click', () => (tut.onExit ? coachExit() : toMenu())); // W24：示範／練習從結算進來就回結算
 $('#btnHarmony').addEventListener('pointerdown', (e) => { e.preventDefault(); harmony(); });
 [0, 1, 2].forEach((i) => $(`#ab${i}`).addEventListener('pointerdown', (e) => { e.preventDefault(); useAbility(i); }));
 // W8：P2 的操作列（觸控）
