@@ -650,7 +650,7 @@
     }
 
     // 4.5 全息投影專用圖樣（灰階線稿，由 Shader 上色；與看板圖樣完全不同）
-    function generateHoloCanvas(idx) {
+    function generateHoloCanvas(idx, textOnly) { // textOnly：W25 錦鯉、膠囊改成 3D 小物時，面板只留文字
       const cv = document.createElement('canvas');
       cv.width = 256; cv.height = 256;
       const ctx = cv.getContext('2d');
@@ -659,7 +659,17 @@
       ctx.strokeStyle = '#ffffff';
       ctx.fillStyle = '#ffffff';
       ctx.lineWidth = 3;
-      if (idx % 3 === 0) { // 錦鯉
+      if (idx % 3 === 0 && textOnly) {
+        ctx.font = '900 46px ' + CJK_FONT;
+        ctx.textAlign = 'center';
+        ctx.fillText('錦鯉', 128, 228);
+      } else if (idx % 3 === 2 && textOnly) {
+        ctx.font = '900 44px ' + CJK_FONT;
+        ctx.textAlign = 'center';
+        ctx.fillText('安眠', 128, 214);
+        ctx.font = 'bold 14px ' + CJK_FONT;
+        ctx.fillText('一夜好眠・藥局有售', 128, 242);
+      } else if (idx % 3 === 0) { // 錦鯉
         ctx.beginPath();
         ctx.ellipse(118, 128, 70, 30, -0.15, 0, Math.PI * 2);
         ctx.stroke();
@@ -1641,11 +1651,110 @@
       const mesh = new THREE.Mesh(geo, mat);
       mesh.position.set(x, y, z);
       hologramGroup.add(mesh);
-      holograms.push({ mesh, mat, colorKey, baseY: y, baseRotY: (x < 0 ? 0.35 : -0.35), seed: Math.random() * 10 });
+      holograms.push({ mesh, mat, colorKey, designIdx, baseY: y, baseRotY: (x < 0 ? 0.35 : -0.35), seed: Math.random() * 10 });
     }
     createHologram(-96, 90, -150, 40, 34, 0, 'accent2');
     createHologram(100, 66, -270, 28, 28, 1, 'accent');
     createHologram(-114, 130, -390, 34, 30, 2, 'accent2');
+
+    // 5.4a W25 全息面板的 3D 小物：錦鯉（8 字游動、擺尾）、安眠膠囊（自轉、偶爾打開）。
+    // 模型 assets/models/holo-props.js（Blender 程序建模，data 內嵌；file:// 可用）；掛在面板底下跟著浮動；面板改畫只有文字的版本（字永遠平面、面向鏡頭）。
+    const holoProps = []; // { kind, group, mats[], parts }
+    const holoPropVert = [
+      'attribute float aU; attribute float aFin;',
+      'uniform float uTime; uniform float uSwim;',
+      'varying vec3 vN; varying vec3 vV; varying float vFin; varying float vY;',
+      'void main() {',
+      '  vec3 p = position;',
+      // 擺尾：越靠尾巴擺幅越大（錦鯉身體沿 +X，側向是 Z）
+      '  p.z += uSwim * sin(aU * 6.0 - uTime * 5.0) * 0.09 * (0.15 + aU * aU);',
+      '  vFin = aFin;',
+      '  vN = normalize(normalMatrix * normal);',
+      '  vec4 mv = modelViewMatrix * vec4(p, 1.0);',
+      '  vV = -mv.xyz; vY = (modelMatrix * vec4(p, 1.0)).y;',
+      '  gl_Position = projectionMatrix * mv;',
+      '}',
+    ].join('\n');
+    const holoPropFrag = [
+      'uniform vec3 uColor; uniform float uTime; uniform float uSeed; uniform float uOpacity;',
+      'varying vec3 vN; varying vec3 vV; varying float vFin; varying float vY;',
+      NOISE_GLSL,
+      'void main() {',
+      '  float fres = pow(1.0 - abs(dot(normalize(vN), normalize(vV))), 1.8);',
+      '  float scan = 0.6 + 0.4 * sin(vY * 2.2 - uTime * 6.0);',
+      '  float fl = 0.85 + 0.15 * vnoise(vec2(uTime * 8.0, uSeed * 11.0));',
+      '  fl *= 1.0 - 0.6 * step(0.96, hash12(vec2(floor(uTime * 6.0), uSeed)));',
+      '  float body = 0.16 + fres * 1.7 + vFin * 0.55;',
+      '  gl_FragColor = vec4(uColor * body * scan * fl * uOpacity, 1.0);',
+      OUT_GLSL,
+      '}',
+    ].join('\n');
+    function holoPropGeo(m) {
+      const b64 = (s, T) => { const bin = atob(s); const u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return new T(u.buffer); };
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.BufferAttribute(b64(m.pos, Float32Array), 3));
+      g.setAttribute('normal', new THREE.BufferAttribute(b64(m.nor, Float32Array), 3));
+      g.setAttribute('aU', new THREE.BufferAttribute(b64(m.u, Float32Array), 1));
+      g.setAttribute('aFin', new THREE.BufferAttribute(b64(m.fin, Float32Array), 1));
+      g.setIndex(new THREE.BufferAttribute(b64(m.idx, Uint16Array), 1));
+      return g;
+    }
+    function holoPropMat(swim) {
+      return new THREE.ShaderMaterial({
+        uniforms: { uColor: { value: new THREE.Color() }, uTime: { value: 0 }, uSeed: { value: Math.random() * 10 }, uOpacity: { value: 0.9 }, uSwim: { value: swim } },
+        vertexShader: holoPropVert, fragmentShader: holoPropFrag,
+        transparent: true, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false, fog: false,
+      });
+    }
+    function buildHoloProps() {
+      const M = root.BA && root.BA.holoProps; if (!M || holoProps.length) return;
+      holograms.forEach((h) => {
+        const k = h.designIdx % 3;
+        if (k === 1) return; // 「夢」字環維持平面
+        const group = new THREE.Group(); const mats = [];
+        if (k === 0) {
+          const mat = holoPropMat(1); mats.push(mat);
+          const fish = new THREE.Mesh(holoPropGeo(M.koi), mat); fish.scale.setScalar(19);
+          group.add(fish);
+          holoProps.push({ kind: 'koi', h, group, mats, fish });
+        } else {
+          const ma = holoPropMat(0), mb = holoPropMat(0); mats.push(ma, mb);
+          const pill = new THREE.Group(); pill.scale.setScalar(16);
+          const a = new THREE.Mesh(holoPropGeo(M.capA), ma), b = new THREE.Mesh(holoPropGeo(M.capB), mb);
+          pill.add(a, b); group.add(pill);
+          holoProps.push({ kind: 'pill', h, group, mats, pill, a, b });
+        }
+        group.position.set(0, 2, 7); // 面板前方
+        h.mesh.add(group);
+        mats.forEach((m) => m.uniforms.uColor.value.set(pal(curTheme)[h.colorKey]));
+        h.mat.uniforms.map.value = holoTexText[k];
+      });
+    }
+    const holoTexText = [mkTex(generateHoloCanvas(0, true)), null, mkTex(generateHoloCanvas(2, true))];
+    if (!isMobile) {
+      if (root.BA && root.BA.holoProps) buildHoloProps();
+      else { const s = document.createElement('script'); s.src = 'assets/models/holo-props.js'; s.onload = buildHoloProps; document.head.appendChild(s); }
+    }
+    function updateHoloProps(t) {
+      holoProps.forEach((p) => {
+        p.mats.forEach((m) => { m.uniforms.uTime.value = t; });
+        if (p.kind === 'koi') {
+          // 8 字游動：位置與朝向（魚頭 +X）
+          const a = t * 0.45 + p.h.seed;
+          const x = Math.sin(a) * 13, y = Math.sin(a * 2) * 4, z = Math.cos(a) * 3;
+          const dx = Math.cos(a) * 13, dy = Math.cos(a * 2) * 8, dz = -Math.sin(a) * 3;
+          p.fish.position.set(x, y, z);
+          p.fish.rotation.set(0, Math.atan2(-dz, dx), Math.atan2(dy, Math.hypot(dx, dz)) * 0.5);
+        } else {
+          p.pill.rotation.set(0.4, t * 0.6, Math.sin(t * 0.4) * 0.5);
+          // 每 9 秒打開一次（0.6 秒張開、停 1.2 秒、0.6 秒合起）
+          const c = (t + p.h.seed * 3) % 9;
+          const o = c < 0.6 ? c / 0.6 : c < 1.8 ? 1 : c < 2.4 ? 1 - (c - 1.8) / 0.6 : 0;
+          const e = o * o * (3 - 2 * o) * 0.22;
+          p.a.position.x = e; p.b.position.x = -e;
+        }
+      });
+    }
 
     // 5.4b 巨型全息廣告（src/holoAd.js；只在 neon 主題＋主選單＋非行動裝置）
     const holoAd = BA.createHoloAd && !isMobile ? BA.createHoloAd(THREE, scene, { renderer }) : null;
@@ -2466,6 +2575,7 @@
         rainMat.uniforms.uBeamColor.value[i].set(col);
       });
       holograms.forEach((h) => h.mat.uniforms.uColor.value.set(P[h.colorKey]));
+      holoProps.forEach((p) => p.mats.forEach((m) => m.uniforms.uColor.value.set(P[p.h.colorKey])));
     }
     applyThemeUniforms(curTheme);
 
@@ -2640,6 +2750,7 @@
           h.mat.uniforms.uTime.value = tSec;
           h.mat.uniforms.uOpacity.value = 0.8 * (1.0 + curPulse * 0.2);
         });
+        updateHoloProps(tSec);
 
         const tPos = trafficGeo.attributes.position.array;
         for (let i = 0; i < trafficCount; i++) {
