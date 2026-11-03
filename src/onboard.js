@@ -7,7 +7,12 @@
   BA.ONBOARD_CFG = {
     tutBpm: 90,        // 教學慢速譜（練習曲 120 BPM 放慢）【推測】
     tutBeatGrace: 5,   // 教學踩拍步：連續幾次沒踩到就放寬成「拍中即過」並建議延遲校正【推測】
-    struggleAt: 3,     // 同一機制這局出錯幾次就重提一次提示、結算建議練習【推測】
+    struggleAt: 3,
+    adviceLoss: 3,     // 同一難度連輸／同一首輸幾場建議降一級；拒絕後再多輸幾場才再問【推測】
+    adviceWin: 3,      // 同一難度連贏幾場（且分數 ≥ NOVA × adviceEase）建議升一級【推測】
+    adviceEase: 1.3,
+    latBeatRate: 0.10, // 踩拍率低於這個、拍中率 ≥ latHitRate → 建議先做延遲校正（不建議降難度）【推測】
+    latHitRate: 0.60,     // 同一機制這局出錯幾次就重提一次提示、結算建議練習【推測】
   };
 
   // 機制表（圖鑑、一行提示、結算新發現共用）。taughtIn：教學已教（圖鑑直接解鎖）。tip：對戰中一行提示（≤ 24 字）；desc：結算／圖鑑的說明（是什麼、怎麼應對）
@@ -62,6 +67,24 @@
     var re = (counts && counts.re) || {}, out = [];
     for (var id in counts) if (id !== 're' && BA.MECHS[id] && counts[id] >= BA.ONBOARD_CFG.struggleAt && !re[id]) out.push(id);
     return out;
+  };
+
+  // 難度建議（設計 §8）。hist：同一難度的累計（換難度歸零）；run：這一局。
+  var LEVELS = ['easy', 'normal', 'hard', 'hell'];
+  BA.levelHistNext = function (hist, run) {
+    var h = hist && hist.level === run.level ? JSON.parse(JSON.stringify(hist)) : { level: run.level, streakLoss: 0, streakWin: 0, songLoss: {} };
+    if (run.win) { h.streakLoss = 0; h.streakWin++; } else { h.streakWin = 0; h.streakLoss++; h.songLoss[run.chartId] = (h.songLoss[run.chartId] || 0) + 1; }
+    return h;
+  };
+  BA.levelAdvice = function (hist, run) {
+    var C = BA.ONBOARD_CFG, i = LEVELS.indexOf(run.level);
+    if (!run || run.kind !== 'match' || i < 0) return null;
+    var h = hist || { streakLoss: 0, streakWin: 0, songLoss: {} };
+    if (run.rhythmHits > 0 && run.onBeat / run.rhythmHits < C.latBeatRate && run.judged > 0 && run.hits / run.judged >= C.latHitRate) return { action: 'latency' };
+    var loss = Math.max(h.streakLoss || 0, (h.songLoss || {})[run.chartId] || 0);
+    if (!run.win && i > 0 && loss >= C.adviceLoss && (h.declinedAt == null || loss >= h.declinedAt + C.adviceLoss)) return { action: 'down', to: LEVELS[i - 1] };
+    if (run.win && i < LEVELS.length - 1 && !h.upDeclined && (h.streakWin || 0) >= C.adviceWin && run.score >= C.adviceEase * run.novaScore) return { action: 'up', to: LEVELS[i + 1] };
+    return null;
   };
 
   if (typeof module !== 'undefined' && module.exports) module.exports = BA;

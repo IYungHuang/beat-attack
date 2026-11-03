@@ -10926,29 +10926,46 @@ function finish() {
     if (free > 0) btn(!profile.talentIntroSeen ? '天賦樹已解鎖！' : `天賦樹 · ${free} 點可用`, talentGain > 0 ? 'btn-main' : 'btn-ghost', () => openTalents(() => show('#results')));
     btn('回主選單', 'btn-ghost', toMenu);
   }
-  renderLevelHint(kind);
+  renderLevelHint(kind, verdict);
   $('#coach').hidden = true;
   $('#rShare').hidden = true;
   show('#results');
   setTimeout(checkPetUnlock, 700); // W12：先讓結算的勝負進場，再揭示搭檔
 }
 
-// W15（Q-T6）：在簡單難度贏滿 3 場後，結算畫面提示一次改成普通（不自動切換；只顯示一次，之後仍可在設定頁改）。
-const NORMAL_HINT_WINS = 3;
-function renderLevelHint(kind) {
+// W24 難度建議（設計 §8，規則 BA.levelAdvice）：一般對戰結算後更新 profile.levelHist（同一難度的連輸／連贏），
+// 依結果問「要不要改成〇〇難度？」或「先做延遲校正」。取代 W15 只在簡單→普通、只問一次的提示（normalHintSeen 不再使用）。
+function renderLevelHint(kind, verdict) {
   const box = $('#rLevelHint');
   if (!box) return;
-  const show = kind === 'match' && !dailyRun && state.novaLevel === 'easy' && BA.novaLevelKey(profile.novaLevel) === 'easy'
-    && (profile.wins || 0) >= NORMAL_HINT_WINS && !profile.normalHintSeen;
-  box.hidden = !show;
-  if (!show) return;
-  profile.normalHintSeen = true; save();
-  $('#rLevelHintText').textContent = `你已經贏了 ${profile.wins} 場。普通難度的 NOVA 出手更快、施法更多，獎勵金幣也更多。要改成普通嗎？（隨時可以在設定裡改回來）`;
-  const cta = $('#rLevelHintCta');
+  box.hidden = true;
+  if (kind !== 'match' || dailyRun) return; // 每日挑戰固定普通；教學、雙人、線上不走這裡
+  const S = rbStat(0), W = match && match.world.rhythm;
+  const run = { kind, level: BA.novaLevelKey(state.novaLevel || profile.novaLevel), chartId: state.chartId, win: verdict === 'win', score: ME().score, novaScore: NV().score,
+    onBeat: W ? S.on : 0, rhythmHits: W ? S.on + S.off : 0, hits: ME().hits, judged: ME().hits + ME().misses + ME().wrongs + ME().traps };
+  const hist = profile.levelHist = BA.levelHistNext(profile.levelHist, run);
+  save();
+  const adv = BA.levelAdvice(hist, run);
+  if (!adv) return;
+  box.hidden = false;
+  const cta = $('#rLevelHintCta'), txt = $('#rLevelHintText');
   cta.innerHTML = '';
-  const mk = (txt, cls, fn) => { const b = document.createElement('button'); b.className = cls; b.textContent = txt; b.addEventListener('click', fn); cta.appendChild(b); return b; };
-  mk('改為普通', 'btn-main', () => { setNovaLevel('normal'); $('#rLevelHintText').textContent = '已改為普通難度，下一場開始生效。'; cta.innerHTML = ''; });
-  mk('先維持簡單', 'btn-ghost', () => { box.hidden = true; });
+  const mk = (t, cls, fn) => { const b = document.createElement('button'); b.className = cls; b.textContent = t; b.addEventListener('click', fn); cta.appendChild(b); return b; };
+  if (adv.action === 'latency') {
+    txt.textContent = '這局拍中不少，但幾乎沒踩在拍上：可能是聲音延遲（藍牙耳機特別明顯）。先做一次延遲校正，再看要不要換難度。';
+    mk('去做延遲校正', 'btn-main', () => openSettings('audio'));
+    mk('不用', 'btn-ghost', () => { box.hidden = true; });
+    return;
+  }
+  const name = BA.novaLevelMeta[adv.to].name, loss = Math.max(hist.streakLoss, hist.songLoss[run.chartId] || 0);
+  txt.textContent = adv.action === 'down'
+    ? `這個難度已經輸了 ${loss} 場。要不要改成${name}難度？（隨時可以在設定裡改回來）`
+    : `連贏 ${hist.streakWin} 場，而且贏得輕鬆。要不要改成${name}難度？NOVA 更強，金幣也更多。`;
+  mk(`改為${name}`, 'btn-main', () => { setNovaLevel(adv.to); txt.textContent = `已改為${name}難度，下一場開始生效。`; cta.innerHTML = ''; });
+  mk('不用', 'btn-ghost', () => {
+    if (adv.action === 'down') profile.levelHist.declinedAt = loss; else profile.levelHist.upDeclined = true;
+    save(); box.hidden = true;
+  });
 }
 
 // ======================================================================

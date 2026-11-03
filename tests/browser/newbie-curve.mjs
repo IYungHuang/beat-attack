@@ -1,5 +1,5 @@
 // W15b：新手難度曲線。新存檔預設 easy、舊存檔不動；教學勝利不計勝場（Q-T10）；選曲「新手推薦」＋預設曲（Q-T5）；
-// easy 贏滿 3 場在結算提示一次改普通、不自動切換（Q-T6）；星級施法倍率預設 1（Q-T7）。
+// easy 輕鬆連贏 3 場在結算建議改普通、不自動切換（Q-T6，W24 改由 BA.levelAdvice 判斷）；星級施法倍率預設 1（Q-T7）。
 // 截圖：/workspace/w15-<畫面>-<主題>-<desktop|mobile>.png（BA_OUT_DIR 可改）。
 // 用法：node tests/browser/newbie-curve.mjs
 import assert from 'node:assert/strict';
@@ -78,12 +78,12 @@ async function run(name, viewport) {
     assert.deepEqual(later, { sel: 'night', badges: 0 }, name + ': 選過的曲優先；3 勝後不再顯示推薦');
     await page.evaluate(() => { stopAll(); toMenu(); });
 
-    // ---- Q-T6：easy 贏到第 3 場才提示一次；不自動切換；按「改為普通」才改 ----
+    // ---- Q-T6（W24 起 BA.levelAdvice）：easy 輕鬆連贏到第 3 場才建議；不自動切換；按「改為普通」才改 ----
     await page.evaluate((b) => { profile = Object.assign(freshProfile(), b); save(); }, base());
     let r = await winMatch(page); assert.deepEqual(r, { wins: 1, hint: false, lvl: 'easy' }, name + ': 1 勝無提示');
     r = await winMatch(page); assert.deepEqual(r, { wins: 2, hint: false, lvl: 'easy' }, name + ': 2 勝無提示');
     r = await winMatch(page); assert.deepEqual(r, { wins: 3, hint: true, lvl: 'easy' }, name + ': 3 勝提示、不自動切換');
-    assert.match(await page.textContent('#rLevelHintText'), /贏了 3 場/);
+    assert.match(await page.textContent('#rLevelHintText'), /連贏 3 場.*普通/);
     for (const t of THEMES) {
       await page.evaluate((t) => { setTheme(t); document.querySelector('#rLevelHint').scrollIntoView({ block: 'center' }); }, t);
       await page.waitForTimeout(700);
@@ -91,17 +91,18 @@ async function run(name, viewport) {
     }
     await page.evaluate(() => setTheme('dystopia'));
     await page.click('#rLevelHintCta .btn-main');
-    const after = await page.evaluate(() => ({ lvl: profile.novaLevel, saved: JSON.parse(localStorage.getItem(SAVE_KEY)).novaLevel, text: document.querySelector('#rLevelHintText').textContent, seen: profile.normalHintSeen }));
-    assert.deepEqual([after.lvl, after.saved, after.seen], ['normal', 'normal', true], name + ': 按了才改普通並存檔');
+    const after = await page.evaluate(() => ({ lvl: profile.novaLevel, saved: JSON.parse(localStorage.getItem(SAVE_KEY)).novaLevel, text: document.querySelector('#rLevelHintText').textContent, }));
+    assert.deepEqual([after.lvl, after.saved], ['normal', 'normal'], name + ': 按了才改普通並存檔');
     assert.match(after.text, /已改為普通/);
     r = await winMatch(page, { novaLevel: 'normal' }); assert.equal(r.hint, false, name + ': 普通難度不再提示');
 
-    // 「先維持簡單」：關掉、之後不再出現（只提示一次），難度不變
-    await page.evaluate((b) => { profile = Object.assign(freshProfile(), b, { wins: 2 }); save(); }, base());
+    // 「不用」：關掉、這個難度之後不再建議升級，難度不變
+    await page.evaluate((b) => { profile = Object.assign(freshProfile(), b, { wins: 0 }); save(); }, base());
+    await winMatch(page); await winMatch(page);
     r = await winMatch(page); assert.equal(r.hint, true);
     await page.click('#rLevelHintCta .btn-ghost');
     assert.equal(await page.evaluate(() => document.querySelector('#rLevelHint').hidden), true);
-    r = await winMatch(page); assert.deepEqual(r, { wins: 4, hint: false, lvl: 'easy' }, name + ': 只提示一次、維持簡單');
+    r = await winMatch(page); assert.deepEqual(r, { wins: 4, hint: false, lvl: 'easy' }, name + ': 拒絕後不再建議、維持簡單');
     // 舊存檔（normal）贏再多也不提示
     await page.evaluate((b) => { profile = Object.assign(freshProfile(), b, { novaLevel: 'normal', wins: 5 }); save(); }, base());
     r = await winMatch(page, { novaLevel: 'normal' }); assert.equal(r.hint, false, name + ': normal 存檔不提示');

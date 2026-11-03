@@ -48,3 +48,45 @@ test('mechStruggle：同一機制這局出錯達門檻（3 次）就重提；這
   assert.deepEqual(f({ overflow: 4, re: { overflow: true } }), [], '重提過');
   assert.deepEqual(f({}), []);
 });
+
+test('levelHistNext：同一難度累計連輸／連贏、各曲輸的次數；換難度歸零', () => {
+  const f = BA.levelHistNext;
+  let h = f(null, { level: 'normal', chartId: 'x', win: false });
+  assert.deepEqual(h, { level: 'normal', streakLoss: 1, streakWin: 0, songLoss: { x: 1 } });
+  h = f(h, { level: 'normal', chartId: 'y', win: false });
+  assert.deepEqual([h.streakLoss, h.songLoss], [2, { x: 1, y: 1 }]);
+  h = f(h, { level: 'normal', chartId: 'x', win: true });
+  assert.deepEqual([h.streakLoss, h.streakWin, h.songLoss.x], [0, 1, 1], '贏了連輸歸零，各曲紀錄保留');
+  h = f({ ...h, declinedAt: 3 }, { level: 'hard', chartId: 'x', win: false });
+  assert.deepEqual(h, { level: 'hard', streakLoss: 1, streakWin: 0, songLoss: { x: 1 } }, '換難度全部歸零（含拒絕紀錄）');
+});
+
+test('levelAdvice：只在一般對戰給建議；延遲優先、連輸降級（拒絕冷卻 3 場）、輕鬆連贏升級', () => {
+  const f = BA.levelAdvice;
+  const run = (o) => ({ kind: 'match', level: 'normal', chartId: 'x', win: false, score: 1000, novaScore: 1200, onBeat: 8, rhythmHits: 40, hits: 40, judged: 50, ...o });
+  const hist = (o) => ({ level: 'normal', streakLoss: 0, streakWin: 0, songLoss: {}, ...o });
+  // 不是一般對戰
+  for (const kind of ['daily', 'tut1', 'tut2', 'twoP', 'online']) assert.equal(f(hist({ streakLoss: 5 }), run({ kind })), null, kind);
+  // 降級
+  assert.deepEqual(f(hist({ streakLoss: 3 }), run()), { action: 'down', to: 'easy' });
+  assert.equal(f(hist({ streakLoss: 2 }), run()), null);
+  assert.deepEqual(f(hist({ streakLoss: 1, songLoss: { x: 3 } }), run()), { action: 'down', to: 'easy' }, '同一首輸 3 次');
+  assert.equal(f(hist({ streakLoss: 1, songLoss: { y: 3 } }), run()), null, '別首輸的不算');
+  assert.deepEqual(f(hist({ level: 'hell', streakLoss: 3 }), run({ level: 'hell' })), { action: 'down', to: 'hard' });
+  assert.equal(f(hist({ level: 'easy', streakLoss: 9 }), run({ level: 'easy' })), null, '已是簡單');
+  // 拒絕冷卻：在第 3 場拒絕 → 第 4、5 場不問，第 6 場再問
+  assert.equal(f(hist({ streakLoss: 4, declinedAt: 3 }), run()), null);
+  assert.equal(f(hist({ streakLoss: 5, declinedAt: 3 }), run()), null);
+  assert.deepEqual(f(hist({ streakLoss: 6, declinedAt: 3 }), run()), { action: 'down', to: 'easy' });
+  // 延遲校正優先：踩拍率 < 10%、拍中率 ≥ 60%
+  assert.deepEqual(f(hist({ streakLoss: 3 }), run({ onBeat: 3, rhythmHits: 40, hits: 40, judged: 50 })), { action: 'latency' });
+  assert.deepEqual(f(hist({ streakLoss: 3 }), run({ onBeat: 3, rhythmHits: 40, hits: 20, judged: 50 })), { action: 'down', to: 'easy' }, '拍中率低是真的太難');
+  assert.equal(f(hist(), run({ onBeat: 0, rhythmHits: 0, hits: 40, judged: 50 })), null, '沒有節奏模式資料');
+  assert.equal(f(hist(), run({ onBeat: 4, rhythmHits: 40 })), null, '踩拍率 10% 不算低');
+  // 升級：連贏 3 場且分數 ≥ NOVA 1.3 倍
+  assert.deepEqual(f(hist({ streakWin: 3 }), run({ win: true, score: 1300, novaScore: 1000 })), { action: 'up', to: 'hard' });
+  assert.equal(f(hist({ streakWin: 3 }), run({ win: true, score: 1290, novaScore: 1000 })), null, '贏得不輕鬆');
+  assert.equal(f(hist({ streakWin: 2 }), run({ win: true, score: 2000, novaScore: 1000 })), null);
+  assert.equal(f(hist({ level: 'hell', streakWin: 5 }), run({ level: 'hell', win: true, score: 2000, novaScore: 1000 })), null, '已是地獄');
+  assert.equal(f(hist({ streakWin: 4, upDeclined: true }), run({ win: true, score: 2000, novaScore: 1000 })), null, '升級拒絕過：這個難度不再問');
+});
