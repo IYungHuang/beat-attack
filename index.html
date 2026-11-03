@@ -462,7 +462,16 @@ html { --rb-col: #ffe476; } html[data-theme="neon"] { --rb-col: #59ff70; } html[
 .card.prev .rb-ring { display: none; }
 .card .rb-ring.rb-trail { border-width: 2px; box-shadow: none; } /* 收縮時拖在後面的淡殘影 */
 .rb-stat i { font-style: normal; color: var(--gold, #ffd75e); }
-#rival.rb-fever { box-shadow: 0 0 0 2px rgba(255,200,80,.85), 0 0 22px rgba(255,190,60,.55); } /* W23：NOVA 在 FEVER */
+#rival.rb-fever { box-shadow: 0 0 0 2px var(--rb-col), 0 0 22px var(--rb-col); } /* W23：NOVA 在 FEVER（節奏色） */
+/* W23d NOVA 律動（製作人 2026-11-03 選丙）：倍率標籤＋連續燈（離 FEVER 還差幾次）；FEVER 時整框發光＋上方倒數 */
+#rival .rv-rb { display: flex; align-items: center; gap: 8px; margin: 2px 0 4px; }
+#rival .rv-mult { background: var(--rb-col); color: #14100a; border-radius: 5px; padding: 1px 7px; font-size: 12px; font-weight: 800; line-height: 1.4; }
+#rival .rv-dots { display: flex; gap: 3px; }
+#rival .rv-dots i { width: 7px; height: 7px; border-radius: 50%; background: rgba(255,255,255,.16); }
+#rival .rv-dots i.on { background: var(--rb-col); box-shadow: 0 0 5px var(--rb-col); }
+[data-theme="white"] #rival .rv-dots i { background: rgba(0,0,0,.14); }
+[data-theme="white"] #rival .rv-dots i.on { background: #e86f00; box-shadow: none; }
+#rival .rv-fever { position: absolute; left: 50%; top: -12px; transform: translateX(-50%); background: var(--rb-col); color: #14100a; font-size: 12px; font-weight: 800; padding: 1px 10px; border-radius: 6px; white-space: nowrap; z-index: 2; }
 .rb-stat.fever i, .rb-stat.fever b { color: #ffd75e; text-shadow: 0 0 10px rgba(255,190,60,.9); }
 /* 長按牌：牌面下緣外一條光帶，按住時由左往右充能，右端刻度＝放開點；左上角小長條記號 */
 /* W23 長按牌（製作人 2026-11-03）：牌右側一支溫度計（Blender 照製作人參考圖建模、預渲染，assets/art/thermo-*；三主題配色）。
@@ -481,6 +490,10 @@ html { --rb-col: #ffe476; } html[data-theme="neon"] { --rb-col: #59ff70; } html[
 /* FEVER 邊框光 */
 #rbEdge { position: absolute; inset: 0; pointer-events: none; z-index: 40; opacity: 0; box-shadow: inset 0 0 70px 18px rgba(255,190,60,.75), inset 0 0 0 3px rgba(255,225,130,.9); border-radius: inherit; }
 body:not(.rb-fever) #rbEdge { display: none; }
+/* W23d：本地雙人／對戰檢視時 P1 的邊框光只框自己半邊；另一半（P2 或 NOVA）用 #rbEdge2（在 #half2 裡，#half2.rb-fever 時顯示） */
+body.two-p.split-lr #rbEdge { right: 50%; } body.two-p.split-tb #rbEdge { bottom: 50%; } body.pve-split #rbEdge { right: 30%; }
+#rbEdge2 { position: absolute; inset: 0; pointer-events: none; z-index: 40; opacity: 0; box-shadow: inset 0 0 70px 18px rgba(255,190,60,.75), inset 0 0 0 3px rgba(255,225,130,.9); }
+#half2:not(.rb-fever) #rbEdge2 { display: none; }
 .tshadow > i { position: absolute; left: 50%; top: 50%; border-radius: 50%; opacity: 0; pointer-events: none; will-change: transform, opacity; } /* 一開始就建好圖層：第一拍才建層會讓開局卡一幀（perf-retina whiteStart 實測） */
 .bf-pulse { width: 240px; height: 140px; margin: -70px 0 0 -120px; background: radial-gradient(closest-side, rgba(150,245,255,.95), rgba(55,232,255,.45) 45%, rgba(55,232,255,0)); }
 .bf-land { width: 170px; height: 100px; margin: -50px 0 0 -85px; border: 3px solid rgba(255,255,255,.95); box-shadow: 0 0 14px rgba(150,245,255,.8), inset 0 0 10px rgba(150,245,255,.6); }
@@ -1079,6 +1092,14 @@ body:not(.in-game) #skimHandLayer { display: none; }
 #ssMute[aria-pressed="true"] { border-color: rgba(255,100,100,.5); color: #ff8b8b; }
 .hint { font-size: 12px; color: var(--dim); }
 .results { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 10px; }
+/* W23d 結算律動統計（製作人 2026-11-03）：你和 NOVA 並排 */
+.rb-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.rb-table th, .rb-table td { padding: 6px 4px; border-top: 1px solid var(--faint); text-align: right; font-variant-numeric: tabular-nums; }
+.rb-table th:first-child, .rb-table td:first-child { text-align: left; color: var(--dim); font-weight: 400; }
+.rb-table tr:first-child th { border-top: 0; font-size: 12px; letter-spacing: .06em; }
+.rb-table th.me { color: var(--good, #4dd0c0); } .rb-table th.nv { color: var(--bad, #ff6d6d); }
+.rb-table td.lead { color: var(--rb-col); font-weight: 700; }
+.r2-table tr.r2-sec td { color: var(--rb-col); font-weight: 700; padding-top: 12px; text-align: left; }
 .rs { border: 1px solid var(--faint); border-radius: 10px; padding: 12px; background: rgba(16,12,36,.7); }
 .rs b { display: block; font-family: var(--f-display); font-size: 26px; font-variant-numeric: tabular-nums; }
 .grade {
@@ -1533,6 +1554,8 @@ body.two-p #hud .hud-l::before { content: 'P1'; font-family: var(--f-display); f
 #lanPanels .lp .bar { height: 3px; margin-top: 4px; background: rgba(255,255,255,.12); border-radius: 2px; overflow: hidden; }
 #lanPanels .lp .bar i { display: block; height: 100%; background: #ffd34d; }
 #lanPanels .lp.lead { border-color: #ffd34d; }
+#lanPanels .lp-rb { float: right; margin-top: 1px; background: var(--rb-col); color: #14100a; border-radius: 4px; padding: 0 5px; font-size: 11px; font-weight: 800; } /* W23d */
+#lanPanels .lp.rb-fever { box-shadow: 0 0 0 2px var(--rb-col), 0 0 14px var(--rb-col); }
 .tp-row { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
 .tp-row select { margin-left: 6px; padding: 6px 8px; background: #120d24; color: #fff; border: 1px solid rgba(255,255,255,.2); border-radius: 8px; }
 .tp-split { display: flex; gap: 6px; }
@@ -3586,6 +3609,7 @@ document.documentElement.dataset.theme = window.__theme;
       </div>
       <div class="stat combo"><span class="lbl">Combo</span><b id="p2Combo">0</b></div>
       <div class="stat"><span class="lbl">Score</span><b id="p2Score">0</b></div>
+      <div class="stat rb-stat" id="rbStat2" hidden><span class="lbl">律動 <i id="rbMult2">×1</i></span><b id="rbBonus2">0</b></div>
     </div>
   </header>
   <div id="prog"><i id="head"></i></div>
@@ -3624,6 +3648,8 @@ document.documentElement.dataset.theme = window.__theme;
     <div id="rival" hidden>
       <div class="rv-head"><b>NOVA</b><span class="lbl">AI 對手</span></div>
       <div class="rv-score"><b id="rvScore">0</b><span id="rvFrozen" class="rv-frozen" hidden>FROZEN</span><span id="rvCombo">0 連擊</span></div>
+      <div class="rv-rb" id="rvRb" hidden><span class="rv-mult" id="rvMult">×1</span><span class="rv-dots" id="rvDots"></span></div>
+      <span class="rv-fever" id="rvFever" hidden></span>
       <div class="ebar small"><i id="rvEn"></i></div>
       <div class="rv-tops" id="rvTops"></div>
       <div class="rv-tags" id="rvTags"></div>
@@ -4315,6 +4341,10 @@ document.documentElement.dataset.theme = window.__theme;
       <div class="rs"><span class="lbl">Late</span><b id="rLate">0</b></div>
       <div class="rs"><span class="lbl">拍錯</span><b id="rWrong">0</b></div>
       <div class="rs"><span class="lbl">踩陷阱</span><b id="rTrap">0</b></div>
+    </div>
+    <div class="box" id="rRhythm" hidden>
+      <h3>律動</h3>
+      <table class="rb-table" id="rRhythmT"></table>
     </div>
     <div class="box" id="rRewards">
       <h3>獎勵</h3>
@@ -5511,20 +5541,28 @@ function flushDeals() {
 function beatFloor(down) {
   const lag = Math.round(inputLagSec() * 1000);
   const list = twoP() || pveSplit() ? tracks.concat(tracks2) : tracks;
-  const fev = !!match.world.rhythm && rbFever(ME().rb), F = fev ? 1.35 : 1; // W23 FEVER：地板光更亮更大
-  if (match.world.rhythm) rhythmHud(); // FEVER 倒數每拍更新
-  const peak = (down ? 1 : 0.7) * (fev ? 1 : 1);
-  const k = REDUCED ? [{ opacity: peak * 0.6 }, { opacity: 0 }]
-    : [{ opacity: 0, transform: `scale(${0.7 * F})` }, { opacity: peak, transform: `scale(${0.85 * F})`, offset: 0.12 }, { opacity: peak * (fev ? 0.8 : 0.55), transform: `scale(${(down ? 1.05 : 0.98) * F})`, offset: 0.45 }, { opacity: 0, transform: `scale(${(down ? 1.3 : 1.12) * F})` }];
+  const fevOf = (sd) => !!match.world.rhythm && rbFever(sideOf(sd).rb); // W23d：每一方各自的 FEVER（P2／對戰檢視的 NOVA 半邊也有）
+  const fev = fevOf(0), fev2 = (twoP() || pveSplit()) && fevOf(1);
+  if (match.world.rhythm) { rhythmHud(); rivalRhythm(); if (online.on) renderLanPanels(); } // FEVER 倒數每拍更新（NOVA 面板、線上其他玩家小面板同）
+  const keys = (fv) => { const F = fv ? 1.35 : 1, peak = down ? 1 : 0.7; return REDUCED ? [{ opacity: peak * 0.6 }, { opacity: 0 }]
+    : [{ opacity: 0, transform: `scale(${0.7 * F})` }, { opacity: peak, transform: `scale(${0.85 * F})`, offset: 0.12 }, { opacity: peak * (fv ? 0.8 : 0.55), transform: `scale(${(down ? 1.05 : 0.98) * F})`, offset: 0.45 }, { opacity: 0, transform: `scale(${(down ? 1.3 : 1.12) * F})` }]; };
   for (const t of list) {
     if (t.el.classList.contains('off')) continue;
-    const a = t.shadowEl.querySelector('.bf-pulse').animate(k, { duration: (down ? 520 : 400) * (fev ? 1.2 : 1), delay: lag, easing: 'ease-out' });
+    const fv = (t.side || 0) === 1 ? fev2 : fev;
+    const a = t.shadowEl.querySelector('.bf-pulse').animate(keys(fv), { duration: (down ? 520 : 400) * (fv ? 1.2 : 1), delay: lag, easing: 'ease-out' });
     a.id = down ? 'beat-down' : 'beat';
   }
   if (fev) { // W23 FEVER 邊框光：畫面四周跟拍子脈動
     let edge = $('#rbEdge');
     if (!edge) { edge = document.createElement('div'); edge.id = 'rbEdge'; edge.setAttribute('aria-hidden', 'true'); viewport.appendChild(edge); }
     edge.animate(REDUCED ? [{ opacity: 0.5 }, { opacity: 0.25 }] : [{ opacity: down ? 1 : 0.75 }, { opacity: 0.2 }], { duration: down ? 520 : 400, delay: lag, easing: 'ease-out', fill: 'both' });
+  }
+  const h2 = $('#half2');
+  if (h2) h2.classList.toggle('rb-fever', !!fev2);
+  if (fev2) { // P2／NOVA 半邊的 FEVER 邊框光
+    let e2 = $('#rbEdge2');
+    if (!e2) { e2 = document.createElement('div'); e2.id = 'rbEdge2'; e2.setAttribute('aria-hidden', 'true'); h2.appendChild(e2); }
+    e2.animate(REDUCED ? [{ opacity: 0.5 }, { opacity: 0.25 }] : [{ opacity: down ? 1 : 0.75 }, { opacity: 0.2 }], { duration: down ? 520 : 400, delay: lag, easing: 'ease-out', fill: 'both' });
   }
 }
 // 牌落地那一刻（d 秒後）地板閃一圈白光
@@ -8683,7 +8721,51 @@ function resetRun(loadout = ME().loadout, nova = { on: NV().on }, twoPOpts = nul
 // ?rhythm=0 關閉（舊玩法，測試用）、1 每拍一張、2 每兩拍一張（預設）。瀏覽器測試預設關（helpers.mjs 設 __BA_TEST_NO_RHYTHM），要測的明確打開。
 const RHYTHM_URL = (() => { const m = location.search.match(/[?&]rhythm=([012])(&|$)/); return m ? Number(m[1]) : null; })();
 const rhythmEvery = () => (RHYTHM_URL != null ? RHYTHM_URL : window.__BA_TEST_NO_RHYTHM ? 0 : BA.RHYTHM_CFG.every);
-const RB_UI = { bonus: 0 }; // 這局玩家累積的律動分（只顯示「其中多少是律動分」；分數本身在引擎）
+const RB_UI = { bonus: 0, st: [] }; // bonus：這局玩家累積的律動分（只顯示「其中多少是律動分」；分數本身在引擎）
+// W23d 結算律動統計（每一方，從引擎 rhythm 事件累計）：on／off＝踩拍與沒踩到的拍中、hold／holdN＝長按成功／拍中的長按牌、mult＝最高倍率、fever＝次數、pts＝律動分
+const rbStat = (i) => RB_UI.st[i] || (RB_UI.st[i] = { on: 0, off: 0, hold: 0, holdN: 0, mult: 1, fever: 0, pts: 0 });
+function rbCount(e) {
+  const S = rbStat(e.side | 0);
+  if (e.kind === 'onbeat') { S.on++; S.mult = Math.max(S.mult, e.mult || 1); }
+  else if (e.kind === 'off') S.off++;
+  else if (e.kind === 'hold') { S.hold++; S.holdN++; }
+  else if (e.kind === 'holdFail') S.holdN++;
+  else if (e.kind === 'fever') S.fever++;
+  if (e.pts) S.pts += e.pts;
+}
+// 律動統計的列（單人結算、雙人結算共用）：[標籤, 顯示, 比較值]
+const rbPct = (S) => { const n = S.on + S.off; return n ? `${Math.round(S.on / n * 100)}%（${S.on}／${n}）` : '—'; };
+const RB_ROWS = [
+  ['踩拍率', rbPct, (S) => (S.on + S.off ? S.on / (S.on + S.off) : -1)],
+  ['長按成功', (S) => `${S.hold}／${S.holdN}`, (S) => (S.holdN ? S.hold / S.holdN : -1)],
+  ['最高倍率', (S) => fmtMult(S.mult), (S) => S.mult],
+  ['FEVER', (S) => `${S.fever} 次`, (S) => S.fever],
+  ['律動分', (S) => S.pts.toLocaleString(), (S) => S.pts],
+];
+// 結算的律動區塊：踩拍率、長按成功、最高倍率、FEVER、律動分；單人對 NOVA 時並排 NOVA（較好的一方用節奏色標出）
+function rhythmResults() {
+  const box = $('#rRhythm'); if (!box) return;
+  const W = match && match.world.rhythm; box.hidden = !W; if (!W) return;
+  const nova = NV().on && !twoP() && !online.on, a = rbStat(0), b = rbStat(1), rows = RB_ROWS;
+  const head = `<tr><th></th><th class="me">你</th>${nova ? '<th class="nv">NOVA</th>' : ''}</tr>`;
+  $('#rRhythmT').innerHTML = head + rows.map(([lbl, fmt, val]) => {
+    const va = val(a), vb = val(b), la = nova && va > vb ? ' class="lead"' : '', lb = nova && vb > va ? ' class="lead"' : '';
+    return `<tr><td>${lbl}</td><td${la}>${fmt(a)}</td>${nova ? `<td${lb}>${fmt(b)}</td>` : ''}</tr>`;
+  }).join('');
+}
+// NOVA 小面板：倍率＋連續燈（feverNeed − streak＝還差幾次）；FEVER 時全亮、上方倒數。單人對 NOVA 才有（雙人、線上沒有這個面板）
+function rivalRhythm() {
+  const el = $('#rvRb'); if (!el) return;
+  const W = match && match.world.rhythm, on = !!W && !online.on && !twoP() && NV().on;
+  el.hidden = !on; if (!on) { $('#rvFever').hidden = true; return; }
+  const R = NV().rb, f = rbFever(R), n = W.feverAt;
+  const lit = f ? n : R ? Math.max(0, Math.min(n, n - (R.feverNeed - R.streak))) : 0;
+  $('#rvMult').textContent = fmtMult(rbMultOf(R));
+  const d = $('#rvDots'); if (d.childElementCount !== n) d.innerHTML = '<i></i>'.repeat(n);
+  [...d.children].forEach((x, i) => x.classList.toggle('on', i < lit));
+  const fv = $('#rvFever'); fv.hidden = !f;
+  if (f) fv.textContent = `NOVA FEVER ${Math.max(0, Math.ceil((R.feverUntil - clockNow()) / (4 * STEP)))}`;
+}
 const fmtMult = (m) => '×' + m.toFixed(2).replace(/\.?0+$/, '');
 const rbMultOf = (R) => (!R ? 1 : 1 + match.world.rhythm.multStep * Math.min(Math.max(R.streak - 1, 0), Math.round((match.world.rhythm.multMax - 1) / match.world.rhythm.multStep)));
 const rbFever = (R) => !!R && R.feverUntil > 0 && !!audio.ctx && clockNow() < R.feverUntil;
@@ -8696,14 +8778,28 @@ function rhythmHud() {
   el.classList.toggle('fever', f);
   $('#rbMult').textContent = f ? `FEVER ${Math.max(0, Math.ceil((R.feverUntil - clockNow()) / (4 * STEP)))}` : fmtMult(rbMultOf(R));
   $('#rbBonus').textContent = RB_UI.bonus;
+  const el2 = $('#rbStat2'); if (!el2) return; // W23d：本地雙人 P2 也有律動欄（律動分＝P2 這局累積）
+  el2.hidden = !twoP(); if (!twoP()) return;
+  const R2 = sideOf(1).rb, f2 = rbFever(R2);
+  el2.classList.toggle('fever', f2);
+  $('#rbMult2').textContent = f2 ? `FEVER ${Math.max(0, Math.ceil((R2.feverUntil - clockNow()) / (4 * STEP)))}` : fmtMult(rbMultOf(R2));
+  $('#rbBonus2').textContent = rbStat(1).pts;
 }
 // 引擎 rhythm 事件 → 畫面。sd＝畫面的一方；單人局 NOVA 的事件（e.side 1）只更新 NOVA 小面板
 function rhythmEvent(e, sd, t) {
+  rbCount(e); // W23d 結算統計（雙方）
   if (!twoP() && e.side === 1) {
+    if (pveSplit()) { // W23d：對戰檢視時 NOVA 半邊也跳律動字、進 FEVER 跳字（地板光／邊框光由 beatFloor 畫）
+      if (e.kind === 'onbeat' && t) popAt(t, `ON BEAT ${fmtMult(e.mult)}`, 'rb', { above: true });
+      else if (e.kind === 'hold' && t) popAt(t, 'HOLD ✓', 'rb', { above: true });
+      else if (e.kind === 'fever') popAbility('NOVA FEVER!', 'gold', 1);
+      else if (e.kind === 'feverEnd' && $('#half2')) $('#half2').classList.remove('rb-fever');
+    }
     if (e.kind === 'onbeat') rivalFeed(`NOVA ON BEAT ${fmtMult(e.mult)}`, '');
     else if (e.kind === 'hold') rivalFeed('NOVA HOLD ✓', '');
     else if (e.kind === 'fever') rivalFeed('NOVA FEVER!', 'bad');
     $('#rival') && $('#rival').classList.toggle('rb-fever', e.kind === 'fever' || (e.kind !== 'feverEnd' && rbFever(NV().rb)));
+    rivalRhythm();
     return;
   }
   const mine = sd === 0;
@@ -8725,9 +8821,9 @@ function rhythmEvent(e, sd, t) {
       else rhythmOverflow(el);
     }
     if (t) popAt(t, e.kind === 'hold' ? `HOLD ✓ +${e.pts}` : e.early ? '放太早' : '按太久', e.kind === 'hold' ? 'rb' : 'rbinfo', { above: true });
-  } else if (e.kind === 'fever') { if (mine) { document.body.classList.add('rb-fever'); popAbility('FEVER!', 'gold', sd); } }
-  else if (e.kind === 'feverEnd') { if (mine) document.body.classList.remove('rb-fever'); }
-  if (mine) rhythmHud();
+  } else if (e.kind === 'fever') { if (mine) document.body.classList.add('rb-fever'); popAbility('FEVER!', 'gold', sd); } // W23d：P2 進 FEVER 也跳字（邊框光由 beatFloor 依每一方畫）
+  else if (e.kind === 'feverEnd') { if (mine) document.body.classList.remove('rb-fever'); else if ($('#half2')) $('#half2').classList.remove('rb-fever'); }
+  rhythmHud();
 }
 // 按太久（製作人 2026-11-03）：溫度計抖一下、頂環冒紅光、液滴從頂環噴出，液柱再流回去（只動 transform／opacity）
 function rhythmOverflow(el) {
@@ -8853,7 +8949,7 @@ window.addEventListener('keyup', (e) => {
 });
 function startSong(def, opts) {
   if (!chartUsable(def)) return;
-  RB_UI.bonus = 0; document.body.classList.remove('rb-fever'); if ($('#rival')) $('#rival').classList.remove('rb-fever');
+  RB_UI.bonus = 0; RB_UI.st = []; document.body.classList.remove('rb-fever'); if ($('#rival')) $('#rival').classList.remove('rb-fever');
   // W23 節奏模式：教學以外預設開（設計 §3：教學腳本另在教學分支重寫）；回放沿用原場（舊回放沒有＝舊玩法）
   const rhythmEv = opts.replay ? (opts.replay.rhythm ? opts.replay.rhythm.every : 0) : (/^tut/.test(opts.kind) ? 0 : rhythmEvery());
   const rhythm = !rhythmEv ? null : opts.replay ? opts.replay.rhythm : BA.rhythmInit(opts.twoP ? null : opts.novaLevel, rhythmEv);
@@ -8890,7 +8986,7 @@ function startSong(def, opts) {
     : (opts.kind === 'match' && opts.rival && !opts.twoP && !online.on && FLICK_TEST !== 0 && BA.flickInit ? { ...BA.flickInit(opts.novaLevel), ...(FLICK_TEST != null ? { rate: FLICK_TEST, novaRate: FLICK_TEST } : {}) } : null);
   if (flick) match.world.flick = flick;
   if (rhythm) match.world.rhythm = rhythm; // W23
-  rhythmHud(); // 舊玩法的局（教學、?rhythm=0、舊回放）把律動欄藏起來
+  rhythmHud(); rivalRhythm(); // 舊玩法的局（教學、?rhythm=0、舊回放）把律動欄藏起來
   thermoReset(!!rhythm && !opts.twoP); // W23b：即時 3D 溫度計（本地雙人沿用預渲染圖）
   // 換位牌等級（製作人 2026-11-03）：對戰 NOVA、每日挑戰、本地雙人；NOVA 難度與曲子星級取較簡單的（雙人只看星級）。
   // 線上、教學、練習不設＝舊規則。回放沿用原場等級（舊回放沒有＝舊規則）。
@@ -10128,7 +10224,8 @@ function finish2P() {
     <div class="verdict ${w === -1 ? 'draw' : 'win'}">${w === -1 ? '平手' : `${PN(w)} 勝利`}</div>
     <div class="side nova"><span class="lbl">P2</span><b>${b.score}</b></div>`;
   const rows = [['總分', 'score'], ['最大連擊', 'maxCombo'], ['共鳴', 'harmonies'], ['拍中', 'hits'], ['漏拍', 'misses'], ['拍錯', 'wrongs'], ['陷阱', 'traps']];
-  $('#r2Table').innerHTML = `<tr><th></th><th>P1</th><th>P2</th></tr>` + rows.map(([l, k]) => `<tr><td>${l}</td><td>${a[k]}</td><td>${b[k]}</td></tr>`).join('') + `<tr><td>命中率</td><td>${acc(a)}</td><td>${acc(b)}</td></tr>`;
+  $('#r2Table').innerHTML = `<tr><th></th><th>P1</th><th>P2</th></tr>` + rows.map(([l, k]) => `<tr><td>${l}</td><td>${a[k]}</td><td>${b[k]}</td></tr>`).join('') + `<tr><td>命中率</td><td>${acc(a)}</td><td>${acc(b)}</td></tr>`
+    + (match.world.rhythm ? `<tr class="r2-sec"><td colspan="3">律動</td></tr>` + RB_ROWS.map(([l, fmt]) => `<tr><td>${l}</td><td>${fmt(rbStat(0))}</td><td>${fmt(rbStat(1))}</td></tr>`).join('') : ''); // W23d：雙人結算也有律動統計
   const tie = w !== -1 && a.score === b.score ? `總分相同，依${keys.find(([k]) => a[k] !== b[k])[1]}判定。` : '';
   $('#r2Note').textContent = `${tie}${deck ? `牌局種子 #${deck.seed}。` : ''}雙人局不發獎勵、不寫入存檔。`;
   show('#result2p');
@@ -10618,6 +10715,7 @@ function finish() {
   $('#rLate').textContent = ME().lates;
   $('#rWrong').textContent = ME().wrongs;
   $('#rTrap').textContent = ME().traps;
+  rhythmResults();
   $('#rSeed').textContent = deck ? `牌局種子 #${deck.seed} · 你和 NOVA 拿到同一副牌（網址加 ?seed=${deck.seed} 可重打同一副）` : '';
   $('#rLoadout').textContent = ME().loadout.length ? '本局能力：' + ME().loadout.map((id) => ABIL[id].name).join('、') : '';
 
@@ -11267,6 +11365,9 @@ function lanStart(m) {
   state.kind = 'online'; state.chartId = def.id; state.mode = 'song';
   resetRun(online.replica.sim.sides[online.seat].loadout, { on: false }, null, online.replica.sim.match);
   dealSeed = online.prepare.seed; deck = online.replica.sim.deck;
+  // W23d：線上開局不經 startSong——律動統計、FEVER 光框、溫度計狀態要在這裡重設（否則沿用上一局）。線上效能精簡模式，溫度計用預渲染圖
+  RB_UI.bonus = 0; RB_UI.st = []; document.body.classList.remove('rb-fever'); if ($('#rival')) $('#rival').classList.remove('rb-fever');
+  thermoReset(false); rhythmHud(); rivalRhythm();
   setSong(def);
   // 影子世界：只給 scheduleStep 判斷「哪一步要出聲」用，不進引擎
   online.shadow = BA.createMatch({ env: BA.matchEnvFromChart(def, { songStart: 0, seed: online.prepare.seed }), init: { world: { dealPlan: online.replica.sim.plan }, humans: [{ loadout: [] }] } });
@@ -11309,7 +11410,10 @@ function renderLanPanels() {
   const best = Math.max(...sides.map((s, i) => (i === online.seat ? s.score : (others[i] ? others[i].score : 0))));
   $('#lanPanels').innerHTML = seats.filter((x) => x.i !== online.seat).map((x) => {
     const o = others[x.i] || { score: 0, combo: 0, energy: 40 };
-    return `<div class="lp${o.score === best && best > 0 ? ' lead' : ''}"><span class="nm"><span>${x.name.replace(/[<>&]/g, '')}</span><span>${x.bot ? 'BOT' : ''}</span></span><b>${o.score}</b><span>${o.combo} 連擊</span><div class="bar"><i style="width:${o.energy}%"></i></div></div>`;
+    // W23d：伺服器的 seat 訊息帶律動（rbStreak／rbFever／rbNeed）：倍率標籤，FEVER 時框發光＋倒數
+    const W = match && match.world.rhythm, fv = W && o.rbFever && o.rbFever > clockNow();
+    const rbTag = W && o.rbStreak != null ? `<span class="lp-rb${fv ? ' fever' : ''}">${fv ? `FEVER ${Math.max(0, Math.ceil((o.rbFever - clockNow()) / (4 * STEP)))}` : fmtMult(rbMultOf({ streak: o.rbStreak }))}</span>` : '';
+    return `<div class="lp${o.score === best && best > 0 ? ' lead' : ''}${fv ? ' rb-fever' : ''}"><span class="nm"><span>${x.name.replace(/[<>&]/g, '')}</span><span>${x.bot ? 'BOT' : ''}</span></span><b>${o.score}</b><span>${o.combo} 連擊</span>${rbTag}<div class="bar"><i style="width:${o.energy}%"></i></div></div>`;
   }).join('');
 }
 function lanShowResult() {
@@ -11319,7 +11423,8 @@ function lanShowResult() {
   const sorted = rows.slice().sort((a, b) => a.rank - b.rank || a.seat - b.seat);
   const mine = rows.find((r) => r.seat === my);
   $('#rlVerdict').innerHTML = `<div class="verdict ${mine && mine.rank === 1 ? 'win' : 'draw'}">${mine ? `第 ${mine.rank} 名` : ''}</div>`;
-  $('#rlTable').innerHTML = '<tr><th>名次</th><th></th><th>總分</th><th>最大連擊</th><th>共鳴</th></tr>' + sorted.map((r) => `<tr><td>${r.rank}</td><td>${names[r.seat].name.replace(/[<>&]/g, '')}${r.seat === my ? '（你）' : ''}</td><td>${r.score}</td><td>${r.maxCombo}</td><td>${r.harmonies}</td></tr>`).join('');
+  const rbOn = rows.some((r) => r.rb); // W23d：線上結算加踩拍率、FEVER（伺服器跑全部座位算出，rows[].rb）
+  $('#rlTable').innerHTML = '<tr><th>名次</th><th></th><th>總分</th><th>最大連擊</th><th>共鳴</th>' + (rbOn ? '<th>踩拍率</th><th>FEVER</th>' : '') + '</tr>' + sorted.map((r) => `<tr><td>${r.rank}</td><td>${names[r.seat].name.replace(/[<>&]/g, '')}${r.seat === my ? '（你）' : ''}</td><td>${r.score}</td><td>${r.maxCombo}</td><td>${r.harmonies}</td>${rbOn ? `<td>${r.rb ? rbPct(r.rb) : '—'}</td><td>${r.rb ? r.rb.fever : '—'}</td>` : ''}</tr>`).join('');
   if (!online.reported) { // 試玩紀錄：把本機量到的對時與副本統計回報給伺服器（每場一次）
     online.reported = true;
     try {

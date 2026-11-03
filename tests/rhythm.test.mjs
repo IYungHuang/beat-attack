@@ -229,6 +229,28 @@ test('FEVER：連續 8 次 ON BEAT 進入 16 拍、律動分 ×2；歸零立刻�
   assert.ok(of(again, 'rhythm').some((e) => e.kind === 'fever'), '重新連 8 次再進');
 });
 
+// 製作人 2026-11-03：FEVER 加強——拍牌分 ×1.2（feverScore）＋FEVER 中每次踩拍延長 1 拍（feverExtend）；舊回放沒有這兩個欄位＝不變
+function feverHitPts(rhythm) {
+  const t = mk({ rhythm });
+  let step = 64;
+  for (let k = 0; k < 8; k++) { t.place('A', step); t.slapAt('A', step * t.S + t.B); step += 16; }
+  assert.ok(t.P.rb.feverUntil > 0, '先進 FEVER');
+  const until0 = t.P.rb.feverUntil;
+  t.place('A', step); const before = t.P.score;
+  const ev = t.slapAt('A', step * t.S + t.B);
+  const rp = of(ev, 'rhythm').find((e) => e.kind === 'onbeat').pts;
+  return { hit: t.P.score - before - rp, ext: t.P.rb.feverUntil - until0, B: t.B };
+}
+test('FEVER 加強：拍牌分 ×1.2、FEVER 中踩拍延長 1 拍；沒有這兩個欄位（舊回放）不變', () => {
+  const plain = feverHitPts(RC({ feverScore: undefined, feverExtend: undefined }));
+  const strong = feverHitPts(RC({ feverScore: 1.2, feverExtend: 1 }));
+  assert.equal(strong.hit, Math.round(plain.hit * 1.2), `拍牌分 ${plain.hit} → ${strong.hit}`);
+  assert.equal(plain.ext, 0, '舊規則不延長');
+  assert.ok(Math.abs(strong.ext - strong.B) < 1e-9, '踩拍延長 1 拍');
+  assert.equal(BA.rhythmInit('normal').feverScore, 1.2);
+  assert.equal(BA.rhythmInit('normal').feverExtend, 1);
+});
+
 test('FEVER 到期：16 拍後 advance 發 feverEnd；到期後再連 8 次才會再進', () => {
   const t = mk();
   let step = 64;

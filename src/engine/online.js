@@ -57,6 +57,7 @@
       }
       return m.advance(g);
     }
+    var rbs = []; // W23d：每席律動統計（runTo 累計）
     var sim = {
       match: m, sides: m.sides, stats: stats, events: events, plan: od.plan, deck: od.deck, chart: chart, stepSec: S, totalSteps: total,
       get time() { return gridIdx * GRID; },
@@ -91,12 +92,17 @@
           if (hooks.afterGrid) hooks.afterGrid(g, gt);
         }
         events.push.apply(events, out);
+        if (m.world.rhythm) out.forEach(function (e) { // W23d：律動統計（線上結算用；伺服器跑全部座位，算出來才準）
+          if (e.type !== 'rhythm') return;
+          var R = rbs[e.side] || (rbs[e.side] = { on: 0, off: 0, fever: 0 });
+          if (e.kind === 'onbeat') R.on++; else if (e.kind === 'off') R.off++; else if (e.kind === 'fever') R.fever++;
+        });
         return out;
       },
       // 名次（Q-K5）：總分 → 最大連擊 → 共鳴次數，全部相同並列。回傳 [{ seat, rank, score, maxCombo, harmonies }]（座位順序）。
       ranking: function () {
         var keys = ['score', 'maxCombo', 'harmonies'];
-        var rows = m.sides.map(function (s, seat) { return { seat: seat, score: s.score, maxCombo: s.maxCombo, harmonies: s.harmonies }; });
+        var rows = m.sides.map(function (s, seat) { var r = { seat: seat, score: s.score, maxCombo: s.maxCombo, harmonies: s.harmonies }; if (m.world.rhythm) r.rb = rbs[seat] || { on: 0, off: 0, fever: 0 }; return r; }); // rb：W23d 律動統計（只在節奏模式）
         var cmp = function (a, b) { for (var i = 0; i < keys.length; i++) if (a[keys[i]] !== b[keys[i]]) return b[keys[i]] - a[keys[i]]; return 0; };
         var sorted = rows.slice().sort(cmp);
         rows.forEach(function (r) { r.rank = 1 + sorted.filter(function (q) { return cmp(q, r) < 0; }).length; });
