@@ -41,8 +41,9 @@
 
   // 手把輪詢器：每次 poll(pads) 回傳「這次剛按下」的動作（邊緣觸發，按住不重複）。
   // pads＝navigator.getGamepads() 的結果（可含 null）。assign＝{ 手把 index: pid }，沒列到的手把依連線順序補（Q-J 預設）。
-  I.createPadPoller = function () {
-    var prev = {}, assign = {}, stick = {};
+  // opts.releases＝true：軌道按鈕放開時也送 { type: 'release', track }（W23 長按牌）；沒給＝只送按下（舊行為）
+  I.createPadPoller = function (opts) {
+    var prev = {}, assign = {}, stick = {}, releases = !!(opts && opts.releases);
     var P = {
       assign: assign,
       // 依連線順序把還沒分配的手把補到空的 pid（0 → 1）；回傳目前的對應
@@ -64,6 +65,7 @@
           var was = prev[i] || [], now = [];
           for (var b = 0; b < g.buttons.length; b++) {
             now[b] = pressed(g.buttons[b]);
+            if (!now[b] && was[b] && releases && I.PAD[b] && I.PAD[b].type === 'slap' && assign[i] !== undefined) out.push({ pad: i, pid: assign[i], type: 'release', track: I.PAD[b].track });
             if (!now[b] || was[b]) continue;
             if (b === I.PAD_PAUSE) { if (assign[i] !== undefined) out.push({ pad: i, pid: assign[i], type: 'pause' }); continue; }
             var a = I.PAD[b];

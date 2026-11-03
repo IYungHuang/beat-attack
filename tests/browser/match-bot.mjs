@@ -7,6 +7,7 @@ const RUN = (chartId, seed, sc) => {
   profile.petBond = sc && sc.bond ? { ...sc.bond } : {}; // W14c：Lv3 奧義情境用 bond；其餘情境＝新存檔的 Lv1（與以前相同）
   // W10b：黃金向量／NOVA 校正以無成長玩家為基準（w10b-guidance §2.7）；卡牌等級維持 Lv1（新存檔）
   profile.wins = 0; // 0 勝＝PvE 成長 0 階
+  window.__BA_TEST_NO_RHYTHM = !(sc && sc.rhythm); // W23：節奏模式是遊戲預設；既有情境固定舊玩法（golden 不隨遊戲預設變動），rhythm 情境才開
   startMatch(chartId);
   if (window.__onMatch) window.__onMatch(match); // 探針（tools/nova-harm-probe.mjs）掛事件用
   if (!(sc && sc.swap)) { delete match.world.swapTier; dealCfg.noSwap = false; } // 換位分級（2026-11-03）：既有情境固定舊規則（golden 不隨遊戲預設變動）；下一行重建牌堆時生效
@@ -26,6 +27,7 @@ const RUN = (chartId, seed, sc) => {
   if (sc && sc.ult) extra.ult = []; // W14c：只有奧義情境記錄
   if (sc && sc.flick) extra.flick = []; // W20：只有甩牌情境記錄
   if (sc && sc.swap) extra.swap = []; // 換位分級：只有換位情境記錄
+  if (sc && sc.rhythm) extra.rhythm = []; // W23：只有節奏模式情境記錄
   if (!(sc && sc.flick)) delete match.world.flick; // W20：既有情境固定不出甩牌（golden 不隨遊戲預設變動）
   // 逐事件（Q-B6）：玩家每次計分變動 ['s', 步, 細分, delta] 與每次拍牌／共鳴結果 ['r', 步, 細分, res, grade]
   const perEvent = [], at = { step: -1, k: 0 };
@@ -41,6 +43,7 @@ const RUN = (chartId, seed, sc) => {
     else if (sc.pet && e.type === 'petAct') extra.pet.push([match.curStep(clockOverride), e.id, e.cleared, e.uses]);
     else if (sc.ult && /^ult(Go|Land|End)$/.test(e.type)) extra.ult.push([match.curStep(clockOverride), e.type, e.id]);
     else if (sc.flick && /^flick(Open|Cover|Cancel|Blocked|Void)?$/.test(e.type)) extra.flick.push([match.curStep(clockOverride), e.type, e.side, e.track, e.dir == null ? null : e.dir, e.ok == null ? null : e.ok]);
+    else if (sc.rhythm && e.type === 'rhythm') extra.rhythm.push([match.curStep(clockOverride), e.side, e.kind, e.pts == null ? null : e.pts]); // W23：律動事件
     else if (sc.swap && e.type === 'fx' && e.fx === 'SWAP' && e.side === 0) extra.swap.push([e.step, e.track, e.other, e.back ? 1 : 0, ['A', 'S', 'D', 'F'].map((k) => S.slots[k]).join('')]); // 換位分級：每次換位／換回與換後的版面
     if (sc.flick && e.type === 'flickOpen' && e.side === 0) { const d = e.dir, k = match.curStep(clockOverride) % 3; acts.push({ at: clockOverride + 0.12, fn: () => { if (!state.playing) return; const L = [0, 1, 2, 3].filter((x) => W.tracks[BA.MATCH_TRACK_IDS[x]].active); match.input(0, { type: 'flick', dir: k === 0 ? L[(L.indexOf(d) + 1) % L.length] : d }, clockOverride); } }); } // W20：三張照推薦兩張、自選別軌一張
   });
@@ -54,7 +57,11 @@ const RUN = (chartId, seed, sc) => {
       const code = TRACK_CODE[id];
       const go = () => { if (S.tops[id] === c && state.playing && W.tracks[id].active) match.input(0, { type: 'slap', track: id }, clockOverride); };
       if (c.trap) { if (++trapN % 5 === 0) acts.push({ at: c.t0 + 0.5, fn: go }); }
-      else if (match.isTarget(id)) acts.push({ at: c.t0 + RT[(c.step * 7 + code) % 4], fn: go });
+      else if (match.isTarget(id)) {
+        const B = 4 * STEP, onBeat = sc && sc.rhythm && (c.step * 7 + code) % 10 !== 0; // W23：十張踩拍九張，長按牌踩拍時按滿兩拍放開
+        acts.push({ at: onBeat ? c.t0 + B : c.t0 + RT[(c.step * 7 + code) % 4], fn: go });
+        if (onBeat && c.hold) acts.push({ at: c.t0 + 3 * B, fn: () => { if (state.playing) match.input(0, { type: 'release', track: id }, clockOverride); } });
+      }
     }
   };
   try {

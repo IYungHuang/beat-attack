@@ -53,10 +53,10 @@
     };
   };
 
-  // 動作碼：A／S／D／F＝拍該軌、H＝共鳴、0／1／2＝能力、U／V＝第 1／2 格寵物的奧義（W14c）、< v ^ >＝甩牌 ← ↓ ↑ →（W20）
+  // 動作碼：A／S／D／F＝拍該軌、H＝共鳴、0／1／2＝能力、U／V＝第 1／2 格寵物的奧義（W14c）、< v ^ >＝甩牌 ← ↓ ↑ →（W20）、a／s／d／f＝放開該軌（W23 長按）
   var FLICK_CODES = ['<', 'v', '^', '>'];
-  BA.replayCode = function (act) { return act.type === 'slap' ? act.track : act.type === 'harmony' ? 'H' : act.type === 'ult' ? (act.slot ? 'V' : 'U') : act.type === 'flick' ? FLICK_CODES[act.dir] : String(act.i); };
-  BA.replayAct = function (code) { var fd = FLICK_CODES.indexOf(code); return fd >= 0 ? { type: 'flick', dir: fd } : code === 'H' ? { type: 'harmony' } : code === 'U' || code === 'V' ? { type: 'ult', slot: code === 'V' ? 1 : 0 } : /^[0-2]$/.test(code) ? { type: 'ability', i: +code } : { type: 'slap', track: code }; };
+  BA.replayCode = function (act) { return act.type === 'release' ? act.track.toLowerCase() : act.type === 'slap' ? act.track : act.type === 'harmony' ? 'H' : act.type === 'ult' ? (act.slot ? 'V' : 'U') : act.type === 'flick' ? FLICK_CODES[act.dir] : String(act.i); };
+  BA.replayAct = function (code) { var fd = FLICK_CODES.indexOf(code); return fd >= 0 ? { type: 'flick', dir: fd } : /^[asdf]$/.test(code) ? { type: 'release', track: code.toUpperCase() } : code === 'H' ? { type: 'harmony' } : code === 'U' || code === 'V' ? { type: 'ult', slot: code === 'V' ? 1 : 0 } : /^[0-2]$/.test(code) ? { type: 'ability', i: +code } : { type: 'slap', track: code }; };
 
   // 一場單人局的設定（開局時記下）＋輸入。meta 欄位見 docs/construction/w10c-guidance.md §2.1。
   BA.createRecorder = function (meta) {
@@ -79,6 +79,7 @@
   BA.buildSoloMatch = function (rep, extra) {
     var chart = BA.charts[rep.chart];
     if (!chart) throw new Error('replay: unknown chart ' + rep.chart);
+    if (rep.rhythm) chart = BA.rhythmChart(chart, rep.rhythm.every); // W23：節奏模式回放用規律發牌的譜面（舊回放沒有＝原譜）
     var cfg = BA.CONFIG;
     var plan = rep.laneGapMs > 0 ? BA.planDeals(chart, { gapMs: rep.laneGapMs, maxEmptyMs: rep.maxEmptyMs, holdSteps: cfg.linkHoldSteps }) : null;
     var slots = (plan || BA.planDeals(chart, { holdSteps: cfg.linkHoldSteps })).list;
@@ -91,6 +92,7 @@
     else if (rep.pet) sideInit.pet = rep.pet; // W11：舊回放沒有 pet 欄位，不建立 side.pet
     var wInit = { sec: env.secOfBar(0) };
     if (rep.flick) wInit.flick = rep.flick; // W20：舊回放沒有 flick＝不出甩牌，逐位元重播不變
+    if (rep.rhythm) wInit.rhythm = rep.rhythm; // W23：舊回放沒有＝舊玩法，逐位元重播不變
     if (rep.swapTier != null) wInit.swapTier = rep.swapTier; // 換位等級：舊回放沒有＝舊規則（任何一軌、永久），逐位元重播不變
     var m = BA.createMatch({ env: env, init: { side: sideInit,
       world: wInit, nova: { on: !!rep.novaOn }, ai: rep.ai } });

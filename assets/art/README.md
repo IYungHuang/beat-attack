@@ -16,3 +16,10 @@
     ```
     `<outdir>/*/prev_front.png` 是正面預覽：確認帽帶讀作 `POLICE`（不是鏡像）。
   - **授權**：作者 gavin，以 Meshy AI 生成；CC BY 4.0（https://creativecommons.org/licenses/by/4.0/）（製作人 2026-10-31 確認）。
+- `thermo-{dystopia,neon,white}-{shell,fill}.png` — W23 長按牌溫度計（製作人 2026-11-03）。製作人以 AI 生成參考圖（細長玻璃管、琥珀液體球、金屬頂環），在 Blender 照圖**手工建模**（非圖轉 3D），Cycles 正交正面預渲染、透明背景，裁成同一框 96×597。`shell`＝玻璃外殼＋底部液體球＋頂環；`fill`＝液柱（占圖高 9.6%～88.8%，遊戲用 translateY 往上滑出）。三主題：躁動＝銅色頂環＋亮黃液（橘色天際線上才看得清楚）、霓虹＝鉻頂環＋薄荷綠液（青色會和青色牌混在一起）、靜謐＝銀頂環＋琥珀液。原始檔 `thermo-src/thermometer.blend`。授權：作者 gavin；CC BY 4.0（https://creativecommons.org/licenses/by/4.0/）（製作人 2026-11-03 確認）。
+- `thermo-{shatter,snap}-{dystopia,neon,white}.png` — W23 長按溫度計被撞飛的碎裂動畫（製作人 2026-11-03：兩種隨機播放）。`shatter`＝碎成片（管子分段裂成玻璃碎片、液體球殼裂開、頂環彈飛、液滴噴出）；`snap`＝攔腰折斷（上半截連頂環翻轉飛走、下半截連液體球傾倒、斷口噴液滴）。以 `thermo-src/thermometer.blend` 的材質燈光為底，`tools/thermo-shatter.py` 程式產生碎片與關鍵影格（Cycles，30 格／秒物理），`tools/thermo-strip.py` 拼成 12 格橫條（每格 256×597＝靜止圖框的 4 倍寬、1.5 倍高，pngquant 壓縮）。重建：
+  ```bash
+  /Applications/Blender.app/Contents/MacOS/Blender -b assets/art/thermo-src/thermometer.blend -P tools/thermo-shatter.py -- <outdir>
+  python3 tools/thermo-strip.py <outdir>
+  ```
+  授權同上：作者 gavin；CC BY 4.0（https://creativecommons.org/licenses/by/4.0/）。

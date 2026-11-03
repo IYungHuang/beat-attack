@@ -37,7 +37,7 @@ import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
 const BA = require('../src/config.js');
-['chart', 'deal', 'judge', 'layers', 'scene', 'music', 'pets', 'flick'].forEach((m) => require(`../src/${m}.js`));
+['chart', 'deal', 'judge', 'layers', 'scene', 'music', 'pets', 'flick', 'rhythm'].forEach((m) => require(`../src/${m}.js`));
 ['match', 'schedule', 'novaAi', 'playerAi'].forEach((m) => require(`../src/engine/${m}.js`));
 const CFG = JSON.parse(JSON.stringify(BA.CONFIG)); // 試算覆寫只動副本
 BA.CONFIG = Object.assign(BA.CONFIG, {}); // （引擎讀 opts.cfg；judgeReaction 讀 BA.CONFIG.judge，見下）
@@ -125,7 +125,10 @@ const HARM_EXTRA = Number(argVal('--harm-extra', REF ? REF_HARM_EXTRA : 0.25));
 const FORE_RT = Number(argVal('--fore-rt', 0)), FORE_ATT = argVal('--fore-att', '0') === '1', FORE_HARM = Number(argVal('--fore-harm', 0));
 const HEX_ROTATE = args.includes('--hex-rotate'), OD_ANY = args.includes('--od-any');
 const CAST_LOG = args.includes('--cast-log'), castCount = {}; let castMatches = 0;
-const LANE_GAP = !args.includes('--no-lane-gap');
+// W23 節奏模式（遊戲預設）：--no-rhythm 關閉（舊玩法）；--rhythm-every 1｜2；模擬玩家 --rhythm-onbeat／--rhythm-hold【製作人估計 40%，待真人回放確認；預設 0.4／0.4】
+const RHYTHM = !args.includes('--no-rhythm');
+const RHYTHM_EVERY = Number(argVal('--rhythm-every', 2)), RHYTHM_ONBEAT = Number(argVal('--rhythm-onbeat', 0.4)), RHYTHM_HOLD = Number(argVal('--rhythm-hold', 0.4));
+const LANE_GAP = !args.includes('--no-lane-gap') && !RHYTHM; // 節奏模式不套同軌最短間隔（與遊戲相同）
 const plLabel = (pl) => `${pl.name ? pl.name + ' ' : ''}${pl.p} / ${pl.rtMu.toFixed(2)}s${pl.logn ? ` ln${pl.rtSd}` : ''}`;
 
 // ---------------------------------------------------------------- RNG（玩家 AI 用）
@@ -146,7 +149,7 @@ const CHART = (() => {
   if (!c) throw new Error(`charts/${CHART_ID}.js 沒有定義 BA.charts[${JSON.stringify(CHART_ID)}]`);
   const errs = BA.validateChart(c);
   if (errs.length) throw new Error(errs.join('\n'));
-  return c;
+  return RHYTHM ? BA.rhythmChart(c, RHYTHM_EVERY) : c; // W23：規律發牌
 })();
 // W15（Q-T7）：星級施法倍率。--set 先套用，再乘倍率（與遊戲 BA.novaProfile(level, star) 同序）。倍率＝1 時完全不動。
 const STAR = CHART.meta ? CHART.meta.difficulty : undefined;
@@ -187,13 +190,13 @@ function simMatch(player, nova) {
   // W11：只在有 --pet 時建立寵物；W16c：1 隻走 side.pet、2 隻走 side.pets
   if (PETS.length === 1) sideInit.pet = PET_LEVEL > 1 ? { id: PETS[0], level: PET_LEVEL } : PETS[0];
   else if (PETS.length > 1) sideInit.pets = PETS.map((id) => (PET_LEVEL > 1 ? { id, level: PET_LEVEL } : id));
-  const m = BA.createMatch({ env, cfg: CFG, loadout: LOADOUT.slice(), fast: FAST, init: { ...(Object.keys(sideInit).length ? { side: sideInit } : {}), ...(FLICK ? { world: { flick: BA.flickInit(CUR_LEVEL) } } : {}),
+  const m = BA.createMatch({ env, cfg: CFG, loadout: LOADOUT.slice(), fast: FAST, init: { ...(Object.keys(sideInit).length ? { side: sideInit } : {}), ...(FLICK || RHYTHM ? { world: { ...(FLICK ? { flick: BA.flickInit(CUR_LEVEL) } : {}), ...(RHYTHM ? { rhythm: BA.rhythmInit(CUR_LEVEL, RHYTHM_EVERY) } : {}) } } : {}),
     nova: { on: true }, ai: { skill: nova.skill, castChance: nova.castChance, harmChance: nova.harmChance, delayMin: nova.delayMin, delayMax: nova.delayMax, hushSlip: nova.hushSlip } } });
   m.world.dealPlan = plan; m.world.laneGapSteps = gapSteps;
   if (sceneFx) m.world.sceneFx = sceneFx;
   m.world.swapTier = swapTier;
   const pl = BA.createPlayerAi(m, { p: player.p, rtMu: player.rtMu, rtSd: player.rtSd, logn: player.logn, lat: LAT, harmExtra: HARM_EXTRA,
-    attLane: ATT_LANE, attW: ATT_W, attK: ATT_K, ruleCost: RULE_COST, ruleDur: RULE_DUR, scan: SCAN, wrongMult: WRONG_MULT, cards: CARDS, stepSec: STEP, songStart: 0, foreRt: FORE_RT, foreAtt: FORE_ATT, foreHarm: FORE_HARM, hexRotate: HEX_ROTATE, odAny: OD_ANY, ult: PET_ULT ? ULT_POLICY : null, ...(FLICK ? { flick: { ok: FLICK_OK, best: FLICK_BEST, rt: FLICK_RT } } : {}) }, R);
+    attLane: ATT_LANE, attW: ATT_W, attK: ATT_K, ruleCost: RULE_COST, ruleDur: RULE_DUR, scan: SCAN, wrongMult: WRONG_MULT, cards: CARDS, stepSec: STEP, songStart: 0, foreRt: FORE_RT, foreAtt: FORE_ATT, foreHarm: FORE_HARM, hexRotate: HEX_ROTATE, odAny: OD_ANY, ult: PET_ULT ? ULT_POLICY : null, ...(FLICK ? { flick: { ok: FLICK_OK, best: FLICK_BEST, rt: FLICK_RT } } : {}), ...(RHYTHM ? { rhythm: { onBeat: RHYTHM_ONBEAT, hold: RHYTHM_HOLD } } : {}) }, R);
   const ultRec = { full: null, fire: null };
   const N = m.sides[1];
   let vTargets = 0, casts = 0;

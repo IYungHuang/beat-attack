@@ -19,12 +19,15 @@
   // 與 runTo 的呼叫頻率、輸入何時到達無關。輸入依 (時間戳, 座位, 到達序) 排序後餵入。
   // 已經推進過的時間不能補塞輸入：t <= 已處理格點 的輸入視為太晚，丟棄並計數（w9b-guidance §2.2）。
   BA.ONLINE_GRID = 0.01;
-  var ACT_TYPES = { slap: 1, harmony: 1, ability: 1 };
+  var ACT_TYPES = { slap: 1, harmony: 1, ability: 1, release: 1 }; // W23：release＝長按放開
+  // W23 節奏模式（製作人 2026-11-03：所有模式預設）：線上一律開，伺服器與客戶端同一份規則（沒有 NOVA，難度用普通）。
+  BA.onlineRhythm = function () { return BA.rhythmInit ? BA.rhythmInit(null) : null; };
+  BA.onlineChart = function (chartId) { var c = BA.charts[chartId], r = BA.onlineRhythm(); return c && r ? BA.rhythmChart(c, r.every) : c; };
 
   // 驗證輸入動作的形狀；回傳乾淨的動作物件或 null。
   BA.cleanAct = function (a) {
     if (!a || typeof a !== 'object' || !ACT_TYPES[a.type]) return null;
-    if (a.type === 'slap') return BA.MATCH_TRACK_IDS.indexOf(a.track) >= 0 ? { type: 'slap', track: a.track } : null;
+    if (a.type === 'slap' || a.type === 'release') return BA.MATCH_TRACK_IDS.indexOf(a.track) >= 0 ? { type: a.type, track: a.track } : null;
     if (a.type === 'ability') return (a.i === 0 || a.i === 1 || a.i === 2) ? { type: 'ability', i: a.i } : null;
     return { type: 'harmony' };
   };
@@ -32,14 +35,14 @@
   // o: { chartId, seed, loadouts[2..4], hooks?: { afterInput(seat, act, events), afterGrid(g, gt) } }
   BA.createOnlineSim = function (o) {
     var GRID = BA.ONLINE_GRID;
-    var chart = BA.charts[o.chartId];
+    var chart = BA.onlineChart(o.chartId), rhythm = BA.onlineRhythm();
     if (!chart) throw new Error('createOnlineSim: unknown chart ' + o.chartId);
     var loadouts = o.loadouts, hooks = o.hooks || {}, seed = o.seed;
     if (!Array.isArray(loadouts) || loadouts.length < 2 || loadouts.length > 4) throw new Error('createOnlineSim: 需要 2～4 個座位');
     var od = BA.onlineDeal(chart, seed);
     var env = BA.matchEnvFromChart(chart, { songStart: 0, seed: seed });
     env.deck = function () { return od.deck; };
-    var m = BA.createMatch({ env: env, loadout: loadouts[0], init: { world: { dealPlan: od.plan }, humans: loadouts.slice(1).map(function (l) { return { loadout: l }; }) } });
+    var m = BA.createMatch({ env: env, loadout: loadouts[0], init: { world: rhythm ? { dealPlan: od.plan, rhythm: rhythm } : { dealPlan: od.plan }, humans: loadouts.slice(1).map(function (l) { return { loadout: l }; }) } });
     var S = env.step(), total = env.totalSteps;
     var gridIdx = -1, nextStep = 0, seq = 0;
     var pending = [];        // { t, seat, a, seq }

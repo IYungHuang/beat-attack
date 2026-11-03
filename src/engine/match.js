@@ -473,6 +473,7 @@
       }
       var hadCombo = side.combo > 0;
       side.combo = 0;
+      rhythmReset(me); // W23：拍錯、陷阱 → 律動歸零
       if (talOf(side, 'layerKeep') && side.talKeepSec !== secKey()) side.talKeepSec = secKey(); // 天賦「韌性」：每段第一次失誤不退層
       else side.layerMeter = BA.layerDrop(side.layerMeter, cfg.layers.thresholds, 1); // 退 1 層（D1）
       if (talOf(side, 'wrongPenaltyPct')) penalty = Math.round(penalty * (1 - talOf(side, 'wrongPenaltyPct'))); // 天賦「冷靜」
@@ -490,6 +491,7 @@
     function miss(tr, id) {
       id = id || 'miss';
       side.misses++;
+      if (!(id === 'miss' && rhythmHidden(side, tr, side.tops[tr]))) rhythmReset(me); // W23：漏拍、太慢 → 律動歸零；被遮住的牌沒拍到不算（試玩回饋）
       var hadCombo = side.combo > 0;
       emit({ type: 'feedback', side: me, id: id, track: tr, text: env.mode() === 'tut' && id === 'miss' ? '漏拍' : undefined });
       if (talOf(side, 'comboGuard') && hadCombo && side.talGuardSec !== secKey()) { side.talGuardSec = secKey(); hadCombo = false; } // 天賦「連擊護身」
@@ -546,6 +548,87 @@
       emit({ type: 'score', side: to, score: C.score, combo: C.combo, energy: C.energy, delta: n });
       emit({ type: 'hud', side: me });
     }
+    // ---- W23 節奏模式（設計 docs/design/w23-rhythm-mode.md）：world.rhythm＝BA.rhythmInit()，開局傳入才有（沒有時全部不動，golden 不變） ----
+    // side.rb＝{ streak, feverUntil, feverNeed } 用到才設；side.holds＝{ 軌: { at } } 長按中的牌（at＝該放開的時刻）。
+    function rhythmBeat() { return 4 * env.step(); }
+    function rbOf(si) { var S = sides[si]; return S.rb || (S.rb = { streak: 0, feverUntil: 0, feverNeed: world.rhythm.feverAt }); }
+    function rhythmMult(R) { var W = world.rhythm; return 1 + W.multStep * Math.min(Math.max(R.streak - 1, 0), Math.round((W.multMax - 1) / W.multStep)); }
+    function feverLive(R, t) { return R.feverUntil > 0 && t < R.feverUntil; }
+    // FEVER 結束（到期或歸零）：要再連 feverAt 次才會再進
+    function feverStop(si, R) {
+      if (!R.feverUntil) return;
+      R.feverUntil = 0; R.feverNeed = R.streak + world.rhythm.feverAt;
+      emit({ type: 'rhythm', side: si, kind: 'feverEnd' });
+    }
+    // 連續次數歸零（拍歪、拍錯、陷阱、太慢、漏拍）；FEVER 立刻結束
+    function rhythmReset(si) {
+      var S = sides[si];
+      if (!world.rhythm || !S || !S.rb) return;
+      var R = S.rb;
+      R.streak = 0;
+      feverStop(si, R);
+      R.feverNeed = world.rhythm.feverAt;
+    }
+    // 律動分：base × 律動倍率 × FEVER；不吃其他倍率。NOVA 被 TIMESTOP／焚天凍結時不加分（與 aiScore 相同）
+    function rhythmGain(si, base, t) {
+      var S = sides[si], R = rbOf(si), W = world.rhythm;
+      var frozen = S.kind === 'ai' && ((!P2 && rivalOn() && sides[0].stopUntil > 0 && curStep() < sides[0].stopUntil) || ultOn('ultBurn'));
+      var pts = frozen ? 0 : Math.round(base * rhythmMult(R) * (feverLive(R, t) ? W.feverMult : 1));
+      if (pts) {
+        S.score += pts;
+        emit({ type: 'score', side: si, score: S.score, combo: S.combo, energy: S.energy, delta: pts });
+        skimTake(si, pts);
+      }
+      return pts;
+    }
+    // 拍中目標牌：拍擊點＝牌落下後一拍（t0＋1 拍），±winMs 內＝ON BEAT
+    function rhythmJudge(si, t0, tid, tHit) { // t0＝牌落下時刻（玩家 c.t0；NOVA 的牌沒有 t0，用排程 q.t0）
+      var W = world.rhythm, R = rbOf(si), err = tHit - (t0 + rhythmBeat());
+      if (R.feverUntil && tHit >= R.feverUntil) feverStop(si, R);
+      if (Math.abs(err) <= W.winMs / 1000) {
+        R.streak++;
+        var pts = rhythmGain(si, W.onBeat, tHit);
+        emit({ type: 'rhythm', side: si, kind: 'onbeat', track: tid, pts: pts, mult: rhythmMult(R), streak: R.streak });
+        if (!feverLive(R, tHit) && R.streak >= R.feverNeed) {
+          R.feverUntil = tHit + W.feverBeats * rhythmBeat();
+          emit({ type: 'rhythm', side: si, kind: 'fever', until: R.feverUntil });
+        }
+      } else {
+        emit({ type: 'rhythm', side: si, kind: 'off', track: tid, early: err < 0 });
+        rhythmReset(si);
+      }
+    }
+    // 這張牌在場上時被遮住過（霧化、這一軌的煙霧、甩牌牌背）：沒拍到不打斷律動連續次數
+    function rhythmHidden(S, tid, c) {
+      if (!world.rhythm || !c) return false;
+      var fc = S.flickCover && S.flickCover[tid];
+      return S.fogUntil > c.step || (!!S.smoke && S.smoke.until > c.step && S.smoke.ids.indexOf(tid) >= 0) || (!!fc && fc.until != null && fc.until > c.t0);
+    }
+    // 發牌時決定長按牌（雙方同一步同一張：鍵只看軌與步）。鬼牌不當長按牌。
+    function rhythmMark(tid, st, c) {
+      if (!world.rhythm || c.joker) return;
+      if (erng('rhythm-hold', TRACK_CODE[tid], st)() < world.rhythm.holdRate) c.hold = true;
+    }
+    // 玩家放開按鍵：長按中的牌在 at ±winMs 內放開＝HOLD
+    function rhythmRelease(tid) {
+      var H = side.holds, h = H && H[tid];
+      if (!h) return;
+      delete H[tid];
+      var err = T() - h.at;
+      if (Math.abs(err) <= world.rhythm.winMs / 1000) {
+        var pts = rhythmGain(me, world.rhythm.hold, T());
+        emit({ type: 'rhythm', side: me, kind: 'hold', track: tid, pts: pts, mult: rhythmMult(rbOf(me)) });
+      } else emit({ type: 'rhythm', side: me, kind: 'holdFail', track: tid, early: err < 0 });
+    }
+    // 每次推進：過期沒放開的長按收掉；FEVER 到期
+    function rhythmTick(si) {
+      var S = sides[si], t = T();
+      if (S.holds) Object.keys(S.holds).forEach(function (tid) {
+        if (t > S.holds[tid].at + world.rhythm.winMs / 1000) { delete S.holds[tid]; emit({ type: 'rhythm', side: si, kind: 'holdFail', track: tid, early: false }); rhythmReset(si); } // 按太久（製作人 2026-11-03）：歸零、FEVER 結束；早放照舊不歸零
+      });
+      if (S.rb && S.rb.feverUntil && t >= S.rb.feverUntil) feverStop(si, S.rb);
+    }
+
     // NOVA 的輸入（控制器 novaAi.js 產生）：slap＝結算一個到期的拍牌決策；harmony＝快照仍相符才得分；queueCast／cast＝施法。
     function aiInput(act) {
       var S = nova;
@@ -584,8 +667,17 @@
         if (q.card.joker) q.act = jokerNeeded(harmonyInfoApi(S)) ? 'joker' : 'jokerWrong';
         q.card.slapped = true;
         // 公平規則：反應（排程時刻 t − 看到牌 t0）超過 Good 窗口＝late，與玩家相同：不得分、連擊歸零。
-        if ((q.act === 'hit' || q.act === 'joker') && BA.judgeReaction((q.t - q.t0) * 1000) === 'late') { aiScore('late'); emit({ type: 'aiAct', side: 1, res: 'late', track: q.id }); blowSmoke(1, q.id); return; }
+        if ((q.act === 'hit' || q.act === 'joker') && BA.judgeReaction((q.t - q.t0) * 1000) === 'late') { aiScore('late'); rhythmReset(1); emit({ type: 'aiAct', side: 1, res: 'late', track: q.id }); blowSmoke(1, q.id); return; }
         aiScore(q.act, q.card, q.id);
+        if (world.rhythm) { // W23：NOVA 用排程出手時刻判踩拍；長按牌在出手時就依 q.hold（控制器擲好的）結算
+          if (q.act === 'hit' || q.act === 'joker') {
+            rhythmJudge(1, q.t0, q.id, q.t);
+            if (q.card.hold) {
+              if (q.hold) { var hp = rhythmGain(1, world.rhythm.hold, q.t); emit({ type: 'rhythm', side: 1, kind: 'hold', track: q.id, pts: hp, mult: rhythmMult(rbOf(1)) }); }
+              else emit({ type: 'rhythm', side: 1, kind: 'holdFail', track: q.id, early: true });
+            }
+          } else rhythmReset(1);
+        }
         if (q.act === 'hit' && q.card.flick != null && world.flick) { // W20：NOVA 拍中甩牌後依難度（novaOk）甩，照推薦那一份甩（自己的亂數流）
           var fr = erng('flick-nova', TRACK_CODE[q.id], Number.isFinite(q.card.step) ? q.card.step : curStep());
           if (fr() < world.flick.novaOk && world.tracks[TRACK_IDS[q.card.flick]].active) {
@@ -666,6 +758,12 @@
       } else {
         mistake(id, '拍錯', 100);
         res = 'wrong';
+      }
+      if (world.rhythm) { // W23：拍中判踩拍、長按牌開始按住；其他結果歸零
+        if (res === 'hit') {
+          rhythmJudge(me, c.t0, id, T());
+          if (c.hold) (side.holds || (side.holds = {}))[id] = { at: c.t0 + (1 + world.rhythm.holdBeats) * rhythmBeat() };
+        } else rhythmReset(me);
       }
       emit({ type: 'slapResult', side: me, track: id, res: res, grade: grade });
       if (res === 'hit' || res === 'late') blowSmoke(me, id); // W18a（Q-H2）：perfect／good／late 都算；拍錯、陷阱不算
@@ -1164,6 +1262,7 @@
       side.tops[tid] = c;
       c.t0 = at;
       var inf = infectCard(me, tid, st0, c, at); // W18b §9 感染：被駭軌在警察登場前落下的新牌也變成駭客小丑牌（套在 applyFx 之前，fx 已清空）
+      if (world.rhythm) rhythmMark(tid, st0, c); // W23：長按牌
       if (world.flick) { flickMark(me, tid, st0, c, side.prevs[tid]); flickCoverOnDeal(me, tid, at, cardIsTarget(c, side.prevs[tid])); } // W20：該拍的新牌發在停著的牌背底下才蓋
       if (inf) emit({ type: 'deal', side: me, track: tid, step: st0, at: at, card: c, infected: true });
       else emit({ type: 'deal', side: me, track: tid, step: st0, at: at, card: c });
@@ -1486,6 +1585,7 @@
       }
       humanIdx.forEach(function (i) { withSide(i, humanTick); });
       if (rivalOn() && ai) ai.tick(now);
+      if (world.rhythm) sides.forEach(function (S, si) { if (S) rhythmTick(si); }); // W23：長按過期、FEVER 到期
     }
     // 每個人類 side 每次推進：TIMESTOP 結束獎勵、排隊施法到期結算（單人局只有 sides[0]）。
     function humanTick() {
@@ -1526,6 +1626,7 @@
             else if (act.type === 'ability') useAbility(act.i);
             else if (act.type === 'ult') ultFire(act.slot); // W14c
             else if (act.type === 'flick') flickInput(act.dir); // W20
+            else if (act.type === 'release' && world.rhythm) rhythmRelease(act.track); // W23：長按放開
           });
         } finally { var ev = leave(p); }
         return ev;
@@ -1537,6 +1638,7 @@
       cast: function (from, to, id, now, lane) { var p = enter(now); try { cast(from, to, id, false, lane); } finally { var ev = leave(p); } return ev; }, // lane＝LOCK 鎖的軌（排隊時決定；線上客戶端副本用）
       cardFor: function (sideKey, trackId, prevView, step) { return cardFor(sideKey, trackId, prevView, step); },
       curStep: function (now) { return curStep(now); },
+      stepSec: function () { return env.step(); }, // W23：模擬玩家算拍擊點用
       isLinkedAt: isLinkedAt,
       isLinked: function (now) { return isLinkedAt(curStep(now)); },
       isTarget: isTarget,
@@ -1580,6 +1682,10 @@
       // W20 甩牌：NOVA 新牌加箭頭；被甩中的軌回傳命中門檻倍率（沒有就 1）。都不取 nova-deal 流的亂數。
       flickMark: function (S, id, st, c, ref) { if (world.flick) flickMark(sides.indexOf(S), id, st, c, ref); },
       flickSlow: function (S, id, target) { return world.flick && flickCoverOnDeal(sides.indexOf(S), id, T(), target) ? world.flick.novaHit : 1; },
+      // W23 節奏模式：NOVA 新牌標長按、漏拍歸零；rhythm()＝world.rhythm（沒有＝舊玩法）
+      rhythm: function () { return world.rhythm || null; },
+      rhythmMark: function (S, id, st, c) { if (world.rhythm) rhythmMark(id, st, c); },
+      rhythmReset: function (S) { rhythmReset(sides.indexOf(S)); },
       cardIsTarget: cardIsTarget, activeIds: activeIds, harmonyInfo: harmonyInfoApi, jokerNeeded: jokerNeeded, mode: env.mode, cfg: cfg, emit: emit, trackCode: TRACK_CODE,
     });
     api.isBanned = function (c) { return !!(c && c.banned); }; // W18b：FORBIDDEN 失效牌（AI 共用）
