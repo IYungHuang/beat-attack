@@ -1012,18 +1012,27 @@
         uniforms: {
           map: { value: tex }, uSil: { value: new THREE.Color() }, uHaze: { value: new THREE.Color() },
           uHazeAmt: { value: L.haze }, uBottom: { value: L.bottom }, uGroundV: { value: 1 - L.groundY / L.H },
-          uGain: { value: L.gain }, uDesat: { value: L.desat }, uOpacity: { value: 1 }, uTime: { value: 0 }, uFlicker: { value: 1 },
+          uGain: { value: L.gain }, uDesat: { value: L.desat }, uOpacity: { value: 1 }, uTime: { value: 0 }, uFlicker: { value: 1 }, uBaked: { value: 0 },
         },
         vertexShader: UV_VERT,
         fragmentShader: [
           'uniform sampler2D map; uniform vec3 uSil; uniform vec3 uHaze;',
           'uniform float uHazeAmt; uniform float uBottom; uniform float uGroundV; uniform float uGain; uniform float uDesat;',
-          'uniform float uOpacity; uniform float uTime; uniform float uFlicker;',
+          'uniform float uOpacity; uniform float uTime; uniform float uFlicker; uniform float uBaked;',
           'varying vec2 vUv; varying vec3 vWorld;',
           NOISE_GLSL,
           'void main() {',
           '  vec4 t = texture2D(map, vUv);',
           '  if (t.a < 0.004) discard;',
+          // W25：霓虹主題的 Blender 分層圖已含剪影、窗光、招牌與霧，直接用圖片顏色（航空燈照樣閃）
+          '  if (uBaked > 0.5) {',
+          '    float bl = step(0.5, t.r) * step(t.g, 0.12) * step(t.b, 0.12);',
+          '    float bc = hash12(floor(vUv * vec2(256.0, 96.0)));',
+          '    float bb = mix(1.0, 0.2 + 0.8 * step(0.5, fract(uTime * (0.3 + bc * 0.3) + bc)), bl);',
+          '    gl_FragColor = vec4(t.rgb * bb, t.a * uOpacity);',
+          OUT_GLSL,
+          '    return;',
+          '  }',
           '  vec3 light = t.rgb;',
           '  float lum = dot(light, vec3(0.299, 0.587, 0.114));',
           '  light = mix(light, vec3(lum), uDesat);',
@@ -1058,6 +1067,31 @@
       scene.add(m);
       return m;
     });
+    // W25 霓虹 1982：Blender 預先算好的四層（assets/art/neon-city-layers.js，data URL；file:// 也能給 WebGL 用）。
+    // 只在 neon 主題套用；載入前、躁動主題、網址 ?neon1982=0 時照舊用程式畫的天際線。
+    const NEON_BAKED_OFF = /[?&]neon1982=0\b/.test(location.search);
+    let neonBaked = null; // [Image×4]，全部載入後才設
+    function applyNeonBaked() {
+      const on = curTheme === 'neon' && !!neonBaked;
+      layerMeshes.forEach((m, i) => {
+        if (on) setTexImage(layerTex[i], neonBaked[i]);
+        m.material.uniforms.uBaked.value = on ? 1 : 0;
+      });
+    }
+    function loadNeonBaked() {
+      if (NEON_BAKED_OFF || neonBaked) return;
+      const go = () => {
+        const L = root.BA && root.BA.neonLayers; if (!L) return;
+        const imgs = ['L1', 'L2', 'L3', 'L4'].map((k) => { const im = new Image(); im.src = L[k]; return im; });
+        Promise.all(imgs.map((im) => (im.decode ? im.decode() : new Promise((r) => { im.onload = r; })))).then(() => {
+          neonBaked = imgs;
+          if (curTheme === 'neon') applyNeonBaked();
+        }).catch((e) => console.warn('[BG3D] neon layers', e));
+      };
+      if (root.BA && root.BA.neonLayers) { go(); return; }
+      const s = document.createElement('script'); s.src = 'assets/art/neon-city-layers.js'; s.onload = go; document.head.appendChild(s);
+    }
+    loadNeonBaked();
     const layer1Mesh = layerMeshes[0];
     const layer2Mesh = layerMeshes[1];
     const layer3Mesh = layerMeshes[2];
@@ -2764,6 +2798,7 @@
         curTheme = theme === 'dystopia' ? 'dystopia' : 'neon';
         scene.fog = curTheme === 'dystopia' ? fogDystopia : fogNeon;
         layerTex.forEach((t, i) => setTexImage(t, generateLayerCanvas(i, curTheme)));
+        applyNeonBaked(); // W25：霓虹換回 Blender 分層圖
         setTexImage(heroTex, generateHeroCanvas(curTheme));
         for (let i = 0; i < 8; i++) setTexImage(billboardTexPool[i], generateBillboardCanvas(curTheme, i));
         SIGN_SPECS_V.forEach((sp, i) => setTexImage(signTexV[i], generateSignCanvas(sp.word, true, pal(curTheme).signs[sp.col], sp.dead)));
