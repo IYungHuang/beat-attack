@@ -318,23 +318,25 @@
     const HERO = { x: 72, y: 96, z: -688, w: 128, h: 176 };
 
     // 4.2 四層繪景剪影：L1 最遠 → L4 最近。中央保留街道峽谷，讓主視覺看板可見
+    // W25：L2～L4 原本在 z -700／-520／-380，正好在兩側巨構流動的路線上（繞回點 z -580），大樓會「穿過」背景層。
+    //      改放到 -720／-650／-600（巨構之後），並以鏡頭（z 120、高 15）為中心等比例放大 pw／ph／y，畫面上的大小與位置不變。
     const LAYER_DEFS = [
       { z: -900, y: 175, pw: 2000, ph: 700, W: 2048, H: 768, groundY: 640, seed: 11, minW: 14, maxW: 44, fs: 0.75, antRate: 0.34,
         win: { cw: 4, ch: 5, gap: 2, pad: 2, occ: 0.26 },
         heightAt: (u) => { const k = 0.5 + 0.5 * Math.sin(u * 9.0 + 1.3) * Math.sin(u * 3.1); return [50 + 60 * k, 150 + 120 * k]; },
         extra: [{ x: 540, w: 52, h: 392 }, { x: 1590, w: 40, h: 300 }, { x: 1180, w: 34, h: 262 }],
         haze: 0.8, bottom: 0.2, gain: 0.55, desat: 0.55 },
-      { z: -700, y: 145, pw: 1600, ph: 580, W: 2048, H: 768, groundY: 660, seed: 23, minW: 44, maxW: 118, fs: 1.1, antRate: 0.3,
+      { z: -720, y: 148.2, pw: 1639, ph: 594, W: 2048, H: 768, groundY: 660, seed: 23, minW: 44, maxW: 118, fs: 1.1, antRate: 0.3,
         win: { cw: 7, ch: 8, gap: 3, pad: 4, occ: 0.42 },
         heightAt: (u) => (u < 0.47 ? [190, 430] : (u < 0.62 ? [120, 260] : [140, 340])),
         extra: [{ x: 1000, w: 232, h: 384, crown: true }],
         haze: 0.58, bottom: 0.3, gain: 0.95, desat: 0.3 },
-      { z: -520, y: 115, pw: 1300, ph: 480, W: 2048, H: 512, groundY: 443, seed: 37, minW: 60, maxW: 150, fs: 1.5, antRate: 0.25,
+      { z: -650, y: 135.3, pw: 1564, ph: 577.5, W: 2048, H: 512, groundY: 443, seed: 37, minW: 60, maxW: 150, fs: 1.5, antRate: 0.25,
         win: { cw: 9, ch: 11, gap: 4, pad: 5, occ: 0.46 },
         heightAt: (u) => (u > 0.44 && u < 0.65 ? [22, 62] : (u <= 0.44 ? [190, 395] : [130, 300])),
         signs: { words: SIGN_WORDS_V, px: 15, rate: 0.38 },
         haze: 0.34, bottom: 0.34, gain: 1.15, desat: 0.12 },
-      { z: -380, y: 85, pw: 1100, ph: 400, W: 2048, H: 512, groundY: 441, seed: 53, minW: 80, maxW: 190, fs: 2.0, antRate: 0.2,
+      { z: -600, y: 115.8, pw: 1584, ph: 576, W: 2048, H: 512, groundY: 441, seed: 53, minW: 80, maxW: 190, fs: 2.0, antRate: 0.2,
         win: { cw: 12, ch: 14, gap: 5, pad: 6, occ: 0.44 },
         heightAt: (u) => (u > 0.38 && u < 0.69 ? [6, 26] : (u <= 0.38 ? [260, 430] : [170, 330])),
         signs: { words: SIGN_WORDS_V, px: 24, rate: 0.45 },
@@ -1142,8 +1144,8 @@
     // 5.1c 層間緩慢飄移的霧霾平面（噪聲 Shader，低畫質/行動裝置關閉）
     const HAZE_DEFS = [
       { z: -800, w: 2400, h: 420, y: 40, density: 0.6, speed: 0.006, sx: 5.0, sy: 1.6, seed: 3.1, order: -8 },
-      { z: -610, w: 1900, h: 380, y: 30, density: 0.46, speed: -0.008, sx: 4.5, sy: 1.5, seed: 7.7, order: -6 },
-      { z: -450, w: 1500, h: 320, y: 15, density: 0.34, speed: 0.011, sx: 4.0, sy: 1.4, seed: 12.4, order: -4 },
+      { z: -690, w: 2108, h: 422, y: 31.6, density: 0.46, speed: -0.008, sx: 4.5, sy: 1.5, seed: 7.7, order: -6 },
+      { z: -625, w: 1960, h: 418, y: 15, density: 0.34, speed: 0.011, sx: 4.0, sy: 1.4, seed: 12.4, order: -4 },
     ];
     const hazeMeshes = HAZE_DEFS.map((H) => {
       const mat = new THREE.ShaderMaterial({
