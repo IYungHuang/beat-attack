@@ -60,6 +60,35 @@ async function runFlick() {
   } finally { await g.close(); }
 }
 
+// 甩牌窗口內同一軌又發了下一張（節奏模式同軌只隔兩拍）：飛走的必須是拍中的那張，新的頂牌留著、之後拍它不出錯
+async function runNextCard() {
+  const g = await open('?flick=1'); const { page, errors } = g;
+  try {
+    await start(page, { skill: 0 });
+    const tr = await page.waitForFunction(() => {
+      const t = tracks.find((x) => TW(x).active && ME().tops[x.id] && ME().tops[x.id].flick != null && !ME().tops[x.id].slapped && match.isTarget(x.id) && clockNow() - ME().tops[x.id].t0 > 0.35 && clockNow() - ME().tops[x.id].t0 < 0.6);
+      if (!t) return null;
+      const L = flickLanes(), k = L.indexOf(ME().tops[t.id].flick), keys = L.length >= 4 ? ['ArrowLeft', 'ArrowDown', 'ArrowUp', 'ArrowRight'] : ['ArrowLeft', 'ArrowUp', 'ArrowRight'];
+      return { id: t.id, key: t.key, arrowKey: keys[k] };
+    }, null, { timeout: T(20000), polling: 30 }).then((h) => h.jsonValue());
+    await page.keyboard.press(tr.key);
+    assert.ok((await evs(page, 'flickOpen')).some((e) => e.track === tr.id), 'next: 拍中開窗口');
+    await page.evaluate((id) => {
+      const tk = tracks.find((x) => x.id === id);
+      window.__old = tk.topEl;
+      match.dealNow(0, id, curStep(), clockNow(), clockNow()); flushDeals();
+      window.__new = tk.topEl;
+    }, tr.id);
+    assert.ok(await page.evaluate(() => !!window.__new && window.__new !== window.__old), 'next: 窗口內同軌發下一張');
+    await page.keyboard.press(tr.arrowKey);
+    const st = await page.evaluate((id) => { const tk = tracks.find((x) => x.id === id); return { oldFlicked: __old.classList.contains('flicked'), newFlying: __new.classList.contains('flying'), topIsNew: tk.topEl === __new }; }, tr.id);
+    assert.deepEqual(st, { oldFlicked: true, newFlying: false, topIsNew: true }, 'next: 飛走的是拍中的那張，新頂牌留著');
+    await page.keyboard.press(tr.key);
+    assert.deepEqual(errors, [], 'next: 之後拍新的頂牌無頁面錯誤');
+    console.log('  next OK');
+  } finally { await g.close(); }
+}
+
 async function runGhost() {
   const g = await open('?flick=1'); const { page, errors } = g;
   try {
@@ -93,5 +122,5 @@ async function runOff() {
 }
 
 const only = process.env.BA_ONLY;
-for (const [name, fn] of [['flick', runFlick], ['cover', runGhost], ['off', runOff]]) if (!only || only === name) await fn();
+for (const [name, fn] of [['flick', runFlick], ['next', runNextCard], ['cover', runGhost], ['off', runOff]]) if (!only || only === name) await fn();
 console.log('PASS flick');

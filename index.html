@@ -5071,7 +5071,7 @@ function onSideEvent(e, sd) {
     case 'ultDenied': ultDeniedFx(e); break;
     // W20 甩牌
     // W20 甩牌：只用畫面動作說明（製作人 2026-11-02：少一點解說文字）
-    case 'flickOpen': if (t) flickFloorGo(t, e.dir); break;
+    case 'flickOpen': if (t) { flickFloorGo(t, e.dir); flickArm(t); } break;
     case 'flick': {
       const ft = trackOf(e.side, e.track);
       if (e.side === 0) { flickFloorOff(ft, e.dir); if (!pveSplit()) flickToRival(ft, e.dir); flickFly(ft, e.dir, true); sfx('whoosh'); }
@@ -5710,14 +5710,27 @@ function flickToRival(t, lane) {
   ], { duration: 420, easing: 'cubic-bezier(.4,.1,.3,1)' }).onfinish = () => el.remove();
 }
 // 甩出去：拍中的牌往扇形上選中那一份的方向飛走（WAAPI 疊在牌原本的 3D transform 上，同跑車撞飛）
+// 拍中甩牌時記下那張牌：窗口內那一軌可能已經發下一張（節奏模式同軌只隔兩拍），甩出去的必須是拍中的那張，不是現在的頂牌
+function flickArm(t) {
+  if (!t.topEl || !match.world.flick) return;
+  t.topEl.classList.add('flick-armed');
+  t.topEl.dataset.flickUntil = String(clockNow() + match.world.flick.winMs / 1000);
+}
+function flickArmedEl(t) {
+  const now = clockNow();
+  for (const el of t.pileEl.querySelectorAll('.card.flick-armed:not(.flying)')) if (+el.dataset.flickUntil >= now - 0.1) return el;
+  return null;
+}
 function flickFly(t, dir, ok) {
   const L = flickLanes(), n = Math.max(1, L.length), ki = Math.max(0, L.indexOf(dir)), am = Math.PI - (ki + 0.5) * Math.PI / n;
   const FLICK_VEC = { [dir]: [Math.cos(am), -Math.sin(am)] };
-  if (!t || !t.topEl) return;
-  const el = t.topEl;
-  if (sceneReduced() || !el.animate) { if (ok) { t.topEl = null; el.remove(); } return; }
+  if (!t) return;
+  const el = flickArmedEl(t) || t.topEl; // NOVA 的甩牌沒有 flickOpen：拍中後不久就甩，照舊用頂牌
+  if (!el) return;
+  el.classList.remove('flick-armed');
+  if (sceneReduced() || !el.animate) { if (ok) { if (t.topEl === el) t.topEl = null; el.remove(); } return; }
   if (!ok) { el.animate([{ transform: 'translate3d(0,0,0)' }, { transform: `translate3d(${FLICK_VEC[dir][0] * 26}px,${FLICK_VEC[dir][1] * 26}px,0)` }, { transform: 'translate3d(0,0,0)' }], { duration: 200, composite: 'add' }); return; }
-  t.topEl = null;
+  if (t.topEl === el) t.topEl = null;
   el.classList.add('flying', 'flicked');
   const k = t.side === 1 ? 0.6 : 1, [vx, vy] = FLICK_VEC[dir];
   const a = el.animate([
