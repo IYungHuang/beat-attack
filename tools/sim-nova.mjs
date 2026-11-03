@@ -149,7 +149,7 @@ const CHART = (() => {
   if (!c) throw new Error(`charts/${CHART_ID}.js 沒有定義 BA.charts[${JSON.stringify(CHART_ID)}]`);
   const errs = BA.validateChart(c);
   if (errs.length) throw new Error(errs.join('\n'));
-  return RHYTHM ? BA.rhythmChart(c, RHYTHM_EVERY, BA.RHYTHM_CFG.rot) : c; // W23：規律發牌（輪流版本同遊戲）
+  return RHYTHM ? BA.rhythmChart(c, RHYTHM_EVERY, BA.RHYTHM_CFG.rot, 0) : c; // W23：規律發牌（輪流版本同遊戲）；v3 每場依種子重轉（見 matchChart）
 })();
 // W15（Q-T7）：星級施法倍率。--set 先套用，再乘倍率（與遊戲 BA.novaProfile(level, star) 同序）。倍率＝1 時完全不動。
 const STAR = CHART.meta ? CHART.meta.difficulty : undefined;
@@ -171,6 +171,8 @@ const planOf = (nova) => {
   return PLAN_CACHE.get(key);
 };
 const STATIC_PLAN = BA.planDeals(CHART, { holdSteps: CFG.linkHoldSteps });
+// v3：洗牌順序、前奏法則依每場種子不同（與遊戲同：BA.rhythmOrderSeed）；其他版本整場共用 CHART
+const matchChart = (seed) => (RHYTHM && BA.RHYTHM_CFG.rot >= 3 ? BA.rhythmChart(BA.charts[CHART_ID], RHYTHM_EVERY, BA.RHYTHM_CFG.rot, BA.rhythmOrderSeed(seed)) : CHART);
 const ABL_IDS = Object.keys(CFG.abil).concat(CFG.abilPassive || []);
 // 能力卡掉落的卡 id：遊戲用 index 的稀有度權重（drawOptions），只影響掉落卡名稱、不影響分數；這裡取用同樣 1 個亂數。
 const ablPicker = (rnd) => ABL_IDS[Math.floor(rnd() * ABL_IDS.length)];
@@ -182,15 +184,16 @@ function simMatch(player, nova) {
   const seed = Math.floor(R() * 4294967296);
   const sceneFx = SCENE ? (SCENE_KIND === 'mix' ? BA.sceneFxMeta(CHART, seed, null, SCENE_NAME) : BA.sceneFxMeta(CHART, seed, { kind: SCENE_KIND }, SCENE_NAME)) : null;
   const swapTier = BA.swapTier(CUR_LEVEL, CHART.meta && CHART.meta.difficulty); // 換位分級（2026-11-03）：與遊戲同規則產生牌堆
-  const deck = BA.buildDeck({ seed, chart: CHART, slots: (plan || STATIC_PLAN).list, dropChance: CFG.dropChance, ablPicker, jokerRate: BA.sceneJokerRate(sceneFx), noSwap: swapTier === 0 }); // W18b §9：躁動牌堆小丑牌 16.25%
-  const env = BA.matchEnvFromChart(CHART, { seed, mode: 'song', kind: 'match' });
+  const CH = matchChart(seed), CPLAN = CH === CHART ? STATIC_PLAN : BA.planDeals(CH, { holdSteps: CFG.linkHoldSteps });
+  const deck = BA.buildDeck({ seed, chart: CH, slots: (plan || CPLAN).list, dropChance: CFG.dropChance, ablPicker, jokerRate: BA.sceneJokerRate(sceneFx), noSwap: swapTier === 0 }); // W18b §9：躁動牌堆小丑牌 16.25%
+  const env = BA.matchEnvFromChart(CH, { seed, mode: 'song', kind: 'match' });
   env.deck = () => deck;
   const sideInit = {};
   if (TALENT) sideInit.growth = { talent: TALENT };
   // W11：只在有 --pet 時建立寵物；W16c：1 隻走 side.pet、2 隻走 side.pets
   if (PETS.length === 1) sideInit.pet = PET_LEVEL > 1 ? { id: PETS[0], level: PET_LEVEL } : PETS[0];
   else if (PETS.length > 1) sideInit.pets = PETS.map((id) => (PET_LEVEL > 1 ? { id, level: PET_LEVEL } : id));
-  const m = BA.createMatch({ env, cfg: CFG, loadout: LOADOUT.slice(), fast: FAST, init: { ...(Object.keys(sideInit).length ? { side: sideInit } : {}), ...(FLICK || RHYTHM ? { world: { ...(FLICK ? { flick: BA.flickInit(CUR_LEVEL) } : {}), ...(RHYTHM ? { rhythm: BA.rhythmInit(CUR_LEVEL, RHYTHM_EVERY) } : {}) } } : {}),
+  const m = BA.createMatch({ env, cfg: CFG, loadout: LOADOUT.slice(), fast: FAST, init: { ...(Object.keys(sideInit).length ? { side: sideInit } : {}), ...(FLICK || RHYTHM ? { world: { ...(FLICK ? { flick: BA.flickInit(CUR_LEVEL) } : {}), ...(RHYTHM ? { rhythm: { ...BA.rhythmInit(CUR_LEVEL, RHYTHM_EVERY), ...(BA.RHYTHM_CFG.rot >= 3 ? { order: BA.rhythmOrderSeed(seed) } : {}) } } : {}) } } : {}),
     nova: { on: true }, ai: { skill: nova.skill, castChance: nova.castChance, harmChance: nova.harmChance, delayMin: nova.delayMin, delayMax: nova.delayMax, hushSlip: nova.hushSlip } } });
   m.world.dealPlan = plan; m.world.laneGapSteps = gapSteps;
   if (sceneFx) m.world.sceneFx = sceneFx;

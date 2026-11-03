@@ -8,7 +8,9 @@ const RUN = (chartId, seed, sc) => {
   // W10b：黃金向量／NOVA 校正以無成長玩家為基準（w10b-guidance §2.7）；卡牌等級維持 Lv1（新存檔）
   profile.wins = 0; // 0 勝＝PvE 成長 0 階
   window.__BA_TEST_NO_RHYTHM = !(sc && sc.rhythm); // W23：節奏模式是遊戲預設；既有情境固定舊玩法（golden 不隨遊戲預設變動），rhythm 情境才開
+  window.__BA_TEST_SEED = seed; // 開局前定種子：節奏模式 v3 的洗牌順序在開局時由種子衍生（之後 newDealer 只重建牌堆）
   startMatch(chartId);
+  delete window.__BA_TEST_SEED;
   if (window.__onMatch) window.__onMatch(match); // 探針（tools/nova-harm-probe.mjs）掛事件用
   if (!(sc && sc.swap)) { delete match.world.swapTier; dealCfg.noSwap = false; } // 換位分級（2026-11-03）：既有情境固定舊規則（golden 不隨遊戲預設變動）；下一行重建牌堆時生效
   newDealer(seed); // 以固定種子重建牌堆；NOVA 決策亂數同樣由此種子衍生

@@ -608,6 +608,8 @@
     function rhythmMark(tid, st, c) {
       if (!world.rhythm || c.joker) return;
       if (erng('rhythm-hold', TRACK_CODE[tid], st)() < world.rhythm.holdRate) c.hold = true;
+      // v3（段落節奏）：同一軌下一張在（拍擊點 1 拍＋按住 holdBeats 拍＋1 拍）內就不當長按牌——按住時那一軌不能來新牌。v2 以前每軌至少 4 拍一張，不受影響。
+      if (c.hold && world.rhythm.rot >= 3) { var dk = env.deck && env.deck(), ns = dk && dk.nextSlotAfter ? dk.nextSlotAfter(tid, st) : null; if (ns !== null && ns - st < (2 + world.rhythm.holdBeats) * 4) delete c.hold; }
     }
     // 玩家放開按鍵：長按中的牌在 at ±winMs 內放開＝HOLD
     function rhythmRelease(tid) {
