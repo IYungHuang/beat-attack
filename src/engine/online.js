@@ -21,8 +21,8 @@
   BA.ONLINE_GRID = 0.01;
   var ACT_TYPES = { slap: 1, harmony: 1, ability: 1, release: 1 }; // W23：release＝長按放開
   // W23 節奏模式（製作人 2026-11-03：所有模式預設）：線上一律開，伺服器與客戶端同一份規則（沒有 NOVA，難度用普通）。
-  BA.onlineRhythm = function () { return BA.rhythmInit ? BA.rhythmInit(null) : null; };
-  BA.onlineChart = function (chartId) { var c = BA.charts[chartId], r = BA.onlineRhythm(); return c && r ? BA.rhythmChart(c, r.every, r.rot) : c; };
+  BA.onlineRhythm = function (seed) { var r = BA.rhythmInit ? BA.rhythmInit(null) : null; if (r && r.rot >= 3 && seed != null) r.order = BA.rhythmOrderSeed(seed); return r; };
+  BA.onlineChart = function (chartId, seed) { var c = BA.charts[chartId], r = BA.onlineRhythm(seed); return c && r ? BA.rhythmChart(c, r.every, r.rot, r.order) : c; };
 
   // 驗證輸入動作的形狀；回傳乾淨的動作物件或 null。
   BA.cleanAct = function (a) {
@@ -35,7 +35,7 @@
   // o: { chartId, seed, loadouts[2..4], hooks?: { afterInput(seat, act, events), afterGrid(g, gt) } }
   BA.createOnlineSim = function (o) {
     var GRID = BA.ONLINE_GRID;
-    var chart = BA.onlineChart(o.chartId), rhythm = BA.onlineRhythm();
+    var chart = BA.onlineChart(o.chartId, o.seed), rhythm = BA.onlineRhythm(o.seed);
     if (!chart) throw new Error('createOnlineSim: unknown chart ' + o.chartId);
     var loadouts = o.loadouts, hooks = o.hooks || {}, seed = o.seed;
     if (!Array.isArray(loadouts) || loadouts.length < 2 || loadouts.length > 4) throw new Error('createOnlineSim: 需要 2～4 個座位');

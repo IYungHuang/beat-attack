@@ -20,9 +20,9 @@ const of = (ev, t) => ev.filter((e) => e.type === t);
 test('rhythmInit：依難度帶 NOVA 踩拍／長按機率；沒有難度用普通', () => {
   const C = BA.RHYTHM_CFG;
   assert.equal(C.every, 2); assert.equal(C.winMs, 120); assert.equal(C.onBeat, 40); assert.equal(C.hold, 60); assert.equal(C.holdRate, 0.3);
-  assert.deepEqual(['easy', 'normal', 'hard', 'hell'].map((l) => BA.rhythmInit(l).novaOnBeat), [0.5, 0.6, 0.7, 0.75]);
-  assert.deepEqual(['easy', 'normal', 'hard', 'hell'].map((l) => BA.rhythmInit(l).novaHold), [0.5, 0.6, 0.75, 0.85]);
-  assert.equal(BA.rhythmInit(undefined).novaOnBeat, 0.6);
+  assert.deepEqual(['easy', 'normal', 'hard', 'hell'].map((l) => BA.rhythmInit(l).novaOnBeat), [0.5, 0.72, 0.7, 0.75]);
+  assert.deepEqual(['easy', 'normal', 'hard', 'hell'].map((l) => BA.rhythmInit(l).novaHold), [0.5, 0.72, 0.75, 0.85]);
+  assert.equal(BA.rhythmInit(undefined).novaOnBeat, 0.72);
   assert.equal(BA.rhythmInit('hard', 1).every, 1);
 });
 
@@ -67,7 +67,6 @@ test('rhythmChart v2（製作人 2026-11-03：4 軌時第三軌常不發牌）�
     }
   }
   assert.equal(BA.rhythmChart(BA.charts.full, 2).rhythmSpread, undefined, '舊版（沒有版本）不標記：舊回放逐位元不變');
-  assert.equal(BA.rhythmInit('normal').rot, 2, '新局記下版本 2');
 });
 
 // 各軌的目標張數（牌堆紀錄 ruleHit），依「開放的軌」分組，20 個種子加總
@@ -95,6 +94,72 @@ test('牌堆 v2（製作人 2026-11-03：要拍的牌常集中在某一軌）：
       assert.ok(Math.max(...rate) - Math.min(...rate) <= 0.2, `${id} ${key} 各軌目標比例 ${rate.map((x) => x.toFixed(2))}`);
     }
   }
+});
+
+// ---- 輪流 v3（製作人 2026-11-03）：每輪洗牌、段落節奏、4 星以上前奏隨機法則 ----
+function slotsOf(r) {
+  const out = []; let b = 0;
+  for (const s of r.sections) {
+    const ids = s.tracks.split(''), st = [];
+    for (let bi = 0; bi < s.bars; bi++) ids.forEach((t) => (s.deal[t][bi % s.deal[t].length] || []).forEach((x) => st.push({ t, st: (b + bi) * 16 + x, bi, x })));
+    st.sort((p, q) => p.st - q.st);
+    out.push({ s, ids, st }); b += s.bars;
+  }
+  return out;
+}
+const HOT = /DROP|CHORUS|CLIMAX|FINAL|OVERDRIVE/;
+test('rhythmChart v3：每輪各軌一張、順序洗牌、同軌不連發；不是每輪都一樣；同種子同結果', () => {
+  const H = BA.CONFIG.linkHoldSteps;
+  for (const id of ['full', 'echo', 'redline', 'tempest']) {
+    const r = BA.rhythmChart(BA.charts[id], 2, 3, 12345);
+    assert.deepEqual(BA.validateChart(r), [], id);
+    assert.equal(JSON.stringify(r), JSON.stringify(BA.rhythmChart(BA.charts[id], 2, 3, 12345)), '同種子同結果');
+    assert.notEqual(JSON.stringify(r.sections.map((s) => s.deal)), JSON.stringify(BA.rhythmChart(BA.charts[id], 2, 3, 999).sections.map((s) => s.deal)), '換種子順序不同');
+    const orders = new Set();
+    for (const { s, ids, st } of slotsOf(r)) {
+      for (const q of st) assert.ok(!(s.link && q.bi % 2 === 1 && q.x < H), `${id} ${s.key} 停牌位置不發牌`);
+      for (let i = 1; i < st.length; i++) if (ids.length > 1) assert.notEqual(st[i].t, st[i - 1].t, `${id} ${s.key} 同軌不連發`);
+      for (let i = 0; i + ids.length <= st.length; i += ids.length) {
+        const round = st.slice(i, i + ids.length).map((q) => q.t);
+        assert.equal(new Set(round).size, ids.length, `${id} ${s.key} 每輪各軌一張`);
+        orders.add(round.join(''));
+      }
+    }
+    assert.ok(orders.size >= 3, `${id} 輪流順序有變化（${orders.size} 種）`);
+  }
+});
+
+test('rhythmChart v3：段落節奏——前奏／主歌兩拍一張、副歌類（DROP／CHORUS…）切分一拍三拍（密度同主歌）、漸強後段加快', () => {
+  for (const id of ['full', 'echo', 'goal', 'tempest']) {
+    const r = BA.rhythmChart(BA.charts[id], 2, 3, 7);
+    for (const { s, st } of slotsOf(r)) {
+      const perBar = st.length / s.bars;
+      if (HOT.test(s.key)) { // 製作人 2026-11-03 選切分：一拍、三拍交替（一拍一拍兩拍太難）
+        const gaps = new Set(); for (let i = 1; i < st.length; i++) if (st[i].st - st[i - 1].st < 16) gaps.add(st[i].st - st[i - 1].st);
+        assert.ok(gaps.has(4) && gaps.has(12), `${id} ${s.key} 切分（間隔 ${[...gaps]} 步）`);
+        assert.ok(perBar <= 2.1, `${id} ${s.key} 密度同主歌（每小節 ${perBar.toFixed(2)} 張）`);
+      }
+      else if (/BUILD|PRECHORUS/.test(s.key)) {
+        const half = s.bars / 2, a = st.filter((q) => q.bi < half).length / half, z = st.filter((q) => q.bi >= half).length / (s.bars - half);
+        assert.ok(z > a, `${id} ${s.key} 後半比前半密（${a.toFixed(1)}→${z.toFixed(1)}）`);
+      } else assert.ok(perBar <= 2, `${id} ${s.key} 平穩段兩拍一張（每小節 ${perBar.toFixed(2)} 張）`);
+      for (const q of st) assert.equal(q.x % 4, 0, '都在拍點上');
+    }
+  }
+});
+
+test('rhythmChart v3：3 星以下前奏維持雙生（沒有法則）；4 星以上前奏隨機抽特殊法則', () => {
+  for (const id of ['night', 'full', 'echo', 'abyssal']) assert.ok(!BA.rhythmChart(BA.charts[id], 2, 3, 5).sections[0].law, id + ' ≤3 星');
+  for (const id of ['goal', 'neural', 'tempest', 'redline']) {
+    const laws = new Set();
+    for (let seed = 1; seed <= 20; seed++) {
+      const law = BA.rhythmChart(BA.charts[id], 2, 3, seed).sections[0].law;
+      assert.ok(Object.keys(BA.LAWS).includes(law), `${id} 前奏有法則（${law}）`);
+      laws.add(law);
+    }
+    assert.ok(laws.size >= 3, `${id} 前奏法則有變化（${[...laws]}）`);
+  }
+  assert.equal(BA.rhythmInit('normal').rot, 3, '新局記下版本 3');
 });
 
 // ---------------- T2 引擎 ----------------
@@ -249,6 +314,27 @@ test('發牌時長按旗標：約 30%，雙方同一步同一張；不是長按�
   assert.ok(keys.length > 50);
   assert.ok(holds / keys.length > 0.2 && holds / keys.length < 0.4, `長按比例 ${holds}/${keys.length}`);
   for (const k of keys) if (k in novas) assert.equal(novas[k], mine[k], '雙方同一張 ' + k);
+});
+
+test('v3 長按牌保護：同一軌下一張在 4 拍內就不當長按牌（按住時那一軌不會來新牌）', () => {
+  for (const id of ['echo', 'tempest', 'redline']) {
+    const ch = BA.rhythmChart(BA.charts[id], 2, 3, 77);
+    const env = BA.matchEnvFromChart(ch, { songStart: 0, seed: 11, mode: 'song', kind: 'match' });
+    const plan = BA.planDeals(ch, { holdSteps: BA.CONFIG.linkHoldSteps });
+    const dk = BA.buildDeck({ seed: 11, chart: ch, slots: plan.list, dropChance: 0 });
+    env.deck = () => dk;
+    const m = BA.createMatch({ env, loadout: [], init: { world: { rhythm: { ...RC(), rot: 3 } }, nova: { on: false } } });
+    let holds = 0;
+    m.on((e) => {
+      if (e.type !== 'deal' || e.side !== 0 || !e.card.hold) return;
+      holds++;
+      const ns = dk.nextSlotAfter(e.track, e.step);
+      assert.ok(ns === null || ns - e.step >= 16, `${id} ${e.track}@${e.step} 長按牌下一張在 ${ns - e.step} 步後`);
+    });
+    const STEP = env.step();
+    for (let step = 0; step < env.totalSteps; step++) { BA.scheduleRules({ world: m.world, me: m.sides[0], secOfBar: env.secOfBar, step, t: step * STEP, novaOn: false, push: (e) => m.enqueue(e) }); m.advance(step * STEP); }
+    assert.ok(holds > 10, `${id} 仍有長按牌（${holds}）`);
+  }
 });
 
 test('NOVA 踩拍：依 novaOnBeat 的機率在拍擊點出手，ON BEAT 加分與倍率規則和玩家相同', () => {

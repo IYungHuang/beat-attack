@@ -79,7 +79,7 @@
   BA.buildSoloMatch = function (rep, extra) {
     var chart = BA.charts[rep.chart];
     if (!chart) throw new Error('replay: unknown chart ' + rep.chart);
-    if (rep.rhythm) chart = BA.rhythmChart(chart, rep.rhythm.every, rep.rhythm.rot); // W23：節奏模式回放用規律發牌的譜面（舊回放沒有＝原譜）
+    if (rep.rhythm) chart = BA.rhythmChart(chart, rep.rhythm.every, rep.rhythm.rot, rep.rhythm.order); // W23：節奏模式回放用規律發牌的譜面（舊回放沒有＝原譜）
     var cfg = BA.CONFIG;
     var plan = rep.laneGapMs > 0 ? BA.planDeals(chart, { gapMs: rep.laneGapMs, maxEmptyMs: rep.maxEmptyMs, holdSteps: cfg.linkHoldSteps }) : null;
     var slots = (plan || BA.planDeals(chart, { holdSteps: cfg.linkHoldSteps })).list;

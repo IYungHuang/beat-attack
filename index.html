@@ -5411,6 +5411,7 @@ let deck = null, dealSeed = null, dealCfg = null;
 const TRACK_CODE = { A: 1, S: 2, D: 3, F: 4 };
 function freshSeed() {
   if (URL_SEED !== null) return URL_SEED;
+  if (window.__BA_TEST_SEED != null) return window.__BA_TEST_SEED >>> 0; // 測試框架（match-bot）：開局前就定種子，v3 洗牌順序由此衍生
   const a = new Uint32Array(1);
   crypto.getRandomValues(a);
   return a[0];
@@ -8856,7 +8857,7 @@ function startSong(def, opts) {
   // W23 節奏模式：教學以外預設開（設計 §3：教學腳本另在教學分支重寫）；回放沿用原場（舊回放沒有＝舊玩法）
   const rhythmEv = opts.replay ? (opts.replay.rhythm ? opts.replay.rhythm.every : 0) : (/^tut/.test(opts.kind) ? 0 : rhythmEvery());
   const rhythm = !rhythmEv ? null : opts.replay ? opts.replay.rhythm : BA.rhythmInit(opts.twoP ? null : opts.novaLevel, rhythmEv);
-  if (rhythm) { def = BA.rhythmChart(def, rhythmEv, rhythm.rot); opts = { ...opts, laneGapMs: 0 }; } // 規律發牌，不套同軌最短間隔；rot：輪流版本（舊回放沒有＝v1）
+  if (rhythm) opts = { ...opts, laneGapMs: 0 }; // 規律發牌，不套同軌最短間隔（譜面在種子決定後才轉，見下方 newDealer）
   stopPreview();
   stopTrackAudio();
   initAudio();
@@ -8870,6 +8871,10 @@ function startSong(def, opts) {
     delayMin: opts.delayMin != null ? opts.delayMin : 0.25, delayMax: opts.delayMax != null ? opts.delayMax : 0.65, ...(opts.hushSlip != null ? { hushSlip: opts.hushSlip } : {}) } }, opts.twoP ? { p2: opts.p2Loadout.slice(0, 3) } : null, null, opts.replay || (opts.daily ? { levels: {}, branches: {}, growth: null } : null), opts.pets || (opts.pet ? [opts.pet] : null)); // 每日挑戰：標準化配裝（D5）
   if (opts.energy) ME().energy = opts.energy;
   newDealer(opts.seed); // 每局新種子（或 ?seed=／opts.seed）；牌堆在下面落牌計畫決定後才建
+  if (rhythm) { // rot：輪流版本（舊回放沒有＝v1）；v3 的洗牌種子由本局種子衍生、記在 world.rhythm.order（回放照用）
+    if (rhythm.rot >= 3 && rhythm.order == null && !opts.replay) rhythm.order = BA.rhythmOrderSeed(dealSeed);
+    def = BA.rhythmChart(def, rhythmEv, rhythm.rot, rhythm.order);
+  }
   setSong(def);
   // 同軌最短間隔（只在對戰，依 NOVA 難度）：毫秒 → 16 分音符步數（向上取整）
   match.world.laneGapSteps = opts.laneGapMs > 0 ? Math.ceil(opts.laneGapMs / 1000 / STEP - 1e-9) : 0;
