@@ -76,8 +76,26 @@ try {
   await page.waitForFunction(() => !$('#results').hidden, null, { timeout: T(5000) });
   assert.equal(await page.evaluate(() => $('#rNew').hidden), true, '沒有新發現就不顯示');
 
+  // Task 5 看狀況重提：同一局按太久 3 次 → 再提示一次（即使看過）；第 4 次不再提；被蓋住後在那一軌拍錯 3 次同理
+  await startMatch();
+  await page.evaluate(() => { for (let i = 0; i < 4; i++) mechHook({ type: 'rhythm', side: 0, kind: 'holdFail', early: false, id: 'D' }); });
+  t = await tips();
+  assert.equal(t.length, 1, `按太久第 3 次重提一次：${t}`); assert.match(t[0], /按太久/);
+  await page.evaluate(() => {
+    mechHook({ type: 'flickCover', side: 0, track: 'A', ms: 1500 });
+    for (let i = 0; i < 3; i++) mechHook({ type: 'slapResult', side: 0, track: 'A', res: 'wrong' });
+    mechHook({ type: 'slapResult', side: 0, track: 'S', res: 'wrong' }); // 沒被蓋的軌不算
+  });
+  t = await tips();
+  assert.equal(t.length, 3, `被蓋住：第一次提示＋拍錯 3 次重提：${t}`); assert.match(t[1], /被牌背蓋住/); assert.match(t[2], /被牌背蓋住/);
+  await page.evaluate(() => finish());
+  await page.waitForFunction(() => !$('#results').hidden, null, { timeout: T(5000) });
+  r = await page.evaluate(() => [...document.querySelectorAll('#rNewList .mech-item b')].map((b) => b.textContent));
+  assert.equal(r.length, 2, `${r}`);
+  assert.ok(r.some((x) => /被牌背蓋住.*建議練習/.test(x)) && r.some((x) => /按太久.*建議練習/.test(x)), `重提的標「建議練習」：${r}`);
+
   // 本地雙人、教學不提示
-  const twoP = await page.evaluate(() => { const s = state.kind; state.kind = 'tut1'; state.mode = 'song'; mechHook({ type: 'flickCover', side: 0 }); state.kind = s; return RUN_NEW.length; });
+  const twoP = await page.evaluate(() => { const s = state.kind; const n = RUN_NEW.length; state.kind = 'tut1'; state.mode = 'song'; mechHook({ type: 'deal', side: 0, card: { joker: true } }); state.kind = s; return RUN_NEW.length - n + (profile.mechSeen.joker ? 1 : 0); });
   assert.equal(twoP, 0, '教學中不提示');
   assert.deepEqual(errors, [], `page errors:\n${errors.join('\n')}`);
   console.log('PASS mech-tips: 一行提示一次、結算新發現、練習回結算（不重發金幣、換回軌道）、示範自動重播、看過不再提示');

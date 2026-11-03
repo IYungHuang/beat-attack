@@ -8868,14 +8868,29 @@ function rhythmHoldStart(sd, t) {
 }
 // ---- W24 第一次碰到的機制（設計 docs/design/w24-onboarding-settings.md §6）----
 // 對戰中：BA.mechFromEvent 認出機制，第一次碰到（profile.mechSeen 沒有）就跳一行提示（不暫停）、記進 RUN_NEW；結算列出「這局新發現」。
-const RUN_NEW = [];
+const RUN_NEW = [], RUN_RE = []; // RUN_RE：這局一直出錯、重提過的（結算標「建議練習」）
+let RUN_ERR = {}; // 這局各機制出錯次數（BA.mechStruggle 的 counts）；cover：被蓋住的軌道到何時算「蓋後拍錯」
 function mechSeen(id) { const m = profile.mechSeen || (profile.mechSeen = {}); if (m[id]) return false; m[id] = true; save(); return true; }
 function mechHook(e) {
   if (state.mode !== 'song' || twoP() || /^tut/.test(state.kind || '')) return;
-  const id = BA.mechFromEvent(e, online.on ? online.seat : 0);
+  const me = online.on ? online.seat : 0;
+  mechErr(e, me);
+  const id = BA.mechFromEvent(e, me);
   if (!id || !BA.MECHS[id] || BA.MECHS[id].taughtIn || !mechSeen(id)) return;
   RUN_NEW.push(id);
   popAbility(`💡 ${BA.MECHS[id].name}：${BA.MECHS[id].tip}`, 'info');
+}
+// 看狀況重提（設計 §6.4）：按太久、LATE、被蓋住後在那一軌拍錯，這局累計到 BA.ONBOARD_CFG.struggleAt 次就再提示一次
+function mechErr(e, me) {
+  if (e.side !== me) return;
+  const R = RUN_ERR; let id = null;
+  if (e.type === 'rhythm' && e.kind === 'holdFail' && !e.early) id = 'overflow';
+  else if (e.type === 'slapResult' && e.res === 'late') id = 'judge';
+  else if (e.type === 'flickCover') { (R.cover || (R.cover = {}))[e.track] = performance.now() + (e.ms || 0) + 3000; return; } // 掀開後 3 秒內拍錯也算
+  else if (e.type === 'slapResult' && (e.res === 'wrong' || e.res === 'trap') && R.cover && R.cover[e.track] > performance.now()) id = 'covered';
+  if (!id) return;
+  R[id] = (R[id] || 0) + 1;
+  for (const k of BA.mechStruggle(R)) { (R.re || (R.re = {}))[k] = true; RUN_RE.push(k); popAbility(`💡 ${BA.MECHS[k].name}：${BA.MECHS[k].tip}`, 'info'); }
 }
 function mechItemHtml(id, opts = {}) {
   const m = BA.MECHS[id], seen = opts.seen !== false;
@@ -8885,8 +8900,9 @@ function mechItemHtml(id, opts = {}) {
 }
 function renderNewMechs() {
   const box = $('#rNew'); if (!box) return;
-  box.hidden = !RUN_NEW.length;
-  $('#rNewList').innerHTML = RUN_NEW.map((id) => mechItemHtml(id)).join('');
+  const ids = RUN_NEW.concat(RUN_RE.filter((id) => !RUN_NEW.includes(id)));
+  box.hidden = !ids.length;
+  $('#rNewList').innerHTML = ids.map((id) => mechItemHtml(id, { tag: RUN_RE.includes(id) ? '建議練習' : '' })).join('');
 }
 // 示範與練習：用教學執行環境跑 MECH_DRILLS[id]；離開或做完回到原本的畫面（結算），不重新結算
 let coachBack = null;
@@ -9016,7 +9032,7 @@ window.addEventListener('keyup', (e) => {
 });
 function startSong(def, opts) {
   if (!chartUsable(def)) return;
-  RB_UI.bonus = 0; RB_UI.st = []; RUN_NEW.length = 0; document.body.classList.remove('rb-fever'); if ($('#rival')) $('#rival').classList.remove('rb-fever');
+  RB_UI.bonus = 0; RB_UI.st = []; RUN_NEW.length = 0; RUN_RE.length = 0; RUN_ERR = {}; document.body.classList.remove('rb-fever'); if ($('#rival')) $('#rival').classList.remove('rb-fever');
   // W23 節奏模式：教學以外預設開（設計 §3：教學腳本另在教學分支重寫）；回放沿用原場（舊回放沒有＝舊玩法）
   const rhythmEv = opts.replay ? (opts.replay.rhythm ? opts.replay.rhythm.every : 0) : rhythmEvery();
   const rhythm = !rhythmEv ? null : opts.replay ? opts.replay.rhythm : BA.rhythmInit(opts.twoP ? null : opts.novaLevel, rhythmEv);
@@ -11488,7 +11504,7 @@ function lanStart(m) {
   resetRun(online.replica.sim.sides[online.seat].loadout, { on: false }, null, online.replica.sim.match);
   dealSeed = online.prepare.seed; deck = online.replica.sim.deck;
   // W23d：線上開局不經 startSong——律動統計、FEVER 光框、溫度計狀態要在這裡重設（否則沿用上一局）。線上效能精簡模式，溫度計用預渲染圖
-  RB_UI.bonus = 0; RB_UI.st = []; RUN_NEW.length = 0; document.body.classList.remove('rb-fever'); if ($('#rival')) $('#rival').classList.remove('rb-fever');
+  RB_UI.bonus = 0; RB_UI.st = []; RUN_NEW.length = 0; RUN_RE.length = 0; RUN_ERR = {}; document.body.classList.remove('rb-fever'); if ($('#rival')) $('#rival').classList.remove('rb-fever');
   thermoReset(false); rhythmHud(); rivalRhythm();
   setSong(def);
   // 影子世界：只給 scheduleStep 判斷「哪一步要出聲」用，不進引擎
