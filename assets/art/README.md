@@ -16,4 +16,4 @@
     ```
     `<outdir>/*/prev_front.png` 是正面預覽：確認帽帶讀作 `POLICE`（不是鏡像）。
   - **授權**：作者 gavin，以 Meshy AI 生成；CC BY 4.0（https://creativecommons.org/licenses/by/4.0/）（製作人 2026-10-31 確認）。
-- `thermo-{dystopia,neon,white}-{shell,fill}.png` — W23 長按牌溫度計（製作人 2026-11-03）。製作人以 AI 生成參考圖（細長玻璃管、琥珀液體球、金屬頂環），在 Blender 照圖**手工建模**（非圖轉 3D），Cycles 正交正面預渲染、透明背景，裁成同一框 64×557。`shell`＝玻璃外殼＋底部液體球＋頂環；`fill`＝液柱（占圖高 9.2%～92.3%，遊戲用 translateY 往上滑出）。三主題：躁動＝銅色頂環＋橘液、霓虹＝鉻頂環＋青液、靜謐＝銀頂環＋琥珀液。原始檔 `thermo-src/thermometer.blend`。授權：作者 gavin；CC BY 4.0（https://creativecommons.org/licenses/by/4.0/）（製作人 2026-11-03 確認）。
+- `thermo-{dystopia,neon,white}-{shell,fill}.png` — W23 長按牌溫度計（製作人 2026-11-03）。製作人以 AI 生成參考圖（細長玻璃管、琥珀液體球、金屬頂環），在 Blender 照圖**手工建模**（非圖轉 3D），Cycles 正交正面預渲染、透明背景，裁成同一框 96×597。`shell`＝玻璃外殼＋底部液體球＋頂環；`fill`＝液柱（占圖高 9.6%～88.8%，遊戲用 translateY 往上滑出）。三主題：躁動＝銅色頂環＋亮黃液（橘色天際線上才看得清楚）、霓虹＝鉻頂環＋青液、靜謐＝銀頂環＋琥珀液。原始檔 `thermo-src/thermometer.blend`。授權：作者 gavin；CC BY 4.0（https://creativecommons.org/licenses/by/4.0/）（製作人 2026-11-03 確認）。

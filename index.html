@@ -465,11 +465,11 @@ body.theme-xfade, body.theme-xfade * { transition: background-color .9s ease, co
 /* 長按牌：牌面下緣外一條光帶，按住時由左往右充能，右端刻度＝放開點；左上角小長條記號 */
 /* W23 長按牌（製作人 2026-11-03）：牌右側一支溫度計（Blender 照製作人參考圖建模、預渲染，assets/art/thermo-*；三主題配色）。
    兩層同框：玻璃外殼（em，含底部液體球、頂環）蓋在液柱（s>b）上；按住時液柱往上滑到頂（只動 transform），頂環閃光（u）＝放開點；意義在教學說明 */
-.card .rb-bar { position: absolute; right: -24px; top: 12%; bottom: 1%; aspect-ratio: 64 / 557; pointer-events: none; --th-shell: url(assets/art/thermo-dystopia-shell.png); --th-fill: url(assets/art/thermo-dystopia-fill.png); }
+.card .rb-bar { position: absolute; right: -32px; top: 12%; bottom: 1%; aspect-ratio: 96 / 597; pointer-events: none; --th-shell: url(assets/art/thermo-dystopia-shell.png); --th-fill: url(assets/art/thermo-dystopia-fill.png); }
 [data-theme="neon"] .card .rb-bar { --th-shell: url(assets/art/thermo-neon-shell.png); --th-fill: url(assets/art/thermo-neon-fill.png); }
 [data-theme="white"] .card .rb-bar { --th-shell: url(assets/art/thermo-white-shell.png); --th-fill: url(assets/art/thermo-white-fill.png); }
 .card .rb-bar s { position: absolute; inset: 0; overflow: hidden; }
-.card .rb-bar b { position: absolute; inset: 0; background: var(--th-fill) center / 100% 100% no-repeat; transform: translateY(83.1%); } /* 液柱占圖高 9.2%～92.3%：下移 83.1% ＝液柱頂端在球口 */
+.card .rb-bar b { position: absolute; inset: 0; background: var(--th-fill) center / 100% 100% no-repeat; transform: translateY(79.1%); } /* 液柱占圖高 9.6%～88.8%：下移 79.1% ＝液柱頂端在球口 */
 .card .rb-bar em { position: absolute; inset: 0; background: var(--th-shell) center / 100% 100% no-repeat; }
 .card .rb-bar u { position: absolute; left: -60%; right: -60%; top: -3%; height: 9%; border-radius: 50%; background: radial-gradient(closest-side, rgba(255,255,255,.95), rgba(255,215,94,.55) 55%, rgba(255,215,94,0)); opacity: 0; }
 .card.held .rb-bar u { opacity: .85; }
@@ -8720,7 +8720,7 @@ function rhythmHoldStart(sd, t) {
   if (!h || !el) return;
   el.classList.add('holding');
   const fill = el.querySelector('.rb-bar b'), tag = el.querySelector('.rb-bar u'), ms = Math.max(60, (h.at - inputNow()) * 1000);
-  if (fill) fill.animate([{ transform: 'translateY(83.1%)' }, { transform: 'translateY(0)' }], { duration: ms, easing: 'linear', fill: 'forwards' });
+  if (fill) fill.animate([{ transform: 'translateY(79.1%)' }, { transform: 'translateY(0)' }], { duration: ms, easing: 'linear', fill: 'forwards' });
   if (tag) tag.animate([{ opacity: 0, transform: 'scale(.6)' }, { opacity: 1, transform: 'scale(1.4)', offset: 0.4 }, { opacity: 0, transform: 'scale(1)' }], { duration: 300, delay: Math.max(0, ms - 120) }); // 液柱升到頂環＝放開點：頂環閃一下
 }
 // 長按牌的溫度計（牌右側；按住時液柱上升）
