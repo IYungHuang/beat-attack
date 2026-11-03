@@ -375,6 +375,7 @@ body.reduced-motion .pet-chip.act::after { display: none; }
 @keyframes lawBreatheSoft { 0%, 100% { opacity: .85; } 50% { opacity: 1; } }
 @keyframes lawPulseSoft { 0% { border-color: #fff; } 100% { border-color: rgba(255,215,94,.5); } }
 body.reduced-motion #lawRibbon { animation: lawBreatheSoft 4s ease-in-out infinite; }
+body:has(#coach:not([hidden])) #lawRibbon { display: none; } /* W24：教學文字在畫面下方，法則膠囊會壓到它；法則仍寫在上方法則框 */
 body.reduced-motion #lawRibbon.changed { animation: lawPulseSoft .6s ease-out, lawBreatheSoft 4s ease-in-out infinite; }
 @keyframes lawPulse { 0% { transform: translateX(-50%) scale(.94); border-color: #fff; } 100% { transform: translateX(-50%) scale(1); } }
 /* 主題切換：UI 顏色與 3D 粒子轉場同步柔和過渡（避免閃白／閃黑） */
@@ -4492,6 +4493,7 @@ document.documentElement.dataset.theme = window.__theme;
 <script src="src/scene.js"></script>
 <script src="src/flick.js"></script>
 <script src="src/rhythm.js"></script>
+<script src="src/onboard.js"></script>
 <script src="src/forbiddenStamp.js"></script>
 <script src="src/sceneFloor.js"></script>
 <script src="src/sceneCar3d.js"></script>
@@ -8788,6 +8790,7 @@ function rhythmHud() {
 // 引擎 rhythm 事件 → 畫面。sd＝畫面的一方；單人局 NOVA 的事件（e.side 1）只更新 NOVA 小面板
 function rhythmEvent(e, sd, t) {
   rbCount(e); // W23d 結算統計（雙方）
+  if (state.mode === 'tut' && e.side === 0) tutEvent({ type: 'rhythm', kind: e.kind, id: e.track, early: e.early }); // W24：教學步驟可以等踩拍／長按
   if (!twoP() && e.side === 1) {
     if (pveSplit()) { // W23d：對戰檢視時 NOVA 半邊也跳律動字、進 FEVER 跳字（地板光／邊框光由 beatFloor 畫）
       if (e.kind === 'onbeat' && t) popAt(t, `ON BEAT ${fmtMult(e.mult)}`, 'rb', { above: true });
@@ -8951,7 +8954,7 @@ function startSong(def, opts) {
   if (!chartUsable(def)) return;
   RB_UI.bonus = 0; RB_UI.st = []; document.body.classList.remove('rb-fever'); if ($('#rival')) $('#rival').classList.remove('rb-fever');
   // W23 節奏模式：教學以外預設開（設計 §3：教學腳本另在教學分支重寫）；回放沿用原場（舊回放沒有＝舊玩法）
-  const rhythmEv = opts.replay ? (opts.replay.rhythm ? opts.replay.rhythm.every : 0) : (/^tut/.test(opts.kind) ? 0 : rhythmEvery());
+  const rhythmEv = opts.replay ? (opts.replay.rhythm ? opts.replay.rhythm.every : 0) : rhythmEvery();
   const rhythm = !rhythmEv ? null : opts.replay ? opts.replay.rhythm : BA.rhythmInit(opts.twoP ? null : opts.novaLevel, rhythmEv);
   if (rhythm) opts = { ...opts, laneGapMs: 0 }; // 規律發牌，不套同軌最短間隔（譜面在種子決定後才轉，見下方 newDealer）
   stopPreview();
@@ -11078,12 +11081,16 @@ function place(id, prev, top) {
   const p = { ...prev, slapped: false };
   match.place(0, id, null, p);
   renderDeal(t);
-  match.place(0, id, p, { ...top, slapped: false });
+  const c = { ...top, slapped: false };
+  if (match.world.rhythm) { c.t0 = MATCH_ENV.now(); c.step = curStep(); } // W24：節奏模式的拍擊點從放下這一刻算（光環同步）
+  match.place(0, id, p, c);
   renderDeal(t);
 }
 function setSlots(map) { Object.entries(map).forEach(([id, slot]) => { ME().slots[id] = slot; }); applyLayout(); }
 function setLink(on) { match.world.tutLink = on; ME().harmonyClaimed = false; }
 const slapIs = (id) => (e) => (e.type === 'slap' ? (e.id === id && e.res === 'hit') : e.type === 'harmony' ? false : undefined);
+const onBeatIs = (id) => (e) => (e.type === 'rhythm' && e.id === id ? e.kind === 'onbeat' : e.type === 'slap' && e.id !== id ? false : undefined); // W24：要踩在拍上
+const holdOk = (id) => (e) => (e.type === 'rhythm' && e.id === id && (e.kind === 'hold' || e.kind === 'holdFail') ? e.kind === 'hold' : e.type === 'slap' && e.id !== id ? false : undefined); // W24：長按到頂放開
 const harmonyOk = (e) => (e.type === 'harmony' ? e.ok : e.type === 'slap' ? false : undefined);
 const abilityIs = (id) => (e) => (e.type === 'ability' ? e.id === id : e.type === 'slap' ? false : undefined);
 function baseBoard() {
@@ -11162,25 +11169,31 @@ function tutFlushCast() { const q = ME().castQ; if (!q) return; ME().castQ = nul
 function tutLoadout() { ME().loadout = ['FOG', 'FAKE', 'ABSORB']; renderDockAbilities(); updateHud(); }
 
 const tut = { active: false, id: 0, steps: [], i: 0, timer: null, busy: false };
-function startTutorial(id) {
+// W24：教學用慢速譜（練習曲放慢成 BA.ONBOARD_CFG.tutBpm；不進選曲）
+const tutChart = () => ({ ...JSON.parse(JSON.stringify(PRACTICE_CHART)), id: 'tutorial', bpm: BA.ONBOARD_CFG.tutBpm });
+function startTutorial(id) { startCoachRun(id === 1 ? TUT1 : TUT2, { id, kind: id === 1 ? 'tut1' : 'tut2', title: id === 1 ? '教學 1' : '教學 2' }); }
+// 逐步教學執行環境（教學、機制示範、小練習共用）：節奏模式＋慢速譜，steps 照 TUT1 的格式
+function startCoachRun(steps, o) {
   if (!chartUsable(PRACTICE_CHART)) return;
   stopAll();
   initAudio();
   audio.ctx.resume();
   hideScreens();
   state.mode = 'tut';
-  state.kind = id === 1 ? 'tut1' : 'tut2';
-  setSong(PRACTICE_CHART);
+  state.kind = o.kind;
+  setSong(tutChart());
   resetRun([], { on: false });
+  match.world.rhythm = BA.rhythmInit(null); // W24：教學也是節奏模式（拍擊點光環、ON BEAT、長按）
+  rhythmHud();
   resetRival();
   songStart = audio.ctx.currentTime;
   ['A', 'S', 'D'].forEach((k) => { match.world.tracks[k].active = true; });
   applyLayout('SPREAD');
   const cam0 = CAMS.SPREAD;
   camTarget.tilt = cam0.tilt; camTarget.zoom = cam0.zoom; camTarget.sway = 0;
-  $('#secName').textContent = id === 1 ? '教學 1' : '教學 2';
+  $('#secName').textContent = o.title;
   state.playing = true;
-  tut.active = true; tut.id = id; tut.steps = id === 1 ? TUT1 : TUT2;
+  tut.active = true; tut.id = o.id; tut.steps = steps; tut.onExit = o.onExit || null;
   $('#coach').hidden = false;
   goStep(0);
 }
