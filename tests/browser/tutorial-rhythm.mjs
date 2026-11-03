@@ -60,6 +60,34 @@ async function tutorial1Steps(page, errors) {
   await page.waitForFunction((hd) => tut.i > hd, hd, { timeout: T(8000) });
   assert.deepEqual(errors, [], '教學 1：無頁面錯誤');
 }
+// 教學 2（設計 §5）：共鳴／選第一張卡／能力卡（霧化→擋預告）／甩牌（拍中→扇形→方向鍵→蓋 NOVA）／FEVER 示範／實戰
+async function tutorial2Steps(page, errors) {
+  await page.evaluate(() => { stopAll(); profile.starter = true; startTutorial(2); });
+  await sleep(T(600));
+  const info = await page.evaluate(() => ({ n: tut.steps.length, texts: tut.steps.map((x) => x.text.replace(/<[^>]*>/g, '')) }));
+  assert.equal(info.n, 6, '教學 2 共 6 步');
+  const find = (kw) => info.texts.findIndex((x) => x.includes(kw));
+  for (const kw of ['共鳴', '第一張卡', '霧化', '甩', 'FEVER', '實戰']) assert.ok(find(kw) >= 0, `教學 2 有「${kw}」`);
+  const stepAt = async (i) => { await page.evaluate((i) => goStep(i), i); await sleep(T(400)); };
+  // 甩牌步：拍中甩牌 → 扇形 → 按推薦方向 → NOVA 那一軌被蓋 → 過關
+  const fl = find('甩');
+  await stepAt(fl);
+  const fid = await page.evaluate(() => ['A', 'S', 'D'].find((id) => ME().tops[id] && ME().tops[id].flick != null && match.cardIsTarget(ME().tops[id], ME().prevs[id])));
+  assert.ok(fid, '甩牌步放了一張該拍的甩牌');
+  await page.evaluate((id) => window.dispatchEvent(new KeyboardEvent('keydown', { key: id.toLowerCase(), code: 'Key' + id, bubbles: true })), fid);
+  await page.waitForFunction((id) => trackById(id).el.classList.contains('flick-on'), fid, { timeout: T(3000) });
+  await page.evaluate(() => { const L = flickLanes(), keys = L.length >= 4 ? ['ArrowLeft', 'ArrowDown', 'ArrowUp', 'ArrowRight'] : ['ArrowLeft', 'ArrowUp', 'ArrowRight']; const c = ['A', 'S', 'D'].map((id) => ME().tops[id]).find((x) => x && x.flick != null); window.dispatchEvent(new KeyboardEvent('keydown', { key: keys[L.indexOf(c.flick)], bubbles: true })); });
+  await page.waitForFunction((fl) => tut.i > fl, fl, { timeout: T(5000) });
+  assert.ok(await page.evaluate(() => !!NV().flickCover && Object.keys(NV().flickCover).length > 0), '甩中 NOVA 的軌道');
+  // FEVER 步：再踩準一次就進 FEVER → 過關
+  const fv = info.texts.findIndex((x, i) => i > fl && x.includes('FEVER'));
+  await stepAt(fv);
+  const vid = await page.evaluate(() => { const s = tut.steps[tut.i]; return ['A', 'S', 'D'].find((id) => s.expect({ type: 'rhythm', kind: 'fever', id }) === true); });
+  assert.ok(vid, 'FEVER 步要求某一軌');
+  await page.evaluate((id) => new Promise((res) => { const at = ME().tops[id].t0 + 4 * STEP; const iv = setInterval(() => { if (inputNow() >= at) { clearInterval(iv); window.dispatchEvent(new KeyboardEvent('keydown', { key: id.toLowerCase(), code: 'Key' + id, bubbles: true })); setTimeout(() => { window.dispatchEvent(new KeyboardEvent('keyup', { key: id.toLowerCase(), code: 'Key' + id, bubbles: true })); res(); }, 50); } }, 2); }), vid);
+  await page.waitForFunction((fv) => tut.i > fv, fv, { timeout: T(5000) });
+  assert.deepEqual(errors, [], '教學 2：無頁面錯誤');
+}
 const g = await launchGame(DESKTOP, { rhythm: true });
 const { page, errors } = g;
 try {
@@ -104,5 +132,6 @@ try {
   assert.equal(after.tut, false, '教學已結束');
   assert.deepEqual(errors, [], '無頁面錯誤');
   await tutorial1Steps(page, errors);
+  await tutorial2Steps(page, errors);
   console.log('PASS tutorial-rhythm');
 } finally { await g.close(); }

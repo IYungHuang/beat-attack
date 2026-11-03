@@ -44,12 +44,20 @@ const BOT = () => {
       if (s.expect) {
         // W24：節奏模式的教學步——踩拍步在拍擊點拍；長按步在拍擊點拍、到放開點放開
         for (const id of ['A', 'S', 'D']) {
-          const beat = s.expect({ type: 'rhythm', kind: 'onbeat', id }) === true, hold = s.expect({ type: 'rhythm', kind: 'hold', id }) === true;
+          const beat = s.expect({ type: 'rhythm', kind: 'onbeat', id }) === true || s.expect({ type: 'rhythm', kind: 'fever', id }) === true, hold = s.expect({ type: 'rhythm', kind: 'hold', id }) === true;
           if (!beat && !hold) continue;
           const c = match.sides[0].tops[id]; if (!c || !Number.isFinite(c.t0)) return;
           B.acted = key; B.actedAt = performance.now();
           const B4 = 4 * STEP, at = c.t0 + B4, t = trackById(id);
           const iv = setInterval(() => { if (inputNow() >= at) { clearInterval(iv); slap(t); if (hold) { const iv2 = setInterval(() => { if (inputNow() >= at + 2 * B4) { clearInterval(iv2); releaseSide(0, t); } }, 4); } } }, 4);
+          return;
+        }
+        if (s.expect({ type: 'flick', side: 0 }) === true) { // W24 甩牌步：拍中甩牌，扇形出現後按推薦方向
+          const id = ['A', 'S', 'D'].find((k) => match.sides[0].tops[k] && match.sides[0].tops[k].flick != null);
+          if (!id) return;
+          B.acted = key; B.actedAt = performance.now();
+          const t = trackById(id), dir = match.sides[0].tops[id].flick; slap(t);
+          setTimeout(() => { const L = flickLanes(), keys = L.length >= 4 ? ['ArrowLeft', 'ArrowDown', 'ArrowUp', 'ArrowRight'] : ['ArrowLeft', 'ArrowUp', 'ArrowRight']; window.dispatchEvent(new KeyboardEvent('keydown', { key: keys[L.indexOf(dir)], bubbles: true })); }, 300);
           return;
         }
         for (const id of ['A', 'S', 'D']) {

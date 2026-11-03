@@ -5119,6 +5119,7 @@ function onSideEvent(e, sd) {
     // W20 甩牌：只用畫面動作說明（製作人 2026-11-02：少一點解說文字）
     case 'flickOpen': if (t) { flickFloorGo(t, e.dir); flickArm(t); } break;
     case 'flick': {
+      if (state.mode === 'tut') tutEvent({ type: 'flick', side: e.side }); // W24：教學甩牌步
       const ft = trackOf(e.side, e.track);
       if (e.side === 0) { flickFloorOff(ft, e.dir); if (!pveSplit()) flickToRival(ft, e.dir); flickFly(ft, e.dir, true); sfx('whoosh'); }
       else if (pveSplit()) { flickFloorOff(ft, e.dir); setTimeout(() => flickFly(ft, e.dir, true), e.delayMs || 0); }
@@ -11141,36 +11142,49 @@ const TUT1 = [
     setup() { setLink(false); }, live: 'tut1' },
 ];
 
+// W24 教學 2「對戰 NOVA」（設計 §5）：共鳴＋能量牌／選第一張卡／能力卡（霧化→擋預告）／甩牌／FEVER／實戰
+// 能力卡步：先放霧化，NOVA 接著預告偽訊號，再用干擾吸收擋下才過
+const cardStep = (e) => {
+  if (e.type === 'slap') return false;
+  if (e.type !== 'ability') return undefined;
+  if (e.id === 'FOG' && !tut.fogDone) {
+    if (!tut.evReal) return true; // 測試機器人用假事件探詢「這一步要做什麼」：回答要放霧化，但不觸發後續
+    tut.fogDone = true;
+    setTimeout(() => { tutFlushCast(); rivalFeed('NOVA 看不清牌面，漏拍了', 'good'); }, 400);
+    setTimeout(() => { if (!tut.active) return; ME().energy = 100; updateHud(); NV().cast = { id: 'FAKE', t: Infinity }; rivalFeed('NOVA 準備施放【偽訊號】', 'warn'); coachSay('NOVA 施法前會<b>預告</b>（右上角）：她要對你放<b>偽訊號</b>。按 <b>E</b> 開<b>干擾吸收</b>擋下來。'); }, 1300);
+    return undefined;
+  }
+  if (e.id === 'ABSORB' && tut.fogDone) return true;
+  return tut.fogDone ? false : undefined;
+};
+// 甩牌步：拍中甩牌、把牌背甩到 NOVA 那一軌才過
+const flickStep = (e) => (e.type === 'flick' ? e.side === 0 : undefined);
+// FEVER 步：已經連續踩中 7 次，再踩準一次就進 FEVER；拍歪照踩拍步的規則（連續 tutBeatGrace 次放寬）
+const feverStep = (id) => (e) => {
+  if (e.type === 'slap' && e.id !== id) return false;
+  if (e.type !== 'rhythm' || e.id !== id) return e.type === 'rhythm' && e.kind === 'fever' ? true : undefined;
+  if (e.kind === 'fever') return true;
+  if (e.kind !== 'off') return undefined;
+  tut.beatMiss = (tut.beatMiss || 0) + 1; tut.lastEarly = !!e.early;
+  if (tut.beatMiss >= BA.ONBOARD_CFG.tutBeatGrace) return true;
+  return false;
+};
 const TUT2 = [
-  { text: '能力卡分成預知、操控、反制、連擊、冒險、干擾六類。先拿你的<b>第一張卡</b>：從 3 張裡選 1 張。', button: '選第一張卡',
-    setup() { setLaw(null); baseBoard(); }, onButton() { if (profile.starter) { stepDone(); return; } starterPick(() => stepDone()); } },
-  { text: '上場最多帶 3 張，對應 Q / W / E。這一關先借你<b>教學卡組</b>：霧化、偽訊號、干擾吸收，能量也補滿了。右上角是 AI 對手 <b>NOVA</b>，她跟你打同一首歌、拿<b>同一副牌</b>（同樣的牌、軌道與時機），干擾效果則各算各的。', button: '下一步',
-    setup() { tutLoadout(); NV().on = true; resetRival(); rivalBoard(); } },
-  { text: 'NOVA 的中軌剛出現雙生（5 和 5）。按 <b>Q</b> 對她施放<b>霧化</b>：她 1 小節內看不清牌。', hint: '按 Q，或點下方第一張能力卡',
-    setup() { ME().energy = 100; updateHud(); rivalBoard(K(5, 'CYAN', '▲')); }, expect: abilityIs('FOG'), delay: 1700,
-    after() { setTimeout(() => { tutFlushCast(); rivalFeed('NOVA 看不清牌面，漏拍了', 'good'); }, 500); } },
-  { text: '再按 <b>W</b> 施放<b>偽訊號</b>：她接下來的牌會混入偽裝陷阱。', hint: '按 W，或點下方第二張能力卡',
-    setup() { ME().energy = 100; tutFlushCast(); NV().fogUntil = 0; NV().immuneUntil = 0; renderRival(); updateHud(); }, expect: abilityIs('FAKE'), delay: 1900,
-    after() {
-      setTimeout(() => {
-        tutFlushCast(); NV().immuneUntil = 0;
-        // 偽訊號是 NOVA 那一邊的覆蓋層：共用的基礎牌（base）不變，只有 NOVA 看到的這張被偽裝成陷阱。
-        const base = K(3, 'GOLD', '●');
-        NV().prevs.D = NV().tops.D; NV().tops.D = { ...base, trap: true, overlay: 'FAKE', base }; NV().fakeLeft = Math.max(0, NV().fakeLeft - 1);
-        NV().score = Math.max(0, NV().score - 200); NV().combo = 0;
-        renderRival(); rivalFeed('NOVA 踩到陷阱 −200', 'good');
-      }, 500);
-    } },
-  { text: '注意！NOVA 施法前會<b>預告</b>（右上角倒數，下一小節開頭才生效）：她準備對你施放<b>偽訊號</b>。先按 <b>E</b> 開啟<b>干擾吸收</b>，把它擋下來。', hint: '按 E，或點最右邊的能力卡',
-    setup() { ME().energy = 100; updateHud(); NV().cast = { id: 'FAKE', t: Infinity }; rivalFeed('NOVA 準備施放【偽訊號】', 'warn'); },
-    expect: abilityIs('ABSORB'), delay: 1900,
-    after() { NV().cast = null; setTimeout(() => match.cast(1, 0, 'FAKE', MATCH_ENV.now()), 400); } },
-  { text: '沒擋住會怎樣？NOVA 這次成功了：你中軌的新牌看起來是雙生，其實是她塞進來的<b>陷阱</b>。別拍，等 4 秒。', hint: '那是 NOVA 塞的陷阱，別拍', wait: 4000,
-    setup() { ME().shield = false; rivalFeed('NOVA 施放【偽訊號】', 'bad'); place('S', K(6, 'CYAN', '◆'), K(6, 'GOLD', '▲', { trap: true })); } },
-  { text: '被<b>霧化</b>時你的牌面會模糊，只能看顏色和輪廓。<b>鎖軌</b>會讓一條軌道暫時拍不了（右軌），<b>竊取律動</b>會偷走你的能量。反制卡可以擋下這些。', button: '下一步',
-    setup() { ME().fogUntil = curStep() + 400; ME().lock = { id: 'D', until: curStep() + 400 }; },
-    cleanup() { ME().fogUntil = 0; ME().lock = null; } },
-  { text: '實戰：和 NOVA 打一首約 25 秒的短曲。副歌會落下一張<b>★ 能力卡</b>，拍到就收進你的卡庫（來源 1：局內掉落）。NOVA 也會出手，記得留能量防守。', button: '開始對戰',
+  { text: '軌道之間出現<b>金色電弧</b>時可以發動<b>跨軌共鳴</b>：三張新牌加起來 = 10，或三張<b>同色</b>。現在 2 + 3 + 5 = 10，按 <b>Space</b>。（帶 <b>◈</b> 的能量牌永遠可以拍，會補右上角的 Groove 能量。）', hint: '按 Space，或下方的共鳴鈕',
+    setup() { setLaw(null); setLink(true); place('A', K(7, 'GOLD', '●'), K(2, 'CYAN', '★')); place('S', K(1, 'RED', '◆'), K(3, 'GOLD', '▲')); place('D', K(9, 'CYAN', '✚'), K(5, 'RED', '●')); }, expect: harmonyOk,
+    cleanup() { setLink(false); } },
+  { text: '用 Groove 能量放<b>能力卡</b>干擾對手。先拿你的<b>第一張卡</b>：從 3 張裡選 1 張。', button: '選第一張卡',
+    setup() { baseBoard(); }, onButton() { if (profile.starter) { stepDone(); return; } starterPick(() => stepDone()); } },
+  { text: '右上角是 AI 對手 <b>NOVA</b>，她跟你打同一首歌、拿同一副牌。這一關借你 3 張卡（Q／W／E）。NOVA 中軌出現雙生：按 <b>Q</b> 放<b>霧化</b>，讓她 1 小節看不清牌。', hint: '依說明按 Q，接著按 E',
+    setup() { tut.fogDone = false; tutLoadout(); NV().on = true; resetRival(); ME().energy = 100; updateHud(); rivalBoard(K(5, 'CYAN', '▲')); }, expect: cardStep, delay: 1900,
+    after() { NV().cast = null; ME().shield = false; } },
+  { text: '有些牌拍中後會出現<b>扇形</b>：這是<b>甩牌</b>。用<b>方向鍵</b>選一份，把牌背甩過去<b>蓋住 NOVA 的軌道</b>（金色那份蓋得最久）。中軌 6 和 6：按 <b>S</b>，再按方向鍵。', hint: '按 S 拍中，扇形出現後按方向鍵',
+    setup() { match.world.flick = BA.flickInit('easy'); NV().on = true; Object.assign(NV(), { fogUntil: 0, lock: null, fakeLeft: 0, reverseUntil: 0, noise: null, immuneUntil: 0 }); renderRival(); place('S', K(6, 'CYAN', '▲'), K(6, 'GOLD', '◆', { flick: 1 })); }, expect: flickStep, delay: 2400, // 上一步的霧化還在 NOVA 身上時甩牌會被擋（控制與牌背不疊），先清掉
+    after() { const t = trackById('A'); setTimeout(() => { if (!tut.active) return; coachSay('NOVA 也會這樣甩你：<b>牌背蓋住時看不到底下的牌</b>，掀開後再判斷要不要拍。'); flickHoverStart(t, false); setTimeout(() => flickSlam(t, 1200), 500); }, 600); } },
+  { text: '連續踩中 <b>8 次</b>會進入 <b>FEVER</b>：律動分 ×2、拍牌分 ×1.2，踩拍還會延長時間；斷掉就結束。你已經連續 7 次了，左軌 4 和 4：<b>踩在拍上</b>按 <b>A</b>。',
+    hint: () => (tut.lastEarly ? '早了一點：等光環收到牌框再按' : '晚了一點：光環收到牌框那一刻就按'),
+    setup() { const R = ME().rb || (ME().rb = { streak: 0, feverUntil: 0, feverNeed: 8 }); R.streak = 7; R.feverUntil = 0; R.feverNeed = 8; rhythmHud(); place('A', K(4, 'CYAN', '●'), K(4, 'RED', '★')); }, expect: feverStep('A') },
+  { text: '實戰：和 NOVA（簡單）打一首約 30 秒的短曲。副歌會落下一張<b>★ 能力卡</b>，拍到就收進卡庫。NOVA 也會出手，記得留能量防守。', button: '開始對戰',
     live: 'tut2' },
 ];
 // W6e2：玩家施法經引擎排入下一小節；教學是靜態畫面（音樂不推進），由步驟在示範時直接結算排隊中的施法
@@ -11247,7 +11261,7 @@ function tutEvent(e) {
   const s = tut.steps[tut.i];
   if (s.wait) { if (e.type === 'slap' || e.type === 'harmony') stepFail(); return; }
   if (!s.expect) return;
-  const r = s.expect(e);
+  tut.evReal = true; const r = s.expect(e); tut.evReal = false; // 真的事件（有副作用的 expect 只在這時動作）
   if (r === true) stepDone();
   else if (r === false) stepFail();
 }
@@ -11264,7 +11278,7 @@ function runLiveTutorial(kind) {
   $('#cText').innerHTML = kind === 'tut1' ? '跟著音樂拍。特殊牌第一次出現時，這裡會說明。' : '拍到 <b>★ 能力卡</b> 就收進卡庫。NOVA 施放干擾前，左上角會先警告。';
   $('#coach').classList.remove('ok');
   if (kind === 'tut1') startSong(tutChart(), { kind: 'tut1', loadout: [] }); // W24：慢速譜、節奏模式
-  else startSong(PRACTICE_CHART, { kind: 'tut2', loadout: ['FOG', 'FAKE', 'ABSORB'], rival: true, skill: 0.65, castChance: 0.5, energy: 70 });
+  else { const np = BA.novaProfile('easy'); startSong(tutChart(), { kind: 'tut2', loadout: ['FOG', 'FAKE', 'ABSORB'], rival: true, novaLevel: 'easy', skill: np.skill, castChance: np.castChance, harmChance: np.harmChance, delayMin: np.delayMin, delayMax: np.delayMax, energy: 70 }); } // W24：簡單 NOVA、慢速譜、節奏模式
   $('#coach').hidden = false;
 }
 function coachSay(html) {
