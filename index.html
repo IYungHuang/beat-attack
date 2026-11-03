@@ -8968,7 +8968,7 @@ const RUN_NEW = [], RUN_RE = []; // RUN_RE：這局一直出錯、重提過的�
 let RUN_ERR = {}; // 這局各機制出錯次數（BA.mechStruggle 的 counts）；cover：被蓋住的軌道到何時算「蓋後拍錯」
 function mechSeen(id) { const m = profile.mechSeen || (profile.mechSeen = {}); if (m[id]) return false; m[id] = true; save(); return true; }
 function mechHook(e) {
-  if (state.mode !== 'song' || twoP() || /^tut/.test(state.kind || '')) return;
+  if (state.mode !== 'song' || playback || twoP() || /^tut/.test(state.kind || '')) return; // 看回放不算碰到
   const me = online.on ? online.seat : 0;
   mechErr(e, me);
   const id = BA.mechFromEvent(e, me);

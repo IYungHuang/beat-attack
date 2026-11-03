@@ -94,6 +94,9 @@ try {
   assert.equal(r.length, 2, `${r}`);
   assert.ok(r.some((x) => /被牌背蓋住.*建議練習/.test(x)) && r.some((x) => /按太久.*建議練習/.test(x)), `重提的標「建議練習」：${r}`);
 
+  // 看回放不算碰到（不提示、不寫 mechSeen）
+  const pb = await page.evaluate(() => { startSong(BA.charts.practice, { kind: 'match', loadout: [], rival: true, castChance: 0.0001, skill: 0.0001 }); window.__tips = []; playback = {}; mechHook({ type: 'law', law: 'STAR' }); playback = null; stopAll(); return [window.__tips.length, !!(profile.mechSeen || {})['law-STAR']]; });
+  assert.deepEqual(pb, [0, false], '回放中不提示');
   // 本地雙人、教學不提示
   const twoP = await page.evaluate(() => { const s = state.kind; const n = RUN_NEW.length; state.kind = 'tut1'; state.mode = 'song'; mechHook({ type: 'deal', side: 0, card: { joker: true } }); state.kind = s; return RUN_NEW.length - n + (profile.mechSeen.joker ? 1 : 0); });
   assert.equal(twoP, 0, '教學中不提示');
