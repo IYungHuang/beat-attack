@@ -67,7 +67,7 @@
 | W4 | 數值急救（純資料／設定）＋過時文件 | `balance/m1-data` | — | 約 1 週 | ✅ |
 | W5 | 試玩 #1 | — | W1–W4 | 1 週 | ⏸ 製作人安排 |
 | W6 | 引擎抽出＋規則類改動 | 子包各一條分支（見 §4 W6） | W1、W4 | 3–4 週 | ✅ W6a～W6f 全部合併：W6a ✅；W6b ✅；W6c ✅；W6d ✅；W6e1 ✅（#47）；W6e2 ✅（#48）；W6f ✅（#49） |
-| W7 | 分軌疊層 | `feat/stem-layers` | W6、分軌素材 | 待估 | ⏸ 等分軌 |
+| W7 | 分軌疊層 | `feat/w7-stem-layers`（指引 `docs/construction/w7-guidance.md`，驗收 W7） | W6、分軌素材 | 待估 | 🔧 骨架與漸進曲線完成；紅線脈衝改用 167 秒完整版與分軌、echo、shells、goal、tempest 接上分軌、新增 kiminokoe、haneul、yaiba、revenger、energetic，封面改用原曲圖，待製作人試聽（2026-11-04）：`stem-layers`、`match-golden`、`music-golden`、`track-buffer`、`redline` 等通過，全套瀏覽器測試未跑；不動引擎規則；redline 舊回放可能對不上新譜面（未驗證）。abyssal、equator、neural 製作人決定不做分軌；落牌打擊音效未做 |
 | W8 | 本地雙人（A 型） | `ccr-fa3a2a90-roglj0`（原定 `feat/local-2p`） | W6 | 2–3 週 | ✅ #56／#58／#60 已合併；實體鍵盤、手把、平板、Android 待人工驗證 |
 | W9 | 線上 2–4 人（A 型） | `feat/online-mp`（W9a `feat/w9a-n-player-engine`；W9b `feat/w9b-lan-prototype`） | W6、W8 | 5–7 週 | 🔧 W9a ✅ #62／#65（引擎支援 3–4 個人類 side＋目標規則）；W9b 區網原型指引 ✅ #63，Q-L1–Q-L5 已定，**步驟 0 ✅ #65，步驟 1 ✅ #67（伺服器骨架），步驟 2 ✅ #68（模擬迴圈），步驟 3 ✅ #69（機器人客戶端），步驟 4 ✅ #70（延遲注入），步驟 5 ✅ #71（對時），步驟 6 ✅ #72（net.js＋客戶端副本＋一致性量測），步驟 7 ✅ #73（瀏覽器整合），步驟 8 ✅（區網試玩包），**程式面完成**；伺服器加固 ✅ #96（2026-10-28 合併，`dcdd535`：靜態檔白名單、正式環境不寫可下載紀錄、report／input 資源上限）；**下一步＝真機試玩** |
 | W10a | 新卡第一批：淨化、反轉、誘餌、竊分＋物理演出 | `feat/w10a-cards` | W6d、W6e1、W6e2 | 待估 | ✅ #50；W10a2 ✅ #51 |

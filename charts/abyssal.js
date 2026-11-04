@@ -6,6 +6,7 @@ BA.charts["abyssal"] = {
   "offset": -0.032,
   "meta": {
     "title": "深淵虛空",
+    "cover": "assets/art/covers/abyssal.webp",
     "difficulty": 3,
     "theme": {
       "primary": "#6366f1",

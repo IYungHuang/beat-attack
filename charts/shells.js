@@ -4,8 +4,14 @@ BA.charts["shells"] = {
   "bpm": 180,
   "audio": "assets/music/shells.mp3",
   "offset": 0.027,
+  "stems": {
+    "base": ["assets/music/stems/shells/drums.mp3", "assets/music/stems/shells/bass.mp3"],
+    "layers": ["assets/music/stems/shells/other.mp3", "assets/music/stems/shells/vocals.mp3"],
+    "curves": ["backing", "vocal"]
+  },
   "meta": {
     "title": "貝殻ポケット",
+    "cover": "assets/art/covers/shells.webp",
     "difficulty": 2,
     "theme": {
       "primary": "#0ea5e9",

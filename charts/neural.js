@@ -7,6 +7,7 @@ BA.charts["neural"] = {
   "feel": 2,
   "meta": {
     "title": "神經虛空",
+    "cover": "assets/art/covers/neural.webp",
     "difficulty": 4,
     "theme": {
       "primary": "#10b981",

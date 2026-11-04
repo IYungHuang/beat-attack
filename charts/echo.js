@@ -4,8 +4,14 @@ BA.charts["echo"] = {
   "bpm": 180,
   "audio": "assets/music/echo.mp3",
   "offset": 0.027,
+  "stems": {
+    "base": ["assets/music/stems/echo/drums.mp3", "assets/music/stems/echo/bass.mp3"],
+    "layers": ["assets/music/stems/echo/other.mp3", "assets/music/stems/echo/vocals.mp3"],
+    "curves": ["backing", "vocal"]
+  },
   "meta": {
     "title": "君の残響",
+    "cover": "assets/art/covers/echo.webp",
     "difficulty": 3,
     "theme": {
       "primary": "#a78bfa",

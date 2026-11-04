@@ -6,6 +6,7 @@ BA.charts["equator"] = {
   "offset": 0.166,
   "meta": {
     "title": "赤道脈動",
+    "cover": "assets/art/covers/equator.webp",
     "difficulty": 3,
     "theme": {
       "primary": "#10b981",

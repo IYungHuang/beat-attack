@@ -38,7 +38,7 @@ async function suite(label, viewport) {
     await open(page);
     // cards
     const cards = await page.evaluate(() => [...document.querySelectorAll('#songSelect .song-card')].map((c) => c.dataset.id));
-    assert.deepEqual(cards, ['full', 'night', 'overclock', 'redline', 'echo', 'goal', 'tempest', 'shells', 'equator', 'abyssal', 'neural'], label + ' eleven cards, no practice');
+    assert.deepEqual(cards, ['full', 'night', 'overclock', 'redline', 'echo', 'goal', 'tempest', 'shells', 'equator', 'abyssal', 'neural', 'kiminokoe', 'haneul', 'yaiba', 'revenger', 'energetic'], label + ' sixteen cards, no practice');
     assert.equal(await page.evaluate(() => document.querySelector('#ssList').getAttribute('role')), 'listbox');
     assert.equal(await page.evaluate(() => document.querySelector('.song-card').getAttribute('role')), 'option');
     assert.equal(await sel(page), 0);

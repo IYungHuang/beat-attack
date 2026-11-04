@@ -1156,6 +1156,23 @@ body:not(.in-game) #skimHandLayer { display: none; }
 .ss-arrow { flex: none; width: 48px; height: 64px; border-radius: 12px; border: 1px solid rgba(255,255,255,.25); background: rgba(16,12,36,.7); color: #fff; font-size: 26px; cursor: pointer; z-index: 6; }
 .ss-arrow:disabled { opacity: .3; cursor: not-allowed; }
 #ssEmpty { padding: 80px 0; font-size: 18px; color: var(--dim); }
+/* 聆聽模式：和選曲同一套暗底＋曲目主題色 */
+#listen { background: #07060f; --ss-a: #7c4dff; --ss-b: #00e5ff; }
+#listen .ls-bg { position: absolute; inset: 0; pointer-events: none; opacity: .55; background: linear-gradient(135deg, var(--ss-a), var(--ss-b)); }
+#listen .ls-bg::after { content: ""; position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 45%, rgba(7,6,15,.1), rgba(7,6,15,.9)); }
+#listen .wrap { position: relative; min-height: 100%; max-width: 560px; gap: 16px; align-items: center; justify-content: center; text-align: center; }
+#lsCover { width: min(100%, 360px); aspect-ratio: 240 / 150; border-radius: 12px; overflow: hidden; line-height: 0; background: #000; box-shadow: 0 12px 40px rgba(0,0,0,.55); }
+#lsCover svg, #lsCover img { width: 100%; height: 100%; display: block; object-fit: cover; }
+#lsTitle { font-family: var(--f-display); font-size: 28px; font-weight: 800; color: #fff; }
+#listen .title, #listen .title small { color: #fff; }
+#listen .btn-ghost { color: #fff; border-color: rgba(255,255,255,.35); }
+#lsPlayer { width: 100%; display: flex; align-items: center; gap: 12px; }
+#lsPlay { flex: none; width: 52px; height: 52px; border-radius: 50%; border: 1px solid rgba(255,255,255,.3); background: rgba(255,255,255,.1); color: #fff; font-size: 20px; line-height: 1; cursor: pointer; }
+#lsPlay:hover { background: rgba(255,255,255,.2); }
+#lsSeek { flex: 1; min-width: 0; accent-color: var(--ss-b); cursor: pointer; }
+#listen .ls-time { flex: none; font-variant-numeric: tabular-nums; font-size: 14px; color: rgba(255,255,255,.75); }
+#listen .hint { color: rgba(255,255,255,.6); }
+#lsMsg { color: #ff8b8b; font-size: 14px; }
 @media (max-width: 519px) {
   #songSelect .title { font-size: 28px; }
   #ssStage { height: 510px; }
@@ -4118,10 +4135,33 @@ document.documentElement.dataset.theme = window.__theme;
     </div>
     <div class="cta" style="justify-content:center">
       <button class="btn-main" id="ssConfirm">選這首</button>
+      <button class="btn-ghost" id="ssListen" type="button"><span class="icon">🎧</span> 聆聽</button>
       <button class="btn-ghost" id="ssBack">回主選單</button>
       <button class="btn-ghost" id="ssMute" type="button" aria-pressed="false" aria-label="試聽聲音開關"><span class="icon">🔊</span> <span class="lbl">試聽開</span></button>
     </div>
-    <span class="hint">← → 切換　T 難度　Enter 確認　M 靜音　Esc 返回</span>
+    <span class="hint">← → 切換　T 難度　Enter 確認　L 聆聽　M 靜音　Esc 返回</span>
+  </div>
+</section>
+
+<!-- 聆聽模式：聽完整混音 -->
+<section class="screen" id="listen" hidden>
+  <div class="ls-bg" aria-hidden="true"></div>
+  <div class="wrap">
+    <div class="title">聆聽<small>LISTEN</small></div>
+    <div id="lsCover"></div>
+    <div id="lsTitle"></div>
+    <div id="lsPlayer">
+      <button id="lsPlay" type="button" aria-label="暫停">❚❚</button>
+      <span class="ls-time" id="lsNow">0:00</span>
+      <input id="lsSeek" type="range" min="0" max="1" step="0.1" value="0" aria-label="播放位置">
+      <span class="ls-time" id="lsTotal">0:00</span>
+    </div>
+    <p id="lsMsg" hidden>音檔載入失敗</p>
+    <div class="cta" style="justify-content:center">
+      <button class="btn-main" id="lsPick" type="button">選這首對戰</button>
+      <button class="btn-ghost" id="lsBack" type="button">返回選曲</button>
+    </div>
+    <span class="hint">空白鍵 播放／暫停　← → 前後 5 秒　Esc 返回</span>
   </div>
 </section>
 
@@ -6081,7 +6121,7 @@ function showBanner(t, s) {
 // ======================================================================
 // 音訊（Web Audio 即時合成 + 前瞻排程）
 // ======================================================================
-const audio = { ctx: null, master: null, noise: null, dest: null, layerGains: [], layerOn: [false, false, false, false, false], currentAudioEl: null, trackPlaying: false, trackSrc: null, trackGain: null, trackToken: 0 };
+const audio = { ctx: null, master: null, noise: null, dest: null, layerGains: [], layerOn: [false, false, false, false, false], currentAudioEl: null, trackPlaying: false, trackSrc: null, trackGain: null, trackToken: 0, stemMode: false, stemSrcs: [], stemGains: [], stemFilters: [], stemCurves: [], stemLevel: 0, water: { t: 0, sides: [{ v: 0, level: 0, hits: 0, bads: 0 }, { v: 0, level: 0, hits: 0, bads: 0 }] } };
 // mp3 對戰曲：預先 fetch＋decodeAudioData，起播時用 AudioBufferSourceNode.start(when, pos) 對齊 songStart（與落牌、判定共用 ctx 時鐘）。
 // 解碼後每首約 30–85 MB，快取只留 1 首。file:// 無法 fetch → 退回 HTMLAudio（setTimeout 起播，無法精準對拍）。
 const trackCache = { url: null, p: null, buf: null };
@@ -6089,7 +6129,68 @@ let trackFileWarned = false;
 function chartAudioOf(def) {
   const url = def && (def.audio || (def.meta && def.meta.audio));
   const offset = def ? (def.offset != null ? def.offset : (def.meta && def.meta.offset) || 0) : 0;
-  return { url: url || null, offset };
+  if (def && def.stems && !stemsPlayable()) console.info('[stems] 這個環境不播分軌，改放完整混音（file://、手機或低記憶體）');
+  return { url: url || null, offset, stems: def && def.stems && stemsPlayable() ? def.stems : null };
+}
+// W7 分軌疊層：底層一直播，疊層由 syncLayers 開關。各軌共用同一個 trackGain（響度、靜默濾波、結束淡出都和整首音檔同一條路）。
+// 解碼後每軌約 30–85 MB，快取只留 1 首；載入失敗或長度不一致就退回完整混音。
+const stemCache = { key: null, p: null, bufs: null };
+function stemsPlayable() {
+  // 手機看觸控：只看寬度的話，桌機視窗拉窄就會莫名退回混音
+  return BA.stemsCapable({ protocol: location.protocol, deviceMemory: navigator.deviceMemory, mobile: matchMedia('(pointer: coarse)').matches && matchMedia('(max-width: 900px)').matches });
+}
+function preloadStems(stems) {
+  const urls = BA.stemUrls(stems), key = urls.join('|');
+  if (stemCache.key === key && stemCache.p) return stemCache.p;
+  initAudio();
+  stemCache.key = key; stemCache.bufs = null;
+  const one = (u) => fetch(u).then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.arrayBuffer(); }).then((ab) => audio.ctx.decodeAudioData(ab));
+  const p = stemCache.p = Promise.all(urls.map(one)).then((bufs) => {
+    if (!BA.stemLengthsOk(bufs.map((b) => b.duration))) throw new Error('各軌長度不一致：' + bufs.map((b) => b.duration.toFixed(2)).join('／'));
+    if (stemCache.p === p) stemCache.bufs = bufs;
+    return bufs;
+  }).catch((e) => { console.warn('[stems] 改用完整混音：', e); if (stemCache.p === p) { stemCache.key = null; stemCache.p = null; } return null; });
+  return p;
+}
+function preloadChartAudio(ta) {
+  if (ta.stems) preloadStems(ta.stems); else if (ta.url) preloadTrack(ta.url);
+}
+// 同一個 when／pos 起播，各軌取樣點對齊；算法同 startTrackSource
+function startStemSources(bufs, stems, t0, offset) {
+  const ctx = audio.ctx;
+  if (!ctx) return;
+  let when = t0 + Math.max(0, -offset), pos = Math.max(0, offset);
+  const earliest = ctx.currentTime + 0.02;
+  if (when < earliest) { pos += earliest - when; when = earliest; }
+  const bus = ctx.createGain();
+  bus.gain.value = 0.85;
+  bus.connect(audio.trackLp || ctx.destination);
+  audio.trackGain = bus;
+  const nb = stems.base.length;
+  const L = BA.CONFIG.layers;
+  // 有曲線的疊層：source → 低通 → 增益，參數跟著層級走；沒有曲線的是開關式。晚進場：直接設成目前層級
+  const level = audio.layerOn.filter(Boolean).length;
+  audio.stemLevel = level;
+  audio.stemCurves = stems.layers.map((u, i) => BA.stemCurve(stems.curves && stems.curves[i]));
+  audio.stemFilters = [];
+  audio.stemGains = stems.layers.map((u, i) => {
+    const g = ctx.createGain(), c = audio.stemCurves[i];
+    g.connect(bus);
+    if (!c) { g.gain.value = audio.layerOn[i] ? L.onGain : 0; return g; }
+    const f = ctx.createBiquadFilter(), p = BA.stemLevelParams(c, level);
+    f.type = 'lowpass'; f.Q.value = 0; f.frequency.value = p.cutoff; f.connect(g);
+    g.gain.value = p.gain;
+    audio.stemFilters[i] = f;
+    return g;
+  });
+  console.info(`[stems] 播分軌：底層 ${nb} 條、疊層 ${stems.layers.length} 條，目前第 ${level} 層`);
+  audio.stemSrcs = bufs.map((buf, i) => {
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    src.connect(i < nb ? bus : audio.stemFilters[i - nb] || audio.stemGains[i - nb]);
+    if (pos < buf.duration) src.start(when, pos);
+    return src;
+  });
 }
 // 回傳 Promise<AudioBuffer|null>；null（非 Promise）＝此環境不可用，呼叫端走 HTMLAudio 退路
 function preloadTrack(url) {
@@ -6107,11 +6208,22 @@ function preloadTrack(url) {
     .catch((e) => { console.warn('[track] 預載失敗，改用 HTMLAudio：', url, e); if (trackCache.p === p) { trackCache.url = null; trackCache.p = null; } return null; });
   return p;
 }
-function playTrackAudio(url, startTime, offset = 0) {
+function playTrackAudio(url, startTime, offset = 0, stems = null) {
   stopTrackAudio();
   if (!url) return;
   audio.trackPlaying = true; // 同步設起來（即使還在解碼），scheduleStep 才不會冒出合成鼓
   const token = ++audio.trackToken;
+  if (stems) {
+    audio.stemMode = true; // 同步設起來：解碼中也不排合成層
+    const sp = preloadStems(stems);
+    if (stemCache.bufs && stemCache.key === BA.stemUrls(stems).join('|')) { startStemSources(stemCache.bufs, stems, startTime, offset); return; }
+    sp.then((bufs) => {
+      if (token !== audio.trackToken || !state.running) return;
+      if (bufs) startStemSources(bufs, stems, startTime, offset);
+      else playTrackAudio(url, startTime, offset);
+    });
+    return;
+  }
   const p = preloadTrack(url);
   if (!p) { playTrackEl(url, startTime, offset); return; }
   if (trackCache.url === url && trackCache.buf) { startTrackSource(trackCache.buf, startTime, offset); return; }
@@ -6156,6 +6268,18 @@ function playTrackEl(url, startTime, offset, late) {
 function stopTrackAudio(fadeSec = 0) {
   audio.trackToken++;
   const src = audio.trackSrc, gain = audio.trackGain;
+  if (audio.stemSrcs.length) {
+    const srcs = audio.stemSrcs, gains = audio.stemGains.concat(audio.stemFilters.filter(Boolean));
+    audio.stemSrcs = []; audio.stemGains = []; audio.stemFilters = []; audio.stemCurves = []; audio.trackGain = null;
+    try {
+      const now = audio.ctx.currentTime;
+      if (fadeSec > 0) gain.gain.setTargetAtTime(0, now, fadeSec / 3);
+      srcs.forEach((s) => { try { s.stop(fadeSec > 0 ? now + fadeSec : 0); } catch (e) {} });
+      const off = () => { gains.concat(srcs).concat([gain]).forEach((n) => { try { n.disconnect(); } catch (e) {} }); };
+      if (fadeSec > 0) setTimeout(off, fadeSec * 1000 + 100); else off();
+    } catch (e) {}
+  }
+  audio.stemMode = false;
   if (src) {
     audio.trackSrc = null; audio.trackGain = null;
     src.onended = null;
@@ -6388,7 +6512,7 @@ function drums(sec, bi, s, t, bar) {
 const LAYER_DEFS = BA.LAYER_DEFS;
 function playLayers(step, t) {
   const g = audio.layerGains;
-  if (!g || g.length !== 5) return;
+  if (!g || g.length !== 5 || audio.stemMode) return; // W7：有分軌就不疊合成層（調性對不上）
   const bar = step >> 4, s = step & 15;
   const ch = MUSIC.chords[bar % 4];
   const BAR = STEP * 16;
@@ -6406,8 +6530,8 @@ function playLayers(step, t) {
 // 依 ME().combo 對齊疊層增益：升層量化到下一拍淡入；降層（失誤）立即由上往下錯開淡出。
 // ctx 為 null／暫停（suspend）／未在遊玩時都不可丟錯。
 // 從「目前值」保持到 at 再線性漸變到 to（不跳值：例如升層尚未到拍就失誤，仍停在 0 而不會閃一下）。
-function setLayerGain(g, now, at, to, dur) {
-  const p = g.gain;
+function setLayerGain(g, now, at, to, dur) { rampParam(g.gain, now, at, to, dur); }
+function rampParam(p, now, at, to, dur) {
   const v = p.value;
   if (p.cancelAndHoldAtTime) p.cancelAndHoldAtTime(now); else { p.cancelScheduledValues(now); p.setValueAtTime(v, now); }
   p.setValueAtTime(v, at);
@@ -6417,12 +6541,14 @@ function syncLayers() {
   const ctx = audio.ctx, g = audio.layerGains;
   if (!ctx || !g || g.length !== 5) return;
   const L = BA.CONFIG.layers; // thresholds / upFade / downFade / staggerBeats / onGain
-  const level = BA.layerLevel(shownMeter(), L.thresholds); // W6e2：疊層由計量決定（與連擊分開）
+  const water = musicWaterActive();
+  const level = water ? audio.water.sides.reduce((m, s) => Math.max(m, s.level), 0) : BA.layerLevel(shownMeter(), L.thresholds); // W6e2：疊層由計量決定（與連擊分開）；音樂水位例外
   const now = ctx.currentTime, beat = STEP * 4;
   const on = audio.layerOn;
   const down = BA.layerDownPlan(on.map((x, i) => x && i >= level), beat, L.staggerBeats);
   down.forEach(({ i, delay }) => {
     setLayerGain(g[i], now, now + delay, 0, L.downFade);
+    if (audio.stemGains[i] && !audio.stemCurves[i]) setLayerGain(audio.stemGains[i], now, now + delay, 0, L.downFade);
     on[i] = false;
   });
   let at = -1;
@@ -6430,7 +6556,18 @@ function syncLayers() {
     if (on[i]) continue;
     if (at < 0) at = Math.max(now, BA.nextBeatTime(now, songStart, beat));
     setLayerGain(g[i], now, at, L.onGain, L.upFade);
+    if (audio.stemGains[i] && !audio.stemCurves[i]) setLayerGain(audio.stemGains[i], now, at, L.onGain, L.upFade);
     on[i] = true;
+  }
+  if (level !== audio.stemLevel) { // W7 漸進疊層：升層同樣量化到下一拍，降層立刻
+    const up = level > audio.stemLevel, st = up ? Math.max(now, BA.nextBeatTime(now, songStart, beat)) : now, dur = up ? L.upFade : L.downFade;
+    audio.stemLevel = level;
+    audio.stemCurves.forEach((c, i) => {
+      if (!c) return;
+      const p = BA.stemLevelParams(c, level);
+      setLayerGain(audio.stemGains[i], now, st, p.gain, dur);
+      rampParam(audio.stemFilters[i].frequency, now, st, p.cutoff, dur);
+    });
   }
   renderPips(level);
   if (twoP()) renderPips(BA.layerLevel(NV().layerMeter, L.thresholds), false, 1); // W8：各自的疊層燈（音樂仍取兩人較高者）
@@ -6440,6 +6577,37 @@ function syncLayers() {
 // W10a2：TIMESTOP 結束獎勵的視覺（只有能力名飄字＋層燈光效，不寫規則句）
 // 層燈與音樂疊層顯示的計量：單人局＝玩家；W8（Q-J4）雙人局取兩人較高者
 function shownMeter() { return twoP() ? Math.max(ME().layerMeter, NV().layerMeter) : ME().layerMeter; }
+// 音樂水位（BA.musicWaterStep）：單人只看玩家，雙人各算各的、音樂取較高者。隨對局時間淡去，暫停時 ctx 凍結所以不會掉
+function musicWaterActive() {
+  return BA.musicWaterOn({ stems: audio.stemMode, online: online.on, nova: state.novaLevel });
+}
+function musicWaterTick() {
+  if (!musicWaterActive() || !audio.ctx) return;
+  const W = audio.water, now = audio.ctx.currentTime, dt = W.t ? Math.max(0, now - W.t) : 0;
+  W.t = now;
+  let changed = false;
+  [ME(), twoP() ? NV() : null].forEach((S, i) => {
+    if (!S) return;
+    const w = W.sides[i], hits = S.hits || 0, bads = (S.misses || 0) + (S.lates || 0) + (S.wrongs || 0) + (S.traps || 0);
+    w.v = BA.musicWaterStep(w.v, dt, Math.max(0, hits - w.hits), Math.max(0, bads - w.bads));
+    w.hits = hits; w.bads = bads;
+    const lv = BA.musicWaterLevel(w.v, w.level);
+    if (lv !== w.level) { w.level = lv; changed = true; }
+  });
+  if (changed) syncLayers();
+  else renderPipFill();
+}
+function musicWaterReset() {
+  audio.water.t = 0;
+  audio.water.sides.forEach((w) => { w.v = 0; w.level = 0; w.hits = 0; w.bads = 0; });
+}
+function renderPipFill() {
+  [0, twoP() ? 1 : -1].forEach((sd) => {
+    if (sd < 0) return;
+    const fill = document.querySelector(sd ? '#layerMeter2 i' : '#layerMeter i'), w = audio.water.sides[sd];
+    if (fill) fill.style.width = `${BA.musicWaterFill(w.v, w.level)}%`;
+  });
+}
 // sd＝時停結束的一方：雙人局閃那一方自己的層燈（P2＝#pips2）
 function tsEndFx(sd = 0) {
   if (sd) renderPips(BA.layerLevel(NV().layerMeter, BA.CONFIG.layers.thresholds), false, 1);
@@ -6450,9 +6618,11 @@ function tsEndFx(sd = 0) {
 // HUD 層燈：亮 = 開著的層；抽層時由上往下依序熄滅，各留 300ms 灰色殘影（REDUCED：直接熄滅無殘影）。
 // sd＝1：P2 的層燈（#pips2）；畫面邊緣光暈只跟音樂層（sd＝0 傳入的 level）
 function renderPips(level, instant, sd = 0) {
-  const musicLv = level;
-  if (sd === 0 && twoP()) level = BA.layerLevel(ME().layerMeter, BA.CONFIG.layers.thresholds); // 雙人局：P1 的燈只顯示 P1 自己
-  { // W6e2：疊層計量條＝目前層門檻到下一層門檻的進度
+  const musicLv = level, water = musicWaterActive();
+  if (water) level = audio.water.sides[sd].level; // 音樂水位：燈跟著音樂
+  else if (sd === 0 && twoP()) level = BA.layerLevel(ME().layerMeter, BA.CONFIG.layers.thresholds); // 雙人局：P1 的燈只顯示 P1 自己
+  if (water) renderPipFill();
+  else { // W6e2：疊層計量條＝目前層門檻到下一層門檻的進度
     const th = BA.CONFIG.layers.thresholds, m = sideOf(sd).layerMeter || 0, lo = level ? th[level - 1] : 0, hi = th[level];
     const fill = document.querySelector(sd ? '#layerMeter2 i' : '#layerMeter i');
     if (fill) fill.style.width = `${hi == null ? 100 : Math.min(100, ((m - lo) / (hi - lo)) * 100)}%`;
@@ -6485,11 +6655,19 @@ function renderPips(level, instant, sd = 0) {
 }
 function resetLayers() {
   const ctx = audio.ctx;
+  musicWaterReset();
   audio.layerOn = [false, false, false, false, false];
   renderPips(0, true);
   renderPips(0, true, 1);
   if (!ctx) return;
-  audio.layerGains.forEach((g) => { g.gain.cancelScheduledValues(0); g.gain.setValueAtTime(0, ctx.currentTime); g.gain.value = 0; });
+  audio.layerGains.concat(audio.stemGains).forEach((g) => { g.gain.cancelScheduledValues(0); g.gain.setValueAtTime(0, ctx.currentTime); g.gain.value = 0; });
+  audio.stemLevel = 0;
+  audio.stemCurves.forEach((c, i) => { // 有曲線的疊層回到第 0 層（不是靜音）
+    if (!c) return;
+    const p = BA.stemLevelParams(c, 0), f = audio.stemFilters[i].frequency, g = audio.stemGains[i].gain;
+    f.cancelScheduledValues(0); f.setValueAtTime(p.cutoff, ctx.currentTime); f.value = p.cutoff;
+    g.setValueAtTime(p.gain, ctx.currentTime); g.value = p.gain;
+  });
 }
 
 // V8 失真曲線（軟削波，算一次）
@@ -6681,11 +6859,12 @@ function shiftLead(delta) {
 function releaseLead() { // 前導結束：延後的音軌在這裡起播（只一次）
   const ta = lead && lead.track;
   lead = null;
-  if (ta && state.running) playTrackAudio(ta.url, songStart, ta.offset);
+  if (ta && state.running) playTrackAudio(ta.url, songStart, ta.offset, ta.stems);
 }
 function scheduleAhead() {
   guardLead();
   if (!state.running || !audio.ctx || audio.ctx.state !== 'running') return;
+  musicWaterTick();
   if (lead && nextT < audio.ctx.currentTime + 0.12) releaseLead(); // 第 0 步這一輪就要排：前導定案，音軌跟著最終起點起播（平移不會重開 source）
   while (nextT < audio.ctx.currentTime + 0.12 && stepIdx < TOTAL_STEPS) {
     scheduleStep(stepIdx, nextT, !!soloDrv);
@@ -7385,8 +7564,9 @@ function stopMenuBgm(fadeOut = false) {
 // ======================================================================
 // 畫面切換
 // ======================================================================
-const SCREENS = ['#menu', '#songSelect', '#build', '#shop', '#pickModal', '#pause', '#results', '#demoModal', '#twoP', '#result2p', '#lan', '#resultLan', '#replayView', '#daily', '#talents', '#petDex', '#petDetail'];
+const SCREENS = ['#menu', '#songSelect', '#listen', '#build', '#shop', '#pickModal', '#pause', '#results', '#demoModal', '#twoP', '#result2p', '#lan', '#resultLan', '#replayView', '#daily', '#talents', '#petDex', '#petDetail'];
 function show(sel) {
+  if (sel !== '#listen') stopListen();
   closeDemo();
   $('#codexModal').hidden = true;
   closeSettings();
@@ -7408,6 +7588,7 @@ function show(sel) {
   if (petRevealPending) setTimeout(tryPetReveal, 0); // W12a：延後的搭檔揭示
 }
 function hideScreens() {
+  stopListen();
   closeDemo();
   $('#mechTip').hidden = true;
   $('#codexModal').hidden = true;
@@ -8722,8 +8903,7 @@ function openBuild() {
   renderGoalList();
   { const c = goalChart(); $('#buildSong').textContent = c && c.meta ? '曲目：' + c.meta.title : ''; }
   stopAll();
-  const ta = chartAudioOf(goalChart()); // 預載對戰曲音檔（開局前導只有 0.35 秒，來不及現抓）
-  if (ta.url) preloadTrack(ta.url);
+  preloadChartAudio(chartAudioOf(goalChart())); // 預載對戰曲音檔（開局前導只有 0.35 秒，來不及現抓）
   if (!profile.starter) {
     show('#build');
     starterPick(() => { renderBuild(); show('#build'); });
@@ -9218,8 +9398,8 @@ function startSong(def, opts) {
   const ta = chartAudioOf(def);
   // B7①：單人即時時鐘下，音軌延到第 0 步要排的那一輪才起播（前導若被平移，音軌跟著新起點，只起播一次）；虛擬時鐘照舊立刻起播
   const defer = !!ta.url && clockOverride == null && !online.on;
-  if (ta.url && !defer) playTrackAudio(ta.url, songStart, ta.offset);
-  if (defer) { audio.trackPlaying = true; preloadTrack(ta.url); } // 跟 playTrackAudio 一樣同步設起來：前導期間不冒出合成鼓；解碼照舊從現在開始
+  if (ta.url && !defer) playTrackAudio(ta.url, songStart, ta.offset, ta.stems);
+  if (defer) { audio.trackPlaying = true; audio.stemMode = !!ta.stems; preloadChartAudio(ta); } // 跟 playTrackAudio 一樣同步設起來：前導期間不冒出合成鼓；解碼照舊從現在開始
   lead = { def, track: defer ? ta : null };
 }
 function startMatch(chartId) {
@@ -10684,6 +10864,9 @@ function ssMeta() { // 與位置無關的狀態：選取、背景、主題色、
   }
   $('#ssPrev').disabled = ssIdx <= 0;
   $('#ssNext').disabled = ssIdx >= n - 1;
+  const canListen = !!cur && !!chartAudioOf(cur).url; // 合成曲沒有完整音檔
+  $('#ssListen').disabled = !canListen;
+  $('#ssListen').title = canListen ? '' : '這首是即時合成的，沒有完整音檔';
 }
 function ssTick(t) {
   const dt = Math.min(0.04, Math.max(0.001, (t - ssLastT) / 1000));
@@ -10817,16 +11000,21 @@ function ssRender() {
 function ssCovers() { // 只在畫面可見時繪製（display:none 容器內漸層 id 會失效）
   const list = songList();
   ssCards().forEach((card, i) => {
-    const box = card.querySelector('.sc-cover'), meta = list[i].meta;
-    const gen = () => { box.innerHTML = BA.coverSvg(meta, { width: 240, height: 150 }); };
-    if (typeof meta.cover === 'string' && meta.cover) {
-      const img = document.createElement('img');
-      img.alt = meta.title;
-      img.addEventListener('error', gen);
-      img.setAttribute('src', meta.cover);
-      box.textContent = ''; box.appendChild(img);
-    } else gen();
+    ssCoverInto(card.querySelector('.sc-cover'), list[i].meta);
   });
+}
+function ssCoverInto(box, meta, idPrefix = '') { // idPrefix：同一首同時畫兩張時避開重複的漸層 id（否則會指到隱藏的那張，漸層失效）
+  const gen = () => {
+    const svg = BA.coverSvg(meta, { width: 240, height: 150 });
+    box.innerHTML = idPrefix ? svg.replace(/\bid="/g, `id="${idPrefix}`).replace(/url\(#/g, `url(#${idPrefix}`).replace(/href="#/g, `href="#${idPrefix}`) : svg;
+  };
+  if (typeof meta.cover === 'string' && meta.cover) {
+    const img = document.createElement('img');
+    img.alt = meta.title;
+    img.addEventListener('error', gen);
+    img.setAttribute('src', meta.cover);
+    box.textContent = ''; box.appendChild(img);
+  } else gen();
 }
 function openSongSelect() {
   stopAll();
@@ -10853,6 +11041,73 @@ function ssConfirm() {
   profile.lastSong = c.id; save();
   openBuild();
 }
+// 聆聽模式：從頭聽完整混音（試聽只循環幾小節）。音量和對局相同，不受試聽靜音影響；離開畫面就停（show／hideScreens）
+const listen = { el: null, seeking: false };
+function openListen() {
+  const c = songList()[ssIdx], url = c && chartAudioOf(c).url;
+  if (!url) return;
+  stopPreview();
+  show('#listen');
+  const th = c.meta.theme || {}, root = $('#listen');
+  root.style.setProperty('--ss-a', th.primary || '#7c4dff');
+  root.style.setProperty('--ss-b', th.secondary || '#00e5ff');
+  ssCoverInto($('#lsCover'), c.meta, 'ls-');
+  $('#lsTitle').textContent = c.meta.title;
+  $('#lsMsg').hidden = true;
+  listen.seeking = false;
+  const a = listen.el = new Audio(url), dur = () => (isFinite(a.duration) ? a.duration : BA.chartDuration(c));
+  a.volume = 0.85;
+  const paint = () => {
+    if (listen.el !== a) return;
+    const d = dur(), seek = $('#lsSeek');
+    seek.max = d;
+    if (!listen.seeking) seek.value = a.currentTime;
+    $('#lsNow').textContent = BA.formatDuration(listen.seeking ? +seek.value : a.currentTime);
+    $('#lsTotal').textContent = BA.formatDuration(d);
+    const play = $('#lsPlay'), paused = a.paused || a.ended;
+    play.textContent = paused ? '▶' : '❚❚';
+    play.setAttribute('aria-label', paused ? '播放' : '暫停');
+  };
+  listen.paint = paint;
+  ['timeupdate', 'loadedmetadata', 'play', 'pause', 'ended', 'seeked'].forEach((ev) => a.addEventListener(ev, paint));
+  a.addEventListener('error', () => { if (listen.el === a) $('#lsMsg').hidden = false; });
+  paint();
+  a.play().catch(paint);
+}
+function stopListen() {
+  const a = listen.el;
+  if (!a) return;
+  listen.el = null;
+  a.pause();
+  a.removeAttribute('src');
+  a.load();
+}
+function listenToggle() {
+  const a = listen.el;
+  if (!a) return;
+  if (a.paused || a.ended) a.play().catch(() => {}); else a.pause();
+  listen.paint();
+}
+function listenBack() {
+  show('#songSelect');
+  const cur = songList()[ssIdx];
+  if (cur) startPreview(cur);
+  $('#ssList').focus({ preventScroll: true });
+}
+function listenSeekBy(d) {
+  const a = listen.el;
+  if (!a) return;
+  a.currentTime = Math.max(0, Math.min(isFinite(a.duration) ? a.duration : Infinity, a.currentTime + d));
+  listen.paint();
+}
+function listenKey(e) { // 回傳 true＝已處理
+  if ($('#listen').hidden) return false;
+  const k = e.key;
+  if (k === 'Escape') { e.preventDefault(); listenBack(); return true; }
+  if (k === 'ArrowLeft' || k === 'ArrowRight') { e.preventDefault(); listenSeekBy(k === 'ArrowLeft' ? -5 : 5); return true; }
+  if (e.code === 'Space' && !(e.target && e.target.tagName === 'BUTTON')) { e.preventDefault(); if (!e.repeat) listenToggle(); return true; }
+  return e.key.toLowerCase() === 'p'; // 不要觸發暫停
+}
 function ssKey(e) { // 回傳 true＝已處理
   if ($('#songSelect').hidden) return false;
   const k = e.key;
@@ -10861,6 +11116,7 @@ function ssKey(e) { // 回傳 true＝已處理
   if (k === 'ArrowRight') { e.preventDefault(); ssMove(1); return true; }
   if (k === 'Enter' && !(e.target && e.target.tagName === 'BUTTON')) { e.preventDefault(); if (!$('#ssConfirm').disabled) ssConfirm(); return true; }
   if (k === 'm' || k === 'M') { e.preventDefault(); setPreviewMute(!profile.previewMute); return true; }
+  if (k === 'l' || k === 'L') { e.preventDefault(); if (!$('#ssListen').disabled) openListen(); return true; }
   return e.key.toLowerCase() === 'p'; // 選曲時不要觸發暫停
 }
 
@@ -11628,8 +11884,8 @@ function lanPrepare(m) {
   online.prepare = m;
   online.replica = BA.createReplica({ chartId: m.chartId, seed: m.seed, loadouts: m.loadouts, seat: m.seat });
   initAudio();
-  const url = chartAudioOf(def).url;
-  const loaded = url ? Promise.resolve(preloadTrack(url)).catch(() => null) : Promise.resolve();
+  const cta = chartAudioOf(def);
+  const loaded = cta.stems ? preloadStems(cta.stems) : cta.url ? Promise.resolve(preloadTrack(cta.url)).catch(() => null) : Promise.resolve();
   Promise.all([audio.ctx.resume(), loaded]).then(() => { lanStatus('等其他人準備好…'); online.net.ready(); });
 }
 // 全員 ready：伺服器時鐘 startAt 換算成本機 AudioContext 時間，進入對局
@@ -11667,7 +11923,7 @@ function lanStart(m) {
   }, 10000);
   updateHud();
   const ta = chartAudioOf(def);
-  if (ta.url) playTrackAudio(ta.url, songStart, ta.offset);
+  if (ta.url) playTrackAudio(ta.url, songStart, ta.offset, ta.stems);
   renderLanPanels();
 }
 // 事件：自己的座位與世界事件照單人畫面處理；座位號換成「自己＝0、其他人＝1」讓既有的處理器（e.to === 0 是我被打…）直接可用
@@ -11746,6 +12002,12 @@ document.querySelectorAll('#twoP .tp-split button').forEach((b) => b.addEventLis
 $('#r2Again').addEventListener('click', () => start2P(state.chartId));
 $('#r2Menu').addEventListener('click', toMenu);
 $('#ssConfirm').addEventListener('click', ssConfirm);
+$('#ssListen').addEventListener('click', openListen);
+$('#lsPlay').addEventListener('click', listenToggle);
+$('#lsBack').addEventListener('click', listenBack);
+$('#lsPick').addEventListener('click', ssConfirm);
+$('#lsSeek').addEventListener('input', () => { listen.seeking = true; if (listen.paint) listen.paint(); });
+$('#lsSeek').addEventListener('change', () => { listen.seeking = false; if (listen.el) listen.el.currentTime = +$('#lsSeek').value; });
 $('#ssBack').addEventListener('click', toMenu);
 $('#ssPrev').addEventListener('click', () => ssMove(-1));
 $('#ssNext').addEventListener('click', () => ssMove(1));
@@ -11983,6 +12245,16 @@ updateTamperUI();
 // B6 Q-S11：?dev 時提供 BA.dev.patchProfile(patch)——改欄位後照正常 save() 重新簽章（改完不會因此被判篡改；原有篡改標記保留），測試／除錯用
 if (new URLSearchParams(location.search).has('dev')) {
   document.body.classList.add('dev'); // W24：顯示 .dev-only（一鍵解鎖）
+  // W7：?dev&stems=<曲id> 試聽分軌，不用改譜面：讀 assets/music/stems/<曲id>/stems.json（tools/make-test-stems.mjs 會產生測試用的）
+  const stemId = new URLSearchParams(location.search).get('stems');
+  if (stemId && BA.charts[stemId]) {
+    fetch(`assets/music/stems/${stemId}/stems.json`).then((r) => r.json()).then((st) => {
+      const errs = BA.validateChart({ ...BA.charts[stemId], stems: st });
+      if (errs.length) { errs.forEach((m) => console.error(m)); return; }
+      BA.charts[stemId].stems = st;
+      console.info(`[stems] ${stemId} 改用分軌：底層 ${st.base.length} 條、疊層 ${st.layers.length} 條`);
+    }).catch((e) => console.warn('[stems] 讀不到 stems.json：', e));
+  }
   BA.dev = BA.dev || {};
   BA.dev.patchProfile = (patch) => {
     Object.assign(profile, patch || {});
@@ -12175,6 +12447,7 @@ $('#twoP').addEventListener('click', (e) => { if (e.detail > 0 && e.target.close
 window.addEventListener('keydown', (e) => {
   if (tpKey(e)) return; // W8：雙人準備畫面（按鍵測試、準備）
   if (ssKey(e)) return;
+  if (listenKey(e)) return;
   if (e.repeat) return;
   const k = e.key.toLowerCase();
   if (!$('#demoModal').hidden) {

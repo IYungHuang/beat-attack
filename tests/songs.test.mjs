@@ -111,7 +111,7 @@ test('redline tournament chart exists, validates clean, and meets ★5 specs', (
   assert.equal(redline.meta.difficulty, 5);
   assert.equal(redline.meta.title, '紅線脈衝');
   assert.equal(redline.meta.theme.motif, 'bolt');
-  assert.ok(Math.abs(BA.chartDuration(redline) - 115.5) <= 2, 'duration matches MP3: ' + BA.chartDuration(redline));
+  assert.ok(Math.abs(BA.chartDuration(redline) - 164.3) <= 2, 'duration matches MP3（音樂約 164.3 秒結束，檔尾是靜音）: ' + BA.chartDuration(redline));
   assert.ok(BA.chartDensity(redline) > BA.chartDensity(tempest), 'redline density is higher than tempest (★4)');
 });
 

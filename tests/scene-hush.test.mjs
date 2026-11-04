@@ -31,7 +31,7 @@ test('sceneHushSteps：bpm ≥ 160 → 3 小節，否則 2 小節', () => {
   assert.equal(BA.sceneHushSteps(180), 48);
 });
 
-test('hush-count：每首 4～5 次事件；靜默 1 次，曲長 ≥ 150 秒 2 次（放不下第二個時 1 次，≤ 2%）；含靜默才有 hushSteps', () => {
+test('hush-count：每首 4～5 次事件；靜默 1 次，曲長 ≥ 150 秒 2 次（放不下第二個時 1 次，≤ 4%）；含靜默才有 hushSteps', () => {
   const C = BA.SCENE_CFG.serene; let short = 0, n = 0;
   for (const c of SONGS) for (const s of seeds(200)) {
     const m = BA.sceneFxMeta(c, s, null, 'serene');
@@ -41,7 +41,8 @@ test('hush-count：每首 4～5 次事件；靜默 1 次，曲長 ≥ 150 秒 2 
     if (h < want) short++; n++;
     assert.equal(m.hushSteps, BA.sceneHushSteps(c.bpm));
   }
-  assert.ok(short / n <= 0.02, `靜默次數不足 ${short}/${n}`);
+  // 製作人 2026-11-04 從 2% 放寬到 4%：長曲變多後，只是多幾局少一次靜默，不值得為此縮短共鳴段
+  assert.ok(short / n <= 0.04, `靜默次數不足 ${short}/${n}`);
 });
 
 test('hush-order：第一次不是靜默；靜默前一個不是百合；兩個靜默不相鄰', () => {

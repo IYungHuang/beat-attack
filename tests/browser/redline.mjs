@@ -36,15 +36,15 @@ try {
       title: c.querySelector('.sc-title').textContent.trim(),
       stars: c.querySelector('.sc-stars').textContent.trim(),
       duration: c.querySelector('.sc-dur').textContent.trim(),
-      hasSvg: !!c.querySelector('.sc-cover svg'),
+      hasImg: !!c.querySelector('.sc-cover img'),
     };
   });
 
   assert.equal(redlineInfo.id, 'redline');
   assert.equal(redlineInfo.title, '紅線脈衝');
   assert.equal(redlineInfo.stars, '★★★★★', '5 stars difficulty');
-  assert.ok(redlineInfo.duration.includes('1:56'), 'duration matches 115.5s');
-  assert.equal(redlineInfo.hasSvg, true, 'custom SVG cover rendered');
+  assert.ok(redlineInfo.duration.includes('2:44'), 'duration matches 163.8s: ' + redlineInfo.duration);
+  assert.equal(redlineInfo.hasImg, true, '用原曲封面圖');
 
   // 2. Confirm selection -> Build screen
   await page.click('#ssConfirm');
@@ -71,8 +71,8 @@ try {
   assert.equal(matchState.playing, true);
   assert.equal(matchState.chartId, 'redline');
   assert.equal(matchState.bpm, 170, '170 BPM high speed');
-  assert.equal(matchState.totalSteps, 82 * 16, '82 bars');
-  assert.equal(matchState.sections, 9, '9 musical sections');
+  assert.equal(matchState.totalSteps, 116 * 16, '116 bars');
+  assert.equal(matchState.sections, 13, '13 musical sections');
   assert.equal(matchState.rivalOn, true, 'NOVA active in tournament match');
 
   // Play for 1.5 seconds to ensure scheduler runs without crash

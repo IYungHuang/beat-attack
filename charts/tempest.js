@@ -4,9 +4,15 @@ BA.charts["tempest"] = {
   "bpm": 180,
   "audio": "assets/music/tempest.mp3",
   "offset": 0.045,
+  "stems": {
+    "base": ["assets/music/stems/tempest/drums.mp3", "assets/music/stems/tempest/bass.mp3"],
+    "layers": ["assets/music/stems/tempest/other.mp3", "assets/music/stems/tempest/vocals.mp3"],
+    "curves": ["backing", "vocal"]
+  },
   "feel": 2,
   "meta": {
     "title": "暴風堡壘",
+    "cover": "assets/art/covers/tempest.webp",
     "difficulty": 4,
     "theme": {
       "primary": "#06b6d4",

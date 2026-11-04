@@ -4,9 +4,15 @@ BA.charts["goal"] = {
   "bpm": 150,
   "audio": "assets/music/goal.mp3",
   "offset": 0.414,
+  "stems": {
+    "base": ["assets/music/stems/goal/drums.mp3", "assets/music/stems/goal/bass.mp3"],
+    "layers": ["assets/music/stems/goal/other.mp3", "assets/music/stems/goal/vocals.mp3"],
+    "curves": ["backing", "vocal"]
+  },
   "feel": 2,
   "meta": {
     "title": "キミとゴールイン！",
+    "cover": "assets/art/covers/goal.webp",
     "difficulty": 4,
     "theme": {
       "primary": "#f43f5e",
