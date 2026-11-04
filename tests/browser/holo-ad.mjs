@@ -1,9 +1,10 @@
 // 霓虹主題巨型全息廣告（src/holoAd.js）：只在 neon＋主選單啟用、姿態輪播與粒子轉場、轉頭、低畫質簡化、對局暫停、行動裝置停用
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { launchGame, DESKTOP, MOBILE, T } from './helpers.mjs';
+import { launchGame, DESKTOP, MOBILE, T, GAME_URL } from './helpers.mjs';
 
-const g = await launchGame(DESKTOP);
+// ?neon1982=0：這裡只測全息人像本身；街景模式與看板輪流出現另由 center-cycle.mjs 測
+const g = await launchGame(DESKTOP, { url: GAME_URL + '?neon1982=0' });
 const { page, errors } = g;
 try {
   await page.evaluate(() => localStorage.clear()); await page.reload();

@@ -23,3 +23,7 @@
   python3 tools/thermo-strip.py <outdir>
   ```
   授權同上：作者 gavin；CC BY 4.0（https://creativecommons.org/licenses/by/4.0/）。
+
+## neon-city/（W25 霓虹城市）
+
+Blender Cycles 算圖（本專案），`node tools/build-neon-layers.mjs` 包成 `neon-city-layers.js`。外牆用到 Poly Haven「Concrete」（Rob Tuytel）與 Exterior Aircon Unit（Monsta3D）、Modular Airduct Rectangular 01（James Ray Cock），皆 CC0；店招字型為 macOS 系統字型 Hiragino Sans GB（算成圖片）。

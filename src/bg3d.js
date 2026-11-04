@@ -318,23 +318,25 @@
     const HERO = { x: 72, y: 96, z: -688, w: 128, h: 176 };
 
     // 4.2 四層繪景剪影：L1 最遠 → L4 最近。中央保留街道峽谷，讓主視覺看板可見
+    // W25：L2～L4 原本在 z -700／-520／-380，正好在兩側巨構流動的路線上（繞回點 z -580），大樓會「穿過」背景層。
+    //      改放到 -720／-650／-600（巨構之後），並以鏡頭（z 120、高 15）為中心等比例放大 pw／ph／y，畫面上的大小與位置不變。
     const LAYER_DEFS = [
       { z: -900, y: 175, pw: 2000, ph: 700, W: 2048, H: 768, groundY: 640, seed: 11, minW: 14, maxW: 44, fs: 0.75, antRate: 0.34,
         win: { cw: 4, ch: 5, gap: 2, pad: 2, occ: 0.26 },
         heightAt: (u) => { const k = 0.5 + 0.5 * Math.sin(u * 9.0 + 1.3) * Math.sin(u * 3.1); return [50 + 60 * k, 150 + 120 * k]; },
         extra: [{ x: 540, w: 52, h: 392 }, { x: 1590, w: 40, h: 300 }, { x: 1180, w: 34, h: 262 }],
         haze: 0.8, bottom: 0.2, gain: 0.55, desat: 0.55 },
-      { z: -700, y: 145, pw: 1600, ph: 580, W: 2048, H: 768, groundY: 660, seed: 23, minW: 44, maxW: 118, fs: 1.1, antRate: 0.3,
+      { z: -720, y: 148.2, pw: 1639, ph: 594, W: 2048, H: 768, groundY: 660, seed: 23, minW: 44, maxW: 118, fs: 1.1, antRate: 0.3,
         win: { cw: 7, ch: 8, gap: 3, pad: 4, occ: 0.42 },
         heightAt: (u) => (u < 0.47 ? [190, 430] : (u < 0.62 ? [120, 260] : [140, 340])),
         extra: [{ x: 1000, w: 232, h: 384, crown: true }],
         haze: 0.58, bottom: 0.3, gain: 0.95, desat: 0.3 },
-      { z: -520, y: 115, pw: 1300, ph: 480, W: 2048, H: 512, groundY: 443, seed: 37, minW: 60, maxW: 150, fs: 1.5, antRate: 0.25,
+      { z: -650, y: 135.3, pw: 1564, ph: 577.5, W: 2048, H: 512, groundY: 443, seed: 37, minW: 60, maxW: 150, fs: 1.5, antRate: 0.25,
         win: { cw: 9, ch: 11, gap: 4, pad: 5, occ: 0.46 },
         heightAt: (u) => (u > 0.44 && u < 0.65 ? [22, 62] : (u <= 0.44 ? [190, 395] : [130, 300])),
         signs: { words: SIGN_WORDS_V, px: 15, rate: 0.38 },
         haze: 0.34, bottom: 0.34, gain: 1.15, desat: 0.12 },
-      { z: -380, y: 85, pw: 1100, ph: 400, W: 2048, H: 512, groundY: 441, seed: 53, minW: 80, maxW: 190, fs: 2.0, antRate: 0.2,
+      { z: -600, y: 115.8, pw: 1584, ph: 576, W: 2048, H: 512, groundY: 441, seed: 53, minW: 80, maxW: 190, fs: 2.0, antRate: 0.2,
         win: { cw: 12, ch: 14, gap: 5, pad: 6, occ: 0.44 },
         heightAt: (u) => (u > 0.38 && u < 0.69 ? [6, 26] : (u <= 0.38 ? [260, 430] : [170, 330])),
         signs: { words: SIGN_WORDS_V, px: 24, rate: 0.45 },
@@ -357,7 +359,7 @@
     }
 
     // 4.3 主視覺巨幅看板（唯一的高亮焦點，直式海報）
-    function generateHeroCanvas(theme) {
+    function generateHeroCanvas(theme, noHead) { // noHead：W25 街景模式由 3D 半身像站在看板前，背景不畫平面頭像
       const P = pal(theme);
       const cv = document.createElement('canvas');
       cv.width = 512; cv.height = 704;
@@ -382,6 +384,7 @@
       ctx.fillStyle = theme === 'dystopia' ? '#2a1606' : '#12062e';
       for (let i = 0; i < 6; i++) ctx.fillRect(0, 360 + i * 22, 512, 4 + i * 2);
       // 女性側臉剪影 + 邊緣光
+      if (!noHead) {
       ctx.save();
       ctx.beginPath();
       ctx.moveTo(120, 704);
@@ -406,6 +409,7 @@
       ctx.lineWidth = 3;
       ctx.stroke();
       ctx.restore();
+      }
       // 直書標題
       ctx.save();
       ctx.font = '900 62px ' + CJK_FONT;
@@ -650,7 +654,7 @@
     }
 
     // 4.5 全息投影專用圖樣（灰階線稿，由 Shader 上色；與看板圖樣完全不同）
-    function generateHoloCanvas(idx) {
+    function generateHoloCanvas(idx, textOnly) { // textOnly：W25 錦鯉、膠囊改成 3D 小物時，面板只留文字
       const cv = document.createElement('canvas');
       cv.width = 256; cv.height = 256;
       const ctx = cv.getContext('2d');
@@ -659,7 +663,17 @@
       ctx.strokeStyle = '#ffffff';
       ctx.fillStyle = '#ffffff';
       ctx.lineWidth = 3;
-      if (idx % 3 === 0) { // 錦鯉
+      if (idx % 3 === 0 && textOnly) {
+        ctx.font = '900 46px ' + CJK_FONT;
+        ctx.textAlign = 'center';
+        ctx.fillText('錦鯉', 128, 228);
+      } else if (idx % 3 === 2 && textOnly) {
+        ctx.font = '900 44px ' + CJK_FONT;
+        ctx.textAlign = 'center';
+        ctx.fillText('安眠', 128, 214);
+        ctx.font = 'bold 14px ' + CJK_FONT;
+        ctx.fillText('一夜好眠・藥局有售', 128, 242);
+      } else if (idx % 3 === 0) { // 錦鯉
         ctx.beginPath();
         ctx.ellipse(118, 128, 70, 30, -0.15, 0, Math.PI * 2);
         ctx.stroke();
@@ -1012,18 +1026,27 @@
         uniforms: {
           map: { value: tex }, uSil: { value: new THREE.Color() }, uHaze: { value: new THREE.Color() },
           uHazeAmt: { value: L.haze }, uBottom: { value: L.bottom }, uGroundV: { value: 1 - L.groundY / L.H },
-          uGain: { value: L.gain }, uDesat: { value: L.desat }, uOpacity: { value: 1 }, uTime: { value: 0 }, uFlicker: { value: 1 },
+          uGain: { value: L.gain }, uDesat: { value: L.desat }, uOpacity: { value: 1 }, uTime: { value: 0 }, uFlicker: { value: 1 }, uBaked: { value: 0 },
         },
         vertexShader: UV_VERT,
         fragmentShader: [
           'uniform sampler2D map; uniform vec3 uSil; uniform vec3 uHaze;',
           'uniform float uHazeAmt; uniform float uBottom; uniform float uGroundV; uniform float uGain; uniform float uDesat;',
-          'uniform float uOpacity; uniform float uTime; uniform float uFlicker;',
+          'uniform float uOpacity; uniform float uTime; uniform float uFlicker; uniform float uBaked;',
           'varying vec2 vUv; varying vec3 vWorld;',
           NOISE_GLSL,
           'void main() {',
           '  vec4 t = texture2D(map, vUv);',
           '  if (t.a < 0.004) discard;',
+          // W25：霓虹主題的 Blender 分層圖已含剪影、窗光、招牌與霧，直接用圖片顏色（航空燈照樣閃）
+          '  if (uBaked > 0.5) {',
+          '    float bl = step(0.5, t.r) * step(t.g, 0.12) * step(t.b, 0.12);',
+          '    float bc = hash12(floor(vUv * vec2(256.0, 96.0)));',
+          '    float bb = mix(1.0, 0.2 + 0.8 * step(0.5, fract(uTime * (0.3 + bc * 0.3) + bc)), bl);',
+          '    gl_FragColor = vec4(t.rgb * bb, t.a * uOpacity);',
+          OUT_GLSL,
+          '    return;',
+          '  }',
           '  vec3 light = t.rgb;',
           '  float lum = dot(light, vec3(0.299, 0.587, 0.114));',
           '  light = mix(light, vec3(lum), uDesat);',
@@ -1058,6 +1081,49 @@
       scene.add(m);
       return m;
     });
+    // W25 霓虹 1982：Blender 預先算好的四層（assets/art/neon-city-layers.js，data URL；file:// 也能給 WebGL 用）。
+    // 只在 neon 主題套用；載入前、躁動主題、網址 ?neon1982=0 時照舊用程式畫的天際線。
+    const NEON_BAKED_OFF = /[?&]neon1982=0\b/.test(location.search);
+    let neonBaked = null; // { street, L1…L4, facadeA-base… }：全部載入後才設
+    // W25 街景模式：霓虹主選單改用一整張 Blender 預算街景（鏡頭同遊戲：高 15、水平、垂直視角 48°、21:9），
+    // 關掉流動巨構、四層天際線、霧層、網格地板與天空；雨、無人機、全息人像、全息面板、飛車照舊即時畫。對局中照舊。
+    const STREET_Z = -1500, STREET_H = 2 * Math.tan(THREE.MathUtils.degToRad(24)) * (120 - STREET_Z);
+    const streetTex = new THREE.Texture(); streetTex.colorSpace = THREE.SRGBColorSpace;
+    const streetMesh = new THREE.Mesh(new THREE.PlaneGeometry(STREET_H * 2560 / 1097, STREET_H),
+      new THREE.MeshBasicMaterial({ map: streetTex, toneMapped: false, fog: false, depthWrite: false }));
+    streetMesh.position.set(0, 15, STREET_Z); streetMesh.renderOrder = -30; streetMesh.visible = false;
+    scene.add(streetMesh);
+    const streetActive = () => curTheme === 'neon' && !!(neonBaked && neonBaked.street);
+    let HOLO_AD_HOME = null; // 全息人像原本的位置（離開街景模式時還原）
+    function applyNeonBaked() {
+      const on = curTheme === 'neon' && !!neonBaked;
+      layerMeshes.forEach((m, i) => {
+        if (on) setTexImage(layerTex[i], neonBaked['L' + (i + 1)]);
+        m.material.uniforms.uBaked.value = on ? 1 : 0;
+      });
+      if (on && neonBaked.street && streetTex.image !== neonBaked.street) { streetTex.image = neonBaked.street; streetTex.needsUpdate = true; }
+      syncVisibility(!!(document.body && document.body.classList.contains('in-game')));
+      // 兩側巨構外牆：牆面（混凝土、空調機、管線）＋窗光遮罩；非霓虹時由 setTheme 先畫回程式版
+      if (on) winSets.forEach((s, i) => {
+        const k = i === 0 ? 'facadeA' : 'facadeB';
+        setTexImage(s.baseTex, neonBaked[k + '-base']); setTexImage(s.maskTex, neonBaked[k + '-mask']);
+      });
+    }
+    function loadNeonBaked() {
+      if (NEON_BAKED_OFF || neonBaked) return;
+      const go = () => {
+        const L = root.BA && root.BA.neonLayers; if (!L) return;
+        const keys = Object.keys(L);
+        const imgs = keys.map((k) => { const im = new Image(); im.src = L[k]; return im; });
+        Promise.all(imgs.map((im) => (im.decode ? im.decode() : new Promise((r) => { im.onload = r; })))).then(() => {
+          neonBaked = {}; keys.forEach((k, i) => { neonBaked[k] = imgs[i]; });
+          if (curTheme === 'neon') applyNeonBaked();
+        }).catch((e) => console.warn('[BG3D] neon layers', e));
+      };
+      if (root.BA && root.BA.neonLayers) { go(); return; }
+      const s = document.createElement('script'); s.src = 'assets/art/neon-city-layers.js'; s.onload = go; document.head.appendChild(s);
+    }
+    loadNeonBaked();
     const layer1Mesh = layerMeshes[0];
     const layer2Mesh = layerMeshes[1];
     const layer3Mesh = layerMeshes[2];
@@ -1092,8 +1158,8 @@
     // 5.1c 層間緩慢飄移的霧霾平面（噪聲 Shader，低畫質/行動裝置關閉）
     const HAZE_DEFS = [
       { z: -800, w: 2400, h: 420, y: 40, density: 0.6, speed: 0.006, sx: 5.0, sy: 1.6, seed: 3.1, order: -8 },
-      { z: -610, w: 1900, h: 380, y: 30, density: 0.46, speed: -0.008, sx: 4.5, sy: 1.5, seed: 7.7, order: -6 },
-      { z: -450, w: 1500, h: 320, y: 15, density: 0.34, speed: 0.011, sx: 4.0, sy: 1.4, seed: 12.4, order: -4 },
+      { z: -690, w: 2108, h: 422, y: 31.6, density: 0.46, speed: -0.008, sx: 4.5, sy: 1.5, seed: 7.7, order: -6 },
+      { z: -625, w: 1960, h: 418, y: 15, density: 0.34, speed: 0.011, sx: 4.0, sy: 1.4, seed: 12.4, order: -4 },
     ];
     const hazeMeshes = HAZE_DEFS.map((H) => {
       const mat = new THREE.ShaderMaterial({
@@ -1176,10 +1242,10 @@
     scene.add(heroGroup);
     let heroTex = mkTex(generateHeroCanvas(curTheme));
     const heroMat = new THREE.ShaderMaterial({
-      uniforms: { map: { value: heroTex }, uTime: { value: 0 }, uGlitch: { value: 1 }, uIntensity: { value: 1.8 }, uPulse: { value: 0 } },
+      uniforms: { map: { value: heroTex }, uTime: { value: 0 }, uGlitch: { value: 1 }, uIntensity: { value: 1.8 }, uPulse: { value: 0 }, uFade: { value: 1 }, uCrt: { value: 1 }, uOrd: { value: [0, 1, 2, 3, 4, 5, 6, 7, 8] }, uGrain: { value: 0 } },
       vertexShader: UV_VERT,
       fragmentShader: [
-        'uniform sampler2D map; uniform float uTime; uniform float uGlitch; uniform float uIntensity; uniform float uPulse;',
+        'uniform sampler2D map; uniform float uTime; uniform float uGlitch; uniform float uIntensity; uniform float uPulse; uniform float uFade; uniform float uCrt; uniform float uOrd[9]; uniform float uGrain;',
         'varying vec2 vUv; varying vec3 vWorld;',
         NOISE_GLSL,
         'void main() {',
@@ -1199,7 +1265,17 @@
         '  float edge = smoothstep(0.0, 0.02, vUv.x) * smoothstep(1.0, 0.98, vUv.x) * smoothstep(0.0, 0.015, vUv.y) * smoothstep(1.0, 0.985, vUv.y);',
         '  float dim = 1.0 - gOn * 0.35 * hash12(vec2(gt, 9.0));',
         '  vec3 col = c * scan * roll * edge * dim * uIntensity * (1.0 + uPulse * 0.3);',
-        '  gl_FragColor = vec4(col, 1.0);',
+        // W25 九宮格開關機（uCrt 0→1）：3×3 每格照 uOrd 的順序快速錯落亮起（亮起瞬間閃白、閃爍），格與格之間有暗縫；全亮後縫消失。舊模式 uCrt 固定 1
+        '  if (uCrt < 0.999) {',
+        '    vec2 cg = min(floor(vUv * 3.0), vec2(2.0));',
+        '    vec2 cf = fract(vUv * 3.0);',
+        '    float lit = (uCrt - uOrd[int(cg.x + cg.y * 3.0)] / 9.0 * 0.72) / 0.28;',
+        '    if (lit <= 0.0 || min(min(cf.x, 1.0 - cf.x), min(cf.y, 1.0 - cf.y)) < 0.012) discard;',
+        '    float tf = lit < 0.5 ? step(0.35, hash12(vec2(floor(uTime * 40.0), cg.x + cg.y * 3.0))) : 1.0;',
+        '    col = (col * min(1.0, lit * 1.6) + vec3(0.8, 0.95, 1.0) * pow(max(0.0, 1.0 - lit), 3.0) * 0.8) * tf;',
+        '  }',
+        '  if (uGrain > 0.0) { float gr = hash12(floor(gl_FragCoord.xy / 2.0) + floor(uTime * 16.0) * vec2(7.0, 13.0)); col *= 1.0 + (gr - 0.5) * uGrain; col += vec3(0.03, 0.025, 0.04) * uGrain * step(0.86, gr); }',
+        '  gl_FragColor = vec4(col, uFade);',
         OUT_GLSL,
         '}',
       ].join('\n'),
@@ -1211,6 +1287,35 @@
     const heroBezel = new THREE.Mesh(new THREE.BoxGeometry(HERO.w + 8, HERO.h + 8, 3), new THREE.MeshBasicMaterial({ color: 0x050506, fog: false }));
     heroBezel.position.set(HERO.x, HERO.y, HERO.z - 2);
     heroGroup.add(heroBezel);
+    // W25 街景模式的底板：取代工整黑框。邊緣用雜訊侵蝕成不規則、斑駁的樣子，表面有粗顆粒
+    const boardBackMat = new THREE.ShaderMaterial({
+      uniforms: { uTime: { value: 0 }, uFade: { value: 1 }, uAspect: { value: 1 } },
+      vertexShader: UV_VERT,
+      fragmentShader: [
+        'uniform float uTime; uniform float uFade; uniform float uAspect;',
+        'varying vec2 vUv; varying vec3 vWorld;',
+        NOISE_GLSL,
+        'void main() {',
+        '  vec2 q = vec2(vUv.x * uAspect, vUv.y);',
+        // 離矩形邊的距離（以高度為 1）
+        '  float d = min(min(vUv.x, 1.0 - vUv.x) * uAspect, min(vUv.y, 1.0 - vUv.y));',
+        // 粗細兩層雜訊侵蝕：大塊缺角＋細碎毛邊
+        '  float n = vnoise(q * 9.0) * 0.6 + vnoise(q * 27.0) * 0.28 + vnoise(q * 80.0) * 0.12;',
+        '  float a = smoothstep(0.0, 0.006, d - n * 0.075 + 0.012);',
+        // 內部偶有剝落的小洞（只在靠邊處）
+        '  a *= 1.0 - step(0.8, vnoise(q * 60.0)) * (1.0 - smoothstep(0.03, 0.08, d));',
+        '  if (a < 0.02) discard;',
+        '  float gr = hash12(floor(gl_FragCoord.xy / 2.0) + floor(uTime * 16.0) * vec2(7.0, 13.0));',
+        '  vec3 col = vec3(0.002, 0.0017, 0.003) + vec3(0.016, 0.014, 0.02) * pow(gr, 3.0) + vec3(0.003) * vnoise(q * 14.0);',
+        '  gl_FragColor = vec4(col, a * uFade);',
+        OUT_GLSL,
+        '}',
+      ].join('\n'),
+      transparent: true, depthWrite: false, fog: false,
+    });
+    const boardBack = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), boardBackMat);
+    boardBack.visible = false; boardBack.renderOrder = -1;
+    heroGroup.add(boardBack);
     // 光暈溢散到霧中（暗主題沒有 Bloom 時也能感覺到發光）
     const heroSpillMat = new THREE.ShaderMaterial({
       uniforms: { uColor: { value: new THREE.Color() }, uStrength: { value: 0.5 } },
@@ -1601,11 +1706,282 @@
       const mesh = new THREE.Mesh(geo, mat);
       mesh.position.set(x, y, z);
       hologramGroup.add(mesh);
-      holograms.push({ mesh, mat, colorKey, baseY: y, baseRotY: (x < 0 ? 0.35 : -0.35), seed: Math.random() * 10 });
+      holograms.push({ mesh, mat, colorKey, designIdx, baseY: y, baseRotY: (x < 0 ? 0.35 : -0.35), seed: Math.random() * 10 });
     }
     createHologram(-96, 90, -150, 40, 34, 0, 'accent2');
     createHologram(100, 66, -270, 28, 28, 1, 'accent');
     createHologram(-114, 130, -390, 34, 30, 2, 'accent2');
+
+    // 5.4a W25 全息面板的 3D 小物：錦鯉（8 字游動、擺尾）、安眠膠囊（自轉、偶爾打開）。
+    // 模型 assets/models/holo-props.js（Blender 程序建模，data 內嵌；file:// 可用）；掛在面板底下跟著浮動；面板改畫只有文字的版本（字永遠平面、面向鏡頭）。
+    const holoProps = []; // { kind, group, mats[], parts }
+    const holoPropVert = [
+      'attribute float aU; attribute float aFin;',
+      'uniform float uTime; uniform float uSwim;',
+      'varying vec3 vN; varying vec3 vV; varying float vFin; varying float vY;',
+      'void main() {',
+      '  vec3 p = position;',
+      // 擺尾：越靠尾巴擺幅越大（錦鯉身體沿 +X，側向是 Z）
+      '  p.z += uSwim * sin(aU * 6.0 - uTime * 5.0) * 0.09 * (0.15 + aU * aU);',
+      '  vFin = aFin;',
+      '  vN = normalize(normalMatrix * normal);',
+      '  vec4 mv = modelViewMatrix * vec4(p, 1.0);',
+      '  vV = -mv.xyz; vY = (modelMatrix * vec4(p, 1.0)).y;',
+      '  gl_Position = projectionMatrix * mv;',
+      '}',
+    ].join('\n');
+    const holoPropFrag = [
+      'uniform vec3 uColor; uniform float uTime; uniform float uSeed; uniform float uOpacity;',
+      'varying vec3 vN; varying vec3 vV; varying float vFin; varying float vY;',
+      NOISE_GLSL,
+      'void main() {',
+      '  float fres = pow(1.0 - abs(dot(normalize(vN), normalize(vV))), 1.8);',
+      '  float scan = 0.6 + 0.4 * sin(vY * 2.2 - uTime * 6.0);',
+      '  float fl = 0.85 + 0.15 * vnoise(vec2(uTime * 8.0, uSeed * 11.0));',
+      '  fl *= 1.0 - 0.6 * step(0.96, hash12(vec2(floor(uTime * 6.0), uSeed)));',
+      '  float body = 0.16 + fres * 1.7 + vFin * 0.55;',
+      '  gl_FragColor = vec4(uColor * body * scan * fl * uOpacity, 1.0);',
+      OUT_GLSL,
+      '}',
+    ].join('\n');
+    function holoPropGeo(m) {
+      const b64 = (s, T) => { const bin = atob(s); const u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return new T(u.buffer); };
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.BufferAttribute(b64(m.pos, Float32Array), 3));
+      g.setAttribute('normal', new THREE.BufferAttribute(b64(m.nor, Float32Array), 3));
+      g.setAttribute('aU', new THREE.BufferAttribute(b64(m.u, Float32Array), 1));
+      g.setAttribute('aFin', new THREE.BufferAttribute(b64(m.fin, Float32Array), 1));
+      g.setIndex(new THREE.BufferAttribute(b64(m.idx, Uint16Array), 1));
+      return g;
+    }
+    function holoPropMat(swim) {
+      return new THREE.ShaderMaterial({
+        uniforms: { uColor: { value: new THREE.Color() }, uTime: { value: 0 }, uSeed: { value: Math.random() * 10 }, uOpacity: { value: 0.9 }, uSwim: { value: swim } },
+        vertexShader: holoPropVert, fragmentShader: holoPropFrag,
+        transparent: true, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false, fog: false,
+      });
+    }
+    function buildHoloProps() {
+      const M = root.BA && root.BA.holoProps; if (!M || holoProps.length) return;
+      holograms.forEach((h) => {
+        const k = h.designIdx % 3;
+        if (k === 1) return; // 「夢」字環維持平面
+        const group = new THREE.Group(); const mats = [];
+        if (k === 0) {
+          const mat = holoPropMat(1); mats.push(mat);
+          const fish = new THREE.Mesh(holoPropGeo(M.koi), mat); fish.scale.setScalar(19);
+          group.add(fish);
+          holoProps.push({ kind: 'koi', h, group, mats, fish });
+        } else {
+          const ma = holoPropMat(0), mb = holoPropMat(0); mats.push(ma, mb);
+          const pill = new THREE.Group(); pill.scale.setScalar(16);
+          const a = new THREE.Mesh(holoPropGeo(M.capA), ma), b = new THREE.Mesh(holoPropGeo(M.capB), mb);
+          pill.add(a, b); group.add(pill);
+          holoProps.push({ kind: 'pill', h, group, mats, pill, a, b });
+        }
+        group.position.set(0, 2, 7); // 面板前方
+        h.mesh.add(group);
+        mats.forEach((m) => m.uniforms.uColor.value.set(pal(curTheme)[h.colorKey]));
+        h.mat.uniforms.map.value = holoTexText[k];
+      });
+    }
+    const holoTexText = [mkTex(generateHoloCanvas(0, true)), null, mkTex(generateHoloCanvas(2, true))];
+    // W25 中央全息半身像（取代街景模式的巨幅看板）：半人半機械，約 40 秒轉一圈。
+    // 人的那半邊洋紅＋邊光；機械那半邊（aU＝1）青色＋電路格線；機械零件（aFin＝1）亮青白。
+    const BOARD = { x: -2, y: 84, z: -430, w: 109, h: 150 }; // 街景模式的中央看板（與女體全息同一個位置輪流出現）
+    const BUST = { x: BOARD.x - 4, y: 38, z: BOARD.z + 40, h: 92, period: 30 }; // 站在看板前、下緣留給看板文字；旋轉時不穿進看板 // 街道右上方（全息人像在中央，不重疊）
+    let bust = null;
+    function buildBust() {
+      const M = root.BA && root.BA.holoProps; if (!M || !M.bust || bust) return;
+      const eye = M.bust.eye || [0, 0.67, 0.3];
+      // uScan：顯示到多高（局部 y，模型高 1）；掃描線下方一小段先只有線框，再填滿。uTear：離場的訊號撕裂；uGlitch：顯示中偶發錯位的強度
+      const shared = { uTime: { value: 0 }, uScan: { value: 0 }, uTear: { value: 0 }, uGlitch: { value: 1 } };
+      const bustVert = [
+        'attribute float aU; attribute float aFin;',
+        'uniform float uTime; uniform float uTear; uniform float uGlitch;',
+        'varying vec3 vN; varying vec3 vV; varying float vU; varying float vFin; varying vec3 vL;',
+        NOISE_GLSL,
+        'void main() {',
+        '  vU = aU; vFin = aFin; vL = position;',
+        '  vec3 p = position;',
+        '  float gt = floor(uTime * 11.0);',
+        '  float gOn = max(step(0.978, hash12(vec2(gt, 4.3))) * uGlitch, uTear);',
+        '  float row = floor(p.y * 26.0);',
+        '  p.x += gOn * step(0.5, hash12(vec2(row, gt))) * (hash12(vec2(gt, row + 2.0)) - 0.5) * (0.05 + uTear * 0.14);',
+        '  vN = normalize(normalMatrix * normal);',
+        '  vec4 mv = modelViewMatrix * vec4(p, 1.0); vV = -mv.xyz;',
+        '  gl_Position = projectionMatrix * mv;',
+        '}',
+      ].join('\n');
+      const mat = new THREE.ShaderMaterial({
+        uniforms: Object.assign({ uHuman: { value: new THREE.Color() }, uMech: { value: new THREE.Color() }, uSeed: { value: Math.random() * 10 }, uOpacity: { value: 0.95 }, uEye: { value: new THREE.Vector3(eye[0], eye[1], eye[2]) }, uEyeGlow: { value: 0 } }, shared),
+        vertexShader: bustVert,
+        fragmentShader: [
+          'uniform vec3 uHuman; uniform vec3 uMech; uniform float uTime; uniform float uSeed; uniform float uOpacity; uniform float uScan; uniform vec3 uEye; uniform float uEyeGlow;',
+          'varying vec3 vN; varying vec3 vV; varying float vU; varying float vFin; varying vec3 vL;',
+          NOISE_GLSL,
+          'void main() {',
+          '  if (vL.y > uScan) discard;',
+          '  float fres = pow(1.0 - abs(dot(normalize(vN), normalize(vV))), 2.0);',
+          '  float scan = 0.78 + 0.22 * sin(vL.y * 260.0 - uTime * 5.0);',
+          '  float sweep = exp(-pow((vL.y - fract(uTime * 0.12 + uSeed)) * 18.0, 2.0));',
+          // 機械半邊：電路格線（局部座標的細網格），偶爾有光點沿著流過
+          '  vec3 g = abs(fract(vL * 20.0) - 0.5);',
+          '  float grid = 1.0 - smoothstep(0.0, 0.05, min(min(g.x, g.y), g.z));',
+          '  float pulse = pow(max(0.0, sin(vL.y * 26.0 + vL.z * 15.0 - uTime * 2.6)), 28.0) * grid;',
+          '  float fl = 0.86 + 0.14 * vnoise(vec2(uTime * 8.0, uSeed * 7.0));',
+          '  fl *= 1.0 - 0.55 * step(0.965, hash12(vec2(floor(uTime * 6.0), uSeed)));',
+          '  vec3 human = uHuman * (0.04 + fres * 0.95);',
+          '  vec3 mech = uMech * (0.05 + fres * 0.8 + grid * 0.45 + pulse * 1.6) + vec3(0.5, 0.92, 1.0) * vFin * 0.7;',
+          '  vec3 col = mix(human, mech, vU) * scan + mix(uHuman, uMech, vU) * sweep * 0.16;',
+          // 掃描線：下方一小段先只有線框，再填滿；線本身最亮
+          '  float band = smoothstep(uScan - 0.14, uScan - 0.01, vL.y);',
+          '  col = mix(col, uMech * grid * 1.5, band) + vec3(0.55, 0.95, 1.0) * exp(-pow((vL.y - uScan) * 70.0, 2.0)) * 2.2;',
+          // 右眼鏡頭：點亮、轉到正面時閃一下
+          '  float ed = length(vL - uEye);',
+          '  col += vec3(0.7, 0.97, 1.0) * uEyeGlow * (exp(-pow(ed * 22.0, 2.0)) * 3.0 + exp(-ed * 14.0) * 0.35) * step(0.5, vU);',
+          '  float gr = hash12(floor(gl_FragCoord.xy / 2.0) + floor(uTime * 16.0) * vec2(7.0, 13.0));',
+          '  col *= 0.62 + gr * 0.76;',
+          '  gl_FragColor = vec4(col * fl * uOpacity, 1.0);',
+          OUT_GLSL,
+          '}',
+        ].join('\n'),
+        transparent: true, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false, fog: false,
+      });
+      const mesh = new THREE.Mesh(holoPropGeo(M.bust), mat);
+      mesh.scale.setScalar(BUST.h); mesh.renderOrder = 2;
+      // 暗色實體：像舊看板的剪影一樣擋住背後的光環，也擋住模型背面（否則前後兩面的光疊加，臉會過曝成一團白）
+      const shadeMat = new THREE.ShaderMaterial({
+        uniforms: Object.assign({ uOpacity: { value: 0.88 } }, shared),
+        vertexShader: bustVert,
+        fragmentShader: 'uniform float uOpacity; uniform float uScan; varying vec3 vL; void main() { if (vL.y > uScan) discard; gl_FragColor = vec4(0.0025, 0.001, 0.003, uOpacity); }',
+        transparent: true, side: THREE.FrontSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1, fog: false,
+      });
+      const shade = new THREE.Mesh(mesh.geometry, shadeMat); shade.renderOrder = 1; mesh.add(shade);
+      const posA = mesh.geometry.attributes.position.array, norA = mesh.geometry.attributes.normal.array, n = M.bust.n, ptsP = [], ptsN = [];
+      for (let i = 0; i < n; i += 9) { ptsP.push(posA[i * 3], posA[i * 3 + 1], posA[i * 3 + 2]); ptsN.push(norA[i * 3], norA[i * 3 + 1], norA[i * 3 + 2]); }
+      const ptsGeo = new THREE.BufferGeometry();
+      ptsGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(ptsP), 3)); ptsGeo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(ptsN), 3));
+      const ptsMat = new THREE.ShaderMaterial({
+        uniforms: Object.assign({ uColor: { value: new THREE.Color(0.45, 0.92, 1.0) }, uPr: { value: 1 } }, shared),
+        vertexShader: 'uniform float uScan; uniform float uTime; uniform float uPr; varying float vA; void main() { float d = position.y - uScan; vA = d > 0.0 ? exp(-d / 0.09) : 0.0; vec3 p = position + normal * d * 0.5 + vec3(0.0, d * 0.35 + sin(uTime * 3.0 + position.x * 40.0) * d * 0.1, 0.0); gl_PointSize = 2.4 * uPr; gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0); }',
+        fragmentShader: 'uniform vec3 uColor; varying float vA; void main() { if (vA < 0.01) discard; gl_FragColor = vec4(uColor * vA * 1.6, 1.0); }',
+        transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false,
+      });
+      const pts = new THREE.Points(ptsGeo, ptsMat); pts.renderOrder = 3; pts.frustumCulled = false; mesh.add(pts);
+      const group = new THREE.Group(); group.add(mesh); group.position.set(BUST.x, BUST.y, BUST.z);
+      group.visible = false; scene.add(group);
+      bust = { group, mesh, mat, shadeMat, shared, pts, ptsMat };
+      mat.uniforms.uHuman.value.setRGB(1.0, 0.22, 0.62); mat.uniforms.uMech.value.setRGB(0.25, 0.9, 1.0); // 人：洋紅；機械：青（固定，不跟主題強調色）
+      setTimeout(() => syncVisibility(!!(document.body && document.body.classList.contains('in-game'))), 0); // 可能在初始化途中被呼叫：等全部物件建好再同步
+    }
+    if (!isMobile) {
+      if (root.BA && root.BA.holoProps) { buildHoloProps(); buildBust(); }
+      else { const s = document.createElement('script'); s.src = 'assets/models/holo-props.js'; s.onload = () => { buildHoloProps(); buildBust(); }; document.head.appendChild(s); }
+    }
+    // 中央輪播（街景模式）：女體全息拆解完 → 看板＋半身像淡入 → 轉半圈 → 淡出 → 女體組裝；半身像下次出現接著轉（製作人 2026-11-04）。
+    // 手機沒有女體與 3D 模型：固定顯示舊看板（含平面頭像）。
+    const BUST_SHOW = BUST.period / 2; // 每次顯示半圈的時間（轉速不變）
+    const center = { mode: 'figure', t: 0, fade: 0, prev: null, key: '', hasHead: true, turns: 0, crt: 1, scan: 0, tear: 0, glow: 0 };
+    let heroNoHead = null;
+    function placeHero() {
+      const on = streetActive(), noHead = on && !!bust, key = on + '|' + noHead + '|' + curTheme;
+      if (center.key === key) return;
+      center.key = key;
+      const b = on ? BOARD : HERO;
+      heroMesh.position.set(b.x, b.y, b.z); heroMesh.scale.set(b.w / HERO.w, b.h / HERO.h, 1);
+      heroBezel.position.set(b.x, b.y, b.z - 2); heroBezel.scale.set(b.w / HERO.w, b.h / HERO.h, 1);
+      heroBezel.visible = !on; boardBack.visible = on; // 街景模式：不規則底板取代工整黑框
+      boardBack.position.set(BOARD.x, BOARD.y, BOARD.z - 2); boardBack.scale.set(BOARD.w + 22, BOARD.h + 22, 1);
+      boardBackMat.uniforms.uAspect.value = (BOARD.w + 22) / (BOARD.h + 22);
+      heroMat.uniforms.uGrain.value = on ? BOARD_GRAIN : 0;
+      heroMat.transparent = on; heroMat.depthWrite = !on; heroMat.uniforms.uFade.value = 1; heroMat.uniforms.uCrt.value = 1;
+      heroBezel.material.transparent = on; heroBezel.material.depthWrite = !on; heroBezel.material.opacity = 1;
+      setTexImage(heroTex, noHead ? (heroNoHead || (heroNoHead = generateHeroCanvas('neon', true))) : generateHeroCanvas(curTheme));
+      center.hasHead = !noHead;
+      center.mode = on && !holoAd ? 'board' : 'figure'; center.t = 0; center.fade = 0; center.prev = null;
+      if (center.mode === 'board') shuffleTiles();
+    }
+    // 時間軸（t＝這次出現的秒數；S＝顯示半圈的時間）。進場：0～0.7 看板九宮格開機、0.6～2.3 掃描成形、2.3 起鏡頭點亮。離場（S 之後）：撕裂 0.35、掃描退去 0.2～1.1、看板關機 0.9～1.4、1.5 結束。
+    const BOARD_GRAIN = 0.55; // 顆粒強度【推測，待試玩】
+    const clamp01 = (x) => Math.max(0, Math.min(1, x));
+    function shuffleTiles() { // 每次出現換一種九宮格開機順序
+      const o = heroMat.uniforms.uOrd.value;
+      for (let i = 8; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)), x = o[i]; o[i] = o[j]; o[j] = x; }
+    }
+    function centerStage() {
+      const t = center.t, S = BUST_SHOW;
+      if (!holoAd) { center.crt = clamp01(t / 0.7); center.fade = clamp01(t / 0.25); center.scan = 0; center.tear = 0; center.glow = 0; return; } // 手機：只有看板開機，之後一直顯示
+      const d = t - S;
+      if (d < 0) {
+        center.crt = clamp01(t / 0.7); center.scan = clamp01((t - 0.6) / 1.7) * 1.2; center.tear = 0; center.fade = clamp01(t / 0.25);
+      } else {
+        center.tear = d < 0.35 ? 1 : 0; center.scan = (1 - clamp01((d - 0.2) / 0.9)) * 1.2; center.crt = 1 - clamp01((d - 0.9) / 0.5); center.fade = clamp01((1.5 - d) / 0.25);
+      }
+      const ig = t - 2.3, rot = bustRot();
+      center.glow = Math.max(ig > 0 ? Math.exp(-ig * 2.2) * 1.4 : 0, Math.pow(Math.max(0, Math.cos(rot)), 60)) * (d < 0 ? 1 : 0);
+    }
+    // 轉動不等速：慢轉中兩度放慢像在看四周（速度 0.1～1.9 倍，不倒轉；半圈結束剛好轉滿）
+    function bustRot() {
+      const u = Math.min(center.t, BUST_SHOW) / BUST_SHOW;
+      return (center.turns + u + Math.sin(u * Math.PI * 4) / (Math.PI * 4) * 0.9) * Math.PI;
+    }
+    function applyCenter() {
+      const vis = center.fade > 0;
+      setVis(heroGroup, vis); if (bust) setVis(bust.group, vis);
+      const reduced = reducedMotion();
+      heroMat.uniforms.uFade.value = center.fade; boardBackMat.uniforms.uFade.value = center.fade;
+      heroMat.uniforms.uCrt.value = reduced ? 1 : center.crt;
+      if (bust) {
+        bust.mat.uniforms.uOpacity.value = 0.95 * center.fade; bust.shadeMat.uniforms.uOpacity.value = 0.88 * center.fade;
+        bust.mat.uniforms.uEyeGlow.value = reduced ? 0 : center.glow;
+        bust.shared.uScan.value = center.scan; bust.shared.uTear.value = reduced ? 0 : center.tear; bust.shared.uGlitch.value = reduced ? 0 : 1;
+        bust.pts.visible = !reduced && quality !== 'low' && center.scan < 1.2 && center.scan > 0;
+        bust.ptsMat.uniforms.uPr.value = renderer.getPixelRatio();
+      }
+    }
+    // 回傳女體這一幀要不要出現
+    function updateCenter(dt) {
+      if (!streetMesh.visible) return true;
+      if (center.mode === 'board') {
+        center.t += dt;
+        centerStage();
+        if (holoAd && center.t >= BUST_SHOW + 1.5) { center.mode = 'figure'; center.t = 0; center.prev = null; center.turns++; center.fade = 0; }
+      }
+      applyCenter();
+      return center.mode === 'figure';
+    }
+    function afterHolo() { // 女體拆解完（out→in）的那一幀換手
+      if (!streetMesh.visible || center.mode !== 'figure' || !holoAd || !bust) return;
+      const ph = holoAd.phaseNow();
+      if (center.prev === 'out' && ph === 'in') { center.mode = 'board'; center.t = 0; shuffleTiles(); }
+      center.prev = ph;
+    }
+    function updateHoloProps(t) {
+      if (bust && bust.group.visible) {
+        bust.shared.uTime.value = t;
+        bust.mesh.rotation.y = bustRot();
+        bust.group.position.y = BUST.y + Math.sin(t * 0.5) * 1;
+      }
+      holoProps.forEach((p) => {
+        p.mats.forEach((m) => { m.uniforms.uTime.value = t; });
+        if (p.kind === 'koi') {
+          // 8 字游動：位置與朝向（魚頭 +X）
+          const a = t * 0.45 + p.h.seed;
+          const x = Math.sin(a) * 13, y = Math.sin(a * 2) * 4, z = Math.cos(a) * 3;
+          const dx = Math.cos(a) * 13, dy = Math.cos(a * 2) * 8, dz = -Math.sin(a) * 3;
+          p.fish.position.set(x, y, z);
+          p.fish.rotation.set(0, Math.atan2(-dz, dx), Math.atan2(dy, Math.hypot(dx, dz)) * 0.5);
+        } else {
+          p.pill.rotation.set(0.4, t * 0.6, Math.sin(t * 0.4) * 0.5);
+          // 每 9 秒打開一次（0.6 秒張開、停 1.2 秒、0.6 秒合起）
+          const c = (t + p.h.seed * 3) % 9;
+          const o = c < 0.6 ? c / 0.6 : c < 1.8 ? 1 : c < 2.4 ? 1 - (c - 1.8) / 0.6 : 0;
+          const e = o * o * (3 - 2 * o) * 0.22;
+          p.a.position.x = e; p.b.position.x = -e;
+        }
+      });
+    }
 
     // 5.4b 巨型全息廣告（src/holoAd.js；只在 neon 主題＋主選單＋非行動裝置）
     const holoAd = BA.createHoloAd && !isMobile ? BA.createHoloAd(THREE, scene, { renderer }) : null;
@@ -2426,6 +2802,7 @@
         rainMat.uniforms.uBeamColor.value[i].set(col);
       });
       holograms.forEach((h) => h.mat.uniforms.uColor.value.set(P[h.colorKey]));
+      holoProps.forEach((p) => p.mats.forEach((m) => m.uniforms.uColor.value.set(P[p.h.colorKey])));
     }
     applyThemeUniforms(curTheme);
 
@@ -2461,11 +2838,18 @@
       prewarmBusy = true;
       // compileAsync 在呼叫當下就同步收集物件、送出編譯，之後只是等完成——呼叫完立刻恢復選單的可見狀態與相機圖層
       syncVisibility(true);
+      heroGroup.visible = true; streetMesh.visible = true; // W25：街景平面只在選單出現、圖又比預熱晚到；先一起編譯，免得之後多編一個程式（下面 syncVisibility 會還原）
       const mask = camera.layers.mask; camera.layers.enableAll(); // 躁動對局用的相機圖層與選單不同：預熱時全部看得到
       const texs = new Set();
       scene.traverseVisible((o) => { const ms = Array.isArray(o.material) ? o.material : [o.material]; ms.forEach((m) => { if (!m) return; Object.values(m).forEach((v) => { if (v && v.isTexture) texs.add(v); }); if (m.uniforms) Object.values(m.uniforms).forEach((u) => { if (u && u.value && u.value.isTexture) texs.add(u.value); }); }); });
       let p;
+      // 霓虹＋泛光時對局是畫進後處理的中間畫布（線性色彩空間），程式要照那個目標編譯；
+      // 以前選單也看得到最遠層所以自然編好了，W25 街景模式把它藏起來後要在這裡補（否則進對局才多編一個）
+      const viaComposer = !!composer && curTheme === 'neon' && quality !== 'low';
+      const prevRT = renderer.getRenderTarget();
+      if (viaComposer) renderer.setRenderTarget(composer.readBuffer);
       try { p = renderer.compileAsync ? renderer.compileAsync(scene, camera) : (renderer.compile(scene, camera), Promise.resolve()); } catch (e) { p = Promise.reject(e); }
+      if (viaComposer) renderer.setRenderTarget(prevRT);
       camera.layers.mask = mask; syncVisibility(!!(document.body && document.body.classList.contains('in-game')));
       texs.forEach((t) => { try { renderer.initTexture(t); } catch (e) { /* 略 */ } });
       return p.then(() => { prewarmBusy = false; prewarmDone = key; return true; }, () => { prewarmBusy = false; return false; });
@@ -2518,6 +2902,21 @@
       winUniforms.uWinFlicker.value = fl;
       layerMeshes.forEach((m) => { m.material.uniforms.uFlicker.value = fl; });
       heroMat.uniforms.uGlitch.value = low ? 0.3 : 1.0;
+      // W25 街景模式（只在選單）：顯示預算街景，關掉被它取代的城市元件
+      const st = streetActive() && !inGame;
+      setVis(streetMesh, st);
+      placeHero();
+      if (bust && !st) setVis(bust.group, false);
+      // 全息人像：街景模式站在街道中央的地面上（街景地面 y 0、離鏡頭約 320 m、高約 95 m）；否則回原位
+      if (holoAd && holoAd.place) {
+        const P = holoAd.place, H0 = HOLO_AD_HOME || (HOLO_AD_HOME = { x: P.x, z: P.z, ground: P.ground });
+        const x = st ? -4 : H0.x, z = st ? -200 : H0.z, gy = st ? 0 : H0.ground;
+        P.x = x; P.z = z; holoAd.group.position.set(x, gy, z); holoAd.group.scale.setScalar(st ? 0.35 : 1);
+      }
+      if (st) {
+        [buildingGroup, floorMesh, horizonLine, groundMesh, groundSheen, glowMesh, skyMesh, heroSpill].concat(layerMeshes, hazeMeshes, mistMeshes).forEach((o) => setVis(o, false));
+        applyCenter();
+      }
     }
 
     let paused = false; // 靜謐主題啟用時暫停城市場景（不渲染、不耗 GPU）
@@ -2555,7 +2954,7 @@
       layerMeshes.forEach((m) => { m.material.uniforms.uTime.value = tSec; });
       hazeMeshes.forEach((m) => { m.material.uniforms.uTime.value = tSec; });
       mistMeshes.forEach((m) => { m.material.uniforms.uTime.value = tSec; });
-      heroMat.uniforms.uTime.value = tSec;
+      heroMat.uniforms.uTime.value = tSec; boardBackMat.uniforms.uTime.value = tSec;
       heroMat.uniforms.uPulse.value = curPulse;
       winUniforms.uWinTime.value = tSec;
       vignetteMat.uniforms.uTime.value = tSec;
@@ -2600,6 +2999,7 @@
           h.mat.uniforms.uTime.value = tSec;
           h.mat.uniforms.uOpacity.value = 0.8 * (1.0 + curPulse * 0.2);
         });
+        updateHoloProps(tSec);
 
         const tPos = trafficGeo.attributes.position.array;
         for (let i = 0; i < trafficCount; i++) {
@@ -2724,7 +3124,9 @@
         rainMat.uniforms.uBeamOn.value[1] = 0;
       }
 
-      if (holoAd) holoAd.update(dt, tSec, { active: curTheme === 'neon' && !inGame, low: quality === 'low', reduced: reducedMotion(), pulse: curPulse, fog: scene.fog, camera });
+      const figureOn = updateCenter(dt);
+      if (holoAd) holoAd.update(dt, tSec, { active: curTheme === 'neon' && !inGame && figureOn, low: quality === 'low', reduced: reducedMotion(), pulse: curPulse, fog: scene.fog, camera });
+      afterHolo();
 
       // 6.8 攝影機視差：平滑跟隨（lerp）＋ 夾限 ±60。相機真的平移（注視點跟著平移 85%），
       // 繪景層不再手動位移 → 由真實透視產生正確視差：越遠移動越少、越近移動越多。
@@ -2742,7 +3144,12 @@
     function drawNow(allowGlitch) {
       const useBloom = curTheme === 'neon' && quality !== 'low';
       if (composer && useBloom) {
-        if (bloomPass) bloomPass.strength = 0.85 * (1.0 + curPulse * 0.3);
+        if (bloomPass) {
+          // W25 街景模式：預算街景的招牌已經有光暈，泛光調弱、門檻調高，免得糊成一團
+          const st = streetMesh.visible;
+          bloomPass.strength = (st ? 0.38 : 0.85) * (1.0 + curPulse * 0.3);
+          bloomPass.threshold = st ? 0.82 : 0.6;
+        }
         composer.render();
       } else {
         renderer.render(scene, camera);
@@ -2778,11 +3185,15 @@
         setTexImage(spotlightDecalTex, generateSpotlightDecalCanvas(curTheme));
         setTexImage(marqueeTex, generateMarqueeCanvas(curTheme));
         setTexImage(fgTex, generateForegroundCanvas(curTheme));
+        center.key = ''; // 上面畫回了有頭像的看板，讓 placeHero 重新決定
+        applyNeonBaked(); // W25：霓虹換回 Blender 分層圖與外牆（要在程式版重畫之後）
         applyThemeUniforms(curTheme);
         prepareGlitch();
       },
       setPaused: function (on) { paused = !!on; canvas.style.display = paused ? 'none' : ''; },
       _holo: holoAd,
+      _center: function () { return { street: streetMesh.visible, bustReady: !!bust, mode: center.mode, t: center.t, fade: center.fade, period: BUST.period, show: BUST_SHOW, holoVis: !!holoAd && holoAd.group.visible, heroVis: heroGroup.visible, bustVis: !!bust && bust.group.visible, posterHasHead: center.hasHead, heroX: heroMesh.position.x, heroZ: heroMesh.position.z, bustX: bust ? bust.group.position.x : null, bustZ: bust ? bust.group.position.z : null, rot: bust ? bustRot() : 0, crt: center.crt, scan: center.scan, tear: center.tear, grain: heroMat.uniforms.uGrain.value, roughBack: boardBack.visible, bezelVis: heroBezel.visible, tileOrder: heroMat.uniforms.uOrd.value.slice(), tilesOn: center.crt >= 1 ? 9 : heroMat.uniforms.uOrd.value.filter((n) => center.crt > n / 9 * 0.72).length }; }, // W25 測試用
+      _centerSeek: function (t) { center.t = t; centerStage(); },
       _mirage: {
         state: function () { return { on: mirageOn && dystoOn, surge: +mirageSurge.toFixed(3), amp: +mirageMat.uniforms.uAmp.value.toFixed(3), low: mirageMat.uniforms.uLow.value === 1, hz: +mirageMat.uniforms.uHz.value.toFixed(4), tex: mirageTex ? [mirageTex.image.width, mirageTex.image.height] : null }; },
         force: function (v) { mirageForce = typeof v === 'number' ? v : -1; },
@@ -2814,7 +3225,8 @@
       updateParallax: function (sway, tilt) {
         // sway 為 CSS 鏡頭擺動（度），選單待機約 ±2.2，對局 shift 可達 ±26 → 夾限避免 ±910 的暴衝
         const tx = (sway || 0) * 14;
-        parTarget.x = Math.max(-PAR_MAX_X, Math.min(PAR_MAX_X, tx));
+        const pk = streetActive() ? 0.15 : 1; // 街景是一張平面：視差縮小，免得露出是平的
+        parTarget.x = Math.max(-PAR_MAX_X, Math.min(PAR_MAX_X, tx)) * pk;
         const ty = ((typeof tilt === 'number' ? tilt : 15) - 15) * 1.2;
         parTarget.y = Math.max(-30, Math.min(30, ty));
       },

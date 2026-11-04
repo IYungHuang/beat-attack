@@ -65,3 +65,8 @@
   blender -b --factory-startup -P tools/car-model.py -- "$HOME/Downloads/Meshy_AI_Crystal_Blossom_20261031_texture_obj/Meshy_AI_Crystal_Blossom_20261031_texture.obj" <outdir> --norm height --out-name lily --tris 25000 --center-y
   node tools/build-car-model.mjs <outdir>/lily.json <outdir>/lily.jpg --name LILY --out assets/models/prop-lily.js --global propModels --title '水晶百合（W18c 靜謐・賜福）'
   ```
+
+## holo-props.js（W25 霓虹全息小物）
+
+- 錦鯉、安眠膠囊：Blender 程序建模（本專案）。
+- 半身像：Poly Haven「Marble Bust 01」，作者 Rico Cilliers，CC0（https://polyhaven.com/a/marble_bust_01），切掉底座後程序加上機械零件。
