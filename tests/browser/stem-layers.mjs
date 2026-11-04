@@ -37,6 +37,7 @@ const record = (pg) => pg.addInitScript(() => {
 const begin = (page, stems) => page.evaluate((stems) => {
   BA.charts.tempest.stems = stems;
   profile.loadout = ['FOG'];
+  profile.novaLevel = 'hard'; // 這支大部分驗計量與增益的直接關係；音樂水位另外測
   startMatch('tempest');
 }, stems);
 const stopRun = (page) => page.evaluate(() => { stopAll(); toMenu(); window.__starts.length = 0; });
@@ -135,6 +136,41 @@ try {
   await stopRun(page);
   s = await page.evaluate(() => ({ f: audio.stemFilters.length, c: audio.stemCurves.length }));
   assert.deepEqual(s, { f: 0, c: 0 }, '停止後清乾淨');
+
+  // 音樂水位：簡單、普通看最近表現，層燈跟著音樂，規則計量不動
+  await page.evaluate((stems) => { BA.charts.tempest.stems = stems; profile.novaLevel = 'normal'; startMatch('tempest'); }, { base: ['/teststem/40-110.wav'], layers: ['/teststem/40-440.wav', '/teststem/40-1320.wav'], curves: ['backing', 'vocal'] });
+  await page.waitForFunction(() => audio.stemSrcs.length === 3, null, { timeout: T(15000) });
+  await inGame(page);
+  const W = () => page.evaluate(() => ({ nova: state.novaLevel, on: musicWaterActive(), lv: audio.stemLevel, v: audio.water.sides[0].v, pips: document.querySelectorAll('#pips .pip.on').length, meter: ME().layerMeter, fill: parseFloat(document.querySelector('#layerMeter i').style.width) }));
+  let w = await W();
+  assert.equal(w.nova, 'normal'); assert.equal(w.on, true); assert.equal(w.lv, 0);
+  await page.evaluate(() => { ME().hits += 4; musicWaterTick(); });
+  await page.waitForFunction(() => audio.stemLevel === 2, null, { timeout: T(3000) });
+  w = await W();
+  assert.equal(w.pips, 2, `層燈跟著音樂：${JSON.stringify(w)}`);
+  assert.ok(w.meter < 4, `規則計量沒有被改：${w.meter}`);
+  assert.ok(w.fill > 0 && w.fill <= 100, `計量條看水位：${w.fill}`);
+  // 規則計量掉到 0，音樂不會跟著掉
+  await page.evaluate(() => { ME().layerMeter = 0; syncLayers(); });
+  assert.equal((await W()).lv, 2, '失誤退計量不影響音樂');
+  // 失誤只讓水位下降一點
+  const before = (await W()).v;
+  await page.evaluate(() => { ME().misses += 1; musicWaterTick(); });
+  const after = (await W()).v;
+  assert.ok(after < before && before - after < 1, `失誤扣一點：${before} → ${after}`);
+  await stopRun(page);
+  assert.equal(await page.evaluate(() => audio.water.sides[0].v), 0, '離開對局水位歸零');
+
+  // 困難：照舊看規則計量，燈和音樂都同步
+  await page.evaluate((stems) => { BA.charts.tempest.stems = stems; profile.novaLevel = 'hard'; startMatch('tempest'); }, { base: ['/teststem/40-110.wav'], layers: ['/teststem/40-440.wav', '/teststem/40-1320.wav'], curves: ['backing', 'vocal'] });
+  await page.waitForFunction(() => audio.stemSrcs.length === 3, null, { timeout: T(15000) });
+  await inGame(page);
+  w = await W(); assert.equal(w.on, false);
+  await page.evaluate(() => { ME().layerMeter = 6; syncLayers(); });
+  w = await W(); assert.equal(w.lv, 3); assert.equal(w.pips, 3);
+  await page.evaluate(() => { ME().hits += 20; musicWaterTick(); });
+  assert.equal((await W()).lv, 3, '困難不看水位');
+  await stopRun(page);
 
   // 其中一軌 404：退回完整混音，不是沒聲音
   await begin(page, { base: ['/teststem/40-110.wav'], layers: ['/teststem/missing.wav'] });

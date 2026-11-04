@@ -6121,7 +6121,7 @@ function showBanner(t, s) {
 // ======================================================================
 // 音訊（Web Audio 即時合成 + 前瞻排程）
 // ======================================================================
-const audio = { ctx: null, master: null, noise: null, dest: null, layerGains: [], layerOn: [false, false, false, false, false], currentAudioEl: null, trackPlaying: false, trackSrc: null, trackGain: null, trackToken: 0, stemMode: false, stemSrcs: [], stemGains: [], stemFilters: [], stemCurves: [], stemLevel: 0 };
+const audio = { ctx: null, master: null, noise: null, dest: null, layerGains: [], layerOn: [false, false, false, false, false], currentAudioEl: null, trackPlaying: false, trackSrc: null, trackGain: null, trackToken: 0, stemMode: false, stemSrcs: [], stemGains: [], stemFilters: [], stemCurves: [], stemLevel: 0, water: { t: 0, sides: [{ v: 0, level: 0, hits: 0, bads: 0 }, { v: 0, level: 0, hits: 0, bads: 0 }] } };
 // mp3 對戰曲：預先 fetch＋decodeAudioData，起播時用 AudioBufferSourceNode.start(when, pos) 對齊 songStart（與落牌、判定共用 ctx 時鐘）。
 // 解碼後每首約 30–85 MB，快取只留 1 首。file:// 無法 fetch → 退回 HTMLAudio（setTimeout 起播，無法精準對拍）。
 const trackCache = { url: null, p: null, buf: null };
@@ -6541,7 +6541,8 @@ function syncLayers() {
   const ctx = audio.ctx, g = audio.layerGains;
   if (!ctx || !g || g.length !== 5) return;
   const L = BA.CONFIG.layers; // thresholds / upFade / downFade / staggerBeats / onGain
-  const level = BA.layerLevel(shownMeter(), L.thresholds); // W6e2：疊層由計量決定（與連擊分開）
+  const water = musicWaterActive();
+  const level = water ? audio.water.sides.reduce((m, s) => Math.max(m, s.level), 0) : BA.layerLevel(shownMeter(), L.thresholds); // W6e2：疊層由計量決定（與連擊分開）；音樂水位例外
   const now = ctx.currentTime, beat = STEP * 4;
   const on = audio.layerOn;
   const down = BA.layerDownPlan(on.map((x, i) => x && i >= level), beat, L.staggerBeats);
@@ -6576,6 +6577,37 @@ function syncLayers() {
 // W10a2：TIMESTOP 結束獎勵的視覺（只有能力名飄字＋層燈光效，不寫規則句）
 // 層燈與音樂疊層顯示的計量：單人局＝玩家；W8（Q-J4）雙人局取兩人較高者
 function shownMeter() { return twoP() ? Math.max(ME().layerMeter, NV().layerMeter) : ME().layerMeter; }
+// 音樂水位（BA.musicWaterStep）：單人只看玩家，雙人各算各的、音樂取較高者。隨對局時間淡去，暫停時 ctx 凍結所以不會掉
+function musicWaterActive() {
+  return BA.musicWaterOn({ stems: audio.stemMode, online: online.on, nova: state.novaLevel });
+}
+function musicWaterTick() {
+  if (!musicWaterActive() || !audio.ctx) return;
+  const W = audio.water, now = audio.ctx.currentTime, dt = W.t ? Math.max(0, now - W.t) : 0;
+  W.t = now;
+  let changed = false;
+  [ME(), twoP() ? NV() : null].forEach((S, i) => {
+    if (!S) return;
+    const w = W.sides[i], hits = S.hits || 0, bads = (S.misses || 0) + (S.lates || 0) + (S.wrongs || 0) + (S.traps || 0);
+    w.v = BA.musicWaterStep(w.v, dt, Math.max(0, hits - w.hits), Math.max(0, bads - w.bads));
+    w.hits = hits; w.bads = bads;
+    const lv = BA.musicWaterLevel(w.v, w.level);
+    if (lv !== w.level) { w.level = lv; changed = true; }
+  });
+  if (changed) syncLayers();
+  else renderPipFill();
+}
+function musicWaterReset() {
+  audio.water.t = 0;
+  audio.water.sides.forEach((w) => { w.v = 0; w.level = 0; w.hits = 0; w.bads = 0; });
+}
+function renderPipFill() {
+  [0, twoP() ? 1 : -1].forEach((sd) => {
+    if (sd < 0) return;
+    const fill = document.querySelector(sd ? '#layerMeter2 i' : '#layerMeter i'), w = audio.water.sides[sd];
+    if (fill) fill.style.width = `${BA.musicWaterFill(w.v, w.level)}%`;
+  });
+}
 // sd＝時停結束的一方：雙人局閃那一方自己的層燈（P2＝#pips2）
 function tsEndFx(sd = 0) {
   if (sd) renderPips(BA.layerLevel(NV().layerMeter, BA.CONFIG.layers.thresholds), false, 1);
@@ -6586,9 +6618,11 @@ function tsEndFx(sd = 0) {
 // HUD 層燈：亮 = 開著的層；抽層時由上往下依序熄滅，各留 300ms 灰色殘影（REDUCED：直接熄滅無殘影）。
 // sd＝1：P2 的層燈（#pips2）；畫面邊緣光暈只跟音樂層（sd＝0 傳入的 level）
 function renderPips(level, instant, sd = 0) {
-  const musicLv = level;
-  if (sd === 0 && twoP()) level = BA.layerLevel(ME().layerMeter, BA.CONFIG.layers.thresholds); // 雙人局：P1 的燈只顯示 P1 自己
-  { // W6e2：疊層計量條＝目前層門檻到下一層門檻的進度
+  const musicLv = level, water = musicWaterActive();
+  if (water) level = audio.water.sides[sd].level; // 音樂水位：燈跟著音樂
+  else if (sd === 0 && twoP()) level = BA.layerLevel(ME().layerMeter, BA.CONFIG.layers.thresholds); // 雙人局：P1 的燈只顯示 P1 自己
+  if (water) renderPipFill();
+  else { // W6e2：疊層計量條＝目前層門檻到下一層門檻的進度
     const th = BA.CONFIG.layers.thresholds, m = sideOf(sd).layerMeter || 0, lo = level ? th[level - 1] : 0, hi = th[level];
     const fill = document.querySelector(sd ? '#layerMeter2 i' : '#layerMeter i');
     if (fill) fill.style.width = `${hi == null ? 100 : Math.min(100, ((m - lo) / (hi - lo)) * 100)}%`;
@@ -6621,6 +6655,7 @@ function renderPips(level, instant, sd = 0) {
 }
 function resetLayers() {
   const ctx = audio.ctx;
+  musicWaterReset();
   audio.layerOn = [false, false, false, false, false];
   renderPips(0, true);
   renderPips(0, true, 1);
@@ -6829,6 +6864,7 @@ function releaseLead() { // 前導結束：延後的音軌在這裡起播（只�
 function scheduleAhead() {
   guardLead();
   if (!state.running || !audio.ctx || audio.ctx.state !== 'running') return;
+  musicWaterTick();
   if (lead && nextT < audio.ctx.currentTime + 0.12) releaseLead(); // 第 0 步這一輪就要排：前導定案，音軌跟著最終起點起播（平移不會重開 source）
   while (nextT < audio.ctx.currentTime + 0.12 && stepIdx < TOTAL_STEPS) {
     scheduleStep(stepIdx, nextT, !!soloDrv);

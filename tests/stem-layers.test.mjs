@@ -76,3 +76,49 @@ test('validateChart：curves 要和 layers 一樣長、名稱認得、自訂陣�
   assert.match(with_(['backing', [[0, 100]]]), /curves/);
   assert.equal(with_(['backing', [[-6, 500], [-6, 500], [-6, 500], [-6, 500], [-6, 500], [null, 20000]]]), '');
 });
+
+// ---- 音樂水位：簡單、普通難度的音樂看最近表現（只影響聲音與層燈，不進引擎） ----
+const W = () => BA.MUSIC_WATER;
+
+test('musicWaterOn：有分軌的簡單、普通才用；困難、地獄、線上、沒分軌維持原本的計量', () => {
+  const on = (o) => BA.musicWaterOn({ stems: true, online: false, nova: 'normal', ...o });
+  assert.equal(on({}), true);
+  assert.equal(on({ nova: 'easy' }), true);
+  assert.equal(on({ nova: null }), true, '本地雙人沒有 NOVA 難度');
+  assert.equal(on({ nova: 'hard' }), false);
+  assert.equal(on({ nova: 'hell' }), false);
+  assert.equal(on({ online: true }), false);
+  assert.equal(on({ stems: false }), false);
+});
+
+test('musicWaterStep：命中上升、失誤只扣一半、不低於 0、隨時間淡去', () => {
+  assert.equal(BA.musicWaterStep(0, 0, 1, 0), 1);
+  assert.equal(BA.musicWaterStep(2, 0, 0, 1), 1.5);
+  assert.equal(BA.musicWaterStep(0.2, 0, 0, 3), 0);
+  const half = BA.musicWaterStep(8, W().tau * Math.LN2, 0, 0);
+  assert.ok(Math.abs(half - 4) < 1e-9, `過一個半衰期剩一半：${half}`);
+});
+
+test('musicWaterLevel：到門檻升層；略低於門檻不掉（避免來回跳），明顯低於才掉', () => {
+  const [a, b] = W().thresholds;
+  assert.equal(BA.musicWaterLevel(0, 0), 0);
+  assert.equal(BA.musicWaterLevel(a, 0), 1);
+  assert.equal(BA.musicWaterLevel(b, 0), 2, '一次可升多層');
+  assert.equal(BA.musicWaterLevel(a - 0.1, 1), 1, '略低於門檻不掉');
+  assert.equal(BA.musicWaterLevel(a - W().hysteresis - 0.01, 1), 0);
+  assert.equal(BA.musicWaterLevel(99, 3), 5);
+});
+
+test('一般程度：打中兩次失誤一次的節奏，幾十秒內人聲能開到第 3 層以上', () => {
+  let v = 0, lv = 0, best = 0;
+  for (let t = 0; t < 40; t += 2) { v = BA.musicWaterStep(v, 2, 1, 0.5); lv = BA.musicWaterLevel(v, lv); best = Math.max(best, lv); }
+  assert.ok(best >= 3, `最高第 ${best} 層`);
+});
+
+test('musicWaterFill：目前層到下一層的進度，最高層是滿的', () => {
+  const [a, b] = W().thresholds;
+  assert.equal(BA.musicWaterFill(a, 1), 0);
+  assert.equal(BA.musicWaterFill((a + b) / 2, 1), 50);
+  assert.equal(BA.musicWaterFill(99, 5), 100);
+  assert.equal(BA.musicWaterFill(a - 0.1, 1), 0, '遲滯區間不出現負值');
+});

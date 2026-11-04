@@ -67,6 +67,34 @@
     return { gain: row[0] == null ? 0 : Math.round(Math.pow(10, row[0] / 20) * 1e4) / 1e4, cutoff: row[1] };
   };
 
+  // ---- 音樂水位：有分軌的簡單、普通難度，音樂看「最近打得好不好」，不跟著每次失誤跳動 ----
+  // 只影響聲音與層燈，不進引擎、回放、計分。數字用 36 局自動玩家與製作人回放試算【推測，待試玩】。
+  BA.MUSIC_WATER = { tau: 25, hit: 1, miss: 0.5, thresholds: [1.5, 3, 4.5, 6.5, 9], hysteresis: 0.4 };
+
+  BA.musicWaterOn = function (o) {
+    return !!o.stems && !o.online && o.nova !== 'hard' && o.nova !== 'hell';
+  };
+
+  BA.musicWaterStep = function (v, dt, hits, bads) {
+    var W = BA.MUSIC_WATER;
+    return Math.max(0, v * Math.exp(-dt / W.tau) + hits * W.hit - bads * W.miss);
+  };
+
+  // 略低於門檻不掉層，水位在門檻附近時音樂才不會來回跳
+  BA.musicWaterLevel = function (v, prev) {
+    var W = BA.MUSIC_WATER, th = W.thresholds, L = prev;
+    while (L < th.length && v >= th[L]) L++;
+    while (L > 0 && v < th[L - 1] - W.hysteresis) L--;
+    return L;
+  };
+
+  // 目前層到下一層的進度（0–100）
+  BA.musicWaterFill = function (v, level) {
+    var th = BA.MUSIC_WATER.thresholds, lo = level ? th[level - 1] : 0, hi = th[level];
+    if (hi == null) return 100;
+    return Math.max(0, Math.min(100, (v - lo) / (hi - lo) * 100));
+  };
+
   // 解碼後佔的記憶體（MB）：每個聲道每個樣本 4 bytes
   BA.stemMemoryMB = function (buffers) {
     return buffers.reduce(function (t, b) { return t + b.length * b.numberOfChannels * 4; }, 0) / (1024 * 1024);

@@ -120,8 +120,18 @@ test('新曲 revenger（致可愛的復仇者）：88 小節、★1、120 BPM，
   assert.ok(read('charts/manifest.js').includes("'revenger.js'"));
 });
 
+test('新曲 energetic（Energetic Rhythm Version）：120 小節、★3、164 BPM 半速感，混音用原曲，分軌都在，已登錄', () => {
+  const e = loadChart('energetic');
+  assert.deepEqual(BA.validateChart(e), []);
+  assert.equal(e.bpm, 164); assert.equal(e.feel, 2); assert.equal(e.offset, 0.033); assert.equal(e.meta.difficulty, 3);
+  assert.equal(e.sections.reduce((n, s) => n + s.bars, 0), 120);
+  assert.deepEqual(e.stems.curves, ['backing', 'vocal']);
+  for (const u of [...e.stems.base, ...e.stems.layers, e.audio]) assert.ok(fs.existsSync(new URL('../' + u, import.meta.url)), u);
+  assert.ok(read('charts/manifest.js').includes("'energetic.js'"));
+});
+
 test('有音檔的曲目都用原曲封面，檔案都在', () => {
-  for (const id of ['redline', 'echo', 'goal', 'tempest', 'shells', 'equator', 'abyssal', 'neural', 'kiminokoe', 'haneul', 'yaiba', 'revenger']) {
+  for (const id of ['redline', 'echo', 'goal', 'tempest', 'shells', 'equator', 'abyssal', 'neural', 'kiminokoe', 'haneul', 'yaiba', 'revenger', 'energetic']) {
     const c = loadChart(id);
     assert.equal(c.meta.cover, `assets/art/covers/${id}.webp`);
     assert.ok(fs.existsSync(new URL('../' + c.meta.cover, import.meta.url)), c.meta.cover);

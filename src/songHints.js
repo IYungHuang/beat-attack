@@ -66,6 +66,10 @@
         "easy": 84,
         "normal": 55.1
       },
+      "energetic": {
+        "easy": 90,
+        "normal": 56.7
+      },
       "revenger": {
         "easy": 98.6,
         "normal": 83.5
@@ -75,12 +79,12 @@
         "normal": 35.5
       },
       "haneul": {
-        "easy": 92.5,
-        "normal": 47.8
+        "easy": 91.3,
+        "normal": 45.4
       },
       "kiminokoe": {
-        "easy": 88.5,
-        "normal": 40.9
+        "easy": 86.2,
+        "normal": 35.8
       },
       "neural": {
         "easy": 83.7,

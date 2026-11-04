@@ -15,7 +15,7 @@ async function run(name, opts, fn) {
 }
 
 await run('default list', {}, async (g) => {
-  assert.deepEqual(await ids(g.page), ['full', 'night', 'overclock', 'redline', 'echo', 'goal', 'tempest', 'shells', 'equator', 'abyssal', 'neural', 'kiminokoe', 'haneul', 'yaiba', 'revenger']);
+  assert.deepEqual(await ids(g.page), ['full', 'night', 'overclock', 'redline', 'echo', 'goal', 'tempest', 'shells', 'equator', 'abyssal', 'neural', 'kiminokoe', 'haneul', 'yaiba', 'revenger', 'energetic']);
   assert.deepEqual(g.errors, []);
   assert.deepEqual(await g.page.evaluate(() => [profile.bestScores, profile.lastSong, FULL_CHART.id]), [{}, null, 'full']);
 });
@@ -29,7 +29,7 @@ await run('missing file in manifest', { beforeGoto: manifestWith(['full.js', 'gh
 });
 
 await run('invalid chart skipped + console.error', { beforeGoto: async (p) => { await bad('night.js')(p); } }, async (g) => {
-  assert.deepEqual(await ids(g.page), ['full', 'overclock', 'redline', 'echo', 'goal', 'tempest', 'shells', 'equator', 'abyssal', 'neural', 'kiminokoe', 'haneul', 'yaiba', 'revenger']);
+  assert.deepEqual(await ids(g.page), ['full', 'overclock', 'redline', 'echo', 'goal', 'tempest', 'shells', 'equator', 'abyssal', 'neural', 'kiminokoe', 'haneul', 'yaiba', 'revenger', 'energetic']);
   assert.ok(g.errors.some((e) => e.startsWith('console.error') && e.includes('bpm')));
   assert.deepEqual(pageErrors(g), []);
 });
@@ -57,7 +57,7 @@ await run('chart without meta not listed', { beforeGoto: async (p) => {
   assert.deepEqual(pageErrors(g), []);
 });
 
-await run('all songs invalid', { beforeGoto: async (p) => { for (const f of ['full.js', 'night.js', 'overclock.js', 'redline.js', 'echo.js', 'goal.js', 'tempest.js', 'shells.js', 'equator.js', 'abyssal.js', 'neural.js', 'kiminokoe.js', 'haneul.js', 'yaiba.js', 'revenger.js']) await bad(f)(p); } }, async (g) => {
+await run('all songs invalid', { beforeGoto: async (p) => { for (const f of ['full.js', 'night.js', 'overclock.js', 'redline.js', 'echo.js', 'goal.js', 'tempest.js', 'shells.js', 'equator.js', 'abyssal.js', 'neural.js', 'kiminokoe.js', 'haneul.js', 'yaiba.js', 'revenger.js', 'energetic.js']) await bad(f)(p); } }, async (g) => {
   assert.deepEqual(await ids(g.page), []);
   const r = await g.page.evaluate(() => {
     profile.loadout = ['FOG']; startMatch(); renderMenu(); renderGoalList();

@@ -39,7 +39,7 @@ test('override: mismatch passes only with a non-empty reason; validateChart chec
 
 test('density matches the W15 §2 table (regression)', () => {
   const dN = Object.fromEntries(ids.map((id) => [id, +BA.chartDensity(BA.charts[id]).dN.toFixed(2)]));
-  assert.deepEqual(dN, { full: 1.27, night: 1.09, overclock: 1.64, shells: 1.3, tempest: 1.75, echo: 1.59, abyssal: 1.5, neural: 1.8, equator: 1.51, goal: 1.73, redline: 2.22, kiminokoe: 1.67, haneul: 1.31, yaiba: 1.81, revenger: 1.12 });
+  assert.deepEqual(dN, { full: 1.27, night: 1.09, overclock: 1.64, shells: 1.3, tempest: 1.75, echo: 1.59, abyssal: 1.5, neural: 1.8, equator: 1.51, goal: 1.73, redline: 2.22, kiminokoe: 1.61, haneul: 1.26, yaiba: 1.81, revenger: 1.12, energetic: 1.61 });
 });
 
 test('nextStarHint: picks the star with the largest deficit vs the bell target', () => {
@@ -54,8 +54,8 @@ test('nextStarHint: picks the star with the largest deficit vs the bell target',
 
 test('tools/chart-stars.mjs runs, exits 0 and prints the hint', () => {
   const o = execFileSync('node', [new URL('../tools/chart-stars.mjs', import.meta.url).pathname], { encoding: 'utf8' });
-  assert.match(o, /下一首建議：★3/);
+  assert.match(o, /下一首建議：★5/);
   const j = JSON.parse(execFileSync('node', [new URL('../tools/chart-stars.mjs', import.meta.url).pathname, '--json'], { encoding: 'utf8' }));
-  assert.deepEqual(j.counts, [2, 3, 5, 4, 1]);
+  assert.deepEqual(j.counts, [2, 3, 6, 4, 1]);
   assert.equal(j.rows.length, ids.length);
 });

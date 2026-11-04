@@ -14,7 +14,7 @@ BA.charts["haneul"] = {
     "cover": "assets/art/covers/haneul.webp",
     "difficulty": 2,
     "theme": { "primary": "#38bdf8", "secondary": "#818cf8", "motif": "night" },
-    "goal": { "score": 4700, "harmonies": 1 },
+    "goal": { "score": 4500, "harmonies": 1 },
     "audio": "assets/music/haneul.mp3",
     "offset": 0.141,
     "preview": { "startBar": 32, "bars": 8 }
@@ -197,14 +197,15 @@ BA.charts["haneul"] = {
       "bars": 16,
       "layout": "CONVERGE",
       "law": "STAR",
+      "link": true,
       "tracks": "ASD",
       "drums": "drop",
       "specials": true,
       "hex": true,
       "deal": {
-        "A": [[], [0], [0], [2], [], [0], [], [4], [], [4], [], [2], [10], [], [0], [4]],
-        "S": [[0], [10], [], [0], [0], [], [0], [0], [0], [0], [], [0], [0], [], [], [8]],
-        "D": [[14], [], [8], [14], [], [4], [4], [8], [], [8], [12], [], [12], [12], [], [0]]
+        "A": [[0], [], [0], [], [0], [], [0], [], [0], [], [0], [], [0], [], [0], []],
+        "S": [[14], [], [14], [], [12], [], [12], [], [14], [], [14], [], [12], [], [14], []],
+        "D": [[12], [], [12], [], [14], [], [14], [], [12], [], [12], [], [14], [], [12], []]
       }
     },
     {
