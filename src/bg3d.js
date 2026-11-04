@@ -1242,10 +1242,10 @@
     scene.add(heroGroup);
     let heroTex = mkTex(generateHeroCanvas(curTheme));
     const heroMat = new THREE.ShaderMaterial({
-      uniforms: { map: { value: heroTex }, uTime: { value: 0 }, uGlitch: { value: 1 }, uIntensity: { value: 1.8 }, uPulse: { value: 0 }, uFade: { value: 1 }, uCrt: { value: 1 } },
+      uniforms: { map: { value: heroTex }, uTime: { value: 0 }, uGlitch: { value: 1 }, uIntensity: { value: 1.8 }, uPulse: { value: 0 }, uFade: { value: 1 }, uCrt: { value: 1 }, uOrd: { value: [0, 1, 2, 3, 4, 5, 6, 7, 8] } },
       vertexShader: UV_VERT,
       fragmentShader: [
-        'uniform sampler2D map; uniform float uTime; uniform float uGlitch; uniform float uIntensity; uniform float uPulse; uniform float uFade; uniform float uCrt;',
+        'uniform sampler2D map; uniform float uTime; uniform float uGlitch; uniform float uIntensity; uniform float uPulse; uniform float uFade; uniform float uCrt; uniform float uOrd[9];',
         'varying vec2 vUv; varying vec3 vWorld;',
         NOISE_GLSL,
         'void main() {',
@@ -1265,11 +1265,14 @@
         '  float edge = smoothstep(0.0, 0.02, vUv.x) * smoothstep(1.0, 0.98, vUv.x) * smoothstep(0.0, 0.015, vUv.y) * smoothstep(1.0, 0.985, vUv.y);',
         '  float dim = 1.0 - gOn * 0.35 * hash12(vec2(gt, 9.0));',
         '  vec3 col = c * scan * roll * edge * dim * uIntensity * (1.0 + uPulse * 0.3);',
-        // W25 映像管開關機（uCrt 0→1）：先是一條水平亮線往左右拉開，再上下展開成畫面，途中閃爍；舊模式 uCrt 固定 1
+        // W25 九宮格開關機（uCrt 0→1）：3×3 每格照 uOrd 的順序快速錯落亮起（亮起瞬間閃白、閃爍），格與格之間有暗縫；全亮後縫消失。舊模式 uCrt 固定 1
         '  if (uCrt < 0.999) {',
-        '    float xo = min(1.0, uCrt / 0.3), yo = max(0.006, (uCrt - 0.3) / 0.7);',
-        '    if (abs(vUv.x - 0.5) * 2.0 > xo || abs(vUv.y - 0.5) * 2.0 > yo) discard;',
-        '    col = (col + vec3(0.75, 0.95, 1.0) * pow(1.0 - yo, 6.0) * 1.6) * (0.55 + 0.45 * hash12(vec2(floor(uTime * 30.0), floor(vUv.y * 90.0))));',
+        '    vec2 cg = min(floor(vUv * 3.0), vec2(2.0));',
+        '    vec2 cf = fract(vUv * 3.0);',
+        '    float lit = (uCrt - uOrd[int(cg.x + cg.y * 3.0)] / 9.0 * 0.72) / 0.28;',
+        '    if (lit <= 0.0 || min(min(cf.x, 1.0 - cf.x), min(cf.y, 1.0 - cf.y)) < 0.012) discard;',
+        '    float tf = lit < 0.5 ? step(0.35, hash12(vec2(floor(uTime * 40.0), cg.x + cg.y * 3.0))) : 1.0;',
+        '    col = (col * min(1.0, lit * 1.6) + vec3(0.8, 0.95, 1.0) * pow(max(0.0, 1.0 - lit), 3.0) * 0.8) * tf;',
         '  }',
         '  gl_FragColor = vec4(col, uFade);',
         OUT_GLSL,
@@ -1861,9 +1864,14 @@
       setTexImage(heroTex, noHead ? (heroNoHead || (heroNoHead = generateHeroCanvas('neon', true))) : generateHeroCanvas(curTheme));
       center.hasHead = !noHead;
       center.mode = on && !holoAd ? 'board' : 'figure'; center.t = 0; center.fade = 0; center.prev = null;
+      if (center.mode === 'board') shuffleTiles();
     }
-    // 時間軸（t＝這次出現的秒數；S＝顯示半圈的時間）。進場：0～0.7 看板開機、0.6～2.3 掃描成形、2.3 起鏡頭點亮。離場（S 之後）：撕裂 0.35、掃描退去 0.2～1.1、看板關機 0.9～1.4、1.5 結束。
+    // 時間軸（t＝這次出現的秒數；S＝顯示半圈的時間）。進場：0～0.7 看板九宮格開機、0.6～2.3 掃描成形、2.3 起鏡頭點亮。離場（S 之後）：撕裂 0.35、掃描退去 0.2～1.1、看板關機 0.9～1.4、1.5 結束。
     const clamp01 = (x) => Math.max(0, Math.min(1, x));
+    function shuffleTiles() { // 每次出現換一種九宮格開機順序
+      const o = heroMat.uniforms.uOrd.value;
+      for (let i = 8; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)), x = o[i]; o[i] = o[j]; o[j] = x; }
+    }
     function centerStage() {
       const t = center.t, S = BUST_SHOW;
       if (!holoAd) { center.crt = clamp01(t / 0.7); center.fade = clamp01(t / 0.25); center.scan = 0; center.tear = 0; center.glow = 0; return; } // 手機：只有看板開機，之後一直顯示
@@ -1909,7 +1917,7 @@
     function afterHolo() { // 女體拆解完（out→in）的那一幀換手
       if (!streetMesh.visible || center.mode !== 'figure' || !holoAd || !bust) return;
       const ph = holoAd.phaseNow();
-      if (center.prev === 'out' && ph === 'in') { center.mode = 'board'; center.t = 0; }
+      if (center.prev === 'out' && ph === 'in') { center.mode = 'board'; center.t = 0; shuffleTiles(); }
       center.prev = ph;
     }
     function updateHoloProps(t) {
@@ -3147,7 +3155,7 @@
       },
       setPaused: function (on) { paused = !!on; canvas.style.display = paused ? 'none' : ''; },
       _holo: holoAd,
-      _center: function () { return { street: streetMesh.visible, bustReady: !!bust, mode: center.mode, t: center.t, fade: center.fade, period: BUST.period, show: BUST_SHOW, holoVis: !!holoAd && holoAd.group.visible, heroVis: heroGroup.visible, bustVis: !!bust && bust.group.visible, posterHasHead: center.hasHead, heroX: heroMesh.position.x, heroZ: heroMesh.position.z, bustX: bust ? bust.group.position.x : null, bustZ: bust ? bust.group.position.z : null, rot: bust ? bustRot() : 0, crt: center.crt, scan: center.scan, tear: center.tear }; }, // W25 測試用
+      _center: function () { return { street: streetMesh.visible, bustReady: !!bust, mode: center.mode, t: center.t, fade: center.fade, period: BUST.period, show: BUST_SHOW, holoVis: !!holoAd && holoAd.group.visible, heroVis: heroGroup.visible, bustVis: !!bust && bust.group.visible, posterHasHead: center.hasHead, heroX: heroMesh.position.x, heroZ: heroMesh.position.z, bustX: bust ? bust.group.position.x : null, bustZ: bust ? bust.group.position.z : null, rot: bust ? bustRot() : 0, crt: center.crt, scan: center.scan, tear: center.tear, tileOrder: heroMat.uniforms.uOrd.value.slice(), tilesOn: center.crt >= 1 ? 9 : heroMat.uniforms.uOrd.value.filter((n) => center.crt > n / 9 * 0.72).length }; }, // W25 測試用
       _centerSeek: function (t) { center.t = t; centerStage(); },
       _mirage: {
         state: function () { return { on: mirageOn && dystoOn, surge: +mirageSurge.toFixed(3), amp: +mirageMat.uniforms.uAmp.value.toFixed(3), low: mirageMat.uniforms.uLow.value === 1, hz: +mirageMat.uniforms.uHz.value.toFixed(4), tex: mirageTex ? [mirageTex.image.width, mirageTex.image.height] : null }; },

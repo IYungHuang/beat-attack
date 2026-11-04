@@ -31,11 +31,17 @@ try {
   // 出場不是單純淡入淡出：看板像映像管開機、半身像由下往上掃描成形；離場掃描退去、看板關機
   const at = (t) => page.evaluate((t) => { bg3d._centerSeek(t); return bg3d._center(); }, t);
   let q = await at(0.3); assert.ok(q.crt < 1 && q.scan === 0, `先開機、還沒掃描：${q.crt}/${q.scan}`);
+  assert.deepEqual([...q.tileOrder].sort((x, y) => x - y), [0, 1, 2, 3, 4, 5, 6, 7, 8], '九格都有各自的順序');
+  assert.ok(q.tilesOn > 0 && q.tilesOn < 9, `九宮格錯落亮起：${q.tilesOn}/9`);
+  const firstOrder = q.tileOrder.join();
+  assert.equal((await at(0)).tilesOn, 0, '開機前全暗');
+  assert.equal((await at(0.7)).tilesOn, 9, '開機完九格全亮');
   q = await at(1.4); assert.ok(q.crt === 1 && q.scan > 0 && q.scan < 1.2, `掃描中：${q.crt}/${q.scan}`);
   q = await at(5); assert.ok(q.crt === 1 && q.scan === 1.2 && q.fade === 1, `完全顯示：${q.crt}/${q.scan}/${q.fade}`);
   q = await at(s.show + 0.1); assert.ok(q.tear > 0 && q.scan === 1.2, `離場先訊號撕裂：${q.tear}/${q.scan}`);
   q = await at(s.show + 0.6); assert.ok(q.scan < 1.2 && q.crt === 1 && q.mode === 'board', `掃描退去：${q.scan}/${q.crt}`);
   q = await at(s.show + 1.2); assert.ok(q.crt < 1 && q.scan === 0, `看板關機：${q.crt}/${q.scan}`);
+  assert.ok(q.tilesOn > 0 && q.tilesOn < 9, `關機也是錯落熄滅：${q.tilesOn}/9`);
   // 轉速不是等速：會慢下來像在看四周，但不倒轉，半圈結束剛好轉滿
   const rots = []; for (let t = 0; t <= s.show; t += 0.5) rots.push((await at(t)).rot);
   const diffs = rots.slice(1).map((r, i) => r - rots[i]);
@@ -57,6 +63,7 @@ try {
   await page.waitForFunction(() => bg3d._center().mode === 'board' && bg3d._center().bustVis, null, { timeout: T(5000) });
   s = await c();
   assert.ok(s.rot >= Math.PI - 1e-3 && s.rot < Math.PI + 1, `第二次接著轉：rot=${s.rot}`);
+  assert.notEqual(s.tileOrder.join(), firstOrder, '每次出現的開機順序不同');
   await page.evaluate((p) => bg3d._centerSeek(p - 0.05), s.show);
   await page.waitForFunction(() => bg3d._center().mode === 'figure', null, { timeout: T(8000) });
   assert.ok(Math.abs((await c()).rot - Math.PI * 2) < 1e-3, '兩次合起來轉滿一圈');
