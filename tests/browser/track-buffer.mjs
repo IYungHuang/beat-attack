@@ -28,6 +28,8 @@ try {
   g = await launchGame(DESKTOP, {
     url,
     beforeGoto: (pg) => pg.addInitScript(() => {
+      // 這支驗混音播放：tempest 有分軌，載入後拿掉（分軌另由 stem-layers.mjs 驗）
+      window.addEventListener('DOMContentLoaded', () => { if (window.BA && BA.charts.tempest) delete BA.charts.tempest.stems; });
       // 記錄每次 start；dur > 10 排除 noiseHit 的 2 秒噪音 buffer
       window.__starts = [];
       window.__stops = 0;

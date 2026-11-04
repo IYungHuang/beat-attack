@@ -57,13 +57,19 @@ test('redline：分軌和混音都在，底層鼓與低音、疊層其他與人�
   for (const u of [...redline.stems.base, ...redline.stems.layers, redline.audio]) assert.ok(fs.existsSync(new URL('../' + u, import.meta.url)), u);
 });
 
-test('分軌曲目：redline、echo 都用漸進曲線；echo 的譜面與 offset 沒動', () => {
-  const echo = loadChart('echo');
-  for (const c of [redline, echo]) {
+test('分軌曲目：redline、echo、shells、goal、tempest 都用漸進曲線；後四首的譜面與 offset 沒動', () => {
+  const echo = loadChart('echo'), shells = loadChart('shells'), goal = loadChart('goal');
+  for (const c of [redline, echo, shells, goal, tempest]) {
     assert.deepEqual(BA.validateChart(c), []);
     assert.deepEqual(c.stems.curves, ['backing', 'vocal'], c.id);
     for (const u of [...c.stems.base, ...c.stems.layers]) assert.ok(fs.existsSync(new URL('../' + u, import.meta.url)), u);
   }
   assert.equal(echo.offset, 0.027);
   assert.equal(echo.sections.reduce((n, s) => n + s.bars, 0), 132);
+  assert.equal(shells.offset, 0.027);
+  assert.equal(shells.sections.reduce((n, s) => n + s.bars, 0), 68);
+  assert.equal(goal.offset, 0.414);
+  assert.equal(goal.sections.reduce((n, s) => n + s.bars, 0), 56);
+  assert.equal(tempest.offset, 0.045);
+  assert.equal(tempest.sections.reduce((n, s) => n + s.bars, 0), 67);
 });
