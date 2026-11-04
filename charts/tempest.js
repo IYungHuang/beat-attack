@@ -12,6 +12,7 @@ BA.charts["tempest"] = {
   "feel": 2,
   "meta": {
     "title": "暴風堡壘",
+    "cover": "assets/art/covers/tempest.webp",
     "difficulty": 4,
     "theme": {
       "primary": "#06b6d4",

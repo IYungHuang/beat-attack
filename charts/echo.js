@@ -11,6 +11,7 @@ BA.charts["echo"] = {
   },
   "meta": {
     "title": "君の残響",
+    "cover": "assets/art/covers/echo.webp",
     "difficulty": 3,
     "theme": {
       "primary": "#a78bfa",

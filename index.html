@@ -6129,13 +6129,15 @@ let trackFileWarned = false;
 function chartAudioOf(def) {
   const url = def && (def.audio || (def.meta && def.meta.audio));
   const offset = def ? (def.offset != null ? def.offset : (def.meta && def.meta.offset) || 0) : 0;
+  if (def && def.stems && !stemsPlayable()) console.info('[stems] 這個環境不播分軌，改放完整混音（file://、手機或低記憶體）');
   return { url: url || null, offset, stems: def && def.stems && stemsPlayable() ? def.stems : null };
 }
 // W7 分軌疊層：底層一直播，疊層由 syncLayers 開關。各軌共用同一個 trackGain（響度、靜默濾波、結束淡出都和整首音檔同一條路）。
 // 解碼後每軌約 30–85 MB，快取只留 1 首；載入失敗或長度不一致就退回完整混音。
 const stemCache = { key: null, p: null, bufs: null };
 function stemsPlayable() {
-  return BA.stemsCapable({ protocol: location.protocol, deviceMemory: navigator.deviceMemory, mobile: matchMedia('(max-width: 680px)').matches });
+  // 手機看觸控：只看寬度的話，桌機視窗拉窄就會莫名退回混音
+  return BA.stemsCapable({ protocol: location.protocol, deviceMemory: navigator.deviceMemory, mobile: matchMedia('(pointer: coarse)').matches && matchMedia('(max-width: 900px)').matches });
 }
 function preloadStems(stems) {
   const urls = BA.stemUrls(stems), key = urls.join('|');
@@ -6181,6 +6183,7 @@ function startStemSources(bufs, stems, t0, offset) {
     audio.stemFilters[i] = f;
     return g;
   });
+  console.info(`[stems] 播分軌：底層 ${nb} 條、疊層 ${stems.layers.length} 條，目前第 ${level} 層`);
   audio.stemSrcs = bufs.map((buf, i) => {
     const src = ctx.createBufferSource();
     src.buffer = buf;

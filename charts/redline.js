@@ -12,6 +12,7 @@ BA.charts["redline"] = {
   "feel": 2,
   "meta": {
     "title": "紅線脈衝",
+    "cover": "assets/art/covers/redline.webp",
     "difficulty": 5,
     "theme": {
       "primary": "#ff1744",

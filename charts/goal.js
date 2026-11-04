@@ -12,6 +12,7 @@ BA.charts["goal"] = {
   "feel": 2,
   "meta": {
     "title": "キミとゴールイン！",
+    "cover": "assets/art/covers/goal.webp",
     "difficulty": 4,
     "theme": {
       "primary": "#f43f5e",

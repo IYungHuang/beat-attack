@@ -84,3 +84,46 @@ test('新曲 kiminokoe（君の声が呼ぶ方へ）：全曲 136 小節、★3�
   for (const u of [...k.stems.base, ...k.stems.layers, k.audio]) assert.ok(fs.existsSync(new URL('../' + u, import.meta.url)), u);
   assert.ok(read('charts/manifest.js').includes("'kiminokoe.js'"));
 });
+
+test('新曲 haneul（하늘 너머 너에게）：135 小節（不超過 180.9 秒的音檔）、★2、正常速度感、全程三軌以內', () => {
+  const h = loadChart('haneul');
+  assert.deepEqual(BA.validateChart(h), []);
+  assert.equal(h.bpm, 180); assert.equal(h.feel, undefined); assert.equal(h.offset, 0.141); assert.equal(h.meta.offset, 0.141);
+  assert.equal(h.meta.title, '하늘 너머 너에게'); assert.equal(h.meta.difficulty, 2);
+  assert.equal(h.sections.reduce((n, s) => n + s.bars, 0), 135);
+  assert.ok(BA.chartDuration(h) < 180.9, '譜面不超過音檔長度');
+  assert.ok(h.sections.every((s) => !s.tracks.includes('F')), '沒有第四軌');
+  assert.deepEqual(h.stems.curves, ['backing', 'vocal']);
+  for (const u of [...h.stems.base, ...h.stems.layers, h.audio]) assert.ok(fs.existsSync(new URL('../' + u, import.meta.url)), u);
+  assert.ok(read('charts/manifest.js').includes("'haneul.js'"));
+});
+
+test('新曲 yaiba（刃の誓い）：112 小節、★4、172 BPM 半速感，分軌與混音都在，已登錄', () => {
+  const y = loadChart('yaiba');
+  assert.deepEqual(BA.validateChart(y), []);
+  assert.equal(y.bpm, 172); assert.equal(y.feel, 2); assert.equal(y.offset, 0.028); assert.equal(y.meta.offset, 0.028);
+  assert.equal(y.meta.title, '刃の誓い'); assert.equal(y.meta.difficulty, 4);
+  assert.equal(y.sections.reduce((n, s) => n + s.bars, 0), 112);
+  assert.deepEqual(y.stems.curves, ['backing', 'vocal']);
+  for (const u of [...y.stems.base, ...y.stems.layers, y.audio]) assert.ok(fs.existsSync(new URL('../' + u, import.meta.url)), u);
+  assert.ok(read('charts/manifest.js').includes("'yaiba.js'"));
+});
+
+test('新曲 revenger（致可愛的復仇者）：88 小節、★1、120 BPM，混音用原曲，分軌都在，已登錄', () => {
+  const r = loadChart('revenger');
+  assert.deepEqual(BA.validateChart(r), []);
+  assert.equal(r.bpm, 120); assert.equal(r.offset, 0.982); assert.equal(r.meta.offset, 0.982);
+  assert.equal(r.meta.title, '致可愛的復仇者'); assert.equal(r.meta.difficulty, 1);
+  assert.equal(r.sections.reduce((n, s) => n + s.bars, 0), 88);
+  assert.deepEqual(r.stems.curves, ['backing', 'vocal']);
+  for (const u of [...r.stems.base, ...r.stems.layers, r.audio]) assert.ok(fs.existsSync(new URL('../' + u, import.meta.url)), u);
+  assert.ok(read('charts/manifest.js').includes("'revenger.js'"));
+});
+
+test('有音檔的曲目都用原曲封面，檔案都在', () => {
+  for (const id of ['redline', 'echo', 'goal', 'tempest', 'shells', 'equator', 'abyssal', 'neural', 'kiminokoe', 'haneul', 'yaiba', 'revenger']) {
+    const c = loadChart(id);
+    assert.equal(c.meta.cover, `assets/art/covers/${id}.webp`);
+    assert.ok(fs.existsSync(new URL('../' + c.meta.cover, import.meta.url)), c.meta.cover);
+  }
+});

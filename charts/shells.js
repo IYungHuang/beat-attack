@@ -11,6 +11,7 @@ BA.charts["shells"] = {
   },
   "meta": {
     "title": "貝殻ポケット",
+    "cover": "assets/art/covers/shells.webp",
     "difficulty": 2,
     "theme": {
       "primary": "#0ea5e9",

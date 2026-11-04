@@ -66,9 +66,21 @@
         "easy": 84,
         "normal": 55.1
       },
+      "revenger": {
+        "easy": 98.6,
+        "normal": 83.5
+      },
+      "yaiba": {
+        "easy": 82.7,
+        "normal": 35.5
+      },
+      "haneul": {
+        "easy": 92.5,
+        "normal": 47.8
+      },
       "kiminokoe": {
-        "easy": 86.2,
-        "normal": 35.8
+        "easy": 88.5,
+        "normal": 40.9
       },
       "neural": {
         "easy": 83.7,
@@ -76,9 +88,9 @@
       }
     },
     "newbie": [
+      "revenger",
       "shells",
-      "echo",
-      "goal"
+      "echo"
     ]
   };
   // </generated>

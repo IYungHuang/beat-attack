@@ -8,7 +8,7 @@ const SETUP = () => { profile.tut1 = true; profile.tut2 = true; profile.starter 
 const toSong = (page, id) => page.evaluate((id) => { openSongSelect(); ssIdx = songList().findIndex((c) => c.id === id); ssMeta(); ssPaint(false); }, id);
 const st = (page) => page.evaluate(() => ({
   shown: !$('#listen').hidden, on: !!listen.el, paused: listen.el ? listen.el.paused : null, t: listen.el ? listen.el.currentTime : 0, dur: listen.el ? listen.el.duration : 0, vol: listen.el ? listen.el.volume : 0,
-  src: listen.el ? listen.el.src : '', title: $('#lsTitle').textContent, btn: $('#lsPlay').getAttribute('aria-label'), seek: +$('#lsSeek').value, now: $('#lsNow').textContent, total: $('#lsTotal').textContent, cover: !!document.querySelector('#lsCover svg'),
+  src: listen.el ? listen.el.src : '', title: $('#lsTitle').textContent, btn: $('#lsPlay').getAttribute('aria-label'), seek: +$('#lsSeek').value, now: $('#lsNow').textContent, total: $('#lsTotal').textContent, cover: !!document.querySelector('#lsCover svg, #lsCover img'),
 }));
 
 const g = await launchGame(DESKTOP);

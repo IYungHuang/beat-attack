@@ -36,7 +36,7 @@ try {
       title: c.querySelector('.sc-title').textContent.trim(),
       stars: c.querySelector('.sc-stars').textContent.trim(),
       duration: c.querySelector('.sc-dur').textContent.trim(),
-      hasSvg: !!c.querySelector('.sc-cover svg'),
+      hasImg: !!c.querySelector('.sc-cover img'),
     };
   });
 
@@ -44,7 +44,7 @@ try {
   assert.equal(redlineInfo.title, '紅線脈衝');
   assert.equal(redlineInfo.stars, '★★★★★', '5 stars difficulty');
   assert.ok(redlineInfo.duration.includes('2:44'), 'duration matches 163.8s: ' + redlineInfo.duration);
-  assert.equal(redlineInfo.hasSvg, true, 'custom SVG cover rendered');
+  assert.equal(redlineInfo.hasImg, true, '用原曲封面圖');
 
   // 2. Confirm selection -> Build screen
   await page.click('#ssConfirm');

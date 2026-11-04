@@ -51,7 +51,8 @@ test('內建曲線：六個層級、由小到大，最高層完全打開', () =>
     }
     assert.deepEqual(c[5], [0, 20000], name);
   }
-  assert.ok(BA.STEM_CURVES.vocal[0][0] <= -15, '人聲一開始很小聲');
+  assert.ok(BA.STEM_CURVES.vocal[0][0] <= -24, '還沒得分時人聲很小聲（製作人：-18 dB 仍太大聲）');
+  assert.ok(BA.STEM_CURVES.backing[0][0] >= -4, '伴奏不能壓太低，否則整體變悶（中高頻都在伴奏裡）');
   for (const c of Object.values(BA.STEM_CURVES)) assert.ok(c.every((r) => r[1] === 20000), '內建曲線不濾波（製作人：悶聲很怪）');
   assert.ok(BA.STEM_CURVES.vocal[2][0] < 0, '人聲到第 2 層還沒全開（不是全有全無）');
 });

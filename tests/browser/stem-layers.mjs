@@ -110,7 +110,7 @@ try {
   const P = () => page.evaluate(() => ({ g: audio.stemGains.map((x) => +x.gain.value.toFixed(3)), f: audio.stemFilters.map((x) => Math.round(x.frequency.value)), lv: audio.stemLevel }));
   s = await P();
   assert.equal(s.lv, 0);
-  assert.deepEqual(s.g, [0.251, 0.126], `第 0 層：-12 dB／-18 dB：${s.g}`);
+  assert.deepEqual(s.g, [0.708, 0.05], `第 0 層：-3 dB／-26 dB：${s.g}`);
   assert.deepEqual(s.f, [20000, 20000], '不濾波');
   await page.evaluate(() => {
     window.__rms = (node) => { const a = audio.ctx.createAnalyser(); a.fftSize = 2048; node.connect(a); return () => { const d = new Float32Array(a.fftSize); a.getFloatTimeDomainData(d); return Math.sqrt(d.reduce((t, v) => t + v * v, 0) / d.length); }; };
@@ -123,7 +123,7 @@ try {
     await page.evaluate((m) => { ME().layerMeter = m; syncLayers(); }, i ? BA_THR(i - 1) : 0);
     await page.waitForFunction(([g, f]) => Math.abs(audio.stemGains[1].gain.value - g) < 0.01 && Math.abs(audio.stemFilters[1].frequency.value - f) < f * 0.02, [g, f], { timeout: T(5000) });
   };
-  await toLevel(2, 0.316, 20000);
+  await toLevel(2, 0.2, 20000);
   await page.waitForFunction(() => audio.stemGains[0].gain.value > 0.99, null, { timeout: T(4000) }); // 伴奏第 2 層全開
   s = await P(); assert.equal(s.lv, 2);
   await page.waitForTimeout(T(100));
@@ -131,7 +131,7 @@ try {
   assert.ok(v2 > v0 * 2, `音量真的變大：${v0} → ${v2}`);
   await toLevel(5, 1, 20000);
   await page.evaluate(() => { ME().layerMeter = 0; syncLayers(); });
-  await page.waitForFunction(() => audio.stemLevel === 0 && Math.abs(audio.stemGains[1].gain.value - 0.126) < 0.01, null, { timeout: T(4000) });
+  await page.waitForFunction(() => audio.stemLevel === 0 && Math.abs(audio.stemGains[1].gain.value - 0.05) < 0.01, null, { timeout: T(4000) });
   await stopRun(page);
   s = await page.evaluate(() => ({ f: audio.stemFilters.length, c: audio.stemCurves.length }));
   assert.deepEqual(s, { f: 0, c: 0 }, '停止後清乾淨');
@@ -161,8 +161,17 @@ try {
   assert.deepEqual(errors.filter((e) => !e.includes('status of 404')), [], `page errors:\n${errors.join('\n')}`);
 } finally { if (g) await g.close(); }
 
+// 桌機把視窗拉窄：還是播分軌（只有觸控手機才退回混音）
+const n = await launchGame({ width: 600, height: 800 }, { url, beforeGoto: record });
+try {
+  await n.page.waitForSelector('#menu:not([hidden])');
+  await begin(n.page, GOOD);
+  await n.page.waitForFunction(() => audio.stemSrcs.length === 5, null, { timeout: T(20000) });
+  assert.equal(await n.page.evaluate(() => audio.stemMode), true, '窄視窗照樣播分軌');
+} finally { await n.close(); }
+
 // 手機：不抓分軌，播混音
-const m = await launchGame(MOBILE, { url, beforeGoto: record });
+const m = await launchGame(MOBILE, { url, beforeGoto: record, contextOptions: { hasTouch: true, isMobile: true } });
 try {
   const reqs = [];
   m.page.on('request', (r) => { if (r.url().includes('/teststem/')) reqs.push(r.url()); });
