@@ -28,8 +28,22 @@ try {
   const r1 = s.rot; await page.waitForTimeout(T(800)); s = await c();
   assert.ok(s.rot > r1, `半身像在轉：${r1} → ${s.rot}`);
 
+  // 出場不是單純淡入淡出：看板像映像管開機、半身像由下往上掃描成形；離場掃描退去、看板關機
+  const at = (t) => page.evaluate((t) => { bg3d._centerSeek(t); return bg3d._center(); }, t);
+  let q = await at(0.3); assert.ok(q.crt < 1 && q.scan === 0, `先開機、還沒掃描：${q.crt}/${q.scan}`);
+  q = await at(1.4); assert.ok(q.crt === 1 && q.scan > 0 && q.scan < 1.2, `掃描中：${q.crt}/${q.scan}`);
+  q = await at(5); assert.ok(q.crt === 1 && q.scan === 1.2 && q.fade === 1, `完全顯示：${q.crt}/${q.scan}/${q.fade}`);
+  q = await at(s.show + 0.1); assert.ok(q.tear > 0 && q.scan === 1.2, `離場先訊號撕裂：${q.tear}/${q.scan}`);
+  q = await at(s.show + 0.6); assert.ok(q.scan < 1.2 && q.crt === 1 && q.mode === 'board', `掃描退去：${q.scan}/${q.crt}`);
+  q = await at(s.show + 1.2); assert.ok(q.crt < 1 && q.scan === 0, `看板關機：${q.crt}/${q.scan}`);
+  // 轉速不是等速：會慢下來像在看四周，但不倒轉，半圈結束剛好轉滿
+  const rots = []; for (let t = 0; t <= s.show; t += 0.5) rots.push((await at(t)).rot);
+  const diffs = rots.slice(1).map((r, i) => r - rots[i]);
+  assert.ok(diffs.every((d) => d > 0), '不倒轉'); assert.ok(Math.max(...diffs) > Math.min(...diffs) * 3, `轉速有快慢：${Math.min(...diffs)}～${Math.max(...diffs)}`);
+  assert.ok(Math.abs((await at(s.show)).rot - Math.PI) < 1e-3, '半圈結束剛好轉滿');
+  await at(5);
   // 轉滿半圈才換回；下次出現接著轉（不回正面）
-  assert.equal(s.show, s.period / 2, '每次顯示半圈的時間');
+  s = await c(); assert.equal(s.show, s.period / 2, '每次顯示半圈的時間');
   await page.evaluate((p) => bg3d._centerSeek(p * 0.9), s.show);
   await page.waitForTimeout(T(300));
   assert.equal((await c()).mode, 'board', '還沒轉完半圈不換');
