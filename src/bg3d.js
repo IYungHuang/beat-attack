@@ -1891,6 +1891,11 @@
     // 手機沒有女體與 3D 模型：固定顯示舊看板（含平面頭像）。
     const BUST_SHOW = BUST.period / 2; // 每次顯示半圈的時間（轉速不變）
     const center = { mode: 'figure', t: 0, fade: 0, prev: null, key: '', hasHead: true, turns: 0, crt: 1, scan: 0, tear: 0, glow: 0 };
+    // W25c 由遠而近（src/holoApproach.js）：step＝第幾次出現（0～5，偶數女體、奇數半身像）；對局回來接著走，不存檔
+    const HA = BA.HOLO_APPROACH;
+    const approach = { step: 0, t: 0, round: 0, dist: 0, bustX: BUST.x, bustY: BUST.y };
+    const approachAdvance = () => { approach.step = BA.holoApproachNext(approach.step); approach.t = 0; if (approach.step === 0) approach.round++; };
+    const staring = () => !!bust && center.mode === 'board' && approach.step === HA.last;
     let heroNoHead = null;
     function placeHero() {
       const on = streetActive(), noHead = on && !!bust, key = on + '|' + noHead + '|' + curTheme;
@@ -1908,6 +1913,7 @@
       setTexImage(heroTex, noHead ? (heroNoHead || (heroNoHead = generateHeroCanvas('neon', true))) : generateHeroCanvas(curTheme));
       center.hasHead = !noHead;
       center.mode = on && !holoAd ? 'board' : 'figure'; center.t = 0; center.fade = 0; center.prev = null;
+      if (approach.step % 2) approachAdvance(); // 半身像出現到一半被中斷（進對局、換主題）：回來輪到女體
       if (center.mode === 'board') shuffleTiles();
     }
     // 時間軸（t＝這次出現的秒數；S＝顯示半圈的時間）。進場：0～0.7 看板九宮格開機、0.6～2.3 掃描成形、2.3 起鏡頭點亮。離場（S 之後）：撕裂 0.35、掃描退去 0.2～1.1、看板關機 0.9～1.4、1.5 結束。
@@ -1928,10 +1934,16 @@
       }
       const ig = t - 2.3, rot = bustRot();
       center.glow = Math.max(ig > 0 ? Math.exp(-ig * 2.2) * 1.4 : 0, Math.pow(Math.max(0, Math.cos(rot)), 60)) * (d < 0 ? 1 : 0);
+      if (staring()) { // 最近的一次：鏡頭眼慢慢亮到最強，訊號撕裂更久，掃描才退去
+        const r = clamp01((t - (S - 5)) / 5);
+        center.glow = d < 0 ? Math.max(ig > 0 ? Math.exp(-ig * 2.2) * 0.4 : 0, r * r * 0.55) : Math.max(0, 0.55 * (1 - d / 0.9)); // 這麼近時鏡頭佔的畫面大，亮度要比遠處低，否則臉會洗白
+        if (d >= 0) { center.tear = d < 0.9 ? 1 : 0; center.scan = (1 - clamp01((d - 0.5) / 0.7)) * 1.2; }
+      }
     }
     // 轉動不等速：慢轉中兩度放慢像在看四周（速度 0.1～1.9 倍，不倒轉；半圈結束剛好轉滿）
     function bustRot() {
       const u = Math.min(center.t, BUST_SHOW) / BUST_SHOW;
+      if (staring()) return center.turns * Math.PI + BA.holoApproachStareYaw(u);
       return (center.turns + u + Math.sin(u * Math.PI * 4) / (Math.PI * 4) * 0.9) * Math.PI;
     }
     function applyCenter() {
@@ -1954,22 +1966,45 @@
       if (center.mode === 'board') {
         center.t += dt;
         centerStage();
-        if (holoAd && center.t >= BUST_SHOW + 1.5) { center.mode = 'figure'; center.t = 0; center.prev = null; center.turns++; center.fade = 0; }
+        if (holoAd && center.t >= BUST_SHOW + 1.5) {
+          if (approach.step !== HA.last) center.turns++;
+          center.mode = 'figure'; center.t = 0; center.prev = null; center.fade = 0;
+          approachAdvance();
+        }
       }
       applyCenter();
+      updateApproach(dt);
       return center.mode === 'figure';
+    }
+    function updateApproach(dt) {
+      if (!holoAd) return;
+      const still = reducedMotion() || !bust; // 半身像還沒載入時輪播不會往前走，先站在原本的位置
+      if (center.mode === 'figure') {
+        approach.t += dt;
+        const d = still ? HA.still.figure : BA.holoApproachDist(approach.step, approach.t / HA.figureSec);
+        approach.dist = d; holoAd.place.z = 120 - d; holoAd.group.position.z = 120 - d;
+      } else if (bust) {
+        const d = still ? HA.still.bust : BA.holoApproachDist(approach.step, center.t / (BUST_SHOW + 1.5));
+        const p = BA.holoApproachBust(d);
+        approach.dist = d; approach.bustX = p.x; approach.bustY = p.y;
+        bust.group.position.x = p.x; bust.group.position.z = 120 - d;
+      }
     }
     function afterHolo() { // 女體拆解完（out→in）的那一幀換手
       if (!streetMesh.visible || center.mode !== 'figure' || !holoAd || !bust) return;
       const ph = holoAd.phaseNow();
-      if (center.prev === 'out' && ph === 'in') { center.mode = 'board'; center.t = 0; shuffleTiles(); }
+      if (center.prev === 'out' && ph === 'in') {
+        center.mode = 'board'; center.t = 0; shuffleTiles();
+        approachAdvance(); center.turns = BA.holoApproachTurns(approach.round, approach.step);
+        updateApproach(0);
+      }
       center.prev = ph;
     }
     function updateHoloProps(t) {
       if (bust && bust.group.visible) {
         bust.shared.uTime.value = t;
         bust.mesh.rotation.y = bustRot();
-        bust.group.position.y = BUST.y + Math.sin(t * 0.5) * 1;
+        bust.group.position.y = approach.bustY + Math.sin(t * 0.5) * 1;
       }
       holoProps.forEach((p) => {
         p.mats.forEach((m) => { m.uniforms.uTime.value = t; });
@@ -2923,6 +2958,7 @@
         const P = holoAd.place, H0 = HOLO_AD_HOME || (HOLO_AD_HOME = { x: P.x, z: P.z, ground: P.ground });
         const x = st ? -4 : H0.x, z = st ? -200 : H0.z, gy = st ? 0 : H0.ground;
         P.x = x; P.z = z; holoAd.group.position.set(x, gy, z); holoAd.group.scale.setScalar(st ? 0.35 : 1);
+        if (st) updateApproach(0); // 上面的 z 是沒有進度時的位置；在街景要立刻回到目前的距離
       }
       if (st) {
         [buildingGroup, floorMesh, horizonLine, groundMesh, groundSheen, glowMesh, skyMesh, heroSpill].concat(layerMeshes, hazeMeshes, mistMeshes).forEach((o) => setVis(o, false));
@@ -3211,7 +3247,8 @@
       setPaused: function (on) { paused = !!on; canvas.style.display = paused ? 'none' : ''; },
       _holo: holoAd,
       _life: life,
-      _center: function () { return { street: streetMesh.visible, bustReady: !!bust, mode: center.mode, t: center.t, fade: center.fade, period: BUST.period, show: BUST_SHOW, holoVis: !!holoAd && holoAd.group.visible, heroVis: heroGroup.visible, bustVis: !!bust && bust.group.visible, posterHasHead: center.hasHead, heroX: heroMesh.position.x, heroZ: heroMesh.position.z, bustX: bust ? bust.group.position.x : null, bustZ: bust ? bust.group.position.z : null, rot: bust ? bustRot() : 0, crt: center.crt, scan: center.scan, tear: center.tear, cam: camera.position.toArray().map((v) => +v.toFixed(3)), grain: heroMat.uniforms.uGrain.value, roughBack: boardBack.visible, bezelVis: heroBezel.visible, tileOrder: heroMat.uniforms.uOrd.value.slice(), tilesOn: center.crt >= 1 ? 9 : heroMat.uniforms.uOrd.value.filter((n) => center.crt > n / 9 * 0.72).length }; }, // W25 測試用
+      _center: function () { return { street: streetMesh.visible, bustReady: !!bust, mode: center.mode, t: center.t, fade: center.fade, period: BUST.period, show: BUST_SHOW, holoVis: !!holoAd && holoAd.group.visible, heroVis: heroGroup.visible, bustVis: !!bust && bust.group.visible, posterHasHead: center.hasHead, heroX: heroMesh.position.x, heroZ: heroMesh.position.z, bustX: bust ? bust.group.position.x : null, bustZ: bust ? bust.group.position.z : null, rot: bust ? bustRot() : 0, crt: center.crt, scan: center.scan, tear: center.tear, cam: camera.position.toArray().map((v) => +v.toFixed(3)), grain: heroMat.uniforms.uGrain.value, roughBack: boardBack.visible, bezelVis: heroBezel.visible, tileOrder: heroMat.uniforms.uOrd.value.slice(), tilesOn: center.crt >= 1 ? 9 : heroMat.uniforms.uOrd.value.filter((n) => center.crt > n / 9 * 0.72).length, step: approach.step, round: approach.round, dist: approach.dist, figZ: holoAd ? holoAd.group.position.z : null, bustY: bust ? bust.group.position.y : null, staring: staring(), glow: center.glow }; }, // W25 測試用
+      _approachSet: function (step) { approach.step = step; approach.t = 0; }, // W25c 測試用
       _centerSeek: function (t) { center.t = t; centerStage(); },
       _mirage: {
         state: function () { return { on: mirageOn && dystoOn, surge: +mirageSurge.toFixed(3), amp: +mirageMat.uniforms.uAmp.value.toFixed(3), low: mirageMat.uniforms.uLow.value === 1, hz: +mirageMat.uniforms.uHz.value.toFixed(4), tex: mirageTex ? [mirageTex.image.width, mirageTex.image.height] : null }; },

@@ -95,6 +95,7 @@
 | W24 | 新手教學與設定頁：教學改節奏模式重寫（教學 1、2 各 6 步）、教學後選難度＋延遲校正、少見機制三段式（對戰中一行提示 → 結算示範＋練習 → 機制圖鑑）、一直出錯重提、結算依輸贏建議升降難度或延遲校正、設定頁難度卡片 | `feat/w24-onboarding`（設計 `docs/design/w24-onboarding-settings.md`、指引 `docs/construction/w24-guidance.md`、驗收 W24） | W23c | 1 天 | 🔍 施工完成待試玩（2026-11-03）：`npm test` 774 項（`server-replica` 在全套負載下偶發失敗、單獨重跑通過，main 上既有）、match／music golden 逐位元不變；不動引擎規則與平衡。待製作人試玩手感：驗收 W24 #16 的【推測】數字；場景、寵物、奧義只有說明（沒有示範與練習）；能力卡、甩牌、陷阱沒有「看示範」 |
 | W25 | 霓虹主選單改 1982 預算街景：Blender 街景（`neon-street.webp`）、3D 全息錦鯉／膠囊／半人半機械半身像（`assets/models/holo-props.js`）、女體 ↔ 看板＋半身像輪播、九宮格開關機、掃描成形、顆粒 | `feat/w25-neon-1982`（驗收 W25） | W23c | 2 天 | 🔍 已合併待試玩（2026-11-04）：`npm test` 774/774；`center-cycle`、`holo-ad`、主題切換、效能預熱通過；不動引擎規則。**擱置（製作人）**：想找回舊版運鏡感，建議烘焙光影的真 3D 街區，先試作一段；別主動開工。Blender 原始檔未入庫 |
 | W25b | 霓虹街景車流與行人（`src/streetLife.js`）；街景模式鏡頭固定在算圖位置（修人腳浮到招牌上）；看板底板邊緣改數位破損 | `feat/w25b-street-life`（驗收 W25b） | W25 | 0.5 天 | 🔍 已合併待試玩（2026-11-04）：`npm test` 780/780；`street-life`、`center-cycle` 等通過；不動引擎規則。`perf-retina` 的 `throughput` 在這台機器未達 300 fps（W25 之前 240、main 280），只量對局，車流不在對局畫，未再查原因 |
+| W25c | 霓虹中央全息由遠而近：女體與半身像輪流六次一次比一次近，最近時半身像盯著玩家、撕裂後回到最遠（`src/holoApproach.js`） | `feat/w25c-holo-approach`（驗收 W25c） | W25b | 0.5 天 | 🔍 待製作人試玩（2026-11-04）：`npm test` 789/789；`holo-approach`、`center-cycle`、`street-life`、`holo-ad`、`perf-retina bgWarm` 通過，全套瀏覽器測試未跑；不動引擎規則。Retina 解除幀率上限量到：女體最遠 140 fps、半身像 510 公尺 116、最近 106，最近距離會低於 120Hz |
 W2／W3 與 W4 互不衝突，可並行；W6 開工前 W1 與 W4 必須已合併。
 
 ---
