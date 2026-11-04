@@ -43,7 +43,7 @@ try {
   assert.equal(redlineInfo.id, 'redline');
   assert.equal(redlineInfo.title, '紅線脈衝');
   assert.equal(redlineInfo.stars, '★★★★★', '5 stars difficulty');
-  assert.ok(redlineInfo.duration.includes('1:56'), 'duration matches 115.5s');
+  assert.ok(redlineInfo.duration.includes('2:44'), 'duration matches 163.8s: ' + redlineInfo.duration);
   assert.equal(redlineInfo.hasSvg, true, 'custom SVG cover rendered');
 
   // 2. Confirm selection -> Build screen
@@ -71,8 +71,8 @@ try {
   assert.equal(matchState.playing, true);
   assert.equal(matchState.chartId, 'redline');
   assert.equal(matchState.bpm, 170, '170 BPM high speed');
-  assert.equal(matchState.totalSteps, 82 * 16, '82 bars');
-  assert.equal(matchState.sections, 9, '9 musical sections');
+  assert.equal(matchState.totalSteps, 116 * 16, '116 bars');
+  assert.equal(matchState.sections, 13, '13 musical sections');
   assert.equal(matchState.rivalOn, true, 'NOVA active in tournament match');
 
   // Play for 1.5 seconds to ensure scheduler runs without crash

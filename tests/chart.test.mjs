@@ -154,3 +154,21 @@ test('feel（體感拍速）：可缺省；1＝每拍、2＝半速曲每兩拍�
   assert.equal(ch.feel, 2, 'redline 是半速曲（BPM 掃描最強 85＝170 的一半）');
   for (const id of ['goal', 'tempest', 'neural']) assert.equal(load(`charts/${id}.js`)[id].feel, 2, id);
 });
+
+// W7 分軌疊層：stems 是選填；有寫就要合法，且一定要留完整混音當退路
+test('stems：合法的分軌通過；格式錯、沒有混音退路、疊層超過 5 條都擋下', () => {
+  const base = JSON.parse(JSON.stringify(load('charts/tempest.js').tempest));
+  const url = base.audio || base.meta.audio;
+  assert.ok(url, 'tempest 有混音');
+  assert.deepEqual(BA.validateChart({ ...base, stems: { base: ['a.mp3'], layers: ['b.mp3', 'c.mp3'] } }), [], '合法');
+  assert.deepEqual(BA.validateChart({ ...base, stems: { base: ['a.mp3'], layers: [] } }), [], '疊層可以是空的');
+  const errs = (stems, chart = base) => BA.validateChart({ ...chart, stems }).join('|');
+  assert.match(errs({ layers: ['b.mp3'] }), /stems\.base/);
+  assert.match(errs({ base: [], layers: ['b.mp3'] }), /stems\.base/);
+  assert.match(errs({ base: ['a.mp3'] }), /stems\.layers/);
+  assert.match(errs({ base: ['a.mp3'], layers: [''] }), /stems\.layers/);
+  assert.match(errs({ base: [3], layers: [] }), /stems\.base/);
+  assert.match(errs({ base: ['a.mp3'], layers: ['1', '2', '3', '4', '5', '6'] }), /最多 5/);
+  const noMix = JSON.parse(JSON.stringify(base)); delete noMix.audio; if (noMix.meta) delete noMix.meta.audio;
+  assert.match(errs({ base: ['a.mp3'], layers: [] }, noMix), /混音/);
+});

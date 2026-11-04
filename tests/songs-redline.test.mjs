@@ -15,16 +15,16 @@ const keptCount = (c) => {
   return BA.planDeals(c, { gapMs: n.laneGapMs, maxEmptyMs: n.maxEmptyMs, holdSteps: CFG.linkHoldSteps }).list.length;
 };
 
-// ---- W3：redline 照 mp3 重新對拍（★5） ----
+// ---- W3：redline 照 mp3 重新對拍（★5）；W7：改用 167 秒完整版（前 64 小節和舊版同一段音樂） ----
 test('redline：校正後的 offset／目標／小節數鎖定，且通過驗證', () => {
   assert.deepEqual(BA.validateChart(redline), []);
   assert.equal(redline.bpm, 170);
-  assert.equal(redline.offset, 0.102);
-  assert.equal(redline.meta.offset, 0.102);
+  assert.equal(redline.offset, 0.561);
+  assert.equal(redline.meta.offset, 0.561);
   assert.equal(redline.audio, redline.meta.audio);
   assert.equal(redline.meta.difficulty, 5);
-  assert.deepEqual(redline.meta.goal, { score: 3500, harmonies: 1 });
-  assert.equal(redline.sections.reduce((n, s) => n + s.bars, 0), 82);
+  assert.deepEqual(redline.meta.goal, { score: 5200, harmonies: 1 });
+  assert.equal(redline.sections.reduce((n, s) => n + s.bars, 0), 116);
 });
 
 test('redline：至少 2 段攻防（hex）、2 段連線（link）；預覽落在第一個副歌', () => {
@@ -44,9 +44,26 @@ test('redline：normal 的同軌間隔下，planDeals 刪牌 ≤ 10%', () => {
 });
 
 test('redline：★5 密度（normal 保留後）≥ 1.95 牌／秒，且不低於 tempest ★4', () => {
-  const dur = 115.52; // mp3 長度（秒）
+  const dur = 166.87; // mp3 長度（秒）
   const r = keptCount(redline) / dur;
   const t = keptCount(tempest) / 90.05;
   assert.ok(r >= 1.95, 'redline ' + r.toFixed(2));
   assert.ok(r >= t, `redline ${r.toFixed(2)} vs tempest ${t.toFixed(2)}`);
+});
+
+test('redline：分軌和混音都在，底層鼓與低音、疊層其他與人聲', () => {
+  assert.deepEqual(redline.stems.base.map((u) => u.split('/').pop()), ['drums.mp3', 'bass.mp3']);
+  assert.deepEqual(redline.stems.layers.map((u) => u.split('/').pop()), ['other.mp3', 'vocals.mp3']);
+  for (const u of [...redline.stems.base, ...redline.stems.layers, redline.audio]) assert.ok(fs.existsSync(new URL('../' + u, import.meta.url)), u);
+});
+
+test('分軌曲目：redline、echo 都用漸進曲線；echo 的譜面與 offset 沒動', () => {
+  const echo = loadChart('echo');
+  for (const c of [redline, echo]) {
+    assert.deepEqual(BA.validateChart(c), []);
+    assert.deepEqual(c.stems.curves, ['backing', 'vocal'], c.id);
+    for (const u of [...c.stems.base, ...c.stems.layers]) assert.ok(fs.existsSync(new URL('../' + u, import.meta.url)), u);
+  }
+  assert.equal(echo.offset, 0.027);
+  assert.equal(echo.sections.reduce((n, s) => n + s.bars, 0), 132);
 });

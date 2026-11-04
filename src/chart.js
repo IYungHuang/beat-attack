@@ -64,6 +64,23 @@
     }
   }
 
+  // W7 漸進疊層：每條疊層在 0～5 層的 [分貝, 低通截止赫茲]，讓聲音一階一階打開而不是全有全無。數字【推測，待試聽】。
+  // 放在這裡而不是 CONFIG：只影響聲音，不該動到規則版本戳 cfgHash。
+  BA.STEM_CURVES = {
+    backing: [[-12, 2500], [-6, 6000], [0, 20000], [0, 20000], [0, 20000], [0, 20000]],
+    vocal: [[-18, 800], [-15, 1000], [-10, 2500], [-5, 6000], [-2, 12000], [0, 20000]],
+  };
+  BA.stemCurve = function (c) {
+    if (Array.isArray(c)) return c;
+    return typeof c === 'string' && BA.STEM_CURVES[c] ? BA.STEM_CURVES[c] : null;
+  };
+  function stemCurveOk(c) {
+    if (typeof c === 'string') return !!BA.STEM_CURVES[c];
+    return Array.isArray(c) && c.length === 6 && c.every(function (r) {
+      return Array.isArray(r) && r.length === 2 && (r[0] === null || typeof r[0] === 'number') && typeof r[1] === 'number' && r[1] > 0;
+    });
+  }
+
   BA.validateChart = function (chart) {
     var e = [];
     if (!chart || typeof chart !== 'object') return ['chart 必須是物件'];
@@ -71,6 +88,17 @@
     if (typeof id !== 'string' || !id) e.push('id 必須是非空字串');
     var p = '譜面 ' + id + '：';
     if (typeof chart.bpm !== 'number' || !(chart.bpm >= 60 && chart.bpm <= 200)) e.push(p + 'bpm 必須在 60–200（目前 ' + chart.bpm + '）');
+    if (chart.stems !== undefined) { // W7 分軌疊層（選填）；一定要留完整混音：file://、手機、分軌載入失敗都退回混音
+      var st = chart.stems, urlsOk = function (a) { return Array.isArray(a) && a.every(function (u) { return typeof u === 'string' && !!u; }); };
+      if (!st || typeof st !== 'object') e.push(p + 'stems 必須是物件');
+      else {
+        if (!urlsOk(st.base) || !st.base.length) e.push(p + 'stems.base 必須是至少一個音檔路徑');
+        if (!urlsOk(st.layers)) e.push(p + 'stems.layers 必須是音檔路徑陣列');
+        else if (st.layers.length > 5) e.push(p + 'stems.layers 最多 5 條（對應五個疊層）');
+        if (st.curves !== undefined && (!Array.isArray(st.curves) || !Array.isArray(st.layers) || st.curves.length !== st.layers.length || !st.curves.every(stemCurveOk))) e.push(p + 'stems.curves 要和 layers 一樣長，每條是內建名稱或六列 [分貝, 赫茲]');
+      }
+      if (!chart.audio && !(chart.meta && chart.meta.audio)) e.push(p + '有 stems 也要有完整混音 audio（退路）');
+    }
     if (chart.feel !== undefined && chart.feel !== 1 && chart.feel !== 2) e.push(p + 'feel 必須是 1 或 2（2＝半速曲，畫面每兩拍脈動一次；目前 ' + chart.feel + '）');
     if (chart.meta !== undefined) checkMeta(chart.meta, e, p);
     if (chart.music !== undefined) checkMusic(chart.music, e, p);

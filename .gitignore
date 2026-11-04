@@ -5,3 +5,6 @@ node_modules/
 server/logs/
 dist/
 .tmp-pet-art/
+# W7：tools/make-test-stems.mjs 產生的測試分軌與試聽清單
+assets/music/stems/*/*.test.wav
+assets/music/stems/*/stems.json

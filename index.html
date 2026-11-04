@@ -6081,7 +6081,7 @@ function showBanner(t, s) {
 // ======================================================================
 // 音訊（Web Audio 即時合成 + 前瞻排程）
 // ======================================================================
-const audio = { ctx: null, master: null, noise: null, dest: null, layerGains: [], layerOn: [false, false, false, false, false], currentAudioEl: null, trackPlaying: false, trackSrc: null, trackGain: null, trackToken: 0 };
+const audio = { ctx: null, master: null, noise: null, dest: null, layerGains: [], layerOn: [false, false, false, false, false], currentAudioEl: null, trackPlaying: false, trackSrc: null, trackGain: null, trackToken: 0, stemMode: false, stemSrcs: [], stemGains: [], stemFilters: [], stemCurves: [], stemLevel: 0 };
 // mp3 對戰曲：預先 fetch＋decodeAudioData，起播時用 AudioBufferSourceNode.start(when, pos) 對齊 songStart（與落牌、判定共用 ctx 時鐘）。
 // 解碼後每首約 30–85 MB，快取只留 1 首。file:// 無法 fetch → 退回 HTMLAudio（setTimeout 起播，無法精準對拍）。
 const trackCache = { url: null, p: null, buf: null };
@@ -6089,7 +6089,65 @@ let trackFileWarned = false;
 function chartAudioOf(def) {
   const url = def && (def.audio || (def.meta && def.meta.audio));
   const offset = def ? (def.offset != null ? def.offset : (def.meta && def.meta.offset) || 0) : 0;
-  return { url: url || null, offset };
+  return { url: url || null, offset, stems: def && def.stems && stemsPlayable() ? def.stems : null };
+}
+// W7 分軌疊層：底層一直播，疊層由 syncLayers 開關。各軌共用同一個 trackGain（響度、靜默濾波、結束淡出都和整首音檔同一條路）。
+// 解碼後每軌約 30–85 MB，快取只留 1 首；載入失敗或長度不一致就退回完整混音。
+const stemCache = { key: null, p: null, bufs: null };
+function stemsPlayable() {
+  return BA.stemsCapable({ protocol: location.protocol, deviceMemory: navigator.deviceMemory, mobile: matchMedia('(max-width: 680px)').matches });
+}
+function preloadStems(stems) {
+  const urls = BA.stemUrls(stems), key = urls.join('|');
+  if (stemCache.key === key && stemCache.p) return stemCache.p;
+  initAudio();
+  stemCache.key = key; stemCache.bufs = null;
+  const one = (u) => fetch(u).then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.arrayBuffer(); }).then((ab) => audio.ctx.decodeAudioData(ab));
+  const p = stemCache.p = Promise.all(urls.map(one)).then((bufs) => {
+    if (!BA.stemLengthsOk(bufs.map((b) => b.duration))) throw new Error('各軌長度不一致：' + bufs.map((b) => b.duration.toFixed(2)).join('／'));
+    if (stemCache.p === p) stemCache.bufs = bufs;
+    return bufs;
+  }).catch((e) => { console.warn('[stems] 改用完整混音：', e); if (stemCache.p === p) { stemCache.key = null; stemCache.p = null; } return null; });
+  return p;
+}
+function preloadChartAudio(ta) {
+  if (ta.stems) preloadStems(ta.stems); else if (ta.url) preloadTrack(ta.url);
+}
+// 同一個 when／pos 起播，各軌取樣點對齊；算法同 startTrackSource
+function startStemSources(bufs, stems, t0, offset) {
+  const ctx = audio.ctx;
+  if (!ctx) return;
+  let when = t0 + Math.max(0, -offset), pos = Math.max(0, offset);
+  const earliest = ctx.currentTime + 0.02;
+  if (when < earliest) { pos += earliest - when; when = earliest; }
+  const bus = ctx.createGain();
+  bus.gain.value = 0.85;
+  bus.connect(audio.trackLp || ctx.destination);
+  audio.trackGain = bus;
+  const nb = stems.base.length;
+  const L = BA.CONFIG.layers;
+  // 有曲線的疊層：source → 低通 → 增益，參數跟著層級走；沒有曲線的是開關式。晚進場：直接設成目前層級
+  const level = audio.layerOn.filter(Boolean).length;
+  audio.stemLevel = level;
+  audio.stemCurves = stems.layers.map((u, i) => BA.stemCurve(stems.curves && stems.curves[i]));
+  audio.stemFilters = [];
+  audio.stemGains = stems.layers.map((u, i) => {
+    const g = ctx.createGain(), c = audio.stemCurves[i];
+    g.connect(bus);
+    if (!c) { g.gain.value = audio.layerOn[i] ? L.onGain : 0; return g; }
+    const f = ctx.createBiquadFilter(), p = BA.stemLevelParams(c, level);
+    f.type = 'lowpass'; f.Q.value = 0; f.frequency.value = p.cutoff; f.connect(g);
+    g.gain.value = p.gain;
+    audio.stemFilters[i] = f;
+    return g;
+  });
+  audio.stemSrcs = bufs.map((buf, i) => {
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    src.connect(i < nb ? bus : audio.stemFilters[i - nb] || audio.stemGains[i - nb]);
+    if (pos < buf.duration) src.start(when, pos);
+    return src;
+  });
 }
 // 回傳 Promise<AudioBuffer|null>；null（非 Promise）＝此環境不可用，呼叫端走 HTMLAudio 退路
 function preloadTrack(url) {
@@ -6107,11 +6165,22 @@ function preloadTrack(url) {
     .catch((e) => { console.warn('[track] 預載失敗，改用 HTMLAudio：', url, e); if (trackCache.p === p) { trackCache.url = null; trackCache.p = null; } return null; });
   return p;
 }
-function playTrackAudio(url, startTime, offset = 0) {
+function playTrackAudio(url, startTime, offset = 0, stems = null) {
   stopTrackAudio();
   if (!url) return;
   audio.trackPlaying = true; // 同步設起來（即使還在解碼），scheduleStep 才不會冒出合成鼓
   const token = ++audio.trackToken;
+  if (stems) {
+    audio.stemMode = true; // 同步設起來：解碼中也不排合成層
+    const sp = preloadStems(stems);
+    if (stemCache.bufs && stemCache.key === BA.stemUrls(stems).join('|')) { startStemSources(stemCache.bufs, stems, startTime, offset); return; }
+    sp.then((bufs) => {
+      if (token !== audio.trackToken || !state.running) return;
+      if (bufs) startStemSources(bufs, stems, startTime, offset);
+      else playTrackAudio(url, startTime, offset);
+    });
+    return;
+  }
   const p = preloadTrack(url);
   if (!p) { playTrackEl(url, startTime, offset); return; }
   if (trackCache.url === url && trackCache.buf) { startTrackSource(trackCache.buf, startTime, offset); return; }
@@ -6156,6 +6225,18 @@ function playTrackEl(url, startTime, offset, late) {
 function stopTrackAudio(fadeSec = 0) {
   audio.trackToken++;
   const src = audio.trackSrc, gain = audio.trackGain;
+  if (audio.stemSrcs.length) {
+    const srcs = audio.stemSrcs, gains = audio.stemGains.concat(audio.stemFilters.filter(Boolean));
+    audio.stemSrcs = []; audio.stemGains = []; audio.stemFilters = []; audio.stemCurves = []; audio.trackGain = null;
+    try {
+      const now = audio.ctx.currentTime;
+      if (fadeSec > 0) gain.gain.setTargetAtTime(0, now, fadeSec / 3);
+      srcs.forEach((s) => { try { s.stop(fadeSec > 0 ? now + fadeSec : 0); } catch (e) {} });
+      const off = () => { gains.concat(srcs).concat([gain]).forEach((n) => { try { n.disconnect(); } catch (e) {} }); };
+      if (fadeSec > 0) setTimeout(off, fadeSec * 1000 + 100); else off();
+    } catch (e) {}
+  }
+  audio.stemMode = false;
   if (src) {
     audio.trackSrc = null; audio.trackGain = null;
     src.onended = null;
@@ -6388,7 +6469,7 @@ function drums(sec, bi, s, t, bar) {
 const LAYER_DEFS = BA.LAYER_DEFS;
 function playLayers(step, t) {
   const g = audio.layerGains;
-  if (!g || g.length !== 5) return;
+  if (!g || g.length !== 5 || audio.stemMode) return; // W7：有分軌就不疊合成層（調性對不上）
   const bar = step >> 4, s = step & 15;
   const ch = MUSIC.chords[bar % 4];
   const BAR = STEP * 16;
@@ -6406,8 +6487,8 @@ function playLayers(step, t) {
 // 依 ME().combo 對齊疊層增益：升層量化到下一拍淡入；降層（失誤）立即由上往下錯開淡出。
 // ctx 為 null／暫停（suspend）／未在遊玩時都不可丟錯。
 // 從「目前值」保持到 at 再線性漸變到 to（不跳值：例如升層尚未到拍就失誤，仍停在 0 而不會閃一下）。
-function setLayerGain(g, now, at, to, dur) {
-  const p = g.gain;
+function setLayerGain(g, now, at, to, dur) { rampParam(g.gain, now, at, to, dur); }
+function rampParam(p, now, at, to, dur) {
   const v = p.value;
   if (p.cancelAndHoldAtTime) p.cancelAndHoldAtTime(now); else { p.cancelScheduledValues(now); p.setValueAtTime(v, now); }
   p.setValueAtTime(v, at);
@@ -6423,6 +6504,7 @@ function syncLayers() {
   const down = BA.layerDownPlan(on.map((x, i) => x && i >= level), beat, L.staggerBeats);
   down.forEach(({ i, delay }) => {
     setLayerGain(g[i], now, now + delay, 0, L.downFade);
+    if (audio.stemGains[i] && !audio.stemCurves[i]) setLayerGain(audio.stemGains[i], now, now + delay, 0, L.downFade);
     on[i] = false;
   });
   let at = -1;
@@ -6430,7 +6512,18 @@ function syncLayers() {
     if (on[i]) continue;
     if (at < 0) at = Math.max(now, BA.nextBeatTime(now, songStart, beat));
     setLayerGain(g[i], now, at, L.onGain, L.upFade);
+    if (audio.stemGains[i] && !audio.stemCurves[i]) setLayerGain(audio.stemGains[i], now, at, L.onGain, L.upFade);
     on[i] = true;
+  }
+  if (level !== audio.stemLevel) { // W7 漸進疊層：升層同樣量化到下一拍，降層立刻
+    const up = level > audio.stemLevel, st = up ? Math.max(now, BA.nextBeatTime(now, songStart, beat)) : now, dur = up ? L.upFade : L.downFade;
+    audio.stemLevel = level;
+    audio.stemCurves.forEach((c, i) => {
+      if (!c) return;
+      const p = BA.stemLevelParams(c, level);
+      setLayerGain(audio.stemGains[i], now, st, p.gain, dur);
+      rampParam(audio.stemFilters[i].frequency, now, st, p.cutoff, dur);
+    });
   }
   renderPips(level);
   if (twoP()) renderPips(BA.layerLevel(NV().layerMeter, L.thresholds), false, 1); // W8：各自的疊層燈（音樂仍取兩人較高者）
@@ -6489,7 +6582,14 @@ function resetLayers() {
   renderPips(0, true);
   renderPips(0, true, 1);
   if (!ctx) return;
-  audio.layerGains.forEach((g) => { g.gain.cancelScheduledValues(0); g.gain.setValueAtTime(0, ctx.currentTime); g.gain.value = 0; });
+  audio.layerGains.concat(audio.stemGains).forEach((g) => { g.gain.cancelScheduledValues(0); g.gain.setValueAtTime(0, ctx.currentTime); g.gain.value = 0; });
+  audio.stemLevel = 0;
+  audio.stemCurves.forEach((c, i) => { // 有曲線的疊層回到第 0 層（不是靜音）
+    if (!c) return;
+    const p = BA.stemLevelParams(c, 0), f = audio.stemFilters[i].frequency, g = audio.stemGains[i].gain;
+    f.cancelScheduledValues(0); f.setValueAtTime(p.cutoff, ctx.currentTime); f.value = p.cutoff;
+    g.setValueAtTime(p.gain, ctx.currentTime); g.value = p.gain;
+  });
 }
 
 // V8 失真曲線（軟削波，算一次）
@@ -6681,7 +6781,7 @@ function shiftLead(delta) {
 function releaseLead() { // 前導結束：延後的音軌在這裡起播（只一次）
   const ta = lead && lead.track;
   lead = null;
-  if (ta && state.running) playTrackAudio(ta.url, songStart, ta.offset);
+  if (ta && state.running) playTrackAudio(ta.url, songStart, ta.offset, ta.stems);
 }
 function scheduleAhead() {
   guardLead();
@@ -8722,8 +8822,7 @@ function openBuild() {
   renderGoalList();
   { const c = goalChart(); $('#buildSong').textContent = c && c.meta ? '曲目：' + c.meta.title : ''; }
   stopAll();
-  const ta = chartAudioOf(goalChart()); // 預載對戰曲音檔（開局前導只有 0.35 秒，來不及現抓）
-  if (ta.url) preloadTrack(ta.url);
+  preloadChartAudio(chartAudioOf(goalChart())); // 預載對戰曲音檔（開局前導只有 0.35 秒，來不及現抓）
   if (!profile.starter) {
     show('#build');
     starterPick(() => { renderBuild(); show('#build'); });
@@ -9218,8 +9317,8 @@ function startSong(def, opts) {
   const ta = chartAudioOf(def);
   // B7①：單人即時時鐘下，音軌延到第 0 步要排的那一輪才起播（前導若被平移，音軌跟著新起點，只起播一次）；虛擬時鐘照舊立刻起播
   const defer = !!ta.url && clockOverride == null && !online.on;
-  if (ta.url && !defer) playTrackAudio(ta.url, songStart, ta.offset);
-  if (defer) { audio.trackPlaying = true; preloadTrack(ta.url); } // 跟 playTrackAudio 一樣同步設起來：前導期間不冒出合成鼓；解碼照舊從現在開始
+  if (ta.url && !defer) playTrackAudio(ta.url, songStart, ta.offset, ta.stems);
+  if (defer) { audio.trackPlaying = true; audio.stemMode = !!ta.stems; preloadChartAudio(ta); } // 跟 playTrackAudio 一樣同步設起來：前導期間不冒出合成鼓；解碼照舊從現在開始
   lead = { def, track: defer ? ta : null };
 }
 function startMatch(chartId) {
@@ -11628,8 +11727,8 @@ function lanPrepare(m) {
   online.prepare = m;
   online.replica = BA.createReplica({ chartId: m.chartId, seed: m.seed, loadouts: m.loadouts, seat: m.seat });
   initAudio();
-  const url = chartAudioOf(def).url;
-  const loaded = url ? Promise.resolve(preloadTrack(url)).catch(() => null) : Promise.resolve();
+  const cta = chartAudioOf(def);
+  const loaded = cta.stems ? preloadStems(cta.stems) : cta.url ? Promise.resolve(preloadTrack(cta.url)).catch(() => null) : Promise.resolve();
   Promise.all([audio.ctx.resume(), loaded]).then(() => { lanStatus('等其他人準備好…'); online.net.ready(); });
 }
 // 全員 ready：伺服器時鐘 startAt 換算成本機 AudioContext 時間，進入對局
@@ -11667,7 +11766,7 @@ function lanStart(m) {
   }, 10000);
   updateHud();
   const ta = chartAudioOf(def);
-  if (ta.url) playTrackAudio(ta.url, songStart, ta.offset);
+  if (ta.url) playTrackAudio(ta.url, songStart, ta.offset, ta.stems);
   renderLanPanels();
 }
 // 事件：自己的座位與世界事件照單人畫面處理；座位號換成「自己＝0、其他人＝1」讓既有的處理器（e.to === 0 是我被打…）直接可用
@@ -11983,6 +12082,16 @@ updateTamperUI();
 // B6 Q-S11：?dev 時提供 BA.dev.patchProfile(patch)——改欄位後照正常 save() 重新簽章（改完不會因此被判篡改；原有篡改標記保留），測試／除錯用
 if (new URLSearchParams(location.search).has('dev')) {
   document.body.classList.add('dev'); // W24：顯示 .dev-only（一鍵解鎖）
+  // W7：?dev&stems=<曲id> 試聽分軌，不用改譜面：讀 assets/music/stems/<曲id>/stems.json（tools/make-test-stems.mjs 會產生測試用的）
+  const stemId = new URLSearchParams(location.search).get('stems');
+  if (stemId && BA.charts[stemId]) {
+    fetch(`assets/music/stems/${stemId}/stems.json`).then((r) => r.json()).then((st) => {
+      const errs = BA.validateChart({ ...BA.charts[stemId], stems: st });
+      if (errs.length) { errs.forEach((m) => console.error(m)); return; }
+      BA.charts[stemId].stems = st;
+      console.info(`[stems] ${stemId} 改用分軌：底層 ${st.base.length} 條、疊層 ${st.layers.length} 條`);
+    }).catch((e) => console.warn('[stems] 讀不到 stems.json：', e));
+  }
   BA.dev = BA.dev || {};
   BA.dev.patchProfile = (patch) => {
     Object.assign(profile, patch || {});
