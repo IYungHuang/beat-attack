@@ -42,7 +42,7 @@ test('stemCurve：內建名稱與自訂陣列都能解析；不認得就是 null
   assert.equal(BA.stemCurve(mine), mine);
 });
 
-test('內建曲線：六個層級、由小到大、由悶到清楚，最高層完全打開', () => {
+test('內建曲線：六個層級、由小到大，最高層完全打開', () => {
   for (const [name, c] of Object.entries(BA.STEM_CURVES)) {
     assert.equal(c.length, 6, name);
     for (let i = 1; i < 6; i++) {
@@ -52,7 +52,7 @@ test('內建曲線：六個層級、由小到大、由悶到清楚，最高層�
     assert.deepEqual(c[5], [0, 20000], name);
   }
   assert.ok(BA.STEM_CURVES.vocal[0][0] <= -15, '人聲一開始很小聲');
-  assert.ok(BA.STEM_CURVES.vocal[0][1] <= 1000, '人聲一開始很悶');
+  for (const c of Object.values(BA.STEM_CURVES)) assert.ok(c.every((r) => r[1] === 20000), '內建曲線不濾波（製作人：悶聲很怪）');
   assert.ok(BA.STEM_CURVES.vocal[2][0] < 0, '人聲到第 2 層還沒全開（不是全有全無）');
 });
 

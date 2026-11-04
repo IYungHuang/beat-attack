@@ -103,7 +103,7 @@ try {
   assert.equal(s.starts.length, 5); assert.deepEqual(s.values, [0, 0, 0]);
   await stopRun(page);
 
-  // 漸進曲線：開局兩條都有聲但很小、人聲很悶；一階一階打開；回到第 0 層而不是靜音
+  // 漸進曲線：開局兩條都有聲但很小；一階一階變大；回到第 0 層而不是靜音
   await begin(page, { base: ['/teststem/40-110.wav'], layers: ['/teststem/40-440.wav', '/teststem/40-1320.wav'], curves: ['backing', 'vocal'] });
   await page.waitForFunction(() => audio.stemSrcs.length === 3, null, { timeout: T(15000) });
   await inGame(page);
@@ -111,7 +111,7 @@ try {
   s = await P();
   assert.equal(s.lv, 0);
   assert.deepEqual(s.g, [0.251, 0.126], `第 0 層：-12 dB／-18 dB：${s.g}`);
-  assert.deepEqual(s.f, [2500, 800]);
+  assert.deepEqual(s.f, [20000, 20000], '不濾波');
   await page.evaluate(() => {
     window.__rms = (node) => { const a = audio.ctx.createAnalyser(); a.fftSize = 2048; node.connect(a); return () => { const d = new Float32Array(a.fftSize); a.getFloatTimeDomainData(d); return Math.sqrt(d.reduce((t, v) => t + v * v, 0) / d.length); }; };
     window.__v = window.__rms(audio.stemGains[1]);
@@ -123,8 +123,9 @@ try {
     await page.evaluate((m) => { ME().layerMeter = m; syncLayers(); }, i ? BA_THR(i - 1) : 0);
     await page.waitForFunction(([g, f]) => Math.abs(audio.stemGains[1].gain.value - g) < 0.01 && Math.abs(audio.stemFilters[1].frequency.value - f) < f * 0.02, [g, f], { timeout: T(5000) });
   };
-  await toLevel(2, 0.316, 2500);
-  s = await P(); assert.equal(s.lv, 2); assert.ok(s.g[0] > 0.99, `伴奏第 2 層全開：${s.g}`);
+  await toLevel(2, 0.316, 20000);
+  await page.waitForFunction(() => audio.stemGains[0].gain.value > 0.99, null, { timeout: T(4000) }); // 伴奏第 2 層全開
+  s = await P(); assert.equal(s.lv, 2);
   await page.waitForTimeout(T(100));
   const v2 = await page.evaluate(() => window.__v());
   assert.ok(v2 > v0 * 2, `音量真的變大：${v0} → ${v2}`);

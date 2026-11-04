@@ -1156,6 +1156,23 @@ body:not(.in-game) #skimHandLayer { display: none; }
 .ss-arrow { flex: none; width: 48px; height: 64px; border-radius: 12px; border: 1px solid rgba(255,255,255,.25); background: rgba(16,12,36,.7); color: #fff; font-size: 26px; cursor: pointer; z-index: 6; }
 .ss-arrow:disabled { opacity: .3; cursor: not-allowed; }
 #ssEmpty { padding: 80px 0; font-size: 18px; color: var(--dim); }
+/* 聆聽模式：和選曲同一套暗底＋曲目主題色 */
+#listen { background: #07060f; --ss-a: #7c4dff; --ss-b: #00e5ff; }
+#listen .ls-bg { position: absolute; inset: 0; pointer-events: none; opacity: .55; background: linear-gradient(135deg, var(--ss-a), var(--ss-b)); }
+#listen .ls-bg::after { content: ""; position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 45%, rgba(7,6,15,.1), rgba(7,6,15,.9)); }
+#listen .wrap { position: relative; min-height: 100%; max-width: 560px; gap: 16px; align-items: center; justify-content: center; text-align: center; }
+#lsCover { width: min(100%, 360px); aspect-ratio: 240 / 150; border-radius: 12px; overflow: hidden; line-height: 0; background: #000; box-shadow: 0 12px 40px rgba(0,0,0,.55); }
+#lsCover svg, #lsCover img { width: 100%; height: 100%; display: block; object-fit: cover; }
+#lsTitle { font-family: var(--f-display); font-size: 28px; font-weight: 800; color: #fff; }
+#listen .title, #listen .title small { color: #fff; }
+#listen .btn-ghost { color: #fff; border-color: rgba(255,255,255,.35); }
+#lsPlayer { width: 100%; display: flex; align-items: center; gap: 12px; }
+#lsPlay { flex: none; width: 52px; height: 52px; border-radius: 50%; border: 1px solid rgba(255,255,255,.3); background: rgba(255,255,255,.1); color: #fff; font-size: 20px; line-height: 1; cursor: pointer; }
+#lsPlay:hover { background: rgba(255,255,255,.2); }
+#lsSeek { flex: 1; min-width: 0; accent-color: var(--ss-b); cursor: pointer; }
+#listen .ls-time { flex: none; font-variant-numeric: tabular-nums; font-size: 14px; color: rgba(255,255,255,.75); }
+#listen .hint { color: rgba(255,255,255,.6); }
+#lsMsg { color: #ff8b8b; font-size: 14px; }
 @media (max-width: 519px) {
   #songSelect .title { font-size: 28px; }
   #ssStage { height: 510px; }
@@ -4118,10 +4135,33 @@ document.documentElement.dataset.theme = window.__theme;
     </div>
     <div class="cta" style="justify-content:center">
       <button class="btn-main" id="ssConfirm">選這首</button>
+      <button class="btn-ghost" id="ssListen" type="button"><span class="icon">🎧</span> 聆聽</button>
       <button class="btn-ghost" id="ssBack">回主選單</button>
       <button class="btn-ghost" id="ssMute" type="button" aria-pressed="false" aria-label="試聽聲音開關"><span class="icon">🔊</span> <span class="lbl">試聽開</span></button>
     </div>
-    <span class="hint">← → 切換　T 難度　Enter 確認　M 靜音　Esc 返回</span>
+    <span class="hint">← → 切換　T 難度　Enter 確認　L 聆聽　M 靜音　Esc 返回</span>
+  </div>
+</section>
+
+<!-- 聆聽模式：聽完整混音 -->
+<section class="screen" id="listen" hidden>
+  <div class="ls-bg" aria-hidden="true"></div>
+  <div class="wrap">
+    <div class="title">聆聽<small>LISTEN</small></div>
+    <div id="lsCover"></div>
+    <div id="lsTitle"></div>
+    <div id="lsPlayer">
+      <button id="lsPlay" type="button" aria-label="暫停">❚❚</button>
+      <span class="ls-time" id="lsNow">0:00</span>
+      <input id="lsSeek" type="range" min="0" max="1" step="0.1" value="0" aria-label="播放位置">
+      <span class="ls-time" id="lsTotal">0:00</span>
+    </div>
+    <p id="lsMsg" hidden>音檔載入失敗</p>
+    <div class="cta" style="justify-content:center">
+      <button class="btn-main" id="lsPick" type="button">選這首對戰</button>
+      <button class="btn-ghost" id="lsBack" type="button">返回選曲</button>
+    </div>
+    <span class="hint">空白鍵 播放／暫停　← → 前後 5 秒　Esc 返回</span>
   </div>
 </section>
 
@@ -7485,8 +7525,9 @@ function stopMenuBgm(fadeOut = false) {
 // ======================================================================
 // 畫面切換
 // ======================================================================
-const SCREENS = ['#menu', '#songSelect', '#build', '#shop', '#pickModal', '#pause', '#results', '#demoModal', '#twoP', '#result2p', '#lan', '#resultLan', '#replayView', '#daily', '#talents', '#petDex', '#petDetail'];
+const SCREENS = ['#menu', '#songSelect', '#listen', '#build', '#shop', '#pickModal', '#pause', '#results', '#demoModal', '#twoP', '#result2p', '#lan', '#resultLan', '#replayView', '#daily', '#talents', '#petDex', '#petDetail'];
 function show(sel) {
+  if (sel !== '#listen') stopListen();
   closeDemo();
   $('#codexModal').hidden = true;
   closeSettings();
@@ -7508,6 +7549,7 @@ function show(sel) {
   if (petRevealPending) setTimeout(tryPetReveal, 0); // W12a：延後的搭檔揭示
 }
 function hideScreens() {
+  stopListen();
   closeDemo();
   $('#mechTip').hidden = true;
   $('#codexModal').hidden = true;
@@ -10783,6 +10825,9 @@ function ssMeta() { // 與位置無關的狀態：選取、背景、主題色、
   }
   $('#ssPrev').disabled = ssIdx <= 0;
   $('#ssNext').disabled = ssIdx >= n - 1;
+  const canListen = !!cur && !!chartAudioOf(cur).url; // 合成曲沒有完整音檔
+  $('#ssListen').disabled = !canListen;
+  $('#ssListen').title = canListen ? '' : '這首是即時合成的，沒有完整音檔';
 }
 function ssTick(t) {
   const dt = Math.min(0.04, Math.max(0.001, (t - ssLastT) / 1000));
@@ -10916,16 +10961,21 @@ function ssRender() {
 function ssCovers() { // 只在畫面可見時繪製（display:none 容器內漸層 id 會失效）
   const list = songList();
   ssCards().forEach((card, i) => {
-    const box = card.querySelector('.sc-cover'), meta = list[i].meta;
-    const gen = () => { box.innerHTML = BA.coverSvg(meta, { width: 240, height: 150 }); };
-    if (typeof meta.cover === 'string' && meta.cover) {
-      const img = document.createElement('img');
-      img.alt = meta.title;
-      img.addEventListener('error', gen);
-      img.setAttribute('src', meta.cover);
-      box.textContent = ''; box.appendChild(img);
-    } else gen();
+    ssCoverInto(card.querySelector('.sc-cover'), list[i].meta);
   });
+}
+function ssCoverInto(box, meta, idPrefix = '') { // idPrefix：同一首同時畫兩張時避開重複的漸層 id（否則會指到隱藏的那張，漸層失效）
+  const gen = () => {
+    const svg = BA.coverSvg(meta, { width: 240, height: 150 });
+    box.innerHTML = idPrefix ? svg.replace(/\bid="/g, `id="${idPrefix}`).replace(/url\(#/g, `url(#${idPrefix}`).replace(/href="#/g, `href="#${idPrefix}`) : svg;
+  };
+  if (typeof meta.cover === 'string' && meta.cover) {
+    const img = document.createElement('img');
+    img.alt = meta.title;
+    img.addEventListener('error', gen);
+    img.setAttribute('src', meta.cover);
+    box.textContent = ''; box.appendChild(img);
+  } else gen();
 }
 function openSongSelect() {
   stopAll();
@@ -10952,6 +11002,73 @@ function ssConfirm() {
   profile.lastSong = c.id; save();
   openBuild();
 }
+// 聆聽模式：從頭聽完整混音（試聽只循環幾小節）。音量和對局相同，不受試聽靜音影響；離開畫面就停（show／hideScreens）
+const listen = { el: null, seeking: false };
+function openListen() {
+  const c = songList()[ssIdx], url = c && chartAudioOf(c).url;
+  if (!url) return;
+  stopPreview();
+  show('#listen');
+  const th = c.meta.theme || {}, root = $('#listen');
+  root.style.setProperty('--ss-a', th.primary || '#7c4dff');
+  root.style.setProperty('--ss-b', th.secondary || '#00e5ff');
+  ssCoverInto($('#lsCover'), c.meta, 'ls-');
+  $('#lsTitle').textContent = c.meta.title;
+  $('#lsMsg').hidden = true;
+  listen.seeking = false;
+  const a = listen.el = new Audio(url), dur = () => (isFinite(a.duration) ? a.duration : BA.chartDuration(c));
+  a.volume = 0.85;
+  const paint = () => {
+    if (listen.el !== a) return;
+    const d = dur(), seek = $('#lsSeek');
+    seek.max = d;
+    if (!listen.seeking) seek.value = a.currentTime;
+    $('#lsNow').textContent = BA.formatDuration(listen.seeking ? +seek.value : a.currentTime);
+    $('#lsTotal').textContent = BA.formatDuration(d);
+    const play = $('#lsPlay'), paused = a.paused || a.ended;
+    play.textContent = paused ? '▶' : '❚❚';
+    play.setAttribute('aria-label', paused ? '播放' : '暫停');
+  };
+  listen.paint = paint;
+  ['timeupdate', 'loadedmetadata', 'play', 'pause', 'ended', 'seeked'].forEach((ev) => a.addEventListener(ev, paint));
+  a.addEventListener('error', () => { if (listen.el === a) $('#lsMsg').hidden = false; });
+  paint();
+  a.play().catch(paint);
+}
+function stopListen() {
+  const a = listen.el;
+  if (!a) return;
+  listen.el = null;
+  a.pause();
+  a.removeAttribute('src');
+  a.load();
+}
+function listenToggle() {
+  const a = listen.el;
+  if (!a) return;
+  if (a.paused || a.ended) a.play().catch(() => {}); else a.pause();
+  listen.paint();
+}
+function listenBack() {
+  show('#songSelect');
+  const cur = songList()[ssIdx];
+  if (cur) startPreview(cur);
+  $('#ssList').focus({ preventScroll: true });
+}
+function listenSeekBy(d) {
+  const a = listen.el;
+  if (!a) return;
+  a.currentTime = Math.max(0, Math.min(isFinite(a.duration) ? a.duration : Infinity, a.currentTime + d));
+  listen.paint();
+}
+function listenKey(e) { // 回傳 true＝已處理
+  if ($('#listen').hidden) return false;
+  const k = e.key;
+  if (k === 'Escape') { e.preventDefault(); listenBack(); return true; }
+  if (k === 'ArrowLeft' || k === 'ArrowRight') { e.preventDefault(); listenSeekBy(k === 'ArrowLeft' ? -5 : 5); return true; }
+  if (e.code === 'Space' && !(e.target && e.target.tagName === 'BUTTON')) { e.preventDefault(); if (!e.repeat) listenToggle(); return true; }
+  return e.key.toLowerCase() === 'p'; // 不要觸發暫停
+}
 function ssKey(e) { // 回傳 true＝已處理
   if ($('#songSelect').hidden) return false;
   const k = e.key;
@@ -10960,6 +11077,7 @@ function ssKey(e) { // 回傳 true＝已處理
   if (k === 'ArrowRight') { e.preventDefault(); ssMove(1); return true; }
   if (k === 'Enter' && !(e.target && e.target.tagName === 'BUTTON')) { e.preventDefault(); if (!$('#ssConfirm').disabled) ssConfirm(); return true; }
   if (k === 'm' || k === 'M') { e.preventDefault(); setPreviewMute(!profile.previewMute); return true; }
+  if (k === 'l' || k === 'L') { e.preventDefault(); if (!$('#ssListen').disabled) openListen(); return true; }
   return e.key.toLowerCase() === 'p'; // 選曲時不要觸發暫停
 }
 
@@ -11845,6 +11963,12 @@ document.querySelectorAll('#twoP .tp-split button').forEach((b) => b.addEventLis
 $('#r2Again').addEventListener('click', () => start2P(state.chartId));
 $('#r2Menu').addEventListener('click', toMenu);
 $('#ssConfirm').addEventListener('click', ssConfirm);
+$('#ssListen').addEventListener('click', openListen);
+$('#lsPlay').addEventListener('click', listenToggle);
+$('#lsBack').addEventListener('click', listenBack);
+$('#lsPick').addEventListener('click', ssConfirm);
+$('#lsSeek').addEventListener('input', () => { listen.seeking = true; if (listen.paint) listen.paint(); });
+$('#lsSeek').addEventListener('change', () => { listen.seeking = false; if (listen.el) listen.el.currentTime = +$('#lsSeek').value; });
 $('#ssBack').addEventListener('click', toMenu);
 $('#ssPrev').addEventListener('click', () => ssMove(-1));
 $('#ssNext').addEventListener('click', () => ssMove(1));
@@ -12284,6 +12408,7 @@ $('#twoP').addEventListener('click', (e) => { if (e.detail > 0 && e.target.close
 window.addEventListener('keydown', (e) => {
   if (tpKey(e)) return; // W8：雙人準備畫面（按鍵測試、準備）
   if (ssKey(e)) return;
+  if (listenKey(e)) return;
   if (e.repeat) return;
   const k = e.key.toLowerCase();
   if (!$('#demoModal').hidden) {
