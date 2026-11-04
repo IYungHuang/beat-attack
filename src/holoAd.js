@@ -613,7 +613,7 @@
       if (o.spinHold != null) spin.hold = !!o.spinHold;
       if (o.mt != null) motT = o.mt;
     }
-    return { group, update, dispose, stats, force, probe, isReady: () => ready, place: PLACE };
+    return { group, update, dispose, stats, force, probe, isReady: () => ready, place: PLACE, phaseNow: () => seq.phase };
   }
 
   BA.createHoloAd = createHoloAd;
