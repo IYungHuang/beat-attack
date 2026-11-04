@@ -1287,7 +1287,7 @@
     const heroBezel = new THREE.Mesh(new THREE.BoxGeometry(HERO.w + 8, HERO.h + 8, 3), new THREE.MeshBasicMaterial({ color: 0x050506, fog: false }));
     heroBezel.position.set(HERO.x, HERO.y, HERO.z - 2);
     heroGroup.add(heroBezel);
-    // W25 街景模式的底板：取代工整黑框。邊緣用雜訊侵蝕成不規則、斑駁的樣子，表面有粗顆粒
+    // W25 街景模式的底板：取代工整黑框。邊緣是數位破損（方塊、掃描線錯位），表面有粗顆粒
     const boardBackMat = new THREE.ShaderMaterial({
       uniforms: { uTime: { value: 0 }, uFade: { value: 1 }, uAspect: { value: 1 } },
       vertexShader: UV_VERT,
@@ -1296,17 +1296,25 @@
         'varying vec2 vUv; varying vec3 vWorld;',
         NOISE_GLSL,
         'void main() {',
-        '  vec2 q = vec2(vUv.x * uAspect, vUv.y);',
-        // 離矩形邊的距離（以高度為 1）
-        '  float d = min(min(vUv.x, 1.0 - vUv.x) * uAspect, min(vUv.y, 1.0 - vUv.y));',
-        // 粗細兩層雜訊侵蝕：大塊缺角＋細碎毛邊
-        '  float n = vnoise(q * 9.0) * 0.6 + vnoise(q * 27.0) * 0.28 + vnoise(q * 80.0) * 0.12;',
-        '  float a = smoothstep(0.0, 0.006, d - n * 0.075 + 0.012);',
-        // 內部偶有剝落的小洞（只在靠邊處）
-        '  a *= 1.0 - step(0.8, vnoise(q * 60.0)) * (1.0 - smoothstep(0.03, 0.08, d));',
-        '  if (a < 0.02) discard;',
+        // 數位破損：幾條橫列整條錯位（掃描線撕裂），邊緣由硬邊方塊組成、越外越稀疏，少數方塊會跳動
+        '  float row = floor(vUv.y * 44.0);',
+        '  float rowOn = step(0.74, hash12(vec2(row, 3.1)));',
+        '  float shift = rowOn * (hash12(vec2(row, 8.7 + floor(uTime * 1.5) * step(0.8, hash12(vec2(row, 5.0))))) - 0.5) * 0.09;',
+        '  vec2 uv2 = vec2(vUv.x + shift, vUv.y);',
+        '  vec2 q = vec2(uv2.x * uAspect, uv2.y);',
+        '  vec2 fine = floor(q * 64.0), coarse = floor(q * 22.0);',
+        '  vec2 cq = (fine + 0.5) / 64.0;',
+        '  float d = min(min(cq.x, uAspect - cq.x), min(cq.y, 1.0 - cq.y));',
+        '  if (d <= 0.0) discard;',
+        '  float tick = floor(uTime * 5.0);',
+        '  float jf = hash12(fine + 0.5 + tick * step(0.93, hash12(fine + 2.0)));',
+        '  float jc = hash12(coarse + 7.5 + floor(uTime * 2.0) * step(0.9, hash12(coarse + 4.0)));',
+        '  float keep = smoothstep(0.0, 0.07, d);',
+        '  if (jf > keep + 0.05 || jc > smoothstep(-0.01, 0.045, d) + 0.12) discard;',
+        '  float a = 1.0;',
         '  float gr = hash12(floor(gl_FragCoord.xy / 2.0) + floor(uTime * 16.0) * vec2(7.0, 13.0));',
-        '  vec3 col = vec3(0.002, 0.0017, 0.003) + vec3(0.016, 0.014, 0.02) * pow(gr, 3.0) + vec3(0.003) * vnoise(q * 14.0);',
+        '  vec3 col = vec3(0.002, 0.0017, 0.003) + vec3(0.016, 0.014, 0.02) * pow(gr, 3.0);',
+        '  col += vec3(0.012, 0.05, 0.06) * step(0.985, hash12(fine + 11.0)) * (1.0 - smoothstep(0.0, 0.06, d));', // 邊上偶有帶色的壞點
         '  gl_FragColor = vec4(col, a * uFade);',
         OUT_GLSL,
         '}',
