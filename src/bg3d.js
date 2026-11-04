@@ -1985,6 +1985,8 @@
 
     // 5.4b 巨型全息廣告（src/holoAd.js；只在 neon 主題＋主選單＋非行動裝置）
     const holoAd = BA.createHoloAd && !isMobile ? BA.createHoloAd(THREE, scene, { renderer }) : null;
+    // W25b 街景的車流與行人（src/streetLife.js）：只在街景模式；手機只留少量車
+    const life = BA.createStreetLife ? BA.createStreetLife(THREE, scene, isMobile ? { cars: 5, people: 0 } : {}) : null;
     const reducedMotion = () => !!((document.body && document.body.classList.contains('reduced-motion')) || (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches));
 
     // 5.5 斜切雨絲（Shader：進入探照燈光錐時增亮）
@@ -2838,7 +2840,7 @@
       prewarmBusy = true;
       // compileAsync 在呼叫當下就同步收集物件、送出編譯，之後只是等完成——呼叫完立刻恢復選單的可見狀態與相機圖層
       syncVisibility(true);
-      heroGroup.visible = true; streetMesh.visible = true; // W25：街景平面只在選單出現、圖又比預熱晚到；先一起編譯，免得之後多編一個程式（下面 syncVisibility 會還原）
+      heroGroup.visible = true; streetMesh.visible = true; if (life) life.group.visible = true; // W25：街景平面只在選單出現、圖又比預熱晚到；先一起編譯，免得之後多編一個程式（下面 syncVisibility 會還原）
       const mask = camera.layers.mask; camera.layers.enableAll(); // 躁動對局用的相機圖層與選單不同：預熱時全部看得到
       const texs = new Set();
       scene.traverseVisible((o) => { const ms = Array.isArray(o.material) ? o.material : [o.material]; ms.forEach((m) => { if (!m) return; Object.values(m).forEach((v) => { if (v && v.isTexture) texs.add(v); }); if (m.uniforms) Object.values(m.uniforms).forEach((u) => { if (u && u.value && u.value.isTexture) texs.add(u.value); }); }); });
@@ -2905,6 +2907,7 @@
       // W25 街景模式（只在選單）：顯示預算街景，關掉被它取代的城市元件
       const st = streetActive() && !inGame;
       setVis(streetMesh, st);
+      if (life) life.setVisible(st);
       placeHero();
       if (bust && !st) setVis(bust.group, false);
       // 全息人像：街景模式站在街道中央的地面上（街景地面 y 0、離鏡頭約 320 m、高約 95 m）；否則回原位
@@ -3125,6 +3128,7 @@
       }
 
       const figureOn = updateCenter(dt);
+      if (life) life.update(dt, { low: quality === 'low', reduced: reducedMotion() });
       if (holoAd) holoAd.update(dt, tSec, { active: curTheme === 'neon' && !inGame && figureOn, low: quality === 'low', reduced: reducedMotion(), pulse: curPulse, fog: scene.fog, camera });
       afterHolo();
 
@@ -3133,9 +3137,15 @@
       const k = 1 - Math.exp(-dt * 2.5);
       cameraParallax.x += (parTarget.x - cameraParallax.x) * k;
       cameraParallax.y += (parTarget.y - cameraParallax.y) * k;
-      camera.position.x = cameraParallax.x;
-      camera.position.y = 15 + cameraParallax.y * 0.6;
-      camera.lookAt(cameraParallax.x * 0.85, 15 + cameraParallax.y * 0.3, -450);
+      if (streetMesh.visible) {
+        // W25b 街景模式：鏡頭固定在算圖的位置（高 15、x 0），晃動只轉視角；一移動位置，即時的人車就和背景對不上（腳浮到招牌上）
+        camera.position.set(0, 15, 120);
+        camera.lookAt(cameraParallax.x * 0.85, 15, -450);
+      } else {
+        camera.position.x = cameraParallax.x;
+        camera.position.y = 15 + cameraParallax.y * 0.6;
+        camera.lookAt(cameraParallax.x * 0.85, 15 + cameraParallax.y * 0.3, -450);
+      }
 
       // 對局中也做故障後處理（PM：反烏托邦的招牌干擾）。原本 200ms 長任務來自第一次觸發時才配置全尺寸
       // FramebufferTexture＋編譯 shader；現已改為主題切換／resize 時預配置、預編譯並預熱（見 prepareGlitch）。
@@ -3192,7 +3202,8 @@
       },
       setPaused: function (on) { paused = !!on; canvas.style.display = paused ? 'none' : ''; },
       _holo: holoAd,
-      _center: function () { return { street: streetMesh.visible, bustReady: !!bust, mode: center.mode, t: center.t, fade: center.fade, period: BUST.period, show: BUST_SHOW, holoVis: !!holoAd && holoAd.group.visible, heroVis: heroGroup.visible, bustVis: !!bust && bust.group.visible, posterHasHead: center.hasHead, heroX: heroMesh.position.x, heroZ: heroMesh.position.z, bustX: bust ? bust.group.position.x : null, bustZ: bust ? bust.group.position.z : null, rot: bust ? bustRot() : 0, crt: center.crt, scan: center.scan, tear: center.tear, grain: heroMat.uniforms.uGrain.value, roughBack: boardBack.visible, bezelVis: heroBezel.visible, tileOrder: heroMat.uniforms.uOrd.value.slice(), tilesOn: center.crt >= 1 ? 9 : heroMat.uniforms.uOrd.value.filter((n) => center.crt > n / 9 * 0.72).length }; }, // W25 測試用
+      _life: life,
+      _center: function () { return { street: streetMesh.visible, bustReady: !!bust, mode: center.mode, t: center.t, fade: center.fade, period: BUST.period, show: BUST_SHOW, holoVis: !!holoAd && holoAd.group.visible, heroVis: heroGroup.visible, bustVis: !!bust && bust.group.visible, posterHasHead: center.hasHead, heroX: heroMesh.position.x, heroZ: heroMesh.position.z, bustX: bust ? bust.group.position.x : null, bustZ: bust ? bust.group.position.z : null, rot: bust ? bustRot() : 0, crt: center.crt, scan: center.scan, tear: center.tear, cam: camera.position.toArray().map((v) => +v.toFixed(3)), grain: heroMat.uniforms.uGrain.value, roughBack: boardBack.visible, bezelVis: heroBezel.visible, tileOrder: heroMat.uniforms.uOrd.value.slice(), tilesOn: center.crt >= 1 ? 9 : heroMat.uniforms.uOrd.value.filter((n) => center.crt > n / 9 * 0.72).length }; }, // W25 測試用
       _centerSeek: function (t) { center.t = t; centerStage(); },
       _mirage: {
         state: function () { return { on: mirageOn && dystoOn, surge: +mirageSurge.toFixed(3), amp: +mirageMat.uniforms.uAmp.value.toFixed(3), low: mirageMat.uniforms.uLow.value === 1, hz: +mirageMat.uniforms.uHz.value.toFixed(4), tex: mirageTex ? [mirageTex.image.width, mirageTex.image.height] : null }; },
@@ -3225,7 +3236,7 @@
       updateParallax: function (sway, tilt) {
         // sway 為 CSS 鏡頭擺動（度），選單待機約 ±2.2，對局 shift 可達 ±26 → 夾限避免 ±910 的暴衝
         const tx = (sway || 0) * 14;
-        const pk = streetActive() ? 0.15 : 1; // 街景是一張平面：視差縮小，免得露出是平的
+        const pk = streetActive() ? 0.15 : 1; // 街景模式只轉視角，幅度縮小（畫面左右留的邊有限）
         parTarget.x = Math.max(-PAR_MAX_X, Math.min(PAR_MAX_X, tx)) * pk;
         const ty = ((typeof tilt === 'number' ? tilt : 15) - 15) * 1.2;
         parTarget.y = Math.max(-30, Math.min(30, ty));
@@ -3253,6 +3264,7 @@
       destroy: function () {
         if (animId) cancelAnimationFrame(animId);
         if (holoAd) holoAd.dispose();
+        if (life) life.dispose();
         if (composer) composer.dispose();
         if (mirageTex) mirageTex.dispose();
         mirageMat.dispose(); mirageQuad.geometry.dispose();

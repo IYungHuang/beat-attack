@@ -71,8 +71,9 @@ try {
   assert.ok(Math.abs((await c()).rot - Math.PI * 2) < 1e-3, '兩次合起來轉滿一圈');
 
   // 進對局：看板、半身像、女體都不出現；回選單恢復
-  await page.evaluate(() => startMatch('full'));
-  await page.waitForTimeout(T(1200));
+  await page.evaluate(() => { profile.loadout = ['FOG']; startMatch('full'); });
+  await page.waitForFunction(() => document.body.classList.contains('in-game') && state.mode === 'song', null, { timeout: T(5000) });
+  await page.waitForTimeout(T(800));
   s = await c();
   assert.equal(s.bustVis, false, '對局沒有半身像'); assert.equal(s.heroVis, false, '對局沒有看板');
   await page.evaluate(() => { stopAll(); toMenu(); });
