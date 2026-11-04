@@ -100,7 +100,7 @@ node tools/sim-nova.mjs [曲 id] --human [--runs 2000] [--seed N]
 
 工具的「標題」與「難度」欄位在譜面原本沒有 `meta` 時，第一次填入會自動補上預設主題（主色 `#ff3d6e`、副色 `#37e8ff`、紋樣 `pulse`），之後可手改 `charts/<id>.js` 的 `meta.theme`。
 
-目前內建 12 份（清單見 `charts/manifest.js`）：full（霓虹心跳）、night、overclock、redline、echo、goal、tempest、shells、equator、abyssal、neural 共 11 首可在選曲畫面選到；`charts/practice.js`（練習曲）沒有 `meta`，不進選曲畫面，只在教學與練習中使用。
+目前內建 13 份（清單見 `charts/manifest.js`）：full（霓虹心跳）、night、overclock、redline、echo、goal、tempest、shells、equator、abyssal、neural 共 11 首可在選曲畫面選到；`charts/practice.js`（練習曲）沒有 `meta`，不進選曲畫面，只在教學與練習中使用。
 
 ### 起音分析工具（mp3 曲照歌對拍）
 

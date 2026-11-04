@@ -84,6 +84,14 @@
 
 `tests/browser/track-buffer.mjs` 驗的是混音播放，用 tempest 時要先拿掉 `stems`。
 
+## 第六首：kiminokoe（君の声が呼ぶ方へ，新曲，2026-11-04）
+
+製作人只給四軌分軌（184 秒），完整混音由分軌相加而成，所有軌降 1.3 dB（-14.4 LUFS）。180 BPM、`feel: 2`、offset 0.009，全曲漂移 2 ms。136 小節、★3（密度 1.61）、目標 5800（每張牌 20 分）。牌用 `--suggest --grid 2 --min-pct 50 --link-quiet --card-cost 2.5` 產生，編排比照 echo：只有副歌與終章四軌，主歌不放攻防。合成層的和弦取 G 小調（Gm、Eb、Bb、F，手機退回混音時才聽得到），是估的。
+
+平衡（sim-suite）：easy／normal／hard／hell 86.2／35.8／9.7／0.5，全曲目中位數仍在目標內，這首偏難，未再校正。`src/songHints.js` 只加這首一列；完整重算會把新手推薦換成 night、abyssal、full，要由製作人決定。
+
+新增曲目會改 `charts/manifest.js`，也就改了 `cfgHash`（網頁與伺服器要同 commit 部署），並改變每日挑戰的輪替。
+
 ## 還沒做
 
 - W7 目標裡「落牌回饋改用與調性無關的打擊音效」。

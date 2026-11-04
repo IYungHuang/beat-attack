@@ -73,3 +73,14 @@ test('分軌曲目：redline、echo、shells、goal、tempest 都用漸進曲線
   assert.equal(tempest.offset, 0.045);
   assert.equal(tempest.sections.reduce((n, s) => n + s.bars, 0), 67);
 });
+
+test('新曲 kiminokoe（君の声が呼ぶ方へ）：全曲 136 小節、★3、180 BPM 半速感，分軌與混音都在，已登錄', () => {
+  const k = loadChart('kiminokoe');
+  assert.deepEqual(BA.validateChart(k), []);
+  assert.equal(k.bpm, 180); assert.equal(k.feel, 2); assert.equal(k.offset, 0.009); assert.equal(k.meta.offset, 0.009);
+  assert.equal(k.meta.title, '君の声が呼ぶ方へ'); assert.equal(k.meta.difficulty, 3);
+  assert.equal(k.sections.reduce((n, s) => n + s.bars, 0), 136);
+  assert.deepEqual(k.stems.curves, ['backing', 'vocal']);
+  for (const u of [...k.stems.base, ...k.stems.layers, k.audio]) assert.ok(fs.existsSync(new URL('../' + u, import.meta.url)), u);
+  assert.ok(read('charts/manifest.js').includes("'kiminokoe.js'"));
+});

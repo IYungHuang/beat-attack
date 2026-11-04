@@ -66,6 +66,10 @@
         "easy": 84,
         "normal": 55.1
       },
+      "kiminokoe": {
+        "easy": 86.2,
+        "normal": 35.8
+      },
       "neural": {
         "easy": 83.7,
         "normal": 52.2
