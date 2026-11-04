@@ -25,6 +25,8 @@ try {
   assert.ok(Math.abs(s.heroX) < 20, `看板在中央：x=${s.heroX}`);
   assert.ok(Math.abs(s.bustX - s.heroX) < 12, `半身像在看板前：${s.bustX} vs ${s.heroX}`);
   assert.ok(s.bustZ > s.heroZ, '半身像在看板前方');
+  assert.ok(s.grain > 0, `看板與半身像有顆粒感：${s.grain}`);
+  assert.equal(s.roughBack, true, '街景模式用邊緣不規則的底板'); assert.equal(s.bezelVis, false, '不用工整的黑框');
   const r1 = s.rot; await page.waitForTimeout(T(800)); s = await c();
   assert.ok(s.rot > r1, `半身像在轉：${r1} → ${s.rot}`);
 
@@ -80,6 +82,7 @@ try {
   await page.waitForTimeout(T(300));
   s = await c();
   assert.equal(s.street, false); assert.equal(s.bustVis, false); assert.equal(s.posterHasHead, true, '其他主題的看板照舊有頭像');
+  assert.equal(s.grain, 0, '其他主題的看板沒有顆粒'); assert.equal(s.roughBack, false); assert.equal(s.bezelVis, true, '其他主題照舊是工整黑框');
   assert.deepEqual(errors, [], `page errors:\n${errors.join('\n')}`);
 } finally { await g.close(); }
 

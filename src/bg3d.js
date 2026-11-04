@@ -1242,10 +1242,10 @@
     scene.add(heroGroup);
     let heroTex = mkTex(generateHeroCanvas(curTheme));
     const heroMat = new THREE.ShaderMaterial({
-      uniforms: { map: { value: heroTex }, uTime: { value: 0 }, uGlitch: { value: 1 }, uIntensity: { value: 1.8 }, uPulse: { value: 0 }, uFade: { value: 1 }, uCrt: { value: 1 }, uOrd: { value: [0, 1, 2, 3, 4, 5, 6, 7, 8] } },
+      uniforms: { map: { value: heroTex }, uTime: { value: 0 }, uGlitch: { value: 1 }, uIntensity: { value: 1.8 }, uPulse: { value: 0 }, uFade: { value: 1 }, uCrt: { value: 1 }, uOrd: { value: [0, 1, 2, 3, 4, 5, 6, 7, 8] }, uGrain: { value: 0 } },
       vertexShader: UV_VERT,
       fragmentShader: [
-        'uniform sampler2D map; uniform float uTime; uniform float uGlitch; uniform float uIntensity; uniform float uPulse; uniform float uFade; uniform float uCrt; uniform float uOrd[9];',
+        'uniform sampler2D map; uniform float uTime; uniform float uGlitch; uniform float uIntensity; uniform float uPulse; uniform float uFade; uniform float uCrt; uniform float uOrd[9]; uniform float uGrain;',
         'varying vec2 vUv; varying vec3 vWorld;',
         NOISE_GLSL,
         'void main() {',
@@ -1274,6 +1274,7 @@
         '    float tf = lit < 0.5 ? step(0.35, hash12(vec2(floor(uTime * 40.0), cg.x + cg.y * 3.0))) : 1.0;',
         '    col = (col * min(1.0, lit * 1.6) + vec3(0.8, 0.95, 1.0) * pow(max(0.0, 1.0 - lit), 3.0) * 0.8) * tf;',
         '  }',
+        '  if (uGrain > 0.0) { float gr = hash12(floor(gl_FragCoord.xy / 2.0) + floor(uTime * 16.0) * vec2(7.0, 13.0)); col *= 1.0 + (gr - 0.5) * uGrain; col += vec3(0.03, 0.025, 0.04) * uGrain * step(0.86, gr); }',
         '  gl_FragColor = vec4(col, uFade);',
         OUT_GLSL,
         '}',
@@ -1286,6 +1287,35 @@
     const heroBezel = new THREE.Mesh(new THREE.BoxGeometry(HERO.w + 8, HERO.h + 8, 3), new THREE.MeshBasicMaterial({ color: 0x050506, fog: false }));
     heroBezel.position.set(HERO.x, HERO.y, HERO.z - 2);
     heroGroup.add(heroBezel);
+    // W25 街景模式的底板：取代工整黑框。邊緣用雜訊侵蝕成不規則、斑駁的樣子，表面有粗顆粒
+    const boardBackMat = new THREE.ShaderMaterial({
+      uniforms: { uTime: { value: 0 }, uFade: { value: 1 }, uAspect: { value: 1 } },
+      vertexShader: UV_VERT,
+      fragmentShader: [
+        'uniform float uTime; uniform float uFade; uniform float uAspect;',
+        'varying vec2 vUv; varying vec3 vWorld;',
+        NOISE_GLSL,
+        'void main() {',
+        '  vec2 q = vec2(vUv.x * uAspect, vUv.y);',
+        // 離矩形邊的距離（以高度為 1）
+        '  float d = min(min(vUv.x, 1.0 - vUv.x) * uAspect, min(vUv.y, 1.0 - vUv.y));',
+        // 粗細兩層雜訊侵蝕：大塊缺角＋細碎毛邊
+        '  float n = vnoise(q * 9.0) * 0.6 + vnoise(q * 27.0) * 0.28 + vnoise(q * 80.0) * 0.12;',
+        '  float a = smoothstep(0.0, 0.006, d - n * 0.075 + 0.012);',
+        // 內部偶有剝落的小洞（只在靠邊處）
+        '  a *= 1.0 - step(0.8, vnoise(q * 60.0)) * (1.0 - smoothstep(0.03, 0.08, d));',
+        '  if (a < 0.02) discard;',
+        '  float gr = hash12(floor(gl_FragCoord.xy / 2.0) + floor(uTime * 16.0) * vec2(7.0, 13.0));',
+        '  vec3 col = vec3(0.002, 0.0017, 0.003) + vec3(0.016, 0.014, 0.02) * pow(gr, 3.0) + vec3(0.003) * vnoise(q * 14.0);',
+        '  gl_FragColor = vec4(col, a * uFade);',
+        OUT_GLSL,
+        '}',
+      ].join('\n'),
+      transparent: true, depthWrite: false, fog: false,
+    });
+    const boardBack = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), boardBackMat);
+    boardBack.visible = false; boardBack.renderOrder = -1;
+    heroGroup.add(boardBack);
     // 光暈溢散到霧中（暗主題沒有 Bloom 時也能感覺到發光）
     const heroSpillMat = new THREE.ShaderMaterial({
       uniforms: { uColor: { value: new THREE.Color() }, uStrength: { value: 0.5 } },
@@ -1810,6 +1840,8 @@
           // 右眼鏡頭：點亮、轉到正面時閃一下
           '  float ed = length(vL - uEye);',
           '  col += vec3(0.7, 0.97, 1.0) * uEyeGlow * (exp(-pow(ed * 22.0, 2.0)) * 3.0 + exp(-ed * 14.0) * 0.35) * step(0.5, vU);',
+          '  float gr = hash12(floor(gl_FragCoord.xy / 2.0) + floor(uTime * 16.0) * vec2(7.0, 13.0));',
+          '  col *= 0.62 + gr * 0.76;',
           '  gl_FragColor = vec4(col * fl * uOpacity, 1.0);',
           OUT_GLSL,
           '}',
@@ -1859,6 +1891,10 @@
       const b = on ? BOARD : HERO;
       heroMesh.position.set(b.x, b.y, b.z); heroMesh.scale.set(b.w / HERO.w, b.h / HERO.h, 1);
       heroBezel.position.set(b.x, b.y, b.z - 2); heroBezel.scale.set(b.w / HERO.w, b.h / HERO.h, 1);
+      heroBezel.visible = !on; boardBack.visible = on; // 街景模式：不規則底板取代工整黑框
+      boardBack.position.set(BOARD.x, BOARD.y, BOARD.z - 2); boardBack.scale.set(BOARD.w + 22, BOARD.h + 22, 1);
+      boardBackMat.uniforms.uAspect.value = (BOARD.w + 22) / (BOARD.h + 22);
+      heroMat.uniforms.uGrain.value = on ? BOARD_GRAIN : 0;
       heroMat.transparent = on; heroMat.depthWrite = !on; heroMat.uniforms.uFade.value = 1; heroMat.uniforms.uCrt.value = 1;
       heroBezel.material.transparent = on; heroBezel.material.depthWrite = !on; heroBezel.material.opacity = 1;
       setTexImage(heroTex, noHead ? (heroNoHead || (heroNoHead = generateHeroCanvas('neon', true))) : generateHeroCanvas(curTheme));
@@ -1867,6 +1903,7 @@
       if (center.mode === 'board') shuffleTiles();
     }
     // 時間軸（t＝這次出現的秒數；S＝顯示半圈的時間）。進場：0～0.7 看板九宮格開機、0.6～2.3 掃描成形、2.3 起鏡頭點亮。離場（S 之後）：撕裂 0.35、掃描退去 0.2～1.1、看板關機 0.9～1.4、1.5 結束。
+    const BOARD_GRAIN = 0.55; // 顆粒強度【推測，待試玩】
     const clamp01 = (x) => Math.max(0, Math.min(1, x));
     function shuffleTiles() { // 每次出現換一種九宮格開機順序
       const o = heroMat.uniforms.uOrd.value;
@@ -1893,7 +1930,7 @@
       const vis = center.fade > 0;
       setVis(heroGroup, vis); if (bust) setVis(bust.group, vis);
       const reduced = reducedMotion();
-      heroMat.uniforms.uFade.value = center.fade; heroBezel.material.opacity = center.fade;
+      heroMat.uniforms.uFade.value = center.fade; boardBackMat.uniforms.uFade.value = center.fade;
       heroMat.uniforms.uCrt.value = reduced ? 1 : center.crt;
       if (bust) {
         bust.mat.uniforms.uOpacity.value = 0.95 * center.fade; bust.shadeMat.uniforms.uOpacity.value = 0.88 * center.fade;
@@ -2917,7 +2954,7 @@
       layerMeshes.forEach((m) => { m.material.uniforms.uTime.value = tSec; });
       hazeMeshes.forEach((m) => { m.material.uniforms.uTime.value = tSec; });
       mistMeshes.forEach((m) => { m.material.uniforms.uTime.value = tSec; });
-      heroMat.uniforms.uTime.value = tSec;
+      heroMat.uniforms.uTime.value = tSec; boardBackMat.uniforms.uTime.value = tSec;
       heroMat.uniforms.uPulse.value = curPulse;
       winUniforms.uWinTime.value = tSec;
       vignetteMat.uniforms.uTime.value = tSec;
@@ -3155,7 +3192,7 @@
       },
       setPaused: function (on) { paused = !!on; canvas.style.display = paused ? 'none' : ''; },
       _holo: holoAd,
-      _center: function () { return { street: streetMesh.visible, bustReady: !!bust, mode: center.mode, t: center.t, fade: center.fade, period: BUST.period, show: BUST_SHOW, holoVis: !!holoAd && holoAd.group.visible, heroVis: heroGroup.visible, bustVis: !!bust && bust.group.visible, posterHasHead: center.hasHead, heroX: heroMesh.position.x, heroZ: heroMesh.position.z, bustX: bust ? bust.group.position.x : null, bustZ: bust ? bust.group.position.z : null, rot: bust ? bustRot() : 0, crt: center.crt, scan: center.scan, tear: center.tear, tileOrder: heroMat.uniforms.uOrd.value.slice(), tilesOn: center.crt >= 1 ? 9 : heroMat.uniforms.uOrd.value.filter((n) => center.crt > n / 9 * 0.72).length }; }, // W25 測試用
+      _center: function () { return { street: streetMesh.visible, bustReady: !!bust, mode: center.mode, t: center.t, fade: center.fade, period: BUST.period, show: BUST_SHOW, holoVis: !!holoAd && holoAd.group.visible, heroVis: heroGroup.visible, bustVis: !!bust && bust.group.visible, posterHasHead: center.hasHead, heroX: heroMesh.position.x, heroZ: heroMesh.position.z, bustX: bust ? bust.group.position.x : null, bustZ: bust ? bust.group.position.z : null, rot: bust ? bustRot() : 0, crt: center.crt, scan: center.scan, tear: center.tear, grain: heroMat.uniforms.uGrain.value, roughBack: boardBack.visible, bezelVis: heroBezel.visible, tileOrder: heroMat.uniforms.uOrd.value.slice(), tilesOn: center.crt >= 1 ? 9 : heroMat.uniforms.uOrd.value.filter((n) => center.crt > n / 9 * 0.72).length }; }, // W25 測試用
       _centerSeek: function (t) { center.t = t; centerStage(); },
       _mirage: {
         state: function () { return { on: mirageOn && dystoOn, surge: +mirageSurge.toFixed(3), amp: +mirageMat.uniforms.uAmp.value.toFixed(3), low: mirageMat.uniforms.uLow.value === 1, hz: +mirageMat.uniforms.uHz.value.toFixed(4), tex: mirageTex ? [mirageTex.image.width, mirageTex.image.height] : null }; },
