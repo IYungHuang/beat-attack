@@ -1834,6 +1834,89 @@ body.reduced-motion #mechTip { animation: none; }
 #pkTiles .tile.pickable:hover .acard { filter: brightness(1.18); }
 #pkTiles .tile.rec { box-shadow: none; }
 #pkTiles .tile.rec .acard { outline: 2px solid var(--link); outline-offset: 2px; box-shadow: 0 0 16px rgba(255,215,94,.35); }
+
+/* ===================== W26c 牌桌化（手機版面維持窄條，見 src/mobile.css） ===================== */
+.hud-ecg, .heart-cv, #law2 { display: none; }
+#arcFx { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 4; pointer-events: none; }
+.card.shock .face { box-shadow: 0 0 0 2px #9ff4ff, 0 0 22px #37e8ff, 0 0 42px #e05cff; }
+.card.shock { animation: cardShock .34s steps(6); }
+@keyframes cardShock { 0%, 100% { translate: 0 0; } 20% { translate: 2px -2px; } 40% { translate: -2px 1px; } 60% { translate: 2px 1px; } 80% { translate: -1px -1px; } }
+@media (prefers-reduced-motion: reduce) { .card.shock { animation: none; } }
+body.reduced-motion .card.shock { animation: none; }
+@media (min-width: 521px) and (min-height: 501px) {
+  /* 上緣窄條：固定高度，內容怎麼變都不影響牌桌 */
+  body.in-game #hud, body.in-game.two-p #hud { display: flex; align-items: center; gap: 14px; height: 44px; padding-block: 0; background: rgba(0,0,0,.72); }
+  body.in-game .hud-l { flex: none; gap: 14px; align-items: center; }
+  body.in-game #hud .stat .lbl, body.in-game #hudP2 .stat .lbl { font-size: 9px; line-height: 1; }
+  body.in-game #hud .stat b, body.in-game #hudP2 .stat b { font-size: 20px; line-height: 1.05; }
+  body.in-game .hud-ecg { display: block; flex: 1; min-width: 0; height: 40px; color: var(--cyan, #37e8ff); }
+  body.in-game .hud-r { flex: none; display: flex; align-items: center; gap: 14px; }
+  body.in-game.two-p .hud-r { display: flex; }
+  body.in-game #btnPause { width: 32px; height: 32px; }
+  body.in-game #prog { height: 5px; margin: 0; overflow: hidden; }
+  body.in-game #prog .seg { font-size: 0; }
+  /* 法則印在桌上：不佔版面 */
+  body.in-game #lawRibbon { display: none; }
+  body.in-game #lawBox, body.in-game.two-p #lawBox { position: absolute; top: 61px; left: 50%; transform: translateX(-50%); z-index: 6; min-width: 0; max-width: 46%; padding: 0; border: 0; background: none; box-shadow: none; pointer-events: none; white-space: nowrap; }
+  body.in-game #lawBox .lbl { display: none; }
+  body.in-game #lawBox.changed { background: none; box-shadow: none; border: 0; }
+  body.in-game #lawBox.changed #lawText { color: var(--link); }
+  body.in-game #lawText, #law2Text { font-size: 28px; font-weight: 900; line-height: 1.1; color: #fff; text-shadow: 0 2px 10px #000, 0 0 4px #000; transition: color .3s; }
+  body.in-game #lawSub, body.in-game #lawNext, #law2Next { font-size: 12px; line-height: 16px; color: #e4e0d2; text-shadow: 0 1px 4px #000; }
+  body.in-game #lawNext { position: static; background: none; color: var(--link); overflow: visible; }
+  body.in-game #lawBox:has(#lawNext:not([hidden])) #lawSub { display: none; }
+  body.in-game.split-lr #lawBox { left: 25%; }
+  body.in-game.pve-split #lawBox { left: 35%; }
+  body.in-game.two-p #lawText, #law2Text { font-size: 24px; }
+  body.in-game.two-p #law2 { display: block; position: absolute; top: 12px; left: 50%; transform: translateX(-50%); z-index: 6; text-align: center; white-space: nowrap; pointer-events: none; }
+  body.in-game.split-tb #law2 { top: 46px; }
+  body.in-game.split-tb #lawText, body.in-game.split-tb #law2Text { font-size: 20px; }
+  /* 雙人數值列 */
+  body.in-game.two-p #hudP2 { flex: 1 1 0; display: flex; gap: 14px; height: 40px; align-items: center; min-width: 0; }
+  body.in-game.split-lr #hudP2 { flex: 0 0 calc(50% - 30px); }
+  body.in-game.split-tb #hudP2 { position: absolute; height: 40px; padding-block: 0; background: rgba(0,0,0,.72); }
+  body.in-game.two-p #hud .energy { width: 110px; flex: none; }
+  /* 拿掉 footer：手牌與聖心直接放在桌上 */
+  body.in-game #docks { position: absolute; left: 0; right: 0; bottom: 0; z-index: 5; pointer-events: none; }
+  body.in-game #dock, body.in-game.two-p #dock2, body.in-game.two-p.split-lr #dock { position: relative; display: block; height: var(--hand-h); padding: 0; background: none; border: 0; pointer-events: none; }
+  body.in-game { --card-w: 74px; --hand-h: 118px; --heart: 172px; }
+  body.in-game.split-lr { --card-w: 66px; --hand-h: 106px; --heart: 136px; }
+  body.in-game.split-tb { --card-w: 50px; --hand-h: 84px; --heart: 96px; }
+  body.in-game.pve-split #dock { flex: 0 0 70%; }
+  body.in-game.split-tb #docks { position: static; height: 0; }
+  body.in-game.split-tb #dock { position: absolute; left: 0; right: 0; top: var(--mid2p, 50%); transform: translateY(-100%); z-index: 5; }
+  body.in-game.split-tb #dock2 { position: absolute; left: 0; right: 0; bottom: 0; z-index: 5; }
+  body.in-game #dock.blocked, body.in-game #dock2.blocked { outline: 0; }
+  body.in-game #dock.blocked .abil, body.in-game #dock2.blocked .abil { box-shadow: 0 0 0 2px var(--good), 0 8px 18px rgba(0,0,0,.7); }
+  body.in-game .abil, body.in-game.two-p.split-lr .abil { position: absolute; bottom: 12px; left: calc(30px + var(--i) * (var(--card-w) - 16px)); width: var(--card-w); height: auto; aspect-ratio: 2 / 3; padding: 0; flex: none; display: block; overflow: hidden; border: 1px solid rgba(255,255,255,.45); border-radius: 3px; background: #0b0a0e; box-shadow: 0 8px 18px rgba(0,0,0,.7); pointer-events: auto; transform-origin: 50% 130%; transform: rotate(calc((var(--i) - 1) * 7deg)) translateY(calc(var(--lift, 0px) + var(--drop))); transition: filter .15s, box-shadow .15s, opacity .15s; }
+  body.in-game .abil[data-i="0"] { --i: 0; --drop: 6px; } body.in-game .abil[data-i="1"] { --i: 1; --drop: 0px; z-index: 1; } body.in-game .abil[data-i="2"] { --i: 2; --drop: 6px; z-index: 2; }
+  body.in-game .abil:hover { --lift: -8px; z-index: 3; }
+  body.in-game .abil:active { --lift: -3px; transform: rotate(calc((var(--i) - 1) * 7deg)) translateY(calc(var(--lift) + var(--drop))) scale(.97); }
+  body.in-game .abil .th { position: absolute; inset: 0; width: auto; }
+  body.in-game .abil.dim { opacity: 1; filter: grayscale(.75) brightness(.55); }
+  body.in-game .abil.spent { opacity: .5; }
+  body.in-game .abil.on { border-color: var(--good); box-shadow: 0 0 16px rgba(77,255,176,.6); }
+  body.in-game .abil.passive { border-style: solid; }
+  body.in-game .abil .nm, body.in-game.two-p.split-lr .abil .nm { display: block; position: absolute; left: 0; right: 0; bottom: 0; padding: 8px 1px 2px; text-align: center; font-size: 10px; line-height: 12px; color: #fff; background: linear-gradient(transparent, #000); overflow: visible; }
+  body.in-game .abil.passive .nm { color: #fff; }
+  body.in-game .abil kbd { position: absolute; left: 2px; top: 2px; min-width: 16px; padding: 0 2px; font-size: 10px; line-height: 15px; background: rgba(0,0,0,.8); color: #fff; border: 1px solid rgba(255,255,255,.4); border-radius: 2px; }
+  body.in-game .abil .cost { position: absolute; right: 2px; top: 2px; padding: 0 3px; font-size: 10px; line-height: 15px; background: rgba(0,0,0,.8); }
+  body.in-game .abil .bolt { display: none; }
+  body.in-game.split-tb .abil .nm { display: none; }
+  /* 共鳴鍵：透明的按鍵蓋在聖心上 */
+  body.in-game .heart-cv { display: block; position: absolute; left: 50%; bottom: 6px; width: var(--heart); height: var(--heart); margin-left: calc(var(--heart) / -2); pointer-events: none; }
+  body.in-game #btnHarmony, body.in-game #btnHarmony2, body.in-game.two-p.split-lr #btnHarmony, body.in-game.two-p.split-lr #btnHarmony2 { position: absolute; left: 50%; bottom: 6px; width: calc(var(--heart) * .72); height: var(--heart); margin-left: calc(var(--heart) * -.36); padding: 0; flex: none; display: block; border: 0; border-radius: 40%; background: url(assets/art/heart.webp) center / contain no-repeat; box-shadow: none; font-size: 0; overflow: visible; pointer-events: auto; }
+  body.in-game .heart-on #btnHarmony, body.in-game .heart-on #btnHarmony2, body.in-game #dock.heart-on #btnHarmony, body.in-game #dock2.heart-on #btnHarmony2 { background: none; }
+  body.in-game #btnHarmony.live, body.in-game #btnHarmony2.live { background-color: transparent; box-shadow: none; border: 0; color: inherit; }
+  body.in-game #btnHarmony:active, body.in-game #btnHarmony2:active { transform: none; }
+  body.in-game #btnHarmony small, body.in-game #btnHarmony2 small { position: absolute; left: 50%; bottom: -2px; transform: translateX(-50%); display: block; }
+  body.in-game #btnHarmony small kbd, body.in-game #btnHarmony2 small kbd { font-size: 9px; line-height: 13px; padding: 0 4px; background: rgba(0,0,0,.75); color: #eee; }
+  body.in-game #sumChip, body.in-game #sumChip2 { position: absolute; left: 100%; bottom: 14px; margin-left: 2px; font-size: 16px; font-weight: 900; color: #ffd75e; text-shadow: 0 0 8px #000, 0 0 3px #000; white-space: nowrap; }
+  body.in-game #sumChip.bad, body.in-game #sumChip2.bad { color: #bbb; opacity: 1; }
+  body.in-game #sumChip.ok, body.in-game #sumChip2.ok { color: #7dffc6; }
+  /* 上下分割：牌在正中，聖心放右邊空位才不擋牌 */
+  body.in-game.split-tb .heart-cv, body.in-game.split-tb #btnHarmony, body.in-game.split-tb #btnHarmony2 { left: 84%; }
+}
 body.two-p.split-lr .abil { gap: 5px; padding-right: 5px; }
 body.two-p.split-lr .abil .bolt, body.two-p.split-lr .hr-long, body.two-p.split-lr #btnHarmony small, body.two-p.split-lr #btnHarmony2 small { display: none; } /* 半邊寬放不下 */
 body.two-p.split-lr #btnHarmony, body.two-p.split-lr #btnHarmony2 { flex: 0 0 auto; padding-inline: 8px; gap: 5px; letter-spacing: 0; }
@@ -3727,6 +3810,7 @@ document.documentElement.dataset.theme = window.__theme;
         </div>
       </div>
     </div>
+    <canvas class="hud-ecg" id="ecg1" aria-hidden="true"></canvas>
     <div id="lawBox">
       <div class="lbl">當前法則 · <span id="secName">待命</span></div>
       <div id="lawText">雙生即拍</div>
@@ -3748,6 +3832,7 @@ document.documentElement.dataset.theme = window.__theme;
         <div class="lbl"><span>Groove</span><b id="p2EnNum">40</b></div>
         <div class="ebar"><i id="p2EnFill"></i></div>
       </div>
+      <canvas class="hud-ecg" id="ecg2" aria-hidden="true"></canvas>
       <div class="stat combo"><span class="lbl">Combo</span><b id="p2Combo">0</b></div>
       <div class="stat"><span class="lbl">Score</span><b id="p2Score">0</b></div>
       <div class="stat rb-stat" id="rbStat2" hidden><span class="lbl">律動 <i id="rbMult2">×1</i></span><b id="rbBonus2">0</b></div>
@@ -3768,6 +3853,7 @@ document.documentElement.dataset.theme = window.__theme;
     <div id="half2" hidden>
       <div id="scaler2"><div id="camera2"><div class="floor"></div></div></div>
       <div id="pills2"></div>
+      <div id="law2" aria-hidden="true"><div id="law2Text"></div><div id="law2Next"></div></div>
     </div>
     <canvas id="fx"></canvas>
     <canvas id="hexPhys"></canvas>
@@ -3814,6 +3900,7 @@ document.documentElement.dataset.theme = window.__theme;
   <footer id="dock">
     <button class="abil" data-i="0" id="ab0"></button>
     <button class="abil" data-i="1" id="ab1"></button>
+    <canvas class="heart-cv" id="heartCv" aria-hidden="true"></canvas>
     <button id="btnHarmony">⚡ <span class="hr-name"><span class="hr-long">跨軌</span>共鳴</span> <span id="sumChip" hidden>Σ--</span><small><span class="hr-rule">電弧連線時：<span id="harmonyRule">Σ = 10</span> 或全同色 · </span><kbd>Space</kbd></small></button>
     <button class="abil" data-i="2" id="ab2"></button>
   </footer>
@@ -3821,6 +3908,7 @@ document.documentElement.dataset.theme = window.__theme;
   <footer id="dock2" aria-label="P2">
     <button class="abil" data-i="0" id="p2ab0"></button>
     <button class="abil" data-i="1" id="p2ab1"></button>
+    <canvas class="heart-cv" id="heartCv2" aria-hidden="true"></canvas>
     <button id="btnHarmony2">⚡ <span class="hr-name"><span class="hr-long">跨軌</span>共鳴</span> <span id="sumChip2" hidden>Σ--</span><small><span class="hr-rule">電弧連線時：<span id="harmonyRule2">Σ = 10</span> 或全同色 · </span><kbd>Enter</kbd></small></button>
     <button class="abil" data-i="2" id="p2ab2"></button>
   </footer>
@@ -4736,6 +4824,9 @@ document.documentElement.dataset.theme = window.__theme;
 <script src="src/themeFx.js"></script>
 <script src="src/hexPhysics.js"></script>
 <script src="src/arcana.js"></script>
+<script src="src/ecg.js"></script>
+<script src="src/heart3d.js"></script>
+<script src="src/heartFx.js"></script>
 <script src="src/petFxTex.js"></script>
 <script src="src/petFx.js"></script>
 <script src="src/ultWings.js"></script>
@@ -5208,7 +5299,7 @@ const TW = (t) => match.world.tracks[t.id]; // 軌道的規則狀態（active／
 // W8：雙人局的事件依 e.side 找那一方的牌桌；音效依 side 左右聲像（上下分割不聲像，Q-J8）。
 function onMatchEvent(e) {
   mechHook(e); // W24：第一次碰到的機制
-  arcanaEvent(e); // W26a 大牌演出（純畫面）
+  arcanaEvent(e); heartEvent(e); // W26a 大牌演出（純畫面）
   if (online.on) { onOnlineEvent(e); return; }
   if (!twoP()) { onSideEvent(e, 0); return; }
   const sd = e.side === 1 ? 1 : 0;
@@ -5504,6 +5595,57 @@ function arcanaRegion(v) {
   if (v === 0) return { left: L, top: T, width: W, height: H };
   const rv = $('#rival').getBoundingClientRect(); return rv.width ? { left: rv.left, top: rv.top, width: rv.width, height: rv.height, compact: true, small: true } : null;
 }
+// ---------- W26c 牌桌化：心電圖、機械聖心、放電 ----------
+const TABLE_MQ = matchMedia('(min-width: 521px) and (min-height: 501px)'); // 手機版面（src/mobile.css）維持窄條
+const tableUI = () => TABLE_MQ.matches;
+const tableViews = () => (twoP() ? [0, 1] : [0]);
+const seatOfView = (v) => (online.on ? online.seat : v);
+let hearts = [null, null], heartFx = null, heartLoadStarted = false, ecgs = [null, null], ecgCombo = [0, 0], ecgMatch = null;
+function heartLoad() {
+  if (heartLoadStarted || !window.THREE || !BA.createHeart3d || !tableUI()) return;
+  heartLoadStarted = true;
+  const s = document.createElement('script'); s.src = 'assets/models/prop-heart.js';
+  document.head.appendChild(s); // 載入前與 WebGL 失敗時，共鳴鍵顯示 assets/art/heart.webp
+}
+function heartOf(v) {
+  const M = BA.propModels && BA.propModels.HEART;
+  if (!M) return null;
+  if (hearts[v] === null) {
+    try { hearts[v] = BA.createHeart3d($(v ? '#heartCv2' : '#heartCv'), M, isReducedMotion()); $(v ? '#dock2' : '#dock').classList.add('heart-on'); }
+    catch (e) { hearts[v] = false; }
+  }
+  return hearts[v] || null;
+}
+function tableFrame() {
+  if (!tableUI() || !match || !audio.ctx) return;
+  const t = audio.ctx.currentTime - songStart, beat = STEP * 4, now = performance.now(), u = (((t / beat) % 1) + 1) % 1;
+  if (ecgMatch !== match) { ecgMatch = match; ecgs.forEach((e) => e && e.reset()); ecgCombo = [0, 0]; }
+  tableViews().forEach((v) => {
+    const S = online.on ? ME() : sideOf(v);
+    const h = heartOf(v);
+    if (h) h.frame(t, u, $(v ? '#btnHarmony2' : '#btnHarmony').classList.contains('live'), now);
+    if (!ecgs[v]) ecgs[v] = BA.ecg.create($(v ? '#ecg2' : '#ecg1'));
+    if (ecgCombo[v] > 0 && S.combo === 0) ecgs[v].flat(t);
+    ecgCombo[v] = S.combo;
+    const level = 0.55 + 0.45 * BA.layerLevel(S.layerMeter || 0, BA.CONFIG.layers.thresholds) / BA.CONFIG.layers.thresholds.length;
+    ecgs[v].draw(t, beat, level, !!match.world.rhythm && rbFever(S.rb), getComputedStyle($(v ? '#ecg2' : '#ecg1')).color);
+  });
+}
+function heartEvent(e) {
+  if (!tableUI() || !audio.ctx || (e.type !== 'harmonyBurst' && e.type !== 'harmonyResult')) return;
+  const v = online.on ? (e.side === online.seat ? 0 : -1) : e.side;
+  if (v < 0 || !tableViews().includes(v)) return;
+  const h = heartOf(v), t = audio.ctx.currentTime - songStart;
+  if (e.type === 'harmonyResult') { if (!e.ok && h) h.fail(t); return; }
+  if (h) h.fire(t);
+  if (!heartFx) { const c = document.createElement('canvas'); c.id = 'arcFx'; $('#viewport').appendChild(c); heartFx = BA.createHeartFx(c, $('#viewport')); }
+  const box = $(v ? '#heartCv2' : '#heartCv').getBoundingClientRect();
+  heartFx.zap({ x: box.left + box.width / 2, y: box.top + box.height * 0.3 }, e.tracks.map((id) => {
+    const tr = trackOf(v, id);
+    const card = () => tr.el.querySelector('.card.top') || tr.el;
+    return { rect: () => card().getBoundingClientRect(), onHit: () => { const c = card(); restartClass(c, 'shock', 380); } };
+  }));
+}
 function arcanaEvent(e) {
   if (!arcana) arcana = BA.arcana.create({
     viewport: $('#viewport'), before: $('#scaler'), region: arcanaRegion,
@@ -5624,7 +5766,7 @@ function resize() {
   let bars = 0;
   if (tb) {
     $('#app').style.setProperty('--mid2p', `${Math.round(r.top - $('#app').getBoundingClientRect().top + r.height / 2)}px`);
-    bars = Math.max($('#dock').offsetHeight, $('#hudP2').offsetHeight);
+    bars = tableUI() ? $('#hudP2').offsetHeight : Math.max($('#dock').offsetHeight, $('#hudP2').offsetHeight);
   }
   const W = split2 && !tb ? r.width / 2 : pv ? r.width * 0.7 : r.width, H = tb ? r.height / 2 - bars : r.height;
   xf = W < 640 ? 0.6 : 1;
@@ -6216,6 +6358,10 @@ function setLawRibbon(key, pulse) {
   $('#lawRibbonText').textContent = key ? LAWS[key].text : '雙生即拍';
   if (pulse) { el.classList.remove('changed'); void el.offsetWidth; el.classList.add('changed'); }
 }
+new MutationObserver(() => {
+  $('#law2Text').textContent = $('#lawText').textContent;
+  $('#law2Next').textContent = $('#lawNext').hidden ? '' : $('#lawNext').textContent;
+}).observe($('#lawBox'), { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['hidden'] });
 function setLaw(key) {
   match.world.law = key;
   $('#lawText').textContent = key ? LAWS[key].text : '雙生即拍';
@@ -7269,6 +7415,7 @@ const onlinePerf = { last: 0, n: 0, over50: 0, over100: 0, over250: 0, maxMs: 0,
   snap() { return { frames: this.n, avgMs: this.n ? Math.round(this.sumMs / this.n * 10) / 10 : 0, over50: this.over50, over100: this.over100, over250: this.over250, maxMs: Math.round(this.maxMs), hidden: this.hidden }; } };
 function frame() {
   requestAnimationFrame(frame);
+  if (document.body.classList.contains('in-game')) { heartLoad(); tableFrame(); }
   if (online.on) onlinePerf.frame(performance.now());
   const ctx = audio.ctx;
   let linked = false, linked2 = false;
