@@ -51,6 +51,16 @@ kbd { border-color: var(--w-line); color: var(--dim); background: rgba(255,255,2
 .title { color: var(--ink); text-shadow: 0 2px 18px rgba(70, 86, 110, .14); font-weight: 700; letter-spacing: .08em; }
 .title small { color: var(--cyan); letter-spacing: .34em; }
 #btnHarmony, #btnHarmony2 { color: #f2f4f8; } /* 操作列是深底 */
+@media (min-width: 521px) and (min-height: 501px) { /* W26c 牌桌化：法則印在淺色桌面上 */
+  body.in-game #hud, body.in-game.split-tb #hudP2 { background: rgba(246,247,248,.9); }
+  body.in-game .hud-ecg { color: #1f7fa8; }
+  body.in-game #lawText, #law2Text { color: #23272e; text-shadow: 0 1px 6px rgba(255,255,255,.95), 0 0 2px #fff; }
+  body.in-game #lawSub, #law2Next { color: #3d4450; text-shadow: 0 1px 4px rgba(255,255,255,.95); }
+  body.in-game #lawNext { color: #a35a00; text-shadow: 0 1px 4px rgba(255,255,255,.95); }
+  body.in-game #sumChip, body.in-game #sumChip2 { color: #9a6a00; text-shadow: 0 0 6px #fff, 0 0 2px #fff; }
+  body.in-game #sumChip.ok, body.in-game #sumChip2.ok { color: #0a7a4f; }
+  body.in-game #sumChip.bad, body.in-game #sumChip2.bad { color: #5a616c; }
+}
 .box, .pack, .tile { background: var(--panel); border-color: var(--w-line); box-shadow: var(--w-shadow); }
 .tile .ds, .goals { color: #4d545e; }
 .mbtn { background: var(--panel); border-color: var(--w-line); color: var(--ink); box-shadow: var(--w-shadow); }

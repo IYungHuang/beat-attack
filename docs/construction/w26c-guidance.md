@@ -26,3 +26,10 @@
 
 - 線上實際連線、製作人機器 120Hz 的效能。
 - 模型與原圖的授權待製作人確認。
+
+## W26d 修補（分支 `fix/w26d-table-polish`）
+
+- `#sceneBar` 移到法則下方；`#banner` 下移；`#mechTip` 移到聖心右邊（雙人另有位置）。
+- 靜謐主題：窄條淺色，法則與 Σ 改深色字（`src/theme-white.css`）。
+- `src/bg3d.js` 的 `isMobile` 改看整個螢幕短邊 < 700 或觸控，不看載入當下的視窗寬度；否則桌機窄視窗載入後，女體、半身像、3D 鯉魚藥丸都不會出現。
+- 測試：`node tests/browser/table-polish.mjs`（開場景事件；窄視窗載入要用 `contextOptions.screen` 指定桌機螢幕）。

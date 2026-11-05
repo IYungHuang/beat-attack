@@ -20,7 +20,8 @@
     let width = canvas.clientWidth || window.innerWidth || 1280;
     let height = canvas.clientHeight || window.innerHeight || 800;
     // 行動裝置 / 小螢幕：即使是 high 畫質也只保留 1 片霧霾平面並關閉逐窗閃爍
-    const isMobile = (width < 700) || !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+    // 看整個螢幕的短邊，不看當下視窗：只判斷一次，桌機窄視窗載入後放大不能還是手機版（W26d）
+    const isMobile = (Math.min(window.screen.width, window.screen.height) < 700) || !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
 
     // 1. 渲染器
     const renderer = new THREE.WebGLRenderer({
