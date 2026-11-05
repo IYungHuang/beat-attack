@@ -45,7 +45,7 @@
       nodes: [
         { id: 'guard1', name: '冷靜', desc: '拍錯、踩陷阱扣分減少', eff: { wrongPenaltyPct: 0 } },
         { id: 'guard2', name: '韌性', desc: '每段第一次失誤不退層', eff: { layerKeep: false } },
-        { id: 'guard3', name: '反制強化', desc: '吸收、反射、誘餌、淨化費用降低', eff: { counterCostPct: 0 } },
+        { id: 'guard3', name: '反制強化', desc: '聖杯、鏡身、替身、洗禮者費用降低', eff: { counterCostPct: 0 } },
         { id: 'guard4', name: '抗性', desc: 'NOVA 對你的控制時間縮短', eff: { controlResistPct: 0 } },
         { id: 'guard5', name: '鐵壁', desc: '每段開頭自動擋掉 NOVA 的第一次干擾', eff: { ironWall: false } },
       ] },

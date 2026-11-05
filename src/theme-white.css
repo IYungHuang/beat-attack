@@ -50,6 +50,7 @@ kbd { border-color: var(--w-line); color: var(--dim); background: rgba(255,255,2
 .screen#menu { background: radial-gradient(ellipse 120% 95% at 70% 45%, rgba(245,246,246,0) 0%, rgba(236,238,240,.55) 100%); }
 .title { color: var(--ink); text-shadow: 0 2px 18px rgba(70, 86, 110, .14); font-weight: 700; letter-spacing: .08em; }
 .title small { color: var(--cyan); letter-spacing: .34em; }
+#btnHarmony, #btnHarmony2 { color: #f2f4f8; } /* 操作列是深底 */
 .box, .pack, .tile { background: var(--panel); border-color: var(--w-line); box-shadow: var(--w-shadow); }
 .tile .ds, .goals { color: #4d545e; }
 .mbtn { background: var(--panel); border-color: var(--w-line); color: var(--ink); box-shadow: var(--w-shadow); }

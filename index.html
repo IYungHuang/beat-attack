@@ -32,6 +32,7 @@
 * { box-sizing: border-box; }
 html, body { height: 100%; }
 body {
+  margin: 0;
   background: var(--bg);
   color: var(--ink);
   font-family: var(--f-body);
@@ -984,9 +985,9 @@ body:not(.in-game) #skimHandLayer { display: none; }
 /* ---------- 操作列 ---------- */
 #dock, #dock2 {
   display: flex;
-  gap: 10px;
+  gap: 8px;
   align-items: stretch;
-  padding-block: 10px;
+  padding-block: 4px;
   padding-left: max(16px, env(safe-area-inset-left, 0px));
   padding-right: max(16px, env(safe-area-inset-right, 0px));
   background: linear-gradient(0deg, rgba(7,6,15,.98), rgba(7,6,15,.7));
@@ -997,20 +998,22 @@ body:not(.in-game) #skimHandLayer { display: none; }
   flex: 1;
   min-width: 0;
   text-align: left;
-  padding: 8px 12px;
-  border-radius: 9px;
+  height: 40px;
+  padding: 0 8px 0 0;
+  border-radius: 7px;
   border: 1px solid rgba(55,232,255,.4);
   background: rgba(20, 16, 44, .9);
   cursor: pointer;
-  display: flex; flex-direction: column; gap: 2px;
+  display: flex; align-items: center; gap: 7px;
+  overflow: hidden;
   transition: border-color .15s, box-shadow .15s, opacity .15s;
 }
-.abil .row { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
-.abil .ico-nm { display: inline-flex; align-items: center; gap: 5px; min-width: 0; }
-.abil .ico-nm svg { flex-shrink: 0; display: inline-block; vertical-align: middle; filter: drop-shadow(0 0 4px var(--cyan)); }
-.abil .nm { font-weight: 900; font-size: 14px; color: var(--cyan); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.abil .row { display: flex; justify-content: space-between; align-items: center; gap: 6px; flex: 1; min-width: 0; }
+.abil .th { flex: none; align-self: stretch; width: 27px; background-size: cover; background-position: center; }
+.abil kbd { flex: none; }
+.abil .nm { flex: 1; min-width: 0; font-weight: 900; font-size: 13px; color: var(--cyan); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .abil .tp { font-size: 11px; color: var(--dim); }
-.abil .cost { font-family: var(--f-display); font-size: 12px; color: var(--good); }
+.abil .cost { flex: none; font-family: var(--f-display); font-size: 12px; color: var(--good); }
 .abil .cost.used { color: var(--dim); }
 .abil.passive { border-style: dashed; cursor: default; }
 .abil.passive .nm { color: #c9a6ff; }
@@ -1019,17 +1022,21 @@ body:not(.in-game) #skimHandLayer { display: none; }
 #btnHarmony, #btnHarmony2 {
   flex: 1.4;
   min-width: 0;
-  border-radius: 12px;
+  height: 40px;
+  border-radius: 7px;
   border: 2px solid rgba(255,215,94,.5);
   background: linear-gradient(90deg, rgba(255,201,74,.10), rgba(255,61,110,.16), rgba(255,201,74,.10));
   cursor: pointer;
   font-weight: 900;
-  font-size: 16px;
+  font-size: 14px;
   letter-spacing: .06em;
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  display: flex; align-items: center; justify-content: center; gap: 8px;
   transition: box-shadow .2s, border-color .2s, transform .1s;
 }
 #btnHarmony small, #btnHarmony2 small { font-size: 11px; font-weight: 400; color: var(--dim); letter-spacing: 0; }
+#btnHarmony .hr-rule, #btnHarmony2 .hr-rule { display: none; } /* W26b：窄條放不下；規則在教學與法則欄 */
 #sumChip, #sumChip2 { font-family: var(--f-display); font-size: 13px; font-weight: 700; color: var(--dim); letter-spacing: .04em; line-height: 1.1; }
 #sumChip[hidden], #sumChip2[hidden] { display: block !important; visibility: hidden; } /* W19：沒有 Σ 時也保留一行高度——忽有忽無會讓底部技能列 82↔89 px、#viewport 變高變矮，觸發所有畫布重建 */
 #sumChip.ok, #sumChip2.ok { color: var(--good); text-shadow: 0 0 10px rgba(77,255,176,.5); }
@@ -1367,11 +1374,10 @@ body.reduced-motion #pips.ts-end, body.reduced-motion #pips2.ts-end { animation:
   #btnPause { width: 34px; height: 34px; }
   .seg { font-size: 9px; }
   #banner b { font-size: 24px; }
-  #dock { flex-wrap: wrap; gap: 8px; padding-block: 8px; }
-  #btnHarmony { flex: 1 1 100%; order: -1; padding: 10px 0; font-size: 15px; }
-  .abil { padding: 7px 8px; }
-  .abil .nm { font-size: 13px; }
-  .abil .tp { display: none; }
+  #dock { flex-wrap: wrap; gap: 6px; }
+  #btnHarmony { flex: 1 1 100%; order: -1; height: 36px; font-size: 14px; }
+  .abil { height: 44px; padding-right: 6px; gap: 5px; } /* 手機：手指按得到；沒有鍵盤，不顯示按鍵 */
+  .abil kbd { display: none; }
   .title { font-size: 30px; }
   .cols { grid-template-columns: 1fr; }
   .picks { grid-template-columns: 1fr; }
@@ -1787,6 +1793,63 @@ body.reduced-motion #mechTip { animation: none; }
 .tl-nodes li.locked { opacity: .5; }
 .tl-nodes li small { display: block; color: var(--dim); font-size: 11px; }
 .tl-nodes button { flex: none; padding: 4px 10px; }
+/* W26b：大牌牌面 */
+.acard { position: relative; display: block; width: 100%; aspect-ratio: 2 / 3; background-size: cover; background-position: center; border: 1px solid rgba(255,255,255,.28); overflow: hidden; color: #f3ecd7; text-align: center; }
+.acard::after { content: ''; position: absolute; inset: 52% 0 0; background: linear-gradient(transparent, rgba(0,0,0,.92)); }
+.acard .no { position: absolute; left: 0; right: 0; top: 5px; font-size: 10px; letter-spacing: .14em; text-shadow: 0 1px 3px #000; }
+.acard .tt { position: absolute; left: 0; right: 0; bottom: 6%; z-index: 1; font-weight: 900; font-size: 13px; text-shadow: 0 1px 4px #000; }
+.acard.r-R { border-color: var(--rare-r); }
+.acard.r-L { border-color: var(--rare-l); box-shadow: 0 0 10px color-mix(in srgb, var(--rare-l) 45%, transparent); }
+#build .wrap { max-width: 1180px; }
+.lib { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 24px; align-items: start; }
+#ownedTiles { grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); }
+#ownedTiles .tile, #pkTiles .tile, #ownedTiles .tile:hover, #pkTiles .tile.pickable:hover { border: 0; border-radius: 0; background: none; box-shadow: none; transform: none; } /* 舊卡片外框（含主題）不疊在大牌外 */
+.tile.lib-card { padding: 0; }
+.tile.lib-card:hover .acard, .tile.lib-card:focus-visible .acard { filter: brightness(1.18); transform: translateY(-2px); }
+.tile.lib-card .acard { transition: filter .12s, transform .12s; }
+#ownedTiles .tile.lib-card.sel { background: none; box-shadow: none; outline: 2px solid var(--good); outline-offset: 2px; }
+.tile.lib-card .slot { right: 3px; top: 3px; z-index: 2; border-radius: 3px; }
+.tile.lib-card .tl-badge { top: auto; bottom: 26px; right: auto; left: 4px; z-index: 2; font-size: 9px; }
+.lib-det { position: sticky; top: 12px; display: flex; flex-direction: column; gap: 5px; font-size: 13px; }
+.det-art { display: block; width: 210px; margin: 0 auto 6px; padding: 0; border: 0; background: none; cursor: zoom-in; }
+.det-art .acard .tt { font-size: 15px; }
+.det-nm { margin: 0; font-size: 20px; font-weight: 900; }
+.lib-det .tp { font-size: 12px; color: var(--dim); }
+.lib-det .ds { line-height: 1.6; }
+.lib-det .cs { color: var(--good); }
+.lib-det .lv { font-size: 12px; color: var(--dim); }
+.lib-det .upg { align-self: flex-start; padding: 4px 16px; border-radius: 4px; border: 1px solid var(--cyan); background: transparent; color: var(--cyan); cursor: pointer; font-weight: 700; }
+#cardZoom { position: fixed; inset: 0; z-index: 70; display: flex; align-items: center; justify-content: center; gap: 32px; padding: 3vh 24px; background: rgba(0,0,0,.88); color: #f3ecd7; cursor: zoom-out; }
+#cardZoom[hidden] { display: none; }
+#czCard { height: min(92vh, 100%); aspect-ratio: 2 / 3; flex: none; }
+#czCard .acard .tt { font-size: 24px; }
+.cz-text { width: 300px; display: flex; flex-direction: column; gap: 8px; }
+.cz-text h3 { margin: 0; font-size: 26px; font-weight: 900; }
+.cz-text p { margin: 0; font-size: 14px; line-height: 1.7; }
+.cz-text .tp { font-size: 12px; opacity: .7; }
+#pkTiles { display: flex; flex-wrap: wrap; justify-content: center; gap: 18px; }
+#pkTiles .tile { flex: 1 1 150px; max-width: 240px; padding: 0 0 8px; border: 0; border-radius: 0; background: none; }
+#pkTiles .tile .acard .tt { font-size: 18px; }
+#pkTiles .tile .cnt { position: static; }
+#pkTiles .tile.pickable:hover .acard { filter: brightness(1.18); }
+#pkTiles .tile.rec { box-shadow: none; }
+#pkTiles .tile.rec .acard { outline: 2px solid var(--link); outline-offset: 2px; box-shadow: 0 0 16px rgba(255,215,94,.35); }
+body.two-p.split-lr .abil { gap: 5px; padding-right: 5px; }
+body.two-p.split-lr .abil .bolt, body.two-p.split-lr .hr-long, body.two-p.split-lr #btnHarmony small, body.two-p.split-lr #btnHarmony2 small { display: none; } /* 半邊寬放不下 */
+body.two-p.split-lr #btnHarmony, body.two-p.split-lr #btnHarmony2 { flex: 0 0 auto; padding-inline: 8px; gap: 5px; letter-spacing: 0; }
+.pack-fan { position: relative; height: 208px; }
+.pack-fan .acard { position: absolute; width: 112px; top: 14px; left: calc(50% - 56px); transform-origin: 50% 120%; transform: rotate(calc(var(--i) * 11deg)) translateX(calc(var(--i) * 18px)); }
+.pack-fan .acard .tt { font-size: 11px; }
+@media (max-width: 760px) {
+  .lib { grid-template-columns: minmax(0, 1fr); }
+  .lib-det { order: -1; position: static; display: grid; grid-template-columns: 84px 1fr; column-gap: 12px; align-items: start; }
+  .lib-det .det-art { width: 84px; grid-row: 1 / span 7; margin: 0; }
+  #ownedTiles { grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); }
+  #ownedTiles .acard .tt { font-size: 11px; }
+  #cardZoom { flex-direction: column; gap: 12px; }
+  #czCard { height: 62vh; }
+  .cz-text { width: 100%; max-width: 420px; }
+}
 .tile .tl-badge { position: absolute; top: 6px; right: 6px; font-size: 10px; padding: 2px 6px; border-radius: 6px; background: var(--link); color: #07060f; font-weight: 700; }
 .tile {
   position: relative;
@@ -3751,14 +3814,14 @@ document.documentElement.dataset.theme = window.__theme;
   <footer id="dock">
     <button class="abil" data-i="0" id="ab0"></button>
     <button class="abil" data-i="1" id="ab1"></button>
-    <button id="btnHarmony">⚡ 跨軌共鳴 <span id="sumChip" hidden>Σ--</span><small>電弧連線時：<span id="harmonyRule">Σ = 10</span> 或全同色 · <kbd>Space</kbd></small></button>
+    <button id="btnHarmony">⚡ <span class="hr-name"><span class="hr-long">跨軌</span>共鳴</span> <span id="sumChip" hidden>Σ--</span><small><span class="hr-rule">電弧連線時：<span id="harmonyRule">Σ = 10</span> 或全同色 · </span><kbd>Space</kbd></small></button>
     <button class="abil" data-i="2" id="ab2"></button>
   </footer>
   <!-- W8 本地雙人：P2 的操作列（和 P1 同結構；單人局不顯示） -->
   <footer id="dock2" aria-label="P2">
     <button class="abil" data-i="0" id="p2ab0"></button>
     <button class="abil" data-i="1" id="p2ab1"></button>
-    <button id="btnHarmony2">⚡ 跨軌共鳴 <span id="sumChip2" hidden>Σ--</span><small>電弧連線時：<span id="harmonyRule2">Σ = 10</span> 或全同色 · <kbd>Enter</kbd></small></button>
+    <button id="btnHarmony2">⚡ <span class="hr-name"><span class="hr-long">跨軌</span>共鳴</span> <span id="sumChip2" hidden>Σ--</span><small><span class="hr-rule">電弧連線時：<span id="harmonyRule2">Σ = 10</span> 或全同色 · </span><kbd>Enter</kbd></small></button>
     <button class="abil" data-i="2" id="p2ab2"></button>
   </footer>
   </div>
@@ -4192,8 +4255,11 @@ document.documentElement.dataset.theme = window.__theme;
 <section class="screen" id="build" hidden>
   <div class="wrap">
     <div class="title" style="font-size:32px">卡庫與構築<small id="buildSong"></small></div>
-    <p class="lead">點卡片選出最多 3 張上場，依序對應 Q / W / E。干擾卡只對對手有效，最多帶 2 張。</p>
-    <div class="tiles" id="ownedTiles"></div>
+    <p class="lead">點牌選出最多 3 張上場，依序對應 Q / W / E。干擾卡只對對手有效，最多帶 2 張。</p>
+    <div class="lib">
+      <div class="tiles" id="ownedTiles"></div>
+      <aside class="lib-det" id="cardDetail" aria-live="polite"></aside>
+    </div>
     <div class="box">
       <h3>本局目標（每達成一項，曲終 3 選 1 拿一張新卡）</h3>
       <ul class="goals" id="goalList"><li>分數達 2,600</li><li>跨軌共鳴 1 次</li><li>勝過 NOVA</li></ul>
@@ -4223,6 +4289,12 @@ document.documentElement.dataset.theme = window.__theme;
   </div>
 </section>
 
+<!-- W26b 看大圖 -->
+<div id="cardZoom" hidden role="dialog" aria-modal="true" aria-label="大牌">
+  <div id="czCard"></div>
+  <div class="cz-text"><h3 id="czName"></h3><span class="tp" id="czMeta"></span><p id="czDesc"></p><span class="hint">點一下或按 Esc 關閉</span></div>
+</div>
+
 <!-- 商城 -->
 <section class="screen" id="shop" hidden>
   <div class="wrap">
@@ -4232,12 +4304,14 @@ document.documentElement.dataset.theme = window.__theme;
     <p class="hint">金幣只能從遊玩取得：對戰結算依分數發放，抽到已擁有的卡會保留作升級材料，升級後用不到的才自動分解成金幣。</p>
     <div class="packs">
       <div class="pack">
+        <div class="pack-fan" data-cards="FORESIGHT,FOG,CLEANSE"></div>
         <h4>基本包</h4>
         <p>開出 3 張，選 1 張收進卡庫。以普通卡為主，稀有 22%、傳說 3%。</p>
         <div class="price">100 金幣</div>
         <button class="btn-main" id="buyBasic">購買並開啟</button>
       </div>
       <div class="pack adv">
+        <div class="pack-fan" data-cards="MIRROR,TIMESTOP,STEAL,FLOW,FINALE"></div>
         <h4>進階包</h4>
         <p>開出 5 張，選 1 張收進卡庫。稀有 45%、傳說 15%。</p>
         <div class="price">250 金幣</div>
@@ -4706,30 +4780,30 @@ const FX = {
 
 const RARITY = { C: '普通', R: '稀有', L: '傳說' };
 const ABIL = {
-  FORESIGHT:   { name: '預知視界', type: '預知', rar: 'C', cost: BA.CONFIG.abil.FORESIGHT.cost, desc: '4 拍內，每條軌道上方顯示下一張將落下的牌。' },
-  FORCELINK:   { name: '強制電弧', type: '操控', rar: 'C', cost: BA.CONFIG.abil.FORCELINK.cost, desc: '立刻讓你的軌道連線 2 小節，隨時可發動跨軌共鳴（只對你，不會停牌）。' },
-  TIMESTOP:    { name: '時停', type: '操控', rar: 'R', cost: BA.CONFIG.abil.TIMESTOP.cost, maxUses: BA.CONFIG.abil.TIMESTOP.maxUses, desc: `凍結雙方的得分 1 小節：你不落新牌、不算漏拍，可慢慢拍現有牌；NOVA 這段時間的命中不加分。每場最多 ${BA.CONFIG.abil.TIMESTOP.maxUses} 次；結束時回升 ${BA.CONFIG.abil.TIMESTOP.endLayers} 層（已在最高層則 +${BA.CONFIG.abil.TIMESTOP.endEnergy} 能量）。`, desc2p: `凍結你的牌面 1 小節：不落新牌、不算漏拍，可慢慢拍現有牌；對手照常。每場最多 ${BA.CONFIG.abil.TIMESTOP.maxUses} 次；結束時回升 ${BA.CONFIG.abil.TIMESTOP.endLayers} 層（已在最高層則 +${BA.CONFIG.abil.TIMESTOP.endEnergy} 能量）。` },
-  ABSORB:      { name: '干擾吸收', type: '反制', rar: 'C', cost: BA.CONFIG.abil.ABSORB.cost, desc: '擋下下一次拍錯、踩陷阱或對手干擾，改為 +15 能量。' },
-  MIRROR:      { name: '反射鏡', type: '反制', rar: 'R', cost: BA.CONFIG.abil.MIRROR.cost, desc: '下一次對手的干擾反彈回對手身上。' },
-  GLITCHSIGHT: { name: '故障視覺', type: '反制', rar: 'R', passive: true, desc: '常駐：陷阱牌直接標示出來。' },
-  FLOW:        { name: '心流', type: '連擊', rar: 'R', passive: true, desc: '常駐：連擊 8 以上時，得分與能量獲取 ×1.5。' },
-  HARMONYCALC: { name: '和聲計算機', type: '共鳴', rar: 'R', passive: true, desc: '常駐：顯示共鳴目標與鬼牌的最佳點數；共鳴得分 +10%。' },
-  OVERDRIVE:   { name: '超頻', type: '冒險', rar: 'C', cost: BA.CONFIG.abil.OVERDRIVE.cost, desc: '1 小節內得分 ×1.5。' },
-  FOG:         { name: '霧化', type: '干擾', rar: 'C', cost: BA.CONFIG.abil.FOG.cost, desc: '下一小節開頭生效：對手 1 小節內牌面模糊，容易漏拍、誤踩陷阱。控制類：對手受控或免疫中時無法施放。' },
-  FAKE:        { name: '偽訊號', type: '干擾', rar: 'C', cost: BA.CONFIG.abil.FAKE.cost, desc: '下一小節開頭生效：對手接下來 3 張牌混入偽裝陷阱。控制類：對手受控或免疫中時無法施放。' },
-  LOCK:        { name: '鎖軌', type: '干擾', rar: 'R', cost: BA.CONFIG.abil.LOCK.cost, desc: '下一小節開頭生效：鎖住對手一條軌道 1 小節，期間無法拍。控制類：對手受控或免疫中時無法施放。' },
-  STEAL:       { name: '竊取律動', type: '干擾', rar: 'L', cost: BA.CONFIG.abil.STEAL.cost, desc: '下一小節開頭生效：偷走對手 25 能量，對手連擊歸零、疊層降兩層。不受控制免疫限制。' },
+  FORESIGHT:   { name: '先知', type: '預知', rar: 'C', cost: BA.CONFIG.abil.FORESIGHT.cost, desc: '4 拍內，每條軌道上方顯示下一張將落下的牌。' },
+  FORCELINK:   { name: '引雷者', type: '操控', rar: 'C', cost: BA.CONFIG.abil.FORCELINK.cost, desc: '立刻讓你的軌道連線 2 小節，隨時可發動跨軌共鳴（只對你，不會停牌）。' },
+  TIMESTOP:    { name: '停鐘人', type: '操控', rar: 'R', cost: BA.CONFIG.abil.TIMESTOP.cost, maxUses: BA.CONFIG.abil.TIMESTOP.maxUses, desc: `凍結雙方的得分 1 小節：你不落新牌、不算漏拍，可慢慢拍現有牌；NOVA 這段時間的命中不加分。每場最多 ${BA.CONFIG.abil.TIMESTOP.maxUses} 次；結束時回升 ${BA.CONFIG.abil.TIMESTOP.endLayers} 層（已在最高層則 +${BA.CONFIG.abil.TIMESTOP.endEnergy} 能量）。`, desc2p: `凍結你的牌面 1 小節：不落新牌、不算漏拍，可慢慢拍現有牌；對手照常。每場最多 ${BA.CONFIG.abil.TIMESTOP.maxUses} 次；結束時回升 ${BA.CONFIG.abil.TIMESTOP.endLayers} 層（已在最高層則 +${BA.CONFIG.abil.TIMESTOP.endEnergy} 能量）。` },
+  ABSORB:      { name: '聖杯', type: '反制', rar: 'C', cost: BA.CONFIG.abil.ABSORB.cost, desc: '擋下下一次拍錯、踩陷阱或對手干擾，改為 +15 能量。' },
+  MIRROR:      { name: '鏡身', type: '反制', rar: 'R', cost: BA.CONFIG.abil.MIRROR.cost, desc: '下一次對手的干擾反彈回對手身上。' },
+  GLITCHSIGHT: { name: '見偽者', type: '反制', rar: 'R', passive: true, desc: '常駐：陷阱牌直接標示出來。' },
+  FLOW:        { name: '舞者', type: '連擊', rar: 'R', passive: true, desc: '常駐：連擊 8 以上時，得分與能量獲取 ×1.5。' },
+  HARMONYCALC: { name: '調律師', type: '共鳴', rar: 'R', passive: true, desc: '常駐：顯示共鳴目標與鬼牌的最佳點數；共鳴得分 +10%。' },
+  OVERDRIVE:   { name: '過載者', type: '冒險', rar: 'C', cost: BA.CONFIG.abil.OVERDRIVE.cost, desc: '1 小節內得分 ×1.5。' },
+  FOG:         { name: '迷霧', type: '干擾', rar: 'C', cost: BA.CONFIG.abil.FOG.cost, desc: '下一小節開頭生效：對手 1 小節內牌面模糊，容易漏拍、誤踩陷阱。控制類：對手受控或免疫中時無法施放。' },
+  FAKE:        { name: '假面', type: '干擾', rar: 'C', cost: BA.CONFIG.abil.FAKE.cost, desc: '下一小節開頭生效：對手接下來 3 張牌混入偽裝陷阱。控制類：對手受控或免疫中時無法施放。' },
+  LOCK:        { name: '獄卒', type: '干擾', rar: 'R', cost: BA.CONFIG.abil.LOCK.cost, desc: '下一小節開頭生效：鎖住對手一條軌道 1 小節，期間無法拍。控制類：對手受控或免疫中時無法施放。' },
+  STEAL:       { name: '奪心者', type: '干擾', rar: 'L', cost: BA.CONFIG.abil.STEAL.cost, desc: '下一小節開頭生效：偷走對手 25 能量，對手連擊歸零、疊層降兩層。不受控制免疫限制。' },
   // W10a 新卡（Q-H9）
-  CLEANSE:     { name: '淨化', type: '反制', rar: 'C', cost: BA.CONFIG.abil.CLEANSE.cost, desc: '立刻清除自己身上的霧化、鎖軌、偽訊號、反轉、雜訊，之後 16 步控制免疫。沒有可清除的狀態時不能使用（不扣能量）。' },
-  DECOY:       { name: '誘餌', type: '反制', rar: 'C', cost: BA.CONFIG.abil.DECOY.cost, desc: '放一張假卡待命：對手下一次干擾打在誘餌上、完全無效。不會被自己拍錯吃掉；反制待命一次只能一張。' },
-  REVERSE:     { name: '反轉', type: '干擾', rar: 'R', cost: BA.CONFIG.abil.REVERSE.cost, desc: '下一小節開頭生效：對手的軌道左右顛倒 1 小節（按鍵仍跟軌道字母）；被反轉時可用淨化解除。控制類：對手受控或免疫中時無法施放。' },
-  SKIM:        { name: '竊分', type: '干擾', rar: 'R', cost: BA.CONFIG.abil.SKIM.cost, desc: '下一小節開頭生效：之後 1 小節內，對手每次得分的 30% 轉給你。不是控制效果；同一對手同時只能 1 個。被竊分時：淨化解不掉，誘餌擋得住。' },
+  CLEANSE:     { name: '洗禮者', type: '反制', rar: 'C', cost: BA.CONFIG.abil.CLEANSE.cost, desc: '立刻清除自己身上的霧化、鎖軌、偽訊號、反轉、雜訊，之後 16 步控制免疫。沒有可清除的狀態時不能使用（不扣能量）。' },
+  DECOY:       { name: '替身', type: '反制', rar: 'C', cost: BA.CONFIG.abil.DECOY.cost, desc: '放一張假卡待命：對手下一次干擾打在誘餌上、完全無效。不會被自己拍錯吃掉；反制待命一次只能一張。' },
+  REVERSE:     { name: '倒懸者', type: '干擾', rar: 'R', cost: BA.CONFIG.abil.REVERSE.cost, desc: '下一小節開頭生效：對手的軌道左右顛倒 1 小節（按鍵仍跟軌道字母）；被反轉時可用淨化解除。控制類：對手受控或免疫中時無法施放。' },
+  SKIM:        { name: '稅吏', type: '干擾', rar: 'R', cost: BA.CONFIG.abil.SKIM.cost, desc: '下一小節開頭生效：之後 1 小節內，對手每次得分的 30% 轉給你。不是控制效果；同一對手同時只能 1 個。被竊分時：淨化解不掉，誘餌擋得住。' },
   // W16a 新卡（Q-C2／Q-C3）
-  EMBER:       { name: '餘燼', type: '連段', rar: 'C', cost: BA.CONFIG.abil.EMBER.cost, desc: `16 步內，下一張能力卡費用減半（最低 ${BA.CONFIG.abil.EMBER.minCost} 能量）。不疊加；施放被拒絕時減免不會用掉。` },
-  CHARGE:      { name: '充能', type: '充能', rar: 'C', cost: BA.CONFIG.abil.CHARGE.cost, desc: `16 步內每次 PERFECT 額外 +${BA.CONFIG.abil.CHARGE.energy} 能量（每小節最多 ${BA.CONFIG.abil.CHARGE.maxHits} 次）。GOOD 不給。` },
-  WARD:        { name: '預警', type: '反制', rar: 'R', cost: BA.CONFIG.abil.WARD.cost, desc: '32 步內你不會被施加控制效果（霧化、鎖軌、偽訊號、反轉、雜訊）。擋下時不給能量，也擋不住竊取與竊分。' },
-  NOISE:       { name: '雜訊', type: '干擾', rar: 'R', cost: BA.CONFIG.abil.NOISE.cost, desc: '下一小節開頭生效：對手一條軌的牌面圖騰顯示錯誤 1 小節（判定仍看真牌）。控制類：對手受控或免疫中時無法施放。' },
-  GAMBLE:      { name: '賭注', type: '冒險', rar: 'R', cost: BA.CONFIG.abil.GAMBLE.cost, desc: `16 步內 PERFECT 分數 ×${BA.CONFIG.abil.GAMBLE.perfect}、GOOD 分數 ×${BA.CONFIG.abil.GAMBLE.good}。` },
+  EMBER:       { name: '守燼人', type: '連段', rar: 'C', cost: BA.CONFIG.abil.EMBER.cost, desc: `16 步內，下一張能力卡費用減半（最低 ${BA.CONFIG.abil.EMBER.minCost} 能量）。不疊加；施放被拒絕時減免不會用掉。` },
+  CHARGE:      { name: '蓄電聖徒', type: '充能', rar: 'C', cost: BA.CONFIG.abil.CHARGE.cost, desc: `16 步內每次 PERFECT 額外 +${BA.CONFIG.abil.CHARGE.energy} 能量（每小節最多 ${BA.CONFIG.abil.CHARGE.maxHits} 次）。GOOD 不給。` },
+  WARD:        { name: '守夜人', type: '反制', rar: 'R', cost: BA.CONFIG.abil.WARD.cost, desc: '32 步內你不會被施加控制效果（霧化、鎖軌、偽訊號、反轉、雜訊）。擋下時不給能量，也擋不住竊取與竊分。' },
+  NOISE:       { name: '雜音', type: '干擾', rar: 'R', cost: BA.CONFIG.abil.NOISE.cost, desc: '下一小節開頭生效：對手一條軌的牌面圖騰顯示錯誤 1 小節（判定仍看真牌）。控制類：對手受控或免疫中時無法施放。' },
+  GAMBLE:      { name: '賭徒', type: '冒險', rar: 'R', cost: BA.CONFIG.abil.GAMBLE.cost, desc: `16 步內 PERFECT 分數 ×${BA.CONFIG.abil.GAMBLE.perfect}、GOOD 分數 ×${BA.CONFIG.abil.GAMBLE.good}。` },
   FINALE:      { name: '終曲', type: '共鳴', rar: 'L', cost: BA.CONFIG.abil.FINALE.cost, desc: `32 步內共鳴得分 ×${BA.CONFIG.abil.FINALE.mult}、共鳴寬限 ${BA.CONFIG.harmonyGraceMs}→${BA.CONFIG.abil.FINALE.graceMs} ms；期間每 ${BA.CONFIG.abil.FINALE.hits} 次成功共鳴返還 ${BA.CONFIG.abil.FINALE.refund} 能量。` },
 };
 const STARTERS = ['FORESIGHT', 'ABSORB', 'FOG'];
@@ -5050,8 +5124,7 @@ function upgradeCard(id, branch) {
     save();
     showUpgradeFx(ABIL[id] && ABIL[id].name || id, r.level, r.branch, r.decomposed, r.gold);
     // 卡片消失動畫後再刷新
-    const btn = document.querySelector('#ownedTiles .upg[data-id="' + id + '"]');
-    const tile = btn ? btn.closest('.tile') : null;
+    const tile = document.querySelector('#ownedTiles .tile[data-id="' + id + '"]');
     if (tile) {
       tile.classList.add('disappear');
       setTimeout(() => { if (typeof renderBuild === 'function') renderBuild(); }, 420);
@@ -5220,8 +5293,8 @@ function onSideEvent(e, sd) {
       } else if (e.result === 'reflected') fireFeedback('castBlocked', null, { text: 'REFLECT', below: true });
       else if (e.result === 'sanct') { fireFeedback('castBlocked', null, { text: '聖域 ↩', below: true }); rivalFeed(`曙光聖域彈回了【${a.name}】`, 'good'); if (pveSplit()) novaUltBeam(); } // W14c；對戰檢視：金光打回 NOVA 牌桌
       else if (e.result === 'decoyed') { // W10a 誘餌
-        fireFeedback('castBlocked', null, { text: "誘餌", below: true });
-        rivalFeed(`NOVA 的【${a.name}】打在誘餌上`, 'good');
+        fireFeedback('castBlocked', null, { text: "替身", below: true });
+        rivalFeed(`NOVA 的【${a.name}】打在替身上`, 'good');
       } else {
         if (e.id === 'REVERSE') { applyLayout(); cardHint('REVERSE_IN'); }
         if (e.id === 'SKIM') cardHint('SKIM_IN');
@@ -5360,10 +5433,10 @@ function twoPEvent(e, sd, t) {
     case 'cast': {
       const a = ABIL[e.id], to = e.to;
       if (e.result === 'resisted') popAbility(`${a.name} ✕`, 'info', to);
-      else if (e.result === 'warded') fireFeedback('castBlocked', null, { text: `${a.name} ✕ 預警`, below: true, side: to });
+      else if (e.result === 'warded') fireFeedback('castBlocked', null, { text: `${a.name} ✕ 守夜人`, below: true, side: to });
       else if (e.result === 'absorbed') fireFeedback('castBlocked', null, { text: `${a.name} ✕ +15`, below: true, side: to });
       else if (e.result === 'reflected') fireFeedback('castBlocked', null, { text: 'REFLECT', below: true, side: to });
-      else if (e.result === 'decoyed') fireFeedback('castBlocked', null, { text: '誘餌', below: true, side: to });
+      else if (e.result === 'decoyed') fireFeedback('castBlocked', null, { text: '替身', below: true, side: to });
       else {
         if (e.id === 'REVERSE') applyLayout();
         fireFeedback('castReceived', null, { text: `${PN(e.from)}：${a.name}`, id: e.id, below: true, side: to });
@@ -7152,15 +7225,15 @@ function updatePills(st, linked, side = 0) {
   if (S.fakeLeft > 0) list.push(['fake', `偽訊號 ×${S.fakeLeft}`]);
   if (S.noise && st < S.noise.until) list.push(['noise', `${S.noise.id} 軌圖騰雜訊`]);
   if (st < S.stopUntil) list.push(['stop', `❄ 時停（${twoP() ? '只有你' : 'NOVA 不得分'}）· 剩 ${Math.max(1, Math.ceil((S.stopUntil - st) / 4))} 拍`]);
-  if (st < S.overUntil) list.push(['over', '超頻 ×' + BA.CONFIG.abil.OVERDRIVE.mult]);
+  if (st < S.overUntil) list.push(['over', '過載者 ×' + BA.CONFIG.abil.OVERDRIVE.mult]);
   if (st < S.foreUntil) list.push(['fore', '預知']);
-  if (S.shield) list.push(['shield', '干擾吸收待命']);
-  if (S.mirror) list.push(['mirror', '反射鏡待命']);
-  if (S.decoy) list.push(['decoy', '誘餌待命']);
-  if (S.emberUntil && st < S.emberUntil) list.push(['ember', `餘燼：下一張費用減半`]);
-  if (S.chargeUntil && st < S.chargeUntil) list.push(['charge', `充能：PERFECT +${BA.CONFIG.abil.CHARGE.energy}`]);
-  if (S.wardUntil && st < S.wardUntil) list.push(['ward', `預警 ${Math.ceil((S.wardUntil - st) / 4)} 拍`]);
-  if (S.gambleUntil && st < S.gambleUntil) list.push(['gamble', `賭注：PERFECT ×${BA.CONFIG.abil.GAMBLE.perfect}／GOOD ×${BA.CONFIG.abil.GAMBLE.good}`]);
+  if (S.shield) list.push(['shield', '聖杯待命']);
+  if (S.mirror) list.push(['mirror', '鏡身待命']);
+  if (S.decoy) list.push(['decoy', '替身待命']);
+  if (S.emberUntil && st < S.emberUntil) list.push(['ember', `守燼人：下一張費用減半`]);
+  if (S.chargeUntil && st < S.chargeUntil) list.push(['charge', `蓄電聖徒：PERFECT +${BA.CONFIG.abil.CHARGE.energy}`]);
+  if (S.wardUntil && st < S.wardUntil) list.push(['ward', `守夜人 ${Math.ceil((S.wardUntil - st) / 4)} 拍`]);
+  if (S.gambleUntil && st < S.gambleUntil) list.push(['gamble', `賭徒：PERFECT ×${BA.CONFIG.abil.GAMBLE.perfect}／GOOD ×${BA.CONFIG.abil.GAMBLE.good}`]);
   if (S.finaleUntil && st < S.finaleUntil) list.push(['finale', `終曲 ${Math.ceil((S.finaleUntil - st) / 4)} 拍`]);
   if (rev) list.push(['rev', `反轉中 ${Math.ceil((S.reverseUntil - st) / 4)} 拍`]);
   if (S.skim && st < S.skim.until) list.push(['skim', '被抽成 30%']);
@@ -7377,10 +7450,8 @@ function renderDock(sd) {
     }
     // W10d 步驟 5：用完每場次數上限（maxUses）→ 卡格變灰並顯示 0/N（引擎仍會擋，這裡只是顯示）
     const spent = BA.abilSpent(S, id);
-    const ico = window.BA && BA.art ? BA.art.abilitySvg(id, { size: 18 }) : '';
-    b.className = `abil${a.passive ? ' passive' : ''}${spent ? ' dim spent' : ''}`;
-    b.innerHTML = `<span class="row"><span class="ico-nm">${ico}<span class="nm">${a.name}</span></span><kbd>${k}</kbd></span>
-      <span class="row"><span class="tp">${a.type}</span><span class="cost${spent ? ' used' : ''}">${spent ? `0/${a.maxUses}` : a.passive ? '常駐' : a.cost + ' ⚡'}</span></span>`;
+        b.className = `abil${a.passive ? ' passive' : ''}${spent ? ' dim spent' : ''}`;
+    b.innerHTML = `<span class="th" style="background-image:url(${arcanaUrl(id)})"></span><span class="nm">${a.name}</span><span class="cost${spent ? ' used' : ''}">${spent ? `0/${a.maxUses}` : a.passive ? '常駐' : `${a.cost}<i class="bolt"> ⚡</i>`}</span><kbd>${k}</kbd>`;
   });
 }
 function buildProgress() {
@@ -8231,11 +8302,16 @@ window.closeDemo = closeDemo;
 
 // W10d 步驟 5：雙人局沒有 NOVA，TIMESTOP 的卡面說明改用 desc2p（「NOVA 這段時間的命中不加分」→「對手照常」）。
 const abilDesc = (a) => (twoP() && a.desc2p ? a.desc2p : a.desc);
-function tileHTML(id, extra = '') {
+// W26b：大牌牌面（三主題先共用霓虹教廷這副牌）
+const arcanaUrl = (id) => `assets/art/arcana/${BA.arcana.ART[id][0]}.webp`;
+function arcanaFace(id) {
+  const [, no, name] = BA.arcana.ART[id];
+  return `<span class="acard r-${ABIL[id].rar}" style="background-image:url(${arcanaUrl(id)})"><span class="no">${no}</span><span class="tt">${name}</span></span>`;
+}
+function tileHTML(id) {
   const a = ABIL[id];
-  const artSvg = window.BA && BA.art ? BA.art.abilitySvg(id, { size: 52 }) : '';
-  return `${extra}<div class="tile-art r-${a.rar}">${artSvg}</div><span class="row"><span class="nm">${a.name}</span><span class="rar">${RARITY[a.rar]}</span></span>
-    <span class="tp">${a.type}${isHex(id) ? ' · 只對對手有效' : ''}</span>
+  return `${arcanaFace(id)}
+    <span class="tp">${RARITY[a.rar]} · ${a.type}${isHex(id) ? ' · 只對對手有效' : ''}</span>
     <span class="ds">${abilDesc(a)}</span>
     <span class="cs">${a.passive ? '常駐被動' : `消耗 ${a.cost} 能量`}</span>`;
 }
@@ -8890,6 +8966,44 @@ function tryPetReveal() {
   showPetGet(def);
   return true;
 }
+// W26b：右側說明欄（停在牌上就換；升級也在這裡）
+let cardDetailId = null;
+function renderCardDetail(id) {
+  const box = $('#cardDetail');
+  if (!id) { box.innerHTML = ''; return; }
+  cardDetailId = id;
+  const a = ABIL[id];
+  const lv = (window.BA && BA.cardLevel) ? BA.cardLevel(profile, id) : 1;
+  const canUp = (window.BA && BA.canUpgrade) ? BA.canUpgrade(profile, id) : false;
+  const branch = (window.BA && BA.cardBranch) ? BA.cardBranch(profile, id) : null;
+  const hint = upgradeHint(id, lv, branch);
+  const nextHint = canUp ? upgradeHint(id, lv + 1, branch) : '';
+  box.innerHTML = `<button type="button" class="det-art" aria-label="看大圖">${arcanaFace(id)}</button>
+    <h3 class="det-nm">${a.name}</h3>
+    <span class="tp">${RARITY[a.rar]} · ${a.type}${isHex(id) ? ' · 只對對手有效' : ''}</span>
+    <span class="ds">${abilDesc(a)}</span>
+    <span class="cs">${a.passive ? '常駐被動' : `消耗 ${a.cost} 能量`}</span>
+    <span class="lv">×${profile.owned[id]} · Lv${lv}${branch ? ' · ' + branch : ''}${hint ? ` <span class="upg-hint">${hint}</span>` : ''}</span>
+    ${canUp ? `<button type="button" class="upg" data-id="${id}" title="升級後：${nextHint.replace(/[（）]/g, '') || '無額外效果'}">升級</button>` : ''}`;
+  box.querySelector('.det-art').addEventListener('click', () => openCardZoom(id));
+  const up = box.querySelector('.upg');
+  if (up) up.addEventListener('click', () => {
+    const branches = (window.BA && BA.availableBranches) ? BA.availableBranches(id) : [];
+    let br = null;
+    if (lv === 2 && branches.length) {
+      br = prompt('選擇進化分支：' + branches.join(' / '), branches[0]) || branches[0];
+    }
+    upgradeCard(id, br); // 內含消失動畫後刷新
+  });
+}
+function openCardZoom(id) {
+  const a = ABIL[id];
+  $('#czCard').innerHTML = arcanaFace(id);
+  $('#czName').textContent = a.name;
+  $('#czMeta').textContent = `${RARITY[a.rar]} · ${a.type}`;
+  $('#czDesc').textContent = abilDesc(a);
+  $('#cardZoom').hidden = false;
+}
 function renderBuild() {
   const wrap = $('#ownedTiles');
   wrap.innerHTML = '';
@@ -8899,38 +9013,19 @@ function renderBuild() {
   ids.forEach((id) => {
     const idx = profile.loadout.indexOf(id);
     const b = document.createElement('button');
-    b.className = `tile r-${ABIL[id].rar}${idx >= 0 ? ' sel' : ''}`;
-    const lv = (window.BA && BA.cardLevel) ? BA.cardLevel(profile, id) : 1;
-    const canUp = (window.BA && BA.canUpgrade) ? BA.canUpgrade(profile, id) : false;
-    const branch = (window.BA && BA.cardBranch) ? BA.cardBranch(profile, id) : null;
-    const nextHint = canUp ? upgradeHint(id, lv + 1, branch) : '';
-    const upBtn = canUp ? `<button type="button" class="upg" data-id="${id}" title="升級後：${nextHint.replace(/[（）]/g, '') || '無額外效果'}">升級</button>` : '';
-    const hint = upgradeHint(id, lv, branch);
-    // 數量／等級／升級放在卡片底部同一列（不疊在說明文字上）
-    const meta = `<span class="tile-foot">
-      <span class="lv">×${profile.owned[id]} · Lv${lv}${branch ? ' · ' + branch : ''}</span>
-      ${hint ? `<span class="upg-hint">${hint}</span>` : ''}
-      ${upBtn}
-    </span>`;
+    b.className = `tile lib-card r-${ABIL[id].rar}${idx >= 0 ? ' sel' : ''}`;
+    b.dataset.id = id;
     const mainSchool = BA.talentMain ? BA.talentMain(profile.talents) : null; // W10c5：主修流派的對應卡掛徽章（只提示、不限制）
     const badge = mainSchool && BA.TALENTS.find((x) => x.id === mainSchool).cards.includes(id) ? `<span class="tl-badge">${BA.TALENTS.find((x) => x.id === mainSchool).name}加成</span>` : '';
-    b.innerHTML = tileHTML(id, `<span class="slot">${idx >= 0 ? 'QWE'[idx] : ''}</span>`) + meta + badge;
-    // 升級按鈕（阻止冒泡）
-    const up = b.querySelector('.upg');
-    if (up) up.addEventListener('click', (e) => {
-      e.stopPropagation();
-      const branches = (window.BA && BA.availableBranches) ? BA.availableBranches(id) : [];
-      let br = null;
-      if (lv === 2 && branches.length) {
-        br = prompt('選擇進化分支：' + branches.join(' / '), branches[0]) || branches[0];
-      }
-      upgradeCard(id, br); // 內含消失動畫後刷新
-    });
+    b.innerHTML = arcanaFace(id) + `<span class="slot">${idx >= 0 ? 'QWE'[idx] : ''}</span>` + badge;
+    b.addEventListener('mouseenter', () => renderCardDetail(id));
+    b.addEventListener('focus', () => renderCardDetail(id));
     b.addEventListener('click', () => {
+      cardDetailId = id;
       const i = profile.loadout.indexOf(id);
       if (i >= 0) profile.loadout.splice(i, 1);
-      else if (profile.loadout.length >= (profile.loadoutSlots || 3)) { $('#buildHint').textContent = '已選滿 ' + (profile.loadoutSlots || 3) + ' 張，先取消一張再換'; return; }
-      else if (isHex(id) && hexCount(profile.loadout) >= MAX_HEX) { $('#buildHint').textContent = `干擾卡最多帶 ${MAX_HEX} 張`; return; }
+      else if (profile.loadout.length >= (profile.loadoutSlots || 3)) { $('#buildHint').textContent = '已選滿 ' + (profile.loadoutSlots || 3) + ' 張，先取消一張再換'; renderCardDetail(id); return; }
+      else if (isHex(id) && hexCount(profile.loadout) >= MAX_HEX) { $('#buildHint').textContent = `干擾卡最多帶 ${MAX_HEX} 張`; renderCardDetail(id); return; }
       else profile.loadout.push(id);
       $('#buildHint').textContent = '';
       save();
@@ -8938,6 +9033,7 @@ function renderBuild() {
     });
     wrap.appendChild(b);
   });
+  renderCardDetail(ids.includes(cardDetailId) ? cardDetailId : profile.loadout[0] || ids[0]);
   $('#btnStart').disabled = profile.loadout.length === 0 || !songList().length;
   if (!profile.loadout.length) $('#buildHint').textContent = '至少選 1 張能力卡';
   renderPetBox();
@@ -8974,6 +9070,10 @@ function starterPick(done) {
 
 function openShop(note) {
   stopAll();
+  document.querySelectorAll('.pack-fan:empty').forEach((f) => { // 牌包示意（內容隨機，不代表抽得到這幾張）
+    const ids = f.dataset.cards.split(','), mid = (ids.length - 1) / 2;
+    f.innerHTML = ids.map((id, i) => arcanaFace(id).replace('style="', `style="--i:${i - mid};`)).join('');
+  });
   $('#sCoins').textContent = profile.coins;
   $('#buyBasic').disabled = profile.coins < 100;
   $('#buyAdv').disabled = profile.coins < 250;
@@ -11667,7 +11767,7 @@ const cardStep = (e) => {
     if (!tut.evReal) return true; // 測試機器人用假事件探詢「這一步要做什麼」：回答要放霧化，但不觸發後續
     tut.fogDone = true;
     setTimeout(() => { tutFlushCast(); rivalFeed('NOVA 看不清牌面，漏拍了', 'good'); }, 400);
-    setTimeout(() => { if (!tut.active) return; ME().energy = 100; updateHud(); NV().cast = { id: 'FAKE', t: Infinity }; rivalFeed('NOVA 準備施放【偽訊號】', 'warn'); coachSay('NOVA 施法前會<b>預告</b>（右上角）：她要對你放<b>偽訊號</b>。按 <b>E</b> 開<b>干擾吸收</b>擋下來。'); }, 1300);
+    setTimeout(() => { if (!tut.active) return; ME().energy = 100; updateHud(); NV().cast = { id: 'FAKE', t: Infinity }; rivalFeed('NOVA 準備施放【假面】', 'warn'); coachSay('NOVA 施法前會<b>預告</b>（右上角）：她要對你放<b>偽訊號</b>。按 <b>E</b> 開<b>干擾吸收</b>擋下來。'); }, 1300);
     return undefined;
   }
   if (e.id === 'ABSORB' && tut.fogDone) return true;
@@ -11691,7 +11791,7 @@ const TUT2 = [
     cleanup() { setLink(false); } },
   { text: '用 Groove 能量放<b>能力卡</b>干擾對手。先拿你的<b>第一張卡</b>：從 3 張裡選 1 張。', button: '選第一張卡',
     setup() { baseBoard(); }, onButton() { if (profile.starter) { stepDone(); return; } starterPick(() => stepDone()); } },
-  { text: '右上角是 AI 對手 <b>NOVA</b>，她跟你打同一首歌、拿同一副牌。這一關借你 3 張卡（Q／W／E）。NOVA 中軌出現雙生：按 <b>Q</b> 放<b>霧化</b>，讓她 1 小節看不清牌。', hint: '依說明按 Q，接著按 E',
+  { text: '右上角是 AI 對手 <b>NOVA</b>，她跟你打同一首歌、拿同一副牌。這一關借你 3 張卡（Q／W／E）。NOVA 中軌出現雙生：按 <b>Q</b> 放<b>迷霧</b>，讓她 1 小節看不清牌。', hint: '依說明按 Q，接著按 E',
     setup() { tut.fogDone = false; tutLoadout(); NV().on = true; resetRival(); ME().energy = 100; updateHud(); rivalBoard(K(5, 'CYAN', '▲')); }, expect: cardStep, delay: 1900,
     after() { NV().cast = null; ME().shield = false; } },
   { text: '有些牌拍中後會出現<b>扇形</b>：這是<b>甩牌</b>。用<b>方向鍵</b>選一份，把牌背甩過去<b>蓋住 NOVA 的軌道</b>（金色那份蓋得最久）。中軌 6 和 6：按 <b>S</b>，再按方向鍵。', hint: '按 S 拍中，扇形出現後按方向鍵',
@@ -12439,6 +12539,8 @@ $('#petEquip').addEventListener('click', () => {
 // W12：搭檔收藏
 $('#petDexBtn').addEventListener('click', () => { renderPetDex({ open: true }); show('#petDex'); renderPetBox(); });
 $('#petDexBack').addEventListener('click', () => { renderBuild(); show('#build'); });
+$('#cardZoom').addEventListener('click', () => { $('#cardZoom').hidden = true; });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#cardZoom').hidden) { e.stopImmediatePropagation(); $('#cardZoom').hidden = true; } }, true);
 // W14d：搭檔詳情頁
 $('#petDetailBack').addEventListener('click', closePetDetail);
 $('#pdReplay').addEventListener('click', petDetailReplay);
