@@ -355,6 +355,29 @@ body.reduced-motion .pet-chip.act::after { display: none; }
     linear-gradient(180deg, #0a0819 0%, #07060f 100%);
 }
 #viewport.shake { animation: shake .28s; }
+/* W26a 大牌演出：#arcanaBack 在牌後面（#scaler z-index 2），#arcanaPins 是左上角小牌 */
+#arcanaBack { position: absolute; inset: 0; z-index: 1; overflow: hidden; pointer-events: none; }
+#arcanaPins { position: absolute; inset: 0; z-index: 3; overflow: hidden; pointer-events: none; }
+.arc-reveal { position: absolute; overflow: hidden; background: #05030f; box-shadow: 0 0 0 2px #ffd98a, 0 0 0 5px rgba(5,4,14,.9), 0 0 0 6px #5fe3ff, 0 0 40px rgba(95,227,255,.6); }
+.arc-reveal::before { content: ''; position: absolute; left: 0; right: 0; top: var(--shift, -17%); height: 100%; background: var(--art) center top / cover no-repeat; }
+.arc-reveal::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 17%; background: #05030f; }
+.arc-reveal .no { z-index: 1; position: absolute; left: 0; right: 0; bottom: calc(17% - 26px); text-align: center; font: 900 20px/1 var(--serif, serif); color: #ffd98a; text-shadow: 0 0 8px #000; }
+.arc-reveal .tt { z-index: 1; position: absolute; left: 0; right: 0; bottom: 10px; height: calc(17% - 42px); display: grid; place-items: center; text-align: center; font: 900 clamp(22px, 5vh, 40px)/1 var(--serif, serif); color: #fff; text-shadow: 0 0 14px #5fe3ff, 2px 2px 0 #000; }
+.arc-reveal.legend { box-shadow: 0 0 0 3px #ffd98a, 0 0 0 7px rgba(5,4,14,.9), 0 0 0 9px #ffd98a, 0 0 60px #ffd98a; }
+.arc-flash { position: absolute; background: #fff6da; animation: arcFlash .3s ease-out both; }
+@keyframes arcFlash { from { opacity: .85; } to { opacity: 0; } }
+.arc-hit { position: absolute; box-shadow: inset 0 0 70px 14px rgba(255,40,60,.85); animation: arcHit .42s ease-out both; }
+@keyframes arcHit { from { opacity: 1; } to { opacity: 0; } }
+.arc-row { position: absolute; display: flex; gap: 6px; }
+.arc-pin { position: relative; height: var(--pinh, 120px); aspect-ratio: 2 / 3; overflow: hidden; background: var(--art) center top / cover no-repeat, #05030f; box-shadow: 0 0 0 1px #ffd98a, 0 0 8px rgba(0,0,0,.8); opacity: 0; transition: opacity .3s; }
+.arc-pin.in { opacity: 1; }
+.arc-pin.in.wait { opacity: .45; } /* 攻擊牌：飛到了但下一小節才生效 */
+.arc-pin.foe { box-shadow: 0 0 0 2px #ff3b4e, 0 0 12px rgba(255,59,78,.8); }
+.arc-pin span { position: absolute; left: 0; right: 0; bottom: 0; padding: 2px 0; text-align: center; font: 900 11px/1.2 var(--serif, serif); color: #fff; background: rgba(5,4,15,.88); }
+.arc-pin.foe span { background: rgba(70,4,16,.94); }
+.arc-pin.on { animation: arcPin .45s; }
+@keyframes arcPin { 0% { filter: brightness(2.4); } 100% { filter: none; } }
+@media (prefers-reduced-motion: reduce) { .arc-flash, .arc-hit { display: none; } .arc-pin.on { animation: none; } }
 /* W7a：法則提示移到 playfield 底部、dock 正上方置中（不逐牌） */
 #lawRibbon {
   position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%);
@@ -4638,6 +4661,7 @@ document.documentElement.dataset.theme = window.__theme;
 <script src="src/sereneGl.js"></script>
 <script src="src/themeFx.js"></script>
 <script src="src/hexPhysics.js"></script>
+<script src="src/arcana.js"></script>
 <script src="src/petFxTex.js"></script>
 <script src="src/petFx.js"></script>
 <script src="src/ultWings.js"></script>
@@ -5111,6 +5135,7 @@ const TW = (t) => match.world.tracks[t.id]; // 軌道的規則狀態（active／
 // W8：雙人局的事件依 e.side 找那一方的牌桌；音效依 side 左右聲像（上下分割不聲像，Q-J8）。
 function onMatchEvent(e) {
   mechHook(e); // W24：第一次碰到的機制
+  arcanaEvent(e); // W26a 大牌演出（純畫面）
   if (online.on) { onOnlineEvent(e); return; }
   if (!twoP()) { onSideEvent(e, 0); return; }
   const sd = e.side === 1 ? 1 : 0;
@@ -5395,6 +5420,34 @@ const trackById = (id) => tracks.find((t) => t.id === id);
 const stageTracks = (side) => (side === 1 ? tracks2 : tracks);
 const trackOf = (side, id) => stageTracks(side).find((t) => t.id === id);
 const SD = (t) => sideOf((t && t.side) || 0); // 這條軌道屬於哪一方的規則狀態（線上：畫面的 0＝我的座位）
+// W26a 大牌演出：把畫面的版面資訊交給 src/arcana.js；它只聽事件、不碰規則。
+let arcana = null, arcanaMatch = null;
+function arcanaRegion(v) {
+  const vp = $('#viewport').getBoundingClientRect(), L = vp.left, T = vp.top, W = vp.width, H = vp.height;
+  if (v === null) return null;
+  if (online.on) { if (v === 0) return { left: L, top: T, width: W, height: H }; const el = $('#lanPanels').getBoundingClientRect(); return el.width ? { left: el.left, top: el.top, width: el.width, height: el.height, compact: true, small: true } : null; }
+  if (twoP()) { const lr = state.split === 'lr'; return lr ? { left: L + v * W / 2, top: T, width: W / 2, height: H } : { left: L, top: T + v * H / 2, width: W, height: H / 2 }; }
+  if (pveSplit()) return v === 0 ? { left: L, top: T, width: W * .7, height: H } : { left: L + W * .7, top: T, width: W * .3, height: H, compact: true };
+  if (v === 0) return { left: L, top: T, width: W, height: H };
+  const rv = $('#rival').getBoundingClientRect(); return rv.width ? { left: rv.left, top: rv.top, width: rv.width, height: rv.height, compact: true, small: true } : null;
+}
+function arcanaEvent(e) {
+  if (!arcana) arcana = BA.arcana.create({
+    viewport: $('#viewport'), before: $('#scaler'), region: arcanaRegion,
+    view: (seat) => (online.on ? (seat === online.seat ? 0 : 1) : seat === 1 ? 1 : 0),
+    cards: (v) => stageTracks(v).filter((t) => TW(t).active).map((t) => t.el.getBoundingClientRect()),
+    humanViews: () => (twoP() ? [0, 1] : [0]),
+    loadout: (v) => (online.on ? ME() : match.sides[v]).loadout || [],
+    pills: (v) => $(v ? '#pills2' : '#pills'),
+    step: () => curStep(),
+    active: (seat, id, hitStep) => {
+      const S = match.sides[seat], st = curStep();
+      return id === 'FOG' ? st < S.fogUntil : id === 'LOCK' ? !!S.lock && st < S.lock.until : id === 'NOISE' ? !!S.noise && st < S.noise.until : id === 'REVERSE' ? st < (S.reverseUntil || 0) : id === 'SKIM' ? !!S.skim && st < S.skim.until : id === 'FAKE' ? S.fakeLeft > 0 : st < hitStep + 16; // 奪心者是一次性，停 1 小節
+    },
+  });
+  if (arcanaMatch !== match) { arcanaMatch = match; arcana.start(); }
+  arcana.event(e);
+}
 const pveSplit = () => document.body.classList.contains('pve-split'); // PvE 對戰檢視 V0；resize()／applyLayout() 開機就會讀，必須定義在前面
 const twoP = () => !!(match && match.twoPlayer) && !online.on; // 線上局的引擎也是多人類局，但畫面不是本地雙人
 
@@ -5522,6 +5575,7 @@ function resize() {
   if (hushPaint.w && hush) hushFrostPaint(); // W18e：靜默中改了視窗大小，冷霜重畫（尺寸沒變不重畫）
 }
 window.addEventListener('resize', resize);
+window.addEventListener('resize', () => { if (arcana && match) arcana.layout(); });
 // 上下分割的中線跟著 #viewport 走：法則框換行等讓 HUD 變高時，視窗大小沒變也要重算
 // 手機橫向：進入對局時版面換成三欄（src/mobile.css），#viewport 尺寸改變但視窗沒變，也要重算牌桌縮放
 if (window.ResizeObserver) new ResizeObserver(() => { if (document.body.classList.contains('split-tb') || document.body.classList.contains('in-game')) resize(); }).observe(viewport);
