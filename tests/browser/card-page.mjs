@@ -1,4 +1,4 @@
-// W26b：卡片頁換大牌（卡庫牌牆＋右側說明、看大圖、三選一、商城）、對局功能牌區縮窄、牌名統一
+// W26b：卡片頁換大牌（卡庫牌牆＋右側說明、看大圖、三選一、商城）、牌名統一；手牌版面見 table-ui.mjs
 import assert from 'node:assert/strict';
 import { launchGame, DESKTOP } from './helpers.mjs';
 
@@ -73,7 +73,7 @@ const dock = () => page.evaluate(() => {
 await page.evaluate(() => { profile.loadout = ['CHARGE', 'OVERDRIVE', 'FLOW']; profile.pveSplit = false; startMatch('full'); });
 await page.waitForTimeout(400);
 let d = await dock();
-assert.ok(d.h <= 56, '功能牌區高度 ' + d.h);
+assert.ok(d.h <= 130, '手牌區高度 ' + d.h);
 assert.ok(d.bottom <= d.vh + 0.5, '沒有超出畫面');
 assert.ok(d.th, '功能牌有大牌縮圖');
 assert.ok(/\d/.test(d.cost), '費用還在：' + d.cost);
@@ -83,7 +83,7 @@ assert.deepEqual(d.cut, [], '牌名沒被切掉');
 await page.evaluate(() => { state.split = 'lr'; start2P('full'); match.sides[0].loadout = ['CHARGE', 'HARMONYCALC', 'GLITCHSIGHT']; match.sides[1].loadout = ['CHARGE', 'HARMONYCALC', 'GLITCHSIGHT']; renderDockAbilities(); });
 await page.waitForTimeout(400);
 d = await dock();
-assert.ok(d.h <= 56, '左右分割高度 ' + d.h);
+assert.ok(d.h <= 130, '左右分割手牌區高度 ' + d.h);
 assert.deepEqual(d.cut, [], '左右分割牌名沒被切掉');
 
 // 功能牌區：手機直向、橫向（單人）

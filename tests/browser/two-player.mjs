@@ -101,18 +101,18 @@ try {
   assert.ok(sym.h1.right < sym.mid && sym.h2.left > sym.mid, 'P1 stats left, P2 stats right');
   assert.deepEqual(sym.keys, ['U', 'I', 'O'], 'P2 dock shows P2 keys');
 
-  // ---- 各自的疊層燈；法則橫條一條、置中在操作列上方；雜訊類渲染關閉 ----
+  // ---- 各自的疊層燈；法則各自印在半邊；雜訊類渲染關閉 ----
   const lay = await page.evaluate(() => {
     const th = BA.CONFIG.layers.thresholds;
     match.sides[0].layerMeter = 0; match.sides[1].layerMeter = th[th.length - 1]; syncLayers();
-    const rb = document.getElementById('lawRibbon').getBoundingClientRect(), d = document.getElementById('dock').getBoundingClientRect(), vr = viewport.getBoundingClientRect();
+    const rb = document.getElementById('lawBox').getBoundingClientRect(), r2 = document.getElementById('law2').getBoundingClientRect(), vr = viewport.getBoundingClientRect();
     return { p1: document.querySelectorAll('#pips .pip.on').length, p2: document.querySelectorAll('#pips2 .pip.on').length,
-      ribX: rb.left + rb.width / 2, mid: vr.left + vr.width / 2, ribBelowDock: rb.bottom <= d.top,
+      lawX: rb.left + rb.width / 2, law2X: r2.left + r2.width / 2, w: vr.width,
       grain: getComputedStyle(document.body, '::before').display, scan: getComputedStyle(document.body, '::after').display,
       calm: bg3d && bg3d._glitch ? bg3d._glitch.state().calm : 'no-bg3d' };
   });
   assert.equal(lay.p1, 0, 'P1 pips show P1 layers'); assert.equal(lay.p2, 5, 'P2 pips show P2 layers');
-  assert.ok(Math.abs(lay.ribX - lay.mid) <= 2 && lay.ribBelowDock, 'law ribbon centered above the docks');
+  assert.ok(Math.abs(lay.lawX - lay.w / 4) <= 2 && Math.abs(lay.law2X - lay.w * 3 / 4) <= 2, 'W26c：法則印在各自半邊的正中');
   assert.equal(lay.grain, 'none'); assert.equal(lay.scan, 'none');
   if (lay.calm !== 'no-bg3d') assert.equal(lay.calm, true, '10 s full-screen glitch off in 2P');
   await page.evaluate(() => { match.sides[0].layerMeter = 0; match.sides[1].layerMeter = 0; syncLayers(); });

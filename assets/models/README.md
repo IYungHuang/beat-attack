@@ -70,3 +70,7 @@
 
 - 錦鯉、安眠膠囊：Blender 程序建模（本專案）。
 - 半身像：Poly Haven「Marble Bust 01」，作者 Rico Cilliers，CC0（https://polyhaven.com/a/marble_bust_01），切掉底座後程序加上機械零件。
+
+## 機械聖心（prop-heart.js，W26c）
+
+製作人以 Meshy 製作（Meshy_AI_Clockwork_Coronary），原圖由製作人生成。**授權待製作人確認。** 12,017 頂點／14,000 三角面（原 246,338）。流程見 `docs/construction/w26c-guidance.md`。
