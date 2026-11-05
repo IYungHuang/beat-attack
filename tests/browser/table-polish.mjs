@@ -30,7 +30,8 @@ const rectOf = (page, s) => page.evaluate((s) => { const r = document.querySelec
   }
   // 靜謐：字看得清楚，窄條不是灰色
   await page.evaluate(() => { profile.pveSplit = false; setTheme('white'); startMatch('full'); });
-  await page.waitForTimeout(800);
+  // 法則顏色有 0.3 秒漸變；忙的機器上要等它走完，不用固定秒數
+  await page.waitForFunction(() => { const m = getComputedStyle($('#lawText')).color.match(/[\d.]+/g).map(Number); return (0.299 * m[0] + 0.587 * m[1] + 0.114 * m[2]) / 255 < 0.4; }, null, { timeout: 8000 }).catch(() => {});
   const white = await page.evaluate(() => {
     const lum = (c) => { const m = c.match(/[\d.]+/g).map(Number); return (0.299 * m[0] + 0.587 * m[1] + 0.114 * m[2]) / 255; };
     return { law: lum(getComputedStyle($('#lawText')).color), sub: lum(getComputedStyle($('#lawSub')).color), hud: lum(getComputedStyle($('#hud')).backgroundColor) };
