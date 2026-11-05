@@ -96,6 +96,7 @@
 | W25 | 霓虹主選單改 1982 預算街景：Blender 街景（`neon-street.webp`）、3D 全息錦鯉／膠囊／半人半機械半身像（`assets/models/holo-props.js`）、女體 ↔ 看板＋半身像輪播、九宮格開關機、掃描成形、顆粒 | `feat/w25-neon-1982`（驗收 W25） | W23c | 2 天 | 🔍 已合併待試玩（2026-11-04）：`npm test` 774/774；`center-cycle`、`holo-ad`、主題切換、效能預熱通過；不動引擎規則。**擱置（製作人）**：想找回舊版運鏡感，建議烘焙光影的真 3D 街區，先試作一段；別主動開工。Blender 原始檔未入庫 |
 | W25b | 霓虹街景車流與行人（`src/streetLife.js`）；街景模式鏡頭固定在算圖位置（修人腳浮到招牌上）；看板底板邊緣改數位破損 | `feat/w25b-street-life`（驗收 W25b） | W25 | 0.5 天 | 🔍 已合併待試玩（2026-11-04）：`npm test` 780/780；`street-life`、`center-cycle` 等通過；不動引擎規則。`perf-retina` 的 `throughput` 在這台機器未達 300 fps（W25 之前 240、main 280），只量對局，車流不在對局畫，未再查原因 |
 | W25c | 霓虹中央全息由遠而近：女體與半身像輪流六次一次比一次近，最近時半身像盯著玩家、撕裂後回到最遠（`src/holoApproach.js`） | `feat/w25c-holo-approach`（驗收 W25c） | W25b | 0.5 天 | 🔍 待製作人試玩（2026-11-04）：`npm test` 789/789；`holo-approach`、`center-cycle`、`street-life`、`holo-ad`、`perf-retina bgWarm` 通過，全套瀏覽器測試未跑；不動引擎規則。Retina 解除幀率上限量到：女體最遠 140 fps、半身像 510 公尺 116、最近 106，最近距離會低於 120Hz |
+| W26a | 大牌演出接進真實對局：23 張霓虹教廷大牌從牌後翻出、縮小飛到左上角；攻擊牌飛向對手、紅框小牌停到效果結束；常駐牌固定左上角（`src/arcana.js`、`assets/art/arcana/`；施工指引 `docs/construction/w26a-guidance.md`）。純畫面，規則不動 | `feat/w26a-arcana-match`（驗收 W26a） | W25c | 0.5 天 | 🔍 待製作人試玩（2026-11-05） |
 W2／W3 與 W4 互不衝突，可並行；W6 開工前 W1 與 W4 必須已合併。
 
 ---
