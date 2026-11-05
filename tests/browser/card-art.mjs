@@ -41,10 +41,10 @@ async function testCardArt() {
     await clickHomeCard(page, '#mBuild');
     await page.waitForSelector('#build:not([hidden])');
     const tileArts = await page.evaluate(() => {
-      const arts = document.querySelectorAll('#ownedTiles .tile .tile-art svg.art-ability');
+      const arts = document.querySelectorAll('#ownedTiles .tile .acard');
       return arts.length;
     });
-    assert.ok(tileArts >= 3, 'owned tiles display .tile-art with svg.art-ability');
+    assert.ok(tileArts >= 3, 'owned tiles display arcana card faces');
 
     // 3. 驗證特殊牌與陷阱牌的 SVG 與動效層
     const specialCheck = await page.evaluate(() => {
@@ -63,10 +63,10 @@ async function testCardArt() {
     const dockIconCheck = await page.evaluate(() => {
       match.sides[0].loadout = ['FORESIGHT', 'TIMESTOP', 'OVERDRIVE'];
       renderDockAbilities();
-      const icos = document.querySelectorAll('#dock .abil .ico-nm svg.art-ability');
+      const icos = document.querySelectorAll('#dock .abil .th');
       return icos.length;
     });
-    assert.equal(dockIconCheck, 3, 'all 3 dock abilities have .art-ability micro icons');
+    assert.equal(dockIconCheck, 3, 'all 3 dock abilities have arcana thumbnails');
 
     // 5. 鬼牌使用提供的手繪小丑帽資產，且不能把內部 sentinel `num: 0` 畫成 0
     const jokerUI = await page.evaluate(() => {

@@ -67,7 +67,7 @@ async function tutorial2Steps(page, errors) {
   const info = await page.evaluate(() => ({ n: tut.steps.length, texts: tut.steps.map((x) => x.text.replace(/<[^>]*>/g, '')) }));
   assert.equal(info.n, 6, '教學 2 共 6 步');
   const find = (kw) => info.texts.findIndex((x) => x.includes(kw));
-  for (const kw of ['共鳴', '第一張卡', '霧化', '甩', 'FEVER', '實戰']) assert.ok(find(kw) >= 0, `教學 2 有「${kw}」`);
+  for (const kw of ['共鳴', '第一張卡', '迷霧', '甩', 'FEVER', '實戰']) assert.ok(find(kw) >= 0, `教學 2 有「${kw}」`);
   const stepAt = async (i) => { await page.evaluate((i) => goStep(i), i); await sleep(T(400)); };
   // 甩牌步：拍中甩牌 → 扇形 → 按推薦方向 → NOVA 那一軌被蓋 → 過關
   const fl = find('甩');

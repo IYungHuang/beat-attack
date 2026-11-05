@@ -21,7 +21,7 @@ try {
   });
   // 卡文
   const txt = await p.evaluate(() => ['CLEANSE', 'DECOY', 'REVERSE', 'SKIM'].map((k) => [ABIL[k].name, ABIL[k].desc]));
-  assert.deepEqual(txt.map((x) => x[0]), ['淨化', '誘餌', '反轉', '竊分']);
+  assert.deepEqual(txt.map((x) => x[0]), ['洗禮者', '替身', '倒懸者', '稅吏']);
   assert.match(txt[0][1], /16 步/); assert.match(txt[1][1], /一次只能一張/); assert.match(txt[2][1], /按鍵仍跟軌道字母/); assert.match(txt[3][1], /30%/);
   const order = () => p.evaluate(() => tracks.filter((t) => TW(t).active).sort((a, b) => a.el.getBoundingClientRect().left - b.el.getBoundingClientRect().left).map((t) => t.id).join(''));
   const clear = () => p.evaluate(() => match.sides.forEach((S) => { S.fogUntil = 0; S.lock = null; S.fakeLeft = 0; S.immuneUntil = 0; S.reverseUntil = 0; S.skim = null; S.decoy = false; S.shield = false; S.mirror = false; }));
@@ -37,7 +37,7 @@ try {
   const r1 = await p.evaluate(() => ({ pill: $('#pills').textContent, pops: __pops.join('|') }));
   assert.equal(rev, [...normal].reverse().join(''), `reversed layout ${normal} → ${rev}`);
   assert.match(r1.pill, /反轉中/);
-  assert.match(r1.pops, /(^|\|)反轉(\||$)/, 'first-hit = name only');
+  assert.match(r1.pops, /(^|\|)倒懸者(\||$)/, 'first-hit = name only');
 
   // 2. 淨化：清掉反轉、版面復原、16 步免疫；沒狀態時拒絕
   // 規則（免疫約 16 步）在施放瞬間驗；之後把免疫拉長只為了讓下面的標籤檢查不被慢環境的截圖時間吃掉（比照反轉那段）
@@ -51,12 +51,12 @@ try {
   if (await p.evaluate(() => __hexPhys.ready)) assert.ok(r2.log.some((x) => x[0] === 'CLEANSE'), 'cleanse physics');
   await clear();
   const rej = await p.evaluate(async () => { const e0 = ME().energy; useAbility(0); await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); return { e0, e1: ME().energy, pops: __pops.join('|') }; });
-  assert.equal(rej.e1, rej.e0); assert.match(rej.pops, /淨化 ✕/);
+  assert.equal(rej.e1, rej.e0); assert.match(rej.pops, /洗禮者 ✕/);
 
   // 3. 誘餌：待命標籤 → NOVA 的施法打在誘餌上；反制互斥
   await p.evaluate(() => { ME().energy = 100; useAbility(1); });
   await raf2();
-  assert.match(await p.evaluate(() => $('#pills').textContent), /誘餌待命/);
+  assert.match(await p.evaluate(() => $('#pills').textContent), /替身待命/);
   const dec = await p.evaluate(() => match.cast(1, 0, 'LOCK').filter((e) => e.type === 'cast').map((e) => e.result));
   assert.deepEqual(dec, ['decoyed']);
   await p.waitForTimeout(200); await shot('decoy');
@@ -90,7 +90,7 @@ try {
   await p.waitForFunction(() => /被抽成 30%/.test($('#pills').textContent), null, { timeout: 2000 }).catch(() => {});
   assert.match(await p.evaluate(() => $('#pills').textContent), /被抽成 30%/);
   // 戰鬥飄字＝最多卡名：竊分中招只閃「竊分」，截圖 <輸出資料夾>/h-skim-name.png
-  assert.match(await p.evaluate(() => __pops.join('|')), /(^|\|)竊分(\||$)/);
+  assert.match(await p.evaluate(() => __pops.join('|')), /(^|\|)稅吏(\||$)/);
   // 不重疊＋長度上限：同時塞一堆飄字（中央＋各軌＋竊分事件），存活的 .pop 兩兩不相交
   const ov = await p.evaluate(() => {
     const act = tracks.filter((t) => TW(t).active);

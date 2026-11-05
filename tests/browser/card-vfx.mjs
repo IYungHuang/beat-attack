@@ -22,7 +22,7 @@ try {
   const CARDS = {
     reverse: ['REVERSE', '反轉', () => match.cast(1, 0, 'REVERSE'), 420],
     cleanse: ['CLEANSE', '淨化', () => { ME().reverseUntil = curStep() + 16; ME().energy = 100; useAbility(0); }, 380],
-    decoy: ['DECOY', '誘餌', () => { ME().decoy = true; match.cast(1, 0, 'FOG'); }, 520],
+    decoy: ['DECOY', '替身', () => { ME().decoy = true; match.cast(1, 0, 'FOG'); }, 520],
   };
   for (const theme of ['neon', 'dystopia', 'white']) {
     await p.evaluate((t) => setTheme(t), theme);

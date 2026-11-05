@@ -33,7 +33,7 @@ try {
   await page.evaluate(() => openBuild());
   await page.waitForSelector('#build', { state: 'visible' });
   assert.equal(await page.isVisible('#bTalents'), true);
-  const badges = await page.$$eval('#ownedTiles .tile', (ts) => ts.map((t) => [t.textContent.includes('防禦流加成'), t.innerHTML.includes('ABSORB') || t.textContent.includes('吸收')]));
+  const badges = await page.$$eval('#ownedTiles .tile', (ts) => ts.map((t) => [t.textContent.includes('防禦流加成'), t.dataset.id === 'ABSORB']));
   assert.ok(badges.some(([b, abs]) => b && abs), '吸收卡有徽章：' + JSON.stringify(badges));
   assert.equal(badges.filter(([b]) => b).length, 1, '只有對應的卡有徽章');
   // 重置：第一次免費（要按兩次確認），第二次要金幣
