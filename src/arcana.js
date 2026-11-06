@@ -16,7 +16,7 @@
   const PASSIVE = new Set(['GLITCHSIGHT', 'FLOW', 'HARMONYCALC']), LEGEND = new Set(['STEAL', 'FINALE']);
   const BLOCKED = new Set(['resisted', 'absorbed', 'reflected', 'sanct', 'decoyed', 'ironWall', 'warded']);
   const HOLD_MS = 700, HEX_HOLD_MS = 350, FLY_MS = 360, HEX_FLY_MS = 440, PIN_MS = 2000, FADE_MS = 320;
-  const EARTH = { overclock: '-5%', fog: '-8%', lock: '-5%', foresight: '-8%', forcelink: '-5%', timestop: '-3%', fake: '-6%', skim: '-2%' }; // W28a 已有地球版的牌與翻牌上移量（海報的臉比霓虹版高，不能切到），其餘先用共用大牌
+  const EARTH = { overclock: '-5%', fog: '-8%', lock: '-5%', foresight: '-8%', forcelink: '-5%', timestop: '-3%', absorb: '-17%', mirror: '-15%', glitchsight: '-10%', flow: '-6%', harmony: '-6%', cleanse: '-17%', decoy: '-17%', reverse: '-8%', fake: '-6%', skim: '-2%', steal: '0%' }; // W28a 已有地球版的牌與翻牌上移量（海報的臉比霓虹版高，不能切到），其餘先用共用大牌
   const isEarth = (img) => document.documentElement.dataset.theme === 'dystopia' && img in EARTH;
   const url = (img) => `assets/art/${isEarth(img) ? 'arcana-earth' : 'arcana'}/${img}.webp`;
   const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
