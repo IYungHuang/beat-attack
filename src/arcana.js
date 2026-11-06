@@ -15,8 +15,10 @@
   };
   const PASSIVE = new Set(['GLITCHSIGHT', 'FLOW', 'HARMONYCALC']), LEGEND = new Set(['STEAL', 'FINALE']);
   const BLOCKED = new Set(['resisted', 'absorbed', 'reflected', 'sanct', 'decoyed', 'ironWall', 'warded']);
-  const HOLD_MS = 700, HEX_HOLD_MS = 350, FLY_MS = 360, HEX_FLY_MS = 440, PIN_MS = 2000, FADE_MS = 320;
-  const url = (img) => `assets/art/arcana/${img}.webp`;
+  const HOLD_MS = 700, HEX_HOLD_MS = 350, FLY_MS = 360, HEX_FLY_MS = 440, PIN_MS = 2000, FADE_MS = 320, START_FLIP_MS = 400;
+  const EARTH = { overclock: '-5%', fog: '-8%', lock: '-5%', foresight: '-8%', forcelink: '-5%', timestop: '-3%', absorb: '-17%', mirror: '-15%', glitchsight: '-10%', flow: '-6%', harmony: '-6%', cleanse: '-17%', decoy: '-17%', reverse: '-8%', noise: '-8%', gamble: '-4%', finale: '-3%', ember: '-5%', charge: '-2%', ward: '-8%', fake: '-6%', skim: '-2%', steal: '0%' }; // W28a 地球版的牌與翻牌上移量（海報的臉比霓虹版高，不能切到）
+  const isEarth = (img) => document.documentElement.dataset.theme === 'dystopia' && img in EARTH;
+  const url = (img) => `assets/art/${isEarth(img) ? 'arcana-earth' : 'arcana'}/${img}.webp`;
   const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   // hooks：viewport、region(v)→{left,top,width,height,compact,small}（視窗座標）、cards(v)→牌的矩形、view(seat)→v、
@@ -27,10 +29,11 @@
     const rows = [0, 1].map(() => [0, 1].map(() => { const r = document.createElement('div'); r.className = 'arc-row'; front.appendChild(r); return r; })); // rows[v][0 常駐, 1 暫時]
     let watching = []; // { pin, seat, id, hitStep }
     let poll = 0;
+    let timers = []; const flipping = new Set(); // 常駐牌翻牌的排程與翻到一半的牌
     const local = (r) => { const o = h.viewport.getBoundingClientRect(); return { left: r.left - o.left, top: r.top - o.top, width: r.width, height: r.height }; };
     function makeReveal(id) {
       const [img, no, name, shift] = ART[id], v = document.createElement('div');
-      v.className = 'arc-reveal' + (LEGEND.has(id) ? ' legend' : ''); v.style.setProperty('--art', `url(${url(img)})`); v.style.setProperty('--shift', shift);
+      v.className = 'arc-reveal' + (LEGEND.has(id) ? ' legend' : '') + (isEarth(img) ? ' earth' : ''); v.style.setProperty('--art', `url(${url(img)})`); v.style.setProperty('--shift', isEarth(img) ? EARTH[img] : shift);
       v.innerHTML = `<div class="no">${no}</div><div class="tt">${name}</div>`; return v;
     }
     function makePin(id, row) {
@@ -100,6 +103,17 @@
       const r = h.region(v); if (!r || reduced()) return; const o = local(r), f = document.createElement('div'); f.className = 'arc-hit';
       Object.assign(f.style, { left: o.left + 'px', top: o.top + 'px', width: o.width + 'px', height: o.height + 'px' }); back.appendChild(f); setTimeout(() => f.remove(), 440);
     }
+    function flipPassive(id, v) { // 常駐牌：從牌後面翻出，回到左上角固定的小牌。翻牌中連按不疊圖
+      const key = v + id, pin = rows[v][0].querySelector(`[data-id="${id}"]`);
+      if (!pin || flipping.has(key)) return;
+      flipping.add(key);
+      reveal(id, v, HOLD_MS, (el) => {
+        const r = h.region(v);
+        if (!el || !el.isConnected || !r || r.compact) { if (el) el.remove(); flipping.delete(key); if (pin.isConnected) pulse(pin); return; }
+        fly(el, geometry(v), local(pin.getBoundingClientRect()), FLY_MS, 0);
+        timers.push(setTimeout(() => { flipping.delete(key); pulse(pin); }, FLY_MS));
+      });
+    }
     function pulse(pin) { pin.classList.remove('on'); void pin.offsetWidth; pin.classList.add('on'); }
     function onCast(e) {
       const vt = h.view(e.to), rt = h.region(vt); if (!rt || rt.compact) return;
@@ -114,12 +128,17 @@
       if (!watching.length) { clearInterval(poll); poll = 0; }
     }
     function clear() {
-      clearInterval(poll); poll = 0; watching = []; back.textContent = '';
+      clearInterval(poll); poll = 0; watching = []; back.textContent = ''; timers.forEach(clearTimeout); timers = []; flipping.clear();
       rows.forEach((rs) => rs.forEach((r) => { [...r.children].forEach((p) => clearTimeout(p._t)); r.textContent = ''; })); layout();
     }
     function start() {
       clear();
-      h.humanViews().forEach((v) => { h.loadout(v).forEach((id) => { if (PASSIVE.has(id) && ART[id]) makePin(id, rows[v][0]).classList.add('in'); }); });
+      h.humanViews().forEach((v) => {
+        h.loadout(v).filter((id) => PASSIVE.has(id) && ART[id]).forEach((id, i) => { // 開局依序翻一次，讓玩家看到自己帶了什麼
+          makePin(id, rows[v][0]).classList.add('in');
+          timers.push(setTimeout(() => flipPassive(id, v), START_FLIP_MS + i * (HOLD_MS + FLY_MS)));
+        });
+      });
       layout();
       const seen = new Set([...h.humanViews().flatMap((v) => h.loadout(v)), 'FOG', 'FAKE', 'LOCK', 'STEAL', 'REVERSE', 'SKIM', 'NOISE']);
       seen.forEach((id) => { if (ART[id]) { const i = new Image(); i.src = url(ART[id][0]); } }); // 先載好，第一次翻牌不延遲
@@ -128,7 +147,7 @@
       switch (e.type) {
         case 'ability': {
           const v = h.view(e.side); if (v === null || !ART[e.id]) return;
-          if (!e.ok) { if (e.reason === 'passive') { const p = rows[v][0].querySelector(`[data-id="${e.id}"]`); if (p) pulse(p); } return; }
+          if (!e.ok) { if (e.reason === 'passive') flipPassive(e.id, v); return; }
           if (!e.hex) ownCard(e, v); // 攻擊牌由 castQueued 接手（NOVA 也走那條）
           return;
         }
@@ -140,5 +159,5 @@
     }
     return { event, start, clear, layout };
   }
-  BA.arcana = { create, ART };
+  BA.arcana = { create, ART, EARTH, url };
 })();

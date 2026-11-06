@@ -361,6 +361,7 @@ body.reduced-motion .pet-chip.act::after { display: none; }
 #arcanaPins { position: absolute; inset: 0; z-index: 3; overflow: hidden; pointer-events: none; }
 .arc-reveal { position: absolute; overflow: hidden; background: #05030f; box-shadow: 0 0 0 2px #ffd98a, 0 0 0 5px rgba(5,4,14,.9), 0 0 0 6px #5fe3ff, 0 0 40px rgba(95,227,255,.6); }
 .arc-reveal::before { content: ''; position: absolute; left: 0; right: 0; top: var(--shift, -17%); height: 100%; background: var(--art) center top / cover no-repeat; }
+.arc-reveal.earth::before { background-image: linear-gradient(rgba(5,3,15,.42), rgba(5,3,15,.42)), var(--art); } /* 地球牌底色亮，壓暗讓白字規則讀得到 */
 .arc-reveal::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 17%; background: #05030f; }
 .arc-reveal .no { z-index: 1; position: absolute; left: 0; right: 0; bottom: calc(17% - 26px); text-align: center; font: 900 20px/1 var(--serif, serif); color: #ffd98a; text-shadow: 0 0 8px #000; }
 .arc-reveal .tt { z-index: 1; position: absolute; left: 0; right: 0; bottom: 10px; height: calc(17% - 42px); display: grid; place-items: center; text-align: center; font: 900 clamp(22px, 5vh, 40px)/1 var(--serif, serif); color: #fff; text-shadow: 0 0 14px #5fe3ff, 2px 2px 0 #000; }
@@ -1913,9 +1914,9 @@ body.reduced-motion .card.shock { animation: none; }
   /* 拿掉 footer：手牌與聖心直接放在桌上 */
   body.in-game #docks { position: absolute; left: 0; right: 0; bottom: 0; z-index: 5; pointer-events: none; }
   body.in-game #dock, body.in-game.two-p #dock2, body.in-game.two-p.split-lr #dock { position: relative; display: block; height: var(--hand-h); padding: 0; background: none; border: 0; pointer-events: none; }
-  body.in-game { --card-w: 74px; --hand-h: 118px; --heart: 172px; }
-  body.in-game.split-lr { --card-w: 66px; --hand-h: 106px; --heart: 136px; }
-  body.in-game.split-tb { --card-w: 50px; --hand-h: 84px; --heart: 96px; }
+  body.in-game { --card-w: 74px; --hand-h: 118px; --heart: 155px; }
+  body.in-game.split-lr { --card-w: 66px; --hand-h: 106px; --heart: 122px; }
+  body.in-game.split-tb { --card-w: 50px; --hand-h: 84px; --heart: 86px; }
   body.in-game.pve-split #dock { flex: 0 0 70%; }
   body.in-game.split-tb #docks { position: static; height: 0; }
   body.in-game.split-tb #dock { position: absolute; left: 0; right: 0; top: var(--mid2p, 50%); transform: translateY(-100%); z-index: 5; }
@@ -1940,6 +1941,7 @@ body.reduced-motion .card.shock { animation: none; }
   /* 共鳴鍵：透明的按鍵蓋在聖心上 */
   body.in-game .heart-cv { display: block; position: absolute; left: 50%; bottom: 6px; width: var(--heart); height: var(--heart); margin-left: calc(var(--heart) / -2); pointer-events: none; }
   body.in-game #btnHarmony, body.in-game #btnHarmony2, body.in-game.two-p.split-lr #btnHarmony, body.in-game.two-p.split-lr #btnHarmony2 { position: absolute; left: 50%; bottom: 6px; width: calc(var(--heart) * .72); height: var(--heart); margin-left: calc(var(--heart) * -.36); padding: 0; flex: none; display: block; border: 0; border-radius: 40%; background: url(assets/art/heart.webp) center / contain no-repeat; box-shadow: none; font-size: 0; overflow: visible; pointer-events: auto; }
+  html[data-theme="dystopia"] body.in-game #btnHarmony, html[data-theme="dystopia"] body.in-game #btnHarmony2 { background-image: url(assets/art/heart-earth.webp); }
   body.in-game .heart-on #btnHarmony, body.in-game .heart-on #btnHarmony2, body.in-game #dock.heart-on #btnHarmony, body.in-game #dock2.heart-on #btnHarmony2 { background: none; }
   body.in-game #btnHarmony.live, body.in-game #btnHarmony2.live { background-color: transparent; box-shadow: none; border: 0; color: inherit; }
   body.in-game #btnHarmony:active, body.in-game #btnHarmony2:active { transform: none; }
@@ -4271,6 +4273,7 @@ document.documentElement.dataset.theme = window.__theme;
             <p>駭客面具圖 — 作者：gavin，以 AI 生成；授權 CC BY 4.0（<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">https://creativecommons.org/licenses/by/4.0/</a>）。</p>
             <p>水晶百合模型「Crystal Blossom」 — 作者：gavin，以 Meshy AI 生成；授權 CC BY 4.0（<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">https://creativecommons.org/licenses/by/4.0/</a>）；本遊戲已減面並轉為點雲。</p>
             <p>機械聖心模型「Clockwork Coronary」— 作者：gavin，以 Meshy AI 生成；本遊戲已減面並將原圖投影為貼圖。</p>
+            <p>地球心臟模型「Patched Pulse」— 作者：gavin，以 Meshy AI 生成；本遊戲已減面並將原圖投影為貼圖。</p>
             <p>歌曲與歌詞（有完整音檔的曲目） — 作者：gavin，以 Flow Music 生成。</p>
           </div>
         </div>
@@ -5656,35 +5659,44 @@ const TABLE_MQ = matchMedia('(min-width: 521px) and (min-height: 501px)'); // �
 const tableUI = () => TABLE_MQ.matches;
 const tableViews = () => (twoP() ? [0, 1] : [0]);
 const seatOfView = (v) => (online.on ? online.seat : v);
-let hearts = [null, null], heartFx = null, heartLoadStarted = false, ecgs = [null, null], ecgCombo = [0, 0], ecgMatch = null;
+let hearts = [null, null], heartFx = null, heartLoadStarted = {}, ecgs = [null, null], ecgCombo = [0, 0], ecgMatch = null, ecgRef = 400;
+const ecgHeats = [BA.ecg.heat(), BA.ecg.heat()];
+const heartKey = () => profile.theme === 'dystopia' ? 'HEART_EARTH' : 'HEART'; // W28b 躁動用地球心臟
 function heartLoad() {
-  if (heartLoadStarted || !window.THREE || !BA.createHeart3d || !tableUI()) return;
-  heartLoadStarted = true;
-  const s = document.createElement('script'); s.src = 'assets/models/prop-heart.js';
-  document.head.appendChild(s); // 載入前與 WebGL 失敗時，共鳴鍵顯示 assets/art/heart.webp
+  const k = heartKey();
+  if (heartLoadStarted[k] || !window.THREE || !BA.createHeart3d || !tableUI()) return;
+  heartLoadStarted[k] = true;
+  const s = document.createElement('script'); s.src = k === 'HEART_EARTH' ? 'assets/models/prop-heart-earth.js' : 'assets/models/prop-heart.js';
+  document.head.appendChild(s); // 載入前與 WebGL 失敗時，共鳴鍵顯示 2D 心臟
 }
 function heartOf(v) {
-  const M = BA.propModels && BA.propModels.HEART;
-  if (!M) return null;
+  const M = BA.propModels && BA.propModels[heartKey()];
+  if (!M) return hearts[v] || null; // 換主題時新模型還沒載好，先畫舊的
+  if (hearts[v]) hearts[v].setModel(M);
   if (hearts[v] === null) {
     try { hearts[v] = BA.createHeart3d($(v ? '#heartCv2' : '#heartCv'), M, isReducedMotion()); $(v ? '#dock2' : '#dock').classList.add('heart-on'); }
     catch (e) { hearts[v] = false; }
   }
   return hearts[v] || null;
 }
+// 心電圖滿激動時每拍的得分：這首歌每拍幾張牌 × 滿連擊 PERFECT 一張的分數 × 0.75【推測，純畫面】
+function ecgFullRate() {
+  const cards = BA.planDeals({ bpm: BPM, sections: song }, { holdSteps: BA.CONFIG.linkHoldSteps }).list.length;
+  return Math.max(100, cards / (TOTAL_STEPS / 4) * (100 + 25 * 10) * BA.CONFIG.judge.perfectMult * 0.75);
+}
 function tableFrame() {
   if (!tableUI() || !match || !audio.ctx) return;
-  const t = audio.ctx.currentTime - songStart, beat = STEP * 4, now = performance.now(), u = (((t / beat) % 1) + 1) % 1;
-  if (ecgMatch !== match) { ecgMatch = match; ecgs.forEach((e) => e && e.reset()); ecgCombo = [0, 0]; }
+  const t = audio.ctx.currentTime - songStart, beat = STEP * 4, now = performance.now();
+  if (ecgMatch !== match) { ecgMatch = match; ecgs.forEach((e) => e && e.reset()); ecgCombo = [0, 0]; ecgHeats.forEach((e) => e.reset()); ecgRef = ecgFullRate(); }
   tableViews().forEach((v) => {
     const S = online.on ? ME() : sideOf(v);
     const h = heartOf(v);
-    if (h) h.frame(t, u, $(v ? '#btnHarmony2' : '#btnHarmony').classList.contains('live'), now);
+    if (h) h.frame(t, t / beat, $(v ? '#btnHarmony2' : '#btnHarmony').classList.contains('live'), now);
     if (!ecgs[v]) ecgs[v] = BA.ecg.create($(v ? '#ecg2' : '#ecg1'));
     if (ecgCombo[v] > 0 && S.combo === 0) ecgs[v].flat(t);
     ecgCombo[v] = S.combo;
-    const level = 0.55 + 0.45 * BA.layerLevel(S.layerMeter || 0, BA.CONFIG.layers.thresholds) / BA.CONFIG.layers.thresholds.length;
-    ecgs[v].draw(t, beat, level, !!match.world.rhythm && rbFever(S.rb), getComputedStyle($(v ? '#ecg2' : '#ecg1')).color);
+    const hot = ecgHeats[v].update(t, S.score || 0, beat, ecgRef);
+    ecgs[v].draw(t, beat, hot, !!match.world.rhythm && rbFever(S.rb), getComputedStyle($(v ? '#ecg2' : '#ecg1')).color);
   });
 }
 function heartEvent(e) {
@@ -8507,7 +8519,7 @@ window.closeDemo = closeDemo;
 // W10d 步驟 5：雙人局沒有 NOVA，TIMESTOP 的卡面說明改用 desc2p（「NOVA 這段時間的命中不加分」→「對手照常」）。
 const abilDesc = (a) => (twoP() && a.desc2p ? a.desc2p : a.desc);
 // W26b：大牌牌面（三主題先共用霓虹教廷這副牌）
-const arcanaUrl = (id) => `assets/art/arcana/${BA.arcana.ART[id][0]}.webp`;
+const arcanaUrl = (id) => BA.arcana.url(BA.arcana.ART[id][0]);
 function arcanaFace(id) {
   const [, no, name] = BA.arcana.ART[id];
   return `<span class="acard r-${ABIL[id].rar}" style="background-image:url(${arcanaUrl(id)})"><span class="no">${no}</span><span class="tt">${name}</span></span>`;
