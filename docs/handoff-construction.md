@@ -100,7 +100,7 @@
 | W26b | 卡片頁換大牌（卡庫牌牆＋右側說明、看大圖、三選一、商城牌包）；牌名統一為大牌名（效果狀態維持描述詞）；對局功能牌區 89→48px；修 `body` 8px 邊距切到底部（施工指引 `docs/construction/w26b-guidance.md`；依賴 W26a） | `feat/w26b-card-page`（驗收 W26b） | W26a | 0.5 天 | 🔍 待製作人試玩（2026-11-05） |
 | W26c | 牌桌化：拿掉 footer、手牌、機械聖心（三維模型＋原圖投影）、按下放電到牌面、心電圖窄條、法則印在桌上；手機先維持窄條（施工指引 `docs/construction/w26c-guidance.md`） | `feat/w26c-no-footer`（驗收 W26c） | W26b | 1 天 | 🔍 待製作人試玩（2026-11-05） |
 | W27 | 發行前修補：專案授權改保留所有權利（`LICENSE`、`UNLICENSED`）、聖心列入素材授權、戰術圖解判定秒數改取 `CONFIG.judge`、修 `card-art` 測試 | `fix/w27-release-prep` | — | 1 天 | ✅ 已合併 |
-| W28a | 地球（躁動）牌面：構成主義反叛海報被駭客劫持；23 張換地球版，翻牌壓暗，常駐牌開局與按下都翻牌（三主題）；躁動換地球心臟（`assets/art/arcana-earth/`；施工指引 `docs/construction/w28a-guidance.md`）。純畫面，規則不動 | `feat/w28a-earth-arcana`（驗收 W28a） | W27 | 視生圖進度 | 🔍 23 張已完成，待製作人試玩 |
+| W28a | 地球（躁動）牌面：構成主義反叛海報被駭客劫持；23 張換地球版，翻牌壓暗，常駐牌開局與按下都翻牌（三主題）；躁動換地球心臟；心臟縮小並隨拍跳動、共鳴時加速，心電圖依最近得分速度變高變密（三主題）（`assets/art/arcana-earth/`；施工指引 `docs/construction/w28a-guidance.md`）。純畫面，規則不動 | `feat/w28a-earth-arcana`（驗收 W28a） | W27 | 視生圖進度 | ✅ 已合併 #168；待製作人試玩、牌圖授權待確認 |
 W2／W3 與 W4 互不衝突，可並行；W6 開工前 W1 與 W4 必須已合併。
 
 ---
