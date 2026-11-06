@@ -361,6 +361,7 @@ body.reduced-motion .pet-chip.act::after { display: none; }
 #arcanaPins { position: absolute; inset: 0; z-index: 3; overflow: hidden; pointer-events: none; }
 .arc-reveal { position: absolute; overflow: hidden; background: #05030f; box-shadow: 0 0 0 2px #ffd98a, 0 0 0 5px rgba(5,4,14,.9), 0 0 0 6px #5fe3ff, 0 0 40px rgba(95,227,255,.6); }
 .arc-reveal::before { content: ''; position: absolute; left: 0; right: 0; top: var(--shift, -17%); height: 100%; background: var(--art) center top / cover no-repeat; }
+.arc-reveal.earth::before { background-image: linear-gradient(rgba(5,3,15,.42), rgba(5,3,15,.42)), var(--art); } /* 地球牌底色亮，壓暗讓白字規則讀得到 */
 .arc-reveal::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 17%; background: #05030f; }
 .arc-reveal .no { z-index: 1; position: absolute; left: 0; right: 0; bottom: calc(17% - 26px); text-align: center; font: 900 20px/1 var(--serif, serif); color: #ffd98a; text-shadow: 0 0 8px #000; }
 .arc-reveal .tt { z-index: 1; position: absolute; left: 0; right: 0; bottom: 10px; height: calc(17% - 42px); display: grid; place-items: center; text-align: center; font: 900 clamp(22px, 5vh, 40px)/1 var(--serif, serif); color: #fff; text-shadow: 0 0 14px #5fe3ff, 2px 2px 0 #000; }
@@ -8460,7 +8461,7 @@ window.closeDemo = closeDemo;
 // W10d 步驟 5：雙人局沒有 NOVA，TIMESTOP 的卡面說明改用 desc2p（「NOVA 這段時間的命中不加分」→「對手照常」）。
 const abilDesc = (a) => (twoP() && a.desc2p ? a.desc2p : a.desc);
 // W26b：大牌牌面（三主題先共用霓虹教廷這副牌）
-const arcanaUrl = (id) => `assets/art/arcana/${BA.arcana.ART[id][0]}.webp`;
+const arcanaUrl = (id) => BA.arcana.url(BA.arcana.ART[id][0]);
 function arcanaFace(id) {
   const [, no, name] = BA.arcana.ART[id];
   return `<span class="acard r-${ABIL[id].rar}" style="background-image:url(${arcanaUrl(id)})"><span class="no">${no}</span><span class="tt">${name}</span></span>`;

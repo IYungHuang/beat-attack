@@ -16,7 +16,9 @@
   const PASSIVE = new Set(['GLITCHSIGHT', 'FLOW', 'HARMONYCALC']), LEGEND = new Set(['STEAL', 'FINALE']);
   const BLOCKED = new Set(['resisted', 'absorbed', 'reflected', 'sanct', 'decoyed', 'ironWall', 'warded']);
   const HOLD_MS = 700, HEX_HOLD_MS = 350, FLY_MS = 360, HEX_FLY_MS = 440, PIN_MS = 2000, FADE_MS = 320;
-  const url = (img) => `assets/art/arcana/${img}.webp`;
+  const EARTH = new Set(['fake', 'skim']); // W28a 已有地球版的牌，其餘先用共用大牌
+  const isEarth = (img) => document.documentElement.dataset.theme === 'dystopia' && EARTH.has(img);
+  const url = (img) => `assets/art/${isEarth(img) ? 'arcana-earth' : 'arcana'}/${img}.webp`;
   const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   // hooks：viewport、region(v)→{left,top,width,height,compact,small}（視窗座標）、cards(v)→牌的矩形、view(seat)→v、
@@ -30,7 +32,7 @@
     const local = (r) => { const o = h.viewport.getBoundingClientRect(); return { left: r.left - o.left, top: r.top - o.top, width: r.width, height: r.height }; };
     function makeReveal(id) {
       const [img, no, name, shift] = ART[id], v = document.createElement('div');
-      v.className = 'arc-reveal' + (LEGEND.has(id) ? ' legend' : ''); v.style.setProperty('--art', `url(${url(img)})`); v.style.setProperty('--shift', shift);
+      v.className = 'arc-reveal' + (LEGEND.has(id) ? ' legend' : '') + (isEarth(img) ? ' earth' : ''); v.style.setProperty('--art', `url(${url(img)})`); v.style.setProperty('--shift', shift);
       v.innerHTML = `<div class="no">${no}</div><div class="tt">${name}</div>`; return v;
     }
     function makePin(id, row) {
@@ -140,5 +142,5 @@
     }
     return { event, start, clear, layout };
   }
-  BA.arcana = { create, ART };
+  BA.arcana = { create, ART, url };
 })();

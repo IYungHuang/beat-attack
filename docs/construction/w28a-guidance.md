@@ -1,0 +1,25 @@
+# W28a 地球牌面（施工指引）
+
+分支 `feat/w28a-earth-arcana`。方向、生圖規則與 21 張提示詞在 `docs/design/arcana-deck.md` 的「地球牌組」。
+
+## 範圍
+
+- 純畫面：不動 `src/engine/`、`src/config.js`，規則與 `cfgHash` 不變。主題只改外觀，不進對局、回放或線上同步。
+- `assets/art/arcana-earth/`：地球版牌圖，512×768 webp。
+- `src/arcana.js`：`EARTH` 列出已有地球版的牌。躁動主題用地球版，其餘主題與缺圖的牌用共用大牌。`BA.arcana.url(img)` 是唯一的路徑來源，翻牌、小牌、手牌、卡片頁共用。
+- `index.html`：`.arc-reveal.earth::before` 疊一層 42% 暗色。實測舊紙底會蓋過白色規則文字。用疊色不用 CSS `filter`，大面積動畫不多一道濾鏡。小牌、手牌、卡片頁維持原色。
+
+## 加一張牌
+
+1. 製作人依提示詞生圖（1376×768）。
+2. 裁切：`cwebp -q 80 -crop 432 0 512 768 <圖> -o assets/art/arcana-earth/<檔名>.webp`。
+3. 把檔名加進 `src/arcana.js` 的 `EARTH`，並更新 `arcana-deck.md` 的狀態表。
+
+## 測試
+
+`node tests/browser/arcana-earth.mjs`：躁動用地球版且翻牌壓暗；缺圖退回共用大牌；小牌與卡片頁不壓暗；霓虹維持共用大牌。
+
+## 未驗證
+
+- 翻牌的閃動感要實際打過才知道（攻擊牌只停約 0.35 秒）。
+- 地球版牌圖的來源與授權要等製作人確認生圖工具條款。
