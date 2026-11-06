@@ -1,0 +1,343 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>歌詞對時</title>
+<style>
+:root { --bg: #14151c; --panel: #1e2029; --line: #333746; --fg: #f1f2f6; --dim: #9aa0b1; --accent: #ff5a36; --ok: #58d68d; --warn: #ffb020; --bad: #ff6b6b; }
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body { background: var(--bg); color: var(--fg); font: 15px/1.45 -apple-system, "PingFang TC", "Apple SD Gothic Neo", "Noto Sans TC", sans-serif; display: flex; flex-direction: column; }
+header { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px 16px; background: var(--panel); border-bottom: 1px solid var(--line); }
+h1 { margin: 0 8px 0 0; font-size: 17px; }
+button, select { font: inherit; color: var(--fg); background: #2b2e3a; border: 1px solid var(--line); border-radius: 6px; padding: 5px 10px; cursor: pointer; }
+button:hover { background: #383c4b; }
+button.on { background: var(--accent); border-color: var(--accent); color: #111; font-weight: 700; }
+button.main { background: var(--accent); border-color: var(--accent); color: #111; font-weight: 700; }
+.grow { flex: 1; }
+#time { font-variant-numeric: tabular-nums; font-size: 20px; font-weight: 700; min-width: 150px; }
+#seek { width: 100%; display: block; margin: 0; accent-color: var(--accent); }
+#focus { padding: 14px 16px; text-align: center; background: #101117; border-bottom: 1px solid var(--line); }
+#focus .side { color: var(--dim); min-height: 22px; }
+#fNow { font-size: 30px; font-weight: 800; min-height: 44px; }
+#fLabel { font-size: 12px; color: var(--accent); letter-spacing: .08em; }
+#msg { min-height: 22px; padding: 4px 16px; color: var(--warn); }
+#msg.good { color: var(--ok); } #msg.bad { color: var(--bad); }
+main { flex: 1; min-height: 0; overflow-y: auto; padding: 0 16px; }
+table { width: 100%; border-collapse: collapse; }
+td { padding: 3px 6px; border-bottom: 1px solid #262935; vertical-align: middle; }
+td.n { width: 34px; color: var(--dim); text-align: right; font-size: 12px; }
+td.t { width: 92px; font-variant-numeric: tabular-nums; font-weight: 600; }
+td.s { width: 68px; font-size: 12px; color: var(--dim); }
+td.act { width: 74px; white-space: nowrap; }
+td.act button { padding: 1px 7px; font-size: 12px; }
+input.tx { width: 100%; background: transparent; border: 1px solid transparent; border-radius: 4px; color: inherit; font: inherit; padding: 2px 5px; }
+input.tx:focus { border-color: var(--accent); background: #111; outline: none; }
+input.tr { color: var(--dim); font-size: 13px; }
+tr.cur { background: rgba(255, 90, 54, .22); }
+tr.play td.n { color: var(--ok); font-weight: 700; }
+tr.ok td.s { color: var(--ok); }
+tr.fill td.s { color: var(--warn); }
+tr.badorder td.t { color: var(--bad); }
+footer { padding: 8px 16px; background: var(--panel); border-top: 1px solid var(--line); color: var(--dim); font-size: 13px; }
+kbd { background: #333746; color: var(--fg); border-radius: 4px; padding: 0 5px; font: inherit; font-size: 12px; }
+#paste { position: fixed; inset: 0; background: rgba(0, 0, 0, .7); display: flex; align-items: center; justify-content: center; padding: 16px; }
+#paste[hidden] { display: none; }
+#paste > div { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px; width: min(900px, 100%); }
+#paste .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 10px 0; }
+#paste textarea { width: 100%; height: 50vh; background: #111; color: var(--fg); border: 1px solid var(--line); border-radius: 6px; font: inherit; padding: 8px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>歌詞對時</h1>
+  <select id="song" aria-label="曲目"></select>
+  <button id="play" type="button">▶ 播放</button>
+  <span id="time">0:00.0 / 0:00</span>
+  <span>速度</span>
+  <button class="rate" data-r="1" type="button">1</button>
+  <button class="rate" data-r="0.75" type="button">0.75</button>
+  <button class="rate" data-r="0.5" type="button">0.5</button>
+  <button id="vocal" type="button">只聽人聲</button>
+  <span class="grow"></span>
+  <span id="count"></span>
+  <button id="pasteBtn" type="button">貼上歌詞</button>
+  <button id="discard" type="button">還原成檔案</button>
+  <button id="save" class="main" type="button">儲存</button>
+</header>
+<input id="seek" type="range" min="0" max="1" step="0.01" value="0" aria-label="播放位置">
+<section id="focus">
+  <div class="side" id="fPrev"></div>
+  <div id="fLabel">按空白鍵標記這句</div>
+  <div id="fNow"></div>
+  <div class="side" id="fNext"></div>
+</section>
+<div id="msg" role="status"></div>
+<main><table><tbody id="rows"></tbody></table></main>
+<footer>
+  <kbd>空白</kbd> 標記並到下一句　<kbd>Enter</kbd> 播放／暫停　<kbd>Backspace</kbd> 復原　<kbd>← →</kbd> 前後 2 秒　<kbd>↑ ↓</kbd> 選句　<kbd>[ ]</kbd> 這句早／晚 0.1 秒　<kbd>L</kbd> 從這句前面試聽　<kbd>F</kbd> 重複段落：套用上次間隔　<kbd>I</kbd> 插入一句　<kbd>G</kbd> 在此標間奏　<kbd>V</kbd> 只聽人聲　<kbd>1 2 3</kbd> 速度
+</footer>
+<div id="paste" hidden><div>
+  <b>貼上歌詞</b>（一行一句；[Verse] 這類段落標記會略過。已有 [01:02.50] 時間的也可以貼）
+  <div class="cols">
+    <textarea id="pasteLyrics" placeholder="歌詞" aria-label="歌詞"></textarea>
+    <textarea id="pasteTr" placeholder="翻譯（可不填，行數要和歌詞相同）" aria-label="翻譯"></textarea>
+  </div>
+  <button id="pasteOk" class="main" type="button">取代目前內容</button>
+  <button id="pasteNo" type="button">取消</button>
+</div></div>
+<script>window.BA = { charts: {} };</script>
+<script src="src/lyrics.js"></script>
+<script src="charts/manifest.js"></script>
+<script>BA.manifest.forEach(function (f) { document.write('<script src="charts/' + f + '"><\/script>'); });</script>
+<script>
+'use strict';
+const $ = (q) => document.querySelector(q);
+const audio = new Audio();
+const st = { id: null, lines: [], cur: 0, base: null, undo: [], vocal: false, rate: 1 };
+const songs = () => BA.manifest.map((f) => BA.charts[f.replace(/\.js$/, '')]).filter((c) => c && c.meta && (c.audio || c.meta.audio));
+const chart = () => BA.charts[st.id];
+const vocalUrl = () => { const s = chart().stems, l = s && s.layers && s.layers.find((u) => /vocals/.test(u)); return l || null; };
+const fmt = (t) => (t == null || !isFinite(t) ? '—' : `${Math.floor(t / 60)}:${(t % 60).toFixed(2).padStart(5, '0')}`);
+const say = (text, cls = '') => { const m = $('#msg'); m.textContent = text; m.className = cls; };
+const store = {
+  key: () => 'lyricsSync:' + st.id,
+  save() { try { localStorage.setItem(this.key(), JSON.stringify({ base: st.base, lines: st.lines, cur: st.cur })); } catch (_) {} },
+  load() { try { return JSON.parse(localStorage.getItem(this.key())); } catch (_) { return null; } },
+  clear() { try { localStorage.removeItem(this.key()); } catch (_) {} },
+};
+function fromLrc(text) { return BA.parseLrc(text).map((l) => ({ t: l.t, text: l.text, tr: l.tr || '', mark: '' })); }
+function toLrc() {
+  const tag = (t) => { const m = Math.floor(t / 60); return `[${String(m).padStart(2, '0')}:${(t - m * 60).toFixed(2).padStart(5, '0')}]`; };
+  return st.lines.flatMap((l) => [tag(l.t) + l.text, ...(l.tr ? [tag(l.t) + l.tr] : [])]).join('\n');
+}
+function snapshot() { st.undo.push(JSON.stringify({ lines: st.lines, cur: st.cur })); if (st.undo.length > 300) st.undo.shift(); }
+function changed() { render(); store.save(); }
+
+function render() {
+  const body = $('#rows');
+  body.replaceChildren(...st.lines.map((l, i) => {
+    const tr = document.createElement('tr');
+    const prev = i ? st.lines[i - 1].t : null;
+    tr.className = [i === st.cur ? 'cur' : '', l.mark === 'ok' ? 'ok' : '', l.mark === 'fill' ? 'fill' : '', l.t != null && prev != null && l.t <= prev ? 'badorder' : ''].filter(Boolean).join(' ');
+    tr.dataset.i = i;
+    const td = (cls, child) => { const c = document.createElement('td'); c.className = cls; if (typeof child === 'string') c.textContent = child; else if (child) c.append(child); tr.append(c); return c; };
+    td('n', String(i + 1));
+    td('t', fmt(l.t));
+    td('s', l.mark === 'ok' ? '✓ 已確認' : l.mark === 'fill' ? '套用' : '未確認');
+    const input = (cls, key, ph) => { const x = document.createElement('input'); x.className = 'tx ' + cls; x.value = l[key]; x.placeholder = ph; x.setAttribute('aria-label', ph); x.addEventListener('focus', () => { snapshot(); }); x.addEventListener('input', () => { l[key] = x.value; store.save(); paintFocus(); }); x.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === 'Escape') { e.preventDefault(); x.blur(); } }); return x; };
+    td('', input('', 'text', '♪ 間奏（沒有文字）'));
+    td('', input('tr', 'tr', '翻譯'));
+    const act = document.createElement('span');
+    const b = (label, title, fn) => { const x = document.createElement('button'); x.type = 'button'; x.textContent = label; x.title = title; x.setAttribute('aria-label', title); x.addEventListener('click', (e) => { e.stopPropagation(); fn(); x.blur(); }); act.append(x, ' '); };
+    b('▶', '從這句前面試聽', () => { st.cur = i; listenHere(); render(); });
+    b('×', '刪除這句', () => { snapshot(); st.lines.splice(i, 1); st.cur = Math.min(st.cur, Math.max(0, st.lines.length - 1)); changed(); });
+    td('act', act);
+    tr.addEventListener('click', (e) => { if (e.target.tagName === 'INPUT') return; st.cur = i; render(); });
+    return tr;
+  }));
+  paintFocus();
+  const done = st.lines.filter((l) => l.mark === 'ok').length;
+  $('#count').textContent = `已確認 ${done} / ${st.lines.length}`;
+  const row = body.children[st.cur];
+  if (row) row.scrollIntoView({ block: 'center' });
+  paintPlaying(true);
+}
+function paintFocus() {
+  const text = (l) => (l ? l.text || '♪ 間奏' : '');
+  $('#fPrev').textContent = text(st.lines[st.cur - 1]);
+  $('#fNow').textContent = st.cur < st.lines.length ? text(st.lines[st.cur]) : '— 全部標完了，記得按儲存 —';
+  $('#fNext').textContent = text(st.lines[st.cur + 1]);
+}
+let playingRow = -1;
+function paintPlaying(force) {
+  let idx = -1;
+  st.lines.forEach((l, i) => { if (l.t != null && l.t <= audio.currentTime && (idx < 0 || l.t >= st.lines[idx].t)) idx = i; });
+  if (idx === playingRow && !force) return;
+  document.querySelectorAll('#rows tr.play').forEach((r) => r.classList.remove('play'));
+  const row = $('#rows').children[idx];
+  if (row) row.classList.add('play');
+  playingRow = idx;
+}
+function tick() {
+  const d = isFinite(audio.duration) ? audio.duration : 0;
+  $('#time').textContent = `${fmt(audio.currentTime)} / ${fmt(d)}`;
+  const seek = $('#seek');
+  if (document.activeElement !== seek) { seek.max = d || 1; seek.value = audio.currentTime; }
+  paintPlaying(false);
+  requestAnimationFrame(tick);
+}
+function setPlayLabel() { $('#play').textContent = audio.paused ? '▶ 播放' : '❚❚ 暫停'; }
+function toggle() { if (audio.paused) audio.play().catch(() => say('無法播放，請再按一次', 'bad')); else audio.pause(); }
+function seekBy(d) { audio.currentTime = Math.max(0, audio.currentTime + d); }
+function listenHere() {
+  const l = st.lines[st.cur];
+  if (!l || l.t == null) return;
+  audio.currentTime = Math.max(0, l.t - 1.5);
+  audio.play().catch(() => {});
+}
+function setRate(r) {
+  st.rate = r; audio.playbackRate = r;
+  document.querySelectorAll('.rate').forEach((b) => b.classList.toggle('on', +b.dataset.r === r));
+}
+function setSource(keep) {
+  const url = st.vocal && vocalUrl() ? vocalUrl() : (chart().audio || chart().meta.audio);
+  const t = keep ? audio.currentTime : 0, playing = keep && !audio.paused;
+  audio.src = url;
+  audio.addEventListener('loadedmetadata', () => { audio.currentTime = t; audio.playbackRate = st.rate; if (playing) audio.play().catch(() => {}); }, { once: true });
+  $('#vocal').classList.toggle('on', st.vocal);
+  $('#vocal').disabled = !vocalUrl();
+  $('#vocal').title = vocalUrl() ? '' : '這首沒有人聲分軌';
+}
+function mark() {
+  const l = st.lines[st.cur];
+  if (!l) return;
+  snapshot();
+  l.t = Math.round(audio.currentTime * 100) / 100;
+  l.mark = 'ok';
+  st.cur += 1;
+  say('');
+  changed();
+}
+function undo() {
+  const s = st.undo.pop();
+  if (!s) { say('沒有可復原的動作'); return; }
+  const o = JSON.parse(s);
+  st.lines = o.lines; st.cur = o.cur;
+  say('已復原');
+  changed();
+}
+function nudge(d) {
+  const l = st.lines[st.cur];
+  if (!l || l.t == null) return;
+  snapshot();
+  l.t = Math.max(0, Math.round((l.t + d) * 100) / 100);
+  l.mark = 'ok';
+  changed();
+}
+// 重複段落：上一句剛標好，找它前一次出現的位置，把後面相同的句子照當時的間隔填上
+function fill() {
+  const p = st.cur - 1, a = st.lines[p];
+  if (!a || a.t == null || !a.text) { say('先按空白鍵標好這段的第一句，再按 F', 'bad'); return; }
+  let q = -1;
+  for (let i = p - 1; i >= 0; i--) if (st.lines[i].text === a.text && st.lines[i].t != null) { q = i; break; }
+  if (q < 0) { say('這句前面沒有出現過，無法套用', 'bad'); return; }
+  snapshot();
+  let n = 0;
+  for (let k = 1; q + k < p && p + k < st.lines.length; k++) {
+    const from = st.lines[q + k], to = st.lines[p + k];
+    if (from.t == null || from.text !== to.text) break;
+    to.t = Math.round((a.t + from.t - st.lines[q].t) * 100) / 100;
+    to.mark = 'fill';
+    n++;
+  }
+  say(n ? `已套用後面 ${n} 句，請聽一次確認；不準的句子繼續按空白鍵修正` : '後面沒有相同的句子可套用', n ? 'good' : '');
+  changed();
+}
+function insertLine(gap) {
+  snapshot();
+  const at = gap ? st.cur : Math.min(st.cur + 1, st.lines.length);
+  st.lines.splice(at, 0, { t: Math.round(audio.currentTime * 100) / 100, text: '', tr: '', mark: gap ? 'ok' : '' });
+  if (gap) st.cur = at + 1; else st.cur = at;
+  changed();
+  if (!gap) { const inp = $('#rows').children[at].querySelector('input.tx'); inp.focus(); }
+}
+function problems() {
+  const bad = [];
+  st.lines.forEach((l, i) => {
+    if (l.t == null) bad.push(`第 ${i + 1} 句還沒有時間`);
+    else if (i && st.lines[i - 1].t != null && l.t <= st.lines[i - 1].t) bad.push(`第 ${i + 1} 句的時間沒有比上一句晚`);
+  });
+  return bad;
+}
+async function save() {
+  const bad = problems();
+  if (!st.lines.length) { say('沒有歌詞可存', 'bad'); return; }
+  if (bad.length) { say(`還不能存：${bad.slice(0, 3).join('、')}${bad.length > 3 ? ` 等 ${bad.length} 處` : ''}`, 'bad'); return; }
+  const lrc = toLrc();
+  try {
+    const r = await fetch('api/lyrics/' + encodeURIComponent(st.id), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ lrc }) });
+    const o = await r.json();
+    if (!r.ok) { say('存檔失敗：' + o.error, 'bad'); return; }
+    st.base = lrc; store.save();
+    say(`已存檔（${st.lines.length} 句）。到遊戲重新整理就能聽。`, 'good');
+  } catch (_) { say('存檔失敗：連不到工具伺服器', 'bad'); }
+}
+async function loadSong(id) {
+  audio.pause();
+  st.id = id; st.undo = []; st.cur = 0;
+  history.replaceState(null, '', '?song=' + encodeURIComponent(id));
+  let file = null;
+  try { file = (await (await fetch('api/lyrics/' + encodeURIComponent(id))).json()).lrc; } catch (_) { say('讀不到歌詞檔', 'bad'); }
+  st.base = file;
+  const kept = store.load();
+  if (kept && kept.base === file && Array.isArray(kept.lines)) {
+    st.lines = kept.lines; st.cur = kept.cur || 0;
+    say('已接回上次的進度');
+  } else {
+    st.lines = file ? fromLrc(file) : [];
+    say(file ? '' : '這首還沒有歌詞，按「貼上歌詞」開始');
+  }
+  setSource(false);
+  render();
+}
+function applyPaste() {
+  const clean = (s) => s.split(/\r?\n/).map((x) => x.trim()).filter((x) => x && !/^\[[^\]]*\]$/.test(x) || /^\[\d+:\d+/.test(x));
+  const raw = $('#pasteLyrics').value;
+  let lines;
+  if (/^\s*\[\d+:\d+/m.test(raw)) lines = fromLrc(raw);
+  else {
+    const a = clean(raw), b = clean($('#pasteTr').value);
+    if (b.length && b.length !== a.length) { say(`歌詞 ${a.length} 行、翻譯 ${b.length} 行，行數要相同`, 'bad'); return; }
+    lines = a.map((text, i) => ({ t: null, text, tr: b[i] || '', mark: '' }));
+  }
+  if (!lines.length) { say('沒有讀到歌詞', 'bad'); return; }
+  snapshot();
+  st.lines = lines; st.cur = 0;
+  $('#paste').hidden = true;
+  say(`已讀入 ${lines.length} 句`, 'good');
+  changed();
+}
+window.addEventListener('keydown', (e) => {
+  const tag = e.target && e.target.tagName;
+  if (tag === 'INPUT' && e.target.type !== 'range' || tag === 'TEXTAREA' || tag === 'SELECT' || e.metaKey || e.ctrlKey || e.altKey || !$('#paste').hidden) return;
+  const k = e.key, act = {
+    ' ': () => { if (!e.repeat) mark(); },
+    Enter: () => { if (!e.repeat) toggle(); },
+    Backspace: undo,
+    ArrowLeft: () => seekBy(-2), ArrowRight: () => seekBy(2),
+    ArrowUp: () => { st.cur = Math.max(0, st.cur - 1); render(); },
+    ArrowDown: () => { st.cur = Math.min(st.lines.length, st.cur + 1); render(); },
+    '[': () => nudge(-0.1), ']': () => nudge(0.1),
+    l: listenHere, f: fill, i: () => insertLine(false), g: () => insertLine(true),
+    v: () => { if (vocalUrl()) { st.vocal = !st.vocal; setSource(true); } },
+    1: () => setRate(1), 2: () => setRate(0.75), 3: () => setRate(0.5),
+  }[k.length === 1 ? k.toLowerCase() : k];
+  if (act) { e.preventDefault(); act(); if (document.activeElement && document.activeElement.tagName === 'BUTTON') document.activeElement.blur(); }
+});
+window.addEventListener('beforeunload', () => store.save());
+['play', 'pause', 'ended'].forEach((ev) => audio.addEventListener(ev, setPlayLabel));
+audio.addEventListener('error', () => { if (audio.src) say('音檔載入失敗', 'bad'); });
+const blurAfter = (fn) => (e) => { fn(e); e.currentTarget.blur(); };
+$('#play').addEventListener('click', blurAfter(toggle));
+$('#save').addEventListener('click', blurAfter(save));
+$('#vocal').addEventListener('click', blurAfter(() => { st.vocal = !st.vocal; setSource(true); }));
+document.querySelectorAll('.rate').forEach((b) => b.addEventListener('click', blurAfter(() => setRate(+b.dataset.r))));
+$('#seek').addEventListener('input', (e) => { audio.currentTime = +e.target.value; });
+$('#seek').addEventListener('change', (e) => e.target.blur());
+$('#song').addEventListener('change', (e) => { store.save(); e.target.blur(); loadSong(e.target.value); });
+$('#pasteBtn').addEventListener('click', blurAfter(() => { $('#pasteLyrics').value = ''; $('#pasteTr').value = ''; $('#paste').hidden = false; $('#pasteLyrics').focus(); }));
+$('#pasteOk').addEventListener('click', applyPaste);
+$('#pasteNo').addEventListener('click', () => { $('#paste').hidden = true; });
+$('#discard').addEventListener('click', blurAfter(() => { store.clear(); loadSong(st.id); say('已還原成歌詞檔的內容'); }));
+$('#song').replaceChildren(...songs().map((c) => { const o = document.createElement('option'); o.value = c.id; o.textContent = `${c.meta.title}（${c.id}）`; return o; }));
+setRate(1);
+const want = new URLSearchParams(location.search).get('song');
+const first = songs().some((c) => c.id === want) ? want : songs()[0].id;
+$('#song').value = first;
+loadSong(first);
+requestAnimationFrame(tick);
+</script>
+</body>
+</html>
