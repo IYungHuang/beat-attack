@@ -287,7 +287,7 @@ async function runCredits() {
     await page.locator('#creditsBtn').click();
     assert.equal(await page.locator('#creditsPanel').isVisible(), true, '9: 點按鈕後 #creditsPanel 可見');
     const txt = await page.locator('#creditsPanel').textContent();
-    for (const k of ['Midnight Predator', 'Shadow Warden', 'Crystal Blossom', 'Police Cap', 'Silent Screen', '駭客面具', '靜謐背景人形', '作者：gavin', 'CC BY 4.0', 'https://creativecommons.org/licenses/by/4.0/', 'Meshy AI']) {
+    for (const k of ['Midnight Predator', 'Shadow Warden', 'Crystal Blossom', 'Police Cap', 'Clockwork Coronary', 'Silent Screen', '駭客面具', '靜謐背景人形', '作者：gavin', 'CC BY 4.0', 'https://creativecommons.org/licenses/by/4.0/', 'Meshy AI']) {
       assert.ok(txt.includes(k), '9: 標註含 ' + k + '（實得：' + txt.trim() + '）');
     }
     assert.ok(!txt.includes('署名待'), '9: 不再出現署名佔位字串');

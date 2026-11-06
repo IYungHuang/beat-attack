@@ -73,4 +73,4 @@
 
 ## 機械聖心（prop-heart.js，W26c）
 
-製作人以 Meshy 製作（Meshy_AI_Clockwork_Coronary），原圖由製作人生成。**授權待製作人確認。** 12,017 頂點／14,000 三角面（原 246,338）。流程見 `docs/construction/w26c-guidance.md`。
+製作人以 Meshy 製作（Meshy_AI_Clockwork_Coronary），原圖由製作人生成。製作人確認以付費方案生成（2026-11-06）。 12,017 頂點／14,000 三角面（原 246,338）。流程見 `docs/construction/w26c-guidance.md`。

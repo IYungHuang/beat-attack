@@ -25,7 +25,7 @@
   - **還沒修**：連線數與訊息速率限制、心跳與背壓、4 位數房間碼太短且可枚舉（`Math.random`）、訊息處理沒有 try/catch 保險、容器以 root 執行與浮動基底映像、`.gitignore` 沒擋 `.env*`／`*.pem`／`*.key`、`vendor/` 沒有來源與雜湊紀錄。見下方 §4 與 §4A。
 - **傳輸加密（TLS）**：網頁由 Cloudflare Pages 提供，HTTPS 憑證自動；線上伺服器 `fly.toml` 設 `force_https = true`，TLS 在 Fly 的邊緣代理結束，Node 伺服器只講純 HTTP／WebSocket（內部埠 8080），**程式與 repo 裡沒有任何憑證或私鑰**。客戶端在 HTTPS 網頁上自動用 `wss://`（`index.html`：`location.protocol === 'https:'`）。網頁 `_headers` 目前只設快取，**沒有安全標頭**（HSTS、CSP 等）。詳見 §4A。
 - **存檔**：在玩家本機（localStorage），有校驗碼，只能擋隨手修改。金幣、解鎖、勝場（W10b）都存在這裡。
-- **授權**：`package.json` 的 `license` 寫 **ISC**（非常寬鬆，允許他人自由複製使用），repo 裡**沒有 LICENSE 檔**，也沒有版權聲明。
+- **授權**：2026-11-06 製作人決定保留所有權利：repo 有 `LICENSE`，`package.json` 的 `license` 是 `UNLICENSED`。
 
 ## 2. 必須由伺服器決定的東西
 
