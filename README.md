@@ -102,6 +102,26 @@ node tools/sim-nova.mjs [曲 id] --human [--runs 2000] [--seed N]
 
 目前內建 17 份（清單見 `charts/manifest.js`）：full（霓虹心跳）、night、overclock、redline、echo、goal、tempest、shells、equator、abyssal、neural 共 11 首可在選曲畫面選到；`charts/practice.js`（練習曲）沒有 `meta`，不進選曲畫面，只在教學與練習中使用。
 
+### 加歌詞（聆聽模式）
+
+歌詞只出現在聆聽模式，不進對局。有歌詞的曲目才會分兩欄顯示捲動歌詞，沒有的維持原樣。
+
+1. 新增 `charts/lyrics/<曲目 id>.js`：
+
+   ```js
+   BA.lyrics['kiminokoe'] = String.raw`
+   [00:12.50]第一句歌詞
+   [00:12.50]同一秒的第二行是翻譯（可省略）
+   [00:17.20]第二句歌詞
+   [00:40.00]
+   [00:52.10][01:40.30]重複的副歌可以寫多個時間
+   `;
+   ```
+
+2. 在 `charts/lyrics/manifest.js` 的 `BA.lyricsManifest` 列出曲目 id。
+
+時間是這一句開始的秒數，以音檔本身為準，不用加譜面的 offset。只有時間沒有文字表示該句唱完（間奏），畫面顯示 ♪。
+
 ### 起音分析工具（mp3 曲照歌對拍）
 
 `tools/audio-onsets.mjs` 用 ffmpeg 解碼譜面指定的 mp3（需先安裝 ffmpeg），量測拍點網格並算出各頻段在每個 16 分音符位置的起音強度，用來定 `offset`／`bpm`、切段落、檢查落牌是否落在真實的重音上：

@@ -1197,12 +1197,46 @@ body:not(.in-game) #skimHandLayer { display: none; }
 #listen .title, #listen .title small { color: #fff; }
 #listen .btn-ghost { color: #fff; border-color: rgba(255,255,255,.35); }
 #lsPlayer { width: 100%; display: flex; align-items: center; gap: 12px; }
-#lsPlay { flex: none; width: 52px; height: 52px; border-radius: 50%; border: 1px solid rgba(255,255,255,.3); background: rgba(255,255,255,.1); color: #fff; font-size: 20px; line-height: 1; cursor: pointer; }
-#lsPlay:hover { background: rgba(255,255,255,.2); }
+#lsTransport { display: flex; align-items: center; justify-content: center; gap: 16px; }
+#lsPlay, #lsPrev, #lsNext { flex: none; border-radius: 50%; border: 1px solid rgba(255,255,255,.3); background: rgba(255,255,255,.1); color: #fff; line-height: 1; cursor: pointer; }
+#lsPlay { width: 52px; height: 52px; font-size: 20px; }
+#lsPrev, #lsNext { width: 44px; height: 44px; font-size: 15px; }
+#lsPlay:hover, #lsPrev:hover, #lsNext:hover { background: rgba(255,255,255,.2); }
+#lsPos { font-variant-numeric: tabular-nums; font-size: 14px; color: rgba(255,255,255,.75); margin-top: -10px; }
 #lsSeek { flex: 1; min-width: 0; accent-color: var(--ss-b); cursor: pointer; }
 #listen .ls-time { flex: none; font-variant-numeric: tabular-nums; font-size: 14px; color: rgba(255,255,255,.75); }
 #listen .hint { color: rgba(255,255,255,.6); }
 #lsMsg { color: #ff8b8b; font-size: 14px; }
+/* 歌詞：沒有歌詞時 #lsMain 不佔版面，畫面維持單欄；有歌詞時左欄封面與控制、右欄捲動歌詞，窄螢幕改上下排 */
+#lsMain { display: contents; }
+#listen.has-lyrics .wrap { max-width: 1000px; display: grid; grid-template-columns: 380px minmax(0, 1fr); column-gap: 48px; row-gap: 16px; align-content: center; }
+#listen.has-lyrics .title, #listen.has-lyrics .hint { grid-column: 1 / -1; justify-self: center; }
+#listen.has-lyrics #lsMain { grid-column: 1; display: flex; flex-direction: column; align-items: center; gap: 12px; }
+#listen.has-lyrics #lsPos { margin-top: 0; }
+#listen.has-lyrics .cta { grid-column: 1; }
+#lsLyrics { grid-column: 2; grid-row: 2 / span 2; height: min(440px, 60vh); align-self: center; overflow: hidden; text-align: left; -webkit-mask-image: linear-gradient(transparent, #000 18%, #000 82%, transparent); mask-image: linear-gradient(transparent, #000 18%, #000 82%, transparent); }
+#lsLyricList { position: relative; transition: transform .35s ease; }
+#lsLyricList .ln { padding: 8px 0; font-size: 20px; line-height: 1.35; color: rgba(255,255,255,.42); overflow-wrap: anywhere; }
+#lsLyricList .ln.on { font-family: var(--f-display); font-size: 30px; font-weight: 800; color: #fff; }
+#lsLyricList .tr { display: none; }
+#lsLyricList .ln.on .tr { display: block; margin-top: 4px; font-family: var(--f-body, inherit); font-size: 16px; font-weight: 500; color: #f2e6d0; }
+@media (max-width: 759px) {
+  #listen.has-lyrics .wrap { display: flex; gap: 10px; }
+  #listen.has-lyrics #lsMain { width: 100%; gap: 8px; }
+  #listen.has-lyrics #lsCover { width: 120px; }
+  #lsLyrics { width: 100%; height: clamp(150px, 33vh, 270px); text-align: center; }
+  #lsLyricList .ln { padding: 5px 0; font-size: 15px; }
+  #lsLyricList .ln.on { font-size: 20px; }
+  #lsLyricList .ln.on .tr { font-size: 14px; }
+}
+@media (max-height: 700px) {
+  #listen.has-lyrics .title { display: none; }
+}
+@media (min-width: 760px) and (max-height: 700px) {
+  #listen.has-lyrics #lsCover { width: 260px; }
+  #lsLyrics { grid-row: 1 / span 2; }
+}
+@media (prefers-reduced-motion: reduce) { #lsLyricList { transition: none; } }
 @media (max-width: 519px) {
   #songSelect .title { font-size: 28px; }
   #ssStage { height: 510px; }
@@ -4331,20 +4365,28 @@ document.documentElement.dataset.theme = window.__theme;
   <div class="ls-bg" aria-hidden="true"></div>
   <div class="wrap">
     <div class="title">聆聽<small>LISTEN</small></div>
+    <div id="lsMain">
     <div id="lsCover"></div>
     <div id="lsTitle"></div>
+    <div id="lsPos"></div>
     <div id="lsPlayer">
-      <button id="lsPlay" type="button" aria-label="暫停">❚❚</button>
       <span class="ls-time" id="lsNow">0:00</span>
       <input id="lsSeek" type="range" min="0" max="1" step="0.1" value="0" aria-label="播放位置">
       <span class="ls-time" id="lsTotal">0:00</span>
     </div>
+    <div id="lsTransport">
+      <button id="lsPrev" type="button" aria-label="上一首">⏮&#xFE0E;</button>
+      <button id="lsPlay" type="button" aria-label="暫停">❚❚</button>
+      <button id="lsNext" type="button" aria-label="下一首">⏭&#xFE0E;</button>
+    </div>
     <p id="lsMsg" hidden>音檔載入失敗</p>
+    </div>
+    <div id="lsLyrics" role="group" aria-label="歌詞" hidden><div id="lsLyricList"></div></div>
     <div class="cta" style="justify-content:center">
       <button class="btn-main" id="lsPick" type="button">選這首對戰</button>
       <button class="btn-ghost" id="lsBack" type="button">返回選曲</button>
     </div>
-    <span class="hint">空白鍵 播放／暫停　← → 前後 5 秒　Esc 返回</span>
+    <span class="hint">空白鍵 播放／暫停　← → 前後 5 秒　↑ ↓ 上下首　Esc 返回</span>
   </div>
 </section>
 
@@ -4805,6 +4847,7 @@ document.documentElement.dataset.theme = window.__theme;
 <script src="src/sceneProps3d.js"></script>
 <script src="src/sceneFx.js"></script>
 <script src="src/songHints.js"></script>
+<script src="src/lyrics.js"></script>
 <script src="src/engine/match.js"></script>
 <script src="src/engine/novaAi.js"></script>
 <script src="src/engine/schedule.js"></script>
@@ -4842,9 +4885,11 @@ document.documentElement.dataset.theme = window.__theme;
 <script src="src/novaUltGl.js"></script>
 <script src="src/skimHand.js"></script>
 <script src="charts/manifest.js"></script>
+<script src="charts/lyrics/manifest.js"></script>
 <script>
 // 同步載入譜面（document.write 維持同步，file:// 也能用）；缺檔只在 console 報錯並略過。
 (BA.manifest || []).forEach(function (f) { document.write('<script src="charts/' + f + '"><\/script>'); });
+(BA.lyricsManifest || []).forEach(function (id) { document.write('<script src="charts/lyrics/' + id + '.js"><\/script>'); });
 </script>
 <script>
 (() => {
@@ -11355,15 +11400,21 @@ function ssConfirm() {
 // 聆聽模式：從頭聽完整混音（試聽只循環幾小節）。音量和對局相同，不受試聽靜音影響；離開畫面就停（show／hideScreens）
 const listen = { el: null, seeking: false };
 function openListen() {
-  const c = songList()[ssIdx], url = c && chartAudioOf(c).url;
-  if (!url) return;
+  const c = songList()[ssIdx];
+  if (!c || !chartAudioOf(c).url) return;
   stopPreview();
   show('#listen');
+  listenLoad(c);
+}
+function listenLoad(c) { // 換上這首並從頭播；上一首已由呼叫端停掉
+  const url = chartAudioOf(c).url;
   const th = c.meta.theme || {}, root = $('#listen');
   root.style.setProperty('--ss-a', th.primary || '#7c4dff');
   root.style.setProperty('--ss-b', th.secondary || '#00e5ff');
   ssCoverInto($('#lsCover'), c.meta, 'ls-');
   $('#lsTitle').textContent = c.meta.title;
+  const playable = listenSongs();
+  $('#lsPos').textContent = `${playable.indexOf(c) + 1} / ${playable.length}`;
   $('#lsMsg').hidden = true;
   listen.seeking = false;
   const a = listen.el = new Audio(url), dur = () => (isFinite(a.duration) ? a.duration : BA.chartDuration(c));
@@ -11384,7 +11435,40 @@ function openListen() {
   a.addEventListener('error', () => { if (listen.el === a) $('#lsMsg').hidden = false; });
   paint();
   a.play().catch(paint);
+  lyricsLoad(c, a);
 }
+// 歌詞：每幀對照音檔秒數，拖進度、暫停、切歌都不用另外處理；換句時把這句移到歌詞區正中
+function lyricsLoad(c, a) {
+  const lines = BA.parseLrc(BA.lyrics[c.id]), box = $('#lsLyricList');
+  $('#listen').classList.toggle('has-lyrics', lines.length > 0);
+  $('#lsLyrics').hidden = !lines.length;
+  box.replaceChildren(...lines.map((l) => {
+    const el = document.createElement('div');
+    el.className = 'ln';
+    el.textContent = l.text || '♪';
+    if (l.tr) { const tr = document.createElement('div'); tr.className = 'tr'; tr.textContent = l.tr; el.append(tr); }
+    return el;
+  }));
+  listen.lyricIdx = null;
+  if (!lines.length) return;
+  const tick = () => {
+    if (listen.el !== a) return;
+    const i = BA.lyricIndex(lines, a.currentTime);
+    if (i !== listen.lyricIdx) {
+      if (listen.lyricIdx >= 0 && listen.lyricIdx !== null) box.children[listen.lyricIdx].classList.remove('on');
+      if (i >= 0) box.children[i].classList.add('on');
+      listen.lyricIdx = i;
+      lyricsCenter();
+    }
+    requestAnimationFrame(tick);
+  };
+  tick();
+}
+function lyricsCenter() { // 第一句之前把第一句放中間
+  const box = $('#lsLyricList'), ln = box.children[Math.max(0, listen.lyricIdx || 0)];
+  if (ln) box.style.transform = `translateY(${Math.round($('#lsLyrics').clientHeight / 2 - ln.offsetTop - ln.offsetHeight / 2)}px)`;
+}
+window.addEventListener('resize', () => { if (listen.el) lyricsCenter(); });
 function stopListen() {
   const a = listen.el;
   if (!a) return;
@@ -11398,6 +11482,17 @@ function listenToggle() {
   if (!a) return;
   if (a.paused || a.ended) a.play().catch(() => {}); else a.pause();
   listen.paint();
+}
+// 上一首／下一首：頭尾循環，跳過沒有音檔的合成曲。同步 ssIdx，「返回選曲」和「選這首對戰」都是正在聽的這首
+const listenSongs = () => songList().filter((c) => chartAudioOf(c).url);
+function listenStep(d) {
+  const list = songList(), playable = listenSongs(), n = playable.length;
+  if (!listen.el || n < 2) return;
+  const c = playable[(playable.indexOf(list[ssIdx]) + d + n) % n];
+  stopListen();
+  ssIdx = list.indexOf(c);
+  ssPaint(false);
+  listenLoad(c);
 }
 function listenBack() {
   show('#songSelect');
@@ -11416,6 +11511,7 @@ function listenKey(e) { // 回傳 true＝已處理
   const k = e.key;
   if (k === 'Escape') { e.preventDefault(); listenBack(); return true; }
   if (k === 'ArrowLeft' || k === 'ArrowRight') { e.preventDefault(); listenSeekBy(k === 'ArrowLeft' ? -5 : 5); return true; }
+  if (k === 'ArrowUp' || k === 'ArrowDown') { e.preventDefault(); if (!e.repeat) listenStep(k === 'ArrowUp' ? -1 : 1); return true; }
   if (e.code === 'Space' && !(e.target && e.target.tagName === 'BUTTON')) { e.preventDefault(); if (!e.repeat) listenToggle(); return true; }
   return e.key.toLowerCase() === 'p'; // 不要觸發暫停
 }
@@ -12316,6 +12412,8 @@ $('#ssConfirm').addEventListener('click', ssConfirm);
 $('#ssListen').addEventListener('click', openListen);
 $('#lsPlay').addEventListener('click', listenToggle);
 $('#lsBack').addEventListener('click', listenBack);
+// 滑鼠點完放掉焦點：之後的空白鍵是暫停，不是再切一首（鍵盤 Tab 到按鈕時才由按鈕接手）
+[['#lsPrev', -1], ['#lsNext', 1]].forEach(([q, d]) => $(q).addEventListener('click', (e) => { listenStep(d); if (e.detail > 0) e.currentTarget.blur(); }));
 $('#lsPick').addEventListener('click', ssConfirm);
 $('#lsSeek').addEventListener('input', () => { listen.seeking = true; if (listen.paint) listen.paint(); });
 $('#lsSeek').addEventListener('change', () => { listen.seeking = false; if (listen.el) listen.el.currentTime = +$('#lsSeek').value; });
