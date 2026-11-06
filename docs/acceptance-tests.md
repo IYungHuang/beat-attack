@@ -973,8 +973,9 @@ NOVA 四個難度的命中率都調低（easy 0.34、normal 0.36、hard 0.43、h
 - [ ] 躁動主題：有地球版的牌，翻牌、小牌、手牌、卡片頁都顯示地球版
 - [ ] 翻牌時牌面壓暗，疊在上面的白色規則文字讀得到，小牌與卡片頁維持原色
 - [ ] 還沒有地球版的牌顯示共用大牌，不壓暗；霓虹、靜謐主題完全不變
+- [ ] 常駐牌開局依序翻一次，按下再翻一次，翻完回到左上角；連按不疊圖（三主題）
 - [ ] 實際打一場：翻牌閃動不干擾打牌
-- [ ] `arcana-earth`、`arcana-match`、`card-page`、`match-golden` 通過
+- [ ] `arcana-earth`、`arcana-passive`、`arcana-match`、`card-page`、`match-golden` 通過
 
 ## D. 回報格式
 
