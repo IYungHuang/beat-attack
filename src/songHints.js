@@ -27,74 +27,74 @@
     "n": 3,
     "ref": {
       "full": {
-        "easy": 69.2,
-        "normal": 31.6
+        "easy": 92.3,
+        "normal": 65.5
       },
       "night": {
-        "easy": 60.9,
-        "normal": 24.3
+        "easy": 92,
+        "normal": 69
       },
       "overclock": {
-        "easy": 55.5,
-        "normal": 16.9
+        "easy": 79.5,
+        "normal": 49.5
       },
       "redline": {
-        "easy": 78.3,
-        "normal": 30.7
+        "easy": 82.8,
+        "normal": 44.3
       },
       "echo": {
-        "easy": 93.3,
-        "normal": 66.3
+        "easy": 91,
+        "normal": 51.8
       },
       "goal": {
-        "easy": 82,
-        "normal": 62.1
+        "easy": 89.4,
+        "normal": 47.5
       },
       "tempest": {
-        "easy": 84.2,
-        "normal": 53.7
+        "easy": 76.4,
+        "normal": 38.8
       },
       "shells": {
-        "easy": 94,
-        "normal": 76.3
+        "easy": 84.3,
+        "normal": 47.4
       },
       "equator": {
-        "easy": 79.7,
-        "normal": 48.2
+        "easy": 85,
+        "normal": 55.9
       },
       "abyssal": {
-        "easy": 84,
-        "normal": 55.1
+        "easy": 93,
+        "normal": 67.9
       },
-      "energetic": {
-        "easy": 90,
-        "normal": 56.7
-      },
-      "revenger": {
-        "easy": 98.6,
-        "normal": 83.5
-      },
-      "yaiba": {
-        "easy": 82.7,
-        "normal": 35.5
-      },
-      "haneul": {
-        "easy": 91.3,
-        "normal": 45.4
+      "neural": {
+        "easy": 83,
+        "normal": 56
       },
       "kiminokoe": {
         "easy": 86.2,
         "normal": 35.8
       },
-      "neural": {
-        "easy": 83.7,
-        "normal": 52.2
+      "haneul": {
+        "easy": 91.3,
+        "normal": 45.4
+      },
+      "yaiba": {
+        "easy": 82.7,
+        "normal": 35.5
+      },
+      "revenger": {
+        "easy": 98.6,
+        "normal": 83.5
+      },
+      "energetic": {
+        "easy": 90,
+        "normal": 56.7
       }
     },
     "newbie": [
       "revenger",
-      "shells",
-      "echo"
+      "night",
+      "abyssal"
     ]
   };
   // </generated>

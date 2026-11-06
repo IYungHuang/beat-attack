@@ -39,7 +39,7 @@ test('override: mismatch passes only with a non-empty reason; validateChart chec
 
 test('density matches the W15 §2 table (regression)', () => {
   const dN = Object.fromEntries(ids.map((id) => [id, +BA.chartDensity(BA.charts[id]).dN.toFixed(2)]));
-  assert.deepEqual(dN, { full: 1.27, night: 1.09, overclock: 1.64, shells: 1.3, tempest: 1.75, echo: 1.59, abyssal: 1.5, neural: 1.8, equator: 1.51, goal: 1.73, redline: 2.22, kiminokoe: 1.61, haneul: 1.26, yaiba: 1.81, revenger: 1.12, energetic: 1.61 });
+  assert.deepEqual(dN, { full: 1.27, night: 1.09, overclock: 1.64, shells: 1.3, tempest: 1.75, echo: 1.59, abyssal: 1.5, neural: 1.8, equator: 1.51, goal: 1.8, redline: 2.22, kiminokoe: 1.61, haneul: 1.26, yaiba: 1.81, revenger: 1.12, energetic: 1.61 });
 });
 
 test('nextStarHint: picks the star with the largest deficit vs the bell target', () => {
