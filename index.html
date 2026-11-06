@@ -1880,9 +1880,9 @@ body.reduced-motion .card.shock { animation: none; }
   /* 拿掉 footer：手牌與聖心直接放在桌上 */
   body.in-game #docks { position: absolute; left: 0; right: 0; bottom: 0; z-index: 5; pointer-events: none; }
   body.in-game #dock, body.in-game.two-p #dock2, body.in-game.two-p.split-lr #dock { position: relative; display: block; height: var(--hand-h); padding: 0; background: none; border: 0; pointer-events: none; }
-  body.in-game { --card-w: 74px; --hand-h: 118px; --heart: 172px; }
-  body.in-game.split-lr { --card-w: 66px; --hand-h: 106px; --heart: 136px; }
-  body.in-game.split-tb { --card-w: 50px; --hand-h: 84px; --heart: 96px; }
+  body.in-game { --card-w: 74px; --hand-h: 118px; --heart: 155px; }
+  body.in-game.split-lr { --card-w: 66px; --hand-h: 106px; --heart: 122px; }
+  body.in-game.split-tb { --card-w: 50px; --hand-h: 84px; --heart: 86px; }
   body.in-game.pve-split #dock { flex: 0 0 70%; }
   body.in-game.split-tb #docks { position: static; height: 0; }
   body.in-game.split-tb #dock { position: absolute; left: 0; right: 0; top: var(--mid2p, 50%); transform: translateY(-100%); z-index: 5; }
@@ -5612,7 +5612,8 @@ const TABLE_MQ = matchMedia('(min-width: 521px) and (min-height: 501px)'); // �
 const tableUI = () => TABLE_MQ.matches;
 const tableViews = () => (twoP() ? [0, 1] : [0]);
 const seatOfView = (v) => (online.on ? online.seat : v);
-let hearts = [null, null], heartFx = null, heartLoadStarted = {}, ecgs = [null, null], ecgCombo = [0, 0], ecgMatch = null;
+let hearts = [null, null], heartFx = null, heartLoadStarted = {}, ecgs = [null, null], ecgCombo = [0, 0], ecgMatch = null, ecgRef = 400;
+const ecgHeats = [BA.ecg.heat(), BA.ecg.heat()];
 const heartKey = () => profile.theme === 'dystopia' ? 'HEART_EARTH' : 'HEART'; // W28b 躁動用地球心臟
 function heartLoad() {
   const k = heartKey();
@@ -5631,19 +5632,24 @@ function heartOf(v) {
   }
   return hearts[v] || null;
 }
+// 心電圖滿激動時每拍的得分：這首歌每拍幾張牌 × 滿連擊 PERFECT 一張的分數 × 0.75【推測，純畫面】
+function ecgFullRate() {
+  const cards = BA.planDeals({ bpm: BPM, sections: song }, { holdSteps: BA.CONFIG.linkHoldSteps }).list.length;
+  return Math.max(100, cards / (TOTAL_STEPS / 4) * (100 + 25 * 10) * BA.CONFIG.judge.perfectMult * 0.75);
+}
 function tableFrame() {
   if (!tableUI() || !match || !audio.ctx) return;
-  const t = audio.ctx.currentTime - songStart, beat = STEP * 4, now = performance.now(), u = (((t / beat) % 1) + 1) % 1;
-  if (ecgMatch !== match) { ecgMatch = match; ecgs.forEach((e) => e && e.reset()); ecgCombo = [0, 0]; }
+  const t = audio.ctx.currentTime - songStart, beat = STEP * 4, now = performance.now();
+  if (ecgMatch !== match) { ecgMatch = match; ecgs.forEach((e) => e && e.reset()); ecgCombo = [0, 0]; ecgHeats.forEach((e) => e.reset()); ecgRef = ecgFullRate(); }
   tableViews().forEach((v) => {
     const S = online.on ? ME() : sideOf(v);
     const h = heartOf(v);
-    if (h) h.frame(t, u, $(v ? '#btnHarmony2' : '#btnHarmony').classList.contains('live'), now);
+    if (h) h.frame(t, t / beat, $(v ? '#btnHarmony2' : '#btnHarmony').classList.contains('live'), now);
     if (!ecgs[v]) ecgs[v] = BA.ecg.create($(v ? '#ecg2' : '#ecg1'));
     if (ecgCombo[v] > 0 && S.combo === 0) ecgs[v].flat(t);
     ecgCombo[v] = S.combo;
-    const level = 0.55 + 0.45 * BA.layerLevel(S.layerMeter || 0, BA.CONFIG.layers.thresholds) / BA.CONFIG.layers.thresholds.length;
-    ecgs[v].draw(t, beat, level, !!match.world.rhythm && rbFever(S.rb), getComputedStyle($(v ? '#ecg2' : '#ecg1')).color);
+    const hot = ecgHeats[v].update(t, S.score || 0, beat, ecgRef);
+    ecgs[v].draw(t, beat, hot, !!match.world.rhythm && rbFever(S.rb), getComputedStyle($(v ? '#ecg2' : '#ecg1')).color);
   });
 }
 function heartEvent(e) {

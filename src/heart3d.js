@@ -3,6 +3,12 @@
 (function () {
   const BA = (globalThis.BA = globalThis.BA || {});
   const bytes = (s) => { const r = atob(s), u = new Uint8Array(r.length); for (let i = 0; i < r.length; i++) u[i] = r.charCodeAt(i); return u.buffer; };
+  const PULSE = 0.1;
+  // 跳動幅度，beats＝歌曲走到第幾拍。平常每拍一跳；共振時每拍兩跳，再疊細碎震動
+  function heartPulse(beats, live) {
+    const rate = live ? 2 : 1, u = (((beats * rate) % 1) + 1) % 1;
+    return Math.max(0, PULSE * Math.exp(-u * 5) + (live ? 0.012 * Math.sin(beats * Math.PI * 16) : 0));
+  }
   const geos = new Map();
   function geometry(M) {
     if (geos.has(M)) return geos.get(M);
@@ -42,16 +48,16 @@
     const glowColor = new THREE.Color(0xffffff), red = new THREE.Color(0xff2a2a);
     function light() { amb.intensity = model.ambient ?? 2.1; key.intensity = model.key ?? 1; glowColor.set(model.glow ?? 0xffffff); } // 模型可覆寫打光與發光色
     light();
-    function frame(t, beatU, live, now) {
+    function frame(t, beats, live, now) {
       const s = Math.round(cv.clientWidth);
       if (!s) return;
       const busy = t - fireAt < 0.7 || t - failAt < 0.5;
       if (!busy && now - lastDraw < 15) return; // 120Hz 螢幕平常只畫 60 次
       lastDraw = now;
       if (s !== size) { size = s; r.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); r.setSize(s, s, false); }
-      const pl = reduced ? 0 : Math.exp(-beatU * 7), f = t - fireAt, x = t - failAt;
+      const kick = reduced ? 0 : heartPulse(beats, live), pl = kick / PULSE, f = t - fireAt, x = t - failAt;
       // 按下：猛縮 → 彈出 → 回落
-      let q = 1 + 0.07 * pl + (live ? 0.03 : 0);
+      let q = 1 + kick + (live ? 0.02 : 0);
       if (f >= 0 && f < 0.6 && !reduced) q *= f < 0.07 ? 1 - 0.16 * (f / 0.07) : 0.84 + 0.28 * Math.min((f - 0.07) / 0.1, 1) - 0.12 * Math.min(Math.max(f - 0.17, 0) / 0.43, 1);
       if (x >= 0 && x < 0.3 && !reduced) q *= 1 - 0.07 * (1 - x / 0.3);
       root.scale.setScalar(q);
@@ -67,4 +73,5 @@
     return { frame, setModel, model: () => model, fire: (t) => { fireAt = t; }, fail: (t) => { failAt = t; }, dispose: () => { r.dispose(); } };
   }
   BA.createHeart3d = create;
+  BA.heartPulse = heartPulse;
 })();
