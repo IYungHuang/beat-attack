@@ -217,6 +217,7 @@ node tools/audio-onsets.mjs <id|音檔路徑> [--bpm 180] [--offset 0.045] [--ga
 機械聖心模型「Clockwork Coronary」 — 作者：gavin，以 Meshy AI 生成；本遊戲已減面並將原圖投影為貼圖。
 
 地球心臟模型「Patched Pulse」 — 作者：gavin，以 Meshy AI 生成；本遊戲已減面並將原圖投影為貼圖。
+
 歌曲與歌詞（有完整音檔的曲目） — 作者：gavin，以 Flow Music 生成。
 
 （遊戲內：設定面板底部「素材授權」。）
