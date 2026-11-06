@@ -195,7 +195,7 @@ Subject: A conductor with arms raised high and head thrown back, a choir of face
 
 ## 地球牌組（躁動）
 
-狀態：製作人 2026-11-06 認可方向與假面、稅吏試作。名字、效果與霓虹版相同，只換畫，規則不動。
+狀態：23 張已進遊戲（2026-11-06），待製作人試玩。名字、效果與霓虹版相同，只換畫，規則不動。
 
 **方向：** 1920 年代構成主義的地下反叛海報，貼上街頭後又被駭客劫持。紅、黑、舊紙負責反叛，撕破與手作破壞負責街頭感，CRT 青只用在駭客入侵。提示詞禁用鐮刀、錘子、紅星，避免變成真實政治符號。
 
@@ -205,7 +205,7 @@ Subject: A conductor with arms raised high and head thrown back, a choir of face
 - 每張用不同的破壞方式，只有假面、稅吏用紅色 X。
 - 檔名 `earth-<檔名>`，放 `~/Downloads`。
 
-**進遊戲：** 從正中間裁成 512×768 的 webp，放進 `assets/art/arcana-earth/<檔名>.webp`，再把檔名與翻牌上移量加進 `src/arcana.js` 的 `EARTH`（上移太多會切到臉）。還沒有地球版的牌會用上面的共用大牌。對局翻牌時由程式壓暗（`.arc-reveal.earth`），小牌與卡片頁維持原色。
+**進遊戲：** 從正中間裁成 512×768 的 webp，放進 `assets/art/arcana-earth/<檔名>.webp`，再把檔名與翻牌上移量加進 `src/arcana.js` 的 `EARTH`（上移太多會切到臉）。沒有地球版的牌會用上面的共用大牌。對局翻牌時由程式壓暗（`.arc-reveal.earth`），小牌與卡片頁維持原色。
 
 | 編號 | 大牌名 | 檔名 | 狀態 |
 |---|---|---|---|
@@ -229,9 +229,9 @@ Subject: A conductor with arms raised high and head thrown back, a choir of face
 | XVIII | 守燼人 | `ember` | 已完成 |
 | XIX | 蓄電聖徒 | `charge` | 已完成 |
 | XX | 守夜人 | `ward` | 已完成 |
-| XXI | 雜音 | `noise` | 待生圖 |
-| XXII | 賭徒 | `gamble` | 待生圖 |
-| XXIII | 終曲 | `finale` | 待生圖 |
+| XXI | 雜音 | `noise` | 已完成 |
+| XXII | 賭徒 | `gamble` | 已完成 |
+| XXIII | 終曲 | `finale` | 已完成 |
 
 ### 地球版提示詞（每段可整段複製）
 

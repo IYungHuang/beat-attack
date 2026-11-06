@@ -6,7 +6,7 @@
 
 - 純畫面：不動 `src/engine/`、`src/config.js`，規則與 `cfgHash` 不變。主題只改外觀，不進對局、回放或線上同步。
 - `assets/art/arcana-earth/`：地球版牌圖，512×768 webp。
-- `src/arcana.js`：`EARTH` 列出已有地球版的牌與翻牌上移量（翻牌時畫面上移，下方留給名字；海報的臉位置較高，共用值會切到臉）。躁動主題用地球版，其餘主題與缺圖的牌用共用大牌。`BA.arcana.url(img)` 是唯一的路徑來源，翻牌、小牌、手牌、卡片頁共用。
+- `src/arcana.js`：`EARTH` 列出已有地球版的牌與翻牌上移量（翻牌時畫面上移，下方留給名字；海報的臉位置較高，共用值會切到臉）。躁動主題用地球版，其餘主題用共用大牌。`BA.arcana.url(img)` 是唯一的路徑來源，翻牌、小牌、手牌、卡片頁共用。
 - `index.html`：`.arc-reveal.earth::before` 疊一層 42% 暗色。實測舊紙底會蓋過白色規則文字。用疊色不用 CSS `filter`，大面積動畫不多一道濾鏡。小牌、手牌、卡片頁維持原色。
 
 ## 常駐牌翻牌（三主題）
@@ -21,7 +21,7 @@
 
 ## 測試
 
-`node tests/browser/arcana-earth.mjs`：躁動用地球版且翻牌壓暗；缺圖退回共用大牌；小牌與卡片頁不壓暗；霓虹維持共用大牌。
+`node tests/browser/arcana-earth.mjs`：躁動 23 張都用地球版且翻牌壓暗；小牌與卡片頁不壓暗；霓虹維持共用大牌。
 
 `node tests/browser/arcana-passive.mjs`：開局依序各翻一次；按下再翻；連按不疊圖；換局取消舊排程。
 
