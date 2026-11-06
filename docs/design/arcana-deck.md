@@ -226,9 +226,9 @@ Subject: A conductor with arms raised high and head thrown back, a choir of face
 | XV | 替身 | `decoy` | 已完成 |
 | XVI | 倒懸者 | `reverse` | 已完成 |
 | XVII | 稅吏 | `skim` | 已完成 |
-| XVIII | 守燼人 | `ember` | 待生圖 |
-| XIX | 蓄電聖徒 | `charge` | 待生圖 |
-| XX | 守夜人 | `ward` | 待生圖 |
+| XVIII | 守燼人 | `ember` | 已完成 |
+| XIX | 蓄電聖徒 | `charge` | 已完成 |
+| XX | 守夜人 | `ward` | 已完成 |
 | XXI | 雜音 | `noise` | 待生圖 |
 | XXII | 賭徒 | `gamble` | 待生圖 |
 | XXIII | 終曲 | `finale` | 待生圖 |

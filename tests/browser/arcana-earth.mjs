@@ -5,7 +5,7 @@ import { launchGame, DESKTOP } from './helpers.mjs';
 
 const SLOW = +(process.env.BA_SLOW || 1);
 const start = (p, theme) => p.evaluate(async (th) => {
-  switchTheme(th); profile.loadout = ['EMBER', 'FAKE', 'SKIM']; profile.novaLevel = 'hard'; startMatch('full');
+  switchTheme(th); profile.loadout = ['GAMBLE', 'FAKE', 'SKIM']; profile.novaLevel = 'hard'; startMatch('full');
   while (!(audio.ctx.currentTime > songStart + 6 && tracks.filter((t) => match.world.tracks[t.id].active).length >= 3)) await new Promise((r) => setTimeout(r, 20));
 }, theme);
 // 打第 slot 張牌，回傳翻牌的圖、是否壓暗、實際畫出來的背景；小牌出現後回傳小牌的圖
@@ -35,7 +35,7 @@ try {
 
   // 缺圖的牌退回共用大牌，也不壓暗
   const over = await reveal(p, 0);
-  assert.match(over.art, /assets\/art\/arcana\/ember\.webp/, 'missing earth art falls back');
+  assert.match(over.art, /assets\/art\/arcana\/gamble\.webp/, 'missing earth art falls back');
   assert.ok(!over.dim, 'fallback card is not dimmed');
 
   // 小牌與卡片頁用同一張圖但不壓暗
@@ -45,7 +45,7 @@ try {
   assert.match(pin.art, /arcana-earth\/skim\.webp/, 'pin uses earth art');
   assert.ok(!pin.dim, 'pin keeps full brightness');
   assert.match(await p.evaluate(() => arcanaUrl('FAKE')), /arcana-earth\/fake\.webp/, 'card page uses earth art');
-  assert.match(await p.evaluate(() => arcanaUrl('EMBER')), /arcana\/ember\.webp/, 'card page falls back');
+  assert.match(await p.evaluate(() => arcanaUrl('GAMBLE')), /arcana\/gamble\.webp/, 'card page falls back');
 } finally { await g.browser.close(); }
 
 // 其他主題維持共用大牌
