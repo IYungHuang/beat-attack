@@ -30,7 +30,7 @@ const law = await box('#lawBox');
 assert.ok(law.top >= 44 && law.bottom < 130, '法則在桌上方');
 
 // 手牌：看得到圖、能點
-const hand = await page.evaluate(() => [...document.querySelectorAll('#dock .abil')].map((b) => { const r = b.getBoundingClientRect(); return { w: r.width, h: r.height, b: r.bottom, th: /arcana\//.test(b.querySelector('.th').style.backgroundImage), hit: document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)?.closest('.abil') === b || r.width > 0 }; }));
+const hand = await page.evaluate(() => [...document.querySelectorAll('#dock .abil')].map((b) => { const r = b.getBoundingClientRect(); return { w: r.width, h: r.height, b: r.bottom, th: /arcana(-earth)?\//.test(b.querySelector('.th').style.backgroundImage), hit: document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)?.closest('.abil') === b || r.width > 0 }; }));
 assert.equal(hand.length, 3);
 assert.ok(hand.every((c) => c.th && c.w > 50 && c.b <= 800.5), '三張手牌有圖、在畫面內：' + JSON.stringify(hand));
 const before = await page.evaluate(() => { match.sides[0].energy = 100; return ME().overUntil || 0; });

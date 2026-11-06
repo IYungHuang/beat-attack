@@ -19,7 +19,7 @@ await page.evaluate((ids) => {
 }, IDS);
 const wall = await page.evaluate(() => {
   const t = [...document.querySelectorAll('#ownedTiles .tile')];
-  return { n: t.length, faces: t.filter((x) => /arcana\//.test(x.querySelector('.acard')?.style.backgroundImage || '')).length, sel: t.filter((x) => x.classList.contains('sel')).length, overflow: document.querySelector('#build').scrollWidth > innerWidth };
+  return { n: t.length, faces: t.filter((x) => /arcana(-earth)?\//.test(x.querySelector('.acard')?.style.backgroundImage || '')).length, sel: t.filter((x) => x.classList.contains('sel')).length, overflow: document.querySelector('#build').scrollWidth > innerWidth };
 });
 assert.equal(wall.faces, wall.n, '每張牌都有大牌插畫');
 assert.ok(wall.n >= IDS.length);
@@ -68,7 +68,7 @@ assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('.pack-
 const dock = () => page.evaluate(() => {
   const r = (s) => document.querySelector(s).getBoundingClientRect();
   const cut = [...document.querySelectorAll('#dock .abil .nm, #dock2 .abil .nm')].filter((n) => n.scrollWidth > n.clientWidth + 1 && n.offsetParent).map((n) => n.textContent);
-  return { h: r('#dock').height, bottom: r('#dock').bottom, vh: innerHeight, th: /arcana\//.test(document.querySelector('#ab0 .th')?.style.backgroundImage || ''), cost: document.querySelector('#ab0 .cost')?.textContent, cut };
+  return { h: r('#dock').height, bottom: r('#dock').bottom, vh: innerHeight, th: /arcana(-earth)?\//.test(document.querySelector('#ab0 .th')?.style.backgroundImage || ''), cost: document.querySelector('#ab0 .cost')?.textContent, cut };
 });
 await page.evaluate(() => { profile.loadout = ['CHARGE', 'OVERDRIVE', 'FLOW']; profile.pveSplit = false; startMatch('full'); });
 await page.waitForTimeout(400);

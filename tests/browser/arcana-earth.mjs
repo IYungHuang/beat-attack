@@ -5,7 +5,7 @@ import { launchGame, DESKTOP } from './helpers.mjs';
 
 const SLOW = +(process.env.BA_SLOW || 1);
 const start = (p, theme) => p.evaluate(async (th) => {
-  switchTheme(th); profile.loadout = ['OVERDRIVE', 'FAKE', 'SKIM']; profile.novaLevel = 'hard'; startMatch('full');
+  switchTheme(th); profile.loadout = ['ABSORB', 'FAKE', 'SKIM']; profile.novaLevel = 'hard'; startMatch('full');
   while (!(audio.ctx.currentTime > songStart + 6 && tracks.filter((t) => match.world.tracks[t.id].active).length >= 3)) await new Promise((r) => setTimeout(r, 20));
 }, theme);
 // 打第 slot 張牌，回傳翻牌的圖、是否壓暗、實際畫出來的背景；小牌出現後回傳小牌的圖
@@ -14,7 +14,7 @@ const reveal = async (p, slot) => {
   await p.waitForSelector('#arcanaBack .arc-reveal', { timeout: 3000 * SLOW });
   const out = await p.evaluate(() => {
     const e = document.querySelector('#arcanaBack .arc-reveal');
-    return { art: e.style.getPropertyValue('--art'), dim: e.classList.contains('earth'), bg: getComputedStyle(e, '::before').backgroundImage };
+    return { art: e.style.getPropertyValue('--art'), shift: e.style.getPropertyValue('--shift'), dim: e.classList.contains('earth'), bg: getComputedStyle(e, '::before').backgroundImage };
   });
   await p.waitForFunction(() => !document.querySelector('#arcanaBack .arc-reveal'), null, { timeout: 4000 * SLOW });
   return out;
@@ -30,12 +30,12 @@ try {
   assert.ok(fake.dim, 'earth reveal is dimmed');
   assert.match(fake.bg, /^linear-gradient/, 'dim overlay is painted above the art');
   assert.match(fake.bg, /arcana-earth\/fake\.webp/, 'art stays below the overlay');
-  assert.ok(await loads(p, 'assets/art/arcana-earth/fake.webp'), 'fake is a 512x768 crop');
-  assert.ok(await loads(p, 'assets/art/arcana-earth/skim.webp'), 'skim is a 512x768 crop');
+  assert.equal(fake.shift, await p.evaluate(() => BA.arcana.EARTH.fake), 'earth card uses its own framing');
+  for (const img of await p.evaluate(() => Object.keys(BA.arcana.EARTH))) assert.ok(await loads(p, `assets/art/arcana-earth/${img}.webp`), `${img} is a 512x768 crop`);
 
   // 缺圖的牌退回共用大牌，也不壓暗
   const over = await reveal(p, 0);
-  assert.match(over.art, /assets\/art\/arcana\/overclock\.webp/, 'missing earth art falls back');
+  assert.match(over.art, /assets\/art\/arcana\/absorb\.webp/, 'missing earth art falls back');
   assert.ok(!over.dim, 'fallback card is not dimmed');
 
   // 小牌與卡片頁用同一張圖但不壓暗
@@ -45,7 +45,7 @@ try {
   assert.match(pin.art, /arcana-earth\/skim\.webp/, 'pin uses earth art');
   assert.ok(!pin.dim, 'pin keeps full brightness');
   assert.match(await p.evaluate(() => arcanaUrl('FAKE')), /arcana-earth\/fake\.webp/, 'card page uses earth art');
-  assert.match(await p.evaluate(() => arcanaUrl('OVERDRIVE')), /arcana\/overclock\.webp/, 'card page falls back');
+  assert.match(await p.evaluate(() => arcanaUrl('ABSORB')), /arcana\/absorb\.webp/, 'card page falls back');
 } finally { await g.browser.close(); }
 
 // 其他主題維持共用大牌
@@ -55,6 +55,7 @@ try {
   const neon = await reveal(g2.page, 1);
   assert.match(neon.art, /assets\/art\/arcana\/fake\.webp/, 'neon keeps shared art');
   assert.ok(!neon.dim, 'neon is not dimmed');
+  assert.equal(neon.shift, '-17%', 'neon keeps its framing');
   assert.match(await g2.page.evaluate(() => arcanaUrl('FAKE')), /assets\/art\/arcana\/fake\.webp/, 'neon card page keeps shared art');
 } finally { await g2.browser.close(); }
 console.log('arcana-earth OK');

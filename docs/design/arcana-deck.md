@@ -205,13 +205,13 @@ Subject: A conductor with arms raised high and head thrown back, a choir of face
 - 每張用不同的破壞方式，只有假面、稅吏用紅色 X。
 - 檔名 `earth-<檔名>`，放 `~/Downloads`。
 
-**進遊戲：** 從正中間裁成 512×768 的 webp，放進 `assets/art/arcana-earth/<檔名>.webp`，再把檔名加進 `src/arcana.js` 的 `EARTH`。還沒有地球版的牌會用上面的共用大牌。對局翻牌時由程式壓暗（`.arc-reveal.earth`），小牌與卡片頁維持原色。
+**進遊戲：** 從正中間裁成 512×768 的 webp，放進 `assets/art/arcana-earth/<檔名>.webp`，再把檔名與翻牌上移量加進 `src/arcana.js` 的 `EARTH`（上移太多會切到臉）。還沒有地球版的牌會用上面的共用大牌。對局翻牌時由程式壓暗（`.arc-reveal.earth`），小牌與卡片頁維持原色。
 
 | 編號 | 大牌名 | 檔名 | 狀態 |
 |---|---|---|---|
-| I | 過載者 | `overclock` | 待生圖 |
-| II | 迷霧 | `fog` | 待生圖 |
-| III | 獄卒 | `lock` | 待生圖 |
+| I | 過載者 | `overclock` | 已完成 |
+| II | 迷霧 | `fog` | 已完成 |
+| III | 獄卒 | `lock` | 已完成 |
 | IV | 先知 | `foresight` | 待生圖 |
 | V | 引雷者 | `forcelink` | 待生圖 |
 | VI | 停鐘人 | `timestop` | 待生圖 |
