@@ -212,9 +212,9 @@ Subject: A conductor with arms raised high and head thrown back, a choir of face
 | I | 過載者 | `overclock` | 已完成 |
 | II | 迷霧 | `fog` | 已完成 |
 | III | 獄卒 | `lock` | 已完成 |
-| IV | 先知 | `foresight` | 待生圖 |
-| V | 引雷者 | `forcelink` | 待生圖 |
-| VI | 停鐘人 | `timestop` | 待生圖 |
+| IV | 先知 | `foresight` | 已完成 |
+| V | 引雷者 | `forcelink` | 已完成 |
+| VI | 停鐘人 | `timestop` | 已完成 |
 | VII | 聖杯 | `absorb` | 待生圖 |
 | VIII | 鏡身 | `mirror` | 待生圖 |
 | IX | 見偽者 | `glitchsight` | 待生圖 |
