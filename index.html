@@ -1907,6 +1907,7 @@ body.reduced-motion .card.shock { animation: none; }
   /* 共鳴鍵：透明的按鍵蓋在聖心上 */
   body.in-game .heart-cv { display: block; position: absolute; left: 50%; bottom: 6px; width: var(--heart); height: var(--heart); margin-left: calc(var(--heart) / -2); pointer-events: none; }
   body.in-game #btnHarmony, body.in-game #btnHarmony2, body.in-game.two-p.split-lr #btnHarmony, body.in-game.two-p.split-lr #btnHarmony2 { position: absolute; left: 50%; bottom: 6px; width: calc(var(--heart) * .72); height: var(--heart); margin-left: calc(var(--heart) * -.36); padding: 0; flex: none; display: block; border: 0; border-radius: 40%; background: url(assets/art/heart.webp) center / contain no-repeat; box-shadow: none; font-size: 0; overflow: visible; pointer-events: auto; }
+  html[data-theme="dystopia"] body.in-game #btnHarmony, html[data-theme="dystopia"] body.in-game #btnHarmony2 { background-image: url(assets/art/heart-earth.webp); }
   body.in-game .heart-on #btnHarmony, body.in-game .heart-on #btnHarmony2, body.in-game #dock.heart-on #btnHarmony, body.in-game #dock2.heart-on #btnHarmony2 { background: none; }
   body.in-game #btnHarmony.live, body.in-game #btnHarmony2.live { background-color: transparent; box-shadow: none; border: 0; color: inherit; }
   body.in-game #btnHarmony:active, body.in-game #btnHarmony2:active { transform: none; }
@@ -4238,6 +4239,7 @@ document.documentElement.dataset.theme = window.__theme;
             <p>駭客面具圖 — 作者：gavin，以 AI 生成；授權 CC BY 4.0（<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">https://creativecommons.org/licenses/by/4.0/</a>）。</p>
             <p>水晶百合模型「Crystal Blossom」 — 作者：gavin，以 Meshy AI 生成；授權 CC BY 4.0（<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">https://creativecommons.org/licenses/by/4.0/</a>）；本遊戲已減面並轉為點雲。</p>
             <p>機械聖心模型「Clockwork Coronary」— 作者：gavin，以 Meshy AI 生成；本遊戲已減面並將原圖投影為貼圖。</p>
+            <p>地球心臟模型「Patched Pulse」— 作者：gavin，以 Meshy AI 生成；本遊戲已減面並將原圖投影為貼圖。</p>
           </div>
         </div>
       </div>
@@ -5610,16 +5612,19 @@ const TABLE_MQ = matchMedia('(min-width: 521px) and (min-height: 501px)'); // �
 const tableUI = () => TABLE_MQ.matches;
 const tableViews = () => (twoP() ? [0, 1] : [0]);
 const seatOfView = (v) => (online.on ? online.seat : v);
-let hearts = [null, null], heartFx = null, heartLoadStarted = false, ecgs = [null, null], ecgCombo = [0, 0], ecgMatch = null;
+let hearts = [null, null], heartFx = null, heartLoadStarted = {}, ecgs = [null, null], ecgCombo = [0, 0], ecgMatch = null;
+const heartKey = () => profile.theme === 'dystopia' ? 'HEART_EARTH' : 'HEART'; // W28b 躁動用地球心臟
 function heartLoad() {
-  if (heartLoadStarted || !window.THREE || !BA.createHeart3d || !tableUI()) return;
-  heartLoadStarted = true;
-  const s = document.createElement('script'); s.src = 'assets/models/prop-heart.js';
-  document.head.appendChild(s); // 載入前與 WebGL 失敗時，共鳴鍵顯示 assets/art/heart.webp
+  const k = heartKey();
+  if (heartLoadStarted[k] || !window.THREE || !BA.createHeart3d || !tableUI()) return;
+  heartLoadStarted[k] = true;
+  const s = document.createElement('script'); s.src = k === 'HEART_EARTH' ? 'assets/models/prop-heart-earth.js' : 'assets/models/prop-heart.js';
+  document.head.appendChild(s); // 載入前與 WebGL 失敗時，共鳴鍵顯示 2D 心臟
 }
 function heartOf(v) {
-  const M = BA.propModels && BA.propModels.HEART;
-  if (!M) return null;
+  const M = BA.propModels && BA.propModels[heartKey()];
+  if (!M) return hearts[v] || null; // 換主題時新模型還沒載好，先畫舊的
+  if (hearts[v]) hearts[v].setModel(M);
   if (hearts[v] === null) {
     try { hearts[v] = BA.createHeart3d($(v ? '#heartCv2' : '#heartCv'), M, isReducedMotion()); $(v ? '#dock2' : '#dock').classList.add('heart-on'); }
     catch (e) { hearts[v] = false; }

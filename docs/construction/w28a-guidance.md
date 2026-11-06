@@ -19,11 +19,26 @@
 2. 裁切：`cwebp -q 80 -crop 432 0 512 768 <圖> -o assets/art/arcana-earth/<檔名>.webp`。
 3. 把檔名與上移量加進 `src/arcana.js` 的 `EARTH`，放進對局看臉有沒有被切到，並更新 `arcana-deck.md` 的狀態表。
 
+## 地球心臟（W28b，躁動主題）
+
+`assets/models/prop-heart-earth.js`：14,000 面，製作人原圖＋Meshy 模型。躁動用它，霓虹、靜謐維持機械聖心；2D 備援是 `assets/art/heart-earth.webp`。`index.html` 的 `heartKey()` 依主題選模型並按需載入；`src/heart3d.js` 的 `setModel` 在同一個畫布換模型，模型可用 `yaw0`、`tilt`、`ambient`、`key`、`glow` 覆寫角度、打光與發光色。
+
+流程同 W26c，差別：
+
+1. FBX 在 Blender 匯出 OBJ，Meshy 貼圖轉成同目錄 `Image_0.jpg`，再跑 `tools/car-model.py -- heart.obj out --front -y --up z --norm max --center-y --out-name heart --tris 14000`。
+2. `tools/build-car-model.mjs`（`--name HEART --global propModels --out <工作目錄>/out/prop-heart.js`）給對準工具用，再跑 `tools/heart-align.py`（吻合 89%，yaw −19°、pitch −7°）。
+3. `tools/heart-project-earth.py` 投影：側背面調成黑白印刷色，發光層是青色偷接線的白色遮罩（顏色由 `glow` 決定，失誤才閃得出紅色）。
+4. 用 `build-car-model.mjs --name HEART_EARTH` 打包 `alb.jpg`，再附上 `emit`、`nrmTex`（Meshy 法線圖 1024px）與 `Object.assign(... { yaw0: -0.332, tilt: -0.122, ambient: 1.3, key: 1.5, glow: 0x33d1c0 })`。
+
+已知：青線有輕微重影（原圖的線投影在肉上，模型另有立體的線）；只能小幅左右轉，背面沒有縫線與噴漆。
+
 ## 測試
 
 `node tests/browser/arcana-earth.mjs`：躁動 23 張都用地球版且翻牌壓暗；小牌與卡片頁不壓暗；霓虹維持共用大牌。
 
 `node tests/browser/arcana-passive.mjs`：開局依序各翻一次；按下再翻；連按不疊圖；換局取消舊排程。
+
+`node tests/browser/heart-earth.mjs`：躁動用地球心臟；換主題換模型；放電、失誤不出錯；2D 備援依主題。
 
 ## 未驗證
 

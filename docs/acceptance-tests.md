@@ -974,8 +974,10 @@ NOVA 四個難度的命中率都調低（easy 0.34、normal 0.36、hard 0.43、h
 - [ ] 翻牌時牌面壓暗，疊在上面的白色規則文字讀得到，小牌與卡片頁維持原色
 - [ ] 霓虹、靜謐主題的牌面不變，不壓暗
 - [ ] 常駐牌開局依序翻一次，按下再翻一次，翻完回到左上角；連按不疊圖（三主題）
+- [ ] 躁動的共鳴鍵是地球心臟；霓虹、靜謐是機械聖心；換主題後正確切換
+- [ ] 地球心臟隨拍子跳；按對時青線變亮並放電，按錯時青線閃紅
 - [ ] 實際打一場：翻牌閃動不干擾打牌
-- [ ] `arcana-earth`、`arcana-passive`、`arcana-match`、`card-page`、`match-golden` 通過
+- [ ] `arcana-earth`、`arcana-passive`、`heart-earth`、`arcana-match`、`card-page`、`match-golden` 通過
 
 ## D. 回報格式
 

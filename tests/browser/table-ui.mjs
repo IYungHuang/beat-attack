@@ -11,7 +11,7 @@ const box = (s) => page.evaluate((s) => { const r = document.querySelector(s).ge
 
 await page.evaluate(() => { profile.loadout = ['CHARGE', 'OVERDRIVE', 'FLOW']; profile.pveSplit = false; startMatch('full'); });
 await ready();
-await page.waitForFunction(() => BA.propModels && BA.propModels.HEART && $('#dock').classList.contains('heart-on'), null, { timeout: 15000 });
+await page.waitForFunction(() => BA.propModels && (BA.propModels.HEART || BA.propModels.HEART_EARTH) && $('#dock').classList.contains('heart-on'), null, { timeout: 15000 });
 
 // 窄條高度固定：法則怎麼換都不變；牌桌佔滿到底
 const heights = await page.evaluate(async () => {
