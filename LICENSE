@@ -1,0 +1,18 @@
+Copyright (c) 2026 gavin. All rights reserved.
+版權所有 © 2026 gavin，保留所有權利。
+
+This software and its source code, charts, music, artwork, models and other
+assets may not be copied, modified, distributed or used without prior written
+permission from the copyright holder.
+
+未經著作權人事先書面同意，不得複製、修改、散布或使用本軟體及其原始碼、譜面、
+音樂、美術、模型與其他素材。
+
+Exceptions: third-party components remain under their own licenses, including
+three.js (MIT), Rapier (Apache-2.0) and the npm packages listed in
+package-lock.json. Assets marked with a different license in the in-game credits
+or README are available under the terms stated there.
+
+例外：第三方元件仍適用各自的授權，包括 three.js（MIT）、Rapier（Apache-2.0）及
+package-lock.json 所列的 npm 套件。遊戲內「素材授權」或 README 另有標示的素材，
+依其標示的條款辦理。

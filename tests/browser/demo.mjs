@@ -40,10 +40,18 @@ async function testDemo() {
     assert.equal(diagInfo.tabsCount, 6, '6 step tabs exist for tactical diagrams');
     assert.ok(diagInfo.cardCount > 0, 'vector cards rendered inside diagram stage');
 
-    // 4. 走查 6 個步驟並驗證最後一步按鈕文字
-    for (let i = 0; i < 5; i++) {
-      await page.click('#btnDemoNext');
-      await page.waitForTimeout(50);
+    // 4. 走查 6 個步驟並驗證最後一步按鈕文字；圖解的判定秒數要跟 CONFIG.judge 一致，不得留舊的 300／600 ms
+    const judgeSec = await page.evaluate(() => [BA.CONFIG.judge.perfectMs, BA.CONFIG.judge.goodMs].map((ms) => (ms / 1000).toFixed(2)));
+    const demoText = () => page.evaluate(() => document.querySelector('#demoModal').textContent);
+    for (let i = 0; i < 6; i++) {
+      const text = await demoText();
+      assert.doesNotMatch(text, /[36]00 ?ms/i, `step ${i + 1} has no stale 300/600 ms timing`);
+      if (i === 2) for (const s of judgeSec) assert.ok(text.includes(s), `timing step shows ${s} seconds from CONFIG.judge`);
+      if (i === 3) assert.doesNotMatch(text, /右上角 GROOVE|合成器電音/, 'combo step has no stale layout or synth-only wording');
+      if (i < 5) {
+        await page.click('#btnDemoNext');
+        await page.waitForTimeout(50);
+      }
     }
     const lastBtnText = await page.evaluate(() => document.querySelector('#btnDemoNext').textContent.trim());
     assert.equal(lastBtnText, '完成教學 · 開始對戰 🚀', 'final step button prompts completion');

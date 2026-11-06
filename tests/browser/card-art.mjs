@@ -70,6 +70,7 @@ async function testCardArt() {
 
     // 5. 鬼牌使用提供的手繪小丑帽資產，且不能把內部 sentinel `num: 0` 畫成 0
     const jokerUI = await page.evaluate(() => {
+      initAudio(); // renderRival 讀 clockNow，對局中一定已有 audio.ctx
       const j = { num: 0, color: 'JOKER', sym: '★', trap: false, fx: null, joker: true, slapped: false, t0: 0 };
       const t = tracks[0];
       ['A', 'S', 'D'].forEach((id) => { match.world.tracks[id].active = true; });

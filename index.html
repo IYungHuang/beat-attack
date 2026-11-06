@@ -4236,6 +4236,7 @@ document.documentElement.dataset.theme = window.__theme;
             <p>電腦螢幕模型「Silent Screen」 — 作者：gavin，以 Meshy AI 生成；授權 CC BY 4.0（<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">https://creativecommons.org/licenses/by/4.0/</a>）；本遊戲已減面、縮小貼圖並重新置中。</p>
             <p>駭客面具圖 — 作者：gavin，以 AI 生成；授權 CC BY 4.0（<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">https://creativecommons.org/licenses/by/4.0/</a>）。</p>
             <p>水晶百合模型「Crystal Blossom」 — 作者：gavin，以 Meshy AI 生成；授權 CC BY 4.0（<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">https://creativecommons.org/licenses/by/4.0/</a>）；本遊戲已減面並轉為點雲。</p>
+            <p>機械聖心模型「Clockwork Coronary」— 作者：gavin，以 Meshy AI 生成；本遊戲已減面並將原圖投影為貼圖。</p>
           </div>
         </div>
       </div>
@@ -8023,6 +8024,7 @@ function updateSettingsUI() {
   }
 }
 
+const judgeSec = (ms) => (ms / 1000).toFixed(2); // 圖解的判定秒數一律由 CONFIG.judge 算出
 const DEMO_STEPS = [
   {
     step: 1,
@@ -8045,19 +8047,19 @@ const DEMO_STEPS = [
   {
     step: 3,
     tag: '03 搶拍判定 // PERFECT TIMING',
-    title: '精準落線 · 300ms 內觸發 PERFECT',
-    focusPoint: '抓準節拍器的重音（第 4 拍正拍）以及牌面抵達判定線瞬間。',
-    timingPoint: '落牌後 300ms 內極速反應，判定為 PERFECT，享有 1.5 倍高額積分！',
-    avoidPoint: '猶豫超過 600ms 會跌入 GOOD 或 MISS，連擊倍率會受損。',
-    keys: ['A / S / D 極速搶拍', '≤ 300ms (PERFECT)'],
+    title: `精準落線 · ${judgeSec(BA.CONFIG.judge.perfectMs)} 秒內觸發 PERFECT`,
+    focusPoint: '牌落下時的光環縮到牌框那一刻就是拍點。',
+    timingPoint: `踩在拍點上是 ON BEAT，額外加分；牌出現後 ${judgeSec(BA.CONFIG.judge.perfectMs)} 秒內拍下是 PERFECT，得分 ${BA.CONFIG.judge.perfectMult} 倍！`,
+    avoidPoint: `超過 ${judgeSec(BA.CONFIG.judge.goodMs)} 秒才拍算漏拍，連擊歸零。`,
+    keys: ['A / S / D 踩拍', `≤ ${judgeSec(BA.CONFIG.judge.perfectMs)} 秒 (PERFECT)`],
   },
   {
     step: 4,
     tag: '04 連擊推進 // COMBO CHAIN & GROOVE',
     title: '維持連擊 · 蓄滿 GROOVE 能量',
-    focusPoint: '左側連擊數（Combo）與右上角 GROOVE 能量條。',
+    focusPoint: '上方的連擊數（Combo）與 GROOVE 能量條。',
     timingPoint: '連續命中不中斷，大幅提升積分倍率，並快速蓄滿 GROOVE 能量條！',
-    avoidPoint: '失誤將中斷連擊；合成器電音模式下更會解鎖 1~5 階動態樂器層。',
+    avoidPoint: '失誤將中斷連擊；連擊也會讓音樂一層層疊起來，斷了就會退層。',
     keys: ['A / S / D 連續命中', '蓄滿 GROOVE'],
   },
   {
@@ -8232,23 +8234,23 @@ function renderDemoDiagram(idx) {
             <div class="diag-timing-scale">
               <div class="timing-zone perfect">
                 <span class="zone-badge">⚡ PERFECT 完美</span>
-                <span class="zone-time">≤ 300 ms (落線極速擊中)</span>
-                <span class="zone-detail">獲得 1.5× 得分倍率 · 點亮連擊加速光效</span>
+                <span class="zone-time">≤ ${judgeSec(BA.CONFIG.judge.perfectMs)} 秒</span>
+                <span class="zone-detail">獲得 ${BA.CONFIG.judge.perfectMult}× 得分倍率 · 點亮連擊加速光效</span>
               </div>
               <div class="timing-zone good">
                 <span class="zone-badge">✓ GOOD 良好</span>
-                <span class="zone-time">300 ~ 600 ms (普通反應速度)</span>
-                <span class="zone-detail">獲得 1.0× 得分基礎 · 維持當前連擊計數</span>
+                <span class="zone-time">${judgeSec(BA.CONFIG.judge.perfectMs)} ~ ${judgeSec(BA.CONFIG.judge.goodMs)} 秒</span>
+                <span class="zone-detail">獲得 ${BA.CONFIG.judge.goodMult}× 得分基礎 · 維持當前連擊計數</span>
               </div>
               <div class="timing-zone miss">
                 <span class="zone-badge">✕ LATE / MISS 遲緩失誤</span>
-                <span class="zone-time">&gt; 600 ms 猶豫或錯按</span>
+                <span class="zone-time">&gt; ${judgeSec(BA.CONFIG.judge.goodMs)} 秒或錯按</span>
                 <span class="zone-detail">連擊歸零中斷 · 扣除能量與評分</span>
               </div>
             </div>
           </div>
           <div class="diag-tip-footer">
-            💡 <b>搶拍秘訣：</b>抓準節拍器重音與牌面剛好接觸底端殘影的瞬間擊鍵！300ms 內極速搶拍是挑戰 S 級評分的精髓。
+            💡 <b>搶拍秘訣：</b>看光環、跟著音樂，光環縮到牌框時按下去就是 ON BEAT，連續踩中倍率會往上升。
           </div>
         </div>
       `;
