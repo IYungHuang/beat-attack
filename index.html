@@ -13023,7 +13023,7 @@ function cosmosFx() {
     onClosed: () => { scheduleMenuBgm(600); syncPosterWall(); },
     reduced: () => isReducedMotion(), low: () => profile.graphicsQuality === 'low',
     cut: (t) => { if (themeFx) themeFx.cancel(); setTheme(t); renderMenu(); return bgSnapshot(); },
-    pauseBg: (on) => { if (!bg3d || !bg3d.setPaused) return; if (on) bg3d.setPaused(true); else syncBgScene(); }, // 遠景蓋住背景時不用畫兩個 3D 場景
+    pauseBg: (on) => { if (!bg3d || !bg3d.setPaused) return; if (on) { bg3d.setPaused(true); if (bgWhite) bgWhite.setActive(false); } else syncBgScene(); }, // 遠景蓋住背景時不用畫兩個 3D 場景（靜謐主題的場景也要停）
   });
   return cosmos;
 }
