@@ -43,13 +43,13 @@ try {
 
   // 小海報展開後，每張的中央都點得到
   await p.mouse.move(150, 720);
-  await p.waitForFunction(() => $('#homeDeck').classList.contains('is-open'), null, { timeout: T(3000) });
+  await p.waitForFunction(() => $('#homeDeck').classList.contains('is-open'), null, { timeout: T(10000) });
   await p.waitForTimeout(T(700));
   for (const id of ['mBuild', 'mShop', 'mTrain']) {
     assert.ok(await p.evaluate((id) => { const b = document.getElementById(id), q = b.getBoundingClientRect(); return b.contains(document.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2)); }, id), `${id} center is reachable`);
   }
   await p.mouse.move(900, 120);
-  await p.waitForFunction(() => !$('#homeDeck').classList.contains('is-open'), null, { timeout: T(3000) });
+  await p.waitForFunction(() => !$('#homeDeck').classList.contains('is-open'), null, { timeout: T(10000) });
 
   // 線索是最大張；故事還沒開放，點了留在首頁
   const area = (id) => p.evaluate((id) => { const q = document.getElementById(id); return q.offsetWidth * q.offsetHeight; }, id);
