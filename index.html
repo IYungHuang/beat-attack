@@ -7933,6 +7933,9 @@ function show(sel) {
   closeSettings();
   closeTraining();
   SCREENS.forEach((s) => { $(s).hidden = s !== sel; });
+  // 焦點在被藏起來的畫面時立刻放掉；瀏覽器要等下一幀才清，馬上回首頁的話牌組會以為鍵盤還在用而不收合
+  const act = document.activeElement;
+  if (act && act !== document.body && act.closest('.screen') && act.closest('.screen').hidden) act.blur();
   if (sel !== '#petDetail') releasePetDetail(); // W14d：離開詳情頁就釋放舞台的 WebGL context
   if (sel !== '#results') releaseResultPet(); // W13b：離開結算頁就釋放升級卡的 WebGL context
   else requestAnimationFrame(remountResultPet);
