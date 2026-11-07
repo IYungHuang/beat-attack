@@ -423,3 +423,20 @@ Subject: A conductor with arms raised high and head thrown back, a faceless crow
 Damage: The whole poster torn open from the center outward, layer after layer peeling back.
 Layout: Red and black wedges explode outward from behind the head in every direction, with thin gold accents along the torn edges. Teal surges across the crowd in wide broken bands.
 ```
+
+## 地球海報牆（W31）
+
+首頁海報不用能力牌圖，另外生成。共同開頭：
+
+> Flat full-bleed artwork of a 1920s Soviet constructivist propaganda poster, later hijacked by hackers. The artwork fills the entire image edge to edge. Aged cream paper grain and creases, halftone black-and-white photo collage, harsh red and black diagonal shapes, spray paint. CRT cyan appears only as hacker damage: scanlines, data glitch bars, barcode fragments. Vertical composition, main subject centered, lower quarter simple and uncluttered. NO background behind the poster: no wall, no room, no surface, no frame, no border, no margin, no drop shadow, no tape, no pins, no mockup, no perspective, shot perfectly flat and straight-on. Clean straight image edges, no torn edges. No text, no letters, no logo, no hammer, no sickle, no red star, no real persons.
+
+| 檔名 | 海報 | 主題 |
+|---|---|---|
+| `wall-replay` | 翻舊單 | A gaunt hacker pulling one file from a wall of pinned photographs, ledgers and red string |
+| `wall-daily` | 今日單 | A hand slamming one crumpled job ticket onto a table, other hands reaching for it |
+| `wall-duel` | 單挑 | Two figures face to face across a narrow card table, both palms about to slam down |
+| `wall-link` | 串線 | Figures on a night rooftop splicing a thick knot of stolen cables together |
+| `wall-deck` | 牌組 | A scarred hand fanning a worn taped-up deck of blank cards |
+| `wall-market` | 黑市 | A faceless vendor under a torn tarp in a back alley, opening a crate of contraband |
+| `wall-train` | 練手 | A lone teenager at a crate in a dim basement, tapping out a rhythm on a stack of cards |
+| `wall-story` | 接單（故事模式，先藏） | A shadowy broker sliding a sealed envelope across a table to a waiting hand |
