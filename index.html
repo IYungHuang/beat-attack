@@ -3688,6 +3688,14 @@ body.reduced-motion .home-deck.is-open > .sub-btn::after { animation: none !impo
   .tr-act-btn { width: 100%; text-align: center; }
 }
 
+/* W33 簡中改用簡體字型，字形才不會混雜（theme.css／theme-white.css 的 --f-* 在 :root 同權重，所以要帶 html） */
+html:lang(zh-CN) { --f-display: 'Chakra Petch', 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif; --f-body: 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif; }
+html[data-theme="dystopia"]:lang(zh-CN) { --f-display: 'Space Mono', 'Chakra Petch', 'Noto Sans SC', 'PingFang SC', ui-monospace, monospace; }
+/* W33 Noto Sans TC 的 ’ 是全形，法文會裂開；英法文內文改用系統的西文字型 */
+html:lang(en), html:lang(fr) { --f-body: system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans TC', 'PingFang TC', sans-serif; }
+#mLang .seg { flex-wrap: wrap; }
+#mLang .seg button { flex: 1 1 110px; min-height: 36px; }
+.lang-draft { margin: 12px 0 0; font-size: 13px; color: var(--dim); }
 /* ---------- 專屬設定中心彈窗 (#settingsModal) ---------- */
 .modal-overlay {
   position: fixed; inset: 0;
@@ -3782,6 +3790,7 @@ body.reduced-motion .home-deck.is-open > .sub-btn::after { animation: none !impo
   border-bottom: 1px solid rgba(255,255,255,.06);
   transition: background .12s, color .12s;
 }
+.stg-tab[hidden] { display: none; }
 .stg-tab:hover { color: var(--ink); background: rgba(255,255,255,.04); }
 .stg-tab.on {
   color: var(--cyan);
@@ -4134,23 +4143,34 @@ document.documentElement.dataset.theme = window.__theme;
     <header class="dialog-header">
       <div class="dialog-title-box">
         <span class="lbl">SYSTEM PROTOCOL // CONFIG</span>
-        <h2 id="stgTitle">⚙️ 系統設定 // SETTINGS</h2>
+        <h2 id="stgTitle" data-i18n="settings.title">⚙️ 系統設定 // SETTINGS</h2>
       </div>
-      <button class="btn-dialog-close" id="stgClose" type="button" aria-label="關閉設定 (ESC)">✕</button>
+      <button class="btn-dialog-close" id="stgClose" type="button" aria-label="關閉設定 (ESC)" data-i18n-attr="aria-label:settings.close">✕</button>
     </header>
 
     <div class="dialog-body">
       <!-- 左側分頁導覽 -->
       <nav class="settings-nav" role="tablist">
-        <button class="stg-tab on" role="tab" data-tab="difficulty" aria-selected="true" id="tabDifficulty">⚡ 遊戲難度</button>
-        <button class="stg-tab" role="tab" data-tab="theme" aria-selected="false" id="tabTheme">🎨 介面風格</button>
-        <button class="stg-tab" role="tab" data-tab="a11y" aria-selected="false" id="tabA11y">👁️ 輔助無障礙</button>
-        <button class="stg-tab" role="tab" data-tab="audio" aria-selected="false" id="tabAudio">🔊 音訊主控</button>
-        <button class="stg-tab" role="tab" data-tab="data" aria-selected="false" id="tabData">💾 存檔管理</button>
+        <button class="stg-tab on" role="tab" data-tab="difficulty" aria-selected="true" id="tabDifficulty" data-i18n="settings.tab.difficulty">⚡ 遊戲難度</button>
+        <button class="stg-tab" role="tab" data-tab="theme" aria-selected="false" id="tabTheme" data-i18n="settings.tab.theme">🎨 介面風格</button>
+        <button class="stg-tab" role="tab" data-tab="a11y" aria-selected="false" id="tabA11y" data-i18n="settings.tab.a11y">👁️ 輔助無障礙</button>
+        <button class="stg-tab" role="tab" data-tab="audio" aria-selected="false" id="tabAudio" data-i18n="settings.tab.audio">🔊 音訊主控</button>
+        <button class="stg-tab" role="tab" data-tab="data" aria-selected="false" id="tabData" data-i18n="settings.tab.data">💾 存檔管理</button>
+        <button class="stg-tab" role="tab" data-tab="lang" aria-selected="false" id="tabLang" data-i18n="settings.tab.lang" hidden>🌐 語言</button>
       </nav>
 
       <!-- 右側設定內容 -->
       <div class="settings-content">
+        <!-- W33 語言：翻譯做完前，網址加 ?i18n=1 才看得到這一頁 -->
+        <div class="tab-pane" id="paneLang" role="tabpanel" aria-labelledby="tabLang" hidden>
+          <div class="pane-head">
+            <h3 data-i18n="settings.lang.title">語言</h3>
+            <p data-i18n="settings.lang.hint">只改變顯示文字，不影響對戰、回放與線上連線。</p>
+          </div>
+          <div class="mbtn toggle nova-sel" id="mLang" role="group" aria-label="選擇語言" data-i18n-attr="aria-label:settings.lang.group"><span class="seg"></span></div>
+          <p class="lang-draft" id="langDraft" data-i18n="settings.lang.draftNote" hidden>這個語言的翻譯由機器產生，尚待校對。</p>
+        </div>
+
         <!-- 分頁 1: 遊戲難度 -->
         <div class="tab-pane on" id="paneDifficulty" role="tabpanel" aria-labelledby="tabDifficulty">
           <div class="pane-head">
@@ -4283,7 +4303,7 @@ document.documentElement.dataset.theme = window.__theme;
 
         <!-- 素材授權（所有分頁共用，放在設定內容底部） -->
         <div class="credits-wrap">
-          <button class="linkbtn" id="creditsBtn" type="button" aria-expanded="false" aria-controls="creditsPanel">素材授權</button>
+          <button class="linkbtn" id="creditsBtn" type="button" aria-expanded="false" aria-controls="creditsPanel" data-i18n="settings.credits">素材授權</button>
           <div class="credits-panel" id="creditsPanel" hidden>
             <h4>素材授權</h4>
             <p>跑車模型「Midnight Predator」— 作者：gavin，以 Meshy AI 生成；授權 CC BY 4.0（<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">https://creativecommons.org/licenses/by/4.0/</a>）；本遊戲已減面、縮小貼圖並重新置中。</p>
@@ -4865,6 +4885,11 @@ document.documentElement.dataset.theme = window.__theme;
 <script src="src/flick.js"></script>
 <script src="src/rhythm.js"></script>
 <script src="src/onboard.js"></script>
+<script src="src/i18n.js"></script>
+<script src="src/i18n/zh-TW.js"></script>
+<script src="src/i18n/zh-CN.js"></script>
+<script src="src/i18n/en.js"></script>
+<script src="src/i18n/fr.js"></script>
 <script src="src/forbiddenStamp.js"></script>
 <script src="src/sceneFloor.js"></script>
 <script src="src/sceneCar3d.js"></script>
@@ -5091,6 +5116,10 @@ if (window.BA && BA.loadoutSlots) profile.loadoutSlots = BA.loadoutSlots(profile
 if (window.BA && BA.normalizePets) BA.normalizePets(profile); // W11：寵物裝備／擁有表（舊存檔補預設）
 // B6：未簽章（Q-S2）、v1（Q-P46）、新版（Q-S5）一律靜默改簽 v2；篡改則寫入黏著標記 `_tf`（Q-S1）。
 if (saveVerdict.status !== 'ok' && saveVerdict.status !== 'empty') save();
+// W33 profile.lang 用到才設：舊存檔與沒選過的人是繁中。翻譯做完前語言頁藏在 ?i18n=1 後面，一般網址一律繁中，試過法文的人才不會困在沒有分頁可切回的畫面
+const LANG_OPEN = /[?&]i18n=1(&|$)/.test(location.search);
+const applySavedLang = () => BA.i18n.setLang(LANG_OPEN ? profile.lang : undefined);
+applySavedLang();
 function setColorblind(on) {
   on = !!on;
   profile.cbSafe = on;
@@ -8081,8 +8110,20 @@ function switchSettingsTab(tabName) {
     p.classList.toggle('on', on);
   });
 }
+function renderLangSel() {
+  const seg = $('#mLang .seg'), cur = BA.i18n.lang();
+  if (!seg.children.length) seg.innerHTML = BA.i18n.LANGS.map((l) => `<button type="button" data-lang="${l.id}" lang="${l.id}"><b>${l.name}</b></button>`).join('');
+  seg.querySelectorAll('[data-lang]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.lang === cur)));
+  $('#langDraft').hidden = !BA.i18n.info().review;
+}
+function setLanguage(lang) {
+  profile.lang = lang;
+  BA.i18n.setLang(lang);
+  save();
+}
 function updateSettingsUI() {
   renderNovaSel();
+  renderLangSel();
   document.querySelectorAll('#mTheme [data-theme]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.theme === profile.theme)));
   document.querySelectorAll('#mQuality [data-quality]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.quality === (profile.graphicsQuality || 'high'))));
   const cbBtn = $('#mColorblind');
@@ -12718,6 +12759,9 @@ if (new URLSearchParams(location.search).has('dev')) {
   };
 }
 document.querySelectorAll('.stg-tab').forEach((b) => b.addEventListener('click', () => switchSettingsTab(b.dataset.tab)));
+$('#tabLang').hidden = !LANG_OPEN;
+$('#mLang').addEventListener('click', (e) => { const b = e.target.closest('[data-lang]'); if (b) setLanguage(b.dataset.lang); });
+BA.i18n.onChange(renderLangSel); // 之後接上文字的畫面，也在這裡登記重畫
 $('#mPveSplit').addEventListener('click', () => { // PvE 對戰檢視開關（只影響下一局）
   profile.pveSplit = !profile.pveSplit;
   save();
@@ -12758,6 +12802,7 @@ $('#btnImportSave').addEventListener('click', () => {
       profile = adoptSavedProfile(data);
       profile.tampered = verdict.tampered;
       if (window.BA && BA.normalizePets) BA.normalizePets(profile); // W11：匯入存檔也要正規化寵物欄位
+      applySavedLang();
       save();
       updateTamperUI();
       setColorblind(profile.cbSafe);
@@ -12822,6 +12867,7 @@ $('#mReset').addEventListener('click', () => {
   if (!resetArmed) { resetArmed = true; $('#mReset').textContent = '再按一次確認重置（金幣、卡庫、教學進度都會清空）'; return; }
   resetArmed = false;
   profile = freshProfile(); save();
+  applySavedLang();
   setColorblind(profile.cbSafe); setNovaLevel(profile.novaLevel); setPreviewMute(profile.previewMute); setTheme(profile.theme); setGraphicsQuality(profile.graphicsQuality);
   $('#mReset').textContent = '重置原型進度';
   renderMenu();
