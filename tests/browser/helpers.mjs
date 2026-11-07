@@ -46,7 +46,7 @@ const JUDGE_SRC = `window.__J = (() => {
 })();`;
 export const MOBILE = { width: 390, height: 780 };
 
-export async function launchGame(viewport = DESKTOP, { beforeGoto, contextOptions, url, chromiumArgs, scenes, rhythm } = {}) {
+export async function launchGame(viewport = DESKTOP, { beforeGoto, contextOptions, url, chromiumArgs, scenes, rhythm, cosmos } = {}) {
   // --disable-audio-output: Chromium uses a fake output stream, so the AudioContext clock advances
   // even when the host audio device is busy/stuck (observed: ctx.currentTime frozen while 'running').
   const lo = launchOptions();
@@ -58,6 +58,8 @@ export async function launchGame(viewport = DESKTOP, { beforeGoto, contextOption
   // W18d：一般對戰／每日挑戰會依主題帶入場景事件。既有測試以「沒有場景」為基準，預設關掉；
   // 要測場景的傳 { scenes: true }，或網址帶 ?scene=（網址本來就優先）。
   if (!scenes) await context.addInitScript(() => { window.__BA_TEST_NO_SCENE = true; });
+  // W30：開場遠鏡頭蓋在首頁上。既有測試直接從首頁開始，要測的傳 { cosmos: true }。
+  if (!cosmos) await context.addInitScript(() => { window.__BA_TEST_NO_COSMOS = true; });
   // W23：節奏模式是遊戲預設；既有測試以舊玩法為基準，預設關掉。要測節奏模式的傳 { rhythm: true }，或網址帶 ?rhythm=（網址優先）。
   if (!rhythm) await context.addInitScript(() => { window.__BA_TEST_NO_RHYTHM = true; });
   const page = await context.newPage();

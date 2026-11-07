@@ -115,6 +115,10 @@ async function desktopSuite(vp) {
       assert.equal(await isOpen(page), false);
     }
 
+    // 從卡片離開首頁就放掉焦點：不靠瀏覽器下一幀才清。否則馬上回首頁時，焦點留在牌組裡，滑鼠移開也不收合
+    await fresh(page, true);
+    assert.equal(await page.evaluate(() => { const c = document.getElementById('mShop'); c.focus(); c.click(); const left = !document.getElementById('homeDeck').contains(document.activeElement); toMenu(); return left && !document.getElementById('homeDeck').contains(document.activeElement); }), true, 'focus does not stay in the deck after leaving the menu');
+
     // 三種主題：展開／收合皆正常、hover 卡片邊框為主題色
     for (const t of ['neon', 'dystopia', 'white']) {
       await fresh(page, true);
