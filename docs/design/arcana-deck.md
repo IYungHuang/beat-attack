@@ -439,4 +439,4 @@ Layout: Red and black wedges explode outward from behind the head in every direc
 | `wall-deck` | 牌組 | A scarred hand fanning a worn taped-up deck of blank cards |
 | `wall-market` | 黑市 | A faceless vendor under a torn tarp in a back alley, opening a crate of contraband |
 | `wall-train` | 練手 | A lone teenager at a crate in a dim basement, tapping out a rhythm on a stack of cards |
-| `wall-story` | 接單（故事模式，先藏） | A shadowy broker sliding a sealed envelope across a table to a waiting hand |
+| `wall-story` | 線索（故事模式） | A shadowy broker sliding a sealed envelope across a table to a waiting hand |

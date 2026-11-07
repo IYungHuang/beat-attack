@@ -485,6 +485,7 @@ body.reduced-motion .home-deck.is-open > .sub-btn::before { animation: none; }
 @media (min-width: 681px) {
   #menu .title-stage { position: absolute; inset: 0; width: auto; padding: 0; display: block; pointer-events: none; } /* 舞台蓋滿畫面，只有海報吃滑鼠 */
   #menu .title-stage > * { pointer-events: auto; }
+  #mStory { display: block; }
   #menu .title-brand { position: absolute; left: 30px; top: 22px; }
   #menu .title-brand .title { font-size: 25px; letter-spacing: .08em; color: var(--paper); transform: rotate(-1.2deg); }
   #menu #chartNote { position: absolute; left: 30px; top: 60px; }
@@ -515,10 +516,11 @@ body.reduced-motion .home-deck.is-open > .sub-btn::before { animation: none; }
     position: absolute; left: 7%; bottom: 7%; margin: 0; padding: .08em .3em .12em; color: #efe6d2 !important; background: #b3201a;
     font-size: var(--word, 34px) !important; font-weight: 900 !important; line-height: 1; letter-spacing: .06em; white-space: nowrap; transform: rotate(-2deg); box-shadow: 4px 4px 0 #0b0806;
   }
-  #mMatch { --poster: url(../assets/art/earth-wall/wall-replay.webp); --rot: -2deg; --word: 60px; left: 3vw; top: 11vh; width: 26vw; height: 60vh; }
-  #mDaily { --poster: url(../assets/art/earth-wall/wall-daily.webp); --rot: 2.4deg; --tape: 4deg; --word: 34px; left: 30.5vw; top: 8vh; width: 14vw; height: 30vh; }
-  #m2P { --poster: url(../assets/art/earth-wall/wall-duel.webp); --rot: -3deg; --tape: 2deg; --word: 34px; left: 30vw; top: 41vh; width: 13vw; height: 28vh; }
-  #mLan { --poster: url(../assets/art/earth-wall/wall-link.webp); --rot: 3.2deg; --tape: -5deg; --word: 30px; left: 45vw; top: 22vh; width: 11.5vw; height: 25vh; }
+  #mStory { --poster: url(../assets/art/earth-wall/wall-story.webp); --rot: -2deg; --word: 60px; left: 3vw; top: 11vh; width: 26vw; height: 60vh; }
+  #mMatch { --poster: url(../assets/art/earth-wall/wall-replay.webp); --rot: 2.2deg; --tape: 4deg; --word: 40px; left: 30.5vw; top: 8vh; width: 16.5vw; height: 34vh; }
+  #mDaily { --poster: url(../assets/art/earth-wall/wall-daily.webp); --rot: -2.6deg; --tape: -4deg; --word: 28px; left: 48vw; top: 13vh; width: 12vw; height: 25vh; }
+  #m2P { --poster: url(../assets/art/earth-wall/wall-duel.webp); --rot: -3deg; --tape: 2deg; --word: 32px; left: 30vw; top: 45vh; width: 13.5vw; height: 28vh; }
+  #mLan { --poster: url(../assets/art/earth-wall/wall-link.webp); --rot: 3.2deg; --tape: -5deg; --word: 30px; left: 44.5vw; top: 42vh; width: 12vw; height: 26vh; }
   #menu .btn-hero-match:hover, #menu .btn-hero-match:focus-visible { transform: rotate(calc(var(--rot, 0deg) * .3)) scale(1.035) translateY(-4px); z-index: 4; filter: drop-shadow(6px 14px 10px rgba(0, 0, 0, .7)); }
   #menu .btn-hero-match:hover::before { filter: saturate(1.15) contrast(1.06); }
   #menu .btn-hero-match:hover::after, #menu .btn-hero-match:focus-visible::after { opacity: 1; }
