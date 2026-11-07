@@ -407,6 +407,7 @@ body.reduced-motion #lawRibbon.changed { animation: lawPulseSoft .6s ease-out, l
 body.theme-xfade, body.theme-xfade * { transition: background-color .9s ease, color .9s ease, border-color .9s ease, fill .9s ease, stroke .9s ease, box-shadow .9s ease, text-shadow .9s ease !important; }
 /* W31 陣營用語：預設顯示一般用語，躁動主題由 src/theme.css 換成地球用語 */
 .w-earth { display: none; }
+#mStory { display: none; }
 .poster-wall { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 1; }
 /* W30 開場遠鏡頭。cosmos-boot：程式載完之前先蓋住首頁，從第一格就是奇點 */
 html.cosmos-boot, html.cosmos-boot body { background: #000 !important; }
@@ -4023,6 +4024,10 @@ document.documentElement.dataset.theme = window.__theme;
     <p class="tutnote" id="chartNote" role="alert" hidden>譜面載入失敗，無法開始遊戲（詳見 console）。</p>
     <p class="tutnote" id="lockNote" hidden></p>
 
+    <!-- W32 故事模式入口：目前只在地球海報牆試排版，還沒有內容 -->
+    <button class="btn-hero-match mbtn" id="mStory" type="button" aria-label="線索（尚未開放）">
+      <div class="hero-left"><b class="hero-title"><span class="w-def">故事模式</span><span class="w-earth">線索</span></b></div>
+    </button>
     <!-- 主要出擊 CTA：對戰 NOVA (Hero CTA) -->
     <button class="btn-hero-match mbtn primary" id="mMatch">
       <div class="hero-left">
@@ -13041,9 +13046,9 @@ renderMenu();
 // W30 開場遠鏡頭：選中的陣營直接切場景，不走換主題的粒子轉場。深連結（回放、房間、測試參數）直接進畫面
 // W31 地球海報牆的 3D 紙：只在躁動主題的首頁（桌面版面）跑
 var posterWall = null, wallReady = false;
-const WALL_POSTERS = [ // [按鈕, 圖, 字級, 膠帶角度, 字底色, 選項]；wall-story 等故事模式開放才上牆
-  ['mMatch', 'earth-wall/wall-replay', 60, -.03, null, { own: true }], ['mDaily', 'earth-wall/wall-daily', 32, .07, null, { clean: true }],
-  ['m2P', 'earth-wall/wall-duel', 32, .04, null, { own: true }], ['mLan', 'earth-wall/wall-link', 29, -.08, null, { own: true }],
+const WALL_POSTERS = [ // [按鈕, 圖, 字級, 膠帶角度, 字底色, 選項]
+  ['mStory', 'earth-wall/wall-story', 60, -.03, null, { own: true }], ['mMatch', 'earth-wall/wall-replay', 40, .05, null, { own: true }],
+  ['mDaily', 'earth-wall/wall-daily', 28, .07, null, { clean: true }], ['m2P', 'earth-wall/wall-duel', 32, .04, null, { own: true }], ['mLan', 'earth-wall/wall-link', 29, -.08, null, { own: true }],
   ['mBuild', 'earth-wall/wall-deck', 26, .03, '#0b0806', { clean: true, focus: .25 }], ['mShop', 'earth-wall/wall-market', 26, -.04, '#0b0806', { clean: true, focus: .68 }], ['mTrain', 'earth-wall/wall-train', 26, .05, '#0b0806', { clean: true, focus: .42 }],
 ];
 function syncPosterWall() {

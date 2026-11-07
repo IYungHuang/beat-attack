@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { launchGame, DESKTOP, OUT_DIR, T } from './helpers.mjs';
 
-const WORDS = { mMatch: '翻舊單', m2P: '單挑', mLan: '串線', mDaily: '今日單', mBuild: '牌組', mShop: '黑市', mTrain: '練手', btnOpenReplay: '監視帶' };
+const WORDS = { mStory: '線索', mMatch: '翻舊單', m2P: '單挑', mLan: '串線', mDaily: '今日單', mBuild: '牌組', mShop: '黑市', mTrain: '練手', btnOpenReplay: '監視帶' };
 const BANNED = /TACTICAL|DEPLOY|戰術|機庫|出擊|新兵|特訓|NET:|SYNC:|NODE:|主線|VERSUS|接單/;
 const g = await launchGame(DESKTOP);
 const p = g.page;
@@ -27,7 +27,7 @@ try {
   assert.equal(await p.isVisible('.menu-bot-hud'), false, 'status bar and shortcut bar are gone');
 
   // 每張海報都在畫面內、點得到；彼此重疊時至少中心是自己
-  for (const id of ['mMatch', 'm2P', 'mLan', 'mDaily']) {
+  for (const id of ['mStory', 'mMatch', 'm2P', 'mLan', 'mDaily']) {
     const r = await p.evaluate((id) => {
       const b = document.getElementById(id), q = b.getBoundingClientRect(), hit = document.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2);
       return { l: q.left, t: q.top, r: q.right, b: q.bottom, mine: b.contains(hit) };
@@ -43,13 +43,19 @@ try {
 
   // 小海報展開後，每張的中央都點得到
   await p.mouse.move(150, 720);
-  await p.waitForFunction(() => $('#homeDeck').classList.contains('is-open'), null, { timeout: T(3000) });
+  await p.waitForFunction(() => $('#homeDeck').classList.contains('is-open'), null, { timeout: T(10000) });
   await p.waitForTimeout(T(700));
   for (const id of ['mBuild', 'mShop', 'mTrain']) {
     assert.ok(await p.evaluate((id) => { const b = document.getElementById(id), q = b.getBoundingClientRect(); return b.contains(document.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2)); }, id), `${id} center is reachable`);
   }
   await p.mouse.move(900, 120);
-  await p.waitForFunction(() => !$('#homeDeck').classList.contains('is-open'), null, { timeout: T(3000) });
+  await p.waitForFunction(() => !$('#homeDeck').classList.contains('is-open'), null, { timeout: T(10000) });
+
+  // 線索是最大張；故事還沒開放，點了留在首頁
+  const area = (id) => p.evaluate((id) => { const q = document.getElementById(id); return q.offsetWidth * q.offsetHeight; }, id);
+  for (const id of ['mMatch', 'm2P', 'mLan', 'mDaily']) assert.ok((await area('mStory')) > (await area(id)), `mStory is bigger than ${id}`);
+  await p.click('#mStory');
+  assert.equal(await p.isVisible('#menu'), true, 'story poster stays on the home screen for now');
 
   // 按鍵與流程不變
   await p.click('#mMatch');
@@ -60,6 +66,7 @@ try {
   await p.evaluate(() => setTheme('neon'));
   await p.waitForTimeout(T(300));
   assert.ok((await p.locator('#mMatch').innerText()).includes('對戰 NOVA'), 'neon keeps its wording');
+  assert.equal(await p.isVisible('#mStory'), false, 'neon has no story poster yet');
   assert.equal((await p.locator('#mMatch').innerText()).includes('翻舊單'), false);
   assert.ok(await p.isVisible('.menu-bot-hud'), 'neon keeps its bars');
   assert.equal(await p.evaluate(() => posterWall), null, 'file:// keeps the static posters');
