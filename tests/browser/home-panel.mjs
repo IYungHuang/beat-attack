@@ -9,6 +9,8 @@ const isOpen = (page) => page.evaluate(() => document.getElementById('homeDeck')
 const rot = (page, q) => page.evaluate((q) => { const m = new DOMMatrix(getComputedStyle(document.querySelector(q)).transform); return Math.round(Math.atan2(m.b, m.a) * 180 / Math.PI); }, q);
 const overlap = (a, b) => !(a.r <= b.l || b.r <= a.l || a.b <= b.t || b.b <= a.t);
 const fresh = async (page, unlock = false) => {
+  // 面板的版面與文字以霓虹為準；躁動是海報牆，由 earth-wall 測
+  await page.evaluate(() => setTheme('neon'));
   await page.evaluate((u) => { localStorage.clear(); if (u) quickUnlockAll(); if (!$('#trainingModal').hidden) closeTraining(); if (!$('#settingsModal').hidden) closeSettings(); toMenu(); }, unlock);
   await page.waitForSelector('#homeDeck', { state: 'visible' });
   await page.mouse.move(900, 120); await page.waitForTimeout(500);
@@ -123,7 +125,10 @@ async function desktopSuite(vp) {
     for (const t of ['neon', 'dystopia', 'white']) {
       await fresh(page, true);
       await page.evaluate((t) => setTheme(t), t);
-      await page.mouse.move(...await center(page, '#mTrain')); await page.waitForTimeout(400); await settle(page);
+      await page.waitForTimeout(T(200)); // 換主題後版面要先套用，才算得準位置
+      await page.mouse.move(...await center(page, '#mTrain'));
+      await page.waitForFunction(() => document.getElementById('homeDeck').classList.contains('is-open'), null, { timeout: T(4000) }); // 先確實展開，才算下一張的位置
+      await page.waitForTimeout(400); await settle(page);
       await page.mouse.move(...await center(page, '#mShop')); await page.waitForTimeout(450); await settle(page);
       const s = await page.evaluate(() => { const c = getComputedStyle(document.getElementById('mShop')); return { hot: document.getElementById('mShop').classList.contains('is-hot'), bc: c.borderTopColor, sh: c.boxShadow, other: +getComputedStyle(document.getElementById('mBuild')).opacity }; });
       assert.ok(s.hot, `${t} shop hot`); assert.ok(s.other < 1, `${t} others dimmed`);
