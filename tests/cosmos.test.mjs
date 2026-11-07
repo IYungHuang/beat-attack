@@ -37,3 +37,12 @@ test('cell: 前段清楚；後段方格變大，銜接點最粗；揭開時回�
   assert.equal(cosmos.cellOut(1), 1);
   assert.ok(cosmos.cellOut(0.5) < cosmos.MAX_CELL);
 });
+
+test('distToPath: 點到折線的距離，用來判定滑鼠是否在環上', () => {
+  const path = [[0, 0], [100, 0], [100, 100]];
+  assert.equal(cosmos.distToPath(50, 10, path), 10);
+  assert.equal(cosmos.distToPath(120, 50, path), 20);
+  assert.equal(cosmos.distToPath(100, 0, path), 0);
+  assert.equal(Math.round(cosmos.distToPath(-30, -40, path)), 50);
+  assert.equal(cosmos.distToPath(0, 0, []), Infinity);
+});

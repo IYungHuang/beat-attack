@@ -14,6 +14,16 @@
   const flyEase = (p) => { const c = clamp01(p); return smoother(c ** 1.35); };
   const cellIn = (p) => (p <= 0.62 ? 1 : 1 + (MAX_CELL - 1) * ((p - 0.62) / 0.38) ** 2);
   const cellOut = (p) => 1 + (MAX_CELL - 1) * (1 - p) ** 2;
+  // 點到折線的距離（環在畫面上是一條長曲線，不適合用圓形判定）
+  function distToPath(x, y, path) {
+    let best = Infinity;
+    for (let i = 0; i < path.length; i++) {
+      const a = path[i], b = path[Math.min(i + 1, path.length - 1)], dx = b[0] - a[0], dy = b[1] - a[1], len = dx * dx + dy * dy;
+      const t = len ? clamp01(((x - a[0]) * dx + (y - a[1]) * dy) / len) : 0;
+      best = Math.min(best, Math.hypot(x - a[0] - t * dx, y - a[1] - t * dy));
+    }
+    return best;
+  }
   // 直向螢幕加大垂直視角，左右的天體才不會被切掉
   const fovFor = (aspect) => (aspect >= 1.45 ? 40 : 2 * Math.atan(Math.tan((40 * Math.PI) / 360) * (1.45 / aspect)) * 180 / Math.PI);
 
@@ -373,6 +383,9 @@
     const dustG = new THREE.BufferGeometry(); dustG.setAttribute('position', new THREE.BufferAttribute(dPos, 3));
     scene.add(new THREE.Points(dustG, new THREE.PointsMaterial({ size: .1, color: 0xa08a70, transparent: true, opacity: .32, depthWrite: false, blending: THREE.AdditiveBlending })));
 
+    // 環在空間中的圈（畫面判定點擊用）
+    const ringCircle = [];
+    for (let i = 0; i <= 96; i++) { const a = (i / 96) * Math.PI * 2; ringCircle.push(new THREE.Vector3(Math.cos(a) * RING_R, 0, Math.sin(a) * RING_R).applyQuaternion(ringBase).add(SUN)); }
     const targets = {
       earth: { point: EARTH, radius: EARTH_R, cam: new THREE.Vector3(), look: new THREE.Vector3() },
       ring: { point: ringP, radius: 0, cam: ringP.clone().addScaledVector(N, 8).add(new THREE.Vector3(0, 0, 15)).add(new THREE.Vector3().copy(ringP).multiplyScalar(-1).normalize().multiplyScalar(6)), look: ringP.clone().lerp(SUN, .05) },
@@ -399,7 +412,7 @@
       targets.moon.cam.copy(MOON).addScaledVector(tv, MOON_R * 1.3).add(new THREE.Vector3(-2.6, -.6, 0));
       targets.moon.look.copy(MOON);
     }
-    return { scene, time, hot, sun, corona, streak, earth, atm, moon, targets, update, EARTH0, MOON, EARTH };
+    return { scene, time, hot, sun, corona, streak, earth, atm, moon, targets, update, EARTH0, MOON, EARTH, ringCircle };
   }
 
   // opts：host、THREE、reduced()、low()、cut(theme)＝切場景並回傳新場景畫面 { w, h, px }（可為 null）、pauseBg(on)
@@ -470,6 +483,14 @@
       renderer.setPixelRatio(pr); renderer.setSize(vw, vh, false); composer.setPixelRatio(pr); composer.setSize(vw, vh);
       camera.aspect = vw / vh; camera.fov = fovFor(camera.aspect); camera.updateProjectionMatrix();
     }
+    // 環的畫面路徑：只留鏡頭前、畫面附近的點；跨過鏡頭後方時斷開
+    function ringPath() {
+      const out = [];
+      W.ringCircle.forEach((v) => { tmp.copy(v).project(camera); if (tmp.z < 1) out.push([(tmp.x * .5 + .5) * w0, (.5 - tmp.y * .5) * h0]); });
+      return out;
+    }
+    const RING_HIT = 34, RING_I = BODIES.findIndex((b) => b.id === 'ring');
+    const onRing = (e) => distToPath(e.clientX - el.getBoundingClientRect().left, e.clientY - el.getBoundingClientRect().top, ringPath()) <= RING_HIT;
     function highlight(i) { sel = (i + BODIES.length) % BODIES.length; buttons.forEach((b, k) => b.classList.toggle('is-sel', k === sel)); }
     function placeButtons() {
       buttons.forEach((btn, i) => {
@@ -570,6 +591,7 @@
     // 奇點：等第一次操作才爆開。音樂也在這一下開始，瀏覽器才放行
     function unlock() {
       if (phase !== 'gate') return;
+      swallowClick = true; setTimeout(() => { swallowClick = false; }, 400);
       music.start();
       fadeEl.style.opacity = '0';
       if (!opts.reduced()) { el.classList.add('is-burst'); burstAt = performance.now(); }
@@ -589,6 +611,18 @@
       else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(sel); }
       else if (e.key === 'Escape' && closable) { e.preventDefault(); close(); }
     }
+    // 環不用圓形按鈕：沿著整圈判定。地球與月球的按鈕在上層，所以優先
+    let swallowClick = false, ringHover = false;
+    el.addEventListener('pointermove', (e) => {
+      if (phase !== 'idle') return;
+      ringHover = e.target === cv && onRing(e);
+      cv.style.cursor = ringHover ? 'pointer' : '';
+      if (ringHover) highlight(RING_I);
+    });
+    el.addEventListener('click', (e) => {
+      if (swallowClick) { swallowClick = false; return; } // 奇點那一下只是解鎖
+      if (e.target === cv && phase === 'idle' && onRing(e)) pick(RING_I);
+    });
     buttons.forEach((b, i) => {
       b.addEventListener('pointerenter', () => { if (phase === 'idle') highlight(i); });
       b.addEventListener('click', () => pick(i));
@@ -608,7 +642,11 @@
       window.addEventListener('keydown', onKey, true);
       raf = requestAnimationFrame(frame);
     }
-    return { open, pick, close, isOpen: () => phase !== 'closed', music };
+    return {
+      open, pick, close, isOpen: () => phase !== 'closed', music,
+      // 測試用：環上第 k 段（0～1，只算畫面內）的畫面座標
+      ringSample: (k) => { const p = ringPath().filter(([x, y]) => x > 8 && x < w0 - 8 && y > 8 && y < h0 - 8); return p.length ? { x: p[Math.floor(k * (p.length - 1))][0], y: p[Math.floor(k * (p.length - 1))][1] } : null; },
+    };
   }
-  BA.cosmos = { BODIES, PLANETS, helio, moonEcliptic, relLon, scaleAU, daysSinceJ2000, MAX_CELL, LOOP, loopGains, flyEase, cellIn, cellOut, fovFor, create };
+  BA.cosmos = { BODIES, distToPath, PLANETS, helio, moonEcliptic, relLon, scaleAU, daysSinceJ2000, MAX_CELL, LOOP, loopGains, flyEase, cellIn, cellOut, fovFor, create };
 })();

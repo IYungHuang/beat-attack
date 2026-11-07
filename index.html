@@ -415,6 +415,7 @@ html.cosmos-boot::after { content: ''; position: fixed; left: 50%; top: 50%; wid
 .cosmos-fade { position: absolute; inset: 0; background: #000; pointer-events: none; }
 .cosmos-body { position: absolute; left: 0; top: 0; padding: 0; margin: 0; background: transparent; border: 0; border-radius: 50%; cursor: pointer; color: #f2ece0; outline: none; }
 #cosmos.is-moving .cosmos-body, #cosmos.is-gate .cosmos-body { display: none; }
+.cosmos-body[data-body="ring"] { pointer-events: none; }
 #cosmos.is-gate { cursor: pointer; }
 #cosmos.is-gate .cosmos-fade::after { content: ''; position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px; border-radius: 50%; background: #fff3dd; box-shadow: 0 0 18px 5px rgba(255, 190, 120, .85), 0 0 60px 18px rgba(255, 140, 70, .28); }
 #cosmos.is-gate .cosmos-fade::after { animation: cosmos-beat 1.5s infinite; }

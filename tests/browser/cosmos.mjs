@@ -90,6 +90,21 @@ try {
   await closed();
   assert.equal(await p.evaluate(() => profile.theme), 'neon', 'ring cuts to the neon scene');
 
+  // 真的用滑鼠點環上的任何一段：環很長，不能只有一小塊點得到
+  for (const k of [0.2, 0.5, 0.8]) {
+    await p.evaluate(() => { setTheme('dystopia'); });
+    await p.click('#btnCosmos');
+    await idle();
+    await p.waitForTimeout(T(1600));
+    const pt = await p.evaluate((k) => cosmos.ringSample(k), k);
+    assert.ok(pt, `ring is on screen at ${k}`);
+    await p.mouse.move(pt.x, pt.y);
+    await p.waitForFunction(() => document.querySelector('.cosmos-body[data-body="ring"]').classList.contains('is-sel'), null, { timeout: T(3000) });
+    await p.mouse.down(); await p.mouse.up();
+    await closed();
+    assert.equal(await p.evaluate(() => profile.theme), 'neon', `clicking the ring arc at ${k} picks the ring`);
+  }
+
   assert.deepEqual(errors, [], 'no page errors');
   console.log('cosmos OK');
 } finally { await g.browser.close(); }
@@ -111,7 +126,8 @@ try {
   assert.equal(await q.evaluate(() => $('#cosmos').innerText.trim()), '', 'gate has no text');
   await q.waitForTimeout(T(1500));
   assert.equal((await dataset()).phase, 'gate', 'gate waits for the first input');
-  await q.mouse.click(1000, 600); // 地球的位置：只解鎖，不選
+  // 奇點那一下點在環上也只解鎖，不算選擇
+  await q.mouse.click(1000, 600);
   await q.waitForFunction(() => $('#cosmos').dataset.phase === 'idle', null, { timeout: T(5000) });
   await q.waitForFunction(() => $('#cosmos').dataset.music === 'playing', null, { timeout: T(10000) });
   assert.equal((await dataset()).phase, 'idle', 'first click did not pick a body');
