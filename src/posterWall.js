@@ -90,7 +90,7 @@
     varying vec2 vUv;
     void main() {
       vUv = uv; vec3 p = sheet(uv);
-      gl_Position = projectionMatrix * modelViewMatrix * vec4(p.xy + vec2(4.0 + p.z * .55, -7.0 - p.z * .75), 0.0, 1.0); // 紙離牆越遠，影子偏越多
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(p.xy + vec2(4.0 + p.z * .3, -7.0 - p.z * .4), 0.0, 1.0); // 紙離牆越遠，影子偏越多
     }`;
   const SHADOW_F = 'uniform sampler2D tMap; varying vec2 vUv; void main() { gl_FragColor = vec4(0.0, 0.0, 0.0, texture2D(tMap, vUv).a * .58); }';
 
@@ -112,6 +112,68 @@
     for (let i = 0; i < N; i++) pts.push([r() * m, h - (i / N) * h]);
     c.beginPath(); pts.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y))); c.closePath();
   }
+  // 舊印刷：字塊邊緣不齊、每個字略歪、套色對不準、油墨磨損露出底下的紙
+  function printWord(c, word, fs, W, H, o) {
+    let seed = (o.seed * 7919 + 13) % 233280;
+    const rnd = () => { seed = (seed * 9301 + 49297) % 233280; return seed / 233280; };
+    const font = `900 ${fs}px "Noto Sans TC", "PingFang TC", "Heiti TC", sans-serif`, pad = fs * .3, chars = [...word];
+    c.font = font;
+    const gap = fs * .05, tw = chars.reduce((n, ch) => n + c.measureText(ch).width + gap, -gap);
+    const bw = tw + pad * 2, bh = fs * 1.34, m = Math.ceil(fs * .3);
+    const cv = document.createElement('canvas'), x = cv.getContext('2d');
+    cv.width = Math.ceil(bw + m * 2); cv.height = Math.ceil(bh + m * 2);
+    // 字塊：四邊都有點抖
+    const blob = () => {
+      x.beginPath();
+      const seg = 12, jit = fs * .028;
+      for (let i = 0; i <= seg; i++) { const px = m + (bw * i) / seg, py = m + (rnd() - .5) * jit; i ? x.lineTo(px, py) : x.moveTo(px, py); }
+      for (let i = 1; i <= 4; i++) x.lineTo(m + bw + (rnd() - .5) * jit, m + (bh * i) / 4);
+      for (let i = seg - 1; i >= 0; i--) x.lineTo(m + (bw * i) / seg, m + bh + (rnd() - .5) * jit);
+      for (let i = 3; i >= 1; i--) x.lineTo(m + (rnd() - .5) * jit, m + (bh * i) / 4);
+      x.closePath();
+    };
+    x.fillStyle = o.block; blob(); x.fill();
+    // 字：挖掉字塊露出底下的紙色，一個字一個字印，略歪、略高低
+    x.font = font; x.textBaseline = 'middle';
+    let cx = m + pad;
+    const glyphs = chars.map((ch) => { const g = { ch, x: cx, w: x.measureText(ch).width, r: (rnd() - .5) * .05, dy: (rnd() - .5) * fs * .04 }; cx += g.w + gap; return g; });
+    const stamp = (ox, oy) => glyphs.forEach((g) => {
+      x.save(); x.translate(g.x + g.w / 2 + ox, m + bh * .54 + g.dy + oy); x.rotate(g.r); x.textAlign = 'center'; x.fillText(g.ch, 0, 0); x.restore();
+    });
+    x.globalCompositeOperation = 'destination-out'; x.fillStyle = '#000'; stamp(0, 0);
+    // 字不完整：紅墨溢進筆畫造成斷筆，滾筒掃過的細線把筆畫切開
+    x.globalCompositeOperation = 'source-over'; x.fillStyle = o.block;
+    glyphs.forEach((g) => {
+      for (let i = 0; i < 2; i++) {
+        const gx = g.x + rnd() * g.w, gy = m + bh * (.2 + rnd() * .68), r = fs * (.025 + rnd() * .05);
+        x.beginPath(); x.ellipse(gx, gy, r * (1 + rnd() * 1.4), r * (.5 + rnd() * .6), rnd() * 3.1, 0, 6.3); x.fill();
+      }
+    });
+    for (let i = 0, n = 3 + Math.round(bw / fs); i < n; i++) x.fillRect(m + rnd() * bw * .85, m + rnd() * bh, bw * (.08 + rnd() * .25), .6 + rnd() * fs * .012);
+    x.globalCompositeOperation = 'destination-over'; x.fillStyle = '#ddd0b4'; blob(); x.fill();
+    // 油墨磨損：大片斑駁、細點、滾筒的橫向缺墨
+    x.globalCompositeOperation = 'destination-out';
+    const area = cv.width * cv.height;
+    for (let i = 0, n = area / (fs * .9); i < n; i++) { x.fillStyle = `rgba(0,0,0,${.25 + rnd() * .75})`; const r = rnd() ** 3 * fs * .035 + .4; x.beginPath(); x.arc(rnd() * cv.width, rnd() * cv.height, r, 0, 6.3); x.fill(); }
+    for (let i = 0, n = 4 + bw / fs * 3; i < n; i++) { x.fillStyle = `rgba(0,0,0,${.12 + rnd() * .22})`; x.beginPath(); x.ellipse(rnd() * cv.width, rnd() * cv.height, fs * (.1 + rnd() * .5), fs * (.03 + rnd() * .14), rnd() * .4, 0, 6.3); x.fill(); }
+    for (let i = 0; i < 5; i++) { x.fillStyle = `rgba(0,0,0,${.08 + rnd() * .18})`; x.fillRect(rnd() * cv.width * .6, rnd() * cv.height, cv.width * (.2 + rnd() * .5), .6 + rnd() * fs * .022); }
+    // 被撕掉一角、被摺痕切過、刮痕：連字一起破
+    x.globalCompositeOperation = 'destination-out'; x.fillStyle = '#000';
+    const rx = rnd() > .5, ry = rnd() > .5, cw = bw * (.08 + rnd() * .07), ch = bh * (.2 + rnd() * .15), ex = rx ? m + bw : m, ey = ry ? m + bh : m, sx = rx ? -1 : 1, sy = ry ? -1 : 1;
+    x.beginPath(); x.moveTo(ex - sx * 3, ey - sy * 3); x.lineTo(ex + sx * cw, ey - sy * 3);
+    for (let i = 1; i <= 7; i++) { const k = i / 8; x.lineTo(ex + sx * cw * (1 - k) + (rnd() - .5) * fs * .1, ey + sy * ch * k + (rnd() - .5) * fs * .1); }
+    x.lineTo(ex - sx * 3, ey + sy * ch); x.closePath(); x.fill();
+    const fx = m + bw * (.36 + rnd() * .3); // 摺痕直穿字塊
+    for (let yy = m - 2; yy < m + bh + 2; yy += 2) x.fillRect(fx + Math.sin(yy * .3) * 1.2 + (rnd() - .5) * 1.5, yy, .8 + rnd() * fs * .022, 2);
+    for (let i = 0; i < 1; i++) { x.lineWidth = .7 + rnd() * fs * .01; x.strokeStyle = '#000'; x.beginPath(); const y0 = m + rnd() * bh; x.moveTo(m + rnd() * bw * .3, y0); x.lineTo(m + bw * (.6 + rnd() * .4), y0 + (rnd() - .5) * bh * .9); x.stroke(); }
+    // 貼回海報：黑版與紅版沒對準；貼上去會透一點底圖
+    c.save(); c.translate(W * .08, H * .9 - fs * .8); c.rotate(-.035);
+    const off = document.createElement('canvas'), y = off.getContext('2d');
+    off.width = cv.width; off.height = cv.height; y.drawImage(cv, 0, 0); y.globalCompositeOperation = 'source-in'; y.fillStyle = '#0b0806'; y.fillRect(0, 0, off.width, off.height);
+    c.globalAlpha = .82; c.drawImage(off, -m + fs * .07, -m + fs * .07);
+    c.globalAlpha = .95; c.drawImage(cv, -m, -m);
+    c.restore();
+  }
   // 把海報畫成貼圖：撕邊的圖、膠帶、印在紙上的字
   function paint(img, word, o) {
     const W = o.w, H = o.h, cv = document.createElement('canvas'), c = cv.getContext('2d');
@@ -131,16 +193,9 @@
       }
       c.restore();
     }
-    // 印字
+    // 印字：像粗糙的凸版印刷，不是乾淨的向量字
     const fs = o.word * (W / o.cssW);
-    c.font = `900 ${fs}px "Noto Sans TC", "PingFang TC", "Heiti TC", sans-serif`;
-    c.textBaseline = 'middle';
-    c.save(); c.translate(W * .08, H * .9 - fs * .7); c.rotate(-.035);
-    const tw = c.measureText(word).width, pad = fs * .3;
-    c.fillStyle = '#0b0806'; c.fillRect(fs * .08, fs * .08 - fs * .1, tw + pad * 2, fs * 1.3);
-    c.fillStyle = o.block; c.fillRect(0, -fs * .1, tw + pad * 2, fs * 1.3);
-    c.fillStyle = '#efe6d2'; c.fillText(word, pad, fs * .55);
-    c.restore();
+    printWord(c, word, fs, W, H, o);
     // 膠帶
     c.save(); c.translate(W / 2, fs * .05 + H * .012); c.rotate(o.tape);
     c.fillStyle = 'rgba(214,200,165,.72)'; c.fillRect(-W * .13, -H * .018, W * .26, H * .05);
