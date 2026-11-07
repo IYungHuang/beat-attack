@@ -405,6 +405,21 @@ body.reduced-motion #lawRibbon.changed { animation: lawPulseSoft .6s ease-out, l
 @keyframes lawPulse { 0% { transform: translateX(-50%) scale(.94); border-color: #fff; } 100% { transform: translateX(-50%) scale(1); } }
 /* 主題切換：UI 顏色與 3D 粒子轉場同步柔和過渡（避免閃白／閃黑） */
 body.theme-xfade, body.theme-xfade * { transition: background-color .9s ease, color .9s ease, border-color .9s ease, fill .9s ease, stroke .9s ease, box-shadow .9s ease, text-shadow .9s ease !important; }
+/* W30 開場遠鏡頭。cosmos-boot：程式載完之前先蓋住首頁，從第一格就是奇點 */
+html.cosmos-boot, html.cosmos-boot body { background: #000 !important; }
+html.cosmos-boot body > * { visibility: hidden !important; }
+html.cosmos-boot::after { content: ''; position: fixed; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px; border-radius: 50%; background: #fff3dd; box-shadow: 0 0 18px 5px rgba(255, 190, 120, .85), 0 0 60px 18px rgba(255, 140, 70, .28); animation: cosmos-beat 1.5s infinite; }
+#cosmos { position: fixed; inset: 0; z-index: 200000; background: #04050b; overflow: hidden; }
+#cosmos[hidden] { display: none; }
+#cosmos canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.cosmos-fade { position: absolute; inset: 0; background: #000; pointer-events: none; }
+.cosmos-body { position: absolute; left: 0; top: 0; padding: 0; margin: 0; background: transparent; border: 0; border-radius: 50%; cursor: pointer; color: #f2ece0; outline: none; }
+#cosmos.is-moving .cosmos-body, #cosmos.is-gate .cosmos-body { display: none; }
+#cosmos.is-gate { cursor: pointer; }
+#cosmos.is-gate .cosmos-fade::after { content: ''; position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px; border-radius: 50%; background: #fff3dd; box-shadow: 0 0 18px 5px rgba(255, 190, 120, .85), 0 0 60px 18px rgba(255, 140, 70, .28); }
+#cosmos.is-gate .cosmos-fade::after { animation: cosmos-beat 1.5s infinite; }
+@keyframes cosmos-beat { 0%, 100% { transform: scale(.72); opacity: .4; } 9% { transform: scale(1.5); opacity: 1; } 20% { transform: scale(.85); opacity: .55; } 30% { transform: scale(1.25); opacity: .9; } 55% { transform: scale(.72); opacity: .4; } }
+@media (prefers-reduced-motion: reduce) { #cosmos.is-gate .cosmos-fade::after { animation: none; opacity: .8; } }
 #bg3d, #bgWhite, #themeFx {
   position: absolute;
   inset: 0;
@@ -3819,6 +3834,7 @@ body.reduced-motion .home-deck.is-open > .sub-btn::after { animation: none !impo
 .credits-panel p { margin: 0; font-size: 12px; line-height: 1.6; color: var(--ink, inherit); word-break: break-all; }
 .credits-panel a { color: inherit; text-decoration: underline; }
 </style>
+<script>if (!window.__BA_TEST_NO_COSMOS && !location.search && !location.hash) { document.documentElement.classList.add('cosmos-boot'); addEventListener('load', () => setTimeout(() => document.documentElement.classList.remove('cosmos-boot'), 3000)); } // 保險：程式出錯時不會永遠黑屏</script>
 <link rel="stylesheet" href="src/theme.css" id="themeCss">
 <link rel="stylesheet" href="src/theme-white.css" id="themeWhiteCss">
 <link rel="stylesheet" href="src/mobile.css"><!-- 手機對局版面（直向壓縮、橫向三欄）；放在主題檔之後 -->
@@ -3963,6 +3979,7 @@ document.documentElement.dataset.theme = window.__theme;
 <section class="screen" id="menu">
   <!-- 頂部 HUD (全域常駐駕駛員資訊與系統設定快捷) -->
   <header class="menu-top-hud">
+    <button class="btn-hud-gear" id="btnCosmos" type="button" aria-label="回到遠景">遠景</button>
     <div class="home-theme" id="homeTheme">
       <button class="btn-hud-gear home-theme-btn" id="btnHomeTheme" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="homeThemeMenu" aria-label="介面風格：躁動（按 C 循環切換）" title="介面風格 (C 循環)">
         <span class="ht-dot" aria-hidden="true"></span><span class="ht-name" id="homeThemeName">躁動</span><span class="ht-caret" aria-hidden="true">▾</span> <kbd>C</kbd>
@@ -4888,6 +4905,7 @@ document.documentElement.dataset.theme = window.__theme;
 <script src="src/ultWings.js"></script>
 <script src="src/novaUltGl.js"></script>
 <script src="src/skimHand.js"></script>
+<script src="src/cosmos.js"></script>
 <script src="charts/manifest.js"></script>
 <script src="charts/lyrics/manifest.js"></script>
 <script>
@@ -7694,6 +7712,7 @@ const MENU_BGM_TRACKS = [
   { id: 'cryo-pulse', title: '氷脈 (Cryo Pulse)',             url: 'assets/bgm/cryo-pulse.mp3' },
 ];
 
+let cosmos = null; // W30 開場遠鏡頭；開著時由它放音樂
 const menuBgm = {
   timer: null,
   audioEl: null,
@@ -7710,6 +7729,7 @@ window.MENU_BGM_TRACKS = MENU_BGM_TRACKS;
 function isMenuScreenActive() {
   const menuEl = $('#menu');
   const demoEl = $('#demoModal');
+  if (cosmos && cosmos.isOpen()) return false; // W30 開場有自己的音樂
   return !!(menuEl && !menuEl.hidden && (!demoEl || demoEl.hidden));
 }
 
@@ -12962,8 +12982,27 @@ syncBgScene();
 
 resize();
 renderMenu();
+// W30 開場遠鏡頭：選中的陣營直接切場景，不走換主題的粒子轉場。深連結（回放、房間、測試參數）直接進畫面
+function cosmosFx() {
+  if (!cosmos && BA.cosmos) cosmos = BA.cosmos.create({
+    host: document.body, THREE: window.THREE,
+    musicUrl: 'assets/bgm/cosmos-heartbeat.mp3', muted: () => !!profile.previewMute,
+    onClosed: () => scheduleMenuBgm(600),
+    reduced: () => isReducedMotion(), low: () => profile.graphicsQuality === 'low',
+    cut: (t) => { if (themeFx) themeFx.cancel(); setTheme(t); renderMenu(); return bgSnapshot(); },
+    pauseBg: (on) => { if (!bg3d || !bg3d.setPaused) return; if (on) bg3d.setPaused(true); else syncBgScene(); }, // 遠景蓋住背景時不用畫兩個 3D 場景
+  });
+  return cosmos;
+}
+function openCosmos(canClose) {
+  const c = cosmosFx();
+  if (c) { stopMenuBgm(false); c.open(profile.theme, canClose); }
+  document.documentElement.classList.remove('cosmos-boot'); // WebGL 失敗沒有開場時也要露出首頁
+}
+$('#btnCosmos').onclick = () => openCosmos(true);
 show('#menu');
-openReplayFromHash(); // W10c2：網址帶 #r= 時直接開回放畫面
+openReplayFromHash();
+if (!window.__BA_TEST_NO_COSMOS && !location.search && !location.hash) openCosmos(false); // W10c2：網址帶 #r= 時直接開回放畫面
 checkPetUnlock(); // W12：舊存檔已達條件但還沒領取時補揭示（一般情況不會觸發）
 requestAnimationFrame(frame);
 
