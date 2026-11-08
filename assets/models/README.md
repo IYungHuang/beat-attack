@@ -74,3 +74,9 @@
 ## 機械聖心（prop-heart.js，W26c）
 
 製作人以 Meshy 製作（Meshy_AI_Clockwork_Coronary），原圖由製作人生成。製作人確認以付費方案生成（2026-11-06）。 12,017 頂點／14,000 三角面（原 246,338）。流程見 `docs/construction/w26c-guidance.md`。
+
+## 開場全景結構（W34）：cosmos-structures.js
+- **內容**：月球穹頂基地（主穹頂＋5 座衛星穹頂、走道、起降場、通訊塔、散熱片）與 4 種戴森環模組（居住艙、城區、碼頭、施工骨架）。程序建模，頂點烘環境遮蔽。
+- **面數**：基地約 3.5 萬面＋玻璃 1,700 面；環模組每種 260～1,300 面，全環 360 節。約 1 MB。
+- **重建**：`/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup -P tools/build-cosmos-models.py`（背景執行，不動開著的 Blender）。
+- **格式**：`BA.cosmosModels`，位置 uint16、法線 int8、遮蔽與材質 uint8、索引 uint16，皆 base64；由 `src/cosmos.js` 的 `structGeo` 解開。
