@@ -35,6 +35,7 @@ npm run lan                     # server/server.mjs，線上房間伺服器
 - 數值與規則表在 `src/config.js`（`CONFIG`，含 `abil`、`controlFx`、`judge`、`layers`）。`cfgHash` 是規則版本戳：網頁與 `server/` 必須同 commit 部署，否則伺服器拒絕加入；改 config 會改 hash。
 - 判定窗口、疊層、回饋矩陣分別在 `src/judge.js`、`src/layers.js`、`src/feedback.js`；譜面格式與驗證在 `src/chart.js`，譜面資料在 `charts/<id>.js`（登錄於 `charts/manifest.js`，新增曲目步驟見 README）。
 - `index.html` 內的 `twoP()`／`online.on` 決定畫面模式：本地雙人用 `#half2`／`camera2`／`tracks2` 與 `body.two-p.split-lr|tb`；單人對 NOVA 只有 `#rival` 小面板。`NV()` 取 NOVA（線上回傳 stub）。
+- 多國語言：`src/i18n.js` 與 `src/i18n/<語言>.js`。新文字（尤其故事、任務）走 `BA.t(鍵)`／`data-i18n`，不要寫死；舊文字等定稿再搬。語言只影響顯示。規則見 `docs/construction/w33-guidance.md`。
 - 主題（`dystopia`／`neon`／`white`）是個人存檔 `profile.theme`，只改外觀，不進對局、回放或線上同步。
 - `server/`：Node + ws，房間、對時、伺服器端跑同一份引擎並在結束時重播驗證。
 

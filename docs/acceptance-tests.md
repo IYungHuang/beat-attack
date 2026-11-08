@@ -1031,6 +1031,14 @@ NOVA 四個難度的命中率都調低（easy 0.34、normal 0.36、hard 0.43、h
 - [ ] 實際打一場：翻牌閃動不干擾打牌
 - [ ] `arcana-earth`、`arcana-passive`、`heart-earth`、`arcana-match`、`card-page`、`match-golden` 通過
 
+### W33　多國語言基礎架構（2026-11-08，`feat/w33-i18n`）
+
+- [ ] 一般網址：設定頁沒有語言分頁，全部維持繁中（舊存檔、在 `?i18n=1` 選過其他語言的存檔都是）
+- [ ] 網址加 `?i18n=1`：設定頁出現語言分頁，換語言後標題與分頁名稱立刻改變
+- [ ] 簡中字形正確；法文 é、ç、’ 顯示正常；手機寬度按鈕不爆版
+- [ ] 重新載入後語言還在；線上對戰與回放不受影響
+- 自動：`node tests/browser/i18n.mjs`、`node --experimental-websocket --test tests/i18n.test.mjs`
+
 ## D. 回報格式
 
 ```
