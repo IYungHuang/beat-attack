@@ -1205,6 +1205,7 @@ body:not(.in-game) #skimHandLayer { display: none; }
 .sc-meta { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; color: #c6c9ec; margin-top: auto; }
 .sc-meta i { font-style: normal; color: var(--dim); margin-right: 4px; }
 .sc-meta b { color: #fff; font-variant-numeric: tabular-nums; }
+.sc-stamp, .ss-pin, .sc-take { display: none; }
 .ss-arrow { flex: none; width: 48px; height: 64px; border-radius: 12px; border: 1px solid rgba(255,255,255,.25); background: rgba(16,12,36,.7); color: #fff; font-size: 26px; cursor: pointer; z-index: 6; }
 .ss-arrow:disabled { opacity: .3; cursor: not-allowed; }
 #ssEmpty { padding: 80px 0; font-size: 18px; color: var(--dim); }
@@ -4391,7 +4392,7 @@ document.documentElement.dataset.theme = window.__theme;
 <section class="screen" id="songSelect" hidden>
   <div class="ss-bgs" id="ssBgs" aria-hidden="true"></div>
   <div class="wrap">
-    <div class="title">選曲<small>SELECT SONG</small></div>
+    <div class="title"><span class="w-def">選曲</span><span class="w-earth">翻舊單</span><small>SELECT SONG</small></div>
     <p class="ss-lat" id="ssLatency" hidden>還沒做過<b>延遲校正</b>：戴藍牙耳機一定要做，踩拍才會準。 <button class="btn-ghost" id="ssLatGo" type="button">去延遲校正</button> <button class="linkbtn" id="ssLatSkip" type="button">略過</button></p>
     <div id="ssRow">
       <button class="ss-arrow" id="ssPrev" aria-label="上一首">‹</button>
@@ -4402,10 +4403,10 @@ document.documentElement.dataset.theme = window.__theme;
       <button class="ss-arrow" id="ssNext" aria-label="下一首">›</button>
     </div>
     <div class="cta" style="justify-content:center">
-      <button class="btn-main" id="ssConfirm">選這首</button>
-      <button class="btn-ghost" id="ssListen" type="button"><span class="icon">🎧</span> 聆聽</button>
-      <button class="btn-ghost" id="ssBack">回主選單</button>
-      <button class="btn-ghost" id="ssMute" type="button" aria-pressed="false" aria-label="試聽聲音開關"><span class="icon">🔊</span> <span class="lbl">試聽開</span></button>
+      <button class="btn-main" id="ssConfirm" data-tag="接單"><span class="w-def">選這首</span><span class="w-earth">接這單</span></button>
+      <button class="btn-ghost" id="ssListen" type="button" data-tag="聽整首"><span class="icon">🎧</span> 聆聽</button>
+      <button class="btn-ghost" id="ssBack" data-tag="收工"><span class="w-def">回主選單</span><span class="w-earth">收工</span></button>
+      <button class="btn-ghost" id="ssMute" type="button" aria-pressed="false" aria-label="試聽聲音開關" data-tag="試聽 開" data-tag-off="試聽 關"><span class="icon">🔊</span> <span class="lbl">試聽開</span></button>
     </div>
     <span class="hint">← → 切換　T 難度　Enter 確認　L 聆聽　M 靜音　Esc 返回</span>
   </div>
@@ -11284,8 +11285,39 @@ let ssIdx = 0, ssSwiped = false;
 const ssCards = () => [...document.querySelectorAll('#ssList .song-card')];
 // 物理動量引擎：ssPos（浮點數位置）、ssVel（初速/動量 卡片/秒）、ssCoasting（自由滑翔狀態）、ssBounceTarget（邊界回彈目標）
 let ssPos = 0, ssVel = 0, ssDrag = null, ssCoasting = false, ssBounceTarget = null, ssRaf = 0, ssLastT = 0, ssPrevTimer = 0;
-const ssStepPx = () => Math.min(250, Math.max(130, innerWidth * 0.18));
+const ssEarth = () => document.documentElement.dataset.theme === 'dystopia'; // W35 地球選曲是掛繩，間距與 theme.css 的 21cqw 一致
+const ssStepPx = () => ssEarth() ? $('#ssStage').clientWidth * 0.21 || 250 : Math.min(250, Math.max(130, innerWidth * 0.18));
 function ssMaxOffset() { return Math.max(0, Math.floor((innerWidth / 2 - 135) / ssStepPx())); }
+// W35 掛繩物理：每份夾著的檔案頁是單擺，支點（夾子）跟著繩子被 ssPos 帶著走。
+// 支點加速度把它往反方向推（慣性），停下後來回擺、慢慢回正；繩子被扯動時上下彈；平常有微風。純畫面，不進對局。
+const ssSwing = { raf: 0, last: 0, pos: 0, vel: 0, th: [], om: [], rope: 0, ropeV: 0, t: 0 };
+function ssSwingTick(now) {
+  const S = ssSwing, cards = ssCards();
+  if ($('#songSelect').hidden || !ssEarth() || REDUCED || !cards.length) { S.raf = 0; return; }
+  const dt = Math.min(0.033, Math.max(0.001, (now - S.last) / 1000)); S.last = now; S.t += dt;
+  const vel = (ssPos - S.pos) / dt, acc = (vel - S.vel) / dt; // 單位：格／秒、格／秒²
+  S.pos = ssPos; S.vel = vel;
+  const accPx = Math.max(-60, Math.min(60, acc)) * ssStepPx(); // 支點加速度（px/s²），限幅避免按鍵瞬間的尖峰
+  const wind = Math.sin(S.t * 0.7) * 0.6 + Math.sin(S.t * 1.9 + 1.3) * 0.35; // 微風，0.6 左右的慢起伏
+  cards.forEach((c, i) => {
+    const len = 300 + (i * 53) % 90; // 每張紙重心離夾子的距離不同（px），擺的節奏就不同
+    const k = 9800 / len, damp = 1.1 + (i % 3) * 0.25;
+    const th = S.th[i] || 0, om = S.om[i] || 0;
+    const alpha = -k * th - damp * om - (accPx / len) * Math.cos(th) + wind * (0.8 + (i % 4) * 0.15) * Math.cos(S.t * 1.3 + i);
+    S.om[i] = om + alpha * dt; S.th[i] = Math.max(-0.45, Math.min(0.45, th + S.om[i] * dt));
+    c.style.setProperty('--sw', (S.th[i] * 57.3).toFixed(2) + 'deg');
+  });
+  // 繩子：扯動時往下沉再彈回（彈簧），微風時輕輕起伏
+  const ra = -60 * S.rope - 5 * S.ropeV + Math.min(900, Math.abs(accPx) * 0.12) + wind * 60;
+  S.ropeV += ra * dt; S.rope = Math.max(-10, Math.min(22, S.rope + S.ropeV * dt));
+  $('#ssStage').style.setProperty('--rope-wob', S.rope.toFixed(2) + 'px');
+  S.raf = requestAnimationFrame(ssSwingTick);
+}
+function ssSwingStart() {
+  if (ssSwing.raf || !ssEarth() || REDUCED) return;
+  ssSwing.last = performance.now(); ssSwing.pos = ssPos; ssSwing.vel = 0;
+  ssSwing.raf = requestAnimationFrame(ssSwingTick);
+}
 function ssLayout() {
   const cards = ssCards(), SS = BA.CONFIG.songSelect, maxO = ssMaxOffset();
   cards.forEach((c, i) => {
@@ -11298,6 +11330,10 @@ function ssLayout() {
     c.classList.toggle('far', op <= 0.01);
     c.style.zIndex = String(10 - Math.round(abs));
   });
+  if (ssEarth()) { // W35 掛繩上多餘的空夾子：跟著繩子走，超出繩子就藏起來
+    const half = $('#ssStage').clientWidth / 2, step = ssStepPx();
+    document.querySelectorAll('#ssList .ss-pin').forEach((p) => { const o = +p.dataset.at - ssPos; p.style.setProperty('--o', o.toFixed(4)); p.classList.toggle('far', Math.abs(o * step) > half - 14); });
+  }
 }
 function ssMeta() { // 與位置無關的狀態：選取、背景、主題色、箭頭
   const cards = ssCards(), n = cards.length, SS = BA.CONFIG.songSelect;
@@ -11433,6 +11469,7 @@ function ssRender() {
     bs.innerHTML = '<i>最高分</i><b></b>'; bs.querySelector('b').textContent = best ? Number(best).toLocaleString('en-US') : '—';
     meta.append(dur, bs);
     card.append(glow, cover, title, stars, meta);
+    if (best) { const st = document.createElement('span'); st.className = 'sc-stamp'; st.textContent = '結案'; st.setAttribute('aria-hidden', 'true'); card.appendChild(st); } // 地球：打過的單蓋章（只在 theme.css 顯示）
     if (isNewbieSong(c.id)) {
       const nb = document.createElement('span'); nb.className = 'sc-newbie'; nb.textContent = '新手推薦';
       nb.title = '模擬中最容易贏的曲子（依實測勝率，不是星級）';
@@ -11448,6 +11485,13 @@ function ssRender() {
     });
     box.appendChild(card);
   });
+  // W35 地球掛繩：兩份之間不規則地夾著空夾子（有的空著、有的兩個擠在一起），只在 theme.css 顯示
+  for (let i = -2; i < list.length + 1; i++) {
+    const h = ((i + 7) * 2654435761 >>> 0) % 97;
+    if (h % 3 === 0) continue;
+    const ats = h % 5 === 0 ? [0.36 + (h % 7) * 0.02, 0.6 + (h % 4) * 0.03] : [0.32 + (h % 11) * 0.035];
+    ats.forEach((d, k) => { const p = document.createElement('span'); p.className = 'ss-pin'; p.setAttribute('aria-hidden', 'true'); p.dataset.at = (i + d).toFixed(3); p.style.setProperty('--r', ((h * (k + 3)) % 23 - 11) + 'deg'); box.appendChild(p); });
+  }
 }
 function ssCovers() { // 只在畫面可見時繪製（display:none 容器內漸層 id 會失效）
   const list = songList();
@@ -11482,13 +11526,25 @@ function openSongSelect() {
   show('#songSelect');
   ssCovers();
   ssPaint(false);
+  ssSwingStart();
   updateSsMuteBtn();
   if (list[ssIdx]) startPreview(list[ssIdx]);
   $('#ssList').focus({ preventScroll: true });
 }
+let ssStamping = 0;
 function ssConfirm() {
   const list = songList(), c = list[ssIdx];
-  if (!c) return;
+  if (!c || ssStamping) return;
+  if (ssEarth() && !REDUCED && !$('#songSelect').hidden) { // W35 地球：先拿橡皮章蓋在這份上，蓋完才接單
+    const btn = $('#ssConfirm'), card = document.querySelector('.song-card[aria-selected="true"]');
+    const mark = document.createElement('span'); mark.className = 'sc-take'; mark.textContent = '接單'; mark.setAttribute('aria-hidden', 'true');
+    btn.classList.add('press'); if (card) card.appendChild(mark);
+    ssStamping = setTimeout(() => { ssStamping = 0; btn.classList.remove('press'); mark.remove(); ssConfirmGo(c); }, 520);
+    return;
+  }
+  ssConfirmGo(c);
+}
+function ssConfirmGo(c) {
   stopPreview();
   profile.lastSong = c.id; save();
   openBuild();

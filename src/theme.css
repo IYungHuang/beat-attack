@@ -548,3 +548,260 @@ body.reduced-motion .home-deck.is-open > .sub-btn::before { animation: none; }
 #menu.wall-gl .home-deck > .sub-btn { background: transparent !important; box-shadow: none !important; }
 #menu.wall-gl .home-deck .sub-head b { opacity: 0; }
 #menu.wall-gl .btn-hero-match:focus-visible { outline: none; }
+
+/* ---------- W35 地球選曲：掛繩上的舊案（試作） ----------
+ * 一條下垂的繩子橫過畫面，每首歌是一張檔案頁＋疊在上面的照片，用一根木頭曬衣夾夾在繩上。
+ * 位置沿用 ssLayout 給的 --o／--sel：沿繩子左右移、跟著繩子的弧度上下；選中的在正中間、放大、亮。
+ * 繩子是拋物線 y = S(1 - u²)，u = 卡片中心離畫面中心的距離 ÷ 半寬；所以間距改用 cqw，卡片才會剛好落在繩上。 */
+#songSelect { background: radial-gradient(ellipse 70% 60% at 50% 40%, #2a2117 0%, #14110d 55%, #0b0a08 100%); }
+#songSelect .ss-bgs { opacity: .14; }
+#songSelect .wrap > .title small, #songSelect .wrap > .title::after, #songSelect .hint { display: none; }
+#songSelect .wrap > .title { color: var(--paper); letter-spacing: .14em; transform: rotate(-1deg); }
+
+#ssStage { container-type: inline-size; --rope-top: 34px; --sag: 46px; }
+
+#ssStage::before { /* 繩子 */
+  content: ""; position: absolute; left: 0; right: 0; top: var(--rope-top); height: calc((var(--sag) + var(--rope-wob, 0px)) * 2); z-index: 0; pointer-events: none;
+  background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'><path d='M0 0 Q50 100 100 0' fill='none' stroke='%23000' stroke-opacity='.45' stroke-width='5' vector-effect='non-scaling-stroke' transform='translate(0 6)'/><path d='M0 0 Q50 100 100 0' fill='none' stroke='%237d6a4f' stroke-width='3' vector-effect='non-scaling-stroke'/><path d='M0 0 Q50 100 100 0' fill='none' stroke='%23c2ad86' stroke-width='1' stroke-dasharray='2 3' vector-effect='non-scaling-stroke'/></svg>") 0 0 / 100% 100% no-repeat;
+}
+
+.song-card {
+  --ss-step: 21cqw; /* cqw 要在 #ssStage 裡面算，才是相對繩子的寬度 */
+  --u: calc(var(--o) * .42);
+  top: var(--rope-top); margin-top: -10px; height: 360px;
+  transform-origin: 50% 0;
+  transform: translateX(calc(var(--o) * var(--ss-step))) translateY(calc((var(--sag) + var(--rope-wob, 0px)) * (1 - var(--u) * var(--u)))) scale(calc((.82 + .26 * var(--sel)) * var(--fit, 1))) rotate(calc(var(--tilt, -2deg) + var(--sw, 0deg))); /* 歪斜放在 transform 最後：個別的 rotate 屬性會繞未位移的原點轉，離中心越遠偏越多 */
+  border: 0; border-radius: 0; overflow: visible;
+  padding: 26px 18px 16px; color: #24190d; text-align: left;
+  background: none;
+  box-shadow: none;
+  --pin: 50%; --droop-l: 20px; --droop-r: 18px;
+  filter: drop-shadow(0 14px 10px rgba(0,0,0,.5)) brightness(calc(.55 + .45 * var(--sel)));
+}
+.song-card:nth-child(3n+2) { --cx: 26%; --cy: 86%; --tilt: 2.4deg; --pin: 44%; --droop-l: 14px; --droop-r: 28px; }
+.song-card:nth-child(3n) { --cx: 78%; --cy: 44%; --tilt: -.6deg; --pin: 57%; --droop-l: 26px; --droop-r: 13px; }
+.song-card[aria-selected="true"] { box-shadow: none; filter: drop-shadow(0 24px 16px rgba(0,0,0,.6)) brightness(calc(.55 + .45 * var(--sel))); }
+.song-card::before { /* 檔案頁本身：只靠一根夾子吊著，上方兩角往下垂、紙面微微弓起，夾子兩側拉出斜皺 */
+  content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  clip-path: polygon(0 var(--droop-l), calc(var(--pin) * .12) calc(var(--droop-l) * .62), calc(var(--pin) * .3) calc(var(--droop-l) * .3), calc(var(--pin) * .6) calc(var(--droop-l) * .08), var(--pin) 0,
+    calc(var(--pin) + (100% - var(--pin)) * .4) calc(var(--droop-r) * .08), calc(var(--pin) + (100% - var(--pin)) * .7) calc(var(--droop-r) * .3), calc(var(--pin) + (100% - var(--pin)) * .88) calc(var(--droop-r) * .62), 100% var(--droop-r),
+    99.6% 60%, 100% 98.4%, 84% 99.5%, 58% 100%, 33% 99.2%, 12% 99.8%, 0 98.6%, .4% 55%);
+  background:
+    radial-gradient(ellipse 70px 46px at 0 0, rgba(40,25,8,.42), transparent 72%),
+    radial-gradient(ellipse 70px 46px at 100% 0, rgba(40,25,8,.42), transparent 72%),
+    linear-gradient(62deg, transparent 49.2%, rgba(70,45,15,.3) 49.7%, rgba(255,240,210,.2) 50.3%, transparent 50.9%) calc(var(--pin) - 74px) 0 / 74px 96px no-repeat,
+    linear-gradient(-62deg, transparent 49.2%, rgba(70,45,15,.3) 49.7%, rgba(255,240,210,.2) 50.3%, transparent 50.9%) var(--pin) 0 / 74px 96px no-repeat,
+    linear-gradient(to right, rgba(40,25,8,.24), transparent 16%, rgba(255,240,210,.14) 40%, transparent 56%, rgba(40,25,8,.1) 80%, rgba(40,25,8,.3)),
+    radial-gradient(circle at var(--cx, 70%) var(--cy, 80%), transparent 26px, rgba(105,62,20,.38) 27.5px, rgba(105,62,20,.16) 30px, transparent 34px),
+    radial-gradient(ellipse 110px 70px at 20% 70%, rgba(120,80,30,.24), rgba(120,80,30,.08) 60%, transparent 72%),
+    linear-gradient(to bottom, transparent 54%, rgba(90,60,25,.22) 54.4%, rgba(255,245,220,.25) 54.9%, transparent 55.6%),
+    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='260' height='260'><filter id='f'><feTurbulence type='fractalNoise' baseFrequency='.06' numOctaves='4' seed='7'/><feColorMatrix values='0 0 0 0 .45  0 0 0 0 .28  0 0 0 0 .1  0 0 0 -22 9.2'/></filter><rect width='260' height='260' filter='url(%23f)' opacity='.45'/></svg>"),
+    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.75' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .25  0 0 0 0 .17  0 0 0 0 .06  0 0 0 .6 0'/></filter><rect width='180' height='180' filter='url(%23n)'/></svg>"),
+    radial-gradient(ellipse 100% 95% at 50% 45%, #ddcfa9 0%, #cdb98b 55%, #a98d5c 100%);
+  box-shadow: inset 0 0 30px rgba(100,65,22,.55);
+}
+/* 擺動由 index.html 的 ssSwingTick 寫 --sw（單擺）與 --rope-wob（繩子彈）；減少動態時不跑 */
+
+.song-card::after { /* 木頭曬衣夾：咬住繩子、照片和檔案頁 */
+  content: ""; position: absolute; left: var(--pin); top: -34px; width: 22px; height: 70px; margin-left: -11px; z-index: 4; pointer-events: none;
+  background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 70'><defs><linearGradient id='w' x1='0' x2='1'><stop offset='0' stop-color='%237a5a34'/><stop offset='.45' stop-color='%23a98454'/><stop offset='1' stop-color='%236b4e2c'/></linearGradient></defs><path d='M2 2h8.4l-.6 66H3.2z' fill='url(%23w)'/><path d='M11.6 2H20l-1.2 66h-6.6z' fill='url(%23w)'/><path d='M2 2h18' stroke='%23000' stroke-opacity='.25'/><g stroke='%2347403a' stroke-width='1.6' fill='none'><path d='M1 24h20'/><path d='M1 27.5h20'/><path d='M1 31h20'/></g><g stroke='%23b8b2a6' stroke-width='.5' fill='none' opacity='.7'><path d='M1 23.6h20'/><path d='M1 27.1h20'/></g><g fill='%23402a14' opacity='.35'><ellipse cx='6' cy='50' rx='1.4' ry='3'/><ellipse cx='16' cy='12' rx='1' ry='2.2'/></g><path d='M7.8 4v62M14.2 4v62' stroke='%23000' stroke-opacity='.12'/></svg>") no-repeat center / contain; filter: drop-shadow(2px 3px 2px rgba(0,0,0,.55));
+  rotate: 4deg;
+}
+.song-card:nth-child(3n+2)::after { rotate: -6deg; }
+.song-card:nth-child(3n)::after { rotate: 1deg; }
+
+.sc-cover { /* 照片：疊在檔案頁上半部，被同一根夾子夾住 */
+  position: relative; z-index: 2; margin: -16px -4px 4px;
+  border: 8px solid #d4c6a2; border-bottom-width: 22px; border-radius: 1px; background: #2a2218;
+  box-shadow: 0 5px 10px rgba(0,0,0,.5), inset 0 0 0 1px rgba(90,60,20,.25);
+  transform: rotate(-3deg) translateX(-4px);
+}
+.song-card:nth-child(4n+2) .sc-cover { transform: rotate(2.6deg) translate(6px, 4px); }
+.song-card:nth-child(4n+3) .sc-cover { transform: rotate(-1deg) translate(2px, 6px); }
+.song-card:nth-child(4n) .sc-cover { transform: rotate(4deg) translate(-2px, 2px); }
+.sc-cover svg, .sc-cover img { filter: sepia(.65) saturate(.6) contrast(.86) brightness(.88) blur(.2px) !important; }
+.sc-cover::after {
+  background:
+    linear-gradient(172deg, transparent 47%, rgba(250,240,215,.3) 48%, rgba(40,25,8,.3) 49.2%, transparent 50.5%),
+    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 240 150' preserveAspectRatio='none'><g stroke='%23f3ead2' stroke-linecap='round' fill='none' opacity='.6'><path d='M20 12 L95 61' stroke-width='.7'/><path d='M150 8 L132 140' stroke-width='.5'/><path d='M60 120 Q120 100 210 128' stroke-width='.6'/><path d='M200 20 L228 48' stroke-width='.9'/><path d='M10 90 L48 70' stroke-width='.4'/></g></svg>") center / 100% 100% no-repeat,
+    radial-gradient(ellipse 50px 34px at 76% 30%, rgba(120,80,25,.2), transparent 70%),
+    radial-gradient(ellipse at 45% 45%, rgba(255,235,190,.1) 0%, transparent 45%, rgba(45,26,6,.6) 100%);
+}
+.sc-cover::before { /* 照片一角翹起 */
+  content: ""; position: absolute; bottom: -22px; right: -8px; width: 26px; height: 26px; z-index: 2; pointer-events: none;
+  background: linear-gradient(315deg, transparent 0 50%, #bfb08a 50%, #d4c7a3 70%, #a8976e 100%);
+  filter: drop-shadow(-2px -2px 2px rgba(0,0,0,.35));
+}
+
+.sc-title { position: relative; z-index: 1; margin-top: 6px; font-family: 'Courier New', 'Songti TC', 'Noto Serif TC', 'PMingLiU', serif; font-weight: 700; font-size: 19px; color: #22180d; text-transform: none;
+  text-shadow: 0 0 1px rgba(30,18,6,.55), .4px .3px 0 rgba(30,18,6,.35); opacity: .9; }
+.sc-stars { color: #8e2216; font-size: 16px; letter-spacing: .16em; opacity: .85; }
+.sc-meta { font-family: 'Courier New', 'Songti TC', 'Noto Serif TC', 'PMingLiU', serif; color: #4e3a22; border-top: 1px dashed rgba(70,45,12,.5); padding-top: 7px; }
+.sc-meta i { color: #4e3a22; opacity: .8; }
+.sc-meta b { color: #241b10; font-family: 'Courier New', 'Songti TC', 'Noto Serif TC', 'PMingLiU', serif; }
+.sc-stamp {
+  display: block; position: absolute; right: 14px; bottom: 50px; z-index: 1; pointer-events: none;
+  padding: 1px 10px 2px; border: 3px solid #a3241a; border-radius: 3px;
+  color: #a3241a; font: 900 22px/1.2 var(--f-body); letter-spacing: .24em; text-indent: .24em;
+  transform: rotate(-13deg); opacity: .78; mix-blend-mode: multiply;
+  -webkit-mask: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='90' height='90'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/><feColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -2.4 1.9'/></filter><rect width='90' height='90' filter='url(%23n)'/></svg>"); mask: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='90' height='90'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/><feColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -2.4 1.9'/></filter><rect width='90' height='90' filter='url(%23n)'/></svg>");
+}
+.song-card:nth-child(3n+2) .sc-stamp { right: auto; left: 16px; bottom: 56px; transform: rotate(9deg); }
+.sc-newbie { /* 便利貼 */
+  top: auto; bottom: 74px; left: auto; right: -10px; z-index: 3; border-radius: 0; padding: 5px 9px 7px;
+  background: #ecd25a; color: #2a2016; transform: rotate(5deg); box-shadow: 0 3px 5px rgba(0,0,0,.35);
+}
+
+/* 底下按鈕：釘在牆上的舊紙條；「接這單」是紅色的 */
+#songSelect .cta { gap: 14px; }
+#songSelect .cta button {
+  position: relative; border: 0; border-radius: 0; padding: 10px 20px 11px; text-transform: none;
+  font: 700 15px/1 'Courier New', 'Songti TC', 'Noto Serif TC', serif; letter-spacing: .08em; color: #24190d;
+  background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='120' height='120'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3'/><feColorMatrix values='0 0 0 0 .25  0 0 0 0 .17  0 0 0 0 .06  0 0 0 .5 0'/></filter><rect width='120' height='120' filter='url(%23n)'/></svg>"), linear-gradient(#d6c59b, #c0a978);
+  box-shadow: 0 4px 8px rgba(0,0,0,.55), inset 0 0 12px rgba(100,65,22,.45);
+  transform: rotate(-1.2deg); transition: transform .15s ease, filter .15s ease;
+}
+#songSelect .cta button:nth-child(2) { transform: rotate(1deg); }
+#songSelect .cta button:nth-child(4) { transform: rotate(1.6deg); }
+#songSelect .cta button:hover:not(:disabled) { transform: rotate(0) translateY(-2px); filter: brightness(1.08); box-shadow: 0 7px 12px rgba(0,0,0,.6), inset 0 0 12px rgba(100,65,22,.45); }
+#songSelect .cta button:active:not(:disabled) { transform: translateY(1px); }
+#songSelect .cta button:disabled { filter: brightness(.6); }
+#songSelect #ssConfirm { color: #f3e6c6; font-size: 17px; padding: 12px 26px 13px;
+  background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='120' height='120'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3'/><feColorMatrix values='0 0 0 0 .15  0 0 0 0 .03  0 0 0 0 .02  0 0 0 .55 0'/></filter><rect width='120' height='120' filter='url(%23n)'/></svg>"), linear-gradient(#a8291c, #86200f);
+  box-shadow: 0 4px 8px rgba(0,0,0,.6), inset 0 0 14px rgba(40,6,2,.55); }
+#songSelect .cta button * { color: inherit !important; }
+#songSelect #ssMute[aria-pressed="true"] { color: #8e2216; }
+#songSelect .ss-arrow { border: 0; color: #d6c59b; background: transparent; box-shadow: none; font-size: 40px; text-shadow: 0 2px 4px #000; }
+#songSelect .ss-arrow:hover:not(:disabled) { color: #f3e6c6; }
+
+/* 手機：只看得到中間那份，繩子跟著縮 */
+@media (max-width: 519px) {
+  #ssStage { --rope-top: 26px; --sag: 30px; }
+  .song-card { height: 350px; }
+  #songSelect .cta { gap: 8px; }
+  #songSelect .cta button { padding: 9px 12px 10px; font-size: 13px; }
+}
+
+/* ---------- W35 舊桌面：繩子下方是一張舊木桌，按鈕換成桌上的東西（先做橡皮章＝接這單） ---------- */
+#songSelect {
+  /* 桌子圖的遠緣約在圖高 22%；讓遠緣落在畫面 62% 高，只露出桌面的中後段 */
+  background:
+    url(../assets/art/earth-desk/desk.webp) 50% calc(62vh - 12.3vw) / 100% auto no-repeat,
+    linear-gradient(to bottom, transparent 0, transparent 8vh, #050501 calc(62vh - 12.3vw - 4vh)) 0 0 / 100% 100% no-repeat, /* 牆面往下暗到桌子圖頂端的黑，接縫才看不出來 */
+    radial-gradient(ellipse 70% 50% at 50% 30%, #2a2117 0%, #14110d 55%, #0b0a08 100%);
+}
+/* 蓋下去的那一刻，選中的那份印上「接單」 */
+.sc-take {
+  content: "接單"; position: absolute; left: 50%; top: 52%; z-index: 5; pointer-events: none; white-space: nowrap;
+  padding: 2px 14px 3px; border: 4px solid #a3241a; border-radius: 4px; color: #a3241a;
+  font: 900 34px/1.2 var(--f-body); letter-spacing: .3em; text-indent: .3em; mix-blend-mode: multiply;
+  transform: translate(-50%, -50%) rotate(-8deg); opacity: 0; animation: stamp-ink .52s ease both;
+}
+@keyframes stamp-ink { 0%, 50% { opacity: 0; transform: translate(-50%, -50%) rotate(-8deg) scale(1.3); } 58% { opacity: .9; transform: translate(-50%, -50%) rotate(-8deg) scale(1); } 100% { opacity: .82; transform: translate(-50%, -50%) rotate(-8deg) scale(1); } }
+@media (max-width: 519px) {
+  #songSelect { background-size: auto 40vh, 100% 100%, auto; background-position: 50% 100%, 0 0, 0 0; }
+}
+
+/* 繩上多餘的空夾子：位置由 ssLayout 給 --o（兩份之間），跟著繩子的弧度與彈動 */
+.ss-pin {
+  display: block; position: absolute; left: 50%; top: calc(var(--rope-top) - 24px); width: 20px; height: 64px; margin-left: -10px; z-index: 0; pointer-events: none;
+  --u: calc(var(--o) * .42);
+  transform: translateX(calc(var(--o) * 21cqw)) translateY(calc((var(--sag) + var(--rope-wob, 0px)) * (1 - var(--u) * var(--u)))) rotate(var(--r, 0deg));
+  transform-origin: 50% 24px;
+  background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 70'><defs><linearGradient id='w' x1='0' x2='1'><stop offset='0' stop-color='%237a5a34'/><stop offset='.45' stop-color='%23a98454'/><stop offset='1' stop-color='%236b4e2c'/></linearGradient></defs><path d='M2 2h8.4l-.6 66H3.2z' fill='url(%23w)'/><path d='M11.6 2H20l-1.2 66h-6.6z' fill='url(%23w)'/><path d='M2 2h18' stroke='%23000' stroke-opacity='.25'/><g stroke='%2347403a' stroke-width='1.6' fill='none'><path d='M1 24h20'/><path d='M1 27.5h20'/><path d='M1 31h20'/></g><g stroke='%23b8b2a6' stroke-width='.5' fill='none' opacity='.7'><path d='M1 23.6h20'/><path d='M1 27.1h20'/></g><g fill='%23402a14' opacity='.35'><ellipse cx='6' cy='50' rx='1.4' ry='3'/><ellipse cx='16' cy='12' rx='1' ry='2.2'/></g><path d='M7.8 4v62M14.2 4v62' stroke='%23000' stroke-opacity='.12'/></svg>") no-repeat center / contain; filter: drop-shadow(2px 3px 2px rgba(0,0,0,.55)) brightness(.8);
+}
+.ss-pin.far { visibility: hidden; }
+
+/* 桌上的東西＝按鈕。按鈕本身不動：物件畫在 ::before（被拿起、蓋章都只動它），
+ * ::after 是貼在桌上的紙膠帶手寫標籤（data-tag），讓人一眼看懂每樣東西做什麼；電腦版附按鍵。 */
+#songSelect .cta { align-items: flex-end; gap: 30px; padding-bottom: 40px; }
+#songSelect #ssConfirm, #songSelect #ssListen, #songSelect #ssMute {
+  position: relative; padding: 0; border: 0; color: transparent; font-size: 0;
+  background: none; box-shadow: none; clip-path: none; transform: none; filter: none; animation: none;
+}
+#songSelect #ssConfirm:hover, #songSelect #ssListen:hover, #songSelect #ssMute:hover,
+#songSelect #ssConfirm:focus-visible, #songSelect #ssListen:focus-visible, #songSelect #ssMute:focus-visible { transform: none; filter: none; box-shadow: none; outline: none; }
+#songSelect .cta #ssListen *, #songSelect .cta #ssMute *, #songSelect .cta #ssConfirm * { font-size: 0 !important; } /* 字縮成 0 而不是 display:none：螢幕閱讀器仍讀得到 */
+#songSelect #ssConfirm { width: 112px; height: 164px; }
+#songSelect #ssListen { width: 214px; height: 172px; order: 2; }
+#songSelect #ssMute { width: 38px; height: 38px; order: 3; margin-left: -34px; margin-bottom: 4px; }
+#songSelect #ssBack { order: 4; align-self: flex-end; margin-bottom: 0; }
+#songSelect #ssConfirm::before, #songSelect #ssListen::before, #songSelect #ssMute::before {
+  content: ""; display: block; position: absolute; inset: 0; pointer-events: none;
+  background: var(--obj) center bottom / contain no-repeat;
+  filter: drop-shadow(16px 10px 7px rgba(0,0,0,.65));
+  transition: transform .18s ease, filter .18s ease;
+}
+#songSelect #ssConfirm::before { --obj: url(../assets/art/earth-desk/stamp.webp); }
+#songSelect #ssListen::before { --obj: url(../assets/art/earth-desk/radio.webp); }
+#songSelect #ssMute::before { --obj: url(../assets/art/earth-desk/knob.webp); background-position: center; filter: drop-shadow(8px 5px 4px rgba(0,0,0,.6)); transition: transform .25s ease, filter .25s ease; }
+#songSelect #ssConfirm:hover:not(:disabled)::before, #songSelect #ssConfirm:focus-visible::before { transform: translateY(-14px) rotate(-3deg); filter: drop-shadow(26px 22px 12px rgba(0,0,0,.5)) brightness(1.06); }
+#songSelect #ssListen:hover:not(:disabled)::before, #songSelect #ssListen:focus-visible::before { transform: translateY(-8px) rotate(-1.5deg); filter: drop-shadow(26px 20px 12px rgba(0,0,0,.5)) brightness(1.06); }
+#songSelect #ssMute:hover::before, #songSelect #ssMute:focus-visible::before { transform: translateY(-4px); filter: drop-shadow(12px 9px 6px rgba(0,0,0,.5)) brightness(1.1); }
+#songSelect #ssMute[aria-pressed="true"]::before { transform: scaleX(-1); filter: drop-shadow(-8px 5px 4px rgba(0,0,0,.6)) brightness(.6); }
+#songSelect #ssListen:disabled::before { filter: drop-shadow(18px 10px 8px rgba(0,0,0,.6)) brightness(.8) saturate(.75); }
+#songSelect #ssConfirm.press::before { animation: stamp-press .52s cubic-bezier(.3,.0,.3,1) both; }
+
+/* 紙膠帶標籤：貼在物件前方的桌面，不跟著物件動 */
+#songSelect #ssConfirm::after, #songSelect #ssListen::after, #songSelect #ssMute::after, #songSelect #ssBack::after {
+  content: attr(data-tag); position: absolute; left: 50%; top: calc(100% + 8px); white-space: nowrap; pointer-events: none;
+  padding: 4px 12px 5px; font: 700 16px/1.1 'HanziPen TC', 'Yuppy TC', 'Wawati TC', var(--f-body); letter-spacing: .06em; color: #1c1309;
+  background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='120' height='40'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/><feColorMatrix values='0 0 0 0 .3  0 0 0 0 .22  0 0 0 0 .1  0 0 0 .35 0'/></filter><rect width='120' height='40' filter='url(%23n)'/></svg>"), rgba(214,198,152,.86);
+  clip-path: polygon(0 8%, 3% 0, 6% 10%, 9% 2%, 12% 0, 88% 0, 91% 8%, 94% 0, 97% 6%, 100% 0, 100% 92%, 97% 100%, 94% 90%, 91% 100%, 88% 94%, 12% 100%, 9% 92%, 6% 100%, 3% 90%, 0 100%);
+  transform: translateX(-50%) rotate(var(--tr, -2deg)); opacity: .92;
+}
+#songSelect #ssListen::after { --tr: 1.5deg; }
+#songSelect #ssMute::after { --tr: -4deg; top: calc(100% + 10px); left: 80%; }
+#songSelect #ssMute[aria-pressed="true"]::after { content: attr(data-tag-off); }
+#songSelect #ssBack { /* 收工：桌角的舊檔案盒，把卷宗收回去 */
+  position: relative; width: 186px; height: 135px; padding: 0; border: 0; color: transparent; font-size: 0; margin-left: 10px;
+  background: none; box-shadow: none; transform: none; filter: none;
+}
+#songSelect #ssBack * { font-size: 0 !important; }
+#songSelect #ssBack::before {
+  content: ""; display: block; position: absolute; inset: 0; pointer-events: none;
+  background: url(../assets/art/earth-desk/box.webp) center bottom / contain no-repeat;
+  filter: drop-shadow(16px 10px 7px rgba(0,0,0,.6)); transition: transform .18s ease, filter .18s ease;
+}
+#songSelect #ssBack:hover, #songSelect #ssBack:focus-visible { transform: none; filter: none; outline: none; }
+#songSelect #ssBack:hover::before, #songSelect #ssBack:focus-visible::before { transform: translateY(-6px) rotate(1.5deg); filter: drop-shadow(24px 18px 11px rgba(0,0,0,.5)) brightness(1.06); }
+#songSelect #ssBack::after { --tr: 3deg; font-size: 16px; }
+/* 電腦版：標籤旁邊用鉛筆寫按鍵 */
+@media (hover: hover) and (min-width: 520px) {
+  #songSelect #ssConfirm::after { content: attr(data-tag) "  ⏎"; }
+  #songSelect #ssListen::after { content: attr(data-tag) "  L"; }
+  #songSelect #ssMute::after { content: attr(data-tag) "  M"; }
+  #songSelect #ssMute[aria-pressed="true"]::after { content: attr(data-tag-off) "  M"; }
+  #songSelect #ssBack::after { content: attr(data-tag) "  Esc"; }
+}
+@media (max-width: 519px) {
+  #songSelect .cta { gap: 14px; padding-bottom: 34px; }
+  #songSelect #ssConfirm { width: 80px; height: 118px; }
+  #songSelect #ssListen { width: 140px; height: 112px; }
+  #songSelect #ssMute { width: 28px; height: 28px; margin-left: -22px; }
+  #songSelect #ssBack { width: 96px; height: 70px; margin-left: 0; }
+  #songSelect #ssMute::after { left: 40%; top: calc(100% + 30px); }
+  #songSelect #ssConfirm::after, #songSelect #ssListen::after, #songSelect #ssMute::after, #songSelect #ssBack::after { font-size: 13px; padding: 3px 8px 4px; }
+}
+@keyframes stamp-press {
+  0%   { transform: translateY(-14px) rotate(-3deg); filter: drop-shadow(26px 22px 12px rgba(0,0,0,.5)); }
+  35%  { transform: translateY(-46px) rotate(-6deg); filter: drop-shadow(40px 36px 16px rgba(0,0,0,.4)); }
+  55%  { transform: translateY(4px) scale(1.02, .96); filter: drop-shadow(8px 5px 4px rgba(0,0,0,.75)); }
+  100% { transform: translateY(0); filter: drop-shadow(16px 10px 7px rgba(0,0,0,.65)); }
+}
+
+/* 桌上的東西固定貼在畫面底部；掛繩區跟著視窗高度縮（瀏覽器扣掉網址列後常只剩 700～800 高） */
+#songSelect .cta { position: absolute; left: 0; right: 0; bottom: 0; z-index: 2; padding-bottom: 46px; }
+#songSelect #ssStage { height: max(360px, calc(100vh - 300px)); }
+@media (max-height: 860px) { #songSelect .song-card { --fit: .88; } }
+@media (max-height: 780px) { #songSelect .song-card { --fit: .78; } #songSelect .wrap > .title { font-size: 26px; } }
+@media (max-height: 700px) { #songSelect .song-card { --fit: .68; } }
+@media (max-width: 519px) { /* 手機：四樣東西排成一列，不換行 */
+  #songSelect .cta { flex-wrap: nowrap; gap: 10px; padding-bottom: 40px; }
+  #songSelect #ssConfirm { width: 62px; height: 90px; }
+  #songSelect #ssListen { width: 118px; height: 95px; }
+  #songSelect #ssMute { width: 24px; height: 24px; margin-left: -20px; }
+  #songSelect #ssBack { width: 84px; height: 61px; margin-left: 4px; }
+  #songSelect #ssConfirm::after, #songSelect #ssListen::after, #songSelect #ssMute::after, #songSelect #ssBack::after { font-size: 12px; padding: 3px 7px 4px; }
+  #songSelect #ssMute::after { left: 50%; top: calc(100% + 31px); }
+}
