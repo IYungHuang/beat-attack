@@ -1205,7 +1205,7 @@ body:not(.in-game) #skimHandLayer { display: none; }
 .sc-meta { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; color: #c6c9ec; margin-top: auto; }
 .sc-meta i { font-style: normal; color: var(--dim); margin-right: 4px; }
 .sc-meta b { color: #fff; font-variant-numeric: tabular-nums; }
-.sc-stamp, .ss-pin, .sc-take { display: none; }
+.sc-stamp, .ss-pin, .sc-take, .load-slots, .goal-note, .goal-head { display: none; }
 .ss-arrow { flex: none; width: 48px; height: 64px; border-radius: 12px; border: 1px solid rgba(255,255,255,.25); background: rgba(16,12,36,.7); color: #fff; font-size: 26px; cursor: pointer; z-index: 6; }
 .ss-arrow:disabled { opacity: .3; cursor: not-allowed; }
 #ssEmpty { padding: 80px 0; font-size: 18px; color: var(--dim); }
@@ -4445,15 +4445,18 @@ document.documentElement.dataset.theme = window.__theme;
 <!-- 卡庫與構築 -->
 <section class="screen" id="build" hidden>
   <div class="wrap">
-    <div class="title" style="font-size:32px">卡庫與構築<small id="buildSong"></small></div>
+    <div class="title" style="font-size:32px"><span class="w-def">卡庫與構築</span><span class="w-earth">任務單</span><small id="buildSong"></small></div>
     <p class="lead">點牌選出最多 3 張上場，依序對應 Q / W / E。干擾卡只對對手有效，最多帶 2 張。</p>
     <div class="lib">
       <div class="tiles" id="ownedTiles"></div>
       <aside class="lib-det" id="cardDetail" aria-live="polite"></aside>
     </div>
-    <div class="box">
-      <h3>本局目標（每達成一項，曲終 3 選 1 拿一張新卡）</h3>
+    <div class="box goal-box">
+      <div class="goal-head" id="goalHead" aria-hidden="true"><span class="gh-case"></span><span class="gh-title"></span></div>
+      <h3><span class="w-def">本局目標（每達成一項，曲終 3 選 1 拿一張新卡）</span><span class="w-earth">這單要做到</span></h3>
       <ul class="goals" id="goalList"><li>分數達 2,600</li><li>跨軌共鳴 1 次</li><li>勝過 NOVA</li></ul>
+      <p class="goal-note"><span class="w-earth">做到一項，收工多拿一張牌</span></p>
+      <div class="load-slots" id="loadSlots" role="group" aria-label="帶上場的牌"></div>
     </div>
     <div class="box pet-box" id="petBox">
       <div class="pet-head">
@@ -4470,9 +4473,9 @@ document.documentElement.dataset.theme = window.__theme;
       <p class="hint" id="petResHint"></p>
     </div>
     <div class="cta">
-      <button class="btn-main" id="btnStart">開始對戰 NOVA</button>
+      <button class="btn-main" id="btnStart" data-tag="開工"><span class="w-def">開始對戰 NOVA</span><span class="w-earth">開工</span></button>
       <button class="btn-ghost" id="bTalents" type="button" hidden>天賦樹</button>
-      <button class="btn-ghost" id="bBack">回主選單</button>
+      <button class="btn-ghost" id="bBack" data-tag="收工"><span class="w-def">回主選單</span><span class="w-earth">收工</span></button>
       <span class="hint" id="buildHint"></span>
       <span class="hint" id="growthHint" style="display:block;margin-top:4px;font-size:12px;position:relative;z-index:6;"></span>
       <canvas id="growthParticles" style="position:fixed;pointer-events:none;z-index:5;"></canvas>
@@ -9332,6 +9335,7 @@ function renderBuild() {
     });
     wrap.appendChild(b);
   });
+  renderLoadSlots();
   renderCardDetail(ids.includes(cardDetailId) ? cardDetailId : profile.loadout[0] || ids[0]);
   $('#btnStart').disabled = profile.loadout.length === 0 || !songList().length;
   if (!profile.loadout.length) $('#buildHint').textContent = '至少選 1 張能力卡';
@@ -9347,10 +9351,30 @@ function renderBuild() {
     else gh.textContent = 'PvE 成長 ' + (nx ? 'Lv' + g.tier : 'MAX') + '：' + fmt(g) + (nx ? ' ｜ ' + toNext + '升 Lv' + nx.tier : '');
   }
 }
+// W36 地球任務單：帶上場的牌夾在任務單下緣的 Q／W／E 三個位置（只在 theme.css 顯示）；點夾著的牌就放回桌上
+function renderLoadSlots() {
+  const box = $('#loadSlots'), n = profile.loadoutSlots || 3, ids = ownedIds(), load = profile.loadout.filter((id) => ids.includes(id)); // 舊存檔可能留著已移除的牌 id，和桌上的牌一樣只取現有的
+  box.innerHTML = '';
+  for (let k = 0; k < n; k++) {
+    const id = load[k], b = document.createElement('button');
+    b.type = 'button'; b.className = 'load-slot' + (id ? ' on' : '');
+    b.innerHTML = (id ? arcanaFace(id) : '') + `<span class="key">${'QWE'[k] || ''}</span>`;
+    b.setAttribute('aria-label', id ? `${'QWE'[k]}：${ABIL[id].name}（點一下放回）` : `${'QWE'[k]}：空`);
+    if (id) {
+      b.addEventListener('mouseenter', () => renderCardDetail(id));
+      b.addEventListener('focus', () => renderCardDetail(id));
+      b.addEventListener('click', () => { profile.loadout.splice(profile.loadout.indexOf(id), 1); $('#buildHint').textContent = ''; save(); renderBuild(); });
+    } else b.disabled = true;
+    box.appendChild(b);
+  }
+}
 function openBuild() {
   $('#bTalents').hidden = !(BA.talentPoints && BA.talentPoints(profile) > 0); // W10c5：解鎖後才出現
   renderGoalList();
-  { const c = goalChart(); $('#buildSong').textContent = c && c.meta ? '曲目：' + c.meta.title : ''; }
+  { const c = goalChart(); $('#buildSong').textContent = c && c.meta ? '曲目：' + c.meta.title : '';
+    const i = c ? songList().findIndex((x) => x.id === c.id) : -1; // W36 地球任務單抬頭：案號＋曲名（案號與翻舊單的順序一致）
+    $('#goalHead .gh-case').textContent = i >= 0 ? '案 ' + String(i + 1).padStart(3, '0') : '';
+    $('#goalHead .gh-title').textContent = c && c.meta ? c.meta.title : ''; }
   stopAll();
   preloadChartAudio(chartAudioOf(goalChart())); // 預載對戰曲音檔（開局前導只有 0.35 秒，來不及現抓）
   if (!profile.starter) {
@@ -13031,6 +13055,10 @@ window.addEventListener('keydown', (e) => {
   if (k === 'escape' && !$('#codexModal').hidden) { e.preventDefault(); closeCodex(); return; }
   if (k === 'escape' && state.mode === 'menu' && !$('#menu').hidden && $('#settingsModal').hidden && $('#trainingModal').hidden && deckOwnsEsc()) { e.preventDefault(); setDeck(false); return; }
   if (k === 'escape' && homeThemeOpen()) { e.preventDefault(); setHomeThemeMenu(false); $('#btnHomeTheme').focus(); return; }
+  if (!$('#build').hidden && $('#pickModal').hidden && $('#cardZoom').hidden && $('#settingsModal').hidden && !state.playing) { // W36 出發前準備：Enter 開工、Esc 收工
+    if (k === 'enter' && !$('#btnStart').disabled && !(document.activeElement && document.activeElement.closest && document.activeElement.closest('#build button:not(#btnStart)'))) { e.preventDefault(); $('#btnStart').click(); return; }
+    if (k === 'escape') { e.preventDefault(); $('#bBack').click(); return; }
+  }
   if (k === 'escape' || k === 'p') {
     if (!$('#trainingModal').hidden) { closeTraining(); return; }
     if (!$('#settingsModal').hidden) { closeSettings(); return; }

@@ -15,6 +15,7 @@ await page.evaluate((ids) => {
   profile.tut1 = profile.tut2 = profile.starter = true;
   ids.forEach((id) => grant(id));
   profile.loadout = ['FOG', 'OVERDRIVE', 'FLOW'];
+  setTheme('neon'); // 一般牌牆（點選中的牌取消）；地球任務單在 build-earth.mjs 測
   openBuild();
 }, IDS);
 const wall = await page.evaluate(() => {

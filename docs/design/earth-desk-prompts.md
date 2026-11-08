@@ -57,3 +57,44 @@ A single old wooden spring clothespin seen from the front, standing vertically, 
 - 檔名：`assets/art/earth-desk/desk.webp`、`stamp.webp`、`radio.webp`、`knob.webp`、`box.webp`（選用 `sheet.webp`、`pin.webp`）。
 - 去背圖若帶白邊或灰底，用 `tools/poster-cut.py` 處理。
 - 先試 1、2 兩張，對了再生其他。
+
+---
+
+# 出發前準備「任務單」：俯視桌面（W36）
+
+鏡頭從正上方往下看桌面（和選歌的 30° 斜角不同），所有物件都要正上方俯視。
+
+## 共同風格（俯視版，每張都附在最後）
+
+```
+Style: gritty dystopian graphic realism, 1980s worn analog objects, muted desaturated palette (tobacco brown, oxidized steel, faded olive, dried-blood red accents), heavy film grain, subtle halftone, no neon, no glow, no bloom. Camera: strictly top-down, looking straight down at the desk (flat lay, 90 degrees), no perspective distortion. Lighting: single warm desk lamp from the upper left, soft shadows falling to the lower right. Photographic detail, scratches, dust, fingerprints, wear on edges.
+```
+
+物件一律在開頭加：`Isolated single object on a fully transparent background, PNG with alpha. No background, no floor, no table, no cast shadow, no text, no watermark.`
+
+## 1. 俯視桌面（背景，不用去背）— 2400×1350，16:9
+```
+Flat lay of an old wooden office desk surface filling the entire frame edge to edge, dark stained planks running horizontally, worn pale patches, coffee cup rings, cigarette burns, knife scratches, a faded ink spill, scattered dust and crumbs. The desk is empty — no objects. A warm pool of lamp light on the upper-left, falling off into deep shadow at the right and bottom edges.
+```
+
+## 2. 卡帶錄音機（開工：按下播放鍵）— 1024×1024，俯視
+```
+A battered 1980s portable cassette tape recorder seen from directly above, scuffed charcoal-grey plastic, a row of six chunky piano-key buttons along the top edge with the PLAY key clearly larger and marked with a worn triangle, a cassette visible through a scratched window, a small built-in speaker grille, a strip of electrical tape, a frayed cable.
+```
+
+## 3. 檔案盒（收工）— 1024×1024，俯視
+```
+An empty cardboard archive box seen from directly above with its lid pushed half open, crushed soft corners, water stains, a faded illegible label strip on the lid.
+```
+
+## 4. 空白任務單（選用，程式畫的紙已可用）— 1200×1600，俯視，去背
+```
+A single aged typewritten mission form lying flat, yellowed and foxed paper, a faint printed grid of empty boxes and lines, a blank header box at the top, a row of three empty rectangular boxes along the bottom edge, soft fold creases, a coffee ring in one corner. No readable text.
+```
+
+## 5. 拍立得空框（搭檔照片，選用）— 800×960，俯視，去背
+```
+A single empty instant-photo frame lying flat, yellowed white border with thumb smudges, the image area completely empty and dark grey, one corner slightly curled.
+```
+
+先生 1、2 兩張；3～5 看效果再決定。
