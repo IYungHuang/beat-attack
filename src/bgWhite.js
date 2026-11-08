@@ -936,6 +936,7 @@
     }
 
     function alphaFor() { if (inGame()) return 0.36; const n = pts ? pts.geometry.drawRange.count : 0; return n > 60000 ? 0.6 : 0.85; }
+    let warmMenu = null;
     let forceIg = false, warmBusy = false, warmDone = false; // W19：預熱時暫時當成對局中
     function inGame() { return forceIg || !!(document.body && document.body.classList.contains('in-game')); }
     // W19：對局中第一次畫時才編譯繪圖程式（實測開局第一幀 288 ms、之後 3 秒連續掉幀）。選單閒置時用對局狀態 compileAsync 一次。
@@ -1333,7 +1334,7 @@
 
     return {
       setTheme: function () {},
-      setActive: function (on) { active = !!on; canvas.style.display = active ? '' : 'none'; lastTime = performance.now(); },
+      setActive: function (on) { const was = active; active = !!on; canvas.style.display = active ? '' : 'none'; lastTime = performance.now(); if (!was && active && ready && !document.hidden) { try { render(); } catch (e) { /* 下一幀會畫 */ } } }, // 恢復時立刻畫一幀，不露出舊畫面
       setQuality: function (q) { quality = q === 'low' ? 'low' : 'high'; applyQuality(); },
       updateParallax: function (sway, tilt) {
         parTX = Math.max(-1, Math.min(1, (sway || 0) / 26)) * 2;
@@ -1357,6 +1358,22 @@
       prewarm: function () { return prewarmInGame(); },
       _warm: function () { return { busy: warmBusy, done: warmDone, programs: renderer.info.programs ? renderer.info.programs.length : -1 }; }, // 測試用
       snapshot: function () { return ready && BA.readbackFrame ? BA.readbackFrame(renderer, render) : null; },
+      snapshotAsync: function () { return ready && BA.readbackFrameAsync ? BA.readbackFrameAsync(renderer, render) : Promise.resolve(null); },
+      // 開場遠景的奇點等待時呼叫：等模型組好、編譯選單畫面的程式並畫一幀，第一次切到靜謐才不會在畫面上卡
+      warm: function () {
+        if (warmMenu) return warmMenu;
+        warmMenu = new Promise((res) => {
+          const t0 = performance.now();
+          const check = () => {
+            if (!ready) { if (performance.now() - t0 > 10000) res(false); else setTimeout(check, 60); return; }
+            let p;
+            try { p = renderer.compileAsync ? renderer.compileAsync(scene, camera) : (renderer.compile(scene, camera), Promise.resolve()); } catch (e) { p = Promise.resolve(); }
+            p.catch(() => {}).then(() => { setTimeout(() => { try { render(); } catch (e) { /* 略 */ } res(true); }, 0); });
+          };
+          check();
+        });
+        return warmMenu;
+      },
       _stats: function () { return { ready, n: pts ? pts.geometry.drawRange.count : 0, max: MAX_N, mobile, mode: MODE_NAMES[seq.mode], phase: seq.phase, pose: POSE_KEYS[seq.pose], portrait: seq.portrait, seed: seq.seed, grow: +seq.grow.toFixed(3), heart: +pU.uHeart.value.toFixed(3), lines: lineMeshes.filter((m) => m.visible).length, linePts: lineMeshes.reduce((t, m) => t + m.geometry.attributes.position.count / 2, 0), rip: +pU.uRip.value.toFixed(3), headYaw: +HT.yaw.x.toFixed(4), headPitch: +HT.pitch.x.toFixed(4), headTarget: HT.target.map((v) => +v.toFixed(4)), strands: strands ? strands.geometry.drawRange.count === Infinity ? STRAND_N : Math.round(Math.min(strands.geometry.drawRange.count, strands.geometry.index.count) / ((STRAND_M - 1) * 6)) : 0, gust: +SU.uGust.value.toFixed(3), headLag: +(HT.yaw.x - HTL.x).toFixed(4), hairAmp: +pU.uHairAmp.value.toFixed(4), strandAmp: +SU.uSAmp.value.toFixed(3), shot: cam.cur && cam.cur.name, cat: cam.cur && SHOT_LIB[cam.cur.name].cat, prog: +pU.uProg.value.toFixed(3), bar: barCount, barSec, clock: +clock.toFixed(2), phaseDur: seq.dur, settle: +((() => { const W = pU.uWA.value || 1, pr = pU.uProg.value; return Math.max(0, Math.min(1, (pr * (1 + W) - 0.85 * W) / Math.max(0.15, 1 - 0.15 * W))); })()).toFixed(3) }; },
       _vis: function () { return { shell: shells.map((m) => +(m.visible ? m.material.uniforms.uOpacity.value : 0).toFixed(4)), haze: hazes.map((h) => +h.material.opacity.toFixed(4)), occ: occs.map((o) => o.visible), lines: lineMeshes.map((m) => m.visible ? +m.material.uniforms.uVis.value.toFixed(3) : 0), seed: +(seedSprite.visible ? seedSprite.material.opacity : 0).toFixed(4), seedScale: +seedSprite.scale.x.toFixed(3), mix: +pU.uMix.value.toFixed(3), wa: pU.uWA.value, mode: seq.mode }; }, // 測試用：可見度讀值
       _hide: function (o) { Object.assign(dbgHide, o || {}); }, // 測試用：隔離 shell／haze／seed

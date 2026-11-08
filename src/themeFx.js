@@ -22,18 +22,75 @@
       const full = new Uint8Array(w * h * 4);
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, full);
-      let sum = 0;
-      for (let i = 0; i < full.length; i += 4 * 97) sum += full[i] + full[i + 1] + full[i + 2];
-      if (sum === 0) return null;
-      const sc = Math.max(1, Math.ceil(w / 2560));
-      if (sc === 1) { for (let i = 3; i < full.length; i += 4) full[i] = 255; return { w, h, px: full }; }
-      const ow = Math.floor(w / sc), oh = Math.floor(h / sc), px = new Uint8Array(ow * oh * 4);
-      for (let y = 0; y < oh; y++) for (let x = 0; x < ow; x++) {
-        const s = ((y * sc) * w + x * sc) * 4, d = (y * ow + x) * 4;
-        px[d] = full[s]; px[d + 1] = full[s + 1]; px[d + 2] = full[s + 2]; px[d + 3] = 255;
-      }
-      return { w: ow, h: oh, px }; // 列由下往上（GL 慣例）
+      return finishReadback(full, w, h);
     } catch (e) { return null; }
+  };
+  function finishReadback(full, w, h) {
+    let sum = 0;
+    for (let i = 0; i < full.length; i += 4 * 97) sum += full[i] + full[i + 1] + full[i + 2];
+    if (sum === 0) return null;
+    const sc = Math.max(1, Math.ceil(w / 2560));
+    if (sc === 1) { for (let i = 3; i < full.length; i += 4) full[i] = 255; return { w, h, px: full }; }
+    const ow = Math.floor(w / sc), oh = Math.floor(h / sc), px = new Uint8Array(ow * oh * 4);
+    for (let y = 0; y < oh; y++) for (let x = 0; x < ow; x++) {
+      const s = ((y * sc) * w + x * sc) * 4, d = (y * ow + x) * 4;
+      px[d] = full[s]; px[d + 1] = full[s + 1]; px[d + 2] = full[s + 2]; px[d + 3] = 255;
+    }
+    return { w: ow, h: oh, px }; // 列由下往上（GL 慣例）
+  }
+  // 同上，但不等顯示卡：WebGL2 先讀進顯示卡上的緩衝區，等柵欄完成後幾幀再取回（同步 readPixels 在 Retina 上要擋 50～80 ms）。
+  // 回傳 Promise（失敗為 null）；沒有 WebGL2 就退回同步版
+  BA.readbackFrameAsync = function (renderer, draw) {
+    let gl, buf, fence;
+    try {
+      gl = renderer.getContext();
+      if (typeof WebGL2RenderingContext === 'undefined' || !(gl instanceof WebGL2RenderingContext)) return Promise.resolve(BA.readbackFrame(renderer, draw));
+      renderer.setRenderTarget(null);
+      draw();
+      const w = gl.drawingBufferWidth, h = gl.drawingBufferHeight;
+      if (!w || !h) return Promise.resolve(null);
+      // 先在顯示卡上縮成一半再讀（轉場的馬賽克用不到 Retina 全解析度；取回的資料少四倍）
+      const sc = Math.max(1, Math.ceil(w / 1600)), ow = Math.floor(w / sc), oh = Math.floor(h / sc), tmp = [];
+      const mkFb = (W, H) => { const rb = gl.createRenderbuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER, rb); gl.renderbufferStorage(gl.RENDERBUFFER, gl.RGBA8, W, H); const fb = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, rb); tmp.push([fb, rb]); return fb; };
+      if (sc > 1) {
+        const full = mkFb(w, h), half = mkFb(ow, oh);
+        gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, full);
+        gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.COLOR_BUFFER_BIT, gl.NEAREST); // 預設畫布可能是多重取樣：先原尺寸解析
+        gl.bindFramebuffer(gl.READ_FRAMEBUFFER, full); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, half);
+        gl.blitFramebuffer(0, 0, w, h, 0, 0, ow, oh, gl.COLOR_BUFFER_BIT, gl.LINEAR);
+        gl.bindFramebuffer(gl.READ_FRAMEBUFFER, half);
+      } else gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      buf = gl.createBuffer();
+      gl.bindBuffer(gl.PIXEL_PACK_BUFFER, buf);
+      gl.bufferData(gl.PIXEL_PACK_BUFFER, ow * oh * 4, gl.STREAM_READ);
+      gl.readPixels(0, 0, ow, oh, gl.RGBA, gl.UNSIGNED_BYTE, 0);
+      gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.bindRenderbuffer(gl.RENDERBUFFER, null);
+      tmp.forEach(([fb, rb]) => { gl.deleteFramebuffer(fb); gl.deleteRenderbuffer(rb); });
+      fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+      gl.flush();
+      return new Promise((res) => {
+        const t0 = performance.now();
+        const poll = () => {
+          try {
+            const st = gl.clientWaitSync(fence, 0, 0);
+            if (st === gl.WAIT_FAILED || performance.now() - t0 > 3000) { gl.deleteSync(fence); gl.deleteBuffer(buf); res(null); return; }
+            if (st === gl.TIMEOUT_EXPIRED) { setTimeout(poll, 4); return; }
+            gl.deleteSync(fence);
+            const full = new Uint8Array(ow * oh * 4);
+            gl.bindBuffer(gl.PIXEL_PACK_BUFFER, buf);
+            gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, full);
+            gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+            gl.deleteBuffer(buf);
+            res(finishReadback(full, ow, oh));
+          } catch (e) { res(null); }
+        };
+        setTimeout(poll, 4);
+      });
+    } catch (e) {
+      try { if (gl && buf) { gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); gl.deleteBuffer(buf); } } catch (e2) { /* 略 */ }
+      return Promise.resolve(null);
+    }
   };
 
   // 溶解門檻 d(uv) ∈ (0,1)：雜訊（3 層 value noise）＋由中心向外；覆蓋層與粒子共用同一函式 → 粒子剛好在該像素消失時誕生

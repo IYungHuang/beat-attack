@@ -613,7 +613,15 @@
       if (o.spinHold != null) spin.hold = !!o.spinHold;
       if (o.mt != null) motT = o.mt;
     }
-    return { group, update, dispose, stats, force, probe, isReady: () => ready, place: PLACE, phaseNow: () => seq.phase };
+    // 預先組裝（開場遠景的奇點等待時呼叫）：線稿載入後立刻建好，第一次切到 neon 不用在畫面上組 150 ms
+    function warm(low) {
+      return new Promise((res) => {
+        const t0 = performance.now();
+        const check = () => { if (ready || disposed || performance.now() - t0 > 8000) { res(ready); return; } ensure(!!low); setTimeout(check, 50); };
+        check();
+      });
+    }
+    return { group, update, dispose, stats, force, probe, warm, isReady: () => ready, place: PLACE, phaseNow: () => seq.phase };
   }
 
   BA.createHoloAd = createHoloAd;

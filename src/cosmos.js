@@ -7,6 +7,9 @@
     { id: 'ring', theme: 'neon', name: '戴森環' },
     { id: 'moon', theme: 'white', name: '月球' },
   ];
+  const CHARGE_MAX = 4000, BEAT_MS = 1500, BEAT_PEAK = .09, HOLD_BEAT = .75, HOLD_MAX = 3;
+  // 奇點心跳的包絡（同 index.html 的 cosmos-beat：9% 主拍、30% 次拍）
+  const beatEnv = (x) => Math.max(Math.exp(-(((x - .09) / .05) ** 2)), .65 * Math.exp(-(((x - .3) / .06) ** 2)));
   const MAX_CELL = 80, ZOOM_S = 2.8, REVEAL_S = 0.75, FADE_FROM = 0.72, INTRO_S = 9, REOPEN_S = 1.4, BURST_MS = 2600;
   const clamp01 = (x) => Math.min(1, Math.max(0, x));
   const smoother = (p) => p * p * p * (p * (p * 6 - 15) + 10);
@@ -79,7 +82,7 @@
   // url；muted()。volume 由 tick 每幀算，swell（0～1）是飛行時往上推
   function createMusic(url, muted, onState) {
     const make = () => { const a = new Audio(url); a.preload = 'auto'; a.volume = 0; return a; };
-    let cur = null, next = null, on = false, level = 0, target = 0, swell = 0, last = 0, blocked = false;
+    let cur = null, next = null, on = false, level = 0, target = 0, swell = 0, last = 0, blocked = false, held = false;
     const BASE = 0.62, TOP = 1;
     // 回傳 Promise：播放成功 true；被瀏覽器擋住或失敗 false（被擋時 blocked）
     const tryPlay = (a) => {
@@ -96,17 +99,18 @@
       start() { if (on) return Promise.resolve(!blocked); blocked = false; cur = make(); on = true; level = 0; target = 1; swell = 0; last = performance.now(); return tryPlay(cur); },
       resume() { if (on && cur) tryPlay(cur); }, // 要在使用者操作的當下呼叫
       setSwell(v) { swell = v; },
+      hold(v) { held = !!v; }, // 奇點蓄力時：已在使用者操作當下開始播放（瀏覽器才放行），但先靜音，爆開才淡入
       tick(now) {
         if (!on || !cur) return;
         const dt = Math.max(0, Math.min(0.1, (now - last) / 1000)); last = now; // rAF 的時間戳可能早於 start 當下
-        level += Math.sign(target - level) * Math.min(Math.abs(target - level), dt / 1.5);
+        if (held) level = 0; else level += Math.sign(target - level) * Math.min(Math.abs(target - level), dt / 1.5);
         const g = loopGains(cur.currentTime || 0);
         if (g.next > 0 && !next) { next = make(); next.currentTime = LOOP.start; tryPlay(next); }
         if (g.swap) { cur.pause(); cur.src = ''; cur = next; next = null; }
         const v = muted() ? 0 : level * (BASE + (TOP - BASE) * swell);
         if (cur) cur.volume = clamp01(v * (g.swap ? 1 : g.cur));
         if (next) next.volume = clamp01(v * g.next);
-        if (target === 0 && level <= 0) stopAll();
+        if (target === 0 && level <= 0 && !held) stopAll();
       },
       cut() { stopAll(); },
       fadeOut() { target = 0; },
@@ -731,18 +735,18 @@
           gl_FragColor = vec4(safe(base * vis + glow + vec3(1.0,.97,.9) * white), 1.0); }`,
     });
     burst.enabled = false;
-    const MOSAIC_F = `uniform sampler2D tDiffuse; uniform vec2 uRes; uniform float uCell; varying vec2 vUv;
+    const MOSAIC_F = `uniform sampler2D tDiffuse; uniform vec2 uRes; uniform float uCell, uGain; varying vec2 vUv;
       void main(){ if (uCell <= 1.0) { gl_FragColor = texture2D(tDiffuse, vUv);
           // 暗部漸層抖色，8 位元輸出才不會有色階
           gl_FragColor.rgb += (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056,.00583715)))) - .5) / 255.0; return; }
         vec2 g = uRes / uCell; vec2 q = (floor(vUv * g) + .5) / g;
-        gl_FragColor = texture2D(tDiffuse, q); }`;
+        gl_FragColor = vec4(texture2D(tDiffuse, q).rgb * uGain, 1.0); }`;
     const VUV = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
-    const mosaic = new THREE.ShaderPass({ uniforms: { tDiffuse: { value: null }, uRes: { value: new THREE.Vector2(1, 1) }, uCell: { value: 1 } }, vertexShader: VUV, fragmentShader: MOSAIC_F });
+    const mosaic = new THREE.ShaderPass({ uniforms: { tDiffuse: { value: null }, uRes: { value: new THREE.Vector2(1, 1) }, uCell: { value: 1 }, uGain: { value: 1 } }, vertexShader: VUV, fragmentShader: MOSAIC_F });
     composer.addPass(burst);
     composer.addPass(mosaic);
     // 揭開新場景：同一個馬賽克，來源換成新場景的畫面
-    const quadMat = new THREE.ShaderMaterial({ uniforms: { tDiffuse: { value: null }, uRes: { value: new THREE.Vector2(1, 1) }, uCell: { value: 1 } }, vertexShader: VUV, fragmentShader: MOSAIC_F, depthTest: false, depthWrite: false });
+    const quadMat = new THREE.ShaderMaterial({ uniforms: { tDiffuse: { value: null }, uRes: { value: new THREE.Vector2(1, 1) }, uCell: { value: 1 }, uGain: { value: 1 } }, vertexShader: VUV, fragmentShader: MOSAIC_F, depthTest: false, depthWrite: false });
     const quadScene = new THREE.Scene(), quadCam = new THREE.Camera();
     quadScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), quadMat));
 
@@ -752,6 +756,7 @@
     const startDays = daysSinceJ2000(Date.now()) + 200 * 365.25; // 故事在兩個世紀後，行星位置照那天算
     const sway = new THREE.Vector3(), spinQ = new THREE.Quaternion(), spinAxis = new THREE.Vector3(0, 1, 0), earthTilt = W.earth.quaternion.clone();
     const camFrom = new THREE.Vector3(), lookFrom = new THREE.Vector3(), curLook = new THREE.Vector3(), tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3();
+    let prepDone = true, chargeAt = 0, beatAnim = null, beatPrev = 0, holdDone = false, holdSnap = null;
     let burstAt = 0, warmed = false, raf = 0, sel = 0, phase = 'closed', phaseAt = 0, picked = null, shot = null, closable = false, onClose = null, introS = INTRO_S, w0 = 0, h0 = 0, pr = 1, t0 = performance.now();
 
     function fit() {
@@ -804,7 +809,15 @@
       music.tick(now);
       if (phase === 'gate') {
         // 黑幕後先把場景與爆發畫一次：著色器編譯完，按下那一刻才不會卡
-        if (!warmed) { warmed = true; camera.position.copy(INTRO_FROM.pos); camera.lookAt(INTRO_FROM.look); camera.updateMatrixWorld(); burst.enabled = true; burst.uniforms.uP.value = .3; renderWorld(1, t); burst.enabled = false; }
+        if (!warmed) { warmed = true; try { renderer.compile(quadScene, quadCam); } catch (e) { /* 只是第一次揭開時多編譯一次 */ } camera.position.copy(INTRO_FROM.pos); camera.lookAt(INTRO_FROM.look); camera.updateMatrixWorld(); burst.enabled = true; burst.uniforms.uP.value = .3; renderWorld(1, t); burst.enabled = false; }
+        if (chargeAt) {
+          // 蓄力：心跳越來越快（CSS 動畫在合成執行緒上跑，背景在準備時也不會卡）；備好後在下一拍的最高點爆開
+          const dt = now - chargeAt;
+          if (beatAnim) { const r = 1 + 2.2 * clamp01(dt / 2200); if (Math.abs(beatAnim.playbackRate - r) > .05) beatAnim.updatePlaybackRate(r); }
+          const ph = beatPhase(), peak = (beatPrev < BEAT_PEAK && ph >= BEAT_PEAK) || (ph < beatPrev && (beatPrev < BEAT_PEAK || ph >= BEAT_PEAK));
+          beatPrev = ph;
+          if ((prepDone || dt > CHARGE_MAX) && (peak || !beatAnim || reduced)) burstNow();
+        }
         return;
       }
       if (phase === 'idle') {
@@ -830,9 +843,19 @@
           music.cut(); // 馬賽克最粗的瞬間切斷，接該陣營的場景
           let snap = null;
           try { snap = opts.cut(picked.theme); } catch (e2) { snap = null; }
-          if (snap) { if (shot) shot.dispose(); shot = new THREE.DataTexture(new Uint8Array(snap.px), snap.w, snap.h, THREE.RGBAFormat); shot.minFilter = shot.magFilter = THREE.LinearFilter; shot.needsUpdate = true; quadMat.uniforms.tDiffuse.value = shot; }
-          phase = 'reveal'; phaseAt = now; el.dataset.phase = 'reveal';
+          if (snap && typeof snap.then === 'function') {
+            // 新場景的畫面要幾幀後才讀回來：先停在最粗的馬賽克
+            holdDone = false; holdSnap = null;
+            snap.then((v) => { holdSnap = v; holdDone = true; }, () => { holdDone = true; });
+            phase = 'hold'; phaseAt = now; el.dataset.phase = 'hold';
+          } else toReveal(snap, now);
         }
+      } else if (phase === 'hold') {
+        // 新場景還沒備好就停在最粗的馬賽克，跟著心跳一明一暗（短暫的等待看不出來；等久了才開始跳）
+        const ht = (now - phaseAt) / 1000 - .12;
+        mosaic.uniforms.uGain.value = ht > 0 && !reduced ? 1 + .3 * beatEnv((ht % HOLD_BEAT) / HOLD_BEAT) : 1;
+        renderWorld(cellIn(1), t);
+        if (holdDone || ht > HOLD_MAX) { mosaic.uniforms.uGain.value = 1; toReveal(holdSnap, now); }
       } else if (phase === 'reveal') {
         const p = clamp01((now - phaseAt) / 1000 / REVEAL_S);
         if (shot) {
@@ -842,6 +865,11 @@
         } else { el.style.opacity = String(1 - p); }
         if (p >= 1) close();
       }
+    }
+    function beatPhase() { return beatAnim ? ((beatAnim.currentTime || 0) % BEAT_MS) / BEAT_MS : 0; }
+    function toReveal(snap, now) {
+      if (snap) { if (shot) shot.dispose(); shot = new THREE.DataTexture(new Uint8Array(snap.px), snap.w, snap.h, THREE.RGBAFormat); shot.minFilter = shot.magFilter = THREE.LinearFilter; shot.needsUpdate = true; quadMat.uniforms.tDiffuse.value = shot; }
+      phase = 'reveal'; phaseAt = now; el.dataset.phase = 'reveal';
     }
     function pick(i) {
       if (phase !== 'idle') return;
@@ -853,7 +881,7 @@
     }
     function close() {
       const cb = onClose;
-      phase = 'closed'; el.dataset.phase = 'closed'; el.hidden = true; el.style.opacity = ''; el.classList.remove('is-moving', 'is-gate', 'is-burst'); burstAt = 0; burst.enabled = false; onClose = null;
+      phase = 'closed'; el.dataset.phase = 'closed'; el.hidden = true; el.style.opacity = ''; el.classList.remove('is-moving', 'is-gate', 'is-burst', 'is-charge'); burstAt = 0; chargeAt = 0; beatAnim = null; music.hold(false); burst.enabled = false; onClose = null;
       if (shot) { shot.dispose(); shot = null; quadMat.uniforms.tDiffuse.value = null; }
       window.removeEventListener('keydown', onKey, true);
       if (raf) { cancelAnimationFrame(raf); raf = 0; }
@@ -868,9 +896,17 @@
     }
     // 奇點：等第一次操作才爆開。音樂也在這一下開始，瀏覽器才放行
     function unlock() {
-      if (phase !== 'gate') return;
+      if (phase !== 'gate' || chargeAt) return;
       swallowClick = true; setTimeout(() => { swallowClick = false; }, 400);
       music.start();
+      if (prepDone) { burstNow(); return; }
+      // 背景還在準備：心跳加快蓄力，音樂先靜音（不和加快的心跳打架）
+      chargeAt = performance.now(); music.hold(true); el.classList.add('is-charge');
+      beatAnim = document.getAnimations ? document.getAnimations().find((a) => a.animationName === 'cosmos-beat') || null : null;
+      beatPrev = beatPhase();
+    }
+    function burstNow() {
+      chargeAt = 0; beatAnim = null; music.hold(false); el.classList.remove('is-charge');
       fadeEl.style.opacity = '0';
       if (!opts.reduced()) { el.classList.add('is-burst'); burstAt = performance.now(); }
       begin();
@@ -908,6 +944,9 @@
     function open(theme, canClose, cb) {
       if (phase !== 'closed') return;
       W.bakeSky(renderer);
+      // 三個主題的背景先備好（奇點等待時做）；按下時還沒好就蓄力等
+      prepDone = true;
+      if (opts.prepare) { prepDone = false; Promise.resolve().then(() => opts.prepare()).then(() => { prepDone = true; }, () => { prepDone = true; }); }
       closable = !!canClose; onClose = cb || null;
       el.hidden = false; highlight(Math.max(0, BODIES.findIndex((b) => b.theme === theme)));
       // 開場從地球旁退到遠景；從首頁回來則從選中的天體退回
