@@ -53,6 +53,15 @@ for (const [label, vp] of [['desktop', DESKTOP], ['mobile', MOBILE]]) {
     const inView = await page.evaluate(() => ['#btnStart', '#bBack'].every((q) => { const r = $(q).getBoundingClientRect(); return r.top >= 0 && r.top + r.height * .6 <= innerHeight; })); // 卡帶機故意貼著畫面底、電線延伸出去，看得到大半就算
     assert.equal(inView, true, label + ' desk objects on screen');
 
+    // 天賦樹＝桌上的舊筆記本「心得」：沒點數時不在桌上；有點數時出現在畫面內，點了打開天賦頁
+    assert.equal(await page.isVisible('#bTalents'), false, label + ' no notebook without talent points');
+    await page.evaluate(() => { profile.wins = 4; openBuild(); }); await page.waitForTimeout(200);
+    const nb = await page.evaluate(() => { const b = $('#bTalents'), r = b.getBoundingClientRect(); return { tag: getComputedStyle(b, '::after').content.replace(/"/g, ''), img: getComputedStyle(b, '::before').backgroundImage.includes('notebook-top'), inView: r.width > 0 && r.top >= 0 && r.bottom <= innerHeight && r.right <= innerWidth }; });
+    assert.deepEqual(nb, { tag: '心得', img: true, inView: true }, label + ' notebook on the desk');
+    await page.click('#bTalents');
+    await page.waitForSelector('#talents', { state: 'visible' });
+    await page.evaluate(() => { profile.wins = 0; openBuild(); }); await page.waitForTimeout(200);
+
     // Esc 收工回首頁；再進來按 Enter 開工
     await page.keyboard.press('Escape');
     assert.equal(await page.evaluate(() => !$('#menu').hidden && $('#build').hidden), true, label + ' Esc back to menu');
@@ -73,8 +82,9 @@ for (const [label, vp] of [['desktop', DESKTOP], ['mobile', MOBILE]]) {
 
     // 其他主題：沒有任務單夾位，舊標題照常顯示
     await page.evaluate(SETUP, 'neon'); await page.waitForTimeout(200);
-    const neon = await page.evaluate(() => ({ slots: getComputedStyle($('#loadSlots')).display, title: getComputedStyle($('#build .wrap > .title')).display !== 'none', start: $('#btnStart').innerText.trim() }));
-    assert.deepEqual(neon, { slots: 'none', title: true, start: '開始對戰 NOVA' }, label + ' neon untouched');
+    await page.evaluate(() => { profile.wins = 4; openBuild(); }); await page.waitForTimeout(200);
+    const neon = await page.evaluate(() => ({ slots: getComputedStyle($('#loadSlots')).display, title: getComputedStyle($('#build .wrap > .title')).display !== 'none', start: $('#btnStart').innerText.trim(), talents: $('#bTalents').innerText.trim() }));
+    assert.deepEqual(neon, { slots: 'none', title: true, start: '開始對戰 NOVA', talents: '天賦樹' }, label + ' neon untouched');
 
     assert.deepEqual(g.errors, [], label + ' no errors');
     console.log('PASS build-earth ' + label);

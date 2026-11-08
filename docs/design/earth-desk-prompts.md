@@ -98,3 +98,9 @@ A single empty instant-photo frame lying flat, yellowed white border with thumb 
 ```
 
 先生 1、2 兩張；3～5 看效果再決定。
+
+## 6. 舊筆記本（天賦樹入口，W36b）— 1024×1024，俯視，去背
+```
+A single battered pocket notebook lying closed and flat, seen from directly above, cracked dark brown leather or oilcloth cover, softened rounded corners, a thick elastic band across it, a stubby pencil tucked under the band, a few loose paper slips and a dog-eared page sticking out of the edge, water stains and thumb-worn patches. No readable text on the cover.
+```
+大小約卡帶機的六成；桌上只在有天賦點數時出現。
