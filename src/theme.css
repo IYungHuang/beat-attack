@@ -1005,3 +1005,65 @@ body.reduced-motion .home-deck.is-open > .sub-btn::before { animation: none; }
   #build #btnStart { width: 150px; height: 102px; margin-bottom: -40px; }
   #build #bBack { width: 104px; height: 73px; }
 }
+
+/* W36b 開工／收工移到畫面右側自己的一欄，不再和散牌疊在一起；
+ * 比例照實物：檔案盒約是卡帶機的兩倍半寬，所以盒子放大、擺在右下角，一部分超出畫面（桌角放著一個大箱子）。 */
+@media (min-width: 761px) {
+  #build .wrap { padding-right: calc(300px + 3vw); }
+  #build .cta {
+    top: 0; bottom: 0; right: 0; width: 300px; padding: 0; gap: 0;
+    flex-direction: column; justify-content: flex-start; align-items: flex-end;
+  }
+  #build #btnStart { order: 1; width: 250px; height: 170px; margin: 70px 30px 0 0; }
+  #build #btnStart::before { background-position: center; -webkit-mask: none; mask: none; }
+  #build #btnStart::after { top: auto; bottom: calc(100% + 8px); left: 40%; }
+  #build #bBack { order: 2; position: absolute; right: -150px; bottom: -110px; width: 520px; height: 366px; margin: 0; }
+  #build #bBack::before { transform-origin: 40% 40%; }
+  #build #bBack:hover::before, #build #bBack:focus-visible::before { transform: translate(-6px, -8px) rotate(-1deg); }
+  #build #bBack::after { top: -34px; left: 26%; }
+  #build #bTalents { order: 3; position: absolute; right: 30px; top: 290px; }
+  #build #buildHint { right: 30px; bottom: auto; top: 270px; }
+}
+@media (min-width: 761px) {
+  /* 牌多的時候不要把說明和搭檔擠出畫面：散牌區固定高度、在裡面捲動 */
+  #build .wrap { grid-template-rows: auto auto 1fr; }
+  #build #ownedTiles { max-height: calc(100vh - 330px); overflow-y: auto; overflow-x: hidden; padding: 14px 10px 24px; scrollbar-width: thin; scrollbar-color: rgba(214,198,152,.4) transparent; }
+  #build #ownedTiles .tile.lib-card { width: 104px; }
+  #build #btnStart { width: 280px; height: 190px; }
+}
+@media (min-width: 761px) {
+  /* 窄一點的螢幕（1280）也讓中間放得下 4 張牌、說明與搭檔並排：任務單與右欄都收窄，盒子縮到不壓到搭檔 */
+  #build .wrap { padding-right: calc(250px + 2vw); }
+  #build .goal-box { width: min(470px, 32vw, calc((100vh - 130px) * .797)); }
+  #build .cta { width: 250px; }
+  #build #btnStart { width: 230px; height: 156px; margin: 70px 14px 0 0; }
+  #build #bBack { right: -130px; bottom: -100px; width: 400px; height: 282px; }
+  #build #petBox { max-width: 260px; }
+  #build #cardDetail { max-width: 300px; }
+}
+/* 天賦樹＝桌上的舊筆記本（只在有天賦點數時出現）；做法同開工／收工 */
+#build #bTalents { position: relative; padding: 0; border: 0; color: transparent; font-size: 0; background: none; box-shadow: none; clip-path: none; transform: none; filter: none; width: 150px; height: 107px; }
+#build #bTalents[hidden] { display: none; }
+#build #bTalents * { font-size: 0 !important; }
+#build #bTalents::before {
+  content: ""; display: block; position: absolute; inset: 0; pointer-events: none; background: url(../assets/art/earth-desk/notebook-top.webp) center / contain no-repeat;
+  transform: rotate(-7deg); filter: drop-shadow(10px 8px 5px rgba(0,0,0,.6)); transition: transform .18s ease, filter .18s ease;
+}
+#build #bTalents:hover::before, #build #bTalents:focus-visible::before { transform: translateY(-6px) rotate(-9deg); filter: drop-shadow(18px 14px 9px rgba(0,0,0,.5)) brightness(1.06); }
+#build #bTalents:hover, #build #bTalents:focus-visible { transform: none; box-shadow: none; outline: none; }
+#build #bTalents::after {
+  content: attr(data-tag); position: absolute; left: 50%; top: calc(100% + 4px); white-space: nowrap; pointer-events: none;
+  padding: 3px 10px 4px; font: 700 15px/1.1 'HanziPen TC', 'Yuppy TC', 'Wawati TC', var(--f-body); letter-spacing: .06em; color: #1c1309;
+  background: rgba(214,198,152,.86); clip-path: polygon(0 8%, 4% 0, 96% 0, 100% 8%, 100% 92%, 96% 100%, 4% 100%, 0 92%);
+  transform: translateX(-50%) rotate(2deg); opacity: .92;
+}
+@media (min-width: 761px) { #build #bTalents { position: absolute; right: 50px; top: 290px; } } /* 卡帶機與檔案盒之間的空桌面 */
+@media (max-width: 760px) { #build #bTalents { width: 92px; height: 66px; } #build #bTalents::after { font-size: 13px; } }
+
+/* 搭檔卡變窄後：拍立得在左、名字與說明在右，收藏／裝備換到下一行 */
+#build #petBox .pet-head { display: grid; grid-template-columns: auto 1fr; grid-template-areas: "icon main" "btns btns"; gap: 6px 12px; align-items: start; }
+#build #petBox .pet-icon { grid-area: icon; width: 86px; margin: -24px 0 0 -26px; }
+#build #petBox .pet-main { grid-area: main; min-width: 0; }
+#build #petBox #petDexBtn, #build #petBox #petEquip { grid-row: 2; justify-self: start; }
+#build #petBox #petDexBtn { grid-column: 1; } #build #petBox #petEquip { grid-column: 2; }
+#build #petBox .pet-slots { display: grid; grid-template-columns: 1fr; gap: 4px; }
