@@ -60,7 +60,8 @@ try {
   for (let i = 0; i < steps; i++) await p.keyboard.press('ArrowRight');
   await p.keyboard.press('Enter');
   await closed();
-  assert.deepEqual(await p.evaluate(() => window.__ph), ['zoom', 'reveal', 'closed'], 'zoom then reveal');
+  // W34b：拉近後先停在最粗的馬賽克，等新場景的畫面非同步讀回（hold），再揭開
+  assert.deepEqual(await p.evaluate(() => window.__ph), ['zoom', 'hold', 'reveal', 'closed'], 'zoom, hold, then reveal');
   assert.equal(await p.evaluate(() => profile.theme), 'white', 'moon cuts to the serene scene');
   assert.ok(await p.locator('#mMatch').isVisible(), 'home menu is usable after');
   assert.equal(await p.evaluate(() => cosmos.music.playing()), false, 'opening music is cut');

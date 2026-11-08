@@ -423,6 +423,7 @@ html.cosmos-boot::after { content: ''; position: fixed; left: 50%; top: 50%; wid
 #cosmos.is-gate { cursor: pointer; }
 #cosmos.is-gate .cosmos-fade::after { content: ''; position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px; border-radius: 50%; background: #fff3dd; box-shadow: 0 0 18px 5px rgba(255, 190, 120, .85), 0 0 60px 18px rgba(255, 140, 70, .28); }
 #cosmos.is-gate .cosmos-fade::after { animation: cosmos-beat 1.5s infinite; }
+#cosmos.is-charge .cosmos-fade::after { background: #fffaf0; box-shadow: 0 0 22px 7px rgba(255, 200, 130, .95), 0 0 80px 26px rgba(255, 150, 80, .36); } /* W34b：背景還在準備，心跳加快蓄力 */
 @keyframes cosmos-beat { 0%, 100% { transform: scale(.72); opacity: .4; } 9% { transform: scale(1.5); opacity: 1; } 20% { transform: scale(.85); opacity: .55; } 30% { transform: scale(1.25); opacity: .9; } 55% { transform: scale(.72); opacity: .4; } }
 @media (prefers-reduced-motion: reduce) { #cosmos.is-gate .cosmos-fade::after { animation: none; opacity: .8; } }
 #bg3d, #bgWhite, #themeFx {
@@ -4957,6 +4958,7 @@ const ri = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 let REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
 let bg3d = null;
+let bgWhiteSize = '';
 let bgWhite = null; // 靜謐主題場景（首次切到 white 時才建立並載入模型）
 
 // ======================================================================
@@ -5139,9 +5141,11 @@ function syncBgScene() {
   if (white && !bgWhite && window.BA && BA.createBgWhite && bg3d) {
     try { bgWhite = BA.createBgWhite($('#bgWhite'), { quality: profile.graphicsQuality || 'high' }); } catch (err) { console.error('[bgWhite] init failed:', err); }
   }
-  if (bgWhite) bgWhite.setActive(white);
-  if (bg3d && bg3d.setPaused) bg3d.setPaused(white && !!bgWhite);
-  if (bgWhite && white) { const r = $('#viewport').getBoundingClientRect(); bgWhite.resize(r.width, r.height); }
+  let covered = false; // 開場遠景蓋著時兩個背景都停（遠景關掉時會再同步一次）
+  try { covered = !!(cosmos && cosmos.isOpen()); } catch (e) { /* 初始化時 cosmos 還沒宣告 */ }
+  if (bgWhite) bgWhite.setActive(white && !covered);
+  if (bg3d && bg3d.setPaused) bg3d.setPaused(covered || (white && !!bgWhite));
+  if (bgWhite && white) { const r = $('#viewport').getBoundingClientRect(), k = r.width + 'x' + r.height; if (k !== bgWhiteSize) { bgWhiteSize = k; bgWhite.resize(r.width, r.height); } } // 尺寸沒變就不重配畫布（每次 35 ms）
 }
 function setTheme(t) {
   t = (t === 'neon' || t === 'white') ? t : 'dystopia';
@@ -5839,8 +5843,9 @@ if (BA.createHexPhysics && !/[?&]nophys\b/.test(location.search)) {
   });
   window.__hexPhys = hexPhys;
   // W19：就緒後趁閒置預熱特效材質（實測沒預熱時第一次施法 33～167 ms 卡頓，預熱後 17 ms；預熱約 100 ms、非同步）
-  const warmPhys = () => { const run = () => { try { hexPhys.prewarm(); } catch (e) { /* 略 */ } }; if (window.requestIdleCallback) requestIdleCallback(run, { timeout: 2000 }); else setTimeout(run, 300); };
-  const bootPhys = () => { const b = hexPhys.boot('vendor/rapier3d-compat.min.js'); if (b && b.then) b.then(warmPhys, () => {}); };
+  const warmPhys = () => new Promise((res) => { const run = () => { let w = null; try { w = hexPhys.prewarm(); } catch (e) { /* 略 */ } Promise.resolve(w).then(res, res); }; if (window.requestIdleCallback) requestIdleCallback(run, { timeout: 2000 }); else setTimeout(run, 300); });
+  // W34b：開場遠景的奇點等待會等這個做完（預熱約 100 ms，落在全景開始時會頓一下）
+  const bootPhys = () => { const b = hexPhys.boot('vendor/rapier3d-compat.min.js'); physWarm = b && b.then ? b.then(warmPhys, () => {}) : Promise.resolve(); };
   if (document.readyState === 'complete') setTimeout(bootPhys, 0); else addEventListener('load', () => setTimeout(bootPhys, 0), { once: true });
   addEventListener('resize', () => hexPhys.resize());
 }
@@ -13055,12 +13060,49 @@ const WALL_POSTERS = [ // [按鈕, 圖, 字級, 膠帶角度, 字底色, 選項]
 function syncPosterWall() {
   if (!wallReady) return;
   const want = profile.theme === 'dystopia' && !$('#menu').hidden && !(cosmos && cosmos.isOpen()) && matchMedia('(min-width: 681px)').matches;
+  if (want) makePosterWall();
+  if (posterWall) posterWall.set(want);
+}
+function makePosterWall() {
   // file:// 開遊戲時瀏覽器不准把本機圖片傳進 WebGL，留在 CSS 的靜態海報
-  if (want && !posterWall && location.protocol !== 'file:' && BA.posterWall && window.THREE) posterWall = BA.posterWall.create({
+  if (!posterWall && location.protocol !== 'file:' && BA.posterWall && window.THREE && matchMedia('(min-width: 681px)').matches) posterWall = BA.posterWall.create({
     THREE: window.THREE, host: $('#menu'), reduced: () => isReducedMotion(), low: () => profile.graphicsQuality === 'low',
     posters: WALL_POSTERS.map(([id, art, word, tape, block, opt]) => ({ el: $('#' + id), src: `assets/art/${art}.webp`, word, tape, block: block || '#b3201a', ...opt, text: () => $('#' + id + ' .w-earth').textContent })),
   });
-  if (posterWall) posterWall.set(want);
+  return posterWall;
+}
+// W34b：開場遠景的奇點等待時，把三個主題的背景各備好一次（編譯著色器、建全息、建靜謐場景、海報牆），切場景時才不卡
+let cosmosPrep = null, physWarm = null;
+function prepareCosmos() {
+  if (cosmosPrep) return cosmosPrep;
+  const tick = () => new Promise((r) => setTimeout(r, 0));
+  cosmosPrep = (async () => {
+    if (bg3d && bg3d.warmThemes) await bg3d.warmThemes();
+    await tick();
+    if (!bgWhite && window.BA && BA.createBgWhite && bg3d) {
+      try { bgWhite = BA.createBgWhite($('#bgWhite'), { quality: profile.graphicsQuality || 'high' }); } catch (err) { console.error('[bgWhite] init failed:', err); }
+      if (bgWhite) { bgWhite.setActive(false); const r = $('#viewport').getBoundingClientRect(); bgWhiteSize = r.width + 'x' + r.height; bgWhite.resize(r.width, r.height); }
+    }
+    if (bgWhite && bgWhite.warm) await bgWhite.warm();
+    await tick();
+    if (profile.theme === 'dystopia' && makePosterWall() && posterWall.warm) await posterWall.warm();
+    // 牌桌特效的預熱（hexPhysics）在頁面載入後才開始；等它做完，最多 3 秒
+    const t1 = performance.now();
+    while (!physWarm && window.__hexPhys && performance.now() - t1 < 3000) await new Promise((r) => setTimeout(r, 50));
+    if (physWarm) await Promise.race([physWarm, new Promise((r) => setTimeout(r, Math.max(0, 3000 - (performance.now() - t1))))]);
+    return true;
+  })().catch(() => true);
+  return cosmosPrep;
+}
+// 切場景用：新主題的畫面非同步讀回；地球還要等海報牆備好（第一次切到躁動時才建）
+function bgSnapshotAsync(t) {
+  let p;
+  try {
+    if (t === 'white') p = bgWhite ? bgWhite.warm().then(() => bgWhite.snapshotAsync()) : Promise.resolve(null);
+    else p = bg3d && bg3d.snapshotAsync ? bg3d.snapshotAsync() : Promise.resolve(bgSnapshot());
+  } catch (e) { p = Promise.resolve(null); }
+  const wall = t === 'dystopia' && makePosterWall() && posterWall.warm ? posterWall.warm() : null;
+  return Promise.all([p, wall]).then(([s]) => s, () => null);
 }
 function cosmosFx() {
   if (!cosmos && BA.cosmos) cosmos = BA.cosmos.create({
@@ -13068,7 +13110,8 @@ function cosmosFx() {
     musicUrl: 'assets/bgm/cosmos-heartbeat.mp3', muted: () => !!profile.previewMute,
     onClosed: () => { scheduleMenuBgm(600); syncPosterWall(); },
     reduced: () => isReducedMotion(), low: () => profile.graphicsQuality === 'low',
-    cut: (t) => { if (themeFx) themeFx.cancel(); setTheme(t); renderMenu(); return bgSnapshot(); },
+    cut: (t) => { if (themeFx) themeFx.cancel(); setTheme(t); renderMenu(); return bgSnapshotAsync(t); },
+    prepare: () => prepareCosmos(),
     pauseBg: (on) => { if (!bg3d || !bg3d.setPaused) return; if (on) { bg3d.setPaused(true); if (bgWhite) bgWhite.setActive(false); } else syncBgScene(); }, // 遠景蓋住背景時不用畫兩個 3D 場景（靜謐主題的場景也要停）
   });
   return cosmos;

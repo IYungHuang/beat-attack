@@ -208,7 +208,7 @@
     const THREE = opts.THREE;
     let renderer;
     const cv = document.createElement('canvas');
-    cv.className = 'poster-wall'; cv.setAttribute('aria-hidden', 'true');
+    cv.className = 'poster-wall'; cv.setAttribute('aria-hidden', 'true'); cv.style.display = 'none'; // set(true) 才顯示
     try { renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: true, powerPreference: 'high-performance' }); } catch (e) { return null; }
     renderer.setClearColor(0x000000, 0);
     opts.host.prepend(cv);
@@ -236,7 +236,7 @@
       };
       img.src = P.src;
     });
-    let raf = 0, on = false, w0 = 0, h0 = 0;
+    let raf = 0, on = false, w0 = 0, h0 = 0, warmP = null;
     const t0 = performance.now();
     function fit() {
       const vw = cv.clientWidth, vh = cv.clientHeight;
@@ -278,6 +278,22 @@
         if (active) { w0 = h0 = 0; if (!raf) raf = requestAnimationFrame(frame); } else if (raf) { cancelAnimationFrame(raf); raf = 0; }
       },
       running: () => on,
+      // 先備好但不顯示（開場遠景切到地球前）：等海報圖載入、編譯程式、上傳貼圖；第一次顯示才不會卡
+      warm() {
+        if (warmP) return warmP;
+        warmP = new Promise((res) => {
+          const t0 = performance.now();
+          const check = () => {
+            if (items.some((it) => !it.common.tMap.value) && performance.now() - t0 < 6000) { setTimeout(check, 60); return; }
+            items.forEach((it) => { if (it.common.tMap.value) renderer.initTexture(it.common.tMap.value); });
+            let p;
+            try { p = renderer.compileAsync ? renderer.compileAsync(scene, camera) : (renderer.compile(scene, camera), Promise.resolve()); } catch (e) { p = Promise.resolve(); }
+            p.catch(() => {}).then(() => res(true));
+          };
+          check();
+        });
+        return warmP;
+      },
     };
   }
   BA.posterWall = { create, poseOf };

@@ -127,6 +127,17 @@
       tex.image = cv;
       tex.needsUpdate = true;
     }
+    // 主題快取的圖用：每張圖配一個固定的 Source，顯示卡上各留一份，換回看過的主題時不重傳（每次切主題 30 多張，約 40～80 ms）。
+    // three 的快取鍵只看貼圖參數，同一個 Texture 換 Source 時要清掉鍵，它才會綁到該 Source 自己的那份；舊的那份保留不釋放
+    const texSources = new WeakMap();
+    function setTexCached(tex, img) {
+      if (!img || !THREE.Source || !renderer.properties) { setTexImage(tex, img); return; }
+      let src = texSources.get(img);
+      if (!src) { src = new THREE.Source(img); texSources.set(img, src); }
+      if (tex.source === src) return;
+      tex.source = src; tex.version++;
+      const pr = renderer.properties.get(tex); if (pr) pr.__cacheKey = undefined;
+    }
     function hexA(hex, a) {
       const n = parseInt(hex.slice(1), 16);
       return 'rgba(' + ((n >> 16) & 255) + ',' + ((n >> 8) & 255) + ',' + (n & 255) + ',' + a + ')';
@@ -1099,7 +1110,7 @@
     function applyNeonBaked() {
       const on = curTheme === 'neon' && !!neonBaked;
       layerMeshes.forEach((m, i) => {
-        if (on) setTexImage(layerTex[i], neonBaked['L' + (i + 1)]);
+        if (on) setTexCached(layerTex[i], neonBaked['L' + (i + 1)]);
         m.material.uniforms.uBaked.value = on ? 1 : 0;
       });
       if (on && neonBaked.street && streetTex.image !== neonBaked.street) { streetTex.image = neonBaked.street; streetTex.needsUpdate = true; }
@@ -1107,7 +1118,7 @@
       // 兩側巨構外牆：牆面（混凝土、空調機、管線）＋窗光遮罩；非霓虹時由 setTheme 先畫回程式版
       if (on) winSets.forEach((s, i) => {
         const k = i === 0 ? 'facadeA' : 'facadeB';
-        setTexImage(s.baseTex, neonBaked[k + '-base']); setTexImage(s.maskTex, neonBaked[k + '-mask']);
+        setTexCached(s.baseTex, neonBaked[k + '-base']); setTexCached(s.maskTex, neonBaked[k + '-mask']);
       });
     }
     function loadNeonBaked() {
@@ -2967,10 +2978,16 @@
       }
     }
 
+    const themeCanvases = {};
     let paused = false; // 靜謐主題啟用時暫停城市場景（不渲染、不耗 GPU）
     function renderFrame(now) {
       animId = requestAnimationFrame(renderFrame);
       if (document.hidden || paused) return;
+      frameBody(now);
+    }
+    // 一幀的完整更新＋繪製。暫停中要截圖（開場遠景切場景）時也走這裡：只呼叫 drawNow 的話，
+    // 跟著主題切換的物件（躁動的太陽、故障雜訊）要等下一幀才更新，截到的會是上一個主題
+    function frameBody(now) {
 
       const dt = Math.min(0.1, (now - lastTime) / 1000);
       lastTime = now;
@@ -3220,32 +3237,38 @@
     // 7. API 介面
     // ======================================================================
     schedulePrewarm();
-    return {
+    const api = {
       setTheme: function (theme) {
         schedulePrewarm();
         curTheme = theme === 'dystopia' ? 'dystopia' : 'neon';
         scene.fog = curTheme === 'dystopia' ? fogDystopia : fogNeon;
-        layerTex.forEach((t, i) => setTexImage(t, generateLayerCanvas(i, curTheme)));
-        setTexImage(heroTex, generateHeroCanvas(curTheme));
-        for (let i = 0; i < 8; i++) setTexImage(billboardTexPool[i], generateBillboardCanvas(curTheme, i));
-        SIGN_SPECS_V.forEach((sp, i) => setTexImage(signTexV[i], generateSignCanvas(sp.word, true, pal(curTheme).signs[sp.col], sp.dead)));
-        SIGN_SPECS_H.forEach((sp, i) => setTexImage(signTexH[i], generateSignCanvas(sp.word, false, pal(curTheme).signs[sp.col], sp.dead)));
-        winSets.forEach((s) => {
-          const f = generateFacade(curTheme, s.seed);
-          setTexImage(s.baseTex, f.base);
-          setTexImage(s.maskTex, f.mask);
+        // 各主題的程式繪製圖只畫一次（重畫招牌字每次要 50～70 ms，開場遠景切場景時會卡）；看板主圖會被 placeHero 換掉，不快取
+        const C = themeCanvases[curTheme] || (themeCanvases[curTheme] = {
+          layers: layerTex.map((t, i) => generateLayerCanvas(i, curTheme)),
+          boards: Array.from({ length: 8 }, (_, i) => generateBillboardCanvas(curTheme, i)),
+          signsV: SIGN_SPECS_V.map((sp) => generateSignCanvas(sp.word, true, pal(curTheme).signs[sp.col], sp.dead)),
+          signsH: SIGN_SPECS_H.map((sp) => generateSignCanvas(sp.word, false, pal(curTheme).signs[sp.col], sp.dead)),
+          facades: winSets.map((s) => generateFacade(curTheme, s.seed)),
+          grid: generateGridCanvas(curTheme), streak: generateGroundReflectionCanvas(curTheme), spot: generateSpotlightDecalCanvas(curTheme),
+          marquee: generateMarqueeCanvas(curTheme), fg: generateForegroundCanvas(curTheme),
         });
-        setTexImage(gridTex, generateGridCanvas(curTheme));
-        setTexImage(groundStreakTex, generateGroundReflectionCanvas(curTheme));
-        setTexImage(spotlightDecalTex, generateSpotlightDecalCanvas(curTheme));
-        setTexImage(marqueeTex, generateMarqueeCanvas(curTheme));
-        setTexImage(fgTex, generateForegroundCanvas(curTheme));
+        layerTex.forEach((t, i) => setTexCached(t, C.layers[i]));
+        setTexImage(heroTex, generateHeroCanvas(curTheme));
+        for (let i = 0; i < 8; i++) setTexCached(billboardTexPool[i], C.boards[i]);
+        SIGN_SPECS_V.forEach((sp, i) => setTexCached(signTexV[i], C.signsV[i]));
+        SIGN_SPECS_H.forEach((sp, i) => setTexCached(signTexH[i], C.signsH[i]));
+        winSets.forEach((s, i) => { setTexCached(s.baseTex, C.facades[i].base); setTexCached(s.maskTex, C.facades[i].mask); });
+        setTexCached(gridTex, C.grid);
+        setTexCached(groundStreakTex, C.streak);
+        setTexCached(spotlightDecalTex, C.spot);
+        setTexCached(marqueeTex, C.marquee);
+        setTexCached(fgTex, C.fg);
         center.key = ''; // 上面畫回了有頭像的看板，讓 placeHero 重新決定
         applyNeonBaked(); // W25：霓虹換回 Blender 分層圖與外牆（要在程式版重畫之後）
         applyThemeUniforms(curTheme);
         prepareGlitch();
       },
-      setPaused: function (on) { paused = !!on; canvas.style.display = paused ? 'none' : ''; },
+      setPaused: function (on) { const was = paused; paused = !!on; canvas.style.display = paused ? 'none' : ''; if (was && !paused && !document.hidden) { try { frameBody(performance.now()); } catch (e) { /* 下一幀會畫 */ } } }, // 恢復時立刻畫一幀，不露出暫停前的舊畫面
       _holo: holoAd,
       _life: life,
       _center: function () { return { street: streetMesh.visible, bustReady: !!bust, mode: center.mode, t: center.t, fade: center.fade, period: BUST.period, show: BUST_SHOW, holoVis: !!holoAd && holoAd.group.visible, heroVis: heroGroup.visible, bustVis: !!bust && bust.group.visible, posterHasHead: center.hasHead, heroX: heroMesh.position.x, heroZ: heroMesh.position.z, bustX: bust ? bust.group.position.x : null, bustZ: bust ? bust.group.position.z : null, rot: bust ? bustRot() : 0, crt: center.crt, scan: center.scan, tear: center.tear, cam: camera.position.toArray().map((v) => +v.toFixed(3)), grain: heroMat.uniforms.uGrain.value, roughBack: boardBack.visible, bezelVis: heroBezel.visible, tileOrder: heroMat.uniforms.uOrd.value.slice(), tilesOn: center.crt >= 1 ? 9 : heroMat.uniforms.uOrd.value.filter((n) => center.crt > n / 9 * 0.72).length, step: approach.step, round: approach.round, dist: approach.dist, figZ: holoAd ? holoAd.group.position.z : null, bustY: bust ? bust.group.position.y : null, staring: staring(), glow: center.glow }; }, // W25 測試用
@@ -3269,7 +3292,7 @@
       _info: function () { return { programs: renderer.info.programs ? renderer.info.programs.length : -1, textures: renderer.info.memory.textures, geometries: renderer.info.memory.geometries, warm: prewarmDone }; }, // W19 測試／調查用
       _dysto: function () { return { on: dystoOn, layer: camera.layers.mask, sun: dystoGroup.visible, rows: WAVE_ROWS, fog: scene.fog ? +scene.fog.density.toFixed(5) : 0, fogColor: scene.fog ? scene.fog.color.getHexString() : '' }; },
       // 主題切換轉場用：立即重畫一幀並讀回像素（不需 preserveDrawingBuffer；同一呼叫內讀取）
-      snapshot: function () { return BA.readbackFrame ? BA.readbackFrame(renderer, drawNow) : null; },
+      snapshot: function () { return BA.readbackFrame ? BA.readbackFrame(renderer, () => frameBody(performance.now())) : null; },
       // W8 雙人局：關掉雨絲與 10 秒一次的全螢幕故障（與 setQuality('low') 一起用，關閉招牌／窗戶閃爍）
       setCalm: function (on) { calm = !!on; rainSystem.visible = !calm; },
       setQuality: function (q) {
@@ -3322,6 +3345,38 @@
         renderer.dispose();
       },
     };
+    // 開場遠景的奇點等待時呼叫：兩個主題各換一次、編譯選單畫面的程式、畫一幀（上傳貼圖），霓虹的全息也先組好。
+    // 之後切主題只剩換貼圖參照與上傳，不再編譯著色器。回傳 Promise；做完會換回原本的主題
+    let warmAll = null;
+    function compileMenu() {
+      const viaComposer = !!composer && curTheme === 'neon' && quality !== 'low';
+      const prevRT = renderer.getRenderTarget(), hv = holoAd ? holoAd.group.visible : false;
+      if (holoAd && holoAd.isReady()) holoAd.group.visible = curTheme === 'neon';
+      if (viaComposer) renderer.setRenderTarget(composer.readBuffer);
+      let p;
+      try { p = renderer.compileAsync ? renderer.compileAsync(scene, camera) : (renderer.compile(scene, camera), Promise.resolve()); } catch (e) { p = Promise.resolve(); }
+      if (viaComposer) renderer.setRenderTarget(prevRT);
+      if (holoAd) holoAd.group.visible = hv;
+      return p.catch(() => {});
+    }
+    api.warmThemes = function () {
+      if (warmAll) return warmAll;
+      const orig = curTheme, other = orig === 'neon' ? 'dystopia' : 'neon', order = [other, orig, other, orig]; // 繞兩圈：有些程式（招牌精靈、熱浪）要換過一次主題才會用到另一種輸出目標
+      const tick = () => new Promise((r) => setTimeout(r, 0));
+      warmAll = (async () => {
+        for (const t of order) {
+          api.setTheme(t); await tick();
+          if (t === 'neon' && holoAd) await holoAd.warm(quality === 'low');
+          await compileMenu(); await tick();
+          frameBody(performance.now()); await tick();
+        }
+        return true;
+      })().catch(() => false);
+      return warmAll;
+    };
+    // 主題切換轉場用的非同步版：畫一幀、讀回不擋主執行緒
+    api.snapshotAsync = function () { return BA.readbackFrameAsync ? BA.readbackFrameAsync(renderer, () => frameBody(performance.now())) : Promise.resolve(api.snapshot()); };
+    return api;
   }
 
   BA.createBg3D = createBg3D;
