@@ -35,6 +35,7 @@ async function testCardArt() {
       grant('FORESIGHT');
       grant('TIMESTOP');
       grant('OVERDRIVE');
+      setTheme('neon'); // 一般牌牆；地球任務單在 build-earth.mjs 測
       renderMenu();
     });
 

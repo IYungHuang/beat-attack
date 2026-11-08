@@ -805,3 +805,203 @@ body.reduced-motion .home-deck.is-open > .sub-btn::before { animation: none; }
   #songSelect #ssConfirm::after, #songSelect #ssListen::after, #songSelect #ssMute::after, #songSelect #ssBack::after { font-size: 12px; padding: 3px 7px 4px; }
   #songSelect #ssMute::after { left: 50%; top: calc(100% + 31px); }
 }
+
+
+/* ---------- W36 地球出發前準備：俯視桌面上的任務單 ----------
+ * 剛蓋章的任務單攤在桌上（目標＝待辦清單），能力牌散在桌上，點一張就夾到任務單下緣的 Q／W／E；
+ * 搭檔是夾在旁邊的照片卡；開工＝卡帶機（俯視圖到之前先用收音機頂替）、收工＝檔案盒。只改外觀。 */
+#build { background: radial-gradient(ellipse 60% 55% at 28% 30%, rgba(255,190,110,.10), transparent 70%), url(../assets/art/earth-desk/desk.webp) center 70% / cover no-repeat, #0b0a08; }
+#build .wrap {
+  max-width: none; display: grid; grid-template-columns: minmax(360px, 40%) 1fr; grid-template-rows: auto auto 1fr; /* 任務單跨第 1～2 列；右欄上排是牌、下面是說明便條 */
+  gap: 22px 4vw; padding: 34px 5vw 40px; align-items: start; text-align: left;
+}
+#build .wrap > .title, #build .wrap > .lead { display: none; }
+#build .lib { display: contents; }
+
+/* 任務單 */
+#build .goal-box {
+  grid-column: 1; grid-row: 1 / span 2; position: relative; border: 0; border-radius: 0; padding: 26px 30px 24px; color: #24190d;
+  background: radial-gradient(circle at 82% 88%, transparent 30px, rgba(105,62,20,.36) 31.5px, rgba(105,62,20,.14) 34px, transparent 38px),
+    radial-gradient(ellipse 140px 90px at 16% 20%, rgba(120,80,30,.2), transparent 70%),
+    linear-gradient(to bottom, transparent 49.6%, rgba(90,60,25,.2) 50%, rgba(255,245,220,.24) 50.4%, transparent 51%),
+    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='260' height='260'><filter id='f'><feTurbulence type='fractalNoise' baseFrequency='.06' numOctaves='4' seed='3'/><feColorMatrix values='0 0 0 0 .45  0 0 0 0 .28  0 0 0 0 .1  0 0 0 -22 9.2'/></filter><rect width='260' height='260' filter='url(%23f)' opacity='.45'/></svg>"), url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.75' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .25  0 0 0 0 .17  0 0 0 0 .06  0 0 0 .6 0'/></filter><rect width='180' height='180' filter='url(%23n)'/></svg>"),
+    radial-gradient(ellipse 100% 95% at 50% 45%, #ddcfa9 0%, #cdb98b 55%, #a98d5c 100%);
+  box-shadow: 0 18px 26px rgba(0,0,0,.6), inset 0 0 34px rgba(100,65,22,.55);
+  transform: rotate(-1.6deg); font-family: 'Courier New', 'Songti TC', 'Noto Serif TC', 'PMingLiU', serif;
+}
+#build .goal-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; border-bottom: 2px solid rgba(40,25,10,.7); padding-bottom: 8px; margin-bottom: 14px; }
+#build .gh-case { font-size: 14px; letter-spacing: .2em; opacity: .75; }
+#build .gh-title { font-size: 26px; font-weight: 700; text-shadow: 0 0 1px rgba(30,18,6,.55), .5px .4px 0 rgba(30,18,6,.35); }
+#build .goal-box h3 { margin: 0 0 8px; font: 700 15px/1.3 'Courier New', 'Songti TC', 'Noto Serif TC', 'PMingLiU', serif; letter-spacing: .12em; color: #3a2a16; }
+#build .goal-box h3::before { display: none; }
+#build .goals { list-style: none; margin: 0; padding: 0; color: #24190d; font: 700 18px/1.9 'Courier New', 'Songti TC', 'Noto Serif TC', 'PMingLiU', serif; }
+#build .goals li { position: relative; padding-left: 34px; border-bottom: 1px dotted rgba(40,25,10,.45); }
+#build .goals li::before { content: ""; position: absolute; left: 4px; top: 50%; width: 16px; height: 16px; margin-top: -8px; border: 2px solid rgba(40,25,10,.75); background: none; }
+#build .goals li.ok::before { content: "✓"; border-color: #8e2216; color: #8e2216; font: 900 20px/12px var(--f-body); text-indent: 1px; }
+#build .goal-note { display: block; margin: 8px 0 0; font: 15px/1.2 'HanziPen TC', 'Yuppy TC', 'Wawati TC', var(--f-body); color: #4a4038; opacity: .75; transform: rotate(-1deg); }
+/* Q／W／E 三個夾位 */
+#build .load-slots { display: flex; gap: 14px; margin-top: 18px; }
+#build .load-slot {
+  position: relative; flex: 1; aspect-ratio: 2 / 3; max-width: 120px; padding: 0; border: 2px dashed rgba(40,25,10,.45); border-radius: 2px;
+  background: rgba(60,40,15,.06); cursor: pointer; overflow: visible;
+}
+#build .load-slot:disabled { cursor: default; }
+#build .load-slot.on { border: 0; background: none; transform: rotate(var(--r, -2deg)); box-shadow: 0 6px 10px rgba(0,0,0,.45); transition: transform .15s ease; }
+#build .load-slot:nth-child(2) { --r: 1.5deg; } #build .load-slot:nth-child(3) { --r: -.5deg; }
+#build .load-slot.on:hover, #build .load-slot.on:focus-visible { transform: rotate(0) translateY(-4px); outline: none; }
+#build .load-slot .key { position: absolute; left: 50%; bottom: -24px; transform: translateX(-50%); font: 700 18px/1 'HanziPen TC', 'Yuppy TC', 'Wawati TC', var(--f-body); color: #3a2a16; }
+#build .load-slot:not(.on) .key { bottom: auto; top: 50%; margin-top: -10px; opacity: .45; font-size: 26px; }
+#build .load-slot.on::after { /* 迴紋針夾在牌上緣 */
+  content: ""; position: absolute; left: 22%; top: -14px; width: 14px; height: 40px; z-index: 2; rotate: 6deg;
+  background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 46'><path d='M4 40V9.5a4 4.2 0 0 1 8 .3v27.5a6 6 0 0 1-12 .4V13' fill='none' stroke='%238a8172' stroke-width='1.9' stroke-linecap='round'/></svg>") no-repeat center / contain;
+  filter: drop-shadow(1px 2px 1px rgba(0,0,0,.5));
+}
+
+/* 散在桌上的牌：已夾上任務單的不再出現在桌上 */
+#build #ownedTiles { grid-column: 2; grid-row: 1; display: flex; flex-wrap: wrap; gap: 6px 4px; align-content: flex-start; padding: 10px 0 0; }
+#build #ownedTiles .tile.lib-card { width: 118px; outline: 0; transform: rotate(var(--r, 0deg)) translate(var(--dx, 0), var(--dy, 0)); transition: transform .15s ease; filter: drop-shadow(0 8px 8px rgba(0,0,0,.55)); }
+#build #ownedTiles .tile.lib-card.sel { display: none; }
+#build #ownedTiles .tile.lib-card .slot { display: none; }
+#build #ownedTiles .tile.lib-card:nth-child(5n+1) { --r: -6deg; --dy: 6px; }
+#build #ownedTiles .tile.lib-card:nth-child(5n+2) { --r: 4deg; --dx: -10px; --dy: 14px; }
+#build #ownedTiles .tile.lib-card:nth-child(5n+3) { --r: -2deg; --dx: -6px; --dy: -4px; }
+#build #ownedTiles .tile.lib-card:nth-child(5n+4) { --r: 8deg; --dx: -14px; --dy: 10px; }
+#build #ownedTiles .tile.lib-card:nth-child(5n) { --r: -9deg; --dx: -8px; --dy: 2px; }
+#build #ownedTiles .tile.lib-card:hover, #build #ownedTiles .tile.lib-card:focus-visible { transform: rotate(0) translateY(-10px) scale(1.04); z-index: 3; filter: drop-shadow(0 18px 14px rgba(0,0,0,.5)); }
+
+/* 牌的說明：一張打字的便條 */
+#build #cardDetail {
+  grid-column: 2; grid-row: 2; align-self: start; justify-self: start; max-width: 340px; padding: 14px 18px 16px; color: #24190d;
+  background: radial-gradient(circle at 82% 88%, transparent 30px, rgba(105,62,20,.36) 31.5px, rgba(105,62,20,.14) 34px, transparent 38px),
+    radial-gradient(ellipse 140px 90px at 16% 20%, rgba(120,80,30,.2), transparent 70%),
+    linear-gradient(to bottom, transparent 49.6%, rgba(90,60,25,.2) 50%, rgba(255,245,220,.24) 50.4%, transparent 51%),
+    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='260' height='260'><filter id='f'><feTurbulence type='fractalNoise' baseFrequency='.06' numOctaves='4' seed='3'/><feColorMatrix values='0 0 0 0 .45  0 0 0 0 .28  0 0 0 0 .1  0 0 0 -22 9.2'/></filter><rect width='260' height='260' filter='url(%23f)' opacity='.45'/></svg>"), url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.75' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .25  0 0 0 0 .17  0 0 0 0 .06  0 0 0 .6 0'/></filter><rect width='180' height='180' filter='url(%23n)'/></svg>"),
+    radial-gradient(ellipse 100% 95% at 50% 45%, #ddcfa9 0%, #cdb98b 55%, #a98d5c 100%); box-shadow: 0 10px 16px rgba(0,0,0,.55), inset 0 0 20px rgba(100,65,22,.5); transform: rotate(1.4deg);
+  font-family: 'Courier New', 'Songti TC', 'Noto Serif TC', 'PMingLiU', serif;
+}
+#build #cardDetail .det-art { display: none; }
+#build #cardDetail { display: flex; flex-direction: column; gap: 4px; }
+#build #cardDetail .det-nm { font: 700 20px/1.3 'Courier New', 'Songti TC', 'Noto Serif TC', 'PMingLiU', serif; color: #22180d; margin: 0 0 4px; }
+#build #cardDetail .tp, #build #cardDetail .lv { color: #5d4930; font-size: 13px; }
+#build #cardDetail .ds { color: #24190d; font-size: 15px; line-height: 1.5; }
+#build #cardDetail .cs { color: #8e2216; font-weight: 700; }
+
+/* 搭檔：夾在任務單旁的照片卡 */
+#build #petBox {
+  grid-column: 1; grid-row: 3; justify-self: start; max-width: 420px; border: 0; border-radius: 0; padding: 14px 16px 12px; color: #24190d;
+  background: radial-gradient(circle at 82% 88%, transparent 30px, rgba(105,62,20,.36) 31.5px, rgba(105,62,20,.14) 34px, transparent 38px),
+    radial-gradient(ellipse 140px 90px at 16% 20%, rgba(120,80,30,.2), transparent 70%),
+    linear-gradient(to bottom, transparent 49.6%, rgba(90,60,25,.2) 50%, rgba(255,245,220,.24) 50.4%, transparent 51%),
+    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='260' height='260'><filter id='f'><feTurbulence type='fractalNoise' baseFrequency='.06' numOctaves='4' seed='3'/><feColorMatrix values='0 0 0 0 .45  0 0 0 0 .28  0 0 0 0 .1  0 0 0 -22 9.2'/></filter><rect width='260' height='260' filter='url(%23f)' opacity='.45'/></svg>"), url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.75' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .25  0 0 0 0 .17  0 0 0 0 .06  0 0 0 .6 0'/></filter><rect width='180' height='180' filter='url(%23n)'/></svg>"),
+    radial-gradient(ellipse 100% 95% at 50% 45%, #ddcfa9 0%, #cdb98b 55%, #a98d5c 100%); box-shadow: 0 12px 18px rgba(0,0,0,.55), inset 0 0 22px rgba(100,65,22,.5); transform: rotate(2.2deg) translateX(30px);
+  font-family: 'Courier New', 'Songti TC', 'Noto Serif TC', 'PMingLiU', serif;
+}
+#build #petBox h3 { font: 700 16px/1.3 'Courier New', 'Songti TC', 'Noto Serif TC', 'PMingLiU', serif; color: #22180d; }
+#build #petBox h3::before { display: none; }
+#build #petBox .pet-icon { background: #2a2218; border: 6px solid #d4c6a2; border-bottom-width: 14px; box-shadow: 0 3px 6px rgba(0,0,0,.45); border-radius: 0; }
+#build #petBox .pet-desc, #build #petBox .hint { color: #4e3a22; }
+#build #petBox .btn-ghost { border: 0; padding: 4px 10px; color: #1c1309; font: 700 14px/1.1 'HanziPen TC', 'Yuppy TC', 'Wawati TC', var(--f-body); background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='120' height='40'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/><feColorMatrix values='0 0 0 0 .3  0 0 0 0 .22  0 0 0 0 .1  0 0 0 .35 0'/></filter><rect width='120' height='40' filter='url(%23n)'/></svg>"), rgba(214,198,152,.86); box-shadow: none; text-transform: none; }
+#build #petBox .pet-slots button { border: 1px dashed rgba(40,25,10,.45); background: rgba(60,40,15,.06); color: #3a2a16; }
+
+/* 桌上物件：開工、收工（同選歌的做法：按鈕不動，物件畫在 ::before，標籤貼在桌上） */
+#build .cta { position: absolute; left: auto; right: 5vw; bottom: 0; z-index: 2; display: flex; justify-content: flex-end; align-items: flex-end; gap: 44px; padding-bottom: 50px; } /* 開工／收工放在右下，左邊是任務單與搭檔 */
+#build #btnStart, #build #bBack { position: relative; padding: 0; border: 0; color: transparent; font-size: 0; background: none; box-shadow: none; clip-path: none; transform: none; filter: none; }
+#build #btnStart * , #build #bBack * { font-size: 0 !important; }
+#build #btnStart { width: 214px; height: 172px; }
+#build #bBack { width: 186px; height: 135px; }
+#build #btnStart::before, #build #bBack::before {
+  content: ""; display: block; position: absolute; inset: 0; pointer-events: none; background: var(--obj) center bottom / contain no-repeat;
+  filter: drop-shadow(16px 10px 7px rgba(0,0,0,.65)); transition: transform .18s ease, filter .18s ease;
+}
+#build #btnStart::before { --obj: url(../assets/art/earth-desk/radio.webp); }
+#build #bBack::before { --obj: url(../assets/art/earth-desk/box.webp); }
+#build #btnStart:hover:not(:disabled)::before, #build #btnStart:focus-visible::before, #build #bBack:hover::before, #build #bBack:focus-visible::before { transform: translateY(-8px) rotate(-1.5deg); filter: drop-shadow(26px 20px 12px rgba(0,0,0,.5)) brightness(1.06); }
+#build #btnStart:hover, #build #bBack:hover, #build #btnStart:focus-visible, #build #bBack:focus-visible { transform: none; box-shadow: none; outline: none; }
+#build #btnStart:disabled::before { filter: drop-shadow(16px 10px 7px rgba(0,0,0,.65)) brightness(.55) saturate(.6); }
+#build #btnStart::after, #build #bBack::after {
+  content: attr(data-tag); position: absolute; left: 50%; top: calc(100% + 8px); white-space: nowrap; pointer-events: none;
+  padding: 4px 12px 5px; font: 700 16px/1.1 'HanziPen TC', 'Yuppy TC', 'Wawati TC', var(--f-body); letter-spacing: .06em; color: #1c1309;
+  background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='120' height='40'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/><feColorMatrix values='0 0 0 0 .3  0 0 0 0 .22  0 0 0 0 .1  0 0 0 .35 0'/></filter><rect width='120' height='40' filter='url(%23n)'/></svg>"), rgba(214,198,152,.86);
+  clip-path: polygon(0 8%, 3% 0, 6% 10%, 9% 2%, 12% 0, 88% 0, 91% 8%, 94% 0, 97% 6%, 100% 0, 100% 92%, 97% 100%, 94% 90%, 91% 100%, 88% 94%, 12% 100%, 9% 92%, 6% 100%, 3% 90%, 0 100%);
+  transform: translateX(-50%) rotate(-2deg); opacity: .92;
+}
+#build #bBack::after { transform: translateX(-50%) rotate(3deg); }
+@media (hover: hover) and (min-width: 520px) {
+  #build #btnStart::after { content: attr(data-tag) "  ⏎"; }
+  #build #bBack::after { content: attr(data-tag) "  Esc"; }
+}
+#build #bTalents { align-self: center; }
+#build #buildHint { position: absolute; right: 0; left: auto; bottom: 14px; transform: rotate(-1deg); font: 16px/1.2 'HanziPen TC', 'Yuppy TC', 'Wawati TC', var(--f-body); color: #d8c9a2; text-shadow: 0 1px 2px #000; }
+#build #growthHint { display: none !important; }
+
+@media (max-width: 760px) {
+  #build .wrap { grid-template-columns: 1fr; grid-template-rows: auto; padding: 20px 16px 200px; }
+  #build .goal-box, #build #petBox, #build #ownedTiles, #build #cardDetail { grid-column: 1; grid-row: auto; }
+  #build .goal-box { order: 1; } #build #ownedTiles { order: 2; } #build #cardDetail { order: 3; max-width: none; } #build #petBox { order: 4; }
+  #build #petBox { transform: rotate(1.5deg); }
+  #build #ownedTiles .tile.lib-card { width: 84px; }
+  #build .cta { position: fixed; gap: 24px; padding-bottom: 40px; background: linear-gradient(transparent, rgba(0,0,0,.6) 40%); }
+  #build #btnStart { width: 130px; height: 104px; }
+  #build #bBack { width: 100px; height: 73px; }
+}
+
+/* W36 任務單改用製作人生成的舊表單（assets/art/earth-desk/sheet.webp）：
+ * 上方大框＝案號＋曲名；中間表格＝目標清單；下方三格＝Q／W／E 夾位（牌從格子往下垂，超出單子下緣）。位置照圖上的格線量出來（%）。 */
+#build .wrap { grid-template-columns: auto 1fr; }
+#build .goal-box {
+  width: min(470px, 36vw, calc((100vh - 130px) * .797)); aspect-ratio: 877 / 1100; padding: 0; box-sizing: border-box;
+  background: url(../assets/art/earth-desk/sheet.webp) center / 100% 100% no-repeat; box-shadow: none;
+  filter: drop-shadow(0 16px 14px rgba(0,0,0,.6)); container-type: inline-size;
+}
+#build .goal-head { position: absolute; left: 8.5%; right: 9.5%; top: 7.6%; height: 11%; margin: 0; padding: 0; border: 0; flex-direction: column; justify-content: center; align-items: flex-start; gap: .6cqw; }
+#build .gh-case { font-size: 2.6cqw; }
+#build .gh-title { font-size: 5.6cqw; line-height: 1.1; }
+#build .goal-box h3 { position: absolute; left: 8.5%; top: 25.6%; margin: 0; font-size: 3.2cqw; }
+#build .goals { position: absolute; left: 8.5%; right: 10%; top: 33.4%; font-size: 3.9cqw; line-height: 2.05; }
+#build .goals li { padding-left: 7cqw; border-bottom: 0; }
+#build .goals li::before { width: 3.4cqw; height: 3.4cqw; margin-top: -1.7cqw; }
+#build .goal-note { position: absolute; left: 9%; top: 61%; margin: 0; font-size: 3.4cqw; }
+#build .load-slots { position: absolute; left: 6.2%; right: 7%; top: 77.8%; height: 12.2%; margin: 0; gap: 0; }
+#build .load-slot { flex: 1; max-width: none; height: auto; aspect-ratio: auto; border: 0; background: none; display: flex; justify-content: center; align-items: flex-start; }
+#build .load-slot.on { box-shadow: none; }
+#build .load-slot .acard { width: 62%; height: auto; aspect-ratio: 2 / 3; margin-top: 7%; filter: drop-shadow(0 6px 6px rgba(0,0,0,.5)); }
+#build .load-slot.on::after { left: 30%; top: -4px; }
+#build .load-slot .key { bottom: auto; top: 6%; left: 9%; transform: none; font-size: 3.6cqw; opacity: .7; }
+#build .load-slot:not(.on) .key { top: 50%; left: 50%; margin: 0; transform: translate(-50%, -50%); font-size: 5cqw; opacity: .35; }
+
+/* 搭檔：照片放在拍立得裡 */
+#build #petBox .pet-icon {
+  width: 104px; height: auto; aspect-ratio: 433 / 520; flex: none; box-sizing: border-box; border: 0;
+  padding: 6.9% 6.5% 24% 6.5%; background: url(../assets/art/earth-desk/polaroid.webp) center / 100% 100% no-repeat;
+  box-shadow: none; filter: drop-shadow(0 4px 5px rgba(0,0,0,.5)); transform: rotate(-4deg); margin: -26px 0 0 -30px;
+}
+#build #petBox .pet-icon > * { width: 100%; height: 100%; object-fit: cover; filter: sepia(.4) saturate(.7) contrast(.9); }
+#build #petBox { grid-column: 2; grid-row: 2; align-self: end; justify-self: start; max-width: 330px; transform: rotate(2.2deg); margin-bottom: 10px; } /* 任務單變高了：搭檔照片卡移到右欄、說明便條下面 */
+#build #cardDetail { align-self: start; }
+@media (max-width: 760px) { #build #petBox { grid-column: 1; grid-row: auto; max-width: none; } #build .goal-box { width: 100%; } }
+@media (min-width: 761px) { /* 右半邊分兩欄：上排散牌橫跨兩欄；下排左是牌的說明、右是搭檔 */
+  #build .wrap { grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr); }
+  #build #ownedTiles { grid-column: 2 / span 2; }
+  #build #cardDetail { grid-column: 2; grid-row: 2; }
+  #build #petBox { grid-column: 3; grid-row: 2; align-self: start; margin: 18px 0 0; }
+}
+
+/* W36 俯視素材到位：俯視桌面、俯視卡帶機（開工＝按 PLAY）、俯視檔案盒（收工） */
+#build {
+  background:
+    radial-gradient(ellipse 22% 30% at 0 0, rgba(5,4,2,.95), transparent 100%), /* 蓋掉圖左上角露出的白色杯緣 */
+    radial-gradient(ellipse 85% 85% at 40% 40%, transparent 55%, rgba(0,0,0,.55) 100%),
+    url(../assets/art/earth-desk/desk-top.webp) center / cover no-repeat, #0b0a08;
+}
+#build .cta { right: 0; gap: 26px; padding-bottom: 46px; }
+#build #bBack { order: 1; width: 176px; height: 124px; }
+#build #btnStart { order: 2; width: 300px; height: 204px; margin-bottom: -50px; } /* 貼著畫面右下角，電線延伸出畫面 */
+#build #btnStart::before { --obj: url(../assets/art/earth-desk/deck-top.webp); background-position: right bottom;
+  -webkit-mask: linear-gradient(to bottom, #000 80%, transparent 100%); mask: linear-gradient(to bottom, #000 80%, transparent 100%); }
+#build #bBack::before { --obj: url(../assets/art/earth-desk/box-top.webp); }
+#build #btnStart::after { top: auto; bottom: calc(100% + 6px); left: 30%; transform: translateX(-50%) rotate(-3deg); } /* 卡帶機貼底，標籤貼在它上方的桌面 */
+#build #btnStart:active:not(:disabled)::before { transform: translateY(2px) scale(.985); filter: drop-shadow(8px 5px 4px rgba(0,0,0,.7)) brightness(.95); }
+@media (max-width: 760px) {
+  #build #btnStart { width: 150px; height: 102px; margin-bottom: -40px; }
+  #build #bBack { width: 104px; height: 73px; }
+}

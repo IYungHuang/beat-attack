@@ -13,6 +13,7 @@ try {
     profile.loadout = ['FOG', 'SHIELD'];
     profile.lastSong = 'full'; // W15 Q-T5：預設曲改成新手推薦；固定從第一張卡開始走到 redline
     save();
+    setTheme('neon'); // 一般 3D 輪播與牌牆；地球的掛繩／任務單另有測試
     renderMenu();
   });
 

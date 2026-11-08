@@ -148,6 +148,7 @@ async function run(name, viewport) {
     await page.waitForTimeout(900);
     assert.equal(petSeen + (await petGetUp() ? 1 : 0), 0, 'no LUME reveal after the tutorial');
     console.log(`  tutorial wins=${tutWins}, LUME reveal not due`);
+    await page.evaluate(() => setTheme('neon')); // 一般牌牆；地球任務單在 build-earth.mjs 測
     await clickHomeCard(page, '#mBuild');
     await page.waitForSelector('#ownedTiles .tile');
     await page.click('#ownedTiles .tile');
