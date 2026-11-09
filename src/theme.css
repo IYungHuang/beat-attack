@@ -1400,3 +1400,10 @@ body.reduced-motion .home-deck.is-open > .sub-btn::before { animation: none; }
   #build #ownedTiles.printed .tile.lib-card.sel::after { display: none; }
   #build #ownedTiles.printed .tile.lib-card { border-bottom-color: transparent; } /* 虛線也畫在紙上了 */
 }
+
+/* ---------- W37e 人事卡的手法說明加大：手法欄很大，字跟著放大（仍對齊卡上的格線） ---------- */
+@media (min-width: 761px) {
+  #build #cardDetail .ds { font-size: 5cqw; line-height: 5.16cqw; }
+  #build #cardDetail .ds.long { font-size: 4.6cqw; }
+  #build.pet-open #petBox .pet-desc { font-size: 5cqw; }
+}
