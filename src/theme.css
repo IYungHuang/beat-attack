@@ -1257,12 +1257,13 @@ body.reduced-motion .home-deck.is-open > .sub-btn::before { animation: none; }
   #build #ownedTiles .pc .ro-rows { position: absolute; left: 11px; right: 8.6px; top: 52px; display: flex; flex-direction: column; }
   #build #ownedTiles .ro-curl { position: absolute; left: 0; top: -300px; width: 272px; height: 700px; z-index: 4; pointer-events: none; } /* 3D 翻頁的紙（pageCurl.js） */
   #build #ownedTiles .ro-done { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
-  #build #ownedTiles .ro-done i { /* 翻到夾子上方的紙：背面朝上、上下顛倒 */
-    position: absolute; left: 27px; top: -191px; width: 217.6px; height: 277px; display: none; background-size: 217.6px 292px !important; background-position: 0 -15px !important; /* 以夾子下緣（y 86）為摺線翻上來：紙包住整個夾子 */
-    background: url(../assets/art/earth-desk/roster-sheet.webp) center / 100% 100% no-repeat; transform: scaleY(-1) rotate(var(--r, 0deg)); transform-origin: 50% 50%; filter: brightness(.68) sepia(.25) drop-shadow(0 -6px 6px rgba(0,0,0,.45));
+  #build #ownedTiles .ro-done i { /* 翻到夾子上方的紙：背面朝上、上下顛倒；和 3D 翻頁的紙背用同一張圖，翻完接手時看不出換了東西 */
+    position: absolute; left: 27px; top: -191px; width: 217.6px; height: 277px; display: none;
+    background: url(../assets/art/earth-desk/roster-sheet-back.webp) 0 -15px / 217.6px 292px no-repeat; /* 紙背圖＝roster-sheet × #b0a088 預先算好（3D 紙背用同一張） */
+    transform: scaleY(-1) rotate(var(--r, 0deg)); transform-origin: 50% 50%;
   }
-  #build #ownedTiles .ro-done i::after { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 18px; background: linear-gradient(to bottom, rgba(255,240,210,.35), rgba(0,0,0,.25) 70%, transparent); } /* 翻過來後是上緣：包住夾子的那道彎 */
-  #build #ownedTiles .ro-done i:nth-child(2) { --r: 1.4deg; left: 24px; }
+  #build #ownedTiles .ro-done i { filter: drop-shadow(0 -6px 6px rgba(0,0,0,.45)); }
+  #build #ownedTiles[data-done="2"] .ro-done i:nth-child(1) { --r: -1.4deg; left: 30px; } /* 底下那張微歪露邊；最上面那張停在 3D 翻完的位置 */
   #build #ownedTiles[data-done="1"] .ro-done i:nth-child(1), #build #ownedTiles[data-done="2"] .ro-done i { display: block; }
   #build #ownedTiles .tile.lib-card {
     display: grid; grid-template-columns: 26px minmax(0, 1fr) 44px 30px; align-items: center; gap: 0 7px; width: 100%; height: 32px; flex: none;
@@ -1383,4 +1384,19 @@ body.reduced-motion .home-deck.is-open > .sub-btn::before { animation: none; }
   #build #bBack { right: 24px; bottom: 22px; width: min(360px, 26.4vw); height: auto; aspect-ratio: 400 / 282; }
   #build #btnStart { position: absolute; right: calc(70px + min(360px, 26.4vw)); bottom: 24px; width: min(340px, 26vw); height: auto; aspect-ratio: 900 / 509; margin: 0; } /* 監視器本體約是箱子的一半寬 */
   #build #btnStart::after { left: 34%; }
+}
+
+/* ---------- W37d 開工沒派人時：監視器照樣擺在桌上（不要半透明），只是螢幕沒訊號 ---------- */
+#build #btnStart:disabled { opacity: 1; cursor: not-allowed; }
+#build #btnStart:disabled::before { filter: drop-shadow(16px 10px 7px rgba(0,0,0,.65)) brightness(.85) saturate(.85); }
+#build #btnStart:disabled .ecg-scr { opacity: 0; }
+
+/* ---------- W37d 名冊的字畫在紙上（.ro-print，和 3D 翻頁的紙同一張圖）：HTML 名單只留按鈕外框，字藏起來 ---------- */
+@media (min-width: 761px) {
+  #build #ownedTiles .ro-print { position: absolute; left: 27px; top: 86px; width: 217.6px; height: 277px; pointer-events: none; }
+  #build #ownedTiles .ro-hold .ro-print { left: 27px; top: 86px; }
+  #build #ownedTiles.printed::before, #build #ownedTiles.printed::after { visibility: hidden; }
+  #build #ownedTiles.printed .tile.lib-card > .ro-ph, #build #ownedTiles.printed .tile.lib-card > .ro-nm, #build #ownedTiles.printed .tile.lib-card > .ro-tp, #build #ownedTiles.printed .tile.lib-card > .ro-cs { visibility: hidden; }
+  #build #ownedTiles.printed .tile.lib-card.sel::after { display: none; }
+  #build #ownedTiles.printed .tile.lib-card { border-bottom-color: transparent; } /* 虛線也畫在紙上了 */
 }

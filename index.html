@@ -9363,6 +9363,7 @@ function rosterMark(anim) {
   }
   else done(page);
   if (ssEarth()) tiles.slice(Math.max(0, page - 1) * ROSTER_PAGE, (page + 2) * ROSTER_PAGE).forEach((t) => rosterImg(arcanaUrl(t.dataset.id))); // 前後頁的大頭照先載好（翻頁時畫在紙上）
+  rosterPrint(tiles.slice(page * ROSTER_PAGE, (page + 1) * ROSTER_PAGE).map((t) => t.dataset.id));
   rosterLastPage = rosterPaged() ? page : null;
   o.classList.remove('stack-1', 'stack-2'); // 底下還壓著幾頁：露出幾條紙邊
   const under = rosterPaged() ? Math.min(2, pages - 1 - page) : 0;
@@ -9378,14 +9379,14 @@ let rosterCurl = null, rosterCurlBusy = null; // rosterCurl：{ canvas, gl }；r
 const rosterImgs = {}; // 畫紙面貼圖用的圖（紙、大頭照），先載好
 function rosterImg(url) {
   const im = (rosterImgs[url] = rosterImgs[url] || new Image());
-  if (!im.src) { im.decoding = 'async'; im.src = url; }
+  if (!im.src) { im.decoding = 'async'; im.onload = rosterPrintSoon; im.src = url; }
   return im;
 }
 function rosterCurlInit() {
   if (rosterCurl) return rosterCurl.gl ? rosterCurl : null;
   rosterCurl = { canvas: document.createElement('canvas'), gl: null };
   rosterCurl.canvas.className = 'ro-curl'; rosterCurl.canvas.setAttribute('aria-hidden', 'true');
-  rosterCurl.gl = BA.pageCurl ? BA.pageCurl(rosterCurl.canvas, { ...CURL_PAGE, back: rosterImg('assets/art/earth-desk/roster-sheet.webp') }) : null;
+  rosterCurl.gl = BA.pageCurl ? BA.pageCurl(rosterCurl.canvas, { ...CURL_PAGE, back: rosterImg('assets/art/earth-desk/roster-sheet-back.webp'), backRepeatY: CURL_PAGE.H / 292 }) : null;
   return rosterCurl.gl ? rosterCurl : null;
 }
 function rosterCurlRelease() {
@@ -9394,8 +9395,26 @@ function rosterCurlRelease() {
   if (rosterCurl) rosterCurl.canvas.remove();
   rosterCurl = null;
 }
+// W37d 名冊上的字平常也用 rosterPageCanvas 畫在紙上（和翻頁那張紙同一張圖），翻頁時字體、字距不會跳；名單按鈕留著給滑鼠與鍵盤用、字藏起來。
+// 畫不了（圖跨來源，例如 file:// 開）就照舊用 HTML 的字。
+let rosterPrinted = { pull: null }; // 紙上目前畫的是誰被點著（翻頁時舊那頁照原樣畫）
+function rosterPrint(ids) {
+  const o = $('#ownedTiles');
+  let pc = o.querySelector(':scope > .ro-print');
+  const c = rosterPaged() && ids.length ? rosterPageCanvas(ids) : null;
+  o.classList.toggle('printed', !!c);
+  if (!c) { if (pc) pc.remove(); return; }
+  if (!pc) { pc = document.createElement('canvas'); pc.className = 'ro-print'; pc.setAttribute('aria-hidden', 'true'); o.prepend(pc); }
+  pc.width = c.width; pc.height = c.height; pc.getContext('2d').drawImage(c, 0, 0);
+  rosterPrinted.pull = cardDetailId;
+}
+let rosterPrintRaf = 0;
+function rosterPrintSoon() { // 大頭照、紙載好了再補畫一次
+  if (rosterPrintRaf || $('#build').hidden) return;
+  rosterPrintRaf = requestAnimationFrame(() => { rosterPrintRaf = 0; const o = $('#ownedTiles'); if (!$('#build').hidden && rosterPaged()) rosterPrint([...o.querySelectorAll(':scope > .tile:not(.off-page)')].map((t) => t.dataset.id)); });
+}
 // 名冊一頁畫成紙面貼圖（2 倍解析度）：位置與 theme.css 的名冊一致（板上 → 紙面：x−27、y−86）
-function rosterPageCanvas(ids) {
+function rosterPageCanvas(ids, pull = cardDetailId) {
   const S = 2, { W, H } = CURL_PAGE, c = document.createElement('canvas');
   c.width = Math.round(W * S); c.height = Math.round(H * S);
   const g = c.getContext('2d'); g.scale(S, S);
@@ -9412,7 +9431,7 @@ function rosterPageCanvas(ids) {
     g.fillStyle = '#2a2218'; g.fillRect(13, y + 2, 24, 28);
     if (ph.complete && ph.naturalWidth) { const sw = ph.naturalWidth / 2.4, sh = sw * 28 / 24; g.save(); g.filter = 'grayscale(.6) sepia(.35)'; g.drawImage(ph, (ph.naturalWidth - sw) / 2, ph.naturalHeight * .22 - sh * .22, sw, sh, 13, y + 2, 24, 28); g.restore(); }
     g.strokeStyle = '#e8dcc0'; g.lineWidth = 2; g.strokeRect(14, y + 3, 22, 26);
-    g.textBaseline = 'middle'; g.fillStyle = '#22180d'; g.font = `700 15px ${TYPE}`; g.fillText(a.name, 46, y + 16, 76);
+    g.textBaseline = 'middle'; g.fillStyle = id === pull ? '#8e2216' : '#22180d'; g.font = `700 15px ${TYPE}`; g.shadowColor = 'rgba(30,18,6,.55)'; g.shadowBlur = 1.5 * S; g.fillText(a.name, 46, y + 16, 76); g.fillText(a.name, 46, y + 16, 76); g.shadowBlur = 0; // 打字機墨色：和人事卡、任務單的字一樣深（同 .ro-nm 的 text-shadow） // 正在看的那個人：名字紅字（同 .pull）
     if (!sel) { g.fillStyle = '#4e3a22'; g.font = `13px ${TYPE}`; g.fillText(a.type, 128, y + 16, 44); }
     g.fillStyle = '#8e2216'; g.font = `700 14px ${TYPE}`; g.textAlign = 'right'; g.fillText(a.passive ? '被動' : String(a.cost), 207, y + 16); g.textAlign = 'left';
     g.strokeStyle = 'rgba(40,25,10,.45)'; g.lineWidth = 1; g.setLineDash([1, 2]); g.beginPath(); g.moveTo(11, y + 31.5); g.lineTo(209, y + 31.5); g.stroke(); g.setLineDash([]);
@@ -9430,8 +9449,14 @@ function rosterCurlFx(d, oldIds, newIds, oldRows, onDone, manual) {
   const o = $('#ownedTiles');
   o.querySelectorAll('.ro-flip, .ro-hold').forEach((x) => x.remove());
   if (rc.canvas.parentNode !== o) o.appendChild(rc.canvas);
-  if (d < 0) { const hold = document.createElement('div'); hold.className = 'ro-hold'; hold.innerHTML = `<div class="ro-face"><span class="ro-title">協 助 人 員 名 冊</span><span class="ro-head">代號　　　　　專長　　消耗</span>${oldRows.replace(/ off-page| pull/g, '').replace(/ data-id=/g, ' data-copy=')}</div>`; o.appendChild(hold); }
-  const face = rosterPageCanvas(d > 0 ? oldIds : newIds);
+  if (d < 0) { // 往回翻：舊名單那張先留在原處，等新的那張從上方蓋下來
+    const hold = document.createElement('div'); hold.className = 'ro-hold';
+    const old = o.classList.contains('printed') ? rosterPageCanvas(oldIds, rosterPrinted.pull) : null;
+    if (old) { old.className = 'ro-print'; hold.appendChild(old); }
+    else hold.innerHTML = `<div class="ro-face"><span class="ro-title">協 助 人 員 名 冊</span><span class="ro-head">代號　　　　　專長　　消耗</span>${oldRows.replace(/ off-page| pull/g, '').replace(/ data-id=/g, ' data-copy=')}</div>`;
+    o.appendChild(hold);
+  }
+  const face = d > 0 ? rosterPageCanvas(oldIds, rosterPrinted.pull) : rosterPageCanvas(newIds);
   if (!face) { o.querySelectorAll('.ro-hold').forEach((x) => x.remove()); return false; }
   rc.gl.setFront(face);
   let t = d > 0 ? 0 : 1, raf = 0;

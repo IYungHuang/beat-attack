@@ -7,7 +7,7 @@
   var BA = root.BA = root.BA || {};
 
   // 【推測】捲曲參數：起始斜角（摺線和夾子的夾角）、圓柱最大半徑（紙拱起的高度）
-  var CURL = { tilt: 0.42, radius: 34 };
+  var CURL = { tilt: 0.42, radius: 50 }; // 半徑太小會像硬紙板繞軸翻；太大從正上方看不出紙在動
 
   function smooth(t) { return t * t * (3 - 2 * t); }
   // 摺線的法向量 n（指向還沒翻的那一側：右下）、位置 c（n·p = c）、圓柱半徑 r
@@ -15,7 +15,7 @@
     var a = CURL.tilt * Math.pow(1 - t, 1.4);           // 一開始斜、快到夾子時變水平
     var nx = Math.sin(a), ny = Math.cos(a);
     var c0 = nx * W + ny * H + 1;                         // 摺線還在右下角外面：沒捲
-    var c = c0 * (1 - smooth(t));
+    var c = c0 * (1 - (1 - Math.pow(1 - t, 1.7))); // 一開始就掀得快一點（從正上方看，掀起的角要早點看得到）
     c = Math.max(c, nx * W);                              // 摺線不能越過夾子下緣（夾住的那一排不能動）
     var r = CURL.radius * Math.min(1, 3.2 * t * (1 - t) + (t < 0.5 ? 0.15 : 0)) * (1 - Math.pow(t, 6));
     return { nx: nx, ny: ny, c: c, r: Math.max(0.01, r) };
@@ -42,21 +42,22 @@
     renderer.setPixelRatio(dpr); renderer.setSize(opts.cw, opts.ch, false); renderer.setClearColor(0x000000, 0);
     renderer.outputColorSpace = T.SRGBColorSpace;
     var scene = new T.Scene();
-    var D = 2400, cam = new T.PerspectiveCamera(2 * Math.atan(opts.ch / 2 / D) * 180 / Math.PI, opts.cw / opts.ch, 10, 5000);
+    var D = 1100, cam = new T.PerspectiveCamera(2 * Math.atan(opts.ch / 2 / D) * 180 / Math.PI, opts.cw / opts.ch, 10, 5000);
     cam.position.set(0, 0, D); cam.lookAt(0, 0, 0);
     // 燈光校準：平放朝鏡頭的紙＝原圖顏色（Lambert 會除以 π：環境光＋桌燈×cosθ 要等於 π），只有彎起來的地方才變亮變暗；燈用白光，紙不會一翻就變黃
-    var lampDir = new T.Vector3(-700, 600, 900), LAMP = 1.6;
+    var lampDir = new T.Vector3(-650, 520, 520), LAMP = 2.3; // 桌燈斜一點、亮一點：紙彎起來的地方亮暗才明顯
     scene.add(new T.AmbientLight(0xffffff, Math.PI - LAMP * lampDir.clone().normalize().z));
     var lamp = new T.DirectionalLight(0xffffff, LAMP); lamp.position.copy(lampDir); scene.add(lamp); // 桌燈在左上
     var W = opts.W, H = opts.H, SX = 36, SY = 46;
     var geo = new T.PlaneGeometry(W, H, SX, SY), pos = geo.attributes.position, base = new Float32Array(pos.count * 2);
     for (var i = 0; i < pos.count; i++) { base[2 * i] = pos.getX(i) + W / 2; base[2 * i + 1] = H / 2 - pos.getY(i); } // 紙面座標：左上為原點、y 往下
     var front = new T.CanvasTexture(opts.front || document.createElement('canvas'));
-    front.colorSpace = T.SRGBColorSpace; front.anisotropy = 4;
-    var backTex = new T.Texture(); backTex.colorSpace = T.SRGBColorSpace;
+    front.colorSpace = T.SRGBColorSpace; front.generateMipmaps = false; front.minFilter = T.LinearFilter; // 紙差不多是 1:1 顯示：不用 mipmap，字才和平放時一樣清楚、一樣深
+    var backTex = new T.Texture(); backTex.colorSpace = T.SRGBColorSpace; backTex.generateMipmaps = false; backTex.minFilter = T.LinearFilter;
     if (opts.back) { backTex.image = opts.back; backTex.needsUpdate = true; }
+    if (opts.backRepeatY) backTex.repeat.set(1, opts.backRepeatY); // 紙背只取圖的下段（和正面一樣去掉夾子上方那截）
     var mFront = new T.MeshLambertMaterial({ map: front, side: T.FrontSide, transparent: true });
-    var mBack = new T.MeshLambertMaterial({ map: backTex, side: T.BackSide, color: 0xb0a088, transparent: true });
+    var mBack = new T.MeshLambertMaterial({ map: backTex, side: T.BackSide, transparent: true });
     var mesh = new T.Group(); mesh.add(new T.Mesh(geo, mFront)); mesh.add(new T.Mesh(geo, mBack));
     scene.add(mesh);
     var cx = opts.cw / 2, cy = opts.ch / 2;
