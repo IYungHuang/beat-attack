@@ -142,3 +142,17 @@ A single blank aged personnel record index card lying flat, seen from directly a
 ```
 
 先生 9；10 看效果再決定。
+
+---
+
+# 開工＝心電圖監視器（W37c）
+
+開工不用卡帶機了：桌上是一台舊的攜帶式心電圖監視器，貼片和導線散在旁邊。按下去＝貼上貼片、螢幕上的平線跳出心跳，然後出發。
+螢幕上的心電圖線由程式即時畫，所以圖上的螢幕要是全黑、沒有線也沒有字。同樣俯視、去背，沿用「共同風格（俯視版）」。
+
+## 11. 心電圖監視器＋貼片＋導線 — 1200×1000，俯視，去背
+```
+A single small battered portable 1980s cardiac monitor lying flat on its back, seen from directly above, scratched off-white and grey plastic case with a carrying handle, a rectangular dark green-black CRT screen that is completely blank and unlit (no lines, no numbers), a few worn round knobs and toggle switches, a coiled grey patient cable plugged into the side that splits into three thin lead wires, each ending in a round white foam electrode pad with a metal snap stud, two pads still on their peeled backing paper and one loose, the wires loosely tangled across the frame. No readable text.
+```
+
+螢幕位置與大小我從圖上量，量好後才接程式。

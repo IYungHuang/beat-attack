@@ -69,7 +69,7 @@ for (const [label, vp] of [['desktop', DESKTOP], ['mobile', MOBILE]]) {
     if (label === 'desktop') {
       // 人很多：名冊一頁 7 人、不捲動；←→ 翻頁
       await page.evaluate(() => { const all = Object.keys(BA.CONFIG.abil).filter((k) => !BA.CONFIG.abil[k].hex).slice(0, 16); profile.owned = Object.fromEntries(all.map((k) => [k, 1])); profile.loadout = []; openBuild(); });
-      const vis = () => page.evaluate(() => [...document.querySelectorAll('#ownedTiles .tile')].filter((t) => getComputedStyle(t).display !== 'none').map((t) => t.dataset.id));
+      const vis = () => page.evaluate(() => [...document.querySelectorAll('#ownedTiles > .tile')].filter((t) => getComputedStyle(t).display !== 'none').map((t) => t.dataset.id));
       const p1 = await vis();
       assert.equal(p1.length, 7, 'one roster page = 7 people');
       const n = await page.evaluate(() => ownedIds().length);
@@ -90,6 +90,16 @@ for (const [label, vp] of [['desktop', DESKTOP], ['mobile', MOBILE]]) {
     await page.click('#bTalents');
     await page.waitForSelector('#talents', { state: 'visible' });
     await page.evaluate(() => { profile.wins = 0; openBuild(); }); await page.waitForTimeout(200);
+
+    // W37c 搭檔＝左下的小拍立得：點了在人事卡的位置攤開搭檔資料；再點名冊的人就換回人事卡
+    if (label === 'desktop') {
+      const vis = () => page.evaluate(() => ({ pet: getComputedStyle($('#petBox')).display !== 'none', card: getComputedStyle($('#cardDetail')).display !== 'none' }));
+      assert.deepEqual(await vis(), { pet: false, card: true }, 'partner folded away by default');
+      await page.click('#petBadge');
+      assert.deepEqual(await vis(), { pet: true, card: false }, 'badge opens partner details');
+      await page.click(`#ownedTiles .tile[data-id="${ids[2]}"]`);
+      assert.deepEqual(await vis(), { pet: false, card: true }, 'roster row brings the personnel card back');
+    }
 
     // Esc 收工回首頁；再進來按 Enter 開工
     await page.keyboard.press('Escape');

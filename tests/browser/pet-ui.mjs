@@ -34,6 +34,7 @@ async function run(name, viewport) {
     assert.equal(box.btn, '裝備');
     assert.match(box.icon, /<svg /);
 
+    if (await page.isVisible('#petBadge')) await page.click('#petBadge'); // W37c 地球電腦版：搭檔平常收成桌上的拍立得，點了才攤開資料
     await page.click('#petEquip');
     const equipped = await page.evaluate(() => ({
       pet: profile.pet,
