@@ -1651,3 +1651,24 @@ body.vhs-play #vhsOsd .vo-tc { right: 4vw; bottom: 5vh; }
   #trainingModal #trClose:hover::before, #trainingModal #trClose:focus-visible::before { transform: translate(-6px, -8px) rotate(-1deg); }
   #trainingModal #trClose::after { content: attr(data-tag) "  Esc"; left: 26%; top: -34px; transform: translateX(-50%) rotate(3deg); }
 }
+
+/* ---------- W43 矮視窗（手機橫放＝約 1340×620，或很矮的電腦視窗）：桌上物件重新分配，不互相壓 ---------- */
+@media (min-width: 761px) and (max-height: 700px) {
+  /* 任務單：心電圖監視器移到右上、心得筆記本放在監視器和收工箱之間，搭檔拍立得留在左下 */
+  #build #btnStart { right: 24px; bottom: auto; top: 26px; width: 300px; }
+  #build #btnStart::after { bottom: auto; top: calc(100% + 4px); left: 30%; }
+  #build #bTalents { left: auto; right: 70px; top: 232px; bottom: auto; width: 160px; height: 114px; }
+  #build #bTalents::after { font-size: 14px; }
+  #build #bBack { width: min(240px, 18vw); }
+  /* 練手：錄音帶與卡片盒往上挪，收工箱縮小一點 */
+  #trainingModal .training-list::before { top: 3vh; width: 300px; height: 204px; margin-left: -150px; }
+  #trainingModal #mTut1, #trainingModal #mTut2 { top: calc(3vh + 220px); }
+  #trainingModal #mCodex { top: calc(3vh + 205px); }
+  #trainingModal .training-hint-box { bottom: 9vh; }
+  #trainingModal #trClose { width: min(210px, 16vw); }
+  /* 結案：心得筆記本縮小、收工箱整個放進畫面 */
+  #results #rCta [data-act="talents"] { width: 150px; height: 107px; }
+  #results #rCta [data-act="menu"] { right: 20px; bottom: 16px; width: 230px; height: 162px; }
+  #results #rCta [data-act="menu"]::after { top: -30px; }
+  #trainingModal #mCodex { left: calc(50% + 300px); }
+}
