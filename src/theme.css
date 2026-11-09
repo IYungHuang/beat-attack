@@ -1407,3 +1407,63 @@ body.reduced-motion .home-deck.is-open > .sub-btn::before { animation: none; }
   #build #cardDetail .ds.long { font-size: 4.6cqw; }
   #build.pet-open #petBox .pet-desc { font-size: 5cqw; }
 }
+
+/* ---------- W38 人事卡「升級」：原本是米色紙條貼在米色卡上，看不清；改成深色布膠帶＋米白字，和紅色的「派他出勤」分得開 ---------- */
+@media (min-width: 761px) {
+  #build #cardDetail .upg { font-size: max(15px, 4.6cqw); padding: 6px 16px 7px; color: #f3e6c4; background: #2b241b; box-shadow: 0 3px 5px rgba(0,0,0,.45); text-shadow: none; }
+  #build #cardDetail .upg:hover, #build #cardDetail .upg:focus-visible { background: #3a3125; transform: rotate(0) translateY(-2px); outline: none; }
+}
+
+/* ---------- W38 地球「新人報到」（曲終三選一、卡包、首張牌）：每張牌＝一份應徵者的人事卡，斜斜攤在桌上 ----------
+ * 點一份＝蓋「錄用」章、往上收走（.pk-fx 是複製出來的畫面，規則照常立刻生效）。推薦＝黃色便利貼；已經有的人＝「舊識」。 */
+@media (min-width: 761px) {
+  #pickModal { background: radial-gradient(ellipse 85% 85% at 50% 45%, transparent 55%, rgba(0,0,0,.55) 100%), url(../assets/art/earth-desk/desk-top.webp) center / cover no-repeat, #0b0a08; } /* 和任務單、結案同一張俯視桌面 */
+  #pickModal .wrap { max-width: none; min-height: calc(100vh - 120px); display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  #pickModal #pkTitle, #pickModal #pkSub { display: none; }
+  #pickModal .pk-head {
+    display: block; margin: 0 0 4vh; padding: 6px 22px 7px; transform: rotate(-2deg); color: #1c1309;
+    font: 700 24px/1.1 'HanziPen TC', 'Yuppy TC', 'Wawati TC', var(--f-body); letter-spacing: .08em;
+    background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='120' height='40'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/><feColorMatrix values='0 0 0 0 .3  0 0 0 0 .22  0 0 0 0 .1  0 0 0 .35 0'/></filter><rect width='120' height='40' filter='url(%23n)'/></svg>"), rgba(214,198,152,.9);
+    clip-path: polygon(0 8%, 3% 0, 6% 10%, 9% 2%, 12% 0, 88% 0, 91% 8%, 94% 0, 97% 6%, 100% 0, 100% 92%, 97% 100%, 94% 90%, 91% 100%, 88% 94%, 12% 100%, 9% 92%, 6% 100%, 3% 90%, 0 100%);
+  }
+  /* 連續錄用：桌邊一張紙條記進度 */
+  #pickModal .pk-progress:not([hidden]) { position: fixed; left: 4vw; bottom: 6vh; display: flex; flex-direction: column; align-items: flex-start; gap: 10px; transform: rotate(-3deg); }
+  #pickModal .pk-icons { display: none; }
+  #pickModal .pk-count { padding: 8px 14px; background: #e6d8b4; color: #22180d; font: 700 18px/1 'Courier New', 'Songti TC', serif; box-shadow: 0 4px 8px rgba(0,0,0,.5); }
+  #pickModal .pk-count::before { content: "已錄用 "; }
+  #pickModal .pk-auto { border: 0; padding: 5px 12px 6px; color: #1c1309; background: rgba(214,198,152,.92); font: 700 15px/1.1 'HanziPen TC', 'Yuppy TC', 'Wawati TC', var(--f-body); text-transform: none; box-shadow: 0 2px 4px rgba(0,0,0,.4); }
+  #pickModal #pkTiles { flex-wrap: nowrap; align-items: flex-start; gap: 3vw; }
+  #pickModal #pkTiles .tile, .pk-fx .tile {
+    --rot: calc(sin(var(--k, 0) * 2.3 + 1) * 2.6deg);
+    flex: none; position: relative; box-sizing: border-box; width: min(340px, calc((100vw - 8vw) / var(--n, 3) - 3vw), calc((100vh - 230px) * .79)); max-width: none; aspect-ratio: 562 / 710; padding: 0; margin: 0; border: 0; outline: 0; box-shadow: none; background-color: transparent;
+    container-type: inline-size; cursor: pointer; text-align: left; background: url(../assets/art/earth-desk/personnel-card.webp) center / 100% 100% no-repeat;
+    filter: drop-shadow(0 12px 12px rgba(0,0,0,.55)); transform: rotate(var(--rot)); transition: transform .18s ease;
+  }
+  #pickModal #pkTiles .tile.pickable:hover, #pickModal #pkTiles .tile.pickable:focus-visible { transform: translateY(-10px) rotate(0deg); outline: none; }
+  #pickModal #pkTiles .tile.pickable:hover .acard { filter: none; }
+  #pickModal #pkTiles .tile > :not(.pk-pc):not(.cnt):not(.rec-badge), .pk-fx .tile > :not(.pk-pc):not(.cnt):not(.rec-badge):not(.pk-stamp) { display: none; }
+  #pickModal .pk-pc, .pk-fx .pk-pc { display: block; position: absolute; inset: 0; color: #22180d; font-family: 'Courier New', 'Songti TC', 'Noto Serif TC', 'PMingLiU', serif; }
+  #pickModal .pk-ph, .pk-fx .pk-ph { position: absolute; left: 5.5%; top: 3%; width: 29.5%; height: 28%; box-sizing: border-box; border: 2.4cqw solid #ece3cc; border-bottom-width: 3.6cqw; background: #2a2218 center 22% / 240% auto no-repeat; filter: grayscale(.5) sepia(.3) contrast(1.05); box-shadow: 0 3px 6px rgba(0,0,0,.5); transform: rotate(-3deg); }
+  #pickModal .pk-nm, #pickModal .pk-tp, #pickModal .pk-cs, .pk-fx .pk-nm, .pk-fx .pk-tp, .pk-fx .pk-cs { position: absolute; left: 42%; right: 8%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.15; }
+  #pickModal .pk-nm, .pk-fx .pk-nm { top: 6.4%; font-size: 6cqw; font-weight: 700; }
+  #pickModal .pk-tp, .pk-fx .pk-tp { top: 15.2%; font-size: 3.7cqw; color: #4e3a22; }
+  #pickModal .pk-cs, .pk-fx .pk-cs { top: 19.2%; font-size: 3.7cqw; font-weight: 700; color: #8e2216; }
+  #pickModal .pk-ds, .pk-fx .pk-ds { position: absolute; left: 9.6%; right: 10%; top: 34.3%; bottom: 39%; overflow: hidden; font-size: 5cqw; line-height: 5.16cqw; } /* 行距＝卡上格線 */
+  #pickModal .pk-ds.long, .pk-fx .pk-ds.long { font-size: 4.6cqw; }
+  #pickModal .pk-ds::before, .pk-fx .pk-ds::before { content: "手法："; font-weight: 700; color: #4e3a22; }
+  /* 已經有的人：卡下格蓋一個藍色舊章 */
+  #pickModal #pkTiles .tile.new::before, .pk-fx .tile.new::before { display: none; }
+  #pickModal #pkTiles .tile .cnt, .pk-fx .tile .cnt { position: absolute; left: 10%; top: 70%; right: auto; bottom: auto; padding: 1.2cqw 2.4cqw; border: 2px solid currentColor; color: #2f4a7a; font: 700 4cqw/1.2 'Songti TC', 'Noto Serif TC', serif; transform: rotate(-4deg); opacity: .85; mix-blend-mode: multiply; white-space: nowrap; }
+  /* 推薦：黃色便利貼 */
+  #pickModal #pkTiles .tile .rec-badge, .pk-fx .tile .rec-badge { position: absolute; right: -3%; top: -2%; left: auto; padding: 2.4cqw 3.6cqw 3cqw; background: #e8d26a; color: #3a2a10; font: 700 5cqw/1 'HanziPen TC', 'Yuppy TC', 'Wawati TC', var(--f-body); border: 0; border-radius: 0; transform: rotate(7deg); box-shadow: 0 4px 6px rgba(0,0,0,.4); }
+  #pickModal #pkTiles .tile.rec .acard { outline: 0; box-shadow: none; }
+  /* 錄用：蓋章、收走 */
+  .pk-fx { position: fixed; inset: 0; z-index: 60; pointer-events: none; }
+  .pk-fx .pk-taken { animation: pkTake 1s ease-in .25s forwards; }
+  .pk-fx .pk-stamp {
+    position: absolute; left: 50%; top: 46%; padding: 1.6cqw 5cqw; border: 1.6cqw solid currentColor; color: #a3261a; font: 900 13cqw/1.05 'Songti TC', 'Noto Serif TC', serif; letter-spacing: .1em;
+    transform: translate(-50%, -50%) rotate(-12deg); mix-blend-mode: multiply; opacity: .9; animation: pkStamp .22s ease-out both;
+  }
+}
+@keyframes pkStamp { from { transform: translate(-50%, -50%) rotate(-12deg) scale(1.9); opacity: 0; } to { transform: translate(-50%, -50%) rotate(-12deg) scale(1); opacity: .9; } }
+@keyframes pkTake { to { transform: translateY(-70vh) rotate(-10deg); opacity: 0; } }

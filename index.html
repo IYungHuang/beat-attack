@@ -1205,7 +1205,7 @@ body:not(.in-game) #skimHandLayer { display: none; }
 .sc-meta { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; color: #c6c9ec; margin-top: auto; }
 .sc-meta i { font-style: normal; color: var(--dim); margin-right: 4px; }
 .sc-meta b { color: #fff; font-variant-numeric: tabular-nums; }
-.sc-stamp, .ss-pin, .sc-take, .load-slots, .goal-note, .goal-head, .r-sheet, .det-clip, .ro-ph, .ro-nm, .ro-tp, .ro-cs, .roster-page, .pet-badge, .ecg-scr { display: none; }
+.sc-stamp, .ss-pin, .sc-take, .load-slots, .goal-note, .goal-head, .r-sheet, .det-clip, .ro-ph, .ro-nm, .ro-tp, .ro-cs, .roster-page, .pet-badge, .ecg-scr, .pk-pc, .pk-head { display: none; }
 .ss-arrow { flex: none; width: 48px; height: 64px; border-radius: 12px; border: 1px solid rgba(255,255,255,.25); background: rgba(16,12,36,.7); color: #fff; font-size: 26px; cursor: pointer; z-index: 6; }
 .ss-arrow:disabled { opacity: .3; cursor: not-allowed; }
 #ssEmpty { padding: 80px 0; font-size: 18px; color: var(--dim); }
@@ -4522,6 +4522,7 @@ document.documentElement.dataset.theme = window.__theme;
 <section class="screen" id="pickModal" hidden>
   <div class="wrap">
     <div class="title" style="font-size:30px" id="pkTitle">選一張</div>
+    <div class="pk-head" id="pkHead" aria-hidden="true"></div>
     <p class="lead" id="pkSub"></p>
     <div class="pk-progress" id="pkProgress" hidden><div class="pk-icons" id="pkIcons"></div><span class="pk-count" id="pkCount">0/0</span><button class="btn-ghost pk-auto" id="pkAuto" type="button">自動選推薦</button></div>
     <div class="tiles" id="pkTiles"></div>
@@ -8633,6 +8634,23 @@ function tileHTML(id) {
     <span class="ds">${abilDesc(a)}</span>
     <span class="cs">${a.passive ? '常駐被動' : `消耗 ${a.cost} 能量`}</span>`;
 }
+// W38 地球「新人報到」：三選一的每張牌＝一份應徵者的人事卡（照片、代號、專長、消耗、手法），攤在桌上；點了蓋「錄用」章收走。
+function pickPersonnel(id) {
+  const a = ABIL[id];
+  return `<span class="pk-pc" aria-hidden="true"><span class="pk-ph" style="background-image:url(${arcanaUrl(id)})"></span><span class="pk-nm">${a.name}</span>`
+    + `<span class="pk-tp">${RARITY[a.rar]} · ${a.type}${isHex(id) ? ' · 只對對手有效' : ''}</span><span class="pk-cs">${a.passive ? '常駐被動' : `消耗 ${a.cost} 能量`}</span>`
+    + `<span class="pk-ds${abilDesc(a).length > 52 ? ' long' : ''}">${abilDesc(a)}</span></span>`;
+}
+// 點了之後：在原位複製一份蓋上「錄用」章、往上收走（規則照常立刻生效，這只是畫面，不擋後面的流程）
+function pickStampFx(b) {
+  if (!ssEarth() || isReducedMotion() || !matchMedia('(min-width: 761px)').matches) return;
+  const r = b.getBoundingClientRect(), c = b.cloneNode(true);
+  c.removeAttribute('data-id'); c.classList.add('pk-taken'); c.setAttribute('aria-hidden', 'true');
+  Object.assign(c.style, { position: 'fixed', left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px', margin: '0' });
+  c.insertAdjacentHTML('beforeend', '<span class="pk-stamp">錄用</span>');
+  const host = document.createElement('div'); host.className = 'pk-fx'; host.appendChild(c); document.body.appendChild(host);
+  setTimeout(() => host.remove(), 1100);
+}
 function openPick(title, sub, ids, onPick, opts = {}) {
   // W10a2：opts.keepOpen＝連續領取時不關閉、只換卡（80ms 淡出／120ms 淡入；減少動態＝直接換）；
   // opts.recommend＝推薦卡 id（金框＋「推薦」）；opts.progress＝{ picked, total }；opts.onAuto＝「自動選推薦」。
@@ -8641,16 +8659,20 @@ function openPick(title, sub, ids, onPick, opts = {}) {
   const fill = () => {
     $('#pkTitle').textContent = title;
     $('#pkSub').textContent = sub;
+    $('#pkHead').textContent = `新人報到 · ${ids.length} 選 1`; // W38 地球的抬頭
     wrap.innerHTML = '';
+    wrap.style.setProperty('--n', String(ids.length));
     ids.forEach((id) => {
       const b = document.createElement('button');
       const owned = profile.owned[id] > 0;
       const rec = opts.recommend === id;
       b.className = `tile pickable r-${ABIL[id].rar}${owned ? '' : ' new'}${rec ? ' rec' : ''}`;
       b.dataset.id = id;
-      b.innerHTML = tileHTML(id) + (owned ? `<span class="cnt">已擁有 ×${profile.owned[id]} · 可作升級材料</span>` : '') + (rec ? '<span class="rec-badge">推薦</span>' : '');
+      b.innerHTML = tileHTML(id) + (owned ? `<span class="cnt">${ssEarth() ? '舊識' : '已擁有'} ×${profile.owned[id]} · 可作升級材料</span>` : '') + (rec ? '<span class="rec-badge">推薦</span>' : '') + pickPersonnel(id); // W38 地球：新人報到的人事卡
+      b.style.setProperty('--k', String(wrap.children.length));
       b.addEventListener('click', () => {
         if (wrap.dataset.busy) return;
+        pickStampFx(b);
         const g = grant(id);
         if (!opts.keepOpen) $('#pickModal').hidden = true;
         onPick(id, g);
