@@ -1216,7 +1216,7 @@ body.reduced-motion .home-deck.is-open > .sub-btn::before { animation: none; }
 
 /* ---------- W37b 地球任務單：協助任務的人＝名冊＋人事卡 ----------
  * 能力牌在地球是「可以找來幫忙的人」。夾板上的打字名冊一人一行（大頭照、代號、專長、消耗），方便比較；
- * 點一行＝旁邊放出那個人的人事卡（大頭照用迴紋針夾著、打字寫手法），再點一次或按「派他出勤」才夾到任務單 Q／W／E。
+ * 點一行＝旁邊放出那個人的人事卡（貼著大頭照、打字寫手法），再點一次或按「派他出勤」才夾到任務單 Q／W／E。
  * 已派的人在名冊上蓋「已派」；電腦版一頁 7 人、翻頁不捲動。只改外觀，規則不變。 */
 @media (min-width: 761px) {
   #build .wrap { grid-template-columns: auto 272px minmax(0, 1fr); grid-template-rows: auto auto 1fr; gap: 14px 1.6vw; padding-left: 3vw; }
@@ -1330,10 +1330,10 @@ body.reduced-motion .home-deck.is-open > .sub-btn::before { animation: none; }
  * 任務單收矮一點、把左下的空桌面讓給搭檔（小拍立得）與心得筆記本；點拍立得＝人事卡的位置改放搭檔資料（#build.pet-open），點名冊的人就換回人事卡。 */
 @media (min-width: 761px) {
   #build .goal-box { width: min(470px, 26vw, calc((100vh - 330px) * .797)); }
-  /* 大頭照：另一張有白邊的寫真用迴紋針夾在卡上，比卡上印的照片框大、蓋過它 */
-  #build #cardDetail .det-art { left: 5.5%; top: 3.6%; width: 33%; height: 31.4%; box-sizing: border-box; border: 2.4cqw solid #ece3cc; border-bottom-width: 3.6cqw; background: #2a2218; box-shadow: 0 3px 6px rgba(0,0,0,.5); transform: rotate(-3deg); }
+  /* 大頭照：另一張有白邊的寫真貼在卡上，比卡上印的照片框大、蓋過它 */
+  #build #cardDetail .det-art { left: 5.5%; top: 3%; width: 29.5%; height: 28%; box-sizing: border-box; border: 2.4cqw solid #ece3cc; border-bottom-width: 3.6cqw; background: #2a2218; box-shadow: 0 3px 6px rgba(0,0,0,.5); transform: rotate(-3deg); }
   #build #cardDetail .det-art .acard { filter: grayscale(.5) sepia(.3) contrast(1.05); }
-  #build #cardDetail .det-art::after { left: 18%; top: -9%; width: 4.4cqw; height: 12cqw; }
+  #build #cardDetail .det-art::after { display: none; } /* 製作人決定不用迴紋針：照片直接貼在卡上 */
   #build #cardDetail .det-nm, #build #cardDetail .tp, #build #cardDetail .cs, #build #cardDetail .lv { left: 42%; }
   #build #cardDetail .det-nm { font-size: 6cqw; }
 
@@ -1351,7 +1351,7 @@ body.reduced-motion .home-deck.is-open > .sub-btn::before { animation: none; }
     font: 900 13px/1.1 'Songti TC', 'Noto Serif TC', serif; letter-spacing: .1em; opacity: .85; mix-blend-mode: multiply;
   }
   #build .pet-badge:hover, #build .pet-badge:focus-visible, #build.pet-open .pet-badge { transform: rotate(-3deg) translateY(-6px); outline: none; }
-  #build #bTalents { position: fixed; left: calc(3vw + min(470px, 26vw, calc((100vh - 330px) * .797)) + 1.6vw); right: auto; top: auto; bottom: 70px; } /* 心得筆記本：名冊夾板下面的空桌面 */
+  #build #bTalents { position: fixed; left: calc(4.5vw + 175px); right: auto; top: auto; bottom: 60px; } /* 心得筆記本：搭檔拍立得旁邊 */
 
   /* 搭檔資料：平常收起來；點拍立得才攤在人事卡的位置 */
   #build:not(.pet-open) #petBox { display: none; }
@@ -1380,7 +1380,7 @@ body.reduced-motion .home-deck.is-open > .sub-btn::before { animation: none; }
 #build #btnStart:active:not(:disabled) .ecg-scr { transform: translateY(2px) scale(.985); }
 @media (min-width: 761px) {
   /* 收工箱整個放進畫面右下角；心電圖監視器擺在箱子左邊 */
-  #build #bBack { right: 24px; bottom: 22px; width: min(300px, 22vw); height: auto; aspect-ratio: 400 / 282; }
-  #build #btnStart { position: absolute; right: calc(30px + min(300px, 22vw)); bottom: 24px; width: min(340px, 26vw); height: auto; aspect-ratio: 900 / 509; margin: 0; } /* 監視器本體約是箱子的一半寬 */
+  #build #bBack { right: 24px; bottom: 22px; width: min(360px, 26.4vw); height: auto; aspect-ratio: 400 / 282; }
+  #build #btnStart { position: absolute; right: calc(70px + min(360px, 26.4vw)); bottom: 24px; width: min(340px, 26vw); height: auto; aspect-ratio: 900 / 509; margin: 0; } /* 監視器本體約是箱子的一半寬 */
   #build #btnStart::after { left: 34%; }
 }
