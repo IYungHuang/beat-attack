@@ -80,6 +80,11 @@ The same old steel flip-top lighter covered in carved tally marks, realistic PBR
 The same steel flip-top lighter with tally marks and the burnt photograph, realistic PBR, a ring of several house keys blackened by fire hanging from a wire loop on the lighter, a tall steady flame, scorched and blistered metal. Isolated object, neutral grey background, no text.
 ```
 
+## 檔名與放置
+
+`assets/art/tokens/earth/<信物>-lv<1~3>.glb`；信物代號：流明＝`lume`、宵＝`noct`、裂爪＝`rend`、灼痕＝`scorch`（例：`assets/art/tokens/earth/lume-lv1.glb`）。
+放進來後要在 `src/beliefs.js` 的 `TOKENS` 登記（例：`TOKENS.earth = { lume: [1, 2, 3] }`），沒登記的不會去載，詳情頁照舊顯示圖騰。
+
 ## 生成後
 
 - 給我檔案路徑即可；我量尺寸、對齊三層、接到詳情頁 3D 舞台、拍立得與畫面小標示，並做噴漆剪影。
