@@ -4340,7 +4340,7 @@ document.documentElement.dataset.theme = window.__theme;
         <span class="lbl">ACADEMY SIMULATION // DRILLS</span>
         <h2 id="trTitle">⚔️ 戰術訓練所 // TACTICAL ACADEMY</h2>
       </div>
-      <button class="btn-dialog-close" id="trClose" type="button" aria-label="關閉訓練所 (ESC)">✕</button>
+      <button class="btn-dialog-close" id="trClose" type="button" aria-label="關閉訓練所 (ESC)" data-tag="收工">✕</button>
     </header>
 
     <div class="training-body">
@@ -4355,7 +4355,7 @@ document.documentElement.dataset.theme = window.__theme;
             </div>
             <p class="tr-card-desc">掌握雙生拍牌、花色法則判定、跨軌共鳴（Space）與基礎防禦。</p>
           </div>
-          <button class="btn-main tr-act-btn" id="mTut1" type="button">開始特訓 1</button>
+          <button class="btn-main tr-act-btn" id="mTut1" type="button" data-tag="第一卷 · 操作">開始特訓 1</button>
         </div>
 
         <!-- 教學 2 卡片 -->
@@ -4367,7 +4367,7 @@ document.documentElement.dataset.theme = window.__theme;
             </div>
             <p class="tr-card-desc">掌握 Q / W / E 能力卡攻防干擾、連擊疊層與連線獎勵。</p>
           </div>
-          <button class="btn-main tr-act-btn" id="mTut2" type="button" disabled>🔒 鎖定中</button>
+          <button class="btn-main tr-act-btn" id="mTut2" type="button" disabled data-tag="第二卷 · 構築">🔒 鎖定中</button>
         </div>
 
         <!-- W24 機制圖鑑（取代核心戰術示範入口；戰術圖解是圖鑑第一項） -->
@@ -4379,7 +4379,7 @@ document.documentElement.dataset.theme = window.__theme;
             </div>
             <p class="tr-card-desc">教學教過、對戰中碰過的機制都在這裡：看說明、看示範、練一下。</p>
           </div>
-          <button class="btn-ghost tr-act-btn" id="mCodex" type="button">打開圖鑑</button>
+          <button class="btn-ghost tr-act-btn" id="mCodex" type="button" data-tag="機制">打開圖鑑</button>
         </div>
       </div>
 
@@ -8143,7 +8143,10 @@ function renderTrainingUI() {
   }
 
   const hint = $('#trHintText');
-  if (hint) {
+  $('#trainingModal').dataset.t1 = t1 ? '1' : '0'; $('#trainingModal').dataset.t2 = t2 ? '1' : '0'; // W42 地球：錄音帶上的勾與橡皮筋
+  if (hint && ssEarth()) { // W42 地球：桌上的鉛筆字
+    hint.textContent = t1 && t2 ? '兩卷都聽完了。想再複習就再放一次。' : t1 ? '接著聽第二卷：聽完就能派人、去黑市。' : '先從第一卷聽起。';
+  } else if (hint) {
     if (t1 && t2) {
       hint.textContent = '戰術特訓已全部完成！你已解鎖所有系統功能，可隨時重溫基礎或直接進行主線對戰。';
     } else if (t1) {
