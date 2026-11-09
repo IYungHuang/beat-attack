@@ -22,7 +22,7 @@
   };
   // 已經放進專案的信物 3D 檔：{ 陣營: { 信物: [有的層級] } }。製作人生成好、檔案放進 assets/art/tokens/ 後在這裡登記，
   // 沒登記就不去抓（不會在主控台留下 404），詳情頁照舊顯示圖騰。
-  var TOKENS = { earth: { noct: [1] } };
+  var TOKENS = { earth: { noct: [1, 2] } };
   // 主題 → 陣營（只改外觀）：目前只有地球（dystopia）有信物；其他主題等世界觀與美術定了再接
   var THEME_FACTION = { dystopia: 'earth' };
 

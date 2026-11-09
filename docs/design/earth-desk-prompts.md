@@ -156,3 +156,17 @@ A single small battered portable 1980s cardiac monitor lying flat on its back, s
 ```
 
 螢幕位置與大小我從圖上量，量好後才接程式。
+
+---
+
+# 監視帶＝錄影機＋監視螢幕（W40）
+
+回放（監視帶）頁：桌上一台舊錄影機連著一台小型映像管監視螢幕，旁邊放著那卷錄影帶（沿用第 8 項的 VHS）。
+螢幕上的字（日期時間、CAM 01、原場分數）由程式畫，所以圖上的螢幕要**全黑、沒亮、沒有任何字**。同樣去背，沿用「共同風格（俯視版）」，和心電圖監視器（第 11 項）同一種擺法。
+
+## 12. 錄影機＋小型映像管監視螢幕 — 1400×1000，俯視，去背
+```
+A small battered 1980s portable CRT security monitor and an old VHS video cassette recorder lying flat on a surface, seen from directly above at a slight angle, the monitor resting face-up on top of the recorder, scratched beige and grey plastic, the rectangular CRT screen completely blank, dark and unlit (no image, no text, no numbers), the recorder front with an empty cassette slot flap and a row of worn square push buttons (play, stop, rewind, fast-forward, eject) with faded unreadable symbols, a coiled grey coaxial cable and a power cord trailing out of frame, dust and tape residue. No readable text.
+```
+
+螢幕位置與大小、各個按鈕的位置我從圖上量，量好後才接程式。

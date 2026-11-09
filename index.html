@@ -1205,7 +1205,7 @@ body:not(.in-game) #skimHandLayer { display: none; }
 .sc-meta { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; color: #c6c9ec; margin-top: auto; }
 .sc-meta i { font-style: normal; color: var(--dim); margin-right: 4px; }
 .sc-meta b { color: #fff; font-variant-numeric: tabular-nums; }
-.sc-stamp, .ss-pin, .sc-take, .load-slots, .goal-note, .goal-head, .r-sheet, .det-clip, .ro-ph, .ro-nm, .ro-tp, .ro-cs, .roster-page, .pet-badge, .ecg-scr, .pk-pc, .pk-head { display: none; }
+.sc-stamp, .ss-pin, .sc-take, .load-slots, .goal-note, .goal-head, .r-sheet, .det-clip, .ro-ph, .ro-nm, .ro-tp, .ro-cs, .roster-page, .pet-badge, .ecg-scr, .pk-pc, .pk-head, .rp-osd, .rp-tape, #vhsOsd { display: none; }
 .ss-arrow { flex: none; width: 48px; height: 64px; border-radius: 12px; border: 1px solid rgba(255,255,255,.25); background: rgba(16,12,36,.7); color: #fff; font-size: 26px; cursor: pointer; z-index: 6; }
 .ss-arrow:disabled { opacity: .3; cursor: not-allowed; }
 #ssEmpty { padding: 80px 0; font-size: 18px; color: var(--dim); }
@@ -3917,6 +3917,7 @@ document.documentElement.dataset.theme = window.__theme;
   <div id="prog"><i id="head"></i></div>
 
   <svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="bsRough"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" seed="7"/><feDisplacementMap in="SourceGraphic" scale="6"/></filter></svg><!-- W39 噴漆剪影的毛邊 -->
+  <div id="vhsOsd" aria-hidden="true"><span class="vo-play">▶ PLAY</span><span class="vo-cam">CAM 01</span><span class="vo-sp">SP</span><span class="vo-tc">00:00:00</span></div><!-- W40 地球：看監視帶時的錄影帶畫面 -->
   <div id="ultStage" aria-hidden="true"><div class="us-dim"></div><div class="us-pet"></div><div class="us-flash"></div><div class="us-name"><span class="us-glow"></span><i class="us-ink"></i></div></div>
   <div id="ultAura" aria-hidden="true"></div>
   <main id="viewport">
@@ -4881,11 +4882,13 @@ document.documentElement.dataset.theme = window.__theme;
   <div class="wrap">
     <div class="title">回放<small>REPLAY</small></div>
     <div class="box" id="rpInfo"></div>
+    <div class="rp-osd" id="rpOsd" aria-hidden="true"></div><!-- W40 地球：監視螢幕上的螢幕字 -->
+    <div class="rp-tape" id="rpTape" aria-hidden="true"><span class="rt-case"></span><span class="rt-title"></span></div><!-- W40 地球：錄影帶上的紙膠帶標籤 -->
     <p class="hint" id="rpStatus" role="status"></p>
     <div class="cta">
-      <button class="btn-main" id="rpPlay" type="button">播放</button>
-      <label class="btn-ghost" id="rpFileLbl">開啟回放檔<input type="file" id="rpFile" accept=".bareplay,application/json" hidden></label>
-      <button class="btn-ghost" id="rpBack" type="button">回主選單</button>
+      <button class="btn-main" id="rpPlay" type="button" data-tag="播放"><span class="w-def">播放</span><span class="w-earth">播放</span></button>
+      <label class="btn-ghost" id="rpFileLbl" data-tag="換一卷"><span class="w-def">開啟回放檔</span><span class="w-earth">換一卷</span><input type="file" id="rpFile" accept=".bareplay,application/json" hidden></label>
+      <button class="btn-ghost" id="rpBack" type="button" data-tag="收工"><span class="w-def">回主選單</span><span class="w-earth">收工</span></button>
     </div>
     <p class="hint">回放只重現輸入：同一個種子、同一套配裝、同樣的按鍵時間，結果會和原場一模一樣。觀看時不能操作，不發獎勵、不寫存檔。</p>
   </div>
@@ -8813,6 +8816,7 @@ function stopAll() {
   ultClear(); // W14c
   leaveOnline();
   soloDrv = null; soloShadow = null; recorder = null; playback = null; dailyRun = null; lead = null; // W10c1／W10c2／W10c3；B7①
+  vhsOsd(false);
   state.running = false; state.playing = false; state.mode = 'menu';
   clearTimeout(tut.timer);
   tut.active = false;
@@ -10205,6 +10209,7 @@ function startSong(def, opts) {
   soloDrv = null; soloShadow = null; recorder = null; lastReplay = null;
   dailyRun = opts.daily || null;
   playback = opts.replay ? { rep: opts.replay, i: 0, offset: opts.replay.s0 - songStart } : null;
+  vhsOsd(!!playback); // W40 地球：看監視帶時畫面像錄影帶
   if (playback) { // W10c2：觀看回放——引擎時間軸用原場的 s0，在每個格點之後餵當時的輸入
     soloDrv = BA.createSoloDriver({ match, S0: playback.rep.s0, step: STEP, totalSteps: TOTAL_STEPS, schedule: scheduleRulesStep, afterGrid: feedPlayback });
     soloShadow = BA.createMatch({ env: BA.matchEnvFromChart(def, { songStart, seed: dealSeed }), init: { world: { dealPlan: match.world.dealPlan } } });
@@ -12302,6 +12307,13 @@ function openReplay(rep, err) {
   const r = rep.result || {};
   $('#rpInfo').innerHTML = `<b>${esc(title)}</b><br>對手：${rep.novaOn ? 'NOVA' + (rep.nova && BA.novaLevelMeta[rep.nova] ? ' · ' + BA.novaLevelMeta[rep.nova].name : '') : '無'} · 種子 #${esc(rep.seed)}<br>卡組：${names || '—'}<br>原場分數：${esc(r.score != null ? r.score : '—')}　最大連擊：${esc(r.maxCombo != null ? r.maxCombo : '—')}${r.nova != null ? `　NOVA：${esc(r.nova)}` : ''}<br><small>${rep.inputs.length} 筆輸入</small>`;
   $('#rpStatus').textContent = problems.join('；');
+  { // W40 地球：螢幕字（錄影帶的白色等寬字）＋錄影帶標籤（案號、曲名）
+    const ti = def ? songList().findIndex((x) => x.id === def.id) : -1;
+    const kase = ti >= 0 ? '案 ' + String(ti + 1).padStart(3, '0') : '案 ---';
+    $('#rpOsd').innerHTML = `<b>CAM 01</b><span>${kase}　${esc(title)}</span><span>SCORE ${r.score != null ? r.score : '----'}　COMBO ${r.maxCombo != null ? r.maxCombo : '--'}</span>`
+      + `<span>${rep.novaOn ? 'NOVA ' + (r.nova != null ? r.nova : '----') : 'NOVA OFF'}　SEED ${esc(rep.seed)}</span><span>${(rep.inputs || []).length} EVT</span><i>${def ? '■ STOP' : 'NO TAPE'}</i>`;
+    $('#rpTape .rt-case').textContent = kase; $('#rpTape .rt-title').textContent = title;
+  }
   $('#rpPlay').hidden = !def;
   viewing = def ? rep : null;
   show('#replayView');
@@ -12313,11 +12325,28 @@ function playReplay(rep) {
   startSong(def, { kind: rep.kind, loadout: rep.loadout, rival: rep.novaOn, novaLevel: rep.nova, skill: ai.skill, castChance: ai.castChance, harmChance: ai.harmChance,
     delayMin: ai.delayMin, delayMax: ai.delayMax, hushSlip: ai.hushSlip, laneGapMs: rep.laneGapMs, maxEmptyMs: rep.maxEmptyMs, energy: rep.energy, seed: rep.seed, replay: rep });
 }
+// W40 地球：看監視帶（回放）時，對局畫面蓋一層錄影帶質感——掃描線、左上「▶ PLAY」、右下時間碼（跟著音樂時間跑）。只是畫面
+let vhsRaf = 0;
+function vhsOsd(on) {
+  const el = $('#vhsOsd');
+  cancelAnimationFrame(vhsRaf); vhsRaf = 0;
+  document.body.classList.toggle('vhs-play', !!on && ssEarth());
+  if (!el || !on || !ssEarth()) return;
+  const tc = el.querySelector('.vo-tc'), pad = (n) => String(n).padStart(2, '0');
+  let last = '';
+  const tick = () => {
+    const t = Math.max(0, audio.ctx ? audio.ctx.currentTime - songStart : 0), s = Math.floor(t);
+    const txt = `${pad(Math.floor(s / 3600))}:${pad(Math.floor(s / 60) % 60)}:${pad(s % 60)}`;
+    if (txt !== last) { tc.textContent = txt; last = txt; }
+    vhsRaf = requestAnimationFrame(tick);
+  };
+  tick();
+}
 function finishPlayback() {
   const rep = playback.rep, r = rep.result || {};
   const got = { score: ME().score, maxCombo: ME().maxCombo, nova: NV().on ? NV().score : null };
   const same = r.score === got.score && r.maxCombo === got.maxCombo && (r.nova == null || r.nova === got.nova);
-  playback = null; soloDrv = null;
+  playback = null; soloDrv = null; vhsOsd(false);
   openReplay(rep);
   $('#rpStatus').textContent = `播放完畢：分數 ${got.score}、最大連擊 ${got.maxCombo}${got.nova != null ? `、NOVA ${got.nova}` : ''}。${r.score != null ? (same ? '與原場完全相同。' : `與原場不同（原場 ${r.score}）——可能是規則已更新。`) : ''}`;
 }
@@ -13452,6 +13481,10 @@ window.addEventListener('keydown', (e) => {
     const main = $('#rCta .btn-main'), focusBtn = document.activeElement && document.activeElement.closest && document.activeElement.closest('#results button');
     if (k === 'enter' && main && (!focusBtn || focusBtn === main)) { e.preventDefault(); main.click(); return; }
     if (k === 'escape' && $('#rCta [data-act="menu"]')) { e.preventDefault(); $('#rCta [data-act="menu"]').click(); return; }
+  }
+  if (!$('#replayView').hidden && $('#settingsModal').hidden && !state.playing) { // W40 監視帶：Enter 播放、Esc 收工
+    if (k === 'enter' && !$('#rpPlay').hidden && !(document.activeElement && document.activeElement.closest && document.activeElement.closest('#replayView button:not(#rpPlay), #replayView label'))) { e.preventDefault(); $('#rpPlay').click(); return; }
+    if (k === 'escape') { e.preventDefault(); $('#rpBack').click(); return; }
   }
   if (k === 'escape' || k === 'p') {
     if (!$('#trainingModal').hidden) { closeTraining(); return; }
