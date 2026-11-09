@@ -4506,17 +4506,17 @@ document.documentElement.dataset.theme = window.__theme;
         <h4>基本包</h4>
         <p>開出 3 張，選 1 張收進卡庫。以普通卡為主，稀有 22%、傳說 3%。</p>
         <div class="price">100 金幣</div>
-        <button class="btn-main" id="buyBasic">購買並開啟</button>
+        <button class="btn-main" id="buyBasic" data-tag="薄名單 · 3 人"><span class="w-def">購買並開啟</span><span class="w-earth">買下這份</span></button>
       </div>
       <div class="pack adv">
         <div class="pack-fan" data-cards="MIRROR,TIMESTOP,STEAL,FLOW,FINALE"></div>
         <h4>進階包</h4>
         <p>開出 5 張，選 1 張收進卡庫。稀有 45%、傳說 15%。</p>
         <div class="price">250 金幣</div>
-        <button class="btn-main" id="buyAdv">購買並開啟</button>
+        <button class="btn-main" id="buyAdv" data-tag="厚名單 · 5 人"><span class="w-def">購買並開啟</span><span class="w-earth">買下這份</span></button>
       </div>
     </div>
-    <div class="cta"><button class="btn-ghost" id="sBack">回主選單</button><span class="hint" id="shopHint"></span></div>
+    <div class="cta"><button class="btn-ghost" id="sBack" data-tag="收工"><span class="w-def">回主選單</span><span class="w-earth">收工</span></button><span class="hint" id="shopHint"></span></div>
   </div>
 </section>
 
@@ -9759,7 +9759,7 @@ function openShop(note) {
   $('#buyAdv').disabled = profile.coins < 250;
   $('#shopNote').hidden = !note;
   $('#shopNote').textContent = note || '';
-  $('#shopHint').textContent = profile.coins < 100 ? '金幣不足：對戰結算會依分數發金幣' : '';
+  $('#shopHint').textContent = profile.coins < 100 ? (ssEarth() ? '錢不夠。先去接單，收工會領薪水。' : '金幣不足：對戰結算會依分數發金幣') : '';
   show('#shop');
 }
 function buyPack(kind) {
@@ -13507,6 +13507,7 @@ window.addEventListener('keydown', (e) => {
     if (k === 'enter' && main && (!focusBtn || focusBtn === main)) { e.preventDefault(); main.click(); return; }
     if (k === 'escape' && $('#rCta [data-act="menu"]')) { e.preventDefault(); $('#rCta [data-act="menu"]').click(); return; }
   }
+  if (!$('#shop').hidden && $('#pickModal').hidden && $('#settingsModal').hidden && !state.playing && k === 'escape') { e.preventDefault(); $('#sBack').click(); return; } // W41 黑市：Esc 收工
   if (!$('#replayView').hidden && $('#settingsModal').hidden && !state.playing) { // W40 監視帶：Enter 播放、Esc 收工
     if (k === 'enter' && !$('#rpPlay').hidden && !(document.activeElement && document.activeElement.closest && document.activeElement.closest('#replayView button:not(#rpPlay), #replayView label'))) { e.preventDefault(); $('#rpPlay').click(); return; }
     if (k === 'escape') { e.preventDefault(); $('#rpBack').click(); return; }
