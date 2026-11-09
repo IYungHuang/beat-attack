@@ -1205,7 +1205,7 @@ body:not(.in-game) #skimHandLayer { display: none; }
 .sc-meta { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; color: #c6c9ec; margin-top: auto; }
 .sc-meta i { font-style: normal; color: var(--dim); margin-right: 4px; }
 .sc-meta b { color: #fff; font-variant-numeric: tabular-nums; }
-.sc-stamp, .ss-pin, .sc-take, .load-slots, .goal-note, .goal-head, .r-sheet, .det-clip, .ro-ph, .ro-nm, .ro-tp, .ro-cs, .roster-page, .pet-badge, .ecg-scr, .pk-pc, .pk-head, .rp-osd, .rp-tape, #vhsOsd { display: none; }
+.sc-stamp, .ss-pin, .sc-take, .load-slots, .goal-note, .goal-head, .r-sheet, .det-clip, .ro-ph, .ro-nm, .ro-tp, .ro-cs, .roster-page, .pet-badge, .ecg-scr, .pk-pc, .pk-head, .rp-vcr, .rp-tape, #vhsOsd { display: none; }
 .ss-arrow { flex: none; width: 48px; height: 64px; border-radius: 12px; border: 1px solid rgba(255,255,255,.25); background: rgba(16,12,36,.7); color: #fff; font-size: 26px; cursor: pointer; z-index: 6; }
 .ss-arrow:disabled { opacity: .3; cursor: not-allowed; }
 #ssEmpty { padding: 80px 0; font-size: 18px; color: var(--dim); }
@@ -4882,7 +4882,7 @@ document.documentElement.dataset.theme = window.__theme;
   <div class="wrap">
     <div class="title">回放<small>REPLAY</small></div>
     <div class="box" id="rpInfo"></div>
-    <div class="rp-osd" id="rpOsd" aria-hidden="true"></div><!-- W40 地球：監視螢幕上的螢幕字 -->
+    <div class="rp-vcr" id="rpVcr" aria-hidden="true"><div class="rp-glass"><div class="rp-osd" id="rpOsd"></div><canvas class="rp-crt" id="rpCrt" width="400" height="300"></canvas></div></div><!-- W40 地球：錄影機＋監視螢幕（vcr-top.webp），螢幕字貼在映像管上 -->
     <div class="rp-tape" id="rpTape" aria-hidden="true"><span class="rt-case"></span><span class="rt-title"></span></div><!-- W40 地球：錄影帶上的紙膠帶標籤 -->
     <p class="hint" id="rpStatus" role="status"></p>
     <div class="cta">
@@ -4946,6 +4946,7 @@ document.documentElement.dataset.theme = window.__theme;
 <script src="vendor/three-gltf.min.js"></script>
 <script src="src/beliefs.js"></script>
 <script src="src/beliefToken.js"></script>
+<script src="src/crtScreen.js"></script>
 <script src="src/pageCurl.js"></script>
 <script src="src/petArt.js"></script>
 <script src="src/figMotion.js"></script>
@@ -8027,6 +8028,7 @@ function show(sel) {
   if (sel !== '#petDetail') releasePetDetail(); // W14d：離開詳情頁就釋放舞台的 WebGL context
   if (sel !== '#results') releaseResultPet(); // W13b：離開結算頁就釋放升級卡的 WebGL context
   if (sel !== '#build') rosterCurlRelease(); // W37b 離開任務單就釋放翻頁用的 WebGL context
+  if (sel !== '#replayView') rpCrtRelease(); // W40b 離開監視帶就釋放映像管的 WebGL context
   else requestAnimationFrame(remountResultPet);
   setHomeThemeMenu(false);
   if (sel !== '#pause') {
@@ -12293,6 +12295,26 @@ function downloadReplay(rep) {
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 }
 let viewing = null; // 回放畫面目前載入的回放
+// W40b 地球監視帶：錄影機圖以 1200×781 設計座標排版（螢幕字用 matrix3d 貼在映像管上），整組依視窗縮放
+// W40b 螢幕字畫在弧形的映像管上（src/crtScreen.js）；WebGL 不能用就留著 HTML 的字
+let rpCrt = null;
+function rpCrtDraw(lines) {
+  const cv = $('#rpCrt');
+  if (!cv || !ssEarth() || !BA.crtScreen) return;
+  if (!rpCrt) rpCrt = BA.crtScreen(cv, 400, 300);
+  $('#rpVcr').classList.toggle('crt-on', !!rpCrt);
+  if (rpCrt) rpCrt.draw(lines);
+}
+function rpCrtRelease() {
+  if (rpCrt) { rpCrt.dispose(); rpCrt = null; const cv = $('#rpCrt'); if (cv) cv.replaceWith(cv.cloneNode(false)); } // 丟掉的 context 不能再用：換一張新畫布
+  const v = $('#rpVcr'); if (v) v.classList.remove('crt-on');
+}
+function rpVcrFit() {
+  const v = $('#rpVcr'); if (!v) return;
+  const w = Math.min(900, innerWidth * 0.6, (innerHeight * 0.62) / 0.651);
+  v.style.setProperty('--rp-s', (w / 1200).toFixed(4)); document.documentElement.style.setProperty('--rp-h', Math.round(w * 0.651) + 'px');
+}
+addEventListener('resize', () => { if (!$('#replayView').hidden) rpVcrFit(); });
 function openReplay(rep, err) {
   stopAll();
   viewing = null;
@@ -12313,8 +12335,11 @@ function openReplay(rep, err) {
     $('#rpOsd').innerHTML = `<b>CAM 01</b><span>${kase}　${esc(title)}</span><span>SCORE ${r.score != null ? r.score : '----'}　COMBO ${r.maxCombo != null ? r.maxCombo : '--'}</span>`
       + `<span>${rep.novaOn ? 'NOVA ' + (r.nova != null ? r.nova : '----') : 'NOVA OFF'}　SEED ${esc(rep.seed)}</span><span>${(rep.inputs || []).length} EVT</span><i>${def ? '■ STOP' : 'NO TAPE'}</i>`;
     $('#rpTape .rt-case').textContent = kase; $('#rpTape .rt-title').textContent = title;
+    rpCrtDraw([{ text: 'CAM 01', big: true }, { text: `${kase}　${title}` }, { text: `SCORE ${r.score != null ? r.score : '----'}  COMBO ${r.maxCombo != null ? r.maxCombo : '--'}` },
+      { text: rep.novaOn ? `NOVA ${r.nova != null ? r.nova : '----'}  SEED ${rep.seed}` : `NOVA OFF  SEED ${rep.seed}` }, { text: `${(rep.inputs || []).length} EVT` }, { text: def ? '■ STOP' : 'NO TAPE', gapBefore: true }]);
   }
   $('#rpPlay').hidden = !def;
+  rpVcrFit();
   viewing = def ? rep : null;
   show('#replayView');
 }
