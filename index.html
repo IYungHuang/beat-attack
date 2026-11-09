@@ -3916,6 +3916,7 @@ document.documentElement.dataset.theme = window.__theme;
   </header>
   <div id="prog"><i id="head"></i></div>
 
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="bsRough"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" seed="7"/><feDisplacementMap in="SourceGraphic" scale="6"/></filter></svg><!-- W39 噴漆剪影的毛邊 -->
   <div id="ultStage" aria-hidden="true"><div class="us-dim"></div><div class="us-pet"></div><div class="us-flash"></div><div class="us-name"><span class="us-glow"></span><i class="us-ink"></i></div></div>
   <div id="ultAura" aria-hidden="true"></div>
   <main id="viewport">
@@ -4822,6 +4823,7 @@ document.documentElement.dataset.theme = window.__theme;
       <div class="pd-info">
         <div class="pd-form" id="pdForm" aria-live="polite"></div>
         <p class="pd-lore" id="pdLore"></p>
+        <p class="pd-belief" id="pdBelief" hidden></p>
         <div class="pd-late">
           <h4 class="pd-sec">能力</h4>
           <p class="pd-rules" id="pdRules"></p>
@@ -4938,6 +4940,9 @@ document.documentElement.dataset.theme = window.__theme;
 <script src="src/art.js"></script>
 <script src="vendor/three.min.js"></script>
 <script src="vendor/three-postprocessing.min.js"></script>
+<script src="vendor/three-gltf.min.js"></script>
+<script src="src/beliefs.js"></script>
+<script src="src/beliefToken.js"></script>
 <script src="src/pageCurl.js"></script>
 <script src="src/petArt.js"></script>
 <script src="src/figMotion.js"></script>
@@ -5543,6 +5548,7 @@ function onSideEvent(e, sd) {
       updateHud();
       if (petFx) petFx.play(e); // 晶片 .act、名牌、宵的能量條立即下降＋殘影都由 petFx 依時間軸處理
       else if (e.cleared === 'ENERGY') renderRival();
+      beliefSpray(e); // W39 地球：畫面上噴一個信物剪影
       break;
     }
     case 'timestopEnd': popAbility(ABIL.TIMESTOP.name, 'gold'); syncLayers(); tsEndFx(); break; // W10a2：只顯示能力名＋升層光效
@@ -7402,6 +7408,19 @@ function popAt(t, text, cls, opts) {
   setTimeout(() => el.remove(), 900);
 }
 // 功能卡（能力卡）的卡名／結果統一在牌面下方；和軌道飄字一樣，暫時讓軌道標頭／NEXT 退場。
+// W39 信念網：地球的搭檔出手時，畫面上噴一個信物的模板剪影（信物剪影圖到之前先用圖騰的形狀）；只是畫面
+function beliefSpray(e) {
+  if (e.side !== 0 || isReducedMotion() || profile.reducedMotion || !BA.belief) return;
+  const fac = BA.belief.factionOf(profile.theme);
+  if (!fac || !BA.belief.inFaction(e.id, fac)) return;
+  const d = document.createElement('div');
+  d.className = 'belief-spray'; d.setAttribute('aria-hidden', 'true');
+  d.style.setProperty('--bs-c', `rgb(${BA.belief.color(e.id)})`);
+  d.style.setProperty('--bs-r', `${(Math.random() * 16 - 8).toFixed(1)}deg`);
+  d.innerHTML = BA.petIconSvg(e.id);
+  $('#app').appendChild(d);
+  setTimeout(() => d.remove(), 1400);
+}
 function popAbility(text, cls, side = 0) { popAt(null, text, cls, { below: true, side }); }
 // 回饋總入口：資料來自 BA.FEEDBACK（docs/design/feedback-matrix.md）。
 // t 可省略；audio.ctx 為 null、state.playing 為 false 都不丟錯。REDUCED 時不加 shake、無縮放/位移。
@@ -8997,7 +9016,9 @@ function releasePetDetail() {
   const el = $('#pdStage');
   if (!petDetail) return;
   clearTimeout(petDetail.thumbTimer);
-  if (el && el.__petArt && window.BA && BA.petArt) BA.petArt.unmount(el);
+  if (el && el.__petArt && el.__petArt.isToken) { el.__petArt.dispose(); el.__petArt = null; } // W39 信物舞台
+  else if (el && el.__petArt && window.BA && BA.petArt) BA.petArt.unmount(el);
+  if (el && el.__token) { el.__token.dispose(); el.__token = null; } // 還在載的信物
   petDetail.view = null;
   petDetail.playing = false;
   $('#petDetail').classList.remove('is-playing');
@@ -9044,6 +9065,8 @@ function paintPetDetailText(f, late) {
     tag.textContent = petDetailCond(f);
   } else if (tag) tag.remove();
   stage.setAttribute('aria-label', `${owned ? def.name : '未知搭檔'} Lv${f} ${reached ? info.name : '剪影'}`);
+  const bl = $('#pdBelief'), fac = window.BA && BA.belief && BA.belief.factionOf(profile.theme), line = fac && BA.belief.inFaction(def.id, fac) ? BA.belief.line(def.id, f) : null; // W39 信念句（只當故事說明）
+  bl.hidden = !line; bl.textContent = line ? (reached ? `信念：${line}` : '信念：？？？') : '';
   petDetail.shown = f;
   paintPetDetailChain();
   if (!late) return;
@@ -9132,7 +9155,7 @@ function renderPetDetail(id, opts) {
   syncPetDetailEquip();
   // 舞台：先放 SVG，3D 掛得上就覆蓋
   const stage = $('#pdStage');
-  stage.classList.remove('pd-rm');
+  stage.classList.remove('pd-rm', 'is-token');
   stage.innerHTML = `<div class="pet-dex-icon">${BA.petIconSvg(id)}</div>`;
   stage.classList.toggle('pd-norings', !entry); // 地台光環只在進入時展開（重繪不重放）
   let view = null;
@@ -9151,6 +9174,7 @@ function renderPetDetail(id, opts) {
     if (view && view.prepped) petDetail.thumbTimer = setTimeout(petDetailThumbs, 0);
   }
   petDetail.view = view;
+  petDetailToken(id, { sel, autoplay, lv, entry, rm });
   if (view && !view.playing && autoplay) { petDetail.playing = false; sec.classList.remove('is-playing'); }
   if (autoplay && view) {
     paintPetDetailText(lv, true); // 能力／數值先填最終階但藏起來（.is-playing .pd-late），標題從 Lv1 開始
@@ -9162,6 +9186,30 @@ function renderPetDetail(id, opts) {
     paintPetDetailText(sel, true);
     $('#pdHint').textContent = view ? '拖曳旋轉' : '';
   }
+}
+// W39 信念網：這個陣營有這隻搭檔的信物 3D 檔（assets/art/tokens/<陣營>/<信物>-lv<n>.glb）就換成信物；
+// 檔案還沒到（或 file:// 開、載不到）就什麼都不做，舞台照舊是圖騰。信物 view 的介面和 petArt 一樣，其餘詳情頁程式不用改。
+function petDetailToken(id, o) {
+  const fac = BA.belief && BA.belief.factionOf(profile.theme), stage = $('#pdStage');
+  if (!fac || !BA.belief.tokenLevel(id, fac, 1) || !BA.beliefToken || !window.THREE || !THREE.GLTFLoader) return;
+  if (location.protocol === 'file:' && !/^data:/.test(BA.belief.tokenUrl(id, fac, BA.belief.tokenLevel(id, fac, 1)))) return; // 直接開檔案時瀏覽器不准讀 GLB（只會在主控台留錯），照舊圖騰
+  const keep = petDetail;
+  const tv = BA.beliefToken.mount(stage, (lv) => { const k = BA.belief.tokenLevel(id, fac, lv); return k ? BA.belief.tokenUrl(id, fac, k) : null; }, { // 還沒到的層先用最接近的那層
+    size: Math.round(stage.clientWidth || 420), form: o.autoplay ? 1 : o.sel, drag: true, spin: o.rm ? 0 : 0.25,
+    onForm: (f) => { if (petDetail.playing) paintPetDetailText(f, false); },
+    onDone: () => { if (petDetail.playing) { petDetail.sel = petDetail.lv; petDetailFinish(); } },
+    onPrep: () => { petDetail.thumbTimer = setTimeout(petDetailThumbs, 0); },
+    onReady: (v) => {
+      if (keep !== petDetail || petDetail.id !== id || stage.__token !== v) { v.dispose(); return; }
+      stage.__token = null;
+      if (stage.__petArt && !stage.__petArt.isToken && BA.petArt) BA.petArt.unmount(stage); // 圖騰收掉，換信物
+      stage.querySelectorAll('.pet-dex-icon').forEach((n) => n.remove());
+      stage.__petArt = v; stage.classList.add('is-token'); petDetail.view = v;
+      if (petDetail.playing) v.play([1, 2, 3].slice(0, o.lv));
+    },
+    onFail: () => { if (stage.__token === tv) stage.__token = null; },
+  });
+  stage.__token = tv;
 }
 function syncPetDetailEquip() {
   const id = petDetail.id, owned = petDetail.owned, on = owned && BA.petEquippedList(profile).indexOf(id) >= 0;
@@ -10864,6 +10912,12 @@ function ultWrite(st, id) { // 停發小節開演時呼叫：一個字一段，�
 }
 function ultSetArt(st, id) {
   st.dataset.ult = id;
+  { // W39 信念網：地球的奧義墨色＝這個信念的顏色（三條軸混出來）；其他主題照舊
+    const pet = BA.petList && BA.petList().find((p) => p.ult && p.ult.id === id), fac = BA.belief && BA.belief.factionOf(profile.theme);
+    const c = pet && fac && BA.belief.inFaction(pet.id, fac) ? BA.belief.color(pet.id) : null;
+    if (c) { st.style.setProperty('--ult-ink', `linear-gradient(180deg, rgb(${c.map((v) => Math.round(v + (255 - v) * .55))}), rgb(${c}))`); st.style.setProperty('--ult-glow', `rgb(${c})`); }
+    else { st.style.removeProperty('--ult-ink'); st.style.removeProperty('--ult-glow'); }
+  }
   ultCells(st, id);
   const uri = BA.ultArt && BA.ultArt[id];
   if (uri && st.dataset.art !== id) { st.style.setProperty('--ult-svg', `url("${uri}")`); st.dataset.art = id; }
