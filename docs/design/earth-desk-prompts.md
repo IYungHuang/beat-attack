@@ -184,3 +184,20 @@ Two sealed manila envelopes lying flat side by side on a surface, seen from dire
 ```
 
 13 的左右兩份我會從圖上切開，各自當一個按鈕。
+
+---
+
+# 練手＝教學錄音帶（W42）
+
+練手（戰術訓練所）：某個老前輩留下的教學錄音帶，放在桌上的舊卡帶錄音機（沿用 deck-top）旁邊。
+第一卷＝教學 1（操作）、第二卷＝教學 2（構築）；機制圖鑑＝一盒手寫索引卡。標籤上的字由程式寫，圖上**不要有可讀的字**。**從正上方往下看**、去背。
+
+## 14. 兩卷舊錄音帶 — 1600×900，俯視，去背
+```
+Two old compact audio cassette tapes lying flat side by side on a surface, seen from directly above, scratched clear and smoky plastic shells with visible brown tape wound on the two reels, each with a blank yellowed paper label stuck across the top half, the left one slightly worn and used, the right one still bound with a thick rubber band around it, dust and small scratches. No readable text.
+```
+
+## 15. 裝索引卡的小卡片盒 — 1000×800，俯視，去背
+```
+A single small battered metal index card box lying flat, seen from directly above, the lid open and pushed back, inside a tightly packed row of worn yellowed index cards with a few colored divider tabs sticking up, chipped olive-green paint, a blank masking tape strip on the front. No readable text.
+```
