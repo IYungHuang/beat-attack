@@ -104,3 +104,55 @@ A single empty instant-photo frame lying flat, yellowed white border with thumb 
 A single battered pocket notebook lying closed and flat, seen from directly above, cracked dark brown leather or oilcloth cover, softened rounded corners, a thick elastic band across it, a stubby pencil tucked under the band, a few loose paper slips and a dog-eared page sticking out of the edge, water stains and thumb-worn patches. No readable text on the cover.
 ```
 大小約卡帶機的六成；桌上只在有天賦點數時出現。
+
+---
+
+# 結果頁「結案」：同一張任務單回到桌上（W37）
+
+同樣是俯視桌面，沿用上面的「共同風格（俯視版）」與去背開頭。
+
+## 7. 薪水袋（金幣／領獎勵）— 1024×1024，俯視，去背
+```
+A single small worn manila pay envelope lying flat, seen from directly above, flap torn open, a few folded banknotes and a couple of old coins peeking out, a faint rubber-stamped grid on the front with empty boxes, creased and greasy fingerprints, one corner dog-eared. No readable text.
+```
+
+## 8. 監視帶（回放：分享／下載）— 1024×768，俯視，去背
+（第一版寫成錄音帶是錯的：監視帶是監視器錄影用的錄影帶，要和開工的卡帶錄音機分得出來。）
+```
+A single old VHS videotape cassette lying flat, seen from directly above, scuffed black plastic shell with the two large tape windows showing dark brown tape on the reels, a peeling white paper label strip with a blank handwritten area and a strip of masking tape, a cracked corner, dust and fingerprints, partly sticking out of a worn grey cardboard sleeve. No readable text.
+```
+
+先生 7；8 看效果再決定（沒有圖時用紙膠帶標籤代替）。
+
+---
+
+# 任務單「名冊＋人事卡」（W37b）
+
+能力牌在地球是「協助任務的人」：夾板上的名冊一人一行，點了放出那個人的人事卡。同樣俯視、去背，沿用「共同風格（俯視版）」。
+文字（姓名、專長、消耗、手法）都由程式打上去，所以圖上的紙一律空白、不要有可讀的字。
+
+## 9. 名冊夾板 — 900×1250，俯視，去背
+```
+A single old hardboard clipboard lying flat, seen from directly above, scratched brown masonite board with worn edges, a heavy rusted steel spring clip at the top center, holding one blank yellowed typing sheet with faint printed horizontal ruled lines and a narrow empty column at the left edge, the paper slightly curled at the bottom corners, coffee stain, fingerprints. No readable text.
+```
+
+## 10. 人事卡（空白）— 1000×1300，俯視，去背
+```
+A single blank aged personnel record index card lying flat, seen from directly above, thick yellowed card stock with soft rounded worn corners, a faint printed empty rectangle for an ID photo in the upper-left corner, a few faint printed empty field lines to the right of it and a larger empty ruled area below, a punched hole near the bottom edge, light foxing, a small rust mark where a paper clip used to be. No readable text.
+```
+
+先生 9；10 看效果再決定。
+
+---
+
+# 開工＝心電圖監視器（W37c）
+
+開工不用卡帶機了：桌上是一台舊的攜帶式心電圖監視器，貼片和導線散在旁邊。按下去＝貼上貼片、螢幕上的平線跳出心跳，然後出發。
+螢幕上的心電圖線由程式即時畫，所以圖上的螢幕要是全黑、沒有線也沒有字。同樣俯視、去背，沿用「共同風格（俯視版）」。
+
+## 11. 心電圖監視器＋貼片＋導線 — 1200×1000，俯視，去背
+```
+A single small battered portable 1980s cardiac monitor lying flat on its back, seen from directly above, scratched off-white and grey plastic case with a carrying handle, a rectangular dark green-black CRT screen that is completely blank and unlit (no lines, no numbers), a few worn round knobs and toggle switches, a coiled grey patient cable plugged into the side that splits into three thin lead wires, each ending in a round white foam electrode pad with a metal snap stud, two pads still on their peeled backing paper and one loose, the wires loosely tangled across the frame. No readable text.
+```
+
+螢幕位置與大小我從圖上量，量好後才接程式。

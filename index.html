@@ -1205,7 +1205,7 @@ body:not(.in-game) #skimHandLayer { display: none; }
 .sc-meta { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; color: #c6c9ec; margin-top: auto; }
 .sc-meta i { font-style: normal; color: var(--dim); margin-right: 4px; }
 .sc-meta b { color: #fff; font-variant-numeric: tabular-nums; }
-.sc-stamp, .ss-pin, .sc-take, .load-slots, .goal-note, .goal-head { display: none; }
+.sc-stamp, .ss-pin, .sc-take, .load-slots, .goal-note, .goal-head, .r-sheet, .det-clip, .ro-ph, .ro-nm, .ro-tp, .ro-cs, .roster-page, .pet-badge, .ecg-scr { display: none; }
 .ss-arrow { flex: none; width: 48px; height: 64px; border-radius: 12px; border: 1px solid rgba(255,255,255,.25); background: rgba(16,12,36,.7); color: #fff; font-size: 26px; cursor: pointer; z-index: 6; }
 .ss-arrow:disabled { opacity: .3; cursor: not-allowed; }
 #ssEmpty { padding: 80px 0; font-size: 18px; color: var(--dim); }
@@ -4449,6 +4449,7 @@ document.documentElement.dataset.theme = window.__theme;
     <p class="lead">點牌選出最多 3 張上場，依序對應 Q / W / E。干擾卡只對對手有效，最多帶 2 張。</p>
     <div class="lib">
       <div class="tiles" id="ownedTiles"></div>
+      <div class="roster-page" id="rosterPage" hidden><button type="button" data-turn="-1" aria-label="上一頁">◂</button><span class="rp-no"></span><button type="button" data-turn="1" aria-label="下一頁">▸</button></div>
       <aside class="lib-det" id="cardDetail" aria-live="polite"></aside>
     </div>
     <div class="box goal-box">
@@ -4472,6 +4473,7 @@ document.documentElement.dataset.theme = window.__theme;
       <p class="hint" id="petNote">只在對 NOVA 時生效；雙人、線上、每日挑戰不套用。</p>
       <p class="hint" id="petResHint"></p>
     </div>
+    <button type="button" class="pet-badge" id="petBadge" aria-label="搭檔資料"><span class="pb-ph" aria-hidden="true"></span><span class="pb-nm"></span></button>
     <div class="cta">
       <button class="btn-main" id="btnStart" data-tag="開工"><span class="w-def">開始對戰 NOVA</span><span class="w-earth">開工</span></button>
       <button class="btn-ghost" id="bTalents" type="button" data-tag="心得" hidden><span class="w-def">天賦樹</span><span class="w-earth">心得</span></button>
@@ -4722,6 +4724,18 @@ document.documentElement.dataset.theme = window.__theme;
 
 <section class="screen" id="results" hidden>
   <div class="wrap">
+    <!-- W37 地球結算：同一張任務單回到桌上（只在躁動主題顯示；內容與下方原本的結算重複，所以對輔助技術隱藏） -->
+    <div class="r-sheet" id="rSheet" aria-hidden="true">
+      <div class="goal-head"><span class="gh-case"></span><span class="gh-title"></span></div>
+      <h3>回報</h3>
+      <ul class="goals" id="rSheetGoals"></ul>
+      <p class="rs-line" id="rSheetLine"></p>
+      <p class="rs-loot" id="rSheetLoot"></p>
+      <div class="rs-cards" id="rSheetCards"></div>
+      <span class="rs-grade" id="rSheetGrade"></span>
+      <span class="rs-verdict" id="rSheetVerdict"></span>
+      <span class="rs-record" id="rSheetRecord" hidden>新紀錄</span>
+    </div>
     <div class="vs" id="rVs"></div>
     <div class="cta" style="gap:24px">
       <div class="grade" id="rGrade">A</div>
@@ -4923,6 +4937,7 @@ document.documentElement.dataset.theme = window.__theme;
 <script src="src/art.js"></script>
 <script src="vendor/three.min.js"></script>
 <script src="vendor/three-postprocessing.min.js"></script>
+<script src="src/pageCurl.js"></script>
 <script src="src/petArt.js"></script>
 <script src="src/figMotion.js"></script>
 <script src="src/holoAd.js"></script>
@@ -7988,6 +8003,7 @@ function show(sel) {
   syncPosterWall();
   if (sel !== '#petDetail') releasePetDetail(); // W14d：離開詳情頁就釋放舞台的 WebGL context
   if (sel !== '#results') releaseResultPet(); // W13b：離開結算頁就釋放升級卡的 WebGL context
+  if (sel !== '#build') rosterCurlRelease(); // W37b 離開任務單就釋放翻頁用的 WebGL context
   else requestAnimationFrame(remountResultPet);
   setHomeThemeMenu(false);
   if (sel !== '#pause') {
@@ -8786,12 +8802,18 @@ function activePetDef() {
 function renderPetBox() {
   const box = $('#petBox');
   if (!box || !window.BA || !BA.petList) return;
-  const def = activePetDef();
+  const def = activePetDef(), badge = $('#petBadge');
+  if (badge) badge.hidden = !def;
   if (!def) { box.hidden = true; return; }
   box.hidden = false;
   const owned = BA.petOwned(profile, def.id);
   const equipped = BA.petEquippedList(profile);
   const on = owned && equipped.indexOf(def.id) >= 0;
+  if (badge) { // W37c 地球：桌上只放搭檔的小拍立得，點了才用人事卡的位置攤開搭檔資料
+    badge.querySelector('.pb-ph').innerHTML = BA.petIconSvg(def.id);
+    badge.querySelector('.pb-nm').textContent = owned ? def.name : '？？？';
+    badge.classList.toggle('equipped', on); badge.classList.toggle('locked', !owned);
+  }
   const need = def.unlockWins ? Math.max(0, def.unlockWins - (profile.wins || 0)) : 0;
   box.classList.toggle('equipped', on);
   box.classList.toggle('locked', !owned); // W12：未獲得前只顯示剪影與提示，不提前破梗
@@ -9286,8 +9308,11 @@ function renderCardDetail(id) {
     <span class="ds">${abilDesc(a)}</span>
     <span class="cs">${a.passive ? '常駐被動' : `消耗 ${a.cost} 能量`}</span>
     <span class="lv">×${profile.owned[id]} · Lv${lv}${branch ? ' · ' + branch : ''}${hint ? ` <span class="upg-hint">${hint}</span>` : ''}</span>
-    ${canUp ? `<button type="button" class="upg" data-id="${id}" title="升級後：${nextHint.replace(/[（）]/g, '') || '無額外效果'}">升級</button>` : ''}`;
+    ${canUp ? `<button type="button" class="upg" data-id="${id}" title="升級後：${nextHint.replace(/[（）]/g, '') || '無額外效果'}">升級</button>` : ''}
+    <button type="button" class="det-clip">${profile.loadout.includes(id) ? '撤回' : '派他出勤'}</button>`; // W37b 只在地球顯示
   box.querySelector('.det-art').addEventListener('click', () => openCardZoom(id));
+  box.querySelector('.det-clip').addEventListener('click', () => toggleLoadout(id));
+  box.querySelector('.ds').classList.toggle('long', abilDesc(a).length > 52); // W37b 人事卡的手法欄放不下就字小一號
   const up = box.querySelector('.upg');
   if (up) up.addEventListener('click', () => {
     const branches = (window.BA && BA.availableBranches) ? BA.availableBranches(id) : [];
@@ -9306,6 +9331,186 @@ function openCardZoom(id) {
   $('#czDesc').textContent = abilDesc(a);
   $('#cardZoom').hidden = false;
 }
+// 選／取消上場的牌（最多 loadoutSlots 張、干擾卡最多 MAX_HEX 張）
+function toggleLoadout(id) {
+  cardDetailId = id;
+  const i = profile.loadout.indexOf(id);
+  if (i >= 0) profile.loadout.splice(i, 1);
+  else if (profile.loadout.length >= (profile.loadoutSlots || 3)) { $('#buildHint').textContent = '已選滿 ' + (profile.loadoutSlots || 3) + ' 張，先取消一張再換'; renderCardDetail(id); return; }
+  else if (isHex(id) && hexCount(profile.loadout) >= MAX_HEX) { $('#buildHint').textContent = `干擾卡最多帶 ${MAX_HEX} 張`; renderCardDetail(id); return; }
+  else profile.loadout.push(id);
+  $('#buildHint').textContent = '';
+  save();
+  renderBuild();
+}
+// W37b 地球名冊：能力牌＝協助任務的人。名冊一行一人（大頭照、代號、專長、消耗），點一行＝旁邊放出他的人事卡，
+// 再點一次或按「派他出勤」才夾到任務單 Q／W／E。電腦版一頁 ROSTER_PAGE 人，翻頁跟著目前看的那個人走（不捲動）。
+const ROSTER_PAGE = 7;
+const rosterPaged = () => ssEarth() && matchMedia('(min-width: 761px)').matches;
+let rosterLastPage = null;
+function rosterMark(anim) {
+  const o = $('#ownedTiles'), tiles = [...o.querySelectorAll(':scope > .tile')];
+  const i = Math.max(0, tiles.findIndex((t) => t.dataset.id === cardDetailId)), page = Math.floor(i / ROSTER_PAGE), pages = Math.ceil(tiles.length / ROSTER_PAGE);
+  const turned = anim && rosterPaged() && rosterLastPage !== null && page !== rosterLastPage;
+  const oldRows = turned ? tiles.filter((t) => !t.classList.contains('off-page')).map((t) => t.outerHTML).join('') : '';
+  tiles.forEach((t, k) => { t.classList.toggle('pull', ssEarth() && t.dataset.id === cardDetailId); t.classList.toggle('off-page', rosterPaged() && Math.floor(k / ROSTER_PAGE) !== page); });
+  const done = (n) => { o.dataset.done = String(rosterPaged() ? Math.min(2, n) : 0); if (!o.querySelector(':scope > .ro-done')) o.insertAdjacentHTML('beforeend', '<div class="ro-done" aria-hidden="true"><i></i><i></i></div>'); };
+  if (turned) {
+    const d = page > rosterLastPage ? 1 : -1, ids = (p) => tiles.slice(p * ROSTER_PAGE, (p + 1) * ROSTER_PAGE).map((t) => t.dataset.id);
+    done(d > 0 ? rosterLastPage : page);
+    if (rosterNoFx) done(page);
+    else if (!rosterCurlFx(d, ids(rosterLastPage), ids(page), oldRows, () => done(page), window.__rosterManual)) rosterFlipFx(d, oldRows, tiles.filter((t) => !t.classList.contains('off-page')).map((t) => t.outerHTML).join(''), () => done(page));
+  }
+  else done(page);
+  if (ssEarth()) tiles.slice(Math.max(0, page - 1) * ROSTER_PAGE, (page + 2) * ROSTER_PAGE).forEach((t) => rosterImg(arcanaUrl(t.dataset.id))); // 前後頁的大頭照先載好（翻頁時畫在紙上）
+  rosterLastPage = rosterPaged() ? page : null;
+  o.classList.remove('stack-1', 'stack-2'); // 底下還壓著幾頁：露出幾條紙邊
+  const under = rosterPaged() ? Math.min(2, pages - 1 - page) : 0;
+  if (under > 0) o.classList.add('stack-' + under);
+  const pg = $('#rosterPage');
+  if (pg) { pg.hidden = !rosterPaged() || pages < 2; pg.querySelector('.rp-no').textContent = `${page + 1} / ${pages}`; }
+}
+// W37b 翻頁（3D）：BA.pageCurl 把名冊那張紙畫成一張會捲的紙（從右下角斜斜捲起、繞過夾子），名單用 canvas 畫在紙上。
+// 紙面＝夾子下緣（板上 y 86）以下的那一截，寬 217.6、高 277；畫布從板子上方 300px 開始，翻到夾板上方的紙才畫得到。
+// WebGL 不能用就回到下面的 rosterFlipFx（切條的 CSS 版）。
+const CURL_PAGE = { W: 217.6, H: 277, ox: 27, oy: 386, cw: 272, ch: 700, dur: 680 };
+let rosterCurl = null, rosterCurlBusy = null; // rosterCurl：{ canvas, gl }；rosterCurlBusy：進行中的翻頁（拖曳或自動）
+const rosterImgs = {}; // 畫紙面貼圖用的圖（紙、大頭照），先載好
+function rosterImg(url) {
+  const im = (rosterImgs[url] = rosterImgs[url] || new Image());
+  if (!im.src) { im.decoding = 'async'; im.src = url; }
+  return im;
+}
+function rosterCurlInit() {
+  if (rosterCurl) return rosterCurl.gl ? rosterCurl : null;
+  rosterCurl = { canvas: document.createElement('canvas'), gl: null };
+  rosterCurl.canvas.className = 'ro-curl'; rosterCurl.canvas.setAttribute('aria-hidden', 'true');
+  rosterCurl.gl = BA.pageCurl ? BA.pageCurl(rosterCurl.canvas, { ...CURL_PAGE, back: rosterImg('assets/art/earth-desk/roster-sheet.webp') }) : null;
+  return rosterCurl.gl ? rosterCurl : null;
+}
+function rosterCurlRelease() {
+  if (rosterCurlBusy) rosterCurlBusy.stop();
+  if (rosterCurl && rosterCurl.gl) rosterCurl.gl.dispose();
+  if (rosterCurl) rosterCurl.canvas.remove();
+  rosterCurl = null;
+}
+// 名冊一頁畫成紙面貼圖（2 倍解析度）：位置與 theme.css 的名冊一致（板上 → 紙面：x−27、y−86）
+function rosterPageCanvas(ids) {
+  const S = 2, { W, H } = CURL_PAGE, c = document.createElement('canvas');
+  c.width = Math.round(W * S); c.height = Math.round(H * S);
+  const g = c.getContext('2d'); g.scale(S, S);
+  const sheet = rosterImg('assets/art/earth-desk/roster-sheet.webp');
+  if (sheet.complete && sheet.naturalWidth) g.drawImage(sheet, 0, -15, W, 292); else { g.fillStyle = '#dccb9f'; g.fillRect(0, 0, W, H); }
+  const TYPE = "'Courier New', 'Songti TC', 'Noto Serif TC', 'PMingLiU', serif";
+  g.fillStyle = '#3a2a16'; g.font = `700 13px ${TYPE}`; g.textBaseline = 'top'; g.textAlign = 'center'; g.fillText('協 助 人 員 名 冊', W / 2 + 1, -1); g.textAlign = 'left'; // 抬頭（板上 y 84）
+  g.fillStyle = '#4e3a22'; g.font = `700 11px ${TYPE}`;
+  g.fillText('代號', 11 + 33, 18); g.fillText('專長', 11 + 113, 18); g.fillText('消耗', 11 + 163, 18);
+  g.strokeStyle = 'rgba(40,25,10,.7)'; g.lineWidth = 2; g.beginPath(); g.moveTo(11, 32); g.lineTo(209, 32); g.stroke();
+  ids.forEach((id, k) => {
+    const a = ABIL[id], y = 37 + k * 32, sel = profile.loadout.includes(id);
+    const ph = rosterImg(arcanaUrl(id));
+    g.fillStyle = '#2a2218'; g.fillRect(13, y + 2, 24, 28);
+    if (ph.complete && ph.naturalWidth) { const sw = ph.naturalWidth / 2.4, sh = sw * 28 / 24; g.save(); g.filter = 'grayscale(.6) sepia(.35)'; g.drawImage(ph, (ph.naturalWidth - sw) / 2, ph.naturalHeight * .22 - sh * .22, sw, sh, 13, y + 2, 24, 28); g.restore(); }
+    g.strokeStyle = '#e8dcc0'; g.lineWidth = 2; g.strokeRect(14, y + 3, 22, 26);
+    g.textBaseline = 'middle'; g.fillStyle = '#22180d'; g.font = `700 15px ${TYPE}`; g.fillText(a.name, 46, y + 16, 76);
+    if (!sel) { g.fillStyle = '#4e3a22'; g.font = `13px ${TYPE}`; g.fillText(a.type, 128, y + 16, 44); }
+    g.fillStyle = '#8e2216'; g.font = `700 14px ${TYPE}`; g.textAlign = 'right'; g.fillText(a.passive ? '被動' : String(a.cost), 207, y + 16); g.textAlign = 'left';
+    g.strokeStyle = 'rgba(40,25,10,.45)'; g.lineWidth = 1; g.setLineDash([1, 2]); g.beginPath(); g.moveTo(11, y + 31.5); g.lineTo(209, y + 31.5); g.stroke(); g.setLineDash([]);
+    if (sel) { g.save(); g.translate(150, y + 16); g.rotate(-0.16); g.strokeStyle = 'rgba(163,38,26,.8)'; g.lineWidth = 2; g.strokeRect(-17, -9, 34, 18); g.fillStyle = 'rgba(163,38,26,.8)'; g.font = "900 12px 'Songti TC', 'Noto Serif TC', serif"; g.textAlign = 'center'; g.fillText('已派', 0, 1); g.restore(); }
+  });
+  try { g.getImageData(0, 0, 1, 1); } catch (e) { return null; } // 圖跨來源（例如 file:// 開）會讓畫布不能上傳成貼圖：改用 CSS 版
+  return c;
+}
+// 自動翻（按鍵、翻頁鍵）或拖曳：d=1 往後（舊名單那張翻上去）、d=-1 往回（新名單那張從上方蓋下來）。回傳 false＝用不了 3D，改用 CSS 版
+function rosterCurlFx(d, oldIds, newIds, oldRows, onDone, manual) {
+  if (isReducedMotion() || profile.reducedMotion) { onDone(); return true; }
+  const rc = rosterCurlInit();
+  if (!rc) return false;
+  if (rosterCurlBusy) rosterCurlBusy.stop();
+  const o = $('#ownedTiles');
+  o.querySelectorAll('.ro-flip, .ro-hold').forEach((x) => x.remove());
+  if (rc.canvas.parentNode !== o) o.appendChild(rc.canvas);
+  if (d < 0) { const hold = document.createElement('div'); hold.className = 'ro-hold'; hold.innerHTML = `<div class="ro-face"><span class="ro-title">協 助 人 員 名 冊</span><span class="ro-head">代號　　　　　專長　　消耗</span>${oldRows.replace(/ off-page| pull/g, '').replace(/ data-id=/g, ' data-copy=')}</div>`; o.appendChild(hold); }
+  const face = rosterPageCanvas(d > 0 ? oldIds : newIds);
+  if (!face) { o.querySelectorAll('.ro-hold').forEach((x) => x.remove()); return false; }
+  rc.gl.setFront(face);
+  let t = d > 0 ? 0 : 1, raf = 0;
+  rc.gl.draw(t);
+  const finish = () => { cancelAnimationFrame(raf); rc.gl.clear(); o.querySelectorAll('.ro-hold').forEach((x) => x.remove()); rosterCurlBusy = null; onDone(); };
+  const run = (to, cb) => { const from = t, t0 = performance.now(), dur = CURL_PAGE.dur * Math.abs(to - from);
+    const step = (now) => { const k = Math.min(1, (now - t0) / Math.max(1, dur)), e = k < .5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2; t = from + (to - from) * e; rc.gl.draw(t); if (k < 1) raf = requestAnimationFrame(step); else cb(); };
+    raf = requestAnimationFrame(step); };
+  rosterCurlBusy = { stop: () => { cancelAnimationFrame(raf); finish(); }, set: (v) => { t = v; rc.gl.draw(t); }, run, get t() { return t; } };
+  if (!manual) run(d > 0 ? 1 : 0, finish);
+  return true;
+}
+// 拖曳紙角翻頁：在名冊紙的右下角按住往上拖＝往後翻；拖過一半放開就翻過去，不到一半就彈回來（名單也翻回去）
+let rosterDragging = null, rosterNoFx = false, rosterDragged = 0;
+function rosterDragStart(e) {
+  if (!rosterPaged() || rosterCurlBusy || e.button > 0) return;
+  const o = $('#ownedTiles'), r = o.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+  const ids = ownedIds(), page = Math.floor(Math.max(0, ids.indexOf(cardDetailId)) / ROSTER_PAGE);
+  if (x < 170 || y < 290 || y > 375 || page >= Math.ceil(ids.length / ROSTER_PAGE) - 1) return; // 只抓紙的右下角、而且後面還有頁
+  rosterDragging = { y0: e.clientY, x0: e.clientX, started: false, id: e.pointerId };
+}
+function rosterDragMove(e) {
+  const dg = rosterDragging;
+  if (!dg || e.pointerId !== dg.id) return;
+  const dist = (dg.y0 - e.clientY) + (dg.x0 - e.clientX) * .4;
+  if (!dg.started) {
+    if (dist < 8) return;
+    dg.started = true; rosterDragged = performance.now(); e.preventDefault();
+    window.__rosterManual = true; rosterTurn(1); window.__rosterManual = false; // 名單換到下一頁，紙停在 t=0 等手
+  }
+  if (rosterCurlBusy) rosterCurlBusy.set(Math.max(0, Math.min(1, dist / 330)));
+}
+function rosterDragEnd(e) {
+  const dg = rosterDragging;
+  rosterDragging = null;
+  if (!dg || !dg.started || !rosterCurlBusy) return;
+  const b = rosterCurlBusy;
+  if (b.t >= 0.5) b.run(1, () => b.stop());
+  else b.run(0, () => { b.stop(); rosterNoFx = true; rosterTurn(-1); rosterNoFx = false; }); // 彈回：名單也翻回原頁，不再演一次
+}
+// 翻頁演出：紙切成 ROSTER_SLICES 條巢狀排列，每條繞自己的上緣轉、下面的先動，整張紙就會彎著掀起來。
+// 往後翻＝印著舊名單的那張翻過夾子、留在夾板上方（onDone 再把它算進 .ro-done）；往回翻＝新名單那張從夾子上方蓋下來，蓋住原處的舊名單。只是畫面，名單已經換好
+const ROSTER_SLICES = 6;
+function rosterFlipFx(d, oldRows, newRows, onDone) {
+  const o = $('#ownedTiles');
+  o.querySelectorAll('.ro-flip, .ro-hold').forEach((x) => x.remove());
+  if (isReducedMotion() || profile.reducedMotion) { onDone(); return; }
+  const strip = (rows) => rows.replace(/ off-page| pull/g, '').replace(/ data-id=/g, ' data-copy=');
+  const pc = `<span class="ro-title">協 助 人 員 名 冊</span><span class="ro-head">代號　　　　　專長　　消耗</span><div class="ro-rows">${strip(d > 0 ? oldRows : newRows)}</div>`;
+  const h = 292 / ROSTER_SLICES;
+  let html = '';
+  for (let k = ROSTER_SLICES - 1; k >= 0; k--) html = `<div class="sl"><div class="f" style="background-position:0 ${-k * h}px"><div class="pc" style="top:${-k * h}px">${pc}</div></div><div class="b" style="background-position:0 ${-(ROSTER_SLICES - 1 - k) * h}px"></div>${html}</div>`;
+  if (d < 0) { const hold = document.createElement('div'); hold.className = 'ro-hold'; hold.innerHTML = `<div class="ro-face"><span class="ro-title">協 助 人 員 名 冊</span><span class="ro-head">代號　　　　　專長　　消耗</span>${strip(oldRows)}</div>`; o.appendChild(hold); }
+  const fl = document.createElement('div');
+  fl.className = 'ro-flip';
+  fl.innerHTML = html;
+  o.appendChild(fl);
+  const per = 180 / ROSTER_SLICES, dur = 300, gap = 45, total = dur + gap * (ROSTER_SLICES - 1);
+  const anims = [...fl.querySelectorAll('.sl')].map((el, k) => { // k＝0 是最上面那條（靠夾子）
+    const lead = (ROSTER_SLICES - 1 - k) * gap; // 往後翻：下緣那條先翹
+    const delay = d > 0 ? lead : total - dur - lead;
+    return el.animate(d > 0 ? [{ transform: 'rotateX(0deg)' }, { transform: `rotateX(${per}deg)` }] : [{ transform: `rotateX(${per}deg)` }, { transform: 'rotateX(0deg)' }],
+      { duration: dur, delay, easing: 'cubic-bezier(.35,.1,.35,1)', fill: 'both' });
+  });
+  Promise.all(anims.map((a) => a.finished)).then(() => { o.querySelectorAll('.ro-flip, .ro-hold').forEach((x) => x.remove()); onDone(); }).catch(() => {});
+}
+function rosterPull(id) { $('#build').classList.remove('pet-open'); renderCardDetail(id); rosterMark(true); $('#buildHint').textContent = ''; }
+// 往前後看一個人（滾輪、方向鍵）；翻頁＝跳到那一頁的第一個人
+function rosterFlip(d) {
+  const ids = ownedIds();
+  if (!ids.length) return;
+  const i = ids.indexOf(cardDetailId);
+  rosterPull(ids[Math.max(0, Math.min(ids.length - 1, (i < 0 ? 0 : i + d)))]);
+}
+function rosterTurn(d) {
+  const ids = ownedIds(), i = Math.max(0, ids.indexOf(cardDetailId));
+  const page = Math.max(0, Math.min(Math.ceil(ids.length / ROSTER_PAGE) - 1, Math.floor(i / ROSTER_PAGE) + d));
+  rosterPull(ids[page * ROSTER_PAGE]);
+}
 function renderBuild() {
   const wrap = $('#ownedTiles');
   wrap.innerHTML = '';
@@ -9319,24 +9524,19 @@ function renderBuild() {
     b.dataset.id = id;
     const mainSchool = BA.talentMain ? BA.talentMain(profile.talents) : null; // W10c5：主修流派的對應卡掛徽章（只提示、不限制）
     const badge = mainSchool && BA.TALENTS.find((x) => x.id === mainSchool).cards.includes(id) ? `<span class="tl-badge">${BA.TALENTS.find((x) => x.id === mainSchool).name}加成</span>` : '';
-    b.innerHTML = arcanaFace(id) + `<span class="slot">${idx >= 0 ? 'QWE'[idx] : ''}</span>` + badge;
-    b.addEventListener('mouseenter', () => renderCardDetail(id));
-    b.addEventListener('focus', () => renderCardDetail(id));
+    const a = ABIL[id];
+    b.innerHTML = arcanaFace(id) + `<span class="slot">${idx >= 0 ? 'QWE'[idx] : ''}</span>` + badge
+      + `<span class="ro-ph" aria-hidden="true" style="background-image:url(${arcanaUrl(id)})"></span><span class="ro-nm">${a.name}</span><span class="ro-tp">${a.type}</span><span class="ro-cs">${a.passive ? '被動' : a.cost}</span>`; // W37b 名冊的一行（只在地球顯示）
+    if (!ssEarth()) { b.addEventListener('mouseenter', () => renderCardDetail(id)); b.addEventListener('focus', () => renderCardDetail(id)); }
     b.addEventListener('click', () => {
-      cardDetailId = id;
-      const i = profile.loadout.indexOf(id);
-      if (i >= 0) profile.loadout.splice(i, 1);
-      else if (profile.loadout.length >= (profile.loadoutSlots || 3)) { $('#buildHint').textContent = '已選滿 ' + (profile.loadoutSlots || 3) + ' 張，先取消一張再換'; renderCardDetail(id); return; }
-      else if (isHex(id) && hexCount(profile.loadout) >= MAX_HEX) { $('#buildHint').textContent = `干擾卡最多帶 ${MAX_HEX} 張`; renderCardDetail(id); return; }
-      else profile.loadout.push(id);
-      $('#buildHint').textContent = '';
-      save();
-      renderBuild();
+      if (ssEarth() && cardDetailId !== id) { rosterPull(id); return; } // W37b 先看人事卡，看著的那個人再點一次才派
+      toggleLoadout(id);
     });
     wrap.appendChild(b);
   });
   renderLoadSlots();
-  renderCardDetail(ids.includes(cardDetailId) ? cardDetailId : profile.loadout[0] || ids[0]);
+  renderCardDetail(ids.includes(cardDetailId) ? cardDetailId : (ssEarth() ? ids[0] : profile.loadout[0] || ids[0]));
+  rosterMark();
   $('#btnStart').disabled = profile.loadout.length === 0 || !songList().length;
   if (!profile.loadout.length) $('#buildHint').textContent = '至少選 1 張能力卡';
   renderPetBox();
@@ -9368,13 +9568,69 @@ function renderLoadSlots() {
     box.appendChild(b);
   }
 }
+// W36 地球任務單抬頭：案號＋曲名（案號與翻舊單的順序一致；不在選歌清單裡的教學曲沒有案號）
+function fillCaseHead(head, c) {
+  const i = c ? songList().findIndex((x) => x.id === c.id) : -1;
+  head.querySelector('.gh-case').textContent = i >= 0 ? '案 ' + String(i + 1).padStart(3, '0') : '';
+  head.querySelector('.gh-title').textContent = c && c.meta ? c.meta.title : '';
+}
+// W37c 地球開工＝心電圖監視器：螢幕上的線由程式畫（掃描式：亮點從左往右寫、前面擦掉一小段）。
+// 平常是一條平線；滑鼠移上去（或鍵盤焦點）＝貼片接上，開始有心跳。只是畫面，沒有聲音。
+const ecgScr = { cv: null, raf: 0, live: false };
+function ecgWave(p) { // p＝這一拍開始後經過的秒數：P 波、QRS、T 波
+  const g = (c, w, h) => h * Math.exp(-((p - c) ** 2) / (2 * w * w));
+  return g(.08, .025, .1) - g(.17, .008, .14) + g(.2, .011, 1) - g(.23, .01, .28) + g(.42, .045, .24);
+}
+function ecgScrStart() {
+  const b = $('#btnStart');
+  if (!b || !ssEarth()) return;
+  if (!ecgScr.cv) {
+    const cv = ecgScr.cv = document.createElement('canvas');
+    cv.className = 'ecg-scr'; cv.setAttribute('aria-hidden', 'true'); b.appendChild(cv);
+    const on = () => { ecgScr.live = true; }, off = () => { ecgScr.live = false; };
+    b.addEventListener('pointerenter', on); b.addEventListener('pointerleave', off); b.addEventListener('focus', on); b.addEventListener('blur', off);
+  }
+  cancelAnimationFrame(ecgScr.raf); ecgScr.raf = 0;
+  const cv = ecgScr.cv, r = cv.getBoundingClientRect(), dpr = Math.min(2, devicePixelRatio || 1);
+  if (!r.width) return;
+  cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr);
+  const W = cv.width, H = cv.height, g = cv.getContext('2d'), ys = new Float32Array(W).fill(NaN);
+  const base = H * .58, amp = H * .4, speed = W / 2.4, gap = Math.round(W * .06); // 2.4 秒掃過整個螢幕
+  const draw = (head) => {
+    g.clearRect(0, 0, W, H);
+    g.lineWidth = 1.5 * dpr; g.lineJoin = 'round'; g.shadowColor = 'rgba(90,255,150,.8)'; g.shadowBlur = 5 * dpr;
+    g.strokeStyle = 'rgba(130,255,170,.85)'; g.beginPath();
+    let pen = false;
+    for (let x = 0; x < W; x++) { const y = ys[x]; if (y !== y) { pen = false; continue; } if (pen) g.lineTo(x, y); else { g.moveTo(x, y); pen = true; } }
+    g.stroke();
+    if (head >= 0) { g.fillStyle = '#d8ffe4'; g.beginPath(); g.arc(head, ys[head] || base, 1.8 * dpr, 0, Math.PI * 2); g.fill(); }
+  };
+  if (isReducedMotion() || profile.reducedMotion) { ys.fill(base); draw(-1); return; } // 減少動態：一條靜止的平線
+  let last = performance.now(), x = 0, beat = -9, acc = 0;
+  const step = (now) => {
+    if ($('#build').hidden || !ssEarth() || !cv.isConnected) { ecgScr.raf = 0; return; }
+    const dt = Math.min(.05, (now - last) / 1000); last = now;
+    acc += speed * dt;
+    for (; acc >= 1; acc--) {
+      const t = now / 1000 - acc / speed;
+      if (ecgScr.live && t - beat >= .8) beat = t; // 接上貼片：約每分鐘 75 下
+      ys[x] = base - amp * ecgWave(t - beat) + (Math.random() - .5) * H * .015;
+      for (let k = 1; k <= gap; k++) ys[(x + k) % W] = NaN;
+      x = (x + 1) % W;
+    }
+    draw((x + W - 1) % W);
+    ecgScr.raf = requestAnimationFrame(step);
+  };
+  ecgScr.raf = requestAnimationFrame(step);
+}
+addEventListener('resize', () => { if (!$('#build').hidden) ecgScrStart(); });
 function openBuild() {
+  $('#build').classList.remove('pet-open'); // W37c 每次進來都先看名冊的人
+  requestAnimationFrame(() => ecgScrStart());
   $('#bTalents').hidden = !(BA.talentPoints && BA.talentPoints(profile) > 0); // W10c5：解鎖後才出現
   renderGoalList();
   { const c = goalChart(); $('#buildSong').textContent = c && c.meta ? '曲目：' + c.meta.title : '';
-    const i = c ? songList().findIndex((x) => x.id === c.id) : -1; // W36 地球任務單抬頭：案號＋曲名（案號與翻舊單的順序一致）
-    $('#goalHead .gh-case').textContent = i >= 0 ? '案 ' + String(i + 1).padStart(3, '0') : '';
-    $('#goalHead .gh-title').textContent = c && c.meta ? c.meta.title : ''; }
+    fillCaseHead($('#goalHead'), c); }
   stopAll();
   preloadChartAudio(chartAudioOf(goalChart())); // 預載對戰曲音檔（開局前導只有 0.35 秒，來不及現抓）
   if (!profile.starter) {
@@ -11715,6 +11971,24 @@ function renderGoalList() {
   if (ul) { const [a, b] = goalLabels(goalChart()); ul.innerHTML = `<li>${a}</li><li>${b}</li><li>勝過 NOVA</li>`; }
 }
 renderGoalList();
+// W37 地球結算：接單時那張任務單回到桌上——目標打勾、成績打字、帶上場的牌還夾在 Q／W／E，蓋上等級章與結案章。
+// 只在躁動主題看得到（其他主題 .r-sheet 不顯示）；勝負章用字【待製作人確認】：勝＝結案、負＝退件、平＝懸案。
+function renderResultSheet({ grade, verdict, goals, acc, loot, newRecord }) {
+  const sheet = $('#rSheet');
+  fillCaseHead(sheet.querySelector('.goal-head'), chartById(state.chartId));
+  if (/^tut/.test(state.kind) && !sheet.querySelector('.gh-case').textContent) sheet.querySelector('.gh-title').textContent = '教學';
+  $('#rSheetGoals').innerHTML = '';
+  goals.forEach(([g, ok]) => { const li = document.createElement('li'); li.className = ok ? 'ok' : ''; li.textContent = g; $('#rSheetGoals').appendChild(li); });
+  sheet.classList.toggle('no-goals', !goals.length);
+  $('#rSheetLine').textContent = `得分 ${ME().score}　準確 ${Math.round(acc * 100)}%　連擊 ${ME().maxCombo}`;
+  $('#rSheetLoot').textContent = loot;
+  $('#rSheetCards').innerHTML = ME().loadout.slice(0, 3).map((id) => `<span class="rs-card">${arcanaFace(id)}</span>`).join('');
+  $('#rSheetGrade').textContent = grade;
+  $('#rSheetVerdict').textContent = { win: '結案', lose: '退件', draw: '懸案' }[verdict];
+  $('#rSheetVerdict').dataset.v = verdict;
+  $('#rSheetRecord').hidden = !newRecord;
+}
+
 function finish() {
   state.running = false; state.playing = false;
   stopTrackAudio(0.8); // 對局結束：音樂淡出停止
@@ -11816,15 +12090,19 @@ function finish() {
   $('#rRewards').hidden = kind === 'tut1';
   $('#rGoals').innerHTML = goals.map(([g, ok]) => `<li class="${ok ? 'ok' : ''}">${g}</li>`).join('');
   $('#rLoot').textContent = [coins ? `金幣 +${coins}` : '', drops ? `局內掉落：${drops}` : (kind !== 'tut1' ? '這局沒拍到能力卡' : '')].filter(Boolean).join(' · ');
+  renderResultSheet({ grade, verdict: hasRival ? verdict : 'win', goals, acc, loot: $('#rLoot').textContent, newRecord });
 
   const cta = $('#rCta');
   cta.innerHTML = '';
-  const btn = (txt, cls, fn) => { const b = document.createElement('button'); b.className = cls; b.textContent = txt; b.addEventListener('click', fn); cta.appendChild(b); return b; };
+  // act／tag：地球主題把按鈕畫成桌上物件，tag 是物件旁的膠帶標籤（W37）；文字照舊，其他主題不變
+  const EARTH_TAG = { claim: '領報酬', again: '再來一單', next: '下一單', share: '監視帶 · 分享', dl: '下載', build: '換牌', talents: '心得', menu: '收工' };
+  const btn = (txt, cls, fn, act) => { const b = document.createElement('button'); b.className = cls; b.textContent = txt; b.addEventListener('click', fn);
+    if (act) { b.dataset.act = act; b.dataset.tag = EARTH_TAG[act]; } cta.appendChild(b); return b; };
   if (kind === 'tut1') {
     profile.tut1 = true; save();
     $('#rTitle').textContent = '教學 1 完成';
-    btn('前往教學 2', 'btn-main', () => startTutorial(2));
-    btn('回主選單', 'btn-ghost', toMenu);
+    btn('前往教學 2', 'btn-main', () => startTutorial(2), 'next');
+    btn('回主選單', 'btn-ghost', toMenu, 'menu');
   } else if (kind === 'tut2') {
     $('#rTitle').textContent = '教學實戰結束';
     btn('領取目標獎勵 · 3 選 1', 'btn-main', () => {
@@ -11833,18 +12111,18 @@ function finish() {
         shopTutorial = true;
         openShop('來源 3：商城卡牌包。教學送你 150 金幣，買一包基本包，從 3 張裡選 1 張。');
       });
-    });
+    }, 'claim');
   } else {
     $('#rTitle').textContent = '對戰結束';
     if (rewardQueue.length) {
-      const b = btn(`領取目標獎勵 ×${rewardQueue.length}`, 'btn-main', () => claimNext(b));
+      const b = btn(`領取目標獎勵 ×${rewardQueue.length}`, 'btn-main', () => claimNext(b), 'claim');
     }
-    btn('再戰一次', rewardQueue.length ? 'btn-ghost' : 'btn-main', () => startMatch());
-    if (lastReplay) { btn('分享回放', 'btn-ghost', () => shareReplay(lastReplay)); btn('下載回放', 'btn-ghost', () => downloadReplay(lastReplay)); }
-    btn('卡庫與構築', 'btn-ghost', openBuild);
+    btn('再戰一次', rewardQueue.length ? 'btn-ghost' : 'btn-main', () => startMatch(), 'again');
+    if (lastReplay) { btn('分享回放', 'btn-ghost', () => shareReplay(lastReplay), 'share'); btn('下載回放', 'btn-ghost', () => downloadReplay(lastReplay), 'dl'); }
+    btn('卡庫與構築', 'btn-ghost', openBuild, 'build');
     const free = BA.talentPoints(profile) - BA.talentSpent(profile.talents);
-    if (free > 0) btn(!profile.talentIntroSeen ? '天賦樹已解鎖！' : `天賦樹 · ${free} 點可用`, talentGain > 0 ? 'btn-main' : 'btn-ghost', () => openTalents(() => show('#results')));
-    btn('回主選單', 'btn-ghost', toMenu);
+    if (free > 0) btn(!profile.talentIntroSeen ? '天賦樹已解鎖！' : `天賦樹 · ${free} 點可用`, talentGain > 0 ? 'btn-main' : 'btn-ghost', () => openTalents(() => show('#results')), 'talents');
+    btn('回主選單', 'btn-ghost', toMenu, 'menu');
   }
   renderLevelHint(kind, verdict);
   $('#coach').hidden = true;
@@ -12051,6 +12329,14 @@ $('#tlReset').addEventListener('click', () => {
 });
 $('#tlBack').addEventListener('click', () => (talentBack || toMenu)());
 $('#bTalents').addEventListener('click', () => openTalents(openBuild));
+// W37b 地球名冊：在名冊上滾滾輪＝往前後看一個人；翻頁鍵
+$('#petBadge').addEventListener('click', () => $('#build').classList.toggle('pet-open'));
+$('#ownedTiles').addEventListener('wheel', (e) => { if (!rosterPaged()) return; e.preventDefault(); rosterFlip(e.deltaY > 0 ? 1 : -1); }, { passive: false });
+$('#rosterPage').addEventListener('click', (e) => { const b = e.target.closest('[data-turn]'); if (b) rosterTurn(+b.dataset.turn); });
+$('#ownedTiles').addEventListener('pointerdown', rosterDragStart);
+$('#ownedTiles').addEventListener('click', (e) => { if (performance.now() - rosterDragged < 900 && rosterDragging === null && rosterDragged) { e.stopPropagation(); e.preventDefault(); rosterDragged = 0; } }, true); // 拖完紙角放開，不要算成點了那一行
+window.addEventListener('pointermove', rosterDragMove, { passive: false });
+window.addEventListener('pointerup', rosterDragEnd); window.addEventListener('pointercancel', rosterDragEnd);
 $('#dlStart').addEventListener('click', startDaily);
 $('#dlBack').addEventListener('click', toMenu);
 $('#dlWatch').addEventListener('click', () => { const r = profile.daily && profile.daily.best && profile.daily.best.replay; if (r) playReplay(r); });
@@ -13058,6 +13344,13 @@ window.addEventListener('keydown', (e) => {
   if (!$('#build').hidden && $('#pickModal').hidden && $('#cardZoom').hidden && $('#settingsModal').hidden && !state.playing) { // W36 出發前準備：Enter 開工、Esc 收工
     if (k === 'enter' && !$('#btnStart').disabled && !(document.activeElement && document.activeElement.closest && document.activeElement.closest('#build button:not(#btnStart)'))) { e.preventDefault(); $('#btnStart').click(); return; }
     if (k === 'escape') { e.preventDefault(); $('#bBack').click(); return; }
+    if (ssEarth() && /^arrow(up|down|left|right)$/.test(k) && !(document.activeElement && document.activeElement.closest && document.activeElement.closest('#petBox'))) { e.preventDefault(); (/left|right/.test(k) ? rosterTurn : rosterFlip)(/up|left/.test(k) ? -1 : 1); return; } // W37b 名冊：↑↓ 看前後一個人、←→ 翻頁
+    if (ssEarth() && e.code === 'Space' && cardDetailId && !(document.activeElement && document.activeElement.closest && document.activeElement.closest('#build button'))) { e.preventDefault(); toggleLoadout(cardDetailId); return; } // 派／撤回看著的那個人
+  }
+  if (!$('#results').hidden && $('#pickModal').hidden && $('#petGet').hidden && $('#cardZoom').hidden && $('#settingsModal').hidden && !state.playing) { // W37 結算：Enter＝主要按鈕（有報酬先領、否則再來一單）、Esc 收工
+    const main = $('#rCta .btn-main'), focusBtn = document.activeElement && document.activeElement.closest && document.activeElement.closest('#results button');
+    if (k === 'enter' && main && (!focusBtn || focusBtn === main)) { e.preventDefault(); main.click(); return; }
+    if (k === 'escape' && $('#rCta [data-act="menu"]')) { e.preventDefault(); $('#rCta [data-act="menu"]').click(); return; }
   }
   if (k === 'escape' || k === 'p') {
     if (!$('#trainingModal').hidden) { closeTraining(); return; }
