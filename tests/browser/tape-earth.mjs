@@ -14,7 +14,7 @@ try {
   await open('dystopia'); await page.waitForTimeout(200);
   const no = await page.evaluate(() => String(songList().findIndex((c) => c.id === 'night') + 1).padStart(3, '0'));
   const earth = await page.evaluate(() => ({
-    osd: $('#rpOsd').innerText.replace(/\s+/g, ' '), osdShown: getComputedStyle($('#rpOsd')).display !== 'none', infoShown: getComputedStyle($('#rpInfo')).display !== 'none',
+    osd: $('#rpOsd').innerText.replace(/\s+/g, ' '), osdShown: getComputedStyle($('#rpVcr')).display !== 'none', infoShown: getComputedStyle($('#rpInfo')).display !== 'none',
     tape: $('#rpTape').innerText.replace(/\s+/g, ' ').trim(), tags: ['#rpPlay', '#rpFileLbl', '#rpBack'].map((q) => $(q).dataset.tag).join('|'),
   }));
   assert.ok(earth.osd.includes('CAM 01') && earth.osd.includes('案 ' + no) && earth.osd.includes('夜行') && earth.osd.includes('SCORE 2310'), 'osd ' + earth.osd);
@@ -34,7 +34,7 @@ try {
 
   // 霓虹：原本的資訊框，沒有螢幕字與錄影帶
   await open('neon'); await page.waitForTimeout(100);
-  const neon = await page.evaluate(() => ({ info: getComputedStyle($('#rpInfo')).display !== 'none', osd: getComputedStyle($('#rpOsd')).display, play: $('#rpPlay').innerText.trim() }));
+  const neon = await page.evaluate(() => ({ info: getComputedStyle($('#rpInfo')).display !== 'none', osd: getComputedStyle($('#rpVcr')).display, play: $('#rpPlay').innerText.trim() }));
   assert.deepEqual(neon, { info: true, osd: 'none', play: '播放' }, 'neon untouched');
 
   assert.deepEqual(g.errors, [], 'no errors');
