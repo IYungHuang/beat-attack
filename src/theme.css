@@ -1548,3 +1548,57 @@ body.vhs-play #vhsOsd .vo-play { left: 4vw; top: 4vh; }
 body.vhs-play #vhsOsd .vo-cam { left: 4vw; bottom: 5vh; }
 body.vhs-play #vhsOsd .vo-sp { right: 4vw; top: 4vh; }
 body.vhs-play #vhsOsd .vo-tc { right: 4vw; bottom: 5vh; }
+
+/* ---------- W41 地球「黑市」＝掮客的桌子：兩份封好的牛皮紙人選名單（薄＝基本包 3 人、厚＝進階包 5 人）＋你的薪水袋（現金）＋檔案盒收工 ----------
+ * 名單用製作人生成的牛皮紙袋（list-thin／list-thick）；價錢寫在夾著的紙牌上；錢不夠的那份蓋「錢不夠」。只改外觀。 */
+#shop { background: radial-gradient(ellipse 85% 85% at 50% 42%, transparent 55%, rgba(0,0,0,.6) 100%), url(../assets/art/earth-desk/desk-top.webp) center / cover no-repeat, #0b0a08; }
+@media (min-width: 761px) {
+  #shop .wrap > .title, #shop .wrap > p.hint, #shop .pack-fan, #shop .pack h4, #shop .pack p { display: none; }
+  #shop .packs { position: fixed; left: 50%; top: 12vh; transform: translateX(-50%); display: flex; gap: 7vw; align-items: flex-start; }
+  #shop .pack { position: relative; width: calc(min(390px, 48vh) * .731); height: min(390px, 48vh); padding: 0; border: 0; background: none; box-shadow: none; overflow: visible; transform: rotate(var(--r, -3deg)); transition: transform .18s ease; } /* 整份名單（含紙牌上的價錢、印章）一起轉 */
+  #shop .pack.adv { --r: 4deg; width: calc(min(390px, 48vh) * .692); }
+  #shop .pack:has(.btn-main:hover:not(:disabled)), #shop .pack:has(.btn-main:focus-visible) { transform: rotate(0deg) translateY(-10px); }
+  /* 名單（製作人生成的牛皮紙袋：list-thin／list-thick）＝買下這份 */
+  #shop .pack .btn-main { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; border: 0; color: transparent; font-size: 0; background: none; box-shadow: none; clip-path: none; transform: none; filter: none; cursor: pointer; }
+  #shop .pack .btn-main * { font-size: 0 !important; }
+  #shop .pack .btn-main::before {
+    content: ""; position: absolute; inset: 0; transition: filter .18s ease; filter: drop-shadow(14px 12px 9px rgba(0,0,0,.6));
+    background: url(../assets/art/earth-desk/list-thin.webp) center / 100% 100% no-repeat;
+  }
+  #shop .pack.adv .btn-main::before { background-image: url(../assets/art/earth-desk/list-thick.webp); }
+  #shop .pack .btn-main:hover:not(:disabled)::before, #shop .pack .btn-main:focus-visible::before { filter: drop-shadow(22px 20px 14px rgba(0,0,0,.5)) brightness(1.05); }
+  #shop .pack .btn-main:focus-visible { outline: none; }
+  #shop .pack .btn-main::after { /* 紙膠帶標籤 */
+    content: attr(data-tag); position: absolute; left: 50%; top: calc(100% + 16px); transform: translateX(-50%) rotate(-2deg); white-space: nowrap; pointer-events: none;
+    padding: 4px 12px 5px; font: 700 16px/1.1 'HanziPen TC', 'Yuppy TC', 'Wawati TC', var(--f-body); letter-spacing: .06em; color: #1c1309;
+    background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='120' height='40'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/><feColorMatrix values='0 0 0 0 .3  0 0 0 0 .22  0 0 0 0 .1  0 0 0 .35 0'/></filter><rect width='120' height='40' filter='url(%23n)'/></svg>"), rgba(214,198,152,.86);
+    clip-path: polygon(0 8%, 3% 0, 6% 10%, 9% 2%, 12% 0, 88% 0, 91% 8%, 94% 0, 97% 6%, 100% 0, 100% 92%, 97% 100%, 94% 90%, 91% 100%, 88% 94%, 12% 100%, 9% 92%, 6% 100%, 3% 90%, 0 100%);
+  }
+  /* 錢不夠：名單上蓋紅章、暗一點 */
+  #shop .pack .btn-main:disabled { opacity: 1; cursor: not-allowed; }
+  #shop .pack .btn-main:disabled::before { filter: drop-shadow(14px 12px 9px rgba(0,0,0,.6)) brightness(.7) saturate(.7); }
+  #shop .pack:has(.btn-main:disabled)::after {
+    content: "錢不夠"; position: absolute; left: 42%; top: 78%; z-index: 2; transform: translate(-50%, -50%) rotate(-14deg); padding: 4px 14px; border: 3px solid currentColor; color: #a3261a;
+    font: 900 30px/1.1 'Songti TC', 'Noto Serif TC', serif; letter-spacing: .12em; opacity: .85; mix-blend-mode: multiply; pointer-events: none;
+  }
+  /* 價錢：鉛筆寫在名單上夾著的那張紙牌上（位置量自圖） */
+  #shop .pack .price { position: absolute; left: 75.5%; top: 58.9%; z-index: 3; margin: 0; padding: 0; transform: translate(-50%, -50%) rotate(9deg); pointer-events: none; background: none; box-shadow: none;
+    width: 3em; text-align: center; color: #2a1d10; font: 700 clamp(13px, 1.9vh, 18px)/1.05 'HanziPen TC', 'Yuppy TC', 'Wawati TC', var(--f-body); white-space: normal; word-break: keep-all; }
+  #shop .pack.adv .price { left: 72.7%; top: 64.5%; transform: translate(-50%, -50%) rotate(-6deg); }
+  /* 現金＝薪水袋（結案領的那一包） */
+  #shop .wallet { position: fixed; left: 6vw; bottom: 8vh; width: 210px; height: 180px; padding: 0; margin: 0; display: block; background: url(../assets/art/earth-desk/envelope-top.webp) center / contain no-repeat; filter: drop-shadow(12px 10px 8px rgba(0,0,0,.6)); transform: rotate(-6deg); }
+  #shop .wallet span { display: none; }
+  #shop .wallet b { position: absolute; left: 50%; bottom: -8px; transform: translateX(-50%) rotate(3deg); padding: 4px 12px 5px; background: rgba(214,198,152,.92); color: #1c1309; font: 700 18px/1.1 'HanziPen TC', 'Yuppy TC', 'Wawati TC', var(--f-body); white-space: nowrap; }
+  #shop .wallet b::before { content: "現有 "; }
+  #shop #shopHint:not(:empty) { position: fixed; left: calc(6vw + 230px); bottom: 12vh; max-width: 240px; color: #e8dcc0; font: 16px/1.4 'HanziPen TC', 'Yuppy TC', 'Wawati TC', var(--f-body); transform: rotate(-2deg); }
+  /* 收工：檔案盒 */
+  #shop .cta { position: static; }
+  #shop #sBack { position: fixed; right: 24px; bottom: 22px; width: min(300px, 22vw); aspect-ratio: 400 / 282; height: auto; padding: 0; border: 0; color: transparent; font-size: 0; background: none; box-shadow: none; clip-path: none; cursor: pointer; }
+  #shop #sBack * { font-size: 0 !important; }
+  #shop #sBack::before { content: ""; position: absolute; inset: 0; background: url(../assets/art/earth-desk/box-top.webp) center / contain no-repeat; filter: drop-shadow(14px 10px 7px rgba(0,0,0,.6)); transition: transform .18s ease; }
+  #shop #sBack:hover::before, #shop #sBack:focus-visible::before { transform: translate(-6px, -8px) rotate(-1deg); }
+  #shop #sBack:focus-visible { outline: none; }
+  #shop #sBack::after { content: attr(data-tag) "  Esc"; position: absolute; left: 26%; top: -34px; padding: 4px 12px 5px; white-space: nowrap; transform: translateX(-50%) rotate(3deg); font: 700 16px/1.1 'HanziPen TC', 'Yuppy TC', 'Wawati TC', var(--f-body); color: #1c1309; background: rgba(214,198,152,.86); }
+  /* 買完的結果（拿到誰、教學訊息）：一張打字紙條 */
+  #shop #shopNote:not([hidden]) { position: fixed; left: 50%; top: 5vh; transform: translateX(-50%) rotate(-1deg); max-width: min(620px, 60vw); margin: 0; padding: 9px 16px; background: #e6d8b4; color: #22180d; border: 0; font: 700 15px/1.45 'Courier New', 'Songti TC', serif; box-shadow: 0 4px 8px rgba(0,0,0,.5); }
+}

@@ -170,3 +170,17 @@ A small battered 1980s portable CRT security monitor and an old VHS video casset
 ```
 
 螢幕位置與大小、各個按鈕的位置我從圖上量，量好後才接程式。
+
+---
+
+# 黑市＝掮客的桌子（W41）
+
+黑市（商城）：桌上是掮客的攤位——兩份封好的牛皮紙人選名單（薄＝3 人、對應基本包；厚＝5 人、對應進階包）。你的現金沿用結案領的薪水袋（第 7 項），不另生錢盒（製作人決定）。
+價錢、金額、標籤由程式寫上去，圖上**不要有可讀的字**。同樣**從正上方往下看**、去背（和任務單、名冊、錄影帶同一個視角）。
+
+## 13. 兩份封好的牛皮紙名單（薄、厚）— 1600×900，俯視，去背
+```
+Two sealed manila envelopes lying flat side by side on a surface, seen from directly above, the left one thin and flat holding only a few sheets, the right one thick and bulging, stuffed with many papers and photographs whose edges peek out, both closed with a red string-and-button tie and a strip of old brown tape, coffee rings, grease stains, creased worn corners, a blank paper tag clipped to each with a small binder clip. No readable text.
+```
+
+13 的左右兩份我會從圖上切開，各自當一個按鈕。

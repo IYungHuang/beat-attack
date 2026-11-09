@@ -118,6 +118,7 @@
 | W39 | 信念網的「信物插座」（docs/design/belief-network.md 第 10～11 節）：src/beliefs.js（信念句、陣營清單、三條軸【推測】、信物檔名、信念色、已登記信物 TOKENS）；src/beliefToken.js＋vendor/three-gltf.min.js（tools/build-gltf-loader.mjs 打包）讀 GLB 信物，詳情頁有登記就換成信物（介面同 petArt），沒有照舊圖騰；詳情頁顯示信念句；地球奧義墨色＝信念色；搭檔出手噴剪影（暫用圖騰形狀）。不動規則與數值。驗收：tests/beliefs.test.mjs、tests/browser/belief-token.mjs |
 | W40 | 地球「監視帶」（回放頁）：俯視桌面上的監視螢幕（暫用 CSS 外框，錄影機＋映像管素材見 earth-desk-prompts 第 12 項）顯示錄影帶螢幕字（CAM 01、案號曲名、原場分數、NOVA、種子）；錄影帶＝播放（Enter）、旁邊一疊＝換一卷（開檔）、檔案盒＝收工（Esc）；播放結果貼成打字紙條。看回放時對局畫面蓋錄影帶質感（掃描線、▶ PLAY、時間碼）。只改地球外觀。驗收：tests/browser/tape-earth.mjs |
 | W40b | 監視帶換上製作人生成的錄影機＋映像管（vcr-top.webp，線材兩端接好）；螢幕字改由 src/crtScreen.js 用 WebGL 畫在弧形映像管上（桶形變形、邊緣變暗、掃描線、玻璃反光），照梯形透視貼上、再用沿玻璃的輪廓（製作人標的藍框為準）裁切；WebGL 不能用就退回 HTML 字。 |
+| W41 | 地球「黑市」＝掮客的桌子：兩份封好的牛皮紙人選名單（list-thin／list-thick，製作人生成；薄＝基本包 3 人、厚＝進階包 5 人），價錢鉛筆寫在夾著的紙牌上，錢不夠蓋章；現金沿用薪水袋（不另生錢盒，製作人決定）；買完的結果是打字紙條；檔案盒收工（Esc）。只改地球外觀。驗收：tests/browser/market-earth.mjs |
 W2／W3 與 W4 互不衝突，可並行；W6 開工前 W1 與 W4 必須已合併。
 
 ---
