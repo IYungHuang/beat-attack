@@ -2913,6 +2913,7 @@
     }
     function pixelRatioFor(inGame) {
       const d = window.devicePixelRatio || 1, low = quality === 'low';
+      if (low && document.documentElement.classList.contains('phone')) return inGame ? 0.6 : 0.75; // W43b 低階手機：背景本來就是遠景，解析度再降一級
       return inGame ? Math.min(d, low ? 0.75 : 1) : Math.min(d, low ? 1.5 : 2);
     }
     function applyPixelRatio(inGame) {
