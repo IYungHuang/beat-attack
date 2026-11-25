@@ -160,9 +160,10 @@ await desktopSuite({ width: 1920, height: 1080 });
   } finally { await g.close(); }
 }
 
-// 窄螢幕：不做扇形，三張並排
+// 窄螢幕（很窄的電腦視窗）：不做扇形，三張並排
+// W43 起觸控手機直拿會蓋「請把手機橫過來」、橫放則沿用電腦版（見 phone-landscape.mjs），所以這裡用非觸控的窄視窗測窄版排法
 {
-  const g = await launchGame(MOBILE, { contextOptions: { hasTouch: true, isMobile: true } });
+  const g = await launchGame(MOBILE);
   const { page, errors } = g;
   try {
     await fresh(page, true);
@@ -171,9 +172,9 @@ await desktopSuite({ width: 1920, height: 1080 });
     assert.ok(rs[2].r <= MOBILE.width, 'fits width');
     assert.equal(await rot(page, '#mTrain'), 0);
     assert.ok(await page.isVisible('#mTrainBadge'));
-    await page.tap('#mTrain');
-    assert.equal(await isOpen(page), false, 'no fan on mobile');
-    assert.equal(await page.isHidden('#trainingModal'), false, 'single tap enters on mobile');
+    await page.click('#mTrain');
+    assert.equal(await isOpen(page), false, 'no fan on narrow screens');
+    assert.equal(await page.isHidden('#trainingModal'), false, 'single click enters on narrow screens');
     assert.deepEqual(errors, []);
   } finally { await g.close(); }
 }

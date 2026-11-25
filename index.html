@@ -2,16 +2,26 @@
 <html lang="zh-TW">
 <head>
 <meta charset="UTF-8">
+<link rel="manifest" href="assets/site.webmanifest"><!-- W43b 加入主畫面＝全螢幕、橫放（名稱與圖示暫定） -->
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Beat Attack">
+<link rel="apple-touch-icon" href="assets/icons/icon-180.png">
 <meta name="viewport" id="vpMeta" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <script>
 // W43 手機只做橫放：觸控手機橫放時，把版面寬度設成約 1340px（高度約 620px），瀏覽器再整頁縮小放進螢幕——
 // 桌面頁、對局都沿用電腦版的排法（vw／vh 單位照常成立）；直拿時顯示「請橫放」。平板、電腦不受影響。
 (function () {
   var mq = window.matchMedia && matchMedia('(pointer: coarse)');
+  // 手機判斷用「頁面剛載入時的大小」（這時 viewport 還是 device-width）：有些瀏覽器的 screen.width 給的是實體像素，不可靠
+  var w0 = innerWidth, h0 = innerHeight, short0 = Math.min(w0, h0), long0 = Math.max(w0, h0);
+  var ss = Math.min(screen.width, screen.height); if (ss > 600 && (window.devicePixelRatio || 1) > 1.5) ss = ss / window.devicePixelRatio; // screen 若是實體像素，換回 CSS 像素
+  var isPhone = !!(mq && mq.matches) && Math.min(short0 || ss, ss || short0) <= 500; // 手機（短邊 ≤ 500）；平板短邊通常 ≥ 744
   function fit() {
-    var m = document.getElementById('vpMeta'), sw = screen.width, sh = screen.height, long = Math.max(sw, sh), short = Math.min(sw, sh);
-    var phone = mq && mq.matches && short <= 500; // 手機（短邊 ≤ 500）；平板短邊通常 ≥ 744
-    var land = (window.orientation != null ? Math.abs(window.orientation) === 90 : innerWidth > innerHeight);
+    var m = document.getElementById('vpMeta'), long = long0 || Math.max(screen.width, screen.height), short = short0 || ss;
+    var phone = isPhone;
+    var land = screen.orientation && screen.orientation.type ? /landscape/.test(screen.orientation.type) : (window.orientation != null ? Math.abs(window.orientation) === 90 : innerWidth > innerHeight);
     document.documentElement.classList.toggle('phone', !!phone);
     document.documentElement.classList.toggle('phone-portrait', !!(phone && !land));
     var c = 'width=device-width, initial-scale=1.0, viewport-fit=cover';
@@ -19,8 +29,25 @@
     if (m.getAttribute('content') !== c) m.setAttribute('content', c);
   }
   fit();
+  // W43b 手機的 3D 解析度上限 1 倍：每張 3D 畫布少畫一半以上的像素（手機 GPU 記憶體有限，首頁同時有好幾張）
+  if (document.documentElement.classList.contains('phone')) {
+    var realDpr = window.devicePixelRatio || 1;
+    try { Object.defineProperty(window, 'devicePixelRatio', { configurable: true, get: function () { return Math.min(realDpr, 1); } }); } catch (e) { /* 改不了就照舊 */ }
+  }
   addEventListener('orientationchange', function () { setTimeout(fit, 60); });
   addEventListener('resize', fit);
+  // W43b 全螢幕：支援的手機（Android 等）第一次點畫面就進全螢幕並鎖橫向；iPhone 的瀏覽器不支援，要「加入主畫面」
+  window.phoneFullscreen = function () {
+    var d = document.documentElement, rq = d.requestFullscreen || d.webkitRequestFullscreen;
+    if (!rq || document.fullscreenElement || document.webkitFullscreenElement) return false;
+    try {
+      var r = rq.call(d, { navigationUI: 'hide' });
+      if (r && r.then) r.then(function () { if (screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(function () {}); }).catch(function () {});
+    } catch (e) { return false; }
+    return true;
+  };
+  var tried = false;
+  addEventListener('pointerup', function () { if (!tried && document.documentElement.classList.contains('phone')) { tried = true; window.phoneFullscreen(); } }, { capture: true });
 }()); // 結尾刻意不寫成「})();」換行：tests/browser/helpers.mjs 用那個字串找主程式的結尾
 </script>
 <title>Beat Attack! 節拍心臟病 v0.5</title>
@@ -1227,6 +1254,7 @@ body:not(.in-game) #skimHandLayer { display: none; }
 .sc-meta b { color: #fff; font-variant-numeric: tabular-nums; }
 .sc-stamp, .ss-pin, .sc-take, .load-slots, .goal-note, .goal-head, .r-sheet, .det-clip, .ro-ph, .ro-nm, .ro-tp, .ro-cs, .roster-page, .pet-badge, .ecg-scr, .pk-pc, .pk-head, .rp-vcr, .rp-tape, #vhsOsd { display: none; }
 #rotateHint { display: none; } /* W43 手機直拿：請橫放 */
+html.phone body:not(.in-game) #fx, html.phone body:not(.in-game) #hexPhys, html.phone body:not(.in-game) #sceneFxCv { visibility: hidden; } /* W43b 手機：不在對局時三張滿版特效畫布不用合成 */
 html.phone-portrait #rotateHint { display: flex; position: fixed; inset: 0; z-index: 1000; flex-direction: column; align-items: center; justify-content: center; gap: 14px; background: #0b0a08; color: #e8dcc0; font: 700 22px/1.3 system-ui, sans-serif; text-align: center; }
 html.phone-portrait #rotateHint small { font-size: 14px; opacity: .7; font-weight: 400; }
 html.phone-portrait #rotateHint .rh-phone { width: 46px; height: 80px; border: 3px solid currentColor; border-radius: 9px; animation: rhTurn 2.4s ease-in-out infinite; }
@@ -4023,6 +4051,7 @@ document.documentElement.dataset.theme = window.__theme;
 <section class="screen" id="menu">
   <!-- 頂部 HUD (全域常駐駕駛員資訊與系統設定快捷) -->
   <header class="menu-top-hud">
+    <button class="btn-hud-gear" id="btnFull" type="button" hidden>全螢幕</button><!-- W43b 只在手機、還不是全螢幕時出現 -->
     <button class="btn-hud-gear" id="btnCosmos" type="button" aria-label="回到遠景">遠景</button>
     <div class="home-theme" id="homeTheme">
       <button class="btn-hud-gear home-theme-btn" id="btnHomeTheme" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="homeThemeMenu" aria-label="介面風格：躁動（按 C 循環切換）" title="介面風格 (C 循環)">
@@ -4973,6 +5002,7 @@ document.documentElement.dataset.theme = window.__theme;
 <script src="src/beliefs.js"></script>
 <script src="src/beliefToken.js"></script>
 <script src="src/crtScreen.js"></script>
+<script src="src/perfPanel.js"></script>
 <script src="src/pageCurl.js"></script>
 <script src="src/petArt.js"></script>
 <script src="src/figMotion.js"></script>
@@ -5169,6 +5199,7 @@ let profile = freshProfile();
 let saveVerdict = { status: 'empty', tampered: false };
 try { const raw = localStorage.getItem(SAVE_KEY); if (raw) { const data = JSON.parse(raw); saveVerdict = BA.saveguard.verifySave(data); profile = adoptSavedProfile(data); } } catch (e) { /* 無法讀取時用新存檔 */ }
 profile.tampered = saveVerdict.tampered;
+if (document.documentElement.classList.contains('phone') && !profile.gqChosen) profile.graphicsQuality = 'low'; // W43b 手機預設低畫質（玩家在設定裡自己選過就照他的）
 if (profile.tampered) console.warn('[save] tampered (' + saveVerdict.status + ')');
 if (!profile.bestByLevel || typeof profile.bestByLevel !== 'object') profile.bestByLevel = {};
 if (!profile.wins) profile.wins = 0;
@@ -5191,6 +5222,12 @@ function setColorblind(on) {
   if (b) { b.setAttribute('aria-pressed', String(on)); b.querySelector('span').textContent = on ? '開' : '關'; }
   save();
 }
+// W43b 目前顯示的畫面（或練手這類全螢幕視窗）是不是用圖整張蓋住背景（地球的桌面、選歌）
+function deskCovers() {
+  const els = document.querySelectorAll('.screen:not([hidden]), #trainingModal:not([hidden])');
+  for (const el of els) { const cs = getComputedStyle(el); if (cs.backgroundImage.includes('url(') && el.offsetWidth >= innerWidth - 2 && el.offsetHeight >= innerHeight - 2) return true; }
+  return false;
+}
 function syncBgScene() {
   const white = profile.theme === 'white';
   if (white && !bgWhite && window.BA && BA.createBgWhite && bg3d) {
@@ -5198,6 +5235,7 @@ function syncBgScene() {
   }
   let covered = false; // 開場遠景蓋著時兩個背景都停（遠景關掉時會再同步一次）
   try { covered = !!(cosmos && cosmos.isOpen()); } catch (e) { /* 初始化時 cosmos 還沒宣告 */ }
+  if (!covered && !document.body.classList.contains('in-game')) covered = deskCovers(); // W43b 地球的桌面頁整張不透明蓋住背景：城市不用每幀畫
   if (bgWhite) bgWhite.setActive(white && !covered);
   if (bg3d && bg3d.setPaused) bg3d.setPaused(covered || (white && !!bgWhite));
   if (bgWhite && white) { const r = $('#viewport').getBoundingClientRect(), k = r.width + 'x' + r.height; if (k !== bgWhiteSize) { bgWhiteSize = k; bgWhite.resize(r.width, r.height); } } // 尺寸沒變就不重配畫布（每次 35 ms）
@@ -5263,6 +5301,13 @@ function switchTheme(t) {
   document.body.classList.add('theme-xfade');
   clearTimeout(themeXfadeT); themeXfadeT = setTimeout(() => document.body.classList.remove('theme-xfade'), 2600);
   setTheme(t);
+}
+// W43b 首頁的「全螢幕」：支援的手機直接進全螢幕；iPhone 不支援，改說明「加入主畫面」
+function syncFullBtn() {
+  const b = $('#btnFull'); if (!b) return;
+  const phone = document.documentElement.classList.contains('phone'), standalone = matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches || navigator.standalone;
+  const fs = !!(document.fullscreenElement || document.webkitFullscreenElement);
+  b.hidden = !phone || standalone || fs;
 }
 function setGraphicsQuality(q) {
   q = q === 'low' ? 'low' : 'high';
@@ -8053,9 +8098,9 @@ function show(sel) {
   syncPosterWall();
   if (sel !== '#petDetail') releasePetDetail(); // W14d：離開詳情頁就釋放舞台的 WebGL context
   if (sel !== '#results') releaseResultPet(); // W13b：離開結算頁就釋放升級卡的 WebGL context
+  else requestAnimationFrame(remountResultPet);
   if (sel !== '#build') rosterCurlRelease(); // W37b 離開任務單就釋放翻頁用的 WebGL context
   if (sel !== '#replayView') rpCrtRelease(); // W40b 離開監視帶就釋放映像管的 WebGL context
-  else requestAnimationFrame(remountResultPet);
   setHomeThemeMenu(false);
   if (sel !== '#pause') {
     document.body.classList.remove('in-game');
@@ -8066,6 +8111,7 @@ function show(sel) {
     stopMenuBgm(true);
   }
   resize();
+  syncBgScene(); // W43b 桌面頁蓋住背景時暫停城市
   if (petRevealPending) setTimeout(tryPetReveal, 0); // W12a：延後的搭檔揭示
 }
 function hideScreens() {
@@ -8080,6 +8126,7 @@ function hideScreens() {
   releasePetDetail();
   setHomeThemeMenu(false);
   document.body.classList.add('in-game');
+  syncBgScene(); // W43b 進對局：城市背景恢復
   if (themeFx && themeFx.active()) themeFx.cancel(); // 對局中不跑主題轉場（避免與遊戲爭搶 GPU）
   stopMenuBgm(true);
   resize();
@@ -8128,6 +8175,7 @@ function openTraining() {
   closeDemo();
   $('#trainingModal').hidden = false;
   renderTrainingUI();
+  syncBgScene();
 }
 // W24 機制圖鑑：教學教過（taughtIn）與碰過（profile.mechSeen）的顯示說明＋示範＋練習；其他「？？？」。教學中打開只看說明。
 function openCodex() { closeTraining(); renderCodex(); $('#codexModal').hidden = false; }
@@ -8138,6 +8186,7 @@ function renderCodex() {
 }
 function closeTraining() {
   $('#trainingModal').hidden = true;
+  syncBgScene();
   if (isMenuScreenActive() && !menuBgm.audioEl && !menuBgm.timer) {
     scheduleMenuBgm(2000);
   }
@@ -8742,6 +8791,7 @@ function openPick(title, sub, ids, onPick, opts = {}) {
     setTimeout(() => { fill(); delete wrap.dataset.busy; wrap.classList.remove('pk-out'); }, 80);
   } else fill();
   $('#pickModal').hidden = false;
+  syncBgScene();
 }
 const isReducedMotion = () => REDUCED || document.body.classList.contains('reduced-motion');
 function renderPickProgress(pr, onAuto) {
@@ -12422,6 +12472,12 @@ async function openReplayFile(e) {
 $('#rpFile').addEventListener('change', openReplayFile);
 $('#mReplayFile').addEventListener('change', openReplayFile); // 主選單右上「▶ 回放檔」
 $('#btnOpenReplay').addEventListener('click', () => $('#mReplayFile').click());
+$('#btnFull').addEventListener('click', () => {
+  if (!window.phoneFullscreen || !window.phoneFullscreen()) alert('這支手機的瀏覽器不能直接全螢幕。\niPhone：按下方「分享」→「加入主畫面」，再從主畫面的圖示打開，就會是全螢幕。');
+  setTimeout(syncFullBtn, 400);
+});
+document.addEventListener('fullscreenchange', syncFullBtn); document.addEventListener('webkitfullscreenchange', syncFullBtn);
+syncFullBtn();
 window.addEventListener('hashchange', openReplayFromHash);
 
 // ======================================================================
@@ -13404,7 +13460,7 @@ $('#homeThemeMenu').addEventListener('keydown', (e) => {
 });
 document.addEventListener('pointerdown', (e) => { if (homeThemeOpen() && !$('#homeTheme').contains(e.target)) setHomeThemeMenu(false); });
 setTheme(profile.theme);
-document.querySelectorAll('#mQuality [data-quality]').forEach((b) => b.addEventListener('click', () => { setGraphicsQuality(b.dataset.quality); }));
+document.querySelectorAll('#mQuality [data-quality]').forEach((b) => b.addEventListener('click', () => { profile.gqChosen = true; setGraphicsQuality(b.dataset.quality); }));
 setGraphicsQuality(profile.graphicsQuality || 'high');
 // W19：?perf=1 實機驗收用的幀時間面板（右下角）。更新率估計、最近 2 秒平均、超過 2 倍預算的幀數、最大幀；按 P 複製一行 JSON。
 // 沒有 ?perf=1 時完全不建立、不掛 rAF（docs/construction/w19-guidance.md）。
@@ -13604,7 +13660,7 @@ document.body.classList.remove('in-game');
 const bgCv = $('#bg3d');
 if (bgCv && window.BA && BA.createBg3D) {
   try {
-    bg3d = BA.createBg3D(bgCv, { theme: profile.theme === 'white' ? 'neon' : profile.theme, quality: profile.graphicsQuality || 'high' });
+    bg3d = window.bg3d = BA.createBg3D(bgCv, { theme: profile.theme === 'white' ? 'neon' : profile.theme, quality: profile.graphicsQuality || 'high' });
     $('#viewport').classList.add('has-bg3d');
   } catch (err) {
     console.error('[BG3D] Initialization failed:', err);
