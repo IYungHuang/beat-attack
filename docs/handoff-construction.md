@@ -124,6 +124,7 @@
 | W43 | 手機只做橫放（製作人決定）：觸控手機（短邊 ≤ 500）橫放時把 viewport 寬設成約 1340（高約 620），整頁沿用電腦版排法、由瀏覽器縮小；直拿時蓋「請把手機橫過來」。矮視窗（max-height 700）下任務單、練手、結案的桌上物件重新分配不互相壓。直版不再維護。注意：head 那段小程式結尾刻意不寫成「})();」換行（tests/browser/helpers.mjs 用那串找主程式結尾）。驗收：tests/browser/phone-landscape.mjs；尚未在真機上試 |
 | W43b | 手機判斷改用載入時視窗大小、DPR 上限 1 與預設低畫質、桌面蓋住時暫停 3D 背景、PWA manifest 全螢幕、`?perf=1` 效能面板（`src/perfPanel.js`）（`fix/w43b-phone-light`，已合併 #193）。OPPO A6x 瓶頸在多張滿版畫布合成，待接機實測 |
 | W44 | Electron 桌面殼打包：`electron/main.js` 本機 127.0.0.1 隨機埠 HTTP 伺服器支援音訊 Range、`package.json` 加入 `electron`／`dist:electron` 支援 macOS dmg 與 Windows nsis，遊戲引擎與規則不動（`feat/w44-electron`，驗收 W44） | ✅ 已合併 `main`；待製作人實機試玩桌機版 |
+| W45 | 對局卡頓／圖塊記憶體修復＋開局簡報過場＋右下角半收起手牌：`forbiddenStamp` `willReadFrequently`、3D 心臟預熱、ECG 顏色快取、`thermoFrame` 讀先於寫、7 張閒置滿版畫布＋`#hushVeil` `visibility: hidden`、`drawArc` 去 `shadowBlur`、`.floor` 縮為 `1900×1900`（DPR 2 圖塊記憶體 539.2→289.5 MB，Electron 11 分鐘試玩零 `tile memory limits exceeded`）；`#matchBriefing` 過場預熱＋三方世界觀簡報；手牌移右下角半收起、能量足夠浮起發光，`#mechTip` 移聖心上方（`perf/w45-match-stutter`） | ✅ 已合併 `main`（製作人 Electron 實機試玩 OK） |
 W2／W3 與 W4 互不衝突，可並行；W6 開工前 W1 與 W4 必須已合併。
 
 ---

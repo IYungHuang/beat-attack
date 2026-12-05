@@ -470,6 +470,7 @@
   // 路徑在地板座標（#camera 空間的 x, z，地板 y = 210）上；3D 版由 car3d 畫，2D 版把同一條路徑投影到畫面再畫俯視輪廓車。
   BA.createSceneFx = function (o) {
     var cv = o.canvas, g = cv.getContext('2d');
+    cv.style.visibility = 'hidden';
     var W = 0, H = 0, dpr = 1;
     var Q = null;                       // 減少動態的悍馬：只出聲的 cue 清單 { impact, tracks, cues }（不演車，S 為 null）
     var S = null;                       // 目前這一次：{ impact, tracks, tauStart, go, hits, cues, lastTau, len, ext, wp（tau ≥ 0.30 起凍結的路線） }
@@ -760,8 +761,9 @@
       // 悍馬的煙雲：每幀讀狀態（演出結束、甚至 S === null 之後也要畫到煙散）；減少動態不畫（只有 CSS 靜態煙層）
       var cl0 = !red && o.smoke ? o.smoke(0) || [] : [], cl1 = !red && o.smoke ? o.smoke(1) || [] : [];
       var idle2d = !smoke.length && !sparks.length && !rings.length && !labels.length && flash <= 0 && !skids[0].length && !skids[1].length;
-      if (!S && idle2d && !live3d && !cl0.length && !cl1.length) { clouds2d = 0; lastClk = null; if (cv._dirty) { g.clearRect(0, 0, W, H); cv._dirty = false; } return; }
+      if (!S && idle2d && !live3d && !cl0.length && !cl1.length) { clouds2d = 0; lastClk = null; if (cv._dirty) { g.clearRect(0, 0, W, H); cv._dirty = false; cv.style.visibility = 'hidden'; } return; }
       cv._dirty = true;
+      if (cv.style.visibility !== 'visible') cv.style.visibility = 'visible';
       var clk = o.stepNow();
       var tau = S ? (clk - S.impact) * o.stepSec() : 0;
       var dt = 0;
@@ -887,7 +889,7 @@
       g.restore();
     }
 
-    function reset() { S = null; Q = null; smoke = []; skids = [[], []]; sparks = []; rings = []; labels = []; flash = 0; if (W) { g.clearRect(0, 0, W, H); } cv._dirty = false; if (car3d) car3d.clear(); live3d = false; lastKey = null; lastCar = null; clouds2d = 0; lastClk = null; }
+    function reset() { S = null; Q = null; smoke = []; skids = [[], []]; sparks = []; rings = []; labels = []; flash = 0; if (W) { g.clearRect(0, 0, W, H); } cv._dirty = false; cv.style.visibility = 'hidden'; if (car3d) car3d.clear(); live3d = false; lastKey = null; lastCar = null; clouds2d = 0; lastClk = null; }
     // 3D 車晚到（模型是動態載入）：接上之後的幀改由 3D 畫；ratio＝模型 車高／車長
     function setCar3d(api, ratio) {
       if (car3d && car3d !== api) car3d.clear();

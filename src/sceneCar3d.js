@@ -403,6 +403,7 @@
       gl = canvas.getContext('webgl2', { alpha: true, antialias: true, premultipliedAlpha: true, powerPreference: 'high-performance' });
       if (!gl) return null;
       renderer = new THREE.WebGLRenderer({ canvas: canvas, context: gl, alpha: true, antialias: true });
+      canvas.style.visibility = 'hidden';
     } catch (e) {
       try { console.warn('[sceneCar3d] WebGL 失敗，退回 2D：', e && e.message || e); } catch (e2) { /* 無 console */ }
       return null;
@@ -797,6 +798,7 @@
         sim.clouds(fx && fx.clouds || [], dt);
         syncFx();
         setCamera(st);
+        if (canvas.style.visibility !== 'visible') canvas.style.visibility = 'visible';
         renderer.render(scene, camera);
         frames++; api.stats.drawn = frames;
         var c = sim.counts(); api.stats.particles = c.smoke + c.sparks; api.stats.clouds = c.clouds;
@@ -855,6 +857,7 @@
         sim.clear(); lastCar = null; hpState = null; carRoot.visible = false; api.stats.particles = 0; api.stats.clouds = 0; trailK = 1;
         syncFx();
         renderer.clear();
+        canvas.style.visibility = 'hidden';
       }
 
       function dispose() {

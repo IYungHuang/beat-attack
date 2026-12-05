@@ -80,6 +80,7 @@
   BA.createSereneFx = function (canvas, opts) {
     opts = opts || {};
     var ctx = canvas.getContext('2d'), W = 0, H = 0, dpr = 1;
+    canvas.style.visibility = 'hidden';
     var raf = 0, alive = true;
     function resize(w, h) {
       dpr = Math.min(2, (root.devicePixelRatio || 1));
@@ -88,7 +89,7 @@
     }
     function cue(c) {
       if (!c || !alive) return;
-      if (c.phase === 'off') { lilyKey = ''; ctx.clearRect(0, 0, W, H); }
+      if (c.phase === 'off') { lilyKey = ''; ctx.clearRect(0, 0, W, H); canvas.style.visibility = 'hidden'; }
       if (!raf) raf = root.requestAnimationFrame(draw);
     }
     function draw() {
@@ -99,7 +100,13 @@
       ctx.clearRect(0, 0, W, H);
       ctx.globalCompositeOperation = 'lighter';
       var more = false;
-      if (lilyKey && now - lilyAt <= 250) { drawLily(lilyKey); more = true; } else lilyKey = '';
+      if (lilyKey && now - lilyAt <= 250) {
+        if (canvas.style.visibility !== 'visible') canvas.style.visibility = 'visible';
+        drawLily(lilyKey); more = true;
+      } else {
+        lilyKey = '';
+        if (canvas.style.visibility !== 'hidden') canvas.style.visibility = 'hidden';
+      }
       ctx.globalCompositeOperation = 'source-over';
       if (more) raf = root.requestAnimationFrame(draw);
     }
