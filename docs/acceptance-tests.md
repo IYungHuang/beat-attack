@@ -1047,6 +1047,13 @@ NOVA 四個難度的命中率都調低（easy 0.34、normal 0.36、hard 0.43、h
 - [ ] 舊存檔有四張時能正常進遊戲
 - [ ] `nova-passive`、`passive-slot`、`match-golden`、`build-earth`、`results-earth` 通過
 
+### W44　Electron 桌面版打包（`feat/w44-electron`）
+
+- [ ] `npm run electron` 可正常啟動視窗並載入遊戲
+- [ ] 音訊與譜面可正常載入與對拍（本機 HTTP 伺服器支援 Range）
+- [ ] `F11` 全螢幕切換正常，外部連結改由系統瀏覽器開啟（限 `http:`／`https:`）
+- [ ] `npm run dist:electron` 可產出 `dist/electron/Beat Attack-1.0.0-arm64.dmg`
+
 ## D. 回報格式
 
 ```

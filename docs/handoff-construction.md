@@ -122,6 +122,8 @@
 | W41 | 地球「黑市」＝掮客的桌子：兩份封好的牛皮紙人選名單（list-thin／list-thick，製作人生成；薄＝基本包 3 人、厚＝進階包 5 人），價錢鉛筆寫在夾著的紙牌上，錢不夠蓋章；現金沿用薪水袋（不另生錢盒，製作人決定）；買完的結果是打字紙條；檔案盒收工（Esc）。只改地球外觀。驗收：tests/browser/market-earth.mjs |
 | W42 | 地球「練手」＝教學錄音帶：兩卷錄音帶（tape-1／tape-2-band，製作人生成）放在舊卡帶錄音機旁，第一卷＝教學 1、第二卷＝教學 2，課名寫在卡帶標籤上、聽完打勾，第二卷沒解鎖時綁橡皮筋；索引卡盒（cardbox-top）＝機制圖鑑；進度改成桌上鉛筆字；檔案盒收工（Esc）。只改地球外觀。驗收：tests/browser/practice-earth.mjs |
 | W43 | 手機只做橫放（製作人決定）：觸控手機（短邊 ≤ 500）橫放時把 viewport 寬設成約 1340（高約 620），整頁沿用電腦版排法、由瀏覽器縮小；直拿時蓋「請把手機橫過來」。矮視窗（max-height 700）下任務單、練手、結案的桌上物件重新分配不互相壓。直版不再維護。注意：head 那段小程式結尾刻意不寫成「})();」換行（tests/browser/helpers.mjs 用那串找主程式結尾）。驗收：tests/browser/phone-landscape.mjs；尚未在真機上試 |
+| W43b | 手機判斷改用載入時視窗大小、DPR 上限 1 與預設低畫質、桌面蓋住時暫停 3D 背景、PWA manifest 全螢幕、`?perf=1` 效能面板（`src/perfPanel.js`）（`fix/w43b-phone-light`，已合併 #193）。OPPO A6x 瓶頸在多張滿版畫布合成，待接機實測 |
+| W44 | Electron 桌面殼打包：`electron/main.js` 本機 127.0.0.1 隨機埠 HTTP 伺服器支援音訊 Range、`package.json` 加入 `electron`／`dist:electron` 支援 macOS dmg 與 Windows nsis，遊戲引擎與規則不動（`feat/w44-electron`，驗收 W44） | ✅ 已合併 `main`；待製作人實機試玩桌機版 |
 W2／W3 與 W4 互不衝突，可並行；W6 開工前 W1 與 W4 必須已合併。
 
 ---
