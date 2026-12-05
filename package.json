@@ -2,9 +2,6 @@
   "name": "beat-attack",
   "version": "1.0.0",
   "description": "單檔 HTML 音樂節奏 × 心臟病搶拍原型（目前 v0.4）。",
-  "directories": {
-    "doc": "docs"
-  },
   "scripts": {
     "test": "node --experimental-websocket --test tests/*.test.mjs",
     "test:browser": "for f in tests/browser/*.mjs; do [ \"$(basename $f)\" = helpers.mjs ] || node $f || exit 1; done",
@@ -12,12 +9,16 @@
     "dev": "node tools/dev-server.mjs",
     "lyrics": "node tools/lyrics-sync.mjs",
     "lan": "node server/server.mjs",
-    "build:pages": "node tools/build-pages.mjs"
+    "build:pages": "node tools/build-pages.mjs",
+    "electron": "npm run build:pages && electron .",
+    "dist:electron": "npm run build:pages && electron-builder"
   },
   "keywords": [],
   "author": "",
   "license": "UNLICENSED",
   "devDependencies": {
+    "electron": "^45.5.0",
+    "electron-builder": "^26.18.0",
     "esbuild": "^0.28.2",
     "playwright": "^1.64.1"
   },
@@ -25,5 +26,36 @@
   "dependencies": {
     "three": "^0.186.1",
     "ws": "^8.22.0"
+  },
+  "main": "electron/main.js",
+  "build": {
+    "appId": "tw.beatattack.game",
+    "productName": "Beat Attack",
+    "directories": {
+      "output": "dist/electron",
+      "buildResources": "electron"
+    },
+    "files": [
+      "electron/**/*",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "dist/pages",
+        "to": "pages"
+      }
+    ],
+    "mac": {
+      "target": [
+        "dmg"
+      ],
+      "category": "public.app-category.music-games"
+    },
+    "win": {
+      "target": [
+        "nsis"
+      ]
+    },
+    "asar": true
   }
 }
