@@ -1998,7 +1998,8 @@ body.reduced-motion .card.shock { animation: none; }
   body.in-game.split-tb #dock2 { position: absolute; left: 0; right: 0; bottom: 0; z-index: 5; }
   body.in-game #dock.blocked, body.in-game #dock2.blocked { outline: 0; }
   body.in-game #dock.blocked .abil, body.in-game #dock2.blocked .abil { box-shadow: 0 0 0 2px var(--good), 0 8px 18px rgba(0,0,0,.7); }
-  body.in-game .abil, body.in-game.two-p.split-lr .abil { position: absolute; bottom: 12px; left: calc(30px + var(--i) * (var(--card-w) - 16px)); width: var(--card-w); height: auto; aspect-ratio: 2 / 3; padding: 0; flex: none; display: block; overflow: hidden; border: 1px solid rgba(255,255,255,.45); border-radius: 3px; background: #0b0a0e; box-shadow: 0 8px 18px rgba(0,0,0,.7); pointer-events: auto; transform-origin: 50% 130%; transform: rotate(calc((var(--i) - 1) * 7deg)) translateY(calc(var(--lift, 0px) + var(--drop))); transition: filter .15s, box-shadow .15s, opacity .15s; }
+  body.in-game .abil, body.in-game.two-p.split-lr .abil { position: absolute; bottom: 12px; left: auto; right: calc(30px + (2 - var(--i)) * (var(--card-w) - 16px)); width: var(--card-w); height: auto; aspect-ratio: 2 / 3; padding: 0; flex: none; display: block; overflow: hidden; border: 1px solid rgba(255,255,255,.45); border-radius: 3px; background: #0b0a0e; box-shadow: 0 8px 18px rgba(0,0,0,.7); pointer-events: auto; transform-origin: 50% 130%; transform: rotate(calc((var(--i) - 1) * 7deg)) translateY(calc(var(--lift, 0px) + var(--drop))); transition: filter .15s, box-shadow .15s, opacity .15s; }
+  body.in-game.split-tb .abil { left: calc(30px + var(--i) * (var(--card-w) - 16px)); right: auto; }
   body.in-game .abil[data-i="0"] { --i: 0; --drop: 6px; } body.in-game .abil[data-i="1"] { --i: 1; --drop: 0px; z-index: 1; } body.in-game .abil[data-i="2"] { --i: 2; --drop: 6px; z-index: 2; }
   body.in-game .abil:hover { --lift: -8px; z-index: 3; }
   body.in-game .abil:active { --lift: -3px; transform: rotate(calc((var(--i) - 1) * 7deg)) translateY(calc(var(--lift) + var(--drop))) scale(.97); }
@@ -2029,10 +2030,10 @@ body.reduced-motion .card.shock { animation: none; }
   body.in-game #sceneBar { top: 66px; }
   body.in-game.pve-split #sceneBar { left: 35%; }
   body.in-game #banner { top: 17%; }
-  body.in-game #mechTip { left: calc(50% + var(--heart) * .36 + 70px); bottom: 14px; max-width: 340px; transform: none; animation: none; text-align: left; font-size: 14px; }
-  body.in-game.pve-split #mechTip { left: calc(35% + var(--heart) * .36 + 70px); }
-  body.in-game.split-lr #mechTip { left: 50%; bottom: 124px; max-width: 300px; transform: translateX(-50%); text-align: center; }
-  body.in-game.split-tb #mechTip { left: 50%; bottom: 10px; transform: translateX(-50%); text-align: center; }
+  body.in-game #mechTip { left: auto; right: calc(50% + var(--heart) * .36 + 24px); bottom: 14px; max-width: 340px; transform: none; animation: none; text-align: right; font-size: 14px; }
+  body.in-game.pve-split #mechTip { left: auto; right: calc(65% + var(--heart) * .36 + 24px); }
+  body.in-game.split-lr #mechTip { left: 50%; right: auto; bottom: 124px; max-width: 300px; transform: translateX(-50%); text-align: center; }
+  body.in-game.split-tb #mechTip { left: 50%; right: auto; bottom: 10px; transform: translateX(-50%); text-align: center; }
   /* 上下分割：牌在正中，聖心放右邊空位才不擋牌 */
   body.in-game.split-tb .heart-cv, body.in-game.split-tb #btnHarmony, body.in-game.split-tb #btnHarmony2 { left: 84%; }
 }
