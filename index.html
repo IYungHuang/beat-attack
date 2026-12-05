@@ -503,15 +503,15 @@ html.cosmos-boot::after { content: ''; position: fixed; left: 50%; top: 50%; wid
 #camera { position: absolute; transform-style: preserve-3d; }
 .floor {
   position: absolute;
-  width: 3400px; height: 3400px;
-  left: -1700px; top: -1700px;
+  width: 1900px; height: 1900px;
+  left: -950px; top: -950px;
   transform: translateY(210px) rotateX(90deg);
   background-image:
     linear-gradient(rgba(170, 120, 255, .30) 2px, transparent 2px),
     linear-gradient(90deg, rgba(55, 232, 255, .22) 2px, transparent 2px);
   background-size: 90px 90px;
-  -webkit-mask-image: radial-gradient(circle at center, #000 0, #000 18%, transparent 55%);
-  mask-image: radial-gradient(circle at center, #000 0, #000 18%, transparent 55%);
+  -webkit-mask-image: radial-gradient(circle 950px at center, #000 0, #000 32%, transparent 98%);
+  mask-image: radial-gradient(circle 950px at center, #000 0, #000 32%, transparent 98%);
   pointer-events: none;
   /* 格線畫在 ::before，本體只留尺寸、遮罩與主題的格線顏色（background-size 0＝本體不畫） */
   background-size: 0 0;
@@ -684,10 +684,10 @@ body.reduced-motion .card.blessed:not(.slapped):not(.prev) .face::after, body.re
 .gold-dot { position: fixed; left: 0; top: 0; width: 8px; height: 8px; border-radius: 50%; pointer-events: none; z-index: 60; background: radial-gradient(circle, #fff8dc 0 35%, #ffc94a 60%, rgba(255,190,60,0) 100%); box-shadow: 0 0 10px 3px rgba(255,200,90,.8); } /* W18c-3 拍中賜福牌的金光 */
 .energy.en-gold .ebar { box-shadow: 0 0 20px 4px rgba(255,205,100,.95); background-color: rgba(255,210,110,.35); } /* W18c-3：能量條閃金 */
 /* W18e 靜謐・靜默（狀態 class 只掛在薄紗、能量條、軌道上，不掛 body：避免整頁重算樣式）：預告褪色（背景蓋一層灰白薄紗，牌桌在上面不受影響）、能量條結銀霜；靜默中軌道底部銀色光條隨時間縮短；拍了＝波紋＋能量條掉灰色碎片 */
-#hushVeil { position: absolute; inset: 0; pointer-events: none; opacity: 0; background: radial-gradient(ellipse at 50% 55%, rgba(150,160,178,.28), rgba(112,122,142,.72)); transition: opacity var(--hush-in, 2s) ease-in; } /* 冷灰暗場（靜謐主題背景本來就淡，用壓暗＋去色才看得出「安靜了」） */
-#hushVeil.pre { opacity: .6; }
-#hushVeil.on { opacity: .9; transition-duration: .4s; }
-#hushVeil.end { opacity: 0; transition: opacity .25s ease-out; }
+#hushVeil { position: absolute; inset: 0; pointer-events: none; opacity: 0; visibility: hidden; background: radial-gradient(ellipse at 50% 55%, rgba(150,160,178,.28), rgba(112,122,142,.72)); transition: opacity var(--hush-in, 2s) ease-in, visibility 0s linear .25s; } /* 冷灰暗場（靜謐主題背景本來就淡，用壓暗＋去色才看得出「安靜了」） */
+#hushVeil.pre { opacity: .6; visibility: visible; transition: opacity var(--hush-in, 2s) ease-in, visibility 0s; }
+#hushVeil.on { opacity: .9; visibility: visible; transition: opacity .4s, visibility 0s; }
+#hushVeil.end { opacity: 0; visibility: hidden; transition: opacity .25s ease-out, visibility 0s linear .25s; }
 .energy.hush-frost .ebar { border-color: rgba(226,234,246,.95); box-shadow: inset 0 0 0 1px rgba(240,245,252,.9), 0 0 10px 2px rgba(200,214,236,.75); }
 .track.hush-on .pile::after { content: ''; position: absolute; left: 8%; right: 8%; bottom: -24px; height: 6px; border-radius: 6px; pointer-events: none; transform: translateZ(40px) scaleX(var(--hush-k, 1)); background: linear-gradient(90deg, rgba(220,228,240,0), #eef3fb 30%, #fff 50%, #eef3fb 70%, rgba(220,228,240,0)); box-shadow: 0 0 18px 6px rgba(210,222,240,.7); }
 .pile .hush-ring { position: absolute; left: 50%; top: 50%; width: 40px; height: 40px; margin: -20px 0 0 -20px; border-radius: 50%; border: 2px solid rgba(238,244,252,.95); box-shadow: 0 0 12px rgba(200,214,236,.9); pointer-events: none; transform: translateZ(42px) scale(.3); animation: hushRing .45s ease-out forwards; }
