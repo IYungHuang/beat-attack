@@ -1039,6 +1039,14 @@ NOVA 四個難度的命中率都調低（easy 0.34、normal 0.36、hard 0.43、h
 - [ ] 重新載入後語言還在；線上對戰與回放不受影響
 - 自動：`node tests/browser/i18n.mjs`、`node --experimental-websocket --test tests/i18n.test.mjs`
 
+### W29　第四欄常駐牌（2026-12-05 併入 `main`，原分支 `feat/w29-passive-slot`）
+
+- [ ] 解鎖前最多三張；解鎖後第四欄只收常駐牌，卡片右上角／地球任務單標「常駐」，不再出現 undefined
+- [ ] 對戰 NOVA：左上角有第四欄的常駐牌，NOVA 面板顯示同一張
+- [ ] 手牌維持三張，Q、W、E 不變；雙人、線上、每日挑戰不帶第四欄
+- [ ] 舊存檔有四張時能正常進遊戲
+- [ ] `nova-passive`、`passive-slot`、`match-golden`、`build-earth`、`results-earth` 通過
+
 ## D. 回報格式
 
 ```

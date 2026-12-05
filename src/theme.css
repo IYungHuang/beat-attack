@@ -968,6 +968,8 @@ body.reduced-motion .home-deck.is-open > .sub-btn::before { animation: none; }
 #build .load-slot.on::after { left: 30%; top: -4px; }
 #build .load-slot .key { bottom: auto; top: 6%; left: 9%; transform: none; font-size: 3.6cqw; opacity: .7; }
 #build .load-slot:not(.on) .key { top: 50%; left: 50%; margin: 0; transform: translate(-50%, -50%); font-size: 5cqw; opacity: .35; }
+#build .load-slot.passive-slot .key { white-space: nowrap; font-size: 3cqw; }
+#build .load-slot.passive-slot:not(.on) .key { font-size: 3.4cqw; }
 
 /* 搭檔：照片放在拍立得裡 */
 #build #petBox .pet-icon {

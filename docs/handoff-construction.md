@@ -101,6 +101,7 @@
 | W26c | 牌桌化：拿掉 footer、手牌、機械聖心（三維模型＋原圖投影）、按下放電到牌面、心電圖窄條、法則印在桌上；手機先維持窄條（施工指引 `docs/construction/w26c-guidance.md`） | `feat/w26c-no-footer`（驗收 W26c） | W26b | 1 天 | 🔍 待製作人試玩（2026-11-05） |
 | W27 | 發行前修補：專案授權改保留所有權利（`LICENSE`、`UNLICENSED`）、聖心列入素材授權、戰術圖解判定秒數改取 `CONFIG.judge`、修 `card-art` 測試 | `fix/w27-release-prep` | — | 1 天 | ✅ 已合併 |
 | W28a | 地球（躁動）牌面：構成主義反叛海報被駭客劫持；23 張換地球版，翻牌壓暗，常駐牌開局與按下都翻牌（三主題）；躁動換地球心臟；心臟縮小並隨拍跳動、共鳴時加速，心電圖依最近得分速度變高變密（三主題）（`assets/art/arcana-earth/`；施工指引 `docs/construction/w28a-guidance.md`）。純畫面，規則不動 | `feat/w28a-earth-arcana`（驗收 W28a） | W27 | 視生圖進度 | ✅ 已合併 #168；待製作人試玩、牌圖授權待確認 |
+| W29 | 第四欄只放常駐牌，修卡片 undefined 與補地球任務單第四格；對戰 NOVA 時它帶同一張弱化版（`docs/construction/w29-guidance.md`）。數值【推測】，待真人回放校正 | `feat/w29-passive-slot-v2`（驗收 W29） | W27 | 0.5 天 | ✅ 已合併 `main`；待製作人試玩手感 |
 | W30 | 開場遠鏡頭：奇點、光絲爆發、即時 3D 太陽系（真實軌道、月相、抬高鏡頭）、選天體飛入並以馬賽克切到陣營場景，開場循環音樂（`src/cosmos.js`；設計稿 `docs/design/w30-faction-base-design.md`）。陣營據點、故事模式、地球用語未做。純畫面，規則不動 | `feat/w30-faction-base` | W28 | — | ✅ 開場已合併；待製作人試玩，下一步地球海報牆 |
 | W31 | 地球首頁海報牆：撕邊海報、地球用語、拿掉說明文字與假狀態列；海報是 3D 紙，隨風隨機掀起、偶爾被駭（`src/posterWall.js`；提示詞在 `docs/design/arcana-deck.md`）。其他畫面的舊用語、手機版、故事模式未做。純畫面，規則不動 | `feat/w31-earth-wall` | W30 | — | ✅ 已合併；待製作人試玩 |
 | W32 | 故事海報「線索」上牆並重排；海報字改成破損的舊印刷。故事模式還沒做，點線索沒有反應，給人試玩前要藏回去或處理（`docs/design/w30-faction-base-design.md`）。純畫面，規則不動 | `feat/w32-story-poster` | W31 | — | ✅ 已合併；待製作人試玩 |

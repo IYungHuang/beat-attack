@@ -15,6 +15,7 @@
 //   node tools/sim-nova.mjs --no-lane-gap         # 關閉 CONFIG.nova[*].laneGapMs（不建落牌計畫）
 //   node tools/sim-nova.mjs --nova-harm-beat 0    # 別名：CONFIG.novaHarmBeat=false（W6c 前的 NOVA 共鳴評估）
 //   node tools/sim-nova.mjs --player-cards smart --loadout FOG,ABSORB,OVERDRIVE   # 會用卡的玩家（none｜greedy｜smart；預設 none）
+//   node tools/sim-nova.mjs --player-cards smart --loadout FOG,ABSORB,OVERDRIVE,FLOW --nova-passive FLOW   # W29 第四欄：玩家與 NOVA 都帶常駐牌
 //   node tools/sim-nova.mjs --no-fast             # 引擎發出全部畫面事件（預設 fast：只發規則／AI 需要的事件；結果相同）
 //   node tools/sim-nova.mjs --talent perfectEnergy=2,comboGuard=1   # W10c5 試算：玩家帶天賦效果（鍵見 src/talents.js；布林用 1／0），只在對 NOVA 時生效
 //   node tools/sim-nova.mjs --fore-rt 0.1 --fore-att 1 --fore-harm 0.15   # 預知期間的玩家模擬假設（預設 0＝不建模）
@@ -38,6 +39,7 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const BA = require('../src/config.js');
 ['chart', 'deal', 'judge', 'layers', 'scene', 'music', 'pets', 'flick', 'rhythm'].forEach((m) => require(`../src/${m}.js`));
+require('../src/progression.js'); // W29 BA.novaPassive
 ['match', 'schedule', 'novaAi', 'playerAi'].forEach((m) => require(`../src/engine/${m}.js`));
 const CFG = JSON.parse(JSON.stringify(BA.CONFIG)); // 試算覆寫只動副本
 BA.CONFIG = Object.assign(BA.CONFIG, {}); // （引擎讀 opts.cfg；judgeReaction 讀 BA.CONFIG.judge，見下）
@@ -92,6 +94,7 @@ const ULT = {}; // `${p}/${level}` → { full: [小節], fire: [小節], n }
 for (const id of PETS) if (!BA.petById(id)) { console.error(`--pet ${id}：沒有這隻寵物`); process.exit(2); }
 if (PETS.length > 2) { console.error('--pet 最多 2 隻'); process.exit(2); }
 const CARDS = argVal('--player-cards', 'none');
+const NOVA_PASSIVE = argVal('--nova-passive', ''); // W29：NOVA 帶常駐牌（FLOW｜HARMONYCALC｜GLITCHSIGHT）
 const LOADOUT = argVal('--loadout', CARDS === 'none' ? '' : 'FOG,ABSORB,OVERDRIVE').split(',').filter(Boolean);
 
 // 玩家模型（balance-v0.4 §2、§10、§12）。p＝注意到並出手的機率；反應時間＝常態（rtMu, rtSd）或對數常態（median, sigma）。
@@ -194,7 +197,7 @@ function simMatch(player, nova) {
   if (PETS.length === 1) sideInit.pet = PET_LEVEL > 1 ? { id: PETS[0], level: PET_LEVEL } : PETS[0];
   else if (PETS.length > 1) sideInit.pets = PETS.map((id) => (PET_LEVEL > 1 ? { id, level: PET_LEVEL } : id));
   const m = BA.createMatch({ env, cfg: CFG, loadout: LOADOUT.slice(), fast: FAST, init: { ...(Object.keys(sideInit).length ? { side: sideInit } : {}), ...(FLICK || RHYTHM ? { world: { ...(FLICK ? { flick: BA.flickInit(CUR_LEVEL) } : {}), ...(RHYTHM ? { rhythm: { ...BA.rhythmInit(CUR_LEVEL, RHYTHM_EVERY), ...(BA.RHYTHM_CFG.rot >= 3 ? { order: BA.rhythmOrderSeed(seed) } : {}) } } : {}) } } : {}),
-    nova: { on: true }, ai: { skill: nova.skill, castChance: nova.castChance, harmChance: nova.harmChance, delayMin: nova.delayMin, delayMax: nova.delayMax, hushSlip: nova.hushSlip } } });
+    nova: { on: true }, ai: { ...(NOVA_PASSIVE ? { passive: BA.novaPassive(NOVA_PASSIVE) } : {}), skill: nova.skill, castChance: nova.castChance, harmChance: nova.harmChance, delayMin: nova.delayMin, delayMax: nova.delayMax, hushSlip: nova.hushSlip } } });
   m.world.dealPlan = plan; m.world.laneGapSteps = gapSteps;
   if (sceneFx) m.world.sceneFx = sceneFx;
   m.world.swapTier = swapTier;

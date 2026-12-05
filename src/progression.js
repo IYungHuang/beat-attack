@@ -22,6 +22,14 @@
     },
   };
 
+  // W29 玩家把常駐牌放進第四欄時，NOVA 帶同一張的弱化版。數值不放 CONFIG（不動 cfgHash）：開局整包寫進 ai.passive，回放照用。【推測】待真人回放校正
+  var NOVA_PASSIVE = {
+    FLOW: { id: 'FLOW', combo: 8, score: 1.25, energy: 1.25 },
+    HARMONYCALC: { id: 'HARMONYCALC', harm: 1.05 },
+    GLITCHSIGHT: { id: 'GLITCHSIGHT', trap: 0.09 },
+  };
+  BA.novaPassive = function (id) { return NOVA_PASSIVE[id] || null; };
+
   BA.loadoutSlots = function (profile) {
     if (!profile) return 3;
     var wins = profile.wins || 0;

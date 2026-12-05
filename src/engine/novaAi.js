@@ -43,7 +43,7 @@
       var act = null;
       if (!locked) {
         if (target && r() < A.skill * ((fog || smk) ? FG.novaHit : 1) * (rev ? RV.novaHit : 1) * (noi ? NS.novaHit : 1) * fk) act = 'hit';
-        else if (c.trap && r() < ((fog || smk) ? 0.5 : 0.18)) act = 'trap';
+        else if (c.trap && r() < ((fog || smk) ? 0.5 : (A.passive && A.passive.trap) || 0.18)) act = 'trap'; // W29 見偽者
         else if (!target && !c.trap && !c.joker && r() < 0.04 + (rev ? RV.novaWrong : 0)) act = 'wrong';
       }
       if (fk < 1 && target && !locked && act !== 'hit') x.emit({ type: 'flickFoil', side: 1, track: id }); // W20：牌背蓋住害 NOVA 沒拍到（畫面用；不取亂數）
