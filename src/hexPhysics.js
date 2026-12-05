@@ -24,6 +24,7 @@
     var api = { log: [], ready: false, failed: null, enabled: true,
       stats: { initMs: null, loadMs: null, spawned: 0, recycled: 0, active: 0, peak: 0, steps: 0, stepMsTotal: 0, frames: 0, effects: {} } };
     var R = null, world = null, renderer = null, scene = null, cam = null, canvas = host.canvas;
+    if (canvas) canvas.style.visibility = 'hidden';
     var eventQueue = null;
     var parts = [], group = 0;        // { body, col, mesh, born, life, fx, fade }
     var fxs = [];          // 進行中的特效（有自己的 update(t)）
@@ -707,7 +708,7 @@
       raf = requestAnimationFrame(loop);
       var t = now(), dt = Math.min(0.1, (t - lastT) / 1000); lastT = t;
       var busy = parts.length || fxs.length || timers.length || woke > t;
-      if (!busy) { if (api._drawn) { renderer.clear(); api._drawn = false; } acc = 0; return; }
+      if (!busy) { if (api._drawn) { renderer.clear(); api._drawn = false; canvas.style.visibility = 'hidden'; } acc = 0; return; }
       for (var i = timers.length - 1; i >= 0; i--) if (timers[i][0] <= t) { var fn = timers[i][1]; timers.splice(i, 1); group++; fn(); }
       fxs = fxs.filter(function (f) { return f.update(t) !== false; });
       acc += dt;
@@ -744,6 +745,7 @@
         }
         if (age > p.life || Math.abs(q.x) > lim || q.y < -H / PX) recycle(p);
       }
+      if (canvas.style.visibility !== 'visible') canvas.style.visibility = 'visible';
       renderer.render(scene, cam); api._drawn = true; api.stats.frames++;
     }
     api.clear = function () {

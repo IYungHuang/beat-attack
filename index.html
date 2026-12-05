@@ -3902,6 +3902,24 @@ html:lang(en), html:lang(fr) { --f-body: system-ui, -apple-system, 'Segoe UI', R
 .credits-panel h4 { margin: 0 0 4px; font-size: 13px; }
 .credits-panel p { margin: 0; font-size: 12px; line-height: 1.6; color: var(--ink, inherit); word-break: break-all; }
 .credits-panel a { color: inherit; text-decoration: underline; }
+#matchBriefing {
+  position: fixed; inset: 0; z-index: 95;
+  display: grid; place-items: center; padding: 24px;
+  background: radial-gradient(ellipse 80% 70% at 50% 45%, rgba(16,18,28,.94), rgba(5,6,10,.98));
+  color: var(--ink, #eef1f7);
+}
+#matchBriefing[hidden] { display: none; }
+#matchBriefing .mb-card {
+  width: min(560px, 92vw); padding: 26px 28px 22px;
+  border: 1px solid rgba(255,255,255,.16); border-radius: 10px;
+  background: rgba(12,14,22,.88); box-shadow: 0 18px 48px rgba(0,0,0,.65);
+}
+#matchBriefing .mb-tag { font: 700 11px/1 var(--f-mono, monospace); letter-spacing: .16em; text-transform: uppercase; color: var(--cyan, #37e8ff); opacity: .88; }
+#matchBriefing .mb-quote { margin: 14px 0 18px; font: 500 16px/1.7 var(--f-body, sans-serif); color: #f2f4f8; }
+#matchBriefing .mb-bar { height: 3px; border-radius: 2px; background: rgba(255,255,255,.12); overflow: hidden; }
+#matchBriefing .mb-bar > i { display: block; width: 42%; height: 100%; background: var(--cyan, #37e8ff); animation: mbSlide 1.1s ease-in-out infinite alternate; }
+#matchBriefing .mb-stat { margin-top: 9px; font: 12px/1.3 var(--f-mono, monospace); color: var(--dim, #8d97ad); letter-spacing: .04em; }
+@keyframes mbSlide { from { transform: translateX(-20%); } to { transform: translateX(160%); } }
 </style>
 <script>if (!window.__BA_TEST_NO_COSMOS && !location.search && !location.hash) { document.documentElement.classList.add('cosmos-boot'); addEventListener('load', () => setTimeout(() => document.documentElement.classList.remove('cosmos-boot'), 3000)); } // 保險：程式出錯時不會永遠黑屏</script>
 <link rel="stylesheet" href="src/theme.css" id="themeCss">
@@ -4546,6 +4564,16 @@ document.documentElement.dataset.theme = window.__theme;
 <div id="cardZoom" hidden role="dialog" aria-modal="true" aria-label="大牌">
   <div id="czCard"></div>
   <div class="cz-text"><h3 id="czName"></h3><span class="tp" id="czMeta"></span><p id="czDesc"></p><span class="hint">點一下或按 Esc 關閉</span></div>
+</div>
+
+<!-- W45 對局前過場預熱＋世界觀簡報 -->
+<div id="matchBriefing" hidden role="status" aria-live="polite">
+  <div class="mb-card">
+    <div class="mb-tag" id="mbTag">SIGNAL // BRIEFING</div>
+    <p class="mb-quote" id="mbQuote"></p>
+    <div class="mb-bar" aria-hidden="true"><i></i></div>
+    <div class="mb-stat" id="mbStat">預載音軌與演出資源…</div>
+  </div>
 </div>
 
 <!-- 商城 -->
@@ -5250,6 +5278,7 @@ function setTheme(t) {
   const css = document.getElementById('themeCss'); if (css) css.disabled = (t !== 'dystopia');
   const wcss = document.getElementById('themeWhiteCss'); if (wcss) wcss.disabled = (t !== 'white');
   if (bg3d && t !== 'white') bg3d.setTheme(t);
+  heartLoad();
   syncBgScene();
   document.querySelectorAll('#mTheme [data-theme]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.theme === t)));
   syncHomeTheme();
@@ -5782,7 +5811,8 @@ function twoPEvent(e, sd, t) {
 const camera = $('#camera');
 const scaler = $('#scaler');
 const viewport = $('#viewport');
-const fx = $('#fx').getContext('2d');
+const fxCv = $('#fx'), fx = fxCv.getContext('2d');
+fxCv.style.visibility = 'hidden';
 // W8：牌桌工廠——單人局只用 sides[0] 的 tracks；本地雙人另建 tracks2（掛在 #camera2），軌道物件記住自己屬於哪一方（t.side）。
 const buildTracks = (cam, side) => TRACK_DEFS.map((d, i) => {
   const el = document.createElement('div');
@@ -5824,7 +5854,7 @@ const TABLE_MQ = matchMedia('(min-width: 521px) and (min-height: 501px)'); // �
 const tableUI = () => TABLE_MQ.matches;
 const tableViews = () => (twoP() ? [0, 1] : [0]);
 const seatOfView = (v) => (online.on ? online.seat : v);
-let hearts = [null, null], heartFx = null, heartLoadStarted = {}, ecgs = [null, null], ecgCombo = [0, 0], ecgMatch = null, ecgRef = 400;
+let hearts = [null, null], heartFx = null, heartLoadStarted = {}, ecgs = [null, null], ecgCombo = [0, 0], ecgMatch = null, ecgRef = 400, ecgColors = [null, null], ecgColorTheme = null;
 const ecgHeats = [BA.ecg.heat(), BA.ecg.heat()];
 const heartKey = () => profile.theme === 'dystopia' ? 'HEART_EARTH' : 'HEART'; // W28b 躁動用地球心臟
 function heartLoad() {
@@ -5832,6 +5862,7 @@ function heartLoad() {
   if (heartLoadStarted[k] || !window.THREE || !BA.createHeart3d || !tableUI()) return;
   heartLoadStarted[k] = true;
   const s = document.createElement('script'); s.src = k === 'HEART_EARTH' ? 'assets/models/prop-heart-earth.js' : 'assets/models/prop-heart.js';
+  s.onload = () => { try { if (tableUI()) heartOf(0); } catch (e) { /* 略 */ } }; // W45：模型載好就先建好 WebGL／幾何，別拖到對局第一幀
   document.head.appendChild(s); // 載入前與 WebGL 失敗時，共鳴鍵顯示 2D 心臟
 }
 function heartOf(v) {
@@ -5846,13 +5877,16 @@ function heartOf(v) {
 }
 // 心電圖滿激動時每拍的得分：這首歌每拍幾張牌 × 滿連擊 PERFECT 一張的分數 × 0.75【推測，純畫面】
 function ecgFullRate() {
-  const cards = BA.planDeals({ bpm: BPM, sections: song }, { holdSteps: BA.CONFIG.linkHoldSteps }).list.length;
+  const cards = (match && match.world && match.world.dealPlan && match.world.dealPlan.list)
+    ? match.world.dealPlan.list.length
+    : BA.planDeals({ bpm: BPM, sections: song }, { holdSteps: BA.CONFIG.linkHoldSteps }).list.length;
   return Math.max(100, cards / (TOTAL_STEPS / 4) * (100 + 25 * 10) * BA.CONFIG.judge.perfectMult * 0.75);
 }
 function tableFrame() {
   if (!tableUI() || !match || !audio.ctx) return;
   const t = audio.ctx.currentTime - songStart, beat = STEP * 4, now = performance.now();
-  if (ecgMatch !== match) { ecgMatch = match; ecgs.forEach((e) => e && e.reset()); ecgCombo = [0, 0]; ecgHeats.forEach((e) => e.reset()); ecgRef = ecgFullRate(); }
+  if (ecgMatch !== match) { ecgMatch = match; ecgs.forEach((e) => e && e.reset()); ecgCombo = [0, 0]; ecgHeats.forEach((e) => e.reset()); ecgRef = ecgFullRate(); ecgColors = [null, null]; }
+  if (ecgColorTheme !== profile.theme) { ecgColorTheme = profile.theme; ecgColors = [null, null]; }
   tableViews().forEach((v) => {
     const S = online.on ? ME() : sideOf(v);
     const h = heartOf(v);
@@ -5861,7 +5895,8 @@ function tableFrame() {
     if (ecgCombo[v] > 0 && S.combo === 0) ecgs[v].flat(t);
     ecgCombo[v] = S.combo;
     const hot = ecgHeats[v].update(t, S.score || 0, beat, ecgRef);
-    ecgs[v].draw(t, beat, hot, !!match.world.rhythm && rbFever(S.rb), getComputedStyle($(v ? '#ecg2' : '#ecg1')).color);
+    if (!ecgColors[v]) ecgColors[v] = getComputedStyle($(v ? '#ecg2' : '#ecg1')).color;
+    ecgs[v].draw(t, beat, hot, !!match.world.rhythm && rbFever(S.rb), ecgColors[v]);
   });
 }
 function heartEvent(e) {
@@ -6662,7 +6697,9 @@ function preloadStems(stems) {
   return p;
 }
 function preloadChartAudio(ta) {
-  if (ta.stems) preloadStems(ta.stems); else if (ta.url) preloadTrack(ta.url);
+  if (ta.stems) return preloadStems(ta.stems);
+  if (ta.url) return preloadTrack(ta.url);
+  return Promise.resolve(null);
 }
 // 同一個 when／pos 起播，各軌取樣點對齊；算法同 startTrackSource
 function startStemSources(bufs, stems, t0, offset) {
@@ -7557,29 +7594,41 @@ function burst(t, color) {
 function drawFx(linked, linked2) {
   const busy = linked || linked2 || particles.length > 0;
   if (!busy && !fxDirty) return; // 上一幀已清空、這一幀也沒東西：不碰畫布
+  if (busy && fxCv.style.visibility !== 'visible') fxCv.style.visibility = 'visible';
   if (!viewRect.width) { const r = viewport.getBoundingClientRect(); viewRect = { width: r.width, height: r.height }; }
   fx.clearRect(0, 0, viewRect.width, viewRect.height);
   if (linked) drawArc(activeTracks(0));
   if (linked2) drawArc(activeTracks(1)); // W8：P2 的連線電弧
   drawParticles();
   fxDirty = busy;
+  if (!busy && fxCv.style.visibility !== 'hidden') fxCv.style.visibility = 'hidden';
 }
 function drawArc(trs) {
   const pts = trs.filter((t) => t.topEl).map((t) => centerOf(t)).sort((a, b) => a.x - b.x);
+  if (pts.length < 2) return;
   fx.save();
-  fx.shadowColor = '#ffd75e'; fx.shadowBlur = 16;
-  for (let k = 0; k < 2; k++) {
-    fx.strokeStyle = k ? 'rgba(255,255,255,.9)' : 'rgba(255,215,94,.85)';
-    fx.lineWidth = k ? 1.2 : 3.2;
+  fx.lineCap = 'round'; fx.lineJoin = 'round';
+  const segs = [];
+  for (let i = 0; i < pts.length - 1; i++) {
+    const a = pts[i], b = pts[i + 1], row = [[a.x, a.y]];
+    for (let j = 1; j <= 9; j++) {
+      const f = j / 9;
+      const jit = j === 9 ? 0 : (Math.random() - 0.5) * 22;
+      row.push([a.x + (b.x - a.x) * f, a.y + (b.y - a.y) * f + jit]);
+    }
+    segs.push(row);
+  }
+  const layers = [
+    ['rgba(255,215,94,.22)', 12],
+    ['rgba(255,215,94,.85)', 3.2],
+    ['rgba(255,255,255,.9)', 1.2],
+  ];
+  for (const [col, lw] of layers) {
+    fx.strokeStyle = col; fx.lineWidth = lw;
     fx.beginPath();
-    for (let i = 0; i < pts.length - 1; i++) {
-      const a = pts[i], b = pts[i + 1];
-      fx.moveTo(a.x, a.y);
-      for (let j = 1; j <= 9; j++) {
-        const f = j / 9;
-        const jit = j === 9 ? 0 : (Math.random() - 0.5) * 22;
-        fx.lineTo(a.x + (b.x - a.x) * f, a.y + (b.y - a.y) * f + jit);
-      }
+    for (const row of segs) {
+      fx.moveTo(row[0][0], row[0][1]);
+      for (let j = 1; j < row.length; j++) fx.lineTo(row[j][0], row[j][1]);
     }
     fx.stroke();
   }
@@ -7694,6 +7743,7 @@ function frame() {
   cam.tilt += (camTarget.tilt - cam.tilt) * 0.05;
   cam.zoom += (camTarget.zoom - cam.zoom) * 0.05;
   cam.yaw += (sway + shift - cam.yaw) * 0.05;
+  thermoFrame(); // W45：在寫入 camera/scaler transform 前讀取位置樣式，避免 120Hz 強制同步排版
   scenePunchNow = scenePunchZ(); // W18a 撞擊縮放脈衝（≤150ms）；sceneFloorState 讀同一個值，3D 車跟著縮放
   camera.style.transform = `translateZ(${(cam.zoom + scenePunchNow).toFixed(1)}px) rotateX(${(-cam.tilt).toFixed(2)}deg) rotateY(${cam.yaw.toFixed(2)}deg)`;
   pulse *= 0.88;
@@ -7705,7 +7755,6 @@ function frame() {
   }
   drawFx(linked, linked2);
   if (sceneFx) sceneFx.draw(); // W18a：跑車動畫（含撞擊後的火花、煙、文字收尾）
-  thermoFrame(); // W23b：長按溫度計（即時 3D）
   if (sceneProps) sceneProps.frame(audio.ctx ? clockNow() : 0); // W18b：螢幕、警帽、游標（音訊時鐘；暫停時不動）
   if (bg3d) {
     bg3d.updateParallax(sway + shift, cam.tilt);
@@ -9846,6 +9895,7 @@ function openBuild() {
     fillCaseHead($('#goalHead'), c); }
   stopAll();
   preloadChartAudio(chartAudioOf(goalChart())); // 預載對戰曲音檔（開局前導只有 0.35 秒，來不及現抓）
+  heartLoad();
   if (!profile.starter) {
     show('#build');
     starterPick(() => { renderBuild(); show('#build'); });
@@ -13522,7 +13572,71 @@ $('#mReset').addEventListener('click', () => {
   $('#mReset').textContent = '重置原型進度';
   renderMenu();
 });
-$('#btnStart').addEventListener('click', () => startMatch(profile.lastSong));
+const BRIEFING_LORE = [
+  ['EARTH // 地下訊號', '兩個世紀後，人類用地球最便宜的土，蓋出遮住自己太陽的牆。'],
+  ['EARTH // 黑暗季紀錄', '戴森環斜著蓋，地球每年穿過它的影子兩次；環越寬，黑暗季越長。'],
+  ['EARTH // 配給帳單', '陽光不再是自然現象，而是環端決定往哪裡送的配給，甚至是一張帳單。'],
+  ['RING // 教廷工程部', '對改造人而言，只有神諭能赦免他們——否則他們就是奪走地球陽光的人。'],
+  ['RING // 軌道修正', '實心環繞恆星本就不穩，修正計算全仰賴月球；沒有人敢拿整個環去賭。'],
+  ['MOON // 靜謐大穹頂', '神諭貴族站在信仰的頂端，不需要信仰，因為他們本身就是被信仰的對象。'],
+  ['ARCHIVE // 預算表', '沒有人恨地球，也沒有人在意。地球只是預算表上最便宜的那一行。'],
+  ['ARCHIVE // 異常波段', '關於神諭是否來自外星接觸，流傳著截然不同的解讀，至今沒有定論。'],
+];
+let briefingLock = false;
+async function launchMatchBriefing(chartId) {
+  if (briefingLock) return;
+  const songs = songList();
+  if (!profile.loadout.length || !songs.length) return;
+  const id = typeof chartId === 'string' ? chartId : defaultSongId();
+  const chart = songs.find((c) => c.id === id) || songs[0];
+  const ov = $('#matchBriefing');
+  if (!ov) { startMatch(chart.id); return; }
+  briefingLock = true;
+  try {
+    const pool = BRIEFING_LORE.slice();
+    const pets = BA.petEquippedList ? BA.petEquippedList(profile) : [];
+    const mainPet = pets[0] || profile.pet;
+    if (mainPet && BA.beliefOf && BA.petBondLevel) {
+      const lv = BA.petBondLevel(profile, mainPet);
+      const b = BA.beliefOf(mainPet, lv);
+      const pInfo = BA.petById && BA.petById(mainPet);
+      if (b && b.quote) pool.push([`PARTNER // ${pInfo ? pInfo.name : mainPet}`, b.quote]);
+    }
+    const pick = pool[(Math.random() * pool.length) | 0];
+    $('#mbTag').textContent = pick[0];
+    $('#mbQuote').textContent = pick[1];
+    $('#mbStat').textContent = '預載音軌與演出資源…';
+    ov.hidden = false;
+
+    const t0 = performance.now();
+    const tasks = [
+      Promise.resolve(preloadChartAudio(chartAudioOf(chart))).catch(() => null),
+      Promise.resolve(physWarm).catch(() => null),
+    ];
+    heartLoad();
+    if (profile.theme === 'dystopia' && sceneProps && sceneProps.ready) tasks.push(Promise.resolve(sceneProps.ready).catch(() => null));
+    const cards = [...profile.loadout, ...(profile.passive4 ? [profile.passive4] : [])];
+    for (const cid of cards) {
+      tasks.push(new Promise((res) => {
+        const im = new Image(); im.src = arcanaUrl(cid);
+        if (im.decode) im.decode().then(res, res);
+        else { im.onload = res; im.onerror = res; }
+      }));
+    }
+    const cap = new Promise((res) => setTimeout(res, 2500));
+    await Promise.race([Promise.all(tasks), cap]);
+    const elapsed = performance.now() - t0;
+    if (!REDUCED && elapsed > 60 && elapsed < 600) {
+      await new Promise((res) => setTimeout(res, 600 - elapsed));
+    }
+    ov.hidden = true;
+    startMatch(chart.id);
+  } finally {
+    ov.hidden = true;
+    briefingLock = false;
+  }
+}
+$('#btnStart').addEventListener('click', () => launchMatchBriefing(profile.lastSong));
 // W11：裝備／卸下搭檔（只寫存檔；對局建立時才讀 profile.pet）
 $('#petEquip').addEventListener('click', () => {
   const def = activePetDef();

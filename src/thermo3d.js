@@ -78,6 +78,7 @@
     try { renderer = new THREE.WebGLRenderer({ canvas: canvas, alpha: true, antialias: true }); } catch (e) { return null; }
     if (!renderer || !renderer.getContext()) return null;
     renderer.setClearColor(0x000000, 0);
+    canvas.style.visibility = 'hidden';
     var dprCap = 2, W = 1, H = 1;
     var scene = new THREE.Scene();
     var camera = new THREE.PerspectiveCamera();
@@ -290,7 +291,7 @@
       var any = items.length > 0 || debris.length > 0;
       if (!any || !st) {
         pool.forEach(function (p) { p.g.visible = false; });
-        if (drewLast) { renderer.clear(); drewLast = false; }
+        if (drewLast) { renderer.clear(); drewLast = false; canvas.style.visibility = 'hidden'; }
         return false;
       }
       setCamera(st);
@@ -309,6 +310,7 @@
         P.M.uniforms.uRed.value = it.red || 0; P.Lq.uniforms.uRed.value = (it.red || 0) * 0.5;
       }
       scene.updateMatrixWorld();
+      if (canvas.style.visibility !== 'visible') canvas.style.visibility = 'visible';
       renderer.render(scene, camera);
       drewLast = true;
       return true;
@@ -328,7 +330,7 @@
     function clear() {
       debris.forEach(function (D) { D.parts.forEach(function (s) { scene.remove(s.mesh); }); D.mats.forEach(function (mm) { mm.dispose(); }); D.geos.forEach(function (g) { g.dispose(); }); });
       debris.length = 0; pool.forEach(function (p) { p.g.visible = false; });
-      renderer.clear(); drewLast = false;
+      renderer.clear(); drewLast = false; canvas.style.visibility = 'hidden';
     }
     // 開局先把 shader 編好（第一次出現時不卡一幀；碎片材質與池子同一份 shader，共用已編好的程式）
     function warm() { pool.forEach(function (p) { p.g.visible = true; }); try { renderer.compile(scene, camera); } catch (e) { /* 舊版 three 沒有 compile 也無妨 */ } pool.forEach(function (p) { p.g.visible = false; }); }

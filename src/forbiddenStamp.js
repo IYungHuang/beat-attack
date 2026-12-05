@@ -51,7 +51,7 @@
   BA.stampCanvas = function (doc, seed, opt) {
     var w = (opt && opt.w) || 240, h = (opt && opt.h) || 96;
     var cv = doc.createElement('canvas'); cv.width = w; cv.height = h;
-    var g = cv.getContext('2d');
+    var g = cv.getContext('2d', { willReadFrequently: true });
     g.fillStyle = '#000'; g.strokeStyle = '#000'; g.textAlign = 'center'; g.textBaseline = 'middle';
     var rr = function (x, y, ww, hh, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + ww, y, x + ww, y + hh, r); g.arcTo(x + ww, y + hh, x, y + hh, r); g.arcTo(x, y + hh, x, y, r); g.arcTo(x, y, x + ww, y, r); g.closePath(); };
     // 【推測】框線加粗（外 0.06→0.08、內 0.025→0.04 × h）：樣本 A 的雙框是粗墨

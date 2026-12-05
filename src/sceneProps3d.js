@@ -172,6 +172,7 @@
     }
 
     function build() {
+      canvas.style.visibility = 'hidden';
       var isMobile = (typeof navigator !== 'undefined' && (navigator.maxTouchPoints > 1 || /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent)));
       var dprCap = isMobile ? 1.0 : 1.5;
       var stepSec = typeof o.stepSec === 'function' ? o.stepSec : function () { return 0.125; };
@@ -504,11 +505,12 @@
         }
         capRoot.visible = ca > 0.002; shadow.visible = capRoot.visible;
         api.stats.cap = capRoot.visible; api.stats.monitor = monRoot.visible;
-        if (!live) { if (!drewEmpty) { renderer.clear(); drewEmpty = true; } return false; }
+        if (!live) { if (!drewEmpty) { renderer.clear(); drewEmpty = true; canvas.style.visibility = 'hidden'; } return false; }
         // 暫停（now 沒變）時不重畫
         var k = now + '|' + W + 'x' + H;
         if (k === lastKey) return true;
         lastKey = k; lastNow = now;
+        if (canvas.style.visibility !== 'visible') canvas.style.visibility = 'visible';
         renderer.autoClear = true; renderer.render(scene, camera);
         renderer.autoClear = false; renderer.render(ui, uiCam); renderer.autoClear = true;
         drewEmpty = false; frames++; api.stats.drawn = frames;
@@ -519,7 +521,7 @@
         hackS = null; copS = null; lastCur = null; lastKey = ''; scrKey = '';
         monRoot.visible = capRoot.visible = shadow.visible = cursor.visible = ring.visible = false;
         api.stats.cap = api.stats.monitor = false; api.stats.cursor = null; api.stats.screen = null; api.stats.infect = null; api.stats.capLanded = false;
-        renderer.clear(); drewEmpty = true;
+        renderer.clear(); drewEmpty = true; canvas.style.visibility = 'hidden';
       }
 
       function dispose() {
