@@ -520,9 +520,13 @@
         if (kind === 'harm') S.harmonies++;
         S.maxCombo = Math.max(S.maxCombo, S.combo);
         var fv = kind === 'hit' && world.rhythm && world.rhythm.feverScore && S.rb && feverLive(S.rb, T()) ? world.rhythm.feverScore : 1; // W23d：NOVA 在 FEVER 中拍牌分同樣 ×feverScore
-        if (!frozen) S.score += fv === 1 ? ((kind === 'hit' ? R.slapBase : R.harmBase) + Math.min(S.combo, 25) * R.harmComboK) * (kind === 'hit' && isDouble(S, tid) ? 2 : 1)
-          : Math.round(((kind === 'hit' ? R.slapBase : R.harmBase) + Math.min(S.combo, 25) * R.harmComboK) * (kind === 'hit' && isDouble(S, tid) ? 2 : 1) * fv);
-        if (!eclipsed) S.energy = Math.min(100 + capBonus(S), S.energy + (kind === 'harm' ? R.energyGain.harm : card.fx === 'RES' ? R.energyGain.res : R.energyGain.hit));
+        var NP = S.ai && S.ai.passive; // W29：玩家第四欄帶常駐牌時，NOVA 帶同一張的弱化版（ai.passive，舊回放沒有＝1）
+        var npFlow = NP && NP.combo && S.combo >= NP.combo;
+        var pm = (npFlow ? NP.score : 1) * (NP && NP.harm && kind === 'harm' ? NP.harm : 1);
+        if (!frozen) S.score += fv === 1 && pm === 1 ? ((kind === 'hit' ? R.slapBase : R.harmBase) + Math.min(S.combo, 25) * R.harmComboK) * (kind === 'hit' && isDouble(S, tid) ? 2 : 1)
+          : Math.round(((kind === 'hit' ? R.slapBase : R.harmBase) + Math.min(S.combo, 25) * R.harmComboK) * (kind === 'hit' && isDouble(S, tid) ? 2 : 1) * fv * pm);
+        var aiGain = kind === 'harm' ? R.energyGain.harm : card.fx === 'RES' ? R.energyGain.res : R.energyGain.hit;
+        if (!eclipsed) S.energy = Math.min(100 + capBonus(S), S.energy + (npFlow ? Math.round(aiGain * NP.energy) : aiGain));
         if (!eclipsed && kind === 'hit' && card && card.blessed) S.energy = Math.min(100 + capBonus(S), S.energy + BA.SCENE_CFG.cardEnergy); // W18c：NOVA 拍中被賜福的牌也額外補能量
         var got = S.score - before;
         emit({ type: 'score', side: 1, score: S.score, combo: S.combo, energy: S.energy, delta: got });

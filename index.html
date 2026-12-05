@@ -4503,7 +4503,7 @@ document.documentElement.dataset.theme = window.__theme;
 <section class="screen" id="build" hidden>
   <div class="wrap">
     <div class="title" style="font-size:32px"><span class="w-def">卡庫與構築</span><span class="w-earth">任務單</span><small id="buildSong"></small></div>
-    <p class="lead">點牌選出最多 3 張上場，依序對應 Q / W / E。干擾卡只對對手有效，最多帶 2 張。</p>
+    <p class="lead" id="buildIntro">點牌選出最多 3 張上場，依序對應 Q / W / E。干擾卡只對對手有效，最多帶 2 張。</p>
     <div class="lib">
       <div class="tiles" id="ownedTiles"></div>
       <div class="roster-page" id="rosterPage" hidden><button type="button" data-turn="-1" aria-label="上一頁">◂</button><span class="rp-no"></span><button type="button" data-turn="1" aria-label="下一頁">▸</button></div>
@@ -5451,13 +5451,14 @@ function grant(id) {
   if (!profile.owned[id]) profile.owned[id] = 0;
   profile.owned[id] += 1;
   const isNew = profile.owned[id] === 1;
-  if (isNew && profile.loadout.length < (profile.loadoutSlots || 3) && (!isHex(id) || hexCount(profile.loadout) < MAX_HEX)) {
+  if (isNew && profile.loadout.length < ACTIVE_SLOTS && (!isHex(id) || hexCount(profile.loadout) < MAX_HEX)) {
     profile.loadout.push(id);
   }
   save();
   return { dup: !isNew, coins: 0, count: profile.owned[id] };
 }
 const MAX_HEX = 2;
+const ACTIVE_SLOTS = 3; // 主動欄 QWE；第四欄見 normalizeLoadout
 const isHex = (id) => !!(BA.CONFIG.abil[id] && BA.CONFIG.abil[id].hex); // W6d：干擾卡標記只讀 config
 const hexCount = (list) => list.filter(isHex).length;
 const grantText = (id, g) => g.dup ? `【${ABIL[id].name}】已擁有（×${g.count}），保留作升級材料` : `【${ABIL[id].name}】收進卡庫`;
@@ -6566,6 +6567,8 @@ function renderRival() {
     return `<div class="chip col-${c.color}${ban}${c.blessed ? ' blessed' : ''}${c.flash ? ' hit' : ''}${lk}${c.maskSym ? ' noised' : ''}"><b>${c.num}</b><i>${c.maskSym || c.sym}</i>${banEl}</div>`;
   }).join('');
   const tags = [];
+  const nvPassive = NV().ai && NV().ai.passive;
+  if (nvPassive) tags.push(`<span style="color:var(--dim)">常駐：${ABIL[nvPassive.id].name}</span>`); // W29
   if (st < NV().fogUntil) tags.push('<span style="color:#b9c2ff">霧化中</span>');
   if (NV().fakeLeft > 0) tags.push(`<span style="color:var(--red)">偽訊號 ×${NV().fakeLeft}</span>`);
   if (NV().lock && st < NV().lock.until) tags.push(`<span style="color:var(--bad)">${[NV().lock.id, NV().lock.id2].filter(Boolean).join('／')} 軌鎖住</span>`);
@@ -9464,7 +9467,7 @@ function renderCardDetail(id) {
     <span class="cs">${a.passive ? '常駐被動' : `消耗 ${a.cost} 能量`}</span>
     <span class="lv">×${profile.owned[id]} · Lv${lv}${branch ? ' · ' + branch : ''}${hint ? ` <span class="upg-hint">${hint}</span>` : ''}</span>
     ${canUp ? `<button type="button" class="upg" data-id="${id}" title="升級後：${nextHint.replace(/[（）]/g, '') || '無額外效果'}">升級</button>` : ''}
-    <button type="button" class="det-clip">${profile.loadout.includes(id) ? '撤回' : '派他出勤'}</button>`; // W37b 只在地球顯示
+    <button type="button" class="det-clip">${profile.loadout.includes(id) || profile.passive4 === id ? '撤回' : '派他出勤'}</button>`; // W37b 只在地球顯示
   box.querySelector('.det-art').addEventListener('click', () => openCardZoom(id));
   box.querySelector('.det-clip').addEventListener('click', () => toggleLoadout(id));
   box.querySelector('.ds').classList.toggle('long', abilDesc(a).length > 52); // W37b 人事卡的手法欄放不下就字小一號
@@ -9486,12 +9489,27 @@ function openCardZoom(id) {
   $('#czDesc').textContent = abilDesc(a);
   $('#cardZoom').hidden = false;
 }
-// 選／取消上場的牌（最多 loadoutSlots 張、干擾卡最多 MAX_HEX 張）
+const isPassiveCard = (id) => BA.CONFIG.abilPassive.includes(id);
+// W29：主動欄固定 QWE 三格；解鎖後多一格第四欄，只放常駐牌（profile.passive4）。舊存檔的第四張：常駐牌搬過去，其他丟掉。
+function normalizeLoadout() {
+  const extra = profile.loadout.slice(ACTIVE_SLOTS);
+  profile.loadout = profile.loadout.slice(0, ACTIVE_SLOTS).filter((id) => profile.owned[id] > 0);
+  if (!profile.passive4) profile.passive4 = extra.find(isPassiveCard) || null;
+  if (profile.passive4 && (!(profile.owned[profile.passive4] > 0) || profile.loadout.includes(profile.passive4) || (profile.loadoutSlots || 3) < 4)) profile.passive4 = null;
+}
+// 選／取消上場的牌（主動欄固定 3 張 QWE、第四欄只放常駐牌、干擾卡最多 MAX_HEX 張）
 function toggleLoadout(id) {
   cardDetailId = id;
   const i = profile.loadout.indexOf(id);
   if (i >= 0) profile.loadout.splice(i, 1);
-  else if (profile.loadout.length >= (profile.loadoutSlots || 3)) { $('#buildHint').textContent = '已選滿 ' + (profile.loadoutSlots || 3) + ' 張，先取消一張再換'; renderCardDetail(id); return; }
+  else if (profile.passive4 === id) profile.passive4 = null;
+  else if (profile.loadout.length >= ACTIVE_SLOTS) {
+    const open4 = (profile.loadoutSlots || 3) >= 4;
+    if (!(open4 && isPassiveCard(id) && !profile.passive4)) { $('#buildHint').textContent = `已選滿 ${ACTIVE_SLOTS} 張，先取消一張再換` + (open4 ? (profile.passive4 ? '' : '（第四欄只放常駐牌）') : ''); renderCardDetail(id); return; }
+    profile.passive4 = id;
+    $('#buildHint').textContent = 'NOVA 也會帶同一張常駐牌（效果較弱）';
+    save(); renderBuild(); return;
+  }
   else if (isHex(id) && hexCount(profile.loadout) >= MAX_HEX) { $('#buildHint').textContent = `干擾卡最多帶 ${MAX_HEX} 張`; renderCardDetail(id); return; }
   else profile.loadout.push(id);
   $('#buildHint').textContent = '';
@@ -9694,18 +9712,20 @@ function rosterTurn(d) {
 function renderBuild() {
   const wrap = $('#ownedTiles');
   wrap.innerHTML = '';
-  profile.loadout = profile.loadout.filter((id) => profile.owned[id] > 0);
+  normalizeLoadout();
+  $('#buildIntro').textContent = '點牌選出最多 3 張上場，依序對應 Q / W / E。干擾卡只對對手有效，最多帶 2 張。' + ((profile.loadoutSlots || 3) >= 4 ? '第四欄只放常駐牌，對戰時 NOVA 也會帶同一張（效果較弱）。' : '');
   const ids = ownedIds();
   if (!ids.length) wrap.innerHTML = '<p class="hint">卡庫是空的。</p>';
   ids.forEach((id) => {
     const idx = profile.loadout.indexOf(id);
     const b = document.createElement('button');
-    b.className = `tile lib-card r-${ABIL[id].rar}${idx >= 0 ? ' sel' : ''}`;
+    const fourth = profile.passive4 === id;
+    b.className = `tile lib-card r-${ABIL[id].rar}${idx >= 0 || fourth ? ' sel' : ''}`;
     b.dataset.id = id;
     const mainSchool = BA.talentMain ? BA.talentMain(profile.talents) : null; // W10c5：主修流派的對應卡掛徽章（只提示、不限制）
     const badge = mainSchool && BA.TALENTS.find((x) => x.id === mainSchool).cards.includes(id) ? `<span class="tl-badge">${BA.TALENTS.find((x) => x.id === mainSchool).name}加成</span>` : '';
     const a = ABIL[id];
-    b.innerHTML = arcanaFace(id) + `<span class="slot">${idx >= 0 ? 'QWE'[idx] : ''}</span>` + badge
+    b.innerHTML = arcanaFace(id) + `<span class="slot">${fourth ? '常駐' : idx >= 0 ? 'QWE'[idx] : ''}</span>` + badge
       + `<span class="ro-ph" aria-hidden="true" style="background-image:url(${arcanaUrl(id)})"></span><span class="ro-nm">${a.name}</span><span class="ro-tp">${a.type}</span><span class="ro-cs">${a.passive ? '被動' : a.cost}</span>`; // W37b 名冊的一行（只在地球顯示）
     if (!ssEarth()) { b.addEventListener('mouseenter', () => renderCardDetail(id)); b.addEventListener('focus', () => renderCardDetail(id)); }
     b.addEventListener('click', () => {
@@ -9731,11 +9751,11 @@ function renderBuild() {
     else gh.textContent = 'PvE 成長 ' + (nx ? 'Lv' + g.tier : 'MAX') + '：' + fmt(g) + (nx ? ' ｜ ' + toNext + '升 Lv' + nx.tier : '');
   }
 }
-// W36 地球任務單：帶上場的牌夾在任務單下緣的 Q／W／E 三個位置（只在 theme.css 顯示）；點夾著的牌就放回桌上
+// W36 地球任務單：帶上場的牌夾在任務單下緣的 Q／W／E（解鎖後多一格常駐牌）；點夾著的牌就放回桌上
 function renderLoadSlots() {
   const box = $('#loadSlots'), n = profile.loadoutSlots || 3, ids = ownedIds(), load = profile.loadout.filter((id) => ids.includes(id)); // 舊存檔可能留著已移除的牌 id，和桌上的牌一樣只取現有的
   box.innerHTML = '';
-  for (let k = 0; k < n; k++) {
+  for (let k = 0; k < Math.min(n, ACTIVE_SLOTS); k++) {
     const id = load[k], b = document.createElement('button');
     b.type = 'button'; b.className = 'load-slot' + (id ? ' on' : '');
     b.innerHTML = (id ? arcanaFace(id) : '') + `<span class="key">${'QWE'[k] || ''}</span>`;
@@ -9744,6 +9764,19 @@ function renderLoadSlots() {
       b.addEventListener('mouseenter', () => renderCardDetail(id));
       b.addEventListener('focus', () => renderCardDetail(id));
       b.addEventListener('click', () => { profile.loadout.splice(profile.loadout.indexOf(id), 1); $('#buildHint').textContent = ''; save(); renderBuild(); });
+    } else b.disabled = true;
+    box.appendChild(b);
+  }
+  if (n >= 4) {
+    const id = profile.passive4 && ids.includes(profile.passive4) ? profile.passive4 : null;
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'load-slot passive-slot' + (id ? ' on' : '');
+    b.innerHTML = (id ? arcanaFace(id) : '') + '<span class="key">常駐</span>';
+    b.setAttribute('aria-label', id ? `常駐：${ABIL[id].name}（點一下放回）` : '常駐：空');
+    if (id) {
+      b.addEventListener('mouseenter', () => renderCardDetail(id));
+      b.addEventListener('focus', () => renderCardDetail(id));
+      b.addEventListener('click', () => { profile.passive4 = null; $('#buildHint').textContent = ''; save(); renderBuild(); });
     } else b.disabled = true;
     box.appendChild(b);
   }
@@ -10244,9 +10277,9 @@ function startSong(def, opts) {
   state.kind = opts.kind;
   state.chartId = def.id;
   state.mode = 'song';
-  resetRun(opts.loadout.slice(0, 3), { on: !!opts.rival, ai: {
+  resetRun(opts.loadout.slice(0, ACTIVE_SLOTS).concat(opts.loadout.slice(ACTIVE_SLOTS).filter(isPassiveCard).slice(0, 1)), { on: !!opts.rival, ai: {
     skill: opts.skill || 0.78, castChance: opts.castChance || 0.35, harmChance: opts.harmChance != null ? opts.harmChance : 0.5,
-    delayMin: opts.delayMin != null ? opts.delayMin : 0.25, delayMax: opts.delayMax != null ? opts.delayMax : 0.65, ...(opts.hushSlip != null ? { hushSlip: opts.hushSlip } : {}) } }, opts.twoP ? { p2: opts.p2Loadout.slice(0, 3) } : null, null, opts.replay || (opts.daily ? { levels: {}, branches: {}, growth: null } : null), opts.pets || (opts.pet ? [opts.pet] : null)); // 每日挑戰：標準化配裝（D5）
+    delayMin: opts.delayMin != null ? opts.delayMin : 0.25, delayMax: opts.delayMax != null ? opts.delayMax : 0.65, ...(opts.hushSlip != null ? { hushSlip: opts.hushSlip } : {}), ...(opts.novaPassive ? { passive: opts.novaPassive } : {}) } }, opts.twoP ? { p2: opts.p2Loadout.slice(0, 3) } : null, null, opts.replay || (opts.daily ? { levels: {}, branches: {}, growth: null } : null), opts.pets || (opts.pet ? [opts.pet] : null)); // 每日挑戰：標準化配裝（D5）
   if (opts.energy) ME().energy = opts.energy;
   newDealer(opts.seed); // 每局新種子（或 ?seed=／opts.seed）；牌堆在下面落牌計畫決定後才建
   if (rhythm) { // rot：輪流版本（舊回放沒有＝v1）；v3 的洗牌種子由本局種子衍生、記在 world.rhythm.order（回放照用）
@@ -10328,7 +10361,7 @@ function startMatch(chartId) {
   const lvl = BA.novaLevelKey(profile.novaLevel);
   const np = BA.novaProfile(lvl, chart.meta && chart.meta.difficulty); // W15 Q-T7：星級施法倍率（預設全 1）
   const pets = BA.petEquippedList(profile);
-  startSong(chart, { kind: 'match', scene: sceneForMatch(), loadout: profile.loadout, rival: true, novaLevel: lvl, skill: np.skill, castChance: np.castChance, harmChance: np.harmChance, delayMin: np.delayMin, delayMax: np.delayMax, laneGapMs: np.laneGapMs, maxEmptyMs: np.maxEmptyMs, hushSlip: np.hushSlip, pets: pets.length ? pets : (profile.pet ? [profile.pet] : []) });
+  startSong(chart, { kind: 'match', scene: sceneForMatch(), loadout: profile.passive4 ? [...profile.loadout, profile.passive4] : profile.loadout, novaPassive: profile.passive4 ? BA.novaPassive(profile.passive4) : null, rival: true, novaLevel: lvl, skill: np.skill, castChance: np.castChance, harmChance: np.harmChance, delayMin: np.delayMin, delayMax: np.delayMax, laneGapMs: np.laneGapMs, maxEmptyMs: np.maxEmptyMs, hushSlip: np.hushSlip, pets: pets.length ? pets : (profile.pet ? [profile.pet] : []) });
 }
 
 // ======================================================================
@@ -12169,7 +12202,7 @@ function renderResultSheet({ grade, verdict, goals, acc, loot, newRecord }) {
   sheet.classList.toggle('no-goals', !goals.length);
   $('#rSheetLine').textContent = `得分 ${ME().score}　準確 ${Math.round(acc * 100)}%　連擊 ${ME().maxCombo}`;
   $('#rSheetLoot').textContent = loot;
-  $('#rSheetCards').innerHTML = ME().loadout.slice(0, 3).map((id) => `<span class="rs-card">${arcanaFace(id)}</span>`).join('');
+  $('#rSheetCards').innerHTML = ME().loadout.slice(0, 4).map((id) => `<span class="rs-card">${arcanaFace(id)}</span>`).join('');
   $('#rSheetGrade').textContent = grade;
   $('#rSheetVerdict').textContent = { win: '結案', lose: '退件', draw: '懸案' }[verdict];
   $('#rSheetVerdict').dataset.v = verdict;
@@ -12427,7 +12460,7 @@ function playReplay(rep) {
   const ai = rep.ai || {};
   $('#coach').hidden = true;
   startSong(def, { kind: rep.kind, loadout: rep.loadout, rival: rep.novaOn, novaLevel: rep.nova, skill: ai.skill, castChance: ai.castChance, harmChance: ai.harmChance,
-    delayMin: ai.delayMin, delayMax: ai.delayMax, hushSlip: ai.hushSlip, laneGapMs: rep.laneGapMs, maxEmptyMs: rep.maxEmptyMs, energy: rep.energy, seed: rep.seed, replay: rep });
+    delayMin: ai.delayMin, delayMax: ai.delayMax, hushSlip: ai.hushSlip, novaPassive: ai.passive, laneGapMs: rep.laneGapMs, maxEmptyMs: rep.maxEmptyMs, energy: rep.energy, seed: rep.seed, replay: rep });
 }
 // W40 地球：看監視帶（回放）時，對局畫面蓋一層錄影帶質感——掃描線、左上「▶ PLAY」、右下時間碼（跟著音樂時間跑）。只是畫面
 let vhsRaf = 0;
