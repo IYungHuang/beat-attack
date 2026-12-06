@@ -1,10 +1,10 @@
-// Beat Attack — 故事模式純邏輯狀態機與開局參數轉譯層（W46 底層）。
-// 依循 docs/design/w30-faction-base-design.md §3/§6、earth-day1-prototype.md、earth-day2-prototype.md。
+// Beat Attack — 故事模式純邏輯狀態機與開局參數轉譯層（W46 底層，涵蓋地球篇 Day 1–4）。
+// 依循 docs/design/w30-faction-base-design.md §3/§6、earth-day1-prototype.md..earth-day4-prototype.md、belief-network.md。
 // UMD：瀏覽器掛到 globalThis.BA.story；Node 以 module.exports 匯出 BA.story。
 // 設計原則：
 //   1. 完全純函式，不碰 DOM、不讀寫 localStorage、不就地突變輸入 state、不動 BA.CONFIG / BA.RHYTHM_CFG / BA.cfgHash()。
 //   2. 戰術分岔與桌面籌備透過 buildMatchParams() 轉譯為 { energy, ai, rhythm, growth } 注入既有引擎接口；
-//      故事局不疊加自由模式天賦樹（profile.talents），信念網照常以 pets 傳入。
+//      故事局不疊加自由模式天賦樹（profile.talents），信念網照常以 pets 傳入；動搖／斷線只影響故事模式。
 (function (root) {
   'use strict';
   var BA = root.BA = root.BA || {};
@@ -12,6 +12,9 @@
   var ALERT_LEVELS = ['low', 'warn', 'mid', 'high'];
   var ALERT_LABELS = { low: '低', warn: '微升', mid: '中', high: '高' };
   var DONE_KEYS = ['radio', 'objD', 'crt'];
+  var BELIEF_STATES = ['linked', 'shaken', 'broken'];
+  var BELIEF_STATE_LABELS = { linked: '連通', shaken: '動搖', broken: '斷線' };
+  var KNOWN_FACTIONS = ['earth', 'ring', 'moon'];
 
   function clamp(v, lo, hi) { return v < lo ? lo : v > hi ? hi : v; }
   function cloneObj(o) {
@@ -37,11 +40,15 @@
       tacticId: s.tacticId,
       done: cloneDone(s.done),
       clues: s.clues.slice(),
+      memories: Array.isArray(s.memories) ? s.memories.slice() : [],
+      memoryNotes: JSON.parse(JSON.stringify(s.memoryNotes || {})),
       flags: cloneObj(s.flags),
       relationships: cloneObj(s.relationships),
       deck: s.deck.slice(),
       cardNotes: JSON.parse(JSON.stringify(s.cardNotes || {})),
       beliefs: s.beliefs.slice(),
+      beliefStates: cloneObj(s.beliefStates),
+      unlockedFactions: Array.isArray(s.unlockedFactions) ? s.unlockedFactions.slice() : [s.faction],
       outcomes: cloneObj(s.outcomes),
       completed: !!s.completed,
     };
@@ -70,6 +77,21 @@
     if (Array.isArray(BA.PETS)) return BA.PETS.some(function (p) { return p && p.id === id; });
     return true;
   }
+  function validFactionId(id) {
+    return KNOWN_FACTIONS.indexOf(id) >= 0;
+  }
+  function firstNonBrokenBelief(beliefStates, preferId) {
+    var bs = beliefStates || {};
+    if (preferId && validBeliefId(preferId) && bs[preferId] !== 'broken') return preferId;
+    var candidates = Array.isArray(BA.PETS)
+      ? BA.PETS.map(function (p) { return p && p.id; })
+      : ['SCORCH', 'NOCT', 'REND', 'LUME'];
+    for (var i = 0; i < candidates.length; i++) {
+      var id = candidates[i];
+      if (id && validBeliefId(id) && bs[id] !== 'broken') return id;
+    }
+    return null;
+  }
   function isPassiveCard(id) {
     var passives = BA.CONFIG && BA.CONFIG.abilPassive;
     return Array.isArray(passives) && passives.indexOf(id) >= 0;
@@ -92,9 +114,10 @@
     var f = faction || 'earth';
     var m = missionOf(f);
     var d1 = dayDefFor(m, 1);
+    var resFaction = (m && m.faction) || f;
     return {
       v: 1,
-      faction: (m && m.faction) || f,
+      faction: resFaction,
       day: 1,
       power: (d1 && d1.powerMax) || 3,
       alert: 'low',
@@ -103,11 +126,15 @@
       tacticId: null,
       done: cloneDone(null),
       clues: [],
+      memories: [],
+      memoryNotes: {},
       flags: {},
       relationships: cloneObj(m && m.initialRelationships),
       deck: (m && Array.isArray(m.initialDeck) ? m.initialDeck : ['FORESIGHT', 'FOG', 'ABSORB']).slice(),
       cardNotes: {},
       beliefs: (m && Array.isArray(m.initialBeliefs) ? m.initialBeliefs : ['LUME', 'NOCT']).slice(),
+      beliefStates: {},
+      unlockedFactions: validFactionId(resFaction) ? [resFaction] : ['earth'],
       outcomes: {},
       completed: false,
     };
@@ -145,6 +172,19 @@
       : null;
     out.done = cloneDone(raw.done);
     out.clues = uniqFilter(raw.clues);
+    out.memories = uniqFilter(raw.memories);
+
+    if (raw.memoryNotes && typeof raw.memoryNotes === 'object' && !Array.isArray(raw.memoryNotes)) {
+      Object.keys(raw.memoryNotes).forEach(function (k) {
+        var mn = raw.memoryNotes[k];
+        if (typeof k === 'string' && k && mn && typeof mn === 'object') {
+          out.memoryNotes[k] = {
+            label: typeof mn.label === 'string' ? mn.label : '',
+            desc: typeof mn.desc === 'string' ? mn.desc : '',
+          };
+        }
+      });
+    }
 
     if (raw.flags && typeof raw.flags === 'object' && !Array.isArray(raw.flags)) {
       Object.keys(raw.flags).forEach(function (k) {
@@ -171,8 +211,30 @@
         }
       });
     }
-    var beliefs = uniqFilter(raw.beliefs, validBeliefId, 2);
-    if (beliefs.length) out.beliefs = beliefs;
+
+    if (raw.beliefStates && typeof raw.beliefStates === 'object' && !Array.isArray(raw.beliefStates)) {
+      Object.keys(raw.beliefStates).forEach(function (k) {
+        var bv = raw.beliefStates[k];
+        if (validBeliefId(k) && BELIEF_STATES.indexOf(bv) >= 0) out.beliefStates[k] = bv;
+      });
+    }
+
+    var beliefs = uniqFilter(raw.beliefs, function (id) {
+      return validBeliefId(id) && out.beliefStates[id] !== 'broken';
+    }, 2);
+    if (beliefs.length) {
+      out.beliefs = beliefs;
+    } else {
+      out.beliefs = out.beliefs.filter(function (id) { return out.beliefStates[id] !== 'broken'; });
+      if (!out.beliefs.length) {
+        var fb = firstNonBrokenBelief(out.beliefStates);
+        if (fb) out.beliefs = [fb];
+      }
+    }
+
+    var unlocked = uniqFilter(raw.unlockedFactions, validFactionId);
+    if (validFactionId(out.faction) && unlocked.indexOf(out.faction) < 0) unlocked.unshift(out.faction);
+    out.unlockedFactions = unlocked.length ? unlocked : [out.faction];
 
     if (raw.outcomes && typeof raw.outcomes === 'object' && !Array.isArray(raw.outcomes)) {
       Object.keys(raw.outcomes).forEach(function (k) {
@@ -222,13 +284,35 @@
     return { ok: true, state: next };
   }
 
+  function getBeliefState(state, beliefId) {
+    var s = normalize(state);
+    if (!validBeliefId(beliefId)) return null;
+    return s.beliefStates[beliefId] || 'linked';
+  }
+
   function pickBeliefs(state, ids) {
     var s = normalize(state);
-    var list = uniqFilter(ids, validBeliefId, 2);
+    var rawValid = uniqFilter(ids, validBeliefId);
+    var brokenIds = rawValid.filter(function (id) { return s.beliefStates[id] === 'broken'; });
+    if (brokenIds.length) {
+      return { ok: false, reason: 'belief-broken', brokenIds: brokenIds, state: s };
+    }
+    var list = rawValid.slice(0, 2);
     if (!list.length) return { ok: false, reason: 'need-belief', state: s };
     var next = cloneState(s);
     next.beliefs = list;
     return { ok: true, state: next };
+  }
+
+  function reconnectBelief(state, beliefId) {
+    var s = normalize(state);
+    if (!validBeliefId(beliefId)) return { ok: false, reason: 'bad-belief', state: s };
+    var cur = s.beliefStates[beliefId] || 'linked';
+    if (cur === 'linked') return { ok: false, reason: 'already-linked', state: s };
+    var next = cloneState(s);
+    next.beliefStates[beliefId] = 'linked';
+    next.flags['reconnected:' + beliefId] = true;
+    return { ok: true, state: next, beliefId: beliefId, from: cur, to: 'linked' };
   }
 
   function performPrep(state, actionId) {
@@ -362,6 +446,8 @@
       loadout = (actives.length ? actives : s.deck).slice(0, 3);
     }
 
+    var activeBeliefs = s.beliefs.filter(function (id) { return s.beliefStates[id] !== 'broken'; }).slice(0, 2);
+
     return {
       chartId: opts.chartId !== undefined ? opts.chartId : dd.chartId,
       novaLevel: novaLevel,
@@ -370,7 +456,7 @@
       rhythm: rhythm,
       growth: growth,
       loadout: loadout,
-      pets: s.beliefs.slice(0, 2),
+      pets: activeBeliefs,
       meta: {
         story: true,
         faction: s.faction,
@@ -378,6 +464,7 @@
         dayId: dd.id,
         tacticId: tacticKey,
         alert: s.alert,
+        beliefStates: cloneObj(s.beliefStates),
         flags: cloneObj(s.flags),
         done: cloneDone(s.done),
       },
@@ -425,9 +512,93 @@
     next.alert = ALERT_LEVELS[nextIdx];
     next.outcomes[String(s.day)] = outcome;
 
-    if (outcome !== 'C' && tactic.extraClue && tactic.extraClue.id) {
+    if ((outcome !== 'C' || tactic.extraClueAlways) && tactic.extraClue && tactic.extraClue.id) {
       if (next.clues.indexOf(tactic.extraClue.id) < 0) next.clues.push(tactic.extraClue.id);
       next.flags[tactic.extraClue.id] = true;
+    }
+
+    var resUnlockedCard = null;
+    var resMemoryAdded = null;
+    var newlyUnlockedFactions = [];
+    var resBeliefChange = null;
+
+    if (dd.onResolve && typeof dd.onResolve === 'object') {
+      var or = dd.onResolve;
+      if (or.unlockCard && or.unlockCard.id && validCardId(or.unlockCard.id)) {
+        var cid = or.unlockCard.id;
+        if (next.deck.indexOf(cid) < 0) next.deck.push(cid);
+        next.cardNotes[cid] = {
+          source: or.unlockCard.source || '',
+          note: or.unlockCard.note || '',
+        };
+        resUnlockedCard = { id: cid, source: next.cardNotes[cid].source, note: next.cardNotes[cid].note };
+      }
+
+      if (or.memory && or.memory.id) {
+        var mem = or.memory;
+        if (next.memories.indexOf(mem.id) < 0) next.memories.push(mem.id);
+        next.memoryNotes[mem.id] = {
+          label: mem.label || mem.id,
+          desc: mem.desc || '',
+        };
+        resMemoryAdded = { id: mem.id, label: next.memoryNotes[mem.id].label, desc: next.memoryNotes[mem.id].desc };
+      }
+
+      if (Array.isArray(or.unlockFactions)) {
+        or.unlockFactions.forEach(function (fid) {
+          if (validFactionId(fid) && next.unlockedFactions.indexOf(fid) < 0) {
+            next.unlockedFactions.push(fid);
+            newlyUnlockedFactions.push(fid);
+          }
+        });
+      }
+
+      if (or.beliefImpact && typeof or.beliefImpact === 'object') {
+        var bi = or.beliefImpact;
+        var isProtected = !!(bi.protectFlag && next.flags[bi.protectFlag]);
+        if (outcome === 'S' && bi.routeCProtectsS && tacticKey === 'C') isProtected = true;
+        var branchKey = isProtected ? 'protected' : 'unprotected';
+        var spec = bi.outcomes && bi.outcomes[outcome] && bi.outcomes[outcome][branchKey];
+        if (spec) {
+          if (spec.relationships && typeof spec.relationships === 'object') {
+            Object.keys(spec.relationships).forEach(function (k) {
+              next.relationships[k] = spec.relationships[k];
+            });
+          }
+          if (spec.flags && typeof spec.flags === 'object') {
+            Object.keys(spec.flags).forEach(function (k) {
+              next.flags[k] = spec.flags[k];
+            });
+          }
+          var targetId = (bi.preferredTarget && next.beliefs.indexOf(bi.preferredTarget) >= 0)
+            ? bi.preferredTarget
+            : (next.beliefs[0] || null);
+          if (spec.beliefEffect === 'reinforce') {
+            if (bi.preferredTarget && next.beliefs.indexOf(bi.preferredTarget) >= 0) {
+              next.flags['belief-reinforced:' + bi.preferredTarget] = true;
+            }
+          } else if (spec.beliefEffect === 'shaken') {
+            if (targetId) {
+              var prevS = next.beliefStates[targetId] || 'linked';
+              if (prevS === 'linked') {
+                next.beliefStates[targetId] = 'shaken';
+                resBeliefChange = { beliefId: targetId, from: prevS, to: 'shaken', removedFromActive: false };
+              }
+            }
+          } else if (spec.beliefEffect === 'broken') {
+            if (targetId) {
+              var prevB = next.beliefStates[targetId] || 'linked';
+              next.beliefStates[targetId] = 'broken';
+              next.beliefs = next.beliefs.filter(function (id) { return id !== targetId; });
+              if (!next.beliefs.length) {
+                var fbId = firstNonBrokenBelief(next.beliefStates, bi.fallbackBelief);
+                if (fbId) next.beliefs = [fbId];
+              }
+              resBeliefChange = { beliefId: targetId, from: prevB, to: 'broken', removedFromActive: true };
+            }
+          }
+        }
+      }
     }
 
     var nextDef = dayDefFor(m, s.day + 1);
@@ -445,25 +616,35 @@
 
     var outDef = dd.outcomes && dd.outcomes[outcome];
     var hook = outDef ? (outDef.morningNote || outDef.nextHook || '') : '';
-    return {
+    var ret = {
       ok: true,
       state: next,
       outcome: outcome,
       nextDay: nextDef ? nextDef.day : null,
       hook: hook,
     };
+    if (resUnlockedCard) ret.unlockedCard = resUnlockedCard;
+    if (resMemoryAdded) ret.memoryAdded = resMemoryAdded;
+    if (newlyUnlockedFactions.length) ret.unlockedFactions = newlyUnlockedFactions;
+    if (resBeliefChange) ret.beliefChange = resBeliefChange;
+    return ret;
   }
 
   BA.story = {
     ALERT_LEVELS: ALERT_LEVELS.slice(),
     ALERT_LABELS: cloneObj(ALERT_LABELS),
+    BELIEF_STATES: BELIEF_STATES.slice(),
+    BELIEF_STATE_LABELS: cloneObj(BELIEF_STATE_LABELS),
+    KNOWN_FACTIONS: KNOWN_FACTIONS.slice(),
     freshState: freshState,
     normalize: normalize,
     getDayDef: getDayDef,
+    getBeliefState: getBeliefState,
     markCompared: markCompared,
     linkRedString: linkRedString,
     pickTactic: pickTactic,
     pickBeliefs: pickBeliefs,
+    reconnectBelief: reconnectBelief,
     performPrep: performPrep,
     strikeCheck: strikeCheck,
     buildMatchParams: buildMatchParams,
