@@ -51,11 +51,13 @@ try {
   await p.mouse.move(900, 120);
   await p.waitForFunction(() => !$('#homeDeck').classList.contains('is-open'), null, { timeout: T(10000) });
 
-  // 線索是最大張；故事還沒開放，點了留在首頁
+  // 線索是最大張；點了進入地下室查案桌面，按退回可回海報牆
   const area = (id) => p.evaluate((id) => { const q = document.getElementById(id); return q.offsetWidth * q.offsetHeight; }, id);
   for (const id of ['mMatch', 'm2P', 'mLan', 'mDaily']) assert.ok((await area('mStory')) > (await area(id)), `mStory is bigger than ${id}`);
   await p.click('#mStory');
-  assert.equal(await p.isVisible('#menu'), true, 'story poster stays on the home screen for now');
+  await p.waitForSelector('#storyDesk:not([hidden])', { timeout: T(5000) });
+  await p.click('#storyDeskBack');
+  await p.waitForSelector('#menu:not([hidden])', { timeout: T(5000) });
 
   // 按鍵與流程不變
   await p.click('#mMatch');

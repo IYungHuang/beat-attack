@@ -1,0 +1,1345 @@
+// W46c 地球篇地下室查案桌面正式介面（掛載於 #storyDesk，直連 BA.story 與主遊戲對決／太陽系遠景）
+(function () {
+  'use strict';
+  const BA = (globalThis.BA = globalThis.BA || {});
+
+  const BELIEFS = [
+    { id: 'LUME',   name: '流明・還會有明天',     token: '手搖手電筒', effect: '對決護盾：抵擋對手的干擾控制效果。' },
+    { id: 'NOCT',   name: '宵・等，總會等到',       token: '月相懷錶',   effect: '吸取能量：穩定連擊時從對手吸取能量。' },
+    { id: 'REND',   name: '裂爪・不照你的節拍走',   token: '節拍器',     effect: '干擾節奏：延遲對手出牌並打亂出招時機。' },
+    { id: 'SCORCH', name: '灼痕・每一筆我都記得',   token: '打火機',     effect: '高壓施壓：提高對手出牌所需的能量費用。' },
+  ];
+
+  const CARD_META = {
+    FORESIGHT: {
+      name: 'IV 先知（預知視界）',
+      art: 'assets/art/arcana-earth/foresight.webp',
+      defaultSource: '據點基礎配置',
+      effect: '看穿下一張即將翻出的牌面，提前預備反制。',
+      defaultNote: null,
+    },
+    FOG: {
+      name: 'II 迷霧（霧化）',
+      art: 'assets/art/arcana-earth/fog.webp',
+      defaultSource: '黑市取得',
+      effect: '攻擊：令對手下一小節牌面模糊，增加判讀壓力。',
+      defaultNote: null,
+    },
+    ABSORB: {
+      name: 'VII 聖杯（干擾吸收）',
+      art: 'assets/art/arcana-earth/absorb.webp',
+      defaultSource: '據點基礎配置',
+      effect: '反制：抵銷並吸收敵方干擾轉化為自身能量。',
+      defaultNote: null,
+    },
+    DECOY: {
+      name: 'XV 替身（誘餌）',
+      art: 'assets/art/arcana-earth/decoy.webp',
+      defaultSource: '阿哲交付',
+      effect: '防禦：替你擋下對手下一次干擾或控制效果。',
+      defaultNote: null,
+    },
+    OVERDRIVE: {
+      name: 'I 過載者（超頻）',
+      art: 'assets/art/arcana-earth/overclock.webp',
+      defaultSource: '黑市老電工交付',
+      effect: '爆發：一段時間內將節拍命中得分乘以 1.5 倍。',
+      defaultNote: null,
+    },
+    SKIM: {
+      name: 'XVII 稅吏（竊分）',
+      art: 'assets/art/arcana-earth/skim.webp',
+      defaultSource: '老周交付',
+      effect: '干擾：對目標執行竊分抽成，逆轉高壓分數線。',
+      defaultNote: null,
+    },
+  };
+
+  const REL_LABELS = {
+    laozhou: '老周（失業精算師）',
+    azhe: '阿哲（據點硬體手）',
+    xiaoman: '小滿（務農家庭女兒）',
+    electrician: '黑市老電工',
+  };
+
+  const FACTION_LABELS = {
+    earth: '地球（躁動・地下駭客據點）',
+    ring: '戴森環（霓虹・工程控制室）',
+    moon: '月球（靜謐・穹頂內室帳本）',
+  };
+
+  const CLUE_LABELS = {
+    'port-cargo-d1': '北港貨運線索',
+    'high-orbit-tag-d2': '高軌道貨運註記',
+    'cross-net-sig-d3': '跨網特徵封包',
+    'public-hash-d4': '公網廣播雜湊鐵證',
+  };
+
+  function buildClueTextMap() {
+    const map = {};
+    const days = (BA.MISSIONS && BA.MISSIONS.earth && BA.MISSIONS.earth.days) || [];
+    days.forEach((d) => {
+      if (d.clue && d.clue.id) map[d.clue.id] = d.clue.text;
+      if (d.tactics) {
+        Object.keys(d.tactics).forEach((k) => {
+          const ec = d.tactics[k] && d.tactics[k].extraClue;
+          if (ec && ec.id) map[ec.id] = ec.text;
+        });
+      }
+    });
+    return map;
+  }
+
+  const DAY_UI = {
+    1: {
+      docATag: '期貨成交明細',
+      docBTag: '分區供電表',
+      docBAlt: '北港供電分流公告',
+      crtTag: '掃描券商防火牆',
+      crtTitle: 'CRT 終端｜夜間清算封包時間戳抓取',
+      objDTag: '老周的加密便條',
+      objDImg: 'assets/art/earth-desk/envelope-top.webp',
+      objDAlt: '老周的加密便條',
+      strikeTag: '潛入券商節點',
+      radioTarget: 87.4,
+      radioBand: '85–90 MHz',
+      paperLeftTitle: '遠期冬麥期貨・搓合明細表',
+      paperLeftNote: '老周紅筆：「自己比比看，有人確定第四季一定會漲。」',
+      paperRightTitle: '市電調度中心・四月降載表',
+      paperRightNote: '牆角藍筆：「每次投射港一抽電，整條街的路燈都在閃。」',
+      pinLTitle: '剪報 A｜HX-09 異常掃貨',
+      pinLDesc: '03:12–03:15 凌晨高溢價掃單',
+      pinRTitle: '剪報 B｜北港投射港降載',
+      pinRDesc: '03:00–03:20 高壓彈射干擾',
+      bgmName: '《深夜潛入・券商清算節點》（明快潛行感，節拍中帶倒數張力）',
+      rowsL: () => [
+        { text: '04/12 10:15 | KD-14（常規現貨） |   210 口 | 溢價 +0.3%', key: null },
+        { text: '04/12 03:14 | HX-09（非農商）   | 1,800 口 | 溢價 +6.2%', key: 'hx09' },
+        { text: '04/18 14:40 | MT-02（區域農會） |   340 口 | 溢價 +0.5%', key: null },
+        { text: '04/19 03:12 | HX-09（非農商）   | 2,400 口 | 溢價 +7.8%', key: 'hx09' },
+        { text: '04/26 03:15 | HX-09（非農商）   | 3,100 口 | 溢價 +9.1%', key: 'hx09' },
+      ],
+      rowsR: () => [
+        { text: '04/11 13:00–14:30 | 南港冷凍倉儲變電站 | 例行檢修', key: null },
+        { text: '04/12 03:00–03:20 | 北港電磁投射港     | 結構錠彈射分流', key: 'hx09' },
+        { text: '04/17 22:00–23:00 | 西區貨運站         | 備用迴路切換', key: null },
+        { text: '04/19 03:00–03:20 | 北港電磁投射港     | 結構錠彈射分流', key: 'hx09' },
+        { text: '04/26 03:00–03:20 | 北港電磁投射港     | 結構錠彈射分流', key: 'hx09' },
+      ],
+      crtDoneText: () => '已鎖定 HX-09 夜間清算通道的驗證週期與封包特徵，削弱控制干擾且不易推高警戒。',
+      radioTranscript: () => `
+        <div class="paper-quote"><strong>頻道 A（環上轉接家書）：</strong><br>「媽，是我！我們這段趕工提早驗收，教廷剛把獎金匯回地球戶頭了。聽說地面這陣子糧價不錯，家裡今年收成應該能賣個好價錢吧？別省電費了，該開暖燈就開，下個月休輪我再打給妳！」</div>
+        <div class="paper-quote"><strong>頻道 B（阿哲的加密留言）：</strong><br>「夜班的，聽得到嗎？券商機房今晚凌晨例行換了動態跳頻，別硬撞，順著他們清算報表的拍子切進去。——阿哲」</div>`,
+    },
+    2: {
+      docATag: 'HX-09 查核摘要',
+      docBTag: '公糧招標公告',
+      docBAlt: '北區公糧與特約外包招標公告',
+      crtTag: '追蹤離岸金流',
+      crtTitle: 'CRT 終端｜ADDR-44B 殘檔還原／多跳路由',
+      objDTag: '小滿的麥穗與紙條',
+      objDImg: 'assets/art/earth-desk/wheat-note.webp',
+      objDAlt: '小滿的麥穗與紙條',
+      strikeTag: '潛入外包代理',
+      radioTarget: 91.2,
+      radioBand: '90–95 MHz',
+      paperLeftTitle: 'HX-09 關聯法人查核明細',
+      paperLeftNote: '老周紅筆：「資本額低得可憐，錢肯定不是從地面農會出來的。」',
+      paperRightTitle: '北港物資調度署・季度招標明細',
+      paperRightNote: '公告邊角蓋著去年冬天的橘紅驗訖章。',
+      pinLTitle: '剪報 A｜HX-09 紙上公司',
+      pinLDesc: (st) => (st && st.outcomes['1'] === 'B' && !st.done.crt ? '青穗與塗黑紙上公司共用 ADDR-44B' : '青穗、北辰共用 ADDR-44B'),
+      pinRTitle: '剪報 B｜公糧特約外包',
+      pinRDesc: '得標窗口同為 ADDR-44B',
+      bgmName: '《高壓驗證・L.C. 離岸代理》（工業冷冽拍點，驗證牆密集連擊）',
+      rowsL: (st) => {
+        const masked = st.outcomes['1'] === 'B' && !st.done.crt;
+        return [
+          { text: '法人：豐年儲運   | 代碼：PORT-11A | 代理：東區聯保事務所', key: null },
+          { text: '法人：青穗貿易   | 代碼：ADDR-44B | 代理：L.C. 離岸清算代理', key: 'addr44b' },
+          { text: '法人：海港糧棧   | 代碼：WHSE-07C | 代理：北港公證行', key: null },
+          { text: `法人：${masked ? '██████' : '北辰倉儲'}   | 代碼：ADDR-44B | 代理：L.C. 離岸清算代理`, key: 'addr44b' },
+          { text: '法人：大地冷鏈   | 代碼：COLD-22K | 代理：市立農信社', key: null },
+        ];
+      },
+      rowsR: () => [
+        { text: '標案：南港防洪閘門修繕   | 窗口：GOV-02X | 代理：市政工程處', key: null },
+        { text: '標案：西區夜間路燈維運   | 窗口：UTIL-9C | 代理：市立電力工會', key: null },
+        { text: '標案：公糧儲運暨特約外包 | 窗口：ADDR-44B | 代理：L.C. 離岸清算代理', key: 'addr44b' },
+        { text: '標案：北區冷鏈倉儲租賃   | 窗口：COLD-18 | 代理：農產聯合社', key: null },
+        { text: '標案：港區氣象浮標採購   | 窗口：MAR-05  | 代理：港務局後勤科', key: null },
+      ],
+      crtDoneText: (st) => `> SNIFF OK! 已擷取 L.C. 離岸閘道特徵${st.outcomes['1'] === 'B' ? '，並同步補齊昨晚塗黑的兩家空殼公司名稱（北辰倉儲等）' : ''}，今晚不易推高外界警戒。`,
+      radioTranscript: () => `
+        <div class="paper-quote"><strong>頻道 A（北區小農互助會廣播）：</strong><br>「銀行今天無預警停掉十年期農貸了，說是『大氣候風險無法分散』，可糧價明明還在漲啊……」</div>
+        <div class="paper-quote"><strong>頻道 B（阿哲留言）：</strong><br>「幫你改了一套誘餌腳本塞進牌盒裡了，遇到清算驗證牆直接丟出去！——阿哲」<br><em>（牌組盒已新增 <strong>XV 替身</strong>，附阿哲便利貼）</em></div>`,
+    },
+    3: {
+      docATag: '建材結構錠出口單',
+      docBTag: '日照減量旬報',
+      docBAlt: '北半球農情監測與日照減量旬報',
+      crtTag: '軌道日照示波器',
+      crtTitle: 'CRT 終端｜42 天軌道日照反推示波器',
+      objDTag: '黑市老電工線圈',
+      objDImg: 'assets/art/earth-desk/knob.webp',
+      objDAlt: '黑市老電工留下的陶瓷保險絲與耐壓線圈',
+      strikeTag: '對賭大戶報價節點',
+      radioTarget: 97.6,
+      radioBand: '95–100 MHz',
+      paperLeftTitle: '北港調度署／投射港・結構錠出口明細',
+      paperLeftNote: (st) => `老周鉛筆算式：「同一批公糧白手套的優先額度，上天後居然變成了結構錠……」${st && st.flags['xiaoman-port-list'] ? '（已併入小滿抄單的北港裝船紀錄）' : ''}`,
+      paperRightTitle: '北半球農情監測站・有效日照減量旬報',
+      paperRightNote: '褪色黃條：「從他們把土彈上去，到天上那塊完工開始擋光——中間剛好隔著四十二天驗收期。」',
+      pinLTitle: '剪報 A｜SEG-19/20/21 結構錠',
+      pinLDesc: '01/28・02/25・03/11 優先額度彈射',
+      pinRTitle: '剪報 B｜42 天後日照驟降',
+      pinRDesc: '03/11・04/08・04/22 遠期糧價急拉',
+      bgmName: '《反推日照曲線・對賭大戶報價》（明快反殺律動，尾段轉冷）',
+      rowsL: (st) => {
+        const masked = st.outcomes['2'] === 'B' && !st.done.crt;
+        return [
+          { text: '01/14 批次 CIV-08 | 常規海堤補強鋼材         |  1,200 噸 | 南港沿海工區', key: null },
+          { text: '01/28 批次 SEG-19 | 高純矽酸鹽結構錠（優先）   |  8,400 噸 | 高軌道集光節點', key: 'seg42' },
+          { text: '02/11 批次 CLD-04 | 市區室內冷鏈鋼架備品       |    950 噸 | 西區農企倉儲', key: null },
+          { text: `02/25 批次 ${masked ? '██████' : 'SEG-20'} | 高純矽酸鹽結構錠（優先）   |  9,100 噸 | 高軌道集光節點`, key: 'seg42' },
+          { text: `03/11 批次 ${masked ? '██████' : 'SEG-21'} | 高純矽酸鹽結構錠（優先）   | 10,600 噸 | 高軌道集光節點`, key: 'seg42' },
+        ];
+      },
+      rowsR: () => [
+        { text: '02/19 北港站 | 有效日照 -0.4%（常規春陰雲層）      | 現貨波動 +0.2%', key: null },
+        { text: '03/11 北港站 | 有效日照 -2.1%（藍綠波段缺口・偏暗橙）| 遠期合約急拉 +4.8%', key: 'seg42' },
+        { text: '03/25 西區站 | 有效日照 -0.6%（常規海霧）          | 現貨波動 +0.4%', key: null },
+        { text: '04/08 北港站 | 有效日照 -2.9%（黃昏微光帶加寬）      | 遠期合約急拉 +6.3%', key: 'seg42' },
+        { text: '04/22 北港站 | 有效日照 -3.8%（麥穗異常抽高）        | 遠期合約急拉 +8.5%', key: 'seg42' },
+      ],
+      crtDoneText: (st) => `> TRACE OK! SEG-21 校驗指向極不尋常的高延遲網段${st.outcomes['2'] === 'B' ? '，並從港務快取補齊被遮罩的 SEG-20 / SEG-21 貨櫃編碼' : ''}。已先壓制對手控制時間與警戒。`,
+      radioTranscript: () => `
+        <div class="paper-quote"><strong>頻道 A（環上轉接家書第二通）：</strong><br>「媽！這期趕工獎金提早匯回來了！對了，怎麼這幾天通話雜音越來越重？……」母親停了一秒輕聲回答：「家裡都好，你照顧自己。」</div>
+        <div class="paper-quote"><strong>頻道 B（本地經濟新聞）：</strong><br>「大型室內農企與環簽署長期批發低價供電合約，穩定壓住糧價上限；戶外小農持續面臨零售電價高漲與農貸緊縮。」<br><em>（已接入阿哲留下的夜間線路緩衝：開局能量 +20、首擊防護）</em></div>`,
+    },
+    4: {
+      docATag: 'M-FRAG-04 碎片頁',
+      docBTag: '中繼封包探針表',
+      docBAlt: '地下室閘道器深夜異常回溯探針截獲清單',
+      crtTag: '地月延遲探針',
+      crtTitle: 'CRT 終端｜M-FRAG-04 迴波探針與封存',
+      objDTag: '阿哲冷備份與紙條',
+      objDImg: 'assets/art/earth-desk/tape-1.webp',
+      objDAlt: '阿哲的離線冷備份卡匣與小滿皺紙條',
+      strikeTag: '破門清查突圍',
+      radioTarget: 102.8,
+      radioBand: '100–105 MHz',
+      paperLeftTitle: '異常附件 M-FRAG-04・模型校驗切片表',
+      paperLeftNote: '老周紅筆圈破紙面：「地球這邊沒有任何伺服器會有 2.56 秒往返延遲……這不是給人買賣麥子算的東西。」',
+      paperRightTitle: '地下室閘道器・異常回溯探針截獲清單',
+      paperRightNote: '阿哲急筆：「這不是交易所的人——是剛從軌道下來的執法隊，他們直接拿著我們家的門牌號來的。」',
+      pinLTitle: '剪報 A｜2.56s 月球校驗碎片',
+      pinLDesc: 'LUN-REF-00 / ORB-COV-94 高維無標籤切片',
+      pinRTitle: '剪報 B｜CORONA-ENF 破門鎖定',
+      pinRDesc: '簽章 SIG-LUN0 鎖死地下室主配電箱',
+      bgmName: '《地下室清查突圍・保住 M-FRAG-04》（高壓迫近與撤離緊繃律動）',
+      rowsL: (st) => {
+        const masked = st.outcomes['3'] === 'B' && !st.done.crt;
+        return [
+          { text: 'DOM-AGR-12 | RTT 0.04s | 維度 12    | 區域小麥產量與倉儲回歸', key: null },
+          { text: 'DOM-SHP-07 | RTT 0.09s | 維度 18    | 北港貨運潮汐與船期修正', key: null },
+          { text: `LUN-REF-00 | RTT 2.56s | 維度 ${masked ? '████ ' : '4,096'} | [NO-LABEL / 封存校驗層]`, key: 'rtt256' },
+          { text: 'DOM-PWR-03 | RTT 0.06s | 維度 14    | 市區工業零售電價波動', key: null },
+          { text: `ORB-COV-94 | RTT 2.56s | 維度 ${masked ? '████ ' : '8,192'} | [NO-LABEL / 全域邊界同步]`, key: 'rtt256' },
+        ];
+      },
+      rowsR: () => [
+        { text: '02:14:08 路由 EX-BOT-11  | 簽章 PUB-204  | 常規價格爬蟲（已阻擋）', key: null },
+        { text: '02:41:19 路由 CORONA-ENF | 簽章 SIG-LUN0 | 鎖定地下室主配電箱編號（執行中）', key: 'rtt256' },
+        { text: '02:49:52 路由 ADS-SYS-04 | 簽章 PUB-088  | 商網流量探測（已阻擋）', key: null },
+        { text: '02:56:03 路由 MET-SYNC-9 | 簽章 PUB-317  | 公開氣象同步請求（略過）', key: null },
+        { text: '03:04:11 路由 CORONA-ENF | 簽章 SIG-LUN0 | 通知霓虹駐地執法分隊切管巷口', key: 'rtt256' },
+      ],
+      crtDoneText: (st) => `> BACKUP LOCKED! 已完整封存 M-FRAG-04${st.outcomes['3'] === 'B' ? '並補齊昨晚切斷的 4,096／8,192 維度表' : ''}；檔案內沒有任何商業註解或文字說明，只剩無法歸類的冰冷維度與封存簽章。`,
+      radioTranscript: () => `
+        <div class="paper-quote"><strong>頻道 A（環上轉接家書——突然中斷）：</strong><br>「媽？剛才環內突然發布局部管制，訊號——」<br><span style="color:var(--sd-red-bright);">[系統斷線提示音・只剩漫長忙音]</span></div>
+        <div class="paper-quote"><strong>頻道 B（阿哲切入執法加密波段）：</strong><br>「他們拿的是霓虹教廷核發的地面防干擾標準程序，注意看節拍陷阱！——阿哲」<br><em>（開局獲得能量緩衝 +20 與首擊防護）</em></div>`,
+    },
+  };
+
+  function outcomeLabel(code) {
+    if (code === 'S') return '漂亮完成（S / A）';
+    if (code === 'B') return '勉強過關（B）';
+    if (code === 'C') return '搞砸（C / Fail）';
+    return '';
+  }
+
+  function alertLampClass(alert) {
+    if (alert === 'warn') return ' warn';
+    if (alert === 'mid' || alert === 'high') return ' high';
+    return '';
+  }
+
+  function formatTalents(growth) {
+    if (!growth || !growth.talent) return '無額外加減（依純節奏交鋒）';
+    const t = growth.talent;
+    const parts = [];
+    if (t.flowMult) parts.push(`高連擊倍率 +${Math.round(t.flowMult * 100)}%`);
+    if (t.ironWall) parts.push('鐵壁首擊免疫');
+    if (t.comboGuard) parts.push('首失誤護連擊');
+    if (t.wrongPenaltyPct) parts.push(`誤拍扣分 -${Math.round(t.wrongPenaltyPct * 100)}%`);
+    if (t.controlResistPct) parts.push(`受控縮短 ${Math.round(t.controlResistPct * 100)}%`);
+    return parts.length ? parts.join(' · ') : '無';
+  }
+
+  function create(opts) {
+    opts = opts || {};
+    const host = opts.host;
+    if (!host) throw new Error('BA.storyUi.create requires host');
+
+    const CLUE_TEXT = buildClueTextMap();
+    let ui = { selL: null, selR: null, pinL: false, pinR: false };
+
+    host.innerHTML = `
+      <div class="desk-stage" id="storyDeskStage">
+        <div class="window-shaft" aria-hidden="true"></div>
+        <div class="story-top-left">
+          <button type="button" class="desk-back-tag" id="storyDeskBack">← 退回海報牆</button>
+          <div class="diegetic-panel" title="點擊紙張與紅線推論皆免費；使用器材、破譯與出擊會消耗 1 盞夜班燈泡">
+            <div class="bulb-group" id="storyBulbGroup"></div>
+            <span class="tape-label" id="storyTapeDayPower">DAY 1｜夜班時段 3/3</span>
+            <div class="alert-lamp-wrap">
+              <div class="alert-lamp" id="storyAlertLamp"></div>
+              <span class="tape-label" id="storyTapeAlert">外界警戒：低</span>
+            </div>
+          </div>
+        </div>
+        <div class="story-top-right">
+          <button type="button" class="metal-cosmos-btn" id="storyDeskCosmos">◎ 太陽系遠景</button>
+        </div>
+
+        <button type="button" class="hotspot hs-radio" id="storyHsRadio">
+          <img src="assets/art/earth-desk/radio.webp" alt="短波收音機">
+          <span class="tag" id="storyTagRadio">短波收音機 <span class="cost cost-1">1 格</span></span>
+        </button>
+        <button type="button" class="hotspot hs-cork" id="storyHsCork">
+          <img src="assets/art/earth-desk/corkboard-corner.webp" alt="紅線推理板">
+          <span class="tag" id="storyTagCork">紅線軟木板 <span class="cost cost-free">0 格</span></span>
+        </button>
+        <button type="button" class="hotspot hs-crt" id="storyHsCrt">
+          <img src="assets/art/earth-desk/crt-terminal.webp" alt="綠色 CRT 終端機">
+          <span class="tag" id="storyTagCrt">掃描券商防火牆 <span class="cost cost-1">1 格</span></span>
+        </button>
+        <button type="button" class="hotspot hs-doc-a" id="storyHsDocA">
+          <img src="assets/art/earth-desk/sheet.webp" alt="期貨成交回報單">
+          <span class="tag" id="storyTagDocA">期貨成交明細 <span class="cost cost-free">0 格</span></span>
+        </button>
+        <button type="button" class="hotspot hs-doc-b" id="storyHsDocB">
+          <img id="storyImgDocB" src="assets/art/earth-desk/list-thin.webp" alt="北港供電分流公告">
+          <span class="tag" id="storyTagDocB">分區供電表 <span class="cost cost-free">0 格</span></span>
+        </button>
+        <button type="button" class="hotspot hs-obj-d" id="storyHsObjD">
+          <img id="storyImgObjD" src="assets/art/earth-desk/envelope-top.webp" alt="老周的加密便條">
+          <span class="tag" id="storyTagObjD">老周的加密便條 <span class="cost cost-1">1 格</span></span>
+        </button>
+        <button type="button" class="hotspot hs-notebook" id="storyHsNotebook">
+          <img src="assets/art/earth-desk/notebook-top.webp" alt="心得筆記本">
+          <span class="tag">心得筆記本 <span class="cost cost-free">0 格</span></span>
+        </button>
+        <button type="button" class="hotspot hs-deck" id="storyHsDeck">
+          <img src="assets/art/earth-desk/cardbox-top.webp" alt="牌組盒">
+          <span class="tag">牌組盒 <span class="cost cost-free">0 格</span></span>
+        </button>
+        <button type="button" class="hotspot hs-strike" id="storyHsStrike">
+          <img src="assets/art/earth-desk/mission-folder.webp" alt="任務卷宗與行動卡帶">
+          <span class="tag" id="storyTagStrike">潛入券商節點 <span class="cost cost-main">1 格</span></span>
+        </button>
+
+        <div class="desk-memo" id="storyDeskMemo"></div>
+      </div>
+    `;
+
+    let dlg = document.getElementById('storyPropDialog');
+    if (!dlg) {
+      dlg = document.createElement('dialog');
+      dlg.id = 'storyPropDialog';
+      dlg.className = 'story-dlg';
+      dlg.setAttribute('closedby', 'any');
+      dlg.setAttribute('aria-label', '桌面實物檢視');
+      dlg.innerHTML = '<div class="prop-stage" id="storyPropStage"></div>';
+      document.body.appendChild(dlg);
+    }
+    const stage = document.getElementById('storyPropStage');
+
+    if (!('closedBy' in HTMLDialogElement.prototype)) {
+      let pressedOutside = false;
+      const isOutside = (e) => {
+        const r = dlg.getBoundingClientRect();
+        return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+      };
+      dlg.addEventListener('pointerdown', (e) => { pressedOutside = isOutside(e); });
+      dlg.addEventListener('pointerup', (e) => { if (pressedOutside && isOutside(e)) dlg.close(); });
+    }
+    dlg.addEventListener('click', (e) => {
+      if (e.target === dlg || e.target === stage) dlg.close();
+    });
+
+    const getSt = () => opts.getState();
+    const setSt = (next) => opts.setState(next);
+
+    function openProp(html) {
+      stage.innerHTML = `<button type="button" class="put-back-btn" id="storyBtnPutBack">放回桌面 ✕</button>${html}`;
+      document.getElementById('storyBtnPutBack').onclick = () => dlg.close();
+      if (!dlg.open) dlg.showModal();
+    }
+
+    function closeProp() {
+      if (dlg.open) dlg.close();
+    }
+
+    function renderDesk() {
+      const st = getSt();
+      const dd = BA.story.getDayDef(st);
+      const dNum = dd ? dd.day : 4;
+      const dui = DAY_UI[dNum];
+
+      document.getElementById('storyDeskStage').classList.toggle('day4-dusk', dNum === 4);
+
+      const bulbs = document.getElementById('storyBulbGroup');
+      bulbs.innerHTML = '';
+      const pMax = (dd && dd.powerMax) || 3;
+      for (let i = 0; i < pMax; i++) {
+        const b = document.createElement('div');
+        b.className = 'bulb' + (!st.completed && i < st.power ? ' on' : '');
+        bulbs.appendChild(b);
+      }
+      document.getElementById('storyTapeDayPower').textContent = st.completed
+        ? 'ACT 1 結束｜安全屋封存'
+        : `DAY ${dNum}｜夜班時段 ${st.power}/${pMax}`;
+
+      const lamp = document.getElementById('storyAlertLamp');
+      lamp.className = 'alert-lamp' + alertLampClass(st.alert);
+      document.getElementById('storyTapeAlert').textContent = `外界警戒：${BA.story.ALERT_LABELS[st.alert] || '低'}`;
+
+      const cosmosBtn = document.getElementById('storyDeskCosmos');
+      const hasMoreFactions = (st.unlockedFactions || []).length > 1;
+      cosmosBtn.classList.toggle('has-unlock', hasMoreFactions);
+      cosmosBtn.textContent = hasMoreFactions ? '◎ 太陽系遠景（已點亮新天體）' : '◎ 太陽系遠景';
+
+      document.getElementById('storyImgDocB').alt = dui.docBAlt;
+      const imgObjD = document.getElementById('storyImgObjD');
+      imgObjD.src = dui.objDImg;
+      imgObjD.alt = dui.objDAlt;
+
+      const radioCostClass = st.done.radio ? 'cost-done' : 'cost-1';
+      const crtCostClass = st.done.crt ? 'cost-done' : 'cost-1';
+      const objDCostClass = st.done.objD ? 'cost-done' : 'cost-1';
+
+      document.getElementById('storyTagRadio').innerHTML = `短波收音機 <span class="cost ${radioCostClass}">${st.done.radio ? '已截聽' : '1 格'}</span>`;
+      document.getElementById('storyTagCork').innerHTML = `紅線軟木板 <span class="cost cost-free">${st.tacticId ? '路線 ' + st.tacticId : '0 格'}</span>`;
+      document.getElementById('storyTagCrt').innerHTML = `${dui.crtTag} <span class="cost ${crtCostClass}">${st.done.crt ? '已完成' : '1 格'}</span>`;
+      document.getElementById('storyTagDocA').innerHTML = `${dui.docATag} <span class="cost cost-free">0 格</span>`;
+      document.getElementById('storyTagDocB').innerHTML = `${dui.docBTag} <span class="cost cost-free">0 格</span>`;
+      document.getElementById('storyTagObjD').innerHTML = `${dui.objDTag} <span class="cost ${objDCostClass}">${st.done.objD ? '已完成' : '1 格'}</span>`;
+      document.getElementById('storyTagStrike').innerHTML = st.completed
+        ? `${dui.strikeTag} <span class="cost cost-done">已結案</span>`
+        : `${dui.strikeTag} <span class="cost cost-main">1 格</span>`;
+
+      const memo = document.getElementById('storyDeskMemo');
+      if (st.completed) {
+        memo.innerHTML = '<strong>階段三收束｜安全屋：</strong>《M-FRAG-04（2.56 秒月球校驗碎片）》已定格於顯示器，太陽系遠景裡的<strong>戴森環與月球</strong>已點亮；點右上遠景或右下卷宗檢視。';
+      } else if (!st.compared) {
+        if (dNum === 1) {
+          memo.innerHTML = '<strong>桌邊便條：</strong>老周（失業精算師）塞來一份期貨明細說有異常；阿哲（守線路的老夥伴）在短波留了暗語。點桌上兩份單據比對看看（0 格免費）。';
+        } else {
+          const prevOutcome = st.outcomes[String(dNum - 1)];
+          memo.innerHTML = `<strong>DAY ${dNum} 晨記：</strong>承接昨晚「${outcomeLabel(prevOutcome)}」。先把桌上兩份明細並排比對（0 格免費），找出異常關聯。`;
+        }
+      } else if (!st.redStringLinked || !st.tacticId) {
+        memo.innerHTML = '<strong>紅線待連：</strong>兩份單據已經蓋上「吻合」紅印！點上方軟木板拉出紅線，決定今晚的戰術切入路線。';
+      } else {
+        const t = dd.tactics[st.tacticId];
+        memo.innerHTML = `<strong>今晚切入：${t.title}</strong>（剩 ${st.power} 盞燈泡）。可繼續籌備或點右下紅色任務夾出擊。`;
+      }
+    }
+
+    function openDualPapers() {
+      ui.selL = null;
+      ui.selR = null;
+      const st = getSt();
+      const dd = BA.story.getDayDef(st);
+      const dNum = dd ? dd.day : 4;
+      const dui = DAY_UI[dNum];
+      const rowsL = dui.rowsL(st);
+      const rowsR = dui.rowsR(st);
+
+      openProp(`
+        <div id="storyPaperFeedback" style="clear:both;margin-bottom:10px;"></div>
+        <div class="dual-papers">
+          <div class="real-paper tilt-l" id="storyPaperLeft">
+            ${st.compared || st.completed ? '<div class="stamp-match">吻合</div>' : ''}
+            <h3>${dui.paperLeftTitle}</h3>
+            <div class="paper-sub">用紅筆點選你認為異常的一列：</div>
+            <div class="ledger-list">
+              ${rowsL.map((r) => `<button type="button" class="ledger-row" data-side="L" data-key="${r.key || ''}">${r.text}</button>`).join('')}
+            </div>
+            <div class="hand-note">${typeof dui.paperLeftNote === 'function' ? dui.paperLeftNote(st) : dui.paperLeftNote}</div>
+          </div>
+          <div class="real-paper tilt-r" id="storyPaperRight">
+            ${st.compared || st.completed ? '<div class="stamp-match">吻合</div>' : ''}
+            <h3>${dui.paperRightTitle}</h3>
+            <div class="paper-sub">用紅筆點選與左側對應的異常列：</div>
+            <div class="ledger-list">
+              ${rowsR.map((r) => `<button type="button" class="ledger-row" data-side="R" data-key="${r.key || ''}">${r.text}</button>`).join('')}
+            </div>
+            <div class="hand-note">${dui.paperRightNote}</div>
+          </div>
+        </div>
+      `);
+
+      const checkMatch = () => {
+        const cur = getSt();
+        if (cur.completed || !ui.selL || !ui.selR) return;
+        const fb = document.getElementById('storyPaperFeedback');
+        if (ui.selL && ui.selL === ui.selR) {
+          const res = BA.story.markCompared(cur);
+          if (res.ok) setSt(res.state);
+          renderDesk();
+          if (!document.querySelector('#storyPaperLeft .stamp-match')) {
+            document.getElementById('storyPaperLeft').insertAdjacentHTML('afterbegin', '<div class="stamp-match">吻合</div>');
+            document.getElementById('storyPaperRight').insertAdjacentHTML('afterbegin', '<div class="stamp-match">吻合</div>');
+          }
+          const updated = getSt();
+          const curDd = BA.story.getDayDef(updated);
+          const clueText = (curDd && curDd.clue && curDd.clue.text) || '';
+          fb.innerHTML = `
+            <div class="flow-strip">
+              <div><strong>吻合成立：</strong>${clueText}</div>
+              <button type="button" class="paper-btn-red" id="storyGoCorkFlow">釘上紅線軟木板 →</button>
+            </div>`;
+          document.getElementById('storyGoCorkFlow').onclick = openCorkboard;
+        } else {
+          fb.innerHTML = '<div class="flow-strip" style="border-left-color:#7a5a26;"><div>這兩列看起來屬於常規業務或時段對不上，再仔細掃過兩張明細表試試！</div></div>';
+        }
+      };
+
+      stage.querySelectorAll('.ledger-row').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          if (getSt().completed) return;
+          const side = btn.dataset.side;
+          stage.querySelectorAll(`.ledger-row[data-side="${side}"]`).forEach((b) => b.classList.remove('circled'));
+          btn.classList.add('circled');
+          if (side === 'L') ui.selL = btn.dataset.key;
+          else ui.selR = btn.dataset.key;
+          checkMatch();
+        });
+      });
+    }
+
+    function openCorkboard() {
+      const st = getSt();
+      if (st.completed) {
+        openProp('<div class="real-corkboard"><h3 style="margin-top:0;">紅線軟木板（已封存撤離）</h3><p>地球篇階段一至三的查案線索已轉入安全屋筆記本，太陽系遠景中的戴森環與月球已點亮。</p></div>');
+        return;
+      }
+      if (!st.compared) {
+        openProp(`
+          <div class="real-corkboard">
+            <h3 style="margin-top:0;">紅線軟木板</h3>
+            <p>軟木板上還缺交叉比對的證據剪報。先攤開桌上的兩份明細表，用紅筆圈出異常吧。</p>
+            <button type="button" class="paper-btn-red" id="storyGoPapersFromCork">攤開兩份明細表</button>
+          </div>`);
+        document.getElementById('storyGoPapersFromCork').onclick = openDualPapers;
+        return;
+      }
+
+      const dd = BA.story.getDayDef(st);
+      const dui = DAY_UI[dd.day];
+      const tactics = ['A', 'B', 'C'].map((k) => dd.tactics[k]);
+
+      openProp(`
+        <div class="real-corkboard">
+          <h3 style="margin:0 0 6px 0;">紅線軟木板（DAY ${dd.day}）</h3>
+          <div style="font-size:13px;color:#d6c8ab;">${st.redStringLinked ? '紅線已接通！選擇今晚對決的切入路線（無標準答案對錯，依你的牌組與風險承受度決定）：' : '依序點一下左右兩張證據剪報，用紅線把線索連起來：'}</div>
+          <div class="cork-canvas" id="storyCorkCanvas">
+            <svg class="red-string-svg" id="storyRedSvg"></svg>
+            <button type="button" class="pin-card l ${ui.pinL || st.redStringLinked ? 'pinned' : ''}" id="storyPinCardL">
+              <span class="pushpin"></span>
+              <strong>${dui.pinLTitle}</strong>
+              <div style="font-size:12.5px;margin-top:4px;">${typeof dui.pinLDesc === 'function' ? dui.pinLDesc(st) : dui.pinLDesc}</div>
+            </button>
+            <button type="button" class="pin-card r ${ui.pinR || st.redStringLinked ? 'pinned' : ''}" id="storyPinCardR">
+              <span class="pushpin"></span>
+              <strong>${dui.pinRTitle}</strong>
+              <div style="font-size:12.5px;margin-top:4px;">${dui.pinRDesc}</div>
+            </button>
+          </div>
+          <div id="storyTacticWrap" style="display:${st.redStringLinked ? 'block' : 'none'};">
+            <div class="tactic-grid">
+              ${tactics.map((t) => `
+                <button type="button" class="tactic-card ${st.tacticId === t.id ? 'picked' : ''}" data-tid="${t.id}">
+                  <span class="tactic-pin"></span>
+                  <span class="tactic-tag">${t.tag}</span>
+                  <div style="font-weight:800;font-size:14px;margin-bottom:4px;">${t.title}</div>
+                  <div style="font-size:12.5px;line-height:1.45;">${t.desc}</div>
+                </button>
+              `).join('')}
+            </div>
+          </div>
+        </div>
+      `);
+
+      const drawRedString = () => {
+        const cur = getSt();
+        if (!cur.redStringLinked) return;
+        const svg = document.getElementById('storyRedSvg');
+        const boxEl = document.getElementById('storyCorkCanvas');
+        if (!svg || !boxEl) return;
+        const box = boxEl.getBoundingClientRect();
+        const p1 = document.querySelector('#storyPinCardL .pushpin').getBoundingClientRect();
+        const p2 = document.querySelector('#storyPinCardR .pushpin').getBoundingClientRect();
+        const x1 = p1.left + p1.width * 0.5 - box.left;
+        const y1 = p1.top + p1.height * 0.42 - box.top;
+        const x2 = p2.left + p2.width * 0.5 - box.left;
+        const y2 = p2.top + p2.height * 0.42 - box.top;
+        const mx = (x1 + x2) / 2;
+        const my = (y1 + y2) / 2 - 24;
+        const d = `M ${x1} ${y1} Q ${mx} ${my} ${x2} ${y2}`;
+        const dShadow = `M ${x1 + 3} ${y1 + 6} Q ${mx + 3} ${my + 8} ${x2 + 3} ${y2 + 6}`;
+        svg.innerHTML = `
+          <defs><filter id="storyRopeBlur" x="-10%" y="-20%" width="120%" height="160%"><feGaussianBlur stdDeviation="2.2"/></filter></defs>
+          <path d="${dShadow}" fill="none" stroke="rgba(10, 6, 4, 0.72)" stroke-width="4.5" stroke-linecap="round" filter="url(#storyRopeBlur)"/>
+          <path d="${d}" fill="none" stroke="#78180b" stroke-width="4.2" stroke-linecap="round"/>
+          <path d="${d}" fill="none" stroke="#c9361c" stroke-width="2.4" stroke-dasharray="5 3" stroke-linecap="round"/>
+          <path d="M ${x1} ${y1} q -10 8 -14 16 M ${x2} ${y2} q 11 7 13 15" fill="none" stroke="#8a1d0d" stroke-width="2.2" stroke-linecap="round"/>
+          <circle cx="${x1}" cy="${y1}" r="5.5" fill="none" stroke="#78180b" stroke-width="2.5"/>
+          <circle cx="${x2}" cy="${y2}" r="5.5" fill="none" stroke="#78180b" stroke-width="2.5"/>
+        `;
+      };
+      if (st.redStringLinked) requestAnimationFrame(drawRedString);
+
+      const tryLink = () => {
+        const cur = getSt();
+        if (ui.pinL && ui.pinR && !cur.redStringLinked) {
+          const res = BA.story.linkRedString(cur);
+          if (res.ok) {
+            setSt(res.state);
+            renderDesk();
+            document.getElementById('storyTacticWrap').style.display = 'block';
+            requestAnimationFrame(drawRedString);
+          }
+        }
+      };
+      document.getElementById('storyPinCardL').onclick = (e) => { ui.pinL = true; e.currentTarget.classList.add('pinned'); tryLink(); };
+      document.getElementById('storyPinCardR').onclick = (e) => { ui.pinR = true; e.currentTarget.classList.add('pinned'); tryLink(); };
+
+      stage.querySelectorAll('.tactic-card').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const res = BA.story.pickTactic(getSt(), btn.dataset.tid);
+          if (res.ok) {
+            setSt(res.state);
+            stage.querySelectorAll('.tactic-card').forEach((b) => b.classList.remove('picked'));
+            btn.classList.add('picked');
+            renderDesk();
+          }
+        });
+      });
+    }
+
+    function openRadio() {
+      const st = getSt();
+      if (st.completed) {
+        openProp('<div class="real-radio"><h3 style="margin-top:0;color:var(--sd-teal);">短波收音機（已遺留於地下室）</h3><p>最後一次攔截到的緊急波段仍停在 102.8 MHz。</p></div>');
+        return;
+      }
+      const dd = BA.story.getDayDef(st);
+      const dui = DAY_UI[dd.day];
+      if (st.done.radio) {
+        openProp(`<div class="real-radio"><h3 style="margin-top:0;color:var(--sd-teal);">短波收音機（已鎖定 ${dui.radioTarget} MHz）</h3>${dui.radioTranscript()}</div>`);
+        return;
+      }
+      if (st.power < 1) {
+        openProp('<div class="real-radio"><p>夜班燈泡已全部熄滅，沒辦法再開收音機了。</p></div>');
+        return;
+      }
+      openProp(`
+        <div class="real-radio">
+          <div class="radio-glass">
+            <div class="freq-row">
+              <div>
+                <div style="font-size:12px;color:#a49e8e;">載波偵測區間：${dui.radioBand}</div>
+                <div class="freq-readout" id="storyFreqVal">82.0 MHz</div>
+              </div>
+              <div class="sig-meter">
+                <span>訊號強度</span>
+                <div class="sig-bar-bg"><div class="sig-bar-fill" id="storySigFill"></div></div>
+                <span id="storySigPct">0%</span>
+              </div>
+            </div>
+            <canvas class="wave-canvas" id="storyWaveCanvas" width="600" height="88"></canvas>
+          </div>
+          <input type="range" class="retro-slider" id="storyFreqSlider" min="80" max="108" step="0.2" value="82">
+          <div id="storyLockHint" style="font-size:12px;color:#d6ccb4;">轉動黃銅旋鈕觀察波形收斂，鎖定清晰頻道將消耗 1 盞夜班燈泡…</div>
+          <div id="storyRadioMsg"></div>
+        </div>
+      `);
+      const slider = document.getElementById('storyFreqSlider');
+      const readout = document.getElementById('storyFreqVal');
+      const sigFill = document.getElementById('storySigFill');
+      const sigPct = document.getElementById('storySigPct');
+      const canvas = document.getElementById('storyWaveCanvas');
+      const ctx = canvas.getContext('2d');
+
+      function drawWave() {
+        const f = Number(slider.value);
+        const dist = Math.abs(f - dui.radioTarget);
+        const clarity = Math.max(0, 1 - dist / 4.5);
+        ctx.fillStyle = '#070907';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.strokeStyle = dist <= 0.3 ? '#33d1c0' : '#ff4a24';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        const t = performance.now() * 0.005;
+        for (let x = 0; x < canvas.width; x += 4) {
+          const noise = (1 - clarity) * (Math.random() - 0.5) * 44;
+          const signal = clarity * Math.sin(x * 0.045 + t) * 28;
+          const y = 44 + signal + noise;
+          if (x === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+        if (dlg.open && document.getElementById('storyWaveCanvas')) requestAnimationFrame(drawWave);
+      }
+      requestAnimationFrame(drawWave);
+
+      slider.addEventListener('input', () => {
+        const f = Number(slider.value);
+        const dist = Math.abs(f - dui.radioTarget);
+        const pct = Math.max(4, Math.min(100, Math.round((1 - dist / 8) * 100)));
+        readout.textContent = `${f.toFixed(1)} MHz`;
+        sigFill.style.width = `${pct}%`;
+        sigFill.style.background = dist <= 0.3 ? '#33d1c0' : pct > 60 ? '#e59838' : '#d93b1c';
+        sigPct.textContent = `${pct}%`;
+
+        const cur = getSt();
+        if (dist <= 0.3 && !cur.done.radio) {
+          const res = BA.story.performPrep(cur, 'radio');
+          if (res.ok) {
+            setSt(res.state);
+            renderDesk();
+            document.getElementById('storyLockHint').innerHTML = '<strong style="color:var(--sd-teal);">訊號鎖定！已消耗 1 盞夜班燈泡。</strong>';
+            document.getElementById('storyRadioMsg').innerHTML = dui.radioTranscript();
+            slider.disabled = true;
+          }
+        }
+      });
+    }
+
+    function openCrt() {
+      const st = getSt();
+      if (st.completed) {
+        openProp('<div class="real-crt"><div class="crt-screen"><h3 style="margin-top:0;">安全屋監看終端 [LOCKED]</h3><p>M-FRAG-04 校驗模型鎖定在 2.56 秒往返延遲，太陽系遠景已更新。</p></div></div>');
+        return;
+      }
+      const dd = BA.story.getDayDef(st);
+      const dui = DAY_UI[dd.day];
+      if (st.done.crt) {
+        openProp(`<div class="real-crt"><div class="crt-screen"><h3 style="margin-top:0;">${dui.crtTitle} [COMPLETED]</h3><p>${dui.crtDoneText(st)}</p></div></div>`);
+        return;
+      }
+      if (st.power < 1) {
+        openProp('<div class="real-crt"><div class="crt-screen"><p>ERR_NO_POWER: 夜班燈泡已全熄，無法啟動終端儀器。</p></div></div>');
+        return;
+      }
+
+      const completeCrt = (msgHtml) => {
+        const res = BA.story.performPrep(getSt(), 'crt');
+        if (res.ok) {
+          setSt(res.state);
+          renderDesk();
+          const msgEl = document.getElementById('storyCrtMsg');
+          if (msgEl) msgEl.innerHTML = msgHtml || dui.crtDoneText(res.state);
+        }
+      };
+
+      if (dd.day === 1) {
+        openProp(`
+          <div class="real-crt">
+            <div class="crt-screen">
+              <h3 style="margin-top:0;">${dui.crtTitle}（消耗 1 格時段）</h3>
+              <p style="font-size:13px;">已截獲三個券商夜間封包紀錄，點選與 <strong>HX-09 凌晨進場時間（03:14）</strong> 吻合的封包段：</p>
+              <button type="button" class="port-btn" data-ok="false"><span>[02:11:09 UTC] BATCH-CLR-01</span><span>SEQ #4018・結算檔歸檔</span></button>
+              <button type="button" class="port-btn" data-ok="true"><span>[03:13:58 UTC] NODE-HX09-GW</span><span>SEQ #8849・備用電源切換窗口</span></button>
+              <button type="button" class="port-btn" data-ok="false"><span>[04:45:20 UTC] MKT-FEED-09</span><span>SEQ #1102・亞洲盤前報價廣播</span></button>
+              <div id="storyCrtMsg" style="margin-top:10px;font-size:13px;"></div>
+            </div>
+          </div>
+        `);
+        stage.querySelectorAll('.port-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            if (btn.dataset.ok === 'true') {
+              stage.querySelectorAll('.port-btn').forEach((b) => { b.disabled = true; });
+              completeCrt();
+            } else {
+              document.getElementById('storyCrtMsg').textContent = '> 時間戳與 HX-09（03:14）不符，再對照一次封包時間。';
+            }
+          });
+        });
+        return;
+      }
+
+      if (dd.day === 2) {
+        const isMasked = st.outcomes['1'] === 'B';
+        if (isMasked) {
+          openProp(`
+            <div class="real-crt">
+              <div class="crt-screen">
+                <h3 style="margin-top:0;">${dui.crtTitle} [殘檔還原模式]（消耗 1 格時段）</h3>
+                <p style="font-size:13px;">偵測到昨晚塗黑的開戶殘頁雜湊，點選下方受損區塊執行暴力還原：</p>
+                <button type="button" class="port-btn" id="storyBtnRestoreD2"><span>[ADDR-44B // BLOCK 02–03] ██████ / ██████</span><span>點擊執行還原</span></button>
+                <div id="storyCrtMsg" style="margin-top:10px;font-size:13px;"></div>
+              </div>
+            </div>
+          `);
+          document.getElementById('storyBtnRestoreD2').addEventListener('click', (e) => {
+            const b = e.currentTarget;
+            b.disabled = true;
+            b.innerHTML = '<span>[ADDR-44B // RESTORED] 北辰倉儲 / 聯運農科</span><span>DECODED OK</span>';
+            completeCrt();
+          });
+        } else {
+          openProp(`
+            <div class="real-crt">
+              <div class="crt-screen">
+                <h3 style="margin-top:0;">${dui.crtTitle} [三跳路由表]（消耗 1 格時段）</h3>
+                <p style="font-size:13px;">追蹤 ADDR-44B 資金轉發路徑，點選最終落點的清關中繼節點完成鎖定：</p>
+                <button type="button" class="port-btn" data-ok="false"><span>HOP 1：地面商業銀行代收帳戶</span><span>已結清（表層）</span></button>
+                <button type="button" class="port-btn" data-ok="false"><span>HOP 2：L.C. 離岸清算代理事務所</span><span>轉發節點</span></button>
+                <button type="button" class="port-btn" data-ok="true"><span>HOP 3：ORBIT-CLR-09 高軌道清關中繼</span><span>最終資金落點</span></button>
+                <div id="storyCrtMsg" style="margin-top:10px;font-size:13px;"></div>
+              </div>
+            </div>
+          `);
+          stage.querySelectorAll('.port-btn').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              if (btn.dataset.ok === 'true') {
+                stage.querySelectorAll('.port-btn').forEach((b) => { b.disabled = true; });
+                completeCrt();
+              } else {
+                document.getElementById('storyCrtMsg').textContent = '> 這只是表層或中繼轉發，點選最終資金落點（HOP 3）。';
+              }
+            });
+          });
+        }
+        return;
+      }
+
+      if (dd.day === 3) {
+        openProp(`
+          <div class="real-crt">
+            <div class="crt-screen">
+              <h3 style="margin-top:0;">${dui.crtTitle}（消耗 1 格時段）</h3>
+              <p style="font-size:13px;">綠線：北港結構錠彈射噸位 ｜ 琥珀線：有效日照驟降曲線。<br>拖動相位移滑桿找出兩條曲線完全重合的天數差（預期約 40–44 天）：</p>
+              <div class="crt-lag-row">
+                <span>相位移：<strong id="storyCrtLagVal">+0 天</strong></span>
+                <span>吻合度：<strong id="storyCrtCorrVal">18.2%</strong></span>
+              </div>
+              <input type="range" class="retro-slider" id="storyCrtLagSlider" min="0" max="60" step="1" value="0">
+              <canvas class="crt-canvas" id="storyCrtLagCanvas" width="560" height="140"></canvas>
+              <div id="storyCrtMsg" style="margin-top:8px;font-size:13px;">拖動滑桿使兩條波形重合以完成反推…</div>
+            </div>
+          </div>
+        `);
+        const slider = document.getElementById('storyCrtLagSlider');
+        const lagEl = document.getElementById('storyCrtLagVal');
+        const corrEl = document.getElementById('storyCrtCorrVal');
+        const canvas = document.getElementById('storyCrtLagCanvas');
+        const ctx = canvas.getContext('2d');
+
+        const drawLag = (lag) => {
+          const w = canvas.width;
+          const h = canvas.height;
+          ctx.fillStyle = '#050a06';
+          ctx.fillRect(0, 0, w, h);
+          ctx.strokeStyle = 'rgba(130, 249, 159, 0.12)';
+          ctx.lineWidth = 1;
+          for (let gx = 0; gx < w; gx += 56) { ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, h); ctx.stroke(); }
+          for (let gy = 0; gy < h; gy += 35) { ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(w, gy); ctx.stroke(); }
+          const curveFn = (tNorm) => (
+            Math.exp(-Math.pow((tNorm - 0.25) * 9, 2)) * 0.72 +
+            Math.exp(-Math.pow((tNorm - 0.56) * 10, 2)) * 0.85 +
+            Math.exp(-Math.pow((tNorm - 0.82) * 9, 2)) * 0.95
+          );
+          ctx.strokeStyle = '#82f99f';
+          ctx.lineWidth = 2.4;
+          ctx.beginPath();
+          for (let x = 0; x <= w; x += 4) {
+            const y = h - 18 - curveFn(x / w) * (h - 36);
+            if (x === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+          }
+          ctx.stroke();
+
+          const shiftNorm = (42 - lag) / 140;
+          ctx.strokeStyle = Math.abs(lag - 42) <= 2 ? '#33d1c0' : '#e59838';
+          ctx.lineWidth = 2.2;
+          ctx.beginPath();
+          for (let x = 0; x <= w; x += 4) {
+            const y = h - 18 - curveFn((x / w) - shiftNorm) * (h - 36);
+            if (x === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+          }
+          ctx.stroke();
+        };
+
+        drawLag(0);
+        slider.addEventListener('input', () => {
+          const lag = Number(slider.value);
+          const dist = Math.abs(lag - 42);
+          const corr = Math.max(12, Math.min(99.6, 99.4 - dist * 2.1));
+          lagEl.textContent = `+${lag} 天`;
+          corrEl.textContent = `${corr.toFixed(1)}%`;
+          drawLag(lag);
+          if (dist <= 2 && !getSt().done.crt) {
+            slider.disabled = true;
+            completeCrt(`<strong>CORRELATION 99.4%｜LAG = +${lag} DAYS</strong><br>${dui.crtDoneText(getSt())}`);
+          }
+        });
+        return;
+      }
+
+      openProp(`
+        <div class="real-crt">
+          <div class="crt-screen">
+            <h3 style="margin-top:0;">${dui.crtTitle}（消耗 1 格時段）</h3>
+            <p style="font-size:13px;">對 <strong>M-FRAG-04</strong> 發射時間戳迴波探針，量測其真實物理往返延遲（RTT）並強制冷封存原檔：</p>
+            <div class="crt-probe-readout" id="storyCrtProbeVal">RTT = --- ms</div>
+            <button type="button" class="port-btn" id="storyBtnPingProbe"><span>[EXEC] 對 M-FRAG-04 發射迴波探針</span><span>START PING</span></button>
+            <div id="storyCrtMsg"></div>
+          </div>
+        </div>
+      `);
+      document.getElementById('storyBtnPingProbe').addEventListener('click', (e) => {
+        e.currentTarget.disabled = true;
+        const valEl = document.getElementById('storyCrtProbeVal');
+        const steps = ['RTT = 14 ms ...', 'RTT = 640 ms ...', 'RTT = 1,580 ms ...', 'RTT = 2,560 ms（單程光距 ~384,000 km）'];
+        let idx = 0;
+        const tick = () => {
+          if (!document.getElementById('storyCrtProbeVal')) return;
+          valEl.textContent = steps[idx];
+          idx += 1;
+          if (idx < steps.length) {
+            setTimeout(tick, 90);
+          } else {
+            completeCrt(`
+              <div class="crt-alert-flash">[ALERT] 偵測到 CORONA-ENF 反向封包鎖定：本棟地下室主配電箱！</div>
+              <div style="margin-top:8px;font-size:13px;">${dui.crtDoneText(getSt())}</div>
+            `);
+          }
+        };
+        tick();
+      });
+    }
+
+    function objDDoneHTML(dNum) {
+      if (dNum === 1) {
+        return '<div class="paper-quote-light"><strong>老周的前公司離職備忘：</strong><br>原來老周因為算出遠期模型異常、擋到公司高層財路才被裁掉。裡面夾著一張<strong>舊券商風控規則表</strong>——今晚首失誤護連擊、失誤扣分減輕，搭路線 C 倍率更高。</div>';
+      }
+      if (dNum === 2) {
+        return '<div class="paper-quote-light"><strong>門邊的對話：</strong><br>小滿笑著把溫熱的麵餅放上桌：「今年麥子長得特別高卻細細的，風一吹就倒一片，大家都以為只是缺肥。」她留下了一張北港裝船清單的抄本（Day 3 查港務線索可用）。</div>';
+      }
+      if (dNum === 3) {
+        return '<div class="paper-quote-light"><strong>黑市老電工：</strong><br>老電工幫地下室換上耐壓線圈，順手把改裝超頻腳本塞進牌盒 → <strong>已解鎖大牌 I 過載者（OVERDRIVE）</strong>！<div class="sticky-note">保險絲燒了別來找我，記得先接好地線。—— 老電工</div></div>';
+      }
+      return '<div class="paper-quote-light"><strong>與阿哲約定安全屋暗號：</strong><br>你替阿哲把通聯紀錄全部導向空轉假跳板，徹底抹除老周與小滿的個人痕跡，替今晚撤離穩住信念防線與夥伴安危。</div>';
+    }
+
+    function openObjD() {
+      const st = getSt();
+      if (st.completed) {
+        openProp('<div class="real-paper"><h3 style="margin-top:0;">安全屋隨身卡匣</h3><p>阿哲塞進你背包的離線冷備份仍安穩躺著；那場破門突圍已經結束。</p></div>');
+        return;
+      }
+      const dd = BA.story.getDayDef(st);
+      const dNum = dd.day;
+      if (st.done.objD) {
+        openProp(`<div class="real-paper tilt-l"><h3 style="margin-top:0;">${DAY_UI[dNum].objDTag}（已完成）</h3>${objDDoneHTML(dNum)}</div>`);
+        return;
+      }
+      if (st.power < 1) {
+        openProp('<div class="real-paper"><p>夜班燈泡已全熄，今晚沒時間處理這件事了。</p></div>');
+        return;
+      }
+
+      if (dNum === 1) {
+        openProp(`
+          <div class="real-paper tilt-l">
+            <h3>老周的加密便條（消耗 1 格時段）</h3>
+            <p>「小鬼，別只顧著喝冷咖啡。這單成了，夠我們買三個月穩定電。——老周」</p>
+            <p style="font-size:13px;">信封內頁印著殘缺金鑰前綴 <code>[ 8F-3A-?? ]</code>，點選與其吻合的破譯表頭：</p>
+            <div style="display:flex;gap:10px;flex-wrap:wrap;">
+              <button type="button" class="paper-btn-ink" data-ok="false">表頭 A：4C-10-D2</button>
+              <button type="button" class="paper-btn-ink" data-ok="true">表頭 B：8F-3A-9C</button>
+            </div>
+            <div id="storyObjDMsg"></div>
+          </div>
+        `);
+        stage.querySelectorAll('[data-ok]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            if (btn.dataset.ok === 'true') {
+              const res = BA.story.performPrep(getSt(), 'objD');
+              if (res.ok) {
+                setSt(res.state);
+                renderDesk();
+                document.getElementById('storyObjDMsg').innerHTML = objDDoneHTML(1);
+                stage.querySelectorAll('[data-ok]').forEach((b) => { b.disabled = true; });
+              }
+            } else {
+              document.getElementById('storyObjDMsg').innerHTML = '<p style="color:var(--sd-red);font-size:12.5px;">金鑰前綴對不上，再看一次 8F-3A。</p>';
+            }
+          });
+        });
+      } else {
+        if (dNum === 2) {
+          openProp(`
+            <div class="real-paper tilt-r">
+              <h3>門口的一束早麥與紙條（消耗 1 格時段）</h3>
+              <p>「聽阿哲說你們這幾天熬夜沒怎麼吃東西，順路帶了家裡剛割的早麥磨成麵餅放門口。方便的話晚點聊兩句？——小滿」</p>
+              <button type="button" class="paper-btn-red" id="storyBtnObjDAction">花 1 格時段開門聊聊</button>
+              <div id="storyObjDMsg"></div>
+            </div>
+          `);
+        } else if (dNum === 3) {
+          openProp(`
+            <div class="real-paper tilt-l">
+              <h3>黑市老電工的陶瓷保險絲與紙條（消耗 1 格時段）</h3>
+              <p>「小鬼，你們地下室總閘快撐不住那些老電腦了。巷口電箱那邊我有門路，需要加壓拉滿的時候過來找我。——黑市老電工」</p>
+              <button type="button" class="paper-btn-red" id="storyBtnObjDAction">花 1 格接好地線並換上耐壓線圈</button>
+              <div id="storyObjDMsg"></div>
+            </div>
+          `);
+        } else {
+          openProp(`
+            <div class="real-paper tilt-r">
+              <h3>阿哲的冷備份卡匣與小滿的皺紙條（消耗 1 格時段）</h3>
+              <p>小滿：「北港今晚突然封了三條路，你們還好嗎？」／阿哲：「這顆冷備份先收好，我出去巷口拉假跳電把掃描引開！」</p>
+              <button type="button" class="paper-btn-red" id="storyBtnObjDAction">花 1 格協助改寫假跳板並抹除同伴紀錄</button>
+              <div id="storyObjDMsg"></div>
+            </div>
+          `);
+        }
+        const actionBtn = document.getElementById('storyBtnObjDAction');
+        if (actionBtn) {
+          actionBtn.onclick = (e) => {
+            const res = BA.story.performPrep(getSt(), 'objD');
+            if (res.ok) {
+              setSt(res.state);
+              renderDesk();
+              e.currentTarget.disabled = true;
+              document.getElementById('storyObjDMsg').innerHTML = objDDoneHTML(dNum);
+            }
+          };
+        }
+      }
+    }
+
+    function renderBeliefGridHTML(st) {
+      return BELIEFS.map((b) => {
+        const bs = BA.story.getBeliefState(st, b.id);
+        const picked = st.beliefs.includes(b.id);
+        const reinforced = !!st.flags['belief-reinforced:' + b.id];
+        const badge = bs === 'broken'
+          ? '<span class="belief-badge broken">斷線</span>'
+          : bs === 'shaken'
+            ? '<span class="belief-badge shaken">動搖</span>'
+            : reinforced
+              ? '<span class="belief-badge reinforced">強化</span>'
+              : '';
+        return `
+          <button type="button" class="belief-chip ${picked ? 'picked' : ''} ${bs !== 'linked' ? bs : ''}" data-bid="${b.id}">
+            <span class="belief-title"><strong>${b.name}</strong></span>${badge}（${b.token}）
+            <div class="belief-fx">${b.effect}</div>
+          </button>
+        `;
+      }).join('');
+    }
+
+    function bindBeliefPicker(containerId, feedbackId, onChanged) {
+      const wrap = document.getElementById(containerId);
+      const fb = feedbackId ? document.getElementById(feedbackId) : null;
+      if (!wrap) return;
+      wrap.querySelectorAll('.belief-chip').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const cur = getSt();
+          const id = btn.dataset.bid;
+          const bState = BA.story.getBeliefState(cur, id);
+          if (bState === 'broken') {
+            if (fb) fb.textContent = `「${BELIEFS.find((x) => x.id === id).name}」已在故事線斷線（保留紅筆劃線痕跡），暫時不能帶進故事對決（自由模式回憶宮殿不受影響）。`;
+            return;
+          }
+          let nextList = cur.beliefs.slice();
+          if (nextList.includes(id)) {
+            if (nextList.length <= 1) {
+              if (fb) fb.textContent = '故事對決至少須保留 1 條信念。';
+              return;
+            }
+            nextList = nextList.filter((x) => x !== id);
+          } else {
+            if (nextList.length >= 2) nextList.shift();
+            nextList.push(id);
+          }
+          const res = BA.story.pickBeliefs(cur, nextList);
+          if (res.ok) {
+            setSt(res.state);
+            if (fb) fb.textContent = '';
+            wrap.querySelectorAll('.belief-chip').forEach((x) => {
+              x.classList.toggle('picked', res.state.beliefs.includes(x.dataset.bid));
+            });
+            if (onChanged) onChanged(res.state);
+          } else if (fb && res.reason === 'belief-broken') {
+            fb.textContent = '已斷線的信念無法在故事模式出戰。';
+          }
+        });
+      });
+    }
+
+    function openNotebook() {
+      const st = getSt();
+      const relHtml = Object.entries(st.relationships)
+        .map(([k, v]) => `<li><strong>${REL_LABELS[k] || k}</strong>：${v}</li>`)
+        .join('');
+      const cluesHtml = st.clues.length
+        ? st.clues.map((cid) => `<li><strong>${CLUE_LABELS[cid] || cid}</strong>：${CLUE_TEXT[cid] || cid}</li>`).join('')
+        : '<li style="color:#a49e8e;">尚未拉出線索</li>';
+      const memHtml = st.memories.length
+        ? st.memories.map((mid) => {
+          const mn = st.memoryNotes[mid] || {};
+          return `<div class="memory-card"><strong>記憶｜${mn.label || mid}</strong>：${mn.desc || ''}</div>`;
+        }).join('')
+        : '<div style="font-size:12.5px;color:#a49e8e;">尚未凝結特殊記憶節點</div>';
+      const facHtml = st.unlockedFactions.map((fid) => `<li>${FACTION_LABELS[fid] || fid}</li>`).join('');
+
+      openProp(`
+        <div class="real-leather">
+          <h3 style="margin:0 0 6px 0;">心得筆記本（信念網・記憶・關係）</h3>
+          <p style="margin:0 0 8px 0;font-size:13px;color:#d6c8ab;">關係節點與記憶支撐你的內心；點選 <strong>1～2 條未斷線信念</strong> 帶進今晚的節拍對決：</p>
+          <div class="belief-grid" id="storyNbBeliefWrap">${renderBeliefGridHTML(st)}</div>
+          <div id="storyBeliefFeedback" style="margin-top:6px;min-height:18px;font-size:12px;color:#f3dc79;"></div>
+          <h4 style="margin:12px 0 4px 0;">記憶節點</h4>
+          ${memHtml}
+          <h4 style="margin:12px 0 6px 0;">人物關係</h4>
+          <ul style="margin:0;padding-left:18px;font-size:13px;">${relHtml}</ul>
+          <h4 style="margin:12px 0 6px 0;">已釘線索</h4>
+          <ul style="margin:0;padding-left:18px;font-size:13px;">${cluesHtml}</ul>
+          <h4 style="margin:12px 0 6px 0;">可前往陣營</h4>
+          <ul style="margin:0;padding-left:18px;font-size:13px;">${facHtml}</ul>
+        </div>
+      `);
+      bindBeliefPicker('storyNbBeliefWrap', 'storyBeliefFeedback');
+    }
+
+    function openDeck() {
+      const st = getSt();
+      openProp(`
+        <div class="real-leather" style="background:linear-gradient(135deg,#252320,#171614);border-color:#524b3f;">
+          <h3 style="margin:0 0 6px 0;">牌組盒（行動手段庫）</h3>
+          <p style="margin:0;font-size:13px;color:#cfc4ab;">目前可帶進節拍對決的手段與同伴交給你的腳本（共 ${st.deck.length} 張）：</p>
+          <div class="deck-grid">
+            ${st.deck.map((cid) => {
+              const meta = CARD_META[cid] || { name: cid, art: 'assets/art/arcana-earth/fog.webp', defaultSource: '', effect: '' };
+              const noteInfo = st.cardNotes[cid] || {};
+              const source = noteInfo.source || meta.defaultSource;
+              const note = noteInfo.note || meta.defaultNote;
+              return `
+                <div class="card-item">
+                  <img class="card-art" src="${meta.art}" alt="${meta.name}">
+                  <div>
+                    <div style="font-size:11px;font-weight:800;color:#7a1d0c;">${source}</div>
+                    <div style="font-weight:800;font-size:13.5px;margin:2px 0;">${meta.name}</div>
+                    <div style="font-size:12px;line-height:1.4;">${meta.effect}</div>
+                    ${note ? `<div class="sticky-note">${note}</div>` : ''}
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      `);
+    }
+
+    function renderCompletionDialog(res) {
+      const st = (res && res.state) || getSt();
+      const out = (res && res.outcome) || st.outcomes['4'] || 'S';
+      const beliefSummary = BELIEFS
+        .filter((b) => st.beliefs.includes(b.id) || st.beliefStates[b.id])
+        .map((b) => {
+          const sCode = BA.story.getBeliefState(st, b.id);
+          return `${b.name}（${BA.story.BELIEF_STATE_LABELS[sCode] || sCode}）`;
+        })
+        .join('、');
+
+      openProp(`
+        <div class="real-paper" id="storyAct1Summary">
+          <h3 style="margin-top:0;">地球篇第一幕結算｜階段三「碎片」收束（${outcomeLabel(out)}）</h3>
+          <div class="paper-quote-light">${(res && res.hook) || '安全屋顯示器將 2.56 秒月球模型碎片定格在中央——太陽系遠景裡的戴森環與月球正式點亮。'}</div>
+          <ul>
+            <li><strong>阿哲狀態：</strong>${st.relationships.azhe || ''}</li>
+            <li><strong>新增記憶節點：</strong>${st.memoryNotes['that-night'] ? `「${st.memoryNotes['that-night'].label}」—— ${st.memoryNotes['that-night'].desc}` : '「那天晚上」'}</li>
+            <li><strong>信念網狀態：</strong>${beliefSummary}</li>
+            <li><strong>累計線索 / 牌組：</strong>${st.clues.length} 條線索 ｜ ${st.deck.length} 張大牌（${st.deck.join('、')}）</li>
+          </ul>
+          <div class="unlock-banner">
+            <div><strong>太陽系遠景正式解鎖新陣營：</strong></div>
+            <div>● <strong>戴森環（霓虹・工程控制室）</strong> ｜ ● <strong>月球大穹頂（靜謐・穹頂內室帳本）</strong></div>
+          </div>
+          <div style="display:flex;gap:10px;margin-top:14px;flex-wrap:wrap;">
+            <button type="button" class="paper-btn-red" id="storyOpenCosmosAct1">開啟太陽系遠景（戴森環／月球已解鎖）</button>
+            <button type="button" class="paper-btn-ink" id="storyOpenNbAfterD4">檢視心得筆記本（看斷線／記憶／陣營）</button>
+          </div>
+        </div>
+      `);
+      document.getElementById('storyOpenCosmosAct1').onclick = () => {
+        closeProp();
+        if (opts.onOpenCosmos) opts.onOpenCosmos();
+      };
+      document.getElementById('storyOpenNbAfterD4').onclick = openNotebook;
+    }
+
+    function openStrikePrep() {
+      const st = getSt();
+      const dd = BA.story.getDayDef(st);
+      const dui = DAY_UI[dd.day];
+      const tacticKey = st.tacticId || 'A';
+      const tactic = dd.tactics[tacticKey];
+      const mp = BA.story.buildMatchParams(st, { seed: 100 + dd.day });
+
+      openProp(`
+        <div class="real-dossier">
+          <div class="dossier-inner">
+            <h3 style="margin:0 0 8px 0;">任務卷宗｜Day ${dd.day}：${dd.title}</h3>
+            <div class="paper-quote-light" style="margin-top:0;">
+              <strong>行動卡帶 BGM：</strong>${dui.bgmName}<br>
+              <strong>面對對手（NOVA）：</strong>${dd.novaRole}<br>
+              <strong>切入路線：</strong>${tactic.title}（${tactic.desc}）
+            </div>
+            <div class="param-strip" id="storyParamStrip">
+              <div><strong>行動狀態預覽：</strong></div>
+              <div>起手能量：${mp.energy} ｜ 踩拍窗：±${mp.rhythm ? mp.rhythm.winMs : 120} ms ｜ NOVA：skill ${mp.ai.skill.toFixed(2)} / cast ${mp.ai.castChance.toFixed(2)}</div>
+              <div>桌面／路線增益：${formatTalents(mp.growth)}</div>
+              <div>出戰卡組：${mp.loadout.join('、')} ｜ 出戰信念：<span id="storyPrepPetsLabel">${mp.pets.join(' ＋ ')}</span></div>
+            </div>
+            <p style="margin:10px 0 4px 0;"><strong>攜帶 1～2 條信念（可點選切換）：</strong></p>
+            <div class="belief-grid" id="storyPrepBeliefWrap">${renderBeliefGridHTML(st)}</div>
+            <div id="storyPrepBeliefFeedback" style="margin-top:5px;min-height:16px;font-size:12px;color:var(--sd-red);"></div>
+            <div class="launch-row">
+              <button type="button" class="paper-btn-red" id="storyLaunchMatch">展開行動 · 進入節奏對決</button>
+              <button type="button" class="paper-btn-ink" id="storyCancelStrike">先回桌面調整</button>
+            </div>
+          </div>
+        </div>
+      `);
+      bindBeliefPicker('storyPrepBeliefWrap', 'storyPrepBeliefFeedback', (nextSt) => {
+        const updatedMp = BA.story.buildMatchParams(nextSt, { seed: 100 + dd.day });
+        const lbl = document.getElementById('storyPrepPetsLabel');
+        if (lbl && updatedMp) lbl.textContent = updatedMp.pets.join(' ＋ ');
+      });
+      document.getElementById('storyCancelStrike').onclick = closeProp;
+      document.getElementById('storyLaunchMatch').onclick = () => {
+        const latest = getSt();
+        closeProp();
+        if (opts.onLaunchMatch) opts.onLaunchMatch(latest);
+      };
+    }
+
+    function openStrike() {
+      const st = getSt();
+      if (st.completed) {
+        renderCompletionDialog({ state: st, outcome: st.outcomes['4'] || 'S' });
+        return;
+      }
+      const chk = BA.story.strikeCheck(st);
+      if (!chk.ok && chk.reason === 'need-compare') {
+        openProp('<div class="real-dossier"><div class="dossier-inner"><h3 style="margin-top:0;">尚未鎖定目標節點</h3><p>先攤開桌上的兩份明細表，用紅筆比對出異常關聯再出發。</p><button type="button" class="paper-btn-red" id="storyGoDualS">攤開兩份明細表</button></div></div>');
+        document.getElementById('storyGoDualS').onclick = openDualPapers;
+        return;
+      }
+      if (!chk.ok) {
+        openProp('<div class="real-dossier"><div class="dossier-inner"><p>夜班燈泡已全熄，已無法出擊。</p></div></div>');
+        return;
+      }
+      if (chk.sparePower > 0) {
+        const pending = chk.remainingPrep.map((x) => x.label);
+        openProp(`
+          <div class="real-dossier">
+            <div class="dossier-inner">
+              <h3 style="margin-top:0;">確定現在就出發嗎？</h3>
+              <p>目前還有 <strong>${st.power} 盞</strong>夜班燈泡，現在出擊會直接結束今晚並略過剩餘 <strong>${chk.sparePower} 格</strong>籌備時間。</p>
+              ${pending.length ? `<p>桌上還有還沒處理的事：<strong>${pending.join('、')}</strong>。</p>` : ''}
+              <div style="display:flex;gap:10px;margin-top:12px;">
+                <button type="button" class="paper-btn-ink" id="storyBackPrep">先回去籌備</button>
+                <button type="button" class="paper-btn-red" id="storyForceStrike">照樣現在出擊</button>
+              </div>
+            </div>
+          </div>
+        `);
+        document.getElementById('storyBackPrep').onclick = closeProp;
+        document.getElementById('storyForceStrike').onclick = openStrikePrep;
+      } else {
+        openStrikePrep();
+      }
+    }
+
+    function showAfterResult(afterResult) {
+      if (!afterResult || !afterResult.res || !afterResult.res.ok) return;
+      const res = afterResult.res;
+      const out = afterResult.outcome || res.outcome || 'S';
+      const prevDay = (afterResult.meta && afterResult.meta.day) || (res.nextDay ? res.nextDay - 1 : 4);
+      const st = res.state || getSt();
+
+      if (res.nextDay) {
+        const nextDd = BA.story.getDayDef(st);
+        const nextDui = DAY_UI[res.nextDay];
+        const cardBlock = res.unlockedCard
+          ? `<div class="paper-quote-light" style="border-left-color:var(--sd-teal);"><strong>老周遞給你一張新手段：</strong><strong>XVII 稅吏（${res.unlockedCard.id}）</strong>——<em>「${res.unlockedCard.note}」</em><br>緊接著下載條跳到 100%，不該屬於糧食期貨的高維參數矩陣開始滾動……</div>`
+          : '';
+        openProp(`
+          <div class="real-paper" id="storyMorningHook">
+            <h3 style="margin-top:0;">DAY ${res.nextDay} 清晨｜承接 Day ${prevDay}：${outcomeLabel(out)}</h3>
+            <div class="paper-quote-light">${res.hook || ''}</div>
+            ${cardBlock}
+            <p><strong>${nextDd.title}</strong>｜夜班時段恢復完整 <strong>${st.power}/${nextDd.powerMax || 3} 格</strong>｜外界警戒：<strong>${BA.story.ALERT_LABELS[st.alert]}</strong>。</p>
+            <p style="font-size:13px;">桌上已擺上《${nextDui.docATag}》與《${nextDui.docBTag}》。</p>
+            <button type="button" class="paper-btn-red" id="storyStartNextDay">進入 Day ${res.nextDay} 桌面</button>
+          </div>
+        `);
+        document.getElementById('storyStartNextDay').onclick = closeProp;
+      } else {
+        renderCompletionDialog({ state: st, outcome: out, hook: res.hook });
+      }
+    }
+
+    document.getElementById('storyDeskBack').addEventListener('click', () => {
+      closeProp();
+      if (opts.onBack) opts.onBack();
+    });
+    document.getElementById('storyDeskCosmos').addEventListener('click', () => {
+      closeProp();
+      if (opts.onOpenCosmos) opts.onOpenCosmos();
+    });
+    document.getElementById('storyHsDocA').addEventListener('click', openDualPapers);
+    document.getElementById('storyHsDocB').addEventListener('click', openDualPapers);
+    document.getElementById('storyHsCork').addEventListener('click', openCorkboard);
+    document.getElementById('storyHsRadio').addEventListener('click', openRadio);
+    document.getElementById('storyHsCrt').addEventListener('click', openCrt);
+    document.getElementById('storyHsObjD').addEventListener('click', openObjD);
+    document.getElementById('storyHsNotebook').addEventListener('click', openNotebook);
+    document.getElementById('storyHsDeck').addEventListener('click', openDeck);
+    document.getElementById('storyHsStrike').addEventListener('click', openStrike);
+
+    return {
+      render(renderOpts) {
+        ui = { selL: null, selR: null, pinL: false, pinR: false };
+        renderDesk();
+        if (renderOpts && renderOpts.afterResult) {
+          showAfterResult(renderOpts.afterResult);
+        }
+      },
+      closeDialog: closeProp,
+      isDialogOpen: () => dlg.open,
+    };
+  }
+
+  BA.storyUi = { create };
+})();
