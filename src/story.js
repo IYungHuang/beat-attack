@@ -346,7 +346,25 @@
     }
     if (act.unlockFlag) next.flags[act.unlockFlag] = true;
 
-    return unlockedCard ? { ok: true, state: next, unlockedCard: unlockedCard } : { ok: true, state: next };
+    var reconnectedBelief = null;
+    if (act.reconnectBelief) {
+      var bKeys = Object.keys(next.beliefStates);
+      for (var bi = 0; bi < bKeys.length; bi++) {
+        var bid = bKeys[bi];
+        if (next.beliefStates[bid] === 'broken' || next.beliefStates[bid] === 'shaken') {
+          var prevBs = next.beliefStates[bid];
+          next.beliefStates[bid] = 'linked';
+          next.flags['reconnected:' + bid] = true;
+          reconnectedBelief = { id: bid, from: prevBs, to: 'linked' };
+          break;
+        }
+      }
+    }
+
+    var retPrep = { ok: true, state: next };
+    if (unlockedCard) retPrep.unlockedCard = unlockedCard;
+    if (reconnectedBelief) retPrep.reconnectedBelief = reconnectedBelief;
+    return retPrep;
   }
 
   function strikeCheck(state) {

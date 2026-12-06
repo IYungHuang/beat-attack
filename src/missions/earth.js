@@ -446,6 +446,204 @@
           },
         },
       },
+      {
+        day: 5,
+        id: 'earth-d5',
+        title: '公開：保住公網廣播中繼',
+        chartId: null, // 待製作人聽歌指定
+        novaLevel: 'normal',
+        novaRole: '公網審查與封口清理演算法',
+        powerMax: 3,
+        clue: {
+          id: 'C-05',
+          text: 'M-FRAG-04 公開後迅速分裂成「騙局」與「神蹟」兩派口水戰，北港貢品運糧專列依然照常排班發車。',
+        },
+        tactics: {
+          A: {
+            id: 'A',
+            tag: '路線 A｜低風險穩健',
+            title: '守住最後一條民間鏡像中繼',
+            desc: '判定容錯較高、不易推高外界警戒，穩穩留住民間鏡像節點。',
+            rhythmWinBonusMs: 30, // 【推測】
+            aiCastMult: 0.85,     // 【推測】
+            alertProtect: 1,
+          },
+          B: {
+            id: 'B',
+            tag: '路線 B｜風險換情報',
+            title: '攔截並拷貝明晨運糧專列調度表',
+            desc: '外界警戒上升，但通關額外帶回明晨北港三號線發車清單。',
+            aiSkillDelta: 0.03,   // 【推測】
+            forceAlertUp: 1,
+            extraClue: {
+              id: 'tribute-manifest-d5',
+              text: '北港三號地面鐵道將於明晨 04:30 裝運最後一批冬麥與壓載水送往發射港。',
+            },
+          },
+          C: {
+            id: 'C',
+            tag: '路線 C｜高難拚分',
+            title: '在公網反推教廷地上宣講認證節點',
+            desc: '審查攻勢更兇，但連擊得分倍率暴漲（搭小滿給的 XVIII 守燼人更強）。',
+            aiSkillDelta: 0.05,    // 【推測】
+            aiCastMult: 1.2,       // 【推測】
+            novaOnBeatDelta: 0.08, // 【推測】
+            talent: { flowMult: 0.25 }, // 【推測】
+          },
+        },
+        actions: {
+          radio: {
+            id: 'radio',
+            label: '短波收音機（103–108 MHz）',
+            cost: 1,
+            energyBonus: 20, // 【推測】開局緩衝能量 +20
+            talent: { ironWall: true }, // 【推測】
+            unlockFlag: 'public-split-heard',
+          },
+          objD: {
+            id: 'objD',
+            label: '安全屋門口會見小滿',
+            cost: 1,
+            reconnectBelief: true,
+            unlockCard: {
+              id: 'EMBER',
+              source: '小滿交付',
+              note: '田裡撐不住的時候，我們都靠這招把備用電源壓到最省。—— 小滿',
+            },
+            relationship: { xiaoman: '同陣線・帶來粗麥粥與北港手抄時刻表，替安全屋留住一盞燈' },
+            unlockFlag: 'xiaoman-safe-house',
+          },
+          crt: {
+            id: 'crt',
+            label: 'CRT 公網輿論簽章分流',
+            cost: 1,
+            talent: { controlResistPct: 0.25 }, // 【推測】
+            aiCastMult: 0.9, // 【推測】
+            alertProtect: 1,
+            unlockFlag: 'public-sig-traced',
+          },
+        },
+        outcomes: {
+          S: {
+            label: '漂亮完成（S / A）',
+            evidence: '《公網完整鏡像與發車時刻》',
+            morningNote: '鏡像站活過了凌晨清查，卻沒讓任何一台運糧車停下。老周盯著窗外天色：「既然大家都不信數字，明天我們去北港三號鐵道等天亮。」',
+          },
+          B: {
+            label: '勉強過關（B）',
+            evidence: '《殘存鏡像節點摘要》',
+            morningNote: '主站被拔掉一半，只剩零星民間轉發；小滿在桌角圈出北港三號道岔：「明晨四點半，最後兩列車會從這裡換軌。」',
+          },
+          C: {
+            label: '搞砸（C / Fail）',
+            evidence: '《公網封鎖通告》',
+            morningNote: '公網中繼幾乎全滅，整個城市依然準時打卡買單；老周默默收起筆電：「算了，我們去北港軌道邊直接攔。」',
+          },
+        },
+      },
+      {
+        day: 6,
+        id: 'earth-d6',
+        title: '貢船：北港地表運糧線攔截',
+        chartId: null, // 待製作人聽歌指定
+        novaLevel: 'normal',
+        novaRole: '戴森環駐地執法隊長（北港地面護送指揮）',
+        powerMax: 3,
+        clue: {
+          id: 'C-06',
+          text: '天亮前 04:30 的兩列糧水貢品專列將於北港三號地面道岔換軌；攔截僅限地球地表，高空對月頻道始終一片死寂。',
+        },
+        tactics: {
+          A: {
+            id: 'A',
+            tag: '路線 A｜就地卸糧',
+            title: '切斷三號道岔電力、就地卸糧分給港邊居民',
+            desc: '判定容錯較高、不易推高總警戒，優先保住眼前能分走的糧食與人命。',
+            rhythmWinBonusMs: 30, // 【推測】
+            aiCastMult: 0.85,     // 【推測】
+            alertProtect: 1,
+          },
+          B: {
+            id: 'B',
+            tag: '路線 B｜公開鐵證',
+            title: '攔車同時向全港廣播真實糧價與飢餓數字',
+            desc: '外界警戒拉滿，但無論結果如何，都在港區留下無法抹除的現場廣播紀錄。',
+            aiSkillDelta: 0.03, // 【推測】
+            forceAlertUp: 3,
+            extraClueAlways: true,
+            extraClue: {
+              id: 'earth-finale-broadcast',
+              text: '北港三號道岔黎明前的全港廣播紀錄——無人回答天上的球會不會合上。',
+            },
+          },
+          C: {
+            id: 'C',
+            tag: '路線 C｜正面頂住防線',
+            title: '正面抗衡駐地執法隊長，替群眾拆封糧車搶時間',
+            desc: '執法隊火力壓迫極高，但連擊得分倍率暴漲，決定黎明前能保下多少車廂。',
+            aiSkillDelta: 0.06,    // 【推測】
+            aiCastMult: 1.25,      // 【推測】
+            novaOnBeatDelta: 0.1,  // 【推測】
+            talent: { flowMult: 0.35 }, // 【推測】
+          },
+        },
+        actions: {
+          radio: {
+            id: 'radio',
+            label: '監聽高空靜默與鐵道短波（80–85 MHz）',
+            cost: 1,
+            energyBonus: 20, // 【推測】開局緩衝能量 +20
+            talent: { ironWall: true }, // 【推測】
+            unlockFlag: 'moon-silence-heard',
+          },
+          objD: {
+            id: 'objD',
+            label: '接過小滿的淨水濾芯與手電',
+            cost: 1,
+            talent: { comboGuard: true, wrongPenaltyPct: 0.25 }, // 【推測】
+            synergyWithC: { flowMult: 0.15 }, // 【推測】
+            unlockCard: {
+              id: 'CLEANSE',
+              source: '小滿交付',
+              note: '天亮前能分掉一車是一車，別讓雜訊把眼睛糊住了。—— 小滿',
+            },
+            relationship: { xiaoman: '並肩守在北港三號道岔旁・直到天亮' },
+            unlockFlag: 'tribute-cleanse-ready',
+          },
+          crt: {
+            id: 'crt',
+            label: 'CRT 北港三號道岔時序校準儀',
+            cost: 1,
+            talent: { controlResistPct: 0.25 }, // 【推測】
+            aiCastMult: 0.9, // 【推測】
+            unlockFlag: 'switch-timing-locked',
+          },
+        },
+        onResolve: {
+          memory: {
+            id: 'tribute-dawn',
+            label: '北港黎明',
+            desc: '鐵道上的碎麥、散落的干擾器與死寂的夜空——沒有人知道天上的球會不會合上。',
+          },
+        },
+        outcomes: {
+          S: {
+            label: '漂亮完成（S / A）',
+            evidence: '《三號道岔卸糧紀錄》',
+            nextHook: '道岔在 04:30 成功切開，兩節糧車在天亮前被港邊居民搬空；駐地執法隊沒有追殺撤離的人群，只是沉默地把封鎖線退回發射港高牆內。',
+          },
+          B: {
+            label: '勉強過關（B）',
+            evidence: '《半車密封艙殘留清單》',
+            nextHook: '只來得及卸下一半密封艙，其餘專列仍在清晨轟隆駛進電磁投射港；老周蹲在鐵軌旁看著遠方暗橙色的環影，久久沒再開口。',
+          },
+          C: {
+            label: '搞砸（C / Fail）',
+            evidence: '《燒毀的干擾器殘骸》',
+            nextHook: '干擾器在最後一刻過載燒毀，人群被脈衝防線逼退到巷口；但天亮時有人在鐵道枕木上撿起那張被踩皺的廣播單，沒有人知道球會不會合上。',
+          },
+        },
+      },
     ],
   };
 
