@@ -1,0 +1,1452 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Beat Attack! — 地下室駭客桌 (v3)</title>
+<style>
+  :root {
+    --bg: #111210;
+    --paper: #ece2c8;
+    --paper-edge: #cfc2a3;
+    --ink: #1d1a15;
+    --red: #d93b1c;
+    --red-bright: #ff4a24;
+    --teal: #33d1c0;
+    --amber: #e59838;
+    --brass: #b8944c;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    background: var(--bg);
+    color: var(--paper);
+    font-family: "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", system-ui, sans-serif;
+    overflow: hidden;
+    user-select: none;
+  }
+
+  /* 主桌面舞台（全螢幕暗木桌，無任何網頁黑條 HUD） */
+  .desk-stage {
+    position: relative;
+    width: 100%;
+    height: 100vh;
+    background:
+      radial-gradient(ellipse at 18% 12%, rgba(217, 130, 43, 0.24) 0%, transparent 55%),
+      linear-gradient(125deg, rgba(217, 130, 43, 0.13) 0%, rgba(17,18,16,0.34) 48%, rgba(17,18,16,0.9) 100%),
+      url("../assets/art/earth-desk/desk-top.webp") center/cover no-repeat,
+      #1a1713;
+    overflow: hidden;
+  }
+  .window-shaft {
+    position: absolute;
+    top: -12%;
+    left: -6%;
+    width: 50%;
+    height: 124%;
+    background: linear-gradient(135deg, rgba(217, 130, 43, 0.18), rgba(217, 130, 43, 0) 72%);
+    transform: skewX(-18deg);
+    pointer-events: none;
+  }
+
+  /* 左上角：擬物鐵片燈座（保險絲燈泡＝夜班時段 ＋ 實體紅燈＝警戒） */
+  .diegetic-panel {
+    position: absolute;
+    top: 14px;
+    left: 16px;
+    z-index: 20;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    background:
+      linear-gradient(180deg, rgba(20, 20, 18, 0.35), rgba(14, 14, 12, 0.55)),
+      url("assets/tex-metal-bezel.webp") center/cover no-repeat,
+      #1f1e1a;
+    border: 2px solid #484237;
+    box-shadow: 0 10px 26px rgba(0,0,0,0.82), inset 0 1px 0 rgba(255,255,255,0.12);
+    padding: 8px 14px;
+    transform: rotate(-1.2deg);
+  }
+  .bulb-group {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .bulb {
+    width: 18px;
+    height: 24px;
+    border-radius: 50% 50% 35% 35%;
+    border: 2px solid #4a453b;
+    background: radial-gradient(circle at 50% 45%, #3a342a, #1d1a16);
+    position: relative;
+    transition: all 0.25s ease;
+  }
+  .bulb::after {
+    content: "";
+    position: absolute;
+    bottom: -4px; left: 3px; right: 3px; height: 4px;
+    background: #6d6554;
+  }
+  .bulb.on {
+    border-color: #d9973b;
+    background: radial-gradient(circle at 50% 40%, #fff0b8, #e59838 65%, #8f5011);
+    box-shadow: 0 0 14px rgba(229, 152, 56, 0.85), 0 0 28px rgba(229, 152, 56, 0.35);
+  }
+  .tape-label {
+    background: #dcd0b0;
+    color: #1f1b14;
+    font-size: 12px;
+    font-weight: 700;
+    padding: 3px 8px;
+    box-shadow: 1px 2px 6px rgba(0,0,0,0.45);
+    transform: rotate(1.5deg);
+    letter-spacing: 0.03em;
+  }
+  .alert-lamp-wrap {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding-left: 10px;
+    border-left: 1px dashed rgba(230,220,195,0.22);
+  }
+  .alert-lamp {
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    border: 2px solid #4a3530;
+    background: #331915;
+    transition: all 0.25s ease;
+  }
+  .alert-lamp.warn {
+    background: #e59838;
+    box-shadow: 0 0 10px rgba(229, 152, 56, 0.8);
+  }
+  .alert-lamp.high {
+    background: #ff4a24;
+    box-shadow: 0 0 14px rgba(255, 74, 36, 0.95);
+  }
+
+  /* 右上角：低調金屬小標籤（重開） */
+  .metal-reset {
+    position: absolute;
+    top: 16px;
+    right: 18px;
+    z-index: 20;
+    background:
+      linear-gradient(180deg, rgba(24,24,22,0.3), rgba(14,14,12,0.5)),
+      url("assets/tex-metal-bezel.webp") center/cover no-repeat,
+      #24231f;
+    color: #e4dac2;
+    border: 1px solid #5c5649;
+    padding: 6px 12px;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    box-shadow: 0 4px 14px rgba(0,0,0,0.7);
+  }
+  .metal-reset:hover { border-color: var(--amber); color: #fff; }
+
+  /* 左下／正下：桌墊牛皮便利貼導引（非網頁條） */
+  .desk-memo {
+    position: absolute;
+    left: 20px;
+    bottom: 14px;
+    z-index: 16;
+    background: #e8d99c;
+    color: #241f15;
+    padding: 8px 13px;
+    font-size: 12px;
+    line-height: 1.45;
+    max-width: 540px;
+    transform: rotate(-1deg);
+    box-shadow: 3px 5px 14px rgba(0,0,0,0.6);
+    border-left: 4px solid var(--red);
+  }
+  .desk-memo strong { color: #7a1d0c; }
+
+  /* 自然凌亂的桌面實物熱區 */
+  .hotspot {
+    position: absolute;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    background: none;
+    border: none;
+    padding: 0;
+    transform: rotate(var(--rot, 0deg));
+    transition: transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1), filter 0.2s ease;
+  }
+  .hotspot:hover {
+    transform: rotate(0deg) translateY(-6px) scale(1.04);
+    filter: drop-shadow(0 0 16px rgba(229, 152, 56, 0.55));
+    z-index: 19 !important;
+  }
+  .hotspot img {
+    display: block;
+    max-width: 100%;
+    max-height: var(--img-h, 165px);
+    width: auto;
+    height: auto;
+    object-fit: contain;
+    pointer-events: none;
+    filter: drop-shadow(0 14px 20px rgba(0,0,0,0.8));
+  }
+  /* 紙膠帶手寫標簽 */
+  .hotspot .tag {
+    margin-top: 3px;
+    background: rgba(225, 213, 184, 0.92);
+    color: #1c1913;
+    padding: 2px 8px;
+    font-size: 11.5px;
+    font-weight: 700;
+    white-space: nowrap;
+    box-shadow: 1px 3px 8px rgba(0,0,0,0.55);
+    border-bottom: 2px solid rgba(0,0,0,0.18);
+  }
+  .tag .cost {
+    display: inline-block;
+    margin-left: 5px;
+    padding: 0 5px;
+    font-size: 10.5px;
+    border-radius: 2px;
+  }
+  .cost-free { background: rgba(28,25,19,0.12); color: #3a3428; }
+  .cost-1 { background: #1f4d47; color: #dffaf6; }
+  .cost-done { background: #5a5448; color: #e8e1d0; }
+  .cost-main { background: var(--red); color: #fff; }
+
+  .hs-radio    { left: 3.5%;  top: 14%; width: 175px; --rot: -5deg;   --img-h: 155px; z-index: 4; }
+  .hs-cork     { left: 39%;   top: 7%;  width: 215px; --rot: 2deg;    --img-h: 155px; z-index: 5; }
+  .hs-crt      { right: 4.5%; top: 11%; width: 175px; --rot: 4deg;    --img-h: 170px; z-index: 4; }
+
+  .hs-doc-a    { left: 25%;   top: 31%; width: 165px; --rot: -6deg;   --img-h: 170px; z-index: 7; }
+  .hs-doc-b    { left: 46%;   top: 35%; width: 160px; --rot: 4.5deg;  --img-h: 175px; z-index: 8; }
+  .hs-obj-d    { left: 64%;   top: 32%; width: 165px; --rot: 7deg;    --img-h: 160px; z-index: 6; }
+
+  .hs-notebook { left: 5.5%;  bottom: 14%; width: 175px; --rot: -7deg;  --img-h: 160px; z-index: 6; }
+  .hs-deck     { left: 23.5%; bottom: 12%; width: 155px; --rot: 5deg;   --img-h: 150px; z-index: 7; }
+  .hs-strike   { right: 4.5%; bottom: 8%;  width: 195px; --rot: -3.5deg;--img-h: 180px; z-index: 9; }
+
+  /* 原生 Dialog：徹底透明，讓實物直接攤在暗木桌上 */
+  dialog {
+    background: transparent;
+    border: none;
+    box-shadow: none;
+    padding: 16px;
+    max-width: min(980px, 96vw);
+    width: 100%;
+    max-height: 92vh;
+    color: var(--paper);
+    overflow: visible;
+  }
+  dialog[open] { display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  dialog:modal { overscroll-behavior: contain; }
+  dialog::backdrop {
+    background: rgba(10, 9, 8, 0.74);
+    backdrop-filter: blur(2px);
+    overflow: hidden;
+    overscroll-behavior: contain;
+  }
+
+  /* 實物外殼容器 */
+  .prop-stage {
+    position: relative;
+    width: 100%;
+    max-height: 86vh;
+    overflow-y: auto;
+    padding: 8px;
+  }
+  /* 實體黃銅迴紋針／放回桌面標籤 */
+  .put-back-btn {
+    position: sticky;
+    top: 0;
+    float: right;
+    z-index: 30;
+    background: #d8c89e;
+    color: #1d1a15;
+    border: 2px solid #8a7445;
+    padding: 5px 12px;
+    font-size: 12px;
+    font-weight: 800;
+    cursor: pointer;
+    box-shadow: 2px 4px 10px rgba(0,0,0,0.6);
+    transform: rotate(2deg);
+  }
+  .put-back-btn:hover { background: #efe3c2; transform: rotate(0deg); }
+
+  /* 並排實體舊紙（邊角略舊、文字區乾淨高對比） */
+  .dual-papers {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 20px;
+    clear: both;
+    padding-top: 8px;
+  }
+  @media (max-width: 780px) { .dual-papers { grid-template-columns: 1fr; } }
+
+  .real-paper {
+    background:
+      linear-gradient(rgba(236, 226, 200, 0.38), rgba(236, 226, 200, 0.38)),
+      url("assets/tex-paper.webp") center/cover no-repeat,
+      var(--paper);
+    color: var(--ink);
+    padding: 20px 18px;
+    box-shadow: 0 18px 40px rgba(0,0,0,0.78), inset 0 0 24px rgba(120, 92, 48, 0.16);
+    border: 1px solid rgba(125, 102, 66, 0.45);
+    position: relative;
+  }
+  .real-paper.tilt-l { transform: rotate(-0.9deg); }
+  .real-paper.tilt-r { transform: rotate(0.9deg); }
+  .real-paper h3 {
+    margin: 0 0 8px 0;
+    font-size: 15.5px;
+    border-bottom: 2px solid rgba(29,26,21,0.22);
+    padding-bottom: 6px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+  .paper-sub { font-size: 12.5px; color: #4d4536; margin-bottom: 10px; }
+
+  /* 5 筆同格式雜訊明細表 */
+  .ledger-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .ledger-row {
+    width: 100%;
+    text-align: left;
+    padding: 8px 10px;
+    background: rgba(29,26,21,0.03);
+    border: 1px solid rgba(29,26,21,0.16);
+    color: var(--ink);
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 12.5px;
+    line-height: 1.4;
+    cursor: pointer;
+    position: relative;
+    transition: background 0.12s;
+  }
+  .ledger-row:hover { background: rgba(217, 59, 28, 0.08); }
+  /* 紅筆手繪圈選感 */
+  .ledger-row.circled {
+    border: 2.5px solid var(--red);
+    border-radius: 10px 4px 12px 6px;
+    background: rgba(217, 59, 28, 0.09);
+    font-weight: 700;
+    box-shadow: 0 0 0 1px rgba(217,59,28,0.25);
+  }
+  .hand-note {
+    margin-top: 12px;
+    font-size: 12.5px;
+    color: #7c2411;
+    font-style: italic;
+    border-top: 1px dashed rgba(29,26,21,0.25);
+    padding-top: 8px;
+  }
+  .stamp-match {
+    position: absolute;
+    top: 14px; right: 16px;
+    border: 3px solid var(--red);
+    color: var(--red);
+    font-weight: 900;
+    font-size: 16px;
+    padding: 3px 10px;
+    transform: rotate(-11deg);
+    opacity: 0.9;
+    letter-spacing: 0.1em;
+  }
+  .flow-strip {
+    margin-top: 14px;
+    background: #e6d7a7;
+    color: #1f1b14;
+    padding: 10px 14px;
+    border-left: 5px solid var(--red);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    box-shadow: 0 8px 20px rgba(0,0,0,0.55);
+  }
+
+  /* 實體軟木板（真實軟木顆粒底紋＋木框＋紙片） */
+  .real-corkboard {
+    background:
+      linear-gradient(rgba(20, 14, 9, 0.18), rgba(20, 14, 9, 0.28)),
+      url("assets/tex-corkboard.webp") center/cover no-repeat,
+      #3d2b1a;
+    border: 6px solid #1e140c;
+    padding: 26px 26px 22px 26px;
+    box-shadow: 0 24px 56px rgba(0,0,0,0.9), inset 0 0 40px rgba(0,0,0,0.5);
+    color: var(--paper);
+    clear: both;
+  }
+  .cork-canvas {
+    position: relative;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 48px;
+    padding: 18px 10px;
+    margin: 10px 0 16px 0;
+  }
+  @media (max-width: 680px) { .cork-canvas { grid-template-columns: 1fr; gap: 18px; } }
+  .pin-card {
+    background:
+      linear-gradient(rgba(236, 226, 200, 0.42), rgba(236, 226, 200, 0.42)),
+      url("assets/tex-paper.webp") center/cover no-repeat,
+      var(--paper);
+    color: var(--ink);
+    padding: 14px;
+    position: relative;
+    box-shadow: 0 10px 22px rgba(0,0,0,0.72);
+    cursor: pointer;
+    border: 1px solid rgba(90, 72, 46, 0.5);
+    text-align: left;
+  }
+  .pin-card.l { transform: rotate(-1.5deg); }
+  .pin-card.r { transform: rotate(1.5deg); }
+  .pin-card.pinned { box-shadow: 0 12px 26px rgba(0,0,0,0.8); }
+  .pushpin {
+    position: absolute;
+    top: -18px; left: 50%;
+    transform: translateX(-50%) rotate(-4deg);
+    width: 24px; height: 42px;
+    background: url("assets/pin-red.webp") center/contain no-repeat;
+    filter: drop-shadow(3px 5px 4px rgba(0,0,0,0.75));
+    pointer-events: none;
+    z-index: 6;
+  }
+  .red-string-svg {
+    position: absolute;
+    inset: 0;
+    width: 100%; height: 100%;
+    pointer-events: none;
+    z-index: 5;
+    overflow: visible;
+  }
+  .tactic-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 14px;
+    margin-top: 16px;
+  }
+  @media (max-width: 720px) { .tactic-grid { grid-template-columns: 1fr; } }
+  .tactic-card {
+    position: relative;
+    background:
+      linear-gradient(rgba(236, 226, 200, 0.4), rgba(236, 226, 200, 0.4)),
+      url("assets/tex-paper.webp") center/cover no-repeat,
+      var(--paper);
+    color: var(--ink);
+    padding: 15px 13px 13px 13px;
+    border: 1px solid rgba(90, 72, 46, 0.55);
+    border-top: 4px solid #6b5d44;
+    text-align: left;
+    cursor: pointer;
+    box-shadow: 0 8px 18px rgba(0,0,0,0.68);
+    transition: transform 0.14s, border-color 0.14s, box-shadow 0.14s;
+  }
+  .tactic-card:nth-child(1) { transform: rotate(-0.8deg); }
+  .tactic-card:nth-child(2) { transform: rotate(0.6deg); }
+  .tactic-card:nth-child(3) { transform: rotate(-0.5deg); }
+  .tactic-card:hover { transform: rotate(0deg) translateY(-3px); border-top-color: var(--red); }
+  .tactic-card .tactic-pin {
+    display: none;
+    position: absolute;
+    top: -19px; right: 14px;
+    width: 22px; height: 38px;
+    background: url("assets/pin-red.webp") center/contain no-repeat;
+    filter: drop-shadow(3px 5px 4px rgba(0,0,0,0.75));
+    transform: rotate(6deg);
+    pointer-events: none;
+  }
+  .tactic-card.picked {
+    transform: rotate(0deg) translateY(-2px);
+    border-top-color: var(--red);
+    box-shadow: 0 14px 28px rgba(0,0,0,0.82);
+  }
+  .tactic-card.picked .tactic-pin { display: block; }
+  .tactic-tag {
+    display: inline-block;
+    font-size: 11px;
+    font-weight: 800;
+    padding: 1px 6px;
+    margin-bottom: 6px;
+    background: #1d1a15;
+    color: var(--paper);
+  }
+
+  /* 金屬短波收音機外殼 */
+  .real-radio {
+    background:
+      linear-gradient(180deg, rgba(22,23,20,0.38), rgba(14,15,13,0.62)),
+      url("assets/tex-metal-bezel.webp") center/cover no-repeat,
+      #222420;
+    border: 4px solid #4d4e46;
+    padding: 22px;
+    box-shadow: 0 24px 56px rgba(0,0,0,0.92), inset 0 1px 0 rgba(255,255,255,0.12);
+    clear: both;
+  }
+  .radio-glass {
+    background: rgba(8, 12, 9, 0.85);
+    border: 2px solid #595548;
+    padding: 12px 14px;
+    box-shadow: inset 0 4px 16px rgba(0,0,0,0.85);
+    margin-bottom: 10px;
+  }
+  .freq-row { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+  .freq-readout { font-family: ui-monospace, monospace; font-size: 26px; color: var(--amber); font-weight: 700; text-shadow: 0 0 8px rgba(229,152,56,0.45); }
+  .sig-meter { display: flex; align-items: center; gap: 8px; font-size: 12px; }
+  .sig-bar-bg { width: 120px; height: 9px; background: #0c0d0b; border: 1px solid #494b43; }
+  .sig-bar-fill { height: 100%; width: 0%; background: var(--red); transition: width 0.08s; }
+  input[type="range"].retro-slider {
+    -webkit-appearance: none; appearance: none;
+    width: 100%; height: 9px; background: #0f100e; border: 1px solid #494b43;
+    margin: 12px 0 6px 0;
+  }
+  input[type="range"].retro-slider::-webkit-slider-thumb {
+    -webkit-appearance: none; appearance: none;
+    width: 18px; height: 26px; background: #c59b49; border: 2px solid #14120e; cursor: pointer;
+  }
+  canvas#waveCanvas { width: 100%; height: 88px; background: #070907; border: 1px solid #35473a; margin: 8px 0; display: block; }
+
+  /* 斑駁鐵殼＋曲面掃描線綠色 CRT 終端機 */
+  .real-crt {
+    background:
+      linear-gradient(180deg, rgba(24,25,22,0.35), rgba(14,15,13,0.58)),
+      url("assets/tex-metal-bezel.webp") center/cover no-repeat,
+      #2b2d29;
+    border: 4px solid #4b4d46;
+    border-radius: 10px;
+    padding: 20px;
+    box-shadow: 0 24px 56px rgba(0,0,0,0.92), inset 0 1px 0 rgba(255,255,255,0.12);
+    clear: both;
+  }
+  .crt-screen {
+    background:
+      repeating-linear-gradient(0deg, rgba(0,0,0,0.28) 0px, rgba(0,0,0,0.28) 1px, transparent 1px, transparent 3px),
+      radial-gradient(ellipse at center, #132515 0%, #09120a 78%, #040805 100%);
+    border: 4px solid #171a16;
+    border-radius: 12px;
+    padding: 18px;
+    color: #82f99f;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    box-shadow: inset 0 0 36px rgba(0,0,0,0.9), 0 0 14px rgba(100, 240, 130, 0.08);
+    text-shadow: 0 0 6px rgba(130, 249, 159, 0.32);
+  }
+  .port-btn {
+    display: flex; justify-content: space-between; width: 100%;
+    background: rgba(130, 249, 159, 0.05);
+    border: 1px solid rgba(130, 249, 159, 0.32);
+    color: #82f99f;
+    padding: 10px 12px; margin: 7px 0;
+    font-family: inherit; font-size: 13px; cursor: pointer;
+  }
+  .port-btn:hover { background: rgba(130, 249, 159, 0.16); border-color: #82f99f; }
+
+  /* 皮革筆記本 & 紙板牌組盒 */
+  .real-leather {
+    background: linear-gradient(135deg, #2d2218, #1d1610);
+    border: 4px solid #4b3928;
+    padding: 20px;
+    box-shadow: 0 22px 50px rgba(0,0,0,0.88);
+    clear: both;
+  }
+  .belief-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 8px; }
+  @media (max-width: 640px) { .belief-grid { grid-template-columns: 1fr; } }
+  .belief-chip {
+    text-align: left; padding: 10px 12px;
+    background:
+      linear-gradient(rgba(236, 226, 200, 0.42), rgba(236, 226, 200, 0.42)),
+      url("assets/tex-paper.webp") center/cover no-repeat,
+      var(--paper);
+    color: var(--ink);
+    border: 2px solid #8c7b5c; cursor: pointer; font-size: 13px;
+    box-shadow: 0 4px 10px rgba(0,0,0,0.45);
+  }
+  .belief-chip.picked { border-color: var(--red); box-shadow: inset 4px 0 0 var(--red), 0 4px 10px rgba(0,0,0,0.45); }
+  .belief-fx { font-size: 12px; color: #4a4133; margin-top: 4px; }
+
+  .deck-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(255px, 1fr)); gap: 12px; margin-top: 10px; }
+  .card-item {
+    display: flex; gap: 10px;
+    background:
+      linear-gradient(rgba(236, 226, 200, 0.42), rgba(236, 226, 200, 0.42)),
+      url("assets/tex-paper.webp") center/cover no-repeat,
+      var(--paper);
+    color: var(--ink);
+    padding: 10px; box-shadow: 0 6px 16px rgba(0,0,0,0.55);
+  }
+  .card-art { width: 66px; height: 99px; object-fit: cover; border: 1px solid #3c3426; flex-shrink: 0; }
+  .sticky-note {
+    margin-top: 6px; background: #f3dc79; color: #262214;
+    padding: 5px 8px; font-size: 11.5px; transform: rotate(-1deg);
+    box-shadow: 1px 2px 6px rgba(0,0,0,0.3);
+  }
+
+  /* 紅色任務卷宗 */
+  .real-dossier {
+    background: linear-gradient(135deg, #681f16, #4b150f);
+    border: 3px solid #8a3226;
+    padding: 20px;
+    box-shadow: 0 22px 50px rgba(0,0,0,0.9);
+    clear: both;
+  }
+  .dossier-inner {
+    background:
+      linear-gradient(rgba(236, 226, 200, 0.42), rgba(236, 226, 200, 0.42)),
+      url("assets/tex-paper.webp") center/cover no-repeat,
+      var(--paper);
+    color: var(--ink);
+    padding: 16px;
+    box-shadow: inset 0 0 18px rgba(0,0,0,0.12);
+  }
+  .sim-outcome-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 10px; }
+  @media (max-width: 640px) { .sim-outcome-grid { grid-template-columns: 1fr; } }
+  .outcome-btn {
+    padding: 10px; border: 2px solid #8e7e5f; background: #e1d4b4;
+    color: var(--ink); cursor: pointer; text-align: left; font-size: 12.5px;
+  }
+  .outcome-btn:hover { border-color: var(--red); background: #efe4c8; }
+
+  .paper-btn-red {
+    background: var(--red); color: #fff; border: none;
+    padding: 8px 14px; font-weight: 800; font-size: 13px; cursor: pointer;
+  }
+  .paper-btn-ink {
+    background: #242018; color: var(--paper); border: 1px solid #594f3d;
+    padding: 7px 12px; font-size: 12.5px; cursor: pointer;
+  }
+  .paper-quote {
+    background: rgba(255,255,255,0.06);
+    border-left: 3px solid var(--amber);
+    padding: 10px 12px; margin-top: 10px; font-size: 13.5px; line-height: 1.55;
+  }
+  .paper-quote-light {
+    background: rgba(29,26,21,0.06);
+    border-left: 3px solid var(--red);
+    padding: 10px 12px; margin-top: 10px; font-size: 13.5px; line-height: 1.55; color: var(--ink);
+  }
+</style>
+</head>
+<body>
+
+<main class="desk-stage" id="deskStage">
+  <div class="window-shaft" aria-hidden="true"></div>
+
+  <!-- 擬物儀表板：燈泡＝夜班時段、紅燈＝警戒 -->
+  <div class="diegetic-panel" title="點擊紙張與紅線推論皆免費；使用器材、破譯與出擊會消耗 1 盞夜班燈泡">
+    <div class="bulb-group" id="bulbGroup"></div>
+    <span class="tape-label" id="tapeDayPower">DAY 1｜夜班時段 3/3</span>
+    <div class="alert-lamp-wrap">
+      <div class="alert-lamp" id="alertLamp"></div>
+      <span class="tape-label" id="tapeAlert">外界警戒：低</span>
+    </div>
+  </div>
+
+  <button type="button" class="metal-reset" id="btnReset">重開本局</button>
+
+  <!-- 桌面實物熱區 -->
+  <button type="button" class="hotspot hs-radio" id="hsRadio">
+    <img src="../assets/art/earth-desk/radio.webp" alt="短波收音機">
+    <span class="tag" id="tagRadio">短波收音機 <span class="cost cost-1">1 格</span></span>
+  </button>
+
+  <button type="button" class="hotspot hs-cork" id="hsCork">
+    <img src="assets/corkboard-corner.webp" alt="紅線推理板">
+    <span class="tag" id="tagCork">紅線軟木板 <span class="cost cost-free">0 格</span></span>
+  </button>
+
+  <button type="button" class="hotspot hs-crt" id="hsCrt">
+    <img src="assets/crt-terminal.webp" alt="綠色 CRT 終端機">
+    <span class="tag" id="tagCrt">掃描券商防火牆 <span class="cost cost-1">1 格</span></span>
+  </button>
+
+  <button type="button" class="hotspot hs-doc-a" id="hsDocA">
+    <img src="../assets/art/earth-desk/sheet.webp" alt="期貨成交回報單">
+    <span class="tag" id="tagDocA">期貨成交明細 <span class="cost cost-free">0 格</span></span>
+  </button>
+
+  <button type="button" class="hotspot hs-doc-b" id="hsDocB">
+    <img id="imgDocB" src="../assets/art/earth-desk/list-thin.webp" alt="北港供電分流公告">
+    <span class="tag" id="tagDocB">分區供電表 <span class="cost cost-free">0 格</span></span>
+  </button>
+
+  <button type="button" class="hotspot hs-obj-d" id="hsObjD">
+    <img id="imgObjD" src="../assets/art/earth-desk/envelope-top.webp" alt="老周的加密便條">
+    <span class="tag" id="tagObjD">老周的加密便條 <span class="cost cost-1">1 格</span></span>
+  </button>
+
+  <button type="button" class="hotspot hs-notebook" id="hsNotebook">
+    <img src="../assets/art/earth-desk/notebook-top.webp" alt="心得筆記本">
+    <span class="tag">心得筆記本 <span class="cost cost-free">0 格</span></span>
+  </button>
+
+  <button type="button" class="hotspot hs-deck" id="hsDeck">
+    <img src="../assets/art/earth-desk/cardbox-top.webp" alt="牌組盒">
+    <span class="tag">牌組盒 <span class="cost cost-free">0 格</span></span>
+  </button>
+
+  <button type="button" class="hotspot hs-strike" id="hsStrike">
+    <img src="assets/mission-folder.webp" alt="任務卷宗與行動卡帶">
+    <span class="tag" id="tagStrike">潛入券商節點 <span class="cost cost-main">1 格</span></span>
+  </button>
+
+  <!-- 桌墊手寫便利貼 -->
+  <div class="desk-memo" id="deskMemo"></div>
+</main>
+
+<!-- 透明原生 Dialog：讓實物直接攤在暗木桌上 -->
+<dialog id="propDialog" closedby="any" aria-label="桌面實物檢視">
+  <div class="prop-stage" id="propStage"></div>
+</dialog>
+
+<script>
+(() => {
+  const dlg = document.getElementById('propDialog');
+  const stage = document.getElementById('propStage');
+
+  // Light-dismiss fallback for browsers without closedBy (Modern Web Guidance)
+  if (!('closedBy' in HTMLDialogElement.prototype)) {
+    let pressedOutside = false;
+    const isOutside = (e) => {
+      const r = dlg.getBoundingClientRect();
+      return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+    };
+    dlg.addEventListener('pointerdown', (e) => { pressedOutside = isOutside(e); });
+    dlg.addEventListener('pointerup', (e) => { if (pressedOutside && isOutside(e)) dlg.close(); });
+  }
+  // 點擊透明 prop-stage 空白邊緣也能收起實物
+  dlg.addEventListener('click', (e) => {
+    if (e.target === dlg || e.target === stage) dlg.close();
+  });
+
+  const BELIEFS = [
+    { id: 'lumen', name: '流明・還會有明天', token: '手搖手電筒', effect: '對決護盾：抵擋對手的干擾控制效果。' },
+    { id: 'xiao',  name: '宵・等，總會等到', token: '月相懷錶', effect: '吸取能量：穩定連擊時從對手吸取能量。' },
+    { id: 'claw',  name: '裂爪・不照你的節拍走', token: '節拍器', effect: '干擾節奏：延遲對手出牌並打亂出招時機。' },
+    { id: 'scar',  name: '灼痕・每一筆我都記得', token: '打火機', effect: '高壓施壓：提高對手出牌所需的能量費用。' }
+  ];
+
+  const INITIAL_DECK = [
+    { id: 'foresight', name: 'IV 先知（預知視界）', art: '../assets/art/arcana-earth/foresight.webp', source: '老周交付', effect: '看穿下一張即將翻出的牌面，提前預備反制。', note: '「這套遠期波動演算法我前公司花三年才寫出來，別弄丟了。」—— 老周' },
+    { id: 'ward', name: 'XX 守夜人（預警）', art: '../assets/art/arcana-earth/ward.webp', source: '阿哲交付', effect: '一段時間內免疫控制與軌道異常干擾。', note: '「這套預警腳本我改過，比公版穩。」—— 阿哲' },
+    { id: 'flow', name: 'X 舞者（心流）', art: '../assets/art/arcana-earth/flow.webp', source: '自身本領', effect: '常駐：連擊越高，每拍得分加成越顯著。', note: null },
+    { id: 'fog', name: 'II 迷霧（霧化）', art: '../assets/art/arcana-earth/fog.webp', source: '黑市取得', effect: '攻擊：令對手下一小節牌面模糊，增加判讀壓力。', note: null },
+    { id: 'noise', name: 'XXI 雜音（雜訊）', art: '../assets/art/arcana-earth/noise.webp', source: '黑市取得', effect: '攻擊：令對手圖騰顯示錯誤，干擾節拍判斷。', note: null }
+  ];
+
+  let state;
+  function resetState() {
+    state = {
+      day: 1,
+      power: 3,
+      alert: '低',
+      day1Outcome: null,
+      day2Outcome: null,
+      compared: false,
+      redStringLinked: false,
+      tacticId: null, // 'A' | 'B' | 'C'
+      radioDone: false,
+      objDDone: false,
+      crtDone: false,
+      clues: [],
+      relationships: {
+        '老周（失業精算師）': '委託合作・帶著期貨明細找上門',
+        '阿哲（據點硬體手）': '老夥伴・在短波頻道留了暗語'
+      },
+      pickedBeliefIds: ['lumen', 'xiao'],
+      deck: JSON.parse(JSON.stringify(INITIAL_DECK)),
+      selL: null,
+      selR: null,
+      pinL: false,
+      pinR: false
+    };
+    renderDesk();
+  }
+
+  function outcomeLabel(code) {
+    if (code === 'S') return '漂亮完成（S/A）';
+    if (code === 'B') return '勉強過關（B）';
+    if (code === 'C') return '搞砸（C/Fail）';
+    return '';
+  }
+
+  function getTactics(day) {
+    if (day === 1) {
+      return [
+        { id: 'A', tag: '路線 A｜低風險穩健', title: '順著降載盲區潛入', desc: '判定容錯較高、不易推高外界警戒，適合穩拿 S/A 完整開戶資料。' },
+        { id: 'B', tag: '路線 B｜風險換情報', title: '硬切北港調度端', desc: '外界警戒必定上升，但通關後可額外帶回一份港口貨運線索。' },
+        { id: 'C', tag: '路線 C｜高難拚分', title: '在報價端反設陷阱', desc: '對手節拍攻勢更兇，但連擊得分倍率暴漲（搭老周規則表更強）。' }
+      ];
+    }
+    return [
+      { id: 'A', tag: '路線 A｜低風險穩健', title: '沿用公糧分流庫切入', desc: '穩健低警戒、容錯較高，穩穩帶回外包採購總表。' },
+      { id: 'B', tag: '路線 B｜風險換情報', title: '直闖 L.C. 離岸總帳', desc: '外界警戒上升，但通關可額外帶回高軌道貨運關聯註記。' },
+      { id: 'C', tag: '路線 C｜高難拚分', title: '干擾代理驗證拍點', desc: '節拍密集度激增，但連擊倍率暴漲（搭配 XV 替身收益極高）。' }
+    ];
+  }
+
+  function renderDesk() {
+    const isD1 = state.day === 1;
+    // 燈泡
+    const bulbs = document.getElementById('bulbGroup');
+    bulbs.innerHTML = '';
+    for (let i = 0; i < 3; i++) {
+      const b = document.createElement('div');
+      b.className = 'bulb' + (i < state.power ? ' on' : '');
+      bulbs.appendChild(b);
+    }
+    document.getElementById('tapeDayPower').textContent = `DAY ${state.day}｜夜班時段 ${state.power}/3`;
+
+    const lamp = document.getElementById('alertLamp');
+    lamp.className = 'alert-lamp' + (state.alert === '微升' ? ' warn' : state.alert !== '低' ? ' high' : '');
+    document.getElementById('tapeAlert').textContent = `外界警戒：${state.alert}`;
+
+    // Day 2 圖片與 alt 同步
+    const imgDocB = document.getElementById('imgDocB');
+    const imgObjD = document.getElementById('imgObjD');
+    imgDocB.alt = isD1 ? '北港供電分流公告' : '北區公糧與特約外包招標公告';
+    imgObjD.src = isD1 ? '../assets/art/earth-desk/envelope-top.webp' : 'assets/wheat-note.webp';
+    imgObjD.alt = isD1 ? '老周的加密便條' : '小滿的麥穗與紙條';
+
+    document.getElementById('tagRadio').innerHTML = `短波收音機 <span class="cost ${state.radioDone ? 'cost-done' : 'cost-1'}">${state.radioDone ? '已截聽' : '1 格'}</span>`;
+    document.getElementById('tagCork').innerHTML = `紅線軟木板 <span class="cost cost-free">${state.tacticId ? '路線 ' + state.tacticId : '0 格'}</span>`;
+    document.getElementById('tagCrt').innerHTML = (isD1 ? '掃描券商防火牆' : '追蹤離岸金流') + ` <span class="cost ${state.crtDone ? 'cost-done' : 'cost-1'}">${state.crtDone ? '已完成' : '1 格'}</span>`;
+    document.getElementById('tagDocA').innerHTML = (isD1 ? '期貨成交明細' : 'HX-09 查核摘要') + ' <span class="cost cost-free">0 格</span>';
+    document.getElementById('tagDocB').innerHTML = (isD1 ? '分區供電表' : '公糧招標公告') + ' <span class="cost cost-free">0 格</span>';
+    document.getElementById('tagObjD').innerHTML = (isD1 ? '老周的加密便條' : '小滿的麥穗與紙條') + ` <span class="cost ${state.objDDone ? 'cost-done' : 'cost-1'}">${state.objDDone ? '已完成' : '1 格'}</span>`;
+    document.getElementById('tagStrike').innerHTML = (isD1 ? '潛入券商節點' : '潛入外包代理') + ' <span class="cost cost-main">1 格</span>';
+
+    const memo = document.getElementById('deskMemo');
+    if (!state.compared) {
+      memo.innerHTML = isD1
+        ? `<strong>桌邊便條：</strong>老周（失業精算師）塞來一份期貨明細說有異常；阿哲（守線路的老夥伴）在短波留了暗語。點桌上兩份單據比對看看（0 格免費）。`
+        : `<strong>DAY 2 晨記：</strong>承接昨晚「${outcomeLabel(state.day1Outcome)}」。先把查核摘要與公糧招標公告並排比對，找出背後代理。`;
+    } else if (!state.tacticId) {
+      memo.innerHTML = `<strong>紅線待連：</strong>兩份單據已經蓋上「吻合」紅印！點上方軟木板拉出紅線，決定今晚的戰術切入路線。`;
+    } else {
+      const t = getTactics(state.day).find(x => x.id === state.tacticId);
+      const thirdProp = isD1 ? '老周的便條' : '小滿的麥穗';
+      memo.innerHTML = `<strong>今晚切入：${t.title}</strong>（剩 ${state.power} 盞燈泡）。可繼續用收音機／終端／${thirdProp}做籌備，或直接點右下紅色任務夾出擊。`;
+    }
+  }
+
+  function openProp(html) {
+    stage.innerHTML = `<button type="button" class="put-back-btn" id="btnPutBack">放回桌面 ✕</button>${html}`;
+    document.getElementById('btnPutBack').onclick = () => dlg.close();
+    if (!dlg.open) dlg.showModal();
+  }
+
+  // 1. 並排 5 筆同格式雜訊明細表（點紙張 A 或 B 直接並排攤開）
+  function openDualPapers() {
+    state.selL = null;
+    state.selR = null;
+    const isD1 = state.day === 1;
+
+    const rowsL = isD1
+      ? [
+          { id: 'L1', text: '04/12 10:15 | KD-14（常規現貨） |   210 口 | 溢價 +0.3%', key: null },
+          { id: 'L2', text: '04/12 03:14 | HX-09（非農商）   | 1,800 口 | 溢價 +6.2%', key: 'hx09' },
+          { id: 'L3', text: '04/18 14:40 | MT-02（區域農會） |   340 口 | 溢價 +0.5%', key: null },
+          { id: 'L4', text: '04/19 03:12 | HX-09（非農商）   | 2,400 口 | 溢價 +7.8%', key: 'hx09' },
+          { id: 'L5', text: '04/26 03:15 | HX-09（非農商）   | 3,100 口 | 溢價 +9.1%', key: 'hx09' }
+        ]
+      : [
+          { id: 'L1', text: '法人：豐年儲運   | 代碼：PORT-11A | 代理：東區聯保事務所', key: null },
+          { id: 'L2', text: '法人：青穗貿易   | 代碼：ADDR-44B | 代理：L.C. 離岸清算代理', key: 'addr44b' },
+          { id: 'L3', text: '法人：海港糧棧   | 代碼：WHSE-07C | 代理：北港公證行', key: null },
+          { id: 'L4', text: `法人：${state.day1Outcome === 'B' && !state.crtDone ? '██████' : '北辰倉儲'}   | 代碼：ADDR-44B | 代理：L.C. 離岸清算代理`, key: 'addr44b' },
+          { id: 'L5', text: '法人：大地冷鏈   | 代碼：COLD-22K | 代理：市立農信社', key: null }
+        ];
+
+    const rowsR = isD1
+      ? [
+          { id: 'R1', text: '04/11 13:00–14:30 | 南港冷凍倉儲變電站 | 例行檢修', key: null },
+          { id: 'R2', text: '04/12 03:00–03:20 | 北港電磁投射港     | 結構錠彈射分流', key: 'hx09' },
+          { id: 'R3', text: '04/17 22:00–23:00 | 西區貨運站         | 備用迴路切換', key: null },
+          { id: 'R4', text: '04/19 03:00–03:20 | 北港電磁投射港     | 結構錠彈射分流', key: 'hx09' },
+          { id: 'R5', text: '04/26 03:00–03:20 | 北港電磁投射港     | 結構錠彈射分流', key: 'hx09' }
+        ]
+      : [
+          { id: 'R1', text: '標案：南港防洪閘門修繕   | 窗口：GOV-02X | 代理：市政工程處', key: null },
+          { id: 'R2', text: '標案：西區夜間路燈維運   | 窗口：UTIL-9C | 代理：市立電力工會', key: null },
+          { id: 'R3', text: '標案：公糧儲運暨特約外包 | 窗口：ADDR-44B| 代理：L.C. 離岸清算代理', key: 'addr44b' },
+          { id: 'R4', text: '標案：北區冷鏈倉儲租賃   | 窗口：COLD-18 | 代理：農產聯合社', key: null },
+          { id: 'R5', text: '標案：港區氣象浮標採購   | 窗口：MAR-05  | 代理：港務局後勤科', key: null }
+        ];
+
+    openProp(`
+      <div id="paperFeedback" style="clear:both;margin-bottom:10px;"></div>
+      <div class="dual-papers">
+        <div class="real-paper tilt-l" id="paperLeft">
+          ${state.compared ? '<div class="stamp-match">吻合</div>' : ''}
+          <h3>${isD1 ? '遠期冬麥期貨・搓合明細表' : 'HX-09 關聯法人查核明細'}</h3>
+          <div class="paper-sub">用紅筆點選你認為異常的一列：</div>
+          <div class="ledger-list">
+            ${rowsL.map(r => `<button type="button" class="ledger-row" data-side="L" data-key="${r.key || ''}">${r.text}</button>`).join('')}
+          </div>
+          <div class="hand-note">${isD1 ? '老周紅筆：「自己比比看，有人確定第四季一定會漲。」' : '老周紅筆：「資本額低得可憐，錢肯定不是從地面農會出來的。」'}</div>
+        </div>
+        <div class="real-paper tilt-r" id="paperRight">
+          ${state.compared ? '<div class="stamp-match">吻合</div>' : ''}
+          <h3>${isD1 ? '市電調度中心・四月降載表' : '北港物資調度署・季度招標明細'}</h3>
+          <div class="paper-sub">用紅筆點選與左側對應的異常列：</div>
+          <div class="ledger-list">
+            ${rowsR.map(r => `<button type="button" class="ledger-row" data-side="R" data-key="${r.key || ''}">${r.text}</button>`).join('')}
+          </div>
+          <div class="hand-note">${isD1 ? '牆角藍筆：「每次投射港一抽電，整條街的路燈都在閃。」' : '公告邊角蓋著去年冬天的橘紅驗訖章。'}</div>
+        </div>
+      </div>
+    `);
+
+    const checkMatch = () => {
+      if (!state.selL || !state.selR) return;
+      const fb = document.getElementById('paperFeedback');
+      if (state.selL && state.selL === state.selR) {
+        state.compared = true;
+        const clue = isD1
+          ? 'HX-09 三筆凌晨高溢價掃貨，全部卡在北港電磁投射港 03:00–03:20 分流降載的盲區裡。'
+          : 'HX-09 與公糧特約外包登記於完全相同的離岸代理（ADDR-44B / L.C.）。';
+        if (!state.clues.includes(clue)) state.clues.push(clue);
+        renderDesk();
+        if (!document.querySelector('#paperLeft .stamp-match')) {
+          document.getElementById('paperLeft').insertAdjacentHTML('afterbegin', '<div class="stamp-match">吻合</div>');
+          document.getElementById('paperRight').insertAdjacentHTML('afterbegin', '<div class="stamp-match">吻合</div>');
+        }
+        fb.innerHTML = `
+          <div class="flow-strip">
+            <div><strong>吻合成立：</strong>${clue}</div>
+            <button type="button" class="paper-btn-red" id="goCorkFlow">釘上紅線軟木板 →</button>
+          </div>`;
+        document.getElementById('goCorkFlow').onclick = openCorkboard;
+      } else {
+        fb.innerHTML = `<div class="flow-strip" style="border-left-color:#7a5a26;"><div>這兩列看起來屬於常規業務或時段對不上，再仔細掃過兩張明細表試試！</div></div>`;
+      }
+    };
+
+    stage.querySelectorAll('.ledger-row').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const side = btn.dataset.side;
+        stage.querySelectorAll(`.ledger-row[data-side="${side}"]`).forEach(b => b.classList.remove('circled'));
+        btn.classList.add('circled');
+        if (side === 'L') state.selL = btn.dataset.key;
+        else state.selR = btn.dataset.key;
+        checkMatch();
+      });
+    });
+  }
+  document.getElementById('hsDocA').addEventListener('click', openDualPapers);
+  document.getElementById('hsDocB').addEventListener('click', openDualPapers);
+
+  // 2. 軟木板 SVG 拉紅線 ＋ 無錯題戰術路線分岔
+  function openCorkboard() {
+    if (!state.compared) {
+      openProp(`
+        <div class="real-corkboard">
+          <h3 style="margin-top:0;">紅線軟木板</h3>
+          <p>軟木板上還缺交叉比對的證據剪報。先攤開桌上的兩份明細表，用紅筆圈出異常吧。</p>
+          <button type="button" class="paper-btn-red" id="goPapersFromCork">攤開兩份明細表</button>
+        </div>`);
+      document.getElementById('goPapersFromCork').onclick = openDualPapers;
+      return;
+    }
+
+    const isD1 = state.day === 1;
+    const tactics = getTactics(state.day);
+    openProp(`
+      <div class="real-corkboard">
+        <h3 style="margin:0 0 6px 0;">紅線軟木板</h3>
+        <div style="font-size:13px;color:#d6c8ab;">${state.redStringLinked ? '紅線已接通！選擇今晚對決的切入路線（無標準答案對錯，依你的牌組與風險承受度決定）：' : '依序點一下左右兩張證據剪報，用紅線把線索連起來：'}</div>
+        <div class="cork-canvas" id="corkCanvas">
+          <svg class="red-string-svg" id="redSvg"></svg>
+          <button type="button" class="pin-card l ${state.pinL || state.redStringLinked ? 'pinned' : ''}" id="pinCardL">
+            <span class="pushpin"></span>
+            <strong>${isD1 ? '剪報 A｜HX-09 異常掃貨' : '剪報 A｜HX-09 紙上公司'}</strong>
+            <div style="font-size:12.5px;margin-top:4px;">${isD1 ? '03:12–03:15 凌晨高溢價掃單' : '青穗、北辰共用 ADDR-44B'}</div>
+          </button>
+          <button type="button" class="pin-card r ${state.pinR || state.redStringLinked ? 'pinned' : ''}" id="pinCardR">
+            <span class="pushpin"></span>
+            <strong>${isD1 ? '剪報 B｜北港投射港降載' : '剪報 B｜公糧特約外包'}</strong>
+            <div style="font-size:12.5px;margin-top:4px;">${isD1 ? '03:00–03:20 高壓彈射干擾' : '得標窗口同為 ADDR-44B'}</div>
+          </button>
+        </div>
+        <div id="tacticWrap" style="display:${state.redStringLinked ? 'block' : 'none'};">
+          <div class="tactic-grid">
+            ${tactics.map(t => `
+              <button type="button" class="tactic-card ${state.tacticId === t.id ? 'picked' : ''}" data-tid="${t.id}">
+                <span class="tactic-pin"></span>
+                <span class="tactic-tag">${t.tag}</span>
+                <div style="font-weight:800;font-size:14px;margin-bottom:4px;">${t.title}</div>
+                <div style="font-size:12.5px;line-height:1.45;">${t.desc}</div>
+              </button>
+            `).join('')}
+          </div>
+        </div>
+      </div>
+    `);
+
+    const drawRedString = () => {
+      if (!state.redStringLinked) return;
+      const svg = document.getElementById('redSvg');
+      const box = document.getElementById('corkCanvas').getBoundingClientRect();
+      const p1 = document.querySelector('#pinCardL .pushpin').getBoundingClientRect();
+      const p2 = document.querySelector('#pinCardR .pushpin').getBoundingClientRect();
+      // 繞過圖釘針腳中心
+      const x1 = p1.left + p1.width * 0.5 - box.left;
+      const y1 = p1.top + p1.height * 0.62 - box.top;
+      const x2 = p2.left + p2.width * 0.5 - box.left;
+      const y2 = p2.top + p2.height * 0.62 - box.top;
+      const mx = (x1 + x2) / 2;
+      const my = (y1 + y2) / 2 + 16; // 自然重力下垂
+      const d = `M ${x1} ${y1} Q ${mx} ${my} ${x2} ${y2}`;
+      const dShadow = `M ${x1 + 3} ${y1 + 6} Q ${mx + 3} ${my + 8} ${x2 + 3} ${y2 + 6}`;
+      svg.innerHTML = `
+        <defs>
+          <filter id="ropeBlur" x="-10%" y="-20%" width="120%" height="160%">
+            <feGaussianBlur stdDeviation="2.2"/>
+          </filter>
+        </defs>
+        <path d="${dShadow}" fill="none" stroke="rgba(10, 6, 4, 0.72)" stroke-width="4.5" stroke-linecap="round" filter="url(#ropeBlur)"/>
+        <path d="${d}" fill="none" stroke="#78180b" stroke-width="4.2" stroke-linecap="round"/>
+        <path d="${d}" fill="none" stroke="#c9361c" stroke-width="2.4" stroke-dasharray="5 3" stroke-linecap="round"/>
+        <path d="M ${x1} ${y1} q -10 8 -14 16 M ${x2} ${y2} q 11 7 13 15" fill="none" stroke="#8a1d0d" stroke-width="2.2" stroke-linecap="round"/>
+        <circle cx="${x1}" cy="${y1}" r="5.5" fill="none" stroke="#78180b" stroke-width="2.5"/>
+        <circle cx="${x2}" cy="${y2}" r="5.5" fill="none" stroke="#78180b" stroke-width="2.5"/>
+      `;
+    };
+    if (state.redStringLinked) requestAnimationFrame(drawRedString);
+
+    const tryLink = () => {
+      if (state.pinL && state.pinR && !state.redStringLinked) {
+        state.redStringLinked = true;
+        document.getElementById('tacticWrap').style.display = 'block';
+        requestAnimationFrame(drawRedString);
+      }
+    };
+    document.getElementById('pinCardL').onclick = (e) => { state.pinL = true; e.currentTarget.classList.add('pinned'); tryLink(); };
+    document.getElementById('pinCardR').onclick = (e) => { state.pinR = true; e.currentTarget.classList.add('pinned'); tryLink(); };
+
+    stage.querySelectorAll('.tactic-card').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.tacticId = btn.dataset.tid;
+        stage.querySelectorAll('.tactic-card').forEach(b => b.classList.remove('picked'));
+        btn.classList.add('picked');
+        renderDesk();
+      });
+    });
+  }
+  document.getElementById('hsCork').addEventListener('click', openCorkboard);
+
+  // 3. 短波收音機（區間提示＋金屬旋鈕滑桿＋波形收斂）
+  document.getElementById('hsRadio').addEventListener('click', () => {
+    const targetFreq = state.day === 1 ? 87.4 : 91.2;
+    const bandHint = state.day === 1 ? '85–90 MHz' : '90–95 MHz';
+    if (state.radioDone) {
+      openProp(`<div class="real-radio"><h3 style="margin-top:0;color:var(--teal);">短波收音機（已鎖定 ${targetFreq} MHz）</h3>${radioTranscriptHTML()}</div>`);
+      return;
+    }
+    if (state.power < 1) {
+      openProp(`<div class="real-radio"><p>夜班燈泡已全部熄滅，沒辦法再開收音機了。</p></div>`);
+      return;
+    }
+    openProp(`
+      <div class="real-radio">
+        <div class="radio-glass">
+          <div class="freq-row">
+            <div>
+              <div style="font-size:12px;color:#a49e8e;">載波偵測區間：${bandHint}</div>
+              <div class="freq-readout" id="freqVal">82.0 MHz</div>
+            </div>
+            <div class="sig-meter">
+              <span>訊號強度</span>
+              <div class="sig-bar-bg"><div class="sig-bar-fill" id="sigFill"></div></div>
+              <span id="sigPct">0%</span>
+            </div>
+          </div>
+          <canvas id="waveCanvas" width="600" height="88"></canvas>
+        </div>
+        <input type="range" class="retro-slider" id="freqSlider" min="80" max="100" step="0.2" value="82">
+        <div id="lockHint" style="font-size:12px;color:#d6ccb4;">轉動黃銅旋鈕觀察波形收斂，鎖定清晰頻道將消耗 1 盞夜班燈泡…</div>
+        <div id="radioMsg"></div>
+      </div>
+    `);
+    const slider = document.getElementById('freqSlider');
+    const readout = document.getElementById('freqVal');
+    const sigFill = document.getElementById('sigFill');
+    const sigPct = document.getElementById('sigPct');
+    const canvas = document.getElementById('waveCanvas');
+    const ctx = canvas.getContext('2d');
+
+    function drawWave() {
+      const f = Number(slider.value);
+      const dist = Math.abs(f - targetFreq);
+      const clarity = Math.max(0, 1 - dist / 4.5);
+      ctx.fillStyle = '#070907';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.strokeStyle = dist <= 0.3 ? '#33d1c0' : '#ff4a24';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      const t = performance.now() * 0.005;
+      for (let x = 0; x < canvas.width; x += 4) {
+        const noise = (1 - clarity) * (Math.random() - 0.5) * 44;
+        const signal = clarity * Math.sin(x * 0.045 + t) * 28;
+        const y = 44 + signal + noise;
+        if (x === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+      if (dlg.open) requestAnimationFrame(drawWave);
+    }
+    requestAnimationFrame(drawWave);
+
+    slider.addEventListener('input', () => {
+      const f = Number(slider.value);
+      const dist = Math.abs(f - targetFreq);
+      const pct = Math.max(4, Math.min(100, Math.round((1 - dist / 6) * 100)));
+      readout.textContent = `${f.toFixed(1)} MHz`;
+      sigFill.style.width = `${pct}%`;
+      sigFill.style.background = dist <= 0.3 ? '#33d1c0' : pct > 60 ? '#e59838' : '#d93b1c';
+      sigPct.textContent = `${pct}%`;
+
+      if (dist <= 0.3 && !state.radioDone) {
+        state.radioDone = true;
+        state.power -= 1;
+        if (state.day === 1) {
+          state.relationships['阿哲（據點硬體手）'] = '信賴上升・今晚提供跳頻緩衝';
+        } else {
+          state.deck.push({
+            id: 'decoy', name: 'XV 替身（誘餌）', art: '../assets/art/arcana-earth/decoy.webp',
+            source: '阿哲交付', effect: '防禦：替你擋下對手下一次干擾或控制效果。',
+            note: '「這套誘餌腳本我幫你把反射延遲壓到 12 毫秒了，碰到掃描牆就丟出去別客氣。」—— 阿哲'
+          });
+        }
+        renderDesk();
+        document.getElementById('lockHint').innerHTML = '<strong style="color:var(--teal);">訊號鎖定！已消耗 1 盞夜班燈泡。</strong>';
+        document.getElementById('radioMsg').innerHTML = radioTranscriptHTML();
+        slider.disabled = true;
+      }
+    });
+  });
+
+  function radioTranscriptHTML() {
+    if (state.day === 1) {
+      return `
+        <div class="paper-quote"><strong>頻道 A（環上轉接家書）：</strong><br>「媽，是我！我們這段趕工提早驗收，教廷剛把獎金匯回地球戶頭了。聽說地面這陣子糧價不錯，家裡今年收成應該能賣個好價錢吧？別省電費了，該開暖燈就開，下個月休輪我再打給妳！」</div>
+        <div class="paper-quote"><strong>頻道 B（阿哲的加密留言）：</strong><br>「夜班的，聽得到嗎？券商機房今晚凌晨例行換了動態跳頻，別硬撞，順著他們清算報表的拍子切進去。——阿哲」</div>`;
+    }
+    return `
+      <div class="paper-quote"><strong>頻道 A（北區小農互助會廣播）：</strong><br>「銀行今天無預警停掉十年期農貸了，說是『大氣候風險無法分散』，可糧價明明還在漲啊……」</div>
+      <div class="paper-quote"><strong>頻道 B（阿哲留言）：</strong><br>「幫你改了一套誘餌腳本塞進牌盒裡了，遇到清算驗證牆直接丟出去！——阿哲」<br><em>（牌組盒已新增 <strong>XV 替身</strong>，附阿哲便利貼）</em></div>`;
+  }
+
+  // 4. 綠色 CRT 終端機（輕量動手嗅探異常埠口，1 格）
+  document.getElementById('hsCrt').addEventListener('click', () => {
+    const title = state.day === 1 ? 'CRT 終端｜券商防火牆嗅探' : 'CRT 終端｜ADDR-44B 離岸金流追蹤';
+    if (state.crtDone) {
+      openProp(`<div class="real-crt"><div class="crt-screen"><h3 style="margin-top:0;">${title} [COMPLETED]</h3><p>已鎖定目標系統的驗證週期與特徵封包，今晚行動不容易推高外界警戒。</p></div></div>`);
+      return;
+    }
+    if (state.power < 1) {
+      openProp(`<div class="real-crt"><div class="crt-screen"><p>ERR_NO_POWER: 夜班燈泡已全熄，無法執行終端嗅探。</p></div></div>`);
+      return;
+    }
+    openProp(`
+      <div class="real-crt">
+        <div class="crt-screen">
+          <h3 style="margin-top:0;">${title}（消耗 1 格時段）</h3>
+          <p style="font-size:13px;">偵測到三個夜間埠口，判讀即時流量後點選目標執行嗅探：</p>
+          <button type="button" class="port-btn" data-ok="false"><span>PORT :4430  [例行備份同步]</span><span>14 KB/s</span></button>
+          <button type="button" class="port-btn" data-ok="true"><span>PORT :8849  [${state.day === 1 ? 'HX-09 夜間清算通道' : 'L.C. 離岸轉帳閘道'}]</span><span>4,920 KB/s</span></button>
+          <button type="button" class="port-btn" data-ok="false"><span>PORT :2104  [報價看板廣播]</span><span>62 KB/s</span></button>
+          <div id="crtMsg" style="margin-top:10px;font-size:13px;"></div>
+        </div>
+      </div>
+    `);
+    stage.querySelectorAll('.port-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        if (btn.dataset.ok === 'true') {
+          state.power -= 1;
+          state.crtDone = true;
+          renderDesk();
+          document.getElementById('crtMsg').innerHTML = `> SNIFF OK! 已擷取目標驗證特徵${state.day === 2 && state.day1Outcome === 'B' ? '，並同步補齊昨晚塗黑的兩家空殼公司名稱' : ''}，今晚不易推高外界警戒。`;
+          stage.querySelectorAll('.port-btn').forEach(b => b.disabled = true);
+        } else {
+          document.getElementById('crtMsg').textContent = '> 這個埠口只有常規靜態流量，再看一眼封包速率最高的通道。';
+        }
+      });
+    });
+  });
+
+  // 5. 老周加密便條（輕量碼頭配對破譯） / 小滿麥穗與紙條（1 格）
+  document.getElementById('hsObjD').addEventListener('click', () => {
+    if (state.objDDone) {
+      openProp(`<div class="real-paper tilt-l"><h3 style="margin-top:0;">${state.day === 1 ? '老周的加密便條（已破譯）' : '小滿帶來的真麥烤餅'}</h3>${objDHTML()}</div>`);
+      return;
+    }
+    if (state.power < 1) {
+      openProp(`<div class="real-paper"><p>夜班燈泡已全熄，今晚沒時間處理這件事了。</p></div>`);
+      return;
+    }
+    if (state.day === 1) {
+      openProp(`
+        <div class="real-paper tilt-l">
+          <h3>老周的加密便條（消耗 1 格時段）</h3>
+          <p>「小鬼，別只顧著喝冷咖啡。這單成了，夠我們買三個月穩定電。——老周」</p>
+          <p style="font-size:13px;">信封內頁印著殘缺金鑰前綴 <code>[ 8F-3A-?? ]</code>，點選與其吻合的破譯表頭：</p>
+          <div style="display:flex;gap:10px;flex-wrap:wrap;">
+            <button type="button" class="paper-btn-ink" data-ok="false">表頭 A：4C-10-D2</button>
+            <button type="button" class="paper-btn-ink" data-ok="true">表頭 B：8F-3A-9C</button>
+          </div>
+          <div id="objDMsg"></div>
+        </div>
+      `);
+      stage.querySelectorAll('[data-ok]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          if (btn.dataset.ok === 'true') {
+            state.power -= 1;
+            state.objDDone = true;
+            state.relationships['老周（失業精算師）'] = '信賴上升・留下舊券商風控規則表';
+            renderDesk();
+            document.getElementById('objDMsg').innerHTML = objDHTML();
+            stage.querySelectorAll('[data-ok]').forEach(b => b.disabled = true);
+          } else {
+            document.getElementById('objDMsg').innerHTML = '<p style="color:var(--red);font-size:12.5px;">金鑰前綴對不上，再看一次 8F-3A。</p>';
+          }
+        });
+      });
+    } else {
+      openProp(`
+        <div class="real-paper tilt-r">
+          <h3>門口的一束早麥與紙條（消耗 1 格時段）</h3>
+          <p>「聽阿哲說你們這幾天熬夜沒怎麼吃東西，順路帶了家裡剛割的早麥磨成麵餅放門口。方便的話晚點聊兩句？——小滿」</p>
+          <button type="button" class="paper-btn-red" id="meetXiaoMan">花 1 格時段開門聊聊</button>
+          <div id="objDMsg"></div>
+        </div>
+      `);
+      document.getElementById('meetXiaoMan').onclick = (e) => {
+        state.power -= 1;
+        state.objDDone = true;
+        state.relationships['小滿（務農家庭女兒）'] = '初識建立・送來早麥烤餅與港口抄單';
+        renderDesk();
+        e.currentTarget.disabled = true;
+        document.getElementById('objDMsg').innerHTML = objDHTML();
+      };
+    }
+  });
+
+  function objDHTML() {
+    if (state.day === 1) {
+      return `<div class="paper-quote-light"><strong>老周的前公司離職備忘：</strong><br>原來老周因為算出遠期模型異常、擋到公司高層財路才被裁掉。裡面夾著一張<strong>舊券商風控規則表</strong>——今晚對決加分判定更寬裕，且明天查核摘要會多露出一行隱藏註記。</div>`;
+    }
+    return `<div class="paper-quote-light"><strong>門邊的對話：</strong><br>小滿笑著把溫熱的麵餅放上桌，聊起最近田裡的怪事：「今年麥子長得特別高卻細細的，風一吹就倒一片，大家都以為只是缺肥。」<br>她臨走前留下一張北港裝船清單的抄本，明天查港務線索會派上用場。</div>`;
+  }
+
+  // 6. 皮革心得筆記本（完整顯示 4 條信念效果並可切換 2 條）
+  document.getElementById('hsNotebook').addEventListener('click', () => {
+    const relHtml = Object.entries(state.relationships).map(([k, v]) => `<li><strong>${k}</strong>：${v}</li>`).join('');
+    const cluesHtml = state.clues.length ? state.clues.map(c => `<li>${c}</li>`).join('') : '<li style="color:#a49e8e;">尚未拉出線索</li>';
+    openProp(`
+      <div class="real-leather">
+        <h3 style="margin:0 0 6px 0;">心得筆記本（信念與關係）</h3>
+        <p style="margin:0 0 8px 0;font-size:13px;color:#d6c8ab;">關係節點支撐你的內心；點選 <strong>2 條信念</strong> 帶進今晚的節拍對決：</p>
+        <div class="belief-grid" id="nbBeliefWrap">
+          ${BELIEFS.map(b => `
+            <button type="button" class="belief-chip ${state.pickedBeliefIds.includes(b.id) ? 'picked' : ''}" data-bid="${b.id}">
+              <strong>${b.name}</strong>（${b.token}）
+              <div class="belief-fx">${b.effect}</div>
+            </button>
+          `).join('')}
+        </div>
+        <h4 style="margin:14px 0 6px 0;">人物關係</h4>
+        <ul style="margin:0;padding-left:18px;font-size:13px;">${relHtml}</ul>
+        <h4 style="margin:12px 0 6px 0;">已釘線索</h4>
+        <ul style="margin:0;padding-left:18px;font-size:13px;">${cluesHtml}</ul>
+      </div>
+    `);
+    bindBeliefPicker('nbBeliefWrap');
+  });
+
+  function bindBeliefPicker(containerId) {
+    const wrap = document.getElementById(containerId);
+    if (!wrap) return;
+    wrap.querySelectorAll('.belief-chip').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const id = btn.dataset.bid;
+        if (state.pickedBeliefIds.includes(id)) {
+          if (state.pickedBeliefIds.length > 1) state.pickedBeliefIds = state.pickedBeliefIds.filter(x => x !== id);
+        } else {
+          if (state.pickedBeliefIds.length >= 2) state.pickedBeliefIds.shift();
+          state.pickedBeliefIds.push(id);
+        }
+        wrap.querySelectorAll('.belief-chip').forEach(x => x.classList.toggle('picked', state.pickedBeliefIds.includes(x.dataset.bid)));
+      });
+    });
+  }
+
+  // 7. 牌組盒（真實地球大牌縮圖＋對局效果＋便利貼）
+  document.getElementById('hsDeck').addEventListener('click', () => {
+    openProp(`
+      <div class="real-leather" style="background:linear-gradient(135deg,#252320,#171614);border-color:#524b3f;">
+        <h3 style="margin:0 0 6px 0;">牌組盒（行動手段庫）</h3>
+        <p style="margin:0;font-size:13px;color:#cfc4ab;">目前可帶進節拍對決的手段與同伴交給你的腳本：</p>
+        <div class="deck-grid">
+          ${state.deck.map(c => `
+            <div class="card-item">
+              <img class="card-art" src="${c.art}" alt="${c.name}">
+              <div>
+                <div style="font-size:11px;font-weight:800;color:#7a1d0c;">${c.source}</div>
+                <div style="font-weight:800;font-size:13.5px;margin:2px 0;">${c.name}</div>
+                <div style="font-size:12px;line-height:1.4;">${c.effect}</div>
+                ${c.note ? `<div class="sticky-note">${c.note}</div>` : ''}
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      </div>
+    `);
+  });
+
+  // 8. 紅色任務卷宗＋卡帶出擊（含動態未完成確認＋結算回流）
+  document.getElementById('hsStrike').addEventListener('click', () => {
+    if (!state.compared) {
+      openProp(`<div class="real-dossier"><div class="dossier-inner"><h3 style="margin-top:0;">尚未鎖定目標節點</h3><p>先攤開桌上的兩份明細表，用紅筆比對出異常關聯再出發。</p><button type="button" class="paper-btn-red" id="goDualS">攤開兩份明細表</button></div></div>`);
+      document.getElementById('goDualS').onclick = openDualPapers;
+      return;
+    }
+    if (state.power < 1) {
+      openProp(`<div class="real-dossier"><div class="dossier-inner"><p>夜班燈泡已全熄，已無法出擊。（可點右上角「重開本局」）</p></div></div>`);
+      return;
+    }
+    if (state.power > 1) {
+      const pending = [];
+      if (!state.radioDone) pending.push('短波收音機');
+      if (!state.crtDone) pending.push('綠色 CRT 終端機');
+      if (!state.objDDone) pending.push(state.day === 1 ? '老周的加密便條' : '門外的小滿');
+      openProp(`
+        <div class="real-dossier">
+          <div class="dossier-inner">
+            <h3 style="margin-top:0;">確定現在就出發嗎？</h3>
+            <p>目前還有 <strong>${state.power} 盞</strong>夜班燈泡，現在出擊會直接結束今晚並略過剩餘 <strong>${state.power - 1} 格</strong>籌備時間。</p>
+            ${pending.length ? `<p>桌上還有還沒處理的事：<strong>${pending.join('、')}</strong>。</p>` : ''}
+            <div style="display:flex;gap:10px;margin-top:12px;">
+              <button type="button" class="paper-btn-ink" id="backPrep">先回去籌備</button>
+              <button type="button" class="paper-btn-red" id="forceStrike">照樣現在出擊</button>
+            </div>
+          </div>
+        </div>
+      `);
+      document.getElementById('backPrep').onclick = () => dlg.close();
+      document.getElementById('forceStrike').onclick = openStrikePrep;
+    } else {
+      openStrikePrep();
+    }
+  });
+
+  function openStrikePrep() {
+    const isD1 = state.day === 1;
+    const tactic = getTactics(state.day).find(t => t.id === (state.tacticId || 'A'));
+    const buffs = [];
+    if (state.radioDone) buffs.push(isD1 ? '阿哲跳頻暗語（開局緩衝）' : '已收錄 XV 替身（可擋干擾）');
+    if (state.objDDone && isD1) buffs.push('老周舊風控規則表（加分窗放寬）');
+    if (state.crtDone) buffs.push('終端機預嗅探（不易推高警戒）');
+
+    openProp(`
+      <div class="real-dossier">
+        <div class="dossier-inner">
+          <h3 style="margin:0 0 8px 0;">任務卷宗｜Day ${state.day} 節拍對決準備</h3>
+          <div class="paper-quote-light" style="margin-top:0;">
+            <strong>行動卡帶 BGM：</strong>${isD1 ? '《深夜潛入・券商清算節點》（明快潛行感，節拍中帶倒數張力）' : '《高壓驗證・L.C. 離岸代理》（工業冷冽拍點，驗證牆密集連擊）'}<br>
+            <strong>切入路線：</strong>${tactic.title}（${tactic.desc}）
+          </div>
+          <p style="margin:10px 0 4px 0;"><strong>攜帶 2 條信念（可點選切換）：</strong></p>
+          <div class="belief-grid" id="prepBeliefWrap">
+            ${BELIEFS.map(b => `
+              <button type="button" class="belief-chip ${state.pickedBeliefIds.includes(b.id) ? 'picked' : ''}" data-bid="${b.id}">
+                <strong>${b.name}</strong>（${b.token}）
+                <div class="belief-fx">${b.effect}</div>
+              </button>
+            `).join('')}
+          </div>
+          <p style="margin:10px 0 4px 0;font-size:13px;"><strong>其餘籌備增益：</strong>${buffs.length ? buffs.join(' ／ ') : '無（純節奏硬實力）'}</p>
+          <p style="margin:0 0 8px 0;font-size:12.5px;color:#4a4133;"><strong>隨身牌組：</strong>${state.deck.map(c => c.name.split('（')[0]).join('、')}</p>
+          <hr style="border:none;border-top:1px dashed rgba(29,26,21,0.3);margin:12px 0;">
+          <div style="font-weight:800;font-size:13px;">選擇這場節拍對決的結算結果（模擬回到桌面）：</div>
+          <div class="sim-outcome-grid">
+            <button type="button" class="outcome-btn" data-out="S"><strong>漂亮完成（S / A）</strong><br>帶回完整證據，迎來慶功早晨。</button>
+            <button type="button" class="outcome-btn" data-out="B"><strong>勉強過關（B）</strong><br>部分塗黑，隔天仍保有完整 3 格時段補查。</button>
+            <button type="button" class="outcome-btn" data-out="C"><strong>搞砸（C / Fail）</strong><br>行動敗露，團隊連夜改切入口推進（不卡關）。</button>
+          </div>
+        </div>
+      </div>
+    `);
+    bindBeliefPicker('prepBeliefWrap');
+    stage.querySelectorAll('.outcome-btn').forEach(btn => {
+      btn.addEventListener('click', () => resolveDay(btn.dataset.out));
+    });
+  }
+
+  function resolveDay(out) {
+    if (state.day === 1) {
+      state.day1Outcome = out;
+      if (state.tacticId === 'B' || (out === 'B' && !state.crtDone)) state.alert = '微升';
+      if (out === 'C') state.alert = '中';
+
+      state.day = 2;
+      state.power = 3;
+      state.compared = false;
+      state.redStringLinked = false;
+      state.tacticId = null;
+      state.pinL = false;
+      state.pinR = false;
+      state.radioDone = false;
+      state.objDDone = false;
+      state.crtDone = false;
+      renderDesk();
+
+      const morning = out === 'S'
+        ? '老周一大早提著兩杯熱騰騰的<strong>合成豆漿</strong>配<strong>真麥烤餅</strong>衝進地下室慶功：「趁還沒漲成奢侈品，最後一次吃真麵粉！」'
+        : out === 'B'
+          ? '老周看著塗黑一半的開戶殘頁嘆氣，掰了半塊冷烤餅給你：「至少摸到門邊了，今天我們再把另外兩家補齊。」'
+          : '昨晚差點被斷網，阿哲連夜幫你換了一張備用網卡；老周改從港口公開物流端拉回一份貨運提單，一樣指向那組神秘代碼！';
+      openProp(`
+        <div class="real-paper">
+          <h3 style="margin-top:0;">DAY 2 清晨｜承接昨晚：${outcomeLabel(out)}</h3>
+          <div class="paper-quote-light">${morning}</div>
+          <p>桌上多了《公糧招標公告》、90–95 MHz 加密載波，還有門縫塞進來的一小束新鮮麥穗。</p>
+          <button type="button" class="paper-btn-red" id="startD2">進入 Day 2 桌面</button>
+        </div>
+      `);
+      document.getElementById('startD2').onclick = () => dlg.close();
+    } else {
+      state.day2Outcome = out;
+      const d3Hook = out === 'S'
+        ? '你帶回《完整外包採購清單》！老周第一次收起玩笑：「等一下……買糧的人和往北港往天上運料的人，怎麼走的是同一條帳？」'
+        : out === 'B'
+          ? '你抓到了「高軌道優先額度」關鍵字，明天 Day 3 將保有完整 3 格時段，順著港口貨櫃編碼繼續追查。'
+          : '驗證系統把我們踢出來了，老周臉色凝重地收起筆記：「明天開始換掉所有公開頻道接頭，但我們還是抄到了港口調度單號。」';
+      openProp(`
+        <div class="real-paper">
+          <h3 style="margin-top:0;">Day 1–2 試玩結算｜通往第三天</h3>
+          <div class="paper-quote-light"><strong>Day 2 結果（${outcomeLabel(out)}）：</strong><br>${d3Hook}</div>
+          <ul>
+            <li>Day 1：${outcomeLabel(state.day1Outcome)} ｜ Day 2：${outcomeLabel(state.day2Outcome)}</li>
+            <li>已釘線索：${state.clues.length} 條</li>
+            <li>牌組手段：${state.deck.length} 張大牌</li>
+            <li>攜帶信念：${BELIEFS.filter(b => state.pickedBeliefIds.includes(b.id)).map(b => b.name).join(' ＋ ')}</li>
+          </ul>
+          <button type="button" class="paper-btn-red" id="replayD1">再玩一次（試不同路線）</button>
+        </div>
+      `);
+      document.getElementById('replayD1').onclick = () => { dlg.close(); resetState(); };
+    }
+  }
+
+  document.getElementById('btnReset').addEventListener('click', resetState);
+  resetState();
+})();
+</script>
+</body>
+</html>
