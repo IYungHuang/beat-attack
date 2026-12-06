@@ -5023,6 +5023,8 @@ document.documentElement.dataset.theme = window.__theme;
 <script src="src/replay.js"></script>
 <script src="src/daily.js"></script>
 <script src="src/talents.js"></script>
+<script src="src/missions/earth.js"></script>
+<script src="src/story.js"></script>
 <script src="src/music.js"></script>
 <script src="src/cover.js"></script>
 <script src="src/art-neon.js"></script>
@@ -5223,7 +5225,14 @@ function adoptSavedProfile(data) {
   if (!data || !data.pets || typeof data.pets !== 'object') p.pets = { LUME: true };
   // W15（Q-T6）：新存檔預設 easy；已存在的存檔沒有 novaLevel 時仍是 normal（舊存檔不動）。
   if (data && data.novaLevel === undefined) p.novaLevel = 'normal';
+  if (data && data.story && window.BA && BA.story) p.story = BA.story.normalize(data.story);
   return p;
+}
+function storyStateOf(faction) {
+  if (!window.BA || !BA.story) return null;
+  return (profile.story && typeof profile.story === 'object')
+    ? BA.story.normalize(profile.story, faction || 'earth')
+    : BA.story.freshState(faction || 'earth');
 }
 let profile = freshProfile();
 // B6：判定看 JSON.parse 出來的原始資料（不看合併預設值後的物件）；`tampered` 只存在記憶體，存檔裡的同名欄位一律忽略。
@@ -6860,6 +6869,8 @@ let soloDrv = null, soloShadow = null, recorder = null, lastReplay = null, runIn
 let playback = null;
 // W10c3：每日挑戰進行中＝今天的題目（BA.dailyChallenge）
 let dailyRun = null;
+// W46：故事對局轉譯狀態與最近一場結算結果
+let storyRun = null, lastStoryResult = null;
 let songStart = 0, nextT = 0, stepIdx = 0, endQueued = false; // W6f：事件佇列在引擎內（match.enqueue／match.queue()）
 
 function initAudio() {
@@ -8951,7 +8962,7 @@ function stopAll() {
   hushClear(); hushAudioDrop(); // W18e：回選單時拆掉靜默的畫面與音樂濾波器
   ultClear(); // W14c
   leaveOnline();
-  soloDrv = null; soloShadow = null; recorder = null; playback = null; dailyRun = null; lead = null; // W10c1／W10c2／W10c3；B7①
+  soloDrv = null; soloShadow = null; recorder = null; playback = null; dailyRun = null; storyRun = null; lead = null; // W10c1／W10c2／W10c3／W46；B7①
   vhsOsd(false);
   state.running = false; state.playing = false; state.mode = 'menu';
   clearTimeout(tut.timer);
@@ -10318,9 +10329,13 @@ window.addEventListener('keyup', (e) => {
 function startSong(def, opts) {
   if (!chartUsable(def)) return;
   RB_UI.bonus = 0; RB_UI.st = []; RUN_NEW.length = 0; RUN_RE.length = 0; RUN_ERR = {}; document.body.classList.remove('rb-fever'); if ($('#rival')) $('#rival').classList.remove('rb-fever');
-  // W23 節奏模式：教學以外預設開（設計 §3：教學腳本另在教學分支重寫）；回放沿用原場（舊回放沒有＝舊玩法）
-  const rhythmEv = opts.replay ? (opts.replay.rhythm ? opts.replay.rhythm.every : 0) : rhythmEvery();
-  const rhythm = !rhythmEv ? null : opts.replay ? opts.replay.rhythm : BA.rhythmInit(opts.twoP ? null : opts.novaLevel, rhythmEv);
+  // W23 節奏模式：教學以外預設開（設計 §3：教學腳本另在教學分支重寫）；回放沿用原場（舊回放沒有＝舊玩法）；W46 故事局使用桌面轉譯出的 opts.rhythm
+  const rhythmEv = opts.replay ? (opts.replay.rhythm ? opts.replay.rhythm.every : 0)
+    : (opts.rhythm ? (opts.rhythm.every || BA.RHYTHM_CFG.every) : rhythmEvery());
+  const rhythm = !rhythmEv ? null
+    : opts.replay ? opts.replay.rhythm
+    : opts.rhythm ? { ...opts.rhythm }
+    : BA.rhythmInit(opts.twoP ? null : opts.novaLevel, rhythmEv);
   if (rhythm) opts = { ...opts, laneGapMs: 0 }; // 規律發牌，不套同軌最短間隔（譜面在種子決定後才轉，見下方 newDealer）
   stopPreview();
   stopTrackAudio();
@@ -10331,8 +10346,8 @@ function startSong(def, opts) {
   state.chartId = def.id;
   state.mode = 'song';
   resetRun(opts.loadout.slice(0, ACTIVE_SLOTS).concat(opts.loadout.slice(ACTIVE_SLOTS).filter(isPassiveCard).slice(0, 1)), { on: !!opts.rival, ai: {
-    skill: opts.skill || 0.78, castChance: opts.castChance || 0.35, harmChance: opts.harmChance != null ? opts.harmChance : 0.5,
-    delayMin: opts.delayMin != null ? opts.delayMin : 0.25, delayMax: opts.delayMax != null ? opts.delayMax : 0.65, ...(opts.hushSlip != null ? { hushSlip: opts.hushSlip } : {}), ...(opts.novaPassive ? { passive: opts.novaPassive } : {}) } }, opts.twoP ? { p2: opts.p2Loadout.slice(0, 3) } : null, null, opts.replay || (opts.daily ? { levels: {}, branches: {}, growth: null } : null), opts.pets || (opts.pet ? [opts.pet] : null)); // 每日挑戰：標準化配裝（D5）
+    skill: opts.skill != null ? opts.skill : 0.78, castChance: opts.castChance != null ? opts.castChance : 0.35, harmChance: opts.harmChance != null ? opts.harmChance : 0.5,
+    delayMin: opts.delayMin != null ? opts.delayMin : 0.25, delayMax: opts.delayMax != null ? opts.delayMax : 0.65, ...(opts.hushSlip != null ? { hushSlip: opts.hushSlip } : {}), ...(opts.novaPassive ? { passive: opts.novaPassive } : {}) } }, opts.twoP ? { p2: opts.p2Loadout.slice(0, 3) } : null, null, opts.replay || (opts.story ? { levels: {}, branches: {}, growth: opts.growth || null, pets: opts.pets || null } : null) || (opts.daily ? { levels: {}, branches: {}, growth: null } : null), opts.pets || (opts.pet ? [opts.pet] : null)); // 每日／故事局不混用自由模式等級與成長
   if (opts.energy) ME().energy = opts.energy;
   newDealer(opts.seed); // 每局新種子（或 ?seed=／opts.seed）；牌堆在下面落牌計畫決定後才建
   if (rhythm) { // rot：輪流版本（舊回放沒有＝v1）；v3 的洗牌種子由本局種子衍生、記在 world.rhythm.order（回放照用）
@@ -10375,6 +10390,7 @@ function startSong(def, opts) {
   nextT = songStart; stepIdx = 0; endQueued = false;
   soloDrv = null; soloShadow = null; recorder = null; lastReplay = null;
   dailyRun = opts.daily || null;
+  storyRun = opts.story || null;
   playback = opts.replay ? { rep: opts.replay, i: 0, offset: opts.replay.s0 - songStart } : null;
   vhsOsd(!!playback); // W40 地球：看監視帶時畫面像錄影帶
   if (playback) { // W10c2：觀看回放——引擎時間軸用原場的 s0，在每個格點之後餵當時的輸入
@@ -12276,6 +12292,7 @@ function finish() {
     }
   }
   if (dailyRun) { finishDaily(); return; } // 每日挑戰：只記今日最佳，不發獎勵
+  if (storyRun) { finishStory(); return; } // W46 故事局：回寫故事狀態機，不碰自由模式金幣／勝場／天賦樹
   if (state.kind === 'pvp') { finish2P(); return; } // W8：雙人局另有結算，不走獎勵流程
   const kind = state.kind;
   const total = ME().hits + ME().misses + ME().wrongs + ME().traps;
@@ -12600,6 +12617,131 @@ function finishDaily() {
   openDaily(`本次 ${score} 分（最大連擊 ${maxCombo}）${better ? '——今日新紀錄！' : `，今日最佳 ${rec.best.score} 分`}`);
 }
 $('#mDaily').addEventListener('click', () => openDaily());
+
+// ======================================================================
+// W46 故事模式開局轉譯橋接與結算回寫（src/story.js）
+// ======================================================================
+function startStoryMatch(opts) {
+  opts = opts || {};
+  if (!window.BA || !BA.story) return { ok: false, reason: 'no-story' };
+  const st = opts.state ? BA.story.normalize(opts.state, opts.faction) : storyStateOf(opts.faction);
+  const chk = BA.story.strikeCheck(st);
+  if (!chk.ok) return { ok: false, reason: chk.reason, check: chk };
+  const mp = BA.story.buildMatchParams(st, {
+    chartId: opts.chartId,
+    loadout: opts.loadout,
+    novaLevel: opts.novaLevel,
+    seed: opts.seed,
+  });
+  if (!mp) return { ok: false, reason: 'no-day' };
+  const reqId = mp.chartId || opts.fallbackChartId || defaultSongId();
+  const songs = songList();
+  const chart = (reqId && BA.charts && BA.charts[reqId]) || songs[0] || BA.charts.night || BA.charts.practice;
+  if (!chart || !chartUsable(chart)) return { ok: false, reason: 'no-chart' };
+  $('#coach').hidden = true;
+  const ai = mp.ai || {};
+  startSong(chart, {
+    kind: 'match',
+    scene: opts.scene !== undefined ? opts.scene : sceneForMatch(),
+    loadout: mp.loadout,
+    rival: true,
+    novaLevel: mp.novaLevel,
+    skill: ai.skill,
+    castChance: ai.castChance,
+    harmChance: ai.harmChance,
+    delayMin: ai.delayMin,
+    delayMax: ai.delayMax,
+    laneGapMs: ai.laneGapMs,
+    maxEmptyMs: ai.maxEmptyMs,
+    hushSlip: ai.hushSlip,
+    energy: mp.energy,
+    rhythm: mp.rhythm,
+    growth: mp.growth,
+    pets: mp.pets,
+    seed: opts.seed,
+    story: {
+      state: st,
+      meta: mp.meta,
+      params: mp,
+      onFinish: typeof opts.onFinish === 'function' ? opts.onFinish : null,
+    },
+  });
+  return { ok: true, params: mp, chartId: chart.id };
+}
+
+function finishStory() {
+  const run = storyRun;
+  storyRun = null;
+  const total = ME().hits + ME().misses + ME().wrongs + ME().traps;
+  const acc = total ? ME().hits / total : 0;
+  const grade = acc >= 0.9 ? 'S' : acc >= 0.75 ? 'A' : acc >= 0.55 ? 'B' : 'C';
+  const score = ME().score;
+  const novaScore = NV().on ? NV().score : 0;
+  const verdict = score > novaScore ? 'win' : score < novaScore ? 'lose' : 'draw';
+
+  $('#rGrade').textContent = grade;
+  $('#rScore').textContent = score;
+  $('#rCombo').textContent = ME().maxCombo;
+  $('#rAcc').textContent = `${Math.round(acc * 100)}%`;
+  $('#rHarm').textContent = ME().harmonies;
+  $('#rHits').textContent = ME().hits;
+  $('#rMiss').textContent = ME().misses;
+  $('#rPerfect').textContent = ME().perfects;
+  $('#rGood').textContent = ME().goods;
+  $('#rLate').textContent = ME().lates;
+  $('#rWrong').textContent = ME().wrongs;
+  $('#rTrap').textContent = ME().traps;
+  rhythmResults();
+  renderNewMechs();
+  $('#rSeed').textContent = deck ? `故事行動種子 #${deck.seed} · Day ${run.meta.day}（路線 ${run.meta.tacticId}）` : '';
+  $('#rLoadout').textContent = ME().loadout.length ? '本局能力：' + ME().loadout.map((id) => ABIL[id].name).join('、') : '';
+
+  const vs = $('#rVs');
+  vs.innerHTML = `<div class="side you"><span class="lbl">你</span><b>${score}</b></div>
+    <div class="verdict ${verdict}">${{ win: '突破', lose: '受挫', draw: '平手' }[verdict]}</div>
+    <div class="side nova"><span class="lbl">NOVA</span><b>${novaScore}</b></div>`;
+  vs.hidden = false;
+
+  const gc = goalChart(state.chartId);
+  const g = goalFor(gc);
+  const outcome = BA.story.gradeMatchResult({ score, goalScore: g.score, win: score > novaScore });
+  const res = BA.story.resolveStrike(run.state, outcome);
+  if (res.ok) {
+    profile.story = res.state;
+    save();
+  }
+  lastStoryResult = { outcome, res, score, nova: novaScore, meta: run.meta, replay: lastReplay };
+  if (run.onFinish) run.onFinish(lastStoryResult);
+
+  $('#rTitle').textContent = `Day ${run.meta.day}｜${outcome === 'S' ? '漂亮完成' : outcome === 'B' ? '勉強過關' : '突圍撤離'}`;
+  $('#rRecord').hidden = true;
+  $('#rPet').hidden = true;
+  $('#rRewards').hidden = true;
+  $('#rGoals').innerHTML = '';
+  const hook = (res.ok && res.hook) ? res.hook : '';
+  $('#rLoot').textContent = hook;
+  $('#rLevelHint').hidden = true;
+  $('#rShare').hidden = true;
+  renderResultSheet({ grade, verdict, goals: [], acc, loot: hook, newRecord: false });
+
+  const cta = $('#rCta');
+  cta.innerHTML = '';
+  const EARTH_TAG = { share: '監視帶 · 分享', dl: '下載', menu: '收工' };
+  const btn = (txt, cls, fn, act) => {
+    const b = document.createElement('button');
+    b.className = cls; b.textContent = txt; b.addEventListener('click', fn);
+    if (act) { b.dataset.act = act; b.dataset.tag = EARTH_TAG[act]; }
+    cta.appendChild(b);
+    return b;
+  };
+  if (lastReplay) {
+    btn('分享回放', 'btn-ghost', () => shareReplay(lastReplay), 'share');
+    btn('下載回放', 'btn-ghost', () => downloadReplay(lastReplay), 'dl');
+  }
+  btn('回主選單', 'btn-main', toMenu, 'menu');
+  $('#coach').hidden = true;
+  show('#results');
+}
 
 // ======================================================================
 // W10c5 天賦樹（src/talents.js；骨架：效果數值都是 0）
