@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Beat Attack! — 地下室駭客桌 (v4 · Day 1–4)</title>
+<title>Beat Attack! — 地下室駭客桌 (v4 · Day 1–6)</title>
 <style>
   :root {
     --bg: #111210;
@@ -409,7 +409,7 @@
       url("assets/tex-paper.webp") center/cover no-repeat,
       var(--paper);
     color: var(--ink);
-    padding: 14px;
+    padding: 20px 14px 14px 14px;
     position: relative;
     box-shadow: 0 10px 22px rgba(0,0,0,0.72);
     cursor: pointer;
@@ -1294,7 +1294,9 @@
       memo.innerHTML = '<strong>紅線待連：</strong>兩份單據已經蓋上「吻合」紅印！點上方軟木板拉出紅線，決定今晚的戰術切入路線。';
     } else {
       const t = dd.tactics[storyState.tacticId];
-      memo.innerHTML = `<strong>今晚切入：${t.title}</strong>（剩 ${storyState.power} 盞燈泡）。可繼續籌備或點右下紅色任務夾出擊。`;
+      memo.innerHTML = storyState.power <= 1
+        ? `<strong>今晚切入：${t.title}</strong>（只剩最後 1 盞燈泡，已保留給今晚出擊，點右下紅色任務夾出發）。`
+        : `<strong>今晚切入：${t.title}</strong>（剩 ${storyState.power} 盞燈泡）。可繼續籌備或點右下紅色任務夾出擊。`;
     }
   }
 
@@ -1503,8 +1505,9 @@
       openProp(`<div class="real-radio"><h3 style="margin-top:0;color:var(--teal);">短波收音機（已鎖定 ${dui.radioTarget} MHz）</h3>${dui.radioTranscript()}</div>`);
       return;
     }
-    if (storyState.power < 1) {
-      openProp('<div class="real-radio"><p>夜班燈泡已全部熄滅，沒辦法再開收音機了。</p></div>');
+    if (storyState.power <= 1) {
+      openProp('<div class="real-radio"><p>只剩最後 1 盞夜班燈泡，必須留給今晚的行動出擊。</p><button type="button" class="paper-btn-red" id="goStrikeFromRadio">打開任務卷宗 →</button></div>');
+      document.getElementById('goStrikeFromRadio').onclick = () => document.getElementById('hsStrike').click();
       return;
     }
     openProp(`
@@ -1590,8 +1593,9 @@
       openProp(`<div class="real-crt"><div class="crt-screen"><h3 style="margin-top:0;">${dui.crtTitle} [COMPLETED]</h3><p>${dui.crtDoneText(storyState)}</p></div></div>`);
       return;
     }
-    if (storyState.power < 1) {
-      openProp('<div class="real-crt"><div class="crt-screen"><p>ERR_NO_POWER: 夜班燈泡已全熄，無法啟動終端儀器。</p></div></div>');
+    if (storyState.power <= 1) {
+      openProp('<div class="real-crt"><div class="crt-screen"><p>ERR_RESERVE_POWER: 只剩最後 1 盞夜班燈泡，必須留給今晚的行動出擊。</p><button type="button" class="paper-btn-red" id="goStrikeFromCrt">打開任務卷宗 →</button></div></div>');
+      document.getElementById('goStrikeFromCrt').onclick = () => document.getElementById('hsStrike').click();
       return;
     }
 
@@ -1795,7 +1799,7 @@
             <h3 style="margin-top:0;">${dui.crtTitle}（消耗 1 格時段）</h3>
             <p style="font-size:13px;">比對公網「#偽造騙局」與「#神蹟校驗」推播樣本，點選與教廷地上宣講處共用同一組金鑰簽章的節點：</p>
             <button type="button" class="port-btn" data-ok="false"><span>NODE-MKT-02 // 農產期貨民間論壇</span><span>SIG: PUB-LOCAL-19</span></button>
-            <button type="button" class="port-btn" data-ok="true"><span>NODE-PR-88 // 雙邊熱搜交叉鏡像群</span><span>SIG: CORONA-PR-04（同源認證）</span></button>
+            <button type="button" class="port-btn" data-ok="true"><span>NODE-PR-88 // 雙邊熱搜交叉鏡像群</span><span>SIG: CORONA-PR-04</span></button>
             <button type="button" class="port-btn" data-ok="false"><span>NODE-WX-05 // 北港公開氣象訂閱源</span><span>SIG: MET-OPEN-01</span></button>
             <div id="crtMsg" style="margin-top:10px;font-size:13px;"></div>
           </div>
@@ -1875,8 +1879,9 @@
       openProp(`<div class="real-paper tilt-l"><h3 style="margin-top:0;">${DAY_UI[dNum].objDTag}（已完成）</h3>${objDDoneHTML(dNum)}</div>`);
       return;
     }
-    if (storyState.power < 1) {
-      openProp('<div class="real-paper"><p>夜班燈泡已全熄，今晚沒時間處理這件事了。</p></div>');
+    if (storyState.power <= 1) {
+      openProp('<div class="real-paper"><p>只剩最後 1 盞夜班燈泡，必須留給今晚的行動出擊。</p><button type="button" class="paper-btn-red" id="goStrikeFromObjD">打開任務卷宗 →</button></div>');
+      document.getElementById('goStrikeFromObjD').onclick = () => document.getElementById('hsStrike').click();
       return;
     }
 
@@ -2144,7 +2149,7 @@
           <div class="paper-quote-light" style="margin-top:0;">
             <strong>行動卡帶 BGM：</strong>${dui.bgmName}<br>
             <strong>面對對手（NOVA）：</strong>${dd.novaRole}<br>
-            <strong>切入路線：</strong>${tactic.title}（${tactic.desc}）
+            <strong>切入路線：</strong>${tactic.title}（${tactic.desc.replace(/。$/, '')}）
           </div>
           <div class="param-strip" id="paramStrip">
             <div><strong>行動狀態預覽：</strong></div>

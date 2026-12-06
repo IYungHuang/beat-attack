@@ -550,7 +550,9 @@
         memo.innerHTML = '<strong>紅線待連：</strong>兩份單據已經蓋上「吻合」紅印！點上方軟木板拉出紅線，決定今晚的戰術切入路線。';
       } else {
         const t = dd.tactics[st.tacticId];
-        memo.innerHTML = `<strong>今晚切入：${t.title}</strong>（剩 ${st.power} 盞燈泡）。可繼續籌備或點右下紅色任務夾出擊。`;
+        memo.innerHTML = st.power <= 1
+          ? `<strong>今晚切入：${t.title}</strong>（只剩最後 1 盞燈泡，已保留給今晚出擊，點右下紅色任務夾出發）。`
+          : `<strong>今晚切入：${t.title}</strong>（剩 ${st.power} 盞燈泡）。可繼續籌備或點右下紅色任務夾出擊。`;
       }
     }
 
@@ -749,8 +751,9 @@
         openProp(`<div class="real-radio"><h3 style="margin-top:0;color:var(--sd-teal);">短波收音機（已鎖定 ${dui.radioTarget} MHz）</h3>${dui.radioTranscript()}</div>`);
         return;
       }
-      if (st.power < 1) {
-        openProp('<div class="real-radio"><p>夜班燈泡已全部熄滅，沒辦法再開收音機了。</p></div>');
+      if (st.power <= 1) {
+        openProp('<div class="real-radio"><p>只剩最後 1 盞夜班燈泡，必須留給今晚的行動出擊。</p><button type="button" class="paper-btn-red" id="storyGoStrikeFromRadio">打開任務卷宗 →</button></div>');
+        document.getElementById('storyGoStrikeFromRadio').onclick = openStrike;
         return;
       }
       openProp(`
@@ -837,8 +840,9 @@
         openProp(`<div class="real-crt"><div class="crt-screen"><h3 style="margin-top:0;">${dui.crtTitle} [COMPLETED]</h3><p>${dui.crtDoneText(st)}</p></div></div>`);
         return;
       }
-      if (st.power < 1) {
-        openProp('<div class="real-crt"><div class="crt-screen"><p>ERR_NO_POWER: 夜班燈泡已全熄，無法啟動終端儀器。</p></div></div>');
+      if (st.power <= 1) {
+        openProp('<div class="real-crt"><div class="crt-screen"><p>ERR_RESERVE_POWER: 只剩最後 1 盞夜班燈泡，必須留給今晚的行動出擊。</p><button type="button" class="paper-btn-red" id="storyGoStrikeFromCrt">打開任務卷宗 →</button></div></div>');
+        document.getElementById('storyGoStrikeFromCrt').onclick = openStrike;
         return;
       }
 
@@ -1038,7 +1042,7 @@
               <h3 style="margin-top:0;">${dui.crtTitle}（消耗 1 格時段）</h3>
               <p style="font-size:13px;">比對公網「#偽造騙局」與「#神蹟校驗」推播樣本，點選與教廷地上宣講處共用同一組金鑰簽章的節點：</p>
               <button type="button" class="port-btn" data-ok="false"><span>NODE-MKT-02 // 農產期貨民間論壇</span><span>SIG: PUB-LOCAL-19</span></button>
-              <button type="button" class="port-btn" data-ok="true"><span>NODE-PR-88 // 雙邊熱搜交叉鏡像群</span><span>SIG: CORONA-PR-04（同源認證）</span></button>
+              <button type="button" class="port-btn" data-ok="true"><span>NODE-PR-88 // 雙邊熱搜交叉鏡像群</span><span>SIG: CORONA-PR-04</span></button>
               <button type="button" class="port-btn" data-ok="false"><span>NODE-WX-05 // 北港公開氣象訂閱源</span><span>SIG: MET-OPEN-01</span></button>
               <div id="storyCrtMsg" style="margin-top:10px;font-size:13px;"></div>
             </div>
@@ -1118,8 +1122,9 @@
         openProp(`<div class="real-paper tilt-l"><h3 style="margin-top:0;">${DAY_UI[dNum].objDTag}（已完成）</h3>${objDDoneHTML(dNum)}</div>`);
         return;
       }
-      if (st.power < 1) {
-        openProp('<div class="real-paper"><p>夜班燈泡已全熄，今晚沒時間處理這件事了。</p></div>');
+      if (st.power <= 1) {
+        openProp('<div class="real-paper"><p>只剩最後 1 盞夜班燈泡，必須留給今晚的行動出擊。</p><button type="button" class="paper-btn-red" id="storyGoStrikeFromObjD">打開任務卷宗 →</button></div>');
+        document.getElementById('storyGoStrikeFromObjD').onclick = openStrike;
         return;
       }
 
@@ -1390,7 +1395,7 @@
             <div class="paper-quote-light" style="margin-top:0;">
               <strong>行動卡帶 BGM：</strong>${dui.bgmName}<br>
               <strong>面對對手（NOVA）：</strong>${dd.novaRole}<br>
-              <strong>切入路線：</strong>${tactic.title}（${tactic.desc}）
+              <strong>切入路線：</strong>${tactic.title}（${tactic.desc.replace(/。$/, '')}）
             </div>
             <div class="param-strip" id="storyParamStrip">
               <div><strong>行動狀態預覽：</strong></div>
@@ -1434,7 +1439,16 @@
         return;
       }
       if (!chk.ok) {
-        openProp('<div class="real-dossier"><div class="dossier-inner"><p>夜班燈泡已全熄，已無法出擊。</p></div></div>');
+        openProp('<div class="real-dossier"><div class="dossier-inner"><p>夜班燈泡已全熄，無法直接出擊。</p><button type="button" class="paper-btn-red" id="storyResetNightPower">重整今晚時段（恢復 3 盞燈泡）</button></div></div>');
+        document.getElementById('storyResetNightPower').onclick = () => {
+          const cur = getSt();
+          const ddNow = BA.story.getDayDef(cur);
+          cur.power = (ddNow && ddNow.powerMax) || 3;
+          cur.done = { radio: false, objD: false, crt: false };
+          setSt(cur);
+          renderDesk();
+          closeProp();
+        };
         return;
       }
       if (chk.sparePower > 0) {

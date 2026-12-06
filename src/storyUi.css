@@ -441,7 +441,7 @@ dialog.story-dlg::backdrop {
     url("../assets/art/earth-desk/tex-paper.webp") center/cover no-repeat,
     var(--sd-paper);
   color: var(--sd-ink);
-  padding: 14px;
+  padding: 20px 14px 14px 14px;
   position: relative;
   box-shadow: 0 10px 22px rgba(0,0,0,0.72);
   cursor: pointer;
