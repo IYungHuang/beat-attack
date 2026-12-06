@@ -66,16 +66,20 @@ async function desktopSuite(vp) {
     await page.waitForFunction(() => !document.getElementById('homeDeck').classList.contains('is-open'), null, { timeout: T(10000) });
     await page.evaluate(() => window.__escProbe);
     assert.equal(await page.isHidden('#settingsModal'), true, 'Esc during collapse does not open settings');
-    await page.waitForTimeout(500);
+    await settle(page); await page.waitForTimeout(500);
 
     // 點擊（鍵盤無 hover）：hover 開啟後外部點擊收合
-    await page.mouse.move(...await center(page, '#mTrain')); await page.waitForTimeout(300); await settle(page);
+    await page.mouse.move(...await center(page, '#mTrain'));
+    await page.waitForFunction(() => document.getElementById('homeDeck').classList.contains('is-open'), null, { timeout: T(4000) });
+    await settle(page);
     assert.equal(await isOpen(page), true);
     await page.mouse.click(900, 600);
     assert.equal(await isOpen(page), false, 'outside click collapses');
-    await page.waitForTimeout(500);
+    await settle(page); await page.waitForTimeout(500);
     // 展開狀態按 Esc：收合且不開設定
-    await page.mouse.move(...await center(page, '#mTrain')); await page.waitForTimeout(300); await settle(page);
+    await page.mouse.move(...await center(page, '#mTrain'));
+    await page.waitForFunction(() => document.getElementById('homeDeck').classList.contains('is-open'), null, { timeout: T(4000) });
+    await settle(page);
     await page.keyboard.press('Escape');
     assert.equal(await isOpen(page), false); assert.equal(await page.isHidden('#settingsModal'), true, 'Esc closes deck not settings');
     // 牌組關著時 Esc 仍開設定（前提「牌組已閒置」＝收合計時與 450 ms 寬限都過了；等到條件成立，不用固定時間）
@@ -86,7 +90,9 @@ async function desktopSuite(vp) {
     await page.keyboard.press('Escape'); await page.waitForTimeout(100);
 
     // 點擊進入：展開後點訓練所 → 訓練所彈窗
-    await page.mouse.move(...await center(page, '#mTrain')); await page.waitForTimeout(500); await settle(page);
+    await page.mouse.move(...await center(page, '#mTrain'));
+    await page.waitForFunction(() => document.getElementById('homeDeck').classList.contains('is-open'), null, { timeout: T(4000) });
+    await settle(page);
     await page.mouse.click(...await center(page, '#mTrain'));
     assert.equal(await page.isHidden('#trainingModal'), false, 'click enters training');
     await page.keyboard.press('Escape'); await page.waitForTimeout(100);
@@ -185,7 +191,9 @@ await desktopSuite({ width: 1920, height: 1080 });
   const { page, errors } = g;
   try {
     await fresh(page, true);
-    await page.mouse.move(...await center(page, '#mTrain')); await page.waitForTimeout(500); await settle(page);
+    await page.mouse.move(...await center(page, '#mTrain'));
+    await page.waitForFunction(() => document.getElementById('homeDeck').classList.contains('is-open'), null, { timeout: T(4000) });
+    await settle(page);
     assert.equal(await isOpen(page), true);
     assert.deepEqual([await rot(page, '#mBuild'), await rot(page, '#mShop'), await rot(page, '#mTrain')], [0, 0, 0], 'no rotation');
     const an = await page.evaluate(() => getComputedStyle(document.getElementById('mShop')).animationName);

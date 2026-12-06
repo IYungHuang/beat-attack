@@ -54,7 +54,7 @@
 
 ## 3. 不做什麼
 
-- 不改判定與計分：不動 `src/engine/`、`src/config.js`，`cfgHash` 不變。陣營打起來要差多少是另一個決定。
+- 不改判定與計分（2026-12-06 定案）：不動 `src/engine/`、`src/config.js` 與 `BA.cfgHash()`。故事模式的戰術分岔與桌面籌備增益，一律透過開局參數轉譯層注入既有引擎接口（`opts.energy`、`init.ai`、`world.rhythm`、`side.growth`）並寫進回放 `rep.*`，確保自由模式、線上對戰、舊回放與既有 golden fixture 逐位元不變。陣營打起來要差多少是另一個決定。
 - 不做過場動畫或語音，第一版任務只有短文字。
 - 不一次做三個陣營，先做地球。
 - 不動牌面，紙牌已被否決。
@@ -85,7 +85,8 @@
 ## 6. 技術提議
 
 - **陣營：** 沿用 `profile.theme` 的存檔值（`dystopia`／`neon`／`white`），介面名稱換掉，舊存檔不受影響。仍然不進對局、回放或線上同步。
-- **任務資料：** 獨立資料檔（`missions/<陣營>.js`），列出曲目、前後文字、解鎖條件與局勢變化。對局仍走現有 `startMatch`，引擎不知道任務存在。
+- **任務資料：** 獨立資料檔（`src/missions/<陣營>.js`，置於 `src/` 內以自動納入 `tools/build-pages.mjs` 與 `server/server.mjs` 靜態白名單），列出曲目、前後文字、解鎖條件與局勢變化。對局仍走現有 `startMatch`，引擎不知道任務存在。
+- **對局參數轉譯層（2026-12-06 定案）：** 由純函式將桌面籌備與戰術切入路線轉譯為 `{ energy, ai, rhythm, growth }` 並由 `index.html` 的 `startSong` 注入、寫進 `BA.createRecorder`。故事局改吃桌面轉譯出的 `growth.talent`，**不疊加自由模式的天賦樹（`profile.talents`）**，避免兩模式平衡互相污染；信念網仍照常掛 `pets` 進對局。
 - **任務進度：** 存個人存檔，舊檔缺欄位時預設為尚未開始。
 - **據點畫面：** 從 `index.html` 的 `#menu` 改起；按鈕的 id 與快捷鍵盡量沿用，相關瀏覽器測試（`home-panel`、`onboarding` 等）跟著更新。
 - **「暫定名」：** 遊戲名只是暫定，據點畫面不把名字做死在美術上。
