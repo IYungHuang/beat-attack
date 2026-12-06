@@ -467,6 +467,13 @@ html.cosmos-boot::after { content: ''; position: fixed; left: 50%; top: 50%; wid
 .cosmos-body { position: absolute; left: 0; top: 0; padding: 0; margin: 0; background: transparent; border: 0; border-radius: 50%; cursor: pointer; color: #f2ece0; outline: none; }
 #cosmos.is-moving .cosmos-body, #cosmos.is-gate .cosmos-body { display: none; }
 .cosmos-body[data-body="ring"] { pointer-events: none; }
+.cosmos-body.is-locked { cursor: not-allowed; }
+.cosmos-body.is-locked-hit { box-shadow: 0 0 0 2px rgba(217, 59, 28, .75), 0 0 24px rgba(217, 59, 28, .45); }
+.cosmos-story-hud { position: absolute; top: 16px; left: 16px; right: 16px; z-index: 5; display: flex; align-items: center; gap: 12px; pointer-events: none; }
+.cosmos-story-back { pointer-events: auto; background: rgba(24, 22, 18, .88); color: #ece2c8; border: 1px solid #8a7445; padding: 7px 14px; font-size: 12.5px; font-weight: 700; cursor: pointer; box-shadow: 0 6px 18px rgba(0,0,0,.7); }
+.cosmos-story-back:hover { border-color: #e59838; color: #fff; }
+.cosmos-story-back kbd { margin-left: 6px; padding: 1px 5px; font-size: 11px; border: 1px solid rgba(236,226,200,.35); border-radius: 3px; opacity: .85; }
+.cosmos-story-msg { background: rgba(24, 18, 16, .92); color: #f3dc79; border-left: 3px solid #d93b1c; padding: 6px 12px; font-size: 12.5px; box-shadow: 0 6px 18px rgba(0,0,0,.7); }
 #cosmos.is-gate { cursor: pointer; }
 #cosmos.is-gate .cosmos-fade::after { content: ''; position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px; border-radius: 50%; background: #fff3dd; box-shadow: 0 0 18px 5px rgba(255, 190, 120, .85), 0 0 60px 18px rgba(255, 140, 70, .28); }
 #cosmos.is-gate .cosmos-fade::after { animation: cosmos-beat 1.5s infinite; }
@@ -3928,6 +3935,7 @@ html:lang(en), html:lang(fr) { --f-body: system-ui, -apple-system, 'Segoe UI', R
 <link rel="stylesheet" href="src/theme.css" id="themeCss">
 <link rel="stylesheet" href="src/theme-white.css" id="themeWhiteCss">
 <link rel="stylesheet" href="src/mobile.css"><!-- 手機對局版面（直向壓縮、橫向三欄）；放在主題檔之後 -->
+<link rel="stylesheet" href="src/storyUi.css">
 <script>
 /* 介面主題：在畫面繪製前套用，避免閃爍。neon＝霓虹（原版）、dystopia＝躁動（預設）、white＝靜謐（原型） */
 try { var __p = JSON.parse(localStorage.getItem('beat-attack-proto-v03') || '{}'); window.__theme = (__p.theme === 'neon' || __p.theme === 'white') ? __p.theme : 'dystopia'; } catch (e) { window.__theme = 'dystopia'; }
@@ -4104,8 +4112,8 @@ document.documentElement.dataset.theme = window.__theme;
     <p class="tutnote" id="chartNote" role="alert" hidden>譜面載入失敗，無法開始遊戲（詳見 console）。</p>
     <p class="tutnote" id="lockNote" hidden></p>
 
-    <!-- W32 故事模式入口：目前只在地球海報牆試排版，還沒有內容 -->
-    <button class="btn-hero-match mbtn" id="mStory" type="button" aria-label="線索（尚未開放）">
+    <!-- W32/W46c 地球篇故事模式入口：線索海報 -->
+    <button class="btn-hero-match mbtn" id="mStory" type="button" aria-label="線索">
       <div class="hero-left"><b class="hero-title"><span class="w-def">故事模式</span><span class="w-earth">線索</span></b></div>
     </button>
     <!-- 主要出擊 CTA：對戰 NOVA (Hero CTA) -->
@@ -4980,6 +4988,9 @@ document.documentElement.dataset.theme = window.__theme;
   </div>
 </section>
 
+<!-- W46c 地球篇地下室查案桌面 -->
+<section class="screen" id="storyDesk" hidden aria-label="地球地下室查案桌面"></section>
+
 <script src="src/config.js"></script>
 <script src="src/pets.js"></script>
 <script src="assets/models/pet-lume.js"></script>
@@ -5025,6 +5036,7 @@ document.documentElement.dataset.theme = window.__theme;
 <script src="src/talents.js"></script>
 <script src="src/missions/earth.js"></script>
 <script src="src/story.js"></script>
+<script src="src/storyUi.js"></script>
 <script src="src/music.js"></script>
 <script src="src/cover.js"></script>
 <script src="src/art-neon.js"></script>
@@ -5264,6 +5276,7 @@ function setColorblind(on) {
 }
 // W43b 目前顯示的畫面（或練手這類全螢幕視窗）是不是用圖整張蓋住背景（地球的桌面、選歌）
 function deskCovers() {
+  if (!$('#storyDesk').hidden) return true;
   const els = document.querySelectorAll('.screen:not([hidden]), #trainingModal:not([hidden])');
   for (const el of els) { const cs = getComputedStyle(el); if (cs.backgroundImage.includes('url(') && el.offsetWidth >= innerWidth - 2 && el.offsetHeight >= innerHeight - 2) return true; }
   return false;
@@ -8150,9 +8163,10 @@ function stopMenuBgm(fadeOut = false) {
 // ======================================================================
 // 畫面切換
 // ======================================================================
-const SCREENS = ['#menu', '#songSelect', '#listen', '#build', '#shop', '#pickModal', '#pause', '#results', '#demoModal', '#twoP', '#result2p', '#lan', '#resultLan', '#replayView', '#daily', '#talents', '#petDex', '#petDetail'];
+const SCREENS = ['#menu', '#songSelect', '#listen', '#build', '#shop', '#pickModal', '#pause', '#results', '#demoModal', '#twoP', '#result2p', '#lan', '#resultLan', '#replayView', '#daily', '#talents', '#petDex', '#petDetail', '#storyDesk'];
 function show(sel) {
   if (sel !== '#listen') stopListen();
+  if (sel !== '#storyDesk' && typeof storyUi !== 'undefined' && storyUi && storyUi.closeDialog) storyUi.closeDialog();
   closeDemo();
   $('#codexModal').hidden = true;
   closeSettings();
@@ -12619,8 +12633,37 @@ function finishDaily() {
 $('#mDaily').addEventListener('click', () => openDaily());
 
 // ======================================================================
-// W46 故事模式開局轉譯橋接與結算回寫（src/story.js）
+// W46 故事模式開局轉譯橋接、查案桌面與結算回寫（src/story.js + src/storyUi.js）
 // ======================================================================
+let storyUi = null;
+function openStoryDesk(deskOpts) {
+  if (!window.BA || !BA.storyUi || !BA.story) return;
+  if (!storyUi) {
+    storyUi = BA.storyUi.create({
+      host: $('#storyDesk'),
+      getState: () => storyStateOf('earth'),
+      setState: (next) => {
+        profile.story = BA.story.normalize(next, 'earth');
+        save();
+      },
+      onBack: () => toMenu(),
+      onOpenCosmos: () => openStoryCosmos(),
+      onLaunchMatch: (st) => startStoryMatch({ state: st, chartId: window.__BA_STORY_CHART, seed: window.__BA_STORY_SEED }),
+    });
+  }
+  show('#storyDesk');
+  storyUi.render(deskOpts);
+}
+$('#mStory').addEventListener('click', () => openStoryDesk());
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape' || $('#storyDesk').hidden) return;
+  if (cosmos && cosmos.isOpen()) return;
+  if (storyUi && storyUi.isDialogOpen && storyUi.isDialogOpen()) return;
+  e.preventDefault();
+  e.stopPropagation();
+  toMenu();
+});
+
 function startStoryMatch(opts) {
   opts = opts || {};
   if (!window.BA || !BA.story) return { ok: false, reason: 'no-story' };
@@ -12726,7 +12769,7 @@ function finishStory() {
 
   const cta = $('#rCta');
   cta.innerHTML = '';
-  const EARTH_TAG = { share: '監視帶 · 分享', dl: '下載', menu: '收工' };
+  const EARTH_TAG = { desk: '回桌面', share: '監視帶 · 分享', dl: '下載', menu: '收工' };
   const btn = (txt, cls, fn, act) => {
     const b = document.createElement('button');
     b.className = cls; b.textContent = txt; b.addEventListener('click', fn);
@@ -12734,11 +12777,13 @@ function finishStory() {
     cta.appendChild(b);
     return b;
   };
+  const backLabel = (res.ok && res.state && res.state.completed) ? '檢視第一幕結算' : '返回地下室桌面';
+  btn(backLabel, 'btn-main', () => openStoryDesk({ afterResult: lastStoryResult }), 'desk');
   if (lastReplay) {
     btn('分享回放', 'btn-ghost', () => shareReplay(lastReplay), 'share');
     btn('下載回放', 'btn-ghost', () => downloadReplay(lastReplay), 'dl');
   }
-  btn('回主選單', 'btn-main', toMenu, 'menu');
+  btn('回主選單', 'btn-ghost', toMenu, 'menu');
   $('#coach').hidden = true;
   show('#results');
 }
@@ -14022,6 +14067,7 @@ function cosmosFx() {
   if (!cosmos && BA.cosmos) cosmos = BA.cosmos.create({
     host: document.body, THREE: window.THREE,
     musicUrl: 'assets/bgm/cosmos-heartbeat.mp3', muted: () => !!profile.previewMute,
+    storyUnlocked: () => (profile.story && Array.isArray(profile.story.unlockedFactions)) ? profile.story.unlockedFactions : ['earth'],
     onClosed: () => { scheduleMenuBgm(600); syncPosterWall(); },
     reduced: () => isReducedMotion(), low: () => profile.graphicsQuality === 'low',
     cut: (t) => { if (themeFx) themeFx.cancel(); setTheme(t); renderMenu(); return bgSnapshotAsync(t); },
@@ -14030,10 +14076,20 @@ function cosmosFx() {
   });
   return cosmos;
 }
-function openCosmos(canClose) {
+function openCosmos(canClose, openOpts) {
   const c = cosmosFx();
-  if (c) { stopMenuBgm(false); c.open(profile.theme, canClose); syncPosterWall(); }
+  if (c) { stopMenuBgm(false); c.open(profile.theme, canClose, null, openOpts); syncPosterWall(); }
   document.documentElement.classList.remove('cosmos-boot'); // WebGL 失敗沒有開場時也要露出首頁
+}
+function openStoryCosmos() {
+  const st = storyStateOf('earth');
+  openCosmos(true, {
+    story: true,
+    unlocked: st.unlockedFactions,
+    onPickBody: (body) => {
+      if (body && body.id === 'earth') openStoryDesk();
+    },
+  });
 }
 $('#btnCosmos').onclick = () => openCosmos(true);
 show('#menu');

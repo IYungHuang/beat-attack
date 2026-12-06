@@ -1348,11 +1348,11 @@
       const p1 = document.querySelector('#pinCardL .pushpin').getBoundingClientRect();
       const p2 = document.querySelector('#pinCardR .pushpin').getBoundingClientRect();
       const x1 = p1.left + p1.width * 0.5 - box.left;
-      const y1 = p1.top + p1.height * 0.62 - box.top;
+      const y1 = p1.top + p1.height * 0.42 - box.top;
       const x2 = p2.left + p2.width * 0.5 - box.left;
-      const y2 = p2.top + p2.height * 0.62 - box.top;
+      const y2 = p2.top + p2.height * 0.42 - box.top;
       const mx = (x1 + x2) / 2;
-      const my = (y1 + y2) / 2 + 16;
+      const my = (y1 + y2) / 2 - 24;
       const d = `M ${x1} ${y1} Q ${mx} ${my} ${x2} ${y2}`;
       const dShadow = `M ${x1 + 3} ${y1 + 6} Q ${mx + 3} ${my + 8} ${x2 + 3} ${y2 + 6}`;
       svg.innerHTML = `

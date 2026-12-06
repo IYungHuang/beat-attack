@@ -757,7 +757,46 @@
     const sway = new THREE.Vector3(), spinQ = new THREE.Quaternion(), spinAxis = new THREE.Vector3(0, 1, 0), earthTilt = W.earth.quaternion.clone();
     const camFrom = new THREE.Vector3(), lookFrom = new THREE.Vector3(), curLook = new THREE.Vector3(), tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3();
     let prepDone = true, chargeAt = 0, beatAnim = null, beatPrev = 0, holdDone = false, holdSnap = null;
-    let burstAt = 0, warmed = false, raf = 0, sel = 0, phase = 'closed', phaseAt = 0, picked = null, shot = null, closable = false, onClose = null, introS = INTRO_S, w0 = 0, h0 = 0, pr = 1, t0 = performance.now();
+    let burstAt = 0, warmed = false, raf = 0, sel = 0, phase = 'closed', phaseAt = 0, picked = null, shot = null, closable = false, onClose = null, onPickBody = null, storyMode = false, curUnlocked = ['earth'], storyHudEl = null, storyMsgTimer = 0, introS = INTRO_S, w0 = 0, h0 = 0, pr = 1, t0 = performance.now();
+
+    function syncStoryHud() {
+      if (storyHudEl) { storyHudEl.remove(); storyHudEl = null; }
+      if (storyMsgTimer) { clearTimeout(storyMsgTimer); storyMsgTimer = 0; }
+      if (!storyMode) return;
+      const hud = document.createElement('div');
+      hud.className = 'cosmos-story-hud';
+      hud.innerHTML = '<button type="button" id="cosmosStoryBack" class="cosmos-story-back">← 返回桌面 <kbd>ESC</kbd></button><span class="cosmos-story-msg" id="cosmosStoryMsg" role="status" hidden></span>';
+      el.appendChild(hud);
+      storyHudEl = hud;
+      hud.querySelector('#cosmosStoryBack').addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (closable) close();
+      });
+    }
+    function showStoryLockMsg(body) {
+      if (!storyHudEl) return;
+      const msg = storyHudEl.querySelector('#cosmosStoryMsg');
+      if (!msg) return;
+      msg.textContent = `${body ? body.name : '該陣營'}尚未解鎖（完成地球篇第一幕後開啟）`;
+      msg.hidden = false;
+      if (storyMsgTimer) clearTimeout(storyMsgTimer);
+      storyMsgTimer = setTimeout(() => { if (msg) msg.hidden = true; storyMsgTimer = 0; }, 2200);
+    }
+
+    const isUnlocked = (id) => !storyMode || curUnlocked.includes(id);
+    function syncUnlockAttrs() {
+      el.dataset.mode = storyMode ? 'story' : 'free';
+      el.classList.toggle('is-story', storyMode);
+      el.dataset.storyUnlocked = curUnlocked.join(',');
+      buttons.forEach((b, i) => {
+        const unl = curUnlocked.includes(BODIES[i].id);
+        b.dataset.storyUnlocked = unl ? '1' : '0';
+        const locked = storyMode && !unl;
+        b.classList.toggle('is-locked', locked);
+        if (locked) b.setAttribute('aria-disabled', 'true');
+        else b.removeAttribute('aria-disabled');
+      });
+    }
 
     function fit() {
       const vw = el.clientWidth, vh = el.clientHeight;
@@ -774,7 +813,15 @@
     }
     const RING_HIT = 34, RING_I = BODIES.findIndex((b) => b.id === 'ring');
     const onRing = (e) => distToPath(e.clientX - el.getBoundingClientRect().left, e.clientY - el.getBoundingClientRect().top, ringPath()) <= RING_HIT;
-    function highlight(i) { sel = (i + BODIES.length) % BODIES.length; buttons.forEach((b, k) => b.classList.toggle('is-sel', k === sel)); }
+    function highlight(i) {
+      let idx = (i + BODIES.length) % BODIES.length;
+      if (storyMode && !isUnlocked(BODIES[idx].id)) {
+        const fallback = BODIES.findIndex((b) => isUnlocked(b.id));
+        if (fallback >= 0) idx = fallback;
+      }
+      sel = idx;
+      buttons.forEach((b, k) => b.classList.toggle('is-sel', k === sel));
+    }
     function placeButtons() {
       buttons.forEach((btn, i) => {
         const T = W.targets[BODIES[i].id];
@@ -789,7 +836,13 @@
     function renderWorld(cell, t) {
       W.time.value = t;
       W.update(startDays + t * DAYS_PER_SEC);
-      BODIES.forEach((b, i) => { const u = W.hot[b.id]; u.value += ((i === sel && phase === 'idle' ? 1 : 0) - u.value) * .12; });
+      BODIES.forEach((b, i) => {
+        const u = W.hot[b.id];
+        const tgt = storyMode
+          ? (isUnlocked(b.id) ? (i === sel && phase === 'idle' ? 1 : 0.35) : 0)
+          : (i === sel && phase === 'idle' ? 1 : 0);
+        u.value += (tgt - u.value) * .12;
+      });
       W.corona.quaternion.copy(camera.quaternion); W.streak.quaternion.copy(camera.quaternion);
       spinQ.setFromAxisAngle(spinAxis, t * .025); W.earth.quaternion.copy(earthTilt).multiply(spinQ); // 自轉放慢：約 4 分鐘一圈
       if (burstAt) {
@@ -873,21 +926,30 @@
     }
     function pick(i) {
       if (phase !== 'idle') return;
-      highlight(i); picked = BODIES[sel];
+      const idx = (i + BODIES.length) % BODIES.length;
+      if (storyMode && !isUnlocked(BODIES[idx].id)) {
+        const btn = buttons[idx];
+        if (btn) { btn.classList.add('is-locked-hit'); setTimeout(() => btn.classList.remove('is-locked-hit'), 420); }
+        showStoryLockMsg(BODIES[idx]);
+        return;
+      }
+      highlight(idx); picked = BODIES[sel];
       if (opts.reduced()) { music.cut(); try { opts.cut(picked.theme); } catch (e) { /* 只是少了場景 */ } close(); return; }
       camFrom.copy(camera.position); lookFrom.copy(curLook);
       el.classList.add('is-moving'); fadeEl.style.opacity = '0';
       phase = 'zoom'; phaseAt = performance.now(); el.dataset.phase = 'zoom';
     }
     function close() {
-      const cb = onClose;
-      phase = 'closed'; el.dataset.phase = 'closed'; el.hidden = true; el.style.opacity = ''; el.classList.remove('is-moving', 'is-gate', 'is-burst', 'is-charge'); burstAt = 0; chargeAt = 0; beatAnim = null; music.hold(false); burst.enabled = false; onClose = null;
+      const cb = onClose, pickCb = onPickBody, bodyPicked = picked;
+      phase = 'closed'; el.dataset.phase = 'closed'; el.hidden = true; el.style.opacity = ''; el.classList.remove('is-moving', 'is-gate', 'is-burst', 'is-charge', 'is-story'); burstAt = 0; chargeAt = 0; beatAnim = null; music.hold(false); burst.enabled = false; onClose = null; onPickBody = null; picked = null; storyMode = false;
+      syncStoryHud();
       if (shot) { shot.dispose(); shot = null; quadMat.uniforms.tDiffuse.value = null; }
       window.removeEventListener('keydown', onKey, true);
       if (raf) { cancelAnimationFrame(raf); raf = 0; }
       if (opts.pauseBg) opts.pauseBg(false);
       if (music.playing() || music.blocked()) music.cut();
       if (opts.onClosed) opts.onClosed();
+      if (pickCb && bodyPicked) pickCb(bodyPicked);
       if (cb) cb();
     }
     function begin() {
@@ -920,8 +982,14 @@
         return;
       }
       if (phase !== 'idle') { e.preventDefault(); return; }
-      if (e.key === 'ArrowLeft') { e.preventDefault(); highlight(sel - 1); }
-      else if (e.key === 'ArrowRight') { e.preventDefault(); highlight(sel + 1); }
+      if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+        e.preventDefault();
+        const step = e.key === 'ArrowLeft' ? -1 : 1;
+        for (let k = 1; k <= BODIES.length; k++) {
+          const ni = (sel + step * k + BODIES.length) % BODIES.length;
+          if (isUnlocked(BODIES[ni].id)) { highlight(ni); break; }
+        }
+      }
       else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(sel); }
       else if (e.key === 'Escape' && closable) { e.preventDefault(); close(); }
     }
@@ -929,20 +997,28 @@
     let swallowClick = false, ringHover = false;
     el.addEventListener('pointermove', (e) => {
       if (phase !== 'idle') return;
-      ringHover = e.target === cv && onRing(e);
+      ringHover = e.target === cv && isUnlocked('ring') && onRing(e);
       cv.style.cursor = ringHover ? 'pointer' : '';
       if (ringHover) highlight(RING_I);
     });
     el.addEventListener('click', (e) => {
       if (swallowClick) { swallowClick = false; return; } // 奇點那一下只是解鎖
-      if (e.target === cv && phase === 'idle' && onRing(e)) pick(RING_I);
+      if (e.target === cv && phase === 'idle' && isUnlocked('ring') && onRing(e)) pick(RING_I);
     });
     buttons.forEach((b, i) => {
-      b.addEventListener('pointerenter', () => { if (phase === 'idle') highlight(i); });
+      b.addEventListener('pointerenter', () => { if (phase === 'idle' && isUnlocked(BODIES[i].id)) highlight(i); });
       b.addEventListener('click', () => pick(i));
     });
-    function open(theme, canClose, cb) {
+    function open(theme, canClose, cb, openOpts) {
       if (phase !== 'closed') return;
+      openOpts = openOpts || {};
+      storyMode = !!openOpts.story;
+      const rawUnlocked = openOpts.unlocked || (opts.storyUnlocked ? opts.storyUnlocked() : ['earth']);
+      curUnlocked = Array.isArray(rawUnlocked) && rawUnlocked.length ? rawUnlocked.slice() : ['earth'];
+      onPickBody = typeof openOpts.onPickBody === 'function' ? openOpts.onPickBody : null;
+      picked = null;
+      syncUnlockAttrs();
+      syncStoryHud();
       W.bakeSky(renderer);
       // 三個主題的背景先備好（奇點等待時做）；按下時還沒好就蓄力等
       prepDone = true;
@@ -962,6 +1038,7 @@
     }
     return {
       open, pick, close, isOpen: () => phase !== 'closed', music,
+      getStoryState: () => ({ mode: storyMode ? 'story' : 'free', unlocked: curUnlocked.slice() }),
       // 測試用：環上第 k 段（0～1，只算畫面內）的畫面座標
       ringSample: (k) => { const p = ringPath().filter(([x, y]) => x > 8 && x < w0 - 8 && y > 8 && y < h0 - 8); return p.length ? { x: p[Math.floor(k * (p.length - 1))][0], y: p[Math.floor(k * (p.length - 1))][1] } : null; },
     };

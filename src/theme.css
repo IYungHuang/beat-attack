@@ -1179,8 +1179,9 @@ body.reduced-motion .home-deck.is-open > .sub-btn::before { animation: none; }
   #results #rCta .btn-main::after { content: attr(data-tag) "  ⏎"; }
   #results #rCta [data-act="menu"]::after { content: attr(data-tag) "  Esc"; }
 }
-#results #rCta [data-act="again"], #results #rCta [data-act="next"] { order: 1; width: 230px; height: 130px; margin: 70px 14px 0 0; --obj: url(../assets/art/earth-desk/ecg-monitor.webp); }
-#results #rCta [data-act="again"]::after, #results #rCta [data-act="next"]::after { top: auto; bottom: calc(100% + 8px); left: 40%; }
+#results #rCta [data-act="again"], #results #rCta [data-act="next"], #results #rCta [data-act="desk"] { order: 1; width: 230px; height: 130px; margin: 70px 14px 0 0; --obj: url(../assets/art/earth-desk/ecg-monitor.webp); }
+#results #rCta [data-act="desk"] { --obj: url(../assets/art/earth-desk/mission-folder.webp); }
+#results #rCta [data-act="again"]::after, #results #rCta [data-act="next"]::after, #results #rCta [data-act="desk"]::after { top: auto; bottom: calc(100% + 8px); left: 40%; }
 #results #rCta [data-act="claim"] { order: 2; position: absolute; right: 500px; bottom: 50px; width: 116px; height: 96px; --r: -6deg; --obj: url(../assets/art/earth-desk/envelope-top.webp); } /* 薪水袋 */
 #results #rCta [data-act="claim"]::after { color: #f3e6c4; background: #8e2216; }
 #results #rCta [data-act="talents"] { order: 3; width: 220px; height: 157px; margin-right: 10px; --r: 5deg; --obj: url(../assets/art/earth-desk/notebook-top.webp); }
@@ -1206,13 +1207,13 @@ body.reduced-motion .home-deck.is-open > .sub-btn::before { animation: none; }
   #results #rCta [data-act="build"], #results #rCta [data-act="dl"] { flex-basis: auto; margin: 0; }
   #results #rCta [data-act="share"], #results #rCta [data-act="dl"] { position: relative; right: auto; bottom: auto; }
   #results #rCta [data-act="share"] { width: 112px; height: 58px; }
-  #results #rCta [data-act="again"], #results #rCta [data-act="next"] { width: 120px; height: 82px; margin: 0; }
+  #results #rCta [data-act="again"], #results #rCta [data-act="next"], #results #rCta [data-act="desk"] { width: 120px; height: 82px; margin: 0; }
   #results #rCta [data-act="claim"] { position: relative; right: auto; bottom: auto; width: 84px; height: 70px; }
   #results #rCta [data-act="talents"] { width: 96px; height: 68px; margin: 0; }
   #results #rCta [data-act="talents"] { width: 72px; height: 52px; }
   #results #rCta [data-act="menu"] { position: relative; right: auto; bottom: auto; width: 96px; height: 68px; }
   #results #rCta [data-act="menu"]::after { top: calc(100% + 4px); left: 50%; }
-  #results #rCta [data-act="again"]::after, #results #rCta [data-act="next"]::after { top: calc(100% + 4px); bottom: auto; left: 50%; }
+  #results #rCta [data-act="again"]::after, #results #rCta [data-act="next"]::after, #results #rCta [data-act="desk"]::after { top: calc(100% + 4px); bottom: auto; left: 50%; }
   #results #rCta button::after { font-size: 12px; padding: 3px 7px 4px; }
 }
 
