@@ -11,6 +11,10 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const PROTO_URL = pathToFileURL(path.join(root, 'prototypes/earth-desktop-prototype.html')).href;
 
 async function assertAllLoadedImgsOk(page, label) {
+  await page.waitForFunction(() => {
+    const imgs = [...document.querySelectorAll('img')].filter((el) => el.offsetParent !== null);
+    return imgs.every((img) => img.complete);
+  }, { timeout: 3000 });
   const bad = await page.evaluate(() => {
     const imgs = [...document.querySelectorAll('img')].filter((el) => el.offsetParent !== null);
     return imgs.filter((img) => !img.complete || img.naturalWidth <= 0).map((img) => img.getAttribute('src'));

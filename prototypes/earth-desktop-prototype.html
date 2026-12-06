@@ -615,10 +615,10 @@
   .belief-badge.broken { background: var(--red); color: #fff; }
   .belief-fx { font-size: 12px; color: #4a4133; margin-top: 4px; }
   .param-strip {
-    background: #1a1915;
-    color: #d9f3df;
-    border: 1px solid #4d584e;
-    border-left: 4px solid var(--teal);
+    background: rgba(29, 26, 21, 0.06);
+    color: var(--ink);
+    border: 1px solid rgba(29, 26, 21, 0.2);
+    border-left: 4px solid #7a1d0c;
     padding: 9px 12px;
     margin-top: 10px;
     font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -866,6 +866,12 @@
     moon: '月球（靜謐・穹頂內室帳本）',
   };
 
+  const CLUE_LABELS = {
+    'port-cargo-d1': '北港貨運線索',
+    'high-orbit-tag-d2': '高軌道貨運註記',
+    'cross-net-sig-d3': '跨網特徵封包',
+    'public-hash-d4': '公網廣播雜湊鐵證',
+  };
   const CLUE_TEXT = {};
   (BA.MISSIONS.earth.days || []).forEach((d) => {
     if (d.clue && d.clue.id) CLUE_TEXT[d.clue.id] = d.clue.text;
@@ -957,7 +963,7 @@
       rowsR: () => [
         { text: '標案：南港防洪閘門修繕   | 窗口：GOV-02X | 代理：市政工程處', key: null },
         { text: '標案：西區夜間路燈維運   | 窗口：UTIL-9C | 代理：市立電力工會', key: null },
-        { text: '標案：公糧儲運暨特約外包 | 窗口：ADDR-44B| 代理：L.C. 離岸清算代理', key: 'addr44b' },
+        { text: '標案：公糧儲運暨特約外包 | 窗口：ADDR-44B | 代理：L.C. 離岸清算代理', key: 'addr44b' },
         { text: '標案：北區冷鏈倉儲租賃   | 窗口：COLD-18 | 代理：農產聯合社', key: null },
         { text: '標案：港區氣象浮標採購   | 窗口：MAR-05  | 代理：港務局後勤科', key: null },
       ],
@@ -984,7 +990,7 @@
       radioTarget: 97.6,
       radioBand: '95–100 MHz',
       paperLeftTitle: '北港調度署／投射港・結構錠出口明細',
-      paperLeftNote: '老周鉛筆算式：「同一批公糧白手套的優先額度，上天後居然變成了結構錠……」',
+      paperLeftNote: (st) => `老周鉛筆算式：「同一批公糧白手套的優先額度，上天後居然變成了結構錠……」${st && st.flags['xiaoman-port-list'] ? '（已併入小滿抄單的北港裝船紀錄）' : ''}`,
       paperRightTitle: '北半球農情監測站・有效日照減量旬報',
       paperRightNote: '褪色黃條：「從他們把土彈上去，到天上那塊完工開始擋光——中間剛好隔著四十二天驗收期。」',
       pinLTitle: '剪報 A｜SEG-19/20/21 結構錠',
@@ -1001,11 +1007,6 @@
           { text: `02/25 批次 ${masked ? '██████' : 'SEG-20'} | 高純矽酸鹽結構錠（優先）   |  9,100 噸 | 高軌道集光節點`, key: 'seg42' },
           { text: `03/11 批次 ${masked ? '██████' : 'SEG-21'} | 高純矽酸鹽結構錠（優先）   | 10,600 噸 | 高軌道集光節點`, key: 'seg42' },
         ];
-        if (st.flags['xiaoman-port-list']) {
-          rows[1].text += ' ★小滿抄單';
-          rows[3].text += ' ★小滿抄單';
-          rows[4].text += ' ★小滿抄單';
-        }
         return rows;
       },
       rowsR: () => [
@@ -1200,7 +1201,7 @@
           <div class="ledger-list">
             ${rowsL.map((r) => `<button type="button" class="ledger-row" data-side="L" data-key="${r.key || ''}">${r.text}</button>`).join('')}
           </div>
-          <div class="hand-note">${dui.paperLeftNote}</div>
+          <div class="hand-note">${typeof dui.paperLeftNote === 'function' ? dui.paperLeftNote(storyState) : dui.paperLeftNote}</div>
         </div>
         <div class="real-paper tilt-r" id="paperRight">
           ${storyState.compared || storyState.completed ? '<div class="stamp-match">吻合</div>' : ''}
@@ -1655,7 +1656,7 @@
       .map(([k, v]) => `<li><strong>${REL_LABELS[k] || k}</strong>：${v}</li>`)
       .join('');
     const cluesHtml = storyState.clues.length
-      ? storyState.clues.map((cid) => `<li><strong>${cid}</strong>：${CLUE_TEXT[cid] || cid}</li>`).join('')
+      ? storyState.clues.map((cid) => `<li><strong>${CLUE_LABELS[cid] || cid}</strong>：${CLUE_TEXT[cid] || cid}</li>`).join('')
       : '<li style="color:#a49e8e;">尚未拉出線索</li>';
     const memHtml = storyState.memories.length
       ? storyState.memories.map((mid) => {
@@ -1769,7 +1770,7 @@
             <strong>切入路線：</strong>${tactic.title}（${tactic.desc}）
           </div>
           <div class="param-strip" id="paramStrip">
-            <div><strong>開局參數轉譯（buildMatchParams → 引擎接口）：</strong></div>
+            <div><strong>行動狀態預覽：</strong></div>
             <div>起手能量：${mp.energy} ｜ 踩拍窗：±${mp.rhythm ? mp.rhythm.winMs : 120} ms ｜ NOVA：skill ${mp.ai.skill.toFixed(2)} / cast ${mp.ai.castChance.toFixed(2)}</div>
             <div>桌面／路線增益：${formatTalents(mp.growth)}</div>
             <div>出戰卡組：${mp.loadout.join('、')} ｜ 出戰信念：${mp.pets.join(' ＋ ')}</div>
@@ -1781,7 +1782,7 @@
           <div style="font-weight:800;font-size:13px;">選擇這場節拍對決的結算結果（模擬回到桌面）：</div>
           <div class="sim-outcome-grid">
             <button type="button" class="outcome-btn" data-out="S"><strong>漂亮完成（S / A）</strong><br>帶回完整證據與最穩的收束。</button>
-            <button type="button" class="outcome-btn" data-out="B"><strong>勉強過關（B）</strong><br>部分缺損，隔天仍保有完整 3 格時段補查。</button>
+            <button type="button" class="outcome-btn" data-out="B"><strong>勉強過關（B）</strong><br>${dd.day === 4 ? '勉強帶走殘缺碎片，第一幕在緊繃中收束。' : '部分缺損，隔天仍保有完整 3 格時段補查。'}</button>
             <button type="button" class="outcome-btn" data-out="C"><strong>搞砸（C / Fail）</strong><br>付出代價並推高警戒，仍保留主線推進。</button>
           </div>
         </div>
@@ -1812,7 +1813,7 @@
         <ul>
           <li><strong>阿哲狀態：</strong>${st.relationships.azhe || ''}</li>
           <li><strong>新增記憶節點：</strong>${st.memoryNotes['that-night'] ? `「${st.memoryNotes['that-night'].label}」—— ${st.memoryNotes['that-night'].desc}` : '「那天晚上」'}</li>
-          <li><strong>信念網狀態：</strong>${beliefSummary}（流明：${BA.story.BELIEF_STATE_LABELS[lumeState] || lumeState}）</li>
+          <li><strong>信念網狀態：</strong>${beliefSummary}</li>
           <li><strong>累計線索 / 牌組：</strong>${st.clues.length} 條線索 ｜ ${st.deck.length} 張大牌（${st.deck.join('、')}）</li>
         </ul>
         <div class="unlock-banner">
@@ -1843,7 +1844,7 @@
       const nextDd = BA.story.getDayDef(storyState);
       const nextDui = DAY_UI[res.nextDay];
       const cardBlock = res.unlockedCard
-        ? `<div class="paper-quote-light" style="border-left-color:var(--teal);"><strong>先亮後冷｜人物交付新牌：</strong>老周遞給你 <strong>XVII 稅吏（${res.unlockedCard.id}）</strong>：<em>「${res.unlockedCard.note}」</em><br>緊接著下載條跳到 100%，不該屬於糧食期貨的高維參數矩陣開始滾動……</div>`
+        ? `<div class="paper-quote-light" style="border-left-color:var(--teal);"><strong>老周遞給你一張新手段：</strong><strong>XVII 稅吏（${res.unlockedCard.id}）</strong>——<em>「${res.unlockedCard.note}」</em><br>緊接著下載條跳到 100%，不該屬於糧食期貨的高維參數矩陣開始滾動……</div>`
         : '';
       openProp(`
         <div class="real-paper">
