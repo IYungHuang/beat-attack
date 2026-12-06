@@ -12,6 +12,7 @@ try {
   page.on('console', (m) => { if (m.type() === 'error') errors.push('console.error: ' + m.text()); });
   // old-format save: no cbSafe / novaLevel
   await page.addInitScript(() => {
+    window.__BA_TEST_NO_COSMOS = true;
     try {
       if (!localStorage.getItem('__seeded')) {
         localStorage.setItem('beat-attack-proto-v03', JSON.stringify({ coins: 40, owned: { FOG: 1 }, loadout: ['FOG'], starter: true, tut1: true, tut2: true }));
@@ -41,10 +42,10 @@ try {
   await page.click('#mMatch');
   await page.click('#ssConfirm');
   const start = page.locator('#btnStart');
-  if (await start.isVisible()) {
-    if (await start.isDisabled()) throw new Error('btnStart disabled (loadout/chart missing)');
-    await start.click();
-  }
+  await start.waitFor({ state: 'visible', timeout: 5000 });
+  if (await start.isDisabled()) throw new Error('btnStart disabled (loadout/chart missing)');
+  await start.click();
+  await page.waitForFunction(() => document.body.classList.contains('in-game'), null, { timeout: 15000 });
   const keys = ['a', 's', 'd', 'f', 'q', 'w', 'e', 'Space', 'j', 'k', 'l'];
   const t0 = Date.now();
   let i = 0;
