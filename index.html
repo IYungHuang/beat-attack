@@ -5035,6 +5035,7 @@ document.documentElement.dataset.theme = window.__theme;
 <script src="src/daily.js"></script>
 <script src="src/talents.js"></script>
 <script src="src/missions/earth.js"></script>
+<script src="src/missions/ring.js"></script>
 <script src="src/story.js"></script>
 <script src="src/storyUi.js"></script>
 <script src="src/music.js"></script>
@@ -5238,13 +5239,26 @@ function adoptSavedProfile(data) {
   // W15（Q-T6）：新存檔預設 easy；已存在的存檔沒有 novaLevel 時仍是 normal（舊存檔不動）。
   if (data && data.novaLevel === undefined) p.novaLevel = 'normal';
   if (data && data.story && window.BA && BA.story) p.story = BA.story.normalize(data.story);
+  if (data && data.storyFactions && typeof data.storyFactions === 'object' && window.BA && BA.story) {
+    p.storyFactions = {};
+    Object.keys(data.storyFactions).forEach((fid) => {
+      if (data.storyFactions[fid] && typeof data.storyFactions[fid] === 'object') {
+        p.storyFactions[fid] = BA.story.normalize(data.storyFactions[fid], fid);
+      }
+    });
+  }
   return p;
 }
 function storyStateOf(faction) {
   if (!window.BA || !BA.story) return null;
+  const f = faction || 'earth';
+  if (f !== 'earth') {
+    const raw = profile.storyFactions && profile.storyFactions[f];
+    return (raw && typeof raw === 'object') ? BA.story.normalize(raw, f) : BA.story.freshState(f);
+  }
   return (profile.story && typeof profile.story === 'object')
-    ? BA.story.normalize(profile.story, faction || 'earth')
-    : BA.story.freshState(faction || 'earth');
+    ? BA.story.normalize(profile.story, 'earth')
+    : BA.story.freshState('earth');
 }
 let profile = freshProfile();
 // B6：判定看 JSON.parse 出來的原始資料（不看合併預設值後的物件）；`tampered` 只存在記憶體，存檔裡的同名欄位一律忽略。
@@ -12750,7 +12764,12 @@ function finishStory() {
   const outcome = BA.story.gradeMatchResult({ score, goalScore: g.score, win: score > novaScore });
   const res = BA.story.resolveStrike(run.state, outcome);
   if (res.ok) {
-    profile.story = res.state;
+    const f = (res.state && res.state.faction) || 'earth';
+    if (f === 'earth') profile.story = res.state;
+    else {
+      profile.storyFactions = profile.storyFactions || {};
+      profile.storyFactions[f] = res.state;
+    }
     save();
   }
   lastStoryResult = { outcome, res, score, nova: novaScore, meta: run.meta, replay: lastReplay };
