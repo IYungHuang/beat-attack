@@ -1,5 +1,6 @@
-// Beat Attack — 地球篇（躁動・地下駭客據點）故事任務資料（Day 1–2）。
-// 依循 docs/design/earth-day1-prototype.md、earth-day2-prototype.md、factions-roster-and-cards.md、w30-faction-base-design.md。
+// Beat Attack — 地球篇（躁動・地下駭客據點）故事任務資料（Day 1–4）。
+// 依循 docs/design/earth-day1-prototype.md..earth-day4-prototype.md、factions-roster-and-cards.md、
+//      belief-network.md、story-timeline.md、w30-faction-base-design.md。
 // UMD：瀏覽器掛到 globalThis.BA.MISSIONS.earth；Node 以 module.exports 匯出 BA。不碰規則與 cfgHash。
 (function (root) {
   'use strict';
@@ -199,6 +200,252 @@
             label: '搞砸（C / Fail）',
             evidence: '《帳務系統異常警示紀錄》',
             nextHook: '驗證系統把我們踢出來了，老周臉色凝重地收起筆記：「明天開始換掉所有公開頻道接頭，但我們還是抄到了港口調度單號。」',
+          },
+        },
+      },
+      {
+        day: 3,
+        id: 'earth-d3',
+        title: '反推日照曲線：對賭大戶報價節點',
+        chartId: null, // 待製作人聽歌指定
+        novaLevel: 'normal',
+        novaRole: '北港大戶自營高頻交易與數據封鎖演算法',
+        powerMax: 3,
+        clue: {
+          id: 'C-03',
+          text: '從北港結構錠的發射噸位與 42 天驗收期，能反推戴森環下一波遮光擴張與地面遠期糧價暴衝日期。',
+        },
+        tactics: {
+          A: {
+            id: 'A',
+            tag: '路線 A｜低風險穩健',
+            title: '沿用老周的遠期期貨對沖窗口穩健切入',
+            desc: '判定容錯較高、不易推高外界警戒，穩拿這波反推利潤與完整附件。',
+            rhythmWinBonusMs: 30, // 【推測】
+            aiCastMult: 0.85,     // 【推測】
+            alertProtect: 1,
+          },
+          B: {
+            id: 'B',
+            tag: '路線 B｜風險換情報',
+            title: '在交易撮合瞬間拷貝港口異常回傳封包副本',
+            desc: '外界警戒上升，但通關後額外帶回一份跨出地球網段的簽章摘要。',
+            aiSkillDelta: 0.03,   // 【推測】
+            forceAlertUp: 1,
+            extraClue: {
+              id: 'cross-net-sig-d3',
+              text: '撮合瞬間截獲的跨地球網段異常回傳簽章摘要。',
+            },
+          },
+          C: {
+            id: 'C',
+            tag: '路線 C｜高難拚分',
+            title: '反向拉盤做空大戶高頻報價節點',
+            desc: '對手節拍攻勢極兇，但連擊得分倍率暴漲（搭配老電工交付的 I 過載者收益極高）。',
+            aiSkillDelta: 0.05,    // 【推測】
+            aiCastMult: 1.2,       // 【推測】
+            novaOnBeatDelta: 0.08, // 【推測】
+            talent: { flowMult: 0.25 }, // 【推測】
+          },
+        },
+        actions: {
+          radio: {
+            id: 'radio',
+            label: '短波收音機（95–100 MHz）',
+            cost: 1,
+            energyBonus: 20, // 【推測】開局緩衝能量 +20
+            talent: { ironWall: true }, // 【推測】
+            unlockFlag: 'm3-wholesale-power',
+          },
+          objD: {
+            id: 'objD',
+            label: '接洽黑市老電工',
+            cost: 1,
+            talent: { comboGuard: true, wrongPenaltyPct: 0.25 }, // 【推測】
+            unlockCard: {
+              id: 'OVERDRIVE',
+              source: '黑市老電工交付',
+              note: '保險絲燒了別來找我，記得先接好地線。—— 老電工',
+            },
+            relationship: { electrician: '街頭備援建立・幫地下室換上耐壓線圈' },
+            unlockFlag: 'electrician-met',
+          },
+          crt: {
+            id: 'crt',
+            label: 'CRT 追蹤 SEG-21 算力回傳源頭',
+            cost: 1,
+            talent: { controlResistPct: 0.25 }, // 【推測】
+            aiCastMult: 0.9, // 【推測】
+            alertProtect: 1,
+            unlockFlag: 'seg-containers-unmasked',
+          },
+        },
+        onResolve: {
+          unlockCard: {
+            id: 'SKIM',
+            source: '老周交付',
+            note: '這套遠期波動演算法我前公司花三年才寫出來，別弄丟了。—— 老周',
+          },
+        },
+        outcomes: {
+          S: {
+            label: '漂亮完成（S / A）',
+            evidence: '《完整異常參數碎片 M-FRAG-04》',
+            morningNote: '老周盯著螢幕收起全部笑意：「等等……光是算明年春天小麥收成，需要用到地球軌道以外的參數嗎？」',
+          },
+          B: {
+            label: '勉強過關（B）',
+            evidence: '《部分損毀的校驗碎片殘檔》',
+            morningNote: '資金進帳減半，碎片中段維度表遭強制切斷；明天 Day 4 仍維持完整 3 格夜班時段，可從 CRT 補抓快取殘片。',
+          },
+          C: {
+            label: '搞砸（C / Fail）',
+            evidence: '《快取殘片印出稿》',
+            morningNote: '阿哲立刻切掉外網主線：「這批封包不是券商自己的東西，剛才那一下可能已經回頭摸到我們的樓下了。」',
+          },
+        },
+      },
+      {
+        day: 4,
+        id: 'earth-d4',
+        title: '地下室清查突圍：保住 M-FRAG-04',
+        chartId: null, // 待製作人聽歌指定
+        novaLevel: 'normal',
+        novaRole: '戴森環駐地執法隊長',
+        powerMax: 3,
+        clue: {
+          id: 'C-04',
+          text: 'M-FRAG-04 來自往返延遲 2.56 秒的月球校驗模型（用途未知），戴森環駐地執法隊已封鎖巷口準備破門清查。',
+        },
+        tactics: {
+          A: {
+            id: 'A',
+            tag: '路線 A｜低風險撤離',
+            title: '切斷總閘隱匿、保住冷備份悄悄撤離',
+            desc: '判定容錯較高、不易推高總警戒，保住核心檔案但捨棄地下室桌面設備。',
+            rhythmWinBonusMs: 30, // 【推測】
+            aiCastMult: 0.85,     // 【推測】
+            alertProtect: 1,
+          },
+          B: {
+            id: 'B',
+            tag: '路線 B｜孤注廣播',
+            title: '撤離前強行向地下公網廣播碎片雜湊與切片',
+            desc: '外界警戒直接拉滿，但無論今晚勝負如何，都會替階段四留下無法抹除的外部鐵證。',
+            aiSkillDelta: 0.03, // 【推測】
+            forceAlertUp: 3,
+            extraClueAlways: true,
+            extraClue: {
+              id: 'public-hash-d4',
+              text: '撤離前向地下公網廣播的 M-FRAG-04 碎片雜湊與切片外部鐵證。',
+            },
+          },
+          C: {
+            id: 'C',
+            tag: '路線 C｜高難正面反制',
+            title: '過載地下室陣列反干擾執法隊掃描，替阿哲搶撤退時間',
+            desc: '執法隊攻勢極兇，但連擊得分倍率暴漲；打得夠漂亮能明顯減輕阿哲斷後的代價。',
+            aiSkillDelta: 0.06,    // 【推測】
+            aiCastMult: 1.25,      // 【推測】
+            novaOnBeatDelta: 0.1,  // 【推測】
+            talent: { flowMult: 0.3 }, // 【推測】
+          },
+        },
+        actions: {
+          radio: {
+            id: 'radio',
+            label: '攔截緊急短波（100–105 MHz）',
+            cost: 1,
+            energyBonus: 20, // 【推測】
+            talent: { ironWall: true }, // 【推測】
+            unlockFlag: 'ring-call-cut',
+          },
+          objD: {
+            id: 'objD',
+            label: '協助阿哲改寫跳板並抹除同伴痕跡',
+            cost: 1,
+            talent: { comboGuard: true, wrongPenaltyPct: 0.25 }, // 【推測】
+            synergyWithC: { flowMult: 0.15 }, // 【推測】
+            relationship: { azhe: '安全屋暗號已約定・協助佈設假跳板並抹除老周與小滿紀錄' },
+            unlockFlag: 'azhe-jumper-protected',
+          },
+          crt: {
+            id: 'crt',
+            label: 'CRT 強行備份 M-FRAG-04 原檔並解析執法特徵',
+            cost: 1,
+            talent: { controlResistPct: 0.25 }, // 【推測】
+            aiCastMult: 0.9, // 【推測】
+            alertProtect: 1,
+            unlockFlag: 'mfrag04-full-backup',
+          },
+        },
+        onResolve: {
+          memory: {
+            id: 'that-night',
+            label: '那天晚上',
+            desc: '地下室被查封前的暗橙餘暉與門鎖爆開的聲音。',
+          },
+          unlockFactions: ['ring', 'moon'],
+          beliefImpact: {
+            protectFlag: 'azhe-jumper-protected',
+            routeCProtectsS: true,
+            preferredTarget: 'LUME',
+            fallbackBelief: 'SCORCH',
+            outcomes: {
+              S: {
+                protected: {
+                  relationships: { azhe: '撤離脫身・三天後透過暗號單獨報平安' },
+                  flags: { 'azhe-safe-d4': true },
+                  beliefEffect: 'reinforce',
+                },
+                unprotected: {
+                  relationships: { azhe: '為斷後切斷所有對外頻段・只剩零星暗網留言暫時失聯' },
+                  flags: { 'azhe-missing-d4': true },
+                  beliefEffect: 'reinforce',
+                },
+              },
+              B: {
+                protected: {
+                  relationships: { azhe: '未能一同進安全屋・托人將備用硬體盒交給小滿轉遞（老周與小滿未受牽連）' },
+                  flags: { 'azhe-missing-d4': true, 'belief-cushioned-d4': true, 'allies-protected-d4': true },
+                  beliefEffect: 'none',
+                },
+                unprotected: {
+                  relationships: { azhe: '失聯／張力上升・未能一起進安全屋，只托人轉交備用硬體盒' },
+                  flags: { 'azhe-missing-d4': true },
+                  beliefEffect: 'shaken',
+                },
+              },
+              C: {
+                protected: {
+                  relationships: { azhe: '在巷口配電箱旁為掩護撤離遭執法隊帶走（已抹除老周與小滿紀錄）' },
+                  flags: { 'azhe-captured-d4': true, 'allies-protected-d4': true },
+                  beliefEffect: 'broken',
+                },
+                unprotected: {
+                  relationships: { azhe: '在巷口配電箱旁為掩護撤離遭執法隊帶走・同伴聯絡痕跡恐已外洩' },
+                  flags: { 'azhe-captured-d4': true },
+                  beliefEffect: 'broken',
+                },
+              },
+            },
+          },
+        },
+        outcomes: {
+          S: {
+            label: '漂亮完成（S / A）',
+            evidence: '《完整冷備份與 M-FRAG-04》',
+            nextHook: '安全屋顯示器將 2.56 秒月球模型碎片定格在中央——太陽系遠景裡的戴森環與月球正式點亮。',
+          },
+          B: {
+            label: '勉強過關（B）',
+            evidence: '《加密破損的 M-FRAG-04 備份》',
+            nextHook: '你從後巷排水道脫身，安全屋桌上的碎片仍鎖死在 2.56 秒延遲——太陽系遠景裡的戴森環與月球正式點亮。',
+          },
+          C: {
+            label: '搞砸（C / Fail）',
+            evidence: '《熱感紙與卡匣殘片》',
+            nextHook: '阿哲斷後被帶走，安全屋裡老周整晚沒說一句話；殘片上的 2.56 秒校驗碼點亮了太陽系遠景裡的戴森環與月球。',
           },
         },
       },

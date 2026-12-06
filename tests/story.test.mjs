@@ -1,6 +1,7 @@
-// W46 故事模式純邏輯狀態機＋開局參數轉譯層（src/missions/earth.js、src/story.js）
-// 驗證：舊存檔正規化與 saveguard 相容、Day 1–2 狀態轉移、S/B/C 動態承接、
-//       buildMatchParams 轉譯不改 cfgHash/CONFIG/RHYTHM_CFG、真實引擎＋無頭確定性重播一致。
+// W46 故事模式純邏輯狀態機＋開局參數轉譯層（src/missions/earth.js、src/story.js，涵蓋 Day 1–4）
+// 驗證：Day 1–2 舊存檔正規化與 saveguard 相容、Day 1–4 狀態轉移與 S/B/C 動態承接、
+//       記憶節點與信念動搖／斷線／重連、buildMatchParams 轉譯不改 cfgHash/CONFIG/RHYTHM_CFG、
+//       全流程 Day 1→4 真實引擎＋無頭確定性重播一致。
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
@@ -34,9 +35,12 @@ test('舊存檔正規化與 saveguard 零衝突相容', () => {
   assert.equal(sNull.day, 1);
   assert.equal(sNull.power, 3);
   assert.equal(sNull.alert, 'low');
+  assert.deepEqual(sNull.unlockedFactions, ['earth']);
+  assert.deepEqual(sNull.memories, []);
+  assert.deepEqual(sNull.beliefStates, {});
   assert.deepEqual(sNull, sEmpty);
 
-  // 壞欄位清洗：越界 day/power、無效 alert、未比對卻 redStringLinked、非法卡/信念 id
+  // 壞欄位清洗：越界 day/power、無效 alert、未比對卻 redStringLinked、非法卡/信念/陣營 id、記憶/信念狀態清洗
   const dirty = S.normalize({
     faction: 'unknown',
     day: 99,
@@ -47,12 +51,16 @@ test('舊存檔正規化與 saveguard 零衝突相容', () => {
     tacticId: 'Z',
     done: { radio: 1, objD: 0, extra: true },
     clues: ['C-01', '', 'C-01', 123],
+    memories: ['that-night', '', 'that-night', 42],
+    memoryNotes: { 'that-night': { label: '那天晚上', desc: 999 }, '': { label: 'bad' } },
     deck: ['NO_SUCH_CARD', 'FOG', 'FOG', 'OVERDRIVE'],
     beliefs: ['FAKE_PET', 'REND', 'LUME', 'SCORCH'],
+    beliefStates: { FAKE_PET: 'broken', LUME: 'invalid', NOCT: 'shaken', SCORCH: 'broken' },
+    unlockedFactions: ['mars', 'ring', 'ring'],
     outcomes: { 1: 'S', 2: 'BAD', x: 'S' },
   });
   assert.equal(dirty.faction, 'earth');
-  assert.equal(dirty.day, 2);
+  assert.equal(dirty.day, 4);
   assert.equal(dirty.power, 0);
   assert.equal(dirty.alert, 'low');
   assert.equal(dirty.compared, false);
@@ -60,15 +68,59 @@ test('舊存檔正規化與 saveguard 零衝突相容', () => {
   assert.equal(dirty.tacticId, null);
   assert.deepEqual(dirty.done, { radio: true, objD: false, crt: false });
   assert.deepEqual(dirty.clues, ['C-01']);
+  assert.deepEqual(dirty.memories, ['that-night']);
+  assert.deepEqual(dirty.memoryNotes, { 'that-night': { label: '那天晚上', desc: '' } });
   assert.deepEqual(dirty.deck, ['FOG', 'OVERDRIVE']);
   assert.deepEqual(dirty.beliefs, ['REND', 'LUME']);
+  assert.deepEqual(dirty.beliefStates, { NOCT: 'shaken', SCORCH: 'broken' });
+  assert.deepEqual(dirty.unlockedFactions, ['earth', 'ring']);
   assert.deepEqual(dirty.outcomes, { 1: 'S' });
+
+  // 已斷線（broken）的信念不得殘留於出戰 beliefs，但仍保留在 beliefStates（紅筆劃線痕跡）
+  const brokenStrip = S.normalize({
+    beliefs: ['LUME', 'NOCT'],
+    beliefStates: { LUME: 'broken', NOCT: 'broken' },
+  });
+  assert.equal(brokenStrip.beliefStates.LUME, 'broken');
+  assert.equal(brokenStrip.beliefStates.NOCT, 'broken');
+  assert.equal(brokenStrip.beliefs.includes('LUME'), false);
+  assert.equal(brokenStrip.beliefs.includes('NOCT'), false);
+  assert.equal(brokenStrip.beliefs.length, 1);
+
+  // Day 1–2 舊格式存檔（無 memories／memoryNotes／beliefStates／unlockedFactions）：無痛補齊預設值
+  const legacyD2Save = {
+    v: 1,
+    faction: 'earth',
+    day: 2,
+    power: 3,
+    alert: 'warn',
+    compared: false,
+    redStringLinked: false,
+    tacticId: null,
+    done: { radio: false, objD: false, crt: false },
+    clues: ['C-01'],
+    flags: { 'azhe-hop-tip': true },
+    relationships: { laozhou: '信賴上升' },
+    deck: ['FORESIGHT', 'FOG', 'ABSORB'],
+    cardNotes: {},
+    beliefs: ['LUME', 'NOCT'],
+    outcomes: { 1: 'B' },
+    completed: false,
+  };
+  const upgraded = S.normalize(legacyD2Save);
+  assert.equal(upgraded.day, 2);
+  assert.equal(upgraded.completed, false);
+  assert.deepEqual(upgraded.memories, []);
+  assert.deepEqual(upgraded.memoryNotes, {});
+  assert.deepEqual(upgraded.beliefStates, {});
+  assert.deepEqual(upgraded.unlockedFactions, ['earth']);
+  assert.deepEqual(upgraded.beliefs, ['LUME', 'NOCT']);
 
   // saveguard v2Checksum 只認既有 V2_FIELDS；profile 附帶 story 不影響簽章與 verifySave
   const prof = { coins: 120, wins: 3, owned: { FOG: 1 }, loadout: ['FOG'], cardLevels: {}, cardBranches: {} };
   const signed = Object.assign({}, prof, BA.saveguard.sign(prof));
   assert.equal(BA.saveguard.verifySave(signed).status, 'ok');
-  const withStory = Object.assign({}, signed, { story: S.freshState('earth') });
+  const withStory = Object.assign({}, signed, { story: upgraded });
   assert.equal(BA.saveguard.v2Checksum(withStory), BA.saveguard.v2Checksum(signed));
   const v = BA.saveguard.verifySave(withStory);
   assert.equal(v.status, 'ok');
@@ -198,12 +250,12 @@ test('Day 1 → Day 2 的 S／B／C 承接與 Day 2 結束流轉', () => {
 
   const d2End = S.resolveStrike(d2Xiao.state, 'S');
   assert.equal(d2End.ok, true);
-  assert.equal(d2End.nextDay, null);
-  assert.equal(d2End.state.completed, true);
-  assert.equal(d2End.state.power, 0);
+  assert.equal(d2End.nextDay, 3);
+  assert.equal(d2End.state.day, 3);
+  assert.equal(d2End.state.completed, false);
+  assert.equal(d2End.state.power, 3);
   assert.equal(d2End.state.outcomes['2'], 'S');
-  assert.equal(S.getDayDef(d2End.state), null);
-  assert.equal(S.buildMatchParams(d2End.state), null);
+  assert.equal(S.getDayDef(d2End.state).id, 'earth-d3');
   assert.equal(S.gradeMatchResult({ score: 3000, goalScore: 2600, win: false }), 'S');
   assert.equal(S.gradeMatchResult({ score: 1700, goalScore: 2600, win: false }), 'B');
   assert.equal(S.gradeMatchResult({ score: 1200, goalScore: 2600, win: false }), 'C');
@@ -339,4 +391,302 @@ test('端對端整合：故事轉譯參數進真實引擎與 BA.replaySolo 逐�
   assert.equal(after.ok, true);
   assert.equal(after.state.day, 2);
   assert.equal(after.state.power, 3);
+});
+
+function advanceDaysTo(targetDay, opts = {}) {
+  let st = S.freshState('earth');
+  for (let d = 1; d < targetDay; d++) {
+    st = S.markCompared(st).state;
+    st = S.linkRedString(st).state;
+    st = S.pickTactic(st, opts.tacticId || 'A').state;
+    if (d === 2 && opts.prepD2Radio) st = S.performPrep(st, 'radio').state;
+    if (d === 3 && opts.prepD3ObjD) st = S.performPrep(st, 'objD').state;
+    st = S.resolveStrike(st, opts.outcome || 'S').state;
+  }
+  return st;
+}
+
+test('Day 3 流程：老電工解鎖 OVERDRIVE、短波／CRT 籌備、結算老周交付 SKIM 並進 Day 4', () => {
+  const baseD3 = advanceDaysTo(3, { prepD2Radio: true });
+  assert.equal(baseD3.day, 3);
+  assert.equal(baseD3.power, 3);
+
+  let st = S.markCompared(baseD3).state;
+  assert.ok(st.clues.includes('C-03'));
+  st = S.linkRedString(st).state;
+  st = S.pickTactic(st, 'B').state;
+
+  const rRadio = S.performPrep(st, 'radio');
+  assert.equal(rRadio.ok, true);
+  assert.equal(rRadio.state.flags['m3-wholesale-power'], true);
+
+  const rElec = S.performPrep(rRadio.state, 'objD');
+  assert.equal(rElec.ok, true);
+  assert.equal(rElec.unlockedCard.id, 'OVERDRIVE');
+  assert.ok(rElec.state.deck.includes('OVERDRIVE'));
+  assert.match(rElec.state.cardNotes.OVERDRIVE.note, /地線/);
+  assert.ok(rElec.state.relationships.electrician);
+  assert.equal(rElec.state.flags['electrician-met'], true);
+
+  // 驗證短波＋老電工轉譯參數
+  const p3RadioElec = S.buildMatchParams(rElec.state, { chartId: 'night', seed: 301 });
+  assert.equal(p3RadioElec.energy, 60);
+  assert.equal(p3RadioElec.growth.talent.ironWall, true);
+  assert.equal(p3RadioElec.growth.talent.comboGuard, true);
+  assert.equal(p3RadioElec.growth.talent.wrongPenaltyPct, 0.25);
+
+  // 驗證單走 CRT 追蹤與對局轉譯
+  const rCrt = S.performPrep(st, 'crt');
+  assert.equal(rCrt.ok, true);
+  assert.equal(rCrt.state.flags['seg-containers-unmasked'], true);
+  const p3Crt = S.buildMatchParams(rCrt.state, { chartId: 'night', seed: 302 });
+  assert.equal(p3Crt.growth.talent.controlResistPct, 0.25);
+
+  // S / B / C 結算：皆解鎖 SKIM＋老周便利貼、進 Day 4 且電力恢復 3；路線 B 僅在 S/B 帶回跨網簽章線索
+  for (const out of ['S', 'B', 'C']) {
+    const res = S.resolveStrike(rElec.state, out);
+    assert.equal(res.ok, true);
+    assert.equal(res.nextDay, 4);
+    assert.equal(res.state.day, 4);
+    assert.equal(res.state.power, 3);
+    assert.equal(res.state.completed, false);
+    assert.equal(res.unlockedCard.id, 'SKIM');
+    assert.ok(res.state.deck.includes('SKIM'));
+    assert.match(res.state.cardNotes.SKIM.note, /三年/);
+    assert.equal(res.state.clues.includes('cross-net-sig-d3'), out !== 'C');
+  }
+});
+
+test('Day 4 流程：S／B／C × 保護行動 ② 矩陣、記憶節點、信念動搖／斷線／重連與解鎖戴森環／月球', () => {
+  function readyD4(tacticId, preps = [], beliefs = null) {
+    let st = advanceDaysTo(4, { prepD2Radio: true, prepD3ObjD: true });
+    if (beliefs) st = S.pickBeliefs(st, beliefs).state;
+    st = S.markCompared(st).state;
+    assert.ok(st.clues.includes('C-04'));
+    st = S.linkRedString(st).state;
+    st = S.pickTactic(st, tacticId).state;
+    for (const a of preps) st = S.performPrep(st, a).state;
+    return st;
+  }
+
+  // 1) S + objD（保護）：阿哲報平安、LUME 強化維持 linked、生成記憶「那天晚上」、解鎖環與月球、主線完成
+  const stSProt = readyD4('A', ['objD']);
+  const resSProt = S.resolveStrike(stSProt, 'S');
+  assert.equal(resSProt.ok, true);
+  assert.equal(resSProt.nextDay, null);
+  assert.equal(resSProt.state.completed, true);
+  assert.equal(resSProt.state.power, 0);
+  assert.equal(S.getDayDef(resSProt.state), null);
+  assert.equal(S.buildMatchParams(resSProt.state), null);
+  assert.equal(resSProt.state.flags['azhe-safe-d4'], true);
+  assert.equal(resSProt.state.flags['belief-reinforced:LUME'], true);
+  assert.equal(S.getBeliefState(resSProt.state, 'LUME'), 'linked');
+  assert.equal(resSProt.memoryAdded.id, 'that-night');
+  assert.deepEqual(resSProt.state.memories, ['that-night']);
+  assert.match(resSProt.state.memoryNotes['that-night'].label, /那天晚上/);
+  assert.deepEqual(resSProt.unlockedFactions, ['ring', 'moon']);
+  assert.deepEqual(resSProt.state.unlockedFactions, ['earth', 'ring', 'moon']);
+
+  // 2) S + 路線 C（即使未做 objD 仍助阿哲脫身）；且路線 C + objD 協同加成 flowMult = 0.3 + 0.15 = 0.45
+  const stSCRaw = readyD4('C', []);
+  const resSC = S.resolveStrike(stSCRaw, 'S');
+  assert.equal(resSC.state.flags['azhe-safe-d4'], true);
+  const stSCPrep = readyD4('C', ['radio', 'objD']);
+  const pD4C = S.buildMatchParams(stSCPrep, { chartId: 'night', seed: 401 });
+  assert.equal(pD4C.energy, 60);
+  assert.ok(Math.abs(pD4C.growth.talent.flowMult - 0.45) < 1e-9, 'Day 4 路線 C (0.3) + 行動 ② (0.15)');
+
+  // 3) S + 路線 A 無保護：阿哲暫時失聯、信念維持連通
+  const resSMiss = S.resolveStrike(readyD4('A', []), 'S');
+  assert.equal(resSMiss.state.flags['azhe-missing-d4'], true);
+  assert.equal(S.getBeliefState(resSMiss.state, 'LUME'), 'linked');
+  assert.deepEqual(resSMiss.state.unlockedFactions, ['earth', 'ring', 'moon']);
+
+  // 4) B × 未保護 vs 已保護：未保護時 LUME 轉為動搖（shaken），已保護則緩和維持 linked
+  const resBUnprot = S.resolveStrike(readyD4('A', []), 'B');
+  assert.equal(resBUnprot.state.flags['azhe-missing-d4'], true);
+  assert.equal(S.getBeliefState(resBUnprot.state, 'LUME'), 'shaken');
+  assert.deepEqual(resBUnprot.beliefChange, { beliefId: 'LUME', from: 'linked', to: 'shaken', removedFromActive: false });
+  assert.ok(resBUnprot.state.beliefs.includes('LUME'), '動搖後仍暫留於待命信念池');
+  assert.deepEqual(resBUnprot.state.unlockedFactions, ['earth', 'ring', 'moon']);
+
+  const resBProt = S.resolveStrike(readyD4('A', ['objD']), 'B');
+  assert.equal(resBProt.state.flags['azhe-missing-d4'], true);
+  assert.equal(resBProt.state.flags['belief-cushioned-d4'], true);
+  assert.equal(resBProt.state.flags['allies-protected-d4'], true);
+  assert.equal(S.getBeliefState(resBProt.state, 'LUME'), 'linked');
+  assert.equal(resBProt.beliefChange, undefined);
+
+  // 5) C + 路線 B（未保護）：警戒拉滿至 high、必定留下公網鐵證 public-hash-d4、LUME 斷線並移出出戰列表與禁止再選、可於後續重連
+  const resCB = S.resolveStrike(readyD4('B', []), 'C');
+  assert.equal(resCB.state.alert, 'high');
+  assert.ok(resCB.state.clues.includes('public-hash-d4'), 'Day 4 路線 B 即使 C 也留下公網廣播鐵證');
+  assert.equal(resCB.state.flags['public-hash-d4'], true);
+  assert.equal(resCB.state.flags['azhe-captured-d4'], true);
+  assert.equal(S.getBeliefState(resCB.state, 'LUME'), 'broken');
+  assert.deepEqual(resCB.beliefChange, { beliefId: 'LUME', from: 'linked', to: 'broken', removedFromActive: true });
+  assert.deepEqual(resCB.state.beliefs, ['NOCT']);
+  assert.deepEqual(resCB.state.memories, ['that-night']);
+  assert.deepEqual(resCB.state.unlockedFactions, ['earth', 'ring', 'moon']);
+
+  const pickBroken = S.pickBeliefs(resCB.state, ['LUME', 'NOCT']);
+  assert.equal(pickBroken.ok, false);
+  assert.equal(pickBroken.reason, 'belief-broken');
+  assert.deepEqual(pickBroken.brokenIds, ['LUME']);
+
+  const pickValid = S.pickBeliefs(resCB.state, ['NOCT', 'SCORCH']);
+  assert.equal(pickValid.ok, true);
+  assert.deepEqual(pickValid.state.beliefs, ['NOCT', 'SCORCH']);
+
+  const rec = S.reconnectBelief(resCB.state, 'LUME');
+  assert.equal(rec.ok, true);
+  assert.equal(rec.from, 'broken');
+  assert.equal(rec.to, 'linked');
+  assert.equal(S.getBeliefState(rec.state, 'LUME'), 'linked');
+  assert.equal(rec.state.flags['reconnected:LUME'], true);
+  assert.equal(S.pickBeliefs(rec.state, ['LUME', 'NOCT']).ok, true);
+
+  // 6) 若僅攜帶 LUME 一顆信念就遭遇 C 斷線：補入備援信念 SCORCH（不卡空池）
+  const resOnlyLumeC = S.resolveStrike(readyD4('A', [], ['LUME']), 'C');
+  assert.equal(S.getBeliefState(resOnlyLumeC.state, 'LUME'), 'broken');
+  assert.deepEqual(resOnlyLumeC.state.beliefs, ['SCORCH']);
+
+  // 7) C + objD（保護）：雖同樣失去 LUME 與阿哲被帶走，但保住老周與小滿紀錄不致牽連
+  const resCProt = S.resolveStrike(readyD4('A', ['objD']), 'C');
+  assert.equal(resCProt.state.flags['azhe-captured-d4'], true);
+  assert.equal(resCProt.state.flags['allies-protected-d4'], true);
+  assert.equal(S.getBeliefState(resCProt.state, 'LUME'), 'broken');
+  assert.deepEqual(resCProt.state.unlockedFactions, ['earth', 'ring', 'moon']);
+});
+
+test('全流程 Day 1 → Day 4 端對端真實引擎＋BA.replaySolo 逐位元確定性重播驗證', () => {
+  const hashBefore = BA.cfgHash();
+  const cfgBefore = JSON.stringify(BA.CONFIG);
+  const rhythmBefore = JSON.stringify(BA.RHYTHM_CFG);
+
+  function runAndVerifyReplay(params, seed) {
+    const rep = {
+      v: 1,
+      cfg: BA.cfgHash(),
+      chart: params.chartId,
+      seed,
+      kind: 'match',
+      s0: 1.5,
+      laneGapMs: 0,
+      maxEmptyMs: 0,
+      dropChance: BA.CONFIG.dropChance,
+      loadout: params.loadout.slice(),
+      levels: {},
+      branches: {},
+      growth: params.growth,
+      novaOn: true,
+      ai: params.ai,
+      nova: params.novaLevel,
+      energy: params.energy,
+      rhythm: params.rhythm,
+      pets: params.pets,
+      inputs: [],
+    };
+    const b = BA.buildSoloMatch(rep), m = b.match, d = b.driver, stepSec = b.env.step();
+    assert.equal(m.sides[0].energy, params.energy, '故事起手能量注入真實引擎');
+    let a = seed >>> 0;
+    const rnd = () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+    const seen = new Set(), plan = [];
+    const end = rep.s0 + b.env.totalSteps * stepSec + 3;
+    for (let now = rep.s0; now < end && !m.world.ended; now += 0.025) {
+      d.advanceTo(now);
+      const me = m.sides[0];
+      for (const id of BA.MATCH_TRACK_IDS) {
+        const c = me.tops[id];
+        if (c && !seen.has(c) && m.world.tracks[id].active) {
+          seen.add(c);
+          if (m.cardIsTarget(c, me.prevs[id]) && !c.trap) plan.push([now + 4 * stepSec, id]);
+        }
+      }
+      if (rnd() < 0.005) plan.push([now + 0.04, String(Math.floor(rnd() * 3))]);
+      plan.sort((x, y) => x[0] - y[0]);
+      while (plan.length && plan[0][0] <= now) {
+        const [, code] = plan.shift();
+        const ms = d.ms(now - 0.01);
+        rep.inputs.push([ms, code, d.grid]);
+        m.input(0, BA.replayAct(code), d.at(ms));
+      }
+    }
+    d.advanceTo(end);
+    rep.result = { score: m.sides[0].score, maxCombo: m.sides[0].maxCombo, hits: m.sides[0].hits, nova: m.sides[1].score };
+    const replayed = BA.replaySolo(JSON.parse(JSON.stringify(rep)));
+    assert.deepEqual(
+      { score: replayed.me.score, maxCombo: replayed.me.maxCombo, hits: replayed.me.hits, nova: replayed.nova.score },
+      rep.result,
+      `Day ${params.meta.day} BA.replaySolo 重播結果逐位元一致`
+    );
+    return { rep, replayed };
+  }
+
+  let st = S.freshState('earth');
+
+  // Day 1：A 路線 + 短波
+  st = S.markCompared(st).state;
+  st = S.linkRedString(st).state;
+  st = S.pickTactic(st, 'A').state;
+  st = S.performPrep(st, 'radio').state;
+  const p1 = S.buildMatchParams(st, { chartId: 'night', seed: 201 });
+  runAndVerifyReplay(p1, 201);
+  st = S.resolveStrike(st, 'S').state;
+  assert.equal(st.day, 2);
+
+  // Day 2：B 路線 + 短波（解鎖 DECOY）+ 小滿
+  st = S.markCompared(st).state;
+  st = S.linkRedString(st).state;
+  st = S.pickTactic(st, 'B').state;
+  st = S.performPrep(st, 'radio').state;
+  st = S.performPrep(st, 'objD').state;
+  assert.ok(st.deck.includes('DECOY'));
+  const p2 = S.buildMatchParams(st, { chartId: 'night', seed: 202, loadout: ['DECOY', 'FORESIGHT', 'FOG'] });
+  runAndVerifyReplay(p2, 202);
+  st = S.resolveStrike(st, 'S').state;
+  assert.equal(st.day, 3);
+  assert.ok(st.clues.includes('high-orbit-tag-d2'));
+
+  // Day 3：C 路線 + 黑市老電工（解鎖 OVERDRIVE）+ CRT
+  st = S.markCompared(st).state;
+  st = S.linkRedString(st).state;
+  st = S.pickTactic(st, 'C').state;
+  st = S.performPrep(st, 'objD').state;
+  st = S.performPrep(st, 'crt').state;
+  assert.ok(st.deck.includes('OVERDRIVE'));
+  const p3 = S.buildMatchParams(st, { chartId: 'night', seed: 203, loadout: ['OVERDRIVE', 'DECOY', 'FOG'] });
+  runAndVerifyReplay(p3, 203);
+  const res3 = S.resolveStrike(st, 'S');
+  assert.equal(res3.unlockedCard.id, 'SKIM');
+  st = res3.state;
+  assert.equal(st.day, 4);
+  assert.ok(st.deck.includes('SKIM'));
+
+  // Day 4：C 路線 + 短波 + 協助阿哲佈跳板，並攜帶物語組出牌 OVERDRIVE/SKIM/DECOY 實跑重播
+  st = S.markCompared(st).state;
+  st = S.linkRedString(st).state;
+  st = S.pickTactic(st, 'C').state;
+  st = S.performPrep(st, 'radio').state;
+  st = S.performPrep(st, 'objD').state;
+  const p4 = S.buildMatchParams(st, { chartId: 'night', seed: 204, loadout: ['OVERDRIVE', 'SKIM', 'DECOY'] });
+  assert.equal(p4.energy, 60);
+  assert.equal(p4.growth.talent.ironWall, true);
+  assert.equal(p4.growth.talent.comboGuard, true);
+  assert.ok(Math.abs(p4.growth.talent.flowMult - 0.45) < 1e-9);
+  assert.deepEqual(p4.loadout, ['OVERDRIVE', 'SKIM', 'DECOY']);
+  runAndVerifyReplay(p4, 204);
+
+  const res4 = S.resolveStrike(st, 'S');
+  st = res4.state;
+  assert.equal(st.completed, true);
+  assert.equal(st.power, 0);
+  assert.ok(st.deck.includes('DECOY') && st.deck.includes('OVERDRIVE') && st.deck.includes('SKIM'));
+  assert.ok(st.memories.includes('that-night'));
+  assert.deepEqual(st.unlockedFactions, ['earth', 'ring', 'moon']);
+  assert.equal(st.flags['azhe-safe-d4'], true);
+
+  assert.equal(BA.cfgHash(), hashBefore, 'BA.cfgHash() 全程零變動');
+  assert.equal(JSON.stringify(BA.CONFIG), cfgBefore, 'BA.CONFIG 全程零變動');
+  assert.equal(JSON.stringify(BA.RHYTHM_CFG), rhythmBefore, 'BA.RHYTHM_CFG 全程零變動');
 });
