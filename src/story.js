@@ -1,0 +1,475 @@
+// Beat Attack — 故事模式純邏輯狀態機與開局參數轉譯層（W46 底層）。
+// 依循 docs/design/w30-faction-base-design.md §3/§6、earth-day1-prototype.md、earth-day2-prototype.md。
+// UMD：瀏覽器掛到 globalThis.BA.story；Node 以 module.exports 匯出 BA.story。
+// 設計原則：
+//   1. 完全純函式，不碰 DOM、不讀寫 localStorage、不就地突變輸入 state、不動 BA.CONFIG / BA.RHYTHM_CFG / BA.cfgHash()。
+//   2. 戰術分岔與桌面籌備透過 buildMatchParams() 轉譯為 { energy, ai, rhythm, growth } 注入既有引擎接口；
+//      故事局不疊加自由模式天賦樹（profile.talents），信念網照常以 pets 傳入。
+(function (root) {
+  'use strict';
+  var BA = root.BA = root.BA || {};
+
+  var ALERT_LEVELS = ['low', 'warn', 'mid', 'high'];
+  var ALERT_LABELS = { low: '低', warn: '微升', mid: '中', high: '高' };
+  var DONE_KEYS = ['radio', 'objD', 'crt'];
+
+  function clamp(v, lo, hi) { return v < lo ? lo : v > hi ? hi : v; }
+  function cloneObj(o) {
+    var out = {};
+    if (!o || typeof o !== 'object') return out;
+    Object.keys(o).forEach(function (k) { out[k] = o[k]; });
+    return out;
+  }
+  function cloneDone(d) {
+    var out = {};
+    DONE_KEYS.forEach(function (k) { out[k] = !!(d && d[k]); });
+    return out;
+  }
+  function cloneState(s) {
+    return {
+      v: s.v,
+      faction: s.faction,
+      day: s.day,
+      power: s.power,
+      alert: s.alert,
+      compared: s.compared,
+      redStringLinked: s.redStringLinked,
+      tacticId: s.tacticId,
+      done: cloneDone(s.done),
+      clues: s.clues.slice(),
+      flags: cloneObj(s.flags),
+      relationships: cloneObj(s.relationships),
+      deck: s.deck.slice(),
+      cardNotes: JSON.parse(JSON.stringify(s.cardNotes || {})),
+      beliefs: s.beliefs.slice(),
+      outcomes: cloneObj(s.outcomes),
+      completed: !!s.completed,
+    };
+  }
+
+  function missionOf(faction) {
+    var m = BA.MISSIONS || {};
+    return (faction && m[faction]) || m.earth || null;
+  }
+  function dayDefFor(mission, dayNum) {
+    if (!mission || !Array.isArray(mission.days)) return null;
+    for (var i = 0; i < mission.days.length; i++) {
+      if (mission.days[i] && mission.days[i].day === dayNum) return mission.days[i];
+    }
+    return null;
+  }
+  function validCardId(id) {
+    if (typeof id !== 'string' || !id) return false;
+    var abil = BA.CONFIG && BA.CONFIG.abil;
+    if (abil) return Object.prototype.hasOwnProperty.call(abil, id);
+    return true;
+  }
+  function validBeliefId(id) {
+    if (typeof id !== 'string' || !id) return false;
+    if (BA.petById) return !!BA.petById(id);
+    if (Array.isArray(BA.PETS)) return BA.PETS.some(function (p) { return p && p.id === id; });
+    return true;
+  }
+  function isPassiveCard(id) {
+    var passives = BA.CONFIG && BA.CONFIG.abilPassive;
+    return Array.isArray(passives) && passives.indexOf(id) >= 0;
+  }
+  function uniqFilter(arr, pred, limit) {
+    var out = [], seen = {};
+    if (!Array.isArray(arr)) return out;
+    for (var i = 0; i < arr.length; i++) {
+      var x = arr[i];
+      if (typeof x !== 'string' || !x || seen[x]) continue;
+      if (pred && !pred(x)) continue;
+      seen[x] = true;
+      out.push(x);
+      if (limit && out.length >= limit) break;
+    }
+    return out;
+  }
+
+  function freshState(faction) {
+    var f = faction || 'earth';
+    var m = missionOf(f);
+    var d1 = dayDefFor(m, 1);
+    return {
+      v: 1,
+      faction: (m && m.faction) || f,
+      day: 1,
+      power: (d1 && d1.powerMax) || 3,
+      alert: 'low',
+      compared: false,
+      redStringLinked: false,
+      tacticId: null,
+      done: cloneDone(null),
+      clues: [],
+      flags: {},
+      relationships: cloneObj(m && m.initialRelationships),
+      deck: (m && Array.isArray(m.initialDeck) ? m.initialDeck : ['FORESIGHT', 'FOG', 'ABSORB']).slice(),
+      cardNotes: {},
+      beliefs: (m && Array.isArray(m.initialBeliefs) ? m.initialBeliefs : ['LUME', 'NOCT']).slice(),
+      outcomes: {},
+      completed: false,
+    };
+  }
+
+  function normalize(raw, faction) {
+    var reqFaction = (raw && typeof raw === 'object' && typeof raw.faction === 'string' && BA.MISSIONS && BA.MISSIONS[raw.faction])
+      ? raw.faction
+      : (faction || 'earth');
+    var base = freshState(reqFaction);
+    if (!raw || typeof raw !== 'object') return base;
+    var m = missionOf(base.faction);
+    var maxDay = (m && Array.isArray(m.days) && m.days.length) ? m.days[m.days.length - 1].day : 1;
+
+    var out = cloneState(base);
+    out.completed = !!raw.completed;
+    var dNum = typeof raw.day === 'number' && isFinite(raw.day) ? Math.floor(raw.day) : 1;
+    out.day = clamp(dNum, 1, maxDay);
+    var dd = dayDefFor(m, out.day) || { powerMax: 3, tactics: {} };
+    var pMax = dd.powerMax || 3;
+    if (out.completed) {
+      out.day = maxDay;
+      out.power = 0;
+    } else if (typeof raw.power === 'number' && isFinite(raw.power)) {
+      out.power = clamp(Math.floor(raw.power), 0, pMax);
+    } else {
+      out.power = pMax;
+    }
+
+    out.alert = ALERT_LEVELS.indexOf(raw.alert) >= 0 ? raw.alert : 'low';
+    out.compared = !!raw.compared;
+    out.redStringLinked = out.compared && !!raw.redStringLinked;
+    out.tacticId = (out.redStringLinked && typeof raw.tacticId === 'string' && dd.tactics && Object.prototype.hasOwnProperty.call(dd.tactics, raw.tacticId))
+      ? raw.tacticId
+      : null;
+    out.done = cloneDone(raw.done);
+    out.clues = uniqFilter(raw.clues);
+
+    if (raw.flags && typeof raw.flags === 'object' && !Array.isArray(raw.flags)) {
+      Object.keys(raw.flags).forEach(function (k) {
+        var v = raw.flags[k];
+        if (typeof v === 'boolean' || typeof v === 'number' || typeof v === 'string') out.flags[k] = v;
+      });
+    }
+    if (raw.relationships && typeof raw.relationships === 'object' && !Array.isArray(raw.relationships)) {
+      Object.keys(raw.relationships).forEach(function (k) {
+        if (typeof raw.relationships[k] === 'string') out.relationships[k] = raw.relationships[k];
+      });
+    }
+    var deck = uniqFilter(raw.deck, validCardId);
+    if (deck.length) out.deck = deck;
+
+    if (raw.cardNotes && typeof raw.cardNotes === 'object' && !Array.isArray(raw.cardNotes)) {
+      Object.keys(raw.cardNotes).forEach(function (k) {
+        var cn = raw.cardNotes[k];
+        if (validCardId(k) && cn && typeof cn === 'object') {
+          out.cardNotes[k] = {
+            source: typeof cn.source === 'string' ? cn.source : '',
+            note: typeof cn.note === 'string' ? cn.note : '',
+          };
+        }
+      });
+    }
+    var beliefs = uniqFilter(raw.beliefs, validBeliefId, 2);
+    if (beliefs.length) out.beliefs = beliefs;
+
+    if (raw.outcomes && typeof raw.outcomes === 'object' && !Array.isArray(raw.outcomes)) {
+      Object.keys(raw.outcomes).forEach(function (k) {
+        var v = raw.outcomes[k];
+        if ((v === 'S' || v === 'B' || v === 'C') && /^\d+$/.test(k)) out.outcomes[k] = v;
+      });
+    }
+    return out;
+  }
+
+  function getDayDef(state) {
+    var s = normalize(state);
+    if (s.completed) return null;
+    return dayDefFor(missionOf(s.faction), s.day);
+  }
+
+  function markCompared(state) {
+    var s = normalize(state);
+    var dd = getDayDef(s);
+    if (!dd) return { ok: false, reason: 'completed', state: s };
+    var next = cloneState(s);
+    next.compared = true;
+    if (dd.clue && dd.clue.id && next.clues.indexOf(dd.clue.id) < 0) next.clues.push(dd.clue.id);
+    return { ok: true, state: next };
+  }
+
+  function linkRedString(state) {
+    var s = normalize(state);
+    var dd = getDayDef(s);
+    if (!dd) return { ok: false, reason: 'completed', state: s };
+    if (!s.compared) return { ok: false, reason: 'need-compare', state: s };
+    var next = cloneState(s);
+    next.redStringLinked = true;
+    return { ok: true, state: next };
+  }
+
+  function pickTactic(state, tacticId) {
+    var s = normalize(state);
+    var dd = getDayDef(s);
+    if (!dd) return { ok: false, reason: 'completed', state: s };
+    if (!s.redStringLinked) return { ok: false, reason: 'need-red-string', state: s };
+    if (!dd.tactics || !Object.prototype.hasOwnProperty.call(dd.tactics, tacticId)) {
+      return { ok: false, reason: 'bad-tactic', state: s };
+    }
+    var next = cloneState(s);
+    next.tacticId = tacticId;
+    return { ok: true, state: next };
+  }
+
+  function pickBeliefs(state, ids) {
+    var s = normalize(state);
+    var list = uniqFilter(ids, validBeliefId, 2);
+    if (!list.length) return { ok: false, reason: 'need-belief', state: s };
+    var next = cloneState(s);
+    next.beliefs = list;
+    return { ok: true, state: next };
+  }
+
+  function performPrep(state, actionId) {
+    var s = normalize(state);
+    var dd = getDayDef(s);
+    if (!dd) return { ok: false, reason: 'completed', state: s };
+    var act = dd.actions && Object.prototype.hasOwnProperty.call(dd.actions, actionId) ? dd.actions[actionId] : null;
+    if (!act) return { ok: false, reason: 'bad-action', state: s };
+    if (s.done[actionId]) return { ok: false, reason: 'already-done', state: s };
+    var cost = act.cost == null ? 1 : act.cost;
+    if (s.power < cost) return { ok: false, reason: 'no-power', state: s };
+
+    var next = cloneState(s);
+    next.power -= cost;
+    next.done[actionId] = true;
+
+    var unlockedCard = null;
+    if (act.unlockCard && act.unlockCard.id && validCardId(act.unlockCard.id)) {
+      var cid = act.unlockCard.id;
+      if (next.deck.indexOf(cid) < 0) next.deck.push(cid);
+      next.cardNotes[cid] = {
+        source: act.unlockCard.source || '',
+        note: act.unlockCard.note || '',
+      };
+      unlockedCard = { id: cid, source: next.cardNotes[cid].source, note: next.cardNotes[cid].note };
+    }
+    if (act.relationship && typeof act.relationship === 'object') {
+      Object.keys(act.relationship).forEach(function (k) {
+        next.relationships[k] = act.relationship[k];
+      });
+    }
+    if (act.unlockFlag) next.flags[act.unlockFlag] = true;
+
+    return unlockedCard ? { ok: true, state: next, unlockedCard: unlockedCard } : { ok: true, state: next };
+  }
+
+  function strikeCheck(state) {
+    var s = normalize(state);
+    if (s.completed) return { ok: false, reason: 'completed', sparePower: 0, remainingPrep: [] };
+    var dd = getDayDef(s);
+    if (!dd) return { ok: false, reason: 'no-day', sparePower: 0, remainingPrep: [] };
+    var remainingPrep = [];
+    if (dd.actions) {
+      Object.keys(dd.actions).forEach(function (k) {
+        if (!s.done[k]) remainingPrep.push({ id: k, label: dd.actions[k].label || k });
+      });
+    }
+    if (!s.compared) return { ok: false, reason: 'need-compare', sparePower: 0, remainingPrep: remainingPrep };
+    if (s.power < 1) return { ok: false, reason: 'no-power', sparePower: 0, remainingPrep: remainingPrep };
+    return { ok: true, sparePower: Math.max(0, s.power - 1), remainingPrep: remainingPrep };
+  }
+
+  function mergeTalent(dst, src) {
+    if (!src || typeof src !== 'object') return;
+    Object.keys(src).forEach(function (k) {
+      var v = src[k];
+      if (typeof v === 'boolean') {
+        if (v) dst[k] = true;
+      } else if (typeof v === 'number' && isFinite(v) && v !== 0) {
+        dst[k] = (dst[k] || 0) + v;
+      }
+    });
+  }
+
+  function buildMatchParams(state, opts) {
+    opts = opts || {};
+    var s = normalize(state);
+    var dd = getDayDef(s);
+    if (!dd) return null;
+
+    var tacticKey = (s.tacticId && dd.tactics && dd.tactics[s.tacticId]) ? s.tacticId : 'A';
+    var tactic = (dd.tactics && dd.tactics[tacticKey]) || {};
+    var novaLevel = opts.novaLevel || dd.novaLevel || 'normal';
+
+    var energyBonus = tactic.energyBonus || 0;
+    var rhythmWinBonusMs = tactic.rhythmWinBonusMs || 0;
+    var aiSkillDelta = tactic.aiSkillDelta || 0;
+    var aiCastMult = tactic.aiCastMult != null ? tactic.aiCastMult : 1;
+    var novaOnBeatDelta = tactic.novaOnBeatDelta || 0;
+    var talent = {};
+    mergeTalent(talent, tactic.talent);
+
+    if (dd.actions) {
+      Object.keys(dd.actions).forEach(function (k) {
+        if (!s.done[k]) return;
+        var act = dd.actions[k];
+        if (!act) return;
+        if (act.energyBonus) energyBonus += act.energyBonus;
+        if (act.rhythmWinBonusMs) rhythmWinBonusMs += act.rhythmWinBonusMs;
+        if (act.aiSkillDelta) aiSkillDelta += act.aiSkillDelta;
+        if (act.aiCastMult != null) aiCastMult *= act.aiCastMult;
+        if (act.novaOnBeatDelta) novaOnBeatDelta += act.novaOnBeatDelta;
+        mergeTalent(talent, act.talent);
+        if (tacticKey === 'C' && act.synergyWithC) mergeTalent(talent, act.synergyWithC);
+      });
+    }
+
+    var baseNp = BA.novaProfile ? BA.novaProfile(novaLevel) : {
+      skill: 0.36, castChance: 0.25, harmChance: 0.3, delayMin: 0.35, delayMax: 0.70, laneGapMs: 1250, maxEmptyMs: 1750, hushSlip: 0.2,
+    };
+    var ai = {
+      skill: clamp(baseNp.skill + aiSkillDelta, 0.05, 0.95),
+      castChance: clamp(baseNp.castChance * aiCastMult, 0, 1),
+      harmChance: baseNp.harmChance,
+      delayMin: baseNp.delayMin,
+      delayMax: baseNp.delayMax,
+      laneGapMs: baseNp.laneGapMs,
+      maxEmptyMs: baseNp.maxEmptyMs,
+      hushSlip: baseNp.hushSlip,
+    };
+
+    var rhythm = null;
+    if (BA.rhythmInit) {
+      var baseR = BA.rhythmInit(novaLevel);
+      rhythm = cloneObj(baseR);
+      rhythm.winMs = clamp(Math.round(baseR.winMs + rhythmWinBonusMs), 80, 260);
+      rhythm.novaOnBeat = clamp(baseR.novaOnBeat + novaOnBeatDelta, 0, 0.95);
+      if (opts.seed != null && BA.rhythmOrderSeed) rhythm.order = BA.rhythmOrderSeed(opts.seed);
+    }
+
+    var hasTalent = Object.keys(talent).length > 0;
+    // 故事模式不疊加自由模式 profile.talents，僅吃桌面轉譯出的 growth.talent
+    var growth = hasTalent ? { energyMax: 0, energyRegenPct: 0, startEnergy: 0, talent: talent } : null;
+    var energy = Math.min(100, 40 + energyBonus);
+
+    var loadout;
+    if (Array.isArray(opts.loadout)) {
+      loadout = uniqFilter(opts.loadout, validCardId, 3);
+    } else {
+      var actives = s.deck.filter(function (id) { return !isPassiveCard(id); });
+      loadout = (actives.length ? actives : s.deck).slice(0, 3);
+    }
+
+    return {
+      chartId: opts.chartId !== undefined ? opts.chartId : dd.chartId,
+      novaLevel: novaLevel,
+      energy: energy,
+      ai: ai,
+      rhythm: rhythm,
+      growth: growth,
+      loadout: loadout,
+      pets: s.beliefs.slice(0, 2),
+      meta: {
+        story: true,
+        faction: s.faction,
+        day: s.day,
+        dayId: dd.id,
+        tacticId: tacticKey,
+        alert: s.alert,
+        flags: cloneObj(s.flags),
+        done: cloneDone(s.done),
+      },
+    };
+  }
+
+  function gradeMatchResult(res) {
+    res = res || {};
+    var score = typeof res.score === 'number' && isFinite(res.score) ? res.score : 0;
+    var goalScore = typeof res.goalScore === 'number' && isFinite(res.goalScore) && res.goalScore > 0 ? res.goalScore : 2600;
+    if (res.win || score >= goalScore) return 'S';
+    if (score >= Math.round(goalScore * 0.65)) return 'B';
+    return 'C';
+  }
+
+  function resolveStrike(state, outcome) {
+    var s = normalize(state);
+    var chk = strikeCheck(s);
+    if (!chk.ok) return { ok: false, reason: chk.reason, state: s };
+    if (outcome !== 'S' && outcome !== 'B' && outcome !== 'C') {
+      return { ok: false, reason: 'bad-outcome', state: s };
+    }
+
+    var m = missionOf(s.faction);
+    var dd = getDayDef(s);
+    var tacticKey = (s.tacticId && dd.tactics && dd.tactics[s.tacticId]) ? s.tacticId : 'A';
+    var tactic = (dd.tactics && dd.tactics[tacticKey]) || {};
+
+    var alertProtect = tactic.alertProtect || 0;
+    var forceAlertUp = tactic.forceAlertUp || 0;
+    if (dd.actions) {
+      Object.keys(dd.actions).forEach(function (k) {
+        if (s.done[k] && dd.actions[k] && dd.actions[k].alertProtect) alertProtect += dd.actions[k].alertProtect;
+      });
+    }
+
+    var idx = ALERT_LEVELS.indexOf(s.alert);
+    if (idx < 0) idx = 0;
+    var nextIdx = idx;
+    if (forceAlertUp > 0) nextIdx = clamp(nextIdx + forceAlertUp, 0, ALERT_LEVELS.length - 1);
+    if (outcome === 'B' && alertProtect <= 0) nextIdx = clamp(nextIdx + 1, 0, ALERT_LEVELS.length - 1);
+    if (outcome === 'C') nextIdx = clamp(Math.max(ALERT_LEVELS.indexOf('mid'), nextIdx + 1), 0, ALERT_LEVELS.length - 1);
+
+    var next = cloneState(s);
+    next.alert = ALERT_LEVELS[nextIdx];
+    next.outcomes[String(s.day)] = outcome;
+
+    if (outcome !== 'C' && tactic.extraClue && tactic.extraClue.id) {
+      if (next.clues.indexOf(tactic.extraClue.id) < 0) next.clues.push(tactic.extraClue.id);
+      next.flags[tactic.extraClue.id] = true;
+    }
+
+    var nextDef = dayDefFor(m, s.day + 1);
+    if (nextDef) {
+      next.day = nextDef.day;
+      next.power = nextDef.powerMax || 3; // 不論 S / B / C，隔天皆恢復完整夜班時段
+      next.compared = false;
+      next.redStringLinked = false;
+      next.tacticId = null;
+      next.done = cloneDone(null);
+    } else {
+      next.completed = true;
+      next.power = 0;
+    }
+
+    var outDef = dd.outcomes && dd.outcomes[outcome];
+    var hook = outDef ? (outDef.morningNote || outDef.nextHook || '') : '';
+    return {
+      ok: true,
+      state: next,
+      outcome: outcome,
+      nextDay: nextDef ? nextDef.day : null,
+      hook: hook,
+    };
+  }
+
+  BA.story = {
+    ALERT_LEVELS: ALERT_LEVELS.slice(),
+    ALERT_LABELS: cloneObj(ALERT_LABELS),
+    freshState: freshState,
+    normalize: normalize,
+    getDayDef: getDayDef,
+    markCompared: markCompared,
+    linkRedString: linkRedString,
+    pickTactic: pickTactic,
+    pickBeliefs: pickBeliefs,
+    performPrep: performPrep,
+    strikeCheck: strikeCheck,
+    buildMatchParams: buildMatchParams,
+    gradeMatchResult: gradeMatchResult,
+    resolveStrike: resolveStrike,
+  };
+
+  if (typeof module !== 'undefined' && module.exports) module.exports = BA.story;
+})(typeof globalThis !== 'undefined' ? globalThis : this);

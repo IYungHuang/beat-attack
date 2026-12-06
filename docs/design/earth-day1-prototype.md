@@ -111,6 +111,20 @@ Day 1 共有 **4 個消耗 1 格夜班時段的行動**，但玩家只有 **3 �
 - **NOVA 身分**：券商夜間動態防火牆與清算掃描程序（情境型對手）。
 - **翻開心得筆記本（信念網）**：筆記本中事先完整列出 4 條初期信念的**對局實際效果**（流明・擋控制／宵・吸能量／裂爪・延遲出牌／灼痕・施法加費），玩家可於整備或筆記本中挑選 2 條帶上場；牌組中亦顯示每張大牌的實際效果與角色便利貼。
 
+### 對局參數轉譯規格（2026-12-06 定案｜零引擎改動／零 `cfgHash` 變動）
+依循 [w30-faction-base-design.md](w30-faction-base-design.md) §3／§6，Day 1 的戰術路線與籌備增益一律透過開局參數轉譯層注入現有引擎接口（不動 `src/engine/`、`src/config.js` 與 `src/judge.js`）：
+
+| 來源選擇 | 對應現有引擎／結算接口 | 說明 |
+| :--- | :--- | :--- |
+| **路線 A（順著降載盲區潛入）** | 放寬 `world.rhythm.winMs` ＋ 微降 `init.ai.castChance` ＋ 劇情警戒減免 | `world.rhythm.winMs` 僅影響玩家踩拍與長按窗口，不動 `judge.js` 亦不影響 NOVA |
+| **路線 B（硬切北港調度端）** | 維持標準或略升 `init.ai` 壓力 ＋ 結算必升外界警戒 ＋ 額外港口貨運線索 | 以風險換情報，於劇情結算記錄額外線索與警戒上升 |
+| **路線 C（在報價端反設陷阱）** | 拉高 `init.ai`（`skill`／`castChance`／`world.rhythm.novaOnBeat`）＋ 注入 `side.growth.talent.flowMult` | 對手攻勢更兇，同時僅玩家端獲得最高層得分倍率加成 |
+| **籌備 ① 短波（阿哲暗語）** | `opts.energy` 提高起手能量，或注入 `side.growth.talent.ironWall: true` | 提供開局能量緩衝或每段擋下 NOVA 首次干擾 |
+| **籌備 ② 老周便條（舊風控規則表）** | `world.rhythm.winMs` 再放寬 ＋ `side.growth.talent.comboGuard: true`（或 `wrongPenaltyPct`） | 加分／容錯更寬裕；若同時走路線 C 額外疊加 `flowMult` |
+| **籌備 ③ CRT 嗅探** | `side.growth.talent.controlResistPct` ＋ 劇情警戒減免 | 縮短受控時間並降低對決推高外界警戒的機率 |
+
+- **邊界聲明**：故事局不疊加自由模式 `profile.talents`，不寫入 `BA.CONFIG`，`BA.cfgHash()` 維持不變，並將轉譯後參數完整寫入回放 `rep.*`（信念網仍照常掛 `pets` 進對局）。
+
 ### 結算回流到 Day 2 桌面
 遵守 [w30-faction-base-design.md](w30-faction-base-design.md) 原則：**打得差也往下走，不卡死主線，但桌面會忠實反映代價與線索完整度**：
 
