@@ -23,6 +23,7 @@ require('../src/net.js');
 require('../src/replay.js');
 require('../charts/night.js');
 require('../src/missions/earth.js');
+require('../src/missions/ring.js');
 require('../src/story.js');
 
 const BA = globalThis.BA;
@@ -733,4 +734,60 @@ test('全流程 Day 1 → Day 6 端對端真實引擎＋BA.replaySolo 逐位元�
   assert.equal(BA.cfgHash(), hashBefore, 'BA.cfgHash() 全程零變動');
   assert.equal(JSON.stringify(BA.CONFIG), cfgBefore, 'BA.CONFIG 全程零變動');
   assert.equal(JSON.stringify(BA.RHYTHM_CFG), rhythmBefore, 'BA.RHYTHM_CFG 全程零變動');
+});
+
+test('戴森環篇（BA.MISSIONS.ring）Day 1 → Day 4 流程、信念斷線重連、解鎖卡與 cfgHash 零變動', () => {
+  const hashBefore = BA.cfgHash();
+  let st = S.freshState('ring');
+  assert.equal(st.faction, 'ring');
+  assert.deepEqual(st.deck, ['OVERDRIVE', 'CHARGE', 'LOCK']);
+  assert.deepEqual(st.beliefs, ['LUME', 'SCORCH']);
+
+  // Day 1
+  st = S.markCompared(st).state;
+  st = S.linkRedString(st).state;
+  st = S.pickTactic(st, 'C').state;
+  st = S.performPrep(st, 'radio').state;
+  st = S.performPrep(st, 'objD').state;
+  const p1 = S.buildMatchParams(st, { chartId: 'night', seed: 301 });
+  assert.equal(p1.energy, 60);
+  assert.ok(Math.abs(p1.growth.talent.flowMult - 0.40) < 1e-9);
+  st = S.resolveStrike(st, 'S').state;
+  assert.equal(st.day, 2);
+
+  // Day 2：老友交付 TIMESTOP
+  st = S.markCompared(st).state;
+  st = S.linkRedString(st).state;
+  st = S.pickTactic(st, 'B').state;
+  const r2Obj = S.performPrep(st, 'objD');
+  assert.equal(r2Obj.unlockedCard.id, 'TIMESTOP');
+  st = S.resolveStrike(r2Obj.state, 'S').state;
+  assert.equal(st.day, 3);
+  assert.ok(st.clues.includes('ring-tariff-gap-d2'));
+
+  // Day 3：執法隊長交付 MIRROR，刻意 C 觸發 LUME 斷線
+  st = S.markCompared(st).state;
+  st = S.linkRedString(st).state;
+  st = S.pickTactic(st, 'B').state;
+  const r3Obj = S.performPrep(st, 'objD');
+  assert.equal(r3Obj.unlockedCard.id, 'MIRROR');
+  const r3End = S.resolveStrike(r3Obj.state, 'C');
+  st = r3End.state;
+  assert.equal(st.day, 4);
+  assert.equal(S.getBeliefState(st, 'LUME'), 'broken');
+  assert.ok(st.clues.includes('enforcer-drop-d3'));
+
+  // Day 4：稽核神職交付 REVERSE 並重連 LUME，結算產生 ring-eclipse
+  st = S.markCompared(st).state;
+  st = S.linkRedString(st).state;
+  st = S.pickTactic(st, 'C').state;
+  const r4Obj = S.performPrep(st, 'objD');
+  assert.equal(r4Obj.unlockedCard.id, 'REVERSE');
+  assert.deepEqual(r4Obj.reconnectedBelief, { id: 'LUME', from: 'broken', to: 'linked' });
+  assert.equal(S.getBeliefState(r4Obj.state, 'LUME'), 'linked');
+  const r4End = S.resolveStrike(r4Obj.state, 'S');
+  assert.equal(r4End.state.completed, true);
+  assert.ok(r4End.state.memories.includes('ring-eclipse'));
+  assert.ok(r4End.state.deck.includes('TIMESTOP') && r4End.state.deck.includes('MIRROR') && r4End.state.deck.includes('REVERSE'));
+  assert.equal(BA.cfgHash(), hashBefore);
 });

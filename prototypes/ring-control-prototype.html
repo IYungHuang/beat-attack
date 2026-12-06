@@ -1,0 +1,1131 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Beat Attack! — 戴森環・第 7 區段工程控制室 (Day 1–4)</title>
+<style>
+  :root {
+    --bg: #050a11;
+    --panel: #0b1422;
+    --panel-edge: #1c3552;
+    --cyan: #37e8ff;
+    --cyan-dim: rgba(55, 232, 255, 0.22);
+    --amber: #ffaa3b;
+    --red: #ff3e66;
+    --ink: #e4f3ff;
+    --muted: #84a3c2;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", system-ui, sans-serif;
+    overflow: hidden;
+    user-select: none;
+  }
+
+  /* 1982 賽博大教堂永夜冷凝雨霧控制室背景 */
+  .ring-stage {
+    position: relative;
+    width: 100%;
+    height: 100vh;
+    background:
+      radial-gradient(ellipse at 50% 0%, rgba(55, 232, 255, 0.14) 0%, transparent 55%),
+      radial-gradient(ellipse at 85% 90%, rgba(255, 62, 102, 0.10) 0%, transparent 50%),
+      repeating-linear-gradient(90deg, rgba(55, 232, 255, 0.03) 0 1px, transparent 1px 64px),
+      repeating-linear-gradient(0deg, rgba(55, 232, 255, 0.025) 0 1px, transparent 1px 48px),
+      linear-gradient(180deg, #060d18 0%, #091321 52%, #05080f 100%);
+    overflow: hidden;
+  }
+  .ring-stage.day3-lock {
+    background:
+      radial-gradient(ellipse at 50% 0%, rgba(255, 62, 102, 0.16) 0%, transparent 55%),
+      repeating-linear-gradient(90deg, rgba(255, 62, 102, 0.03) 0 1px, transparent 1px 64px),
+      linear-gradient(180deg, #0b0914 0%, #100c19 55%, #05070d 100%);
+  }
+  /* 遠方彎曲集光弧帶與冷凝雨絲 */
+  .ring-arc-glow {
+    position: absolute;
+    left: -10%;
+    right: -10%;
+    top: -36%;
+    height: 62%;
+    border-radius: 50%;
+    border-bottom: 3px solid rgba(55, 232, 255, 0.35);
+    box-shadow: 0 12px 48px rgba(55, 232, 255, 0.16);
+    pointer-events: none;
+  }
+  .ring-stage.day3-lock .ring-arc-glow {
+    border-bottom-color: rgba(255, 62, 102, 0.42);
+    box-shadow: 0 12px 48px rgba(255, 62, 102, 0.18);
+  }
+
+  /* 左上角：值班配額節拍器指示燈 ＋ 教廷合規警戒儀表 */
+  .console-hud {
+    position: absolute;
+    top: 14px;
+    left: 16px;
+    z-index: 20;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    background: rgba(9, 17, 30, 0.92);
+    border: 1px solid var(--panel-edge);
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.78), inset 0 1px 0 rgba(55, 232, 255, 0.18);
+    padding: 9px 14px;
+  }
+  .cell-group { display: flex; align-items: center; gap: 7px; }
+  .power-cell {
+    width: 14px;
+    height: 22px;
+    border: 1.5px solid #2b4e73;
+    background: #07101c;
+    box-shadow: inset 0 0 6px rgba(0,0,0,0.8);
+    transition: all 0.22s ease;
+  }
+  .power-cell.on {
+    border-color: var(--cyan);
+    background: linear-gradient(180deg, #b8fbff, #37e8ff 65%, #0e7694);
+    box-shadow: 0 0 12px rgba(55, 232, 255, 0.85);
+  }
+  .hud-tag {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--ink);
+    letter-spacing: 0.04em;
+  }
+  .audit-wrap {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding-left: 12px;
+    border-left: 1px solid rgba(55, 232, 255, 0.22);
+  }
+  .audit-led {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    border: 1.5px solid #35506d;
+    background: #102030;
+  }
+  .audit-led.warn { background: var(--amber); box-shadow: 0 0 10px rgba(255, 170, 59, 0.85); }
+  .audit-led.high { background: var(--red); box-shadow: 0 0 12px rgba(255, 62, 102, 0.95); }
+
+  .console-reset {
+    position: absolute;
+    top: 16px;
+    right: 18px;
+    z-index: 20;
+    background: rgba(11, 20, 34, 0.92);
+    color: var(--cyan);
+    border: 1px solid var(--panel-edge);
+    padding: 7px 13px;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.7);
+  }
+  .console-reset:hover { border-color: var(--cyan); color: #fff; }
+
+  /* 控制台 9 個模組按鈕 */
+  .mod-grid {
+    position: relative;
+    width: 100%;
+    height: 100%;
+  }
+  .mod-tile {
+    position: absolute;
+    cursor: pointer;
+    background: linear-gradient(160deg, rgba(13, 24, 42, 0.94), rgba(7, 13, 24, 0.96));
+    border: 1px solid var(--panel-edge);
+    border-top: 3px solid var(--cyan);
+    color: var(--ink);
+    padding: 12px 14px;
+    text-align: left;
+    box-shadow: 0 14px 32px rgba(0, 0, 0, 0.78), inset 0 0 18px rgba(55, 232, 255, 0.05);
+    transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+  }
+  .mod-tile:hover {
+    transform: translateY(-4px);
+    border-color: var(--cyan);
+    box-shadow: 0 18px 36px rgba(0, 0, 0, 0.85), 0 0 18px rgba(55, 232, 255, 0.25);
+    z-index: 15;
+  }
+  .mod-tile.is-main { border-top-color: var(--red); }
+  .mod-tile.is-main:hover { border-color: var(--red); box-shadow: 0 18px 36px rgba(0,0,0,0.85), 0 0 20px rgba(255,62,102,0.3); }
+  .mod-tile.is-person { border-top-color: var(--amber); }
+  .mod-code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 11px;
+    color: var(--cyan);
+    letter-spacing: 0.08em;
+    margin-bottom: 4px;
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .mod-tile.is-main .mod-code { color: var(--red); }
+  .mod-tile.is-person .mod-code { color: var(--amber); }
+  .mod-title { font-size: 15px; font-weight: 800; margin-bottom: 4px; }
+  .mod-sub { font-size: 12px; color: var(--muted); line-height: 1.4; }
+  .cost-pill {
+    padding: 1px 6px;
+    font-size: 10.5px;
+    font-weight: 800;
+    border-radius: 2px;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .cost-free { background: rgba(55, 232, 255, 0.12); color: var(--cyan); }
+  .cost-1 { background: rgba(255, 170, 59, 0.2); color: var(--amber); }
+  .cost-done { background: rgba(132, 163, 194, 0.18); color: #b7d2eb; }
+  .cost-main { background: var(--red); color: #fff; }
+
+  .m-comms  { left: 4%;  top: 15%; width: 220px; }
+  .m-route  { left: 36%; top: 12%; width: 280px; }
+  .m-term   { right: 4%; top: 15%; width: 230px; }
+  .m-doc-a  { left: 20%; top: 38%; width: 255px; }
+  .m-doc-b  { left: 49%; top: 38%; width: 255px; }
+  .m-obj-d  { right: 5%; top: 40%; width: 250px; }
+  .m-log    { left: 5%;  bottom: 16%; width: 230px; }
+  .m-deck   { left: 29%; bottom: 15%; width: 230px; }
+  .m-strike { right: 5%; bottom: 13%; width: 270px; }
+
+  .console-memo {
+    position: absolute;
+    left: 18px;
+    bottom: 14px;
+    z-index: 16;
+    background: rgba(10, 19, 34, 0.94);
+    border: 1px solid var(--panel-edge);
+    border-left: 4px solid var(--cyan);
+    color: var(--ink);
+    padding: 9px 14px;
+    font-size: 12.5px;
+    line-height: 1.45;
+    max-width: 620px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.72);
+  }
+  .console-memo strong { color: var(--cyan); }
+
+  /* 原生 Dialog */
+  dialog {
+    background: transparent;
+    border: none;
+    box-shadow: none;
+    padding: 16px;
+    max-width: min(980px, 96vw);
+    width: 100%;
+    max-height: 92vh;
+    color: var(--ink);
+    overflow: visible;
+  }
+  dialog[open] { display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  dialog:modal { overscroll-behavior: contain; }
+  dialog::backdrop {
+    background: rgba(2, 6, 12, 0.8);
+    backdrop-filter: blur(3px);
+    overflow: hidden;
+    overscroll-behavior: contain;
+  }
+  .modal-stage {
+    position: relative;
+    width: 100%;
+    max-height: 86vh;
+    overflow-y: auto;
+    padding: 8px;
+  }
+  .close-btn {
+    position: sticky;
+    top: 0;
+    float: right;
+    z-index: 30;
+    background: #102136;
+    color: var(--cyan);
+    border: 1px solid var(--cyan);
+    padding: 6px 12px;
+    font-size: 12px;
+    font-weight: 800;
+    cursor: pointer;
+  }
+  .close-btn:hover { background: #183454; color: #fff; }
+
+  .panel-box {
+    background: linear-gradient(165deg, #0d192b, #070e19);
+    border: 1px solid var(--panel-edge);
+    border-top: 3px solid var(--cyan);
+    padding: 20px;
+    box-shadow: 0 22px 54px rgba(0, 0, 0, 0.9);
+    clear: both;
+  }
+  .dual-panels {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 18px;
+    clear: both;
+    padding-top: 8px;
+  }
+  @media (max-width: 780px) { .dual-panels { grid-template-columns: 1fr; } }
+
+  .sheet-panel {
+    background: linear-gradient(170deg, #0d192b, #08101c);
+    border: 1px solid var(--panel-edge);
+    padding: 18px;
+    position: relative;
+    box-shadow: 0 18px 42px rgba(0, 0, 0, 0.82);
+  }
+  .sheet-panel h3 {
+    margin: 0 0 8px 0;
+    font-size: 15px;
+    color: var(--cyan);
+    border-bottom: 1px solid rgba(55, 232, 255, 0.22);
+    padding-bottom: 6px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+  .ledger-list { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+  .ledger-row {
+    width: 100%;
+    text-align: left;
+    padding: 8px 10px;
+    background: rgba(55, 232, 255, 0.03);
+    border: 1px solid rgba(55, 232, 255, 0.16);
+    color: var(--ink);
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 12px;
+    line-height: 1.4;
+    cursor: pointer;
+  }
+  .ledger-row:hover { background: rgba(55, 232, 255, 0.1); border-color: var(--cyan); }
+  .ledger-row.circled {
+    border: 2px solid var(--cyan);
+    background: rgba(55, 232, 255, 0.14);
+    font-weight: 700;
+  }
+  .stamp-match {
+    position: absolute;
+    top: 12px; right: 14px;
+    border: 2px solid var(--cyan);
+    color: var(--cyan);
+    font-weight: 900;
+    font-size: 14px;
+    padding: 2px 8px;
+    letter-spacing: 0.1em;
+  }
+  .flow-strip {
+    margin-bottom: 12px;
+    background: rgba(14, 34, 52, 0.95);
+    border: 1px solid var(--cyan);
+    border-left: 5px solid var(--cyan);
+    padding: 10px 14px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+  }
+  .btn-cyan { background: var(--cyan); color: #041019; border: none; padding: 8px 14px; font-weight: 800; font-size: 12.5px; cursor: pointer; white-space: nowrap; flex-shrink: 0; }
+  .btn-cyan:disabled { opacity: 0.45; cursor: not-allowed; filter: grayscale(0.6); }
+  .btn-red { background: var(--red); color: #fff; border: none; padding: 8px 14px; font-weight: 800; font-size: 12.5px; cursor: pointer; white-space: nowrap; flex-shrink: 0; }
+  .btn-ghost { background: #112238; color: var(--ink); border: 1px solid var(--panel-edge); padding: 8px 13px; font-size: 12.5px; cursor: pointer; white-space: nowrap; flex-shrink: 0; }
+
+  .fiber-canvas {
+    position: relative;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 44px;
+    padding: 18px 8px;
+    margin: 10px 0 14px 0;
+  }
+  .node-card {
+    background: #0a1626;
+    border: 1px solid #2b4c70;
+    color: var(--ink);
+    padding: 16px 14px;
+    text-align: left;
+    cursor: pointer;
+    position: relative;
+  }
+  .node-card.pinned { border-color: var(--cyan); box-shadow: 0 0 16px rgba(55, 232, 255, 0.25); }
+  .fiber-svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 4; }
+  .tactic-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 14px; }
+  @media (max-width: 720px) { .tactic-grid { grid-template-columns: 1fr; } }
+  .tactic-card {
+    background: #0a1524;
+    border: 1px solid #264261;
+    border-top: 3px solid #486b91;
+    color: var(--ink);
+    padding: 13px;
+    text-align: left;
+    cursor: pointer;
+  }
+  .tactic-card.picked { border-color: var(--cyan); border-top-color: var(--red); background: #0e2138; }
+
+  .quote-box {
+    background: rgba(55, 232, 255, 0.05);
+    border-left: 3px solid var(--amber);
+    padding: 10px 12px;
+    margin-top: 10px;
+    font-size: 13px;
+    line-height: 1.55;
+  }
+  .port-btn {
+    display: flex; justify-content: space-between; width: 100%;
+    background: rgba(55, 232, 255, 0.05);
+    border: 1px solid rgba(55, 232, 255, 0.28);
+    color: var(--ink);
+    padding: 10px 12px; margin: 7px 0;
+    font-family: ui-monospace, monospace; font-size: 12.5px; cursor: pointer;
+    text-align: left;
+  }
+  .port-btn:hover { background: rgba(55, 232, 255, 0.14); border-color: var(--cyan); }
+
+  .belief-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 8px; }
+  .belief-chip {
+    text-align: left; padding: 10px 12px;
+    background: #0c1829; color: var(--ink);
+    border: 1px solid #2d4c6e; cursor: pointer; font-size: 12.5px;
+  }
+  .belief-chip.picked { border-color: var(--cyan); box-shadow: inset 4px 0 0 var(--cyan); }
+  .belief-chip.shaken { border-style: dashed; border-color: var(--amber); }
+  .belief-chip.broken { border-color: var(--red); opacity: 0.72; cursor: not-allowed; }
+  .belief-chip.broken .belief-title { text-decoration: line-through; text-decoration-color: var(--red); }
+
+  .deck-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(255px, 1fr)); gap: 12px; margin-top: 10px; }
+  .card-item { display: flex; gap: 10px; background: #0a1524; border: 1px solid var(--panel-edge); padding: 10px; }
+  .card-art { width: 66px; height: 99px; object-fit: cover; border: 1px solid var(--cyan); flex-shrink: 0; }
+  .sticky-note { margin-top: 6px; background: rgba(255, 170, 59, 0.14); border-left: 3px solid var(--amber); padding: 5px 8px; font-size: 11.5px; color: #ffe3b8; }
+
+  .outcome-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 10px; }
+  .outcome-btn { padding: 10px; border: 1px solid #2b4c70; background: #0b1829; color: var(--ink); cursor: pointer; text-align: left; font-size: 12.5px; }
+  .outcome-btn:hover { border-color: var(--cyan); background: #10243d; }
+
+  input[type="range"].neon-slider { width: 100%; accent-color: var(--cyan); margin: 10px 0; }
+</style>
+</head>
+<body>
+
+<main class="ring-stage" id="ringStage">
+  <div class="ring-arc-glow" aria-hidden="true"></div>
+
+  <div class="console-hud">
+    <div class="cell-group" id="cellGroup"></div>
+    <span class="hud-tag" id="hudDayPower">DAY 1｜配額 3/3</span>
+    <div class="audit-wrap">
+      <div class="audit-led" id="auditLed"></div>
+      <span class="hud-tag" id="hudAudit">教廷稽核：低</span>
+    </div>
+  </div>
+
+  <button type="button" class="console-reset" id="btnReset">重啟控制室</button>
+
+  <div class="mod-grid">
+    <button type="button" class="mod-tile m-comms" id="modRadio">
+      <div class="mod-code"><span>COMMS // 地對環通訊</span><span class="cost-pill cost-1" id="costRadio">1 格</span></div>
+      <div class="mod-title">地對環通訊機</div>
+      <div class="mod-sub" id="subRadio">接通地球家庭通話與匯款回執</div>
+    </button>
+
+    <button type="button" class="mod-tile m-route" id="modRoute">
+      <div class="mod-code"><span>WORKORDER // 匯流排</span><span class="cost-pill cost-free" id="costRoute">0 格</span></div>
+      <div class="mod-title">工單匯流板</div>
+      <div class="mod-sub">串聯遙測與工單、決定工程處置路線</div>
+    </button>
+
+    <button type="button" class="mod-tile m-term" id="modCrt">
+      <div class="mod-code"><span>TELEMETRY // 光譜終端</span><span class="cost-pill cost-1" id="costCrt">1 格</span></div>
+      <div class="mod-title" id="titleCrt">工程光譜終端</div>
+      <div class="mod-sub" id="subCrt">藍綠波段校驗與異常路由追蹤</div>
+    </button>
+
+    <button type="button" class="mod-tile m-doc-a" id="modDocA">
+      <div class="mod-code"><span>PANEL A // 區段工單</span><span class="cost-pill cost-free">0 格</span></div>
+      <div class="mod-title" id="titleDocA">SEG-19 驗收工單</div>
+      <div class="mod-sub" id="subDocA">檢視 5 筆區段驗收與能源帳務明細</div>
+    </button>
+
+    <button type="button" class="mod-tile m-doc-b" id="modDocB">
+      <div class="mod-code"><span>PANEL B // 地面遙測</span><span class="cost-pill cost-free">0 格</span></div>
+      <div class="mod-title" id="titleDocB">地面光照遙測表</div>
+      <div class="mod-sub" id="subDocB">檢視 5 筆北港日照／投射港連動數據</div>
+    </button>
+
+    <button type="button" class="mod-tile m-obj-d is-person" id="modObjD">
+      <div class="mod-code"><span>PERSONNEL // 同梯／神職</span><span class="cost-pill cost-1" id="costObjD">1 格</span></div>
+      <div class="mod-title" id="titleObjD">永夜酒吧老友</div>
+      <div class="mod-sub" id="subObjD">處理同梯工程師與教廷交代事項</div>
+    </button>
+
+    <button type="button" class="mod-tile m-log" id="modLog">
+      <div class="mod-code"><span>JOURNAL // 信念與記憶</span><span class="cost-pill cost-free">0 格</span></div>
+      <div class="mod-title">值班日誌</div>
+      <div class="mod-sub">檢視信念網連通狀態、關係與記憶</div>
+    </button>
+
+    <button type="button" class="mod-tile m-deck" id="modDeck">
+      <div class="mod-code"><span>ARCANA // 彩繪玻璃牌匣</span><span class="cost-pill cost-free">0 格</span></div>
+      <div class="mod-title">霓虹牌組匣</div>
+      <div class="mod-sub">檢視已裝備與解鎖的賽博聖像牌</div>
+    </button>
+
+    <button type="button" class="mod-tile m-strike is-main" id="modStrike">
+      <div class="mod-code"><span>DEPLOY // 主線行動</span><span class="cost-pill cost-main" id="costStrike">1 格</span></div>
+      <div class="mod-title" id="titleStrike">區段驗收壓測</div>
+      <div class="mod-sub">鎖定處置路線並迎戰今日合規／壓測核心</div>
+    </button>
+  </div>
+
+  <div class="console-memo" id="consoleMemo"></div>
+</main>
+
+<dialog id="ringDialog" closedby="any" aria-label="控制室面板檢視">
+  <div class="modal-stage" id="ringStageModal"></div>
+</dialog>
+
+<script src="../src/config.js"></script>
+<script src="../src/pets.js"></script>
+<script src="../src/rhythm.js"></script>
+<script src="../src/missions/ring.js"></script>
+<script src="../src/story.js"></script>
+<script>
+(() => {
+  'use strict';
+  const dlg = document.getElementById('ringDialog');
+  const stage = document.getElementById('ringStageModal');
+
+  if (!('closedBy' in HTMLDialogElement.prototype)) {
+    let pressedOutside = false;
+    const isOutside = (e) => {
+      const r = dlg.getBoundingClientRect();
+      return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+    };
+    dlg.addEventListener('pointerdown', (e) => { pressedOutside = isOutside(e); });
+    dlg.addEventListener('pointerup', (e) => { if (pressedOutside && isOutside(e)) dlg.close(); });
+  }
+  dlg.addEventListener('click', (e) => { if (e.target === dlg || e.target === stage) dlg.close(); });
+
+  const BELIEFS = [
+    { id: 'LUME',   name: '流明・還會有明天',     token: '太陽能標校燈', effect: '對決護盾：抵擋對手的干擾控制效果。' },
+    { id: 'NOCT',   name: '宵・等，總會等到',       token: '月相懷錶',     effect: '吸取能量：穩定連擊時從對手吸取能量。' },
+    { id: 'REND',   name: '裂爪・不照你的節拍走',   token: '節拍器',       effect: '干擾節奏：延遲對手出牌並打亂出招時機。' },
+    { id: 'SCORCH', name: '灼痕・每一筆我都記得',   token: '過載熔絲',     effect: '高壓施壓：提高對手出牌所需的能量費用。' },
+  ];
+
+  const CARD_META = {
+    OVERDRIVE: { name: 'I 過載者（超頻）', art: '../assets/art/arcana/overclock.webp', source: '環工程基礎配置', effect: '爆發：一段時間內將節拍命中得分乘以 1.5 倍。' },
+    CHARGE:    { name: 'XIX 蓄電聖徒（充能）', art: '../assets/art/arcana/charge.webp', source: '環工程基礎配置', effect: '續航：立即回復大量工程能量。' },
+    LOCK:      { name: 'III 獄卒（鎖控）', art: '../assets/art/arcana/lock.webp', source: '教廷合規標準組', effect: '壓制：鎖定對手一條節拍軌道。' },
+    TIMESTOP:  { name: 'VI 停鐘人（時停）', art: '../assets/art/arcana/timestop.webp', source: '永夜酒吧老友交付', effect: '控制：凍結時間軸並獲得高連擊操作視窗。' },
+    MIRROR:    { name: 'VIII 鏡身（反射）', art: '../assets/art/arcana/mirror.webp', source: '駐地執法隊長交付', effect: '反制：將對手下一次干擾效果反彈回去。' },
+    REVERSE:   { name: 'XVI 倒懸者（逆轉）', art: '../assets/art/arcana/reverse.webp', source: '教廷稽核神職交付', effect: '干擾：顛倒目標視野並製造節拍陷阱。' },
+  };
+
+  const REL_LABELS = {
+    cleric: '教廷稽核神職',
+    barfriend: '永夜酒吧老友',
+    captain: '駐地執法隊長',
+    mom: '地球家屬（母親）',
+  };
+
+  const CLUE_TEXT = {};
+  (BA.MISSIONS.ring.days || []).forEach((d) => {
+    if (d.clue && d.clue.id) CLUE_TEXT[d.clue.id] = d.clue.text;
+    if (d.tactics) {
+      Object.keys(d.tactics).forEach((k) => {
+        const ec = d.tactics[k] && d.tactics[k].extraClue;
+        if (ec && ec.id) CLUE_TEXT[ec.id] = ec.text;
+      });
+    }
+  });
+  const beliefNameOf = (id) => {
+    const b = BELIEFS.find((x) => x.id === id);
+    return b ? b.name : id;
+  };
+
+  const DAY_UI = {
+    1: {
+      docATitle: 'SEG-19 驗收工單',
+      docASub: '檢視 5 筆區段驗收與能源帳務明細',
+      docBTitle: '地面光照遙測表',
+      docBSub: '檢視 5 筆北港日照／投射港連動數據',
+      crtTitle: '工程光譜終端',
+      objDTitle: '永夜酒吧老友',
+      strikeTitle: 'SEG-19 驗收壓測',
+      radioTarget: 87.4,
+      radioBand: '85–90 MHz',
+      panelLeftTitle: '第 7 區段・SEG-19 驗收與獎金結算工單',
+      panelRightTitle: '地面農業光照與北港投射港連動遙測',
+      pinLTitle: '工單 A｜SEG-19 提前 14 天驗收',
+      pinLDesc: '藍綠光吸收 94.2%・獎金匯回地球戶頭',
+      pinRTitle: '遙測 B｜北港日照與糧價急拉',
+      pinRDesc: '有效日照 -2.1%・遠期冬麥合約跳漲',
+      rowsL: () => [
+        { text: 'SEG-15 | 維修巡檢工單 | 備用散熱片更換         | 正常結案', key: null },
+        { text: 'SEG-19 | 集光膜驗收單 | 藍綠吸收 94.2%・提前匯款 | 核准撥發', key: 'seg19' },
+        { text: 'SEG-17 | 軌道姿態微調 | 例行離心補償           | 正常結案', key: null },
+        { text: 'SEG-19 | 紅橙透射校驗 | 放行紅外與暗橙波段     | 標記同步', key: 'seg19' },
+        { text: 'SEG-18 | 冷凝水回收管 | 7 號泵壓正常           | 正常結案', key: null },
+      ],
+      rowsR: () => [
+        { text: 'MET-01 | 南港氣象浮標 | 海面濕度例行回報       | 無異常', key: null },
+        { text: 'MET-04 | 北港日照測站 | 有效日照 -2.1%・偏暗橙 | 與 SEG-19 同步', key: 'seg19' },
+        { text: 'MET-02 | 西區市政電表 | 日間基礎負載平穩       | 無異常', key: null },
+        { text: 'AGR-09 | 遠期冬麥合約 | 預售價格急拉 +6.2%     | 同期波動', key: 'seg19' },
+        { text: 'MET-07 | 港區潮汐感測 | 春潮常規波動           | 無異常', key: null },
+      ],
+      radioTranscript: () => `
+        <div class="quote-box"><strong>地球來電（母親）：</strong><br>「收到匯款了！這陣子糧價不錯，家裡今年收成應該能賣個好價錢吧？你在上面別太拚，該喝熱湯就喝！」</div>
+        <div class="quote-box"><strong>酒吧老友加密訊息：</strong><br>「提前驗收獎金入帳啦！今晚下班過來喝一杯，記得把冷卻補償表帶進壓測。」</div>`,
+    },
+    2: {
+      docATitle: '批發供電合約表',
+      docASub: '檢視 5 筆批發供電合約簽署清單',
+      docBTitle: '結構錠與零售電價',
+      docBSub: '檢視 5 筆結構錠來料與地面零售電價',
+      crtTitle: '批發電路由終端',
+      objDTitle: '酒吧老友（排斥雜訊）',
+      strikeTitle: '教廷合規審查對決',
+      radioTarget: 91.2,
+      radioBand: '90–95 MHz',
+      panelLeftTitle: '第 7 區段・地球批發供電合約簽署清單',
+      panelRightTitle: '北港結構錠來料與地面零售電價表',
+      pinLTitle: '合約 A｜大型室內農企批發低價電',
+      pinLDesc: '按信用風險核給 18% 超低批發電價',
+      pinRTitle: '遙測 B｜戶外小農零售電價暴漲',
+      pinRDesc: '農貸停辦・母親來電說麥子抽高倒伏',
+      rowsL: () => [
+        { text: 'CTR-04 | 工業冷鏈園區   | 常規調峰供電合約     | 已簽署', key: null },
+        { text: 'CTR-11 | 大型室內農企   | 長期低價批發電(18%)  | 信用優良核准', key: 'tariff2' },
+        { text: 'CTR-07 | 港區貨櫃吊車   | 離峰備援電力協議     | 已簽署', key: null },
+        { text: 'CTR-12 | 高密度水耕聯盟 | 長期低價批發電(18%)  | 壓低糧價上限', key: 'tariff2' },
+        { text: 'CTR-09 | 市政照明迴路   | 一般浮動計費         | 已簽署', key: null },
+      ],
+      rowsR: () => [
+        { text: 'MAT-02 | 常規鋼材入庫   | 貨輪正常靠港         | 無異常', key: null },
+        { text: 'MAT-09 | SEG-20/21 結構錠 | 投射港抽電推高零售電 | 小農難負擔', key: 'tariff2' },
+        { text: 'MAT-05 | 醫用冷卻液補給 | 定期艙位運輸         | 無異常', key: null },
+        { text: 'FIN-03 | 北區十年期農貸 | 無預警全面停貸       | 戶外小農受創', key: 'tariff2' },
+        { text: 'MAT-08 | 區段外殼備品   | 例行倉儲盤點         | 無異常', key: null },
+      ],
+      radioTranscript: () => `
+        <div class="quote-box"><strong>地球來電（母親）：</strong><br>「對了，怎麼這幾天通話雜音越來越重？……沒事沒事，家裡都好，你照顧自己。」（背景聽見鄰居在抱怨銀行停掉農貸）</div>
+        <div class="quote-box"><strong>教廷合規提示：</strong><br>「批發電價僅依商業信用核定，無需回應地面小農零售電價變動。」</div>`,
+    },
+    3: {
+      docATitle: '局部管制封鎖令',
+      docASub: '檢視 5 筆局部通訊管制封鎖紀錄',
+      docBTitle: '執法分隊派駐單',
+      docBSub: '檢視 5 筆駐地執法分隊地面派駐清單',
+      crtTitle: '管制時間戳攔截',
+      objDTitle: '送行駐地執法隊長',
+      strikeTitle: '突圍局部管制閘門',
+      radioTarget: 97.6,
+      radioBand: '95–100 MHz',
+      panelLeftTitle: '教廷第 7 區段・局部通訊管制封鎖令',
+      panelRightTitle: '駐地執法分隊（CORONA-ENF）地面派駐單',
+      pinLTitle: '封鎖令 A｜CTRL-LOCK-07 切斷家書',
+      pinLDesc: '02:40 強制切斷所有對地民間通訊波段',
+      pinRTitle: '派駐單 B｜02:41 鎖定北港地下室',
+      pinRDesc: '執法隊長降落執行未公開來源的清查令',
+      rowsL: () => [
+        { text: 'SYS-11 | 區段氣閘保養   | 例行氣壓測試         | 正常', key: null },
+        { text: 'CTRL-LOCK-07 | 對地語音封鎖 | 02:40 切斷所有家書 | 緊急生效', key: 'lock3' },
+        { text: 'SYS-14 | 散熱翼面轉向   | 避開微流星群         | 正常', key: null },
+        { text: 'CTRL-LOCK-08 | 帳務鏡像屏蔽 | 僅對環內工程師鎖定 | 緊急生效', key: 'lock3' },
+        { text: 'SYS-19 | 飲水循環過濾   | 菌落數達標           | 正常', key: null },
+      ],
+      rowsR: () => [
+        { text: 'DSP-01 | 港區例行巡檢員 | 檢查軌道貨櫃封條     | 常規輪值', key: null },
+        { text: 'DSP-07 | 駐地執法分隊   | 02:41 鎖定北港配電箱 | 破門清查', key: 'lock3' },
+        { text: 'DSP-03 | 醫療改造技師   | 7 號艙室排斥檢測     | 常規輪值', key: null },
+        { text: 'DSP-09 | 地面執法指揮   | 攜帶地面防干擾程序   | 奉令降落', key: 'lock3' },
+        { text: 'DSP-05 | 運輸艙調度員   | 核對空貨櫃回程       | 常規輪值', key: null },
+      ],
+      radioTranscript: () => `
+        <div class="quote-box"><strong>對地通話（突然中斷）：</strong><br>「媽？剛才環內突然發布局部管制，訊號——」<br><span style="color:var(--red);">[CTRL-LOCK-07 強制切斷・只剩漫長忙音]</span></div>
+        <div class="quote-box"><strong>駐地執法隊長頻道：</strong><br>「我們已經降落北港上空，執行上層清查令；別在閘門上硬碰。」</div>`,
+    },
+    4: {
+      docATitle: '褻瀆警報通報單',
+      docASub: '檢視 5 筆環內輿論與神諭合規通報',
+      docBTitle: '貢品輸電排程表',
+      docBSub: '檢視 5 筆北港發射港輸電護送排程',
+      crtTitle: '軌道輸電閘門滑桿',
+      objDTitle: '教廷稽核神職會面',
+      strikeTitle: '軌道輸電與護送權限',
+      radioTarget: 102.8,
+      radioBand: '100–105 MHz',
+      panelLeftTitle: '第 7 區段・地球碎片外洩與神諭合規通報',
+      panelRightTitle: '北港電磁投射港・04:30 貢品專列輸電排程',
+      pinLTitle: '警報 A｜M-FRAG-04 碎片引發質疑',
+      pinLDesc: '有人視為褻瀆、有人視為神諭真確的考驗',
+      pinRTitle: '排程 B｜04:30 北港三號道岔供電',
+      pinRDesc: '駐地執法隊長於地面守住貢品進港線',
+      rowsL: () => [
+        { text: 'AUD-01 | 日常能耗月報   | 區段功耗誤差 0.1%    | 已歸檔', key: null },
+        { text: 'AUD-09 | 公網碎片外洩   | 雜湊引發環內信仰質疑 | 高優先警戒', key: 'gate4' },
+        { text: 'AUD-03 | 冷卻塔濾網報修 | 已排程更換           | 已歸檔', key: null },
+        { text: 'AUD-12 | 第 74 號神諭協議 | 要求區段全功率穩住 | 強制執行', key: 'gate4' },
+        { text: 'AUD-06 | 輪值津貼核發   | 正常發放             | 已歸檔', key: null },
+      ],
+      rowsR: () => [
+        { text: 'PWR-02 | 南港市政供電線 | 常規離峰配額         | 正常', key: null },
+        { text: 'PWR-09 | 北港三號道岔   | 04:30 貢品專列供電   | 執法護送中', key: 'gate4' },
+        { text: 'PWR-04 | 西區冷凍倉儲   | 常規供電             | 正常', key: null },
+        { text: 'PWR-11 | 投射港電磁加速 | 04:30 軌道貨櫃上行   | 不可中斷', key: 'gate4' },
+        { text: 'PWR-07 | 港區照明備援   | 待機                 | 正常', key: null },
+      ],
+      radioTranscript: () => `
+        <div class="quote-box"><strong>低頻殘訊（母親）：</strong><br>「……家裡都還好，別擔心……」（背景隱約聽見遠處火車鳴笛，她對三號道岔的封鎖隻字不提）</div>
+        <div class="quote-box"><strong>教廷稽核神職：</strong><br>「神諭是真是假我們都不敢問，但環上幾萬條命全靠這套秩序撐著。04:30 的輸電閘門，不要失手。」</div>`,
+    },
+  };
+
+  let state = BA.story.freshState('ring');
+  let ui = { selL: null, selR: null, pinL: false, pinR: false };
+  let lastRes = null;
+  window.__BA_RING_STATE = () => state;
+
+  function render() {
+    const dd = BA.story.getDayDef(state);
+    const dNum = dd ? dd.day : 4;
+    const dui = DAY_UI[dNum];
+
+    document.getElementById('ringStage').classList.toggle('day3-lock', dNum >= 3);
+
+    const cells = document.getElementById('cellGroup');
+    cells.innerHTML = '';
+    const pMax = (dd && dd.powerMax) || 3;
+    for (let i = 0; i < pMax; i++) {
+      const c = document.createElement('div');
+      c.className = 'power-cell' + (!state.completed && i < state.power ? ' on' : '');
+      cells.appendChild(c);
+    }
+    document.getElementById('hudDayPower').textContent = state.completed
+      ? '戴森環終章｜背日面永夜'
+      : `DAY ${dNum}｜配額 ${state.power}/${pMax}`;
+
+    const led = document.getElementById('auditLed');
+    led.className = 'audit-led' + (state.alert === 'warn' ? ' warn' : (state.alert === 'mid' || state.alert === 'high') ? ' high' : '');
+    document.getElementById('hudAudit').textContent = `教廷稽核：${BA.story.ALERT_LABELS[state.alert] || '低'}`;
+
+    const pillLabel = (done) => (state.completed ? (done ? '已完成' : '已封存') : (done ? '已完成' : '1 格'));
+    const pillClass = (done) => 'cost-pill ' + ((done || state.completed) ? 'cost-done' : 'cost-1');
+    document.getElementById('costRadio').textContent = pillLabel(state.done.radio);
+    document.getElementById('costRadio').className = pillClass(state.done.radio);
+    document.getElementById('costCrt').textContent = pillLabel(state.done.crt);
+    document.getElementById('costCrt').className = pillClass(state.done.crt);
+    document.getElementById('costObjD').textContent = pillLabel(state.done.objD);
+    document.getElementById('costObjD').className = pillClass(state.done.objD);
+    document.getElementById('costRoute').textContent = state.tacticId ? `路線 ${state.tacticId}` : '0 格';
+    document.getElementById('costStrike').textContent = state.completed ? '已結案' : '1 格';
+
+    document.getElementById('titleDocA').textContent = dui.docATitle;
+    document.getElementById('subDocA').textContent = dui.docASub;
+    document.getElementById('titleDocB').textContent = dui.docBTitle;
+    document.getElementById('subDocB').textContent = dui.docBSub;
+    document.getElementById('titleCrt').textContent = dui.crtTitle;
+    document.getElementById('titleObjD').textContent = dui.objDTitle;
+    document.getElementById('titleStrike').textContent = dui.strikeTitle;
+
+    const memo = document.getElementById('consoleMemo');
+    if (state.completed) {
+      memo.innerHTML = '<strong>戴森環終章｜背日面永夜：</strong>第 7 區段控制室恢復平靜，遠方地球依舊是一條暗橙弧線。點右下主線面板可重看終章報告。';
+    } else if (!state.compared) {
+      memo.innerHTML = `<strong>值班提示（DAY ${dNum}）：</strong>先開啟中間「面板 A」與「面板 B」交叉比對工單與遙測（0 格免費）。`;
+    } else if (!state.redStringLinked || !state.tacticId) {
+      memo.innerHTML = '<strong>匯流待接：</strong>面板比對已吻合！請點上方「工單匯流板」接通光纖並決定今日處置路線。';
+    } else {
+      const t = dd.tactics[state.tacticId];
+      memo.innerHTML = state.power <= 1
+        ? `<strong>今日處置：${t.title}</strong>（只剩最後 1 格配額，已保留給今日壓測／對決，點右下紅色面板啟動）。`
+        : `<strong>今日處置：${t.title}</strong>（剩 ${state.power} 格配額）。可做一項籌備或點右下啟動主線對決。`;
+    }
+  }
+
+  function openModal(html) {
+    stage.innerHTML = `<button type="button" class="close-btn" id="btnRingClose">返回控制室 ✕</button>${html}`;
+    const closeBtn = document.getElementById('btnRingClose');
+    closeBtn.onclick = () => dlg.close();
+    if (!dlg.open) dlg.showModal();
+    closeBtn.focus({ preventScroll: true });
+  }
+
+  function resetAll() {
+    state = BA.story.freshState('ring');
+    ui = { selL: null, selR: null, pinL: false, pinR: false };
+    lastRes = null;
+    render();
+  }
+
+  function openDualPanels() {
+    ui.selL = null; ui.selR = null;
+    const dd = BA.story.getDayDef(state);
+    const dNum = dd ? dd.day : 4;
+    const dui = DAY_UI[dNum];
+    openModal(`
+      <div id="ringPaperFb" style="clear:both;"></div>
+      <div class="dual-panels">
+        <div class="sheet-panel" id="ringPanelL">
+          ${state.compared || state.completed ? '<div class="stamp-match">吻合</div>' : ''}
+          <h3>${dui.panelLeftTitle}</h3>
+          <div class="ledger-list">${dui.rowsL().map((r) => `<button type="button" class="ledger-row" data-side="L" data-key="${r.key || ''}">${r.text}</button>`).join('')}</div>
+        </div>
+        <div class="sheet-panel" id="ringPanelR">
+          ${state.compared || state.completed ? '<div class="stamp-match">吻合</div>' : ''}
+          <h3>${dui.panelRightTitle}</h3>
+          <div class="ledger-list">${dui.rowsR().map((r) => `<button type="button" class="ledger-row" data-side="R" data-key="${r.key || ''}">${r.text}</button>`).join('')}</div>
+        </div>
+      </div>
+    `);
+    const check = () => {
+      if (state.completed || !ui.selL || !ui.selR) return;
+      const fb = document.getElementById('ringPaperFb');
+      if (ui.selL && ui.selL === ui.selR) {
+        const res = BA.story.markCompared(state);
+        if (res.ok) state = res.state;
+        render();
+        if (!document.querySelector('#ringPanelL .stamp-match')) {
+          document.getElementById('ringPanelL').insertAdjacentHTML('afterbegin', '<div class="stamp-match">吻合</div>');
+          document.getElementById('ringPanelR').insertAdjacentHTML('afterbegin', '<div class="stamp-match">吻合</div>');
+        }
+        const curDd = BA.story.getDayDef(state);
+        fb.innerHTML = `<div class="flow-strip"><div><strong>吻合成立：</strong>${curDd.clue.text}</div><button type="button" class="btn-cyan" id="goRouteBoard">前往工單匯流板 →</button></div>`;
+        document.getElementById('goRouteBoard').onclick = openRouteBoard;
+      } else {
+        fb.innerHTML = '<div class="flow-strip" style="border-color:var(--amber);"><div>這兩筆屬常規項目或時間軸對不上，再核對一次。</div></div>';
+      }
+    };
+    stage.querySelectorAll('.ledger-row').forEach((b) => {
+      b.onclick = () => {
+        if (state.completed) return;
+        const side = b.dataset.side;
+        stage.querySelectorAll(`.ledger-row[data-side="${side}"]`).forEach((x) => x.classList.remove('circled'));
+        b.classList.add('circled');
+        if (side === 'L') ui.selL = b.dataset.key; else ui.selR = b.dataset.key;
+        check();
+      };
+    });
+  }
+
+  function openRouteBoard() {
+    if (state.completed) {
+      openModal('<div class="panel-box"><h3>工單匯流板（已結案）</h3><p>第 7 區段 Day 1–4 工程紀錄已全數歸檔至值班日誌。</p></div>');
+      return;
+    }
+    if (!state.compared) {
+      openModal('<div class="panel-box"><h3>工單匯流板</h3><p>請先打開「面板 A」與「面板 B」完成交叉比對。</p><button type="button" class="btn-cyan" id="goPanels">開啟雙面板比對</button></div>');
+      document.getElementById('goPanels').onclick = openDualPanels;
+      return;
+    }
+    const dd = BA.story.getDayDef(state);
+    const dui = DAY_UI[dd.day];
+    const tactics = ['A', 'B', 'C'].map((k) => dd.tactics[k]);
+    openModal(`
+      <div class="panel-box">
+        <h3 style="margin-top:0;color:var(--cyan);">工單匯流板（DAY ${dd.day}）</h3>
+        <div style="font-size:13px;color:var(--muted);">依序點選左右兩個節點接通光纖，選擇今日工程處置路線：</div>
+        <div class="fiber-canvas" id="fiberCanvas">
+          <svg class="fiber-svg" id="fiberSvg"></svg>
+          <button type="button" class="node-card ${ui.pinL || state.redStringLinked ? 'pinned' : ''}" id="nodeL"><strong>${dui.pinLTitle}</strong><div style="font-size:12px;color:var(--muted);margin-top:4px;">${dui.pinLDesc}</div></button>
+          <button type="button" class="node-card ${ui.pinR || state.redStringLinked ? 'pinned' : ''}" id="nodeR"><strong>${dui.pinRTitle}</strong><div style="font-size:12px;color:var(--muted);margin-top:4px;">${dui.pinRDesc}</div></button>
+        </div>
+        <div id="ringTacticWrap" style="display:${state.redStringLinked ? 'block' : 'none'};">
+          <div class="tactic-grid">
+            ${tactics.map((t) => `<button type="button" class="tactic-card ${state.tacticId === t.id ? 'picked' : ''}" data-tid="${t.id}"><div style="font-size:11px;color:var(--cyan);font-weight:800;">${t.tag}</div><div style="font-weight:800;margin:4px 0;">${t.title}</div><div style="font-size:12px;color:var(--muted);">${t.desc}</div></button>`).join('')}
+          </div>
+        </div>
+      </div>
+    `);
+    const drawFiber = () => {
+      if (!state.redStringLinked) return;
+      const svg = document.getElementById('fiberSvg');
+      const box = document.getElementById('fiberCanvas').getBoundingClientRect();
+      const l = document.getElementById('nodeL').getBoundingClientRect();
+      const r = document.getElementById('nodeR').getBoundingClientRect();
+      const x1 = l.right - box.left, y1 = l.top + l.height / 2 - box.top;
+      const x2 = r.left - box.left, y2 = r.top + r.height / 2 - box.top;
+      svg.innerHTML = `<path d="M ${x1} ${y1} C ${(x1+x2)/2} ${y1-22}, ${(x1+x2)/2} ${y2+22}, ${x2} ${y2}" fill="none" stroke="#37e8ff" stroke-width="2.5" stroke-dasharray="6 4"/>`;
+    };
+    if (state.redStringLinked) requestAnimationFrame(drawFiber);
+    const tryLink = () => {
+      if (ui.pinL && ui.pinR && !state.redStringLinked) {
+        const res = BA.story.linkRedString(state);
+        if (res.ok) { state = res.state; render(); document.getElementById('ringTacticWrap').style.display = 'block'; requestAnimationFrame(drawFiber); }
+      }
+    };
+    document.getElementById('nodeL').onclick = (e) => { ui.pinL = true; e.currentTarget.classList.add('pinned'); tryLink(); };
+    document.getElementById('nodeR').onclick = (e) => { ui.pinR = true; e.currentTarget.classList.add('pinned'); tryLink(); };
+    stage.querySelectorAll('.tactic-card').forEach((b) => {
+      b.onclick = () => {
+        const res = BA.story.pickTactic(state, b.dataset.tid);
+        if (res.ok) { state = res.state; stage.querySelectorAll('.tactic-card').forEach((x) => x.classList.remove('picked')); b.classList.add('picked'); render(); }
+      };
+    });
+  }
+
+  function openRadio() {
+    if (state.completed) { openModal('<div class="panel-box"><h3>地對環通訊機（已封存）</h3><p>終章前最後一通低頻殘訊已記錄於值班日誌。</p></div>'); return; }
+    const dd = BA.story.getDayDef(state);
+    const dui = DAY_UI[dd.day];
+    if (state.done.radio) { openModal(`<div class="panel-box"><h3>地對環通訊機（已鎖定 ${dui.radioTarget} MHz）</h3>${dui.radioTranscript()}</div>`); return; }
+    if (state.power <= 1) { openModal('<div class="panel-box"><p>只剩最後 1 格值班配額，必須保留給今日壓測／對決。</p><button type="button" class="btn-red" id="goStrikeR">前往主線對決 →</button></div>'); document.getElementById('goStrikeR').onclick = openStrike; return; }
+    openModal(`
+      <div class="panel-box">
+        <h3 style="margin-top:0;color:var(--cyan);">地對環通訊機（載波區間 ${dui.radioBand}・消耗 1 格）</h3>
+        <div style="font-family:monospace;font-size:24px;color:var(--amber);" id="ringFreqVal">82.0 MHz</div>
+        <input type="range" class="neon-slider" id="ringFreqSlider" min="80" max="108" step="0.2" value="82">
+        <div id="ringRadioHint" style="font-size:12.5px;color:var(--muted);">調整通訊載波至清晰頻點…</div>
+        <div id="ringRadioMsg"></div>
+      </div>
+    `);
+    const sl = document.getElementById('ringFreqSlider');
+    sl.oninput = () => {
+      const f = Number(sl.value);
+      document.getElementById('ringFreqVal').textContent = `${f.toFixed(1)} MHz`;
+      if (Math.abs(f - dui.radioTarget) <= 0.3 && !state.done.radio) {
+        const res = BA.story.performPrep(state, 'radio');
+        if (res.ok) {
+          state = res.state; render(); sl.disabled = true;
+          document.getElementById('ringRadioHint').innerHTML = '<strong style="color:var(--cyan);">載波鎖定！已消耗 1 格值班配額。</strong>';
+          document.getElementById('ringRadioMsg').innerHTML = dui.radioTranscript();
+        }
+      }
+    };
+  }
+
+  function openCrt() {
+    if (state.completed) { openModal('<div class="panel-box"><h3>工程光譜終端（已歸檔）</h3><p>第 7 區段所有工程遙測已歸檔。</p></div>'); return; }
+    const dd = BA.story.getDayDef(state);
+    const dui = DAY_UI[dd.day];
+    if (state.done.crt) { openModal(`<div class="panel-box"><h3>${dui.crtTitle}（已完成）</h3><p>今日遙測校驗完成，已壓制對手控制干擾並降低稽核警戒。</p></div>`); return; }
+    if (state.power <= 1) { openModal('<div class="panel-box"><p>只剩最後 1 格值班配額，必須保留給今日壓測／對決。</p><button type="button" class="btn-red" id="goStrikeC">前往主線對決 →</button></div>'); document.getElementById('goStrikeC').onclick = openStrike; return; }
+    if (dd.day < 4) {
+      const prompts = {
+        1: ['比對三組光譜封包，點選「藍綠吸收 94.2%・紅橙放行」的區段紀錄：', 'PKT-15 // 例行散熱', 'PKT-19 // SEG-19 藍綠吸收 94.2%', 'PKT-17 // 姿態微調'],
+        2: ['追蹤批發電合約路由，點選「大型室內農企 18% 低價批發」閘道：', 'RT-04 // 市政照明', 'RT-11 // 室內農企批發閘道(18%)', 'RT-07 // 港區吊車'],
+        3: ['點選發起局部通訊切斷與北港派駐的封包識別碼：', 'SYS-11 // 氣閘測試', 'CTRL-LOCK-07 // 對地封鎖與執法派駐', 'SYS-19 // 水循環'],
+      }[dd.day];
+      openModal(`
+        <div class="panel-box">
+          <h3 style="margin-top:0;color:var(--cyan);">${dui.crtTitle}（消耗 1 格）</h3>
+          <p style="font-size:13px;">${prompts[0]}</p>
+          <button type="button" class="port-btn" data-ok="false"><span>${prompts[1]}</span><span>SEQ #01</span></button>
+          <button type="button" class="port-btn" data-ok="true"><span>${prompts[2]}</span><span>SEQ #02</span></button>
+          <button type="button" class="port-btn" data-ok="false"><span>${prompts[3]}</span><span>SEQ #03</span></button>
+          <div id="ringCrtMsg" style="margin-top:8px;font-size:13px;color:var(--cyan);"></div>
+        </div>
+      `);
+      stage.querySelectorAll('.port-btn').forEach((b) => {
+        b.onclick = () => {
+          if (b.dataset.ok === 'true') {
+            const res = BA.story.performPrep(state, 'crt');
+            if (res.ok) { state = res.state; render(); stage.querySelectorAll('.port-btn').forEach((x) => { x.disabled = true; }); document.getElementById('ringCrtMsg').textContent = '> 校驗鎖定完成，控制抵抗提升。'; }
+          } else {
+            document.getElementById('ringCrtMsg').textContent = '> 非目標封包，請再對照工單紀錄。';
+          }
+        };
+      });
+    } else {
+      openModal(`
+        <div class="panel-box">
+          <h3 style="margin-top:0;color:var(--cyan);">軌道輸電閘門時序滑桿（對準 04:30 ±2 分鐘・消耗 1 格）</h3>
+          <div style="font-family:monospace;font-size:20px;color:var(--amber);" id="ringGateVal">04:00</div>
+          <input type="range" class="neon-slider" id="ringGateSlider" min="0" max="60" step="1" value="0">
+          <div id="ringCrtMsg" style="font-size:13px;color:var(--cyan);"></div>
+        </div>
+      `);
+      const sl = document.getElementById('ringGateSlider');
+      const fmtGate = (m) => (m >= 60 ? '05:00' : `04:${String(m).padStart(2, '0')}`);
+      sl.oninput = () => {
+        const m = Number(sl.value);
+        document.getElementById('ringGateVal').textContent = fmtGate(m);
+        if (Math.abs(m - 30) <= 2 && !state.done.crt) {
+          const res = BA.story.performPrep(state, 'crt');
+          if (res.ok) { state = res.state; render(); sl.disabled = true; document.getElementById('ringCrtMsg').textContent = `> GATE SYNCED @ ${fmtGate(m)}`; }
+        }
+      };
+    }
+  }
+
+  function openObjD() {
+    if (state.completed) { openModal('<div class="panel-box"><h3>人物紀錄（已歸檔）</h3><p>所有往來紀錄已封存於值班日誌。</p></div>'); return; }
+    const dd = BA.story.getDayDef(state);
+    const dui = DAY_UI[dd.day];
+    if (state.done.objD) { openModal(`<div class="panel-box"><h3>${dui.objDTitle}（已完成）</h3><p>今日人員互動已完成並同步至日誌與牌匣。</p></div>`); return; }
+    if (state.power <= 1) { openModal('<div class="panel-box"><p>只剩最後 1 格值班配額，必須保留給今日壓測／對決。</p><button type="button" class="btn-red" id="goStrikeD">前往主線對決 →</button></div>'); document.getElementById('goStrikeD').onclick = openStrike; return; }
+    const desc = {
+      1: '永夜酒吧老友敲著酒杯：「SEG-19 漂亮啊！拿著這張冷卻補償表，超頻時記得先看節拍。」',
+      2: '酒吧老友手腕因機械排斥微微發抖，仍笑著把 VI 停鐘人（TIMESTOP）塞給你：「別讓審查官把你卡死。」',
+      3: '駐地執法隊長臨降落地球前交給你 VIII 鏡身（MIRROR）：「地面防干擾標準程序，執行完畢無需回報細節。」',
+      4: '教廷稽核神職遞出 XVI 倒懸者（REVERSE），同時幫你重新穩住信念：「我們都需要相信這一切是有意義的。」',
+    }[dd.day];
+    openModal(`
+      <div class="panel-box">
+        <h3 style="margin-top:0;color:var(--amber);">${dui.objDTitle}（消耗 1 格）</h3>
+        <p>${desc}</p>
+        <button type="button" class="btn-cyan" id="btnRingObjD">消耗 1 格完成互動</button>
+        <div id="ringObjDMsg" style="margin-top:10px;"></div>
+      </div>
+    `);
+    document.getElementById('btnRingObjD').onclick = (e) => {
+      const res = BA.story.performPrep(state, 'objD');
+      if (res.ok) {
+        state = res.state; render(); e.currentTarget.disabled = true; e.currentTarget.textContent = '已完成互動';
+        const cardNote = res.unlockedCard ? `<div><strong>已解鎖大牌：${res.unlockedCard.id}</strong>（${res.unlockedCard.note}）</div>` : '<div>已更新夥伴關係與對局補償。</div>';
+        const recNote = res.reconnectedBelief ? `<div style="color:var(--cyan);margin-top:4px;">已重新接回斷線／動搖信念：${beliefNameOf(res.reconnectedBelief.id)}</div>` : '';
+        document.getElementById('ringObjDMsg').innerHTML = `<div class="quote-box">${cardNote}${recNote}</div>`;
+      }
+    };
+  }
+
+  function openLog() {
+    const bHtml = BELIEFS.map((b) => {
+      const bs = BA.story.getBeliefState(state, b.id);
+      const picked = state.beliefs.includes(b.id);
+      return `<button type="button" class="belief-chip ${picked ? 'picked' : ''} ${bs !== 'linked' ? bs : ''}" data-bid="${b.id}"><span class="belief-title"><strong>${b.name}</strong></span>［${BA.story.BELIEF_STATE_LABELS[bs] || bs}］<div style="font-size:11.5px;color:var(--muted);margin-top:3px;">${b.effect}</div></button>`;
+    }).join('');
+    const relHtml = Object.entries(state.relationships).map(([k, v]) => `<li><strong>${REL_LABELS[k] || k}：</strong>${v}</li>`).join('');
+    const memHtml = state.memories.length ? state.memories.map((m) => `<div class="quote-box"><strong>記憶｜${(state.memoryNotes[m] && state.memoryNotes[m].label) || m}：</strong>${(state.memoryNotes[m] && state.memoryNotes[m].desc) || ''}</div>`).join('') : '<p style="color:var(--muted);font-size:12.5px;">尚無特殊記憶節點</p>';
+    const clueHtml = state.clues.length
+      ? `<ul style="margin:0;padding-left:18px;font-size:12.5px;color:var(--muted);">${state.clues.map((cid) => `<li>${CLUE_TEXT[cid] || cid}</li>`).join('')}</ul>`
+      : '<p style="font-size:12.5px;color:var(--muted);">尚無已記錄線索</p>';
+    openModal(`
+      <div class="panel-box">
+        <h3 style="margin-top:0;color:var(--cyan);">值班日誌（信念網・人物關係・記憶）</h3>
+        <div class="belief-grid" id="ringBeliefWrap">${bHtml}</div>
+        <div id="ringBeliefFb" style="min-height:18px;font-size:12px;color:var(--amber);margin-top:6px;"></div>
+        <h4 style="margin:12px 0 4px 0;">記憶節點</h4>${memHtml}
+        <h4 style="margin:12px 0 6px 0;">人物關係</h4><ul style="margin:0;padding-left:18px;font-size:13px;">${relHtml}</ul>
+        <h4 style="margin:12px 0 6px 0;">已記錄線索</h4>${clueHtml}
+      </div>
+    `);
+    stage.querySelectorAll('.belief-chip').forEach((b) => {
+      b.onclick = () => {
+        const id = b.dataset.bid;
+        if (BA.story.getBeliefState(state, id) === 'broken') { document.getElementById('ringBeliefFb').textContent = '此信念已暫時斷線，需待後續故事節點重連。'; return; }
+        let list = state.beliefs.slice();
+        if (list.includes(id)) { if (list.length <= 1) return; list = list.filter((x) => x !== id); }
+        else { if (list.length >= 2) list.shift(); list.push(id); }
+        const res = BA.story.pickBeliefs(state, list);
+        if (res.ok) { state = res.state; stage.querySelectorAll('.belief-chip').forEach((x) => x.classList.toggle('picked', state.beliefs.includes(x.dataset.bid))); }
+      };
+    });
+  }
+
+  function openDeck() {
+    openModal(`
+      <div class="panel-box">
+        <h3 style="margin-top:0;color:var(--cyan);">霓虹牌組匣（賽博聖像・共 ${state.deck.length} 張）</h3>
+        <div class="deck-grid">
+          ${state.deck.map((cid) => {
+            const m = CARD_META[cid] || { name: cid, art: '../assets/art/arcana/overclock.webp', source: '', effect: '' };
+            const n = state.cardNotes[cid] || {};
+            return `<div class="card-item"><img class="card-art" src="${m.art}" alt="${m.name}"><div><div style="font-size:11px;color:var(--cyan);font-weight:800;">${n.source || m.source}</div><div style="font-weight:800;margin:2px 0;">${m.name}</div><div style="font-size:12px;color:var(--muted);">${m.effect}</div>${n.note ? `<div class="sticky-note">${n.note}</div>` : ''}</div></div>`;
+          }).join('')}
+        </div>
+      </div>
+    `);
+  }
+
+  function openStrike() {
+    if (state.completed) { renderFinale(lastRes || { state, outcome: state.outcomes['4'] || 'S' }); return; }
+    const chk = BA.story.strikeCheck(state);
+    if (!chk.ok && chk.reason === 'need-compare') {
+      openModal('<div class="panel-box"><h3>尚未比對工單</h3><p>請先打開「面板 A」與「面板 B」完成交叉比對。</p><button type="button" class="btn-cyan" id="goDualFromS">開啟雙面板</button></div>');
+      document.getElementById('goDualFromS').onclick = openDualPanels;
+      return;
+    }
+    if (!chk.ok) { openModal('<div class="panel-box"><p>配額已耗盡，無法啟動壓測。</p></div>'); return; }
+    if (chk.sparePower > 0) {
+      openModal(`
+        <div class="panel-box">
+          <h3 style="margin-top:0;color:var(--amber);">確定現在啟動行動嗎？</h3>
+          <p>尚餘 <strong>${state.power} 格</strong>值班配額，現在出擊將略過剩餘籌備。</p>
+          <div style="display:flex;gap:10px;margin-top:12px;">
+            <button type="button" class="btn-ghost" id="ringBackPrep">先回控制室</button>
+            <button type="button" class="btn-red" id="ringForceStrike">照樣啟動</button>
+          </div>
+        </div>
+      `);
+      document.getElementById('ringBackPrep').onclick = () => dlg.close();
+      document.getElementById('ringForceStrike').onclick = openStrikePrep;
+    } else {
+      openStrikePrep();
+    }
+  }
+
+  function openStrikePrep() {
+    const dd = BA.story.getDayDef(state);
+    const mp = BA.story.buildMatchParams(state, { chartId: 'night', seed: 300 + dd.day });
+    openModal(`
+      <div class="panel-box" style="border-top-color:var(--red);">
+        <h3 style="margin-top:0;color:var(--red);">主線行動｜Day ${dd.day}：${dd.title}</h3>
+        <div class="quote-box"><strong>對手（NOVA）：</strong>${dd.novaRole}<br><strong>出戰卡組：</strong>${mp.loadout.join('、')} ｜ <strong>起手能量：</strong>${mp.energy}</div>
+        <p style="font-size:13px;margin:10px 0 4px 0;">選擇模擬對決結果（驗證 Day 1–4 流轉）：</p>
+        <div class="outcome-grid">
+          <button type="button" class="outcome-btn" data-out="S"><strong>漂亮完成（S / A）</strong><br>穩妥過關。</button>
+          <button type="button" class="outcome-btn" data-out="B"><strong>勉強過關（B）</strong><br>帶傷推進。</button>
+          <button type="button" class="outcome-btn" data-out="C"><strong>搞砸（C / Fail）</strong><br>觸發警戒或信念衝擊。</button>
+        </div>
+      </div>
+    `);
+    stage.querySelectorAll('.outcome-btn').forEach((b) => {
+      b.onclick = () => {
+        const prevDay = state.day;
+        const res = BA.story.resolveStrike(state, b.dataset.out);
+        if (!res.ok) return;
+        state = res.state; lastRes = res; ui = { selL: null, selR: null, pinL: false, pinR: false }; render();
+        if (res.nextDay) {
+          openModal(`
+            <div class="panel-box" id="ringMorningHook">
+              <h3 style="margin-top:0;color:var(--cyan);">DAY ${res.nextDay} 值班｜承接 Day ${prevDay}</h3>
+              <div class="quote-box">${res.hook}</div>
+              <p>配額已恢復至 <strong>${state.power}/3 格</strong>。</p>
+              <button type="button" class="btn-cyan" id="ringStartNextDay">進入 Day ${res.nextDay} 控制室</button>
+            </div>
+          `);
+          document.getElementById('ringStartNextDay').onclick = () => dlg.close();
+        } else {
+          renderFinale(res);
+        }
+      };
+    });
+  }
+
+  function renderFinale(res) {
+    const st = (res && res.state) || state;
+    openModal(`
+      <div class="panel-box" id="ringFinaleSummary" style="border-top-color:var(--amber);">
+        <h3 style="margin-top:0;color:var(--amber);">戴森環篇終章結算｜背日面永夜</h3>
+        <div class="quote-box">${(res && res.hook) || ''}</div>
+        <ul>
+          <li><strong>記憶節點：</strong>${st.memoryNotes['ring-eclipse'] ? `「${st.memoryNotes['ring-eclipse'].label}」—— ${st.memoryNotes['ring-eclipse'].desc}` : '「背日面永夜」'}</li>
+          <li><strong>牌組匣：</strong>${st.deck.join('、')}</li>
+          <li><strong>累計線索：</strong>${st.clues.length} 條（${st.clues.map((cid) => CLUE_TEXT[cid] || cid).join('；')}）</li>
+        </ul>
+        <button type="button" class="btn-cyan" id="ringReplayAll">重開戴森環篇（Day 1–4）</button>
+      </div>
+    `);
+    document.getElementById('ringReplayAll').onclick = () => { dlg.close(); resetAll(); };
+  }
+
+  document.getElementById('btnReset').onclick = resetAll;
+  document.getElementById('modDocA').onclick = openDualPanels;
+  document.getElementById('modDocB').onclick = openDualPanels;
+  document.getElementById('modRoute').onclick = openRouteBoard;
+  document.getElementById('modRadio').onclick = openRadio;
+  document.getElementById('modCrt').onclick = openCrt;
+  document.getElementById('modObjD').onclick = openObjD;
+  document.getElementById('modLog').onclick = openLog;
+  document.getElementById('modDeck').onclick = openDeck;
+  document.getElementById('modStrike').onclick = openStrike;
+  resetAll();
+})();
+</script>
+</body>
+</html>
