@@ -125,7 +125,7 @@
 | W43b | 手機判斷改用載入時視窗大小、DPR 上限 1 與預設低畫質、桌面蓋住時暫停 3D 背景、PWA manifest 全螢幕、`?perf=1` 效能面板（`src/perfPanel.js`）（`fix/w43b-phone-light`，已合併 #193）。OPPO A6x 瓶頸在多張滿版畫布合成，待接機實測 |
 | W44 | Electron 桌面殼打包：`electron/main.js` 本機 127.0.0.1 隨機埠 HTTP 伺服器支援音訊 Range、`package.json` 加入 `electron`／`dist:electron` 支援 macOS dmg 與 Windows nsis，遊戲引擎與規則不動（`feat/w44-electron`，驗收 W44） | ✅ 已合併 `main`；待製作人實機試玩桌機版 |
 | W45 | 對局卡頓／圖塊記憶體修復＋開局簡報過場＋右下角半收起手牌：`forbiddenStamp` `willReadFrequently`、3D 心臟預熱、ECG 顏色快取、`thermoFrame` 讀先於寫、7 張閒置滿版畫布＋`#hushVeil` `visibility: hidden`、`drawArc` 去 `shadowBlur`、`.floor` 縮為 `1900×1900`（DPR 2 圖塊記憶體 539.2→289.5 MB，Electron 11 分鐘試玩零 `tile memory limits exceeded`）；`#matchBriefing` 過場預熱＋三方世界觀簡報；手牌移右下角半收起、能量足夠浮起發光，`#mechTip` 移聖心上方（`perf/w45-match-stutter`） | ✅ 已合併 `main`（製作人 Electron 實機試玩 OK） |
-| W46 | 故事模式底層與地球篇第一幕（Day 1–4）：`src/missions/earth.js`、`src/story.js`（開局參數轉譯＋記憶／信念動搖與斷線／環月解鎖）、`prototypes/earth-desktop-prototype.html` v4 接上 `BA.story`、`index.html` 無感轉譯橋接（`startStoryMatch`／`finishStory`／`profile.story`）＋自動測試（接手細節見 [handoff-w46-story.md](handoff-w46-story.md)） | 🔧 PR #198／#199 已合併 `main`；Day 3–4、v4 原型與 `index.html` 轉譯橋接已於本地分支堆疊完成（待推送／試玩指定曲目與開 `#mStory` 正式 UI） |
+| W46 | 故事模式底層與地球篇第一幕（Day 1–4）：`src/missions/earth.js`、`src/story.js`（開局參數轉譯＋記憶／信念動搖與斷線／環月解鎖）、`prototypes/earth-desktop-prototype.html` v4 接上 `BA.story`、`index.html` 無感轉譯橋接（`startStoryMatch`／`finishStory`／`profile.story`）＋自動測試（接手細節見 [handoff-w46-story.md](handoff-w46-story.md)） | 🔧 PR #198／#199 已合併 `main`；Day 3–4、v4 原型、`index.html` 轉譯橋接與接手文件已推送至 `feat/w46-index-story-bridge` 並開 PR #200（待本地試玩指定曲目、覆核合併與開 `#mStory` 正式 UI） |
 W2／W3 與 W4 互不衝突，可並行；W6 開工前 W1 與 W4 必須已合併。
 
 ---
@@ -738,8 +738,8 @@ W2／W3 與 W4 互不衝突，可並行；W6 開工前 W1 與 W4 必須已合併
 
 ### W46　地球篇第一幕（Day 1–4）底層、桌面原型與引擎橋接（2026-12-06，見 [handoff-w46-story.md](handoff-w46-story.md)）
 - **已合併進 `main`**：PR #198（`d6b6c22`，Day 1–2 任務資料與 `BA.story` 底層、`home-panel.mjs`／`real-file.mjs` 修復）、PR #199（`9ec8978`，`earth-day3-prototype.md` 與 `earth-day4-prototype.md` 樣張）。
-- **本地堆疊分支（未推送，基於 `9ec8978`）**：
+- **PR #200（`feat/w46-index-story-bridge`，已推送至 `origin`，基於 `9ec8978`，OPEN 待覆核合併）**：
   - `feat/w46-earth-day3-4`（`ac5a67d`）：擴充 `src/missions/earth.js` 與 `src/story.js` 至 Day 1–4，支援記憶節點、故事模式信念狀態（`linked`／`shaken`／`broken`＋重連）、路線協同與環／月陣營解鎖；`tests/story.test.mjs` 8/8 PASS（含 Day 1→4 真實引擎＋`BA.replaySolo`），全套 `npm test` 877/879 PASS（僅 2 預期 `ffmpeg` 略過）、`match-golden.mjs` 15/15 PASS。
   - `feat/w46-earth-prototype-d1-4`（`a67f8b6`）：`prototypes/earth-desktop-prototype.html` v4 全面接上 `BA.story` 並完成 Day 1–4 互動；`tests/browser/earth-story-prototype.mjs` PASS。
-  - `feat/w46-index-story-bridge`（`dae8e5d`）：`index.html` 接入 `startStoryMatch`／`finishStory`／`profile.story` 與雙模式完全隔離；`tests/browser/story-bridge.mjs`、`smoke.mjs`、`real-file.mjs`、`replay.mjs`、`earth-wall.mjs` 與 `match-golden.mjs`（15/15）全數通過，不動 `src/engine/`、`src/config.js`、`src/judge.js` 與 `BA.cfgHash()`。
+  - `feat/w46-index-story-bridge`（`dae8e5d`、`911e1a5`）：`index.html` 接入 `startStoryMatch`／`finishStory`／`profile.story` 與雙模式完全隔離，並補齊接手文件；`tests/browser/story-bridge.mjs`、`smoke.mjs`、`real-file.mjs`、`replay.mjs`、`earth-wall.mjs` 與 `match-golden.mjs`（15/15）全數通過，不動 `src/engine/`、`src/config.js`、`src/judge.js` 與 `BA.cfgHash()`。
 - **待製作人／後續**：桌面原型與 Day 3–4 設計檢核表試讀、聽歌指定 `chartId` 與試玩校正 `【推測】` 數值、將桌面 UI 掛回 `#mStory` 及接入 `src/cosmos.js` 解鎖演出（完整接手指南見 [handoff-w46-story.md](handoff-w46-story.md)）。
