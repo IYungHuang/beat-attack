@@ -60,7 +60,7 @@ test('舊存檔正規化與 saveguard 零衝突相容', () => {
     outcomes: { 1: 'S', 2: 'BAD', x: 'S' },
   });
   assert.equal(dirty.faction, 'earth');
-  assert.equal(dirty.day, 4);
+  assert.equal(dirty.day, 6);
   assert.equal(dirty.power, 0);
   assert.equal(dirty.alert, 'low');
   assert.equal(dirty.compared, false);
@@ -469,15 +469,15 @@ test('Day 4 流程：S／B／C × 保護行動 ② 矩陣、記憶節點、信�
     return st;
   }
 
-  // 1) S + objD（保護）：阿哲報平安、LUME 強化維持 linked、生成記憶「那天晚上」、解鎖環與月球、主線完成
+  // 1) S + objD（保護）：阿哲報平安、LUME 強化維持 linked、生成記憶「那天晚上」、解鎖環與月球、推進 Day 5
   const stSProt = readyD4('A', ['objD']);
   const resSProt = S.resolveStrike(stSProt, 'S');
   assert.equal(resSProt.ok, true);
-  assert.equal(resSProt.nextDay, null);
-  assert.equal(resSProt.state.completed, true);
-  assert.equal(resSProt.state.power, 0);
-  assert.equal(S.getDayDef(resSProt.state), null);
-  assert.equal(S.buildMatchParams(resSProt.state), null);
+  assert.equal(resSProt.nextDay, 5);
+  assert.equal(resSProt.state.day, 5);
+  assert.equal(resSProt.state.completed, false);
+  assert.equal(resSProt.state.power, 3);
+  assert.equal(S.getDayDef(resSProt.state).id, 'earth-d5');
   assert.equal(resSProt.state.flags['azhe-safe-d4'], true);
   assert.equal(resSProt.state.flags['belief-reinforced:LUME'], true);
   assert.equal(S.getBeliefState(resSProt.state, 'LUME'), 'linked');
@@ -538,6 +538,13 @@ test('Day 4 流程：S／B／C × 保護行動 ② 矩陣、記憶節點、信�
   assert.equal(pickValid.ok, true);
   assert.deepEqual(pickValid.state.beliefs, ['NOCT', 'SCORCH']);
 
+  const recPrep = S.performPrep(resCB.state, 'objD');
+  assert.equal(recPrep.ok, true);
+  assert.deepEqual(recPrep.reconnectedBelief, { id: 'LUME', from: 'broken', to: 'linked' });
+  assert.equal(S.getBeliefState(recPrep.state, 'LUME'), 'linked');
+  assert.equal(recPrep.state.flags['reconnected:LUME'], true);
+  assert.equal(recPrep.unlockedCard.id, 'EMBER');
+
   const rec = S.reconnectBelief(resCB.state, 'LUME');
   assert.equal(rec.ok, true);
   assert.equal(rec.from, 'broken');
@@ -559,7 +566,7 @@ test('Day 4 流程：S／B／C × 保護行動 ② 矩陣、記憶節點、信�
   assert.deepEqual(resCProt.state.unlockedFactions, ['earth', 'ring', 'moon']);
 });
 
-test('全流程 Day 1 → Day 4 端對端真實引擎＋BA.replaySolo 逐位元確定性重播驗證', () => {
+test('全流程 Day 1 → Day 6 端對端真實引擎＋BA.replaySolo 逐位元確定性重播驗證', () => {
   const hashBefore = BA.cfgHash();
   const cfgBefore = JSON.stringify(BA.CONFIG);
   const rhythmBefore = JSON.stringify(BA.RHYTHM_CFG);
@@ -679,12 +686,49 @@ test('全流程 Day 1 → Day 4 端對端真實引擎＋BA.replaySolo 逐位元�
 
   const res4 = S.resolveStrike(st, 'S');
   st = res4.state;
-  assert.equal(st.completed, true);
-  assert.equal(st.power, 0);
+  assert.equal(st.day, 5);
+  assert.equal(st.completed, false);
+  assert.equal(st.power, 3);
   assert.ok(st.deck.includes('DECOY') && st.deck.includes('OVERDRIVE') && st.deck.includes('SKIM'));
   assert.ok(st.memories.includes('that-night'));
   assert.deepEqual(st.unlockedFactions, ['earth', 'ring', 'moon']);
   assert.equal(st.flags['azhe-safe-d4'], true);
+
+  // Day 5：階段四「公開」— B 路線 + 短波 + 小滿（解鎖 EMBER）
+  st = S.markCompared(st).state;
+  st = S.linkRedString(st).state;
+  st = S.pickTactic(st, 'B').state;
+  st = S.performPrep(st, 'radio').state;
+  const d5Obj = S.performPrep(st, 'objD');
+  assert.equal(d5Obj.unlockedCard.id, 'EMBER');
+  st = d5Obj.state;
+  const p5 = S.buildMatchParams(st, { chartId: 'night', seed: 205, loadout: ['EMBER', 'OVERDRIVE', 'SKIM'] });
+  runAndVerifyReplay(p5, 205);
+  const res5 = S.resolveStrike(st, 'S');
+  st = res5.state;
+  assert.equal(st.day, 6);
+  assert.ok(st.clues.includes('tribute-manifest-d5'));
+
+  // Day 6：階段五「貢船」地表攔截 — C 路線 + 小滿（解鎖 CLEANSE）+ CRT 道岔同步
+  st = S.markCompared(st).state;
+  st = S.linkRedString(st).state;
+  st = S.pickTactic(st, 'C').state;
+  const d6Obj = S.performPrep(st, 'objD');
+  assert.equal(d6Obj.unlockedCard.id, 'CLEANSE');
+  st = d6Obj.state;
+  st = S.performPrep(st, 'crt').state;
+  const p6 = S.buildMatchParams(st, { chartId: 'night', seed: 206, loadout: ['CLEANSE', 'EMBER', 'OVERDRIVE'] });
+  assert.ok(Math.abs(p6.growth.talent.flowMult - 0.50) < 1e-9);
+  runAndVerifyReplay(p6, 206);
+  const res6 = S.resolveStrike(st, 'S');
+  st = res6.state;
+  assert.equal(st.completed, true);
+  assert.equal(st.power, 0);
+  assert.equal(S.getDayDef(st), null);
+  assert.equal(S.buildMatchParams(st), null);
+  assert.ok(st.memories.includes('tribute-dawn'));
+  assert.ok(st.deck.includes('EMBER') && st.deck.includes('CLEANSE'));
+  assert.deepEqual(st.unlockedFactions, ['earth', 'ring', 'moon']);
 
   assert.equal(BA.cfgHash(), hashBefore, 'BA.cfgHash() 全程零變動');
   assert.equal(JSON.stringify(BA.CONFIG), cfgBefore, 'BA.CONFIG 全程零變動');

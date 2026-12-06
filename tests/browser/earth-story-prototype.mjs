@@ -203,6 +203,46 @@ async function run() {
     assert.match(stripD4, /起手能量：60/);
     assert.match(stripD4, /高連擊倍率 \+45%/);
     await page.click('.outcome-btn[data-out="S"]');
+    await page.waitForSelector('#startNextDay');
+    const d4HookText = await page.textContent('#propStage');
+    assert.match(d4HookText, /戴森環/);
+    assert.match(d4HookText, /月球/);
+    await page.click('#startNextDay');
+    await page.waitForFunction(() => window.__BA_PROTO_STATE().day === 5);
+
+    // Day 5：階段四「公開」— 比對 pubsplit → 路線 C → 小滿解鎖 EMBER → 結算 S 進 Day 6
+    await assertAllLoadedImgsOk(page, 'desk-d5');
+    await doCompare(page, 'pubsplit');
+    await doCorkAndTactic(page, 'C');
+    await page.click('#hsObjD');
+    await page.waitForSelector('#btnObjDAction');
+    await page.click('#btnObjDAction');
+    await page.waitForSelector('#objDMsg .sticky-note');
+    await closeDialog(page);
+
+    await page.click('#hsStrike');
+    await page.waitForSelector('#forceStrike');
+    await page.click('#forceStrike');
+    await page.waitForSelector('.outcome-btn[data-out="S"]');
+    await page.click('.outcome-btn[data-out="S"]');
+    await page.waitForSelector('#startNextDay');
+    await page.click('#startNextDay');
+    await page.waitForFunction(() => window.__BA_PROTO_STATE().day === 6);
+
+    // Day 6：階段五「貢船」地表攔截 — 比對 trnd6 → 路線 C → 短波 82.6 → 小滿解鎖 CLEANSE → 結算 S 終章
+    await assertAllLoadedImgsOk(page, 'desk-d6');
+    await doCompare(page, 'trnd6');
+    await doCorkAndTactic(page, 'C');
+    await tuneRadio(page, '82.6');
+    await page.click('#hsObjD');
+    await page.waitForSelector('#btnObjDAction');
+    await page.click('#btnObjDAction');
+    await page.waitForSelector('#objDMsg .sticky-note');
+    await closeDialog(page);
+
+    await page.click('#hsStrike');
+    await page.waitForSelector('#paramStrip');
+    await page.click('.outcome-btn[data-out="S"]');
     await page.waitForSelector('#act1Summary');
 
     const s1End = await page.evaluate(() => window.__BA_PROTO_STATE());
@@ -211,20 +251,21 @@ async function run() {
     assert.equal(s1End.flags['azhe-safe-d4'], true);
     assert.deepEqual(s1End.unlockedFactions, ['earth', 'ring', 'moon']);
     assert.ok(s1End.memories.includes('that-night'));
-    assert.ok(s1End.deck.includes('DECOY') && s1End.deck.includes('OVERDRIVE') && s1End.deck.includes('SKIM'));
+    assert.ok(s1End.memories.includes('tribute-dawn'));
+    assert.ok(s1End.deck.includes('DECOY') && s1End.deck.includes('OVERDRIVE') && s1End.deck.includes('SKIM') && s1End.deck.includes('EMBER') && s1End.deck.includes('CLEANSE'));
 
     const summaryText = await page.textContent('#act1Summary');
-    assert.match(summaryText, /那天晚上/);
+    assert.match(summaryText, /北港黎明/);
     assert.match(summaryText, /戴森環/);
     assert.match(summaryText, /月球/);
 
     await closeDialog(page);
     await page.click('#hsDeck');
     await page.waitForSelector('.deck-grid .card-item');
-    await assertAllLoadedImgsOk(page, 'deck-complete-6cards');
+    await assertAllLoadedImgsOk(page, 'deck-complete-8cards');
     await closeDialog(page);
 
-    // ---- 情境 2：重開後快速打到 Day 4 走「路線 B ＋ 搞砸 C」（未保護阿哲）驗證信念斷線與公網鐵證 ----
+    // ---- 情境 2：重開後打到 Day 4 走「路線 B ＋ 搞砸 C」（未保護阿哲）驗證信念斷線，再進 Day 5 重連 ----
     await page.click('#btnReset');
     await page.waitForFunction(() => window.__BA_PROTO_STATE().day === 1 && !window.__BA_PROTO_STATE().completed);
 
@@ -248,26 +289,56 @@ async function run() {
     await page.click('#forceStrike');
     await page.waitForSelector('.outcome-btn[data-out="C"]');
     await page.click('.outcome-btn[data-out="C"]');
-    await page.waitForSelector('#act1Summary');
+    await page.waitForSelector('#startNextDay');
+    await page.click('#startNextDay');
+    await page.waitForFunction(() => window.__BA_PROTO_STATE().day === 5);
 
-    const s2End = await page.evaluate(() => window.__BA_PROTO_STATE());
-    assert.equal(s2End.completed, true);
-    assert.equal(s2End.alert, 'high');
-    assert.ok(s2End.clues.includes('public-hash-d4'), 'Day 4 路線 B 即使搞砸也應留下公網鐵證');
-    assert.equal(s2End.beliefStates.LUME, 'broken');
-    assert.equal(s2End.beliefs.includes('LUME'), false, '斷線信念不得留於出戰列表');
-    assert.deepEqual(s2End.unlockedFactions, ['earth', 'ring', 'moon']);
+    const s2D5 = await page.evaluate(() => window.__BA_PROTO_STATE());
+    assert.equal(s2D5.alert, 'high');
+    assert.ok(s2D5.clues.includes('public-hash-d4'), 'Day 4 路線 B 即使搞砸也應留下公網鐵證');
+    assert.equal(s2D5.beliefStates.LUME, 'broken');
+    assert.equal(s2D5.beliefs.includes('LUME'), false, '斷線信念不得留於出戰列表');
+    assert.deepEqual(s2D5.unlockedFactions, ['earth', 'ring', 'moon']);
     assert.match(await page.textContent('#tapeAlert'), /外界警戒：高/);
 
     // 打開筆記本確認紅筆劃線斷線態與不可重選保護
-    await page.click('#openNbAfterD4');
+    await page.click('#hsNotebook');
     await page.waitForSelector('#nbBeliefWrap .belief-chip.broken[data-bid="LUME"]');
     await page.click('#nbBeliefWrap .belief-chip.broken[data-bid="LUME"]');
     const fb = await page.textContent('#beliefFeedback');
     assert.match(fb, /斷線/);
     assert.equal(await page.evaluate(() => window.__BA_PROTO_STATE().beliefs.includes('LUME')), false);
+    await closeDialog(page);
+
+    // Day 5 objD 會見小滿後重連 LUME，再快速走完 Day 5 & Day 6 進終章結算
+    await page.click('#hsObjD');
+    await page.waitForSelector('#btnObjDAction');
+    await page.click('#btnObjDAction');
+    await page.waitForSelector('#objDMsg .sticky-note');
+    await closeDialog(page);
+    assert.equal(await page.evaluate(() => window.__BA_PROTO_STATE().beliefStates.LUME), 'linked');
+
+    for (const [d, key] of [[5, 'pubsplit'], [6, 'trnd6']]) {
+      await doCompare(page, key);
+      await closeDialog(page);
+      await page.click('#hsStrike');
+      await page.waitForSelector('#forceStrike');
+      await page.click('#forceStrike');
+      await page.waitForSelector('.outcome-btn[data-out="C"]');
+      await page.click('.outcome-btn[data-out="C"]');
+      if (d === 5) {
+        await page.waitForSelector('#startNextDay');
+        await page.click('#startNextDay');
+        await page.waitForFunction(() => window.__BA_PROTO_STATE().day === 6);
+      } else {
+        await page.waitForSelector('#act1Summary');
+      }
+    }
+
+    await page.click('#openNbAfterD4');
     const nbText = await page.textContent('#propStage');
     assert.match(nbText, /那天晚上/);
+    assert.match(nbText, /北港黎明/);
     assert.match(nbText, /戴森環/);
     await closeDialog(page);
 

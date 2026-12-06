@@ -53,6 +53,20 @@
       effect: '干擾：對目標執行竊分抽成，逆轉高壓分數線。',
       defaultNote: null,
     },
+    EMBER: {
+      name: 'XVIII 守燼人（餘燼）',
+      art: 'assets/art/arcana-earth/ember.webp',
+      defaultSource: '小滿交付',
+      effect: '續航：壓低備用消耗並在長線拉鋸中維持穩定節奏輸出。',
+      defaultNote: null,
+    },
+    CLEANSE: {
+      name: 'XIV 洗禮者（淨化）',
+      art: 'assets/art/arcana-earth/cleanse.webp',
+      defaultSource: '小滿交付',
+      effect: '淨化：清除身上所有負面干擾與遮蔽效果，重整拍點視野。',
+      defaultNote: null,
+    },
   };
 
   const REL_LABELS = {
@@ -73,6 +87,8 @@
     'high-orbit-tag-d2': '高軌道貨運註記',
     'cross-net-sig-d3': '跨網特徵封包',
     'public-hash-d4': '公網廣播雜湊鐵證',
+    'tribute-manifest-d5': '明晨運糧專列調度表',
+    'earth-finale-broadcast': '北港黎明全港廣播紀錄',
   };
 
   function buildClueTextMap() {
@@ -260,6 +276,86 @@
         <div class="paper-quote"><strong>頻道 A（環上轉接家書——突然中斷）：</strong><br>「媽？剛才環內突然發布局部管制，訊號——」<br><span style="color:var(--sd-red-bright);">[系統斷線提示音・只剩漫長忙音]</span></div>
         <div class="paper-quote"><strong>頻道 B（阿哲切入執法加密波段）：</strong><br>「他們拿的是霓虹教廷核發的地面防干擾標準程序，注意看節拍陷阱！——阿哲」<br><em>（開局獲得能量緩衝 +20 與首擊防護）</em></div>`,
     },
+    5: {
+      docATag: '公網迴響監測表',
+      docBTag: '調度與公關備忘',
+      docBAlt: '北港調度署與教廷公關備忘',
+      crtTag: '輿論簽章分流',
+      crtTitle: 'CRT 終端｜公網輿論認證簽章分流',
+      objDTag: '安全屋門口的小滿',
+      objDImg: 'assets/art/earth-desk/wheat-note.webp',
+      objDAlt: '小滿帶來的粗麥粥與北港時刻抄本',
+      strikeTag: '保住公網中繼',
+      radioTarget: 105.4,
+      radioBand: '103–108 MHz',
+      paperLeftTitle: '地下公網・M-FRAG-04 迴響監測表',
+      paperLeftNote: '老周苦笑：「一半人罵我們造假炒流量，另一半人跪著轉發當神蹟，沒人看數字本身。」',
+      paperRightTitle: '北港調度署・教廷公關與運輸備忘',
+      paperRightNote: '小滿手抄邊注：「他們昨天剛貼完『感恩奉獻』海報，今天照樣排明晨三號線運糧車。」',
+      pinLTitle: '剪報 A｜#偽造騙局 vs #神蹟校驗',
+      pinLDesc: '同一份碎片在公網被拆成兩派口水戰',
+      pinRTitle: '剪報 B｜三號線貢品專列照發',
+      pinRDesc: '04:30 北港三號地面道岔照常排班',
+      bgmName: '《公開之後的冷街・中繼守衛》（疏離清冷拍點，中段帶反抗推力）',
+      rowsL: () => [
+        { text: 'THREAD-104 | 熱度  12K | 農產市集・菜價抱怨   | 自然沉底', key: null },
+        { text: 'MIRROR-409 | 熱度 840K | #偽造天幕騙局        | 轉貼為娛樂剪輯（無法問責）', key: 'pubsplit' },
+        { text: 'THREAD-218 | 熱度  19K | 室內水耕商業推播     | 常規廣告流量', key: null },
+        { text: 'MIRROR-512 | 熱度 910K | #天啟神蹟校驗碼      | 被外圍頻道收編為「神諭確證」', key: 'pubsplit' },
+        { text: 'THREAD-305 | 熱度   8K | 港區貨運招工資訊     | 常規徵才列表', key: null },
+      ],
+      rowsR: () => [
+        { text: 'NOTE-01 06:10 | 市立水務局     | 南港管線例行換閥', key: null },
+        { text: 'NOTE-08 07:05 | 教廷地上宣講處 | 發放「神蹟確證」折頁（引用同段雜湊）', key: 'pubsplit' },
+        { text: 'NOTE-14 08:20 | 北港氣象站     | 發布沿海微霧預報', key: null },
+        { text: 'NOTE-19 09:00 | 北港貢品集散處 | 核發明晨 04:30 三號線運糧專列通行證', key: 'pubsplit' },
+        { text: 'NOTE-22 09:40 | 西區公車站     | 增開早班通勤接駁車', key: null },
+      ],
+      crtDoneText: () => '> TRACE OK! 兩派熱搜背後的推波金流與宣講簽章同源，已鎖定審查節點干擾特徵並壓低警戒。',
+      radioTranscript: () => `
+        <div class="paper-quote"><strong>頻道 A（地下互助會夜間廣播）：</strong><br>「大家不用再轉那份表了，城裡人只當看戲……明天凌晨四點半，北港三號道岔那邊我們自己去擋。」</div>
+        <div class="paper-quote"><strong>頻道 B（小滿的短訊轉譯）：</strong><br>「我把阿哲留下的備用路由接上安全屋了，開局能量先幫你撐住！——小滿」<br><em>（開局獲得能量緩衝 +20 與首擊防護）</em></div>`,
+    },
+    6: {
+      docATag: '三號線調度單',
+      docBTag: '護送交接紀錄',
+      docBAlt: '北港地面護送隊與發射港交接紀錄',
+      crtTag: '道岔時序校準',
+      crtTitle: 'CRT 終端｜北港三號地面道岔時序同步',
+      objDTag: '小滿的濾芯與手電',
+      objDImg: 'assets/art/earth-desk/envelope-top.webp',
+      objDAlt: '小滿交來的淨水濾芯與鐵道手電筒',
+      strikeTag: '攔下三號道岔',
+      radioTarget: 82.6,
+      radioBand: '80–85 MHz',
+      paperLeftTitle: '北港三號地面運糧線・黎明前調度單',
+      paperLeftNote: '老周紅筆畫線：「我們上不了天，唯一能碰到的只有腳下這兩列地面車廂。」',
+      paperRightTitle: '駐地護送隊與發射港・地面交接紀錄',
+      paperRightNote: '小滿鉛筆小字：「高空對月頻道整晚靜悄悄的，天上沒有任何回應。」',
+      pinLTitle: '剪報 A｜04:30 優先糧水專列',
+      pinLDesc: 'TRN-409 / TRN-410 經三號地面道岔進港',
+      pinRTitle: '剪報 B｜地面執法進駐與上行靜默',
+      pinRDesc: 'CORONA-ENF 守死地面道岔・月球端無回傳',
+      bgmName: '《北港黎明・三號道岔》（沉重而決絕的黎明節拍，留下一道微光）',
+      rowsL: () => [
+        { text: 'TRN-102 01:20 | 南港冷鏈支線     | 市區凍肉與乳品         | 已放行', key: null },
+        { text: 'TRN-409 04:30 | 北港三號地面道岔 | 冬麥與飲水密封艙(優先) | 護送隊已進駐', key: 'trnd6' },
+        { text: 'TRN-215 02:45 | 西區工業支線     | 變壓器備品             | 已放行', key: null },
+        { text: 'TRN-410 04:45 | 北港三號地面道岔 | 軌道倉壓載水車組(優先) | 護送隊已進駐', key: 'trnd6' },
+        { text: 'TRN-308 03:50 | 港區通勤線       | 空車調回               | 正常', key: null },
+      ],
+      rowsR: () => [
+        { text: 'LOG-881 03:10 | 市政清潔車           | 南門   | 常規通行', key: null },
+        { text: 'LOG-902 04:15 | 駐地執法分隊(地面)   | 三號亭 | 脈衝盾牌上線（僅守地面發射線）', key: 'trnd6' },
+        { text: 'LOG-889 03:40 | 港務油罐車           | 西門   | 常規通行', key: null },
+        { text: 'LOG-907 04:28 | 發射港地面裝載台     | 三號終端 | 上行單向靜默（月球端無指令回傳）', key: 'trnd6' },
+        { text: 'LOG-895 04:00 | 早班接駁巴士         | 北門   | 改道繞行', key: null },
+      ],
+      crtDoneText: () => '> SWITCH SYNCED! 已將三號道岔換軌脈衝卡進 04:30 視窗，削弱執法隊地面干擾持續時間。',
+      radioTranscript: () => `
+        <div class="paper-quote"><strong>頻道 A（高空對月監聽頻段）：</strong><br><span style="color:#a49e8e;">[沙沙宇宙底噪……空白載波……持續 120 秒毫無任何指令回傳。月球始終一片死寂。]</span></div>
+        <div class="paper-quote"><strong>頻道 B（小滿在鐵道邊的低聲回報）：</strong><br>「我們就在三號道岔旁邊。天亮前能分掉一車是一車……我們準備好了。」<br><em>（開局獲得能量緩衝 +20 與首擊防護）</em></div>`,
+    },
   };
 
   function outcomeLabel(code) {
@@ -395,10 +491,10 @@
     function renderDesk() {
       const st = getSt();
       const dd = BA.story.getDayDef(st);
-      const dNum = dd ? dd.day : 4;
+      const dNum = dd ? dd.day : 6;
       const dui = DAY_UI[dNum];
 
-      document.getElementById('storyDeskStage').classList.toggle('day4-dusk', dNum === 4);
+      document.getElementById('storyDeskStage').classList.toggle('day4-dusk', dNum >= 4);
 
       const bulbs = document.getElementById('storyBulbGroup');
       bulbs.innerHTML = '';
@@ -409,7 +505,7 @@
         bulbs.appendChild(b);
       }
       document.getElementById('storyTapeDayPower').textContent = st.completed
-        ? 'ACT 1 結束｜安全屋封存'
+        ? '地球篇終章｜北港黎明'
         : `DAY ${dNum}｜夜班時段 ${st.power}/${pMax}`;
 
       const lamp = document.getElementById('storyAlertLamp');
@@ -442,7 +538,7 @@
 
       const memo = document.getElementById('storyDeskMemo');
       if (st.completed) {
-        memo.innerHTML = '<strong>階段三收束｜安全屋：</strong>《M-FRAG-04（2.56 秒月球校驗碎片）》已定格於顯示器，太陽系遠景裡的<strong>戴森環與月球</strong>已點亮；點右上遠景或右下卷宗檢視。';
+        memo.innerHTML = '<strong>地球篇終章｜北港黎明：</strong>三號地面道岔的對峙已落幕，沒人知道天上的球會不會合上。點右上「◎ 太陽系遠景」可前往戴森環／月球視角，或點右下卷宗重看終章報告。';
       } else if (!st.compared) {
         if (dNum === 1) {
           memo.innerHTML = '<strong>桌邊便條：</strong>老周（失業精算師）塞來一份期貨明細說有異常；阿哲（守線路的老夥伴）在短波留了暗語。點桌上兩份單據比對看看（0 格免費）。';
@@ -900,36 +996,94 @@
         return;
       }
 
+      if (dd.day === 4) {
+        openProp(`
+          <div class="real-crt">
+            <div class="crt-screen">
+              <h3 style="margin-top:0;">${dui.crtTitle}（消耗 1 格時段）</h3>
+              <p style="font-size:13px;">對 <strong>M-FRAG-04</strong> 發射時間戳迴波探針，量測其真實物理往返延遲（RTT）並強制冷封存原檔：</p>
+              <div class="crt-probe-readout" id="storyCrtProbeVal">RTT = --- ms</div>
+              <button type="button" class="port-btn" id="storyBtnPingProbe"><span>[EXEC] 對 M-FRAG-04 發射迴波探針</span><span>START PING</span></button>
+              <div id="storyCrtMsg"></div>
+            </div>
+          </div>
+        `);
+        document.getElementById('storyBtnPingProbe').addEventListener('click', (e) => {
+          e.currentTarget.disabled = true;
+          const valEl = document.getElementById('storyCrtProbeVal');
+          const steps = ['RTT = 14 ms ...', 'RTT = 640 ms ...', 'RTT = 1,580 ms ...', 'RTT = 2,560 ms（單程光距 ~384,000 km）'];
+          let idx = 0;
+          const tick = () => {
+            if (!document.getElementById('storyCrtProbeVal')) return;
+            valEl.textContent = steps[idx];
+            idx += 1;
+            if (idx < steps.length) {
+              setTimeout(tick, 90);
+            } else {
+              completeCrt(`
+                <div class="crt-alert-flash">[ALERT] 偵測到 CORONA-ENF 反向封包鎖定：本棟地下室主配電箱！</div>
+                <div style="margin-top:8px;font-size:13px;">${dui.crtDoneText(getSt())}</div>
+              `);
+            }
+          };
+          tick();
+        });
+        return;
+      }
+
+      if (dd.day === 5) {
+        openProp(`
+          <div class="real-crt">
+            <div class="crt-screen">
+              <h3 style="margin-top:0;">${dui.crtTitle}（消耗 1 格時段）</h3>
+              <p style="font-size:13px;">比對公網「#偽造騙局」與「#神蹟校驗」推播樣本，點選與教廷地上宣講處共用同一組金鑰簽章的節點：</p>
+              <button type="button" class="port-btn" data-ok="false"><span>NODE-MKT-02 // 農產期貨民間論壇</span><span>SIG: PUB-LOCAL-19</span></button>
+              <button type="button" class="port-btn" data-ok="true"><span>NODE-PR-88 // 雙邊熱搜交叉鏡像群</span><span>SIG: CORONA-PR-04（同源認證）</span></button>
+              <button type="button" class="port-btn" data-ok="false"><span>NODE-WX-05 // 北港公開氣象訂閱源</span><span>SIG: MET-OPEN-01</span></button>
+              <div id="storyCrtMsg" style="margin-top:10px;font-size:13px;"></div>
+            </div>
+          </div>
+        `);
+        stage.querySelectorAll('.port-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            if (btn.dataset.ok === 'true') {
+              stage.querySelectorAll('.port-btn').forEach((b) => { b.disabled = true; });
+              completeCrt();
+            } else {
+              document.getElementById('storyCrtMsg').textContent = '> 這只是民間或常規公開節點，找帶有同源認證簽章（CORONA-PR）的節點。';
+            }
+          });
+        });
+        return;
+      }
+
+      // Day 6：北港三號地面道岔時序同步
       openProp(`
         <div class="real-crt">
           <div class="crt-screen">
             <h3 style="margin-top:0;">${dui.crtTitle}（消耗 1 格時段）</h3>
-            <p style="font-size:13px;">對 <strong>M-FRAG-04</strong> 發射時間戳迴波探針，量測其真實物理往返延遲（RTT）並強制冷封存原檔：</p>
-            <div class="crt-probe-readout" id="storyCrtProbeVal">RTT = --- ms</div>
-            <button type="button" class="port-btn" id="storyBtnPingProbe"><span>[EXEC] 對 M-FRAG-04 發射迴波探針</span><span>START PING</span></button>
-            <div id="storyCrtMsg"></div>
+            <p style="font-size:13px;">把北港三號地面道岔的切電脈衝對準 <strong>04:30</strong> 專列換軌視窗（誤差 ±2 分鐘內）：</p>
+            <div class="crt-lag-row">
+              <span>設定時刻：<strong id="storySwitchTimeVal">04:00</strong></span>
+              <span>同步偏差：<strong id="storySwitchErrVal">-30 分鐘</strong></span>
+            </div>
+            <input type="range" class="retro-slider" id="storySwitchSlider" min="0" max="60" step="1" value="0">
+            <div id="storyCrtMsg" style="margin-top:8px;font-size:13px;">拖動滑桿對準 04:30 換軌瞬間…</div>
           </div>
         </div>
       `);
-      document.getElementById('storyBtnPingProbe').addEventListener('click', (e) => {
-        e.currentTarget.disabled = true;
-        const valEl = document.getElementById('storyCrtProbeVal');
-        const steps = ['RTT = 14 ms ...', 'RTT = 640 ms ...', 'RTT = 1,580 ms ...', 'RTT = 2,560 ms（單程光距 ~384,000 km）'];
-        let idx = 0;
-        const tick = () => {
-          if (!document.getElementById('storyCrtProbeVal')) return;
-          valEl.textContent = steps[idx];
-          idx += 1;
-          if (idx < steps.length) {
-            setTimeout(tick, 90);
-          } else {
-            completeCrt(`
-              <div class="crt-alert-flash">[ALERT] 偵測到 CORONA-ENF 反向封包鎖定：本棟地下室主配電箱！</div>
-              <div style="margin-top:8px;font-size:13px;">${dui.crtDoneText(getSt())}</div>
-            `);
-          }
-        };
-        tick();
+      const swSlider = document.getElementById('storySwitchSlider');
+      const swVal = document.getElementById('storySwitchTimeVal');
+      const swErr = document.getElementById('storySwitchErrVal');
+      swSlider.addEventListener('input', () => {
+        const m = Number(swSlider.value);
+        const diff = m - 30;
+        swVal.textContent = `04:${String(m).padStart(2, '0')}`;
+        swErr.textContent = `${diff >= 0 ? '+' : ''}${diff} 分鐘`;
+        if (Math.abs(diff) <= 2 && !getSt().done.crt) {
+          swSlider.disabled = true;
+          completeCrt(`<strong>SYNC LOCKED @ 04:${String(m).padStart(2, '0')}</strong><br>${dui.crtDoneText(getSt())}`);
+        }
       });
     }
 
@@ -943,7 +1097,13 @@
       if (dNum === 3) {
         return '<div class="paper-quote-light"><strong>黑市老電工：</strong><br>老電工幫地下室換上耐壓線圈，順手把改裝超頻腳本塞進牌盒 → <strong>已解鎖大牌 I 過載者（OVERDRIVE）</strong>！<div class="sticky-note">保險絲燒了別來找我，記得先接好地線。—— 老電工</div></div>';
       }
-      return '<div class="paper-quote-light"><strong>與阿哲約定安全屋暗號：</strong><br>你替阿哲把通聯紀錄全部導向空轉假跳板，徹底抹除老周與小滿的個人痕跡，替今晚撤離穩住信念防線與夥伴安危。</div>';
+      if (dNum === 4) {
+        return '<div class="paper-quote-light"><strong>與阿哲約定安全屋暗號：</strong><br>你替阿哲把通聯紀錄全部導向空轉假跳板，徹底抹除老周與小滿的個人痕跡，替今晚撤離穩住信念防線與夥伴安危。</div>';
+      }
+      if (dNum === 5) {
+        return '<div class="paper-quote-light"><strong>安全屋門口的粗麥粥：</strong><br>小滿把溫熱的陶鍋與手抄時刻表交給你，順手把改裝節能腳本塞進牌盒 → <strong>已解鎖 XVIII 守燼人（EMBER）</strong>（若之前有信念動搖／斷線，也在此重新接回）。<div class="sticky-note">田裡撐不住的時候，我們都靠這招把備用電源壓到最省。—— 小滿</div></div>';
+      }
+      return '<div class="paper-quote-light"><strong>鐵道旁的濾芯與手電：</strong><br>小滿把淨水濾芯和防霧手電塞進你手裡 → <strong>已解鎖 XIV 洗禮者（CLEANSE）</strong>！<div class="sticky-note">天亮前能分掉一車是一車，別讓雜訊把眼睛糊住了。—— 小滿</div></div>';
     }
 
     function openObjD() {
@@ -1010,12 +1170,30 @@
               <div id="storyObjDMsg"></div>
             </div>
           `);
-        } else {
+        } else if (dNum === 4) {
           openProp(`
             <div class="real-paper tilt-r">
               <h3>阿哲的冷備份卡匣與小滿的皺紙條（消耗 1 格時段）</h3>
               <p>小滿：「北港今晚突然封了三條路，你們還好嗎？」／阿哲：「這顆冷備份先收好，我出去巷口拉假跳電把掃描引開！」</p>
               <button type="button" class="paper-btn-red" id="storyBtnObjDAction">花 1 格協助改寫假跳板並抹除同伴紀錄</button>
+              <div id="storyObjDMsg"></div>
+            </div>
+          `);
+        } else if (dNum === 5) {
+          openProp(`
+            <div class="real-paper tilt-l">
+              <h3>安全屋門口的小滿與粗麥粥（消耗 1 格時段）</h3>
+              <p>「大家都不信公網數字也沒關係。我從調度處抄來明晨三號線發車表——先把這碗熱粥喝完吧。」</p>
+              <button type="button" class="paper-btn-red" id="storyBtnObjDAction">花 1 格開門接應小滿（解鎖 XVIII 守燼人／重連信念）</button>
+              <div id="storyObjDMsg"></div>
+            </div>
+          `);
+        } else {
+          openProp(`
+            <div class="real-paper tilt-r">
+              <h3>小滿遞來的淨水濾芯與鐵道手電（消耗 1 格時段）</h3>
+              <p>「三號道岔那邊全是灰和雜訊，拿著這組濾芯和濾光片——至少在天亮前把眼睛擦亮。」</p>
+              <button type="button" class="paper-btn-red" id="storyBtnObjDAction">花 1 格整備鐵道裝備（解鎖 XIV 洗禮者）</button>
               <div id="storyObjDMsg"></div>
             </div>
           `);
@@ -1161,7 +1339,7 @@
 
     function renderCompletionDialog(res) {
       const st = (res && res.state) || getSt();
-      const out = (res && res.outcome) || st.outcomes['4'] || 'S';
+      const out = (res && res.outcome) || st.outcomes['6'] || st.outcomes['4'] || 'S';
       const beliefSummary = BELIEFS
         .filter((b) => st.beliefs.includes(b.id) || st.beliefStates[b.id])
         .map((b) => {
@@ -1172,21 +1350,21 @@
 
       openProp(`
         <div class="real-paper" id="storyAct1Summary">
-          <h3 style="margin-top:0;">地球篇第一幕結算｜階段三「碎片」收束（${outcomeLabel(out)}）</h3>
-          <div class="paper-quote-light">${(res && res.hook) || '安全屋顯示器將 2.56 秒月球模型碎片定格在中央——太陽系遠景裡的戴森環與月球正式點亮。'}</div>
+          <h3 style="margin-top:0;">地球篇終章結算｜階段五「貢船」收束（${outcomeLabel(out)}）</h3>
+          <div class="paper-quote-light">${(res && res.hook) || '北港三號地面道岔的對峙落幕——沒有人知道天上的球會不會合上。'}</div>
           <ul>
-            <li><strong>阿哲狀態：</strong>${st.relationships.azhe || ''}</li>
-            <li><strong>新增記憶節點：</strong>${st.memoryNotes['that-night'] ? `「${st.memoryNotes['that-night'].label}」—— ${st.memoryNotes['that-night'].desc}` : '「那天晚上」'}</li>
+            <li><strong>同伴近況：</strong>阿哲：${st.relationships.azhe || ''} ／ 小滿：${st.relationships.xiaoman || ''}</li>
+            <li><strong>記憶節點：</strong>${st.memoryNotes['tribute-dawn'] ? `「${st.memoryNotes['tribute-dawn'].label}」—— ${st.memoryNotes['tribute-dawn'].desc}` : '「北港黎明」'}</li>
             <li><strong>信念網狀態：</strong>${beliefSummary}</li>
             <li><strong>累計線索 / 牌組：</strong>${st.clues.length} 條線索 ｜ ${st.deck.length} 張大牌（${st.deck.join('、')}）</li>
           </ul>
           <div class="unlock-banner">
-            <div><strong>太陽系遠景正式解鎖新陣營：</strong></div>
+            <div><strong>太陽系遠景已開放其他兩大陣營視角：</strong></div>
             <div>● <strong>戴森環（霓虹・工程控制室）</strong> ｜ ● <strong>月球大穹頂（靜謐・穹頂內室帳本）</strong></div>
           </div>
           <div style="display:flex;gap:10px;margin-top:14px;flex-wrap:wrap;">
-            <button type="button" class="paper-btn-red" id="storyOpenCosmosAct1">開啟太陽系遠景（戴森環／月球已解鎖）</button>
-            <button type="button" class="paper-btn-ink" id="storyOpenNbAfterD4">檢視心得筆記本（看斷線／記憶／陣營）</button>
+            <button type="button" class="paper-btn-red" id="storyOpenCosmosAct1">開啟太陽系遠景（前往戴森環／月球）</button>
+            <button type="button" class="paper-btn-ink" id="storyOpenNbAfterD4">檢視心得筆記本（看記憶／關係／陣營）</button>
           </div>
         </div>
       `);
@@ -1292,18 +1470,29 @@
         const nextDd = BA.story.getDayDef(st);
         const nextDui = DAY_UI[res.nextDay];
         const cardBlock = res.unlockedCard
-          ? `<div class="paper-quote-light" style="border-left-color:var(--sd-teal);"><strong>老周遞給你一張新手段：</strong><strong>XVII 稅吏（${res.unlockedCard.id}）</strong>——<em>「${res.unlockedCard.note}」</em><br>緊接著下載條跳到 100%，不該屬於糧食期貨的高維參數矩陣開始滾動……</div>`
+          ? `<div class="paper-quote-light" style="border-left-color:var(--sd-teal);"><strong>獲得新手段：</strong><strong>${res.unlockedCard.id}</strong>——<em>「${res.unlockedCard.note}」</em></div>`
+          : '';
+        const unlockBlock = (res.unlockedFactions && res.unlockedFactions.length)
+          ? `<div class="unlock-banner"><div><strong>太陽系遠景正式解鎖新陣營：</strong>戴森環（霓虹）與月球（靜謐）現已點亮！你可隨時切往其他陣營，或繼續留在地球安全屋推進階段四「公開」。</div><div style="margin-top:8px;"><button type="button" class="paper-btn-ink" id="storyMorningCosmos">開啟太陽系遠景</button></div></div>`
           : '';
         openProp(`
           <div class="real-paper" id="storyMorningHook">
             <h3 style="margin-top:0;">DAY ${res.nextDay} 清晨｜承接 Day ${prevDay}：${outcomeLabel(out)}</h3>
             <div class="paper-quote-light">${res.hook || ''}</div>
             ${cardBlock}
+            ${unlockBlock}
             <p><strong>${nextDd.title}</strong>｜夜班時段恢復完整 <strong>${st.power}/${nextDd.powerMax || 3} 格</strong>｜外界警戒：<strong>${BA.story.ALERT_LABELS[st.alert]}</strong>。</p>
             <p style="font-size:13px;">桌上已擺上《${nextDui.docATag}》與《${nextDui.docBTag}》。</p>
             <button type="button" class="paper-btn-red" id="storyStartNextDay">進入 Day ${res.nextDay} 桌面</button>
           </div>
         `);
+        const morningCosmosBtn = document.getElementById('storyMorningCosmos');
+        if (morningCosmosBtn) {
+          morningCosmosBtn.onclick = () => {
+            closeProp();
+            if (opts.onOpenCosmos) opts.onOpenCosmos();
+          };
+        }
         document.getElementById('storyStartNextDay').onclick = closeProp;
       } else {
         renderCompletionDialog({ state: st, outcome: out, hook: res.hook });
