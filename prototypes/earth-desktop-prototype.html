@@ -554,8 +554,42 @@
     color: #82f99f;
     padding: 10px 12px; margin: 7px 0;
     font-family: inherit; font-size: 13px; cursor: pointer;
+    text-align: left;
   }
   .port-btn:hover { background: rgba(130, 249, 159, 0.16); border-color: #82f99f; }
+  .crt-canvas {
+    width: 100%;
+    height: 140px;
+    background: #050a06;
+    border: 1px solid rgba(130, 249, 159, 0.35);
+    display: block;
+    margin: 10px 0;
+  }
+  .crt-lag-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 13px;
+    margin-bottom: 6px;
+  }
+  .crt-probe-readout {
+    font-size: 26px;
+    font-weight: 800;
+    letter-spacing: 0.05em;
+    padding: 12px 14px;
+    background: rgba(5, 10, 6, 0.85);
+    border: 1px solid rgba(130, 249, 159, 0.4);
+    margin: 10px 0;
+  }
+  .crt-alert-flash {
+    margin-top: 10px;
+    padding: 10px 12px;
+    border: 2px solid #ff4a24;
+    background: rgba(255, 74, 36, 0.14);
+    color: #ff9c87;
+    text-shadow: 0 0 8px rgba(255, 74, 36, 0.55);
+    font-weight: 700;
+  }
 
   /* 皮革筆記本 & 紙板牌組盒 */
   .real-leather {
@@ -889,7 +923,7 @@
       docBTag: '分區供電表',
       docBAlt: '北港供電分流公告',
       crtTag: '掃描券商防火牆',
-      crtTitle: 'CRT 終端｜券商防火牆嗅探',
+      crtTitle: 'CRT 終端｜夜間清算封包時間戳抓取',
       objDTag: '老周的加密便條',
       objDImg: '../assets/art/earth-desk/envelope-top.webp',
       objDAlt: '老周的加密便條',
@@ -934,7 +968,7 @@
       docBTag: '公糧招標公告',
       docBAlt: '北區公糧與特約外包招標公告',
       crtTag: '追蹤離岸金流',
-      crtTitle: 'CRT 終端｜ADDR-44B 離岸金流追蹤',
+      crtTitle: 'CRT 終端｜ADDR-44B 殘檔還原／多跳路由',
       objDTag: '小滿的麥穗與紙條',
       objDImg: 'assets/wheat-note.webp',
       objDAlt: '小滿的麥穗與紙條',
@@ -946,7 +980,7 @@
       paperRightTitle: '北港物資調度署・季度招標明細',
       paperRightNote: '公告邊角蓋著去年冬天的橘紅驗訖章。',
       pinLTitle: '剪報 A｜HX-09 紙上公司',
-      pinLDesc: '青穗、北辰共用 ADDR-44B',
+      pinLDesc: (st) => (st && st.outcomes['1'] === 'B' && !st.done.crt ? '青穗與塗黑紙上公司共用 ADDR-44B' : '青穗、北辰共用 ADDR-44B'),
       pinRTitle: '剪報 B｜公糧特約外包',
       pinRDesc: '得標窗口同為 ADDR-44B',
       bgmName: '《高壓驗證・L.C. 離岸代理》（工業冷冽拍點，驗證牆密集連擊）',
@@ -981,8 +1015,8 @@
       docATag: '建材結構錠出口單',
       docBTag: '日照減量旬報',
       docBAlt: '北半球農情監測與日照減量旬報',
-      crtTag: '追蹤 SEG-21 回傳',
-      crtTitle: 'CRT 終端｜SEG-21 算力回傳源頭追蹤',
+      crtTag: '軌道日照示波器',
+      crtTitle: 'CRT 終端｜42 天軌道日照反推示波器',
       objDTag: '黑市老電工線圈',
       objDImg: '../assets/art/earth-desk/knob.webp',
       objDAlt: '黑市老電工留下的陶瓷保險絲與耐壓線圈',
@@ -1030,8 +1064,8 @@
       docATag: 'M-FRAG-04 碎片頁',
       docBTag: '中繼封包探針表',
       docBAlt: '地下室閘道器深夜異常回溯探針截獲清單',
-      crtTag: '備份 M-FRAG-04 原檔',
-      crtTitle: 'CRT 終端｜強行封裝 M-FRAG-04 與解析執法特徵',
+      crtTag: '地月延遲探針',
+      crtTitle: 'CRT 終端｜M-FRAG-04 迴波探針與封存',
       objDTag: '阿哲冷備份與紙條',
       objDImg: '../assets/art/earth-desk/tape-1.webp',
       objDAlt: '阿哲的離線冷備份卡匣與小滿皺紙條',
@@ -1284,7 +1318,7 @@
           <button type="button" class="pin-card l ${ui.pinL || storyState.redStringLinked ? 'pinned' : ''}" id="pinCardL">
             <span class="pushpin"></span>
             <strong>${dui.pinLTitle}</strong>
-            <div style="font-size:12.5px;margin-top:4px;">${dui.pinLDesc}</div>
+            <div style="font-size:12.5px;margin-top:4px;">${typeof dui.pinLDesc === 'function' ? dui.pinLDesc(storyState) : dui.pinLDesc}</div>
           </button>
           <button type="button" class="pin-card r ${ui.pinR || storyState.redStringLinked ? 'pinned' : ''}" id="pinCardR">
             <span class="pushpin"></span>
@@ -1448,7 +1482,7 @@
     });
   });
 
-  // 4. 綠色 CRT 終端機（1 格）
+  // 4. 綠色 CRT 終端機（1 格：Day 1–4 各自專屬技術查案儀器）
   document.getElementById('hsCrt').addEventListener('click', () => {
     if (storyState.completed) {
       openProp('<div class="real-crt"><div class="crt-screen"><h3 style="margin-top:0;">安全屋監看終端 [LOCKED]</h3><p>M-FRAG-04 校驗模型鎖定在 2.56 秒往返延遲，太陽系遠景已更新。</p></div></div>');
@@ -1461,33 +1495,199 @@
       return;
     }
     if (storyState.power < 1) {
-      openProp('<div class="real-crt"><div class="crt-screen"><p>ERR_NO_POWER: 夜班燈泡已全熄，無法執行終端嗅探。</p></div></div>');
+      openProp('<div class="real-crt"><div class="crt-screen"><p>ERR_NO_POWER: 夜班燈泡已全熄，無法啟動終端儀器。</p></div></div>');
       return;
     }
+
+    const completeCrt = (msgHtml) => {
+      const res = BA.story.performPrep(storyState, 'crt');
+      if (res.ok) {
+        storyState = res.state;
+        renderDesk();
+        document.getElementById('crtMsg').innerHTML = msgHtml || dui.crtDoneText(storyState);
+      }
+    };
+
+    if (dd.day === 1) {
+      openProp(`
+        <div class="real-crt">
+          <div class="crt-screen">
+            <h3 style="margin-top:0;">${dui.crtTitle}（消耗 1 格時段）</h3>
+            <p style="font-size:13px;">已截獲三個券商夜間封包紀錄，點選與 <strong>HX-09 凌晨進場時間（03:14）</strong> 吻合的封包段：</p>
+            <button type="button" class="port-btn" data-ok="false"><span>[02:11:09 UTC] BATCH-CLR-01</span><span>SEQ #4018・結算檔歸檔</span></button>
+            <button type="button" class="port-btn" data-ok="true"><span>[03:13:58 UTC] NODE-HX09-GW</span><span>SEQ #8849・備用電源切換窗口</span></button>
+            <button type="button" class="port-btn" data-ok="false"><span>[04:45:20 UTC] MKT-FEED-09</span><span>SEQ #1102・亞洲盤前報價廣播</span></button>
+            <div id="crtMsg" style="margin-top:10px;font-size:13px;"></div>
+          </div>
+        </div>
+      `);
+      stage.querySelectorAll('.port-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          if (btn.dataset.ok === 'true') {
+            stage.querySelectorAll('.port-btn').forEach((b) => { b.disabled = true; });
+            completeCrt();
+          } else {
+            document.getElementById('crtMsg').textContent = '> 時間戳與 HX-09（03:14）不符，再對照一次封包時間。';
+          }
+        });
+      });
+      return;
+    }
+
+    if (dd.day === 2) {
+      const isMasked = storyState.outcomes['1'] === 'B';
+      if (isMasked) {
+        openProp(`
+          <div class="real-crt">
+            <div class="crt-screen">
+              <h3 style="margin-top:0;">${dui.crtTitle} [殘檔還原模式]（消耗 1 格時段）</h3>
+              <p style="font-size:13px;">偵測到昨晚塗黑的開戶殘頁雜湊，點選下方受損區塊執行暴力還原：</p>
+              <button type="button" class="port-btn" id="btnRestoreD2"><span>[ADDR-44B // BLOCK 02–03] ██████ / ██████</span><span>點擊執行還原</span></button>
+              <div id="crtMsg" style="margin-top:10px;font-size:13px;"></div>
+            </div>
+          </div>
+        `);
+        document.getElementById('btnRestoreD2').addEventListener('click', (e) => {
+          const b = e.currentTarget;
+          b.disabled = true;
+          b.innerHTML = '<span>[ADDR-44B // RESTORED] 北辰倉儲 / 聯運農科</span><span>DECODED OK</span>';
+          completeCrt();
+        });
+      } else {
+        openProp(`
+          <div class="real-crt">
+            <div class="crt-screen">
+              <h3 style="margin-top:0;">${dui.crtTitle} [三跳路由表]（消耗 1 格時段）</h3>
+              <p style="font-size:13px;">追蹤 ADDR-44B 資金轉發路徑，點選最終落點的清關中繼節點完成鎖定：</p>
+              <button type="button" class="port-btn" data-ok="false"><span>HOP 1：地面商業銀行代收帳戶</span><span>已結清（表層）</span></button>
+              <button type="button" class="port-btn" data-ok="false"><span>HOP 2：L.C. 離岸清算代理事務所</span><span>轉發節點</span></button>
+              <button type="button" class="port-btn" data-ok="true"><span>HOP 3：ORBIT-CLR-09 高軌道清關中繼</span><span>最終資金落點</span></button>
+              <div id="crtMsg" style="margin-top:10px;font-size:13px;"></div>
+            </div>
+          </div>
+        `);
+        stage.querySelectorAll('.port-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            if (btn.dataset.ok === 'true') {
+              stage.querySelectorAll('.port-btn').forEach((b) => { b.disabled = true; });
+              completeCrt();
+            } else {
+              document.getElementById('crtMsg').textContent = '> 這只是表層或中繼轉發，點選最終資金落點（HOP 3）。';
+            }
+          });
+        });
+      }
+      return;
+    }
+
+    if (dd.day === 3) {
+      openProp(`
+        <div class="real-crt">
+          <div class="crt-screen">
+            <h3 style="margin-top:0;">${dui.crtTitle}（消耗 1 格時段）</h3>
+            <p style="font-size:13px;">綠線：北港結構錠彈射噸位 ｜ 琥珀線：有效日照驟降曲線。<br>拖動相位移滑桿找出兩條曲線完全重合的天數差（預期約 40–44 天）：</p>
+            <div class="crt-lag-row">
+              <span>相位移：<strong id="crtLagVal">+0 天</strong></span>
+              <span>吻合度：<strong id="crtCorrVal">18.2%</strong></span>
+            </div>
+            <input type="range" class="retro-slider" id="crtLagSlider" min="0" max="60" step="1" value="0">
+            <canvas class="crt-canvas" id="crtLagCanvas" width="560" height="140"></canvas>
+            <div id="crtMsg" style="margin-top:8px;font-size:13px;">拖動滑桿使兩條波形重合以完成反推…</div>
+          </div>
+        </div>
+      `);
+      const slider = document.getElementById('crtLagSlider');
+      const lagEl = document.getElementById('crtLagVal');
+      const corrEl = document.getElementById('crtCorrVal');
+      const canvas = document.getElementById('crtLagCanvas');
+      const ctx = canvas.getContext('2d');
+
+      const drawLag = (lag) => {
+        const w = canvas.width;
+        const h = canvas.height;
+        ctx.fillStyle = '#050a06';
+        ctx.fillRect(0, 0, w, h);
+        // 格線
+        ctx.strokeStyle = 'rgba(130, 249, 159, 0.12)';
+        ctx.lineWidth = 1;
+        for (let gx = 0; gx < w; gx += 56) { ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, h); ctx.stroke(); }
+        for (let gy = 0; gy < h; gy += 35) { ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(w, gy); ctx.stroke(); }
+
+        const curveFn = (tNorm) => (
+          Math.exp(-Math.pow((tNorm - 0.25) * 9, 2)) * 0.72 +
+          Math.exp(-Math.pow((tNorm - 0.56) * 10, 2)) * 0.85 +
+          Math.exp(-Math.pow((tNorm - 0.82) * 9, 2)) * 0.95
+        );
+
+        // 綠線：彈射噸位（基準）
+        ctx.strokeStyle = '#82f99f';
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        for (let x = 0; x <= w; x += 4) {
+          const y = h - 18 - curveFn(x / w) * (h - 36);
+          if (x === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+
+        // 琥珀線：日照衰減（隨 lag 往左對齊，lag=42 時與基準重合）
+        const shiftNorm = (42 - lag) / 140;
+        ctx.strokeStyle = Math.abs(lag - 42) <= 2 ? '#33d1c0' : '#e59838';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        for (let x = 0; x <= w; x += 4) {
+          const y = h - 18 - curveFn((x / w) - shiftNorm) * (h - 36);
+          if (x === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+      };
+
+      drawLag(0);
+      slider.addEventListener('input', () => {
+        const lag = Number(slider.value);
+        const dist = Math.abs(lag - 42);
+        const corr = Math.max(12, Math.min(99.6, 99.4 - dist * 2.1));
+        lagEl.textContent = `+${lag} 天`;
+        corrEl.textContent = `${corr.toFixed(1)}%`;
+        drawLag(lag);
+        if (dist <= 2 && !storyState.done.crt) {
+          slider.disabled = true;
+          completeCrt(`<strong>CORRELATION 99.4%｜LAG = +${lag} DAYS</strong><br>${dui.crtDoneText(storyState)}`);
+        }
+      });
+      return;
+    }
+
+    // Day 4：2.56 秒地月延遲探針與反向鎖定警報
     openProp(`
       <div class="real-crt">
         <div class="crt-screen">
           <h3 style="margin-top:0;">${dui.crtTitle}（消耗 1 格時段）</h3>
-          <p style="font-size:13px;">偵測到三個夜間通道，判讀即時流量後點選目標執行：</p>
-          ${dui.crtPorts.map((p) => `<button type="button" class="port-btn" data-ok="${p.ok}"><span>${p.label}</span><span>${p.rate}</span></button>`).join('')}
-          <div id="crtMsg" style="margin-top:10px;font-size:13px;"></div>
+          <p style="font-size:13px;">對 <strong>M-FRAG-04</strong> 發射時間戳迴波探針，量測其真實物理往返延遲（RTT）並強制冷封存原檔：</p>
+          <div class="crt-probe-readout" id="crtProbeVal">RTT = --- ms</div>
+          <button type="button" class="port-btn" id="btnPingProbe"><span>[EXEC] 對 M-FRAG-04 發射迴波探針</span><span>START PING</span></button>
+          <div id="crtMsg"></div>
         </div>
       </div>
     `);
-    stage.querySelectorAll('.port-btn').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        if (btn.dataset.ok === 'true') {
-          const res = BA.story.performPrep(storyState, 'crt');
-          if (res.ok) {
-            storyState = res.state;
-            renderDesk();
-            document.getElementById('crtMsg').innerHTML = dui.crtDoneText(storyState);
-            stage.querySelectorAll('.port-btn').forEach((b) => { b.disabled = true; });
-          }
+    document.getElementById('btnPingProbe').addEventListener('click', (e) => {
+      e.currentTarget.disabled = true;
+      const valEl = document.getElementById('crtProbeVal');
+      const steps = ['RTT = 14 ms ...', 'RTT = 640 ms ...', 'RTT = 1,580 ms ...', 'RTT = 2,560 ms（單程光距 ~384,000 km）'];
+      let idx = 0;
+      const tick = () => {
+        if (!document.getElementById('crtProbeVal')) return;
+        valEl.textContent = steps[idx];
+        idx += 1;
+        if (idx < steps.length) {
+          setTimeout(tick, 90);
         } else {
-          document.getElementById('crtMsg').textContent = '> 這個通道只有常規靜態流量，再看一眼封包速率最高的異常通道。';
+          completeCrt(`
+            <div class="crt-alert-flash">[ALERT] 偵測到 CORONA-ENF 反向封包鎖定：本棟地下室主配電箱！</div>
+            <div style="margin-top:8px;font-size:13px;">${dui.crtDoneText(storyState)}</div>
+          `);
         }
-      });
+      };
+      tick();
     });
   });
 
@@ -1500,7 +1700,7 @@
       return '<div class="paper-quote-light"><strong>門邊的對話：</strong><br>小滿笑著把溫熱的麵餅放上桌：「今年麥子長得特別高卻細細的，風一吹就倒一片，大家都以為只是缺肥。」她留下了一張北港裝船清單的抄本（Day 3 查港務線索可用）。</div>';
     }
     if (dNum === 3) {
-      return '<div class="paper-quote-light"><strong>黑市老電工：</strong><br>老電工幫地下室換上耐壓線圈，順手把改裝超頻腳本塞進牌盒 → <strong>已解鎖大牌 `I 過載者（OVERDRIVE）`</strong>！<div class="sticky-note">保險絲燒了別來找我，記得先接好地線。—— 老電工</div></div>';
+      return '<div class="paper-quote-light"><strong>黑市老電工：</strong><br>老電工幫地下室換上耐壓線圈，順手把改裝超頻腳本塞進牌盒 → <strong>已解鎖大牌 I 過載者（OVERDRIVE）</strong>！<div class="sticky-note">保險絲燒了別來找我，記得先接好地線。—— 老電工</div></div>';
     }
     return '<div class="paper-quote-light"><strong>與阿哲約定安全屋暗號：</strong><br>你替阿哲把通聯紀錄全部導向空轉假跳板，徹底抹除老周與小滿的個人痕跡，替今晚撤離穩住信念防線與夥伴安危。</div>';
   }

@@ -154,10 +154,14 @@ async function run() {
     await page.waitForSelector('#objDMsg .sticky-note');
     await closeDialog(page);
 
-    // Day 3 行動 ③ CRT 追蹤 SEG-21 → 補齊遮罩編碼（重開紙本確認 SEG-20／SEG-21 出現）
+    // Day 3 行動 ③ CRT 42 天軌道日照示波器 → 補齊遮罩編碼（重開紙本確認 SEG-20／SEG-21 出現）
     await page.click('#hsCrt');
-    await page.waitForSelector('.port-btn[data-ok="true"]');
-    await page.click('.port-btn[data-ok="true"]');
+    await page.waitForSelector('#crtLagSlider');
+    await page.evaluate(() => {
+      const sl = document.getElementById('crtLagSlider');
+      sl.value = '42';
+      sl.dispatchEvent(new Event('input', { bubbles: true }));
+    });
     await page.waitForFunction(() => window.__BA_PROTO_STATE().flags['seg-containers-unmasked'] === true);
     await closeDialog(page);
 

@@ -177,11 +177,10 @@
           },
           crt: {
             id: 'crt',
-            label: '交叉追蹤 ADDR-44B 離岸金流',
+            label: 'CRT 殘檔還原／離岸路由追蹤',
             cost: 1,
-            talent: { controlResistPct: 0.25 }, // 【推測】
+            talent: { controlResistPct: 0.25 }, // 【推測】技術分析紅利
             aiCastMult: 0.9, // 【推測】
-            alertProtect: 1,
             unlockFlag: 'shells-unredacted',
           },
         },
@@ -272,11 +271,10 @@
           },
           crt: {
             id: 'crt',
-            label: 'CRT 追蹤 SEG-21 算力回傳源頭',
+            label: 'CRT 42 天軌道日照反推示波器',
             cost: 1,
             talent: { controlResistPct: 0.25 }, // 【推測】
             aiCastMult: 0.9, // 【推測】
-            alertProtect: 1,
             unlockFlag: 'seg-containers-unmasked',
           },
         },
@@ -371,11 +369,10 @@
           },
           crt: {
             id: 'crt',
-            label: 'CRT 強行備份 M-FRAG-04 原檔並解析執法特徵',
+            label: 'CRT 2.56 秒地月延遲探針與原檔備份',
             cost: 1,
             talent: { controlResistPct: 0.25 }, // 【推測】
             aiCastMult: 0.9, // 【推測】
-            alertProtect: 1,
             unlockFlag: 'mfrag04-full-backup',
           },
         },
