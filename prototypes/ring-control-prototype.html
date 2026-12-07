@@ -453,47 +453,47 @@
 
   <div class="mod-grid">
     <button type="button" class="hotspot m-comms" id="modRadio">
-      <img src="../assets/art/ring-desk/earth-comms.webp" alt="地對環通訊機">
+      <img src="../assets/art/ring-desk/earth-comms.webp?v=2" alt="地對環通訊機">
       <span class="tag"><span>地對環通訊機</span><span class="cost-pill cost-1" id="costRadio">1 格</span></span>
     </button>
 
     <button type="button" class="hotspot m-route" id="modRoute">
-      <img src="../assets/art/ring-desk/patch-bay.webp" alt="工單匯流板">
+      <img src="../assets/art/ring-desk/patch-bay.webp?v=2" alt="工單匯流板">
       <span class="tag"><span>工單匯流板</span><span class="cost-pill cost-free" id="costRoute">0 格</span></span>
     </button>
 
     <button type="button" class="hotspot m-term" id="modCrt">
-      <img src="../assets/art/ring-desk/spectrum-scope.webp" alt="工程光譜終端">
+      <img src="../assets/art/ring-desk/spectrum-scope.webp?v=2" alt="工程光譜終端">
       <span class="tag"><span id="titleCrt">工程光譜終端</span><span class="cost-pill cost-1" id="costCrt">1 格</span></span>
     </button>
 
     <button type="button" class="hotspot m-doc-a" id="modDocA">
-      <img src="../assets/art/ring-desk/work-slate-a.webp" alt="區段工單板">
+      <img src="../assets/art/ring-desk/work-slate-a.webp?v=2" alt="區段工單板">
       <span class="tag"><span id="titleDocA">SEG-19 驗收工單</span><span class="cost-pill cost-free">0 格</span></span>
     </button>
 
     <button type="button" class="hotspot m-doc-b" id="modDocB">
-      <img src="../assets/art/ring-desk/work-slate-b.webp" alt="地面遙測板">
+      <img src="../assets/art/ring-desk/work-slate-b.webp?v=2" alt="地面遙測板">
       <span class="tag"><span id="titleDocB">地面光照遙測表</span><span class="cost-pill cost-free">0 格</span></span>
     </button>
 
     <button type="button" class="hotspot m-obj-d is-person" id="modObjD">
-      <img id="imgObjD" src="../assets/art/ring-desk/whiskey-coil.webp" alt="同梯與教廷信物">
+      <img id="imgObjD" src="../assets/art/ring-desk/whiskey-coil.webp?v=2" alt="同梯與教廷信物">
       <span class="tag"><span id="titleObjD">永夜酒吧老友</span><span class="cost-pill cost-1" id="costObjD">1 格</span></span>
     </button>
 
     <button type="button" class="hotspot m-log" id="modLog">
-      <img src="../assets/art/ring-desk/duty-journal.webp" alt="值班日誌">
+      <img src="../assets/art/ring-desk/duty-journal.webp?v=2" alt="值班日誌">
       <span class="tag"><span>值班日誌</span><span class="cost-pill cost-free">0 格</span></span>
     </button>
 
     <button type="button" class="hotspot m-deck" id="modDeck">
-      <img src="../assets/art/ring-desk/relik-deckbox.webp" alt="霓虹牌組匣">
+      <img src="../assets/art/ring-desk/relik-deckbox.webp?v=2" alt="霓虹牌組匣">
       <span class="tag"><span>霓虹牌組匣</span><span class="cost-pill cost-free">0 格</span></span>
     </button>
 
     <button type="button" class="hotspot m-strike is-main" id="modStrike">
-      <img src="../assets/art/ring-desk/override-switch.webp" alt="主線行動啟動盒">
+      <img src="../assets/art/ring-desk/override-switch.webp?v=2" alt="主線行動啟動盒">
       <span class="tag"><span id="titleStrike">區段驗收壓測</span><span class="cost-pill cost-main" id="costStrike">1 格</span></span>
     </button>
   </div>
@@ -750,7 +750,7 @@
     document.getElementById('titleStrike').textContent = dui.strikeTitle;
     const imgObjD = document.getElementById('imgObjD');
     if (imgObjD) {
-      imgObjD.src = dNum <= 2 ? '../assets/art/ring-desk/whiskey-coil.webp' : '../assets/art/ring-desk/oracle-seal.webp';
+      imgObjD.src = dNum <= 2 ? '../assets/art/ring-desk/whiskey-coil.webp?v=2' : '../assets/art/ring-desk/oracle-seal.webp?v=2';
       imgObjD.alt = dui.objDTitle;
     }
 
