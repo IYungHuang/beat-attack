@@ -106,6 +106,12 @@ try {
   assert.equal(reloaded.ringState.power, 3);
   assert.equal(reloaded.cfg, initCheck.cfg);
 
+  // 6) Reload 後直接點 #mStory，應自動回到戴森環 Day 2 控制室（記憶上次所在據點）
+  await g.page.click('#mStory');
+  await g.page.waitForSelector('#storyDesk[data-faction="ring"]:not([hidden])', { timeout: T(5000) });
+  const dayHud = await g.page.locator('#ringHudDayPower').innerText();
+  assert.match(dayHud, /DAY 2/);
+
   assert.equal(g.errors.length, 0, '不應有未捕捉的執行錯誤: ' + g.errors.join('; '));
   console.log('PASS ring-story-bridge (Earth->Ring switch + real match + Day 2 + saveguard)');
 } finally {

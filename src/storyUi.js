@@ -547,7 +547,9 @@
           memo.innerHTML = '<strong>桌邊便條：</strong>老周（失業精算師）塞來一份期貨明細說有異常；阿哲（守線路的老夥伴）在短波留了暗語。點桌上兩份單據比對看看（0 格免費）。';
         } else {
           const prevOutcome = st.outcomes[String(dNum - 1)];
-          memo.innerHTML = `<strong>DAY ${dNum} 晨記：</strong>承接昨晚「${outcomeLabel(prevOutcome)}」。先把桌上兩份明細並排比對（0 格免費），找出異常關聯。`;
+          memo.innerHTML = prevOutcome
+            ? `<strong>DAY ${dNum} 晨記：</strong>承接昨晚「${outcomeLabel(prevOutcome)}」。先把桌上兩份明細並排比對（0 格免費），找出異常關聯。`
+            : `<strong>DAY ${dNum} 晨記：</strong>先把桌上兩份明細並排比對（0 格免費），找出異常關聯。`;
         }
       } else if (!st.redStringLinked || !st.tacticId) {
         memo.innerHTML = '<strong>紅線待連：</strong>兩份單據已經蓋上「吻合」紅印！點上方軟木板拉出紅線，決定今晚的戰術切入路線。';

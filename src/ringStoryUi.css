@@ -21,7 +21,7 @@
 #storyDesk[data-faction="ring"] .ring-stage {
   position: relative;
   width: 100%;
-  height: 100vh;
+  height: 100%;
   background:
     radial-gradient(ellipse at 50% 6%, rgba(55, 232, 255, 0.14) 0%, transparent 52%),
     linear-gradient(180deg, rgba(6, 13, 24, 0.25) 0%, rgba(5, 8, 15, 0.45) 100%),
@@ -262,7 +262,7 @@
 #storyDesk[data-faction="ring"] .console-memo {
   position: absolute;
   left: 18px;
-  bottom: 14px;
+  bottom: 24px;
   z-index: 16;
   background: rgba(10, 19, 34, 0.94);
   border: 1px solid var(--ring-panel-edge);
@@ -647,4 +647,26 @@ dialog.ring-prop-dialog::backdrop {
   width: 100%;
   accent-color: var(--ring-cyan);
   margin: 10px 0;
+}
+
+.ring-prop-dialog .sig-meter-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 6px 0 8px 0;
+}
+
+.ring-prop-dialog .sig-meter-bar {
+  flex: 1;
+  height: 8px;
+  background: #07111e;
+  border: 1px solid #2b4e73;
+  overflow: hidden;
+}
+
+.ring-prop-dialog .sig-meter-fill {
+  height: 100%;
+  width: 10%;
+  background: linear-gradient(90deg, #ffaa3b, #37e8ff);
+  transition: width 0.12s ease;
 }

@@ -12656,7 +12656,12 @@ let currentStoryFaction = 'earth';
 let storyUiFaction = null;
 function openStoryDesk(deskOpts) {
   if (!window.BA || !BA.storyUi || !BA.story) return;
-  const faction = (deskOpts && deskOpts.faction) || currentStoryFaction || 'earth';
+  let faction = deskOpts && deskOpts.faction;
+  if (!faction) {
+    const earthUnlocked = ((storyStateOf('earth') && storyStateOf('earth').unlockedFactions) || []);
+    if (profile.storyLastFaction === 'ring' && earthUnlocked.includes('ring')) faction = 'ring';
+    else faction = currentStoryFaction || 'earth';
+  }
   const deskHost = $('#storyDesk');
   if (!storyUi || storyUiFaction !== faction) {
     if (storyUi && storyUi.closeDialog) storyUi.closeDialog();
@@ -12699,6 +12704,10 @@ function openStoryDesk(deskOpts) {
     }
   }
   currentStoryFaction = faction;
+  if (profile.storyLastFaction !== faction) {
+    profile.storyLastFaction = faction;
+    save();
+  }
   show('#storyDesk');
   storyUi.render(deskOpts);
 }

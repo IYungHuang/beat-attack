@@ -336,7 +336,7 @@
       if (st.completed) {
         memo.innerHTML = '<strong>戴森環終章｜背日面永夜：</strong>第 7 區段控制室恢復平靜，遠方地球依舊是一條暗橙弧線。點右下主線面板可重看終章報告。';
       } else if (!st.compared) {
-        memo.innerHTML = `<strong>值班提示（DAY ${dNum}）：</strong>先開啟中間「面板 A」與「面板 B」交叉比對工單與遙測（0 格免費）。`;
+        memo.innerHTML = `<strong>值班提示（DAY ${dNum}）：</strong>先開啟中間「${dui.docATitle}」與「${dui.docBTitle}」交叉比對工單與遙測（0 格免費）。`;
       } else if (!st.redStringLinked || !st.tacticId) {
         memo.innerHTML = '<strong>匯流待接：</strong>面板比對已吻合！請點上方「工單匯流板」接通光纖並決定今日處置路線。';
       } else {
@@ -354,7 +354,9 @@
       const dNum = dd ? dd.day : 4;
       const dui = DAY_UI[dNum];
       openModal(`
-        <div id="ringPaperFb" style="clear:both;"></div>
+        <div id="ringPaperFb" style="clear:both;">
+          ${st.compared || st.completed ? '' : '<div class="flow-strip" style="border-color:#345679;"><div><strong>交叉比對：</strong>左右面板各點選一列可互相印證的異常項目，吻合後自動解鎖工單匯流板。</div></div>'}
+        </div>
         <div class="dual-panels">
           <div class="sheet-panel" id="ringPanelL">
             ${st.compared || st.completed ? '<div class="stamp-match">吻合</div>' : ''}
@@ -478,15 +480,30 @@
         <div class="panel-box">
           <h3 style="margin-top:0;color:var(--ring-cyan);">地對環通訊機（載波區間 ${dui.radioBand}・消耗 1 格）</h3>
           <div style="font-family:monospace;font-size:24px;color:var(--ring-amber);" id="ringFreqVal">82.0 MHz</div>
+          <div class="sig-meter-wrap">
+            <span style="font-size:11.5px;color:var(--ring-muted);">訊號強度</span>
+            <div class="sig-meter-bar"><div class="sig-meter-fill" id="ringSigFill"></div></div>
+            <span style="font-size:11.5px;color:var(--ring-cyan);min-width:64px;text-align:right;" id="ringSigStatus">雜訊搜尋</span>
+          </div>
           <input type="range" class="neon-slider" id="ringFreqSlider" min="80" max="108" step="0.2" value="82">
           <div id="ringRadioHint" style="font-size:12.5px;color:var(--ring-muted);">調整通訊載波至清晰頻點…</div>
           <div id="ringRadioMsg"></div>
         </div>
       `);
       const sl = stage.querySelector('#ringFreqSlider');
+      const sigFill = stage.querySelector('#ringSigFill');
+      const sigStatus = stage.querySelector('#ringSigStatus');
+      const updateSig = (f) => {
+        const dist = Math.abs(f - dui.radioTarget);
+        const pct = Math.max(6, Math.min(100, Math.round(100 - dist * 12)));
+        sigFill.style.width = pct + '%';
+        sigStatus.textContent = dist <= 0.3 ? '清晰鎖定' : dist <= 1.2 ? '極為接近' : dist <= 3.5 ? '訊號漸強' : '雜訊搜尋';
+      };
+      updateSig(82);
       sl.oninput = () => {
         const f = Number(sl.value);
         stage.querySelector('#ringFreqVal').textContent = `${f.toFixed(1)} MHz`;
+        updateSig(f);
         const cur = getSt();
         if (Math.abs(f - dui.radioTarget) <= 0.3 && !cur.done.radio) {
           const res = BA.story.performPrep(cur, 'radio');
@@ -609,7 +626,11 @@
         const picked = st.beliefs.includes(b.id);
         return `<button type="button" class="belief-chip ${picked ? 'picked' : ''} ${bs !== 'linked' ? bs : ''}" data-bid="${b.id}"><span class="belief-title"><strong>${b.name}</strong></span>［${BA.story.BELIEF_STATE_LABELS[bs] || bs}］<div style="font-size:11.5px;color:var(--ring-muted);margin-top:3px;">${b.effect}</div></button>`;
       }).join('');
-      const relHtml = Object.entries(st.relationships).map(([k, v]) => `<li><strong>${REL_LABELS[k] || k}：</strong>${v}</li>`).join('');
+      const relHtml = Object.entries(st.relationships).map(([k, v]) => {
+        const lbl = REL_LABELS[k] || k;
+        const text = typeof v === 'string' && v.startsWith(lbl + '・') ? v.slice(lbl.length + 1) : v;
+        return `<li><strong>${lbl}：</strong>${text}</li>`;
+      }).join('');
       const memHtml = st.memories.length ? st.memories.map((m) => `<div class="quote-box"><strong>記憶｜${(st.memoryNotes[m] && st.memoryNotes[m].label) || m}：</strong>${(st.memoryNotes[m] && st.memoryNotes[m].desc) || ''}</div>`).join('') : '<p style="color:var(--ring-muted);font-size:12.5px;">尚無特殊記憶節點</p>';
       const clueHtml = st.clues.length
         ? `<ul style="margin:0;padding-left:18px;font-size:12.5px;color:var(--ring-muted);">${st.clues.map((cid) => `<li>${CLUE_TEXT[cid] || cid}</li>`).join('')}</ul>`
@@ -693,13 +714,14 @@
       const dd = BA.story.getDayDef(st);
       const mp = BA.story.buildMatchParams(st);
       const t = dd.tactics[st.tacticId || 'A'];
+      const loadoutNames = mp.loadout.map((id) => (CARD_META[id] && CARD_META[id].name) || id).join('、');
       openModal(`
         <div class="panel-box" style="border-top-color:var(--ring-red);">
           <h3 style="margin-top:0;color:var(--ring-red);">主線行動｜Day ${dd.day}：${dd.title}</h3>
           <div class="quote-box">
             <strong>對手（NOVA）：</strong>${dd.novaRole}<br>
             <strong>今日路線：</strong>${t ? t.title : '路線 A'}<br>
-            <strong>出戰卡組：</strong>${mp.loadout.join('、')} ｜ <strong>起手能量：</strong>${mp.energy}
+            <strong>出戰卡組：</strong>${loadoutNames} ｜ <strong>起手能量：</strong>${mp.energy}
           </div>
           <div style="display:flex;gap:10px;margin-top:14px;flex-wrap:wrap;">
             <button type="button" class="btn-red" id="ringLaunchMatch">啟動實機節拍對決 →</button>
