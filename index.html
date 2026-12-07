@@ -3936,6 +3936,7 @@ html:lang(en), html:lang(fr) { --f-body: system-ui, -apple-system, 'Segoe UI', R
 <link rel="stylesheet" href="src/theme-white.css" id="themeWhiteCss">
 <link rel="stylesheet" href="src/mobile.css"><!-- 手機對局版面（直向壓縮、橫向三欄）；放在主題檔之後 -->
 <link rel="stylesheet" href="src/storyUi.css">
+<link rel="stylesheet" href="src/ringStoryUi.css">
 <script>
 /* 介面主題：在畫面繪製前套用，避免閃爍。neon＝霓虹（原版）、dystopia＝躁動（預設）、white＝靜謐（原型） */
 try { var __p = JSON.parse(localStorage.getItem('beat-attack-proto-v03') || '{}'); window.__theme = (__p.theme === 'neon' || __p.theme === 'white') ? __p.theme : 'dystopia'; } catch (e) { window.__theme = 'dystopia'; }
@@ -5038,6 +5039,7 @@ document.documentElement.dataset.theme = window.__theme;
 <script src="src/missions/ring.js"></script>
 <script src="src/story.js"></script>
 <script src="src/storyUi.js"></script>
+<script src="src/ringStoryUi.js"></script>
 <script src="src/music.js"></script>
 <script src="src/cover.js"></script>
 <script src="src/art-neon.js"></script>
@@ -12650,20 +12652,61 @@ $('#mDaily').addEventListener('click', () => openDaily());
 // W46 故事模式開局轉譯橋接、查案桌面與結算回寫（src/story.js + src/storyUi.js）
 // ======================================================================
 let storyUi = null;
+let currentStoryFaction = 'earth';
+let storyUiFaction = null;
 function openStoryDesk(deskOpts) {
   if (!window.BA || !BA.storyUi || !BA.story) return;
-  if (!storyUi) {
-    storyUi = BA.storyUi.create({
-      host: $('#storyDesk'),
-      getState: () => storyStateOf('earth'),
-      setState: (next) => {
-        profile.story = BA.story.normalize(next, 'earth');
-        save();
-      },
-      onBack: () => toMenu(),
-      onOpenCosmos: () => openStoryCosmos(),
-      onLaunchMatch: (st) => startStoryMatch({ state: st, chartId: window.__BA_STORY_CHART, seed: window.__BA_STORY_SEED }),
-    });
+  let faction = deskOpts && deskOpts.faction;
+  if (!faction) {
+    const earthUnlocked = ((storyStateOf('earth') && storyStateOf('earth').unlockedFactions) || []);
+    if (profile.storyLastFaction === 'ring' && earthUnlocked.includes('ring')) faction = 'ring';
+    else faction = currentStoryFaction || 'earth';
+  }
+  const deskHost = $('#storyDesk');
+  if (!storyUi || storyUiFaction !== faction) {
+    if (storyUi && storyUi.closeDialog) storyUi.closeDialog();
+    deskHost.innerHTML = '';
+    deskHost.dataset.faction = faction;
+    storyUiFaction = faction;
+    if (faction === 'ring' && BA.ringStoryUi) {
+      storyUi = BA.ringStoryUi.create({
+        host: deskHost,
+        getState: () => storyStateOf('ring'),
+        setState: (next) => {
+          profile.storyFactions = profile.storyFactions || {};
+          profile.storyFactions.ring = BA.story.normalize(next, 'ring');
+          save();
+        },
+        onBack: () => toMenu(),
+        onOpenCosmos: () => openStoryCosmos(),
+        onSwitchFaction: (f) => openStoryDesk({ faction: f }),
+        onLaunchMatch: (st) => startStoryMatch({
+          state: st,
+          faction: 'ring',
+          scene: window.__BA_TEST_NO_SCENE ? null : (profile.sceneEvents === false ? null : 'neon'),
+          chartId: window.__BA_STORY_CHART,
+          seed: window.__BA_STORY_SEED,
+        }),
+      });
+    } else {
+      storyUi = BA.storyUi.create({
+        host: deskHost,
+        getState: () => storyStateOf('earth'),
+        setState: (next) => {
+          profile.story = BA.story.normalize(next, 'earth');
+          save();
+        },
+        onBack: () => toMenu(),
+        onOpenCosmos: () => openStoryCosmos(),
+        onSwitchFaction: (f) => openStoryDesk({ faction: f }),
+        onLaunchMatch: (st) => startStoryMatch({ state: st, chartId: window.__BA_STORY_CHART, seed: window.__BA_STORY_SEED }),
+      });
+    }
+  }
+  currentStoryFaction = faction;
+  if (profile.storyLastFaction !== faction) {
+    profile.storyLastFaction = faction;
+    save();
   }
   show('#storyDesk');
   storyUi.render(deskOpts);
@@ -12796,8 +12839,11 @@ function finishStory() {
     cta.appendChild(b);
     return b;
   };
-  const backLabel = (res.ok && res.state && res.state.completed) ? '檢視第一幕結算' : '返回地下室桌面';
-  btn(backLabel, 'btn-main', () => openStoryDesk({ afterResult: lastStoryResult }), 'desk');
+  const resFaction = (res.ok && res.state && res.state.faction) || (run.meta && run.meta.faction) || 'earth';
+  const backLabel = resFaction === 'ring'
+    ? ((res.ok && res.state && res.state.completed) ? '檢視戴森環終章結算' : '返回工程控制室')
+    : ((res.ok && res.state && res.state.completed) ? '檢視第一幕結算' : '返回地下室桌面');
+  btn(backLabel, 'btn-main', () => openStoryDesk({ faction: resFaction, afterResult: lastStoryResult }), 'desk');
   if (lastReplay) {
     btn('分享回放', 'btn-ghost', () => shareReplay(lastReplay), 'share');
     btn('下載回放', 'btn-ghost', () => downloadReplay(lastReplay), 'dl');
@@ -14101,12 +14147,20 @@ function openCosmos(canClose, openOpts) {
   document.documentElement.classList.remove('cosmos-boot'); // WebGL 失敗沒有開場時也要露出首頁
 }
 function openStoryCosmos() {
-  const st = storyStateOf('earth');
+  const earthSt = storyStateOf('earth');
+  const unlocked = Array.from(new Set(earthSt.unlockedFactions || ['earth']));
+  if (profile.storyFactions && profile.storyFactions.ring) {
+    const ringSt = storyStateOf('ring');
+    (ringSt.unlockedFactions || []).forEach((f) => {
+      if (!unlocked.includes(f)) unlocked.push(f);
+    });
+  }
   openCosmos(true, {
     story: true,
-    unlocked: st.unlockedFactions,
+    unlocked,
     onPickBody: (body) => {
-      if (body && body.id === 'earth') openStoryDesk();
+      if (body && body.id === 'earth') openStoryDesk({ faction: 'earth' });
+      else if (body && body.id === 'ring') openStoryDesk({ faction: 'ring' });
     },
   });
 }

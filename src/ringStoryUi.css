@@ -1,0 +1,672 @@
+/* W50 戴森環・第 7 區段工程控制室正式介面樣式（嚴格限定於 #storyDesk[data-faction="ring"] 與 .ring-prop-dialog，不外溢影響地球木桌與主遊戲） */
+#storyDesk[data-faction="ring"] {
+  --ring-bg: #050a11;
+  --ring-panel: #0b1422;
+  --ring-panel-edge: #1c3552;
+  --ring-cyan: #37e8ff;
+  --ring-amber: #ffaa3b;
+  --ring-red: #ff3e66;
+  --ring-ink: #e4f3ff;
+  --ring-muted: #84a3c2;
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  background: var(--ring-bg);
+  color: var(--ring-ink);
+  font-family: "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", system-ui, sans-serif;
+  user-select: none;
+  overflow: hidden;
+}
+
+#storyDesk[data-faction="ring"] .ring-stage {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  background:
+    radial-gradient(ellipse at 50% 6%, rgba(55, 232, 255, 0.14) 0%, transparent 52%),
+    linear-gradient(180deg, rgba(6, 13, 24, 0.25) 0%, rgba(5, 8, 15, 0.45) 100%),
+    url("../assets/art/ring-desk/console-top.webp") center/cover no-repeat,
+    #050a11;
+  overflow: hidden;
+}
+
+#storyDesk[data-faction="ring"] .ring-stage.day3-lock {
+  background:
+    radial-gradient(ellipse at 50% 6%, rgba(255, 62, 102, 0.22) 0%, transparent 54%),
+    linear-gradient(180deg, rgba(22, 8, 18, 0.35) 0%, rgba(8, 5, 12, 0.62) 100%),
+    url("../assets/art/ring-desk/console-top.webp") center/cover no-repeat,
+    #0b0914;
+}
+
+#storyDesk[data-faction="ring"] .ring-arc-glow {
+  position: absolute;
+  left: -10%;
+  right: -10%;
+  top: -36%;
+  height: 62%;
+  border-radius: 50%;
+  border-bottom: 3px solid rgba(55, 232, 255, 0.35);
+  box-shadow: 0 12px 48px rgba(55, 232, 255, 0.16);
+  pointer-events: none;
+}
+
+#storyDesk[data-faction="ring"] .ring-stage.day3-lock .ring-arc-glow {
+  border-bottom-color: rgba(255, 62, 102, 0.42);
+  box-shadow: 0 12px 48px rgba(255, 62, 102, 0.18);
+}
+
+#storyDesk[data-faction="ring"] .console-hud {
+  position: absolute;
+  top: 14px;
+  left: 16px;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  background:
+    linear-gradient(180deg, rgba(10, 18, 30, 0.42), rgba(7, 13, 22, 0.68)),
+    url("../assets/art/ring-desk/tex-dark-brass.webp") center/cover no-repeat,
+    #09111e;
+  border: 2px solid #35506d;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.85), inset 0 1px 0 rgba(55, 232, 255, 0.2);
+  padding: 9px 14px;
+}
+
+#storyDesk[data-faction="ring"] .cell-group {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+#storyDesk[data-faction="ring"] .power-cell {
+  width: 14px;
+  height: 22px;
+  border: 1.5px solid #2b4e73;
+  background: #07101c;
+  box-shadow: inset 0 0 6px rgba(0, 0, 0, 0.8);
+  transition: all 0.22s ease;
+}
+
+#storyDesk[data-faction="ring"] .power-cell.on {
+  border-color: var(--ring-cyan);
+  background: linear-gradient(180deg, #b8fbff, #37e8ff 65%, #0e7694);
+  box-shadow: 0 0 12px rgba(55, 232, 255, 0.85);
+}
+
+#storyDesk[data-faction="ring"] .hud-tag {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ring-ink);
+  letter-spacing: 0.04em;
+}
+
+#storyDesk[data-faction="ring"] .audit-wrap {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding-left: 12px;
+  border-left: 1px solid rgba(55, 232, 255, 0.22);
+}
+
+#storyDesk[data-faction="ring"] .audit-led {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 1.5px solid #35506d;
+  background: #102030;
+}
+
+#storyDesk[data-faction="ring"] .audit-led.warn {
+  background: var(--ring-amber);
+  box-shadow: 0 0 10px rgba(255, 170, 59, 0.85);
+}
+
+#storyDesk[data-faction="ring"] .audit-led.high {
+  background: var(--ring-red);
+  box-shadow: 0 0 12px rgba(255, 62, 102, 0.95);
+}
+
+#storyDesk[data-faction="ring"] .console-top-actions {
+  position: absolute;
+  top: 14px;
+  right: 16px;
+  z-index: 20;
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+#storyDesk[data-faction="ring"] .console-btn {
+  background:
+    linear-gradient(180deg, rgba(11, 20, 34, 0.45), rgba(7, 13, 22, 0.72)),
+    url("../assets/art/ring-desk/tex-dark-brass.webp") center/cover no-repeat,
+    #0b1422;
+  color: var(--ring-cyan);
+  border: 1px solid #426588;
+  padding: 7px 12px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.75);
+}
+
+#storyDesk[data-faction="ring"] .console-btn:hover {
+  border-color: var(--ring-cyan);
+  color: #fff;
+}
+
+#storyDesk[data-faction="ring"] .console-btn.is-switch {
+  color: #ffe3b8;
+  border-color: rgba(255, 170, 59, 0.65);
+}
+
+#storyDesk[data-faction="ring"] .console-btn.is-switch:hover {
+  border-color: var(--ring-amber);
+  color: #fff;
+}
+
+#storyDesk[data-faction="ring"] .mod-grid {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
+#storyDesk[data-faction="ring"] .hotspot {
+  position: absolute;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  background: none;
+  border: none;
+  padding: 0;
+  transform: rotate(var(--rot, 0deg));
+  transition: transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1), filter 0.2s ease;
+}
+
+#storyDesk[data-faction="ring"] .hotspot:hover {
+  transform: rotate(0deg) translateY(-6px) scale(1.04);
+  filter: drop-shadow(0 0 18px rgba(55, 232, 255, 0.55));
+  z-index: 19 !important;
+}
+
+#storyDesk[data-faction="ring"] .hotspot.is-main:hover {
+  filter: drop-shadow(0 0 18px rgba(255, 62, 102, 0.65));
+}
+
+#storyDesk[data-faction="ring"] .hotspot.is-person:hover {
+  filter: drop-shadow(0 0 18px rgba(255, 170, 59, 0.6));
+}
+
+#storyDesk[data-faction="ring"] .hotspot img {
+  display: block;
+  max-width: 100%;
+  max-height: var(--img-h, 165px);
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  pointer-events: none;
+  filter: drop-shadow(0 16px 22px rgba(0, 0, 0, 0.86));
+}
+
+#storyDesk[data-faction="ring"] .hotspot .tag {
+  margin-top: 3px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: rgba(11, 20, 34, 0.94);
+  color: var(--ring-ink);
+  border: 1px solid #355270;
+  padding: 3px 9px;
+  font-size: 11.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.78);
+}
+
+#storyDesk[data-faction="ring"] .hotspot.is-person .tag {
+  border-color: rgba(255, 170, 59, 0.55);
+}
+
+#storyDesk[data-faction="ring"] .hotspot.is-main .tag {
+  border-color: rgba(255, 62, 102, 0.65);
+}
+
+#storyDesk[data-faction="ring"] .cost-pill {
+  padding: 1px 6px;
+  font-size: 10.5px;
+  font-weight: 800;
+  border-radius: 2px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+#storyDesk[data-faction="ring"] .cost-free { background: rgba(55, 232, 255, 0.14); color: var(--ring-cyan); }
+#storyDesk[data-faction="ring"] .cost-1 { background: rgba(255, 170, 59, 0.22); color: var(--ring-amber); }
+#storyDesk[data-faction="ring"] .cost-done { background: rgba(132, 163, 194, 0.2); color: #b7d2eb; }
+#storyDesk[data-faction="ring"] .cost-main { background: var(--ring-red); color: #fff; }
+
+#storyDesk[data-faction="ring"] .m-comms  { left: 4.5%;  top: 14%; width: 185px; --rot: -3deg;  --img-h: 155px; z-index: 4; }
+#storyDesk[data-faction="ring"] .m-route  { left: 39%;   top: 8%;  width: 210px; --rot: 1.5deg; --img-h: 158px; z-index: 5; }
+#storyDesk[data-faction="ring"] .m-term   { right: 5%;   top: 13%; width: 185px; --rot: 3deg;   --img-h: 162px; z-index: 4; }
+
+#storyDesk[data-faction="ring"] .m-doc-a  { left: 24%;   top: 33%; width: 172px; --rot: -4deg;  --img-h: 170px; z-index: 7; }
+#storyDesk[data-faction="ring"] .m-doc-b  { left: 47%;   top: 35%; width: 165px; --rot: 3.5deg; --img-h: 170px; z-index: 8; }
+#storyDesk[data-faction="ring"] .m-obj-d  { left: 65%;   top: 37%; width: 180px; --rot: 4deg;   --img-h: 152px; z-index: 6; }
+
+#storyDesk[data-faction="ring"] .m-log    { left: 5.5%;  bottom: 14%; width: 175px; --rot: -5deg;  --img-h: 158px; z-index: 6; }
+#storyDesk[data-faction="ring"] .m-deck   { left: 24.5%; bottom: 12%; width: 175px; --rot: 4deg;   --img-h: 152px; z-index: 7; }
+#storyDesk[data-faction="ring"] .m-strike { right: 5%;   bottom: 10%; width: 185px; --rot: -2.5deg;--img-h: 168px; z-index: 9; }
+
+#storyDesk[data-faction="ring"] .console-memo {
+  position: absolute;
+  left: 18px;
+  bottom: 24px;
+  z-index: 16;
+  background: rgba(10, 19, 34, 0.94);
+  border: 1px solid var(--ring-panel-edge);
+  border-left: 4px solid var(--ring-cyan);
+  color: var(--ring-ink);
+  padding: 9px 14px;
+  font-size: 12.5px;
+  line-height: 1.45;
+  max-width: 620px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.72);
+}
+
+#storyDesk[data-faction="ring"] .console-memo strong {
+  color: var(--ring-cyan);
+}
+
+/* 原生 Dialog（戴森環暗銅／暗青玻璃視窗） */
+dialog.ring-prop-dialog {
+  --ring-panel: #0b1422;
+  --ring-panel-edge: #1c3552;
+  --ring-cyan: #37e8ff;
+  --ring-amber: #ffaa3b;
+  --ring-red: #ff3e66;
+  --ring-ink: #e4f3ff;
+  --ring-muted: #84a3c2;
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  padding: 16px;
+  max-width: min(980px, 96vw);
+  width: 100%;
+  max-height: 92vh;
+  color: var(--ring-ink);
+  overflow: visible;
+}
+
+dialog.ring-prop-dialog[open] {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+dialog.ring-prop-dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog.ring-prop-dialog::backdrop {
+  background: rgba(2, 6, 12, 0.8);
+  backdrop-filter: blur(3px);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+.ring-prop-dialog .modal-stage {
+  position: relative;
+  width: 100%;
+  max-height: 86vh;
+  overflow-y: auto;
+  padding: 8px;
+}
+
+.ring-prop-dialog .close-btn {
+  position: sticky;
+  top: 0;
+  float: right;
+  z-index: 30;
+  background: #102136;
+  color: var(--ring-cyan);
+  border: 1px solid var(--ring-cyan);
+  padding: 6px 12px;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.ring-prop-dialog .close-btn:hover {
+  background: #183454;
+  color: #fff;
+}
+
+.ring-prop-dialog .panel-box {
+  background:
+    linear-gradient(165deg, rgba(11, 22, 38, 0.84), rgba(6, 12, 22, 0.90)),
+    url("../assets/art/ring-desk/tex-dark-brass.webp") center/cover no-repeat,
+    #070e19;
+  border: 2px solid #35506d;
+  border-top: 3px solid var(--ring-cyan);
+  padding: 20px;
+  box-shadow: 0 22px 54px rgba(0, 0, 0, 0.92);
+  clear: both;
+}
+
+.ring-prop-dialog .dual-panels {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 18px;
+  clear: both;
+  padding-top: 8px;
+}
+
+@media (max-width: 780px) {
+  .ring-prop-dialog .dual-panels { grid-template-columns: 1fr; }
+}
+
+.ring-prop-dialog .sheet-panel {
+  background:
+    linear-gradient(170deg, rgba(10, 20, 35, 0.78), rgba(6, 13, 24, 0.88)),
+    url("../assets/art/ring-desk/tex-slate-glass.webp") center/cover no-repeat,
+    #08101c;
+  border: 1px solid #345679;
+  padding: 18px;
+  position: relative;
+  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.85);
+}
+
+.ring-prop-dialog .sheet-panel h3 {
+  margin: 0 0 8px 0;
+  font-size: 15px;
+  color: var(--ring-cyan);
+  border-bottom: 1px solid rgba(55, 232, 255, 0.22);
+  padding-bottom: 6px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.ring-prop-dialog .ledger-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.ring-prop-dialog .ledger-row {
+  width: 100%;
+  text-align: left;
+  padding: 8px 10px;
+  background: rgba(55, 232, 255, 0.03);
+  border: 1px solid rgba(55, 232, 255, 0.16);
+  color: var(--ring-ink);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+  line-height: 1.4;
+  cursor: pointer;
+}
+
+.ring-prop-dialog .ledger-row:hover {
+  background: rgba(55, 232, 255, 0.1);
+  border-color: var(--ring-cyan);
+}
+
+.ring-prop-dialog .ledger-row.circled {
+  border: 2px solid var(--ring-cyan);
+  background: rgba(55, 232, 255, 0.14);
+  font-weight: 700;
+}
+
+.ring-prop-dialog .stamp-match {
+  position: absolute;
+  top: 12px;
+  right: 14px;
+  border: 2px solid var(--ring-cyan);
+  color: var(--ring-cyan);
+  font-weight: 900;
+  font-size: 14px;
+  padding: 2px 8px;
+  letter-spacing: 0.1em;
+}
+
+.ring-prop-dialog .flow-strip {
+  margin-bottom: 12px;
+  background: rgba(14, 34, 52, 0.95);
+  border: 1px solid var(--ring-cyan);
+  border-left: 5px solid var(--ring-cyan);
+  padding: 10px 14px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+.ring-prop-dialog .btn-cyan {
+  background: var(--ring-cyan);
+  color: #041019;
+  border: none;
+  padding: 8px 14px;
+  font-weight: 800;
+  font-size: 12.5px;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.ring-prop-dialog .btn-cyan:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  filter: grayscale(0.6);
+}
+
+.ring-prop-dialog .btn-red {
+  background: var(--ring-red);
+  color: #fff;
+  border: none;
+  padding: 8px 14px;
+  font-weight: 800;
+  font-size: 12.5px;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.ring-prop-dialog .btn-ghost {
+  background: #112238;
+  color: var(--ring-ink);
+  border: 1px solid var(--ring-panel-edge);
+  padding: 8px 13px;
+  font-size: 12.5px;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.ring-prop-dialog .fiber-canvas {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 44px;
+  padding: 18px 8px;
+  margin: 10px 0 14px 0;
+}
+
+.ring-prop-dialog .node-card {
+  background: #0a1626;
+  border: 1px solid #2b4c70;
+  color: var(--ring-ink);
+  padding: 16px 14px;
+  text-align: left;
+  cursor: pointer;
+  position: relative;
+}
+
+.ring-prop-dialog .node-card.pinned {
+  border-color: var(--ring-cyan);
+  box-shadow: 0 0 16px rgba(55, 232, 255, 0.25);
+}
+
+.ring-prop-dialog .fiber-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 4;
+}
+
+.ring-prop-dialog .tactic-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  margin-top: 14px;
+}
+
+@media (max-width: 720px) {
+  .ring-prop-dialog .tactic-grid { grid-template-columns: 1fr; }
+}
+
+.ring-prop-dialog .tactic-card {
+  background: #0a1524;
+  border: 1px solid #264261;
+  border-top: 3px solid #486b91;
+  color: var(--ring-ink);
+  padding: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ring-prop-dialog .tactic-card.picked {
+  border-color: var(--ring-cyan);
+  border-top-color: var(--ring-red);
+  background: #0e2138;
+}
+
+.ring-prop-dialog .quote-box {
+  background: rgba(55, 232, 255, 0.05);
+  border-left: 3px solid var(--ring-amber);
+  padding: 10px 12px;
+  margin-top: 10px;
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.ring-prop-dialog .port-btn {
+  display: flex;
+  justify-content: space-between;
+  width: 100%;
+  background: rgba(55, 232, 255, 0.05);
+  border: 1px solid rgba(55, 232, 255, 0.28);
+  color: var(--ring-ink);
+  padding: 10px 12px;
+  margin: 7px 0;
+  font-family: ui-monospace, monospace;
+  font-size: 12.5px;
+  cursor: pointer;
+  text-align: left;
+}
+
+.ring-prop-dialog .port-btn:hover {
+  background: rgba(55, 232, 255, 0.14);
+  border-color: var(--ring-cyan);
+}
+
+.ring-prop-dialog .belief-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.ring-prop-dialog .belief-chip {
+  text-align: left;
+  padding: 10px 12px;
+  background: #0c1829;
+  color: var(--ring-ink);
+  border: 1px solid #2d4c6e;
+  cursor: pointer;
+  font-size: 12.5px;
+}
+
+.ring-prop-dialog .belief-chip.picked {
+  border-color: var(--ring-cyan);
+  box-shadow: inset 4px 0 0 var(--ring-cyan);
+}
+
+.ring-prop-dialog .belief-chip.shaken {
+  border-style: dashed;
+  border-color: var(--ring-amber);
+}
+
+.ring-prop-dialog .belief-chip.broken {
+  border-color: var(--ring-red);
+  opacity: 0.72;
+  cursor: not-allowed;
+}
+
+.ring-prop-dialog .belief-chip.broken .belief-title {
+  text-decoration: line-through;
+  text-decoration-color: var(--ring-red);
+}
+
+.ring-prop-dialog .deck-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(255px, 1fr));
+  gap: 12px;
+  margin-top: 10px;
+}
+
+.ring-prop-dialog .card-item {
+  display: flex;
+  gap: 10px;
+  background: #0a1524;
+  border: 1px solid var(--ring-panel-edge);
+  padding: 10px;
+}
+
+.ring-prop-dialog .card-art {
+  width: 66px;
+  height: 99px;
+  object-fit: cover;
+  border: 1px solid var(--ring-cyan);
+  flex-shrink: 0;
+}
+
+.ring-prop-dialog .sticky-note {
+  margin-top: 6px;
+  background: rgba(255, 170, 59, 0.14);
+  border-left: 3px solid var(--ring-amber);
+  padding: 5px 8px;
+  font-size: 11.5px;
+  color: #ffe3b8;
+}
+
+.ring-prop-dialog input[type="range"].neon-slider {
+  width: 100%;
+  accent-color: var(--ring-cyan);
+  margin: 10px 0;
+}
+
+.ring-prop-dialog .sig-meter-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 6px 0 8px 0;
+}
+
+.ring-prop-dialog .sig-meter-bar {
+  flex: 1;
+  height: 8px;
+  background: #07111e;
+  border: 1px solid #2b4e73;
+  overflow: hidden;
+}
+
+.ring-prop-dialog .sig-meter-fill {
+  height: 100%;
+  width: 10%;
+  background: linear-gradient(90deg, #ffaa3b, #37e8ff);
+  transition: width 0.12s ease;
+}
