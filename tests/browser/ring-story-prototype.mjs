@@ -27,6 +27,8 @@ async function run() {
   try {
     await page.goto(url, { waitUntil: 'load' });
     await page.waitForSelector('#ringStage');
+    await assertAllImgsOk(page, 'ring-desk-d1');
+    assert.match(await page.getAttribute('#imgObjD', 'src'), /whiskey-coil\.webp/);
 
     const dayKeys = [
       [1, 'seg19', 'C', true],
@@ -35,6 +37,10 @@ async function run() {
       [4, 'gate4', 'C', true],
     ];
     for (const [d, key, tactic, doObjD] of dayKeys) {
+      if (d === 3) {
+        await assertAllImgsOk(page, 'ring-desk-d3');
+        assert.match(await page.getAttribute('#imgObjD', 'src'), /oracle-seal\.webp/);
+      }
       await page.click('#modDocA');
       await page.locator(`.ledger-row[data-side="L"][data-key="${key}"]`).first().click();
       await page.locator(`.ledger-row[data-side="R"][data-key="${key}"]`).first().click();
