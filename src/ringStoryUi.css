@@ -733,3 +733,7 @@ dialog.ring-prop-dialog::backdrop {
 .ring-prop-dialog .bond-romance { background: rgba(255, 130, 169, 0.2); color: #ffb3cb; }
 .ring-prop-dialog .bond-informant { background: rgba(255, 170, 59, 0.22); color: var(--ring-amber); }
 .ring-prop-dialog .bond-secret { background: rgba(55, 232, 255, 0.18); color: var(--ring-cyan); }
+
+@media (max-width: 1320px) {
+  #storyDesk[data-faction="ring"] .console-top-actions { top: 68px; right: 16px; }
+}
