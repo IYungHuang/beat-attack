@@ -1,0 +1,801 @@
+// W50 戴森環・第 7 區段工程控制室正式介面（掛載於 #storyDesk[data-faction="ring"]，直連 BA.story 與主遊戲對決／太陽系遠景）
+(function () {
+  'use strict';
+  const BA = (globalThis.BA = globalThis.BA || {});
+
+  const BELIEFS = [
+    { id: 'LUME',   name: '流明・還會有明天',     token: '太陽能標校燈', effect: '對決護盾：抵擋對手的干擾控制效果。' },
+    { id: 'NOCT',   name: '宵・等，總會等到',       token: '月相懷錶',     effect: '吸取能量：穩定連擊時從對手吸取能量。' },
+    { id: 'REND',   name: '裂爪・不照你的節拍走',   token: '節拍器',       effect: '干擾節奏：延遲對手出牌並打亂出招時機。' },
+    { id: 'SCORCH', name: '灼痕・每一筆我都記得',   token: '過載熔絲',     effect: '高壓施壓：提高對手出牌所需的能量費用。' },
+  ];
+
+  const CARD_META = {
+    OVERDRIVE: { name: 'I 過載者（超頻）',     art: 'assets/art/arcana/overclock.webp', source: '環工程基礎配置',   effect: '爆發：一段時間內將節拍命中得分乘以 1.5 倍。' },
+    CHARGE:    { name: 'XIX 蓄電聖徒（充能）', art: 'assets/art/arcana/charge.webp',    source: '環工程基礎配置',   effect: '續航：立即回復大量工程能量。' },
+    LOCK:      { name: 'III 獄卒（鎖控）',     art: 'assets/art/arcana/lock.webp',      source: '教廷合規標準組',   effect: '壓制：鎖定對手一條節拍軌道。' },
+    TIMESTOP:  { name: 'VI 停鐘人（時停）',    art: 'assets/art/arcana/timestop.webp',  source: '永夜酒吧老友交付', effect: '控制：凍結時間軸並獲得高連擊操作視窗。' },
+    MIRROR:    { name: 'VIII 鏡身（反射）',    art: 'assets/art/arcana/mirror.webp',    source: '駐地執法隊長交付', effect: '反制：將對手下一次干擾效果反彈回去。' },
+    REVERSE:   { name: 'XVI 倒懸者（逆轉）',   art: 'assets/art/arcana/reverse.webp',   source: '教廷稽核神職交付', effect: '干擾：顛倒目標視野並製造節拍陷阱。' },
+  };
+
+  const REL_LABELS = {
+    cleric: '教廷稽核神職',
+    barfriend: '永夜酒吧老友',
+    captain: '駐地執法隊長',
+    mom: '地球家屬（母親）',
+  };
+
+  function buildClueTextMap() {
+    const map = {};
+    const days = (BA.MISSIONS && BA.MISSIONS.ring && BA.MISSIONS.ring.days) || [];
+    days.forEach((d) => {
+      if (d.clue && d.clue.id) map[d.clue.id] = d.clue.text;
+      if (d.tactics) {
+        Object.keys(d.tactics).forEach((k) => {
+          const ec = d.tactics[k] && d.tactics[k].extraClue;
+          if (ec && ec.id) map[ec.id] = ec.text;
+        });
+      }
+    });
+    return map;
+  }
+
+  const DAY_UI = {
+    1: {
+      docATitle: 'SEG-19 驗收工單',
+      docBTitle: '地面光照遙測表',
+      crtTitle: '工程光譜終端',
+      objDTitle: '永夜酒吧老友',
+      strikeTitle: 'SEG-19 驗收壓測',
+      radioTarget: 87.4,
+      radioBand: '85–90 MHz',
+      panelLeftTitle: '第 7 區段・SEG-19 驗收與獎金結算工單',
+      panelRightTitle: '地面農業光照與北港投射港連動遙測',
+      pinLTitle: '工單 A｜SEG-19 提前 14 天驗收',
+      pinLDesc: '藍綠光吸收 94.2%・獎金匯回地球戶頭',
+      pinRTitle: '遙測 B｜北港日照與糧價急拉',
+      pinRDesc: '有效日照 -2.1%・遠期冬麥合約跳漲',
+      rowsL: () => [
+        { text: 'SEG-15 | 維修巡檢工單 | 備用散熱片更換         | 正常結案', key: null },
+        { text: 'SEG-19 | 集光膜驗收單 | 藍綠吸收 94.2%・提前匯款 | 核准撥發', key: 'seg19' },
+        { text: 'SEG-17 | 軌道姿態微調 | 例行離心補償           | 正常結案', key: null },
+        { text: 'SEG-19 | 紅橙透射校驗 | 放行紅外與暗橙波段     | 標記同步', key: 'seg19' },
+        { text: 'SEG-18 | 冷凝水回收管 | 7 號泵壓正常           | 正常結案', key: null },
+      ],
+      rowsR: () => [
+        { text: 'MET-01 | 南港氣象浮標 | 海面濕度例行回報       | 無異常', key: null },
+        { text: 'MET-04 | 北港日照測站 | 有效日照 -2.1%・偏暗橙 | 與 SEG-19 同步', key: 'seg19' },
+        { text: 'MET-02 | 西區市政電表 | 日間基礎負載平穩       | 無異常', key: null },
+        { text: 'AGR-09 | 遠期冬麥合約 | 預售價格急拉 +6.2%     | 同期波動', key: 'seg19' },
+        { text: 'MET-07 | 港區潮汐感測 | 春潮常規波動           | 無異常', key: null },
+      ],
+      radioTranscript: () => `
+        <div class="quote-box"><strong>地球來電（母親）：</strong><br>「收到匯款了！這陣子糧價不錯，家裡今年收成應該能賣個好價錢吧？你在上面別太拚，該喝熱湯就喝！」</div>
+        <div class="quote-box"><strong>酒吧老友加密訊息：</strong><br>「提前驗收獎金入帳啦！今晚下班過來喝一杯，記得把冷卻補償表帶進壓測。」</div>`,
+    },
+    2: {
+      docATitle: '批發供電合約表',
+      docBTitle: '結構錠與零售電價',
+      crtTitle: '批發電路由終端',
+      objDTitle: '酒吧老友（排斥雜訊）',
+      strikeTitle: '教廷合規審查對決',
+      radioTarget: 91.2,
+      radioBand: '90–95 MHz',
+      panelLeftTitle: '第 7 區段・地球批發供電合約簽署清單',
+      panelRightTitle: '北港結構錠來料與地面零售電價表',
+      pinLTitle: '合約 A｜大型室內農企批發低價電',
+      pinLDesc: '按信用風險核給 18% 超低批發電價',
+      pinRTitle: '遙測 B｜戶外小農零售電價暴漲',
+      pinRDesc: '農貸停辦・母親來電說麥子抽高倒伏',
+      rowsL: () => [
+        { text: 'CTR-04 | 工業冷鏈園區   | 常規調峰供電合約     | 已簽署', key: null },
+        { text: 'CTR-11 | 大型室內農企   | 長期低價批發電(18%)  | 信用優良核准', key: 'tariff2' },
+        { text: 'CTR-07 | 港區貨櫃吊車   | 離峰備援電力協議     | 已簽署', key: null },
+        { text: 'CTR-12 | 高密度水耕聯盟 | 長期低價批發電(18%)  | 壓低糧價上限', key: 'tariff2' },
+        { text: 'CTR-09 | 市政照明迴路   | 一般浮動計費         | 已簽署', key: null },
+      ],
+      rowsR: () => [
+        { text: 'MAT-02 | 常規鋼材入庫   | 貨輪正常靠港         | 無異常', key: null },
+        { text: 'MAT-09 | SEG-20/21 結構錠 | 投射港抽電推高零售電 | 小農難負擔', key: 'tariff2' },
+        { text: 'MAT-05 | 醫用冷卻液補給 | 定期艙位運輸         | 無異常', key: null },
+        { text: 'FIN-03 | 北區十年期農貸 | 無預警全面停貸       | 戶外小農受創', key: 'tariff2' },
+        { text: 'MAT-08 | 區段外殼備品   | 例行倉儲盤點         | 無異常', key: null },
+      ],
+      radioTranscript: () => `
+        <div class="quote-box"><strong>地球來電（母親）：</strong><br>「對了，怎麼這幾天通話雜音越來越重？……沒事沒事，家裡都好，你照顧自己。」（背景聽見鄰居在抱怨銀行停掉農貸）</div>
+        <div class="quote-box"><strong>教廷合規提示：</strong><br>「批發電價僅依商業信用核定，無需回應地面小農零售電價變動。」</div>`,
+    },
+    3: {
+      docATitle: '局部管制封鎖令',
+      docBTitle: '執法分隊派駐單',
+      crtTitle: '管制時間戳攔截',
+      objDTitle: '送行駐地執法隊長',
+      strikeTitle: '突圍局部管制閘門',
+      radioTarget: 97.6,
+      radioBand: '95–100 MHz',
+      panelLeftTitle: '教廷第 7 區段・局部通訊管制封鎖令',
+      panelRightTitle: '駐地執法分隊（CORONA-ENF）地面派駐單',
+      pinLTitle: '封鎖令 A｜CTRL-LOCK-07 切斷家書',
+      pinLDesc: '02:40 強制切斷所有對地民間通訊波段',
+      pinRTitle: '派駐單 B｜02:41 鎖定北港地下室',
+      pinRDesc: '執法隊長降落執行未公開來源的清查令',
+      rowsL: () => [
+        { text: 'SYS-11 | 區段氣閘保養   | 例行氣壓測試         | 正常', key: null },
+        { text: 'CTRL-LOCK-07 | 對地語音封鎖 | 02:40 切斷所有家書 | 緊急生效', key: 'lock3' },
+        { text: 'SYS-14 | 散熱翼面轉向   | 避開微流星群         | 正常', key: null },
+        { text: 'CTRL-LOCK-08 | 帳務鏡像屏蔽 | 僅對環內工程師鎖定 | 緊急生效', key: 'lock3' },
+        { text: 'SYS-19 | 飲水循環過濾   | 菌落數達標           | 正常', key: null },
+      ],
+      rowsR: () => [
+        { text: 'DSP-01 | 港區例行巡檢員 | 檢查軌道貨櫃封條     | 常規輪值', key: null },
+        { text: 'DSP-07 | 駐地執法分隊   | 02:41 鎖定北港配電箱 | 破門清查', key: 'lock3' },
+        { text: 'DSP-03 | 醫療改造技師   | 7 號艙室排斥檢測     | 常規輪值', key: null },
+        { text: 'DSP-09 | 地面執法指揮   | 攜帶地面防干擾程序   | 奉令降落', key: 'lock3' },
+        { text: 'DSP-05 | 運輸艙調度員   | 核對空貨櫃回程       | 常規輪值', key: null },
+      ],
+      radioTranscript: () => `
+        <div class="quote-box"><strong>對地通話（突然中斷）：</strong><br>「媽？剛才環內突然發布局部管制，訊號——」<br><span style="color:var(--ring-red);">[CTRL-LOCK-07 強制切斷・只剩漫長忙音]</span></div>
+        <div class="quote-box"><strong>駐地執法隊長頻道：</strong><br>「我們已經降落北港上空，執行上層清查令；別在閘門上硬碰。」</div>`,
+    },
+    4: {
+      docATitle: '褻瀆警報通報單',
+      docBTitle: '貢品輸電排程表',
+      crtTitle: '軌道輸電閘門滑桿',
+      objDTitle: '教廷稽核神職會面',
+      strikeTitle: '軌道輸電與護送權限',
+      radioTarget: 102.8,
+      radioBand: '100–105 MHz',
+      panelLeftTitle: '第 7 區段・地球碎片外洩與神諭合規通報',
+      panelRightTitle: '北港電磁投射港・04:30 貢品專列輸電排程',
+      pinLTitle: '警報 A｜M-FRAG-04 碎片引發質疑',
+      pinLDesc: '有人視為褻瀆、有人視為神諭真確的考驗',
+      pinRTitle: '排程 B｜04:30 北港三號道岔供電',
+      pinRDesc: '駐地執法隊長於地面守住貢品進港線',
+      rowsL: () => [
+        { text: 'AUD-01 | 日常能耗月報   | 區段功耗誤差 0.1%    | 已歸檔', key: null },
+        { text: 'AUD-09 | 公網碎片外洩   | 雜湊引發環內信仰質疑 | 高優先警戒', key: 'gate4' },
+        { text: 'AUD-03 | 冷卻塔濾網報修 | 已排程更換           | 已歸檔', key: null },
+        { text: 'AUD-12 | 第 74 號神諭協議 | 要求區段全功率穩住 | 強制執行', key: 'gate4' },
+        { text: 'AUD-06 | 輪值津貼核發   | 正常發放             | 已歸檔', key: null },
+      ],
+      rowsR: () => [
+        { text: 'PWR-02 | 南港市政供電線 | 常規離峰配額         | 正常', key: null },
+        { text: 'PWR-09 | 北港三號道岔   | 04:30 貢品專列供電   | 執法護送中', key: 'gate4' },
+        { text: 'PWR-04 | 西區冷凍倉儲   | 常規供電             | 正常', key: null },
+        { text: 'PWR-11 | 投射港電磁加速 | 04:30 軌道貨櫃上行   | 不可中斷', key: 'gate4' },
+        { text: 'PWR-07 | 港區照明備援   | 待機                 | 正常', key: null },
+      ],
+      radioTranscript: () => `
+        <div class="quote-box"><strong>低頻殘訊（母親）：</strong><br>「……家裡都還好，別擔心……」（背景隱約聽見遠處火車鳴笛，她對三號道岔的封鎖隻字不提）</div>
+        <div class="quote-box"><strong>教廷稽核神職：</strong><br>「神諭是真是假我們都不敢問，但環上幾萬條命全靠這套秩序撐著。04:30 的輸電閘門，不要失手。」</div>`,
+    },
+  };
+
+  function beliefNameOf(id) {
+    const b = BELIEFS.find((x) => x.id === id);
+    return b ? b.name : id;
+  }
+
+  function outcomeLabel(o) {
+    return o === 'S' ? '漂亮完成（S）' : o === 'B' ? '勉強過關（B）' : '突圍撤離（C）';
+  }
+
+  function create(opts) {
+    const host = opts && opts.host;
+    if (!host) throw new Error('BA.ringStoryUi.create requires host');
+
+    const CLUE_TEXT = buildClueTextMap();
+    const ui = { selL: null, selR: null, pinL: false, pinR: false };
+    let lastAfterResult = null;
+
+    host.dataset.faction = 'ring';
+    host.innerHTML = `
+      <div class="ring-stage" id="ringStage">
+        <div class="ring-arc-glow" aria-hidden="true"></div>
+        <div class="console-hud">
+          <div class="cell-group" id="ringCellGroup" aria-label="值班配額"></div>
+          <span class="hud-tag" id="ringHudDayPower">DAY 1｜配額 3/3</span>
+          <div class="audit-wrap">
+            <span class="audit-led" id="ringAuditLed"></span>
+            <span class="hud-tag" id="ringHudAudit">教廷稽核：低</span>
+          </div>
+        </div>
+        <div class="console-top-actions">
+          <button type="button" class="console-btn" id="ringDeskBack">← 返回主選單</button>
+          <button type="button" class="console-btn" id="ringDeskCosmos">◎ 太陽系遠景</button>
+          <button type="button" class="console-btn is-switch" id="ringSwitchEarth">⇄ 地球據點</button>
+          <button type="button" class="console-btn" id="ringBtnReset">重啟控制室</button>
+        </div>
+
+        <div class="mod-grid">
+          <button type="button" class="hotspot m-comms" id="modRadio">
+            <img src="assets/art/ring-desk/earth-comms.webp?v=2" alt="地對環通訊機">
+            <span class="tag">地對環通訊機 <span class="cost-pill cost-1" id="costRadio">1 格</span></span>
+          </button>
+          <button type="button" class="hotspot m-route" id="modRoute">
+            <img src="assets/art/ring-desk/patch-bay.webp?v=2" alt="工單匯流板">
+            <span class="tag">工單匯流板 <span class="cost-pill cost-free" id="costRoute">0 格</span></span>
+          </button>
+          <button type="button" class="hotspot m-term" id="modCrt">
+            <img src="assets/art/ring-desk/spectrum-scope.webp?v=2" alt="工程光譜終端">
+            <span class="tag"><span id="titleCrt">工程光譜終端</span> <span class="cost-pill cost-1" id="costCrt">1 格</span></span>
+          </button>
+
+          <button type="button" class="hotspot m-doc-a" id="modDocA">
+            <img src="assets/art/ring-desk/work-slate-a.webp?v=2" alt="區段工單板">
+            <span class="tag"><span id="titleDocA">SEG-19 驗收工單</span> <span class="cost-pill cost-free">0 格</span></span>
+          </button>
+          <button type="button" class="hotspot m-doc-b" id="modDocB">
+            <img src="assets/art/ring-desk/work-slate-b.webp?v=2" alt="地面遙測板">
+            <span class="tag"><span id="titleDocB">地面光照遙測表</span> <span class="cost-pill cost-free">0 格</span></span>
+          </button>
+          <button type="button" class="hotspot m-obj-d is-person" id="modObjD">
+            <img id="imgObjD" src="assets/art/ring-desk/whiskey-coil.webp?v=2" alt="同梯與教廷信物">
+            <span class="tag"><span id="titleObjD">永夜酒吧老友</span> <span class="cost-pill cost-1" id="costObjD">1 格</span></span>
+          </button>
+
+          <button type="button" class="hotspot m-log" id="modLog">
+            <img src="assets/art/ring-desk/duty-journal.webp?v=2" alt="值班日誌">
+            <span class="tag">值班日誌 <span class="cost-pill cost-free">0 格</span></span>
+          </button>
+          <button type="button" class="hotspot m-deck" id="modDeck">
+            <img src="assets/art/ring-desk/relik-deckbox.webp?v=2" alt="霓虹牌組匣">
+            <span class="tag">霓虹牌組匣 <span class="cost-pill cost-free">0 格</span></span>
+          </button>
+          <button type="button" class="hotspot m-strike is-main" id="modStrike">
+            <img src="assets/art/ring-desk/override-switch.webp?v=2" alt="主線行動啟動盒">
+            <span class="tag"><span id="titleStrike">SEG-19 驗收壓測</span> <span class="cost-pill cost-main" id="costStrike">1 格</span></span>
+          </button>
+        </div>
+
+        <div class="console-memo" id="ringConsoleMemo"></div>
+      </div>
+
+      <dialog class="ring-prop-dialog" id="ringPropDialog" closedby="any" aria-label="控制室面板檢視">
+        <div class="modal-stage" id="ringStageModal"></div>
+      </dialog>
+    `;
+
+    const dlg = host.querySelector('#ringPropDialog');
+    const stage = host.querySelector('#ringStageModal');
+
+    if (!('closedBy' in HTMLDialogElement.prototype)) {
+      let pressedOutside = false;
+      const isOutside = (e) => {
+        const r = dlg.getBoundingClientRect();
+        return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+      };
+      dlg.addEventListener('pointerdown', (e) => { pressedOutside = isOutside(e); });
+      dlg.addEventListener('pointerup', (e) => { if (pressedOutside && isOutside(e)) dlg.close(); });
+    }
+    dlg.addEventListener('click', (e) => { if (e.target === dlg || e.target === stage) dlg.close(); });
+
+    const getSt = () => opts.getState();
+    const setSt = (next) => opts.setState(next);
+
+    function openModal(html) {
+      stage.innerHTML = `<button type="button" class="close-btn" id="btnRingClose">返回控制室 ✕</button>${html}`;
+      const closeBtn = host.querySelector('#btnRingClose');
+      closeBtn.onclick = () => dlg.close();
+      if (!dlg.open) dlg.showModal();
+      closeBtn.focus({ preventScroll: true });
+    }
+
+    function closeDialog() {
+      if (dlg.open) dlg.close();
+    }
+
+    function renderDesk() {
+      const st = getSt();
+      const dd = BA.story.getDayDef(st);
+      const dNum = dd ? dd.day : 4;
+      const dui = DAY_UI[dNum];
+
+      host.querySelector('#ringStage').classList.toggle('day3-lock', dNum >= 3);
+
+      const cells = host.querySelector('#ringCellGroup');
+      cells.innerHTML = '';
+      const pMax = (dd && dd.powerMax) || 3;
+      for (let i = 0; i < pMax; i++) {
+        const c = document.createElement('div');
+        c.className = 'power-cell' + (!st.completed && i < st.power ? ' on' : '');
+        cells.appendChild(c);
+      }
+      host.querySelector('#ringHudDayPower').textContent = st.completed
+        ? '戴森環終章｜背日面永夜'
+        : `DAY ${dNum}｜配額 ${st.power}/${pMax}`;
+
+      const led = host.querySelector('#ringAuditLed');
+      led.className = 'audit-led' + (st.alert === 'warn' ? ' warn' : (st.alert === 'mid' || st.alert === 'high') ? ' high' : '');
+      host.querySelector('#ringHudAudit').textContent = `教廷稽核：${BA.story.ALERT_LABELS[st.alert] || '低'}`;
+
+      const pillLabel = (done) => (st.completed ? (done ? '已完成' : '已封存') : (done ? '已完成' : '1 格'));
+      const pillClass = (done) => 'cost-pill ' + ((done || st.completed) ? 'cost-done' : 'cost-1');
+      host.querySelector('#costRadio').textContent = pillLabel(st.done.radio);
+      host.querySelector('#costRadio').className = pillClass(st.done.radio);
+      host.querySelector('#costCrt').textContent = pillLabel(st.done.crt);
+      host.querySelector('#costCrt').className = pillClass(st.done.crt);
+      host.querySelector('#costObjD').textContent = pillLabel(st.done.objD);
+      host.querySelector('#costObjD').className = pillClass(st.done.objD);
+      host.querySelector('#costRoute').textContent = st.tacticId ? `路線 ${st.tacticId}` : '0 格';
+      host.querySelector('#costStrike').textContent = st.completed ? '已結案' : '1 格';
+
+      host.querySelector('#titleDocA').textContent = dui.docATitle;
+      host.querySelector('#titleDocB').textContent = dui.docBTitle;
+      host.querySelector('#titleCrt').textContent = dui.crtTitle;
+      host.querySelector('#titleObjD').textContent = dui.objDTitle;
+      host.querySelector('#titleStrike').textContent = dui.strikeTitle;
+      const imgObjD = host.querySelector('#imgObjD');
+      if (imgObjD) {
+        imgObjD.src = dNum <= 2 ? 'assets/art/ring-desk/whiskey-coil.webp?v=2' : 'assets/art/ring-desk/oracle-seal.webp?v=2';
+        imgObjD.alt = dui.objDTitle;
+      }
+
+      const memo = host.querySelector('#ringConsoleMemo');
+      if (st.completed) {
+        memo.innerHTML = '<strong>戴森環終章｜背日面永夜：</strong>第 7 區段控制室恢復平靜，遠方地球依舊是一條暗橙弧線。點右下主線面板可重看終章報告。';
+      } else if (!st.compared) {
+        memo.innerHTML = `<strong>值班提示（DAY ${dNum}）：</strong>先開啟中間「面板 A」與「面板 B」交叉比對工單與遙測（0 格免費）。`;
+      } else if (!st.redStringLinked || !st.tacticId) {
+        memo.innerHTML = '<strong>匯流待接：</strong>面板比對已吻合！請點上方「工單匯流板」接通光纖並決定今日處置路線。';
+      } else {
+        const t = dd.tactics[st.tacticId];
+        memo.innerHTML = st.power <= 1
+          ? `<strong>今日處置：${t.title}</strong>（只剩最後 1 格配額，已保留給今日壓測／對決，點右下紅色面板啟動）。`
+          : `<strong>今日處置：${t.title}</strong>（剩 ${st.power} 格配額）。可做一項籌備或點右下啟動主線對決。`;
+      }
+    }
+
+    function openDualPanels() {
+      ui.selL = null; ui.selR = null;
+      const st = getSt();
+      const dd = BA.story.getDayDef(st);
+      const dNum = dd ? dd.day : 4;
+      const dui = DAY_UI[dNum];
+      openModal(`
+        <div id="ringPaperFb" style="clear:both;"></div>
+        <div class="dual-panels">
+          <div class="sheet-panel" id="ringPanelL">
+            ${st.compared || st.completed ? '<div class="stamp-match">吻合</div>' : ''}
+            <h3>${dui.panelLeftTitle}</h3>
+            <div class="ledger-list">${dui.rowsL().map((r) => `<button type="button" class="ledger-row" data-side="L" data-key="${r.key || ''}">${r.text}</button>`).join('')}</div>
+          </div>
+          <div class="sheet-panel" id="ringPanelR">
+            ${st.compared || st.completed ? '<div class="stamp-match">吻合</div>' : ''}
+            <h3>${dui.panelRightTitle}</h3>
+            <div class="ledger-list">${dui.rowsR().map((r) => `<button type="button" class="ledger-row" data-side="R" data-key="${r.key || ''}">${r.text}</button>`).join('')}</div>
+          </div>
+        </div>
+      `);
+      const check = () => {
+        const cur = getSt();
+        if (cur.completed || !ui.selL || !ui.selR) return;
+        const fb = host.querySelector('#ringPaperFb');
+        if (ui.selL && ui.selL === ui.selR) {
+          const res = BA.story.markCompared(cur);
+          if (res.ok) setSt(res.state);
+          renderDesk();
+          if (!stage.querySelector('#ringPanelL .stamp-match')) {
+            stage.querySelector('#ringPanelL').insertAdjacentHTML('afterbegin', '<div class="stamp-match">吻合</div>');
+            stage.querySelector('#ringPanelR').insertAdjacentHTML('afterbegin', '<div class="stamp-match">吻合</div>');
+          }
+          const curDd = BA.story.getDayDef(getSt());
+          fb.innerHTML = `<div class="flow-strip"><div><strong>吻合成立：</strong>${curDd.clue.text}</div><button type="button" class="btn-cyan" id="goRouteBoard">前往工單匯流板 →</button></div>`;
+          stage.querySelector('#goRouteBoard').onclick = openRouteBoard;
+        } else {
+          fb.innerHTML = '<div class="flow-strip" style="border-color:var(--ring-amber);"><div>這兩筆屬常規項目或時間軸對不上，再核對一次。</div></div>';
+        }
+      };
+      stage.querySelectorAll('.ledger-row').forEach((b) => {
+        b.onclick = () => {
+          if (getSt().completed) return;
+          const side = b.dataset.side;
+          stage.querySelectorAll(`.ledger-row[data-side="${side}"]`).forEach((x) => x.classList.remove('circled'));
+          b.classList.add('circled');
+          if (side === 'L') ui.selL = b.dataset.key; else ui.selR = b.dataset.key;
+          check();
+        };
+      });
+    }
+
+    function openRouteBoard() {
+      const st = getSt();
+      if (st.completed) {
+        openModal('<div class="panel-box"><h3>工單匯流板（已結案）</h3><p>第 7 區段 Day 1–4 工程紀錄已全數歸檔至值班日誌。</p></div>');
+        return;
+      }
+      if (!st.compared) {
+        openModal('<div class="panel-box"><h3>工單匯流板</h3><p>請先打開「面板 A」與「面板 B」完成交叉比對。</p><button type="button" class="btn-cyan" id="goPanels">開啟雙面板比對</button></div>');
+        stage.querySelector('#goPanels').onclick = openDualPanels;
+        return;
+      }
+      const dd = BA.story.getDayDef(st);
+      const dui = DAY_UI[dd.day];
+      const tactics = ['A', 'B', 'C'].map((k) => dd.tactics[k]);
+      openModal(`
+        <div class="panel-box">
+          <h3 style="margin-top:0;color:var(--ring-cyan);">工單匯流板（DAY ${dd.day}）</h3>
+          <div style="font-size:13px;color:var(--ring-muted);">依序點選左右兩個節點接通光纖，選擇今日工程處置路線：</div>
+          <div class="fiber-canvas" id="fiberCanvas">
+            <svg class="fiber-svg" id="fiberSvg"></svg>
+            <button type="button" class="node-card ${ui.pinL || st.redStringLinked ? 'pinned' : ''}" id="nodeL"><strong>${dui.pinLTitle}</strong><div style="font-size:12px;color:var(--ring-muted);margin-top:4px;">${dui.pinLDesc}</div></button>
+            <button type="button" class="node-card ${ui.pinR || st.redStringLinked ? 'pinned' : ''}" id="nodeR"><strong>${dui.pinRTitle}</strong><div style="font-size:12px;color:var(--ring-muted);margin-top:4px;">${dui.pinRDesc}</div></button>
+          </div>
+          <div id="ringTacticWrap" style="display:${st.redStringLinked ? 'block' : 'none'};">
+            <div class="tactic-grid">
+              ${tactics.map((t) => `<button type="button" class="tactic-card ${st.tacticId === t.id ? 'picked' : ''}" data-tid="${t.id}"><div style="font-size:11px;color:var(--ring-cyan);font-weight:800;">${t.tag}</div><div style="font-weight:800;margin:4px 0;">${t.title}</div><div style="font-size:12px;color:var(--ring-muted);">${t.desc}</div></button>`).join('')}
+            </div>
+          </div>
+        </div>
+      `);
+      const drawFiber = () => {
+        if (!getSt().redStringLinked) return;
+        const svg = stage.querySelector('#fiberSvg');
+        const box = stage.querySelector('#fiberCanvas').getBoundingClientRect();
+        const l = stage.querySelector('#nodeL').getBoundingClientRect();
+        const r = stage.querySelector('#nodeR').getBoundingClientRect();
+        const x1 = l.right - box.left, y1 = l.top + l.height / 2 - box.top;
+        const x2 = r.left - box.left, y2 = r.top + r.height / 2 - box.top;
+        svg.innerHTML = `<path d="M ${x1} ${y1} C ${(x1+x2)/2} ${y1-22}, ${(x1+x2)/2} ${y2+22}, ${x2} ${y2}" fill="none" stroke="#37e8ff" stroke-width="2.5" stroke-dasharray="6 4"/>`;
+      };
+      if (st.redStringLinked) requestAnimationFrame(drawFiber);
+      const tryLink = () => {
+        const cur = getSt();
+        if (ui.pinL && ui.pinR && !cur.redStringLinked) {
+          const res = BA.story.linkRedString(cur);
+          if (res.ok) {
+            setSt(res.state);
+            renderDesk();
+            stage.querySelector('#ringTacticWrap').style.display = 'block';
+            requestAnimationFrame(drawFiber);
+          }
+        }
+      };
+      stage.querySelector('#nodeL').onclick = (e) => { ui.pinL = true; e.currentTarget.classList.add('pinned'); tryLink(); };
+      stage.querySelector('#nodeR').onclick = (e) => { ui.pinR = true; e.currentTarget.classList.add('pinned'); tryLink(); };
+      stage.querySelectorAll('.tactic-card').forEach((b) => {
+        b.onclick = () => {
+          const res = BA.story.pickTactic(getSt(), b.dataset.tid);
+          if (res.ok) {
+            setSt(res.state);
+            stage.querySelectorAll('.tactic-card').forEach((x) => x.classList.remove('picked'));
+            b.classList.add('picked');
+            renderDesk();
+          }
+        };
+      });
+    }
+
+    function openRadio() {
+      const st = getSt();
+      if (st.completed) { openModal('<div class="panel-box"><h3>地對環通訊機（已封存）</h3><p>終章前最後一通低頻殘訊已記錄於值班日誌。</p></div>'); return; }
+      const dd = BA.story.getDayDef(st);
+      const dui = DAY_UI[dd.day];
+      if (st.done.radio) { openModal(`<div class="panel-box"><h3>地對環通訊機（已鎖定 ${dui.radioTarget} MHz）</h3>${dui.radioTranscript()}</div>`); return; }
+      if (st.power <= 1) { openModal('<div class="panel-box"><p>只剩最後 1 格值班配額，必須保留給今日壓測／對決。</p><button type="button" class="btn-red" id="goStrikeR">前往主線對決 →</button></div>'); stage.querySelector('#goStrikeR').onclick = openStrike; return; }
+      openModal(`
+        <div class="panel-box">
+          <h3 style="margin-top:0;color:var(--ring-cyan);">地對環通訊機（載波區間 ${dui.radioBand}・消耗 1 格）</h3>
+          <div style="font-family:monospace;font-size:24px;color:var(--ring-amber);" id="ringFreqVal">82.0 MHz</div>
+          <input type="range" class="neon-slider" id="ringFreqSlider" min="80" max="108" step="0.2" value="82">
+          <div id="ringRadioHint" style="font-size:12.5px;color:var(--ring-muted);">調整通訊載波至清晰頻點…</div>
+          <div id="ringRadioMsg"></div>
+        </div>
+      `);
+      const sl = stage.querySelector('#ringFreqSlider');
+      sl.oninput = () => {
+        const f = Number(sl.value);
+        stage.querySelector('#ringFreqVal').textContent = `${f.toFixed(1)} MHz`;
+        const cur = getSt();
+        if (Math.abs(f - dui.radioTarget) <= 0.3 && !cur.done.radio) {
+          const res = BA.story.performPrep(cur, 'radio');
+          if (res.ok) {
+            setSt(res.state);
+            renderDesk();
+            sl.disabled = true;
+            stage.querySelector('#ringRadioHint').innerHTML = '<strong style="color:var(--ring-cyan);">載波鎖定！已消耗 1 格值班配額。</strong>';
+            stage.querySelector('#ringRadioMsg').innerHTML = dui.radioTranscript();
+          }
+        }
+      };
+    }
+
+    function openCrt() {
+      const st = getSt();
+      if (st.completed) { openModal('<div class="panel-box"><h3>工程光譜終端（已歸檔）</h3><p>第 7 區段所有工程遙測已歸檔。</p></div>'); return; }
+      const dd = BA.story.getDayDef(st);
+      const dui = DAY_UI[dd.day];
+      if (st.done.crt) { openModal(`<div class="panel-box"><h3>${dui.crtTitle}（已完成）</h3><p>今日遙測校驗完成，已壓制對手控制干擾並降低稽核警戒。</p></div>`); return; }
+      if (st.power <= 1) { openModal('<div class="panel-box"><p>只剩最後 1 格值班配額，必須保留給今日壓測／對決。</p><button type="button" class="btn-red" id="goStrikeC">前往主線對決 →</button></div>'); stage.querySelector('#goStrikeC').onclick = openStrike; return; }
+      if (dd.day < 4) {
+        const prompts = {
+          1: ['比對三組光譜封包，點選「藍綠吸收 94.2%・紅橙放行」的區段紀錄：', 'PKT-15 // 例行散熱', 'PKT-19 // SEG-19 藍綠吸收 94.2%', 'PKT-17 // 姿態微調'],
+          2: ['追蹤批發電合約路由，點選「大型室內農企 18% 低價批發」閘道：', 'RT-04 // 市政照明', 'RT-11 // 室內農企批發閘道(18%)', 'RT-07 // 港區吊車'],
+          3: ['點選發起局部通訊切斷與北港派駐的封包識別碼：', 'SYS-11 // 氣閘測試', 'CTRL-LOCK-07 // 對地封鎖與執法派駐', 'SYS-19 // 水循環'],
+        }[dd.day];
+        openModal(`
+          <div class="panel-box">
+            <h3 style="margin-top:0;color:var(--ring-cyan);">${dui.crtTitle}（消耗 1 格）</h3>
+            <p style="font-size:13px;">${prompts[0]}</p>
+            <button type="button" class="port-btn" data-ok="false"><span>${prompts[1]}</span><span>SEQ #01</span></button>
+            <button type="button" class="port-btn" data-ok="true"><span>${prompts[2]}</span><span>SEQ #02</span></button>
+            <button type="button" class="port-btn" data-ok="false"><span>${prompts[3]}</span><span>SEQ #03</span></button>
+            <div id="ringCrtMsg" style="margin-top:8px;font-size:13px;color:var(--ring-cyan);"></div>
+          </div>
+        `);
+        stage.querySelectorAll('.port-btn').forEach((b) => {
+          b.onclick = () => {
+            if (b.dataset.ok === 'true') {
+              const res = BA.story.performPrep(getSt(), 'crt');
+              if (res.ok) {
+                setSt(res.state);
+                renderDesk();
+                stage.querySelectorAll('.port-btn').forEach((x) => { x.disabled = true; });
+                stage.querySelector('#ringCrtMsg').textContent = '> 校驗鎖定完成，控制抵抗提升。';
+              }
+            } else {
+              stage.querySelector('#ringCrtMsg').textContent = '> 非目標封包，請再對照工單紀錄。';
+            }
+          };
+        });
+      } else {
+        openModal(`
+          <div class="panel-box">
+            <h3 style="margin-top:0;color:var(--ring-cyan);">軌道輸電閘門時序滑桿（對準 04:30 ±2 分鐘・消耗 1 格）</h3>
+            <div style="font-family:monospace;font-size:20px;color:var(--ring-amber);" id="ringGateVal">04:00</div>
+            <input type="range" class="neon-slider" id="ringGateSlider" min="0" max="60" step="1" value="0">
+            <div id="ringCrtMsg" style="font-size:13px;color:var(--ring-cyan);"></div>
+          </div>
+        `);
+        const sl = stage.querySelector('#ringGateSlider');
+        const fmtGate = (m) => (m >= 60 ? '05:00' : `04:${String(m).padStart(2, '0')}`);
+        sl.oninput = () => {
+          const m = Number(sl.value);
+          stage.querySelector('#ringGateVal').textContent = fmtGate(m);
+          const cur = getSt();
+          if (Math.abs(m - 30) <= 2 && !cur.done.crt) {
+            const res = BA.story.performPrep(cur, 'crt');
+            if (res.ok) {
+              setSt(res.state);
+              renderDesk();
+              sl.disabled = true;
+              stage.querySelector('#ringCrtMsg').textContent = `> GATE SYNCED @ ${fmtGate(m)}`;
+            }
+          }
+        };
+      }
+    }
+
+    function openObjD() {
+      const st = getSt();
+      if (st.completed) { openModal('<div class="panel-box"><h3>人物紀錄（已歸檔）</h3><p>所有往來紀錄已封存於值班日誌。</p></div>'); return; }
+      const dd = BA.story.getDayDef(st);
+      const dui = DAY_UI[dd.day];
+      if (st.done.objD) { openModal(`<div class="panel-box"><h3>${dui.objDTitle}（已完成）</h3><p>今日人員互動已完成並同步至日誌與牌匣。</p></div>`); return; }
+      if (st.power <= 1) { openModal('<div class="panel-box"><p>只剩最後 1 格值班配額，必須保留給今日壓測／對決。</p><button type="button" class="btn-red" id="goStrikeD">前往主線對決 →</button></div>'); stage.querySelector('#goStrikeD').onclick = openStrike; return; }
+      const desc = {
+        1: '永夜酒吧老友敲著酒杯：「SEG-19 漂亮啊！拿著這張冷卻補償表，超頻時記得先看節拍。」',
+        2: '酒吧老友手腕因機械排斥微微發抖，仍笑著把 VI 停鐘人（TIMESTOP）塞給你：「別讓審查官把你卡死。」',
+        3: '駐地執法隊長臨降落地球前交給你 VIII 鏡身（MIRROR）：「地面防干擾標準程序，執行完畢無需回報細節。」',
+        4: '教廷稽核神職遞出 XVI 倒懸者（REVERSE），同時幫你重新穩住信念：「我們都需要相信這一切是有意義的。」',
+      }[dd.day];
+      openModal(`
+        <div class="panel-box">
+          <h3 style="margin-top:0;color:var(--ring-amber);">${dui.objDTitle}（消耗 1 格）</h3>
+          <p>${desc}</p>
+          <button type="button" class="btn-cyan" id="btnRingObjD">消耗 1 格完成互動</button>
+          <div id="ringObjDMsg" style="margin-top:10px;"></div>
+        </div>
+      `);
+      stage.querySelector('#btnRingObjD').onclick = (e) => {
+        const res = BA.story.performPrep(getSt(), 'objD');
+        if (res.ok) {
+          setSt(res.state);
+          renderDesk();
+          e.currentTarget.disabled = true;
+          e.currentTarget.textContent = '已完成互動';
+          const cardNote = res.unlockedCard ? `<div><strong>已解鎖大牌：${res.unlockedCard.id}</strong>（${res.unlockedCard.note}）</div>` : '<div>已更新夥伴關係與對局補償。</div>';
+          const recNote = res.reconnectedBelief ? `<div style="color:var(--ring-cyan);margin-top:4px;">已重新接回斷線／動搖信念：${beliefNameOf(res.reconnectedBelief.id)}</div>` : '';
+          stage.querySelector('#ringObjDMsg').innerHTML = `<div class="quote-box">${cardNote}${recNote}</div>`;
+        }
+      };
+    }
+
+    function openLog() {
+      const st = getSt();
+      const bHtml = BELIEFS.map((b) => {
+        const bs = BA.story.getBeliefState(st, b.id);
+        const picked = st.beliefs.includes(b.id);
+        return `<button type="button" class="belief-chip ${picked ? 'picked' : ''} ${bs !== 'linked' ? bs : ''}" data-bid="${b.id}"><span class="belief-title"><strong>${b.name}</strong></span>［${BA.story.BELIEF_STATE_LABELS[bs] || bs}］<div style="font-size:11.5px;color:var(--ring-muted);margin-top:3px;">${b.effect}</div></button>`;
+      }).join('');
+      const relHtml = Object.entries(st.relationships).map(([k, v]) => `<li><strong>${REL_LABELS[k] || k}：</strong>${v}</li>`).join('');
+      const memHtml = st.memories.length ? st.memories.map((m) => `<div class="quote-box"><strong>記憶｜${(st.memoryNotes[m] && st.memoryNotes[m].label) || m}：</strong>${(st.memoryNotes[m] && st.memoryNotes[m].desc) || ''}</div>`).join('') : '<p style="color:var(--ring-muted);font-size:12.5px;">尚無特殊記憶節點</p>';
+      const clueHtml = st.clues.length
+        ? `<ul style="margin:0;padding-left:18px;font-size:12.5px;color:var(--ring-muted);">${st.clues.map((cid) => `<li>${CLUE_TEXT[cid] || cid}</li>`).join('')}</ul>`
+        : '<p style="font-size:12.5px;color:var(--ring-muted);">尚無已記錄線索</p>';
+      openModal(`
+        <div class="panel-box">
+          <h3 style="margin-top:0;color:var(--ring-cyan);">值班日誌（信念網・人物關係・記憶）</h3>
+          <div class="belief-grid" id="ringBeliefWrap">${bHtml}</div>
+          <div id="ringBeliefFb" style="min-height:18px;font-size:12px;color:var(--ring-amber);margin-top:6px;"></div>
+          <h4 style="margin:12px 0 4px 0;">記憶節點</h4>${memHtml}
+          <h4 style="margin:12px 0 6px 0;">人物關係</h4><ul style="margin:0;padding-left:18px;font-size:13px;">${relHtml}</ul>
+          <h4 style="margin:12px 0 6px 0;">已記錄線索</h4>${clueHtml}
+        </div>
+      `);
+      stage.querySelectorAll('.belief-chip').forEach((b) => {
+        b.onclick = () => {
+          const cur = getSt();
+          const id = b.dataset.bid;
+          if (BA.story.getBeliefState(cur, id) === 'broken') {
+            stage.querySelector('#ringBeliefFb').textContent = '此信念已暫時斷線，需待後續故事節點重連。';
+            return;
+          }
+          let list = cur.beliefs.slice();
+          if (list.includes(id)) { if (list.length <= 1) return; list = list.filter((x) => x !== id); }
+          else { if (list.length >= 2) list.shift(); list.push(id); }
+          const res = BA.story.pickBeliefs(cur, list);
+          if (res.ok) {
+            setSt(res.state);
+            stage.querySelectorAll('.belief-chip').forEach((x) => x.classList.toggle('picked', res.state.beliefs.includes(x.dataset.bid)));
+          }
+        };
+      });
+    }
+
+    function openDeck() {
+      const st = getSt();
+      openModal(`
+        <div class="panel-box">
+          <h3 style="margin-top:0;color:var(--ring-cyan);">霓虹牌組匣（賽博聖像・共 ${st.deck.length} 張）</h3>
+          <div class="deck-grid">
+            ${st.deck.map((cid) => {
+              const m = CARD_META[cid] || { name: cid, art: 'assets/art/arcana/overclock.webp', source: '', effect: '' };
+              const n = st.cardNotes[cid] || {};
+              return `<div class="card-item"><img class="card-art" src="${m.art}" alt="${m.name}"><div><div style="font-size:11px;color:var(--ring-cyan);font-weight:800;">${n.source || m.source}</div><div style="font-weight:800;margin:2px 0;">${m.name}</div><div style="font-size:12px;color:var(--ring-muted);">${m.effect}</div>${n.note ? `<div class="sticky-note">${n.note}</div>` : ''}</div></div>`;
+            }).join('')}
+          </div>
+        </div>
+      `);
+    }
+
+    function openStrike() {
+      const st = getSt();
+      if (st.completed) { renderFinale(lastAfterResult && lastAfterResult.res ? lastAfterResult.res : { state: st, outcome: st.outcomes['4'] || 'S' }); return; }
+      const chk = BA.story.strikeCheck(st);
+      if (!chk.ok && chk.reason === 'need-compare') {
+        openModal('<div class="panel-box"><h3>尚未比對工單</h3><p>請先打開「面板 A」與「面板 B」完成交叉比對。</p><button type="button" class="btn-cyan" id="goDualFromS">開啟雙面板</button></div>');
+        stage.querySelector('#goDualFromS').onclick = openDualPanels;
+        return;
+      }
+      if (!chk.ok) { openModal('<div class="panel-box"><p>配額已耗盡，無法啟動壓測。</p></div>'); return; }
+      if (chk.sparePower > 0) {
+        openModal(`
+          <div class="panel-box">
+            <h3 style="margin-top:0;color:var(--ring-amber);">確定現在啟動行動嗎？</h3>
+            <p>尚餘 <strong>${st.power} 格</strong>值班配額，現在出擊將略過剩餘籌備。</p>
+            <div style="display:flex;gap:10px;margin-top:12px;">
+              <button type="button" class="btn-ghost" id="ringBackPrep">先回控制室</button>
+              <button type="button" class="btn-red" id="ringForceStrike">照樣啟動</button>
+            </div>
+          </div>
+        `);
+        stage.querySelector('#ringBackPrep').onclick = () => dlg.close();
+        stage.querySelector('#ringForceStrike').onclick = openStrikePrep;
+      } else {
+        openStrikePrep();
+      }
+    }
+
+    function openStrikePrep() {
+      const st = getSt();
+      const dd = BA.story.getDayDef(st);
+      const mp = BA.story.buildMatchParams(st);
+      const t = dd.tactics[st.tacticId || 'A'];
+      openModal(`
+        <div class="panel-box" style="border-top-color:var(--ring-red);">
+          <h3 style="margin-top:0;color:var(--ring-red);">主線行動｜Day ${dd.day}：${dd.title}</h3>
+          <div class="quote-box">
+            <strong>對手（NOVA）：</strong>${dd.novaRole}<br>
+            <strong>今日路線：</strong>${t ? t.title : '路線 A'}<br>
+            <strong>出戰卡組：</strong>${mp.loadout.join('、')} ｜ <strong>起手能量：</strong>${mp.energy}
+          </div>
+          <div style="display:flex;gap:10px;margin-top:14px;flex-wrap:wrap;">
+            <button type="button" class="btn-red" id="ringLaunchMatch">啟動實機節拍對決 →</button>
+            <button type="button" class="btn-ghost" id="ringCancelLaunch">再調整一下</button>
+          </div>
+        </div>
+      `);
+      stage.querySelector('#ringCancelLaunch').onclick = () => dlg.close();
+      stage.querySelector('#ringLaunchMatch').onclick = () => {
+        closeDialog();
+        if (opts.onLaunchMatch) opts.onLaunchMatch(getSt());
+      };
+    }
+
+    function renderAfterResult(after) {
+      lastAfterResult = after;
+      const res = after.res;
+      if (!res || !res.ok) return;
+      const st = res.state || getSt();
+      ui.selL = null; ui.selR = null; ui.pinL = false; ui.pinR = false;
+      if (st.completed) {
+        renderFinale(res);
+        return;
+      }
+      const extras = [];
+      if (res.unlockedCard) extras.push(`<div class="quote-box"><strong>解鎖大牌：</strong>${res.unlockedCard.id}（${res.unlockedCard.note || res.unlockedCard.source}）</div>`);
+      if (res.memoryAdded) extras.push(`<div class="quote-box"><strong>記憶節點：</strong>${res.memoryAdded.label} —— ${res.memoryAdded.desc}</div>`);
+      if (res.beliefChange) extras.push(`<div class="quote-box" style="border-left-color:var(--ring-red);"><strong>信念波動：</strong>${beliefNameOf(res.beliefChange.beliefId)}（${BA.story.BELIEF_STATE_LABELS[res.beliefChange.to] || res.beliefChange.to}）</div>`);
+      openModal(`
+        <div class="panel-box" id="ringAfterResult">
+          <h3 style="margin-top:0;color:var(--ring-cyan);">DAY ${res.nextDay} 值班｜承接前日「${outcomeLabel(after.outcome)}」</h3>
+          <div class="quote-box">${res.hook || '值班配額已恢復。'}</div>
+          ${extras.join('')}
+          <p>值班配額已恢復至 <strong>${st.power}/3 格</strong>｜教廷稽核：<strong>${BA.story.ALERT_LABELS[st.alert] || '低'}</strong>。</p>
+          <button type="button" class="btn-cyan" id="ringStartNextDay">進入 Day ${res.nextDay} 控制室</button>
+        </div>
+      `);
+      stage.querySelector('#ringStartNextDay').onclick = () => dlg.close();
+    }
+
+    function renderFinale(res) {
+      const st = (res && res.state) || getSt();
+      openModal(`
+        <div class="panel-box" id="ringFinaleSummary" style="border-top-color:var(--ring-amber);">
+          <h3 style="margin-top:0;color:var(--ring-amber);">戴森環篇終章結算｜背日面永夜</h3>
+          <div class="quote-box">${(res && res.hook) || '第 7 區段值班紀錄已歸檔。'}</div>
+          <ul>
+            <li><strong>記憶節點：</strong>${st.memoryNotes['ring-eclipse'] ? `「${st.memoryNotes['ring-eclipse'].label}」—— ${st.memoryNotes['ring-eclipse'].desc}` : '「背日面永夜」'}</li>
+            <li><strong>牌組匣：</strong>${st.deck.join('、')}</li>
+            <li><strong>累計線索：</strong>${st.clues.length} 條（${st.clues.map((cid) => CLUE_TEXT[cid] || cid).join('；')}）</li>
+          </ul>
+          <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px;">
+            <button type="button" class="btn-cyan" id="ringReplayAll">重開戴森環篇（Day 1–4）</button>
+            <button type="button" class="btn-ghost" id="ringGoEarthBtn">返回地球據點</button>
+          </div>
+        </div>
+      `);
+      stage.querySelector('#ringReplayAll').onclick = () => {
+        dlg.close();
+        setSt(BA.story.freshState('ring'));
+        ui.selL = null; ui.selR = null; ui.pinL = false; ui.pinR = false;
+        lastAfterResult = null;
+        renderDesk();
+      };
+      stage.querySelector('#ringGoEarthBtn').onclick = () => {
+        dlg.close();
+        if (opts.onSwitchFaction) opts.onSwitchFaction('earth');
+      };
+    }
+
+    host.querySelector('#ringDeskBack').onclick = () => { if (opts.onBack) opts.onBack(); };
+    host.querySelector('#ringDeskCosmos').onclick = () => { if (opts.onOpenCosmos) opts.onOpenCosmos(); };
+    host.querySelector('#ringSwitchEarth').onclick = () => { if (opts.onSwitchFaction) opts.onSwitchFaction('earth'); };
+    host.querySelector('#ringBtnReset').onclick = () => {
+      setSt(BA.story.freshState('ring'));
+      ui.selL = null; ui.selR = null; ui.pinL = false; ui.pinR = false;
+      lastAfterResult = null;
+      renderDesk();
+    };
+    host.querySelector('#modDocA').onclick = openDualPanels;
+    host.querySelector('#modDocB').onclick = openDualPanels;
+    host.querySelector('#modRoute').onclick = openRouteBoard;
+    host.querySelector('#modRadio').onclick = openRadio;
+    host.querySelector('#modCrt').onclick = openCrt;
+    host.querySelector('#modObjD').onclick = openObjD;
+    host.querySelector('#modLog').onclick = openLog;
+    host.querySelector('#modDeck').onclick = openDeck;
+    host.querySelector('#modStrike').onclick = openStrike;
+
+    function render(renderOpts) {
+      renderDesk();
+      if (renderOpts && renderOpts.afterResult) renderAfterResult(renderOpts.afterResult);
+    }
+
+    return { render, closeDialog, isDialogOpen: () => dlg.open };
+  }
+
+  BA.ringStoryUi = { create };
+})();
