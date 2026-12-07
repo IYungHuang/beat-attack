@@ -26,6 +26,9 @@
         novaLevel: 'normal',
         novaRole: '第 7 區段高壓驗收壓力測試系統',
         powerMax: 3,
+        bondApBase: 2,
+        bondApCap: 3,
+        sRankBonusBondAp: 1,
         clue: {
           id: 'R-01',
           text: 'SEG-19 集光膜提前驗收上線、吸收 94.2% 藍綠光的同時，北港地面有效日照同步下滑 2.1%，遠期冬麥合約急拉。',
@@ -119,6 +122,9 @@
         novaLevel: 'normal',
         novaRole: '教廷稽核神職合規審查程序',
         powerMax: 3,
+        bondApBase: 2,
+        bondApCap: 3,
+        sRankBonusBondAp: 1,
         clue: {
           id: 'R-02',
           text: '環依純商業風險考量只與大型室內農企簽低價批發電，客觀上推高地面零售電價並擠垮包含自己家人在內的戶外小農。',
@@ -213,6 +219,9 @@
         novaLevel: 'normal',
         novaRole: '第 7 區段局部管制鎖定閘門',
         powerMax: 3,
+        bondApBase: 2,
+        bondApCap: 3,
+        sRankBonusBondAp: 1,
         clue: {
           id: 'R-03',
           text: '切斷你與母親通話的局部管制令（CTRL-LOCK-07），與派往地球北港地下室抓人的駐地執法分隊出自同一份上層清查令。',
@@ -332,6 +341,9 @@
         novaLevel: 'normal',
         novaRole: '戴森環軌道輸電與護送權限鎖控核心',
         powerMax: 3,
+        bondApBase: 1,
+        bondApCap: 3,
+        sRankBonusBondAp: 1,
         clue: {
           id: 'R-04',
           text: '地球外洩的碎片在環內引爆信仰考驗；無論神諭是真是假，第 7 區段都必須在 04:30 維持北港發射港供電與貢船護送秩序。',

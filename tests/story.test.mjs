@@ -791,3 +791,149 @@ test('戴森環篇（BA.MISSIONS.ring）Day 1 → Day 4 流程、信念斷線重
   assert.ok(r4End.state.deck.includes('TIMESTOP') && r4End.state.deck.includes('MIRROR') && r4End.state.deck.includes('REVERSE'));
   assert.equal(BA.cfgHash(), hashBefore);
 });
+
+test('雙軌行動點（Duty AP + Off-Duty Bond AP）：正規化、S 評價 +1 格、相位護欄與線人降溫／補救', () => {
+  const hashBefore = BA.cfgHash();
+
+  // 1. 舊存檔／髒欄位正規化與 saveguard 相容
+  const fresh = S.freshState('earth');
+  assert.equal(fresh.phase, 'duty');
+  assert.equal(fresh.bondAp, 0);
+  assert.deepEqual(fresh.bondDone, {});
+  assert.deepEqual(fresh.bonds, {});
+
+  const dirtyOffDuty = S.normalize({
+    faction: 'earth',
+    day: 2,
+    phase: 'offduty',
+    power: 3, // offduty 階段應強制歸 0
+    bondAp: 99, // 上限 clamp 為 3
+    bondDone: { 'xiaoman-date': 1, '': true, bad: false },
+    bonds: {
+      xiaoman: { level: 120, lastContactDay: -3, cooled: 0, type: 'romance', graceDays: 0 },
+      laozhou: { level: 2, lastContactDay: 1, cooled: 1, type: 'bad-type', graceDays: 2 },
+    },
+  });
+  assert.equal(dirtyOffDuty.phase, 'offduty');
+  assert.equal(dirtyOffDuty.power, 0);
+  assert.equal(dirtyOffDuty.bondAp, 3);
+  assert.deepEqual(dirtyOffDuty.bondDone, { 'xiaoman-date': true });
+  assert.deepEqual(dirtyOffDuty.bonds.xiaoman, { level: 99, lastContactDay: 0, cooled: false, type: 'romance', graceDays: 2 });
+  assert.deepEqual(dirtyOffDuty.bonds.laozhou, { level: 2, lastContactDay: 1, cooled: true, type: 'informant', graceDays: 2 });
+
+  // 2. calcBondAp 與 resolveStrike(..., { enterOffDuty: true })：Day 1-2 S=3, B/C=2；Day 5-6 / Ring Day 4 S=2, B/C=1
+  const d1Def = S.getDayDef(fresh);
+  assert.deepEqual(S.calcBondAp(d1Def, 'S'), { base: 2, bonus: 1, cap: 3, total: 3 });
+  assert.deepEqual(S.calcBondAp(d1Def, 'B'), { base: 2, bonus: 0, cap: 3, total: 2 });
+  assert.deepEqual(S.calcBondAp(d1Def, 'C'), { base: 2, bonus: 0, cap: 3, total: 2 });
+
+  const d5Def = S.getDayDef(S.normalize({ faction: 'earth', day: 5 }));
+  assert.deepEqual(S.calcBondAp(d5Def, 'S'), { base: 1, bonus: 1, cap: 3, total: 2 });
+  assert.deepEqual(S.calcBondAp(d5Def, 'B'), { base: 1, bonus: 0, cap: 3, total: 1 });
+
+  const r4Def = S.getDayDef(S.normalize({ faction: 'ring', day: 4 }));
+  assert.deepEqual(S.calcBondAp(r4Def, 'S'), { base: 1, bonus: 1, cap: 3, total: 2 });
+  assert.deepEqual(S.calcBondAp(r4Def, 'C'), { base: 1, bonus: 0, cap: 3, total: 1 });
+
+  // duty 相位不可呼叫 performOffDuty / endOffDuty
+  assert.equal(S.performOffDuty(fresh, 'any', { cost: 1 }).reason, 'not-offduty');
+  assert.equal(S.endOffDuty(fresh).reason, 'not-offduty');
+
+  // 進入 Day 1 休班（S 評價拿到 3 格）
+  let st = S.markCompared(fresh).state;
+  st = S.linkRedString(st).state;
+  st = S.pickTactic(st, 'A').state;
+  const strikeRes = S.resolveStrike(st, 'S', { enterOffDuty: true });
+  assert.equal(strikeRes.ok, true);
+  assert.equal(strikeRes.phase, 'offduty');
+  assert.equal(strikeRes.bondAp, 3);
+  assert.equal(strikeRes.state.day, 1);
+  assert.equal(strikeRes.state.phase, 'offduty');
+  assert.equal(strikeRes.state.power, 0);
+  assert.equal(strikeRes.state.bondAp, 3);
+
+  // offduty 相位護欄：所有 duty 動作回傳 in-offduty
+  assert.equal(S.markCompared(strikeRes.state).reason, 'in-offduty');
+  assert.equal(S.linkRedString(strikeRes.state).reason, 'in-offduty');
+  assert.equal(S.pickTactic(strikeRes.state, 'A').reason, 'in-offduty');
+  assert.equal(S.performPrep(strikeRes.state, 'radio').reason, 'in-offduty');
+  assert.equal(S.strikeCheck(strikeRes.state).reason, 'in-offduty');
+  assert.equal(S.resolveStrike(strikeRes.state, 'S').reason, 'in-offduty');
+
+  // 3. performOffDuty：感情線、線人線、暗線道具/旗標、不可重複與不可突變輸入
+  const snapOff = JSON.stringify(strikeRes.state);
+  const off1 = S.performOffDuty(strikeRes.state, 'xiaoman-tea', {
+    npcId: 'xiaoman',
+    bondType: 'romance',
+    cost: 1,
+    unlockFlag: 'xiaoman-d1-tea',
+  });
+  assert.equal(off1.ok, true);
+  assert.equal(JSON.stringify(strikeRes.state), snapOff, 'performOffDuty 不得突變輸入 state');
+  assert.equal(off1.state.bondAp, 2);
+  assert.equal(off1.state.bonds.xiaoman.level, 1);
+  assert.equal(off1.state.bonds.xiaoman.type, 'romance');
+  assert.equal(off1.state.flags['xiaoman-d1-tea'], true);
+  assert.equal(S.performOffDuty(off1.state, 'xiaoman-tea', { npcId: 'xiaoman', cost: 1 }).reason, 'already-done');
+
+  const off2 = S.performOffDuty(off1.state, 'laozhou-check', {
+    npcId: 'laozhou',
+    bondType: 'informant',
+    graceDays: 1,
+    cost: 1,
+    secretClue: 'secret-ledger-d1',
+    unlockCard: { id: 'DECOY', source: '老周私下交付', note: '休班線人密訊' },
+  });
+  assert.equal(off2.ok, true);
+  assert.equal(off2.state.bondAp, 1);
+  assert.equal(off2.state.bonds.laozhou.level, 1);
+  assert.ok(off2.state.clues.includes('secret-ledger-d1'));
+  assert.equal(off2.state.flags['secret-ledger-d1'], true);
+  assert.equal(off2.unlockedCard.id, 'DECOY');
+  assert.ok(off2.state.deck.includes('DECOY'));
+
+  // 剩 1 格時想做 cost=2 的行動應被 no-bond-ap 擋下
+  const tooExp = S.performOffDuty(off2.state, 'expensive-meet', { cost: 2 });
+  assert.equal(tooExp.ok, false);
+  assert.equal(tooExp.reason, 'no-bond-ap');
+  assert.equal(tooExp.cost, 2);
+
+  // 4. endOffDuty 推進隔天：Day 1 → Day 2（gap=1 <= graceDays=1，未降溫）
+  const endD1 = S.endOffDuty(off2.state);
+  assert.equal(endD1.ok, true);
+  assert.equal(endD1.nextDay, 2);
+  assert.equal(endD1.state.phase, 'duty');
+  assert.equal(endD1.state.power, 3);
+  assert.equal(endD1.state.bondAp, 0);
+  assert.deepEqual(endD1.cooledBonds, []);
+  assert.equal(endD1.state.bonds.laozhou.cooled, false);
+
+  // Day 2 都不聯絡任何人 → 推進到 Day 3（3 - 1 = 2 > graceDays 1）：線人 laozhou 降溫，感情線 xiaoman 不會降溫
+  let d2 = S.markCompared(endD1.state).state;
+  d2 = S.linkRedString(d2).state;
+  d2 = S.pickTactic(d2, 'A').state;
+  d2 = S.resolveStrike(d2, 'B', { enterOffDuty: true }).state;
+  assert.equal(d2.bondAp, 2);
+  const endD2 = S.endOffDuty(d2);
+  assert.equal(endD2.nextDay, 3);
+  assert.deepEqual(endD2.cooledBonds, ['laozhou']);
+  assert.equal(endD2.state.bonds.laozhou.cooled, true);
+  assert.equal(endD2.state.bonds.xiaoman.cooled, false);
+
+  // Day 3 進入休班：降溫中的線人 getBondCost 回傳 2，花 2 格補救成功並解除降溫
+  let d3 = S.markCompared(endD2.state).state;
+  d3 = S.linkRedString(d3).state;
+  d3 = S.pickTactic(d3, 'A').state;
+  d3 = S.resolveStrike(d3, 'B', { enterOffDuty: true }).state;
+  assert.equal(S.getBondCost(d3, 'laozhou', 1), 2);
+  assert.equal(S.getBondCost(d3, 'xiaoman', 1), 1);
+  const rec = S.performOffDuty(d3, 'laozhou-recover-d3', { npcId: 'laozhou', bondType: 'informant', cost: 1 });
+  assert.equal(rec.ok, true);
+  assert.equal(rec.cost, 2);
+  assert.equal(rec.state.bondAp, 0);
+  assert.equal(rec.state.bonds.laozhou.cooled, false);
+  assert.equal(rec.state.bonds.laozhou.lastContactDay, 3);
+  assert.equal(rec.bondChange.recoveredFromCooling, true);
+
+  assert.equal(BA.cfgHash(), hashBefore);
+});
