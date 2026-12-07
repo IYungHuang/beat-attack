@@ -15,6 +15,8 @@
   var BELIEF_STATES = ['linked', 'shaken', 'broken'];
   var BELIEF_STATE_LABELS = { linked: '連通', shaken: '動搖', broken: '斷線' };
   var KNOWN_FACTIONS = ['earth', 'ring', 'moon'];
+  var PHASES = ['duty', 'offduty'];
+  var BOND_TYPES = ['romance', 'informant', 'secret'];
 
   function clamp(v, lo, hi) { return v < lo ? lo : v > hi ? hi : v; }
   function cloneObj(o) {
@@ -28,12 +30,38 @@
     DONE_KEYS.forEach(function (k) { out[k] = !!(d && d[k]); });
     return out;
   }
+  function cloneBoolMap(m) {
+    var out = {};
+    if (!m || typeof m !== 'object' || Array.isArray(m)) return out;
+    Object.keys(m).forEach(function (k) { if (k && m[k]) out[k] = true; });
+    return out;
+  }
+  function cloneBonds(bonds) {
+    var out = {};
+    if (!bonds || typeof bonds !== 'object' || Array.isArray(bonds)) return out;
+    Object.keys(bonds).forEach(function (k) {
+      var b = bonds[k];
+      if (!k || !b || typeof b !== 'object') return;
+      out[k] = {
+        level: typeof b.level === 'number' && isFinite(b.level) ? clamp(Math.floor(b.level), 0, 99) : 0,
+        lastContactDay: typeof b.lastContactDay === 'number' && isFinite(b.lastContactDay) ? Math.max(0, Math.floor(b.lastContactDay)) : 0,
+        cooled: !!b.cooled,
+        type: BOND_TYPES.indexOf(b.type) >= 0 ? b.type : 'informant',
+        graceDays: typeof b.graceDays === 'number' && isFinite(b.graceDays) && b.graceDays > 0 ? Math.floor(b.graceDays) : 2,
+      };
+    });
+    return out;
+  }
   function cloneState(s) {
     return {
       v: s.v,
       faction: s.faction,
       day: s.day,
+      phase: PHASES.indexOf(s.phase) >= 0 ? s.phase : 'duty',
       power: s.power,
+      bondAp: typeof s.bondAp === 'number' && isFinite(s.bondAp) ? s.bondAp : 0,
+      bondDone: cloneBoolMap(s.bondDone),
+      bonds: cloneBonds(s.bonds),
       alert: s.alert,
       compared: s.compared,
       redStringLinked: s.redStringLinked,
@@ -119,7 +147,11 @@
       v: 1,
       faction: resFaction,
       day: 1,
+      phase: 'duty',
       power: (d1 && d1.powerMax) || 3,
+      bondAp: 0,
+      bondDone: {},
+      bonds: {},
       alert: 'low',
       compared: false,
       redStringLinked: false,
@@ -155,14 +187,28 @@
     out.day = clamp(dNum, 1, maxDay);
     var dd = dayDefFor(m, out.day) || { powerMax: 3, tactics: {} };
     var pMax = dd.powerMax || 3;
+    var bCap = (typeof dd.bondApCap === 'number' && isFinite(dd.bondApCap)) ? clamp(Math.floor(dd.bondApCap), 1, 3) : 3;
+    out.phase = PHASES.indexOf(raw.phase) >= 0 ? raw.phase : 'duty';
     if (out.completed) {
       out.day = maxDay;
+      out.phase = 'duty';
       out.power = 0;
-    } else if (typeof raw.power === 'number' && isFinite(raw.power)) {
-      out.power = clamp(Math.floor(raw.power), 0, pMax);
+      out.bondAp = 0;
+      out.bondDone = {};
+    } else if (out.phase === 'offduty') {
+      out.power = 0;
+      out.bondAp = (typeof raw.bondAp === 'number' && isFinite(raw.bondAp)) ? clamp(Math.floor(raw.bondAp), 0, bCap) : 0;
+      out.bondDone = cloneBoolMap(raw.bondDone);
     } else {
-      out.power = pMax;
+      out.bondAp = 0;
+      out.bondDone = {};
+      if (typeof raw.power === 'number' && isFinite(raw.power)) {
+        out.power = clamp(Math.floor(raw.power), 0, pMax);
+      } else {
+        out.power = pMax;
+      }
     }
+    out.bonds = cloneBonds(raw.bonds);
 
     out.alert = ALERT_LEVELS.indexOf(raw.alert) >= 0 ? raw.alert : 'low';
     out.compared = !!raw.compared;
@@ -255,6 +301,7 @@
     var s = normalize(state);
     var dd = getDayDef(s);
     if (!dd) return { ok: false, reason: 'completed', state: s };
+    if (s.phase === 'offduty') return { ok: false, reason: 'in-offduty', state: s };
     var next = cloneState(s);
     next.compared = true;
     if (dd.clue && dd.clue.id && next.clues.indexOf(dd.clue.id) < 0) next.clues.push(dd.clue.id);
@@ -265,6 +312,7 @@
     var s = normalize(state);
     var dd = getDayDef(s);
     if (!dd) return { ok: false, reason: 'completed', state: s };
+    if (s.phase === 'offduty') return { ok: false, reason: 'in-offduty', state: s };
     if (!s.compared) return { ok: false, reason: 'need-compare', state: s };
     var next = cloneState(s);
     next.redStringLinked = true;
@@ -275,6 +323,7 @@
     var s = normalize(state);
     var dd = getDayDef(s);
     if (!dd) return { ok: false, reason: 'completed', state: s };
+    if (s.phase === 'offduty') return { ok: false, reason: 'in-offduty', state: s };
     if (!s.redStringLinked) return { ok: false, reason: 'need-red-string', state: s };
     if (!dd.tactics || !Object.prototype.hasOwnProperty.call(dd.tactics, tacticId)) {
       return { ok: false, reason: 'bad-tactic', state: s };
@@ -319,6 +368,7 @@
     var s = normalize(state);
     var dd = getDayDef(s);
     if (!dd) return { ok: false, reason: 'completed', state: s };
+    if (s.phase === 'offduty') return { ok: false, reason: 'in-offduty', state: s };
     var act = dd.actions && Object.prototype.hasOwnProperty.call(dd.actions, actionId) ? dd.actions[actionId] : null;
     if (!act) return { ok: false, reason: 'bad-action', state: s };
     if (s.done[actionId]) return { ok: false, reason: 'already-done', state: s };
@@ -370,6 +420,7 @@
   function strikeCheck(state) {
     var s = normalize(state);
     if (s.completed) return { ok: false, reason: 'completed', sparePower: 0, remainingPrep: [] };
+    if (s.phase === 'offduty') return { ok: false, reason: 'in-offduty', sparePower: 0, remainingPrep: [] };
     var dd = getDayDef(s);
     if (!dd) return { ok: false, reason: 'no-day', sparePower: 0, remainingPrep: [] };
     var remainingPrep = [];
@@ -498,7 +549,44 @@
     return 'C';
   }
 
-  function resolveStrike(state, outcome) {
+  function calcBondAp(dayDef, outcome) {
+    var base = (dayDef && typeof dayDef.bondApBase === 'number' && isFinite(dayDef.bondApBase))
+      ? clamp(Math.floor(dayDef.bondApBase), 1, 3)
+      : 2;
+    var cap = (dayDef && typeof dayDef.bondApCap === 'number' && isFinite(dayDef.bondApCap))
+      ? clamp(Math.floor(dayDef.bondApCap), 1, 3)
+      : 3;
+    var sBonus = (dayDef && typeof dayDef.sRankBonusBondAp === 'number' && isFinite(dayDef.sRankBonusBondAp))
+      ? Math.max(0, Math.floor(dayDef.sRankBonusBondAp))
+      : 1;
+    var bonus = outcome === 'S' ? sBonus : 0;
+    var total = clamp(base + bonus, 1, cap);
+    return { base: base, bonus: bonus, cap: cap, total: total };
+  }
+
+  function getBondCost(state, npcId, baseCost) {
+    var s = normalize(state);
+    var c = baseCost == null ? 1 : Math.max(0, Math.floor(baseCost));
+    if (npcId && s.bonds[npcId] && s.bonds[npcId].cooled) return Math.max(2, c + 1);
+    return c;
+  }
+
+  function applyInformantCooling(next) {
+    var cooledBonds = [];
+    Object.keys(next.bonds).forEach(function (npcId) {
+      var b = next.bonds[npcId];
+      if (b && b.type === 'informant' && b.lastContactDay > 0 && (next.day - b.lastContactDay) > (b.graceDays || 2)) {
+        if (!b.cooled) {
+          b.cooled = true;
+          cooledBonds.push(npcId);
+        }
+      }
+    });
+    return cooledBonds;
+  }
+
+  function resolveStrike(state, outcome, opts) {
+    opts = opts || {};
     var s = normalize(state);
     var chk = strikeCheck(s);
     if (!chk.ok) return { ok: false, reason: chk.reason, state: s };
@@ -620,20 +708,10 @@
     }
 
     var nextDef = dayDefFor(m, s.day + 1);
-    if (nextDef) {
-      next.day = nextDef.day;
-      next.power = nextDef.powerMax || 3; // 不論 S / B / C，隔天皆恢復完整夜班時段
-      next.compared = false;
-      next.redStringLinked = false;
-      next.tacticId = null;
-      next.done = cloneDone(null);
-    } else {
-      next.completed = true;
-      next.power = 0;
-    }
-
     var outDef = dd.outcomes && dd.outcomes[outcome];
     var hook = outDef ? (outDef.morningNote || outDef.nextHook || '') : '';
+    var shouldEnterOffDuty = !!(opts.enterOffDuty || (dd.offDuty && typeof dd.offDuty === 'object' && Object.keys(dd.offDuty).length > 0));
+
     var ret = {
       ok: true,
       state: next,
@@ -641,11 +719,153 @@
       nextDay: nextDef ? nextDef.day : null,
       hook: hook,
     };
+
+    if (shouldEnterOffDuty) {
+      var granted = calcBondAp(dd, outcome);
+      next.phase = 'offduty';
+      next.power = 0;
+      next.bondAp = granted.total;
+      next.bondDone = {};
+      ret.phase = 'offduty';
+      ret.bondAp = granted.total;
+      ret.bondApDetail = granted;
+    } else if (nextDef) {
+      next.day = nextDef.day;
+      next.phase = 'duty';
+      next.power = nextDef.powerMax || 3; // 不論 S / B / C，隔天皆恢復完整夜班時段
+      next.bondAp = 0;
+      next.bondDone = {};
+      next.compared = false;
+      next.redStringLinked = false;
+      next.tacticId = null;
+      next.done = cloneDone(null);
+      applyInformantCooling(next);
+    } else {
+      next.completed = true;
+      next.phase = 'duty';
+      next.power = 0;
+      next.bondAp = 0;
+      next.bondDone = {};
+    }
+
     if (resUnlockedCard) ret.unlockedCard = resUnlockedCard;
     if (resMemoryAdded) ret.memoryAdded = resMemoryAdded;
     if (newlyUnlockedFactions.length) ret.unlockedFactions = newlyUnlockedFactions;
     if (resBeliefChange) ret.beliefChange = resBeliefChange;
     return ret;
+  }
+
+  function performOffDuty(state, actionId, actionSpec) {
+    var s = normalize(state);
+    if (s.completed) return { ok: false, reason: 'completed', state: s };
+    if (s.phase !== 'offduty') return { ok: false, reason: 'not-offduty', state: s };
+    var dd = getDayDef(s);
+    var act = (dd && dd.offDuty && Object.prototype.hasOwnProperty.call(dd.offDuty, actionId))
+      ? dd.offDuty[actionId]
+      : (actionSpec && typeof actionSpec === 'object' ? actionSpec : null);
+    if (!act) return { ok: false, reason: 'bad-action', state: s };
+    if (s.bondDone[actionId]) return { ok: false, reason: 'already-done', state: s };
+
+    var npcId = typeof act.npcId === 'string' && act.npcId ? act.npcId : null;
+    var baseCost = act.cost == null ? 1 : Math.max(0, Math.floor(act.cost));
+    var wasCooled = !!(npcId && s.bonds[npcId] && s.bonds[npcId].cooled);
+    var cost = wasCooled
+      ? (act.recoverCost != null ? Math.max(0, Math.floor(act.recoverCost)) : Math.max(2, baseCost + 1))
+      : baseCost;
+    if (s.bondAp < cost) return { ok: false, reason: 'no-bond-ap', cost: cost, state: s };
+
+    var next = cloneState(s);
+    next.bondAp -= cost;
+    next.bondDone[actionId] = true;
+
+    var bondChange = null;
+    if (npcId) {
+      if (!next.bonds[npcId]) {
+        next.bonds[npcId] = {
+          level: 0,
+          lastContactDay: 0,
+          cooled: false,
+          type: BOND_TYPES.indexOf(act.bondType) >= 0 ? act.bondType : 'informant',
+          graceDays: typeof act.graceDays === 'number' && isFinite(act.graceDays) && act.graceDays > 0 ? Math.floor(act.graceDays) : 2,
+        };
+      }
+      var fromLevel = next.bonds[npcId].level;
+      var delta = act.levelDelta == null ? 1 : Math.floor(act.levelDelta);
+      next.bonds[npcId].level = clamp(fromLevel + delta, 0, 99);
+      next.bonds[npcId].lastContactDay = s.day;
+      next.bonds[npcId].cooled = false;
+      bondChange = {
+        npcId: npcId,
+        fromLevel: fromLevel,
+        toLevel: next.bonds[npcId].level,
+        recoveredFromCooling: wasCooled,
+      };
+    }
+
+    if (act.relationship && typeof act.relationship === 'object') {
+      Object.keys(act.relationship).forEach(function (k) {
+        next.relationships[k] = act.relationship[k];
+      });
+    }
+    if (act.unlockFlag) next.flags[act.unlockFlag] = true;
+    if (act.secretClue) {
+      if (next.clues.indexOf(act.secretClue) < 0) next.clues.push(act.secretClue);
+      next.flags[act.secretClue] = true;
+    }
+
+    var unlockedCard = null;
+    if (act.unlockCard && act.unlockCard.id && validCardId(act.unlockCard.id)) {
+      var cid = act.unlockCard.id;
+      if (next.deck.indexOf(cid) < 0) next.deck.push(cid);
+      next.cardNotes[cid] = {
+        source: act.unlockCard.source || '',
+        note: act.unlockCard.note || '',
+      };
+      unlockedCard = { id: cid, source: next.cardNotes[cid].source, note: next.cardNotes[cid].note };
+    }
+
+    var ret = { ok: true, state: next, cost: cost };
+    if (bondChange) ret.bondChange = bondChange;
+    if (unlockedCard) ret.unlockedCard = unlockedCard;
+    if (act.unlockFlag) ret.unlockedFlag = act.unlockFlag;
+    return ret;
+  }
+
+  function endOffDuty(state) {
+    var s = normalize(state);
+    if (s.completed) return { ok: false, reason: 'completed', state: s };
+    if (s.phase !== 'offduty') return { ok: false, reason: 'not-offduty', state: s };
+    var m = missionOf(s.faction);
+    var nextDef = dayDefFor(m, s.day + 1);
+    var next = cloneState(s);
+    var cooledBonds = [];
+
+    if (nextDef) {
+      next.day = nextDef.day;
+      next.phase = 'duty';
+      next.power = nextDef.powerMax || 3;
+      next.bondAp = 0;
+      next.bondDone = {};
+      next.compared = false;
+      next.redStringLinked = false;
+      next.tacticId = null;
+      next.done = cloneDone(null);
+      cooledBonds = applyInformantCooling(next);
+    } else {
+      next.completed = true;
+      next.phase = 'duty';
+      next.power = 0;
+      next.bondAp = 0;
+      next.bondDone = {};
+    }
+
+    return {
+      ok: true,
+      state: next,
+      nextDay: nextDef ? nextDef.day : null,
+      cooledBonds: cooledBonds,
+      completed: next.completed,
+    };
   }
 
   BA.story = {
@@ -654,10 +874,14 @@
     BELIEF_STATES: BELIEF_STATES.slice(),
     BELIEF_STATE_LABELS: cloneObj(BELIEF_STATE_LABELS),
     KNOWN_FACTIONS: KNOWN_FACTIONS.slice(),
+    PHASES: PHASES.slice(),
+    BOND_TYPES: BOND_TYPES.slice(),
     freshState: freshState,
     normalize: normalize,
     getDayDef: getDayDef,
     getBeliefState: getBeliefState,
+    calcBondAp: calcBondAp,
+    getBondCost: getBondCost,
     markCompared: markCompared,
     linkRedString: linkRedString,
     pickTactic: pickTactic,
@@ -668,6 +892,8 @@
     buildMatchParams: buildMatchParams,
     gradeMatchResult: gradeMatchResult,
     resolveStrike: resolveStrike,
+    performOffDuty: performOffDuty,
+    endOffDuty: endOffDuty,
   };
 
   if (typeof module !== 'undefined' && module.exports) module.exports = BA.story;

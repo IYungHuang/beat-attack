@@ -25,6 +25,9 @@
         novaLevel: 'normal',
         novaRole: '券商夜間動態防火牆與清算掃描程序',
         powerMax: 3,
+        bondApBase: 2,
+        bondApCap: 3,
+        sRankBonusBondAp: 1,
         clue: {
           id: 'C-01',
           text: 'HX-09 每次掃貨大單，都故意卡在北港電磁投射港高壓抽電降載的 03:00–03:20 二十分鐘內進場。',
@@ -119,6 +122,9 @@
         novaLevel: 'normal',
         novaRole: 'L.C. 外包代理的加密帳務驗證系統',
         powerMax: 3,
+        bondApBase: 2,
+        bondApCap: 3,
+        sRankBonusBondAp: 1,
         clue: {
           id: 'C-02',
           text: 'HX-09 背後不是普通期貨炒家，而是掛在公糧與特約外包名下的採購白手套（ADDR-44B / L.C.）。',
@@ -210,6 +216,9 @@
         novaLevel: 'normal',
         novaRole: '北港大戶自營高頻交易與數據封鎖演算法',
         powerMax: 3,
+        bondApBase: 2,
+        bondApCap: 3,
+        sRankBonusBondAp: 1,
         clue: {
           id: 'C-03',
           text: '從北港結構錠的發射噸位與 42 天驗收期，能反推戴森環下一波遮光擴張與地面遠期糧價暴衝日期。',
@@ -311,6 +320,9 @@
         novaLevel: 'normal',
         novaRole: '戴森環駐地執法隊長',
         powerMax: 3,
+        bondApBase: 2,
+        bondApCap: 3,
+        sRankBonusBondAp: 1,
         clue: {
           id: 'C-04',
           text: 'M-FRAG-04 來自往返延遲 2.56 秒的月球校驗模型（用途未知），戴森環駐地執法隊已封鎖巷口準備破門清查。',
@@ -454,6 +466,9 @@
         novaLevel: 'normal',
         novaRole: '公網審查與封口清理演算法',
         powerMax: 3,
+        bondApBase: 1,
+        bondApCap: 3,
+        sRankBonusBondAp: 1,
         clue: {
           id: 'C-05',
           text: 'M-FRAG-04 公開後迅速分裂成「騙局」與「神蹟」兩派口水戰，北港貢品運糧專列依然照常排班發車。',
@@ -549,6 +564,9 @@
         novaLevel: 'normal',
         novaRole: '戴森環駐地執法隊長（北港地面護送指揮）',
         powerMax: 3,
+        bondApBase: 1,
+        bondApCap: 3,
+        sRankBonusBondAp: 1,
         clue: {
           id: 'C-06',
           text: '天亮前 04:30 的兩列糧水貢品專列將於北港三號地面道岔換軌；攔截僅限地球地表，高空對月頻道始終一片死寂。',
