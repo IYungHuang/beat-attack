@@ -768,3 +768,45 @@ dialog.story-dlg::backdrop {
   border-left: 3px solid var(--sd-red);
   padding: 10px 12px; margin-top: 10px; font-size: 13.5px; line-height: 1.55; color: var(--sd-ink);
 }
+#storyDesk .bulb.offduty-on {
+  border-color: #f08a6c;
+  background: radial-gradient(circle at 50% 40%, #ffe6d8, #e86c4d 68%, #8b2f1f);
+  box-shadow: 0 0 14px rgba(232, 108, 77, 0.85), 0 0 28px rgba(232, 108, 77, 0.35);
+}
+.story-dlg .offduty-banner {
+  background: linear-gradient(90deg, rgba(229,152,56,0.22), rgba(232,108,77,0.12));
+  border-left: 4px solid #e59838;
+  padding: 9px 12px;
+  margin-bottom: 12px;
+  font-size: 13px;
+}
+.story-dlg .offduty-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin: 10px 0;
+}
+@media (max-width: 700px) { .story-dlg .offduty-grid { grid-template-columns: 1fr; } }
+.story-dlg .offduty-card {
+  text-align: left;
+  background: rgba(29, 26, 21, 0.05);
+  border: 1px solid #9b8c73;
+  border-top: 3px solid #d9823b;
+  padding: 11px 12px;
+  color: var(--sd-ink);
+  cursor: pointer;
+}
+.story-dlg .offduty-card:hover:not(:disabled) { border-color: #c24b2c; background: rgba(229,152,56,0.12); }
+.story-dlg .offduty-card.done { opacity: 0.68; border-top-color: #5b5448; cursor: default; }
+.story-dlg .offduty-card.cooled { border-top-color: #b33838; }
+.story-dlg .bond-pill {
+  display: inline-block;
+  font-size: 10.5px;
+  font-weight: 800;
+  padding: 1px 6px;
+  border-radius: 2px;
+  margin-right: 5px;
+}
+.story-dlg .bond-romance { background: #f2d3c4; color: #7c2817; }
+.story-dlg .bond-informant { background: #e8dbb8; color: #5c4312; }
+.story-dlg .bond-secret { background: #d6dde3; color: #1d3549; }

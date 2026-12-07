@@ -710,7 +710,7 @@
     var nextDef = dayDefFor(m, s.day + 1);
     var outDef = dd.outcomes && dd.outcomes[outcome];
     var hook = outDef ? (outDef.morningNote || outDef.nextHook || '') : '';
-    var shouldEnterOffDuty = !!(opts.enterOffDuty || (dd.offDuty && typeof dd.offDuty === 'object' && Object.keys(dd.offDuty).length > 0));
+    var shouldEnterOffDuty = !opts.skipOffDuty && !!(opts.enterOffDuty || (dd.offDuty && typeof dd.offDuty === 'object' && Object.keys(dd.offDuty).length > 0));
 
     var ret = {
       ok: true,
@@ -868,6 +868,17 @@
     };
   }
 
+  function getRomanceSynergy(state, minLevel) {
+    var s = normalize(state);
+    var req = (typeof minLevel === 'number' && isFinite(minLevel)) ? Math.max(1, Math.floor(minLevel)) : 2;
+    var npcs = [];
+    Object.keys(s.bonds).forEach(function (npcId) {
+      var b = s.bonds[npcId];
+      if (b && b.type === 'romance' && b.level >= req) npcs.push(npcId);
+    });
+    return { active: npcs.length >= 2, count: npcs.length, npcs: npcs };
+  }
+
   BA.story = {
     ALERT_LEVELS: ALERT_LEVELS.slice(),
     ALERT_LABELS: cloneObj(ALERT_LABELS),
@@ -882,6 +893,7 @@
     getBeliefState: getBeliefState,
     calcBondAp: calcBondAp,
     getBondCost: getBondCost,
+    getRomanceSynergy: getRomanceSynergy,
     markCompared: markCompared,
     linkRedString: linkRedString,
     pickTactic: pickTactic,

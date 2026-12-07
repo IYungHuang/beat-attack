@@ -1099,7 +1099,7 @@
     stage.querySelectorAll('.outcome-btn').forEach((b) => {
       b.onclick = () => {
         const prevDay = state.day;
-        const res = BA.story.resolveStrike(state, b.dataset.out);
+        const res = BA.story.resolveStrike(state, b.dataset.out, { skipOffDuty: true });
         if (!res.ok) return;
         state = res.state; lastRes = res; ui = { selL: null, selR: null, pinL: false, pinR: false }; render();
         if (res.nextDay) {

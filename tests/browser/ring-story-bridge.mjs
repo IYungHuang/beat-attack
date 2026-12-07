@@ -84,6 +84,10 @@ try {
   await g.page.click('#rCta button[data-act="desk"]');
 
   await g.page.waitForSelector('#storyDesk[data-faction="ring"]:not([hidden])', { timeout: T(5000) });
+  await g.page.waitForSelector('#ringOffDutyPanel', { timeout: T(5000) });
+  await g.page.click('.offduty-card[data-offid="suhe"]');
+  await g.page.click('.offduty-card[data-offid="shenlan"]');
+  await g.page.click('#ringEndOffDuty');
   await g.page.waitForSelector('#ringAfterResult', { timeout: T(5000) });
   assert.match(await g.page.locator('#ringAfterResult h3').innerText(), /DAY 2 值班/);
   await g.page.click('#ringStartNextDay');

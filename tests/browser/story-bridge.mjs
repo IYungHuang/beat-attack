@@ -130,8 +130,9 @@ try {
   assert.equal(afterMatch.resultsVisible, true);
   assert.equal(afterMatch.rewardsHidden, true, '故事局結算不顯示自由模式獎勵欄');
   assert.match(afterMatch.rTitle, /^Day 1｜/);
-  assert.equal(afterMatch.story.day, 2, 'Day 1 結束後應推進至 Day 2');
-  assert.equal(afterMatch.story.power, 3, '隔日必須恢復滿 3 格夜班時段');
+  assert.equal(afterMatch.story.day, 1, 'Day 1 打完應停在 Day 1 下班空檔');
+  assert.equal(afterMatch.story.phase, 'offduty', 'Day 1 打完應進入 offduty 階段');
+  assert.ok(afterMatch.story.bondAp >= 2 && afterMatch.story.bondAp <= 3);
   assert.equal(afterMatch.story.outcomes['1'], afterMatch.result.outcome);
   assert.equal(afterMatch.coins, 500, '故事局不得改動自由模式金幣');
   assert.equal(afterMatch.wins, 20, '故事局不得計入自由模式勝場');
@@ -143,9 +144,13 @@ try {
   assert.equal(afterMatch.verdict.tampered, false, '附帶 profile.story 的存檔必須通過 saveguard v2 驗證');
   assert.equal(afterMatch.cfg, initCheck.cfg, 'BA.cfgHash() 不得變動');
 
-  // 2b) 點擊結算頁「返回地下室桌面」CTA，應回到 #storyDesk 並彈出 Day 2 清晨承接
+  // 2b) 點擊結算頁「返回地下室桌面」CTA，應回到 #storyDesk 並開啟 Day 1 下班空檔（小滿＋林微多線並行）→ 結束進 Day 2 清晨
   await g.page.click('#rCta button[data-act="desk"]');
   await g.page.waitForSelector('#storyDesk:not([hidden])', { timeout: T(5000) });
+  await g.page.waitForSelector('#storyOffDutyPanel', { timeout: T(5000) });
+  await g.page.click('.offduty-card[data-offid="xiaoman"]');
+  await g.page.click('.offduty-card[data-offid="linwei"]');
+  await g.page.click('#storyEndOffDuty');
   await g.page.waitForSelector('#storyMorningHook', { timeout: T(5000) });
   assert.match(await g.page.locator('#storyMorningHook h3').innerText(), /DAY 2 清晨/);
   await g.page.click('#storyStartNextDay');
