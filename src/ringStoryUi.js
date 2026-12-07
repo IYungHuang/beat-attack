@@ -24,6 +24,8 @@
     barfriend: '永夜酒吧老友',
     captain: '駐地執法隊長',
     mom: '地球家屬（母親）',
+    suhe: '蘇禾（7 號醫療艙技師）',
+    shenlan: '沈嵐（觀測廊星圖員）',
   };
 
   function buildClueTextMap() {
@@ -297,14 +299,20 @@
       const cells = host.querySelector('#ringCellGroup');
       cells.innerHTML = '';
       const pMax = (dd && dd.powerMax) || 3;
-      for (let i = 0; i < pMax; i++) {
+      const bCap = (dd && dd.bondApCap) || 3;
+      const isOffDuty = !st.completed && st.phase === 'offduty';
+      const cellMax = isOffDuty ? bCap : pMax;
+      for (let i = 0; i < cellMax; i++) {
         const c = document.createElement('div');
-        c.className = 'power-cell' + (!st.completed && i < st.power ? ' on' : '');
+        if (isOffDuty) c.className = 'power-cell' + (i < st.bondAp ? ' offduty-on' : '');
+        else c.className = 'power-cell' + (!st.completed && i < st.power ? ' on' : '');
         cells.appendChild(c);
       }
       host.querySelector('#ringHudDayPower').textContent = st.completed
         ? '戴森環終章｜背日面永夜'
-        : `DAY ${dNum}｜配額 ${st.power}/${pMax}`;
+        : isOffDuty
+          ? `DAY ${dNum}｜休班連線 ${st.bondAp}/${bCap}`
+          : `DAY ${dNum}｜配額 ${st.power}/${pMax}`;
 
       const led = host.querySelector('#ringAuditLed');
       led.className = 'audit-led' + (st.alert === 'warn' ? ' warn' : (st.alert === 'mid' || st.alert === 'high') ? ' high' : '');
@@ -335,6 +343,10 @@
       const memo = host.querySelector('#ringConsoleMemo');
       if (st.completed) {
         memo.innerHTML = '<strong>戴森環終章｜背日面永夜：</strong>第 7 區段控制室恢復平靜，遠方地球依舊是一條暗橙弧線。點右下主線面板可重看終章報告。';
+      } else if (st.phase === 'offduty') {
+        memo.innerHTML = `<strong>休班連線（DAY ${dNum}）：</strong>今日壓測已收工，剩 <strong>${st.bondAp} 格</strong>暖色休班空檔（感情線多線並行・老友未聯絡將降溫）。 <button type="button" class="btn-cyan" id="ringReopenOffDuty" style="margin-left:8px;padding:3px 9px;font-size:11.5px;">開啟休班連線</button>`;
+        const reopenBtn = host.querySelector('#ringReopenOffDuty');
+        if (reopenBtn) reopenBtn.onclick = () => openOffDuty();
       } else if (!st.compared) {
         memo.innerHTML = `<strong>值班提示（DAY ${dNum}）：</strong>先開啟中間「${dui.docATitle}」與「${dui.docBTitle}」交叉比對工單與遙測（0 格免費）。`;
       } else if (!st.redStringLinked || !st.tacticId) {
@@ -635,12 +647,23 @@
       const clueHtml = st.clues.length
         ? `<ul style="margin:0;padding-left:18px;font-size:12.5px;color:var(--ring-muted);">${st.clues.map((cid) => `<li>${CLUE_TEXT[cid] || cid}</li>`).join('')}</ul>`
         : '<p style="font-size:12.5px;color:var(--ring-muted);">尚無已記錄線索</p>';
+      const syn = BA.story.getRomanceSynergy(st);
+      const bondKeys = Object.keys(st.bonds || {});
+      const bondHtml = bondKeys.length
+        ? bondKeys.map((bid) => {
+          const b = st.bonds[bid];
+          const typeLbl = b.type === 'romance' ? '感情線（並行）' : '線人';
+          const status = b.type === 'informant' ? (b.cooled ? ' · <span style="color:var(--ring-red);">已降溫（需 2 格補救）</span>' : ' · 熱度正常') : '';
+          return `<li><strong>${REL_LABELS[bid] || bid}：</strong>［${typeLbl} Lv.${b.level}］${status}</li>`;
+        }).join('')
+        : '<li style="color:var(--ring-muted);">尚無休班羈絆紀錄（完成壓測後進入休班連線）</li>';
       openModal(`
         <div class="panel-box">
           <h3 style="margin-top:0;color:var(--ring-cyan);">值班日誌（信念網・人物關係・記憶）</h3>
           <div class="belief-grid" id="ringBeliefWrap">${bHtml}</div>
           <div id="ringBeliefFb" style="min-height:18px;font-size:12px;color:var(--ring-amber);margin-top:6px;"></div>
           <h4 style="margin:12px 0 4px 0;">記憶節點</h4>${memHtml}
+          <h4 style="margin:12px 0 6px 0;">雙軌羈絆與感情並行${syn.active ? '（★ 雙線感情加成已啟動）' : ''}</h4><ul style="margin:0;padding-left:18px;font-size:13px;">${bondHtml}</ul>
           <h4 style="margin:12px 0 6px 0;">人物關係</h4><ul style="margin:0;padding-left:18px;font-size:13px;">${relHtml}</ul>
           <h4 style="margin:12px 0 6px 0;">已記錄線索</h4>${clueHtml}
         </div>
@@ -736,12 +759,110 @@
       };
     }
 
+    function openOffDuty(after) {
+      const st = getSt();
+      if (st.phase !== 'offduty' || st.completed) return;
+      const dd = BA.story.getDayDef(st);
+      const dNum = dd ? dd.day : st.day;
+      const bCap = (dd && dd.bondApCap) || 3;
+      const out = (after && after.outcome) || st.outcomes[String(dNum)] || '';
+      const syn = BA.story.getRomanceSynergy(st);
+      const offMap = (dd && dd.offDuty) || {};
+      const res = after && after.res;
+
+      const bonusBadge = out === 'S' ? ' <span style="color:var(--ring-amber);font-weight:800;">（含 S 評價俐落收工 +1 格）</span>' : '';
+      const hookHtml = (res && res.hook) ? `<div class="quote-box">${res.hook}</div>` : '';
+      const cardHtml = (res && res.unlockedCard) ? `<div class="quote-box"><strong>解鎖大牌：</strong>${res.unlockedCard.id}（${res.unlockedCard.note || res.unlockedCard.source}）</div>` : '';
+      const synHtml = syn.active ? `<div class="offduty-banner"><strong>★ 雙線感情加成已啟動：</strong>多線並行共鳴（${syn.npcs.map((id) => REL_LABELS[id] || id).join(' ＋ ')}），終章將觸發疊加照應。</div>` : '';
+
+      const cardsHtml = Object.keys(offMap).map((aid) => {
+        const act = offMap[aid];
+        const done = !!(st.bondDone && st.bondDone[aid]);
+        const npcId = act.npcId || null;
+        const b = npcId && st.bonds && st.bonds[npcId];
+        const cooled = !!(b && b.cooled);
+        const cost = BA.story.getBondCost(st, npcId, act.cost == null ? 1 : act.cost);
+        const pillCls = act.bondType === 'romance' ? 'bond-romance' : act.bondType === 'secret' ? 'bond-secret' : 'bond-informant';
+        const pillTxt = act.bondType === 'romance' ? '感情線・多線並行' : act.bondType === 'secret' ? '暗藏線' : '線人關係';
+        const lvTxt = b ? ` · Lv.${b.level}` : '';
+        const statusTxt = done ? '已完成' : cooled ? `已降溫・需 ${cost} 格補救` : `${cost} 格`;
+        return `<button type="button" class="offduty-card ${done ? 'done' : ''} ${cooled ? 'cooled' : ''}" data-offid="${aid}" ${done ? 'disabled' : ''}>
+          <div><span class="bond-pill ${pillCls}">${pillTxt}${lvTxt}</span><strong style="float:right;font-size:11.5px;color:var(--ring-amber);">${statusTxt}</strong></div>
+          <div style="font-weight:800;margin:4px 0;">${act.title}</div>
+          <div style="font-size:12px;color:var(--ring-muted);">${act.summary}</div>
+        </button>`;
+      }).join('');
+
+      const nextNum = dNum < 4 ? dNum + 1 : null;
+      openModal(`
+        <div class="panel-box" id="ringOffDutyPanel" style="border-top-color:var(--ring-amber);">
+          <h3 style="margin-top:0;color:var(--ring-amber);">DAY ${dNum} 休班連線｜剩餘 <span id="ringOffDutyAp">${st.bondAp}</span>/${bCap} 格${bonusBadge}</h3>
+          ${hookHtml}${cardHtml}${synHtml}
+          <div style="font-size:13px;color:var(--ring-muted);">感情線可多線並行、不相互排斥；酒吧老友超過寬限天數未聯絡會降溫，需花 2 格補救。</div>
+          <div class="offduty-grid" id="ringOffDutyGrid">${cardsHtml}</div>
+          <div id="ringOffDutyFeedback" style="min-height:20px;"></div>
+          <div style="margin-top:12px;display:flex;justify-content:flex-end;">
+            <button type="button" class="btn-cyan" id="ringEndOffDuty">${nextNum ? `結束休班 → 進入 Day ${nextNum}` : '結束休班 → 檢視戴森環終章'}</button>
+          </div>
+        </div>
+      `);
+
+      stage.querySelectorAll('.offduty-card').forEach((btn) => {
+        btn.onclick = () => {
+          const aid = btn.dataset.offid;
+          const act = offMap[aid];
+          const r = BA.story.performOffDuty(getSt(), aid);
+          const fb = stage.querySelector('#ringOffDutyFeedback');
+          if (!r.ok) {
+            if (r.reason === 'no-bond-ap') fb.innerHTML = `<div class="quote-box">休班空檔不足（需要 ${r.cost} 格）。可結束休班進入下一輪值。</div>`;
+            return;
+          }
+          setSt(r.state);
+          renderDesk();
+          const newSyn = BA.story.getRomanceSynergy(r.state);
+          const recNote = r.bondChange && r.bondChange.recoveredFromCooling ? '（線人關係已回暖！）' : '';
+          const synNote = newSyn.active ? '<div><strong>★ 雙線感情加成已啟動！</strong></div>' : '';
+          const clueNote = act && act.secretClue ? `<div><strong>解鎖暗線紀錄：</strong>${act.secretClue}</div>` : '';
+          openOffDuty(null);
+          const fbNew = stage.querySelector('#ringOffDutyFeedback');
+          if (fbNew) fbNew.innerHTML = `<div class="quote-box"><strong>${act.title}${recNote}：</strong>${act.dialogue}${clueNote}${synNote}</div>`;
+        };
+      });
+
+      stage.querySelector('#ringEndOffDuty').onclick = () => {
+        const endRes = BA.story.endOffDuty(getSt());
+        if (!endRes.ok) return;
+        setSt(endRes.state);
+        renderDesk();
+        if (endRes.completed) {
+          renderFinale({ state: endRes.state, outcome: endRes.state.outcomes['4'] || 'S' });
+        } else {
+          const coolNote = endRes.cooledBonds && endRes.cooledBonds.length
+            ? `<div class="quote-box" style="border-left-color:var(--ring-red);"><strong>線人降溫提醒：</strong>${endRes.cooledBonds.map((id) => REL_LABELS[id] || id).join('、')} 因多日未聯絡已降溫，下次聯絡需花 2 格補救。</div>`
+            : '';
+          openModal(`
+            <div class="panel-box" id="ringAfterResult">
+              <h3 style="margin-top:0;color:var(--ring-cyan);">DAY ${endRes.nextDay} 值班｜承接 Day ${dNum}</h3>
+              ${coolNote}
+              <p>值班配額已恢復至 <strong>${endRes.state.power}/3 格</strong>｜教廷稽核：<strong>${BA.story.ALERT_LABELS[endRes.state.alert] || '低'}</strong>。</p>
+              <button type="button" class="btn-cyan" id="ringStartNextDay">進入 Day ${endRes.nextDay} 控制室</button>
+            </div>
+          `);
+          stage.querySelector('#ringStartNextDay').onclick = () => dlg.close();
+        }
+      };
+    }
+
     function renderAfterResult(after) {
       lastAfterResult = after;
       const res = after.res;
       if (!res || !res.ok) return;
       const st = res.state || getSt();
       ui.selL = null; ui.selR = null; ui.pinL = false; ui.pinR = false;
+      if (st.phase === 'offduty' && !st.completed) {
+        openOffDuty(after);
+        return;
+      }
       if (st.completed) {
         renderFinale(res);
         return;
@@ -814,6 +935,7 @@
     function render(renderOpts) {
       renderDesk();
       if (renderOpts && renderOpts.afterResult) renderAfterResult(renderOpts.afterResult);
+      else if (getSt().phase === 'offduty' && !getSt().completed) openOffDuty(null);
     }
 
     return { render, closeDialog, isDialogOpen: () => dlg.open };

@@ -196,7 +196,7 @@ test('Day 1 → Day 2 的 S／B／C 承接與 Day 2 結束流轉', () => {
   }
 
   // S + 路線 A：警戒維持低、進入 Day 2 回復滿 3 格
-  const resS = S.resolveStrike(readyD1('A', ['radio']), 'S');
+  const resS = S.resolveStrike(readyD1('A', ['radio']), 'S', { skipOffDuty: true });
   assert.equal(resS.ok, true);
   assert.equal(resS.nextDay, 2);
   assert.equal(resS.state.day, 2);
@@ -207,21 +207,21 @@ test('Day 1 → Day 2 的 S／B／C 承接與 Day 2 結束流轉', () => {
   assert.equal(resS.state.tacticId, null);
 
   // B + 路線 A（有 alertProtect）：警戒不升；B + 路線 C（無保護）：升至 warn；兩種 Day 2 都維持 3 格電力
-  const resBProt = S.resolveStrike(readyD1('A'), 'B');
+  const resBProt = S.resolveStrike(readyD1('A'), 'B', { skipOffDuty: true });
   assert.equal(resBProt.state.alert, 'low');
   assert.equal(resBProt.state.power, 3);
-  const resBNoProt = S.resolveStrike(readyD1('C'), 'B');
+  const resBNoProt = S.resolveStrike(readyD1('C'), 'B', { skipOffDuty: true });
   assert.equal(resBNoProt.state.alert, 'warn');
   assert.equal(resBNoProt.state.power, 3);
 
   // B + 路線 B（未做 CRT）：警戒升且帶回額外港口線索
-  const resRouteB = S.resolveStrike(readyD1('B'), 'S');
+  const resRouteB = S.resolveStrike(readyD1('B'), 'S', { skipOffDuty: true });
   assert.equal(resRouteB.state.alert, 'warn');
   assert.ok(resRouteB.state.clues.includes('port-cargo-d1'));
   assert.equal(resRouteB.state.flags['port-cargo-d1'], true);
 
   // C（Fail）：警戒至少升至 mid，仍進 Day 2 且維持 3 格電力，不會給路線 B 額外線索
-  const resC = S.resolveStrike(readyD1('B'), 'C');
+  const resC = S.resolveStrike(readyD1('B'), 'C', { skipOffDuty: true });
   assert.equal(resC.state.alert, 'mid');
   assert.equal(resC.state.day, 2);
   assert.equal(resC.state.power, 3);
@@ -249,7 +249,7 @@ test('Day 1 → Day 2 的 S／B／C 承接與 Day 2 結束流轉', () => {
   const d2Alt = S.performPrep(d2Radio.state, 'crt');
   assert.equal(d2Alt.state.flags['shells-unredacted'], true);
 
-  const d2End = S.resolveStrike(d2Xiao.state, 'S');
+  const d2End = S.resolveStrike(d2Xiao.state, 'S', { skipOffDuty: true });
   assert.equal(d2End.ok, true);
   assert.equal(d2End.nextDay, 3);
   assert.equal(d2End.state.day, 3);
@@ -388,7 +388,7 @@ test('端對端整合：故事轉譯參數進真實引擎與 BA.replaySolo 逐�
 
   // 對局結果可直接由 gradeMatchResult + resolveStrike 回流到 Day 2
   const gCode = S.gradeMatchResult({ score: replayed.me.score, goalScore: BA.charts.night.meta.goal.score, win: replayed.me.score >= replayed.nova.score });
-  const after = S.resolveStrike(st, gCode);
+  const after = S.resolveStrike(st, gCode, { skipOffDuty: true });
   assert.equal(after.ok, true);
   assert.equal(after.state.day, 2);
   assert.equal(after.state.power, 3);
@@ -402,7 +402,7 @@ function advanceDaysTo(targetDay, opts = {}) {
     st = S.pickTactic(st, opts.tacticId || 'A').state;
     if (d === 2 && opts.prepD2Radio) st = S.performPrep(st, 'radio').state;
     if (d === 3 && opts.prepD3ObjD) st = S.performPrep(st, 'objD').state;
-    st = S.resolveStrike(st, opts.outcome || 'S').state;
+    st = S.resolveStrike(st, opts.outcome || 'S', { skipOffDuty: true }).state;
   }
   return st;
 }
@@ -445,7 +445,7 @@ test('Day 3 流程：老電工解鎖 OVERDRIVE、短波／CRT 籌備、結算老
 
   // S / B / C 結算：皆解鎖 SKIM＋老周便利貼、進 Day 4 且電力恢復 3；路線 B 僅在 S/B 帶回跨網簽章線索
   for (const out of ['S', 'B', 'C']) {
-    const res = S.resolveStrike(rElec.state, out);
+    const res = S.resolveStrike(rElec.state, out, { skipOffDuty: true });
     assert.equal(res.ok, true);
     assert.equal(res.nextDay, 4);
     assert.equal(res.state.day, 4);
@@ -472,7 +472,7 @@ test('Day 4 流程：S／B／C × 保護行動 ② 矩陣、記憶節點、信�
 
   // 1) S + objD（保護）：阿哲報平安、LUME 強化維持 linked、生成記憶「那天晚上」、解鎖環與月球、推進 Day 5
   const stSProt = readyD4('A', ['objD']);
-  const resSProt = S.resolveStrike(stSProt, 'S');
+  const resSProt = S.resolveStrike(stSProt, 'S', { skipOffDuty: true });
   assert.equal(resSProt.ok, true);
   assert.equal(resSProt.nextDay, 5);
   assert.equal(resSProt.state.day, 5);
@@ -490,7 +490,7 @@ test('Day 4 流程：S／B／C × 保護行動 ② 矩陣、記憶節點、信�
 
   // 2) S + 路線 C（即使未做 objD 仍助阿哲脫身）；且路線 C + objD 協同加成 flowMult = 0.3 + 0.15 = 0.45
   const stSCRaw = readyD4('C', []);
-  const resSC = S.resolveStrike(stSCRaw, 'S');
+  const resSC = S.resolveStrike(stSCRaw, 'S', { skipOffDuty: true });
   assert.equal(resSC.state.flags['azhe-safe-d4'], true);
   const stSCPrep = readyD4('C', ['radio', 'objD']);
   const pD4C = S.buildMatchParams(stSCPrep, { chartId: 'night', seed: 401 });
@@ -498,20 +498,20 @@ test('Day 4 流程：S／B／C × 保護行動 ② 矩陣、記憶節點、信�
   assert.ok(Math.abs(pD4C.growth.talent.flowMult - 0.45) < 1e-9, 'Day 4 路線 C (0.3) + 行動 ② (0.15)');
 
   // 3) S + 路線 A 無保護：阿哲暫時失聯、信念維持連通
-  const resSMiss = S.resolveStrike(readyD4('A', []), 'S');
+  const resSMiss = S.resolveStrike(readyD4('A', []), 'S', { skipOffDuty: true });
   assert.equal(resSMiss.state.flags['azhe-missing-d4'], true);
   assert.equal(S.getBeliefState(resSMiss.state, 'LUME'), 'linked');
   assert.deepEqual(resSMiss.state.unlockedFactions, ['earth', 'ring', 'moon']);
 
   // 4) B × 未保護 vs 已保護：未保護時 LUME 轉為動搖（shaken），已保護則緩和維持 linked
-  const resBUnprot = S.resolveStrike(readyD4('A', []), 'B');
+  const resBUnprot = S.resolveStrike(readyD4('A', []), 'B', { skipOffDuty: true });
   assert.equal(resBUnprot.state.flags['azhe-missing-d4'], true);
   assert.equal(S.getBeliefState(resBUnprot.state, 'LUME'), 'shaken');
   assert.deepEqual(resBUnprot.beliefChange, { beliefId: 'LUME', from: 'linked', to: 'shaken', removedFromActive: false });
   assert.ok(resBUnprot.state.beliefs.includes('LUME'), '動搖後仍暫留於待命信念池');
   assert.deepEqual(resBUnprot.state.unlockedFactions, ['earth', 'ring', 'moon']);
 
-  const resBProt = S.resolveStrike(readyD4('A', ['objD']), 'B');
+  const resBProt = S.resolveStrike(readyD4('A', ['objD']), 'B', { skipOffDuty: true });
   assert.equal(resBProt.state.flags['azhe-missing-d4'], true);
   assert.equal(resBProt.state.flags['belief-cushioned-d4'], true);
   assert.equal(resBProt.state.flags['allies-protected-d4'], true);
@@ -519,7 +519,7 @@ test('Day 4 流程：S／B／C × 保護行動 ② 矩陣、記憶節點、信�
   assert.equal(resBProt.beliefChange, undefined);
 
   // 5) C + 路線 B（未保護）：警戒拉滿至 high、必定留下公網鐵證 public-hash-d4、LUME 斷線並移出出戰列表與禁止再選、可於後續重連
-  const resCB = S.resolveStrike(readyD4('B', []), 'C');
+  const resCB = S.resolveStrike(readyD4('B', []), 'C', { skipOffDuty: true });
   assert.equal(resCB.state.alert, 'high');
   assert.ok(resCB.state.clues.includes('public-hash-d4'), 'Day 4 路線 B 即使 C 也留下公網廣播鐵證');
   assert.equal(resCB.state.flags['public-hash-d4'], true);
@@ -555,12 +555,12 @@ test('Day 4 流程：S／B／C × 保護行動 ② 矩陣、記憶節點、信�
   assert.equal(S.pickBeliefs(rec.state, ['LUME', 'NOCT']).ok, true);
 
   // 6) 若僅攜帶 LUME 一顆信念就遭遇 C 斷線：補入備援信念 SCORCH（不卡空池）
-  const resOnlyLumeC = S.resolveStrike(readyD4('A', [], ['LUME']), 'C');
+  const resOnlyLumeC = S.resolveStrike(readyD4('A', [], ['LUME']), 'C', { skipOffDuty: true });
   assert.equal(S.getBeliefState(resOnlyLumeC.state, 'LUME'), 'broken');
   assert.deepEqual(resOnlyLumeC.state.beliefs, ['SCORCH']);
 
   // 7) C + objD（保護）：雖同樣失去 LUME 與阿哲被帶走，但保住老周與小滿紀錄不致牽連
-  const resCProt = S.resolveStrike(readyD4('A', ['objD']), 'C');
+  const resCProt = S.resolveStrike(readyD4('A', ['objD']), 'C', { skipOffDuty: true });
   assert.equal(resCProt.state.flags['azhe-captured-d4'], true);
   assert.equal(resCProt.state.flags['allies-protected-d4'], true);
   assert.equal(S.getBeliefState(resCProt.state, 'LUME'), 'broken');
@@ -640,7 +640,7 @@ test('全流程 Day 1 → Day 6 端對端真實引擎＋BA.replaySolo 逐位元�
   st = S.performPrep(st, 'radio').state;
   const p1 = S.buildMatchParams(st, { chartId: 'night', seed: 201 });
   runAndVerifyReplay(p1, 201);
-  st = S.resolveStrike(st, 'S').state;
+  st = S.resolveStrike(st, 'S', { skipOffDuty: true }).state;
   assert.equal(st.day, 2);
 
   // Day 2：B 路線 + 短波（解鎖 DECOY）+ 小滿
@@ -652,7 +652,7 @@ test('全流程 Day 1 → Day 6 端對端真實引擎＋BA.replaySolo 逐位元�
   assert.ok(st.deck.includes('DECOY'));
   const p2 = S.buildMatchParams(st, { chartId: 'night', seed: 202, loadout: ['DECOY', 'FORESIGHT', 'FOG'] });
   runAndVerifyReplay(p2, 202);
-  st = S.resolveStrike(st, 'S').state;
+  st = S.resolveStrike(st, 'S', { skipOffDuty: true }).state;
   assert.equal(st.day, 3);
   assert.ok(st.clues.includes('high-orbit-tag-d2'));
 
@@ -665,7 +665,7 @@ test('全流程 Day 1 → Day 6 端對端真實引擎＋BA.replaySolo 逐位元�
   assert.ok(st.deck.includes('OVERDRIVE'));
   const p3 = S.buildMatchParams(st, { chartId: 'night', seed: 203, loadout: ['OVERDRIVE', 'DECOY', 'FOG'] });
   runAndVerifyReplay(p3, 203);
-  const res3 = S.resolveStrike(st, 'S');
+  const res3 = S.resolveStrike(st, 'S', { skipOffDuty: true });
   assert.equal(res3.unlockedCard.id, 'SKIM');
   st = res3.state;
   assert.equal(st.day, 4);
@@ -685,7 +685,7 @@ test('全流程 Day 1 → Day 6 端對端真實引擎＋BA.replaySolo 逐位元�
   assert.deepEqual(p4.loadout, ['OVERDRIVE', 'SKIM', 'DECOY']);
   runAndVerifyReplay(p4, 204);
 
-  const res4 = S.resolveStrike(st, 'S');
+  const res4 = S.resolveStrike(st, 'S', { skipOffDuty: true });
   st = res4.state;
   assert.equal(st.day, 5);
   assert.equal(st.completed, false);
@@ -705,7 +705,7 @@ test('全流程 Day 1 → Day 6 端對端真實引擎＋BA.replaySolo 逐位元�
   st = d5Obj.state;
   const p5 = S.buildMatchParams(st, { chartId: 'night', seed: 205, loadout: ['EMBER', 'OVERDRIVE', 'SKIM'] });
   runAndVerifyReplay(p5, 205);
-  const res5 = S.resolveStrike(st, 'S');
+  const res5 = S.resolveStrike(st, 'S', { skipOffDuty: true });
   st = res5.state;
   assert.equal(st.day, 6);
   assert.ok(st.clues.includes('tribute-manifest-d5'));
@@ -721,7 +721,7 @@ test('全流程 Day 1 → Day 6 端對端真實引擎＋BA.replaySolo 逐位元�
   const p6 = S.buildMatchParams(st, { chartId: 'night', seed: 206, loadout: ['CLEANSE', 'EMBER', 'OVERDRIVE'] });
   assert.ok(Math.abs(p6.growth.talent.flowMult - 0.50) < 1e-9);
   runAndVerifyReplay(p6, 206);
-  const res6 = S.resolveStrike(st, 'S');
+  const res6 = S.resolveStrike(st, 'S', { skipOffDuty: true });
   st = res6.state;
   assert.equal(st.completed, true);
   assert.equal(st.power, 0);
@@ -752,7 +752,7 @@ test('戴森環篇（BA.MISSIONS.ring）Day 1 → Day 4 流程、信念斷線重
   const p1 = S.buildMatchParams(st, { chartId: 'night', seed: 301 });
   assert.equal(p1.energy, 60);
   assert.ok(Math.abs(p1.growth.talent.flowMult - 0.40) < 1e-9);
-  st = S.resolveStrike(st, 'S').state;
+  st = S.resolveStrike(st, 'S', { skipOffDuty: true }).state;
   assert.equal(st.day, 2);
 
   // Day 2：老友交付 TIMESTOP
@@ -761,7 +761,7 @@ test('戴森環篇（BA.MISSIONS.ring）Day 1 → Day 4 流程、信念斷線重
   st = S.pickTactic(st, 'B').state;
   const r2Obj = S.performPrep(st, 'objD');
   assert.equal(r2Obj.unlockedCard.id, 'TIMESTOP');
-  st = S.resolveStrike(r2Obj.state, 'S').state;
+  st = S.resolveStrike(r2Obj.state, 'S', { skipOffDuty: true }).state;
   assert.equal(st.day, 3);
   assert.ok(st.clues.includes('ring-tariff-gap-d2'));
 
@@ -771,7 +771,7 @@ test('戴森環篇（BA.MISSIONS.ring）Day 1 → Day 4 流程、信念斷線重
   st = S.pickTactic(st, 'B').state;
   const r3Obj = S.performPrep(st, 'objD');
   assert.equal(r3Obj.unlockedCard.id, 'MIRROR');
-  const r3End = S.resolveStrike(r3Obj.state, 'C');
+  const r3End = S.resolveStrike(r3Obj.state, 'C', { skipOffDuty: true });
   st = r3End.state;
   assert.equal(st.day, 4);
   assert.equal(S.getBeliefState(st, 'LUME'), 'broken');
@@ -785,7 +785,7 @@ test('戴森環篇（BA.MISSIONS.ring）Day 1 → Day 4 流程、信念斷線重
   assert.equal(r4Obj.unlockedCard.id, 'REVERSE');
   assert.deepEqual(r4Obj.reconnectedBelief, { id: 'LUME', from: 'broken', to: 'linked' });
   assert.equal(S.getBeliefState(r4Obj.state, 'LUME'), 'linked');
-  const r4End = S.resolveStrike(r4Obj.state, 'S');
+  const r4End = S.resolveStrike(r4Obj.state, 'S', { skipOffDuty: true });
   assert.equal(r4End.state.completed, true);
   assert.ok(r4End.state.memories.includes('ring-eclipse'));
   assert.ok(r4End.state.deck.includes('TIMESTOP') && r4End.state.deck.includes('MIRROR') && r4End.state.deck.includes('REVERSE'));
@@ -934,6 +934,71 @@ test('雙軌行動點（Duty AP + Off-Duty Bond AP）：正規化、S 評價 +1 
   assert.equal(rec.state.bonds.laozhou.cooled, false);
   assert.equal(rec.state.bonds.laozhou.lastContactDay, 3);
   assert.equal(rec.bondChange.recoveredFromCooling, true);
+
+  assert.equal(BA.cfgHash(), hashBefore);
+});
+
+test('地球與戴森環劇本 offDuty 整合：多線並行感情＋getRomanceSynergy 雙線加成＋線人降溫補救', () => {
+  const hashBefore = BA.cfgHash();
+
+  // 地球篇：Day 1 打完自動進 offduty（使用 missions/earth.js 內建 offDuty 事件），同時推進小滿＋林微至 Lv2 觸發雙線加成
+  let e = S.freshState('earth');
+  e = S.markCompared(e).state;
+  e = S.linkRedString(e).state;
+  e = S.pickTactic(e, 'A').state;
+  const eStrike1 = S.resolveStrike(e, 'S');
+  assert.equal(eStrike1.phase, 'offduty');
+  assert.equal(eStrike1.bondAp, 3);
+  e = S.performOffDuty(eStrike1.state, 'xiaoman').state;
+  e = S.performOffDuty(e, 'linwei').state;
+  assert.equal(S.getRomanceSynergy(e).active, false);
+  e = S.endOffDuty(e).state;
+  assert.equal(e.day, 2);
+
+  e = S.markCompared(e).state;
+  e = S.linkRedString(e).state;
+  e = S.pickTactic(e, 'A').state;
+  e = S.resolveStrike(e, 'B').state;
+  assert.equal(e.bondAp, 2);
+  e = S.performOffDuty(e, 'xiaoman').state;
+  e = S.performOffDuty(e, 'linwei').state;
+  const synE = S.getRomanceSynergy(e);
+  assert.equal(synE.active, true);
+  assert.deepEqual(synE.npcs.sort(), ['linwei', 'xiaoman']);
+
+  // 戴森環篇：蘇禾＋沈嵐多線並行＋酒吧老友（graceDays: 1）跳天降溫與 2 格補救
+  let r = S.freshState('ring');
+  r = S.markCompared(r).state;
+  r = S.linkRedString(r).state;
+  r = S.pickTactic(r, 'C').state;
+  r = S.resolveStrike(r, 'S').state;
+  assert.equal(r.phase, 'offduty');
+  assert.equal(r.bondAp, 3);
+  r = S.performOffDuty(r, 'suhe').state;
+  r = S.performOffDuty(r, 'shenlan').state;
+  r = S.performOffDuty(r, 'barfriend').state;
+  r = S.endOffDuty(r).state; // -> Day 2
+
+  r = S.markCompared(r).state;
+  r = S.linkRedString(r).state;
+  r = S.pickTactic(r, 'B').state;
+  r = S.resolveStrike(r, 'B').state;
+  r = S.performOffDuty(r, 'suhe').state;
+  r = S.performOffDuty(r, 'shenlan').state;
+  assert.equal(S.getRomanceSynergy(r).active, true);
+  const endR2 = S.endOffDuty(r); // -> Day 3，未聯絡 barfriend 超過 graceDays=1 應降溫
+  assert.deepEqual(endR2.cooledBonds, ['barfriend']);
+  assert.equal(endR2.state.bonds.barfriend.cooled, true);
+
+  let r3 = S.markCompared(endR2.state).state;
+  r3 = S.linkRedString(r3).state;
+  r3 = S.pickTactic(r3, 'B').state;
+  r3 = S.resolveStrike(r3, 'B').state;
+  assert.equal(S.getBondCost(r3, 'barfriend', 1), 2);
+  const recBar = S.performOffDuty(r3, 'barfriend');
+  assert.equal(recBar.ok, true);
+  assert.equal(recBar.cost, 2);
+  assert.equal(recBar.state.bonds.barfriend.cooled, false);
 
   assert.equal(BA.cfgHash(), hashBefore);
 });

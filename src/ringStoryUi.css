@@ -93,6 +93,12 @@
   box-shadow: 0 0 12px rgba(55, 232, 255, 0.85);
 }
 
+#storyDesk[data-faction="ring"] .power-cell.offduty-on {
+  border-color: var(--ring-amber);
+  background: linear-gradient(180deg, #ffe9bd, #ffaa3b 65%, #99520e);
+  box-shadow: 0 0 12px rgba(255, 170, 59, 0.85);
+}
+
 #storyDesk[data-faction="ring"] .hud-tag {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 12px;
@@ -669,4 +675,65 @@ dialog.ring-prop-dialog::backdrop {
   width: 10%;
   background: linear-gradient(90deg, #ffaa3b, #37e8ff);
   transition: width 0.12s ease;
+}
+
+.ring-prop-dialog .offduty-banner {
+  background: rgba(255, 170, 59, 0.14);
+  border-left: 4px solid var(--ring-amber);
+  padding: 9px 12px;
+  margin-bottom: 12px;
+  font-size: 13px;
+}
+
+.ring-prop-dialog .offduty-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin: 10px 0;
+}
+
+@media (max-width: 720px) {
+  .ring-prop-dialog .offduty-grid { grid-template-columns: 1fr; }
+}
+
+.ring-prop-dialog .offduty-card {
+  text-align: left;
+  background: #0b1627;
+  border: 1px solid #2b4c70;
+  border-top: 3px solid var(--ring-amber);
+  padding: 11px 12px;
+  color: var(--ring-ink);
+  cursor: pointer;
+}
+
+.ring-prop-dialog .offduty-card:hover:not(:disabled) {
+  border-color: var(--ring-amber);
+  background: #132238;
+}
+
+.ring-prop-dialog .offduty-card.done {
+  opacity: 0.66;
+  border-top-color: #41556b;
+  cursor: default;
+}
+
+.ring-prop-dialog .offduty-card.cooled {
+  border-top-color: var(--ring-red);
+}
+
+.ring-prop-dialog .bond-pill {
+  display: inline-block;
+  font-size: 10.5px;
+  font-weight: 800;
+  padding: 1px 6px;
+  border-radius: 2px;
+  margin-right: 5px;
+}
+
+.ring-prop-dialog .bond-romance { background: rgba(255, 130, 169, 0.2); color: #ffb3cb; }
+.ring-prop-dialog .bond-informant { background: rgba(255, 170, 59, 0.22); color: var(--ring-amber); }
+.ring-prop-dialog .bond-secret { background: rgba(55, 232, 255, 0.18); color: var(--ring-cyan); }
+
+@media (max-width: 1320px) {
+  #storyDesk[data-faction="ring"] .console-top-actions { top: 68px; right: 16px; }
 }

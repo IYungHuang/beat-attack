@@ -73,6 +73,7 @@
     laozhou: '老周（失業精算師）',
     azhe: '阿哲（據點硬體手）',
     xiaoman: '小滿（務農家庭女兒）',
+    linwei: '林微（地下電台夜班 DJ）',
     electrician: '黑市老電工',
   };
 
@@ -500,14 +501,20 @@
       const bulbs = document.getElementById('storyBulbGroup');
       bulbs.innerHTML = '';
       const pMax = (dd && dd.powerMax) || 3;
-      for (let i = 0; i < pMax; i++) {
+      const bCap = (dd && dd.bondApCap) || 3;
+      const isOffDuty = !st.completed && st.phase === 'offduty';
+      const cellMax = isOffDuty ? bCap : pMax;
+      for (let i = 0; i < cellMax; i++) {
         const b = document.createElement('div');
-        b.className = 'bulb' + (!st.completed && i < st.power ? ' on' : '');
+        if (isOffDuty) b.className = 'bulb' + (i < st.bondAp ? ' offduty-on' : '');
+        else b.className = 'bulb' + (!st.completed && i < st.power ? ' on' : '');
         bulbs.appendChild(b);
       }
       document.getElementById('storyTapeDayPower').textContent = st.completed
         ? '地球篇終章｜北港黎明'
-        : `DAY ${dNum}｜夜班時段 ${st.power}/${pMax}`;
+        : isOffDuty
+          ? `DAY ${dNum}｜下班空檔 ${st.bondAp}/${bCap}`
+          : `DAY ${dNum}｜夜班時段 ${st.power}/${pMax}`;
 
       const lamp = document.getElementById('storyAlertLamp');
       lamp.className = 'alert-lamp' + alertLampClass(st.alert);
@@ -542,6 +549,10 @@
       const memo = document.getElementById('storyDeskMemo');
       if (st.completed) {
         memo.innerHTML = '<strong>地球篇終章｜北港黎明：</strong>三號地面道岔的對峙已落幕，沒人知道天上的球會不會合上。點右上「◎ 太陽系遠景」可前往戴森環／月球視角，或點右下卷宗重看終章報告。';
+      } else if (st.phase === 'offduty') {
+        memo.innerHTML = `<strong>下班空檔（DAY ${dNum}）：</strong>今夜對決已收工，剩 <strong>${st.bondAp} 格</strong>暖色空檔（感情線多線並行・線人未聯絡會降溫）。 <button type="button" class="paper-btn-red" id="storyReopenOffDuty" style="margin-left:8px;padding:3px 9px;font-size:11.5px;">開啟下班空檔</button>`;
+        const reopenBtn = document.getElementById('storyReopenOffDuty');
+        if (reopenBtn) reopenBtn.onclick = () => openOffDuty();
       } else if (!st.compared) {
         if (dNum === 1) {
           memo.innerHTML = '<strong>桌邊便條：</strong>老周（失業精算師）塞來一份期貨明細說有異常；阿哲（守線路的老夥伴）在短波留了暗語。點桌上兩份單據比對看看（0 格免費）。';
@@ -1298,6 +1309,16 @@
         }).join('')
         : '<div style="font-size:12.5px;color:#a49e8e;">尚未凝結特殊記憶節點</div>';
       const facHtml = st.unlockedFactions.map((fid) => `<li>${FACTION_LABELS[fid] || fid}</li>`).join('');
+      const syn = BA.story.getRomanceSynergy(st);
+      const bondKeys = Object.keys(st.bonds || {});
+      const bondHtml = bondKeys.length
+        ? bondKeys.map((bid) => {
+          const b = st.bonds[bid];
+          const typeLbl = b.type === 'romance' ? '感情線（並行）' : '線人';
+          const status = b.type === 'informant' ? (b.cooled ? ' · <span style="color:#ff8a7a;">已降溫（需 2 格補救）</span>' : ' · 熱度正常') : '';
+          return `<li><strong>${REL_LABELS[bid] || bid}</strong>［${typeLbl} Lv.${b.level}］${status}</li>`;
+        }).join('')
+        : '<li style="color:#a49e8e;">尚無下班羈絆紀錄（完成今晚對決後進入下班空檔）</li>';
 
       openProp(`
         <div class="real-leather">
@@ -1307,6 +1328,8 @@
           <div id="storyBeliefFeedback" style="margin-top:6px;min-height:18px;font-size:12px;color:#f3dc79;"></div>
           <h4 style="margin:12px 0 4px 0;">記憶節點</h4>
           ${memHtml}
+          <h4 style="margin:12px 0 6px 0;">雙軌羈絆與感情並行${syn.active ? '（★ 雙線感情加成已啟動）' : ''}</h4>
+          <ul style="margin:0;padding-left:18px;font-size:13px;">${bondHtml}</ul>
           <h4 style="margin:12px 0 6px 0;">人物關係</h4>
           <ul style="margin:0;padding-left:18px;font-size:13px;">${relHtml}</ul>
           <h4 style="margin:12px 0 6px 0;">已釘線索</h4>
@@ -1478,12 +1501,113 @@
       }
     }
 
+    function openOffDuty(afterResult) {
+      const st = getSt();
+      if (st.phase !== 'offduty' || st.completed) return;
+      const dd = BA.story.getDayDef(st);
+      const dNum = dd ? dd.day : st.day;
+      const bCap = (dd && dd.bondApCap) || 3;
+      const out = (afterResult && afterResult.outcome) || st.outcomes[String(dNum)] || '';
+      const syn = BA.story.getRomanceSynergy(st);
+      const offMap = (dd && dd.offDuty) || {};
+      const res = afterResult && afterResult.res;
+
+      const bonusBadge = out === 'S' ? ' <span style="color:#b84c14;font-weight:800;">（含 S 評價俐落收工 +1 格）</span>' : '';
+      const hookHtml = (res && res.hook) ? `<div class="paper-quote-light">${res.hook}</div>` : '';
+      const cardHtml = (res && res.unlockedCard) ? `<div class="paper-quote-light" style="border-left-color:var(--sd-teal);"><strong>獲得新手段：</strong><strong>${res.unlockedCard.id}</strong>——<em>「${res.unlockedCard.note}」</em></div>` : '';
+      const synHtml = syn.active ? `<div class="offduty-banner"><strong>★ 雙線感情加成已啟動：</strong>多線並行共鳴（${syn.npcs.map((id) => REL_LABELS[id] || id).join(' ＋ ')}），終章將觸發疊加照應。</div>` : '';
+
+      const cardsHtml = Object.keys(offMap).map((aid) => {
+        const act = offMap[aid];
+        const done = !!(st.bondDone && st.bondDone[aid]);
+        const npcId = act.npcId || null;
+        const b = npcId && st.bonds && st.bonds[npcId];
+        const cooled = !!(b && b.cooled);
+        const cost = BA.story.getBondCost(st, npcId, act.cost == null ? 1 : act.cost);
+        const pillCls = act.bondType === 'romance' ? 'bond-romance' : act.bondType === 'secret' ? 'bond-secret' : 'bond-informant';
+        const pillTxt = act.bondType === 'romance' ? '感情線・多線並行' : act.bondType === 'secret' ? '暗藏線' : '線人關係';
+        const lvTxt = b ? ` · Lv.${b.level}` : '';
+        const statusTxt = done ? '已完成' : cooled ? `已降溫・需 ${cost} 格補救` : `${cost} 格`;
+        return `<button type="button" class="offduty-card ${done ? 'done' : ''} ${cooled ? 'cooled' : ''}" data-offid="${aid}" ${done ? 'disabled' : ''}>
+          <div><span class="bond-pill ${pillCls}">${pillTxt}${lvTxt}</span><strong style="float:right;font-size:11.5px;">${statusTxt}</strong></div>
+          <div style="font-weight:800;margin:4px 0;">${act.title}</div>
+          <div style="font-size:12px;color:#4a4337;">${act.summary}</div>
+        </button>`;
+      }).join('');
+
+      const nextNum = dNum < 6 ? dNum + 1 : null;
+      openProp(`
+        <div class="real-paper" id="storyOffDutyPanel">
+          <h3 style="margin-top:0;">DAY ${dNum} 下班空檔｜剩餘 <span id="storyOffDutyAp">${st.bondAp}</span>/${bCap} 格${bonusBadge}</h3>
+          ${hookHtml}${cardHtml}${synHtml}
+          <div style="font-size:13px;color:#4a4337;">感情線不互搶、可多線並行；線人超過寬限天數未聯絡會降溫，需花 2 格補救。</div>
+          <div class="offduty-grid" id="storyOffDutyGrid">${cardsHtml}</div>
+          <div id="storyOffDutyFeedback" style="min-height:20px;"></div>
+          <div style="margin-top:12px;display:flex;justify-content:flex-end;">
+            <button type="button" class="paper-btn-red" id="storyEndOffDuty">${nextNum ? `結束下班空檔 → 進入 Day ${nextNum}` : '結束下班空檔 → 檢視第一幕結算'}</button>
+          </div>
+        </div>
+      `);
+
+      stage.querySelectorAll('.offduty-card').forEach((btn) => {
+        btn.onclick = () => {
+          const aid = btn.dataset.offid;
+          const act = offMap[aid];
+          const r = BA.story.performOffDuty(getSt(), aid);
+          const fb = document.getElementById('storyOffDutyFeedback');
+          if (!r.ok) {
+            if (r.reason === 'no-bond-ap') fb.innerHTML = `<div class="paper-quote-light">空檔不足（需要 ${r.cost} 格）。可結束今晚前往下一天。</div>`;
+            return;
+          }
+          setSt(r.state);
+          renderDesk();
+          const newSyn = BA.story.getRomanceSynergy(r.state);
+          const recNote = r.bondChange && r.bondChange.recoveredFromCooling ? '（線人關係已回暖！）' : '';
+          const synNote = newSyn.active ? '<div><strong>★ 雙線感情加成已啟動！</strong></div>' : '';
+          const clueNote = act && act.secretClue ? `<div><strong>解鎖暗線紀錄：</strong>${act.secretClue}</div>` : '';
+          openOffDuty(null);
+          const fbNew = document.getElementById('storyOffDutyFeedback');
+          if (fbNew) fbNew.innerHTML = `<div class="paper-quote-light"><strong>${act.title}${recNote}：</strong>${act.dialogue}${clueNote}${synNote}</div>`;
+        };
+      });
+
+      document.getElementById('storyEndOffDuty').onclick = () => {
+        const endRes = BA.story.endOffDuty(getSt());
+        if (!endRes.ok) return;
+        setSt(endRes.state);
+        renderDesk();
+        if (endRes.completed) {
+          renderCompletionDialog({ state: endRes.state, outcome: endRes.state.outcomes['6'] || 'S' });
+        } else {
+          const coolNote = endRes.cooledBonds && endRes.cooledBonds.length
+            ? `<div class="paper-quote-light" style="border-left-color:#b33838;"><strong>線人降溫提醒：</strong>${endRes.cooledBonds.map((id) => REL_LABELS[id] || id).join('、')} 因多日未聯絡已降溫，下次聯絡需花 2 格補救。</div>`
+            : '';
+          const nextDd = BA.story.getDayDef(endRes.state);
+          const nextDui = DAY_UI[endRes.nextDay];
+          openProp(`
+            <div class="real-paper" id="storyMorningHook">
+              <h3 style="margin-top:0;">DAY ${endRes.nextDay} 清晨｜承接 Day ${dNum}</h3>
+              ${coolNote}
+              <p><strong>${nextDd.title}</strong>｜夜班時段恢復完整 <strong>${endRes.state.power}/${nextDd.powerMax || 3} 格</strong>｜外界警戒：<strong>${BA.story.ALERT_LABELS[endRes.state.alert]}</strong>。</p>
+              <p style="font-size:13px;">桌上已擺上《${nextDui.docATag}》與《${nextDui.docBTag}》。</p>
+              <button type="button" class="paper-btn-red" id="storyStartNextDay">進入 Day ${endRes.nextDay} 桌面</button>
+            </div>
+          `);
+          document.getElementById('storyStartNextDay').onclick = closeProp;
+        }
+      };
+    }
+
     function showAfterResult(afterResult) {
       if (!afterResult || !afterResult.res || !afterResult.res.ok) return;
       const res = afterResult.res;
+      const st = res.state || getSt();
+      if (st.phase === 'offduty' && !st.completed) {
+        openOffDuty(afterResult);
+        return;
+      }
       const out = afterResult.outcome || res.outcome || 'S';
       const prevDay = (afterResult.meta && afterResult.meta.day) || (res.nextDay ? res.nextDay - 1 : 4);
-      const st = res.state || getSt();
 
       if (res.nextDay) {
         const nextDd = BA.story.getDayDef(st);
@@ -1549,6 +1673,8 @@
         renderDesk();
         if (renderOpts && renderOpts.afterResult) {
           showAfterResult(renderOpts.afterResult);
+        } else if (getSt().phase === 'offduty' && !getSt().completed) {
+          openOffDuty(null);
         }
       },
       closeDialog: closeProp,
