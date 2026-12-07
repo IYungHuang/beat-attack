@@ -29,24 +29,24 @@
     user-select: none;
   }
 
-  /* 1982 賽博大教堂永夜冷凝雨霧控制室背景 */
+  /* 1982 賽博大教堂永夜冷凝雨霧控制檯 */
   .ring-stage {
     position: relative;
     width: 100%;
     height: 100vh;
     background:
-      radial-gradient(ellipse at 50% 0%, rgba(55, 232, 255, 0.14) 0%, transparent 55%),
-      radial-gradient(ellipse at 85% 90%, rgba(255, 62, 102, 0.10) 0%, transparent 50%),
-      repeating-linear-gradient(90deg, rgba(55, 232, 255, 0.03) 0 1px, transparent 1px 64px),
-      repeating-linear-gradient(0deg, rgba(55, 232, 255, 0.025) 0 1px, transparent 1px 48px),
-      linear-gradient(180deg, #060d18 0%, #091321 52%, #05080f 100%);
+      radial-gradient(ellipse at 50% 6%, rgba(55, 232, 255, 0.14) 0%, transparent 52%),
+      linear-gradient(180deg, rgba(6, 13, 24, 0.25) 0%, rgba(5, 8, 15, 0.45) 100%),
+      url("../assets/art/ring-desk/console-top.webp") center/cover no-repeat,
+      #050a11;
     overflow: hidden;
   }
   .ring-stage.day3-lock {
     background:
-      radial-gradient(ellipse at 50% 0%, rgba(255, 62, 102, 0.16) 0%, transparent 55%),
-      repeating-linear-gradient(90deg, rgba(255, 62, 102, 0.03) 0 1px, transparent 1px 64px),
-      linear-gradient(180deg, #0b0914 0%, #100c19 55%, #05070d 100%);
+      radial-gradient(ellipse at 50% 6%, rgba(255, 62, 102, 0.22) 0%, transparent 54%),
+      linear-gradient(180deg, rgba(22, 8, 18, 0.35) 0%, rgba(8, 5, 12, 0.62) 100%),
+      url("../assets/art/ring-desk/console-top.webp") center/cover no-repeat,
+      #0b0914;
   }
   /* 遠方彎曲集光弧帶與冷凝雨絲 */
   .ring-arc-glow {
@@ -74,9 +74,12 @@
     display: flex;
     align-items: center;
     gap: 14px;
-    background: rgba(9, 17, 30, 0.92);
-    border: 1px solid var(--panel-edge);
-    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.78), inset 0 1px 0 rgba(55, 232, 255, 0.18);
+    background:
+      linear-gradient(180deg, rgba(10, 18, 30, 0.42), rgba(7, 13, 22, 0.68)),
+      url("../assets/art/ring-desk/tex-dark-brass.webp") center/cover no-repeat,
+      #09111e;
+    border: 2px solid #35506d;
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.85), inset 0 1px 0 rgba(55, 232, 255, 0.2);
     padding: 9px 14px;
   }
   .cell-group { display: flex; align-items: center; gap: 7px; }
@@ -122,58 +125,75 @@
     top: 16px;
     right: 18px;
     z-index: 20;
-    background: rgba(11, 20, 34, 0.92);
+    background:
+      linear-gradient(180deg, rgba(11, 20, 34, 0.45), rgba(7, 13, 22, 0.7)),
+      url("../assets/art/ring-desk/tex-dark-brass.webp") center/cover no-repeat,
+      #0b1422;
     color: var(--cyan);
-    border: 1px solid var(--panel-edge);
+    border: 1px solid #426588;
     padding: 7px 13px;
     font-size: 12px;
     font-weight: 700;
     cursor: pointer;
-    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.7);
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.75);
   }
   .console-reset:hover { border-color: var(--cyan); color: #fff; }
 
-  /* 控制台 9 個模組按鈕 */
+  /* 控制台 9 個擬物實體硬體熱區 */
   .mod-grid {
     position: relative;
     width: 100%;
     height: 100%;
   }
-  .mod-tile {
+  .hotspot {
     position: absolute;
     cursor: pointer;
-    background: linear-gradient(160deg, rgba(13, 24, 42, 0.94), rgba(7, 13, 24, 0.96));
-    border: 1px solid var(--panel-edge);
-    border-top: 3px solid var(--cyan);
-    color: var(--ink);
-    padding: 12px 14px;
-    text-align: left;
-    box-shadow: 0 14px 32px rgba(0, 0, 0, 0.78), inset 0 0 18px rgba(55, 232, 255, 0.05);
-    transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
-  }
-  .mod-tile:hover {
-    transform: translateY(-4px);
-    border-color: var(--cyan);
-    box-shadow: 0 18px 36px rgba(0, 0, 0, 0.85), 0 0 18px rgba(55, 232, 255, 0.25);
-    z-index: 15;
-  }
-  .mod-tile.is-main { border-top-color: var(--red); }
-  .mod-tile.is-main:hover { border-color: var(--red); box-shadow: 0 18px 36px rgba(0,0,0,0.85), 0 0 20px rgba(255,62,102,0.3); }
-  .mod-tile.is-person { border-top-color: var(--amber); }
-  .mod-code {
-    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-    font-size: 11px;
-    color: var(--cyan);
-    letter-spacing: 0.08em;
-    margin-bottom: 4px;
     display: flex;
-    justify-content: space-between;
-    gap: 8px;
+    flex-direction: column;
+    align-items: center;
+    background: none;
+    border: none;
+    padding: 0;
+    transform: rotate(var(--rot, 0deg));
+    transition: transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1), filter 0.2s ease;
   }
-  .mod-tile.is-main .mod-code { color: var(--red); }
-  .mod-tile.is-person .mod-code { color: var(--amber); }
-  .mod-title { font-size: 15px; font-weight: 800; margin-bottom: 4px; }
-  .mod-sub { font-size: 12px; color: var(--muted); line-height: 1.4; }
+  .hotspot:hover {
+    transform: rotate(0deg) translateY(-6px) scale(1.04);
+    filter: drop-shadow(0 0 18px rgba(55, 232, 255, 0.55));
+    z-index: 19 !important;
+  }
+  .hotspot.is-main:hover {
+    filter: drop-shadow(0 0 18px rgba(255, 62, 102, 0.65));
+  }
+  .hotspot.is-person:hover {
+    filter: drop-shadow(0 0 18px rgba(255, 170, 59, 0.6));
+  }
+  .hotspot img {
+    display: block;
+    max-width: 100%;
+    max-height: var(--img-h, 165px);
+    width: auto;
+    height: auto;
+    object-fit: contain;
+    pointer-events: none;
+    filter: drop-shadow(0 16px 22px rgba(0, 0, 0, 0.86));
+  }
+  .hotspot .tag {
+    margin-top: 3px;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    background: rgba(11, 20, 34, 0.94);
+    color: var(--ink);
+    border: 1px solid #355270;
+    padding: 3px 9px;
+    font-size: 11.5px;
+    font-weight: 700;
+    white-space: nowrap;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.78);
+  }
+  .hotspot.is-person .tag { border-color: rgba(255, 170, 59, 0.55); }
+  .hotspot.is-main .tag { border-color: rgba(255, 62, 102, 0.65); }
   .cost-pill {
     padding: 1px 6px;
     font-size: 10.5px;
@@ -182,20 +202,22 @@
     white-space: nowrap;
     flex-shrink: 0;
   }
-  .cost-free { background: rgba(55, 232, 255, 0.12); color: var(--cyan); }
-  .cost-1 { background: rgba(255, 170, 59, 0.2); color: var(--amber); }
-  .cost-done { background: rgba(132, 163, 194, 0.18); color: #b7d2eb; }
+  .cost-free { background: rgba(55, 232, 255, 0.14); color: var(--cyan); }
+  .cost-1 { background: rgba(255, 170, 59, 0.22); color: var(--amber); }
+  .cost-done { background: rgba(132, 163, 194, 0.2); color: #b7d2eb; }
   .cost-main { background: var(--red); color: #fff; }
 
-  .m-comms  { left: 4%;  top: 15%; width: 220px; }
-  .m-route  { left: 36%; top: 12%; width: 280px; }
-  .m-term   { right: 4%; top: 15%; width: 230px; }
-  .m-doc-a  { left: 20%; top: 38%; width: 255px; }
-  .m-doc-b  { left: 49%; top: 38%; width: 255px; }
-  .m-obj-d  { right: 5%; top: 40%; width: 250px; }
-  .m-log    { left: 5%;  bottom: 16%; width: 230px; }
-  .m-deck   { left: 29%; bottom: 15%; width: 230px; }
-  .m-strike { right: 5%; bottom: 13%; width: 270px; }
+  .m-comms  { left: 4.5%;  top: 14%; width: 185px; --rot: -3deg;  --img-h: 155px; z-index: 4; }
+  .m-route  { left: 39%;   top: 8%;  width: 210px; --rot: 1.5deg; --img-h: 158px; z-index: 5; }
+  .m-term   { right: 5%;   top: 13%; width: 185px; --rot: 3deg;   --img-h: 162px; z-index: 4; }
+
+  .m-doc-a  { left: 24%;   top: 33%; width: 172px; --rot: -4deg;  --img-h: 170px; z-index: 7; }
+  .m-doc-b  { left: 47%;   top: 35%; width: 165px; --rot: 3.5deg; --img-h: 170px; z-index: 8; }
+  .m-obj-d  { left: 66%;   top: 33%; width: 180px; --rot: 4deg;   --img-h: 152px; z-index: 6; }
+
+  .m-log    { left: 5.5%;  bottom: 14%; width: 175px; --rot: -5deg;  --img-h: 158px; z-index: 6; }
+  .m-deck   { left: 24.5%; bottom: 12%; width: 175px; --rot: 4deg;   --img-h: 152px; z-index: 7; }
+  .m-strike { right: 5%;   bottom: 10%; width: 185px; --rot: -2.5deg;--img-h: 168px; z-index: 9; }
 
   .console-memo {
     position: absolute;
@@ -257,11 +279,14 @@
   .close-btn:hover { background: #183454; color: #fff; }
 
   .panel-box {
-    background: linear-gradient(165deg, #0d192b, #070e19);
-    border: 1px solid var(--panel-edge);
+    background:
+      linear-gradient(165deg, rgba(11, 22, 38, 0.84), rgba(6, 12, 22, 0.90)),
+      url("../assets/art/ring-desk/tex-dark-brass.webp") center/cover no-repeat,
+      #070e19;
+    border: 2px solid #35506d;
     border-top: 3px solid var(--cyan);
     padding: 20px;
-    box-shadow: 0 22px 54px rgba(0, 0, 0, 0.9);
+    box-shadow: 0 22px 54px rgba(0, 0, 0, 0.92);
     clear: both;
   }
   .dual-panels {
@@ -274,11 +299,14 @@
   @media (max-width: 780px) { .dual-panels { grid-template-columns: 1fr; } }
 
   .sheet-panel {
-    background: linear-gradient(170deg, #0d192b, #08101c);
-    border: 1px solid var(--panel-edge);
+    background:
+      linear-gradient(170deg, rgba(10, 20, 35, 0.78), rgba(6, 13, 24, 0.88)),
+      url("../assets/art/ring-desk/tex-slate-glass.webp") center/cover no-repeat,
+      #08101c;
+    border: 1px solid #345679;
     padding: 18px;
     position: relative;
-    box-shadow: 0 18px 42px rgba(0, 0, 0, 0.82);
+    box-shadow: 0 18px 42px rgba(0, 0, 0, 0.85);
   }
   .sheet-panel h3 {
     margin: 0 0 8px 0;
@@ -424,58 +452,49 @@
   <button type="button" class="console-reset" id="btnReset">重啟控制室</button>
 
   <div class="mod-grid">
-    <button type="button" class="mod-tile m-comms" id="modRadio">
-      <div class="mod-code"><span>COMMS // 地對環通訊</span><span class="cost-pill cost-1" id="costRadio">1 格</span></div>
-      <div class="mod-title">地對環通訊機</div>
-      <div class="mod-sub" id="subRadio">接通地球家庭通話與匯款回執</div>
+    <button type="button" class="hotspot m-comms" id="modRadio">
+      <img src="../assets/art/ring-desk/earth-comms.webp" alt="地對環通訊機">
+      <span class="tag"><span>地對環通訊機</span><span class="cost-pill cost-1" id="costRadio">1 格</span></span>
     </button>
 
-    <button type="button" class="mod-tile m-route" id="modRoute">
-      <div class="mod-code"><span>WORKORDER // 匯流排</span><span class="cost-pill cost-free" id="costRoute">0 格</span></div>
-      <div class="mod-title">工單匯流板</div>
-      <div class="mod-sub">串聯遙測與工單、決定工程處置路線</div>
+    <button type="button" class="hotspot m-route" id="modRoute">
+      <img src="../assets/art/ring-desk/patch-bay.webp" alt="工單匯流板">
+      <span class="tag"><span>工單匯流板</span><span class="cost-pill cost-free" id="costRoute">0 格</span></span>
     </button>
 
-    <button type="button" class="mod-tile m-term" id="modCrt">
-      <div class="mod-code"><span>TELEMETRY // 光譜終端</span><span class="cost-pill cost-1" id="costCrt">1 格</span></div>
-      <div class="mod-title" id="titleCrt">工程光譜終端</div>
-      <div class="mod-sub" id="subCrt">藍綠波段校驗與異常路由追蹤</div>
+    <button type="button" class="hotspot m-term" id="modCrt">
+      <img src="../assets/art/ring-desk/spectrum-scope.webp" alt="工程光譜終端">
+      <span class="tag"><span id="titleCrt">工程光譜終端</span><span class="cost-pill cost-1" id="costCrt">1 格</span></span>
     </button>
 
-    <button type="button" class="mod-tile m-doc-a" id="modDocA">
-      <div class="mod-code"><span>PANEL A // 區段工單</span><span class="cost-pill cost-free">0 格</span></div>
-      <div class="mod-title" id="titleDocA">SEG-19 驗收工單</div>
-      <div class="mod-sub" id="subDocA">檢視 5 筆區段驗收與能源帳務明細</div>
+    <button type="button" class="hotspot m-doc-a" id="modDocA">
+      <img src="../assets/art/ring-desk/work-slate-a.webp" alt="區段工單板">
+      <span class="tag"><span id="titleDocA">SEG-19 驗收工單</span><span class="cost-pill cost-free">0 格</span></span>
     </button>
 
-    <button type="button" class="mod-tile m-doc-b" id="modDocB">
-      <div class="mod-code"><span>PANEL B // 地面遙測</span><span class="cost-pill cost-free">0 格</span></div>
-      <div class="mod-title" id="titleDocB">地面光照遙測表</div>
-      <div class="mod-sub" id="subDocB">檢視 5 筆北港日照／投射港連動數據</div>
+    <button type="button" class="hotspot m-doc-b" id="modDocB">
+      <img src="../assets/art/ring-desk/work-slate-b.webp" alt="地面遙測板">
+      <span class="tag"><span id="titleDocB">地面光照遙測表</span><span class="cost-pill cost-free">0 格</span></span>
     </button>
 
-    <button type="button" class="mod-tile m-obj-d is-person" id="modObjD">
-      <div class="mod-code"><span>PERSONNEL // 同梯／神職</span><span class="cost-pill cost-1" id="costObjD">1 格</span></div>
-      <div class="mod-title" id="titleObjD">永夜酒吧老友</div>
-      <div class="mod-sub" id="subObjD">處理同梯工程師與教廷交代事項</div>
+    <button type="button" class="hotspot m-obj-d is-person" id="modObjD">
+      <img id="imgObjD" src="../assets/art/ring-desk/whiskey-coil.webp" alt="同梯與教廷信物">
+      <span class="tag"><span id="titleObjD">永夜酒吧老友</span><span class="cost-pill cost-1" id="costObjD">1 格</span></span>
     </button>
 
-    <button type="button" class="mod-tile m-log" id="modLog">
-      <div class="mod-code"><span>JOURNAL // 信念與記憶</span><span class="cost-pill cost-free">0 格</span></div>
-      <div class="mod-title">值班日誌</div>
-      <div class="mod-sub">檢視信念網連通狀態、關係與記憶</div>
+    <button type="button" class="hotspot m-log" id="modLog">
+      <img src="../assets/art/ring-desk/duty-journal.webp" alt="值班日誌">
+      <span class="tag"><span>值班日誌</span><span class="cost-pill cost-free">0 格</span></span>
     </button>
 
-    <button type="button" class="mod-tile m-deck" id="modDeck">
-      <div class="mod-code"><span>ARCANA // 彩繪玻璃牌匣</span><span class="cost-pill cost-free">0 格</span></div>
-      <div class="mod-title">霓虹牌組匣</div>
-      <div class="mod-sub">檢視已裝備與解鎖的賽博聖像牌</div>
+    <button type="button" class="hotspot m-deck" id="modDeck">
+      <img src="../assets/art/ring-desk/relik-deckbox.webp" alt="霓虹牌組匣">
+      <span class="tag"><span>霓虹牌組匣</span><span class="cost-pill cost-free">0 格</span></span>
     </button>
 
-    <button type="button" class="mod-tile m-strike is-main" id="modStrike">
-      <div class="mod-code"><span>DEPLOY // 主線行動</span><span class="cost-pill cost-main" id="costStrike">1 格</span></div>
-      <div class="mod-title" id="titleStrike">區段驗收壓測</div>
-      <div class="mod-sub">鎖定處置路線並迎戰今日合規／壓測核心</div>
+    <button type="button" class="hotspot m-strike is-main" id="modStrike">
+      <img src="../assets/art/ring-desk/override-switch.webp" alt="主線行動啟動盒">
+      <span class="tag"><span id="titleStrike">區段驗收壓測</span><span class="cost-pill cost-main" id="costStrike">1 格</span></span>
     </button>
   </div>
 
@@ -725,12 +744,15 @@
     document.getElementById('costStrike').textContent = state.completed ? '已結案' : '1 格';
 
     document.getElementById('titleDocA').textContent = dui.docATitle;
-    document.getElementById('subDocA').textContent = dui.docASub;
     document.getElementById('titleDocB').textContent = dui.docBTitle;
-    document.getElementById('subDocB').textContent = dui.docBSub;
     document.getElementById('titleCrt').textContent = dui.crtTitle;
     document.getElementById('titleObjD').textContent = dui.objDTitle;
     document.getElementById('titleStrike').textContent = dui.strikeTitle;
+    const imgObjD = document.getElementById('imgObjD');
+    if (imgObjD) {
+      imgObjD.src = dNum <= 2 ? '../assets/art/ring-desk/whiskey-coil.webp' : '../assets/art/ring-desk/oracle-seal.webp';
+      imgObjD.alt = dui.objDTitle;
+    }
 
     const memo = document.getElementById('consoleMemo');
     if (state.completed) {
