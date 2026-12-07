@@ -1528,10 +1528,18 @@
         const pillTxt = act.bondType === 'romance' ? '感情線・多線並行' : act.bondType === 'secret' ? '暗藏線' : '線人關係';
         const lvTxt = b ? ` · Lv.${b.level}` : '';
         const statusTxt = done ? '已完成' : cooled ? `已降溫・需 ${cost} 格補救` : `${cost} 格`;
+        const thumbHtml = npcId
+          ? `<img class="offduty-avatar" src="assets/art/portraits/${npcId}.webp" alt="${REL_LABELS[npcId] || npcId}">`
+          : '<div class="offduty-wave-icon">12ms</div>';
         return `<button type="button" class="offduty-card ${done ? 'done' : ''} ${cooled ? 'cooled' : ''}" data-offid="${aid}" ${done ? 'disabled' : ''}>
-          <div><span class="bond-pill ${pillCls}">${pillTxt}${lvTxt}</span><strong style="float:right;font-size:11.5px;">${statusTxt}</strong></div>
-          <div style="font-weight:800;margin:4px 0;">${act.title}</div>
-          <div style="font-size:12px;color:#4a4337;">${act.summary}</div>
+          <div class="offduty-card-inner">
+            ${thumbHtml}
+            <div style="flex:1;min-width:0;">
+              <div><span class="bond-pill ${pillCls}">${pillTxt}${lvTxt}</span><strong style="float:right;font-size:11.5px;">${statusTxt}</strong></div>
+              <div style="font-weight:800;margin:4px 0;">${act.title}</div>
+              <div style="font-size:12px;color:#4a4337;">${act.summary}</div>
+            </div>
+          </div>
         </button>`;
       }).join('');
 
@@ -1540,7 +1548,7 @@
         <div class="real-paper" id="storyOffDutyPanel">
           <h3 style="margin-top:0;">DAY ${dNum} 下班空檔｜剩餘 <span id="storyOffDutyAp">${st.bondAp}</span>/${bCap} 格${bonusBadge}</h3>
           ${hookHtml}${cardHtml}${synHtml}
-          <div style="font-size:13px;color:#4a4337;">感情線不互搶、可多線並行；線人超過寬限天數未聯絡會降溫，需花 2 格補救。</div>
+          <div style="font-size:13px;color:#4a4337;">點選人物進入互動場景（多線並行不互搶）；點選暗藏線可校準示波器波形。</div>
           <div class="offduty-grid" id="storyOffDutyGrid">${cardsHtml}</div>
           <div id="storyOffDutyFeedback" style="min-height:20px;"></div>
           <div style="margin-top:12px;display:flex;justify-content:flex-end;">
@@ -1549,25 +1557,146 @@
         </div>
       `);
 
+      function openVnScene(aid, act) {
+        const cur = getSt();
+        const npcId = act.npcId;
+        const b = npcId && cur.bonds && cur.bonds[npcId];
+        const cost = BA.story.getBondCost(cur, npcId, act.cost == null ? 1 : act.cost);
+        if (cur.bondAp < cost) {
+          const fb = document.getElementById('storyOffDutyFeedback');
+          if (fb) fb.innerHTML = `<div class="paper-quote-light">空檔不足（需要 ${cost} 格）。可結束今晚前往下一天。</div>`;
+          return;
+        }
+        const choices = act.bondType === 'romance'
+          ? [
+            { label: '「今晚先不聊案子，我也想多聽聽妳的事。」', reply: '她微微笑了起來，眼角的緊繃肉眼可見地鬆開：「那說好了，這段空檔只算我們兩個人的。」' },
+            { label: '「這陣子辛苦妳了，有我在後面撐著。」', reply: '她輕輕點頭把話記進心裡：「有你這句話，再難熬的夜班都沒那麼怕了。」' },
+          ]
+          : [
+            { label: '「規矩我懂，這份情我記著，後面的帳我們一起扛。」', reply: '他把領口拉正，神色篤定不少：「有你這句準話，我就把壓箱底的消息繼續替你盯著。」' },
+            { label: '「最近風聲緊，你先顧好自己，有異狀隨時通知。」', reply: '他愣了一下隨即笑出聲：「謝了，還有人惦記著總比一個人死撐好得多。」' },
+          ];
+        openProp(`
+          <div class="real-paper" id="storyVnScene">
+            <div class="vn-stage">
+              <div>
+                <img class="vn-portrait" src="assets/art/portraits/${npcId}.webp" alt="${REL_LABELS[npcId] || npcId}">
+                <div style="margin-top:6px;font-size:12px;text-align:center;color:#4a4337;"><strong>${REL_LABELS[npcId] || npcId}</strong>${b ? ` · Lv.${b.level}` : ''}</div>
+              </div>
+              <div>
+                <h3 style="margin-top:0;">${act.title}（消耗 ${cost} 格）</h3>
+                <div style="font-size:12.5px;color:#4a4337;">${act.summary}</div>
+                <div class="paper-quote-light">${act.dialogue}</div>
+                <div class="vn-choices" id="storyVnChoices">
+                  ${choices.map((c, idx) => `<button type="button" class="vn-choice-btn" data-choice="${idx}">${c.label}</button>`).join('')}
+                </div>
+                <div id="storyVnOutcome" style="margin-top:10px;"></div>
+              </div>
+            </div>
+          </div>
+        `);
+        stage.querySelectorAll('.vn-choice-btn').forEach((cbtn) => {
+          cbtn.onclick = () => {
+            const idx = Number(cbtn.dataset.choice);
+            const r = BA.story.performOffDuty(getSt(), aid);
+            if (!r.ok) return;
+            setSt(r.state);
+            renderDesk();
+            const newSyn = BA.story.getRomanceSynergy(r.state);
+            const recNote = r.bondChange && r.bondChange.recoveredFromCooling ? '<div><strong>★ 線人關係已回暖！</strong></div>' : '';
+            const synNote = newSyn.active ? '<div><strong>★ 雙線感情加成已啟動！</strong></div>' : '';
+            const lvNote = r.bondChange ? `<div>目前羈絆等級：<strong>Lv.${r.bondChange.toLevel}</strong>（剩餘 ${r.state.bondAp} 格）</div>` : '';
+            const choicesWrap = document.getElementById('storyVnChoices');
+            if (choicesWrap) choicesWrap.style.display = 'none';
+            document.getElementById('storyVnOutcome').innerHTML = `
+              <div class="paper-quote-light" style="border-left-color:#c24b2c;">
+                <div>${choices[idx].reply}</div>
+                ${lvNote}${recNote}${synNote}
+              </div>
+              <div style="margin-top:12px;">
+                <button type="button" class="paper-btn-red" id="storyVnReturn">返回下班空檔 →</button>
+              </div>
+            `;
+            document.getElementById('storyVnReturn').onclick = () => openOffDuty(null);
+          };
+        });
+      }
+
+      function openSecretWave(aid, act) {
+        const cur = getSt();
+        const cost = act.cost == null ? 1 : act.cost;
+        if (cur.bondAp < cost) {
+          const fb = document.getElementById('storyOffDutyFeedback');
+          if (fb) fb.innerHTML = `<div class="paper-quote-light">空檔不足（需要 ${cost} 格）。可結束今晚前往下一天。</div>`;
+          return;
+        }
+        const wavePath = (shiftPx) => {
+          const pts = [];
+          for (let x = 0; x <= 420; x += 10) {
+            const y = 55 + Math.sin((x + shiftPx * 3.5) * 0.045) * 28 + Math.cos((x + shiftPx * 3.5) * 0.09) * 10;
+            pts.push(`${x},${y.toFixed(1)}`);
+          }
+          return 'M ' + pts.join(' L ');
+        };
+        openProp(`
+          <div class="real-paper" id="storySecretWave">
+            <h3 style="margin-top:0;">${act.title}（示波器相位對齊・消耗 ${cost} 格）</h3>
+            <p style="font-size:13px;margin:0 0 8px 0;">左右拖曳下方的相位滑桿，將「實測封包波（琥珀）」與「基準波（青綠）」誤差對齊至 <strong>±2 ms 以內</strong>：</p>
+            <div class="wave-scope-box">
+              <svg class="wave-scope-svg" viewBox="0 0 420 110" preserveAspectRatio="none">
+                <path d="${wavePath(0)}" fill="none" stroke="#37e8ff" stroke-width="2" opacity="0.65"/>
+                <path id="storyWaveUser" d="${wavePath(18)}" fill="none" stroke="#ffaa3b" stroke-width="2.5"/>
+              </svg>
+              <div style="display:flex;justify-content:space-between;font-family:monospace;font-size:12px;margin-top:6px;">
+                <span>基準目標：0 ms</span>
+                <span id="storyWaveErr" style="color:#ffaa3b;">目前誤差：+18 ms</span>
+              </div>
+              <input type="range" id="storyWaveSlider" min="-30" max="30" step="1" value="18" style="width:100%;margin-top:8px;accent-color:#37e8ff;">
+            </div>
+            <div id="storySecretOutcome"></div>
+          </div>
+        `);
+        const sl = document.getElementById('storyWaveSlider');
+        const userWave = document.getElementById('storyWaveUser');
+        const errLbl = document.getElementById('storyWaveErr');
+        let solved = false;
+        sl.oninput = () => {
+          if (solved) return;
+          const off = Number(sl.value);
+          userWave.setAttribute('d', wavePath(off));
+          errLbl.textContent = `目前誤差：${off >= 0 ? '+' : ''}${off} ms`;
+          if (Math.abs(off) <= 2) {
+            solved = true;
+            sl.disabled = true;
+            userWave.setAttribute('stroke', '#37e8ff');
+            errLbl.style.color = '#37e8ff';
+            errLbl.textContent = '相位同步鎖定（±2 ms）！';
+            const r = BA.story.performOffDuty(getSt(), aid);
+            if (r.ok) {
+              setSt(r.state);
+              renderDesk();
+            }
+            document.getElementById('storySecretOutcome').innerHTML = `
+              <div class="paper-quote-light" style="border-left-color:var(--sd-teal);">
+                <div>${act.dialogue}</div>
+                ${act.secretClue ? `<div style="margin-top:4px;"><strong>已寫入暗線紀錄：</strong>${act.secretClue}</div>` : ''}
+              </div>
+              <div style="margin-top:12px;">
+                <button type="button" class="paper-btn-red" id="storySecretReturn">返回下班空檔 →</button>
+              </div>
+            `;
+            document.getElementById('storySecretReturn').onclick = () => openOffDuty(null);
+          }
+        };
+      }
+
       stage.querySelectorAll('.offduty-card').forEach((btn) => {
         btn.onclick = () => {
           const aid = btn.dataset.offid;
           const act = offMap[aid];
-          const r = BA.story.performOffDuty(getSt(), aid);
-          const fb = document.getElementById('storyOffDutyFeedback');
-          if (!r.ok) {
-            if (r.reason === 'no-bond-ap') fb.innerHTML = `<div class="paper-quote-light">空檔不足（需要 ${r.cost} 格）。可結束今晚前往下一天。</div>`;
-            return;
-          }
-          setSt(r.state);
-          renderDesk();
-          const newSyn = BA.story.getRomanceSynergy(r.state);
-          const recNote = r.bondChange && r.bondChange.recoveredFromCooling ? '（線人關係已回暖！）' : '';
-          const synNote = newSyn.active ? '<div><strong>★ 雙線感情加成已啟動！</strong></div>' : '';
-          const clueNote = act && act.secretClue ? `<div><strong>解鎖暗線紀錄：</strong>${act.secretClue}</div>` : '';
-          openOffDuty(null);
-          const fbNew = document.getElementById('storyOffDutyFeedback');
-          if (fbNew) fbNew.innerHTML = `<div class="paper-quote-light"><strong>${act.title}${recNote}：</strong>${act.dialogue}${clueNote}${synNote}</div>`;
+          if (!act) return;
+          if (act.npcId) openVnScene(aid, act);
+          else openSecretWave(aid, act);
         };
       });
 

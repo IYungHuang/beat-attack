@@ -86,7 +86,18 @@ try {
   await g.page.waitForSelector('#storyDesk[data-faction="ring"]:not([hidden])', { timeout: T(5000) });
   await g.page.waitForSelector('#ringOffDutyPanel', { timeout: T(5000) });
   await g.page.click('.offduty-card[data-offid="suhe"]');
+  await g.page.waitForSelector('#ringVnScene');
+  await g.page.waitForFunction(() => { const img = document.querySelector('#ringVnScene .vn-portrait'); return img && img.complete && img.naturalWidth > 0; });
+  await g.page.click('.vn-choice-btn[data-choice="0"]');
+  await g.page.waitForSelector('#ringVnReturn');
+  await g.page.click('#ringVnReturn');
+  await g.page.waitForSelector('#ringOffDutyPanel');
   await g.page.click('.offduty-card[data-offid="shenlan"]');
+  await g.page.waitForSelector('#ringVnScene');
+  await g.page.click('.vn-choice-btn[data-choice="1"]');
+  await g.page.waitForSelector('#ringVnReturn');
+  await g.page.click('#ringVnReturn');
+  await g.page.waitForSelector('#ringOffDutyPanel');
   await g.page.click('#ringEndOffDuty');
   await g.page.waitForSelector('#ringAfterResult', { timeout: T(5000) });
   assert.match(await g.page.locator('#ringAfterResult h3').innerText(), /DAY 2 值班/);

@@ -149,7 +149,18 @@ try {
   await g.page.waitForSelector('#storyDesk:not([hidden])', { timeout: T(5000) });
   await g.page.waitForSelector('#storyOffDutyPanel', { timeout: T(5000) });
   await g.page.click('.offduty-card[data-offid="xiaoman"]');
+  await g.page.waitForSelector('#storyVnScene');
+  await g.page.waitForFunction(() => { const img = document.querySelector('#storyVnScene .vn-portrait'); return img && img.complete && img.naturalWidth > 0; });
+  await g.page.click('.vn-choice-btn[data-choice="0"]');
+  await g.page.waitForSelector('#storyVnReturn');
+  await g.page.click('#storyVnReturn');
+  await g.page.waitForSelector('#storyOffDutyPanel');
   await g.page.click('.offduty-card[data-offid="linwei"]');
+  await g.page.waitForSelector('#storyVnScene');
+  await g.page.click('.vn-choice-btn[data-choice="1"]');
+  await g.page.waitForSelector('#storyVnReturn');
+  await g.page.click('#storyVnReturn');
+  await g.page.waitForSelector('#storyOffDutyPanel');
   await g.page.click('#storyEndOffDuty');
   await g.page.waitForSelector('#storyMorningHook', { timeout: T(5000) });
   assert.match(await g.page.locator('#storyMorningHook h3').innerText(), /DAY 2 清晨/);
