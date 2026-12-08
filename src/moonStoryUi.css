@@ -1,20 +1,16 @@
-/* W57 月球篇・靜謐大穹頂內室帳本正式介面樣式（嚴格限定於 #storyDesk[data-faction="moon"] 與 .moon-prop-dialog） */
+/* W59 月球篇・靜謐大穹頂擬真實物互動桌面樣式（嚴格限定於 #storyDesk[data-faction="moon"] 與 .moon-prop-dialog） */
 #storyDesk[data-faction="moon"] {
-  --moon-bg: #e9eef4;
+  --moon-bg: #e4ebf2;
   --moon-panel: #f7f9fc;
-  --moon-panel-edge: #c4d1df;
-  --moon-accent: #2b7cb3;
-  --moon-accent-soft: #e1eef7;
+  --moon-panel-edge: #bdccdb;
+  --moon-accent: #246ea0;
   --moon-gold: #8c6d3f;
-  --moon-ink: #162230;
-  --moon-muted: #5b6f85;
+  --moon-ink: #14202e;
+  --moon-muted: #53687e;
   position: fixed;
   inset: 0;
   z-index: 40;
-  background:
-    radial-gradient(ellipse at 50% -10%, rgba(235, 244, 252, 0.72) 0%, rgba(226, 234, 242, 0.80) 100%),
-    url("../assets/art/moon-desk/dome-desk-bg.webp") center/cover no-repeat,
-    #e9eef4;
+  background: var(--moon-bg);
   color: var(--moon-ink);
   font-family: "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", system-ui, sans-serif;
   user-select: none;
@@ -25,19 +21,11 @@
   position: relative;
   width: 100%;
   height: 100%;
+  background:
+    radial-gradient(ellipse at 50% 8%, rgba(255, 255, 255, 0.24) 0%, rgba(215, 226, 238, 0.28) 100%),
+    url("../assets/art/moon-desk/dome-desk-bg.webp") center/cover no-repeat,
+    #e4ebf2;
   overflow: hidden;
-}
-
-#storyDesk[data-faction="moon"] .moon-dome-grid {
-  position: absolute;
-  inset: 0;
-  background-image:
-    radial-gradient(circle at 50% 42%, transparent 24%, rgba(43, 124, 179, 0.08) 24.3%, transparent 24.6%),
-    radial-gradient(circle at 50% 42%, transparent 42%, rgba(43, 124, 179, 0.06) 42.3%, transparent 42.6%),
-    linear-gradient(90deg, rgba(43, 124, 179, 0.04) 1px, transparent 1px),
-    linear-gradient(0deg, rgba(43, 124, 179, 0.04) 1px, transparent 1px);
-  background-size: 100% 100%, 100% 100%, 64px 64px, 64px 64px;
-  pointer-events: none;
 }
 
 #storyDesk[data-faction="moon"] .moon-hud {
@@ -48,10 +36,11 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  background: rgba(249, 251, 253, 0.94);
+  background: rgba(250, 252, 255, 0.92);
   border: 1.5px solid var(--moon-panel-edge);
-  box-shadow: 0 8px 22px rgba(22, 34, 48, 0.08);
-  padding: 9px 14px;
+  box-shadow: 0 8px 22px rgba(20, 32, 46, 0.14);
+  backdrop-filter: blur(6px);
+  padding: 8px 14px;
   border-radius: 6px;
 }
 
@@ -64,21 +53,21 @@
 #storyDesk[data-faction="moon"] .moon-cell {
   width: 13px;
   height: 20px;
-  border: 1.5px solid #9eb4ca;
-  background: #e5ecf3;
+  border: 1.5px solid #96aec7;
+  background: #e3ebf3;
   border-radius: 2px;
   transition: all 0.2s ease;
 }
 
 #storyDesk[data-faction="moon"] .moon-cell.on {
-  background: linear-gradient(180deg, #56a8dc, #2b7cb3);
-  border-color: #1f618f;
-  box-shadow: 0 0 8px rgba(43, 124, 179, 0.32);
+  background: linear-gradient(180deg, #56a8dc, #246ea0);
+  border-color: #1c5780;
+  box-shadow: 0 0 8px rgba(36, 110, 160, 0.32);
 }
 
 #storyDesk[data-faction="moon"] .moon-cell.bond {
   border-color: #b79558;
-  background: #ece5d5;
+  background: #eee7d7;
 }
 
 #storyDesk[data-faction="moon"] .moon-cell.bond.on {
@@ -90,7 +79,7 @@
 #storyDesk[data-faction="moon"] .moon-pill-btn,
 .moon-prop-dialog .moon-btn,
 #storyDesk[data-faction="moon"] .moon-btn {
-  background: #ffffff;
+  background: rgba(255, 255, 255, 0.95);
   color: var(--moon-ink);
   border: 1.5px solid var(--moon-panel-edge);
   border-radius: 5px;
@@ -98,6 +87,7 @@
   font-size: 12.5px;
   font-weight: 700;
   cursor: pointer;
+  white-space: nowrap;
   transition: all 0.16s ease;
 }
 
@@ -106,24 +96,25 @@
 #storyDesk[data-faction="moon"] .moon-btn:hover {
   border-color: var(--moon-accent);
   color: var(--moon-accent);
-  background: #f2f7fb;
+  background: #f0f6fb;
 }
 
 .moon-prop-dialog .moon-btn-primary,
 #storyDesk[data-faction="moon"] .moon-btn-primary {
-  background: #2b7cb3;
+  background: #246ea0;
   color: #ffffff;
-  border: 1.5px solid #20618d;
+  border: 1.5px solid #1b5680;
   border-radius: 5px;
-  padding: 8px 16px;
-  font-size: 13.5px;
+  padding: 7px 15px;
+  font-size: 13px;
   font-weight: 800;
   cursor: pointer;
+  white-space: nowrap;
 }
 
 .moon-prop-dialog .moon-btn-primary:hover,
 #storyDesk[data-faction="moon"] .moon-btn-primary:hover {
-  background: #226694;
+  background: #1d5a85;
 }
 
 #storyDesk[data-faction="moon"] .moon-nav {
@@ -136,98 +127,112 @@
   gap: 8px;
 }
 
-#storyDesk[data-faction="moon"] .moon-desk-grid {
+/* 全畫面俯視桌面熱區 */
+#storyDesk[data-faction="moon"] .moon-tabletop {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
+#storyDesk[data-faction="moon"] .moon-hotspot {
   position: absolute;
-  inset: 74px 20px 70px 20px;
-  display: grid;
-  grid-template-columns: 1.15fr 1fr 1fr;
-  gap: 16px;
-  align-items: stretch;
-}
-
-@media (max-width: 980px) {
-  #storyDesk[data-faction="moon"] .moon-desk-grid {
-    grid-template-columns: 1fr;
-    overflow-y: auto;
-  }
-}
-
-#storyDesk[data-faction="moon"] .moon-card {
-  background: rgba(250, 252, 255, 0.94);
-  border: 1.5px solid var(--moon-panel-edge);
-  border-radius: 8px;
-  padding: 16px 18px;
-  box-shadow: 0 10px 26px rgba(22, 34, 48, 0.06);
+  cursor: pointer;
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  overflow-y: auto;
-}
-
-#storyDesk[data-faction="moon"] .moon-card-kicker {
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: 0.14em;
-  color: var(--moon-accent);
-  text-transform: uppercase;
-}
-
-#storyDesk[data-faction="moon"] .moon-card-title {
-  margin: 0;
-  font-size: 17px;
-  font-weight: 800;
-  color: var(--moon-ink);
-}
-
-#storyDesk[data-faction="moon"] .moon-prop-banner {
-  width: 100%;
-  height: 118px;
-  object-fit: cover;
-  border-radius: 6px;
-  border: 1px solid #c9d6e4;
-}
-
-#storyDesk[data-faction="moon"] .moon-prop-btn {
-  display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  width: 100%;
-  text-align: left;
-  background: #f4f7fb;
-  border: 1.5px solid #cfdbe8;
-  border-radius: 6px;
-  padding: 10px 12px;
+  background: none;
+  border: none;
+  padding: 0;
+  transform: rotate(var(--rot, 0deg));
+  transition: transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1), filter 0.22s ease;
+}
+
+#storyDesk[data-faction="moon"] .moon-hotspot:hover:not(:disabled) {
+  transform: rotate(0deg) translateY(-6px) scale(1.045);
+  filter: drop-shadow(0 0 18px rgba(36, 110, 160, 0.48));
+  z-index: 19 !important;
+}
+
+#storyDesk[data-faction="moon"] .moon-hotspot.is-romance:hover:not(:disabled),
+#storyDesk[data-faction="moon"] .moon-hotspot.is-active-glow {
+  filter: drop-shadow(0 0 18px rgba(140, 109, 63, 0.55));
+}
+
+#storyDesk[data-faction="moon"] .moon-hotspot.is-main:hover:not(:disabled) {
+  filter: drop-shadow(0 0 18px rgba(43, 124, 179, 0.65));
+}
+
+#storyDesk[data-faction="moon"] .moon-hotspot img {
+  display: block;
+  max-width: 100%;
+  max-height: var(--img-h, 170px);
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  pointer-events: none;
+  filter: drop-shadow(0 16px 20px rgba(15, 25, 38, 0.42));
+}
+
+#storyDesk[data-faction="moon"] .moon-tag {
+  margin-top: 4px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: rgba(250, 252, 255, 0.94);
   color: var(--moon-ink);
-  cursor: pointer;
-  transition: all 0.16s ease;
+  border: 1.5px solid #bccbda;
+  border-radius: 4px;
+  padding: 3px 9px;
+  font-size: 11.5px;
+  font-weight: 800;
+  white-space: nowrap;
+  box-shadow: 0 5px 14px rgba(16, 28, 42, 0.16);
 }
 
-#storyDesk[data-faction="moon"] .moon-prop-btn:hover {
-  border-color: var(--moon-accent);
-  background: #eaf3fa;
+#storyDesk[data-faction="moon"] .moon-cost-pill {
+  padding: 1px 6px;
+  font-size: 10.5px;
+  font-weight: 800;
+  border-radius: 3px;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
-#storyDesk[data-faction="moon"] .moon-prop-btn.is-done {
-  border-color: #84b4d6;
-  background: #edf5fb;
-}
+#storyDesk[data-faction="moon"] .cost-free { background: #e3f1fa; color: #1e6291; }
+#storyDesk[data-faction="moon"] .cost-1 { background: #f4ebd8; color: #7d5b24; }
+#storyDesk[data-faction="moon"] .cost-done { background: #e6ecf2; color: #5b7085; }
+#storyDesk[data-faction="moon"] .cost-main { background: #246ea0; color: #ffffff; }
 
+/* 8 件實物桌面座標（比照戴森環與地球木桌分佈） */
+#storyDesk[data-faction="moon"] .m-chime      { left: 6%;    top: 14%; width: 175px; --rot: -3deg;  --img-h: 152px; z-index: 4; }
+#storyDesk[data-faction="moon"] .m-scale      { left: 40%;   top: 10%; width: 200px; --rot: 1.5deg; --img-h: 164px; z-index: 5; }
+#storyDesk[data-faction="moon"] .m-calibrator { right: 6%;   top: 14%; width: 195px; --rot: 3deg;   --img-h: 156px; z-index: 4; }
+
+#storyDesk[data-faction="moon"] .m-ledger     { left: 20%;   top: 39%; width: 225px; --rot: -3.5deg;--img-h: 174px; z-index: 7; }
+#storyDesk[data-faction="moon"] .m-lily       { left: 50%;   top: 37%; width: 165px; --rot: 2deg;   --img-h: 174px; z-index: 8; }
+#storyDesk[data-faction="moon"] .m-folder     { right: 10%;  top: 40%; width: 195px; --rot: 4deg;   --img-h: 164px; z-index: 6; }
+
+#storyDesk[data-faction="moon"] .m-archive    { left: 6.5%;  bottom: 13%; width: 185px; --rot: -4deg;  --img-h: 162px; z-index: 6; }
+#storyDesk[data-faction="moon"] .m-seal       { right: 7%;   bottom: 12%; width: 195px; --rot: -2.5deg;--img-h: 162px; z-index: 9; }
+
+/* 底部懸浮備忘條 */
 #storyDesk[data-faction="moon"] .moon-bottom-bar {
   position: absolute;
-  left: 20px;
-  right: 20px;
-  bottom: 14px;
+  left: 22%;
+  right: 22%;
+  bottom: 16px;
   z-index: 20;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  background: rgba(249, 251, 253, 0.95);
+  background: rgba(250, 252, 255, 0.94);
   border: 1.5px solid var(--moon-panel-edge);
+  border-left: 4px solid var(--moon-accent);
   border-radius: 6px;
-  padding: 10px 14px;
-  box-shadow: 0 8px 22px rgba(22, 34, 48, 0.08);
+  padding: 9px 14px;
+  box-shadow: 0 10px 26px rgba(18, 30, 44, 0.16);
+  backdrop-filter: blur(6px);
 }
 
 /* 道具彈窗 */
@@ -266,7 +271,7 @@
 .moon-quote-box {
   background: #ffffff;
   border: 1px solid #d5e0ec;
-  border-left: 4px solid #2b7cb3;
+  border-left: 4px solid #246ea0;
   border-radius: 4px;
   padding: 10px 12px;
   margin: 8px 0;
@@ -288,14 +293,14 @@
 }
 
 .moon-option:hover {
-  border-color: #2b7cb3;
+  border-color: #246ea0;
   background: #eff6fc;
 }
 
 .moon-option.selected {
-  border-color: #2b7cb3;
+  border-color: #246ea0;
   background: #e3f0fa;
-  box-shadow: inset 0 0 0 1px #2b7cb3;
+  box-shadow: inset 0 0 0 1px #246ea0;
 }
 
 /* 休班小劇場與信物收藏 */
@@ -319,7 +324,7 @@
 }
 
 .moon-prop-dialog .offduty-card:hover:not(:disabled) {
-  border-color: #2b7cb3;
+  border-color: #246ea0;
   background: #f1f7fc;
 }
 
