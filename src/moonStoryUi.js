@@ -582,23 +582,38 @@
 
     function openBriefing() {
       const st = BA.story.normalize(getState(), 'moon');
+      const def = BA.story.getDayDef(st);
       const params = BA.story.buildMatchParams(st);
-      const b = params.bondSupport || {};
+      const meta = params.meta || {};
+      const b = meta.bondSupport || {};
+      const t = (params.growth && params.growth.talent) || {};
+      const titleText = meta.title || (def && def.title) || '合規審查對決';
+      const novaRoleText = meta.novaRole || (def && def.novaRole) || '穹頂合規終端';
+      const novaLvLabel = params.novaLevel === 'hard' ? '高壓' : (params.novaLevel === 'easy' ? '初階' : '標準');
+      const alertLabel = st.alert === 'high' ? '高' : (st.alert === 'med' ? '中' : '低');
+
       const bondParts = [];
-      if (b.startEnergy) bondParts.push(`起始能量 +${b.startEnergy}`);
-      if (b.controlResistPct) bondParts.push(`控制抗性 +${Math.round(b.controlResistPct * 100)}%`);
+      if (b.energyBonus) bondParts.push(`起始能量 +${b.energyBonus}`);
+      if (t.controlResistPct) bondParts.push(`控制抗性 +${Math.round(t.controlResistPct * 100)}%`);
       if (b.rhythmWinBonusMs) bondParts.push(`節奏判定 +${b.rhythmWinBonusMs}ms`);
-      if (b.comboGuard) bondParts.push('雙線感情護盾（開局防斷一次）');
+      if (b.synergyActive || t.comboGuard) bondParts.push('雙線感情護盾（開局防斷一次）');
       const bondLine = bondParts.length
         ? `<div class="moon-quote-box"><strong>★ 休班羈絆支援已生效：</strong>${bondParts.join('、')}</div>`
         : '';
 
+      const donePreps = Object.keys(st.done || {}).filter((k) => st.done[k] && def && def.actions && def.actions[k])
+        .map((k) => def.actions[k].label);
+      const prepLine = donePreps.length
+        ? `<div class="moon-quote-box"><strong>已納入內室籌備：</strong>${donePreps.join('；')}</div>`
+        : '';
+
       const dlg = openProp(`
         <div class="moon-quote-box">
-          <strong>Day ${st.day}｜${params.title}</strong><br>
-          對手協定：${params.novaRole}（${params.novaLevel}）<br>
-          初始能量：${params.startEnergy}｜警戒補正：${st.alert}
+          <strong>Day ${st.day}｜${titleText}</strong><br>
+          對手協定：${novaRoleText}（${novaLvLabel}）<br>
+          初始能量：${params.energy}｜審查警戒：${alertLabel}
         </div>
+        ${prepLine}
         ${bondLine}
         <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:12px;">
           <button type="button" class="moon-btn" id="moonBriefCancel">再檢查帳目</button>
