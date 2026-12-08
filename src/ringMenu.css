@@ -57,7 +57,7 @@ html[data-theme="neon"] .w-ring { display: inline; font: inherit !important; let
     outline: none;
     --arch: polygon(50% 0%, 92% 7%, 100% 16%, 100% 96%, 94% 100%, 6% 100%, 0% 96%, 0% 16%, 8% 7%);
     filter: drop-shadow(0 0 12px rgba(55, 232, 255, .42)) drop-shadow(0 12px 22px rgba(0, 0, 0, .78));
-    transition: transform .18s cubic-bezier(.2, .9, .3, 1.2), filter .18s;
+    transition: transform .38s cubic-bezier(.22, .61, .36, 1), filter .45s ease;
   }
   html[data-theme="neon"] #menu .btn-hero-match::before {
     content: "";
@@ -76,10 +76,15 @@ html[data-theme="neon"] .w-ring { display: inline; font: inherit !important; let
     display: block;
     clip-path: var(--arch);
     pointer-events: none;
-    opacity: 0;
-    background: repeating-linear-gradient(0deg, rgba(55, 232, 255, .2) 0 2px, transparent 2px 5px);
+    background:
+      radial-gradient(circle at 24% 28%, rgba(55, 232, 255, .42) 0%, transparent 52%),
+      radial-gradient(circle at 78% 66%, rgba(255, 63, 216, .36) 0%, transparent 54%),
+      linear-gradient(125deg, transparent 20%, rgba(255, 212, 102, .32) 48%, rgba(55, 232, 255, .28) 62%, transparent 82%);
+    background-size: 200% 200%;
+    opacity: .16;
     mix-blend-mode: screen;
-    transition: opacity .14s;
+    animation: ringGlassScatter 6.4s ease-in-out infinite;
+    transition: opacity .42s ease;
   }
   html[data-theme="neon"] #menu .btn-hero-match .hero-left {
     position: absolute;
@@ -149,16 +154,16 @@ html[data-theme="neon"] .w-ring { display: inline; font: inherit !important; let
 
   html[data-theme="neon"] #menu .btn-hero-match:hover,
   html[data-theme="neon"] #menu .btn-hero-match:focus-visible {
-    transform: translateY(-6px) scale(1.035);
+    transform: translateY(3px) scale(1.016);
     z-index: 4;
-    filter: drop-shadow(0 0 22px rgba(55, 232, 255, .72)) drop-shadow(0 0 10px rgba(255, 63, 216, .45));
+    animation: ringGlassAura 5.8s ease-in-out infinite;
   }
   html[data-theme="neon"] #menu .btn-hero-match:hover::before {
-    filter: saturate(1.16) contrast(1.06);
+    filter: saturate(1.18) contrast(1.08) brightness(1.02);
   }
   html[data-theme="neon"] #menu .btn-hero-match:hover::after,
   html[data-theme="neon"] #menu .btn-hero-match:focus-visible::after {
-    opacity: 1;
+    opacity: .62;
   }
   html[data-theme="neon"] #menu .btn-hero-match:hover .hero-title,
   html[data-theme="neon"] #menu .btn-hero-match:focus-visible .hero-title {
@@ -206,4 +211,40 @@ html[data-theme="neon"] .w-ring { display: inline; font: inherit !important; let
   html[data-theme="neon"] #mBuild { --panel: url(../assets/art/ring-wall/wall-deck.webp); }
   html[data-theme="neon"] #mShop { --panel: url(../assets/art/ring-wall/wall-market.webp); }
   html[data-theme="neon"] #mTrain { --panel: url(../assets/art/ring-wall/wall-train.webp); }
+}
+
+@keyframes ringGlassScatter {
+  0%, 100% { background-position: 0% 35%; }
+  50% { background-position: 100% 65%; }
+}
+
+@keyframes ringGlassAura {
+  0%, 100% {
+    filter: drop-shadow(0 0 14px rgba(55, 232, 255, .52)) drop-shadow(0 0 24px rgba(255, 63, 216, .28)) drop-shadow(0 6px 12px rgba(0, 0, 0, .86));
+  }
+  50% {
+    filter: drop-shadow(0 0 26px rgba(255, 212, 102, .52)) drop-shadow(0 0 32px rgba(55, 232, 255, .64)) drop-shadow(0 6px 12px rgba(0, 0, 0, .88));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-theme="neon"] #menu .btn-hero-match::after,
+  html[data-theme="neon"] #menu .btn-hero-match:hover,
+  html[data-theme="neon"] #menu .btn-hero-match:focus-visible {
+    animation: none;
+  }
+  html[data-theme="neon"] #menu .btn-hero-match:hover,
+  html[data-theme="neon"] #menu .btn-hero-match:focus-visible {
+    filter: drop-shadow(0 0 20px rgba(55, 232, 255, .58)) drop-shadow(0 6px 12px rgba(0, 0, 0, .86));
+  }
+}
+body.reduced-motion[data-theme="neon"] #menu .btn-hero-match::after,
+body.reduced-motion[data-theme="neon"] #menu .btn-hero-match:hover,
+body.reduced-motion[data-theme="neon"] #menu .btn-hero-match:focus-visible {
+  animation: none;
+}
+html[data-theme="neon"] body.reduced-motion #menu .btn-hero-match::after,
+html[data-theme="neon"] body.reduced-motion #menu .btn-hero-match:hover,
+html[data-theme="neon"] body.reduced-motion #menu .btn-hero-match:focus-visible {
+  animation: none;
 }
