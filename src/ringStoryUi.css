@@ -830,3 +830,38 @@ dialog.ring-prop-dialog::backdrop {
   background: radial-gradient(circle at 50% 50%, rgba(55, 232, 255, 0.08), rgba(4, 9, 16, 0.95));
   border: 1px solid #1c3552;
 }
+
+.ring-prop-dialog .vn-portrait.is-react {
+  animation: ringVnPulse 0.35s ease;
+}
+
+@keyframes ringVnPulse {
+  0% { transform: scale(0.985); filter: brightness(1.12); }
+  100% { transform: scale(1); filter: brightness(1); }
+}
+
+.ring-prop-dialog .keepsake-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(185px, 1fr));
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.ring-prop-dialog .keepsake-card {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: #0a1626;
+  border: 1px solid #2b4c70;
+  border-radius: 3px;
+  padding: 6px 8px;
+}
+
+.ring-prop-dialog .keepsake-img {
+  width: 46px;
+  height: 46px;
+  object-fit: cover;
+  border-radius: 3px;
+  border: 1px solid var(--ring-cyan);
+  flex-shrink: 0;
+}

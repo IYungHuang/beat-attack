@@ -28,6 +28,21 @@
     shenlan: '沈嵐（觀測廊星圖員）',
   };
 
+  const KEEPSAKES = {
+    suhe:      { img: 'assets/art/keepsakes/suhe-ampoule.webp', title: '冷卻抑制劑安瓶', desc: '蘇禾在 7 號醫療艙替你標號預留的備用安瓶。' },
+    shenlan:   { img: 'assets/art/keepsakes/shenlan-slide.webp', title: '地球星圖玻璃底片', desc: '沈嵐標記著北港暗橙微光的珍藏底片。' },
+    barfriend: { img: 'assets/art/keepsakes/barfriend-flask.webp', title: '陳烈的黑鋼酒壺', desc: '永夜酒吧吧台碰杯後留下的老友信物。' },
+  };
+
+  function renderKeepsakesHTML(st) {
+    const owned = Object.keys(KEEPSAKES).filter((id) => st.bonds && st.bonds[id] && st.bonds[id].level >= 1);
+    if (!owned.length) return '<p style="color:var(--ring-muted);font-size:12.5px;">尚未收到實體信物（於休班連線互動即可留存）。</p>';
+    return `<div class="keepsake-grid">${owned.map((id) => {
+      const k = KEEPSAKES[id];
+      return `<div class="keepsake-card"><img class="keepsake-img" src="${k.img}" alt="${k.title}"><div><div style="font-weight:800;font-size:12.5px;color:var(--ring-ink);">${k.title}</div><div style="font-size:11.5px;color:var(--ring-muted);">${k.desc}</div></div></div>`;
+    }).join('')}</div>`;
+  }
+
   function buildClueTextMap() {
     const map = {};
     const days = (BA.MISSIONS && BA.MISSIONS.ring && BA.MISSIONS.ring.days) || [];
@@ -664,6 +679,7 @@
           <div id="ringBeliefFb" style="min-height:18px;font-size:12px;color:var(--ring-amber);margin-top:6px;"></div>
           <h4 style="margin:12px 0 4px 0;">記憶節點</h4>${memHtml}
           <h4 style="margin:12px 0 6px 0;">雙軌羈絆與感情並行${syn.active ? '（★ 雙線感情加成已啟動）' : ''}</h4><ul style="margin:0;padding-left:18px;font-size:13px;">${bondHtml}</ul>
+          <h4 style="margin:12px 0 4px 0;">實體信物收藏</h4>${renderKeepsakesHTML(st)}
           <h4 style="margin:12px 0 6px 0;">人物關係</h4><ul style="margin:0;padding-left:18px;font-size:13px;">${relHtml}</ul>
           <h4 style="margin:12px 0 6px 0;">已記錄線索</h4>${clueHtml}
         </div>
@@ -846,11 +862,14 @@
           { label: '「休班時間就別提稽核單了，單純陪你待一會。」', reply: '對方靠向暖色燈影：「在這座永夜的環上，這句話比任何豁免令都管用。」' },
           { label: '「不管上面怎麼壓，我們這條線不會斷。」', reply: '對方眼神發亮：「說好了，明天輪值結束我還在老地方等你。」' },
         ];
+        const initPortrait = (b && b.cooled)
+          ? `assets/art/portraits/${npcId}-tense.webp`
+          : `assets/art/portraits/${npcId}.webp`;
         openModal(`
           <div class="panel-box" id="ringVnScene" style="border-top-color:var(--ring-amber);">
             <div class="vn-stage">
               <div>
-                <img class="vn-portrait" src="assets/art/portraits/${npcId}.webp" alt="${REL_LABELS[npcId] || npcId}">
+                <img class="vn-portrait" id="ringVnPortrait" src="${initPortrait}" alt="${REL_LABELS[npcId] || npcId}">
                 <div id="ringVnMeta" style="margin-top:6px;font-size:12px;text-align:center;color:var(--ring-muted);"><strong>${REL_LABELS[npcId] || npcId}</strong>${b ? ` · Lv.${b.level}` : ''}</div>
               </div>
               <div>
@@ -876,6 +895,16 @@
             const recNote = r.bondChange && r.bondChange.recoveredFromCooling ? '<div><strong style="color:var(--ring-cyan);">★ 線人關係已回暖！</strong></div>' : '';
             const synNote = newSyn.active ? '<div><strong style="color:var(--ring-amber);">★ 雙線感情加成已啟動！</strong></div>' : '';
             const lvNote = r.bondChange ? `<div>目前羈絆等級：<strong>Lv.${r.bondChange.toLevel}</strong>（剩餘 ${r.state.bondAp} 格）</div>` : '';
+            const expr = idx === 0 ? 'warm' : (act.bondType === 'romance' ? 'close' : 'warm');
+            const pImg = stage.querySelector('#ringVnPortrait');
+            if (pImg) {
+              pImg.src = `assets/art/portraits/${npcId}-${expr}.webp`;
+              pImg.classList.remove('is-react');
+              void pImg.offsetWidth;
+              pImg.classList.add('is-react');
+            }
+            const ks = KEEPSAKES[npcId];
+            const ksHtml = ks ? `<div class="keepsake-card" style="margin-top:8px;"><img class="keepsake-img" src="${ks.img}" alt="${ks.title}"><div><div style="font-weight:800;font-size:12px;color:var(--ring-cyan);">信物留存｜${ks.title}</div><div style="font-size:11.5px;color:var(--ring-muted);">${ks.desc}</div></div></div>` : '';
             const metaEl = stage.querySelector('#ringVnMeta');
             if (metaEl && r.bondChange) metaEl.innerHTML = `<strong>${REL_LABELS[npcId] || npcId}</strong> · Lv.${r.bondChange.toLevel}`;
             const choicesWrap = stage.querySelector('#ringVnChoices');
@@ -885,6 +914,7 @@
                 <div>${choices[idx].reply}</div>
                 ${lvNote}${recNote}${synNote}
               </div>
+              ${ksHtml}
               <div style="margin-top:12px;">
                 <button type="button" class="btn-cyan" id="ringVnReturn">返回休班連線 →</button>
               </div>
@@ -1054,6 +1084,7 @@
             <li><strong>牌組匣：</strong>${st.deck.join('、')}</li>
             <li><strong>累計線索：</strong>${st.clues.length} 條（${st.clues.map((cid) => CLUE_TEXT[cid] || cid).join('；')}）</li>
           </ul>
+          <h4 style="margin:10px 0 4px 0;color:var(--ring-cyan);">留存信物</h4>${renderKeepsakesHTML(st)}
           <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px;">
             <button type="button" class="btn-cyan" id="ringReplayAll">重開戴森環篇（Day 1–4）</button>
             <button type="button" class="btn-ghost" id="ringGoEarthBtn">返回地球據點</button>

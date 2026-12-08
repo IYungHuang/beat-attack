@@ -77,6 +77,21 @@
     electrician: '黑市老電工',
   };
 
+  const KEEPSAKES = {
+    xiaoman: { img: 'assets/art/keepsakes/xiaoman-wheat.webp', title: '一束冬麥穗', desc: '小滿別在你領口的金黃麥穗。' },
+    linwei:  { img: 'assets/art/keepsakes/linwei-cassette.webp', title: '雙面手寫錄音帶', desc: '林微留給地下播音室的夜班 B 面。' },
+    laozhou: { img: 'assets/art/keepsakes/laozhou-ledger.webp', title: '舊風控摺頁與紅藍筆', desc: '老周前公司留下的遠期曲線草稿。' },
+  };
+
+  function renderKeepsakesHTML(st) {
+    const owned = Object.keys(KEEPSAKES).filter((id) => st.bonds && st.bonds[id] && st.bonds[id].level >= 1);
+    if (!owned.length) return '<div style="font-size:12.5px;opacity:0.75;">尚未收到實體信物（於下班空檔互動即可留存）。</div>';
+    return `<div class="keepsake-grid">${owned.map((id) => {
+      const k = KEEPSAKES[id];
+      return `<div class="keepsake-card"><img class="keepsake-img" src="${k.img}" alt="${k.title}"><div><div style="font-weight:800;font-size:12.5px;">${k.title}</div><div style="font-size:11.5px;opacity:0.85;">${k.desc}</div></div></div>`;
+    }).join('')}</div>`;
+  }
+
   const FACTION_LABELS = {
     earth: '地球（躁動・地下駭客據點）',
     ring: '戴森環（霓虹・工程控制室）',
@@ -1330,6 +1345,8 @@
           ${memHtml}
           <h4 style="margin:12px 0 6px 0;">雙軌羈絆與感情並行${syn.active ? '（★ 雙線感情加成已啟動）' : ''}</h4>
           <ul style="margin:0;padding-left:18px;font-size:13px;">${bondHtml}</ul>
+          <h4 style="margin:12px 0 4px 0;">實體信物收藏</h4>
+          ${renderKeepsakesHTML(st)}
           <h4 style="margin:12px 0 6px 0;">人物關係</h4>
           <ul style="margin:0;padding-left:18px;font-size:13px;">${relHtml}</ul>
           <h4 style="margin:12px 0 6px 0;">已釘線索</h4>
@@ -1400,6 +1417,8 @@
             <li><strong>信念網狀態：</strong>${beliefSummary}</li>
             <li><strong>累計線索 / 牌組：</strong>${st.clues.length} 條線索 ｜ ${st.deck.length} 張大牌（${st.deck.join('、')}）</li>
           </ul>
+          <h4 style="margin:10px 0 4px 0;">留存信物</h4>
+          ${renderKeepsakesHTML(st)}
           <div class="unlock-banner">
             <div><strong>太陽系遠景已開放其他兩大陣營視角：</strong></div>
             <div>● <strong>戴森環（霓虹・工程控制室）</strong> ｜ ● <strong>月球大穹頂（靜謐・穹頂內室帳本）</strong></div>
@@ -1595,11 +1614,14 @@
           { label: '「今晚先不聊案子，我也想多聽聽你的事。」', reply: '對方微微點頭，神情明顯放鬆了些：「那這段空檔，就留給我們自己吧。」' },
           { label: '「這陣子辛苦了，有我在後面撐著。」', reply: '對方把話記進心裡：「有你這句準話，明晚的仗就好打多了。」' },
         ];
+        const initPortrait = (b && b.cooled)
+          ? `assets/art/portraits/${npcId}-tense.webp`
+          : `assets/art/portraits/${npcId}.webp`;
         openProp(`
           <div class="real-paper" id="storyVnScene">
             <div class="vn-stage">
               <div>
-                <img class="vn-portrait" src="assets/art/portraits/${npcId}.webp" alt="${REL_LABELS[npcId] || npcId}">
+                <img class="vn-portrait" id="storyVnPortrait" src="${initPortrait}" alt="${REL_LABELS[npcId] || npcId}">
                 <div id="storyVnMeta" style="margin-top:6px;font-size:12px;text-align:center;color:#4a4337;"><strong>${REL_LABELS[npcId] || npcId}</strong>${b ? ` · Lv.${b.level}` : ''}</div>
               </div>
               <div>
@@ -1625,6 +1647,16 @@
             const recNote = r.bondChange && r.bondChange.recoveredFromCooling ? '<div><strong>★ 線人關係已回暖！</strong></div>' : '';
             const synNote = newSyn.active ? '<div><strong>★ 雙線感情加成已啟動！</strong></div>' : '';
             const lvNote = r.bondChange ? `<div>目前羈絆等級：<strong>Lv.${r.bondChange.toLevel}</strong>（剩餘 ${r.state.bondAp} 格）</div>` : '';
+            const expr = idx === 0 ? 'warm' : (act.bondType === 'romance' ? 'close' : 'warm');
+            const pImg = document.getElementById('storyVnPortrait');
+            if (pImg) {
+              pImg.src = `assets/art/portraits/${npcId}-${expr}.webp`;
+              pImg.classList.remove('is-react');
+              void pImg.offsetWidth;
+              pImg.classList.add('is-react');
+            }
+            const ks = KEEPSAKES[npcId];
+            const ksHtml = ks ? `<div class="keepsake-card" style="margin-top:8px;"><img class="keepsake-img" src="${ks.img}" alt="${ks.title}"><div><div style="font-weight:800;font-size:12px;">信物留存｜${ks.title}</div><div style="font-size:11.5px;">${ks.desc}</div></div></div>` : '';
             const metaEl = document.getElementById('storyVnMeta');
             if (metaEl && r.bondChange) metaEl.innerHTML = `<strong>${REL_LABELS[npcId] || npcId}</strong> · Lv.${r.bondChange.toLevel}`;
             const choicesWrap = document.getElementById('storyVnChoices');
@@ -1634,6 +1666,7 @@
                 <div>${choices[idx].reply}</div>
                 ${lvNote}${recNote}${synNote}
               </div>
+              ${ksHtml}
               <div style="margin-top:12px;">
                 <button type="button" class="paper-btn-red" id="storyVnReturn">返回下班空檔 →</button>
               </div>
