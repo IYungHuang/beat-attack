@@ -701,10 +701,10 @@
     if (!THREE || !THREE.EffectComposer || !THREE.ShaderPass) return null;
     const el = document.createElement('div');
     el.id = 'cosmos'; el.hidden = true; el.dataset.phase = 'closed';
-    const BRAND_SVG = '<svg class="brand-mark" viewBox="0 0 40 40" fill="none" aria-hidden="true"><circle class="brand-corona" cx="20" cy="20" r="15.5" stroke-width="1.25"/><circle class="brand-umbra" cx="22" cy="19" r="11"/><path class="brand-pulse" d="M2 20H11.5L14.5 11.5L17.8 27.5L20.8 15L23.4 22.5L26 20H38" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/><circle class="brand-dot" cx="8.5" cy="9" r="1.35"/><circle class="brand-dot" cx="32.5" cy="11.5" r="1.2"/><circle class="brand-dot" cx="29" cy="33" r="1.1"/></svg>';
+    const BRAND_IMG = '<img class="brand-mark-3d" src="assets/art/brand/umbra-emblem.webp" alt="">';
     el.innerHTML = '<canvas></canvas><div class="cosmos-fade"></div>'
-      + `<div class="cosmos-brand-gate" aria-hidden="true">${BRAND_SVG}<div class="cbg-en">UMBRA PULSE</div><div class="cbg-zh">蝕 脈</div><div class="cbg-cue">點擊奇點・啟動脈動</div></div>`
-      + `<div class="cosmos-brand-top" aria-hidden="true">${BRAND_SVG}<span>UMBRA PULSE · 蝕脈</span></div>`
+      + `<div class="cosmos-brand-gate" aria-hidden="true">${BRAND_IMG}<div class="cbg-en">UMBRA PULSE</div><div class="cbg-rule"></div><div class="cbg-zh">蝕 脈</div><div class="cbg-cue">點擊奇點・啟動脈動</div></div>`
+      + `<div class="cosmos-brand-top" aria-hidden="true">${BRAND_IMG}<span class="cbt-en">UMBRA PULSE</span><span class="cbt-zh">蝕脈</span></div>`
       + BODIES.map((b) => `<button type="button" class="cosmos-body" data-body="${b.id}" aria-label="${b.name}"></button>`).join('');
     opts.host.appendChild(el);
     const cv = el.querySelector('canvas'), fadeEl = el.querySelector('.cosmos-fade'), buttons = [...el.querySelectorAll('.cosmos-body')];
