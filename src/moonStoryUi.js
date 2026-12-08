@@ -175,87 +175,62 @@
             ${hasEarth ? '<button type="button" class="moon-pill-btn" id="moonGoEarthBtn">⇄ 地球據點</button>' : ''}
             ${hasRing ? '<button type="button" class="moon-pill-btn" id="moonGoRingBtn">⇄ 戴森環</button>' : ''}
             <button type="button" class="moon-pill-btn" id="moonCosmosBtn">◎ 太陽系遠景</button>
-            <button type="button" class="moon-pill-btn" id="moonLogBtn">值班檔案櫃</button>
-            <button type="button" class="moon-pill-btn" id="moonOffDutyBtn">${isOffDuty ? '★ 開啟休班小劇場' : '休班總覽'}</button>
+            ${st.completed ? '<button type="button" class="moon-btn-primary" id="moonFinaleBtn">終章報告</button>' : ''}
           </div>
 
-          <div class="moon-desk-grid">
-            <section class="moon-card">
-              <div class="moon-card-kicker">01 / LEDGER &amp; PROTOCOL</div>
-              <h3 class="moon-card-title">今日公文與路線抉擇</h3>
-              <img class="moon-prop-banner" src="assets/art/moon-desk/prop-ledger.webp" alt="糧水與能源總帳與基準砝碼">
-              <div class="moon-quote-box">${def && def.clue ? def.clue.text : '所有月球檔案已封存歸檔。'}</div>
-              <button type="button" class="moon-prop-btn${st.compared ? ' is-done' : ''}" id="moonLedgerBtn">
-                <div>
-                  <div style="font-weight:800;font-size:13.5px;">展開糧水與能源總帳（線索對照）</div>
-                  <div style="font-size:12px;color:var(--moon-muted);">${st.compared ? '已完成帳頁核對' : '先比對本頁誤差與殘差'}</div>
-                </div>
-                <span>${st.compared ? '✓' : '→'}</span>
-              </button>
-              <button type="button" class="moon-prop-btn${st.tacticId ? ' is-done' : ''}" id="moonTacticBtn">
-                <div>
-                  <div style="font-weight:800;font-size:13.5px;">審核路線決策（A / B）</div>
-                  <div style="font-size:12px;color:var(--moon-muted);">${tacticObj ? tacticObj.tag : '尚未選定本日應對路線'}</div>
-                </div>
-                <span>${st.tacticId ? '✓' : '→'}</span>
-              </button>
-            </section>
+          <div class="moon-tabletop">
+            <button type="button" class="moon-hotspot m-chime" id="moonPrepRadioBtn" title="${def && def.actions && def.actions.radio ? def.actions.radio.label : '內室直通鐘訊'}">
+              <img src="assets/art/moon-desk/cutout-chime.webp" alt="內室直通鐘訊">
+              <span class="moon-tag">內室鐘訊 <span class="moon-cost-pill ${st.done.radio ? 'cost-done' : 'cost-1'}">${st.done.radio ? '已讀取' : '1 格'}</span></span>
+            </button>
 
-            <section class="moon-card">
-              <div class="moon-card-kicker">02 / CALIBRATION &amp; PREP</div>
-              <h3 class="moon-card-title">內室籌備項目（消耗 1 格值班精力）</h3>
-              <img class="moon-prop-banner" src="assets/art/moon-desk/prop-calibrator.webp" alt="月球相位誤差校準儀">
-              <button type="button" class="moon-prop-btn${st.done.radio ? ' is-done' : ''}" id="moonPrepRadioBtn">
-                <div>
-                  <div style="font-weight:800;font-size:13px;">${def && def.actions && def.actions.radio ? def.actions.radio.label : '鐘訊回條'}</div>
-                  <div style="font-size:11.5px;color:var(--moon-muted);">${st.done.radio ? '已執行' : '讀取封存備註／重連信念'}</div>
-                </div>
-                <span>${st.done.radio ? '✓' : '1 格'}</span>
-              </button>
-              <button type="button" class="moon-prop-btn${st.done.objD ? ' is-done' : ''}" id="moonPrepObjBtn">
-                <div>
-                  <div style="font-weight:800;font-size:13px;">${def && def.actions && def.actions.objD ? def.actions.objD.label : '檔案信物'}</div>
-                  <div style="font-size:11.5px;color:var(--moon-muted);">${st.done.objD ? '已執行' : '取得新牌／天賦強化'}</div>
-                </div>
-                <span>${st.done.objD ? '✓' : '1 格'}</span>
-              </button>
-              <button type="button" class="moon-prop-btn${st.done.crt ? ' is-done' : ''}" id="moonPrepCrtBtn">
-                <div>
-                  <div style="font-weight:800;font-size:13px;">${def && def.actions && def.actions.crt ? def.actions.crt.label : '誤差校準儀'}</div>
-                  <div style="font-size:11.5px;color:var(--moon-muted);">${st.done.crt ? '已校準 0.000%' : '滑桿微調至 ±2 ms 鎖定平衡'}</div>
-                </div>
-                <span>${st.done.crt ? '✓' : '1 格'}</span>
-              </button>
-            </section>
+            <button type="button" class="moon-hotspot m-scale" id="moonTacticBtn" title="審核路線決策（A / B）">
+              <img src="assets/art/moon-desk/cutout-scale.webp" alt="無字黃銅雙盤天平">
+              <span class="moon-tag">路線天平 <span class="moon-cost-pill ${st.tacticId ? 'cost-done' : 'cost-free'}">${tacticObj ? '路線 ' + st.tacticId : '0 格'}</span></span>
+            </button>
 
-            <section class="moon-card">
-              <div class="moon-card-kicker">03 / BONDS &amp; ARCHIVE</div>
-              <h3 class="moon-card-title">穹頂同僚與休班狀態</h3>
-              ${['qingcheng', 'baiyan', 'qinshen'].map((id) => {
-                const b = (st.bonds && st.bonds[id]) || { level: 1, cooled: false, type: id === 'qinshen' ? 'informant' : 'romance' };
-                return `<div style="display:flex;align-items:center;gap:10px;padding:7px 9px;background:#f4f7fb;border:1px solid #d5e1ed;border-radius:6px;">
-                  <img src="assets/art/portraits/${id}${b.cooled ? '-tense' : ''}.webp" alt="${id}" style="width:40px;height:52px;object-fit:cover;border-radius:4px;border:1px solid #c0d0e0;">
-                  <div style="flex:1;min-width:0;">
-                    <div style="font-weight:800;font-size:12.5px;">${REL_LABELS[id] || id}</div>
-                    <div style="font-size:11.5px;color:var(--moon-muted);">Lv.${b.level}${b.cooled ? ' · 降溫警戒' : ' · 熱度正常'}</div>
-                  </div>
-                </div>`;
-              }).join('')}
-              ${st.completed ? '<button type="button" class="moon-btn-primary" id="moonFinaleBtn">檢視月球篇終章報告</button>' : ''}
-            </section>
+            <button type="button" class="moon-hotspot m-calibrator" id="moonPrepCrtBtn" title="${def && def.actions && def.actions.crt ? def.actions.crt.label : '穹頂誤差校準儀'}">
+              <img src="assets/art/moon-desk/cutout-calibrator.webp" alt="月球相位誤差校準儀">
+              <span class="moon-tag">誤差校準儀 <span class="moon-cost-pill ${st.done.crt ? 'cost-done' : 'cost-1'}">${st.done.crt ? '0.000%' : '1 格'}</span></span>
+            </button>
+
+            <button type="button" class="moon-hotspot m-ledger" id="moonLedgerBtn" title="展開糧水與能源總帳（線索對照）">
+              <img src="assets/art/moon-desk/cutout-ledger.webp" alt="糧水與能源總帳本">
+              <span class="moon-tag">糧水能源總帳 <span class="moon-cost-pill ${st.compared ? 'cost-done' : 'cost-free'}">${st.compared ? '已核對' : '0 格'}</span></span>
+            </button>
+
+            <button type="button" class="moon-hotspot m-lily is-romance${isOffDuty && (st.bondAp || 0) > 0 ? ' is-active-glow' : ''}" id="moonOffDutyBtn" title="拜訪穹頂同僚與休班小劇場">
+              <img src="assets/art/moon-desk/cutout-lily.webp" alt="北極溫室水晶百合罩">
+              <span class="moon-tag">水晶百合｜休班 <span class="moon-cost-pill ${isOffDuty ? 'cost-1' : 'cost-free'}">${isOffDuty ? `${st.bondAp || 0} 格` : '休班'}</span></span>
+            </button>
+
+            <button type="button" class="moon-hotspot m-folder" id="moonPrepObjBtn" title="${def && def.actions && def.actions.objD ? def.actions.objD.label : '封存檔案匣'}">
+              <img src="assets/art/moon-desk/cutout-folder.webp" alt="封存檔案與基準砝碼">
+              <span class="moon-tag">封存檔案匣 <span class="moon-cost-pill ${st.done.objD ? 'cost-done' : 'cost-1'}">${st.done.objD ? '已領取' : '1 格'}</span></span>
+            </button>
+
+            <button type="button" class="moon-hotspot m-archive" id="moonLogBtn" title="開啟值班檔案櫃與實體信物收藏">
+              <img src="assets/art/moon-desk/cutout-archive.webp" alt="值班檔案密錄冊">
+              <span class="moon-tag">值班檔案櫃 <span class="moon-cost-pill cost-free">0 格</span></span>
+            </button>
+
+            <button type="button" class="moon-hotspot m-seal is-main" id="moonStrikeBtn" title="${isOffDuty ? '今日平帳已結束' : '進入合規審查對決'}"${(!isOffDuty && !readyStrike) ? ' disabled style="opacity:0.55;cursor:not-allowed;"' : ''}>
+              <img src="assets/art/moon-desk/cutout-seal.webp" alt="大穹頂合規火漆印">
+              <span class="moon-tag">${isOffDuty ? '已歸檔簽核' : (def ? def.title : '合規對決')} <span class="moon-cost-pill ${isOffDuty ? 'cost-done' : 'cost-main'}">${isOffDuty ? '完成' : '1 格'}</span></span>
+            </button>
           </div>
 
           <div class="moon-bottom-bar">
-            <div style="font-size:13px;font-weight:700;color:var(--moon-ink);">
+            <div style="font-size:12.5px;font-weight:700;color:var(--moon-ink);">
               ${isOffDuty
-                ? `今日平帳已結束｜剩餘 <strong>${st.bondAp || 0}</strong> 格休班空檔（可拜訪清澄、白硯或秦審，或直接推進明日）`
-                : (readyStrike ? '已備妥本日路線與帳務核對，可進入合規審查對決。' : '請先完成「線索對照」與「路線抉擇（A / B）」以開啟審查對決。')}
+                ? `今日平帳已結束｜剩餘 <strong>${st.bondAp || 0}</strong> 格休班空檔（點擊桌上「水晶百合」拜訪同僚，或直接推進明日）`
+                : (readyStrike ? '已備妥本日路線與帳務核對，點擊右下「合規火漆印」進入審查對決。' : '請先點擊桌上「糧水能源總帳」與「路線天平（A / B）」完成核對。')}
             </div>
-            <div style="display:flex;gap:8px;">
+            <div style="display:flex;gap:8px;flex-shrink:0;">
               ${isOffDuty
                 ? `<button type="button" class="moon-btn" id="moonOpenOffDutyNow">開啟休班互動（${st.bondAp || 0} 格）</button>
                    <button type="button" class="moon-btn-primary" id="moonAdvanceDayBtn">${st.day >= 4 ? '封存月球終章 →' : `進入 Day ${st.day + 1} →`}</button>`
-                : `<button type="button" class="moon-btn-primary" id="moonStrikeBtn"${readyStrike ? '' : ' disabled style="opacity:0.5;cursor:not-allowed;"'}>進入合規對決 →</button>`}
+                : ''}
             </div>
           </div>
         </div>
@@ -284,7 +259,10 @@
         if (res && res.completed) openFinale();
       };
       const strikeBtn = host.querySelector('#moonStrikeBtn');
-      if (strikeBtn) strikeBtn.onclick = openBriefing;
+      if (strikeBtn) strikeBtn.onclick = () => {
+        if (isOffDuty) openOffDuty(null);
+        else openBriefing();
+      };
     }
 
     function openLedger() {
@@ -484,11 +462,15 @@
               <div class="moon-quote-box">${act.dialogue}</div>
               <div id="moonVnChoices">
                 ${choices.map((ch, idx) => `<button type="button" class="moon-option" data-vn-choice="${idx}">${ch.label}</button>`).join('')}
+                <div style="margin-top:6px;"><button type="button" class="moon-btn" id="moonVnBackBefore">← 返回休班總覽</button></div>
               </div>
               <div id="moonVnOutcome"></div>
             </div>
           </div>
         `, `休班空檔小劇場｜${REL_LABELS[focusNpc] || focusNpc}`);
+
+        const backBefore = dlg.querySelector('#moonVnBackBefore');
+        if (backBefore) backBefore.onclick = () => openOffDuty(null);
 
         dlg.querySelectorAll('[data-vn-choice]').forEach((btn) => {
           btn.onclick = () => {
