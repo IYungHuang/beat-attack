@@ -181,7 +181,7 @@
           <div class="moon-tabletop">
             <button type="button" class="moon-hotspot m-chime" id="moonPrepRadioBtn" title="${def && def.actions && def.actions.radio ? def.actions.radio.label : '內室直通鐘訊'}">
               <img src="assets/art/moon-desk/cutout-chime.webp" alt="內室直通鐘訊">
-              <span class="moon-tag">內室鐘訊 <span class="moon-cost-pill ${st.done.radio ? 'cost-done' : 'cost-1'}">${st.done.radio ? '已讀取' : '1 格'}</span></span>
+              <span class="moon-tag">內室鐘訊 <span class="moon-cost-pill ${st.done.radio || (!isOffDuty && st.power <= 1) ? 'cost-done' : 'cost-1'}">${st.done.radio ? '已讀取' : (!isOffDuty && st.power <= 1 ? '留1格出擊' : '1 格')}</span></span>
             </button>
 
             <button type="button" class="moon-hotspot m-scale" id="moonTacticBtn" title="審核路線決策（A / B）">
@@ -191,7 +191,7 @@
 
             <button type="button" class="moon-hotspot m-calibrator" id="moonPrepCrtBtn" title="${def && def.actions && def.actions.crt ? def.actions.crt.label : '穹頂誤差校準儀'}">
               <img src="assets/art/moon-desk/cutout-calibrator.webp" alt="月球相位誤差校準儀">
-              <span class="moon-tag">誤差校準儀 <span class="moon-cost-pill ${st.done.crt ? 'cost-done' : 'cost-1'}">${st.done.crt ? '0.000%' : '1 格'}</span></span>
+              <span class="moon-tag">誤差校準儀 <span class="moon-cost-pill ${st.done.crt || (!isOffDuty && st.power <= 1) ? 'cost-done' : 'cost-1'}">${st.done.crt ? '0.000%' : (!isOffDuty && st.power <= 1 ? '留1格出擊' : '1 格')}</span></span>
             </button>
 
             <button type="button" class="moon-hotspot m-ledger" id="moonLedgerBtn" title="展開糧水與能源總帳（線索對照）">
@@ -206,7 +206,7 @@
 
             <button type="button" class="moon-hotspot m-folder" id="moonPrepObjBtn" title="${def && def.actions && def.actions.objD ? def.actions.objD.label : '封存檔案匣'}">
               <img src="assets/art/moon-desk/cutout-folder.webp" alt="封存檔案與基準砝碼">
-              <span class="moon-tag">封存檔案匣 <span class="moon-cost-pill ${st.done.objD ? 'cost-done' : 'cost-1'}">${st.done.objD ? '已領取' : '1 格'}</span></span>
+              <span class="moon-tag">封存檔案匣 <span class="moon-cost-pill ${st.done.objD || (!isOffDuty && st.power <= 1) ? 'cost-done' : 'cost-1'}">${st.done.objD ? '已領取' : (!isOffDuty && st.power <= 1 ? '留1格出擊' : '1 格')}</span></span>
             </button>
 
             <button type="button" class="moon-hotspot m-archive" id="moonLogBtn" title="開啟值班檔案櫃與實體信物收藏">
@@ -224,7 +224,11 @@
             <div style="font-size:12.5px;font-weight:700;color:var(--moon-ink);">
               ${isOffDuty
                 ? `今日平帳已結束｜剩餘 <strong>${st.bondAp || 0}</strong> 格休班空檔（點擊桌上「水晶百合」拜訪同僚，或直接推進明日）`
-                : (readyStrike ? '已備妥本日路線與帳務核對，點擊右下「合規火漆印」進入審查對決。' : '請先點擊桌上「糧水能源總帳」與「路線天平（A / B）」完成核對。')}
+                : (readyStrike
+                  ? '已備妥本日路線與帳務核對，點擊右下「合規火漆印」進入審查對決。'
+                  : (st.power < 1
+                    ? '值班精力不足（0/3）：需保留至少 1 格精力才能蓋下合規火漆印進入審查對決。'
+                    : '請先點擊桌上「糧水能源總帳」與「路線天平（A / B）」完成核對（籌備為 3 選 2，請留 1 格出擊）。'))}
             </div>
             <div style="display:flex;gap:8px;flex-shrink:0;">
               ${isOffDuty
@@ -323,6 +327,10 @@
         openProp(`<div class="moon-quote-box">${(p && p.briefingText) || '此籌備項目已完成核對。'}</div>`, p ? p.label : '內室籌備');
         return;
       }
+      if (st.power <= 1) {
+        openProp('<div class="moon-quote-box"><strong>須保留最後 1 格值班精力</strong><br>每日 3 格值班精力為「籌備 3 選 2 ＋ 保留 1 格蓋下合規火漆印出擊」。目前剩餘 1 格，請直接點擊右下角「合規火漆印」進入審查對決。</div>', '保留出擊精力');
+        return;
+      }
       const res = mutate((cur) => BA.story.performPrep(cur, prepId));
       if (!res || !res.ok) {
         openProp('<p>目前沒有足夠的值班精力執行此籌備（需要 1 格）。</p>', '值班精力不足');
@@ -335,6 +343,15 @@
 
     function openCalibrator(cfg) {
       const st = BA.story.normalize(getState(), 'moon');
+      const prepKey = (cfg && cfg.prepId) || 'crt';
+      if (cfg && cfg.mode === 'duty' && st.done[prepKey]) {
+        openProp('<div class="moon-quote-box"><strong>已完成誤差校準：</strong>本日已鎖定 0.000% 平衡相位，加成已寫入簡報。</div>', (cfg && cfg.title) || '穹頂誤差校準儀');
+        return;
+      }
+      if (cfg && cfg.mode === 'duty' && st.power <= 1) {
+        openProp('<div class="moon-quote-box"><strong>須保留最後 1 格值班精力</strong><br>每日 3 格值班精力為「籌備 3 選 2 ＋ 保留 1 格蓋下合規火漆印出擊」。目前剩餘 1 格，請直接點擊右下角「合規火漆印」進入審查對決。</div>', '保留出擊精力');
+        return;
+      }
       const isMoonSilence = cfg && cfg.secretClue === 'moon-secret-farside-array-d3';
       const targetOffset = isMoonSilence ? 0 : 12;
       let curVal = -18;
@@ -342,15 +359,17 @@
 
       const dlg = openProp(`
         <div style="font-size:13px;color:var(--moon-muted);margin-bottom:8px;">
-          ${isMoonSilence ? '調整月球背面監聽陣列相位至 ±2 ms 內，讀取對地球通訊真實頻率。' : '拖曳平衡滑桿，將殘差波形相位對齊至 ±2 ms 內即可鎖定。'}
+          ${isMoonSilence ? '調整月球背面監聽陣列相位至 ±2 ms 內，讀取對地球通訊真實頻率。' : '拖曳平衡滑桿或點擊 −1/+1 微調，將殘差波形相位對齊至 ±2 ms 內即可鎖定。'}
         </div>
         <svg class="moon-calibrator-svg" viewBox="0 0 420 110" id="moonCalSvg">
           <path id="moonWaveBase" fill="none" stroke="#5cc4ff" stroke-width="2" d=""></path>
           <path id="moonWaveDrift" fill="none" stroke="#f0b65a" stroke-width="2" stroke-dasharray="5,4" d=""></path>
         </svg>
-        <div style="display:flex;align-items:center;gap:12px;margin-top:10px;">
+        <div style="display:flex;align-items:center;gap:8px;margin-top:10px;">
+          <button type="button" class="moon-btn" id="moonCalMinus" style="padding:4px 10px;">−1</button>
           <input type="range" min="-30" max="30" value="-18" id="moonCalSlider" style="flex:1;">
-          <span id="moonCalReadout" style="font-weight:800;font-size:13px;min-width:140px;">誤差：30 ms</span>
+          <button type="button" class="moon-btn" id="moonCalPlus" style="padding:4px 10px;">+1</button>
+          <span id="moonCalReadout" style="font-weight:800;font-size:13px;min-width:128px;text-align:right;">誤差：30 ms</span>
         </div>
         <div id="moonCalStatus" style="margin-top:10px;font-size:13px;"></div>
       `, (cfg && cfg.title) || '穹頂誤差校準儀');
@@ -358,6 +377,8 @@
       const baseEl = dlg.querySelector('#moonWaveBase');
       const driftEl = dlg.querySelector('#moonWaveDrift');
       const slider = dlg.querySelector('#moonCalSlider');
+      const minusBtn = dlg.querySelector('#moonCalMinus');
+      const plusBtn = dlg.querySelector('#moonCalPlus');
       const readout = dlg.querySelector('#moonCalReadout');
       const statusEl = dlg.querySelector('#moonCalStatus');
 
@@ -385,6 +406,8 @@
         if (!locked && diff <= 2) {
           locked = true;
           slider.disabled = true;
+          if (minusBtn) minusBtn.disabled = true;
+          if (plusBtn) plusBtn.disabled = true;
           if (cfg && cfg.mode === 'secret') {
             const res = mutate((cur) => BA.story.performOffDuty(cur, 'secret'));
             if (isMoonSilence) redraw(v);
@@ -404,6 +427,18 @@
         curVal = Number(slider.value);
         redraw(curVal);
       });
+      if (minusBtn) minusBtn.onclick = () => {
+        if (locked) return;
+        curVal = Math.max(-30, curVal - 1);
+        slider.value = String(curVal);
+        redraw(curVal);
+      };
+      if (plusBtn) plusBtn.onclick = () => {
+        if (locked) return;
+        curVal = Math.min(30, curVal + 1);
+        slider.value = String(curVal);
+        redraw(curVal);
+      };
     }
 
     function openLog() {
