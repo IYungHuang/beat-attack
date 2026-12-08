@@ -334,14 +334,23 @@
       led.className = 'audit-led' + (st.alert === 'warn' ? ' warn' : (st.alert === 'mid' || st.alert === 'high') ? ' high' : '');
       host.querySelector('#ringHudAudit').textContent = `教廷稽核：${BA.story.ALERT_LABELS[st.alert] || '低'}`;
 
-      const pillLabel = (done) => (st.completed ? (done ? '已完成' : '已封存') : (done ? '已完成' : '1 格'));
-      const pillClass = (done) => 'cost-pill ' + ((done || st.completed) ? 'cost-done' : 'cost-1');
-      host.querySelector('#costRadio').textContent = pillLabel(st.done.radio);
-      host.querySelector('#costRadio').className = pillClass(st.done.radio);
-      host.querySelector('#costCrt').textContent = pillLabel(st.done.crt);
-      host.querySelector('#costCrt').className = pillClass(st.done.crt);
-      host.querySelector('#costObjD').textContent = pillLabel(st.done.objD);
-      host.querySelector('#costObjD').className = pillClass(st.done.objD);
+      const isReserved = (prepId) => {
+        if (st.completed || st.done[prepId] || !BA.story.canPerformPrep) return false;
+        const chk = BA.story.canPerformPrep(st, prepId);
+        return !!(chk && !chk.ok && chk.reason === 'reserve-for-strike');
+      };
+      const pillLabel = (prepId) => {
+        if (st.completed) return st.done[prepId] ? '已完成' : '已封存';
+        if (st.done[prepId]) return '已完成';
+        return isReserved(prepId) ? '留1格出擊' : '1 格';
+      };
+      const pillClass = (prepId) => 'cost-pill ' + ((st.done[prepId] || st.completed || isReserved(prepId)) ? 'cost-done' : 'cost-1');
+      host.querySelector('#costRadio').textContent = pillLabel('radio');
+      host.querySelector('#costRadio').className = pillClass('radio');
+      host.querySelector('#costCrt').textContent = pillLabel('crt');
+      host.querySelector('#costCrt').className = pillClass('crt');
+      host.querySelector('#costObjD').textContent = pillLabel('objD');
+      host.querySelector('#costObjD').className = pillClass('objD');
       host.querySelector('#costRoute').textContent = st.tacticId ? `路線 ${st.tacticId}` : '0 格';
       host.querySelector('#costStrike').textContent = st.completed ? '已結案' : '1 格';
 
@@ -755,16 +764,24 @@
       const mp = BA.story.buildMatchParams(st);
       const t = dd.tactics[st.tacticId || 'A'];
       const loadoutNames = mp.loadout.map((id) => (CARD_META[id] && CARD_META[id].name) || id).join('、');
-      const bondLine = mp.meta && mp.meta.bondSupport && (mp.meta.bondSupport.energyBonus > 0 || mp.meta.bondSupport.rhythmWinBonusMs > 0)
-        ? `<br><strong style="color:var(--ring-amber);">★ 休班羈絆支援：</strong>+${mp.meta.bondSupport.energyBonus} 起手能量 ／ +${mp.meta.bondSupport.rhythmWinBonusMs}ms 踩拍窗${mp.meta.bondSupport.synergyActive ? ' ／ 雙線連擊保護' : ''}`
+      const b = (mp.meta && mp.meta.bondSupport) || {};
+      const tl = (mp.growth && mp.growth.talent) || {};
+      const bondParts = [];
+      if (b.energyBonus) bondParts.push(`起始能量 +${b.energyBonus}`);
+      if (tl.controlResistPct) bondParts.push(`控制抗性 +${Math.round(tl.controlResistPct * 100)}%`);
+      if (b.rhythmWinBonusMs) bondParts.push(`節奏判定 +${b.rhythmWinBonusMs}ms`);
+      if (b.synergyActive || tl.comboGuard) bondParts.push('雙線感情護盾（開局防斷一次）');
+      const bondLine = bondParts.length
+        ? `<br><strong style="color:var(--ring-amber);">★ 休班羈絆支援已生效：</strong>${bondParts.join('、')}`
         : '';
+      const energyNote = mp.energy > 40 ? '（已含籌備與羈絆加成）' : '';
       openModal(`
         <div class="panel-box" style="border-top-color:var(--ring-red);">
           <h3 style="margin-top:0;color:var(--ring-red);">主線行動｜Day ${dd.day}：${dd.title}</h3>
           <div class="quote-box">
             <strong>對手（NOVA）：</strong>${dd.novaRole}<br>
             <strong>今日路線：</strong>${t ? t.title : '路線 A'}<br>
-            <strong>出戰卡組：</strong>${loadoutNames} ｜ <strong>起手能量：</strong>${mp.energy}${bondLine}
+            <strong>出戰卡組：</strong>${loadoutNames} ｜ <strong>起始能量：</strong>${mp.energy}${energyNote}${bondLine}
           </div>
           <div style="display:flex;gap:10px;margin-top:14px;flex-wrap:wrap;">
             <button type="button" class="btn-red" id="ringLaunchMatch">啟動實機節拍對決 →</button>
@@ -880,16 +897,21 @@
                 <div class="vn-choices" id="ringVnChoices">
                   ${choices.map((c, idx) => `<button type="button" class="vn-choice-btn" data-choice="${idx}">${c.label}</button>`).join('')}
                 </div>
+                <div id="ringVnPreBackWrap" style="margin-top:8px;"><button type="button" class="btn-ghost" id="ringVnBackBefore">← 返回休班總覽</button></div>
                 <div id="ringVnOutcome" style="margin-top:10px;"></div>
               </div>
             </div>
           </div>
         `);
+        const backBefore = stage.querySelector('#ringVnBackBefore');
+        if (backBefore) backBefore.onclick = () => openOffDuty(null);
         stage.querySelectorAll('.vn-choice-btn').forEach((cbtn) => {
           cbtn.onclick = () => {
             const idx = Number(cbtn.dataset.choice);
             const r = BA.story.performOffDuty(getSt(), aid);
             if (!r.ok) return;
+            const preBackWrap = stage.querySelector('#ringVnPreBackWrap');
+            if (preBackWrap) preBackWrap.style.display = 'none';
             setSt(r.state);
             renderDesk();
             const newSyn = BA.story.getRomanceSynergy(r.state);

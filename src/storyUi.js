@@ -550,16 +550,22 @@
       imgObjD.src = dui.objDImg;
       imgObjD.alt = dui.objDAlt;
 
-      const radioCostClass = st.done.radio ? 'cost-done' : 'cost-1';
-      const crtCostClass = st.done.crt ? 'cost-done' : 'cost-1';
-      const objDCostClass = st.done.objD ? 'cost-done' : 'cost-1';
+      const prepTag = (prepId, doneTxt) => {
+        if (st.done[prepId]) return { cls: 'cost-done', txt: doneTxt };
+        const chk = BA.story.canPerformPrep ? BA.story.canPerformPrep(st, prepId) : null;
+        if (chk && !chk.ok && chk.reason === 'reserve-for-strike') return { cls: 'cost-done', txt: '留1格出擊' };
+        return { cls: 'cost-1', txt: '1 格' };
+      };
+      const radioTag = prepTag('radio', '已截聽');
+      const crtTag = prepTag('crt', '已完成');
+      const objDTag = prepTag('objD', '已完成');
 
-      document.getElementById('storyTagRadio').innerHTML = `短波收音機 <span class="cost ${radioCostClass}">${st.done.radio ? '已截聽' : '1 格'}</span>`;
+      document.getElementById('storyTagRadio').innerHTML = `短波收音機 <span class="cost ${radioTag.cls}">${radioTag.txt}</span>`;
       document.getElementById('storyTagCork').innerHTML = `紅線軟木板 <span class="cost cost-free">${st.tacticId ? '路線 ' + st.tacticId : '0 格'}</span>`;
-      document.getElementById('storyTagCrt').innerHTML = `${dui.crtTag} <span class="cost ${crtCostClass}">${st.done.crt ? '已完成' : '1 格'}</span>`;
+      document.getElementById('storyTagCrt').innerHTML = `${dui.crtTag} <span class="cost ${crtTag.cls}">${crtTag.txt}</span>`;
       document.getElementById('storyTagDocA').innerHTML = `${dui.docATag} <span class="cost cost-free">0 格</span>`;
       document.getElementById('storyTagDocB').innerHTML = `${dui.docBTag} <span class="cost cost-free">0 格</span>`;
-      document.getElementById('storyTagObjD').innerHTML = `${dui.objDTag} <span class="cost ${objDCostClass}">${st.done.objD ? '已完成' : '1 格'}</span>`;
+      document.getElementById('storyTagObjD').innerHTML = `${dui.objDTag} <span class="cost ${objDTag.cls}">${objDTag.txt}</span>`;
       document.getElementById('storyTagStrike').innerHTML = st.completed
         ? `${dui.strikeTag} <span class="cost cost-done">已結案</span>`
         : `${dui.strikeTag} <span class="cost cost-main">1 格</span>`;
@@ -1446,6 +1452,17 @@
       const tacticKey = st.tacticId || 'A';
       const tactic = dd.tactics[tacticKey];
       const mp = BA.story.buildMatchParams(st, { seed: 100 + dd.day });
+      const b = (mp.meta && mp.meta.bondSupport) || {};
+      const tl = (mp.growth && mp.growth.talent) || {};
+      const bondParts = [];
+      if (b.energyBonus) bondParts.push(`起始能量 +${b.energyBonus}`);
+      if (tl.controlResistPct) bondParts.push(`控制抗性 +${Math.round(tl.controlResistPct * 100)}%`);
+      if (b.rhythmWinBonusMs) bondParts.push(`節奏判定 +${b.rhythmWinBonusMs}ms`);
+      if (b.synergyActive || tl.comboGuard) bondParts.push('雙線感情護盾（開局防斷一次）');
+      const bondLine = bondParts.length
+        ? `<br><strong style="color:#b84c14;">★ 休班羈絆支援已生效：</strong>${bondParts.join('、')}`
+        : '';
+      const energyNote = mp.energy > 40 ? '（已含籌備與羈絆加成）' : '';
 
       openProp(`
         <div class="real-dossier">
@@ -1454,12 +1471,11 @@
             <div class="paper-quote-light" style="margin-top:0;">
               <strong>行動卡帶 BGM：</strong>${dui.bgmName}<br>
               <strong>面對對手（NOVA）：</strong>${dd.novaRole}<br>
-              <strong>切入路線：</strong>${tactic.title}（${tactic.desc.replace(/。$/, '')}）
-              ${mp.meta && mp.meta.bondSupport && (mp.meta.bondSupport.energyBonus > 0 || mp.meta.bondSupport.rhythmWinBonusMs > 0) ? `<br><strong style="color:#b84c14;">★ 休班羈絆支援：</strong>+${mp.meta.bondSupport.energyBonus} 起手能量 ／ +${mp.meta.bondSupport.rhythmWinBonusMs}ms 踩拍窗${mp.meta.bondSupport.synergyActive ? ' ／ 雙線連擊保護' : ''}` : ''}
+              <strong>切入路線：</strong>${tactic.title}（${tactic.desc.replace(/。$/, '')}）${bondLine}
             </div>
             <div class="param-strip" id="storyParamStrip">
               <div><strong>行動狀態預覽：</strong></div>
-              <div>起手能量：${mp.energy} ｜ 踩拍窗：±${mp.rhythm ? mp.rhythm.winMs : 120} ms ｜ NOVA：skill ${mp.ai.skill.toFixed(2)} / cast ${mp.ai.castChance.toFixed(2)}</div>
+              <div>起始能量：${mp.energy}${energyNote} ｜ 踩拍窗：±${mp.rhythm ? mp.rhythm.winMs : 120} ms ｜ NOVA：skill ${mp.ai.skill.toFixed(2)} / cast ${mp.ai.castChance.toFixed(2)}</div>
               <div>桌面／路線增益：${formatTalents(mp.growth)}</div>
               <div>出戰卡組：${mp.loadout.join('、')} ｜ 出戰信念：<span id="storyPrepPetsLabel">${mp.pets.join(' ＋ ')}</span></div>
             </div>
@@ -1634,16 +1650,21 @@
                 <div class="vn-choices" id="storyVnChoices">
                   ${choices.map((c, idx) => `<button type="button" class="vn-choice-btn" data-choice="${idx}">${c.label}</button>`).join('')}
                 </div>
+                <div id="storyVnPreBackWrap" style="margin-top:8px;"><button type="button" class="paper-btn-ink" id="storyVnBackBefore">← 返回下班總覽</button></div>
                 <div id="storyVnOutcome" style="margin-top:10px;"></div>
               </div>
             </div>
           </div>
         `);
+        const backBefore = document.getElementById('storyVnBackBefore');
+        if (backBefore) backBefore.onclick = () => openOffDuty(null);
         stage.querySelectorAll('.vn-choice-btn').forEach((cbtn) => {
           cbtn.onclick = () => {
             const idx = Number(cbtn.dataset.choice);
             const r = BA.story.performOffDuty(getSt(), aid);
             if (!r.ok) return;
+            const preBackWrap = document.getElementById('storyVnPreBackWrap');
+            if (preBackWrap) preBackWrap.style.display = 'none';
             setSt(r.state);
             renderDesk();
             const newSyn = BA.story.getRomanceSynergy(r.state);
