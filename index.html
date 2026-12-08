@@ -3974,6 +3974,7 @@ html:lang(en), html:lang(fr) { --f-body: system-ui, -apple-system, 'Segoe UI', R
 <link rel="stylesheet" href="src/ringMenu.css?v=3">
 <link rel="stylesheet" href="src/moonMenu.css?v=3">
 <link rel="stylesheet" href="src/menuHub.css?v=6">
+<link rel="stylesheet" href="src/brandLogo.css?v=1">
 <script>
 /* 介面主題：在畫面繪製前套用，避免閃爍。neon＝霓虹（原版）、dystopia＝躁動（預設）、white＝靜謐（原型） */
 try { var __p = JSON.parse(localStorage.getItem('beat-attack-proto-v03') || '{}'); window.__theme = (__p.theme === 'neon' || __p.theme === 'white') ? __p.theme : 'dystopia'; } catch (e) { window.__theme = 'dystopia'; }
@@ -4145,7 +4146,20 @@ document.documentElement.dataset.theme = window.__theme;
   <!-- 首頁主舞台 (左側操作矩陣 + 通透景深) -->
   <div class="title-stage">
     <div class="title-brand">
-      <div class="title">UMBRA PULSE<small>蝕脈 · THREE ORBITS v0.5</small></div>
+      <div class="title brand-lockup">
+        <svg class="brand-mark" viewBox="0 0 40 40" fill="none" aria-hidden="true">
+          <circle class="brand-corona" cx="20" cy="20" r="15.5" stroke-width="1.3" stroke-opacity=".85"/>
+          <circle class="brand-umbra" cx="22" cy="19" r="11"/>
+          <path class="brand-pulse" d="M2 20H11.5L14.5 11.5L17.8 27.5L20.8 15L23.4 22.5L26 20H38" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+          <circle class="brand-dot" cx="8.5" cy="9" r="1.35"/>
+          <circle class="brand-dot" cx="32.5" cy="11.5" r="1.2"/>
+          <circle class="brand-dot" cx="29" cy="33" r="1.1"/>
+        </svg>
+        <div class="brand-copy">
+          <span class="brand-en-row"><span class="brand-en">UMBRA PULSE</span><span class="brand-zh">蝕脈</span></span>
+          <small>蝕脈 · THREE ORBITS v0.5</small>
+        </div>
+      </div>
     </div>
     <p class="tutnote" id="chartNote" role="alert" hidden>譜面載入失敗，無法開始遊戲（詳見 console）。</p>
     <p class="tutnote" id="lockNote" hidden></p>
@@ -5135,7 +5149,7 @@ document.documentElement.dataset.theme = window.__theme;
 <script src="src/novaUltGl.js"></script>
 <script src="src/skimHand.js"></script>
 <script src="assets/models/cosmos-structures.js"></script>
-<script src="src/cosmos.js"></script>
+<script src="src/cosmos.js?v=2"></script>
 <script src="src/posterWall.js?v=2"></script>
 <script src="charts/manifest.js"></script>
 <script src="charts/lyrics/manifest.js"></script>

@@ -701,7 +701,11 @@
     if (!THREE || !THREE.EffectComposer || !THREE.ShaderPass) return null;
     const el = document.createElement('div');
     el.id = 'cosmos'; el.hidden = true; el.dataset.phase = 'closed';
-    el.innerHTML = '<canvas></canvas><div class="cosmos-fade"></div>' + BODIES.map((b) => `<button type="button" class="cosmos-body" data-body="${b.id}" aria-label="${b.name}"></button>`).join('');
+    const BRAND_SVG = '<svg class="brand-mark" viewBox="0 0 40 40" fill="none" aria-hidden="true"><circle class="brand-corona" cx="20" cy="20" r="15.5" stroke-width="1.25"/><circle class="brand-umbra" cx="22" cy="19" r="11"/><path class="brand-pulse" d="M2 20H11.5L14.5 11.5L17.8 27.5L20.8 15L23.4 22.5L26 20H38" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/><circle class="brand-dot" cx="8.5" cy="9" r="1.35"/><circle class="brand-dot" cx="32.5" cy="11.5" r="1.2"/><circle class="brand-dot" cx="29" cy="33" r="1.1"/></svg>';
+    el.innerHTML = '<canvas></canvas><div class="cosmos-fade"></div>'
+      + `<div class="cosmos-brand-gate" aria-hidden="true">${BRAND_SVG}<div class="cbg-en">UMBRA PULSE</div><div class="cbg-zh">蝕 脈</div><div class="cbg-cue">點擊奇點・啟動脈動</div></div>`
+      + `<div class="cosmos-brand-top" aria-hidden="true">${BRAND_SVG}<span>UMBRA PULSE · 蝕脈</span></div>`
+      + BODIES.map((b) => `<button type="button" class="cosmos-body" data-body="${b.id}" aria-label="${b.name}"></button>`).join('');
     opts.host.appendChild(el);
     const cv = el.querySelector('canvas'), fadeEl = el.querySelector('.cosmos-fade'), buttons = [...el.querySelectorAll('.cosmos-body')];
     let renderer;
@@ -941,7 +945,7 @@
     }
     function close() {
       const cb = onClose, pickCb = onPickBody, bodyPicked = picked;
-      phase = 'closed'; el.dataset.phase = 'closed'; el.hidden = true; el.style.opacity = ''; el.classList.remove('is-moving', 'is-gate', 'is-burst', 'is-charge', 'is-story'); burstAt = 0; chargeAt = 0; beatAnim = null; music.hold(false); burst.enabled = false; onClose = null; onPickBody = null; picked = null; storyMode = false;
+      phase = 'closed'; el.dataset.phase = 'closed'; el.hidden = true; el.style.opacity = ''; el.classList.remove('is-moving', 'is-gate', 'is-burst', 'is-charge', 'is-story', 'is-free-view'); burstAt = 0; chargeAt = 0; beatAnim = null; music.hold(false); burst.enabled = false; onClose = null; onPickBody = null; picked = null; storyMode = false;
       syncStoryHud();
       if (shot) { shot.dispose(); shot = null; quadMat.uniforms.tDiffuse.value = null; }
       window.removeEventListener('keydown', onKey, true);
@@ -1024,6 +1028,7 @@
       prepDone = true;
       if (opts.prepare) { prepDone = false; Promise.resolve().then(() => opts.prepare()).then(() => { prepDone = true; }, () => { prepDone = true; }); }
       closable = !!canClose; onClose = cb || null;
+      el.classList.toggle('is-free-view', !!canClose && !storyMode);
       el.hidden = false; highlight(Math.max(0, BODIES.findIndex((b) => b.theme === theme)));
       // 開場從地球旁退到遠景；從首頁回來則從選中的天體退回
       introS = canClose ? REOPEN_S : INTRO_S;
