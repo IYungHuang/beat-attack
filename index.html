@@ -3973,7 +3973,7 @@ html:lang(en), html:lang(fr) { --f-body: system-ui, -apple-system, 'Segoe UI', R
 <link rel="stylesheet" href="src/moonStoryUi.css?v=3">
 <link rel="stylesheet" href="src/ringMenu.css?v=3">
 <link rel="stylesheet" href="src/moonMenu.css?v=3">
-<link rel="stylesheet" href="src/menuHub.css?v=3">
+<link rel="stylesheet" href="src/menuHub.css?v=4">
 <script>
 /* 介面主題：在畫面繪製前套用，避免閃爍。neon＝霓虹（原版）、dystopia＝躁動（預設）、white＝靜謐（原型） */
 try { var __p = JSON.parse(localStorage.getItem('beat-attack-proto-v03') || '{}'); window.__theme = (__p.theme === 'neon' || __p.theme === 'white') ? __p.theme : 'dystopia'; } catch (e) { window.__theme = 'dystopia'; }
@@ -4238,6 +4238,7 @@ document.documentElement.dataset.theme = window.__theme;
   </div>
 
   <!-- W47 三主題首頁實物收斂裝置：初始收斂於正中偏下，點擊展開全部入口 -->
+  <div id="menuUnfoldFx" class="menu-unfold-fx" aria-hidden="true"></div>
   <button type="button" id="btnMenuHub" class="menu-hub-btn" aria-expanded="false" aria-controls="menu">
     <img class="hub-art hub-art-earth" src="assets/art/menu-hub/hub-earth.webp" alt="">
     <img class="hub-art hub-art-ring" src="assets/art/menu-hub/hub-ring.webp" alt="">
@@ -14242,35 +14243,80 @@ function syncPosterWall() {
   if (posterWall) posterWall.set(want);
 }
 
-let menuUnfoldTimer = 0, menuBurstTimer = 0;
+let menuUnfoldTimer = 0, menuBurstTimer = 0, menuPosterTimer = 0;
 function setMenuExpanded(expanded, opts) {
   opts = opts || {};
   const menuEl = $('#menu');
   const hubBtn = $('#btnMenuHub');
+  const fxEl = $('#menuUnfoldFx');
   if (!menuEl || !hubBtn) return;
   const wasStowed = menuEl.classList.contains('menu-stowed');
-  menuEl.classList.toggle('menu-stowed', !expanded);
-  hubBtn.classList.toggle('is-open', expanded);
-  hubBtn.setAttribute('aria-expanded', String(expanded));
 
   clearTimeout(menuUnfoldTimer);
   clearTimeout(menuBurstTimer);
+  clearTimeout(menuPosterTimer);
+
   if (expanded) {
+    let hubCx = window.innerWidth * 0.5;
+    let hubCy = window.innerHeight * 0.82;
     if (wasStowed && !opts.silent) {
+      const hr = hubBtn.getBoundingClientRect();
+      if (hr.width > 0) {
+        hubCx = hr.left + hr.width / 2;
+        hubCy = hr.top + hr.height * 0.44;
+      }
+    }
+
+    menuEl.classList.remove('menu-stowed');
+    hubBtn.classList.add('is-open');
+    hubBtn.setAttribute('aria-expanded', 'true');
+    setDeck(true);
+
+    if (wasStowed && !opts.silent) {
+      const items = ['#mStory', '#mMatch', '#mDaily', '#m2P', '#mLan', '#mBuild', '#mShop', '#mTrain'];
+      items.forEach((sel) => {
+        const el = $(sel);
+        if (!el) return;
+        const r = el.getBoundingClientRect();
+        if (r.width > 0 && r.height > 0) {
+          el.style.setProperty('--from-x', `${Math.round(hubCx - (r.left + r.width / 2))}px`);
+          el.style.setProperty('--from-y', `${Math.round(hubCy - (r.top + r.height / 2))}px`);
+        }
+      });
+
+      if (fxEl) {
+        fxEl.style.setProperty('--fx-x', `${Math.round(hubCx)}px`);
+        fxEl.style.setProperty('--fx-y', `${Math.round(hubCy)}px`);
+        fxEl.classList.remove('is-active');
+        void fxEl.offsetWidth;
+        fxEl.classList.add('is-active');
+      }
+
       menuEl.classList.remove('menu-unfolding');
       void menuEl.offsetWidth;
       menuEl.classList.add('menu-unfolding');
-      menuUnfoldTimer = setTimeout(() => menuEl.classList.remove('menu-unfolding'), 1050);
+      menuUnfoldTimer = setTimeout(() => {
+        menuEl.classList.remove('menu-unfolding');
+        if (fxEl) fxEl.classList.remove('is-active');
+      }, 1450);
 
       hubBtn.classList.remove('is-bursting');
       void hubBtn.offsetWidth;
       hubBtn.classList.add('is-bursting');
-      menuBurstTimer = setTimeout(() => hubBtn.classList.remove('is-bursting'), 900);
+      menuBurstTimer = setTimeout(() => hubBtn.classList.remove('is-bursting'), 950);
+
+      if (profile.theme === 'dystopia') {
+        if (posterWall) posterWall.set(false);
+        menuPosterTimer = setTimeout(() => syncPosterWall(), 1200);
+        return;
+      }
     }
-    setDeck(true);
   } else {
+    menuEl.classList.add('menu-stowed');
+    hubBtn.classList.remove('is-open', 'is-bursting');
+    hubBtn.setAttribute('aria-expanded', 'false');
     menuEl.classList.remove('menu-unfolding');
-    hubBtn.classList.remove('is-bursting');
+    if (fxEl) fxEl.classList.remove('is-active');
     setDeck(false);
   }
   syncPosterWall();
