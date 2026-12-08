@@ -1,14 +1,16 @@
-/* ---------- 《UMBRA PULSE｜蝕脈》專屬日蝕脈波徽記與開場片頭整合 ---------- */
+/* ---------- 《UMBRA PULSE｜蝕脈》專屬 3D 雕刻徽記、襯線字標與開場片頭整合 ---------- */
 .brand-lockup {
   display: inline-flex;
   align-items: center;
-  gap: 11px;
+  gap: 12px;
 }
-.brand-mark {
+.brand-mark-3d {
   flex: none;
-  width: 34px;
-  height: 34px;
-  overflow: visible;
+  width: 44px;
+  height: 44px;
+  object-fit: contain;
+  pointer-events: none;
+  user-select: none;
 }
 .brand-copy {
   display: flex;
@@ -19,106 +21,84 @@
 .brand-en-row {
   display: inline-flex;
   align-items: baseline;
-  gap: 8px;
+  gap: 10px;
 }
 .brand-en {
+  font-family: "Cinzel", "Times New Roman", Georgia, serif;
   font-weight: 900;
   letter-spacing: .16em;
   line-height: 1;
 }
 .brand-zh {
-  font-size: .56em;
-  font-weight: 800;
-  letter-spacing: .24em;
-  opacity: .84;
+  font-family: "Noto Serif TC", "Songti TC", "PMingLiU", serif;
+  font-size: .58em;
+  font-weight: 900;
+  letter-spacing: .28em;
+  padding-left: 10px;
+  border-left: 1px solid rgba(255, 255, 255, .28);
 }
 
-/* ---------- 1. 地球（躁動）：地下反叛凸版印記 ---------- */
-html[data-theme="dystopia"] #menu .title-brand .brand-lockup {
-  color: #efe6d2;
-  text-shadow: 2px 2px 0 #0b0806;
+/* ---------- 1. 地球（躁動）：地下反叛凸版蝕刻字標 ---------- */
+html[data-theme="dystopia"] #menu .title-brand .brand-mark-3d {
+  filter: sepia(.35) hue-rotate(-22deg) saturate(1.35) drop-shadow(2px 3px 0 #0b0806);
 }
-html[data-theme="dystopia"] #menu .title-brand .brand-corona {
-  stroke: #efe6d2;
-}
-html[data-theme="dystopia"] #menu .title-brand .brand-umbra {
-  fill: #1b110d;
-  stroke: #d93b1c;
-  stroke-width: 1.4;
-}
-html[data-theme="dystopia"] #menu .title-brand .brand-pulse {
-  stroke: #d93b1c;
-}
-html[data-theme="dystopia"] #menu .title-brand .brand-dot {
-  fill: #efe6d2;
+html[data-theme="dystopia"] #menu .title-brand .brand-en {
+  color: #f2e8d4;
+  text-shadow: 2px 2px 0 #0b0806, -1px 0 0 rgba(217, 59, 28, .78);
 }
 html[data-theme="dystopia"] #menu .title-brand .brand-zh {
   color: #e59838;
+  border-left-color: rgba(217, 59, 28, .65);
+  text-shadow: 1.5px 1.5px 0 #0b0806;
 }
 
-/* ---------- 2. 戴森環（霓虹）：賽博哥德青金微光字標 ---------- */
-html[data-theme="neon"] #menu .title-brand .brand-lockup {
-  color: #f0fbff;
-  text-shadow: 0 0 14px rgba(55, 232, 255, .52);
+/* ---------- 2. 戴森環（霓虹）：賽博哥德冰青與熔金浮雕 ---------- */
+html[data-theme="neon"] #menu .title-brand .brand-mark-3d {
+  filter: hue-rotate(8deg) saturate(1.12) drop-shadow(0 0 10px rgba(55, 232, 255, .65)) drop-shadow(0 0 18px rgba(255, 212, 102, .32));
+  animation: brandNeonEmblem 5.8s ease-in-out infinite;
 }
-html[data-theme="neon"] #menu .title-brand .brand-corona {
-  stroke: #37e8ff;
-}
-html[data-theme="neon"] #menu .title-brand .brand-umbra {
-  fill: rgba(8, 14, 30, .92);
-  stroke: #ffd466;
-  stroke-width: 1.4;
-}
-html[data-theme="neon"] #menu .title-brand .brand-pulse {
-  stroke: #ffd466;
-  animation: brandNeonPulse 5.8s ease-in-out infinite;
-}
-html[data-theme="neon"] #menu .title-brand .brand-dot {
-  fill: #37e8ff;
+html[data-theme="neon"] #menu .title-brand .brand-en {
+  background: linear-gradient(180deg, #ffffff 0%, #c8f5ff 55%, #5fd0f5 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 0 12px rgba(55, 232, 255, .48));
 }
 html[data-theme="neon"] #menu .title-brand .brand-zh {
   color: #ffd466;
+  border-left-color: rgba(55, 232, 255, .45);
+  text-shadow: 0 0 10px rgba(255, 212, 102, .45);
 }
-@keyframes brandNeonPulse {
-  0%, 100% { filter: drop-shadow(0 0 3px rgba(255, 212, 102, .55)); opacity: .88; }
-  50% { filter: drop-shadow(0 0 9px rgba(55, 232, 255, .92)); opacity: 1; }
+@keyframes brandNeonEmblem {
+  0%, 100% { filter: drop-shadow(0 0 8px rgba(55, 232, 255, .52)) drop-shadow(0 0 16px rgba(255, 212, 102, .24)); }
+  50% { filter: drop-shadow(0 0 15px rgba(55, 232, 255, .82)) drop-shadow(0 0 24px rgba(255, 212, 102, .52)); }
 }
 
-/* ---------- 3. 月球（靜謐）：博物館白金細銘牌 ---------- */
-html[data-theme="white"] #menu .title-brand .brand-lockup {
-  color: #122842;
-  text-shadow: 0 1px 0 rgba(255, 255, 255, .9);
+/* ---------- 3. 月球（靜謐）：博物館深鈷雕鑿與香檳金 ---------- */
+html[data-theme="white"] #menu .title-brand .brand-mark-3d {
+  filter: drop-shadow(0 4px 10px rgba(18, 42, 74, .24));
 }
-html[data-theme="white"] #menu .title-brand .brand-corona {
-  stroke: #c7a252;
-}
-html[data-theme="white"] #menu .title-brand .brand-umbra {
-  fill: #122842;
-  stroke: #c7a252;
-  stroke-width: 1.2;
-}
-html[data-theme="white"] #menu .title-brand .brand-pulse {
-  stroke: #5a9bd5;
-}
-html[data-theme="white"] #menu .title-brand .brand-dot {
-  fill: #c7a252;
+html[data-theme="white"] #menu .title-brand .brand-en {
+  color: #0e233b;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, .95);
 }
 html[data-theme="white"] #menu .title-brand .brand-zh {
   color: #235a96;
+  border-left-color: #c7a252;
 }
 
 /* ---------- 開場 Cosmos 奇點待機畫面與太陽系浮水印 ---------- */
 .cosmos-brand-gate {
   position: absolute;
   left: 50%;
-  top: 58%;
+  top: 56%;
   transform: translateX(-50%);
   z-index: 4;
   pointer-events: none;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   text-align: center;
   color: #f6efe0;
   opacity: 0;
@@ -132,30 +112,37 @@ html[data-theme="white"] #menu .title-brand .brand-zh {
   opacity: 0;
   transform: translateX(-50%) scale(1.06);
 }
-.cosmos-brand-gate .brand-mark {
-  width: 54px;
-  height: 54px;
+.cosmos-brand-gate .brand-mark-3d {
+  width: 76px;
+  height: 76px;
+  margin-bottom: 4px;
   animation: cosmosBrandBeat 1.5s infinite;
 }
-.cosmos-brand-gate .brand-corona { stroke: rgba(255, 224, 170, .86); }
-.cosmos-brand-gate .brand-umbra { fill: rgba(6, 7, 14, .92); stroke: rgba(255, 200, 120, .72); stroke-width: 1.3; }
-.cosmos-brand-gate .brand-pulse { stroke: #ffd898; }
-.cosmos-brand-gate .brand-dot { fill: #ffe6b8; }
 .cosmos-brand-gate .cbg-en {
-  font-family: var(--f-display, sans-serif);
-  font-size: 24px;
+  font-family: "Cinzel", "Times New Roman", Georgia, serif;
+  font-size: 30px;
   font-weight: 900;
-  letter-spacing: .34em;
-  text-indent: .34em;
-  color: #fff5e2;
-  text-shadow: 0 0 22px rgba(255, 195, 115, .35);
+  letter-spacing: .30em;
+  text-indent: .30em;
+  background: linear-gradient(180deg, #fffaf0 0%, #f0cf8c 54%, #a87b38 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 2px 16px rgba(255, 195, 115, .34));
+}
+.cosmos-brand-gate .cbg-rule {
+  width: 120px;
+  height: 1px;
+  margin: 2px 0;
+  background: linear-gradient(90deg, transparent, rgba(240, 207, 140, .72), transparent);
 }
 .cosmos-brand-gate .cbg-zh {
-  font-size: 13px;
-  font-weight: 700;
-  letter-spacing: .56em;
-  text-indent: .56em;
-  color: rgba(255, 228, 184, .82);
+  font-family: "Noto Serif TC", "Songti TC", "PMingLiU", serif;
+  font-size: 16px;
+  font-weight: 900;
+  letter-spacing: .62em;
+  text-indent: .62em;
+  color: rgba(255, 232, 188, .90);
 }
 .cosmos-brand-gate .cbg-cue {
   margin-top: 8px;
@@ -164,11 +151,11 @@ html[data-theme="white"] #menu .title-brand .brand-zh {
   color: rgba(240, 232, 214, .54);
 }
 @keyframes cosmosBrandBeat {
-  0%, 100% { transform: scale(.96); filter: drop-shadow(0 0 8px rgba(255, 190, 115, .28)); }
-  9% { transform: scale(1.06); filter: drop-shadow(0 0 18px rgba(255, 210, 140, .68)); }
-  20% { transform: scale(.98); filter: drop-shadow(0 0 10px rgba(255, 190, 115, .36)); }
-  30% { transform: scale(1.03); filter: drop-shadow(0 0 14px rgba(255, 205, 130, .54)); }
-  55% { transform: scale(.96); filter: drop-shadow(0 0 8px rgba(255, 190, 115, .28)); }
+  0%, 100% { transform: scale(.96); filter: drop-shadow(0 0 10px rgba(255, 190, 115, .30)); }
+  9% { transform: scale(1.06); filter: drop-shadow(0 0 22px rgba(255, 210, 140, .72)); }
+  20% { transform: scale(.98); filter: drop-shadow(0 0 12px rgba(255, 190, 115, .38)); }
+  30% { transform: scale(1.03); filter: drop-shadow(0 0 16px rgba(255, 205, 130, .56)); }
+  55% { transform: scale(.96); filter: drop-shadow(0 0 10px rgba(255, 190, 115, .30)); }
 }
 
 .cosmos-brand-top {
@@ -180,27 +167,32 @@ html[data-theme="white"] #menu .title-brand .brand-zh {
   pointer-events: none;
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  font-family: var(--f-display, sans-serif);
-  font-size: 13px;
-  font-weight: 800;
-  letter-spacing: .28em;
-  color: rgba(246, 239, 224, .78);
+  gap: 10px;
+  color: rgba(246, 239, 224, .82);
   text-shadow: 0 2px 12px rgba(0, 0, 0, .85);
   opacity: 0;
   transition: opacity 1.1s ease;
 }
 #cosmos[data-phase="idle"]:not(.is-moving):not(.is-story) .cosmos-brand-top {
-  opacity: .78;
+  opacity: .84;
 }
-.cosmos-brand-top .brand-mark {
-  width: 22px;
-  height: 22px;
+.cosmos-brand-top .brand-mark-3d {
+  width: 26px;
+  height: 26px;
 }
-.cosmos-brand-top .brand-corona { stroke: rgba(255, 224, 170, .78); }
-.cosmos-brand-top .brand-umbra { fill: rgba(6, 7, 14, .88); stroke: rgba(255, 200, 120, .65); stroke-width: 1.3; }
-.cosmos-brand-top .brand-pulse { stroke: #ffd898; }
-.cosmos-brand-top .brand-dot { fill: #ffe6b8; }
+.cosmos-brand-top .cbt-en {
+  font-family: "Cinzel", "Times New Roman", Georgia, serif;
+  font-size: 13.5px;
+  font-weight: 900;
+  letter-spacing: .26em;
+}
+.cosmos-brand-top .cbt-zh {
+  font-family: "Noto Serif TC", "Songti TC", "PMingLiU", serif;
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: .32em;
+  color: rgba(240, 207, 140, .88);
+}
 
 #cosmos.is-free-view .cosmos-brand-gate,
 #cosmos.is-free-view .cosmos-brand-top {
@@ -208,12 +200,12 @@ html[data-theme="white"] #menu .title-brand .brand-zh {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .cosmos-brand-gate .brand-mark,
-  html[data-theme="neon"] #menu .title-brand .brand-pulse {
+  .cosmos-brand-gate .brand-mark-3d,
+  html[data-theme="neon"] #menu .title-brand .brand-mark-3d {
     animation: none !important;
   }
 }
-body.reduced-motion .cosmos-brand-gate .brand-mark,
-body.reduced-motion #menu .title-brand .brand-pulse {
+body.reduced-motion .cosmos-brand-gate .brand-mark-3d,
+body.reduced-motion #menu .title-brand .brand-mark-3d {
   animation: none !important;
 }
