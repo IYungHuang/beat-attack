@@ -219,41 +219,116 @@ html[data-theme="white"] .menu-hub-btn.is-open {
   visibility: hidden !important;
 }
 
-/* ---------- 展開演出（各主題專屬節奏＋階梯延遲） ---------- */
+/* ---------- 展開光學投影／全螢幕漣漪覆蓋層 ---------- */
+.menu-unfold-fx {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 6;
+  overflow: hidden;
+  opacity: 0;
+}
+html[data-theme="neon"] .menu-unfold-fx.is-active {
+  opacity: 1;
+  background: radial-gradient(ellipse 68% 72% at var(--fx-x, 50%) var(--fx-y, 82%), rgba(55, 232, 255, .30) 0%, rgba(255, 63, 216, .16) 36%, rgba(255, 212, 102, .08) 58%, transparent 78%);
+  clip-path: polygon(var(--fx-x, 50%) var(--fx-y, 82%), 0% 0%, 72% 0%);
+  animation: ringLightCone 1.25s cubic-bezier(.22, .61, .36, 1) forwards;
+}
+html[data-theme="white"] .menu-unfold-fx.is-active {
+  opacity: 1;
+}
+html[data-theme="white"] .menu-unfold-fx.is-active::before,
+html[data-theme="white"] .menu-unfold-fx.is-active::after {
+  content: "";
+  position: absolute;
+  left: var(--fx-x, 50%);
+  top: var(--fx-y, 82%);
+  width: 240px;
+  height: 240px;
+  margin-left: -120px;
+  margin-top: -120px;
+  border-radius: 50%;
+  border: 2px solid rgba(90, 155, 213, .65);
+  box-shadow: 0 0 34px rgba(199, 162, 82, .42), inset 0 0 28px rgba(90, 155, 213, .24);
+  animation: moonScreenRipple 1.35s cubic-bezier(.16, 1, .3, 1) forwards;
+}
+html[data-theme="white"] .menu-unfold-fx.is-active::after {
+  animation-delay: .22s;
+  border-color: rgba(199, 162, 82, .58);
+}
+
+@keyframes ringLightCone {
+  0% { opacity: 0; transform: scale(.35); transform-origin: var(--fx-x, 50%) var(--fx-y, 82%); }
+  22% { opacity: .95; }
+  100% { opacity: 0; transform: scale(1.15); transform-origin: var(--fx-x, 50%) var(--fx-y, 82%); }
+}
+@keyframes moonScreenRipple {
+  0% { transform: scale(.55); opacity: .82; }
+  100% { transform: scale(8.5); opacity: 0; }
+}
+
+/* ---------- 展開演出（從底部裝置座標逐張飛出／投影／漂浮定位） ---------- */
 #menu.menu-unfolding #mStory { --unfold-delay: 0ms; }
-#menu.menu-unfolding #mMatch { --unfold-delay: 70ms; }
-#menu.menu-unfolding #m2P { --unfold-delay: 110ms; }
-#menu.menu-unfolding #mDaily { --unfold-delay: 140ms; }
-#menu.menu-unfolding #mLan { --unfold-delay: 180ms; }
-#menu.menu-unfolding #homeDeck { --unfold-delay: 210ms; }
+#menu.menu-unfolding #mMatch { --unfold-delay: 90ms; }
+#menu.menu-unfolding #mDaily { --unfold-delay: 180ms; }
+#menu.menu-unfolding #m2P { --unfold-delay: 260ms; }
+#menu.menu-unfolding #mLan { --unfold-delay: 340ms; }
+#menu.menu-unfolding #mBuild { --unfold-delay: 410ms; }
+#menu.menu-unfolding #mShop { --unfold-delay: 480ms; }
+#menu.menu-unfolding #mTrain { --unfold-delay: 550ms; }
 
-html[data-theme="dystopia"] #menu.menu-unfolding .btn-hero-match,
-html[data-theme="dystopia"] #menu.menu-unfolding .home-deck {
-  animation: earthSlapUnfold .52s cubic-bezier(.18, 1.28, .36, 1) var(--unfold-delay, 0ms) both;
+html[data-theme="dystopia"] #menu.menu-unfolding .btn-hero-match {
+  animation: earthPullUnroll .62s cubic-bezier(.18, 1.22, .36, 1) var(--unfold-delay, 0ms) both;
 }
-html[data-theme="neon"] #menu.menu-unfolding .btn-hero-match,
-html[data-theme="neon"] #menu.menu-unfolding .home-deck {
-  animation: ringHeavyUnfold .78s cubic-bezier(.22, .61, .36, 1) var(--unfold-delay, 0ms) both;
+html[data-theme="dystopia"] #menu.menu-unfolding .home-deck > .sub-btn {
+  animation: earthPullUnrollDeck .62s cubic-bezier(.18, 1.22, .36, 1) var(--unfold-delay, 0ms) both;
 }
-html[data-theme="white"] #menu.menu-unfolding .btn-hero-match,
-html[data-theme="white"] #menu.menu-unfolding .home-deck {
-  animation: moonRippleUnfold .95s cubic-bezier(.16, 1, .3, 1) var(--unfold-delay, 0ms) both;
+html[data-theme="neon"] #menu.menu-unfolding .btn-hero-match {
+  animation: ringRailProject .84s cubic-bezier(.22, .61, .36, 1) var(--unfold-delay, 0ms) both;
+}
+html[data-theme="neon"] #menu.menu-unfolding .home-deck > .sub-btn {
+  animation: ringRailProjectDeck .84s cubic-bezier(.22, .61, .36, 1) var(--unfold-delay, 0ms) both;
+}
+html[data-theme="white"] #menu.menu-unfolding .btn-hero-match {
+  animation: moonWeightlessBloom 1.12s cubic-bezier(.16, 1, .3, 1) var(--unfold-delay, 0ms) both;
+}
+html[data-theme="white"] #menu.menu-unfolding .home-deck > .sub-btn {
+  animation: moonWeightlessBloomDeck 1.12s cubic-bezier(.16, 1, .3, 1) var(--unfold-delay, 0ms) both;
 }
 
-@keyframes earthSlapUnfold {
-  0% { opacity: 0; transform: translateY(36px) scale(.55) rotate(-8deg); }
-  75% { opacity: 1; transform: translateY(-3px) scale(1.03) rotate(calc(var(--rot, 0deg) + 1.2deg)); }
+@keyframes earthPullUnroll {
+  0% { opacity: 0; transform: translate(var(--from-x, 0px), var(--from-y, 140px)) scaleX(.16) scaleY(.42) rotate(28deg); }
+  42% { opacity: 1; transform: translate(calc(var(--from-x, 0px) * .25), calc(var(--from-y, 140px) * .25 - 16px)) scaleX(.82) scaleY(1.04) rotate(calc(var(--rot, 0deg) - 6deg)); }
+  80% { opacity: 1; transform: translate(0px, -3px) scale(1.035) rotate(calc(var(--rot, 0deg) + 1.4deg)); }
   100% { opacity: 1; transform: rotate(var(--rot, 0deg)); }
 }
-@keyframes ringHeavyUnfold {
-  0% { opacity: 0; transform: translateY(28px) scale(.84); filter: drop-shadow(0 0 28px rgba(55, 232, 255, .85)); }
-  72% { opacity: 1; transform: translateY(4px) scale(1.012); }
-  100% { opacity: 1; transform: translateY(0) scale(1); }
+@keyframes earthPullUnrollDeck {
+  0% { opacity: 0; transform: translate(var(--from-x, 0px), var(--from-y, 100px)) scaleX(.18) scaleY(.45) rotate(22deg); }
+  45% { opacity: 1; transform: translate(calc(var(--x, 0px) * .45), calc(var(--y, 0px) - 12px)) scaleX(.84) scaleY(1.04) rotate(calc(var(--r, 0deg) - 5deg)); }
+  82% { opacity: 1; transform: translate(var(--x, 0px), calc(var(--y, 0px) - 2px)) scale(1.03) rotate(calc(var(--r, 0deg) + 1.2deg)); }
+  100% { opacity: 1; transform: translate(var(--x, 0px), var(--y, 0px)) rotate(var(--r, 0deg)); }
 }
-@keyframes moonRippleUnfold {
-  0% { opacity: 0; transform: translateY(42px) scale(.78); }
-  70% { opacity: 1; transform: translateY(-4px) scale(1.015); }
-  100% { opacity: 1; transform: translateY(0) scale(1); }
+
+@keyframes ringRailProject {
+  0% { opacity: 0; transform: translate(var(--from-x, 0px), var(--from-y, 140px)) scale(.24); filter: drop-shadow(0 0 36px rgba(55, 232, 255, .95)) brightness(1.45); }
+  74% { opacity: 1; transform: translate(0px, 5px) scale(1.015); filter: drop-shadow(0 0 24px rgba(255, 212, 102, .75)) brightness(1.12); }
+  100% { opacity: 1; transform: translate(0px, 0px) scale(1); filter: drop-shadow(0 0 12px rgba(55, 232, 255, .42)) drop-shadow(0 12px 22px rgba(0, 0, 0, .78)); }
+}
+@keyframes ringRailProjectDeck {
+  0% { opacity: 0; transform: translate(var(--from-x, 0px), var(--from-y, 100px)) scale(.28); filter: drop-shadow(0 0 28px rgba(55, 232, 255, .9)) brightness(1.35); }
+  74% { opacity: 1; transform: translate(var(--x, 0px), calc(var(--y, 0px) + 4px)) rotate(var(--r, 0deg)) scale(1.015); }
+  100% { opacity: 1; transform: translate(var(--x, 0px), var(--y, 0px)) rotate(var(--r, 0deg)) scale(1); }
+}
+
+@keyframes moonWeightlessBloom {
+  0% { opacity: 0; transform: translate(calc(var(--from-x, 0px) * .42), calc(var(--from-y, 100px) * .42 + 44px)) scale(.80); filter: blur(8px) brightness(1.18); }
+  68% { opacity: 1; transform: translate(0px, -7px) scale(1.015); filter: blur(0px) brightness(1.04); }
+  100% { opacity: 1; transform: translate(0px, 0px) scale(1); filter: drop-shadow(0 12px 24px rgba(18, 42, 74, .18)); }
+}
+@keyframes moonWeightlessBloomDeck {
+  0% { opacity: 0; transform: translate(calc(var(--from-x, 0px) * .42), calc(var(--from-y, 80px) * .42 + 32px)) scale(.82); filter: blur(6px) brightness(1.15); }
+  68% { opacity: 1; transform: translate(var(--x, 0px), calc(var(--y, 0px) - 6px)) rotate(var(--r, 0deg)) scale(1.015); filter: blur(0px) brightness(1.03); }
+  100% { opacity: 1; transform: translate(var(--x, 0px), var(--y, 0px)) rotate(var(--r, 0deg)) scale(1); }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -261,8 +336,11 @@ html[data-theme="white"] #menu.menu-unfolding .home-deck {
   .menu-hub-btn .hub-art,
   .menu-hub-btn::before,
   .menu-hub-btn::after,
+  .menu-unfold-fx,
+  .menu-unfold-fx::before,
+  .menu-unfold-fx::after,
   #menu.menu-unfolding .btn-hero-match,
-  #menu.menu-unfolding .home-deck {
+  #menu.menu-unfolding .home-deck > .sub-btn {
     animation: none !important;
     transition: opacity .18s ease !important;
   }
@@ -271,8 +349,11 @@ body.reduced-motion .menu-hub-btn,
 body.reduced-motion .menu-hub-btn .hub-art,
 body.reduced-motion .menu-hub-btn::before,
 body.reduced-motion .menu-hub-btn::after,
+body.reduced-motion .menu-unfold-fx,
+body.reduced-motion .menu-unfold-fx::before,
+body.reduced-motion .menu-unfold-fx::after,
 body.reduced-motion #menu.menu-unfolding .btn-hero-match,
-body.reduced-motion #menu.menu-unfolding .home-deck {
+body.reduced-motion #menu.menu-unfolding .home-deck > .sub-btn {
   animation: none !important;
   transition: opacity .18s ease !important;
 }
