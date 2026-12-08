@@ -591,6 +591,11 @@
       const novaRoleText = meta.novaRole || (def && def.novaRole) || '穹頂合規終端';
       const novaLvLabel = params.novaLevel === 'hard' ? '高壓' : (params.novaLevel === 'easy' ? '初階' : '標準');
       const alertLabel = st.alert === 'high' ? '高' : (st.alert === 'med' ? '中' : '低');
+      const tacticObj = st.tacticId && def && def.tactics && def.tactics[st.tacticId];
+      const tacticText = tacticObj
+        ? `${tacticObj.tag}｜${tacticObj.title}`
+        : (st.tacticId ? `路線 ${st.tacticId}` : '未選定');
+      const energyNote = params.energy > 40 ? '（已含籌備與羈絆加成）' : '';
 
       const bondParts = [];
       if (b.energyBonus) bondParts.push(`起始能量 +${b.energyBonus}`);
@@ -611,7 +616,8 @@
         <div class="moon-quote-box">
           <strong>Day ${st.day}｜${titleText}</strong><br>
           對手協定：${novaRoleText}（${novaLvLabel}）<br>
-          初始能量：${params.energy}｜審查警戒：${alertLabel}
+          執行路線：${tacticText}<br>
+          起始能量：${params.energy}${energyNote}｜審查警戒：${alertLabel}
         </div>
         ${prepLine}
         ${bondLine}
