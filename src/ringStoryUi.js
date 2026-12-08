@@ -738,13 +738,16 @@
       const mp = BA.story.buildMatchParams(st);
       const t = dd.tactics[st.tacticId || 'A'];
       const loadoutNames = mp.loadout.map((id) => (CARD_META[id] && CARD_META[id].name) || id).join('、');
+      const bondLine = mp.meta && mp.meta.bondSupport && (mp.meta.bondSupport.energyBonus > 0 || mp.meta.bondSupport.rhythmWinBonusMs > 0)
+        ? `<br><strong style="color:var(--ring-amber);">★ 休班羈絆支援：</strong>+${mp.meta.bondSupport.energyBonus} 起手能量 ／ +${mp.meta.bondSupport.rhythmWinBonusMs}ms 踩拍窗${mp.meta.bondSupport.synergyActive ? ' ／ 雙線連擊保護' : ''}`
+        : '';
       openModal(`
         <div class="panel-box" style="border-top-color:var(--ring-red);">
           <h3 style="margin-top:0;color:var(--ring-red);">主線行動｜Day ${dd.day}：${dd.title}</h3>
           <div class="quote-box">
             <strong>對手（NOVA）：</strong>${dd.novaRole}<br>
             <strong>今日路線：</strong>${t ? t.title : '路線 A'}<br>
-            <strong>出戰卡組：</strong>${loadoutNames} ｜ <strong>起手能量：</strong>${mp.energy}
+            <strong>出戰卡組：</strong>${loadoutNames} ｜ <strong>起手能量：</strong>${mp.energy}${bondLine}
           </div>
           <div style="display:flex;gap:10px;margin-top:14px;flex-wrap:wrap;">
             <button type="button" class="btn-red" id="ringLaunchMatch">啟動實機節拍對決 →</button>
@@ -825,21 +828,30 @@
           if (fb) fb.innerHTML = `<div class="quote-box">休班空檔不足（需要 ${cost} 格）。可結束休班進入下一輪值。</div>`;
           return;
         }
-        const choices = act.bondType === 'romance'
-          ? [
-            { label: '「休班時間就別提稽核單了，單純陪你待一會。」', reply: '她輕輕靠向暖色燈影：「在這座永夜的環上，這句話比任何豁免令都管用。」' },
-            { label: '「不管上面怎麼壓，我們這條線不會斷。」', reply: '她眼神微微發亮：「說好了，明天輪值結束我還在老地方等你。」' },
-          ]
-          : [
-            { label: '「老規矩，酒我請，第 7 區段的風聲我們一起扛。」', reply: '陳烈舉起黑鋼酒壺笑出聲：「夠義氣！只要你還肯來坐，這條線就永遠替你開著。」' },
-            { label: '「排斥反應別硬撐，我會幫你盯著抑制劑配額。」', reply: '陳烈收起玩笑輕聲道謝：「謝了，還有人把我們當活人看就夠了。」' },
-          ];
+        const VN_CHOICES_BY_NPC = {
+          suhe: [
+            { label: '「別把權限卡鎖冷櫃啦，我乖乖讓妳調好脈衝再走。」', reply: '蘇禾把額頭上的護目鏡拉下來遮住笑意，嘴上卻仍不饒人：「算你識相，這支冷卻抑制劑拿去，別讓排斥指數飆紅。」' },
+            { label: '「老友那邊也拜託妳多照看，第 7 區段不能少了妳。」', reply: '她指尖輕觸感測腕環點了點頭：「放心吧，在這座永夜的環上，至少我這裡永遠替你們留著燈。」' },
+          ],
+          shenlan: [
+            { label: '「真正的白天是暖金色的——到時我帶妳去看北港的海。」', reply: '沈嵐小心翼翼把星圖玻璃底片收進懷裡，輕聲應道：「嗯，說好了。到時候可不許在觀測廊放我鴿子。」' },
+            { label: '「下面那道暗橙弧線沒熄掉，我們兩個也沒有。」', reply: '她眼神裡映著遠方地球微弱的橘光：「聽你這麼說，好像這條背日面走廊也沒有那麼冷了。」' },
+          ],
+          barfriend: [
+            { label: '「再超頻半小時？行，這杯合成威士忌算我請你的。」', reply: '陳烈舉起黑鋼扁酒壺笑出聲：「夠意思！只要你還肯來吧台坐一下，第 7 區段的風聲我永遠替你盯著。」' },
+            { label: '「手臂排斥別硬撐，蘇禾那邊替你留了抑制劑。」', reply: '陳烈收起吊兒郎當的笑意，重重拍了拍你的肩：「謝了兄弟……還有人把我們當活人看就夠了。」' },
+          ],
+        };
+        const choices = VN_CHOICES_BY_NPC[npcId] || [
+          { label: '「休班時間就別提稽核單了，單純陪你待一會。」', reply: '對方靠向暖色燈影：「在這座永夜的環上，這句話比任何豁免令都管用。」' },
+          { label: '「不管上面怎麼壓，我們這條線不會斷。」', reply: '對方眼神發亮：「說好了，明天輪值結束我還在老地方等你。」' },
+        ];
         openModal(`
           <div class="panel-box" id="ringVnScene" style="border-top-color:var(--ring-amber);">
             <div class="vn-stage">
               <div>
                 <img class="vn-portrait" src="assets/art/portraits/${npcId}.webp" alt="${REL_LABELS[npcId] || npcId}">
-                <div style="margin-top:6px;font-size:12px;text-align:center;color:var(--ring-muted);"><strong>${REL_LABELS[npcId] || npcId}</strong>${b ? ` · Lv.${b.level}` : ''}</div>
+                <div id="ringVnMeta" style="margin-top:6px;font-size:12px;text-align:center;color:var(--ring-muted);"><strong>${REL_LABELS[npcId] || npcId}</strong>${b ? ` · Lv.${b.level}` : ''}</div>
               </div>
               <div>
                 <h3 style="margin-top:0;color:var(--ring-amber);">${act.title}（消耗 ${cost} 格）</h3>
@@ -864,6 +876,8 @@
             const recNote = r.bondChange && r.bondChange.recoveredFromCooling ? '<div><strong style="color:var(--ring-cyan);">★ 線人關係已回暖！</strong></div>' : '';
             const synNote = newSyn.active ? '<div><strong style="color:var(--ring-amber);">★ 雙線感情加成已啟動！</strong></div>' : '';
             const lvNote = r.bondChange ? `<div>目前羈絆等級：<strong>Lv.${r.bondChange.toLevel}</strong>（剩餘 ${r.state.bondAp} 格）</div>` : '';
+            const metaEl = stage.querySelector('#ringVnMeta');
+            if (metaEl && r.bondChange) metaEl.innerHTML = `<strong>${REL_LABELS[npcId] || npcId}</strong> · Lv.${r.bondChange.toLevel}`;
             const choicesWrap = stage.querySelector('#ringVnChoices');
             if (choicesWrap) choicesWrap.style.display = 'none';
             stage.querySelector('#ringVnOutcome').innerHTML = `
@@ -902,7 +916,7 @@
             <p style="font-size:13px;color:var(--ring-muted);margin:0 0 8px 0;">左右拖曳下方的相位滑桿，將「地面回傳波（琥珀）」與「軌道基準波（青藍）」誤差對齊至 <strong>±2 ms 以內</strong>：</p>
             <div class="wave-scope-box">
               <svg class="wave-scope-svg" viewBox="0 0 420 110" preserveAspectRatio="none">
-                <path d="${wavePath(0)}" fill="none" stroke="#37e8ff" stroke-width="2" opacity="0.65"/>
+                <path id="ringWaveRef" d="${wavePath(0)}" fill="none" stroke="#37e8ff" stroke-width="2" opacity="0.65"/>
                 <path id="ringWaveUser" d="${wavePath(18)}" fill="none" stroke="#ffaa3b" stroke-width="2.5"/>
               </svg>
               <div style="display:flex;justify-content:space-between;font-family:monospace;font-size:12px;margin-top:6px;">
@@ -926,9 +940,18 @@
           if (Math.abs(off) <= 2) {
             solved = true;
             sl.disabled = true;
+            const isMoonSilence = act.secretClue === 'ring-secret-moon-silence-d3';
+            const refWave = stage.querySelector('#ringWaveRef');
+            if (isMoonSilence) {
+              if (refWave) refWave.setAttribute('d', 'M 0,55 L 420,55');
+              userWave.setAttribute('d', 'M 0,55 L 420,55');
+              errLbl.textContent = '讀數歸零：死寂水平線（0.00 Hz）';
+            } else {
+              userWave.setAttribute('d', wavePath(0));
+              errLbl.textContent = '相位同步鎖定（±2 ms）！';
+            }
             userWave.setAttribute('stroke', '#37e8ff');
             errLbl.style.color = '#37e8ff';
-            errLbl.textContent = '相位同步鎖定（±2 ms）！';
             const r = BA.story.performOffDuty(getSt(), aid);
             if (r.ok) {
               setSt(r.state);
@@ -1014,10 +1037,18 @@
 
     function renderFinale(res) {
       const st = (res && res.state) || getSt();
+      const epi = BA.story.buildFinaleEpilogue(st);
+      const epiHtml = []
+        .concat(epi.romanceLines.map((l) => `<div class="quote-box" style="border-left-color:#ff82a9;">${l}</div>`))
+        .concat(epi.synergyLine ? [`<div class="offduty-banner">${epi.synergyLine}</div>`] : [])
+        .concat(epi.informantLines.map((l) => `<div class="quote-box">${l}</div>`))
+        .concat(epi.secretLine ? [`<div class="quote-box" style="border-left-color:var(--ring-cyan);">${epi.secretLine}</div>`] : [])
+        .join('');
       openModal(`
         <div class="panel-box" id="ringFinaleSummary" style="border-top-color:var(--ring-amber);">
           <h3 style="margin-top:0;color:var(--ring-amber);">戴森環篇終章結算｜背日面永夜</h3>
           <div class="quote-box">${(res && res.hook) || '第 7 區段值班紀錄已歸檔。'}</div>
+          ${epiHtml}
           <ul>
             <li><strong>記憶節點：</strong>${st.memoryNotes['ring-eclipse'] ? `「${st.memoryNotes['ring-eclipse'].label}」—— ${st.memoryNotes['ring-eclipse'].desc}` : '「背日面永夜」'}</li>
             <li><strong>牌組匣：</strong>${st.deck.join('、')}</li>

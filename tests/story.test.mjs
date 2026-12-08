@@ -1002,3 +1002,63 @@ test('地球與戴森環劇本 offDuty 整合：多線並行感情＋getRomanceS
 
   assert.equal(BA.cfgHash(), hashBefore);
 });
+
+test('休班羈絆實戰支援（buildMatchParams）與動態終章尾聲（buildFinaleEpilogue）', () => {
+  const hashBefore = BA.cfgHash();
+
+  // 地球篇：小滿 Lv.2 + 林微 Lv.2（雙線加成）+ 老周 Lv.2（未降溫）+ 2 條暗線
+  const earthRich = S.normalize({
+    faction: 'earth',
+    day: 6,
+    tacticId: 'A',
+    compared: true,
+    redStringLinked: true,
+    clues: ['secret-12ms-d1', 'secret-0430-d4'],
+    bonds: {
+      xiaoman: { level: 2, lastContactDay: 5, cooled: false, type: 'romance', graceDays: 2 },
+      linwei: { level: 2, lastContactDay: 5, cooled: false, type: 'romance', graceDays: 2 },
+      laozhou: { level: 2, lastContactDay: 5, cooled: false, type: 'informant', graceDays: 2 },
+    },
+  }, 'earth');
+
+  const mpEarth = S.buildMatchParams(earthRich, { chartId: 'night', seed: 401 });
+  // Day 6 基礎 40 + 路線 A(0) + 老周(+6) + 雙線加成(+10) = 56
+  assert.equal(mpEarth.meta.bondSupport.energyBonus, 16);
+  assert.equal(mpEarth.meta.bondSupport.rhythmWinBonusMs, 16);
+  assert.equal(mpEarth.meta.bondSupport.synergyActive, true);
+  assert.equal(mpEarth.growth.talent.comboGuard, true);
+  assert.ok(Math.abs(mpEarth.growth.talent.controlResistPct - 0.10) < 1e-9);
+
+  const epiEarth = S.buildFinaleEpilogue(earthRich);
+  assert.equal(epiEarth.romanceLines.length, 2);
+  assert.ok(epiEarth.synergyLine && epiEarth.synergyLine.includes('小滿 × 林微'));
+  assert.equal(epiEarth.informantLines.length, 1);
+  assert.ok(epiEarth.informantLines[0].includes('老周'));
+  assert.ok(epiEarth.secretLine && epiEarth.secretLine.includes('2 條'));
+
+  // 戴森環篇：蘇禾 Lv.2 + 沈嵐 Lv.2 + 陳烈（降溫）+ 2 條環暗線
+  const ringRich = S.normalize({
+    faction: 'ring',
+    day: 4,
+    clues: ['ring-secret-12ms-d1', 'ring-secret-moon-silence-d3'],
+    bonds: {
+      suhe: { level: 2, lastContactDay: 3, cooled: false, type: 'romance', graceDays: 2 },
+      shenlan: { level: 2, lastContactDay: 3, cooled: false, type: 'romance', graceDays: 2 },
+      barfriend: { level: 2, lastContactDay: 1, cooled: true, type: 'informant', graceDays: 1 },
+    },
+  }, 'ring');
+
+  const mpRing = S.buildMatchParams(ringRich, { chartId: 'night', seed: 402 });
+  // barfriend 已降溫不給 +6，僅吃雙線加成 +10 與雙感情 +16ms
+  assert.equal(mpRing.meta.bondSupport.energyBonus, 10);
+  assert.equal(mpRing.meta.bondSupport.rhythmWinBonusMs, 16);
+  assert.equal(mpRing.meta.bondSupport.synergyActive, true);
+
+  const epiRing = S.buildFinaleEpilogue(ringRich);
+  assert.equal(epiRing.romanceLines.length, 2);
+  assert.ok(epiRing.synergyLine && epiRing.synergyLine.includes('蘇禾 × 沈嵐'));
+  assert.ok(epiRing.informantLines[0].includes('陳烈') && epiRing.informantLines[0].includes('沉默'));
+  assert.ok(epiRing.secretLine && epiRing.secretLine.includes('死寂月球'));
+
+  assert.equal(BA.cfgHash(), hashBefore);
+});

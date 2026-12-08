@@ -479,6 +479,31 @@
       });
     }
 
+    // 休班羈絆實戰支援（線人熱度／感情線／雙線加成；無羈絆時為 0，不影響既有重播與測試）
+    var bondEnergy = 0;
+    var bondWinMs = 0;
+    var warmInf = [];
+    var romNpcs = [];
+    var syn = getRomanceSynergy(s, 2);
+    Object.keys(s.bonds || {}).forEach(function (npcId) {
+      var b = s.bonds[npcId];
+      if (!b) return;
+      if (b.type === 'informant' && b.level >= 2 && !b.cooled) {
+        bondEnergy += 6;
+        mergeTalent(talent, { controlResistPct: 0.10 });
+        warmInf.push(npcId);
+      } else if (b.type === 'romance' && b.level >= 2) {
+        bondWinMs += 8;
+        romNpcs.push(npcId);
+      }
+    });
+    if (syn.active) {
+      bondEnergy += 10;
+      mergeTalent(talent, { comboGuard: true });
+    }
+    energyBonus += bondEnergy;
+    rhythmWinBonusMs += bondWinMs;
+
     var baseNp = BA.novaProfile ? BA.novaProfile(novaLevel) : {
       skill: 0.36, castChance: 0.25, harmChance: 0.3, delayMin: 0.35, delayMax: 0.70, laneGapMs: 1250, maxEmptyMs: 1750, hushSlip: 0.2,
     };
@@ -536,6 +561,13 @@
         beliefStates: cloneObj(s.beliefStates),
         flags: cloneObj(s.flags),
         done: cloneDone(s.done),
+        bondSupport: {
+          energyBonus: bondEnergy,
+          rhythmWinBonusMs: bondWinMs,
+          synergyActive: syn.active,
+          warmInformants: warmInf,
+          romanceNpcs: romNpcs,
+        },
       },
     };
   }
@@ -879,6 +911,57 @@
     return { active: npcs.length >= 2, count: npcs.length, npcs: npcs };
   }
 
+  function buildFinaleEpilogue(state) {
+    var s = normalize(state);
+    var syn = getRomanceSynergy(s, 2);
+    var romanceLines = [];
+    var informantLines = [];
+    var synergyLine = null;
+    var secretLine = null;
+
+    if (s.faction === 'ring') {
+      if (s.bonds.suhe && s.bonds.suhe.level >= 2) {
+        romanceLines.push('蘇禾在 7 號醫療艙替你留了兩杯熱可可與備用抑制劑——永夜裡至少還有一盞燈替你亮著。');
+      }
+      if (s.bonds.shenlan && s.bonds.shenlan.level >= 2) {
+        romanceLines.push('沈嵐在觀測窗前把那張標記北港微光的底片收進你的口袋：「等輪值結束，一起回地面看真正的白天。」');
+      }
+      if (syn.active) {
+        synergyLine = '★ 雙線群像尾聲（蘇禾 × 沈嵐）：醫療艙與觀測廊在封鎖夜裡悄悄接通——沈嵐報來軌道熱源、蘇禾打開無塵通道，兩人成了第 7 區段彼此不肯麻木的證明。';
+      }
+      if (s.bonds.barfriend) {
+        informantLines.push(s.bonds.barfriend.cooled
+          ? '陳烈（永夜酒吧老友）因多日失聯與排斥反應變得沉默，只把空酒杯留在吧台角落。'
+          : '陳烈舉起黑鋼酒壺笑著替你擋下風聲：「只要第 7 區段還在轉，老地方就永遠留一張凳子給你。」');
+      }
+      var ringSecrets = s.clues.filter(function (c) { return c.indexOf('ring-secret-') === 0; });
+      if (ringSecrets.length >= 2) {
+        secretLine = '暗線拼圖（已收束 ' + ringSecrets.length + ' 條）：示波器上的死寂月球與北港 12 毫秒同步延遲互相呼應——有人在地球另一端正盯著同一條時間線。';
+      }
+      return { romanceLines: romanceLines, synergyLine: synergyLine, informantLines: informantLines, secretLine: secretLine, secretCount: ringSecrets.length };
+    }
+
+    if (s.bonds.xiaoman && s.bonds.xiaoman.level >= 2) {
+      romanceLines.push('小滿把那束冬麥穗別在你的外套領口，在北港黎明的海風裡握緊你的手：「至少今天的風是暖的。」');
+    }
+    if (s.bonds.linwei && s.bonds.linwei.level >= 2) {
+      romanceLines.push('林微在頂樓鐵皮屋把第一段沒有雜訊的音樂送上全港空氣，朝你晃了晃那卷雙面錄音帶。');
+    }
+    if (syn.active) {
+      synergyLine = '★ 雙線群像尾聲（小滿 × 林微）：停電夜裡林微用地下電台替北區農戶播報預警，小滿則提著熱薑湯爬上頂樓播音室——兩道微光在北港黎明並肩亮起。';
+    }
+    if (s.bonds.laozhou) {
+      informantLines.push(s.bonds.laozhou.cooled
+        ? '老周因多日未聯絡而收起了舊風控表，只遠遠點頭示意你自己保重。'
+        : '老周在港邊早點攤替你留了一杯熱茶：「這一次，我們沒有讓他們安靜地把這頁翻過去。」');
+    }
+    var earthSecrets = s.clues.filter(function (c) { return c.indexOf('secret-') === 0; });
+    if (earthSecrets.length >= 2) {
+      secretLine = '暗線拼圖（已收束 ' + earthSecrets.length + ' 條）：12 毫秒延遲、高軌家書中繼站與 04:30 時窗拼成一條看不見的線，將地下室與高空第 7 區段連在一起。';
+    }
+    return { romanceLines: romanceLines, synergyLine: synergyLine, informantLines: informantLines, secretLine: secretLine, secretCount: earthSecrets.length };
+  }
+
   BA.story = {
     ALERT_LEVELS: ALERT_LEVELS.slice(),
     ALERT_LABELS: cloneObj(ALERT_LABELS),
@@ -894,6 +977,7 @@
     calcBondAp: calcBondAp,
     getBondCost: getBondCost,
     getRomanceSynergy: getRomanceSynergy,
+    buildFinaleEpilogue: buildFinaleEpilogue,
     markCompared: markCompared,
     linkRedString: linkRedString,
     pickTactic: pickTactic,
