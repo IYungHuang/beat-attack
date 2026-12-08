@@ -454,7 +454,7 @@ body.reduced-motion #lawRibbon.changed { animation: lawPulseSoft .6s ease-out, l
 body.theme-xfade, body.theme-xfade * { transition: background-color .9s ease, color .9s ease, border-color .9s ease, fill .9s ease, stroke .9s ease, box-shadow .9s ease, text-shadow .9s ease !important; }
 /* W31 陣營用語：預設顯示一般用語，躁動主題由 src/theme.css 換成地球用語 */
 .w-earth { display: none; }
-#mStory { display: none; }
+/* W32/W46c 故事作業桌入口：三主題＋全視窗皆顯示；地球桌機由 src/theme.css 海報牆覆蓋位置 */
 .poster-wall { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 1; }
 /* W30 開場遠鏡頭。cosmos-boot：程式載完之前先蓋住首頁，從第一格就是奇點 */
 html.cosmos-boot, html.cosmos-boot body { background: #000 !important; }
@@ -3478,6 +3478,36 @@ body.in-game .home-theme-menu { display: none; }
 .hero-row .hero-sub { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .hero-row .tag-live { flex: none; }
 
+.btn-hero-story {
+  border-color: #37e8ff;
+  background: linear-gradient(135deg, rgba(14,38,64,.94) 0%, rgba(12,20,40,.96) 62%, rgba(245,166,35,.20) 100%);
+  box-shadow: 0 0 26px rgba(55,232,255,.28), inset 0 0 18px rgba(245,166,35,.12);
+}
+.tag-story { background: #f5a623; color: #0e1420; box-shadow: 0 0 10px rgba(245,166,35,.55); }
+[data-theme="white"] .btn-hero-story {
+  border: 2px solid #2b6cb0;
+  background: linear-gradient(135deg, rgba(252,253,255,.97) 0%, rgba(232,241,252,.97) 100%);
+  color: #142235;
+  box-shadow: 0 8px 22px rgba(24,52,86,.14), inset 0 1px 0 #fff;
+}
+[data-theme="white"] .btn-hero-story:hover { border-color: #1d4f8a; box-shadow: 0 10px 26px rgba(29,79,138,.22); }
+[data-theme="white"] .btn-hero-story .hero-lbl { color: #2b6cb0; }
+[data-theme="white"] .btn-hero-story .hero-title { color: #102238; }
+[data-theme="white"] .btn-hero-story .hero-sub { color: #43576f; }
+[data-theme="white"] .btn-hero-story .tag-story { background: #2b6cb0; color: #fff; box-shadow: none; }
+@media (max-width: 680px) {
+  [data-theme="dystopia"] .btn-hero-story {
+    border: 2px solid #b3201a;
+    background: linear-gradient(135deg, #2a211a 0%, #1a1410 100%);
+    color: #efe6d2;
+    box-shadow: 0 4px 14px rgba(0,0,0,.45);
+  }
+  [data-theme="dystopia"] .btn-hero-story .hero-lbl { color: #e59838; }
+  [data-theme="dystopia"] .btn-hero-story .hero-title { color: #efe6d2; }
+  [data-theme="dystopia"] .btn-hero-story .hero-sub { color: #d5c7a8; }
+  [data-theme="dystopia"] .btn-hero-story .tag-story { background: #b3201a; color: #efe6d2; box-shadow: none; }
+}
+
 /* ---------- 首頁機能牌組 (#homeDeck)：疊放 → 扇形展開 ---------- */
 .home-deck {
   --deck-w: 204px; --deck-h: 108px;
@@ -4115,9 +4145,16 @@ document.documentElement.dataset.theme = window.__theme;
     <p class="tutnote" id="chartNote" role="alert" hidden>譜面載入失敗，無法開始遊戲（詳見 console）。</p>
     <p class="tutnote" id="lockNote" hidden></p>
 
-    <!-- W32/W46c 地球篇故事模式入口：線索海報 -->
-    <button class="btn-hero-match mbtn" id="mStory" type="button" aria-label="線索">
-      <div class="hero-left"><b class="hero-title"><span class="w-def">故事模式</span><span class="w-earth">線索</span></b></div>
+    <!-- W32/W46c 故事模式作業桌入口（三主題＋全視窗） -->
+    <button class="btn-hero-match btn-hero-story mbtn" id="mStory" type="button" aria-label="故事模式作業桌">
+      <div class="hero-left">
+        <span class="hero-lbl" id="mStoryLbl">STORY DESK // 故事作業桌</span>
+        <b class="hero-title"><span class="w-def" id="mStoryTitle">故事模式</span><span class="w-earth">線索</span></b>
+        <div class="hero-row">
+          <span class="hero-sub" id="mStorySub">進入作業桌整理線索與籌備對決</span>
+          <span class="tag-live tag-story" id="mStoryTag">STORY</span>
+        </div>
+      </div>
     </button>
     <!-- 主要出擊 CTA：對戰 NOVA (Hero CTA) -->
     <button class="btn-hero-match mbtn primary" id="mMatch">
@@ -8965,6 +9002,7 @@ function renderMenu() {
 
   const shopBadge = $('#mShopBadge');
   if (shopBadge) shopBadge.hidden = profile.coins < 100;
+  if (typeof syncStoryEntry === 'function') syncStoryEntry();
 
   const loadoutDots = $('#mLoadoutDots');
   if (loadoutDots) {
@@ -12739,7 +12777,74 @@ function openStoryDesk(deskOpts) {
   show('#storyDesk');
   storyUi.render(deskOpts);
 }
-$('#mStory').addEventListener('click', () => openStoryDesk());
+function syncStoryEntry() {
+  const btn = $('#mStory');
+  if (!btn || !window.BA || !BA.story) return;
+  const earthSt = storyStateOf('earth');
+  const unlocked = Array.from(new Set((earthSt && earthSt.unlockedFactions) || ['earth']));
+  ['ring', 'moon'].forEach((fid) => {
+    if (profile.storyFactions && profile.storyFactions[fid]) {
+      const fSt = storyStateOf(fid);
+      (fSt.unlockedFactions || []).forEach((f) => {
+        if (!unlocked.includes(f)) unlocked.push(f);
+      });
+    }
+  });
+  const th = profile.theme || 'dystopia';
+  let targetFaction = '';
+  let lbl = 'EARTH SAFEHOUSE // 地球地下室查案桌';
+  let title = '地下室查案桌';
+  let sub = earthSt.completed
+    ? '地球終章已完成｜重返地下室或切換星圖'
+    : `Day ${earthSt.day}｜翻閱單據、調諧短波與籌備今夜行動`;
+  let tag = 'EARTH';
+  if (th === 'neon') {
+    if (unlocked.includes('ring')) {
+      const ringSt = storyStateOf('ring');
+      targetFaction = 'ring';
+      lbl = 'RING SECTOR 07 // 戴森環工程控制室';
+      title = '第 7 區段控制室';
+      sub = ringSt.completed
+        ? '戴森環終章已完成｜重返控制室檢視信物與尾聲'
+        : `Day ${ringSt.day}｜進入軌道控制室籌備與休班連線`;
+      tag = 'RING';
+    } else {
+      targetFaction = 'earth';
+      lbl = 'STORY DESK // 故事作業桌（地球線進行中）';
+      title = '故事作業桌';
+      sub = `通關地球 Day 4 解鎖戴森環・點擊繼續地球 Day ${earthSt.day}`;
+      tag = 'EARTH';
+    }
+  } else if (th === 'white') {
+    if (unlocked.includes('moon')) {
+      const moonSt = storyStateOf('moon');
+      targetFaction = 'moon';
+      lbl = 'MOON DOME ARCHIVE // 月球大穹頂內室';
+      title = '大穹頂內室帳本';
+      sub = moonSt.completed
+        ? '月球終章已完成｜重返內室檢視信物與尾聲'
+        : `Day ${moonSt.day}｜進入內室帳本桌面籌備與休班互動`;
+      tag = 'MOON';
+    } else {
+      targetFaction = 'earth';
+      lbl = 'STORY DESK // 故事作業桌（地球線進行中）';
+      title = '故事作業桌';
+      sub = `通關地球 Day 4 解鎖月球・點擊繼續地球 Day ${earthSt.day}`;
+      tag = 'EARTH';
+    }
+  }
+  btn.dataset.targetFaction = targetFaction;
+  btn.setAttribute('aria-label', th === 'dystopia' ? '線索' : title);
+  const elLbl = $('#mStoryLbl'); if (elLbl) elLbl.textContent = lbl;
+  const elTitle = $('#mStoryTitle'); if (elTitle) elTitle.textContent = title;
+  const elSub = $('#mStorySub'); if (elSub) elSub.textContent = sub;
+  const elTag = $('#mStoryTag'); if (elTag) elTag.textContent = tag;
+}
+syncStoryEntry();
+$('#mStory').addEventListener('click', () => {
+  const tf = $('#mStory').dataset.targetFaction;
+  openStoryDesk(tf ? { faction: tf } : undefined);
+});
 document.addEventListener('keydown', (e) => {
   if (e.key !== 'Escape' || $('#storyDesk').hidden) return;
   if (cosmos && cosmos.isOpen()) return;
