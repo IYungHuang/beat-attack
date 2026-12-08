@@ -454,6 +454,7 @@ body.reduced-motion #lawRibbon.changed { animation: lawPulseSoft .6s ease-out, l
 body.theme-xfade, body.theme-xfade * { transition: background-color .9s ease, color .9s ease, border-color .9s ease, fill .9s ease, stroke .9s ease, box-shadow .9s ease, text-shadow .9s ease !important; }
 /* W31 陣營用語：預設顯示一般用語，躁動主題由 src/theme.css 換成地球用語 */
 .w-earth { display: none; }
+.w-ring { display: none; }
 /* W32/W46c 故事作業桌入口：三主題＋全視窗皆顯示；地球桌機由 src/theme.css 海報牆覆蓋位置 */
 .poster-wall { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 1; }
 /* W30 開場遠鏡頭。cosmos-boot：程式載完之前先蓋住首頁，從第一格就是奇點 */
@@ -3969,6 +3970,7 @@ html:lang(en), html:lang(fr) { --f-body: system-ui, -apple-system, 'Segoe UI', R
 <link rel="stylesheet" href="src/storyUi.css?v=5">
 <link rel="stylesheet" href="src/ringStoryUi.css?v=5">
 <link rel="stylesheet" href="src/moonStoryUi.css?v=3">
+<link rel="stylesheet" href="src/ringMenu.css?v=1">
 <script>
 /* 介面主題：在畫面繪製前套用，避免閃爍。neon＝霓虹（原版）、dystopia＝躁動（預設）、white＝靜謐（原型） */
 try { var __p = JSON.parse(localStorage.getItem('beat-attack-proto-v03') || '{}'); window.__theme = (__p.theme === 'neon' || __p.theme === 'white') ? __p.theme : 'dystopia'; } catch (e) { window.__theme = 'dystopia'; }
@@ -4149,7 +4151,7 @@ document.documentElement.dataset.theme = window.__theme;
     <button class="btn-hero-match btn-hero-story mbtn" id="mStory" type="button" aria-label="故事模式作業桌">
       <div class="hero-left">
         <span class="hero-lbl" id="mStoryLbl">STORY DESK // 故事作業桌</span>
-        <b class="hero-title"><span class="w-def" id="mStoryTitle">故事模式</span><span class="w-earth">線索</span></b>
+        <b class="hero-title"><span class="w-def" id="mStoryTitle">故事模式</span><span class="w-earth">線索</span><span class="w-ring" id="mStoryRingTitle">控制室</span></b>
         <div class="hero-row">
           <span class="hero-sub" id="mStorySub">進入作業桌整理線索與籌備對決</span>
           <span class="tag-live tag-story" id="mStoryTag">STORY</span>
@@ -4160,7 +4162,7 @@ document.documentElement.dataset.theme = window.__theme;
     <button class="btn-hero-match mbtn primary" id="mMatch">
       <div class="hero-left">
         <span class="hero-lbl">TACTICAL DEPLOYMENT // 主線作戰</span>
-        <b class="hero-title"><span class="w-def">對戰 NOVA</span><span class="w-earth">翻舊單</span></b>
+        <b class="hero-title"><span class="w-def">對戰 NOVA</span><span class="w-earth">翻舊單</span><span class="w-ring">壓測</span></b>
         <div class="hero-row">
           <span class="hero-sub" id="mHeroTrack">選曲目並配置 3 張能力卡上場</span>
           <span class="tag-live">DEPLOY</span>
@@ -4171,7 +4173,7 @@ document.documentElement.dataset.theme = window.__theme;
     <button class="btn-hero-match btn-hero-2p mbtn" id="m2P" type="button">
       <div class="hero-left">
         <span class="hero-lbl">LOCAL VERSUS // 同機雙人</span>
-        <b class="hero-title"><span class="w-def">本地雙人對戰</span><span class="w-earth">單挑</span></b>
+        <b class="hero-title"><span class="w-def">本地雙人對戰</span><span class="w-earth">單挑</span><span class="w-ring">對壘</span></b>
         <div class="hero-row">
           <span class="hero-sub">兩人同一副牌，比反應與分數</span>
           <span class="tag-live tag-2p">2P</span>
@@ -4182,7 +4184,7 @@ document.documentElement.dataset.theme = window.__theme;
     <button class="btn-hero-match btn-hero-2p mbtn" id="mLan" type="button">
       <div class="hero-left">
         <span class="hero-lbl">LAN VERSUS // 區網多人</span>
-        <b class="hero-title"><span class="w-def">區網多人對戰</span><span class="w-earth">串線</span></b>
+        <b class="hero-title"><span class="w-def">區網多人對戰</span><span class="w-earth">串線</span><span class="w-ring">同步</span></b>
         <div class="hero-row">
           <span class="hero-sub">3～4 人連同一台伺服器，比反應與分數（原型）</span>
           <span class="tag-live tag-2p">LAN</span>
@@ -4193,7 +4195,7 @@ document.documentElement.dataset.theme = window.__theme;
     <button class="btn-hero-match btn-hero-2p mbtn" id="mDaily" type="button">
       <div class="hero-left">
         <span class="hero-lbl">DAILY // 每日挑戰</span>
-        <b class="hero-title"><span class="w-def">每日挑戰</span><span class="w-earth">今日單</span></b>
+        <b class="hero-title"><span class="w-def">每日挑戰</span><span class="w-earth">今日單</span><span class="w-ring">今日工單</span></b>
         <div class="hero-row">
           <span class="hero-sub" id="mDailySub">今天的題目：所有人同一首、同一副牌、同一組卡</span>
           <span class="tag-live tag-2p">DAILY</span>
@@ -4206,7 +4208,7 @@ document.documentElement.dataset.theme = window.__theme;
       <button class="mbtn sub-btn" id="mBuild">
         <div class="sub-head">
           <span class="sub-icon">✈️</span>
-          <b><span class="w-def">機庫與構築</span><span class="w-earth">牌組</span></b>
+          <b><span class="w-def">機庫與構築</span><span class="w-earth">牌組</span><span class="w-ring">牌匣</span></b>
         </div>
         <span class="sub-desc">配置 Q / W / E 三張能力卡</span>
         <div class="loadout-dots" id="mLoadoutDots" aria-hidden="true"></div>
@@ -4215,7 +4217,7 @@ document.documentElement.dataset.theme = window.__theme;
       <button class="mbtn sub-btn" id="mShop">
         <div class="sub-head">
           <span class="sub-icon">🛒</span>
-          <b><span class="w-def">黑市商城</span><span class="w-earth">黑市</span></b>
+          <b><span class="w-def">黑市商城</span><span class="w-earth">黑市</span><span class="w-ring">配給</span></b>
         </div>
         <span class="sub-desc">金幣抽取基本包與進階包</span>
         <span class="sub-badge" id="mShopBadge" hidden>可抽包</span>
@@ -4224,7 +4226,7 @@ document.documentElement.dataset.theme = window.__theme;
       <button class="mbtn sub-btn train-btn" id="mTrain">
         <div class="sub-head">
           <span class="sub-icon">⚔️</span>
-          <b><span class="w-def">戰術訓練所</span><span class="w-earth">練手</span></b>
+          <b><span class="w-def">戰術訓練所</span><span class="w-earth">練手</span><span class="w-ring">校準</span></b>
         </div>
         <span class="sub-desc" id="mTrainSub">特訓 1·2 與戰術圖解</span>
         <span class="sub-badge" id="mTrainBadge">新兵特訓</span>
@@ -12839,6 +12841,7 @@ function syncStoryEntry() {
   const elTitle = $('#mStoryTitle'); if (elTitle) elTitle.textContent = title;
   const elSub = $('#mStorySub'); if (elSub) elSub.textContent = sub;
   const elTag = $('#mStoryTag'); if (elTag) elTag.textContent = tag;
+  const elRing = $('#mStoryRingTitle'); if (elRing) elRing.textContent = unlocked.includes('ring') ? '控制室' : '地球線';
 }
 syncStoryEntry();
 $('#mStory').addEventListener('click', () => {
