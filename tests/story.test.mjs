@@ -173,10 +173,18 @@ test('Day 1 狀態機：不可突變輸入、依序解鎖推理流程、籌備�
   assert.equal(chk1.sparePower, 0);
   assert.deepEqual(chk1.remainingPrep.map((x) => x.id), ['crt']);
 
-  const p3 = S.performPrep(p2.state, 'crt');
+  // 預設統一護欄：剩 1 格時阻擋執行第 3 項籌備以保留出擊精力
+  const p3Guarded = S.performPrep(p2.state, 'crt');
+  assert.equal(p3Guarded.ok, false);
+  assert.equal(p3Guarded.reason, 'reserve-for-strike');
+  assert.equal(p3Guarded.state.power, 1);
+  assert.equal(S.canPerformPrep(p2.state, 'crt').reason, 'reserve-for-strike');
+
+  // 明確傳入 allowZeroPower 時仍可測得電力歸零擋出擊
+  const p3 = S.performPrep(p2.state, 'crt', { allowZeroPower: true });
   assert.equal(p3.ok, true);
   assert.equal(p3.state.power, 0);
-  assert.equal(S.performPrep(p3.state, 'radio').reason, 'already-done');
+  assert.equal(S.performPrep(p3.state, 'radio', { allowZeroPower: true }).reason, 'already-done');
   assert.equal(S.strikeCheck(p3.state).reason, 'no-power');
 
   // 滿 3 格出擊檢查 sparePower=2（供動態未完成提醒）
