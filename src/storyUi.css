@@ -901,6 +901,36 @@ dialog.story-dlg::backdrop {
   background: radial-gradient(circle at 50% 50%, rgba(55, 232, 255, 0.08), rgba(4, 10, 15, 0.95));
   border: 1px solid #1e3b4d;
 }
+#storyPropDialog .vn-portrait.is-react {
+  animation: storyVnPulse 0.35s ease;
+}
+@keyframes storyVnPulse {
+  0% { transform: scale(0.985); filter: brightness(1.12); }
+  100% { transform: scale(1); filter: brightness(1); }
+}
+#storyPropDialog .keepsake-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+  gap: 8px;
+  margin-top: 8px;
+}
+#storyPropDialog .keepsake-card {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: rgba(29, 26, 21, 0.06);
+  border: 1px solid #8a7554;
+  border-radius: 3px;
+  padding: 6px 8px;
+}
+#storyPropDialog .keepsake-img {
+  width: 46px;
+  height: 46px;
+  object-fit: cover;
+  border-radius: 3px;
+  border: 1px solid #8a7554;
+  flex-shrink: 0;
+}
 .story-dlg .bond-pill {
   display: inline-block;
   font-size: 10.5px;
