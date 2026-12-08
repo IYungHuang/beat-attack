@@ -186,6 +186,7 @@ html[data-theme="white"] .w-moon { display: inline; font: inherit !important; le
     position: absolute;
     left: 3vw;
     bottom: 3vh;
+    width: var(--deck-w, 204px);
     margin: 0;
   }
   html[data-theme="white"] #menu .home-deck > .sub-btn {

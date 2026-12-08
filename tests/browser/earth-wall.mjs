@@ -64,13 +64,12 @@ try {
   await p.waitForSelector('#songSelect:not([hidden])', { timeout: T(5000) });
   await p.evaluate(() => toMenu());
 
-  // 其他主題維持原用語
+  // 其他主題使用各自專屬用語與入口（霓虹＝戴森環彩繪玻璃，不再沿用地球用語）
   await p.evaluate(() => setTheme('neon'));
   await p.waitForTimeout(T(300));
-  assert.ok((await p.locator('#mMatch').innerText()).includes('對戰 NOVA'), 'neon keeps its wording');
-  assert.equal(await p.isVisible('#mStory'), false, 'neon has no story poster yet');
+  assert.ok((await p.locator('#mMatch').innerText()).includes('壓測'), 'neon uses ring wording');
+  assert.equal(await p.isVisible('#mStory'), true, 'neon shows story panel');
   assert.equal((await p.locator('#mMatch').innerText()).includes('翻舊單'), false);
-  assert.ok(await p.isVisible('.menu-bot-hud'), 'neon keeps its bars');
   assert.equal(await p.evaluate(() => posterWall), null, 'file:// keeps the static posters');
   assert.deepEqual(errors, [], 'no page errors');
   console.log('earth-wall OK');

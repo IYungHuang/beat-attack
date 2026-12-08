@@ -1,0 +1,250 @@
+/* ---------- 三主題首頁收斂裝置 (#btnMenuHub) ＋ 場景專屬展開演出 ---------- */
+.menu-hub-btn {
+  position: fixed;
+  left: 50%;
+  bottom: 5.5vh;
+  transform: translateX(-50%);
+  z-index: 9;
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  padding: 13px 24px 13px 18px;
+  border-radius: 12px;
+  border: 2px solid var(--cyan, #37e8ff);
+  background: rgba(14, 18, 36, .92);
+  color: #f4f8ff;
+  cursor: pointer;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, .55);
+  transition: transform .28s cubic-bezier(.22, .61, .36, 1), padding .28s ease, bottom .28s ease, opacity .25s ease, filter .32s ease;
+}
+.menu-hub-btn:focus-visible {
+  outline: 2px solid #ffd466;
+  outline-offset: 4px;
+}
+.menu-hub-btn .hub-emblem {
+  position: relative;
+  flex: none;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+}
+.menu-hub-btn .hub-body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  text-align: left;
+}
+.menu-hub-btn .hub-label {
+  font-size: 17px;
+  font-weight: 900;
+  letter-spacing: .12em;
+  line-height: 1.1;
+}
+.menu-hub-btn .hub-sub {
+  font-size: 11px;
+  letter-spacing: .08em;
+  opacity: .76;
+}
+.menu-hub-btn .hub-close-label {
+  display: none;
+  font-size: 12.5px;
+  font-weight: 800;
+  letter-spacing: .1em;
+}
+
+/* 展開後移至右下留白處，避免與左下展開的 3 張機能卡重疊 */
+.menu-hub-btn.is-open {
+  left: auto;
+  right: 3vw;
+  bottom: 3vh;
+  transform: none;
+  padding: 7px 16px;
+  gap: 0;
+  opacity: .86;
+}
+.menu-hub-btn.is-open:hover {
+  opacity: 1;
+}
+.menu-hub-btn.is-open .hub-emblem,
+.menu-hub-btn.is-open .hub-body {
+  display: none;
+}
+.menu-hub-btn.is-open .hub-close-label {
+  display: inline;
+}
+
+/* ---------- 1. 地球（躁動）：牛皮紙反叛卷宗袋 ---------- */
+html[data-theme="dystopia"] .menu-hub-btn {
+  border-radius: 3px;
+  border: 2px solid #b3201a;
+  background: linear-gradient(155deg, #2d231a 0%, #19130e 100%);
+  color: #efe6d2;
+  transform: translateX(-50%) rotate(-1.5deg);
+  box-shadow: 5px 6px 0 #0b0806, 0 12px 28px rgba(0, 0, 0, .65);
+}
+html[data-theme="dystopia"] .menu-hub-btn::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: -8px;
+  width: 56px;
+  height: 15px;
+  margin-left: -28px;
+  transform: rotate(2.5deg);
+  background: rgba(214, 200, 165, .64);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, .4);
+  pointer-events: none;
+}
+html[data-theme="dystopia"] .menu-hub-btn .hub-emblem {
+  background: radial-gradient(circle at 38% 35%, #d93b1c 0%, #8f140f 75%);
+  border: 2px solid #efe6d2;
+  box-shadow: 2px 2px 0 #0b0806;
+}
+html[data-theme="dystopia"] .menu-hub-btn:hover {
+  transform: translateX(-50%) rotate(-.4deg) scale(1.03);
+}
+html[data-theme="dystopia"] .menu-hub-btn.is-open {
+  transform: none;
+  box-shadow: 3px 3px 0 #0b0806;
+}
+html[data-theme="dystopia"] .menu-hub-btn.is-open::before {
+  display: none;
+}
+
+/* ---------- 2. 戴森環（霓虹）：賽博哥德琉璃光核鎖匣 ---------- */
+html[data-theme="neon"] .menu-hub-btn {
+  border-radius: 0;
+  border: 1.5px solid #ffd466;
+  background: linear-gradient(135deg, rgba(11, 18, 38, .95) 0%, rgba(18, 12, 36, .95) 100%);
+  color: #f4fbff;
+  clip-path: polygon(8% 0%, 92% 0%, 100% 24%, 100% 76%, 92% 100%, 8% 100%, 0% 76%, 0% 24%);
+  animation: ringGlassAuraIdle 6.6s ease-in-out infinite;
+}
+html[data-theme="neon"] .menu-hub-btn .hub-emblem {
+  border: 1.5px solid #37e8ff;
+  background: radial-gradient(circle, rgba(55, 232, 255, .75) 0%, rgba(255, 63, 216, .35) 55%, rgba(8, 14, 28, .9) 100%);
+  box-shadow: 0 0 14px rgba(55, 232, 255, .55);
+}
+html[data-theme="neon"] .menu-hub-btn:hover {
+  transform: translateX(-50%) translateY(2px) scale(1.015);
+  border-color: #37e8ff;
+}
+html[data-theme="neon"] .menu-hub-btn.is-open {
+  clip-path: none;
+  border-radius: 6px;
+  animation: none;
+  box-shadow: 0 0 14px rgba(55, 232, 255, .28);
+}
+
+/* ---------- 3. 月球（靜謐）：大穹頂白金共鳴印璽 ---------- */
+html[data-theme="white"] .menu-hub-btn {
+  border-radius: 999px;
+  border: 1.5px solid #c7a252;
+  background: rgba(252, 253, 255, .94);
+  color: #122842;
+  box-shadow: 0 12px 26px rgba(18, 42, 74, .20), 0 0 0 4px rgba(255, 255, 255, .45);
+  animation: moonHubFloat 5.2s ease-in-out infinite;
+}
+html[data-theme="white"] .menu-hub-btn::after {
+  content: "";
+  position: absolute;
+  inset: -2px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(90, 155, 213, .65);
+  box-shadow: 0 0 16px rgba(199, 162, 82, .38);
+  opacity: 0;
+  pointer-events: none;
+}
+html[data-theme="white"] .menu-hub-btn .hub-emblem {
+  border: 1.5px solid #c7a252;
+  background: radial-gradient(circle at 38% 35%, #5a9bd5 0%, #235a96 72%);
+  box-shadow: 0 0 12px rgba(90, 155, 213, .45);
+}
+html[data-theme="white"] .menu-hub-btn:hover {
+  transform: translateX(-50%) translateY(-5px) scale(1.025);
+  border-color: #235a96;
+}
+html[data-theme="white"] .menu-hub-btn:hover::after {
+  animation: moonEdgeRipple 3.6s cubic-bezier(.22, .61, .36, 1) infinite;
+}
+html[data-theme="white"] .menu-hub-btn.is-bursting::after {
+  animation: moonHubBurst .85s cubic-bezier(.16, 1, .3, 1) forwards;
+}
+html[data-theme="white"] .menu-hub-btn.is-open {
+  animation: none;
+  box-shadow: 0 6px 16px rgba(18, 42, 74, .16);
+}
+
+@keyframes moonHubFloat {
+  0%, 100% { transform: translateX(-50%) translateY(0px); }
+  50% { transform: translateX(-50%) translateY(-5px); }
+}
+@keyframes moonHubBurst {
+  0% { transform: scale(1); opacity: .75; }
+  100% { transform: scale(2.4, 3.2); opacity: 0; }
+}
+
+/* ---------- 收斂態：隱藏首頁 8 項入口與底部 HUD ---------- */
+#menu.menu-stowed .btn-hero-match,
+#menu.menu-stowed .home-deck,
+#menu.menu-stowed .menu-bot-hud,
+#menu.menu-stowed #lockNote {
+  opacity: 0 !important;
+  pointer-events: none !important;
+  visibility: hidden !important;
+}
+
+/* ---------- 展開演出（各主題專屬節奏＋階梯延遲） ---------- */
+#menu.menu-unfolding #mStory { --unfold-delay: 0ms; }
+#menu.menu-unfolding #mMatch { --unfold-delay: 70ms; }
+#menu.menu-unfolding #m2P { --unfold-delay: 110ms; }
+#menu.menu-unfolding #mDaily { --unfold-delay: 140ms; }
+#menu.menu-unfolding #mLan { --unfold-delay: 180ms; }
+#menu.menu-unfolding #homeDeck { --unfold-delay: 210ms; }
+
+html[data-theme="dystopia"] #menu.menu-unfolding .btn-hero-match,
+html[data-theme="dystopia"] #menu.menu-unfolding .home-deck {
+  animation: earthSlapUnfold .52s cubic-bezier(.18, 1.28, .36, 1) var(--unfold-delay, 0ms) both;
+}
+html[data-theme="neon"] #menu.menu-unfolding .btn-hero-match,
+html[data-theme="neon"] #menu.menu-unfolding .home-deck {
+  animation: ringHeavyUnfold .78s cubic-bezier(.22, .61, .36, 1) var(--unfold-delay, 0ms) both;
+}
+html[data-theme="white"] #menu.menu-unfolding .btn-hero-match,
+html[data-theme="white"] #menu.menu-unfolding .home-deck {
+  animation: moonRippleUnfold .95s cubic-bezier(.16, 1, .3, 1) var(--unfold-delay, 0ms) both;
+}
+
+@keyframes earthSlapUnfold {
+  0% { opacity: 0; transform: translateY(36px) scale(.55) rotate(-8deg); }
+  75% { opacity: 1; transform: translateY(-3px) scale(1.03) rotate(calc(var(--rot, 0deg) + 1.2deg)); }
+  100% { opacity: 1; transform: rotate(var(--rot, 0deg)); }
+}
+@keyframes ringHeavyUnfold {
+  0% { opacity: 0; transform: translateY(28px) scale(.84); filter: drop-shadow(0 0 28px rgba(55, 232, 255, .85)); }
+  72% { opacity: 1; transform: translateY(4px) scale(1.012); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes moonRippleUnfold {
+  0% { opacity: 0; transform: translateY(42px) scale(.78); }
+  70% { opacity: 1; transform: translateY(-4px) scale(1.015); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .menu-hub-btn,
+  .menu-hub-btn::after,
+  #menu.menu-unfolding .btn-hero-match,
+  #menu.menu-unfolding .home-deck {
+    animation: none !important;
+    transition: opacity .18s ease !important;
+  }
+}
+body.reduced-motion .menu-hub-btn,
+body.reduced-motion .menu-hub-btn::after,
+body.reduced-motion #menu.menu-unfolding .btn-hero-match,
+body.reduced-motion #menu.menu-unfolding .home-deck {
+  animation: none !important;
+  transition: opacity .18s ease !important;
+}
