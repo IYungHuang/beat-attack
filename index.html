@@ -6,7 +6,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Beat Attack">
+<meta name="apple-mobile-web-app-title" content="UMBRA PULSE">
 <link rel="apple-touch-icon" href="assets/icons/icon-180.png">
 <meta name="viewport" id="vpMeta" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <script>
@@ -50,7 +50,7 @@
   addEventListener('pointerup', function () { if (!tried && document.documentElement.classList.contains('phone')) { tried = true; window.phoneFullscreen(); } }, { capture: true });
 }()); // 結尾刻意不寫成「})();」換行：tests/browser/helpers.mjs 用那個字串找主程式的結尾
 </script>
-<title>Beat Attack! 節拍心臟病 v0.5</title>
+<title>UMBRA PULSE｜蝕脈 v0.5</title>
 <meta name="ba-server" content=""><!-- 線上伺服器位址（host[:port]）；部署到 Cloudflare Pages 時由 tools/build-pages.mjs 填入，空白＝與網頁同一台 -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -4145,7 +4145,7 @@ document.documentElement.dataset.theme = window.__theme;
   <!-- 首頁主舞台 (左側操作矩陣 + 通透景深) -->
   <div class="title-stage">
     <div class="title-brand">
-      <div class="title">BEAT ATTACK!<small>節拍心臟病 · CYBER-PULSE v0.5</small></div>
+      <div class="title">UMBRA PULSE<small>蝕脈 · THREE ORBITS v0.5</small></div>
     </div>
     <p class="tutnote" id="chartNote" role="alert" hidden>譜面載入失敗，無法開始遊戲（詳見 console）。</p>
     <p class="tutnote" id="lockNote" hidden></p>
@@ -12556,7 +12556,7 @@ async function shareReplay(rep, out = $('#rShare')) {
   out.hidden = false; out.textContent = '產生回放連結…';
   try {
     const url = replayUrl(await BA.replayEncode(rep));
-    if (navigator.share) { try { await navigator.share({ title: 'Beat Attack 回放', url }); out.textContent = '已分享回放連結。'; return; } catch (_) { /* 使用者取消或不支援：改複製 */ } }
+    if (navigator.share) { try { await navigator.share({ title: 'UMBRA PULSE｜蝕脈 回放', url }); out.textContent = '已分享回放連結。'; return; } catch (_) { /* 使用者取消或不支援：改複製 */ } }
     try { await navigator.clipboard.writeText(url); out.textContent = `回放連結已複製（${url.length} 字元），貼給朋友就能看這一場。`; }
     catch (_) { out.textContent = '請手動複製這個連結：' + url; }
   } catch (e) { out.textContent = '產生回放連結失敗：' + e.message + '（可改用「下載回放」）'; }
