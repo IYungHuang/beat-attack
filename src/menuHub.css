@@ -1,50 +1,43 @@
-/* ---------- 三主題首頁收斂裝置 (#btnMenuHub) ＋ 場景專屬展開演出 ---------- */
+/* ---------- 三主題首頁實物收斂裝置 (#btnMenuHub) ＋ 場景專屬展開演出 ---------- */
 .menu-hub-btn {
   position: fixed;
   left: 50%;
-  bottom: 5.5vh;
+  bottom: 4.5vh;
   transform: translateX(-50%);
   z-index: 9;
   display: inline-flex;
+  flex-direction: column;
   align-items: center;
-  gap: 12px;
-  padding: 13px 24px 13px 18px;
-  border-radius: 12px;
-  border: 2px solid var(--cyan, #37e8ff);
-  background: rgba(14, 18, 36, .92);
+  gap: 8px;
+  padding: 0;
+  border: 0;
+  background: transparent;
   color: #f4f8ff;
   cursor: pointer;
-  box-shadow: 0 12px 30px rgba(0, 0, 0, .55);
-  transition: transform .28s cubic-bezier(.22, .61, .36, 1), padding .28s ease, bottom .28s ease, opacity .25s ease, filter .32s ease;
+  transition: transform .36s cubic-bezier(.22, .61, .36, 1), opacity .25s ease, filter .36s ease;
 }
 .menu-hub-btn:focus-visible {
   outline: 2px solid #ffd466;
-  outline-offset: 4px;
+  outline-offset: 6px;
+  border-radius: 12px;
 }
-.menu-hub-btn .hub-emblem {
-  position: relative;
-  flex: none;
-  width: 26px;
-  height: 26px;
-  border-radius: 50%;
-}
-.menu-hub-btn .hub-body {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 2px;
-  text-align: left;
+.menu-hub-btn .hub-art {
+  display: none;
+  height: auto;
+  pointer-events: none;
+  user-select: none;
+  transition: transform .38s cubic-bezier(.22, .61, .36, 1), filter .42s ease;
 }
 .menu-hub-btn .hub-label {
-  font-size: 17px;
+  display: inline-block;
+  padding: 4px 14px;
+  font-size: 14px;
   font-weight: 900;
-  letter-spacing: .12em;
-  line-height: 1.1;
-}
-.menu-hub-btn .hub-sub {
-  font-size: 11px;
-  letter-spacing: .08em;
-  opacity: .76;
+  letter-spacing: .14em;
+  line-height: 1.15;
+  white-space: nowrap;
+  border-radius: 4px;
+  transition: transform .28s ease, border-color .28s ease, color .28s ease;
 }
 .menu-hub-btn .hub-close-label {
   display: none;
@@ -53,136 +46,167 @@
   letter-spacing: .1em;
 }
 
-/* 展開後移至右下留白處，避免與左下展開的 3 張機能卡重疊 */
+/* ---------- 1. 地球（躁動）：舊皮革與黃銅扣地下海報捲筒 ---------- */
+html[data-theme="dystopia"] .menu-hub-btn:not(.is-open) .hub-art-earth {
+  display: block;
+  width: 210px;
+  transform: rotate(-2deg);
+  filter: drop-shadow(0 14px 22px rgba(0, 0, 0, .82)) drop-shadow(0 3px 6px rgba(0, 0, 0, .65));
+}
+html[data-theme="dystopia"] .menu-hub-btn:not(.is-open) .hub-label {
+  background: #b3201a;
+  color: #efe6d2;
+  border: 1.5px solid #0b0806;
+  box-shadow: 3px 3px 0 #0b0806;
+  transform: rotate(-1.5deg);
+}
+html[data-theme="dystopia"] .menu-hub-btn:not(.is-open):hover .hub-art-earth {
+  transform: rotate(0deg) scale(1.06);
+  filter: drop-shadow(0 18px 28px rgba(0, 0, 0, .88)) drop-shadow(0 0 12px rgba(217, 59, 28, .35));
+}
+html[data-theme="dystopia"] .menu-hub-btn:not(.is-open):hover .hub-label {
+  transform: rotate(0deg) scale(1.04);
+}
+
+/* ---------- 2. 戴森環（霓虹）：賽博哥德彩繪玻璃聖龕燈匣 ---------- */
+html[data-theme="neon"] .menu-hub-btn:not(.is-open) .hub-art-ring {
+  display: block;
+  width: 156px;
+  animation: ringHubGlow 6.6s ease-in-out infinite;
+}
+html[data-theme="neon"] .menu-hub-btn:not(.is-open) .hub-label {
+  background: rgba(8, 14, 28, .92);
+  color: #f4fbff;
+  border: 1.5px solid #ffd466;
+  box-shadow: 0 0 16px rgba(55, 232, 255, .38), 0 6px 14px rgba(0, 0, 0, .75);
+}
+html[data-theme="neon"] .menu-hub-btn:not(.is-open):hover .hub-art-ring {
+  transform: translateY(4px) scale(1.03);
+  animation: ringHubGlowHover 5.6s ease-in-out infinite;
+}
+html[data-theme="neon"] .menu-hub-btn:not(.is-open):hover .hub-label {
+  border-color: #37e8ff;
+  text-shadow: 0 0 10px rgba(55, 232, 255, .7);
+}
+
+/* ---------- 3. 月球（靜謐）：低重力懸浮白金天球儀 ---------- */
+html[data-theme="white"] .menu-hub-btn:not(.is-open) {
+  animation: moonHubFloat 5.2s ease-in-out infinite;
+}
+html[data-theme="white"] .menu-hub-btn:not(.is-open) .hub-art-moon {
+  display: block;
+  width: 184px;
+  filter: drop-shadow(0 16px 26px rgba(18, 42, 74, .22)) drop-shadow(0 0 12px rgba(199, 162, 82, .25));
+}
+html[data-theme="white"] .menu-hub-btn:not(.is-open) .hub-label {
+  background: rgba(252, 253, 255, .94);
+  color: #122842;
+  border: 1.5px solid #c7a252;
+  box-shadow: 0 6px 16px rgba(18, 42, 74, .16);
+}
+html[data-theme="white"] .menu-hub-btn:not(.is-open)::before,
+html[data-theme="white"] .menu-hub-btn:not(.is-open)::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 44%;
+  width: 164px;
+  height: 164px;
+  margin-left: -82px;
+  margin-top: -82px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(90, 155, 213, .62);
+  box-shadow: 0 0 18px rgba(199, 162, 82, .36);
+  opacity: 0;
+  pointer-events: none;
+  z-index: -1;
+}
+html[data-theme="white"] .menu-hub-btn:not(.is-open):hover {
+  transform: translateX(-50%) translateY(-8px) scale(1.03);
+}
+html[data-theme="white"] .menu-hub-btn:not(.is-open):hover::before {
+  animation: moonArmillaryRipple 3.8s cubic-bezier(.22, .61, .36, 1) infinite;
+}
+html[data-theme="white"] .menu-hub-btn:not(.is-open):hover::after {
+  animation: moonArmillaryRipple 3.8s cubic-bezier(.22, .61, .36, 1) -1.9s infinite;
+}
+html[data-theme="white"] .menu-hub-btn:not(.is-open):hover .hub-label {
+  border-color: #235a96;
+  color: #235a96;
+}
+html[data-theme="white"] .menu-hub-btn.is-bursting::after {
+  animation: moonHubBurst .85s cubic-bezier(.16, 1, .3, 1) forwards;
+}
+
+/* ---------- 展開後退至右下角精簡「收合介面 ✕」膠囊 ---------- */
 .menu-hub-btn.is-open {
   left: auto;
   right: 3vw;
   bottom: 3vh;
   transform: none;
   padding: 7px 16px;
-  gap: 0;
-  opacity: .86;
+  border-radius: 999px;
+  opacity: .88;
+  animation: none !important;
 }
 .menu-hub-btn.is-open:hover {
   opacity: 1;
 }
-.menu-hub-btn.is-open .hub-emblem,
-.menu-hub-btn.is-open .hub-body {
-  display: none;
+.menu-hub-btn.is-open .hub-art,
+.menu-hub-btn.is-open .hub-label {
+  display: none !important;
 }
 .menu-hub-btn.is-open .hub-close-label {
   display: inline;
 }
-
-/* ---------- 1. 地球（躁動）：牛皮紙反叛卷宗袋 ---------- */
-html[data-theme="dystopia"] .menu-hub-btn {
+html[data-theme="dystopia"] .menu-hub-btn.is-open {
   border-radius: 3px;
   border: 2px solid #b3201a;
-  background: linear-gradient(155deg, #2d231a 0%, #19130e 100%);
+  background: #1c1510;
   color: #efe6d2;
-  transform: translateX(-50%) rotate(-1.5deg);
-  box-shadow: 5px 6px 0 #0b0806, 0 12px 28px rgba(0, 0, 0, .65);
-}
-html[data-theme="dystopia"] .menu-hub-btn::before {
-  content: "";
-  position: absolute;
-  left: 50%;
-  top: -8px;
-  width: 56px;
-  height: 15px;
-  margin-left: -28px;
-  transform: rotate(2.5deg);
-  background: rgba(214, 200, 165, .64);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, .4);
-  pointer-events: none;
-}
-html[data-theme="dystopia"] .menu-hub-btn .hub-emblem {
-  background: radial-gradient(circle at 38% 35%, #d93b1c 0%, #8f140f 75%);
-  border: 2px solid #efe6d2;
-  box-shadow: 2px 2px 0 #0b0806;
-}
-html[data-theme="dystopia"] .menu-hub-btn:hover {
-  transform: translateX(-50%) rotate(-.4deg) scale(1.03);
-}
-html[data-theme="dystopia"] .menu-hub-btn.is-open {
-  transform: none;
   box-shadow: 3px 3px 0 #0b0806;
 }
-html[data-theme="dystopia"] .menu-hub-btn.is-open::before {
-  display: none;
-}
-
-/* ---------- 2. 戴森環（霓虹）：賽博哥德琉璃光核鎖匣 ---------- */
-html[data-theme="neon"] .menu-hub-btn {
-  border-radius: 0;
-  border: 1.5px solid #ffd466;
-  background: linear-gradient(135deg, rgba(11, 18, 38, .95) 0%, rgba(18, 12, 36, .95) 100%);
-  color: #f4fbff;
-  clip-path: polygon(8% 0%, 92% 0%, 100% 24%, 100% 76%, 92% 100%, 8% 100%, 0% 76%, 0% 24%);
-  animation: ringGlassAuraIdle 6.6s ease-in-out infinite;
-}
-html[data-theme="neon"] .menu-hub-btn .hub-emblem {
-  border: 1.5px solid #37e8ff;
-  background: radial-gradient(circle, rgba(55, 232, 255, .75) 0%, rgba(255, 63, 216, .35) 55%, rgba(8, 14, 28, .9) 100%);
-  box-shadow: 0 0 14px rgba(55, 232, 255, .55);
-}
-html[data-theme="neon"] .menu-hub-btn:hover {
-  transform: translateX(-50%) translateY(2px) scale(1.015);
-  border-color: #37e8ff;
-}
 html[data-theme="neon"] .menu-hub-btn.is-open {
-  clip-path: none;
-  border-radius: 6px;
-  animation: none;
-  box-shadow: 0 0 14px rgba(55, 232, 255, .28);
+  border: 1.5px solid #ffd466;
+  background: rgba(10, 16, 36, .92);
+  color: #f4fbff;
+  box-shadow: 0 0 14px rgba(55, 232, 255, .3);
 }
-
-/* ---------- 3. 月球（靜謐）：大穹頂白金共鳴印璽 ---------- */
-html[data-theme="white"] .menu-hub-btn {
-  border-radius: 999px;
+html[data-theme="white"] .menu-hub-btn.is-open {
   border: 1.5px solid #c7a252;
   background: rgba(252, 253, 255, .94);
   color: #122842;
-  box-shadow: 0 12px 26px rgba(18, 42, 74, .20), 0 0 0 4px rgba(255, 255, 255, .45);
-  animation: moonHubFloat 5.2s ease-in-out infinite;
-}
-html[data-theme="white"] .menu-hub-btn::after {
-  content: "";
-  position: absolute;
-  inset: -2px;
-  border-radius: 999px;
-  border: 1.5px solid rgba(90, 155, 213, .65);
-  box-shadow: 0 0 16px rgba(199, 162, 82, .38);
-  opacity: 0;
-  pointer-events: none;
-}
-html[data-theme="white"] .menu-hub-btn .hub-emblem {
-  border: 1.5px solid #c7a252;
-  background: radial-gradient(circle at 38% 35%, #5a9bd5 0%, #235a96 72%);
-  box-shadow: 0 0 12px rgba(90, 155, 213, .45);
-}
-html[data-theme="white"] .menu-hub-btn:hover {
-  transform: translateX(-50%) translateY(-5px) scale(1.025);
-  border-color: #235a96;
-}
-html[data-theme="white"] .menu-hub-btn:hover::after {
-  animation: moonEdgeRipple 3.6s cubic-bezier(.22, .61, .36, 1) infinite;
-}
-html[data-theme="white"] .menu-hub-btn.is-bursting::after {
-  animation: moonHubBurst .85s cubic-bezier(.16, 1, .3, 1) forwards;
-}
-html[data-theme="white"] .menu-hub-btn.is-open {
-  animation: none;
   box-shadow: 0 6px 16px rgba(18, 42, 74, .16);
 }
 
+@keyframes ringHubGlow {
+  0%, 100% {
+    filter: drop-shadow(0 0 12px rgba(55, 232, 255, .42)) drop-shadow(0 0 22px rgba(255, 63, 216, .22)) drop-shadow(0 14px 22px rgba(0, 0, 0, .82));
+  }
+  50% {
+    filter: drop-shadow(0 0 22px rgba(255, 212, 102, .48)) drop-shadow(0 0 28px rgba(55, 232, 255, .58)) drop-shadow(0 14px 22px rgba(0, 0, 0, .82));
+  }
+}
+@keyframes ringHubGlowHover {
+  0%, 100% {
+    filter: drop-shadow(0 0 18px rgba(55, 232, 255, .64)) drop-shadow(0 0 28px rgba(255, 63, 216, .34)) drop-shadow(0 8px 14px rgba(0, 0, 0, .88));
+  }
+  50% {
+    filter: drop-shadow(0 0 28px rgba(255, 212, 102, .62)) drop-shadow(0 0 36px rgba(55, 232, 255, .74)) drop-shadow(0 8px 14px rgba(0, 0, 0, .88));
+  }
+}
 @keyframes moonHubFloat {
   0%, 100% { transform: translateX(-50%) translateY(0px); }
-  50% { transform: translateX(-50%) translateY(-5px); }
+  50% { transform: translateX(-50%) translateY(-6px); }
+}
+@keyframes moonArmillaryRipple {
+  0% { transform: scale(.88); opacity: 0; }
+  20% { opacity: .66; }
+  100% { transform: scale(1.48); opacity: 0; }
 }
 @keyframes moonHubBurst {
-  0% { transform: scale(1); opacity: .75; }
-  100% { transform: scale(2.4, 3.2); opacity: 0; }
+  0% { transform: scale(.92); opacity: .78; }
+  100% { transform: scale(2.8); opacity: 0; }
 }
 
 /* ---------- 收斂態：隱藏首頁 8 項入口與底部 HUD ---------- */
@@ -234,6 +258,8 @@ html[data-theme="white"] #menu.menu-unfolding .home-deck {
 
 @media (prefers-reduced-motion: reduce) {
   .menu-hub-btn,
+  .menu-hub-btn .hub-art,
+  .menu-hub-btn::before,
   .menu-hub-btn::after,
   #menu.menu-unfolding .btn-hero-match,
   #menu.menu-unfolding .home-deck {
@@ -242,6 +268,8 @@ html[data-theme="white"] #menu.menu-unfolding .home-deck {
   }
 }
 body.reduced-motion .menu-hub-btn,
+body.reduced-motion .menu-hub-btn .hub-art,
+body.reduced-motion .menu-hub-btn::before,
 body.reduced-motion .menu-hub-btn::after,
 body.reduced-motion #menu.menu-unfolding .btn-hero-match,
 body.reduced-motion #menu.menu-unfolding .home-deck {

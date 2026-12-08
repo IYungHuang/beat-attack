@@ -3973,7 +3973,7 @@ html:lang(en), html:lang(fr) { --f-body: system-ui, -apple-system, 'Segoe UI', R
 <link rel="stylesheet" href="src/moonStoryUi.css?v=3">
 <link rel="stylesheet" href="src/ringMenu.css?v=3">
 <link rel="stylesheet" href="src/moonMenu.css?v=3">
-<link rel="stylesheet" href="src/menuHub.css?v=2">
+<link rel="stylesheet" href="src/menuHub.css?v=3">
 <script>
 /* 介面主題：在畫面繪製前套用，避免閃爍。neon＝霓虹（原版）、dystopia＝躁動（預設）、white＝靜謐（原型） */
 try { var __p = JSON.parse(localStorage.getItem('beat-attack-proto-v03') || '{}'); window.__theme = (__p.theme === 'neon' || __p.theme === 'white') ? __p.theme : 'dystopia'; } catch (e) { window.__theme = 'dystopia'; }
@@ -4237,18 +4237,17 @@ document.documentElement.dataset.theme = window.__theme;
     </div>
   </div>
 
-  <!-- W47 三主題首頁收斂裝置：初始收斂於正中偏下，點擊展開全部入口 -->
+  <!-- W47 三主題首頁實物收斂裝置：初始收斂於正中偏下，點擊展開全部入口 -->
   <button type="button" id="btnMenuHub" class="menu-hub-btn" aria-expanded="false" aria-controls="menu">
-    <span class="hub-emblem" aria-hidden="true"></span>
-    <span class="hub-body">
-      <strong class="hub-label">
-        <span class="w-def">展開介面</span>
-        <span class="w-earth">掀開案牆</span>
-        <span class="w-ring">啟動聖龕</span>
-        <span class="w-moon">開啟陳列</span>
-      </strong>
-      <span class="hub-sub">點擊展開全部入口</span>
-    </span>
+    <img class="hub-art hub-art-earth" src="assets/art/menu-hub/hub-earth.webp" alt="">
+    <img class="hub-art hub-art-ring" src="assets/art/menu-hub/hub-ring.webp" alt="">
+    <img class="hub-art hub-art-moon" src="assets/art/menu-hub/hub-moon.webp" alt="">
+    <strong class="hub-label">
+      <span class="w-def">展開介面</span>
+      <span class="w-earth">掀開案牆</span>
+      <span class="w-ring">啟動聖龕</span>
+      <span class="w-moon">開啟陳列</span>
+    </strong>
     <span class="hub-close-label">收合介面 ✕</span>
   </button>
 
