@@ -20,9 +20,9 @@
   };
 
   const REL_LABELS = {
-    cleric: '教廷稽核神職',
-    barfriend: '永夜酒吧老友',
-    captain: '駐地執法隊長',
+    cleric: '白修（教廷稽核神職）',
+    barfriend: '陳烈（永夜酒吧老友）',
+    captain: '程鋒（駐地執法隊長）',
     mom: '地球家屬（母親）',
     suhe: '蘇禾（7 號醫療艙技師）',
     shenlan: '沈嵐（觀測廊星圖員）',
@@ -786,10 +786,18 @@
         const pillTxt = act.bondType === 'romance' ? '感情線・多線並行' : act.bondType === 'secret' ? '暗藏線' : '線人關係';
         const lvTxt = b ? ` · Lv.${b.level}` : '';
         const statusTxt = done ? '已完成' : cooled ? `已降溫・需 ${cost} 格補救` : `${cost} 格`;
+        const thumbHtml = npcId
+          ? `<img class="offduty-avatar" src="assets/art/portraits/${npcId}.webp" alt="${REL_LABELS[npcId] || npcId}">`
+          : '<div class="offduty-wave-icon">SYNC</div>';
         return `<button type="button" class="offduty-card ${done ? 'done' : ''} ${cooled ? 'cooled' : ''}" data-offid="${aid}" ${done ? 'disabled' : ''}>
-          <div><span class="bond-pill ${pillCls}">${pillTxt}${lvTxt}</span><strong style="float:right;font-size:11.5px;color:var(--ring-amber);">${statusTxt}</strong></div>
-          <div style="font-weight:800;margin:4px 0;">${act.title}</div>
-          <div style="font-size:12px;color:var(--ring-muted);">${act.summary}</div>
+          <div class="offduty-card-inner">
+            ${thumbHtml}
+            <div style="flex:1;min-width:0;">
+              <div><span class="bond-pill ${pillCls}">${pillTxt}${lvTxt}</span><strong style="float:right;font-size:11.5px;color:var(--ring-amber);">${statusTxt}</strong></div>
+              <div style="font-weight:800;margin:4px 0;">${act.title}</div>
+              <div style="font-size:12px;color:var(--ring-muted);">${act.summary}</div>
+            </div>
+          </div>
         </button>`;
       }).join('');
 
@@ -798,7 +806,7 @@
         <div class="panel-box" id="ringOffDutyPanel" style="border-top-color:var(--ring-amber);">
           <h3 style="margin-top:0;color:var(--ring-amber);">DAY ${dNum} 休班連線｜剩餘 <span id="ringOffDutyAp">${st.bondAp}</span>/${bCap} 格${bonusBadge}</h3>
           ${hookHtml}${cardHtml}${synHtml}
-          <div style="font-size:13px;color:var(--ring-muted);">感情線可多線並行、不相互排斥；酒吧老友超過寬限天數未聯絡會降溫，需花 2 格補救。</div>
+          <div style="font-size:13px;color:var(--ring-muted);">點選角色進入對話小劇場（多線並行不互搶）；點選暗藏線可校準軌道波形。</div>
           <div class="offduty-grid" id="ringOffDutyGrid">${cardsHtml}</div>
           <div id="ringOffDutyFeedback" style="min-height:20px;"></div>
           <div style="margin-top:12px;display:flex;justify-content:flex-end;">
@@ -807,25 +815,146 @@
         </div>
       `);
 
+      function openVnScene(aid, act) {
+        const cur = getSt();
+        const npcId = act.npcId;
+        const b = npcId && cur.bonds && cur.bonds[npcId];
+        const cost = BA.story.getBondCost(cur, npcId, act.cost == null ? 1 : act.cost);
+        if (cur.bondAp < cost) {
+          const fb = stage.querySelector('#ringOffDutyFeedback');
+          if (fb) fb.innerHTML = `<div class="quote-box">休班空檔不足（需要 ${cost} 格）。可結束休班進入下一輪值。</div>`;
+          return;
+        }
+        const choices = act.bondType === 'romance'
+          ? [
+            { label: '「休班時間就別提稽核單了，單純陪你待一會。」', reply: '她輕輕靠向暖色燈影：「在這座永夜的環上，這句話比任何豁免令都管用。」' },
+            { label: '「不管上面怎麼壓，我們這條線不會斷。」', reply: '她眼神微微發亮：「說好了，明天輪值結束我還在老地方等你。」' },
+          ]
+          : [
+            { label: '「老規矩，酒我請，第 7 區段的風聲我們一起扛。」', reply: '陳烈舉起黑鋼酒壺笑出聲：「夠義氣！只要你還肯來坐，這條線就永遠替你開著。」' },
+            { label: '「排斥反應別硬撐，我會幫你盯著抑制劑配額。」', reply: '陳烈收起玩笑輕聲道謝：「謝了，還有人把我們當活人看就夠了。」' },
+          ];
+        openModal(`
+          <div class="panel-box" id="ringVnScene" style="border-top-color:var(--ring-amber);">
+            <div class="vn-stage">
+              <div>
+                <img class="vn-portrait" src="assets/art/portraits/${npcId}.webp" alt="${REL_LABELS[npcId] || npcId}">
+                <div style="margin-top:6px;font-size:12px;text-align:center;color:var(--ring-muted);"><strong>${REL_LABELS[npcId] || npcId}</strong>${b ? ` · Lv.${b.level}` : ''}</div>
+              </div>
+              <div>
+                <h3 style="margin-top:0;color:var(--ring-amber);">${act.title}（消耗 ${cost} 格）</h3>
+                <div style="font-size:12.5px;color:var(--ring-muted);">${act.summary}</div>
+                <div class="quote-box">${act.dialogue}</div>
+                <div class="vn-choices" id="ringVnChoices">
+                  ${choices.map((c, idx) => `<button type="button" class="vn-choice-btn" data-choice="${idx}">${c.label}</button>`).join('')}
+                </div>
+                <div id="ringVnOutcome" style="margin-top:10px;"></div>
+              </div>
+            </div>
+          </div>
+        `);
+        stage.querySelectorAll('.vn-choice-btn').forEach((cbtn) => {
+          cbtn.onclick = () => {
+            const idx = Number(cbtn.dataset.choice);
+            const r = BA.story.performOffDuty(getSt(), aid);
+            if (!r.ok) return;
+            setSt(r.state);
+            renderDesk();
+            const newSyn = BA.story.getRomanceSynergy(r.state);
+            const recNote = r.bondChange && r.bondChange.recoveredFromCooling ? '<div><strong style="color:var(--ring-cyan);">★ 線人關係已回暖！</strong></div>' : '';
+            const synNote = newSyn.active ? '<div><strong style="color:var(--ring-amber);">★ 雙線感情加成已啟動！</strong></div>' : '';
+            const lvNote = r.bondChange ? `<div>目前羈絆等級：<strong>Lv.${r.bondChange.toLevel}</strong>（剩餘 ${r.state.bondAp} 格）</div>` : '';
+            const choicesWrap = stage.querySelector('#ringVnChoices');
+            if (choicesWrap) choicesWrap.style.display = 'none';
+            stage.querySelector('#ringVnOutcome').innerHTML = `
+              <div class="quote-box" style="border-left-color:var(--ring-cyan);">
+                <div>${choices[idx].reply}</div>
+                ${lvNote}${recNote}${synNote}
+              </div>
+              <div style="margin-top:12px;">
+                <button type="button" class="btn-cyan" id="ringVnReturn">返回休班連線 →</button>
+              </div>
+            `;
+            stage.querySelector('#ringVnReturn').onclick = () => openOffDuty(null);
+          };
+        });
+      }
+
+      function openSecretWave(aid, act) {
+        const cur = getSt();
+        const cost = act.cost == null ? 1 : act.cost;
+        if (cur.bondAp < cost) {
+          const fb = stage.querySelector('#ringOffDutyFeedback');
+          if (fb) fb.innerHTML = `<div class="quote-box">休班空檔不足（需要 ${cost} 格）。可結束休班進入下一輪值。</div>`;
+          return;
+        }
+        const wavePath = (shiftPx) => {
+          const pts = [];
+          for (let x = 0; x <= 420; x += 10) {
+            const y = 55 + Math.sin((x + shiftPx * 3.5) * 0.045) * 28 + Math.cos((x + shiftPx * 3.5) * 0.09) * 10;
+            pts.push(`${x},${y.toFixed(1)}`);
+          }
+          return 'M ' + pts.join(' L ');
+        };
+        openModal(`
+          <div class="panel-box" id="ringSecretWave" style="border-top-color:var(--ring-cyan);">
+            <h3 style="margin-top:0;color:var(--ring-cyan);">${act.title}（示波器相位對齊・消耗 ${cost} 格）</h3>
+            <p style="font-size:13px;color:var(--ring-muted);margin:0 0 8px 0;">左右拖曳下方的相位滑桿，將「地面回傳波（琥珀）」與「軌道基準波（青藍）」誤差對齊至 <strong>±2 ms 以內</strong>：</p>
+            <div class="wave-scope-box">
+              <svg class="wave-scope-svg" viewBox="0 0 420 110" preserveAspectRatio="none">
+                <path d="${wavePath(0)}" fill="none" stroke="#37e8ff" stroke-width="2" opacity="0.65"/>
+                <path id="ringWaveUser" d="${wavePath(18)}" fill="none" stroke="#ffaa3b" stroke-width="2.5"/>
+              </svg>
+              <div style="display:flex;justify-content:space-between;font-family:monospace;font-size:12px;margin-top:6px;">
+                <span style="color:var(--ring-cyan);">基準目標：0 ms</span>
+                <span id="ringWaveErr" style="color:var(--ring-amber);">目前誤差：+18 ms</span>
+              </div>
+              <input type="range" class="neon-slider" id="ringWaveSlider" min="-30" max="30" step="1" value="18">
+            </div>
+            <div id="ringSecretOutcome"></div>
+          </div>
+        `);
+        const sl = stage.querySelector('#ringWaveSlider');
+        const userWave = stage.querySelector('#ringWaveUser');
+        const errLbl = stage.querySelector('#ringWaveErr');
+        let solved = false;
+        sl.oninput = () => {
+          if (solved) return;
+          const off = Number(sl.value);
+          userWave.setAttribute('d', wavePath(off));
+          errLbl.textContent = `目前誤差：${off >= 0 ? '+' : ''}${off} ms`;
+          if (Math.abs(off) <= 2) {
+            solved = true;
+            sl.disabled = true;
+            userWave.setAttribute('stroke', '#37e8ff');
+            errLbl.style.color = '#37e8ff';
+            errLbl.textContent = '相位同步鎖定（±2 ms）！';
+            const r = BA.story.performOffDuty(getSt(), aid);
+            if (r.ok) {
+              setSt(r.state);
+              renderDesk();
+            }
+            stage.querySelector('#ringSecretOutcome').innerHTML = `
+              <div class="quote-box" style="border-left-color:var(--ring-cyan);">
+                <div>${act.dialogue}</div>
+                ${act.secretClue ? `<div style="margin-top:4px;"><strong>已寫入暗線紀錄：</strong>${act.secretClue}</div>` : ''}
+              </div>
+              <div style="margin-top:12px;">
+                <button type="button" class="btn-cyan" id="ringSecretReturn">返回休班連線 →</button>
+              </div>
+            `;
+            stage.querySelector('#ringSecretReturn').onclick = () => openOffDuty(null);
+          }
+        };
+      }
+
       stage.querySelectorAll('.offduty-card').forEach((btn) => {
         btn.onclick = () => {
           const aid = btn.dataset.offid;
           const act = offMap[aid];
-          const r = BA.story.performOffDuty(getSt(), aid);
-          const fb = stage.querySelector('#ringOffDutyFeedback');
-          if (!r.ok) {
-            if (r.reason === 'no-bond-ap') fb.innerHTML = `<div class="quote-box">休班空檔不足（需要 ${r.cost} 格）。可結束休班進入下一輪值。</div>`;
-            return;
-          }
-          setSt(r.state);
-          renderDesk();
-          const newSyn = BA.story.getRomanceSynergy(r.state);
-          const recNote = r.bondChange && r.bondChange.recoveredFromCooling ? '（線人關係已回暖！）' : '';
-          const synNote = newSyn.active ? '<div><strong>★ 雙線感情加成已啟動！</strong></div>' : '';
-          const clueNote = act && act.secretClue ? `<div><strong>解鎖暗線紀錄：</strong>${act.secretClue}</div>` : '';
-          openOffDuty(null);
-          const fbNew = stage.querySelector('#ringOffDutyFeedback');
-          if (fbNew) fbNew.innerHTML = `<div class="quote-box"><strong>${act.title}${recNote}：</strong>${act.dialogue}${clueNote}${synNote}</div>`;
+          if (!act) return;
+          if (act.npcId) openVnScene(aid, act);
+          else openSecretWave(aid, act);
         };
       });
 

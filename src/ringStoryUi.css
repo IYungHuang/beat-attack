@@ -737,3 +737,96 @@ dialog.ring-prop-dialog::backdrop {
 @media (max-width: 1320px) {
   #storyDesk[data-faction="ring"] .console-top-actions { top: 68px; right: 16px; }
 }
+
+/* W52 立繪小劇場與示波器波形對齊微互動 */
+.ring-prop-dialog .offduty-card-inner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.ring-prop-dialog .offduty-avatar {
+  width: 52px;
+  height: 66px;
+  object-fit: cover;
+  border-radius: 3px;
+  border: 1.5px solid #355678;
+  flex-shrink: 0;
+  background: #060e18;
+}
+
+.ring-prop-dialog .offduty-wave-icon {
+  width: 52px;
+  height: 66px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 3px;
+  border: 1.5px solid rgba(55, 232, 255, 0.45);
+  background: #06121f;
+  color: var(--ring-cyan);
+  font-family: ui-monospace, monospace;
+  font-size: 12px;
+  font-weight: 800;
+  flex-shrink: 0;
+}
+
+.ring-prop-dialog .vn-stage {
+  display: grid;
+  grid-template-columns: 210px 1fr;
+  gap: 18px;
+  align-items: start;
+}
+
+@media (max-width: 680px) {
+  .ring-prop-dialog .vn-stage { grid-template-columns: 1fr; }
+}
+
+.ring-prop-dialog .vn-portrait {
+  width: 100%;
+  aspect-ratio: 3 / 4;
+  object-fit: cover;
+  border-radius: 4px;
+  border: 2px solid var(--ring-cyan);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.72), 0 0 18px rgba(55, 232, 255, 0.18);
+}
+
+.ring-prop-dialog .vn-choices {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.ring-prop-dialog .vn-choice-btn {
+  width: 100%;
+  text-align: left;
+  background: #0d1d33;
+  color: var(--ring-ink);
+  border: 1px solid #325478;
+  border-left: 4px solid var(--ring-amber);
+  padding: 10px 12px;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.ring-prop-dialog .vn-choice-btn:hover {
+  background: #142a47;
+  border-color: var(--ring-cyan);
+}
+
+.ring-prop-dialog .wave-scope-box {
+  background: #050d17;
+  border: 1px solid #2b4c70;
+  padding: 14px;
+  margin: 10px 0;
+}
+
+.ring-prop-dialog .wave-scope-svg {
+  width: 100%;
+  height: 110px;
+  display: block;
+  background: radial-gradient(circle at 50% 50%, rgba(55, 232, 255, 0.08), rgba(4, 9, 16, 0.95));
+  border: 1px solid #1c3552;
+}
