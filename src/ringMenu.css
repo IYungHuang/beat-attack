@@ -57,6 +57,7 @@ html[data-theme="neon"] .w-ring { display: inline; font: inherit !important; let
     outline: none;
     --arch: polygon(50% 0%, 92% 7%, 100% 16%, 100% 96%, 94% 100%, 6% 100%, 0% 96%, 0% 16%, 8% 7%);
     filter: drop-shadow(0 0 12px rgba(55, 232, 255, .42)) drop-shadow(0 12px 22px rgba(0, 0, 0, .78));
+    animation: ringGlassAuraIdle 6.6s ease-in-out infinite;
     transition: transform .38s cubic-bezier(.22, .61, .36, 1), filter .45s ease;
   }
   html[data-theme="neon"] #menu .btn-hero-match::before {
@@ -81,7 +82,7 @@ html[data-theme="neon"] .w-ring { display: inline; font: inherit !important; let
       radial-gradient(circle at 78% 66%, rgba(255, 63, 216, .36) 0%, transparent 54%),
       linear-gradient(125deg, transparent 20%, rgba(255, 212, 102, .32) 48%, rgba(55, 232, 255, .28) 62%, transparent 82%);
     background-size: 200% 200%;
-    opacity: .16;
+    opacity: .34;
     mix-blend-mode: screen;
     animation: ringGlassScatter 6.4s ease-in-out infinite;
     transition: opacity .42s ease;
@@ -117,7 +118,7 @@ html[data-theme="neon"] .w-ring { display: inline; font: inherit !important; let
     top: 11vh;
     width: 25vw;
     height: 60vh;
-    filter: drop-shadow(0 0 15px rgba(255, 212, 102, .45)) drop-shadow(0 0 12px rgba(55, 232, 255, .42)) drop-shadow(0 12px 22px rgba(0, 0, 0, .8));
+    animation-delay: 0s;
   }
   html[data-theme="neon"] #mMatch {
     --panel: url(../assets/art/ring-wall/wall-replay.webp);
@@ -126,6 +127,7 @@ html[data-theme="neon"] .w-ring { display: inline; font: inherit !important; let
     top: 9vh;
     width: 16.5vw;
     height: 34vh;
+    animation-delay: -1.4s;
   }
   html[data-theme="neon"] #mDaily {
     --panel: url(../assets/art/ring-wall/wall-daily.webp);
@@ -134,6 +136,7 @@ html[data-theme="neon"] .w-ring { display: inline; font: inherit !important; let
     top: 13vh;
     width: 12.5vw;
     height: 26vh;
+    animation-delay: -2.8s;
   }
   html[data-theme="neon"] #m2P {
     --panel: url(../assets/art/ring-wall/wall-duel.webp);
@@ -142,6 +145,7 @@ html[data-theme="neon"] .w-ring { display: inline; font: inherit !important; let
     top: 45vh;
     width: 13.5vw;
     height: 27vh;
+    animation-delay: -4.1s;
   }
   html[data-theme="neon"] #mLan {
     --panel: url(../assets/art/ring-wall/wall-link.webp);
@@ -150,20 +154,26 @@ html[data-theme="neon"] .w-ring { display: inline; font: inherit !important; let
     top: 42vh;
     width: 12.5vw;
     height: 26vh;
+    animation-delay: -5.3s;
   }
+  html[data-theme="neon"] #mMatch::after { animation-delay: -1.4s; }
+  html[data-theme="neon"] #mDaily::after { animation-delay: -2.8s; }
+  html[data-theme="neon"] #m2P::after { animation-delay: -4.1s; }
+  html[data-theme="neon"] #mLan::after { animation-delay: -5.3s; }
 
   html[data-theme="neon"] #menu .btn-hero-match:hover,
   html[data-theme="neon"] #menu .btn-hero-match:focus-visible {
     transform: translateY(3px) scale(1.016);
     z-index: 4;
     animation: ringGlassAura 5.8s ease-in-out infinite;
+    animation-delay: 0s;
   }
   html[data-theme="neon"] #menu .btn-hero-match:hover::before {
     filter: saturate(1.18) contrast(1.08) brightness(1.02);
   }
   html[data-theme="neon"] #menu .btn-hero-match:hover::after,
   html[data-theme="neon"] #menu .btn-hero-match:focus-visible::after {
-    opacity: .62;
+    opacity: .68;
   }
   html[data-theme="neon"] #menu .btn-hero-match:hover .hero-title,
   html[data-theme="neon"] #menu .btn-hero-match:focus-visible .hero-title {
@@ -218,6 +228,15 @@ html[data-theme="neon"] .w-ring { display: inline; font: inherit !important; let
   50% { background-position: 100% 65%; }
 }
 
+@keyframes ringGlassAuraIdle {
+  0%, 100% {
+    filter: drop-shadow(0 0 11px rgba(55, 232, 255, .36)) drop-shadow(0 0 18px rgba(255, 63, 216, .18)) drop-shadow(0 12px 22px rgba(0, 0, 0, .78));
+  }
+  50% {
+    filter: drop-shadow(0 0 20px rgba(255, 212, 102, .42)) drop-shadow(0 0 26px rgba(55, 232, 255, .50)) drop-shadow(0 12px 22px rgba(0, 0, 0, .78));
+  }
+}
+
 @keyframes ringGlassAura {
   0%, 100% {
     filter: drop-shadow(0 0 14px rgba(55, 232, 255, .52)) drop-shadow(0 0 24px rgba(255, 63, 216, .28)) drop-shadow(0 6px 12px rgba(0, 0, 0, .86));
@@ -228,6 +247,7 @@ html[data-theme="neon"] .w-ring { display: inline; font: inherit !important; let
 }
 
 @media (prefers-reduced-motion: reduce) {
+  html[data-theme="neon"] #menu .btn-hero-match,
   html[data-theme="neon"] #menu .btn-hero-match::after,
   html[data-theme="neon"] #menu .btn-hero-match:hover,
   html[data-theme="neon"] #menu .btn-hero-match:focus-visible {
@@ -238,11 +258,13 @@ html[data-theme="neon"] .w-ring { display: inline; font: inherit !important; let
     filter: drop-shadow(0 0 20px rgba(55, 232, 255, .58)) drop-shadow(0 6px 12px rgba(0, 0, 0, .86));
   }
 }
+body.reduced-motion[data-theme="neon"] #menu .btn-hero-match,
 body.reduced-motion[data-theme="neon"] #menu .btn-hero-match::after,
 body.reduced-motion[data-theme="neon"] #menu .btn-hero-match:hover,
 body.reduced-motion[data-theme="neon"] #menu .btn-hero-match:focus-visible {
   animation: none;
 }
+html[data-theme="neon"] body.reduced-motion #menu .btn-hero-match,
 html[data-theme="neon"] body.reduced-motion #menu .btn-hero-match::after,
 html[data-theme="neon"] body.reduced-motion #menu .btn-hero-match:hover,
 html[data-theme="neon"] body.reduced-motion #menu .btn-hero-match:focus-visible {
