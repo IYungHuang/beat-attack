@@ -9,7 +9,7 @@
   // 紙面形變（單位：像素）。v＝1 是上緣。
   // 紙不是布：每個動作都只沿一條直線摺或彎（可展曲面），不會起皺。平常幾乎靜止，每陣風隨機挑一個動作與強度。
   const SHAPE = `
-    uniform float uT, uPhase, uHover, uAmp; uniform vec2 uSize;
+    uniform float uT, uPhase, uHover, uAmp, uRoll; uniform vec2 uSize;
     float pulse(float x) { return smoothstep(0.0, .045, x) * exp(-x * 8.5) * (1.0 + .22 * sin(x * 42.0) * exp(-x * 6.0)); } // 掀起快，回落慢，帶一點彈性
     float rnd(float n) { return fract(sin(n * 12.9898 + uPhase * 78.233) * 43758.5453); }
     // 動作 k 的摺起量（0～1），fold＝1 是硬摺線、0 是整片彎
@@ -27,6 +27,16 @@
       return max(.5 - u, 0.0) / .5 * pow(1.0 - v * .6, .7);         // 左側掀起
     }
     vec3 sheet(vec2 q) {
+      if (uRoll > 0.001) {
+        float roll = clamp(uRoll, 0.0, 1.0);
+        float flatX = (q.x - .5) * uSize.x;
+        float flatY = (q.y - .5) * uSize.y;
+        float rBase = max(13.0, min(uSize.x, uSize.y) * .085);
+        float theta = (q.x - .5) * roll * 11.2;
+        float rSpiral = rBase + (q.x - .5) * 4.2 * roll;
+        vec3 cyl = vec3(sin(theta) * rSpiral, flatY * mix(1.0, .46, roll), (1.0 - cos(theta)) * rSpiral);
+        return mix(vec3(flatX, flatY, 0.0), cyl, smoothstep(0.0, 1.0, roll));
+      }
       float t = uT + uPhase * 3.1, period = 5.5 + 3.5 * fract(uPhase * .37);
       float n = floor(t / period), cycle = fract(t / period);
       float k = floor(rnd(n) * 8.0), strength = .4 + .6 * rnd(n + 31.0);
@@ -43,17 +53,22 @@
       return vec3((q.x - .5) * uSize.x, (q.y - .5) * uSize.y + z * .05 * (q.y < .5 ? 1.0 : -1.0) * e, z); // 紙彎起來會變短
     }`;
   const PAPER_V = `${SHAPE}
-    varying vec2 vUv; varying vec3 vN; varying float vZ;
+    varying vec2 vUv; varying vec3 vN; varying float vZ; varying vec2 vWorldXY;
     void main() {
       vUv = uv; vec3 p = sheet(uv); float e = .012;
       vec3 du = sheet(uv + vec2(e, 0.0)) - sheet(uv - vec2(e, 0.0)), dv = sheet(uv + vec2(0.0, e)) - sheet(uv - vec2(0.0, e));
       vN = normalize(cross(du, dv)); vZ = p.z;
+      vec4 wp = modelMatrix * vec4(p.xy, 0.0, 1.0);
+      vWorldXY = wp.xy;
       // 翹起的部分離鏡頭近，略微放大
       gl_Position = projectionMatrix * modelViewMatrix * vec4(p.xy * (1.0 + p.z * .0011), 0.0, 1.0);
     }`;
   const PAPER_F = `${NOISE}
-    uniform sampler2D tMap; uniform float uGray, uSeed, uT, uPhase, uAmp; varying vec2 vUv; varying vec3 vN; varying float vZ;
+    uniform sampler2D tMap; uniform float uGray, uSeed, uT, uPhase, uAmp, uClip, uAlpha; uniform vec2 uMouth, uAxis;
+    varying vec2 vUv; varying vec3 vN; varying float vZ; varying vec2 vWorldXY;
     void main() {
+      if (uAlpha < .01) discard;
+      if (uClip > .5 && dot(vWorldXY - uMouth, uAxis) < 0.0) discard;
       // 偶爾被駭：幾條水平切片錯位、分色，閃一下就回復（每張海報約 45～80 秒一次）
       vec2 tuv = vUv; float hack = 0.0, band = 0.0;
       if (uAmp > 0.0) {
@@ -84,15 +99,17 @@
       float wear = max(fw.x, fw.y);
       c *= 1.0 + .12 * (fract(vUv.x * 2.0) > .5 ? 1.0 : -1.0) * (1.0 - smoothstep(.0, .03, 1.0 - f.x)) ;
       c = mix(c, vec3(.82, .77, .66), wear * .22);
-      gl_FragColor = vec4(c, t.a);
+      gl_FragColor = vec4(c, t.a * uAlpha);
     }`;
   const SHADOW_V = `${SHAPE}
-    varying vec2 vUv;
+    varying vec2 vUv; varying vec2 vWorldXY;
     void main() {
       vUv = uv; vec3 p = sheet(uv);
+      vec4 wp = modelMatrix * vec4(p.xy, 0.0, 1.0);
+      vWorldXY = wp.xy;
       gl_Position = projectionMatrix * modelViewMatrix * vec4(p.xy + vec2(4.0 + p.z * .3, -7.0 - p.z * .4), 0.0, 1.0); // 紙離牆越遠，影子偏越多
     }`;
-  const SHADOW_F = 'uniform sampler2D tMap; varying vec2 vUv; void main() { gl_FragColor = vec4(0.0, 0.0, 0.0, texture2D(tMap, vUv).a * .58); }';
+  const SHADOW_F = 'uniform sampler2D tMap; uniform float uClip, uAlpha, uRoll; uniform vec2 uMouth, uAxis; varying vec2 vUv; varying vec2 vWorldXY; void main() { if (uAlpha < .01) discard; if (uClip > .5 && dot(vWorldXY - uMouth, uAxis) < 0.0) discard; gl_FragColor = vec4(0.0, 0.0, 0.0, texture2D(tMap, vUv).a * .58 * uAlpha * mix(1.0, .45, uRoll)); }';
 
   // 從 CSS 的 transform 取得旋轉與縮放
   function poseOf(transform) {
@@ -217,7 +234,19 @@
     const time = { value: 0 }, items = [], loader = new Image();
     void loader;
     opts.posters.forEach((P, i) => {
-      const common = { uT: time, uPhase: { value: i * 2.17 + .4 }, uHover: { value: 0 }, uAmp: { value: 14 }, uSize: { value: new THREE.Vector2(1, 1) }, tMap: { value: null } };
+      const common = {
+        uT: time,
+        uPhase: { value: i * 2.17 + .4 },
+        uHover: { value: 0 },
+        uAmp: { value: 14 },
+        uSize: { value: new THREE.Vector2(1, 1) },
+        uRoll: { value: 0 },
+        uClip: { value: 0 },
+        uMouth: { value: new THREE.Vector2(0, 0) },
+        uAxis: { value: new THREE.Vector2(.83, .56) },
+        uAlpha: { value: 1 },
+        tMap: { value: null },
+      };
       const shadow = new THREE.Mesh(geo, new THREE.ShaderMaterial({ uniforms: common, vertexShader: SHADOW_V, fragmentShader: SHADOW_F, transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide }));
       const paper = new THREE.Mesh(geo, new THREE.ShaderMaterial({ uniforms: { ...common, uGray: { value: 0 }, uSeed: { value: i * 3.7 + .3 } }, vertexShader: PAPER_V, fragmentShader: PAPER_F, transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide }));
       shadow.visible = paper.visible = false;
@@ -236,8 +265,9 @@
       };
       img.src = P.src;
     });
-    let raf = 0, on = false, w0 = 0, h0 = 0, warmP = null;
+    let raf = 0, on = false, w0 = 0, h0 = 0, warmP = null, unrollState = null;
     const t0 = performance.now();
+    const smoothstep = (e0, e1, x) => { const t = Math.max(0, Math.min(1, (x - e0) / (e1 - e0))); return t * t * (3 - 2 * t); };
     function fit() {
       const vw = cv.clientWidth, vh = cv.clientHeight;
       if (vw === w0 && vh === h0) return;
@@ -253,11 +283,60 @@
       const reduced = opts.reduced();
       time.value = reduced ? 0 : (now - t0) / 1000;
       const box = cv.getBoundingClientRect();
+      const elapsed = unrollState ? (now - unrollState.start) : 0;
+      let anyUnrolling = false;
       items.forEach((it) => {
         const el = it.P.el, cs = getComputedStyle(el), r = el.getBoundingClientRect(), pose = poseOf(cs.transform);
         const pw = el.offsetWidth * pose.scale, ph = el.offsetHeight * pose.scale;
-        const x = r.left + r.width / 2 - box.left, y = box.height - (r.top + r.height / 2 - box.top);
-        [it.paper, it.shadow].forEach((m) => { m.position.set(x, y, 0); m.rotation.z = -pose.angle; });
+        const tx = r.left + r.width / 2 - box.left, ty = box.height - (r.top + r.height / 2 - box.top);
+        let px = tx, py = ty, rot = -pose.angle, roll = 0, clip = 0, alpha = 1;
+        if (unrollState) {
+          const delay = it.order * 95, dur = 780;
+          const raw = (elapsed - delay) / dur;
+          if (raw < 1) anyUnrolling = true;
+          if (raw <= 0) {
+            alpha = 0; roll = 1; clip = 1;
+          } else if (raw < 1) {
+            const p = raw;
+            const rad = (unrollState.axisDeg * Math.PI) / 180;
+            const ax = Math.cos(rad), ay = Math.sin(rad);
+            const mx = unrollState.mouthX - box.left, my = box.height - (unrollState.mouthY - box.top);
+            it.common.uMouth.value.set(mx, my);
+            it.common.uAxis.value.set(ax, ay);
+            const tubeRotZ = rad - Math.PI / 2;
+            const exitX = mx + ax * 58, exitY = my + ay * 58;
+            alpha = Math.min(1, p / 0.08);
+            if (p < 0.34) {
+              const s = smoothstep(0, 0.34, p);
+              px = mx - ax * 115 + (exitX - (mx - ax * 115)) * s;
+              py = my - ay * 115 + (exitY - (my - ay * 115)) * s;
+              rot = tubeRotZ;
+              roll = 1;
+              clip = 1;
+            } else if (p < 0.88) {
+              const f = smoothstep(0.34, 0.88, p);
+              const ctrlX = (exitX + tx) * 0.5 + ay * 45;
+              const ctrlY = Math.max(exitY, ty) + 65;
+              const inv = 1 - f;
+              px = inv * inv * exitX + 2 * inv * f * ctrlX + f * f * tx;
+              py = inv * inv * exitY + 2 * inv * f * ctrlY + f * f * ty;
+              rot = tubeRotZ + (-pose.angle - tubeRotZ) * f;
+              roll = 1 - smoothstep(0.34, 0.86, p);
+              clip = p < 0.38 ? 1 : 0;
+            } else {
+              const s = (p - 0.88) / 0.12;
+              px = tx;
+              py = ty + Math.sin(s * Math.PI) * 3;
+              rot = -pose.angle;
+              roll = 0;
+              clip = 0;
+            }
+          }
+        }
+        it.common.uRoll.value = roll;
+        it.common.uClip.value = clip;
+        it.common.uAlpha.value = alpha;
+        [it.paper, it.shadow].forEach((m) => { m.position.set(px, py, 0); m.rotation.z = rot; });
         it.common.uSize.value.set(pw, ph);
         it.common.uAmp.value = reduced ? 0 : Math.min(pw, ph) * .075;
         const hot = el.matches(':hover') || el.matches(':focus-visible') ? 1 : 0;
@@ -267,6 +346,7 @@
         const z = (parseInt(cs.zIndex, 10) || 0) * 10 + it.order;
         it.shadow.renderOrder = z * 2; it.paper.renderOrder = z * 2 + 1;
       });
+      if (unrollState && !anyUnrolling && elapsed > items.length * 95 + 860) unrollState = null;
       renderer.render(scene, camera);
     }
     return {
@@ -275,7 +355,11 @@
         on = active;
         opts.host.classList.toggle('wall-gl', active);
         cv.style.display = active ? '' : 'none';
-        if (active) { w0 = h0 = 0; if (!raf) raf = requestAnimationFrame(frame); } else if (raf) { cancelAnimationFrame(raf); raf = 0; }
+        if (active) { w0 = h0 = 0; if (!raf) raf = requestAnimationFrame(frame); } else { unrollState = null; if (raf) { cancelAnimationFrame(raf); raf = 0; } }
+      },
+      unrollFrom(cfg) {
+        if (!cfg || opts.reduced()) { unrollState = null; return; }
+        unrollState = { start: performance.now(), mouthX: cfg.mouthX, mouthY: cfg.mouthY, axisDeg: cfg.axisDeg ?? 34 };
       },
       running: () => on,
       // 先備好但不顯示（開場遠景切到地球前）：等海報圖載入、編譯程式、上傳貼圖；第一次顯示才不會卡
