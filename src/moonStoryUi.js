@@ -38,8 +38,12 @@
     const map = {};
     const days = (BA.MISSIONS && BA.MISSIONS.moon && BA.MISSIONS.moon.days) || [];
     days.forEach((d) => {
-      if (d.clue && d.clue.id) map[d.clue.id] = d.clue.text;
-      if (d.onResolve && d.onResolve.clue && d.onResolve.clue.id) map[d.onResolve.clue.id] = d.onResolve.clue.text;
+      if (d.clue && d.clue.id) map[d.clue.id] = { title: `線索 ${d.clue.id}`, text: d.clue.text };
+      if (d.onResolve && d.onResolve.clue && d.onResolve.clue.id) map[d.onResolve.clue.id] = { title: `線索 ${d.onResolve.clue.id}`, text: d.onResolve.clue.text };
+      if (d.offDuty && d.offDuty.secret && d.offDuty.secret.secretClue) {
+        const sec = d.offDuty.secret;
+        map[sec.secretClue] = { title: sec.title || '暗線密錄', text: sec.dialogue || sec.summary || '已寫入大穹頂密錄。' };
+      }
     });
     return map;
   }
@@ -49,7 +53,7 @@
       return [
         {
           label: '替她把玻璃罩擦去一層霜霧：「這裡的植物也怕冷嗎？」',
-          reply: `清澄輕輕點頭，把玻璃罩往你掌心推近半寸：「只有你會問它們冷不冷。」（${act.dialogue}）`,
+          reply: '清澄輕輕點頭，把玻璃罩往你掌心推近半寸：「只有你會問它們冷不冷。」',
         },
         {
           label: '站近玻璃牆看冰藍花瓣：「下班後我常來陪你守著這裡。」',
@@ -61,7 +65,7 @@
       return [
         {
           label: '幫她把最上層舊帳冊壓上黃銅砝碼：「一起把這頁對完吧。」',
-          reply: `白硯推了推細銀框眼鏡，難得露出放鬆的笑意：「有你在旁邊看著，這張桌子的重量好像輕了一點。」（${act.dialogue}）`,
+          reply: '白硯推了推細銀框眼鏡，難得露出放鬆的笑意：「有你在旁邊看著，這張桌子的重量好像輕了一點。」',
         },
         {
           label: '輕聲問她：「三秒按下轉交之後，只有我們還記得那串座標。」',
@@ -73,7 +77,7 @@
       return [
         {
           label: '照審查規矩平穩回報殘差範圍，不越界追問貴族內室',
-          reply: `秦審微微頷首，把霧面審查板扣回臂彎：「做得乾淨。只要帳面不破，就沒人能動你的席位。」（${act.dialogue}）`,
+          reply: '秦審微微頷首，把霧面審查板扣回臂彎：「做得乾淨。只要帳面不破，就沒人能動你的席位。」',
         },
         {
           label: '把前任管帳員留下的誤差批註角落輕推給他看',
@@ -179,6 +183,7 @@
             <section class="moon-card">
               <div class="moon-card-kicker">01 / LEDGER &amp; PROTOCOL</div>
               <h3 class="moon-card-title">今日公文與路線抉擇</h3>
+              <img class="moon-prop-banner" src="assets/art/moon-desk/prop-ledger.webp" alt="糧水與能源總帳與基準砝碼">
               <div class="moon-quote-box">${def && def.clue ? def.clue.text : '所有月球檔案已封存歸檔。'}</div>
               <button type="button" class="moon-prop-btn${st.compared ? ' is-done' : ''}" id="moonLedgerBtn">
                 <div>
@@ -199,6 +204,7 @@
             <section class="moon-card">
               <div class="moon-card-kicker">02 / CALIBRATION &amp; PREP</div>
               <h3 class="moon-card-title">內室籌備項目（消耗 1 格值班精力）</h3>
+              <img class="moon-prop-banner" src="assets/art/moon-desk/prop-calibrator.webp" alt="月球相位誤差校準儀">
               <button type="button" class="moon-prop-btn${st.done.radio ? ' is-done' : ''}" id="moonPrepRadioBtn">
                 <div>
                   <div style="font-weight:800;font-size:13px;">${def && def.actions && def.actions.radio ? def.actions.radio.label : '鐘訊回條'}</div>
@@ -426,7 +432,12 @@
       const st = BA.story.normalize(getState(), 'moon');
       const clueMap = buildClueTextMap();
       const cluesHtml = st.clues.length
-        ? st.clues.map((c) => `<div class="moon-quote-box"><strong>${c}</strong>：${clueMap[c] || '已寫入大穹頂密錄。'}</div>`).join('')
+        ? st.clues.map((c) => {
+          const entry = clueMap[c];
+          const label = entry ? entry.title : '密錄線索';
+          const body = entry ? entry.text : '已寫入大穹頂密錄。';
+          return `<div class="moon-quote-box"><strong>${label}</strong>：${body}</div>`;
+        }).join('')
         : '<p style="color:var(--moon-muted);font-size:13px;">尚未紀錄線索或暗線。</p>';
       const relHtml = Object.keys(st.relationships || {}).map((k) =>
         `<div style="font-size:13px;padding:4px 0;border-bottom:1px dashed #d7e2ee;"><strong>${REL_LABELS[k] || k}</strong>：${st.relationships[k]}</div>`
@@ -528,7 +539,9 @@
         const cost = act.cost || 1;
         const avatar = (act.npcId && ['qingcheng', 'baiyan', 'qinshen'].includes(act.npcId))
           ? `<img class="offduty-avatar" src="assets/art/portraits/${act.npcId}.webp" alt="${REL_LABELS[act.npcId] || id}">`
-          : '';
+          : (act.bondType === 'secret'
+            ? '<img class="offduty-avatar" src="assets/art/moon-desk/prop-silence-badge.webp" alt="深空靜默遙測板">'
+            : '');
         return `<button type="button" class="offduty-card${done ? ' done' : ''}" data-off-id="${id}"${(!canAct || done) ? ' disabled' : ''}>
           ${avatar}
           <div style="font-weight:800;font-size:13px;">${act.title}</div>

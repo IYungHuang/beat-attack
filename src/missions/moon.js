@@ -12,11 +12,11 @@
     initialDeck: ['FORESIGHT', 'MIRROR', 'CLEANSE'],
     initialBeliefs: ['LUME', 'NOCT'],
     initialRelationships: {
-      auditor: '穹頂內部審查官・核對合規與算力邊界協議',
-      missingClerk: '失蹤的前任管帳員・在舊帳頁留下抹平誤差批註',
-      qingcheng: '北極溫室維護員・照料水晶百合與少數活體植物',
-      baiyan: '穹頂檔案校對員・掌管糧水與能源總帳核對',
-      qinshen: '穹頂資深審查官・手握內部合規火漆印',
+      auditor: '核對合規與算力邊界協議',
+      missingClerk: '在舊帳頁留下抹平誤差批註',
+      qingcheng: '照料水晶百合與少數活體植物',
+      baiyan: '掌管糧水與能源總帳核對',
+      qinshen: '手握內部合規火漆印',
     },
     days: [
       {
