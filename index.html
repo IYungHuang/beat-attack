@@ -3973,7 +3973,7 @@ html:lang(en), html:lang(fr) { --f-body: system-ui, -apple-system, 'Segoe UI', R
 <link rel="stylesheet" href="src/moonStoryUi.css?v=3">
 <link rel="stylesheet" href="src/ringMenu.css?v=3">
 <link rel="stylesheet" href="src/moonMenu.css?v=3">
-<link rel="stylesheet" href="src/menuHub.css?v=4">
+<link rel="stylesheet" href="src/menuHub.css?v=5">
 <script>
 /* 介面主題：在畫面繪製前套用，避免閃爍。neon＝霓虹（原版）、dystopia＝躁動（預設）、white＝靜謐（原型） */
 try { var __p = JSON.parse(localStorage.getItem('beat-attack-proto-v03') || '{}'); window.__theme = (__p.theme === 'neon' || __p.theme === 'white') ? __p.theme : 'dystopia'; } catch (e) { window.__theme = 'dystopia'; }
@@ -5136,7 +5136,7 @@ document.documentElement.dataset.theme = window.__theme;
 <script src="src/skimHand.js"></script>
 <script src="assets/models/cosmos-structures.js"></script>
 <script src="src/cosmos.js"></script>
-<script src="src/posterWall.js"></script>
+<script src="src/posterWall.js?v=2"></script>
 <script src="charts/manifest.js"></script>
 <script src="charts/lyrics/manifest.js"></script>
 <script>
@@ -14259,11 +14259,18 @@ function setMenuExpanded(expanded, opts) {
   if (expanded) {
     let hubCx = window.innerWidth * 0.5;
     let hubCy = window.innerHeight * 0.82;
+    let tubeMouthX = hubCx + 42, tubeMouthY = hubCy - 18;
     if (wasStowed && !opts.silent) {
       const hr = hubBtn.getBoundingClientRect();
       if (hr.width > 0) {
         hubCx = hr.left + hr.width / 2;
         hubCy = hr.top + hr.height * 0.44;
+      }
+      const tubeEl = hubBtn.querySelector('.hub-art-earth');
+      const tr = tubeEl ? tubeEl.getBoundingClientRect() : hr;
+      if (tr.width > 0) {
+        tubeMouthX = tr.left + tr.width * 0.72;
+        tubeMouthY = tr.top + tr.height * 0.28;
       }
     }
 
@@ -14305,6 +14312,17 @@ function setMenuExpanded(expanded, opts) {
       hubBtn.classList.add('is-bursting');
       menuBurstTimer = setTimeout(() => hubBtn.classList.remove('is-bursting'), 950);
 
+      if (profile.theme === 'dystopia' && matchMedia('(min-width: 681px)').matches && location.protocol !== 'file:' && BA.posterWall && window.THREE && !isReducedMotion()) {
+        hubBtn.classList.remove('is-open');
+        menuEl.classList.add('menu-extracting');
+        syncPosterWall();
+        if (posterWall && posterWall.unrollFrom) posterWall.unrollFrom({ mouthX: tubeMouthX, mouthY: tubeMouthY, axisDeg: 34 });
+        menuPosterTimer = setTimeout(() => {
+          menuEl.classList.remove('menu-extracting');
+          if (!menuEl.classList.contains('menu-stowed')) hubBtn.classList.add('is-open');
+        }, 1250);
+        return;
+      }
       if (profile.theme === 'dystopia') {
         if (posterWall) posterWall.set(false);
         menuPosterTimer = setTimeout(() => syncPosterWall(), 1200);
@@ -14313,6 +14331,7 @@ function setMenuExpanded(expanded, opts) {
     }
   } else {
     menuEl.classList.add('menu-stowed');
+    menuEl.classList.remove('menu-extracting');
     hubBtn.classList.remove('is-open', 'is-bursting');
     hubBtn.setAttribute('aria-expanded', 'false');
     menuEl.classList.remove('menu-unfolding');

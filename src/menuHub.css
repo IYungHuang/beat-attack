@@ -267,6 +267,24 @@ html[data-theme="white"] .menu-unfold-fx.is-active::after {
   100% { transform: scale(8.5); opacity: 0; }
 }
 
+/* ---------- 地球 3D 抽出期間：海報捲筒留場並帶微幅後座力震動 ---------- */
+#menu.menu-extracting .menu-hub-btn .hub-art-earth {
+  animation: earthTubeRecoil .16s ease-out 7;
+}
+#menu.menu-extracting .menu-hub-btn .hub-label {
+  opacity: .55;
+}
+@keyframes earthTubeRecoil {
+  0%, 100% { transform: rotate(-2deg) translate(0, 0); }
+  45% { transform: rotate(-3.5deg) translate(-5px, 3px); }
+}
+
+/* 當 WebGL 3D posterWall 接手地球抽出時，停用 DOM 元素的 CSS 位移以免雙重動畫 */
+#menu.wall-gl.menu-unfolding .btn-hero-match,
+#menu.wall-gl.menu-unfolding .home-deck > .sub-btn {
+  animation: none !important;
+}
+
 /* ---------- 展開演出（從底部裝置座標逐張飛出／投影／漂浮定位） ---------- */
 #menu.menu-unfolding #mStory { --unfold-delay: 0ms; }
 #menu.menu-unfolding #mMatch { --unfold-delay: 90ms; }
