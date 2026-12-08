@@ -364,7 +364,7 @@
     return { ok: true, state: next, beliefId: beliefId, from: cur, to: 'linked' };
   }
 
-  function performPrep(state, actionId) {
+  function checkPrep(state, actionId, opts) {
     var s = normalize(state);
     var dd = getDayDef(s);
     if (!dd) return { ok: false, reason: 'completed', state: s };
@@ -374,6 +374,22 @@
     if (s.done[actionId]) return { ok: false, reason: 'already-done', state: s };
     var cost = act.cost == null ? 1 : act.cost;
     if (s.power < cost) return { ok: false, reason: 'no-power', state: s };
+    var reserve = !(opts && opts.allowZeroPower);
+    if (reserve && (s.power - cost < 1)) return { ok: false, reason: 'reserve-for-strike', state: s };
+    return { ok: true, state: s, act: act, cost: cost };
+  }
+
+  function canPerformPrep(state, actionId, opts) {
+    var chk = checkPrep(state, actionId, opts);
+    return { ok: chk.ok, reason: chk.reason || null, cost: chk.cost || 0 };
+  }
+
+  function performPrep(state, actionId, opts) {
+    var chk = checkPrep(state, actionId, opts);
+    if (!chk.ok) return { ok: false, reason: chk.reason, state: chk.state };
+    var s = chk.state;
+    var act = chk.act;
+    var cost = chk.cost;
 
     var next = cloneState(s);
     next.power -= cost;
@@ -1005,6 +1021,7 @@
     pickTactic: pickTactic,
     pickBeliefs: pickBeliefs,
     reconnectBelief: reconnectBelief,
+    canPerformPrep: canPerformPrep,
     performPrep: performPrep,
     strikeCheck: strikeCheck,
     buildMatchParams: buildMatchParams,
