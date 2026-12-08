@@ -1,0 +1,207 @@
+/* ---------- 月球（靜謐／白金）首頁：白金大理石穹頂陳列廊 ---------- */
+html[data-theme="white"] .w-def { display: none; }
+html[data-theme="white"] .w-moon { display: inline; font: inherit !important; letter-spacing: inherit !important; color: inherit !important; }
+
+@media (min-width: 681px) {
+  html[data-theme="white"] .menu-bot-hud,
+  html[data-theme="white"] #lockNote,
+  html[data-theme="white"] .title-brand small,
+  html[data-theme="white"] #menu .hero-lbl,
+  html[data-theme="white"] #menu .hero-row,
+  html[data-theme="white"] #menu .sub-icon,
+  html[data-theme="white"] #menu .sub-desc,
+  html[data-theme="white"] #menu .loadout-dots,
+  html[data-theme="white"] #mTrainBadge {
+    display: none !important;
+  }
+
+  html[data-theme="white"] #menu .title-stage {
+    position: absolute;
+    inset: 0;
+    width: auto;
+    padding: 0;
+    display: block;
+    pointer-events: none;
+  }
+  html[data-theme="white"] #menu .title-stage > * {
+    pointer-events: auto;
+  }
+  html[data-theme="white"] #menu .title-brand {
+    position: absolute;
+    left: 30px;
+    top: 22px;
+  }
+  html[data-theme="white"] #menu .title-brand .title {
+    font-size: 25px;
+    letter-spacing: .14em;
+    color: #122842;
+    text-shadow: 0 1px 0 rgba(255, 255, 255, .85);
+  }
+  html[data-theme="white"] #menu #chartNote {
+    position: absolute;
+    left: 30px;
+    top: 60px;
+  }
+
+  html[data-theme="white"] #menu .btn-hero-match,
+  html[data-theme="white"] #menu .btn-hero-match:hover {
+    position: absolute;
+    display: block;
+    margin: 0;
+    padding: 0;
+    min-height: 0;
+    overflow: visible;
+    background: transparent !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    outline: none;
+    border-radius: 50% 50% 10px 10px / 13% 13% 10px 10px;
+    filter: drop-shadow(0 12px 24px rgba(18, 42, 74, .18)) drop-shadow(0 2px 6px rgba(18, 42, 74, .1));
+    transition: transform .18s cubic-bezier(.2, .9, .3, 1.2), filter .18s;
+  }
+  html[data-theme="white"] #menu .btn-hero-match::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    display: block;
+    border-radius: inherit;
+    background: linear-gradient(180deg, rgba(245, 249, 255, .04) 42%, rgba(16, 38, 66, .58) 100%), var(--panel) center 20% / cover no-repeat, #edf3fa;
+    box-shadow: inset 0 0 0 2px rgba(199, 162, 82, .82), inset 0 0 0 5px rgba(255, 255, 255, .55);
+    transition: filter .18s;
+  }
+  html[data-theme="white"] #menu .btn-hero-match::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    display: block;
+    border-radius: inherit;
+    pointer-events: none;
+    opacity: 0;
+    background: linear-gradient(135deg, rgba(255, 255, 255, .28) 0%, rgba(255, 255, 255, 0) 55%);
+    transition: opacity .16s;
+  }
+  html[data-theme="white"] #menu .btn-hero-match .hero-left {
+    position: absolute;
+    inset: 0;
+    display: block;
+  }
+  html[data-theme="white"] #menu .btn-hero-match .hero-title {
+    position: absolute;
+    left: 50%;
+    bottom: 7%;
+    transform: translateX(-50%);
+    margin: 0;
+    padding: .14em .52em .18em;
+    background: rgba(252, 253, 255, .94);
+    border: 1.5px solid #c7a252;
+    border-radius: 4px;
+    color: #122842 !important;
+    font-size: var(--word, 30px) !important;
+    font-weight: 900 !important;
+    line-height: 1;
+    letter-spacing: .08em;
+    white-space: nowrap;
+    box-shadow: 0 4px 14px rgba(16, 40, 70, .18);
+  }
+
+  html[data-theme="white"] #mStory {
+    --panel: url(../assets/art/moon-wall/wall-story.webp);
+    --word: 40px;
+    left: 3vw;
+    top: 11vh;
+    width: 25vw;
+    height: 60vh;
+  }
+  html[data-theme="white"] #mMatch {
+    --panel: url(../assets/art/moon-wall/wall-replay.webp);
+    --word: 32px;
+    left: 30vw;
+    top: 9vh;
+    width: 16.5vw;
+    height: 34vh;
+  }
+  html[data-theme="white"] #mDaily {
+    --panel: url(../assets/art/moon-wall/wall-daily.webp);
+    --word: 26px;
+    left: 48vw;
+    top: 13vh;
+    width: 12.5vw;
+    height: 26vh;
+  }
+  html[data-theme="white"] #m2P {
+    --panel: url(../assets/art/moon-wall/wall-duel.webp);
+    --word: 26px;
+    left: 30vw;
+    top: 45vh;
+    width: 13.5vw;
+    height: 27vh;
+  }
+  html[data-theme="white"] #mLan {
+    --panel: url(../assets/art/moon-wall/wall-link.webp);
+    --word: 24px;
+    left: 45vw;
+    top: 42vh;
+    width: 12.5vw;
+    height: 26vh;
+  }
+
+  html[data-theme="white"] #menu .btn-hero-match:hover,
+  html[data-theme="white"] #menu .btn-hero-match:focus-visible {
+    transform: translateY(-5px) scale(1.03);
+    z-index: 4;
+    filter: drop-shadow(0 16px 30px rgba(35, 90, 150, .24)) drop-shadow(0 0 12px rgba(199, 162, 82, .35));
+  }
+  html[data-theme="white"] #menu .btn-hero-match:hover::before {
+    filter: brightness(1.03) saturate(1.06);
+  }
+  html[data-theme="white"] #menu .btn-hero-match:hover::after,
+  html[data-theme="white"] #menu .btn-hero-match:focus-visible::after {
+    opacity: 1;
+  }
+  html[data-theme="white"] #menu .btn-hero-match:hover .hero-title,
+  html[data-theme="white"] #menu .btn-hero-match:focus-visible .hero-title {
+    border-color: #235a96;
+    color: #235a96 !important;
+  }
+  html[data-theme="white"] #menu .btn-hero-match:disabled {
+    filter: drop-shadow(0 8px 16px rgba(18, 42, 74, .12)) grayscale(.85) opacity(.6);
+  }
+
+  /* 左下典藏牌匣 */
+  html[data-theme="white"] #menu .home-deck {
+    position: absolute;
+    left: 3vw;
+    bottom: 3vh;
+    margin: 0;
+  }
+  html[data-theme="white"] #menu .home-deck > .sub-btn {
+    background: linear-gradient(180deg, rgba(245, 249, 255, .08) 40%, rgba(16, 38, 66, .58) 100%), var(--panel) center 25% / cover no-repeat, #edf3fa !important;
+    border: 1.5px solid rgba(199, 162, 82, .85) !important;
+    border-radius: 8px;
+    box-shadow: 0 8px 20px rgba(18, 42, 74, .18), inset 0 0 0 2px rgba(255, 255, 255, .5) !important;
+  }
+  html[data-theme="white"] #menu .home-deck .sub-head {
+    position: absolute;
+    left: 50%;
+    bottom: 8%;
+    transform: translateX(-50%);
+    margin: 0;
+  }
+  html[data-theme="white"] #menu .home-deck .sub-head b {
+    color: #122842 !important;
+    background: rgba(252, 253, 255, .94);
+    border: 1px solid #c7a252;
+    border-radius: 3px;
+    padding: .1em .42em;
+    font-size: 21px !important;
+    font-weight: 900 !important;
+    letter-spacing: .08em;
+    white-space: nowrap;
+  }
+  html[data-theme="white"] #menu .home-deck.is-open > .sub-btn:nth-child(1) { --x: 12px; --r: -5deg; }
+  html[data-theme="white"] #menu .home-deck.is-open > .sub-btn:nth-child(2) { --x: 236px; --y: -6px; --r: -1deg; }
+  html[data-theme="white"] #menu .home-deck.is-open > .sub-btn:nth-child(3) { --x: 452px; --y: -2px; --r: 4deg; }
+  html[data-theme="white"] #mBuild { --panel: url(../assets/art/moon-wall/wall-deck.webp); }
+  html[data-theme="white"] #mShop { --panel: url(../assets/art/moon-wall/wall-market.webp); }
+  html[data-theme="white"] #mTrain { --panel: url(../assets/art/moon-wall/wall-train.webp); }
+}
