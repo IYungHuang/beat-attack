@@ -1,0 +1,395 @@
+/* W57 月球篇・靜謐大穹頂內室帳本正式介面樣式（嚴格限定於 #storyDesk[data-faction="moon"] 與 .moon-prop-dialog） */
+#storyDesk[data-faction="moon"] {
+  --moon-bg: #e9eef4;
+  --moon-panel: #f7f9fc;
+  --moon-panel-edge: #c4d1df;
+  --moon-accent: #2b7cb3;
+  --moon-accent-soft: #e1eef7;
+  --moon-gold: #8c6d3f;
+  --moon-ink: #162230;
+  --moon-muted: #5b6f85;
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  background:
+    radial-gradient(ellipse at 50% -10%, rgba(168, 212, 240, 0.42) 0%, transparent 58%),
+    linear-gradient(180deg, #f3f6fa 0%, #e1e8f0 100%);
+  color: var(--moon-ink);
+  font-family: "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", system-ui, sans-serif;
+  user-select: none;
+  overflow: hidden;
+}
+
+#storyDesk[data-faction="moon"] .moon-stage {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+
+#storyDesk[data-faction="moon"] .moon-dome-grid {
+  position: absolute;
+  inset: 0;
+  background-image:
+    radial-gradient(circle at 50% 42%, transparent 24%, rgba(43, 124, 179, 0.08) 24.3%, transparent 24.6%),
+    radial-gradient(circle at 50% 42%, transparent 42%, rgba(43, 124, 179, 0.06) 42.3%, transparent 42.6%),
+    linear-gradient(90deg, rgba(43, 124, 179, 0.04) 1px, transparent 1px),
+    linear-gradient(0deg, rgba(43, 124, 179, 0.04) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 64px 64px, 64px 64px;
+  pointer-events: none;
+}
+
+#storyDesk[data-faction="moon"] .moon-hud {
+  position: absolute;
+  top: 14px;
+  left: 16px;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: rgba(249, 251, 253, 0.94);
+  border: 1.5px solid var(--moon-panel-edge);
+  box-shadow: 0 8px 22px rgba(22, 34, 48, 0.08);
+  padding: 9px 14px;
+  border-radius: 6px;
+}
+
+#storyDesk[data-faction="moon"] .moon-cell-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+#storyDesk[data-faction="moon"] .moon-cell {
+  width: 13px;
+  height: 20px;
+  border: 1.5px solid #9eb4ca;
+  background: #e5ecf3;
+  border-radius: 2px;
+  transition: all 0.2s ease;
+}
+
+#storyDesk[data-faction="moon"] .moon-cell.on {
+  background: linear-gradient(180deg, #56a8dc, #2b7cb3);
+  border-color: #1f618f;
+  box-shadow: 0 0 8px rgba(43, 124, 179, 0.32);
+}
+
+#storyDesk[data-faction="moon"] .moon-cell.bond {
+  border-color: #b79558;
+  background: #ece5d5;
+}
+
+#storyDesk[data-faction="moon"] .moon-cell.bond.on {
+  background: linear-gradient(180deg, #c6a465, #8c6d3f);
+  border-color: #6b512c;
+  box-shadow: 0 0 8px rgba(140, 109, 63, 0.28);
+}
+
+#storyDesk[data-faction="moon"] .moon-pill-btn,
+.moon-prop-dialog .moon-btn,
+#storyDesk[data-faction="moon"] .moon-btn {
+  background: #ffffff;
+  color: var(--moon-ink);
+  border: 1.5px solid var(--moon-panel-edge);
+  border-radius: 5px;
+  padding: 6px 12px;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.16s ease;
+}
+
+#storyDesk[data-faction="moon"] .moon-pill-btn:hover,
+.moon-prop-dialog .moon-btn:hover,
+#storyDesk[data-faction="moon"] .moon-btn:hover {
+  border-color: var(--moon-accent);
+  color: var(--moon-accent);
+  background: #f2f7fb;
+}
+
+.moon-prop-dialog .moon-btn-primary,
+#storyDesk[data-faction="moon"] .moon-btn-primary {
+  background: #2b7cb3;
+  color: #ffffff;
+  border: 1.5px solid #20618d;
+  border-radius: 5px;
+  padding: 8px 16px;
+  font-size: 13.5px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.moon-prop-dialog .moon-btn-primary:hover,
+#storyDesk[data-faction="moon"] .moon-btn-primary:hover {
+  background: #226694;
+}
+
+#storyDesk[data-faction="moon"] .moon-nav {
+  position: absolute;
+  top: 14px;
+  right: 16px;
+  z-index: 20;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+#storyDesk[data-faction="moon"] .moon-desk-grid {
+  position: absolute;
+  inset: 74px 20px 70px 20px;
+  display: grid;
+  grid-template-columns: 1.15fr 1fr 1fr;
+  gap: 16px;
+  align-items: stretch;
+}
+
+@media (max-width: 980px) {
+  #storyDesk[data-faction="moon"] .moon-desk-grid {
+    grid-template-columns: 1fr;
+    overflow-y: auto;
+  }
+}
+
+#storyDesk[data-faction="moon"] .moon-card {
+  background: rgba(250, 252, 255, 0.94);
+  border: 1.5px solid var(--moon-panel-edge);
+  border-radius: 8px;
+  padding: 16px 18px;
+  box-shadow: 0 10px 26px rgba(22, 34, 48, 0.06);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  overflow-y: auto;
+}
+
+#storyDesk[data-faction="moon"] .moon-card-kicker {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  color: var(--moon-accent);
+  text-transform: uppercase;
+}
+
+#storyDesk[data-faction="moon"] .moon-card-title {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 800;
+  color: var(--moon-ink);
+}
+
+#storyDesk[data-faction="moon"] .moon-prop-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  text-align: left;
+  background: #f4f7fb;
+  border: 1.5px solid #cfdbe8;
+  border-radius: 6px;
+  padding: 10px 12px;
+  color: var(--moon-ink);
+  cursor: pointer;
+  transition: all 0.16s ease;
+}
+
+#storyDesk[data-faction="moon"] .moon-prop-btn:hover {
+  border-color: var(--moon-accent);
+  background: #eaf3fa;
+}
+
+#storyDesk[data-faction="moon"] .moon-prop-btn.is-done {
+  border-color: #84b4d6;
+  background: #edf5fb;
+}
+
+#storyDesk[data-faction="moon"] .moon-bottom-bar {
+  position: absolute;
+  left: 20px;
+  right: 20px;
+  bottom: 14px;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  background: rgba(249, 251, 253, 0.95);
+  border: 1.5px solid var(--moon-panel-edge);
+  border-radius: 6px;
+  padding: 10px 14px;
+  box-shadow: 0 8px 22px rgba(22, 34, 48, 0.08);
+}
+
+/* 道具彈窗 */
+.moon-prop-dialog {
+  border: 1.5px solid #bccad9;
+  border-radius: 8px;
+  background: #f8fafd;
+  color: #162230;
+  padding: 0;
+  width: min(820px, 94vw);
+  max-height: 86vh;
+  box-shadow: 0 24px 64px rgba(15, 25, 38, 0.28);
+  font-family: "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", system-ui, sans-serif;
+}
+
+.moon-prop-dialog::backdrop {
+  background: rgba(14, 24, 36, 0.56);
+  backdrop-filter: blur(3px);
+}
+
+.moon-prop-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 18px;
+  border-bottom: 1px solid #d4dfeb;
+  background: #eef3f9;
+}
+
+.moon-prop-body {
+  padding: 16px 18px 18px 18px;
+  overflow-y: auto;
+  max-height: calc(86vh - 54px);
+}
+
+.moon-quote-box {
+  background: #ffffff;
+  border: 1px solid #d5e0ec;
+  border-left: 4px solid #2b7cb3;
+  border-radius: 4px;
+  padding: 10px 12px;
+  margin: 8px 0;
+  font-size: 13.5px;
+  line-height: 1.55;
+}
+
+.moon-option {
+  display: block;
+  width: 100%;
+  text-align: left;
+  background: #ffffff;
+  border: 1.5px solid #cbd8e6;
+  border-radius: 6px;
+  padding: 10px 12px;
+  margin-bottom: 8px;
+  cursor: pointer;
+  color: #162230;
+}
+
+.moon-option:hover {
+  border-color: #2b7cb3;
+  background: #eff6fc;
+}
+
+.moon-option.selected {
+  border-color: #2b7cb3;
+  background: #e3f0fa;
+  box-shadow: inset 0 0 0 1px #2b7cb3;
+}
+
+/* 休班小劇場與信物收藏 */
+.moon-prop-dialog .offduty-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+  gap: 10px;
+}
+
+.moon-prop-dialog .offduty-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  text-align: left;
+  padding: 10px;
+  border: 1.5px solid #cbd8e6;
+  border-radius: 6px;
+  background: #ffffff;
+  color: #162230;
+  cursor: pointer;
+}
+
+.moon-prop-dialog .offduty-card:hover:not(:disabled) {
+  border-color: #2b7cb3;
+  background: #f1f7fc;
+}
+
+.moon-prop-dialog .offduty-card.done {
+  opacity: 0.65;
+  background: #eef3f8;
+}
+
+.moon-prop-dialog .offduty-avatar {
+  width: 100%;
+  aspect-ratio: 3 / 4;
+  object-fit: cover;
+  border-radius: 4px;
+  border: 1px solid #d2dde8;
+}
+
+.moon-prop-dialog .vn-stage {
+  display: grid;
+  grid-template-columns: 220px 1fr;
+  gap: 16px;
+  align-items: start;
+}
+
+@media (max-width: 640px) {
+  .moon-prop-dialog .vn-stage {
+    grid-template-columns: 1fr;
+  }
+}
+
+.moon-prop-dialog .vn-portrait {
+  width: 100%;
+  aspect-ratio: 3 / 4;
+  object-fit: cover;
+  border-radius: 6px;
+  border: 1.5px solid #c3d2e1;
+  transition: transform 0.25s ease, filter 0.25s ease;
+}
+
+.moon-prop-dialog .vn-portrait.is-react {
+  animation: moonPortraitReact 0.42s ease;
+}
+
+@keyframes moonPortraitReact {
+  0% { transform: scale(0.985); filter: brightness(1.08); }
+  50% { transform: scale(1.015); filter: brightness(1.04); }
+  100% { transform: scale(1); filter: brightness(1); }
+}
+
+.moon-prop-dialog .keepsake-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.moon-prop-dialog .keepsake-card {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 8px;
+  background: #ffffff;
+  border: 1px solid #c9d7e6;
+  border-radius: 6px;
+}
+
+.moon-prop-dialog .keepsake-img {
+  width: 46px;
+  height: 46px;
+  object-fit: cover;
+  border-radius: 4px;
+  border: 1px solid #b6c8da;
+  flex-shrink: 0;
+}
+
+.moon-calibrator-svg {
+  width: 100%;
+  height: 110px;
+  background: #0f1d2c;
+  border: 1.5px solid #86a4c2;
+  border-radius: 6px;
+  display: block;
+}

@@ -3938,6 +3938,7 @@ html:lang(en), html:lang(fr) { --f-body: system-ui, -apple-system, 'Segoe UI', R
 <link rel="stylesheet" href="src/mobile.css"><!-- 手機對局版面（直向壓縮、橫向三欄）；放在主題檔之後 -->
 <link rel="stylesheet" href="src/storyUi.css?v=5">
 <link rel="stylesheet" href="src/ringStoryUi.css?v=5">
+<link rel="stylesheet" href="src/moonStoryUi.css?v=1">
 <script>
 /* 介面主題：在畫面繪製前套用，避免閃爍。neon＝霓虹（原版）、dystopia＝躁動（預設）、white＝靜謐（原型） */
 try { var __p = JSON.parse(localStorage.getItem('beat-attack-proto-v03') || '{}'); window.__theme = (__p.theme === 'neon' || __p.theme === 'white') ? __p.theme : 'dystopia'; } catch (e) { window.__theme = 'dystopia'; }
@@ -5038,9 +5039,11 @@ document.documentElement.dataset.theme = window.__theme;
 <script src="src/talents.js"></script>
 <script src="src/missions/earth.js"></script>
 <script src="src/missions/ring.js"></script>
+<script src="src/missions/moon.js"></script>
 <script src="src/story.js"></script>
-<script src="src/storyUi.js?v=6"></script>
-<script src="src/ringStoryUi.js?v=7"></script>
+<script src="src/storyUi.js?v=7"></script>
+<script src="src/ringStoryUi.js?v=8"></script>
+<script src="src/moonStoryUi.js?v=1"></script>
 <script src="src/music.js"></script>
 <script src="src/cover.js"></script>
 <script src="src/art-neon.js"></script>
@@ -12661,6 +12664,7 @@ function openStoryDesk(deskOpts) {
   if (!faction) {
     const earthUnlocked = ((storyStateOf('earth') && storyStateOf('earth').unlockedFactions) || []);
     if (profile.storyLastFaction === 'ring' && earthUnlocked.includes('ring')) faction = 'ring';
+    else if (profile.storyLastFaction === 'moon' && earthUnlocked.includes('moon')) faction = 'moon';
     else faction = currentStoryFaction || 'earth';
   }
   const deskHost = $('#storyDesk');
@@ -12678,6 +12682,7 @@ function openStoryDesk(deskOpts) {
           profile.storyFactions.ring = BA.story.normalize(next, 'ring');
           save();
         },
+        getEarthState: () => storyStateOf('earth'),
         onBack: () => toMenu(),
         onOpenCosmos: () => openStoryCosmos(),
         onSwitchFaction: (f) => openStoryDesk({ faction: f }),
@@ -12685,6 +12690,27 @@ function openStoryDesk(deskOpts) {
           state: st,
           faction: 'ring',
           scene: window.__BA_TEST_NO_SCENE ? null : (profile.sceneEvents === false ? null : 'neon'),
+          chartId: window.__BA_STORY_CHART,
+          seed: window.__BA_STORY_SEED,
+        }),
+      });
+    } else if (faction === 'moon' && BA.moonStoryUi) {
+      storyUi = BA.moonStoryUi.create({
+        host: deskHost,
+        getState: () => storyStateOf('moon'),
+        setState: (next) => {
+          profile.storyFactions = profile.storyFactions || {};
+          profile.storyFactions.moon = BA.story.normalize(next, 'moon');
+          save();
+        },
+        getEarthState: () => storyStateOf('earth'),
+        onBack: () => toMenu(),
+        onOpenCosmos: () => openStoryCosmos(),
+        onSwitchFaction: (f) => openStoryDesk({ faction: f }),
+        onLaunchMatch: (st) => startStoryMatch({
+          state: st,
+          faction: 'moon',
+          scene: window.__BA_TEST_NO_SCENE ? null : (profile.sceneEvents === false ? null : 'serene'),
           chartId: window.__BA_STORY_CHART,
           seed: window.__BA_STORY_SEED,
         }),
@@ -14150,18 +14176,21 @@ function openCosmos(canClose, openOpts) {
 function openStoryCosmos() {
   const earthSt = storyStateOf('earth');
   const unlocked = Array.from(new Set(earthSt.unlockedFactions || ['earth']));
-  if (profile.storyFactions && profile.storyFactions.ring) {
-    const ringSt = storyStateOf('ring');
-    (ringSt.unlockedFactions || []).forEach((f) => {
-      if (!unlocked.includes(f)) unlocked.push(f);
-    });
-  }
+  ['ring', 'moon'].forEach((fid) => {
+    if (profile.storyFactions && profile.storyFactions[fid]) {
+      const fSt = storyStateOf(fid);
+      (fSt.unlockedFactions || []).forEach((f) => {
+        if (!unlocked.includes(f)) unlocked.push(f);
+      });
+    }
+  });
   openCosmos(true, {
     story: true,
     unlocked,
     onPickBody: (body) => {
       if (body && body.id === 'earth') openStoryDesk({ faction: 'earth' });
       else if (body && body.id === 'ring') openStoryDesk({ faction: 'ring' });
+      else if (body && body.id === 'moon') openStoryDesk({ faction: 'moon' });
     },
   });
 }
