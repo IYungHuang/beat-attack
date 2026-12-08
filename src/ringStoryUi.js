@@ -806,7 +806,7 @@
         const lvTxt = b ? ` · Lv.${b.level}` : '';
         const statusTxt = done ? '已完成' : cooled ? `已降溫・需 ${cost} 格補救` : `${cost} 格`;
         const thumbHtml = npcId
-          ? `<img class="offduty-avatar" src="assets/art/portraits/${npcId}.webp" alt="${REL_LABELS[npcId] || npcId}">`
+          ? `<img class="offduty-avatar" src="assets/art/portraits/${npcId}.webp?v=2" alt="${REL_LABELS[npcId] || npcId}">`
           : '<div class="offduty-wave-icon">SYNC</div>';
         return `<button type="button" class="offduty-card ${done ? 'done' : ''} ${cooled ? 'cooled' : ''}" data-offid="${aid}" ${done ? 'disabled' : ''}>
           <div class="offduty-card-inner">
@@ -863,8 +863,8 @@
           { label: '「不管上面怎麼壓，我們這條線不會斷。」', reply: '對方眼神發亮：「說好了，明天輪值結束我還在老地方等你。」' },
         ];
         const initPortrait = (b && b.cooled)
-          ? `assets/art/portraits/${npcId}-tense.webp`
-          : `assets/art/portraits/${npcId}.webp`;
+          ? `assets/art/portraits/${npcId}-tense.webp?v=2`
+          : `assets/art/portraits/${npcId}.webp?v=2`;
         openModal(`
           <div class="panel-box" id="ringVnScene" style="border-top-color:var(--ring-amber);">
             <div class="vn-stage">
@@ -898,7 +898,7 @@
             const expr = idx === 0 ? 'warm' : (act.bondType === 'romance' ? 'close' : 'warm');
             const pImg = stage.querySelector('#ringVnPortrait');
             if (pImg) {
-              pImg.src = `assets/art/portraits/${npcId}-${expr}.webp`;
+              pImg.src = `assets/art/portraits/${npcId}-${expr}.webp?v=2`;
               pImg.classList.remove('is-react');
               void pImg.offsetWidth;
               pImg.classList.add('is-react');
