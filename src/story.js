@@ -941,6 +941,28 @@
       return { romanceLines: romanceLines, synergyLine: synergyLine, informantLines: informantLines, secretLine: secretLine, secretCount: ringSecrets.length };
     }
 
+    if (s.faction === 'moon') {
+      if (s.bonds.qingcheng && s.bonds.qingcheng.level >= 2) {
+        romanceLines.push('清澄把那只玻璃罩水晶百合標本盒放在你的窗台——冷白穹頂裡至少還有一株不肯照報表枯萎的光。');
+      }
+      if (s.bonds.baiyan && s.bonds.baiyan.level >= 2) {
+        romanceLines.push('白硯在檔案長廊替你留下一枚無字黃銅砝碼：「每一克糧水的重量，以後由我們兩個人一起看著。」');
+      }
+      if (syn.active) {
+        synergyLine = '★ 雙線群像尾聲（清澄 × 白硯）：北極溫室的霧氣與檔案室的空白頁暗格在靜默穹頂裡連成一條微光——一個守住活體新芽、一個守住真實帳本。';
+      }
+      if (s.bonds.qinshen) {
+        informantLines.push(s.bonds.qinshen.cooled
+          ? '秦審因多日失聯收起了審查板，只遠遠在石膏柱廊邊點了點頭，讓你自己多保重。'
+          : '秦審在石膏柱廊盡頭把最後一枚未上鎖的合規火漆印留給你：「下次輪值，記得常來柱廊走走。」');
+      }
+      var moonSecrets = s.clues.filter(function (c) { return c.indexOf('moon-secret-') === 0; });
+      if (moonSecrets.length >= 2) {
+        secretLine = '暗線拼圖（已收束 ' + moonSecrets.length + ' 條）：三週零誤差殘差、前任管帳員之謎與背面 0.00 Hz 靜默時刻拼成同一本真相帳——三條時間線在最底行對上了數。';
+      }
+      return { romanceLines: romanceLines, synergyLine: synergyLine, informantLines: informantLines, secretLine: secretLine, secretCount: moonSecrets.length };
+    }
+
     if (s.bonds.xiaoman && s.bonds.xiaoman.level >= 2) {
       romanceLines.push('小滿把那束冬麥穗別在你的外套領口，在北港黎明的海風裡握緊你的手：「至少今天的風是暖的。」');
     }

@@ -24,6 +24,7 @@ require('../src/replay.js');
 require('../charts/night.js');
 require('../src/missions/earth.js');
 require('../src/missions/ring.js');
+require('../src/missions/moon.js');
 require('../src/story.js');
 
 const BA = globalThis.BA;
@@ -1060,5 +1061,75 @@ test('休班羈絆實戰支援（buildMatchParams）與動態終章尾聲（buil
   assert.ok(epiRing.informantLines[0].includes('陳烈') && epiRing.informantLines[0].includes('沉默'));
   assert.ok(epiRing.secretLine && epiRing.secretLine.includes('死寂月球'));
 
+  assert.equal(BA.cfgHash(), hashBefore);
+});
+
+test('月球篇（BA.MISSIONS.moon）Day 1 → Day 4 流程、休班雙線加成與動態終章', () => {
+  const hashBefore = BA.cfgHash();
+  let st = S.normalize(null, 'moon');
+  assert.equal(st.faction, 'moon');
+  assert.equal(st.day, 1);
+  assert.deepEqual(st.deck, ['FORESIGHT', 'MIRROR', 'CLEANSE']);
+  assert.deepEqual(st.beliefs, ['LUME', 'NOCT']);
+
+  // Day 1 查案 -> 串接 -> objD 解鎖 DECOY -> S 結算進休班 (3 AP)
+  st = S.markCompared(st).state;
+  st = S.linkRedString(st).state;
+  st = S.pickTactic(st, 'A').state;
+  const p1 = S.performPrep(st, 'objD');
+  assert.equal(p1.ok, true);
+  assert.ok(p1.state.deck.includes('DECOY'));
+  const r1 = S.resolveStrike(p1.state, 'S');
+  assert.equal(r1.ok, true);
+  assert.equal(r1.state.phase, 'offduty');
+  assert.equal(r1.state.bondAp, 3);
+
+  // 休班拜訪清澄 + 白硯 + 秦審 -> 建立羈絆；若先前已有 Lv.1 則升至 Lv.2 並觸發雙線加成
+  let rOff = S.performOffDuty(r1.state, 'qingcheng');
+  assert.equal(rOff.ok, true);
+  assert.equal(rOff.state.bonds.qingcheng.level, 1);
+  rOff = S.performOffDuty(rOff.state, 'baiyan');
+  assert.equal(rOff.ok, true);
+  assert.equal(rOff.state.bonds.baiyan.level, 1);
+  rOff = S.performOffDuty(rOff.state, 'qinshen');
+  assert.equal(rOff.ok, true);
+  assert.equal(rOff.state.bondAp, 0);
+
+  st = S.endOffDuty(rOff.state).state;
+  assert.equal(st.day, 2);
+
+  // Day 2 再次出擊進休班後再拜訪清澄 + 白硯 -> 皆升至 Lv.2 並啟動雙線加成
+  st = S.markCompared(st).state;
+  st = S.linkRedString(st).state;
+  st = S.pickTactic(st, 'A').state;
+  const r2 = S.resolveStrike(st, 'S');
+  let rOff2 = S.performOffDuty(r2.state, 'qingcheng');
+  rOff2 = S.performOffDuty(rOff2.state, 'baiyan');
+  assert.equal(rOff2.state.bonds.qingcheng.level, 2);
+  assert.equal(rOff2.state.bonds.baiyan.level, 2);
+  assert.equal(S.getRomanceSynergy(rOff2.state, 2).active, true);
+
+  // Day 4 動態終章與實戰羈絆支援
+  const moonRich = S.normalize({
+    faction: 'moon',
+    day: 4,
+    clues: ['moon-secret-zero-drift-d1', 'moon-secret-farside-array-d3'],
+    bonds: {
+      qingcheng: { level: 2, lastContactDay: 3, cooled: false, type: 'romance', graceDays: 2 },
+      baiyan: { level: 2, lastContactDay: 3, cooled: false, type: 'romance', graceDays: 2 },
+      qinshen: { level: 2, lastContactDay: 3, cooled: false, type: 'informant', graceDays: 2 },
+    },
+  }, 'moon');
+  const mpMoon = S.buildMatchParams(moonRich, { chartId: 'night', seed: 701 });
+  assert.equal(mpMoon.meta.bondSupport.energyBonus, 16);
+  assert.equal(mpMoon.meta.bondSupport.rhythmWinBonusMs, 16);
+  assert.equal(mpMoon.meta.bondSupport.synergyActive, true);
+  assert.equal(mpMoon.growth.talent.comboGuard, true);
+
+  const epiMoon = S.buildFinaleEpilogue(moonRich);
+  assert.equal(epiMoon.romanceLines.length, 2);
+  assert.ok(epiMoon.synergyLine && epiMoon.synergyLine.includes('清澄 × 白硯'));
+  assert.ok(epiMoon.informantLines[0].includes('秦審'));
+  assert.ok(epiMoon.secretLine && epiMoon.secretLine.includes('0.00 Hz'));
   assert.equal(BA.cfgHash(), hashBefore);
 });

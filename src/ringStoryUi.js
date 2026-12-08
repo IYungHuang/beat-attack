@@ -222,6 +222,7 @@
           <button type="button" class="console-btn" id="ringDeskBack">← 返回主選單</button>
           <button type="button" class="console-btn" id="ringDeskCosmos">◎ 太陽系遠景</button>
           <button type="button" class="console-btn is-switch" id="ringSwitchEarth">⇄ 地球據點</button>
+          <button type="button" class="console-btn is-switch" id="ringSwitchMoon" hidden>⇄ 月球穹頂</button>
           <button type="button" class="console-btn" id="ringBtnReset">重啟控制室</button>
         </div>
 
@@ -1112,6 +1113,13 @@
     host.querySelector('#ringDeskBack').onclick = () => { if (opts.onBack) opts.onBack(); };
     host.querySelector('#ringDeskCosmos').onclick = () => { if (opts.onOpenCosmos) opts.onOpenCosmos(); };
     host.querySelector('#ringSwitchEarth').onclick = () => { if (opts.onSwitchFaction) opts.onSwitchFaction('earth'); };
+    const swMoon = host.querySelector('#ringSwitchMoon');
+    if (swMoon) {
+      const earthSt = BA.story.normalize((opts.getEarthState && opts.getEarthState()) || null, 'earth');
+      const curSt = BA.story.normalize((opts.getState && opts.getState()) || null, 'ring');
+      swMoon.hidden = !(opts.onSwitchFaction && ((earthSt.unlockedFactions || []).includes('moon') || (curSt.unlockedFactions || []).includes('moon')));
+      swMoon.onclick = () => { if (opts.onSwitchFaction) opts.onSwitchFaction('moon'); };
+    }
     host.querySelector('#ringBtnReset').onclick = () => {
       setSt(BA.story.freshState('ring'));
       ui.selL = null; ui.selR = null; ui.pinL = false; ui.pinR = false;

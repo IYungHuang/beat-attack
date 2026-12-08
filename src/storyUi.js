@@ -423,6 +423,7 @@
         </div>
         <div class="story-top-right">
           <button type="button" class="metal-cosmos-btn" id="storySwitchRing" hidden>⇄ 切換戴森環控制室</button>
+          <button type="button" class="metal-cosmos-btn" id="storySwitchMoon" hidden>⇄ 切換月球大穹頂</button>
           <button type="button" class="metal-cosmos-btn" id="storyDeskCosmos">◎ 太陽系遠景</button>
         </div>
 
@@ -541,6 +542,8 @@
       cosmosBtn.textContent = hasMoreFactions ? '◎ 太陽系遠景（已點亮新天體）' : '◎ 太陽系遠景';
       const switchRingBtn = document.getElementById('storySwitchRing');
       if (switchRingBtn) switchRingBtn.hidden = !(opts.onSwitchFaction && (st.unlockedFactions || []).includes('ring'));
+      const switchMoonBtn = document.getElementById('storySwitchMoon');
+      if (switchMoonBtn) switchMoonBtn.hidden = !(opts.onSwitchFaction && (st.unlockedFactions || []).includes('moon'));
 
       document.getElementById('storyImgDocB').alt = dui.docBAlt;
       const imgObjD = document.getElementById('storyImgObjD');
@@ -1843,6 +1846,13 @@
       swRing.addEventListener('click', () => {
         closeProp();
         if (opts.onSwitchFaction) opts.onSwitchFaction('ring');
+      });
+    }
+    const swMoon = document.getElementById('storySwitchMoon');
+    if (swMoon) {
+      swMoon.addEventListener('click', () => {
+        closeProp();
+        if (opts.onSwitchFaction) opts.onSwitchFaction('moon');
       });
     }
     document.getElementById('storyHsDocA').addEventListener('click', openDualPapers);
