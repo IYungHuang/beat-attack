@@ -84,8 +84,8 @@
   };
 
   function renderKeepsakesHTML(st) {
-    const owned = Object.keys(KEEPSAKES).filter((id) => st.bonds && st.bonds[id] && st.bonds[id].level >= 1);
-    if (!owned.length) return '<div style="font-size:12.5px;opacity:0.75;">尚未收到實體信物（於下班空檔互動即可留存）。</div>';
+    const owned = Object.keys(KEEPSAKES).filter((id) => st.bonds && st.bonds[id] && st.bonds[id].level >= 2);
+    if (!owned.length) return '<div style="font-size:12.5px;opacity:0.75;">尚未收到實體信物（與角色羈絆達 Lv.2 即可解鎖留存）。</div>';
     return `<div class="keepsake-grid">${owned.map((id) => {
       const k = KEEPSAKES[id];
       return `<div class="keepsake-card"><img class="keepsake-img" src="${k.img}" alt="${k.title}"><div><div style="font-weight:800;font-size:12.5px;">${k.title}</div><div style="font-size:11.5px;opacity:0.85;">${k.desc}</div></div></div>`;
@@ -1656,7 +1656,12 @@
               pImg.classList.add('is-react');
             }
             const ks = KEEPSAKES[npcId];
-            const ksHtml = ks ? `<div class="keepsake-card" style="margin-top:8px;"><img class="keepsake-img" src="${ks.img}" alt="${ks.title}"><div><div style="font-weight:800;font-size:12px;">信物留存｜${ks.title}</div><div style="font-size:11.5px;">${ks.desc}</div></div></div>` : '';
+            const newLv = (r.bondChange && r.bondChange.toLevel) || (r.state.bonds && r.state.bonds[npcId] && r.state.bonds[npcId].level) || 0;
+            const ksHtml = ks
+              ? (newLv >= 2
+                ? `<div class="keepsake-card" style="margin-top:8px;"><img class="keepsake-img" src="${ks.img}" alt="${ks.title}"><div><div style="font-weight:800;font-size:12px;">信物留存｜${ks.title}</div><div style="font-size:11.5px;">${ks.desc}</div></div></div>`
+                : '<div style="margin-top:8px;font-size:11.5px;opacity:0.75;">（羈絆達 Lv.2 將解鎖實體信物收藏）</div>')
+              : '';
             const metaEl = document.getElementById('storyVnMeta');
             if (metaEl && r.bondChange) metaEl.innerHTML = `<strong>${REL_LABELS[npcId] || npcId}</strong> · Lv.${r.bondChange.toLevel}`;
             const choicesWrap = document.getElementById('storyVnChoices');
