@@ -3973,6 +3973,7 @@ html:lang(en), html:lang(fr) { --f-body: system-ui, -apple-system, 'Segoe UI', R
 <link rel="stylesheet" href="src/moonStoryUi.css?v=3">
 <link rel="stylesheet" href="src/ringMenu.css?v=3">
 <link rel="stylesheet" href="src/moonMenu.css?v=3">
+<link rel="stylesheet" href="src/menuHub.css?v=2">
 <script>
 /* 介面主題：在畫面繪製前套用，避免閃爍。neon＝霓虹（原版）、dystopia＝躁動（預設）、white＝靜謐（原型） */
 try { var __p = JSON.parse(localStorage.getItem('beat-attack-proto-v03') || '{}'); window.__theme = (__p.theme === 'neon' || __p.theme === 'white') ? __p.theme : 'dystopia'; } catch (e) { window.__theme = 'dystopia'; }
@@ -4235,6 +4236,21 @@ document.documentElement.dataset.theme = window.__theme;
       </button>
     </div>
   </div>
+
+  <!-- W47 三主題首頁收斂裝置：初始收斂於正中偏下，點擊展開全部入口 -->
+  <button type="button" id="btnMenuHub" class="menu-hub-btn" aria-expanded="false" aria-controls="menu">
+    <span class="hub-emblem" aria-hidden="true"></span>
+    <span class="hub-body">
+      <strong class="hub-label">
+        <span class="w-def">展開介面</span>
+        <span class="w-earth">掀開案牆</span>
+        <span class="w-ring">啟動聖龕</span>
+        <span class="w-moon">開啟陳列</span>
+      </strong>
+      <span class="hub-sub">點擊展開全部入口</span>
+    </span>
+    <span class="hub-close-label">收合介面 ✕</span>
+  </button>
 
   <!-- 底部遙測 HUD -->
   <footer class="menu-bot-hud">
@@ -14222,10 +14238,47 @@ const WALL_POSTERS = [ // [按鈕, 圖, 字級, 膠帶角度, 字底色, 選項]
 ];
 function syncPosterWall() {
   if (!wallReady) return;
-  const want = profile.theme === 'dystopia' && !$('#menu').hidden && !(cosmos && cosmos.isOpen()) && matchMedia('(min-width: 681px)').matches;
+  const want = profile.theme === 'dystopia' && !$('#menu').hidden && !$('#menu').classList.contains('menu-stowed') && !(cosmos && cosmos.isOpen()) && matchMedia('(min-width: 681px)').matches;
   if (want) makePosterWall();
   if (posterWall) posterWall.set(want);
 }
+
+let menuUnfoldTimer = 0, menuBurstTimer = 0;
+function setMenuExpanded(expanded, opts) {
+  opts = opts || {};
+  const menuEl = $('#menu');
+  const hubBtn = $('#btnMenuHub');
+  if (!menuEl || !hubBtn) return;
+  const wasStowed = menuEl.classList.contains('menu-stowed');
+  menuEl.classList.toggle('menu-stowed', !expanded);
+  hubBtn.classList.toggle('is-open', expanded);
+  hubBtn.setAttribute('aria-expanded', String(expanded));
+
+  clearTimeout(menuUnfoldTimer);
+  clearTimeout(menuBurstTimer);
+  if (expanded) {
+    if (wasStowed && !opts.silent) {
+      menuEl.classList.remove('menu-unfolding');
+      void menuEl.offsetWidth;
+      menuEl.classList.add('menu-unfolding');
+      menuUnfoldTimer = setTimeout(() => menuEl.classList.remove('menu-unfolding'), 1050);
+
+      hubBtn.classList.remove('is-bursting');
+      void hubBtn.offsetWidth;
+      hubBtn.classList.add('is-bursting');
+      menuBurstTimer = setTimeout(() => hubBtn.classList.remove('is-bursting'), 900);
+    }
+    setDeck(true);
+  } else {
+    menuEl.classList.remove('menu-unfolding');
+    hubBtn.classList.remove('is-bursting');
+    setDeck(false);
+  }
+  syncPosterWall();
+}
+$('#btnMenuHub').addEventListener('click', () => {
+  setMenuExpanded($('#menu').classList.contains('menu-stowed'));
+});
 function makePosterWall() {
   // file:// 開遊戲時瀏覽器不准把本機圖片傳進 WebGL，留在 CSS 的靜態海報
   if (!posterWall && location.protocol !== 'file:' && BA.posterWall && window.THREE && matchMedia('(min-width: 681px)').matches) posterWall = BA.posterWall.create({
@@ -14310,7 +14363,8 @@ $('#btnCosmos').onclick = () => openCosmos(true);
 show('#menu');
 openReplayFromHash();
 if (!window.__BA_TEST_NO_COSMOS && !location.search && !location.hash) openCosmos(false); // W10c2：網址帶 #r= 時直接開回放畫面
-wallReady = true; syncPosterWall();
+wallReady = true;
+setMenuExpanded(!!(window.__BA_TEST_NO_COSMOS && !window.__BA_TEST_MENU_STOWED), { silent: true });
 checkPetUnlock(); // W12：舊存檔已達條件但還沒領取時補揭示（一般情況不會觸發）
 requestAnimationFrame(frame);
 

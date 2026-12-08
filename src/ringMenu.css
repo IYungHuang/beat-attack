@@ -189,6 +189,7 @@ html[data-theme="neon"] .w-ring { display: inline; font: inherit !important; let
     position: absolute;
     left: 3vw;
     bottom: 3vh;
+    width: var(--deck-w, 204px);
     margin: 0;
   }
   html[data-theme="neon"] #menu .home-deck > .sub-btn {
