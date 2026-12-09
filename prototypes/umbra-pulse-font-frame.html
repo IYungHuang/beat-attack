@@ -43,6 +43,10 @@
   html.new .cbg-zh .zh-mark { height: 26px; }
   html.new .cbt-zh .zh-mark { height: 15px; }
   html.new .brand-zh, html.new .cbg-zh, html.new .cbt-zh { letter-spacing: 0; text-indent: 0; }
+  /* 遮罩元素吃不到 text-shadow：在外層用 drop-shadow 補回各主題原本的陰影／光暈 */
+  html.new[data-theme="dystopia"] .brand-zh { filter: drop-shadow(1.5px 1.5px 0 #0b0806); }
+  html.new[data-theme="neon"] .brand-zh { filter: drop-shadow(0 0 6px rgba(255, 212, 102, .45)); }
+  html.new.cosmos .cbt-zh { filter: drop-shadow(0 2px 6px rgba(0, 0, 0, .85)); }
   /* 片頭動畫在試樣裡直接停在完成狀態 */
   .cosmos-brand-gate, .cosmos-brand-top { position: static; transform: none; opacity: 1 !important; animation: none !important; }
   .cosmos-brand-gate * { animation: none !important; }
