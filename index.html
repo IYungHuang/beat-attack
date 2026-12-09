@@ -3966,7 +3966,7 @@ html:lang(en), html:lang(fr) { --f-body: system-ui, -apple-system, 'Segoe UI', R
 @keyframes mbSlide { from { transform: translateX(-20%); } to { transform: translateX(160%); } }
 </style>
 <script>if (!window.__BA_TEST_NO_COSMOS && !location.search && !location.hash) { document.documentElement.classList.add('cosmos-boot'); addEventListener('load', () => setTimeout(() => document.documentElement.classList.remove('cosmos-boot'), 3000)); } // 保險：程式出錯時不會永遠黑屏</script>
-<link rel="stylesheet" href="src/theme.css" id="themeCss">
+<link rel="stylesheet" href="src/theme.css?v=2" id="themeCss">
 <link rel="stylesheet" href="src/theme-white.css" id="themeWhiteCss">
 <link rel="stylesheet" href="src/mobile.css"><!-- 手機對局版面（直向壓縮、橫向三欄）；放在主題檔之後 -->
 <link rel="stylesheet" href="src/storyUi.css?v=5">
@@ -3974,7 +3974,7 @@ html:lang(en), html:lang(fr) { --f-body: system-ui, -apple-system, 'Segoe UI', R
 <link rel="stylesheet" href="src/moonStoryUi.css?v=3">
 <link rel="stylesheet" href="src/ringMenu.css?v=6">
 <link rel="stylesheet" href="src/moonMenu.css?v=7">
-<link rel="stylesheet" href="src/menuHub.css?v=7">
+<link rel="stylesheet" href="src/menuHub.css?v=9">
 <link rel="stylesheet" href="src/brandLogo.css?v=3">
 <script>
 /* 介面主題：在畫面繪製前套用，避免閃爍。neon＝霓虹（原版）、dystopia＝躁動（預設）、white＝靜謐（原型） */
@@ -4234,9 +4234,23 @@ document.documentElement.dataset.theme = window.__theme;
   <!-- W47 三主題首頁實物收斂裝置：初始收斂於正中偏下，點擊展開全部入口 -->
   <div id="menuUnfoldFx" class="menu-unfold-fx" aria-hidden="true"></div>
   <button type="button" id="btnMenuHub" class="menu-hub-btn" aria-expanded="false" aria-controls="menu">
-    <img class="hub-art hub-art-earth" src="assets/art/menu-hub/hub-earth.webp" alt="">
-    <img class="hub-art hub-art-ring" src="assets/art/menu-hub/hub-ring.webp" alt="">
-    <img class="hub-art hub-art-moon" src="assets/art/menu-hub/hub-moon.webp" alt="">
+    <span class="hub-art hub-art-earth-wrap">
+      <img class="hub-art-earth-empty" src="assets/art/menu-hub/hub-earth-empty.webp" alt="">
+      <img class="hub-art-earth" src="assets/art/menu-hub/hub-earth.webp" alt="">
+    </span>
+    <span class="hub-art hub-art-ring-wrap">
+      <img class="hub-art-ring-open" src="assets/art/menu-hub/hub-ring-open.webp" alt="">
+      <img class="hub-art-ring" src="assets/art/menu-hub/hub-ring.webp" alt="">
+    </span>
+    <span class="hub-art hub-art-moon-wrap">
+      <img class="hub-art-moon" src="assets/art/menu-hub/hub-moon.webp" alt="">
+      <span class="moon-orbit-rings" aria-hidden="true">
+        <i class="mor-core"></i>
+        <i class="mor-1"></i>
+        <i class="mor-2"></i>
+        <i class="mor-3"></i>
+      </span>
+    </span>
     <strong class="hub-label">
       <span class="w-def">展開介面</span>
       <span class="w-earth">掀開案牆</span>
@@ -14271,6 +14285,8 @@ function setMenuExpanded(expanded, opts) {
       }
     }
 
+    const useEarth3d = wasStowed && !opts.silent && profile.theme === 'dystopia' && matchMedia('(min-width: 681px)').matches && location.protocol !== 'file:' && BA.posterWall && window.THREE && !isReducedMotion();
+    if (useEarth3d) menuEl.classList.add('menu-extracting');
     menuEl.classList.remove('menu-stowed');
     hubBtn.classList.add('is-open');
     hubBtn.setAttribute('aria-expanded', 'true');
@@ -14309,9 +14325,8 @@ function setMenuExpanded(expanded, opts) {
       hubBtn.classList.add('is-bursting');
       menuBurstTimer = setTimeout(() => hubBtn.classList.remove('is-bursting'), 950);
 
-      if (profile.theme === 'dystopia' && matchMedia('(min-width: 681px)').matches && location.protocol !== 'file:' && BA.posterWall && window.THREE && !isReducedMotion()) {
+      if (useEarth3d) {
         hubBtn.classList.remove('is-open');
-        menuEl.classList.add('menu-extracting');
         syncPosterWall();
         if (posterWall && posterWall.unrollFrom) posterWall.unrollFrom({ mouthX: tubeMouthX, mouthY: tubeMouthY, axisDeg: 34 });
         menuPosterTimer = setTimeout(() => {
