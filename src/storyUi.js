@@ -1519,7 +1519,7 @@
     function openTutorialNudge() {
       const T = (k) => (BA.t ? BA.t(k) : k);
       openProp(`
-        <div class="real-paper tilt-l" id="storyNudge">
+        <div class="real-paper tilt-l" id="storyNudge" style="max-width:520px;margin:0 auto;">
           <h3 style="margin-top:0;">${T('story.nudge.title')}</h3>
           <div class="sticky-note">${T('story.nudge.body')}</div>
           <div style="display:flex;gap:10px;margin-top:12px;flex-wrap:wrap;">

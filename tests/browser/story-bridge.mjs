@@ -33,6 +33,7 @@ try {
     profile.bestScores = {};
     profile.bestByLevel = {};
     profile.lastSong = 'practice';
+    profile.tut1 = true; // 阿哲便條另由 story-nudge.mjs 測；這裡驗原本的出擊流程
     save();
   });
 
