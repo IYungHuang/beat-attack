@@ -31,7 +31,8 @@
     const ctx = cv.getContext('2d');
     let samples = [], dens = [], flatAt = -9, last = -1, lastBar = -1;
     const reset = () => { samples = []; dens = []; flatAt = -9; last = -1; lastBar = -1; };
-    function draw(t, beat, hot, fever, color) {
+    function draw(t, beat, hot, fever, color, lag) {
+      lag = lag || 0;
       const d = Math.min(devicePixelRatio || 1, 2), w = Math.round(cv.clientWidth * d), h = Math.round(cv.clientHeight * d);
       if (w < 20 || h < 4) return;
       if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
@@ -58,6 +59,22 @@
         if (first) { ctx.moveTo(x, y); first = false; } else ctx.lineTo(x, y);
       }
       ctx.stroke();
+      // 視覺節拍器：筆頭的判定線每拍亮一下（隨「聽到」的拍子，已扣掉輸出延遲），走過的線上留下每拍的小刻度
+      ctx.save();
+      ctx.shadowBlur = 0; ctx.strokeStyle = color; ctx.fillStyle = color;
+      ctx.globalAlpha = 0.35; ctx.lineWidth = 1 * d;
+      const k0 = Math.max(0, Math.ceil((t - lag - head / d / PX) / beat)), k1 = Math.floor((t - lag) / beat);
+      ctx.beginPath();
+      for (let k = k0; k <= k1; k++) {
+        const x = head - (t - lag - k * beat) * PX * d;
+        ctx.moveTo(x, base - 5 * d); ctx.lineTo(x, base + 5 * d);
+      }
+      ctx.stroke();
+      const u = (((t - lag) / beat) % 1 + 1) % 1, p = Math.exp(-u * 6);
+      ctx.globalAlpha = 0.3 + 0.7 * p; ctx.lineWidth = (1.5 + 2 * p) * d; ctx.shadowColor = color; ctx.shadowBlur = 4 * d;
+      ctx.beginPath(); ctx.moveTo(head, 0); ctx.lineTo(head, h); ctx.stroke();
+      ctx.beginPath(); ctx.arc(head, base, (2 + 3 * p) * d, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
     }
     return { draw, reset, flat: (t) => { flatAt = t; } };
   }

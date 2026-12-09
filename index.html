@@ -565,6 +565,7 @@ html.cosmos-boot::after { content: ''; position: fixed; left: 50%; top: 50%; wid
 html { --rb-col: #ffe476; } html[data-theme="neon"] { --rb-col: #59ff70; } html[data-theme="white"] { --rb-col: #ff8a27; }
 .card .rb-ring { position: absolute; inset: -5px; border: 3px solid var(--rb-col); border-radius: 15px; box-shadow: 0 0 12px var(--rb-col); opacity: 0; pointer-events: none; }
 .card.prev .rb-ring { display: none; }
+.rb-tick { position: absolute; inset: -5px; border: 2px solid var(--rb-col); border-radius: 15px; opacity: 0; pointer-events: none; } /* 視覺節拍器：每拍在牌框位置閃一圈，沒有牌也看得到 */
 .card .rb-ring.rb-trail { border-width: 2px; box-shadow: none; } /* 收縮時拖在後面的淡殘影 */
 .rb-stat i { font-style: normal; color: var(--gold, #ffd75e); }
 #rival.rb-fever { box-shadow: 0 0 0 2px var(--rb-col), 0 0 22px var(--rb-col); } /* W23：NOVA 在 FEVER（節奏色） */
@@ -5287,7 +5288,7 @@ document.documentElement.dataset.theme = window.__theme;
 <script src="src/themeFx.js"></script>
 <script src="src/hexPhysics.js"></script>
 <script src="src/arcana.js"></script>
-<script src="src/ecg.js"></script>
+<script src="src/ecg.js?v=2"></script>
 <script src="src/heart3d.js"></script>
 <script src="src/heartFx.js"></script>
 <script src="src/petFxTex.js"></script>
@@ -5455,6 +5456,7 @@ let SAVE_KEY = 'beat-attack-proto-v03';
 let saveBadgePending = false, saveBadgeAt = -1e9, saveBadgeTimer = 0; // 💾 已存檔：一曲中存的等結算才閃；3 秒內只閃一次
 let saveBlocked = false; // 正在玩的存檔位或玩家被刪掉：在選好新存檔（重新載入）前 save() 不再寫入，免得把空存檔寫回去
 try {
+  BA.players.backupIfBroken(localStorage); // 名冊壞掉：先留一份原文，再用修好的蓋掉
   const roster = BA.players.loadRoster(localStorage);
   BA.players.saveRoster(localStorage, roster);
   BA.players.migrateCardHints(localStorage, roster);
@@ -6166,13 +6168,13 @@ function tableFrame() {
   tableViews().forEach((v) => {
     const S = online.on ? ME() : sideOf(v);
     const h = heartOf(v);
-    if (h) h.frame(t, t / beat, $(v ? '#btnHarmony2' : '#btnHarmony').classList.contains('live'), now);
+    if (h) h.frame(t, (t - inputLagSec()) / beat, $(v ? '#btnHarmony2' : '#btnHarmony').classList.contains('live'), now);
     if (!ecgs[v]) ecgs[v] = BA.ecg.create($(v ? '#ecg2' : '#ecg1'));
     if (ecgCombo[v] > 0 && S.combo === 0) ecgs[v].flat(t);
     ecgCombo[v] = S.combo;
     const hot = ecgHeats[v].update(t, S.score || 0, beat, ecgRef);
     if (!ecgColors[v]) ecgColors[v] = getComputedStyle($(v ? '#ecg2' : '#ecg1')).color;
-    ecgs[v].draw(t, beat, hot, !!match.world.rhythm && rbFever(S.rb), ecgColors[v]);
+    ecgs[v].draw(t, beat, hot, !!match.world.rhythm && rbFever(S.rb), ecgColors[v], inputLagSec());
   });
 }
 function heartEvent(e) {
@@ -6507,6 +6509,12 @@ function beatFloor(down) {
     const fv = (t.side || 0) === 1 ? fev2 : fev;
     const a = t.shadowEl.querySelector('.bf-pulse').animate(keys(fv), { duration: (down ? 520 : 400) * (fv ? 1.2 : 1), delay: lag, easing: 'ease-out' });
     a.id = down ? 'beat-down' : 'beat';
+    if (match.world.rhythm) { // 視覺節拍器：牌框位置每拍閃一圈（只動 opacity）
+      let tk = t.pileEl.querySelector(':scope > .rb-tick');
+      if (!tk) { tk = document.createElement('i'); tk.className = 'rb-tick'; tk.setAttribute('aria-hidden', 'true'); t.pileEl.appendChild(tk); }
+      const peak = REDUCED ? (down ? 0.4 : 0.3) : (down ? 0.75 : 0.5);
+      tk.animate([{ opacity: peak }, { opacity: 0 }], { duration: 180, delay: lag, easing: 'ease-out' });
+    }
   }
   if (fev) { // W23 FEVER 邊框光：畫面四周跟拍子脈動
     let edge = $('#rbEdge');
@@ -8513,17 +8521,30 @@ function ppWhen(ts) {
   return `${z(d.getMonth() + 1)}/${z(d.getDate())} ${z(d.getHours())}:${z(d.getMinutes())}`;
 }
 function ppRoster() { return BA.players.loadRoster(localStorage); }
+// 全螢幕疊層開著時，後方的畫面不能被 Tab 選到：把 body 底下比疊層低的其他元素設成 inert，回傳還原函式
+function inertBehind(el) {
+  const z = (n) => parseInt(getComputedStyle(n).zIndex, 10) || 0, zTop = z(el), done = [];
+  [...document.body.children].forEach((n) => {
+    if (n === el || n.inert || n.contains(el) || ['SCRIPT', 'STYLE', 'LINK'].includes(n.tagName) || z(n) > zTop) return;
+    n.inert = true; done.push(n);
+  });
+  return () => done.forEach((n) => { n.inert = false; });
+}
+let ppRestore = null, whoRestore = null;
 function openPlayerPick() {
   const r = ppRoster();
   PP.open = true; PP.sel = r.last.player; PP.unlocked.add(r.last.player);
   renderPlayerPick();
   $('#playerPick').hidden = false;
+  if (ppRestore) ppRestore();
+  ppRestore = inertBehind($('#playerPick'));
   const go = $('#playerPick .pp-slot.is-last .pp-open') || $('#playerPick .pp-open');
   if (go) go.focus();
 }
 function closePlayerPick() {
   if (PP.forced) return;
   PP.open = false; ppDialogClose(); $('#playerPick').hidden = true;
+  if (ppRestore) { ppRestore(); ppRestore = null; }
   const b = $('#btnPlayers'); if (b && !$('#menu').hidden) b.focus();
   whoCardMaybe(); // 第一次進據點：誰在值班關掉後才出現人事卡
 }
@@ -8670,6 +8691,8 @@ function whoCardMaybe() {
   </div><button type="button" id="whoCardOk">${ppEsc(t('who.ok'))}</button>`;
   el.classList.remove('is-stamped');
   el.hidden = false;
+  if (whoRestore) whoRestore();
+  whoRestore = inertBehind(el);
   $('#whoCardOk').focus();
 }
 function whoCardOk() {
@@ -8677,7 +8700,7 @@ function whoCardOk() {
   if (!el || el.hidden || el.classList.contains('is-stamped')) return;
   profile.toldWho = true; save();
   el.classList.add('is-stamped');
-  setTimeout(() => { el.hidden = true; el.classList.remove('is-stamped'); el.innerHTML = ''; }, isReducedMotion() ? 0 : 650);
+  setTimeout(() => { el.hidden = true; el.classList.remove('is-stamped'); el.innerHTML = ''; if (whoRestore) { whoRestore(); whoRestore = null; } }, isReducedMotion() ? 0 : 650);
 }
 $('#whoCard').addEventListener('click', (e) => { if (e.target.closest('#whoCardOk')) whoCardOk(); });
 window.addEventListener('keydown', (e) => {
