@@ -563,7 +563,7 @@ body.reduced-motion .home-deck.is-open > .sub-btn::before { animation: none; }
 #menu.wall-gl .home-deck .sub-head b { opacity: 0; }
 /* 教學沒做完時牌組／黑市是鎖住的（3D 紙變灰暗，像是不見了）：貼一張紙膠帶說明為什麼 */
 .home-deck .lock-tag { display: none; }
-.home-deck > .sub-btn:disabled .lock-tag {
+.home-deck.is-open > .sub-btn:disabled .lock-tag { /* 案牆掀開後才貼；沒掀開時牌組不在畫面上，膠帶不能浮在空中 */
   display: block; position: absolute; left: 50%; top: 42%; z-index: 2; transform: translate(-50%, -50%) rotate(-4deg); white-space: nowrap; pointer-events: none;
   padding: 4px 10px 5px; font: 700 14px/1.1 'HanziPen TC', 'Yuppy TC', 'Wawati TC', var(--f-body); letter-spacing: .04em; color: #1c1309;
   background: rgba(214,198,152,.94); box-shadow: 2px 3px 6px rgba(0,0,0,.55);
