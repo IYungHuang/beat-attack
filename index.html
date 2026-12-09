@@ -12504,14 +12504,20 @@ function finish() {
   const cta = $('#rCta');
   cta.innerHTML = '';
   // act／tag：地球主題把按鈕畫成桌上物件，tag 是物件旁的膠帶標籤（W37）；文字照舊，其他主題不變
-  const EARTH_TAG = { claim: '領報酬', again: '再來一單', next: '下一單', share: '監視帶 · 分享', dl: '下載', build: '換牌', talents: '心得', menu: '收工' };
+  const EARTH_TAG = { claim: '領報酬', again: '再來一單', next: '下一單', share: '監視帶 · 分享', dl: '下載', build: '換牌', talents: '心得', menu: '收工', desk: '回辦案桌' };
   const btn = (txt, cls, fn, act) => { const b = document.createElement('button'); b.className = cls; b.textContent = txt; b.addEventListener('click', fn);
     if (act) { b.dataset.act = act; b.dataset.tag = EARTH_TAG[act]; } cta.appendChild(b); return b; };
   if (kind === 'tut1') {
     profile.tut1 = true; save();
     $('#rTitle').textContent = '教學 1 完成';
-    btn('前往教學 2', 'btn-main', () => startTutorial(2), 'next');
-    btn('回主選單', 'btn-ghost', toMenu, 'menu');
+    if (tutFromStory) { // 從阿哲便條進來：主要回辦案桌接著出擊
+      tut.onExit = null;
+      btn('回辦案桌', 'btn-main', backToEarthDesk, 'desk');
+      btn('前往教學 2', 'btn-ghost', () => startTutorial(2), 'next');
+    } else {
+      btn('前往教學 2', 'btn-main', () => startTutorial(2), 'next');
+      btn('回主選單', 'btn-ghost', toMenu, 'menu');
+    }
   } else if (kind === 'tut2') {
     $('#rTitle').textContent = '教學實戰結束';
     btn('領取目標獎勵 · 3 選 1', 'btn-main', () => {
@@ -12813,6 +12819,10 @@ function openStoryDesk(deskOpts) {
         onOpenCosmos: () => openStoryCosmos(),
         onSwitchFaction: (f) => openStoryDesk({ faction: f }),
         onLaunchMatch: (st) => startStoryMatch({ state: st, chartId: window.__BA_STORY_CHART, seed: window.__BA_STORY_SEED }),
+        // 阿哲便條：沒做過教學 1 先勸去練手（「直接上」後本次開遊戲不再攔；不寫存檔）
+        needsTutorial: () => !profile.tut1 && !storyNudgeSkipped,
+        onSkipTutorial: () => { storyNudgeSkipped = true; },
+        onGoTutorial: () => { tutFromStory = true; startTutorial(1, { onExit: backToEarthDesk }); },
         // 卷宗寫「實際會播的歌」：故事關卡還沒指定曲目時，startStoryMatch 會用 defaultSongId()
         songTitleFor: (mp) => { const c = chartById((mp && mp.chartId) || window.__BA_STORY_CHART || defaultSongId()); return c ? c.title : ''; },
       });
@@ -13315,7 +13325,11 @@ function tutLoadout() { ME().loadout = ['FOG', 'FAKE', 'ABSORB']; renderDockAbil
 const tut = { active: false, id: 0, steps: [], i: 0, timer: null, busy: false };
 // W24：教學用慢速譜（練習曲放慢成 BA.ONBOARD_CFG.tutBpm；不進選曲）
 const tutChart = () => ({ ...JSON.parse(JSON.stringify(PRACTICE_CHART)), id: 'tutorial', bpm: BA.ONBOARD_CFG.tutBpm });
-function startTutorial(id) { startCoachRun(id === 1 ? TUT1 : TUT2, { id, kind: id === 1 ? 'tut1' : 'tut2', title: id === 1 ? '教學 1' : '教學 2' }); }
+function startTutorial(id, extra = {}) { if (!extra.onExit) tutFromStory = false; startCoachRun(id === 1 ? TUT1 : TUT2, { id, kind: id === 1 ? 'tut1' : 'tut2', title: id === 1 ? '教學 1' : '教學 2', onExit: extra.onExit }); }
+// 故事出擊前的阿哲便條（docs/superpowers/specs/2026-12-09-story-tutorial-nudge-design.md）
+let storyNudgeSkipped = false; // 本次開遊戲按過「直接上」
+let tutFromStory = false;      // 這輪教學 1 是從便條進來的：結束／離開都回辦案桌
+function backToEarthDesk() { tutFromStory = false; tut.onExit = null; openStoryDesk({ faction: 'earth' }); }
 // 逐步教學執行環境（教學、機制示範、小練習共用）：節奏模式＋慢速譜，steps 照 TUT1 的格式
 function startCoachRun(steps, o) {
   if (!chartUsable(PRACTICE_CHART)) return;
@@ -14141,7 +14155,7 @@ $('#sBack').addEventListener('click', toMenu);
 $('#buyBasic').addEventListener('click', () => buyPack('basic'));
 $('#buyAdv').addEventListener('click', () => buyPack('adv'));
 $('#btnResume').addEventListener('click', resumeGame);
-$('#btnQuit').addEventListener('click', toMenu);
+$('#btnQuit').addEventListener('click', () => (tut.active && tut.onExit ? coachExit() : toMenu())); // 教學／練習有指定回程（阿哲便條→辦案桌、圖鑑→結算）時，暫停退出也照回程走
 $('#btnPause').addEventListener('click', pauseGame);
 $('#cNext').addEventListener('click', coachNext);
 $('#cExit').addEventListener('click', () => (tut.onExit ? coachExit() : toMenu())); // W24：示範／練習從結算進來就回結算

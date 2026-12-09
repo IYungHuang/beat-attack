@@ -1508,9 +1508,34 @@
       });
       document.getElementById('storyCancelStrike').onclick = closeProp;
       document.getElementById('storyLaunchMatch').onclick = () => {
+        // 沒做過教學 1：先由阿哲的紙條勸去練手（試玩 2026-12-09：第一印象是被丟進對局的挫折）
+        if (opts.needsTutorial && opts.needsTutorial()) { openTutorialNudge(); return; }
         const latest = getSt();
         closeProp();
         if (opts.onLaunchMatch) opts.onLaunchMatch(latest);
+      };
+    }
+
+    function openTutorialNudge() {
+      const T = (k) => (BA.t ? BA.t(k) : k);
+      openProp(`
+        <div class="real-paper tilt-l" id="storyNudge" style="max-width:520px;margin:0 auto;">
+          <h3 style="margin-top:0;">${T('story.nudge.title')}</h3>
+          <div class="sticky-note">${T('story.nudge.body')}</div>
+          <div style="display:flex;gap:10px;margin-top:12px;flex-wrap:wrap;">
+            <button type="button" class="paper-btn-red" id="storyNudgeGo">${T('story.nudge.go')}</button>
+            <button type="button" class="paper-btn-ink" id="storyNudgeSkip">${T('story.nudge.skip')}</button>
+          </div>
+        </div>
+      `);
+      document.getElementById('storyNudgeGo').onclick = () => {
+        closeProp();
+        if (opts.onGoTutorial) opts.onGoTutorial();
+      };
+      document.getElementById('storyNudgeSkip').onclick = () => {
+        if (opts.onSkipTutorial) opts.onSkipTutorial();
+        closeProp();
+        if (opts.onLaunchMatch) opts.onLaunchMatch(getSt());
       };
     }
 

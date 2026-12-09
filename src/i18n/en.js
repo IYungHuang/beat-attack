@@ -1,5 +1,9 @@
 // English: machine translation, needs review
 globalThis.BA.i18n.register('en', {
+  'story.nudge.title': 'A note from Azhe',
+  'story.nudge.body': "Don't go into your first job cold. Head down to the basement and run the practice tape once — ten minutes, tops. NOVA won't wait while you learn on the fly.",
+  'story.nudge.go': 'Go practice',
+  'story.nudge.skip': "I've got this — go",
   'results.moreBelow': '↓ More below',
   'menu.lockTut': 'Finish Tutorials 1·2 to unlock',
   'settings.title': '⚙️ Settings',
