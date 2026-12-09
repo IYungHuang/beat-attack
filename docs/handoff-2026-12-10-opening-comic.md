@@ -67,3 +67,7 @@
 
 ## 參考文件
 `docs/playtest/2026-12-09-blind-agent.md`、`docs/design/opening-storyboard.md`、`docs/design/story-timeline.md`（§1 寫作規則、§3 M1、§6 五階段）、`docs/design/character-bible.md`、`docs/design/art-direction.md`、`docs/design/world-factions.md`、`docs/superpowers/specs/2026-12-09-who-card-design.md`、`docs/handoff-2026-12-10-who-card.md`。
+
+## 下一步（收工時，2026-12-10 01:11）
+- 先擬一份 6 格分鏡腳本草稿給製作人討論（每格：畫面、實物載體、對白／旁白、配樂段落），回答上方「待決定」三項後才開始生圖與實作。
+- main 目前在 #254 之後；視覺節拍器（#253）已合併、已打包安裝到 /Applications/UMBRA PULSE.app。
