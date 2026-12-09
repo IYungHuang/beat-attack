@@ -15,7 +15,7 @@ worktree：`.claude/worktrees/umbra-pulse-font-specimen`。溝通用語：打歌
 - 已實作（WIP commit）：`#whoCard` 疊層＝人事卡（名冊名字、P-0n、夜班新人、北港地下據點、報到日、照片待補章）＋阿哲的信；「報到」或 Enter → 蓋紅章 0.65 秒收走，`profile.toldWho` 存檔。呼叫點：開場 `onClosed`、`closePlayerPick()`、換存檔位重新載入（`bootSwitched`）。測試環境（無開場）不會自己跳出。四語文字 `who.*`（英法譯名沿用 Azhe／Old Zhou／Xiaoman／Lin Wei）。
 - `tests/browser/who-card.mjs` 已過；桌機與 844×390 截圖看過。
 - **待做**：
-  1. 回歸跑到一半（who-card save-slots cosmos story-nudge story-bridge lock-tag two-player match-golden，`npm test` 也要）。預期風險：`save-slots` 第二段換存檔位重新載入後，新存檔位會跳出人事卡擋住 `#btnPlayers` → 測試裡先按 `#whoCardOk`（或種子設 `toldWho`）。
+  1. 回歸結果：unit、who-card、story-nudge、story-bridge、lock-tag、two-player、match-golden 過；save-slots、cosmos 因人事卡擋住點擊而失敗 → 兩支測試已加「先按報到」（未重跑驗證）。下一步：重跑這兩支。
   2. 修好後把 WIP commit 訊息補正（或另加 commit），請製作人看截圖、說推送合併。
   3. 兩個分支都合併後，從 main 重新 `npm run dist:electron` 並安裝（先確認 App 沒在跑：`pgrep -x "UMBRA PULSE"`）。
 

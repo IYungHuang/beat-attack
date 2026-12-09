@@ -81,6 +81,10 @@ try {
   assert.equal(await p.evaluate(() => cosmos.music.playing()), false, 'opening music is cut');
   await p.waitForFunction(() => menuBgm.audioEl || menuBgm.timer, null, { timeout: T(5000) });
 
+  // 新存檔第一次進據點會先出人事卡（who-card.mjs 測它）：先報到
+  await p.waitForSelector('#whoCard', { state: 'visible', timeout: T(5000) });
+  await p.click('#whoCardOk');
+  await p.waitForSelector('#whoCard', { state: 'hidden', timeout: T(3000) });
   // 首頁回到遠景，可以 Esc 取消，不換場景
   await p.click('#btnCosmos');
   await idle();
