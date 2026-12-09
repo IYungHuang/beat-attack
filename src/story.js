@@ -767,6 +767,13 @@
       nextDay: nextDef ? nextDef.day : null,
       hook: hook,
     };
+    // 警戒有變時說明原因（試玩回報：選低風險路線仍升警戒卻不知道為什麼）；只回傳給畫面，不寫進存檔
+    if (nextIdx !== idx) {
+      var why = outcome === 'C' ? '行動失敗（突圍撤離）會讓警戒至少升到「中」，與路線無關'
+        : forceAlertUp > 0 ? '這條路線本身動靜大，警戒必升'
+        : '勉強過關留下痕跡；路線或籌備有「掩護」才能壓住';
+      ret.alertNote = '警戒 ' + ALERT_LABELS[ALERT_LEVELS[idx]] + ' → ' + ALERT_LABELS[ALERT_LEVELS[nextIdx]] + '：' + why + '。';
+    }
 
     if (shouldEnterOffDuty) {
       var granted = calcBondAp(dd, outcome);
