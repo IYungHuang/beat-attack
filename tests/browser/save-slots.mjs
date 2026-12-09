@@ -41,4 +41,105 @@ const seedOnce = (data) => async (page) => page.addInitScript((data) => {
     assert.deepEqual(r, { coins: 5, theme: 'neon', old: 777 }, '1 slot 2 loaded, slot 1 untouched');
   } finally { await g.close(); }
 }
+// ---- 第二段：誰在值班（Task 3）----
+{
+  const pin = await (async () => { const m = await import('../../src/players.js'); return (m.default || m).players.hashPin('1234'); })();
+  const roster = { v: 1, players: [{ id: 'p1', name: '阿明', createdAt: 1 }, { id: 'p2', name: '小華', createdAt: 2, pinHash: pin }], last: { player: 'p1', slot: 1 }, cardHintsMigrated: true };
+  const g = await launchGame(DESKTOP, { beforeGoto: seedOnce({
+    'ba.players': JSON.stringify(roster),
+    [L]: JSON.stringify({ coins: 120, savedAt: Date.now() - 3600e3, story: { day: 3 }, tut1: true, tut2: true, starter: true }),
+    [L + ':p1:2']: JSON.stringify({ coins: 300, savedAt: Date.now() - 86400e3 * 3, tut1: true, tut2: true, starter: true }),
+  }) });
+  const { page } = g;
+  const vis = (sel) => page.evaluate((sel) => { const el = document.querySelector(sel); return !!el && !el.hidden && el.getClientRects().length > 0; }, sel);
+  const rosterNow = () => page.evaluate(() => JSON.parse(localStorage.getItem('ba.players')));
+  try {
+    // 2 位玩家 → 開機跳選擇畫面，預選 p1 第 1 格；摘要寫出第 3 天、120
+    await page.waitForSelector('#playerPick', { state: 'visible', timeout: T(10000) });
+    let t = await page.textContent('#playerPick');
+    assert.ok(t.includes('誰在值班') && t.includes('阿明') && t.includes('小華'), '2 picker lists players');
+    const s1 = await page.textContent('#playerPick .pp-slot[data-slot="1"]');
+    assert.ok(s1.includes('第 3 天') && s1.includes('120'), '2 slot summary ' + s1);
+    assert.ok(await page.evaluate(() => document.querySelector('#playerPick .pp-slot[data-slot="1"]').classList.contains('is-last')), '2 last slot marked');
+    // Enter → 繼續上次那格，選擇畫面關閉
+    await page.keyboard.press('Enter');
+    await page.waitForSelector('#playerPick', { state: 'hidden' });
+    assert.equal(await page.evaluate(() => profile.coins), 120, '2 continued p1/1');
+
+    // 主選單按鈕可以再打開
+    assert.ok(await vis('#btnPlayers'), '2 menu button');
+    await page.click('#btnPlayers');
+    await page.waitForSelector('#playerPick', { state: 'visible' });
+
+    // 點小華 → 要密碼；0000 錯、1234 對
+    await page.click('#playerPick .pp-player[data-id="p2"]');
+    await page.waitForSelector('#ppPin', { state: 'visible' });
+    await page.fill('#ppPin', '0000'); await page.click('#ppOk');
+    assert.ok(await vis('#ppPinErr'), '2 wrong pin error');
+    assert.equal((await rosterNow()).last.player, 'p1', '2 not switched on wrong pin');
+    await page.fill('#ppPin', '1234'); await page.click('#ppOk');
+    await page.waitForSelector('#ppPin', { state: 'hidden' });
+    t = await page.textContent('#playerPick .pp-slots');
+    assert.ok(t.includes('小華'), '2 shows p2 dossiers ' + t);
+    assert.equal(await page.locator('#playerPick .pp-slot.is-empty').count(), 3, '2 p2 has three empty slots');
+
+    // 開新卷宗（p2 第 1 格）→ 重新載入；沒有再跳選擇畫面、名冊 last 為 p2/1、新存檔
+    await Promise.all([page.waitForEvent('load'), page.click('#playerPick .pp-slot[data-slot="1"] .pp-go')]);
+    await page.waitForFunction(() => typeof profile === 'object');
+    await page.waitForTimeout(T(600));
+    assert.equal(await vis('#playerPick'), false, '2 no picker loop after switch');
+    assert.deepEqual((await rosterNow()).last, { player: 'p2', slot: 1 }, '2 roster last p2/1');
+    assert.equal(await page.evaluate(() => profile.coins), 0, '2 fresh save');
+    assert.equal(await page.evaluate(() => sessionStorage.getItem('ba.switched')), null, '2 switch flag cleared');
+    await page.evaluate(() => { profile.coins = 9; save(); });
+
+    // 刪 p1 第 2 格（不是正在玩的）：確認寫「無法復原」
+    await page.click('#btnPlayers');
+    await page.waitForSelector('#playerPick', { state: 'visible' });
+    await page.click('#playerPick .pp-player[data-id="p1"]'); // 阿明沒有密碼
+    await page.click('#playerPick .pp-slot[data-slot="2"] .pp-burn');
+    t = await page.textContent('#ppDialog');
+    assert.ok(t.includes('無法復原') && t.includes('300'), '2 delete confirm text ' + t);
+    await page.click('#ppOk');
+    assert.equal(await page.evaluate((k) => localStorage.getItem(k), L + ':p1:2'), null, '2 slot deleted');
+    assert.ok(await page.evaluate(() => document.querySelector('#playerPick .pp-slot[data-slot="2"]').classList.contains('is-empty')), '2 slot now empty');
+
+    // 刪正在玩的那格（p2/1）：留在選擇畫面、不能關掉、不會寫回那格
+    await page.click('#playerPick .pp-player[data-id="p2"]'); // 小華就是正在玩的人：不用再問密碼
+    assert.equal(await vis('#ppPin'), false, '2 no PIN for the current player');
+    await page.click('#playerPick .pp-slot[data-slot="1"] .pp-burn');
+    await page.click('#ppOk');
+    assert.ok(await vis('#playerPick'), '2 picker stays after deleting current slot');
+    await page.keyboard.press('Escape');
+    assert.ok(await vis('#playerPick'), '2 cannot close without choosing');
+    await page.evaluate(() => save());
+    assert.equal(await page.evaluate((k) => localStorage.getItem(k), L + ':p2:1'), null, '2 deleted current slot not written back');
+
+    // 刪正在玩的玩家 p2：要輸入名字
+    await page.click('#ppDelPlayer');
+    await page.fill('#ppName', '小');
+    assert.equal(await page.isDisabled('#ppOk'), true, '2 delete disabled until name typed');
+    await page.fill('#ppName', '小華');
+    await page.click('#ppOk');
+    let r = await rosterNow();
+    assert.deepEqual(r.players.map((p) => p.id), ['p1'], '2 p2 removed');
+    assert.deepEqual(r.last, { player: 'p1', slot: 1 }, '2 last moved to p1/1');
+    assert.ok(await vis('#playerPick'), '2 back on picker');
+
+    // 新增人員（不設密碼）
+    await page.click('#playerPick .pp-add');
+    await page.fill('#ppNewName', '阿哲');
+    await page.click('#ppOk');
+    r = await rosterNow();
+    assert.ok(r.players.some((p) => p.name === '阿哲' && !p.pinHash), '2 new player added');
+  } finally { await g.close(); }
+}
+// 1 位 1 格：開機不跳
+{
+  const g = await launchGame(DESKTOP, { beforeGoto: seedOnce({ [L]: JSON.stringify({ coins: 1 }) }) });
+  try {
+    await g.page.waitForTimeout(T(800));
+    assert.equal(await g.page.evaluate(() => { const el = document.querySelector('#playerPick'); return !!el && !el.hidden; }), false, '2 single player no picker');
+  } finally { await g.close(); }
+}
 console.log('save-slots: ok');

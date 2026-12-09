@@ -1877,6 +1877,50 @@ body.reduced-motion #mechTip { animation: none; }
 .mech-ring { outline: 3px solid var(--link); outline-offset: 4px; box-shadow: 0 0 0 0 var(--link); animation: mechRing 1s ease-out infinite; }
 @keyframes mechRing { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--link) 70%, transparent); } 100% { box-shadow: 0 0 0 14px transparent; } }
 body.reduced-motion .mech-ring { animation: none; }
+/* 本機玩家與存檔位：誰在值班（A 地球卷宗風；設計 docs/superpowers/specs/2026-12-09-players-and-save-slots-design.md） */
+#playerPick { position: fixed; inset: 0; z-index: 150000; background: #1b1712; color: #e9dfc9; overflow: auto; font-family: 'IBM Plex Mono', ui-monospace, monospace; }
+#playerPick[hidden] { display: none; }
+#playerPick .pp-wrap { max-width: 1152px; margin: 0 auto; padding: 40px 48px; display: flex; flex-direction: column; gap: 26px; box-sizing: border-box; min-height: 100%; }
+#playerPick .pp-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; }
+#playerPick .pp-tag, #playerPick .pp-note, #playerPick .pp-label { font-size: 13px; letter-spacing: 2px; color: #b9a98a; }
+#playerPick h1 { margin: 6px 0 0; font-family: 'Noto Serif TC', serif; font-weight: 900; font-size: clamp(32px, 5vw, 52px); color: #f3ead6; }
+#playerPick .pp-players { display: flex; gap: 20px; flex-wrap: wrap; align-items: stretch; }
+#playerPick .pp-player { width: 200px; padding: 16px 18px; background: #d9ccad; color: #1b1712; border: 0; border-top: 10px solid #6f6553; font: inherit; text-align: left; display: flex; flex-direction: column; gap: 6px; cursor: pointer; transform: rotate(1deg); }
+#playerPick .pp-player:nth-child(odd) { transform: rotate(-1.2deg); }
+#playerPick .pp-player.is-sel { background: #efe4c8; border-top-color: #c8382c; box-shadow: 0 8px 0 #0e0b08; outline: 3px solid #e2b44a; outline-offset: 3px; }
+#playerPick .pp-player small { font-size: 12px; letter-spacing: 1px; }
+#playerPick .pp-player b { font-family: 'Noto Serif TC', serif; font-size: 28px; font-weight: 900; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#playerPick .pp-add { width: 200px; min-height: 110px; background: transparent; color: #e9dfc9; border: 2px dashed #8a7d63; font: inherit; font-size: 15px; cursor: pointer; }
+#playerPick .pp-slots-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+#playerPick .pp-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
+#playerPick .pp-slot { background: #e3d7b9; color: #1b1712; padding: 18px 20px; display: flex; flex-direction: column; gap: 8px; }
+#playerPick .pp-slot.is-last { background: #efe4c8; outline: 3px solid #e2b44a; outline-offset: 4px; }
+#playerPick .pp-slot.is-empty { background: transparent; color: #e9dfc9; border: 2px dashed #8a7d63; justify-content: center; }
+#playerPick .pp-slot-top { display: flex; justify-content: space-between; font-size: 12px; }
+#playerPick .pp-slot-top em { color: #c8382c; font-style: normal; font-weight: 600; }
+#playerPick .pp-slot b { font-family: 'Noto Serif TC', serif; font-size: 24px; font-weight: 900; }
+#playerPick .pp-acts { display: flex; gap: 10px; margin-top: 4px; }
+#playerPick button { min-height: 44px; }
+#playerPick .pp-go { flex: 1; background: #1b1712; color: #efe4c8; border: 0; font: inherit; font-size: 15px; cursor: pointer; }
+#playerPick .pp-slot.is-last .pp-go { background: #c8382c; color: #fff; font-weight: 600; }
+#playerPick .pp-slot.is-empty .pp-go { background: transparent; color: #e9dfc9; border: 1px solid #e9dfc9; }
+#playerPick .pp-burn, #playerPick .pp-link { padding: 0 14px; background: transparent; color: inherit; border: 1px solid currentColor; font: inherit; font-size: 13px; cursor: pointer; }
+#playerPick .pp-foot { margin-top: auto; display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; font-size: 13px; color: #b9a98a; }
+#playerPick .pp-forced { background: #c8382c; color: #fff; padding: 10px 14px; font-size: 14px; }
+#ppDialog { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(14, 11, 8, .72); z-index: 1; }
+#ppDialog[hidden] { display: none; }
+#ppDialog .pp-card { width: min(420px, calc(100% - 32px)); background: #efe4c8; color: #1b1712; padding: 24px; display: flex; flex-direction: column; gap: 12px; border-top: 10px solid #c8382c; box-sizing: border-box; }
+#ppDialog h2 { margin: 0; font-family: 'Noto Serif TC', serif; font-size: 24px; font-weight: 900; }
+#ppDialog input { min-height: 44px; padding: 0 12px; border: 2px solid #1b1712; background: #fff8e8; font: inherit; font-size: 18px; letter-spacing: 4px; box-sizing: border-box; }
+#ppDialog label { font-size: 14px; }
+#ppDialog .pp-err { color: #8f2219; font-size: 13px; }
+#ppDialog .pp-warn { color: #8f2219; font-weight: 600; font-size: 14px; }
+#ppDialog .pp-fine { color: #5c5240; font-size: 12px; }
+#ppDialog .pp-acts button { flex: 1; font: inherit; font-size: 15px; cursor: pointer; border: 1px solid #1b1712; background: transparent; color: #1b1712; }
+#ppDialog #ppOk { background: #c8382c; color: #fff; border: 0; font-weight: 600; }
+#ppDialog #ppOk:disabled { background: #b9a98a; color: #1b1712; cursor: default; }
+@media (max-width: 900px), (max-height: 520px) { #playerPick .pp-wrap { padding: 16px 20px; gap: 14px; } #playerPick .pp-player, #playerPick .pp-add { width: 150px; min-height: 0; padding: 10px 12px; } #playerPick .pp-player b { font-size: 20px; } #playerPick .pp-slot { padding: 12px; } #playerPick .pp-slot b { font-size: 18px; } }
+@media (max-width: 600px) { #playerPick .pp-grid { grid-template-columns: minmax(0, 1fr); } #playerPick .pp-player, #playerPick .pp-add { width: calc(50% - 10px); } }
 #coach .ctop { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
 #coach .cstep { font-family: var(--f-display); font-size: 11px; letter-spacing: .14em; color: var(--link); }
 #coach .ctext { font-size: 15px; line-height: 1.6; }
@@ -3974,7 +4018,7 @@ html:lang(en), html:lang(fr) { --f-body: system-ui, -apple-system, 'Segoe UI', R
 #matchBriefing .mb-stat { margin-top: 9px; font: 12px/1.3 var(--f-mono, monospace); color: var(--dim, #8d97ad); letter-spacing: .04em; }
 @keyframes mbSlide { from { transform: translateX(-20%); } to { transform: translateX(160%); } }
 </style>
-<script>if (!window.__BA_TEST_NO_COSMOS && !location.search && !location.hash) { document.documentElement.classList.add('cosmos-boot'); addEventListener('load', () => setTimeout(() => document.documentElement.classList.remove('cosmos-boot'), 3000)); } // 保險：程式出錯時不會永遠黑屏</script>
+<script>if (!window.__BA_TEST_NO_COSMOS && !location.search && !location.hash && !sessionStorage.getItem('ba.switched')) { document.documentElement.classList.add('cosmos-boot'); addEventListener('load', () => setTimeout(() => document.documentElement.classList.remove('cosmos-boot'), 3000)); } // 保險：程式出錯時不會永遠黑屏</script>
 <link rel="stylesheet" href="src/theme.css?v=2" id="themeCss">
 <link rel="stylesheet" href="src/theme-white.css" id="themeWhiteCss">
 <link rel="stylesheet" href="src/mobile.css"><!-- 手機對局版面（直向壓縮、橫向三欄）；放在主題檔之後 -->
@@ -4136,6 +4180,7 @@ document.documentElement.dataset.theme = window.__theme;
     <!-- B6：存檔被判篡改時才顯示；點開看說明（Q-S1 方案 B） -->
     <button class="btn-hud-gear tamper-mask" id="punish-mask" type="button" aria-haspopup="dialog" aria-controls="tamperInfo" aria-label="存檔異常：點此查看說明" title="存檔異常" hidden>🎭</button>
     <input type="file" id="mReplayFile" accept=".bareplay,application/json" hidden>
+    <button class="btn-hud-gear" id="btnPlayers" type="button" data-i18n="save.switch">切換人員</button>
     <button class="btn-hud-gear" id="btnOpenSettings" type="button" aria-label="系統設定" title="設定 (ESC / O)">
       <span>⚙️ 設定</span> <kbd>ESC</kbd>
     </button>
@@ -4295,6 +4340,8 @@ document.documentElement.dataset.theme = window.__theme;
 </section>
 
 <!-- 獨立系統設定彈窗 (Settings Modal) -->
+<!-- 本機玩家與存檔位：誰在值班（內容由 renderPlayerPick 畫） -->
+<div id="playerPick" role="dialog" aria-modal="true" aria-labelledby="ppTitle" hidden></div>
 <!-- B6：存檔異常說明（Q-S1 方案 B；文字在 src/punish.js BA.punish.INFO） -->
 <section class="modal-overlay" id="tamperInfo" hidden>
   <div class="tamper-dialog" role="dialog" aria-modal="true" aria-labelledby="tamperTitle">
@@ -5314,6 +5361,7 @@ const CAMS = {
 // 本機玩家與存檔位（src/players.js）：SAVE_KEY＝目前這一格；p1 第 1 格沿用舊鍵 'beat-attack-proto-v03'。
 // 第一次開遊戲建立名冊（玩家 1／第 1 格），並把舊的卡牌提示紀錄（ba.cardHints，原本跟著裝置）併進那一格。
 let SAVE_KEY = 'beat-attack-proto-v03';
+let saveBlocked = false; // 正在玩的存檔位或玩家被刪掉：在選好新存檔（重新載入）前 save() 不再寫入，免得把空存檔寫回去
 try {
   const roster = BA.players.loadRoster(localStorage);
   BA.players.saveRoster(localStorage, roster);
@@ -5549,6 +5597,7 @@ function recordBest(chartId, score, level) {
   return true;
 }
 function save() {
+  if (saveBlocked) return;
   profile.savedAt = Date.now(); // 存檔位摘要顯示「上次遊玩」
   const out = BA.saveguard.toSaved(profile); // 不寫 `tampered`；篡改中帶 `_tf: 1`；v2 簽章
   profile._ck = out._ck; profile._ckv = out._ckv;
@@ -8359,6 +8408,137 @@ function closeTamperInfo() {
   $('#tamperInfo').hidden = true;
   if (!$('#punish-mask').hidden) $('#punish-mask').focus();
 }
+// ---- 本機玩家與存檔位：誰在值班（設計 docs/superpowers/specs/2026-12-09-players-and-save-slots-design.md）----
+// 名冊與存檔鍵的規則在 src/players.js；換玩家／換格＝寫名冊 last 後重新載入（sessionStorage ba.switched：不重播開場、不再跳選擇畫面）。
+const PP = { open: false, forced: false, sel: null, unlocked: new Set(), dialog: null };
+const ppEsc = (x) => String(x).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+function ppWhen(ts) {
+  if (!ts) return '';
+  const d = new Date(ts), z = (n) => String(n).padStart(2, '0');
+  return `${z(d.getMonth() + 1)}/${z(d.getDate())} ${z(d.getHours())}:${z(d.getMinutes())}`;
+}
+function ppRoster() { return BA.players.loadRoster(localStorage); }
+function openPlayerPick() {
+  const r = ppRoster();
+  PP.open = true; PP.sel = r.last.player; PP.unlocked.add(r.last.player);
+  renderPlayerPick();
+  $('#playerPick').hidden = false;
+  const go = $('#playerPick .pp-slot.is-last .pp-go') || $('#playerPick .pp-go');
+  if (go) go.focus();
+}
+function closePlayerPick() {
+  if (PP.forced) return;
+  PP.open = false; ppDialogClose(); $('#playerPick').hidden = true;
+  const b = $('#btnPlayers'); if (b && !$('#menu').hidden) b.focus();
+}
+function switchToSlot(playerId, slot) {
+  const r = ppRoster(); r.last = { player: playerId, slot };
+  BA.players.saveRoster(localStorage, r);
+  try { sessionStorage.setItem('ba.switched', '1'); } catch (e) { /* 略過 */ }
+  location.reload();
+}
+function renderPlayerPick() {
+  const r = ppRoster(), P = BA.players, t = BA.t;
+  if (!r.players.some((p) => p.id === PP.sel)) PP.sel = r.last.player;
+  const sel = r.players.find((p) => p.id === PP.sel);
+  const players = r.players.map((p, i) => {
+    const n = P.filledSlots(localStorage, p.id);
+    const sub = p.id === r.last.player ? t('save.lastTag') : (p.pinHash ? t('save.hasPin') : '');
+    return `<button type="button" class="pp-player${p.id === PP.sel ? ' is-sel' : ''}" data-id="${ppEsc(p.id)}"><small>${ppEsc(t('save.cardNo', { n: String(i + 1).padStart(2, '0') }))}${sub ? ' · ' + ppEsc(sub) : ''}</small><b>${ppEsc(p.name)}</b><small>${ppEsc(t('save.dossierCount', { n }))}</small></button>`;
+  }).join('');
+  const add = r.players.length < P.MAX_PLAYERS ? `<button type="button" class="pp-add">＋ ${ppEsc(t('save.addPlayer'))}</button>` : '';
+  const slots = [1, 2, 3].map((n) => {
+    const sm = P.slotSummary(localStorage, PP.sel, n);
+    const isLast = !PP.forced && PP.sel === r.last.player && n === r.last.slot;
+    if (!sm) return `<div class="pp-slot is-empty" data-slot="${n}"><div class="pp-slot-top"><span>${ppEsc(t('save.emptyDossier', { n }))}</span></div><div class="pp-acts"><button type="button" class="pp-go">${ppEsc(t('save.newDossier'))}</button></div></div>`;
+    const title = sm.day ? t('save.earthDay', { n: sm.day }) : t('save.freeMode');
+    return `<div class="pp-slot${isLast ? ' is-last' : ''}" data-slot="${n}"><div class="pp-slot-top"><span>${ppEsc(t('save.dossierNo', { n }))}</span>${isLast ? `<em>${ppEsc(t('save.lastPlace'))}</em>` : ''}</div><b>${ppEsc(title)}</b><span>${ppEsc(t('save.coinsAt', { coins: sm.coins.toLocaleString(), when: ppWhen(sm.savedAt) }))}</span><div class="pp-acts"><button type="button" class="pp-go">${ppEsc(t('save.continue'))}${isLast ? ' ⏎' : ''}</button><button type="button" class="pp-burn">${ppEsc(t('save.burn'))}</button></div></div>`;
+  }).join('');
+  $('#playerPick').innerHTML = `<div class="pp-wrap">
+    <div class="pp-head"><div><div class="pp-tag">${ppEsc(t('save.pickTag'))}</div><h1 id="ppTitle">${ppEsc(t('save.pickTitle'))}</h1></div><span class="pp-note">${ppEsc(t('save.deviceNote'))}</span></div>
+    ${PP.forced ? `<div class="pp-forced" role="alert">${ppEsc(t('save.mustChoose'))}</div>` : ''}
+    <div class="pp-players">${players}${add}</div>
+    <div class="pp-slots"><div class="pp-slots-head"><span class="pp-label">${ppEsc(t('save.folderOf', { name: sel ? sel.name : '' }))}</span><button type="button" class="pp-link" id="ppDelPlayer">${ppEsc(t('save.delPlayer'))}</button></div><div class="pp-grid">${slots}</div></div>
+    <div class="pp-foot"><span>💾 ${ppEsc(t('save.footer'))}</span><span>${ppEsc(t(PP.forced ? 'save.footerForced' : 'save.footerKeys'))}</span></div>
+  </div><div id="ppDialog" hidden></div>`;
+}
+function ppDialog(mode, data) {
+  const t = BA.t, d = $('#ppDialog');
+  PP.dialog = { mode, ...data };
+  let body = '';
+  if (mode === 'pin') body = `<span class="pp-fine">${ppEsc(t('save.pinFor', { name: data.player.name }))}</span><h2>${ppEsc(t('save.pinTitle'))}</h2><input id="ppPin" type="password" inputmode="numeric" maxlength="4" autocomplete="off" aria-label="${ppEsc(t('save.pinTitle'))}"><span class="pp-err" id="ppPinErr" hidden>${ppEsc(t('save.pinWrong'))}</span><span class="pp-fine">${ppEsc(t('save.pinNote'))}</span>`;
+  else if (mode === 'burn') body = `<span class="pp-fine">${ppEsc(t('save.burnTag', { n: data.slot }))}</span><h2>${ppEsc(t('save.burnTitle'))}</h2><span>${ppEsc(data.desc)}</span><span class="pp-warn">${ppEsc(t('save.cannotUndo'))}</span>`;
+  else if (mode === 'delPlayer') body = `<span class="pp-fine">${ppEsc(t('save.delPlayerTag', { name: data.player.name }))}</span><h2>${ppEsc(t('save.delPlayerTitle'))}</h2><label for="ppName">${ppEsc(t('save.delPlayerType', { name: data.player.name }))}</label><input id="ppName" autocomplete="off"><span class="pp-warn">${ppEsc(t('save.cannotUndo'))}</span>`;
+  else if (mode === 'add') body = `<h2>${ppEsc(t('save.newTitle'))}</h2><label for="ppNewName">${ppEsc(t('save.newName'))}</label><input id="ppNewName" maxlength="16" autocomplete="off"><label for="ppNewPin">${ppEsc(t('save.newPin'))}</label><input id="ppNewPin" type="password" inputmode="numeric" maxlength="4" autocomplete="off"><span class="pp-err" id="ppNewErr" hidden></span>`;
+  const okLabel = mode === 'burn' || mode === 'delPlayer' ? t('save.delete') : t('save.ok');
+  d.innerHTML = `<div class="pp-card" role="alertdialog" aria-modal="true">${body}<div class="pp-acts"><button type="button" id="ppCancel">${ppEsc(t('save.cancel'))} Esc</button><button type="button" id="ppOk"${mode === 'delPlayer' ? ' disabled' : ''}>${ppEsc(okLabel)}</button></div></div>`;
+  d.hidden = false;
+  const f = d.querySelector('input') || $('#ppCancel'); if (f) f.focus();
+}
+function ppDialogClose() { const d = $('#ppDialog'); if (d) { d.hidden = true; d.innerHTML = ''; } PP.dialog = null; }
+function ppDialogOk() {
+  const D = PP.dialog; if (!D) return;
+  const P = BA.players;
+  if (D.mode === 'pin') {
+    if (!P.checkPin(D.player, $('#ppPin').value)) { $('#ppPinErr').hidden = false; $('#ppPin').select(); return; }
+    PP.unlocked.add(D.player.id); PP.sel = D.player.id;
+  } else if (D.mode === 'burn') {
+    const r = ppRoster();
+    P.removeSlot(localStorage, PP.sel, D.slot);
+    if (PP.sel === r.last.player && D.slot === r.last.slot) { saveBlocked = true; PP.forced = true; }
+  } else if (D.mode === 'delPlayer') {
+    if ($('#ppName').value.trim() !== D.player.name) return;
+    const r = ppRoster(), wasCurrent = r.last.player === D.player.id;
+    BA.players.saveRoster(localStorage, P.removePlayer(localStorage, r, D.player.id));
+    PP.unlocked.delete(D.player.id);
+    if (wasCurrent) { saveBlocked = true; PP.forced = true; }
+    PP.sel = ppRoster().last.player; PP.unlocked.add(PP.sel);
+  } else if (D.mode === 'add') {
+    const pin = $('#ppNewPin').value.trim(), err = $('#ppNewErr');
+    if (pin && !/^\d{4}$/.test(pin)) { err.textContent = BA.t('save.pinFormat'); err.hidden = false; return; }
+    let res;
+    try { res = P.addPlayer(ppRoster(), $('#ppNewName').value, pin || undefined); } catch (e) { err.textContent = BA.t('save.nameRequired'); err.hidden = false; return; }
+    P.saveRoster(localStorage, res.roster); PP.unlocked.add(res.id); PP.sel = res.id;
+  }
+  ppDialogClose(); renderPlayerPick();
+}
+$('#playerPick').addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.id === 'ppOk') return ppDialogOk();
+  if (b.id === 'ppCancel') { ppDialogClose(); return; }
+  if (PP.dialog) return;
+  const r = ppRoster();
+  if (b.classList.contains('pp-player')) {
+    const p = r.players.find((x) => x.id === b.dataset.id); if (!p || p.id === PP.sel) return;
+    if (p.pinHash && !PP.unlocked.has(p.id)) return ppDialog('pin', { player: p });
+    PP.sel = p.id; renderPlayerPick(); return;
+  }
+  if (b.classList.contains('pp-add')) return ppDialog('add', {});
+  if (b.id === 'ppDelPlayer') { const p = r.players.find((x) => x.id === PP.sel); if (p) ppDialog('delPlayer', { player: p }); return; }
+  const slotEl = b.closest('.pp-slot'); if (!slotEl) return;
+  const slot = +slotEl.dataset.slot;
+  if (b.classList.contains('pp-go')) {
+    if (!PP.forced && PP.sel === r.last.player && slot === r.last.slot && BA.players.slotSummary(localStorage, PP.sel, slot)) return closePlayerPick();
+    return switchToSlot(PP.sel, slot);
+  }
+  if (b.classList.contains('pp-burn')) {
+    const sm = BA.players.slotSummary(localStorage, PP.sel, slot); if (!sm) return;
+    const title = sm.day ? BA.t('save.earthDay', { n: sm.day }) : BA.t('save.freeMode');
+    return ppDialog('burn', { slot, desc: `${title} · ${BA.t('save.coinsAt', { coins: sm.coins.toLocaleString(), when: ppWhen(sm.savedAt) })}` });
+  }
+});
+$('#playerPick').addEventListener('input', (e) => {
+  if (e.target.id === 'ppName' && PP.dialog) $('#ppOk').disabled = e.target.value.trim() !== PP.dialog.player.name;
+});
+// 選擇畫面開著時鍵盤只給它（開場遠鏡頭還蓋在上面時不攔）
+window.addEventListener('keydown', (e) => {
+  if (!PP.open || ($('#cosmos') && !$('#cosmos').hidden)) return;
+  e.stopImmediatePropagation();
+  if (e.key === 'Escape') { e.preventDefault(); if (PP.dialog) ppDialogClose(); else closePlayerPick(); }
+  else if (e.key === 'Enter' && PP.dialog && e.target.tagName === 'INPUT') { e.preventDefault(); if (!$('#ppOk').disabled) ppDialogOk(); }
+  else if (e.key === 'Enter' && !PP.dialog && !(e.target.closest && e.target.closest('#playerPick button'))) { e.preventDefault(); closePlayerPick(); }
+}, true);
+$('#btnPlayers').addEventListener('click', () => openPlayerPick());
 function resetSave() {
   if (!confirm(BA.t('save.deleteThisConfirm'))) return;
   try { localStorage.removeItem(SAVE_KEY); } catch (e) { /* 無痕或封鎖時略過 */ }
@@ -14518,7 +14698,9 @@ function openStoryCosmos() {
 $('#btnCosmos').onclick = () => openCosmos(true);
 show('#menu');
 openReplayFromHash();
-if (!window.__BA_TEST_NO_COSMOS && !location.search && !location.hash) openCosmos(false); // W10c2：網址帶 #r= 時直接開回放畫面
+const bootSwitched = (() => { try { const v = sessionStorage.getItem('ba.switched'); sessionStorage.removeItem('ba.switched'); return !!v; } catch (e) { return false; } })();
+if (!window.__BA_TEST_NO_COSMOS && !location.search && !location.hash && !bootSwitched) openCosmos(false); // W10c2：網址帶 #r= 時直接開回放畫面
+if (!bootSwitched && !location.search && !location.hash && BA.players.shouldPick(localStorage, BA.players.loadRoster(localStorage))) openPlayerPick(); // 誰在值班：開場（z-index 較高）蓋在上面，關掉後就看到
 wallReady = true;
 setMenuExpanded(!!(window.__BA_TEST_NO_COSMOS && !window.__BA_TEST_MENU_STOWED), { silent: true });
 checkPetUnlock(); // W12：舊存檔已達條件但還沒領取時補揭示（一般情況不會觸發）
