@@ -3,6 +3,18 @@
 import assert from 'node:assert/strict';
 import { launchGame, DESKTOP, T } from './helpers.mjs';
 
+// 開場除了片名字標（#239 起：奇點下方片名、上方浮水印）不該有其他可見文字
+const nonBrandText = () => {
+  const out = [];
+  const w = document.createTreeWalker(document.getElementById('cosmos'), NodeFilter.SHOW_TEXT);
+  for (let n = w.nextNode(); n; n = w.nextNode()) {
+    const el = n.parentElement;
+    if (!n.textContent.trim() || el.closest('.cosmos-brand-gate, .cosmos-brand-top') || !el.checkVisibility({ visibilityProperty: true })) continue;
+    out.push(n.textContent.trim());
+  }
+  return out.join(' | ');
+};
+
 // 逐格檢查：開場出現之前，首頁不能露出來
 const watchLeak = (page) => page.addInitScript(() => {
   window.__leak = [];
@@ -40,8 +52,9 @@ try {
   assert.equal(await p.evaluate(() => $('#cosmos').classList.contains('is-burst')), true, 'burst plays');
   await p.waitForFunction(() => !$('#cosmos').classList.contains('is-burst'), null, { timeout: T(8000) });
   assert.equal(await p.locator('#cosmos .cosmos-body').count(), 3, 'three bodies to pick');
-  // 開場沒有文字；放自己的音樂，首頁音樂不插進來
-  assert.equal(await p.evaluate(() => $('#cosmos').innerText.trim()), '', 'no text on the opening');
+  // 開場除了片名字標（#239 起的奇點片名、上方浮水印）沒有其他文字；放自己的音樂，首頁音樂不插進來
+  assert.equal(await p.evaluate(nonBrandText), '', 'no text on the opening besides the title');
+  assert.equal(await p.evaluate(() => $('#cosmos .cosmos-brand-top').innerText.replace(/\s+/g, ' ').trim()), 'UMBRA PULSE', 'watermark shows only the title (蝕脈 is a vector mark)');
   await p.waitForFunction(() => cosmos.music.playing(), null, { timeout: T(10000) });
   assert.equal(await p.evaluate(() => !!(menuBgm.audioEl && !menuBgm.audioEl.paused)), false, 'menu music stays off');
   // 開場的選單按鍵不能漏到首頁：C 不換主題，Esc 不關遠景也不開設定
@@ -63,7 +76,8 @@ try {
   // W34b：拉近後先停在最粗的馬賽克，等新場景的畫面非同步讀回（hold），再揭開
   assert.deepEqual(await p.evaluate(() => window.__ph), ['zoom', 'hold', 'reveal', 'closed'], 'zoom, hold, then reveal');
   assert.equal(await p.evaluate(() => profile.theme), 'white', 'moon cuts to the serene scene');
-  assert.ok(await p.locator('#mMatch').isVisible(), 'home menu is usable after');
+  // 陣營據點首頁：選單按鈕收在據點道具（#btnMenuHub）裡，點開才出現
+  assert.ok(await p.locator('#btnMenuHub').isVisible(), 'home menu is usable after');
   assert.equal(await p.evaluate(() => cosmos.music.playing()), false, 'opening music is cut');
   await p.waitForFunction(() => menuBgm.audioEl || menuBgm.timer, null, { timeout: T(5000) });
 
@@ -124,7 +138,7 @@ q.on('pageerror', (e) => errors2.push(e.message));
 const dataset = () => q.evaluate(() => ({ phase: $('#cosmos').dataset.phase, music: $('#cosmos').dataset.music }));
 try {
   await q.waitForFunction(() => document.querySelector('#cosmos') && $('#cosmos').dataset.phase === 'gate', null, { timeout: T(20000) });
-  assert.equal(await q.evaluate(() => $('#cosmos').innerText.trim()), '', 'gate has no text');
+  assert.equal(await q.evaluate(nonBrandText), '', 'gate has no text besides the title');
   await q.waitForTimeout(T(1500));
   assert.equal((await dataset()).phase, 'gate', 'gate waits for the first input');
   // 奇點那一下點在環上也只解鎖，不算選擇
