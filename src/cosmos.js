@@ -703,8 +703,8 @@
     el.id = 'cosmos'; el.hidden = true; el.dataset.phase = 'closed';
     const BRAND_IMG = '<img class="brand-mark-3d" src="assets/art/brand/umbra-emblem.webp" alt="">';
     el.innerHTML = '<canvas></canvas><div class="cosmos-fade"></div>'
-      + `<div class="cosmos-brand-gate" aria-hidden="true">${BRAND_IMG}<div class="cbg-en">UMBRA PULSE</div><div class="cbg-rule"></div><div class="cbg-zh">蝕 脈</div><div class="cbg-cue">點擊奇點・啟動脈動</div></div>`
-      + `<div class="cosmos-brand-top" aria-hidden="true">${BRAND_IMG}<span class="cbt-en">UMBRA PULSE</span><span class="cbt-zh">蝕脈</span></div>`
+      + `<div class="cosmos-brand-gate" aria-hidden="true">${BRAND_IMG}<div class="cbg-en">UMBRA PULSE</div><div class="cbg-rule"></div><div class="cbg-zh"><span class="brand-zh-mark"></span></div><div class="cbg-cue">點擊奇點・啟動脈動</div></div>`
+      + `<div class="cosmos-brand-top" aria-hidden="true">${BRAND_IMG}<span class="cbt-en">UMBRA PULSE</span><span class="cbt-zh"><span class="brand-zh-mark"></span></span></div>`
       + BODIES.map((b) => `<button type="button" class="cosmos-body" data-body="${b.id}" aria-label="${b.name}"></button>`).join('');
     opts.host.appendChild(el);
     const cv = el.querySelector('canvas'), fadeEl = el.querySelector('.cosmos-fade'), buttons = [...el.querySelectorAll('.cosmos-body')];

@@ -16,6 +16,7 @@ const MIME_TYPES = {
   '.webm': 'video/webm',
   '.wav': 'audio/wav',
   '.ico': 'image/x-icon',
+  '.woff2': 'font/woff2',
 };
 
 // opts.allow：只開放這些「最上層項目」（檔名或資料夾名）。沒給＝不限制（開發用 dev-server）。

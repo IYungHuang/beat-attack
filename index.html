@@ -54,7 +54,7 @@
 <meta name="ba-server" content=""><!-- 線上伺服器位址（host[:port]）；部署到 Cloudflare Pages 時由 tools/build-pages.mjs 填入，空白＝與網頁同一台 -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700&family=Space+Mono:wght@400;700&family=Noto+Sans+TC:wght@400;700;900&family=Cinzel:wght@700;900&family=Noto+Serif+TC:wght@700;900&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700&family=Space+Mono:wght@400;700&family=Noto+Sans+TC:wght@400;700;900&family=Noto+Serif+TC:wght@700;900&display=swap">
 <link rel="preload" href="vendor/rapier3d-compat.min.js" as="script">
 <link rel="preload" href="assets/art/brand/umbra-emblem.webp" as="image">
 <style>
@@ -3975,7 +3975,8 @@ html:lang(en), html:lang(fr) { --f-body: system-ui, -apple-system, 'Segoe UI', R
 <link rel="stylesheet" href="src/ringMenu.css?v=6">
 <link rel="stylesheet" href="src/moonMenu.css?v=7">
 <link rel="stylesheet" href="src/menuHub.css?v=9">
-<link rel="stylesheet" href="src/brandLogo.css?v=3">
+<link rel="stylesheet" href="src/brandFont.css?v=1"><!-- 片名專屬字體＋蝕脈字標（內嵌，離線可用） -->
+<link rel="stylesheet" href="src/brandLogo.css?v=4">
 <script>
 /* 介面主題：在畫面繪製前套用，避免閃爍。neon＝霓虹（原版）、dystopia＝躁動（預設）、white＝靜謐（原型） */
 try { var __p = JSON.parse(localStorage.getItem('beat-attack-proto-v03') || '{}'); window.__theme = (__p.theme === 'neon' || __p.theme === 'white') ? __p.theme : 'dystopia'; } catch (e) { window.__theme = 'dystopia'; }
@@ -4136,7 +4137,7 @@ document.documentElement.dataset.theme = window.__theme;
       <div class="title brand-lockup">
         <img class="brand-mark-3d" src="assets/art/brand/umbra-emblem.webp" alt="">
         <div class="brand-copy">
-          <span class="brand-en-row"><span class="brand-en">UMBRA PULSE</span><span class="brand-zh">蝕脈</span></span>
+          <span class="brand-en-row"><span class="brand-en">UMBRA PULSE</span><span class="brand-zh"><span class="brand-zh-mark" role="img" aria-label="蝕脈"></span></span></span>
           <small>蝕脈 · THREE ORBITS v0.5</small>
         </div>
       </div>

@@ -1,4 +1,18 @@
 /* ---------- 《UMBRA PULSE｜蝕脈》專屬 3D 雕刻徽記、襯線字標與開場片頭整合 ---------- */
+
+/* 專屬展示字體「Umbra Pulse」與「蝕脈」字標的遮罩，內嵌在 src/brandFont.css（tools/font/embed_brand_css.py 產生），
+   這樣 file://、網頁版、Electron 都能離線載入。 */
+
+/* 「蝕脈」向量字標：遮罩（在 brandFont.css）吃 currentColor，顏色沿用各處 .brand-zh／.cbg-zh／.cbt-zh 的設定。
+   這裡的尺寸都在 44px 以下，用弧縫加寬的小尺寸版（-sm）；64px 以上的大字請改用 umbra-zh-mark.svg。
+   遮罩元素吃不到 text-shadow，陰影改在外層用 filter: drop-shadow。 */
+.brand-zh-mark {
+  display: inline-block;
+  height: 1.05em;
+  aspect-ratio: 2085 / 1013;
+  vertical-align: middle;
+  background: currentColor;
+}
 .brand-lockup {
   display: inline-flex;
   align-items: center;
@@ -24,7 +38,7 @@
   gap: 10px;
 }
 .brand-en {
-  font-family: "Cinzel", "Times New Roman", Georgia, serif;
+  font-family: "Umbra Pulse", "Cinzel", "Times New Roman", Georgia, serif;
   font-weight: 900;
   letter-spacing: .16em;
   line-height: 1;
@@ -33,7 +47,7 @@
   font-family: "Noto Serif TC", "Songti TC", "PMingLiU", serif;
   font-size: .58em;
   font-weight: 900;
-  letter-spacing: .28em;
+  letter-spacing: 0;
   padding-left: 10px;
   border-left: 1px solid rgba(255, 255, 255, .28);
 }
@@ -49,7 +63,7 @@ html[data-theme="dystopia"] #menu .title-brand .brand-en {
 html[data-theme="dystopia"] #menu .title-brand .brand-zh {
   color: #e59838;
   border-left-color: rgba(217, 59, 28, .65);
-  text-shadow: 1.5px 1.5px 0 #0b0806;
+  filter: drop-shadow(1.5px 1.5px 0 #0b0806);
 }
 
 /* ---------- 2. 戴森環（霓虹）：賽博哥德冰青與熔金浮雕 ---------- */
@@ -67,7 +81,7 @@ html[data-theme="neon"] #menu .title-brand .brand-en {
 html[data-theme="neon"] #menu .title-brand .brand-zh {
   color: #ffd466;
   border-left-color: rgba(55, 232, 255, .45);
-  text-shadow: 0 0 10px rgba(255, 212, 102, .45);
+  filter: drop-shadow(0 0 6px rgba(255, 212, 102, .45));
 }
 @keyframes brandNeonEmblem {
   0%, 100% { transform: scale(1); opacity: .94; }
@@ -137,7 +151,7 @@ html[data-theme="white"] #menu .title-brand .brand-zh {
   filter: drop-shadow(0 0 14px rgba(255, 198, 120, .42));
 }
 .cosmos-brand-gate .cbg-en {
-  font-family: "Cinzel", "Times New Roman", Georgia, serif;
+  font-family: "Umbra Pulse", "Cinzel", "Times New Roman", Georgia, serif;
   font-size: 30px;
   font-weight: 900;
   letter-spacing: .30em;
@@ -158,10 +172,10 @@ html[data-theme="white"] #menu .title-brand .brand-zh {
   font-family: "Noto Serif TC", "Songti TC", "PMingLiU", serif;
   font-size: 16px;
   font-weight: 900;
-  letter-spacing: .62em;
-  text-indent: .62em;
+  line-height: 1;
   color: rgba(255, 232, 188, .90);
 }
+.cosmos-brand-gate .cbg-zh .brand-zh-mark { height: 26px; }
 .cosmos-brand-gate .cbg-cue {
   margin-top: 8px;
   font-size: 11px;
@@ -207,7 +221,7 @@ html[data-theme="white"] #menu .title-brand .brand-zh {
   height: 26px;
 }
 .cosmos-brand-top .cbt-en {
-  font-family: "Cinzel", "Times New Roman", Georgia, serif;
+  font-family: "Umbra Pulse", "Cinzel", "Times New Roman", Georgia, serif;
   font-size: 13.5px;
   font-weight: 900;
   letter-spacing: .26em;
@@ -216,9 +230,11 @@ html[data-theme="white"] #menu .title-brand .brand-zh {
   font-family: "Noto Serif TC", "Songti TC", "PMingLiU", serif;
   font-size: 12px;
   font-weight: 900;
-  letter-spacing: .32em;
+  line-height: 1;
   color: rgba(240, 207, 140, .88);
+  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, .85));
 }
+.cosmos-brand-top .cbt-zh .brand-zh-mark { height: 15px; }
 
 #cosmos.is-free-view .cosmos-brand-gate,
 #cosmos.is-free-view .cosmos-brand-top {
