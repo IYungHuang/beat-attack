@@ -3986,9 +3986,10 @@ html:lang(en), html:lang(fr) { --f-body: system-ui, -apple-system, 'Segoe UI', R
 <link rel="stylesheet" href="src/menuHub.css?v=9">
 <link rel="stylesheet" href="src/brandFont.css?v=1"><!-- 片名專屬字體＋蝕脈字標（內嵌，離線可用） -->
 <link rel="stylesheet" href="src/brandLogo.css?v=4">
+<script src="src/players.js"></script><!-- 本機玩家與存檔位：主題腳本要先知道目前是哪一格 -->
 <script>
 /* 介面主題：在畫面繪製前套用，避免閃爍。neon＝霓虹（原版）、dystopia＝躁動（預設）、white＝靜謐（原型） */
-try { var __p = JSON.parse(localStorage.getItem('beat-attack-proto-v03') || '{}'); window.__theme = (__p.theme === 'neon' || __p.theme === 'white') ? __p.theme : 'dystopia'; } catch (e) { window.__theme = 'dystopia'; }
+try { var __k = 'beat-attack-proto-v03'; try { __k = BA.players.currentKey(localStorage); } catch (e2) { /* 名冊讀不到就用舊鍵 */ } var __p = JSON.parse(localStorage.getItem(__k) || '{}'); window.__theme = (__p.theme === 'neon' || __p.theme === 'white') ? __p.theme : 'dystopia'; } catch (e) { window.__theme = 'dystopia'; }
 document.getElementById('themeCss').disabled = window.__theme !== 'dystopia';
 document.getElementById('themeWhiteCss').disabled = window.__theme !== 'white';
 document.documentElement.dataset.theme = window.__theme;
@@ -4470,8 +4471,8 @@ document.documentElement.dataset.theme = window.__theme;
           </div>
           <div class="danger-zone">
             <h4>危險區域</h4>
-            <p>重置進度將清除所有已獲得的金幣、卡牌及對戰最佳紀錄。</p>
-            <button class="linkbtn" id="mReset" type="button">重置原型進度</button>
+            <p data-i18n="save.deleteThisHint">只刪除目前這個存檔位：金幣、卡牌、故事、教學與最佳紀錄都會清空，無法復原。其他存檔位不受影響。</p>
+            <button class="linkbtn" id="mReset" type="button" data-i18n="save.deleteThis">刪除這個存檔</button>
           </div>
         </div>
 
@@ -5310,7 +5311,15 @@ const CAMS = {
 // ======================================================================
 // 存檔（只存在這台裝置的瀏覽器裡）
 // ======================================================================
-const SAVE_KEY = 'beat-attack-proto-v03';
+// 本機玩家與存檔位（src/players.js）：SAVE_KEY＝目前這一格；p1 第 1 格沿用舊鍵 'beat-attack-proto-v03'。
+// 第一次開遊戲建立名冊（玩家 1／第 1 格），並把舊的卡牌提示紀錄（ba.cardHints，原本跟著裝置）併進那一格。
+let SAVE_KEY = 'beat-attack-proto-v03';
+try {
+  const roster = BA.players.loadRoster(localStorage);
+  BA.players.saveRoster(localStorage, roster);
+  BA.players.migrateCardHints(localStorage, roster);
+  SAVE_KEY = BA.players.currentKey(localStorage);
+} catch (e) { /* 無痕或封鎖時用舊鍵 */ }
 
 // B6：存檔完整性檢查（src/saveguard.js；v1 相容、v2 `_ckv: 2`、篡改標記 `_tf` 黏著）。以下兩個名稱保留給測試與舊程式碼。
 function computeChecksum(p) { return BA.saveguard.v2Checksum(p); }
@@ -5540,6 +5549,7 @@ function recordBest(chartId, score, level) {
   return true;
 }
 function save() {
+  profile.savedAt = Date.now(); // 存檔位摘要顯示「上次遊玩」
   const out = BA.saveguard.toSaved(profile); // 不寫 `tampered`；篡改中帶 `_tf: 1`；v2 簽章
   profile._ck = out._ck; profile._ckv = out._ckv;
   if (out._tf) profile._tf = out._tf;
@@ -6690,15 +6700,14 @@ function rivalFeed(text, cls) {
   clearTimeout(feedTimer);
   if (text) feedTimer = setTimeout(() => { f.textContent = ''; }, 2200);
 }
-// W10a：新卡第一次用／第一次中招的提示（每台裝置一次，localStorage ba.cardHints）
+// W10a：新卡第一次用／第一次中招的提示（每個存檔位一次，profile.cardHints）
 const CARD_HINTS = { CLEANSE: 1, DECOY: 1, REVERSE: 1, SKIM: 1, REVERSE_IN: 1, SKIM_IN: 1 }; // 規則全文在 ABIL[*].desc（構築卡面），戰鬥中只閃卡名
 function cardHint(id) {
   if (!CARD_HINTS[id]) return;
-  let seen = {};
-  try { seen = JSON.parse(localStorage.getItem('ba.cardHints') || '{}'); } catch (_) { seen = {}; }
+  const seen = profile.cardHints || (profile.cardHints = {}); // 跟著存檔位（原本 ba.cardHints 跟著裝置，第一次載入時已併進玩家 1／第 1 格）
   if (seen[id]) return;
   seen[id] = 1;
-  try { localStorage.setItem('ba.cardHints', JSON.stringify(seen)); } catch (_) { /* file:// 無 storage 時每局提示 */ }
+  save();
   popAbility(ABIL[id.replace(/_IN$/, '')].name, 'info'); // 戰鬥中只顯示卡名；完整規則在構築卡面 desc
 }
 function renderRival() {
@@ -8351,7 +8360,7 @@ function closeTamperInfo() {
   if (!$('#punish-mask').hidden) $('#punish-mask').focus();
 }
 function resetSave() {
-  if (!confirm('確定要重置存檔嗎？\n所有金幣、卡牌、寵物、天賦與紀錄都會清空，無法復原。')) return;
+  if (!confirm(BA.t('save.deleteThisConfirm'))) return;
   try { localStorage.removeItem(SAVE_KEY); } catch (e) { /* 無痕或封鎖時略過 */ }
   location.reload();
 }
@@ -14056,12 +14065,12 @@ if (/[?&]perf=1(&|$)/.test(location.search)) (() => {
 if (profile.reducedMotion) document.body.classList.add('reduced-motion');
 let resetArmed = false;
 $('#mReset').addEventListener('click', () => {
-  if (!resetArmed) { resetArmed = true; $('#mReset').textContent = '再按一次確認重置（金幣、卡庫、教學進度都會清空）'; return; }
+  if (!resetArmed) { resetArmed = true; $('#mReset').textContent = BA.t('save.deleteThisConfirm'); return; }
   resetArmed = false;
   profile = freshProfile(); save();
   applySavedLang();
   setColorblind(profile.cbSafe); setNovaLevel(profile.novaLevel); setPreviewMute(profile.previewMute); setTheme(profile.theme); setGraphicsQuality(profile.graphicsQuality);
-  $('#mReset').textContent = '重置原型進度';
+  $('#mReset').textContent = BA.t('save.deleteThis');
   renderMenu();
 });
 const BRIEFING_LORE = [
