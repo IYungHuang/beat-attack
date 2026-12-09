@@ -44,16 +44,42 @@
     pet: { name: '寵物', tip: '寵物會自動幫你出手', desc: '帶上寵物後，它會在對戰中依自己的能力自動出手幫你。' },
     ult: { name: '奧義', tip: '奧義計量滿了可以發動', desc: '拍中累積奧義計量，滿了可以發動寵物的奧義，效果強大。' },
   };
+  // 曲中提示：NOVA 對你放的干擾（第一次碰到各提示一次；文字見 docs/superpowers/specs/2026-12-09-in-song-tips-design.md §3）
+  var NOVA_HEX = {
+    FOG: ['迷霧', 'NOVA 放迷霧：牌面模糊 1 小節，看清再拍', 'NOVA 放迷霧時，你的牌面模糊 1 小節，容易漏拍或誤拍陷阱。看清楚再拍；淨化卡可以解除。'],
+    FAKE: ['假面', 'NOVA 放假面：接下來 3 張混入偽裝陷阱', 'NOVA 放假面時，你接下來的 3 張牌裡會混入偽裝成一般牌的陷阱，拍了會扣分。'],
+    LOCK: ['獄卒', 'NOVA 放獄卒：一條軌道鎖住 1 小節', 'NOVA 放獄卒時，你的一條軌道被鎖住 1 小節，這段時間那一軌拍不了。'],
+    REVERSE: ['倒懸者', 'NOVA 放倒懸：軌道左右顛倒，按鍵跟字母走', 'NOVA 放倒懸者時，你的軌道左右顛倒 1 小節。按鍵跟著軌道上的字母走，不看左中右。'],
+    STEAL: ['奪心者', 'NOVA 放奪心：偷你 25 能量、連擊歸零', 'NOVA 放奪心者時，會偷走你 25 能量，連擊歸零、疊層降兩層。'],
+    SKIM: ['稅吏', 'NOVA 放稅吏：1 小節內得分 30% 被抽走', 'NOVA 放稅吏時，之後 1 小節內你每次得分的 30% 會轉給 NOVA。'],
+  };
+  for (var hx in NOVA_HEX) BA.MECHS['nova-' + hx] = { name: 'NOVA ' + NOVA_HEX[hx][0], tip: NOVA_HEX[hx][1], desc: NOVA_HEX[hx][2], nova: true };
+  // 這個機制在這份存檔要不要提示：教學教過的，只在沒做過該教學時提示（玩家可直接打歌或跳過教學）。
+  BA.mechTipWanted = function (id, prof) {
+    var m = BA.MECHS[id];
+    if (!m) return false;
+    if (m.taughtIn === 1) return !(prof && prof.tut1);
+    if (m.taughtIn === 2) return !(prof && prof.tut2);
+    return true;
+  };
   var SCENE = { car: 'scene-car', smoke: 'scene-hummer', hack: 'scene-hack', police: 'scene-police', lily: 'scene-lily', card: 'scene-lily', hush: 'scene-hush' };
   // 引擎事件 → 第一次碰到的機制 id（沒有就 null）。me＝自己這一方的 side（單人＝0）。純函式。
   BA.mechFromEvent = function (e, me) {
     if (!e) return null;
     switch (e.type) {
       case 'fx': return e.fx === 'SWAP' && !e.back && e.side === me ? 'swap' : null;
-      case 'deal': return e.side === me && e.card && e.card.joker ? 'joker' : null;
+      case 'deal': { // 一張牌只回一個機制：鬼牌 > 陷阱 > 長按 > 甩牌 > 能量（其餘留給之後的牌）
+        var c = e.side === me && e.card;
+        if (!c) return null;
+        return c.joker ? 'joker' : c.trap ? 'trap' : c.hold ? 'hold' : c.flick ? 'flick' : c.fx === 'RES' ? 'energy' : null;
+      }
+      case 'link': return e.on && (e.side === me || e.side === -1) ? 'harmony' : null;
+      case 'castQueued': return e.to === me && e.from !== me && BA.MECHS['nova-' + e.id] ? 'nova-' + e.id : null;
       case 'law': return e.law && e.law !== 'SEVEN' && BA.MECHS['law-' + e.law] ? 'law-' + e.law : null;
       case 'slapResult': return e.side === me && e.res === 'late' ? 'judge' : null;
-      case 'rhythm': return e.side === me && e.kind === 'holdFail' && !e.early ? 'overflow' : null;
+      case 'rhythm':
+        if (e.side !== me) return null;
+        return e.kind === 'holdFail' && !e.early ? 'overflow' : e.kind === 'off' ? 'onbeat' : e.kind === 'fever' ? 'fever' : null;
       case 'flickCover': return e.side === me ? 'covered' : null;
       case 'sceneGo': return SCENE[e.kind] || null;
       case 'petAct': return e.side === me ? 'pet' : null;

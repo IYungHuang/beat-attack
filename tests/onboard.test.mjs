@@ -16,6 +16,40 @@ test('機制表：每項都有名稱、一行提示（≤ 24 字）、說明；�
   for (const id of ['twin', 'onbeat', 'hold', 'law-SEVEN', 'trap', 'energy', 'harmony', 'ability', 'flick', 'fever']) assert.ok(BA.MECHS[id] && BA.MECHS[id].taughtIn, id + ' 教學已教');
 });
 
+test('mechFromEvent：曲中提示新來源（教學教過的機制、NOVA 干擾）', () => {
+  const f = BA.mechFromEvent;
+  assert.equal(f({ type: 'link', side: -1, on: true }, 0), 'harmony');
+  assert.equal(f({ type: 'link', side: -1, on: false }, 0), null);
+  assert.equal(f({ type: 'deal', side: 0, card: { trap: true } }, 0), 'trap');
+  assert.equal(f({ type: 'deal', side: 0, card: { hold: true, flick: 'L' } }, 0), 'hold', '長按優先於甩牌');
+  assert.equal(f({ type: 'deal', side: 0, card: { flick: 'L' } }, 0), 'flick');
+  assert.equal(f({ type: 'deal', side: 0, card: { fx: 'RES' } }, 0), 'energy');
+  assert.equal(f({ type: 'deal', side: 1, card: { trap: true } }, 0), null);
+  assert.equal(f({ type: 'deal', side: 0, card: { joker: true, trap: true } }, 0), 'joker', '鬼牌優先');
+  assert.equal(f({ type: 'rhythm', side: 0, kind: 'off' }, 0), 'onbeat');
+  assert.equal(f({ type: 'rhythm', side: 0, kind: 'fever' }, 0), 'fever');
+  assert.equal(f({ type: 'rhythm', side: 1, kind: 'fever' }, 0), null);
+  assert.equal(f({ type: 'castQueued', from: 1, to: 0, id: 'FOG' }, 0), 'nova-FOG');
+  assert.equal(f({ type: 'castQueued', from: 0, to: 1, id: 'FOG' }, 0), null, '自己放的不算');
+  assert.equal(f({ type: 'castQueued', from: 1, to: 0, id: 'CLEANSE' }, 0), null, '沒有提示的卡');
+  for (const id of ['FOG', 'FAKE', 'LOCK', 'REVERSE', 'STEAL', 'SKIM']) {
+    const m = BA.MECHS['nova-' + id];
+    assert.ok(m && m.nova && m.name && m.tip && m.desc, 'nova-' + id);
+    assert.ok(m.tip.length <= 24, `nova-${id} 提示 ≤ 24 字（${m.tip.length}）`);
+  }
+});
+
+test('mechTipWanted：教學教過的只在沒做該教學時提示', () => {
+  const w = BA.mechTipWanted;
+  assert.equal(w('harmony', { tut1: true, tut2: false }), true);
+  assert.equal(w('harmony', { tut1: true, tut2: true }), false);
+  assert.equal(w('trap', { tut1: false }), true);
+  assert.equal(w('trap', { tut1: true }), false);
+  assert.equal(w('nova-FOG', { tut1: true, tut2: true }), true);
+  assert.equal(w('swap', { tut1: true, tut2: true }), true);
+  assert.equal(w('nope', {}), false);
+});
+
 test('mechFromEvent：引擎事件 → 第一次碰到的機制（只看自己這一方）', () => {
   const f = BA.mechFromEvent;
   assert.equal(f({ type: 'fx', side: 0, fx: 'SWAP' }, 0), 'swap');
