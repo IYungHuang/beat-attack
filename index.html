@@ -1877,50 +1877,93 @@ body.reduced-motion #mechTip { animation: none; }
 .mech-ring { outline: 3px solid var(--link); outline-offset: 4px; box-shadow: 0 0 0 0 var(--link); animation: mechRing 1s ease-out infinite; }
 @keyframes mechRing { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--link) 70%, transparent); } 100% { box-shadow: 0 0 0 14px transparent; } }
 body.reduced-motion .mech-ring { animation: none; }
-/* 本機玩家與存檔位：誰在值班（A 地球卷宗風；設計 docs/superpowers/specs/2026-12-09-players-and-save-slots-design.md） */
-#playerPick { position: fixed; inset: 0; z-index: 150000; background: #1b1712; color: #e9dfc9; overflow: auto; font-family: 'IBM Plex Mono', ui-monospace, monospace; }
+/* 本機玩家與存檔位：誰在值班（地球桌面實物風：人事卡、紅色任務卷宗、紙膠帶標籤、木頭印章；素材 assets/art/earth-desk/） */
+#playerPick { --hand: 'HanziPen TC', 'Yuppy TC', 'Wawati TC', var(--f-body); position: fixed; inset: 0; z-index: 150000; overflow: auto; color: #efe4c8; font-family: var(--f-body);
+  background: linear-gradient(rgba(10, 7, 4, .45), rgba(10, 7, 4, .62)), #1a130c url(assets/art/earth-desk/desk-top.webp) center / cover no-repeat; }
 #playerPick[hidden] { display: none; }
-#playerPick .pp-wrap { max-width: 1152px; margin: 0 auto; padding: 40px 48px; display: flex; flex-direction: column; gap: 26px; box-sizing: border-box; min-height: 100%; }
+#playerPick .pp-wrap { max-width: 1180px; margin: 0 auto; padding: 34px 48px 28px; display: flex; flex-direction: column; gap: 22px; box-sizing: border-box; min-height: 100%; }
 #playerPick .pp-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; }
-#playerPick .pp-tag, #playerPick .pp-note, #playerPick .pp-label { font-size: 13px; letter-spacing: 2px; color: #b9a98a; }
-#playerPick h1 { margin: 6px 0 0; font-family: 'Noto Serif TC', serif; font-weight: 900; font-size: clamp(32px, 5vw, 52px); color: #f3ead6; }
-#playerPick .pp-players { display: flex; gap: 20px; flex-wrap: wrap; align-items: stretch; }
-#playerPick .pp-player { width: 200px; padding: 16px 18px; background: #d9ccad; color: #1b1712; border: 0; border-top: 10px solid #6f6553; font: inherit; text-align: left; display: flex; flex-direction: column; gap: 6px; cursor: pointer; transform: rotate(1deg); }
-#playerPick .pp-player:nth-child(odd) { transform: rotate(-1.2deg); }
-#playerPick .pp-player.is-sel { background: #efe4c8; border-top-color: #c8382c; box-shadow: 0 8px 0 #0e0b08; outline: 3px solid #e2b44a; outline-offset: 3px; }
-#playerPick .pp-player small { font-size: 12px; letter-spacing: 1px; }
-#playerPick .pp-player b { font-family: 'Noto Serif TC', serif; font-size: 28px; font-weight: 900; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#playerPick .pp-add { width: 200px; min-height: 110px; background: transparent; color: #e9dfc9; border: 2px dashed #8a7d63; font: inherit; font-size: 15px; cursor: pointer; }
+#playerPick .pp-tag { font-size: 12px; letter-spacing: 3px; color: #cdbb94; text-shadow: 0 1px 2px #000; }
+#playerPick h1 { margin: 6px 0 0; font-family: 'Noto Serif TC', serif; font-weight: 900; font-size: clamp(32px, 5vw, 54px); color: #f3e8cf; text-shadow: 0 3px 0 rgba(0, 0, 0, .55), 0 0 24px rgba(0, 0, 0, .6); }
+/* 紙膠帶標籤（同結算頁桌上物件的標籤） */
+#playerPick .pp-tape, #playerPick .pp-go:not(.pp-open), #playerPick .pp-burn, #playerPick .pp-link, #playerPick .pp-note {
+  display: inline-block; white-space: nowrap; padding: 6px 14px 7px; border: 0; cursor: pointer; font: 700 16px/1.1 var(--hand); letter-spacing: .05em; color: #1c1309; background: rgba(222, 206, 160, .95);
+  clip-path: polygon(0 8%, 3% 0, 6% 10%, 9% 2%, 12% 0, 88% 0, 91% 8%, 94% 0, 97% 6%, 100% 0, 100% 92%, 97% 100%, 94% 90%, 91% 100%, 88% 94%, 12% 100%, 9% 92%, 6% 100%, 3% 90%, 0 100%);
+  filter: drop-shadow(2px 3px 3px rgba(0, 0, 0, .5)); transform: rotate(-2deg); transition: transform .15s ease; min-height: 0; }
+#playerPick .pp-note { cursor: default; font-size: 14px; transform: rotate(1.5deg); }
+#playerPick .pp-burn { color: #f3e6c4; background: #8e2216; transform: rotate(3deg); font-size: 14px; }
+#playerPick .pp-go:not(.pp-open):hover, #playerPick .pp-go:not(.pp-open):focus-visible, #playerPick .pp-burn:hover, #playerPick .pp-burn:focus-visible, #playerPick .pp-link:hover, #playerPick .pp-link:focus-visible { transform: translateY(-3px) rotate(0); outline: none; }
+#playerPick .is-last .pp-go:not(.pp-open) { color: #fff; background: #c8382c; font-size: 18px; }
+/* 人事卡（personnel-card.webp，700×884）：照片框放名字第一個字，橫線上寫名字 */
+#playerPick .pp-players { display: flex; gap: 26px; flex-wrap: wrap; align-items: flex-end; padding-top: 10px; }
+#playerPick .pp-player, #playerPick .pp-add { position: relative; isolation: isolate; width: 168px; aspect-ratio: 700 / 884; padding: 0; border: 0; background: none; cursor: pointer; color: #2a1d10; font-family: var(--hand); text-align: left;
+  transform: rotate(var(--r, -2deg)); transition: transform .18s ease; }
+#playerPick .pp-player::after, #playerPick .pp-add::after { content: ''; position: absolute; inset: 0; z-index: -1; background: url(assets/art/earth-desk/personnel-card.webp) center / 100% 100% no-repeat; filter: drop-shadow(8px 10px 7px rgba(0, 0, 0, .6)); transition: filter .18s ease; }
+#playerPick .pp-player:nth-child(even) { --r: 2.5deg; }
+#playerPick .pp-player:hover, #playerPick .pp-player:focus-visible { transform: translateY(-6px) rotate(calc(var(--r, -2deg) * .5)); outline: none; }
+#playerPick .pp-player.is-sel { transform: translateY(-12px) rotate(0deg); }
+#playerPick .pp-player.is-sel::after { filter: drop-shadow(16px 20px 10px rgba(0, 0, 0, .55)) brightness(1.08); }
+#playerPick .pp-player.is-sel::before { content: ''; position: absolute; left: 50%; top: -14px; width: 30px; height: 30px; margin-left: -15px; background: url(assets/art/earth-desk/pin-red.webp) center / contain no-repeat; filter: drop-shadow(2px 3px 2px rgba(0, 0, 0, .6)); }
+#playerPick .pp-photo { position: absolute; left: 8%; top: 6.5%; width: 22%; height: 24%; display: flex; align-items: center; justify-content: center; font: 900 34px/1 'Noto Serif TC', serif; color: rgba(60, 40, 22, .75); }
+#playerPick .pp-no { position: absolute; left: 35%; top: 5.5%; font-size: 11px; letter-spacing: 1px; }
+#playerPick .pp-player b { position: absolute; left: 35%; right: 7%; top: 16%; font: 700 24px/1.2 var(--hand); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#playerPick .pp-meta { position: absolute; left: 9%; right: 8%; top: 38%; font-size: 14px; line-height: 1.6; }
+#playerPick .pp-meta i { display: block; font-style: normal; color: #8e2216; }
+#playerPick .pp-add { opacity: .55; --r: 3deg; }
+#playerPick .pp-add::after { filter: sepia(.4) brightness(.8) drop-shadow(6px 8px 6px rgba(0, 0, 0, .5)); }
+#playerPick .pp-add span { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%) rotate(-4deg); white-space: nowrap; font: 700 18px/1 var(--hand); }
+#playerPick .pp-add:hover, #playerPick .pp-add:focus-visible { opacity: .9; outline: none; }
+/* 紅色任務卷宗（mission-folder.webp，422×480）：標籤紙上寫進度 */
 #playerPick .pp-slots-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
-#playerPick .pp-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
-#playerPick .pp-slot { background: #e3d7b9; color: #1b1712; padding: 18px 20px; display: flex; flex-direction: column; gap: 8px; }
-#playerPick .pp-slot.is-last { background: #efe4c8; outline: 3px solid #e2b44a; outline-offset: 4px; }
-#playerPick .pp-slot.is-empty { background: transparent; color: #e9dfc9; border: 2px dashed #8a7d63; justify-content: center; }
-#playerPick .pp-slot-top { display: flex; justify-content: space-between; font-size: 12px; }
-#playerPick .pp-slot-top em { color: #c8382c; font-style: normal; font-weight: 600; }
-#playerPick .pp-slot b { font-family: 'Noto Serif TC', serif; font-size: 24px; font-weight: 900; }
-#playerPick .pp-acts { display: flex; gap: 10px; margin-top: 4px; }
-#playerPick button { min-height: 44px; }
-#playerPick .pp-go { flex: 1; background: #1b1712; color: #efe4c8; border: 0; font: inherit; font-size: 15px; cursor: pointer; }
-#playerPick .pp-slot.is-last .pp-go { background: #c8382c; color: #fff; font-weight: 600; }
-#playerPick .pp-slot.is-empty .pp-go { background: transparent; color: #e9dfc9; border: 1px solid #e9dfc9; }
-#playerPick .pp-burn, #playerPick .pp-link { padding: 0 14px; background: transparent; color: inherit; border: 1px solid currentColor; font: inherit; font-size: 13px; cursor: pointer; }
-#playerPick .pp-foot { margin-top: auto; display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; font-size: 13px; color: #b9a98a; }
-#playerPick .pp-forced { background: #c8382c; color: #fff; padding: 10px 14px; font-size: 14px; }
-#ppDialog { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(14, 11, 8, .72); z-index: 1; }
+#playerPick .pp-label { font: 700 20px/1.2 var(--hand); color: #efe4c8; text-shadow: 0 2px 3px #000; }
+#playerPick .pp-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; justify-items: center; }
+#playerPick .pp-slot { position: relative; display: flex; flex-direction: column; align-items: center; gap: 12px; width: 100%; max-width: 250px; }
+#playerPick .pp-open { position: relative; isolation: isolate; width: 100%; aspect-ratio: 422 / 480; padding: 0; border: 0; background: none; cursor: pointer; color: #2a1d10; font-family: var(--hand);
+  transform: rotate(var(--r, 1.5deg)); transition: transform .18s ease; }
+#playerPick .pp-open::after { content: ''; position: absolute; inset: 0; z-index: -1; background: url(assets/art/earth-desk/mission-folder.webp) center / 100% 100% no-repeat; filter: drop-shadow(10px 12px 8px rgba(0, 0, 0, .6)); transition: filter .18s ease, opacity .18s ease; }
+#playerPick .pp-slot:nth-child(2) .pp-open { --r: -2deg; }
+#playerPick .pp-open:hover, #playerPick .pp-open:focus-visible { transform: translateY(-8px) rotate(0); outline: none; }
+#playerPick .pp-open:hover::after, #playerPick .pp-open:focus-visible::after { filter: drop-shadow(18px 22px 11px rgba(0, 0, 0, .5)) brightness(1.06); }
+#playerPick .pp-slot.is-last .pp-open::after { filter: drop-shadow(10px 12px 8px rgba(0, 0, 0, .6)) drop-shadow(0 0 14px rgba(255, 196, 92, .55)); }
+#playerPick .pp-open .pp-num { position: absolute; left: 10%; top: 8%; font: 700 15px/1 var(--hand); color: rgba(240, 222, 190, .8); transform: rotate(-3deg); }
+#playerPick .pp-open .pp-title { position: absolute; left: 10%; right: 14%; top: 45%; padding: 5px 8px 6px; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font: 700 clamp(13px, 1.6vw, 20px)/1.1 var(--hand); color: #1c1309; background: rgba(226, 212, 170, .96); box-shadow: 2px 3px 4px rgba(0, 0, 0, .45); transform: rotate(-2deg); }
+#playerPick .pp-open .pp-info { position: absolute; left: 8%; right: 14%; top: 60%; font: 700 15px/1.5 var(--hand); color: #f3e6c4; text-shadow: 0 1px 2px rgba(0, 0, 0, .8); }
+#playerPick .pp-open .pp-here { position: absolute; left: 6%; bottom: 10%; padding: 3px 9px; font: 700 13px/1.1 var(--hand); color: #1c1309; background: #e2b44a; transform: rotate(-4deg); }
+#playerPick .pp-slot.is-empty .pp-open::after { opacity: .4; filter: grayscale(.85) brightness(.7) drop-shadow(8px 10px 6px rgba(0, 0, 0, .5)); }
+#playerPick .pp-slot.is-empty .pp-open:hover::after, #playerPick .pp-slot.is-empty .pp-open:focus-visible::after { opacity: .7; }
+#playerPick .pp-slot.is-empty .pp-num { color: rgba(240, 222, 190, .55); }
+#playerPick .pp-acts { display: flex; gap: 14px; align-items: center; justify-content: center; }
+#playerPick .pp-foot { margin-top: auto; display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; font-size: 13px; color: #d8c8a4; text-shadow: 0 1px 2px #000; }
+#playerPick .pp-forced { align-self: flex-start; padding: 8px 16px; font: 700 16px/1.3 var(--hand); color: #fff; background: #8e2216; transform: rotate(-1deg); box-shadow: 3px 4px 6px rgba(0, 0, 0, .5); }
+/* 確認紙條：一張舊紙；銷毀時旁邊放木頭印章 */
+#ppDialog { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(10, 7, 4, .66); z-index: 1; }
 #ppDialog[hidden] { display: none; }
-#ppDialog .pp-card { width: min(420px, calc(100% - 32px)); background: #efe4c8; color: #1b1712; padding: 24px; display: flex; flex-direction: column; gap: 12px; border-top: 10px solid #c8382c; box-sizing: border-box; }
-#ppDialog h2 { margin: 0; font-family: 'Noto Serif TC', serif; font-size: 24px; font-weight: 900; }
-#ppDialog input { min-height: 44px; padding: 0 12px; border: 2px solid #1b1712; background: #fff8e8; font: inherit; font-size: 18px; letter-spacing: 4px; box-sizing: border-box; }
-#ppDialog label { font-size: 14px; }
-#ppDialog .pp-err { color: #8f2219; font-size: 13px; }
-#ppDialog .pp-warn { color: #8f2219; font-weight: 600; font-size: 14px; }
-#ppDialog .pp-fine { color: #5c5240; font-size: 12px; }
-#ppDialog .pp-acts button { flex: 1; font: inherit; font-size: 15px; cursor: pointer; border: 1px solid #1b1712; background: transparent; color: #1b1712; }
-#ppDialog #ppOk { background: #c8382c; color: #fff; border: 0; font-weight: 600; }
-#ppDialog #ppOk:disabled { background: #b9a98a; color: #1b1712; cursor: default; }
-@media (max-width: 900px), (max-height: 520px) { #playerPick .pp-wrap { padding: 16px 20px; gap: 14px; } #playerPick .pp-player, #playerPick .pp-add { width: 150px; min-height: 0; padding: 10px 12px; } #playerPick .pp-player b { font-size: 20px; } #playerPick .pp-slot { padding: 12px; } #playerPick .pp-slot b { font-size: 18px; } }
-@media (max-width: 600px) { #playerPick .pp-grid { grid-template-columns: minmax(0, 1fr); } #playerPick .pp-player, #playerPick .pp-add { width: calc(50% - 10px); } }
+#ppDialog .pp-card { position: relative; width: min(420px, calc(100% - 32px)); padding: 30px 30px 24px; display: flex; flex-direction: column; gap: 12px; box-sizing: border-box; color: #2a1d10; font-family: var(--hand);
+  background: #e4d3ab url(assets/art/earth-desk/tex-paper.webp) center / cover; box-shadow: 10px 14px 18px rgba(0, 0, 0, .6); transform: rotate(-1deg); }
+#ppDialog .pp-card.is-burn::after { content: ''; position: absolute; right: -54px; top: -40px; width: 96px; height: 138px; background: url(assets/art/earth-desk/stamp.webp) center / contain no-repeat; transform: rotate(14deg); filter: drop-shadow(6px 8px 5px rgba(0, 0, 0, .6)); pointer-events: none; }
+#ppDialog h2 { margin: 0; font: 700 24px/1.25 var(--hand); }
+#ppDialog input { min-height: 44px; padding: 0 6px; border: 0; border-bottom: 2px solid #2a1d10; background: transparent; color: #2a1d10; font: 700 22px var(--hand); letter-spacing: 4px; box-sizing: border-box; outline: none; }
+#ppDialog input:focus { border-bottom-color: #c8382c; }
+#ppDialog label { font-size: 15px; }
+#ppDialog .pp-err { color: #8f2219; font-size: 14px; }
+#ppDialog .pp-warn { color: #8f2219; font-weight: 700; font-size: 16px; }
+#ppDialog .pp-fine { color: #5c4a30; font-size: 13px; }
+#ppDialog .pp-acts { justify-content: flex-end; margin-top: 6px; }
+#ppDialog .pp-acts button { min-height: 40px; padding: 6px 16px; border: 0; cursor: pointer; font: 700 16px/1 var(--hand); color: #1c1309; background: rgba(205, 188, 140, .95); box-shadow: 2px 3px 4px rgba(0, 0, 0, .35); transform: rotate(-1.5deg); }
+#ppDialog #ppOk { color: #fff; background: #c8382c; transform: rotate(1.5deg); }
+#ppDialog #ppOk:disabled { color: #4a3a24; background: #b9a98a; cursor: default; }
+#playerPick button { min-height: 0; }
+@media (max-width: 900px), (max-height: 520px) {
+  #playerPick .pp-wrap { padding: 14px 20px; gap: 12px; }
+  #playerPick .pp-players { gap: 16px; }
+  #playerPick .pp-player, #playerPick .pp-add { width: 104px; }
+  #playerPick .pp-photo { font-size: 22px; } #playerPick .pp-player b { font-size: 16px; } #playerPick .pp-no, #playerPick .pp-meta { font-size: 10px; } #playerPick .pp-add span { font-size: 13px; }
+  #playerPick .pp-slot { max-width: 170px; gap: 8px; }
+  #playerPick .pp-open .pp-info { font-size: 12px; } #playerPick .pp-open .pp-title { font-size: 13px; padding: 3px 5px; } #playerPick .pp-open .pp-num { font-size: 12px; } #playerPick .pp-open .pp-here { font-size: 11px; }
+  #playerPick .pp-go:not(.pp-open), #playerPick .pp-burn, #playerPick .pp-link { font-size: 14px; padding: 5px 10px 6px; }
+}
+@media (max-width: 600px) { #playerPick .pp-grid { gap: 14px; } #playerPick .pp-slot { max-width: 112px; } #playerPick .pp-open .pp-info { font-size: 10px; right: 8%; } #playerPick .pp-open .pp-title { font-size: 11px; } #playerPick .pp-acts { flex-direction: column; gap: 8px; } }
+@media (max-height: 520px) { #playerPick .pp-wrap { padding: 8px 20px; gap: 8px; } #playerPick .pp-tag { display: none; } #playerPick h1 { font-size: 26px; margin: 0; } #playerPick .pp-players { padding-top: 6px; gap: 14px; } #playerPick .pp-player, #playerPick .pp-add { width: 82px; } #playerPick .pp-photo { font-size: 17px; } #playerPick .pp-player b { font-size: 13px; } #playerPick .pp-no, #playerPick .pp-meta { font-size: 8px; } #playerPick .pp-label { font-size: 15px; } #playerPick .pp-slot { max-width: 124px; gap: 6px; } #playerPick .pp-open .pp-info { font-size: 10px; } #playerPick .pp-open .pp-title { font-size: 11px; } #playerPick .pp-open .pp-num, #playerPick .pp-open .pp-here { font-size: 9px; } #playerPick .pp-go:not(.pp-open), #playerPick .pp-burn, #playerPick .pp-link, #playerPick .pp-note { font-size: 12px; padding: 4px 8px 5px; } #playerPick .pp-foot { font-size: 11px; } }
 #coach .ctop { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
 #coach .cstep { font-family: var(--f-display); font-size: 11px; letter-spacing: .14em; color: var(--link); }
 #coach .ctext { font-size: 15px; line-height: 1.6; }
@@ -8423,7 +8466,7 @@ function openPlayerPick() {
   PP.open = true; PP.sel = r.last.player; PP.unlocked.add(r.last.player);
   renderPlayerPick();
   $('#playerPick').hidden = false;
-  const go = $('#playerPick .pp-slot.is-last .pp-go') || $('#playerPick .pp-go');
+  const go = $('#playerPick .pp-slot.is-last .pp-open') || $('#playerPick .pp-open');
   if (go) go.focus();
 }
 function closePlayerPick() {
@@ -8444,15 +8487,16 @@ function renderPlayerPick() {
   const players = r.players.map((p, i) => {
     const n = P.filledSlots(localStorage, p.id);
     const sub = p.id === r.last.player ? t('save.lastTag') : (p.pinHash ? t('save.hasPin') : '');
-    return `<button type="button" class="pp-player${p.id === PP.sel ? ' is-sel' : ''}" data-id="${ppEsc(p.id)}"><small>${ppEsc(t('save.cardNo', { n: String(i + 1).padStart(2, '0') }))}${sub ? ' · ' + ppEsc(sub) : ''}</small><b>${ppEsc(p.name)}</b><small>${ppEsc(t('save.dossierCount', { n }))}</small></button>`;
+    return `<button type="button" class="pp-player${p.id === PP.sel ? ' is-sel' : ''}" data-id="${ppEsc(p.id)}"><span class="pp-photo" aria-hidden="true">${ppEsc([...p.name][0] || '')}</span><span class="pp-no">${ppEsc(t('save.cardNo', { n: String(i + 1).padStart(2, '0') }))}</span><b>${ppEsc(p.name)}</b><span class="pp-meta">${ppEsc(t('save.dossierCount', { n }))}${sub ? `<i>${ppEsc(sub)}</i>` : ''}</span></button>`;
   }).join('');
-  const add = r.players.length < P.MAX_PLAYERS ? `<button type="button" class="pp-add">＋ ${ppEsc(t('save.addPlayer'))}</button>` : '';
+  const add = r.players.length < P.MAX_PLAYERS ? `<button type="button" class="pp-add"><span>＋ ${ppEsc(t('save.addPlayer'))}</span></button>` : '';
   const slots = [1, 2, 3].map((n) => {
     const sm = P.slotSummary(localStorage, PP.sel, n);
     const isLast = !PP.forced && PP.sel === r.last.player && n === r.last.slot;
-    if (!sm) return `<div class="pp-slot is-empty" data-slot="${n}"><div class="pp-slot-top"><span>${ppEsc(t('save.emptyDossier', { n }))}</span></div><div class="pp-acts"><button type="button" class="pp-go">${ppEsc(t('save.newDossier'))}</button></div></div>`;
+    if (!sm) return `<div class="pp-slot is-empty" data-slot="${n}"><button type="button" class="pp-open" aria-label="${ppEsc(t('save.emptyDossier', { n }) + ' · ' + t('save.newDossier'))}"><span class="pp-num">${ppEsc(t('save.emptyDossier', { n }))}</span></button><div class="pp-acts"><button type="button" class="pp-go">${ppEsc(t('save.newDossier'))}</button></div></div>`;
     const title = sm.day ? t('save.earthDay', { n: sm.day }) : t('save.freeMode');
-    return `<div class="pp-slot${isLast ? ' is-last' : ''}" data-slot="${n}"><div class="pp-slot-top"><span>${ppEsc(t('save.dossierNo', { n }))}</span>${isLast ? `<em>${ppEsc(t('save.lastPlace'))}</em>` : ''}</div><b>${ppEsc(title)}</b><span>${ppEsc(t('save.coinsAt', { coins: sm.coins.toLocaleString(), when: ppWhen(sm.savedAt) }))}</span><div class="pp-acts"><button type="button" class="pp-go">${ppEsc(t('save.continue'))}${isLast ? ' ⏎' : ''}</button><button type="button" class="pp-burn">${ppEsc(t('save.burn'))}</button></div></div>`;
+    const info = t('save.coinsAt', { coins: sm.coins.toLocaleString(), when: ppWhen(sm.savedAt) });
+    return `<div class="pp-slot${isLast ? ' is-last' : ''}" data-slot="${n}"><button type="button" class="pp-open" aria-label="${ppEsc(t('save.dossierNo', { n }) + ' · ' + title + ' · ' + info)}"><span class="pp-num">${ppEsc(t('save.dossierNo', { n }))}</span><span class="pp-title">${ppEsc(title)}</span><span class="pp-info">${ppEsc(info).replace(' · ', '<br>')}</span>${isLast ? `<span class="pp-here">${ppEsc(t('save.lastPlace'))}</span>` : ''}</button><div class="pp-acts"><button type="button" class="pp-go">${ppEsc(t('save.continue'))}${isLast ? ' ⏎' : ''}</button><button type="button" class="pp-burn">${ppEsc(t('save.burn'))}</button></div></div>`;
   }).join('');
   $('#playerPick').innerHTML = `<div class="pp-wrap">
     <div class="pp-head"><div><div class="pp-tag">${ppEsc(t('save.pickTag'))}</div><h1 id="ppTitle">${ppEsc(t('save.pickTitle'))}</h1></div><span class="pp-note">${ppEsc(t('save.deviceNote'))}</span></div>
@@ -8471,7 +8515,7 @@ function ppDialog(mode, data) {
   else if (mode === 'delPlayer') body = `<span class="pp-fine">${ppEsc(t('save.delPlayerTag', { name: data.player.name }))}</span><h2>${ppEsc(t('save.delPlayerTitle'))}</h2><label for="ppName">${ppEsc(t('save.delPlayerType', { name: data.player.name }))}</label><input id="ppName" autocomplete="off"><span class="pp-warn">${ppEsc(t('save.cannotUndo'))}</span>`;
   else if (mode === 'add') body = `<h2>${ppEsc(t('save.newTitle'))}</h2><label for="ppNewName">${ppEsc(t('save.newName'))}</label><input id="ppNewName" maxlength="16" autocomplete="off"><label for="ppNewPin">${ppEsc(t('save.newPin'))}</label><input id="ppNewPin" type="password" inputmode="numeric" maxlength="4" autocomplete="off"><span class="pp-err" id="ppNewErr" hidden></span>`;
   const okLabel = mode === 'burn' || mode === 'delPlayer' ? t('save.delete') : t('save.ok');
-  d.innerHTML = `<div class="pp-card" role="alertdialog" aria-modal="true">${body}<div class="pp-acts"><button type="button" id="ppCancel">${ppEsc(t('save.cancel'))} Esc</button><button type="button" id="ppOk"${mode === 'delPlayer' ? ' disabled' : ''}>${ppEsc(okLabel)}</button></div></div>`;
+  d.innerHTML = `<div class="pp-card${mode === 'burn' ? ' is-burn' : ''}" role="alertdialog" aria-modal="true">${body}<div class="pp-acts"><button type="button" id="ppCancel">${ppEsc(t('save.cancel'))} Esc</button><button type="button" id="ppOk"${mode === 'delPlayer' ? ' disabled' : ''}>${ppEsc(okLabel)}</button></div></div>`;
   d.hidden = false;
   const f = d.querySelector('input') || $('#ppCancel'); if (f) f.focus();
 }
@@ -8517,7 +8561,7 @@ $('#playerPick').addEventListener('click', (e) => {
   if (b.id === 'ppDelPlayer') { const p = r.players.find((x) => x.id === PP.sel); if (p) ppDialog('delPlayer', { player: p }); return; }
   const slotEl = b.closest('.pp-slot'); if (!slotEl) return;
   const slot = +slotEl.dataset.slot;
-  if (b.classList.contains('pp-go')) {
+  if (b.classList.contains('pp-go') || b.classList.contains('pp-open')) {
     if (!PP.forced && PP.sel === r.last.player && slot === r.last.slot && BA.players.slotSummary(localStorage, PP.sel, slot)) return closePlayerPick();
     return switchToSlot(PP.sel, slot);
   }
