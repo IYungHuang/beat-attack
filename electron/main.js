@@ -1,4 +1,4 @@
-// Electron 殼：把 dist/pages 靜態站用本機 http 伺服器（127.0.0.1、隨機埠）提供給視窗。
+// Electron 殼：把 dist/pages 靜態站用本機 http 伺服器（127.0.0.1、固定埠 47613，存檔才會留著）提供給視窗。
 // 不用 file://：音訊／譜面 fetch 與 Range 請求在 file:// 下會失敗。遊戲引擎與規則完全不動。
 const { app, BrowserWindow, Menu, shell } = require('electron');
 const http = require('node:http');
@@ -13,6 +13,7 @@ const MIME = {
   '.glb': 'model/gltf-binary', '.gltf': 'model/gltf+json', '.woff2': 'font/woff2', '.wasm': 'application/wasm',
 };
 
+const FIXED_PORT = 47613; // 存檔跟著這個網址；不要改，改了玩家的桌面版存檔會找不到
 function startServer() {
   return new Promise((resolve, reject) => {
     const srv = http.createServer((req, res) => {
@@ -37,8 +38,12 @@ function startServer() {
         }
       });
     });
-    srv.once('error', reject);
-    srv.listen(0, '127.0.0.1', () => resolve(srv));
+    // 固定埠：localStorage 依網址（含埠）分開存，隨機埠會讓每次開遊戲都是新存檔。被占用時才退回隨機埠（那一次的存檔會在別處）
+    srv.once('error', (e) => {
+      if (e && e.code === 'EADDRINUSE') { srv.once('error', reject); srv.listen(0, '127.0.0.1', () => resolve(srv)); return; }
+      reject(e);
+    });
+    srv.listen(FIXED_PORT, '127.0.0.1', () => resolve(srv));
   });
 }
 

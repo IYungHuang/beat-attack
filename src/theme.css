@@ -568,6 +568,8 @@ body.reduced-motion .home-deck.is-open > .sub-btn::before { animation: none; }
   padding: 4px 10px 5px; font: 700 14px/1.1 'HanziPen TC', 'Yuppy TC', 'Wawati TC', var(--f-body); letter-spacing: .04em; color: #1c1309;
   background: rgba(214,198,152,.94); box-shadow: 2px 3px 6px rgba(0,0,0,.55);
 }
+/* 3D 海報牆：海報還在從卷軸飛出來（或圖還沒載好）時，膠帶先不貼，免得浮在空中 */
+#menu.wall-gl .home-deck > .sub-btn:not(.wall-settled) .lock-tag { visibility: hidden; }
 #menu.wall-gl .btn-hero-match:focus-visible { outline: none; }
 
 /* ---------- W35 地球選曲：掛繩上的舊案（試作） ----------

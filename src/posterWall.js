@@ -290,10 +290,11 @@
         const pw = el.offsetWidth * pose.scale, ph = el.offsetHeight * pose.scale;
         const tx = r.left + r.width / 2 - box.left, ty = box.height - (r.top + r.height / 2 - box.top);
         let px = tx, py = ty, rot = -pose.angle, roll = 0, clip = 0, alpha = 1;
+        let settled = !!it.common.tMap.value; // 這張海報已畫在定位：圖載好、也不在從卷軸飛出來的途中（貼在上面的 DOM 標籤看這個）
         if (unrollState) {
           const delay = it.order * 95, dur = 780;
           const raw = (elapsed - delay) / dur;
-          if (raw < 1) anyUnrolling = true;
+          if (raw < 1) { anyUnrolling = true; settled = false; }
           if (raw <= 0) {
             alpha = 0; roll = 1; clip = 1;
           } else if (raw < 1) {
@@ -333,6 +334,7 @@
             }
           }
         }
+        if (it.settled !== settled) { it.settled = settled; el.classList.toggle('wall-settled', settled); }
         it.common.uRoll.value = roll;
         it.common.uClip.value = clip;
         it.common.uAlpha.value = alpha;
