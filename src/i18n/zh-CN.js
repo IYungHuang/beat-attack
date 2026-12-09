@@ -1,5 +1,9 @@
 // 简体中文：机器翻译，待校对
 globalThis.BA.i18n.register('zh-CN', {
+  'story.nudge.title': '阿哲塞来的纸条',
+  'story.nudge.body': '第一单别空手上。先下地下室练手，跟着录音带拍一轮——十分钟就好，NOVA 不会等你边打边学。',
+  'story.nudge.go': '去练手',
+  'story.nudge.skip': '我懂，直接上',
   'results.moreBelow': '↓ 下面还有',
   'menu.lockTut': '完成教学 1·2 解锁',
   'settings.title': '⚙️ 系统设置 // SETTINGS',

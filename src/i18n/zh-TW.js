@@ -1,5 +1,9 @@
 // 繁體中文（原文）
 globalThis.BA.i18n.register('zh-TW', {
+  'story.nudge.title': '阿哲塞來的紙條',
+  'story.nudge.body': '第一單別空手上。先下地下室練手，跟著錄音帶拍一輪——十分鐘就好，NOVA 不會等你邊打邊學。',
+  'story.nudge.go': '去練手',
+  'story.nudge.skip': '我懂，直接上',
   'results.moreBelow': '↓ 下面還有',
   'menu.lockTut': '完成教學 1·2 解鎖',
   'settings.title': '⚙️ 系統設定 // SETTINGS',

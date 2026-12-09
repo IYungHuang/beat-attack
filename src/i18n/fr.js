@@ -1,5 +1,9 @@
 // Français : traduction automatique, à relire par un humain
 globalThis.BA.i18n.register('fr', {
+  'story.nudge.title': "Un mot d'Azhe",
+  'story.nudge.body': "Ne pars pas à froid pour ton premier coup. Descends au sous-sol t'entraîner sur la cassette — dix minutes, pas plus. NOVA ne t'attendra pas pendant que tu apprends.",
+  'story.nudge.go': "S'entraîner",
+  'story.nudge.skip': 'Je gère — on y va',
   'results.moreBelow': '↓ Suite en bas',
   'menu.lockTut': 'Terminez les tutoriels 1·2 pour débloquer',
   'settings.title': '⚙️ Paramètres',
