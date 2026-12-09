@@ -3,6 +3,8 @@
 > 本文件記錄遊戲定名 **`UMBRA PULSE｜蝕脈`** 後，打造遊戲專屬展示字體（`Umbra Pulse` `.woff2`）與客製「蝕脈」字標的設計脈絡、現況盤點、技術管線、待決策項目與驗收標準，供後續工作階段或接手開發者直接接續執行。
 >
 > 建立日期：2026-12-09 · 基準主線：`main`（`8586d6f`）
+>
+> **進度（2026-12-09）**：製作人拍板風格 A、範圍＝片名（對局飄字維持原樣：遊戲沒有大字判定畫面，飄字 14～26px 記號看不出來）、「蝕脈」用 SVG 字標。v0.2 已整合（分支 `feat/umbra-pulse-font-specimen`）：字體與字標內嵌在 `src/brandFont.css`（因 file:// 會擋外部字體與遮罩），Google Fonts 不再載入 Cinzel。工具與重建步驟見 `tools/font/README.md`，試樣頁 `prototypes/umbra-pulse-font-specimen.html`。
 
 ---
 

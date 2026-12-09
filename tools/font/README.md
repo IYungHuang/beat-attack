@@ -20,6 +20,12 @@ python3 -m venv .venv-font
 .venv-font/bin/python -I tools/font/build_zh_mark.py --src <NotoSerifTC[wght].ttf> --out assets/art/brand/umbra-zh-mark-sm.svg --gap 130
 ```
 
+改完字體或字標後，要再產生遊戲用的內嵌 CSS（`src/brandFont.css`，file://、網頁、Electron 都能離線載入）：
+
+```bash
+python3 tools/font/embed_brand_css.py
+```
+
 試樣頁：`npm run dev` 後開 `http://localhost:8000/prototypes/umbra-pulse-font-specimen.html`。
 
 ## 品牌記號在哪裡調
