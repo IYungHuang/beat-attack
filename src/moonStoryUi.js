@@ -411,7 +411,7 @@
           if (cfg && cfg.mode === 'secret') {
             const res = mutate((cur) => BA.story.performOffDuty(cur, 'secret'));
             if (isMoonSilence) redraw(v);
-            statusEl.innerHTML = `<div class="moon-quote-box"><strong>已寫入暗線紀錄：${cfg.secretClue}</strong><br>${isMoonSilence ? '背面陣列對地球頻道維持完全靜默（0.00 Hz）——這就是神聖性的最後一道防線。' : '已封存原始誤差座標。'}</div>
+            statusEl.innerHTML = `<div class="moon-quote-box"><strong>已寫入暗線紀錄：${cfg.title || '大穹頂密錄'}</strong><br>${isMoonSilence ? '背面陣列對地球頻道維持完全靜默（0.00 Hz）——這就是神聖性的最後一道防線。' : '已封存原始誤差座標。'}</div>
               <button type="button" class="moon-btn-primary" id="moonCalBackOff">返回休班總覽 →</button>`;
             dlg.querySelector('#moonCalBackOff').onclick = () => openOffDuty(null);
             if (!res || !res.ok) statusEl.innerHTML = '<p>休班空檔不足或已紀錄過此暗線。</p>';

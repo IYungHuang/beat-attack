@@ -10,6 +10,11 @@
     { id: 'SCORCH', name: '灼痕・每一筆我都記得',   token: '打火機',     effect: '高壓施壓：提高對手出牌所需的能量費用。' },
   ];
 
+  // 卷宗顯示用：內部代號（FORESIGHT、LUME…）與 AI 數值不給玩家看，換成畫面上的中文名與白話強度
+  const beliefNamesOf = (ids) => (ids || []).map((id) => { const b = BELIEFS.find((x) => x.id === id); return b ? b.name : id; }).join(' ＋ ') || '（未攜帶）';
+  const cardNamesOf = (ids) => (ids || []).map((id) => (CARD_META[id] && CARD_META[id].name) || id).join('、');
+  const novaGuardLabel = (skill) => (skill < 0.3 ? '鬆散' : skill < 0.5 ? '警戒' : skill < 0.7 ? '嚴密' : '全面封鎖');
+
   const CARD_META = {
     FORESIGHT: {
       name: 'IV 先知（預知視界）',
@@ -1475,9 +1480,9 @@
             </div>
             <div class="param-strip" id="storyParamStrip">
               <div><strong>行動狀態預覽：</strong></div>
-              <div>起始能量：${mp.energy}${energyNote} ｜ 踩拍窗：±${mp.rhythm ? mp.rhythm.winMs : 120} ms ｜ NOVA：skill ${mp.ai.skill.toFixed(2)} / cast ${mp.ai.castChance.toFixed(2)}</div>
+              <div>起始能量：${mp.energy}${energyNote} ｜ 踩拍窗：±${mp.rhythm ? mp.rhythm.winMs : 120} ms ｜ NOVA 防線：${novaGuardLabel(mp.ai.skill)}</div>
               <div>桌面／路線增益：${formatTalents(mp.growth)}</div>
-              <div>出戰卡組：${mp.loadout.join('、')} ｜ 出戰信念：<span id="storyPrepPetsLabel">${mp.pets.join(' ＋ ')}</span></div>
+              <div>出戰卡組：${cardNamesOf(mp.loadout)} ｜ 出戰信念：<span id="storyPrepPetsLabel">${beliefNamesOf(mp.pets)}</span></div>
             </div>
             <p style="margin:10px 0 4px 0;"><strong>攜帶 1～2 條信念（可點選切換）：</strong></p>
             <div class="belief-grid" id="storyPrepBeliefWrap">${renderBeliefGridHTML(st)}</div>
@@ -1492,7 +1497,7 @@
       bindBeliefPicker('storyPrepBeliefWrap', 'storyPrepBeliefFeedback', (nextSt) => {
         const updatedMp = BA.story.buildMatchParams(nextSt, { seed: 100 + dd.day });
         const lbl = document.getElementById('storyPrepPetsLabel');
-        if (lbl && updatedMp) lbl.textContent = updatedMp.pets.join(' ＋ ');
+        if (lbl && updatedMp) lbl.textContent = beliefNamesOf(updatedMp.pets);
       });
       document.getElementById('storyCancelStrike').onclick = closeProp;
       document.getElementById('storyLaunchMatch').onclick = () => {
@@ -1762,7 +1767,7 @@
             document.getElementById('storySecretOutcome').innerHTML = `
               <div class="paper-quote-light" style="border-left-color:var(--sd-teal);">
                 <div>${act.dialogue}</div>
-                ${act.secretClue ? `<div style="margin-top:4px;"><strong>已寫入暗線紀錄：</strong>${act.secretClue}</div>` : ''}
+                ${act.secretClue ? `<div style="margin-top:4px;"><strong>已寫入暗線紀錄：</strong>${act.title || '暗線密錄'}</div>` : ''}
               </div>
               <div style="margin-top:12px;">
                 <button type="button" class="paper-btn-red" id="storySecretReturn">返回下班空檔 →</button>

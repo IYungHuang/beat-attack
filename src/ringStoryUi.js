@@ -1018,7 +1018,7 @@
             stage.querySelector('#ringSecretOutcome').innerHTML = `
               <div class="quote-box" style="border-left-color:var(--ring-cyan);">
                 <div>${act.dialogue}</div>
-                ${act.secretClue ? `<div style="margin-top:4px;"><strong>已寫入暗線紀錄：</strong>${act.secretClue}</div>` : ''}
+                ${act.secretClue ? `<div style="margin-top:4px;"><strong>已寫入暗線紀錄：</strong>${act.title || '暗線密錄'}</div>` : ''}
               </div>
               <div style="margin-top:12px;">
                 <button type="button" class="btn-cyan" id="ringSecretReturn">返回休班連線 →</button>

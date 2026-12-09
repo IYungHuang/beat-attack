@@ -1,5 +1,6 @@
 // English: machine translation, needs review
 globalThis.BA.i18n.register('en', {
+  'menu.lockTut': 'Finish Tutorials 1·2 to unlock',
   'settings.title': '⚙️ Settings',
   'settings.close': 'Close settings (ESC)',
   'settings.tab.difficulty': '⚡ Difficulty',

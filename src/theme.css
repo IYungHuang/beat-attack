@@ -561,6 +561,13 @@ body.reduced-motion .home-deck.is-open > .sub-btn::before { animation: none; }
   animation: none !important;
 }
 #menu.wall-gl .home-deck .sub-head b { opacity: 0; }
+/* 教學沒做完時牌組／黑市是鎖住的（3D 紙變灰暗，像是不見了）：貼一張紙膠帶說明為什麼 */
+.home-deck .lock-tag { display: none; }
+.home-deck > .sub-btn:disabled .lock-tag {
+  display: block; position: absolute; left: 50%; top: 42%; z-index: 2; transform: translate(-50%, -50%) rotate(-4deg); white-space: nowrap; pointer-events: none;
+  padding: 4px 10px 5px; font: 700 14px/1.1 'HanziPen TC', 'Yuppy TC', 'Wawati TC', var(--f-body); letter-spacing: .04em; color: #1c1309;
+  background: rgba(214,198,152,.94); box-shadow: 2px 3px 6px rgba(0,0,0,.55);
+}
 #menu.wall-gl .btn-hero-match:focus-visible { outline: none; }
 
 /* ---------- W35 地球選曲：掛繩上的舊案（試作） ----------
@@ -758,7 +765,7 @@ body.reduced-motion .home-deck.is-open > .sub-btn::before { animation: none; }
 
 /* 紙膠帶標籤：貼在物件前方的桌面，不跟著物件動 */
 #songSelect #ssConfirm::after, #songSelect #ssListen::after, #songSelect #ssMute::after, #songSelect #ssBack::after {
-  content: attr(data-tag); position: absolute; left: 50%; top: calc(100% + 8px); white-space: nowrap; pointer-events: none;
+  content: attr(data-tag); position: absolute; left: 50%; top: calc(100% + 8px); white-space: nowrap; pointer-events: auto; cursor: pointer; /* 點紙膠帶標籤＝點物件（偽元素的點擊算在按鈕上） */
   padding: 4px 12px 5px; font: 700 16px/1.1 'HanziPen TC', 'Yuppy TC', 'Wawati TC', var(--f-body); letter-spacing: .06em; color: #1c1309;
   background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='120' height='40'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/><feColorMatrix values='0 0 0 0 .3  0 0 0 0 .22  0 0 0 0 .1  0 0 0 .35 0'/></filter><rect width='120' height='40' filter='url(%23n)'/></svg>"), rgba(214,198,152,.86);
   clip-path: polygon(0 8%, 3% 0, 6% 10%, 9% 2%, 12% 0, 88% 0, 91% 8%, 94% 0, 97% 6%, 100% 0, 100% 92%, 97% 100%, 94% 90%, 91% 100%, 88% 94%, 12% 100%, 9% 92%, 6% 100%, 3% 90%, 0 100%);
@@ -933,7 +940,7 @@ body.reduced-motion .home-deck.is-open > .sub-btn::before { animation: none; }
 #build #btnStart:hover, #build #bBack:hover, #build #btnStart:focus-visible, #build #bBack:focus-visible { transform: none; box-shadow: none; outline: none; }
 #build #btnStart:disabled::before { filter: drop-shadow(16px 10px 7px rgba(0,0,0,.65)) brightness(.55) saturate(.6); }
 #build #btnStart::after, #build #bBack::after {
-  content: attr(data-tag); position: absolute; left: 50%; top: calc(100% + 8px); white-space: nowrap; pointer-events: none;
+  content: attr(data-tag); position: absolute; left: 50%; top: calc(100% + 8px); white-space: nowrap; pointer-events: auto; cursor: pointer; /* 點紙膠帶標籤＝點物件（偽元素的點擊算在按鈕上） */
   padding: 4px 12px 5px; font: 700 16px/1.1 'HanziPen TC', 'Yuppy TC', 'Wawati TC', var(--f-body); letter-spacing: .06em; color: #1c1309;
   background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='120' height='40'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/><feColorMatrix values='0 0 0 0 .3  0 0 0 0 .22  0 0 0 0 .1  0 0 0 .35 0'/></filter><rect width='120' height='40' filter='url(%23n)'/></svg>"), rgba(214,198,152,.86);
   clip-path: polygon(0 8%, 3% 0, 6% 10%, 9% 2%, 12% 0, 88% 0, 91% 8%, 94% 0, 97% 6%, 100% 0, 100% 92%, 97% 100%, 94% 90%, 91% 100%, 88% 94%, 12% 100%, 9% 92%, 6% 100%, 3% 90%, 0 100%);
@@ -1067,7 +1074,7 @@ body.reduced-motion .home-deck.is-open > .sub-btn::before { animation: none; }
 #build #bTalents:hover::before, #build #bTalents:focus-visible::before { transform: translateY(-6px) rotate(-9deg); filter: drop-shadow(18px 14px 9px rgba(0,0,0,.5)) brightness(1.06); }
 #build #bTalents:hover, #build #bTalents:focus-visible { transform: none; box-shadow: none; outline: none; }
 #build #bTalents::after {
-  content: attr(data-tag); position: absolute; left: 50%; top: calc(100% + 4px); white-space: nowrap; pointer-events: none;
+  content: attr(data-tag); position: absolute; left: 50%; top: calc(100% + 4px); white-space: nowrap; pointer-events: auto; cursor: pointer; /* 點紙膠帶標籤＝點物件（偽元素的點擊算在按鈕上） */
   padding: 3px 10px 4px; font: 700 15px/1.1 'HanziPen TC', 'Yuppy TC', 'Wawati TC', var(--f-body); letter-spacing: .06em; color: #1c1309;
   background: rgba(214,198,152,.86); clip-path: polygon(0 8%, 4% 0, 96% 0, 100% 8%, 100% 92%, 96% 100%, 4% 100%, 0 92%);
   transform: translateX(-50%) rotate(2deg); opacity: .92;
@@ -1183,7 +1190,7 @@ body.reduced-motion .home-deck.is-open > .sub-btn::before { animation: none; }
 #results #rCta button:hover::before, #results #rCta button:focus-visible::before { transform: translateY(-7px) rotate(calc(var(--r, 0deg) - 1.5deg)); filter: drop-shadow(24px 18px 11px rgba(0,0,0,.5)) brightness(1.06); }
 #results #rCta button:hover, #results #rCta button:focus-visible { transform: none; box-shadow: none; outline: none; }
 #results #rCta button::after {
-  content: attr(data-tag); position: absolute; left: 50%; top: calc(100% + 4px); white-space: nowrap; pointer-events: none;
+  content: attr(data-tag); position: absolute; left: 50%; top: calc(100% + 4px); white-space: nowrap; pointer-events: auto; cursor: pointer; /* 點紙膠帶標籤＝點物件（偽元素的點擊算在按鈕上） */
   padding: 4px 11px 5px; font: 700 15px/1.1 'HanziPen TC', 'Yuppy TC', 'Wawati TC', var(--f-body); letter-spacing: .05em; color: #1c1309;
   background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='120' height='40'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/><feColorMatrix values='0 0 0 0 .3  0 0 0 0 .22  0 0 0 0 .1  0 0 0 .35 0'/></filter><rect width='120' height='40' filter='url(%23n)'/></svg>"), rgba(214,198,152,.88);
   clip-path: polygon(0 8%, 3% 0, 6% 10%, 9% 2%, 12% 0, 88% 0, 91% 8%, 94% 0, 97% 6%, 100% 0, 100% 92%, 97% 100%, 94% 90%, 91% 100%, 88% 94%, 12% 100%, 9% 92%, 6% 100%, 3% 90%, 0 100%);
