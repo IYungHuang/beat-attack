@@ -26,6 +26,7 @@ const seedOnce = (data) => async (page) => page.addInitScript((data) => {
     assert.equal(r.hint, 1, '1 card hints migrated into slot');
     const popped = await page.evaluate(() => { let n = 0; const o = popAbility; window.popAbility = (...a) => { n++; return o(...a); }; cardHint('SKIM'); cardHint('DECOY'); window.popAbility = o; return n; });
     assert.equal(popped, 1, '1 SKIM already seen, DECOY new');
+    await page.evaluate(() => save()); // 提示只記在記憶體，跟下一次正常存檔一起寫
     assert.equal(await page.evaluate((L) => JSON.parse(localStorage.getItem(L)).cardHints.DECOY, L), 1, '1 card hint saved in slot');
 
     await page.evaluate(() => save());
@@ -195,6 +196,30 @@ const seedOnce = (data) => async (page) => page.addInitScript((data) => {
     await page.waitForSelector('#results', { state: 'visible' });
     await page.waitForTimeout(T(1500));
     assert.equal(await vis('#saveTold'), false, '3 explainer only once');
+
+    // 一曲中第一次碰到卡牌提示：不寫存檔（一曲打一半離開，那一曲不會留下）；中途離開回主選單不閃 💾
+    await page.waitForTimeout(T(3200));
+    await page.evaluate(() => { delete profile.cardHints; save(); startMatch(); });
+    await page.waitForFunction(() => state.running, null, { timeout: T(15000) });
+    const quitShows = await shows();
+    await page.evaluate(() => save()); // 一曲中存檔（例如第一次碰到機制）
+    await page.evaluate(() => { state.running = false; state.playing = false; show('#menu'); });
+    await page.waitForTimeout(T(600));
+    assert.equal(await shows(), quitShows, '3 no badge after quitting mid-song');
+  } finally { await g.close(); }
+}
+// 一曲中的卡牌提示不呼叫 save()
+{
+  const g = await launchGame(DESKTOP, { beforeGoto: seedOnce({ [L]: JSON.stringify({ coins: 5, tut1: true, tut2: true, starter: true, latencyPrompted: true }) }) });
+  const { page } = g;
+  try {
+    await page.evaluate(() => { profile.lastSong = 'night'; profile.owned = { FOG: 1, ABSORB: 1, OVERDRIVE: 1 }; profile.loadout = ['FOG', 'ABSORB', 'OVERDRIVE']; startMatch(); });
+    await page.waitForFunction(() => state.running, null, { timeout: T(15000) });
+    const before = await page.evaluate((k) => localStorage.getItem(k), L);
+    await page.waitForTimeout(T(50));
+    await page.evaluate(() => cardHint('DECOY'));
+    assert.equal(await page.evaluate((k) => localStorage.getItem(k), L), before, '3 cardHint mid-song does not write the save');
+    assert.equal(await page.evaluate(() => profile.cardHints.DECOY), 1, '3 hint remembered in memory');
   } finally { await g.close(); }
 }
 console.log('save-slots: ok');

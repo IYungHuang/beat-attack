@@ -6817,8 +6817,7 @@ function cardHint(id) {
   if (!CARD_HINTS[id]) return;
   const seen = profile.cardHints || (profile.cardHints = {}); // 跟著存檔位（原本 ba.cardHints 跟著裝置，第一次載入時已併進玩家 1／第 1 格）
   if (seen[id]) return;
-  seen[id] = 1;
-  save();
+  seen[id] = 1; // 只記在記憶體，下次正常存檔（結算）時一起寫：一曲中不寫存檔，雙人、回放也不會動到存檔
   popAbility(ABIL[id.replace(/_IN$/, '')].name, 'info'); // 戰鬥中只顯示卡名；完整規則在構築卡面 desc
 }
 function renderRival() {
@@ -8410,7 +8409,8 @@ function show(sel) {
   setHomeThemeMenu(false);
   if (sel !== '#pause') {
     document.body.classList.remove('in-game');
-    saveBadgeFlush(); // 一曲中存過檔：離開一曲（結算）時補閃 💾
+    if (sel === '#results') saveBadgeFlush(); // 一曲中存過檔：結算時補閃 💾
+    else saveBadgePending = false; // 一曲打一半離開：那一曲不會留下，不閃
   }
   if (sel === '#menu') {
     scheduleMenuBgm(2000);
@@ -8562,7 +8562,7 @@ function ppDialogOk() {
     const pin = $('#ppNewPin').value.trim(), err = $('#ppNewErr');
     if (pin && !/^\d{4}$/.test(pin)) { err.textContent = BA.t('save.pinFormat'); err.hidden = false; return; }
     let res;
-    try { res = P.addPlayer(ppRoster(), $('#ppNewName').value, pin || undefined); } catch (e) { err.textContent = BA.t('save.nameRequired'); err.hidden = false; return; }
+    try { res = P.addPlayer(ppRoster(), $('#ppNewName').value, pin || undefined, localStorage); } catch (e) { err.textContent = BA.t('save.nameRequired'); err.hidden = false; return; }
     P.saveRoster(localStorage, res.roster); PP.unlocked.add(res.id); PP.sel = res.id;
   }
   ppDialogClose(); renderPlayerPick();

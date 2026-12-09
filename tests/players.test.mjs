@@ -114,3 +114,13 @@ test('migrateCardHints：舊的裝置紀錄併進 p1 第 1 格，只做一次', 
   P.migrateCardHints(none, P.loadRoster(none));
   assert.equal(none.getItem(L), null, '沒有舊存檔不建立');
 });
+
+test('addPlayer：名冊壞掉後，新人員不會接手別人留下的存檔（跳過已有存檔的編號）', () => {
+  const s = mem({ 'ba.players': '{broken', [L]: '{}', [L + ':p2:1']: '{"coins":50}', [L + ':p3:2']: '{}' });
+  const r = P.loadRoster(s);
+  assert.deepEqual(r.players.map((p) => p.id), ['p1']);
+  const a = P.addPlayer(r, '新人', undefined, s);
+  assert.equal(a.id, 'p4', 'p2、p3 有存檔，要跳過');
+  assert.equal(P.filledSlots(s, a.id), 0);
+  assert.equal(P.addPlayer(r, '沒給 store').id, 'p2', '不給 store 時照舊');
+});

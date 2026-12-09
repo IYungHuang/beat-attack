@@ -36,13 +36,16 @@
   }
   function checkPin(player, pin) { return !player || !player.pinHash || player.pinHash === hashPin(pin); }
 
-  function addPlayer(roster, name, pin) {
+  // store（選填）：跳過名冊裡沒有、但已經有存檔的編號（名冊壞掉被修好後留下的），新人員不會接手別人的進度
+  function addPlayer(roster, name, pin, store) {
     var n = String(name == null ? '' : name).trim();
     if (!n) throw new Error('empty name');
     if (roster.players.length >= MAX_PLAYERS) throw new Error('too many players');
     var max = 0;
     roster.players.forEach(function (p) { var m = /^p(\d+)$/.exec(p.id); if (m) max = Math.max(max, +m[1]); });
-    var id = 'p' + (max + 1), p = { id: id, name: n, createdAt: Date.now() };
+    var next = max + 1;
+    while (store && next < 1000 && [1, 2, 3].some(function (s) { try { return store.getItem(keyFor('p' + next, s)) != null; } catch (e) { return false; } })) next++;
+    var id = 'p' + next, p = { id: id, name: n, createdAt: Date.now() };
     if (pin) p.pinHash = hashPin(pin);
     var out = JSON.parse(JSON.stringify(roster));
     out.players.push(p);
