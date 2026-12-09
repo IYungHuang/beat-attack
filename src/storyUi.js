@@ -408,6 +408,13 @@
     opts = opts || {};
     const host = opts.host;
     if (!host) throw new Error('BA.storyUi.create requires host');
+    // 卷宗的 BGM：有實際曲名就寫曲名，劇本的曲目描述改當「氣氛」（避免和結果頁的曲名對不上）
+    const songLine = (mp, mood) => {
+      const title = opts.songTitleFor ? opts.songTitleFor(mp) : '';
+      if (!title) return mood;
+      const m = String(mood || '').match(/（(.+)）\s*$/);
+      return `《${title}》${m ? `（氣氛：${m[1]}）` : ''}`;
+    };
 
     const CLUE_TEXT = buildClueTextMap();
     let ui = { selL: null, selR: null, pinL: false, pinR: false };
@@ -1138,7 +1145,7 @@
 
     function objDDoneHTML(dNum) {
       if (dNum === 1) {
-        return '<div class="paper-quote-light"><strong>老周的前公司離職備忘：</strong><br>原來老周因為算出遠期模型異常、擋到公司高層財路才被裁掉。裡面夾著一張<strong>舊券商風控規則表</strong>——今晚首失誤護連擊、失誤扣分減輕，搭路線 C 倍率更高。</div>';
+        return '<div class="paper-quote-light"><strong>老周的前公司離職備忘：</strong><br>原來老周因為算出遠期模型異常、擋到公司高層財路才被裁掉。裡面夾著一張<strong>舊券商風控規則表</strong>——今晚首失誤護連擊、失誤扣分減輕，搭路線 C 倍率更高。<div class="sticky-note">已經選了別條路線也沒關係：出擊前回到紅線軟木板，切入路線隨時可以改。</div></div>';
       }
       if (dNum === 2) {
         return '<div class="paper-quote-light"><strong>門邊的對話：</strong><br>小滿笑著把溫熱的麵餅放上桌：「今年麥子長得特別高卻細細的，風一吹就倒一片，大家都以為只是缺肥。」她留下了一張北港裝船清單的抄本（Day 3 查港務線索可用）。</div>';
@@ -1474,7 +1481,7 @@
           <div class="dossier-inner">
             <h3 style="margin:0 0 8px 0;">任務卷宗｜Day ${dd.day}：${dd.title}</h3>
             <div class="paper-quote-light" style="margin-top:0;">
-              <strong>行動卡帶 BGM：</strong>${dui.bgmName}<br>
+              <strong>行動卡帶 BGM：</strong>${songLine(mp, dui.bgmName)}<br>
               <strong>面對對手（NOVA）：</strong>${dd.novaRole}<br>
               <strong>切入路線：</strong>${tactic.title}（${tactic.desc.replace(/。$/, '')}）${bondLine}
             </div>
@@ -1562,11 +1569,13 @@
       const bCap = (dd && dd.bondApCap) || 3;
       const out = (afterResult && afterResult.outcome) || st.outcomes[String(dNum)] || '';
       const syn = BA.story.getRomanceSynergy(st);
-      const offMap = (dd && dd.offDuty) || {};
+      // 任務退件（C）時，有 ifFailed 的空檔改用失敗版台詞（例：小滿不該說「第一桶金進帳」）
+      const offMap = {};
+      Object.entries((dd && dd.offDuty) || {}).forEach(([k, a]) => { offMap[k] = (out === 'C' && a.ifFailed) ? { ...a, ...a.ifFailed } : a; });
       const res = afterResult && afterResult.res;
 
       const bonusBadge = out === 'S' ? ' <span style="color:#b84c14;font-weight:800;">（含 S 評價俐落收工 +1 格）</span>' : '';
-      const hookHtml = (res && res.hook) ? `<div class="paper-quote-light">${res.hook}</div>` : '';
+      const hookHtml = (res && (res.hook || res.alertNote)) ? `<div class="paper-quote-light">${[res.hook, res.alertNote].filter(Boolean).join('<br>')}</div>` : '';
       const cardHtml = (res && res.unlockedCard) ? `<div class="paper-quote-light" style="border-left-color:var(--sd-teal);"><strong>獲得新手段：</strong><strong>${res.unlockedCard.id}</strong>——<em>「${res.unlockedCard.note}」</em></div>` : '';
       const synHtml = syn.active ? `<div class="offduty-banner"><strong>★ 雙線感情加成已啟動：</strong>多線並行共鳴（${syn.npcs.map((id) => REL_LABELS[id] || id).join(' ＋ ')}），終章將觸發疊加照應。</div>` : '';
 

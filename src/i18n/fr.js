@@ -1,5 +1,6 @@
 // Français : traduction automatique, à relire par un humain
 globalThis.BA.i18n.register('fr', {
+  'results.moreBelow': '↓ Suite en bas',
   'menu.lockTut': 'Terminez les tutoriels 1·2 pour débloquer',
   'settings.title': '⚙️ Paramètres',
   'settings.close': 'Fermer les paramètres (Échap)',

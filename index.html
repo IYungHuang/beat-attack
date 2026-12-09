@@ -8,6 +8,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="UMBRA PULSE">
 <link rel="apple-touch-icon" href="assets/icons/icon-180.png">
+<link rel="icon" type="image/png" sizes="192x192" href="assets/icons/icon-192.png">
 <meta name="viewport" id="vpMeta" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <script>
 // W43 手機只做橫放：觸控手機橫放時，把版面寬度設成約 1340px（高度約 620px），瀏覽器再整頁縮小放進螢幕——
@@ -947,6 +948,7 @@ body.reduced-motion .card.top.sm-hit::after, body.reduced-motion .card.top.sm-la
   font-size: 12px; letter-spacing: .16em;
   color: var(--dim);
   pointer-events: none;
+  transform: translateZ(6px); /* 軌道是 preserve-3d：踩拍光環（.rb-ring 放大到 1.7 倍）在 3D 排序裡會蓋過鍵位字，抬到光環前面 */
 }
 .tlabel .key {
   display: inline-grid; place-items: center;
@@ -4896,6 +4898,7 @@ document.documentElement.dataset.theme = window.__theme;
 
 <section class="screen" id="results" hidden>
   <div class="wrap">
+    <button type="button" class="r-more-hint" id="rMoreHint" hidden data-i18n="results.moreBelow">↓ 下面還有</button>
     <!-- W37 地球結算：同一張任務單回到桌上（只在躁動主題顯示；內容與下方原本的結算重複，所以對輔助技術隱藏） -->
     <div class="r-sheet" id="rSheet" aria-hidden="true">
       <div class="goal-head"><span class="gh-case"></span><span class="gh-title"></span></div>
@@ -4937,7 +4940,7 @@ document.documentElement.dataset.theme = window.__theme;
     <div class="box" id="rRewards">
       <h3>獎勵</h3>
       <ul class="goals" id="rGoals"></ul>
-      <p class="hint" id="rLoot" style="margin:10px 0 0"></p>
+      <p class="hint" id="rLoot" style="margin:10px 0 0;white-space:pre-line"></p>
     </div>
     <div class="box" id="rLevelHint" hidden>
       <h3>試試普通難度？</h3>
@@ -8256,6 +8259,12 @@ function stopMenuBgm(fadeOut = false) {
 // 畫面切換
 // ======================================================================
 const SCREENS = ['#menu', '#songSelect', '#listen', '#build', '#shop', '#pickModal', '#pause', '#results', '#demoModal', '#twoP', '#result2p', '#lan', '#resultLan', '#replayView', '#daily', '#talents', '#petDex', '#petDetail', '#storyDesk'];
+// 結果頁內容比畫面長時，底部給「往下還有」提示；捲到底就收起
+function updateResultsScrollHint() {
+  const el = $('#results'), hint = $('#rMoreHint');
+  if (!el || !hint) return;
+  hint.hidden = el.hidden || el.scrollTop + el.clientHeight >= el.scrollHeight - 24;
+}
 function show(sel) {
   if (sel !== '#listen') stopListen();
   if (sel !== '#storyDesk' && typeof storyUi !== 'undefined' && storyUi && storyUi.closeDialog) storyUi.closeDialog();
@@ -8264,6 +8273,7 @@ function show(sel) {
   closeSettings();
   closeTraining();
   SCREENS.forEach((s) => { $(s).hidden = s !== sel; });
+  if (sel === '#results') requestAnimationFrame(() => requestAnimationFrame(updateResultsScrollHint));
   // 焦點在被藏起來的畫面時立刻放掉；瀏覽器要等下一幀才清，馬上回首頁的話牌組會以為鍵盤還在用而不收合
   const act = document.activeElement;
   if (act && act !== document.body && act.closest('.screen') && act.closest('.screen').hidden) act.blur();
@@ -12803,6 +12813,8 @@ function openStoryDesk(deskOpts) {
         onOpenCosmos: () => openStoryCosmos(),
         onSwitchFaction: (f) => openStoryDesk({ faction: f }),
         onLaunchMatch: (st) => startStoryMatch({ state: st, chartId: window.__BA_STORY_CHART, seed: window.__BA_STORY_SEED }),
+        // 卷宗寫「實際會播的歌」：故事關卡還沒指定曲目時，startStoryMatch 會用 defaultSongId()
+        songTitleFor: (mp) => { const c = chartById((mp && mp.chartId) || window.__BA_STORY_CHART || defaultSongId()); return c ? c.title : ''; },
       });
     }
   }
@@ -12876,8 +12888,9 @@ function syncStoryEntry() {
   const elTitle = $('#mStoryTitle'); if (elTitle) elTitle.textContent = title;
   const elSub = $('#mStorySub'); if (elSub) elSub.textContent = sub;
   const elTag = $('#mStoryTag'); if (elTag) elTag.textContent = tag;
-  const elRing = $('#mStoryRingTitle'); if (elRing) elRing.textContent = unlocked.includes('ring') ? '控制室' : '地球線';
-  const elMoon = $('#mStoryMoonTitle'); if (elMoon) elMoon.textContent = unlocked.includes('moon') ? '內室帳' : '地球線';
+  // 環／月還沒解鎖時，主卡會帶去地球篇；標題寫「尚未開放」（副標說明通關地球 Day 4 解鎖），不寫「地球線」免得像自己屬於地球陣營
+  const elRing = $('#mStoryRingTitle'); if (elRing) elRing.textContent = unlocked.includes('ring') ? '控制室' : '尚未開放';
+  const elMoon = $('#mStoryMoonTitle'); if (elMoon) elMoon.textContent = unlocked.includes('moon') ? '內室帳' : '尚未開放';
 }
 syncStoryEntry();
 $('#mStory').addEventListener('click', () => {
@@ -12995,7 +13008,7 @@ function finishStory() {
   $('#rPet').hidden = true;
   $('#rRewards').hidden = true;
   $('#rGoals').innerHTML = '';
-  const hook = (res.ok && res.hook) ? res.hook : '';
+  const hook = [(res.ok && res.hook) ? res.hook : '', (res.ok && res.alertNote) ? res.alertNote : ''].filter(Boolean).join('\n');
   $('#rLoot').textContent = hook;
   $('#rLevelHint').hidden = true;
   $('#rShare').hidden = true;
@@ -13419,6 +13432,9 @@ $('#ssLatGo').addEventListener('click', () => { $('#ssLatency').hidden = true; o
 $('#ssLatSkip').addEventListener('click', () => { $('#ssLatency').hidden = true; });
 $('#cxClose').addEventListener('click', closeCodex);
 $('#codexModal').addEventListener('click', (e) => { if (e.target === $('#codexModal')) { closeCodex(); return; } const b = e.target.closest('[data-demo],[data-drill]'); if (!b) return; startMechRun(b.dataset.demo || b.dataset.drill, !!b.dataset.demo, () => { toMenu(); openCodex(); }); });
+$('#results').addEventListener('scroll', updateResultsScrollHint, { passive: true });
+addEventListener('resize', updateResultsScrollHint);
+$('#rMoreHint').addEventListener('click', () => $('#results').scrollBy({ top: $('#results').clientHeight * .8, behavior: 'smooth' }));
 $('#rNewList').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; startMechRun(b.dataset.demo || b.dataset.drill, !!b.dataset.demo, () => show('#results')); }); // W24
 $('#mTut1').addEventListener('click', () => startTutorial(1));
 $('#mTut2').addEventListener('click', () => startTutorial(2));
