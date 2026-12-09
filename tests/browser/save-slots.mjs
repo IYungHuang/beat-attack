@@ -66,6 +66,10 @@ const seedOnce = (data) => async (page) => page.addInitScript((data) => {
     await page.keyboard.press('Enter');
     await page.waitForSelector('#playerPick', { state: 'hidden' });
     assert.equal(await page.evaluate(() => profile.coins), 120, '2 continued p1/1');
+    // 選完人員後第一次進據點：先報到（人事卡細節在 who-card.mjs）
+    await page.waitForSelector('#whoCard', { state: 'visible', timeout: T(3000) });
+    await page.click('#whoCardOk');
+    await page.waitForSelector('#whoCard', { state: 'hidden', timeout: T(3000) });
 
     // 主選單按鈕可以再打開
     assert.ok(await vis('#btnPlayers'), '2 menu button');
