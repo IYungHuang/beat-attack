@@ -1,4 +1,4 @@
-蝕脈 brand mark (assets/art/brand/umbra-zh-mark.svg)
+蝕脈 brand mark (assets/art/brand/umbra-zh-mark.svg, umbra-zh-mark-sm.svg)
 Artwork derived from Noto Serif TC glyph outlines. Original font license follows.
 
 Copyright 2012 Google Inc. All Rights Reserved.

@@ -30,7 +30,7 @@ TRACK = 60      # 兩字間距
 # 大日蝕弧：圓心、半徑、最寬處縫寬、新月朝向（度）
 ARC_C = (ADV + TRACK / 2, 250)
 ARC_R = 560
-ARC_GAP = 34
+ARC_GAP = 72
 ARC_THETA = 90
 
 
@@ -49,12 +49,12 @@ def load(src):
     return out
 
 
-def eclipse_arc(path):
+def eclipse_arc(path, gap=ARC_GAP):
     cx, cy = ARC_C
     a = math.radians(ARC_THETA)
     ux, uy = math.cos(a), math.sin(a)
-    cut = diff(circle(cx + ux * ARC_GAP / 2, cy + uy * ARC_GAP / 2, ARC_R),
-               circle(cx - ux * ARC_GAP / 2, cy - uy * ARC_GAP / 2, ARC_R))
+    cut = diff(circle(cx + ux * gap / 2, cy + uy * gap / 2, ARC_R),
+               circle(cx - ux * gap / 2, cy - uy * gap / 2, ARC_R))
     return diff(path, cut)
 
 
@@ -107,10 +107,10 @@ def lowest_point(path, x_from, x_to):
     return best
 
 
-def build(src, out):
+def build(src, out, gap=ARC_GAP):
     shi, mai = load(src)
-    shi = eclipse_arc(shi)
-    mai = eclipse_arc(mai)
+    shi = eclipse_arc(shi, gap)
+    mai = eclipse_arc(mai, gap)
     mark = union(shi, mai)
     for tip in TAILS:
         mark = union(mark, tail_needle(mark, tip))
@@ -135,5 +135,7 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--src", required=True)
     ap.add_argument("--out", required=True)
+    ap.add_argument("--gap", type=float, default=ARC_GAP,
+                    help="日蝕弧最寬處縫寬；小尺寸版（≤32px 用）建議 130")
     a = ap.parse_args()
-    build(a.src, a.out)
+    build(a.src, a.out, a.gap)

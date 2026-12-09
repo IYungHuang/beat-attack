@@ -42,6 +42,7 @@
   .zh .mark { display: inline-block; background: var(--gold); aspect-ratio: 2085 / 1013;
     -webkit-mask: url("../assets/art/brand/umbra-zh-mark.svg") center / contain no-repeat;
     mask: url("../assets/art/brand/umbra-zh-mark.svg") center / contain no-repeat; }
+  .zh .mark.sm { -webkit-mask-image: url("../assets/art/brand/umbra-zh-mark-sm.svg"); mask-image: url("../assets/art/brand/umbra-zh-mark-sm.svg"); }
   .zh .txt { font: 900 1em "Noto Serif TC", serif; color: #9a9389; }
   ul.dna { margin: 10px 0 0; padding-left: 20px; }
   ul.dna li { margin: 4px 0; }
@@ -51,11 +52,12 @@
 <body>
 <main>
   <h1>UMBRA PULSE</h1>
-  <p class="lead">專屬字體試樣 v0.1：以 Cinzel 為骨架（風格 A：銳利日蝕襯線），加三種品牌記號；「蝕脈」做成獨立的向量字標。下面每一組都是「左：現在／右：新版」，套的是遊戲正式的 <code>brandLogo.css</code>。</p>
+  <p class="lead">專屬字體試樣 v0.2（記號加強版）：以 Cinzel 為骨架（風格 A：銳利日蝕襯線），加三種品牌記號；「蝕脈」做成獨立的向量字標。下面每一組都是「左：現在／右：新版」，套的是遊戲正式的 <code>brandLogo.css</code>。</p>
   <ul class="dna note">
     <li><b>日蝕弧縫</b>：O Q C G D U S B P R 0 的圓弧筆畫裡切一道新月形細縫，中間最寬、兩端收尖，像月影掠過日面。</li>
     <li><b>脈衝橫筆</b>：A E F H 的橫筆上長出心電圖尖波（往上的主峰＋往下的小谷）。</li>
     <li><b>針狀出鋒</b>：A 的頂點、M V W 的尖角延長成細針。</li>
+    <li>v0.2 比 v0.1：弧縫加寬約 1.5 倍、心電圖尖波加高約 25%、細針加長約 40%；「蝕脈」日蝕弧加寬 2 倍，另做小尺寸版。</li>
     <li>字寬與字距沿用 Cinzel，不會推擠現有版面；檔案 5.5 KB，離線可用。</li>
   </ul>
 
@@ -91,15 +93,16 @@
     <div style="font-size:13px"><span class="px">13px</span>UMBRA PULSE · SYNCHRONIZE · 0123456789</div>
     <div style="font-size:12px"><span class="px">12px</span>UMBRA PULSE · SYNCHRONIZE · 0123456789</div>
   </div>
-  <p class="note">實測：首頁 42px 在 Retina（2 倍密度）螢幕上，U B R P S 的弧縫和 A M 的針都看得到；一般 1 倍螢幕上弧縫很淡，主要剩 A M 的針。18px 以下記號縮到看不見，字會退回乾淨的 Cinzel 樣子（刻意的：小字要好讀）。「蝕脈」的日蝕弧要 64px 以上才明顯，首頁小尺寸時看不出來。</p>
+  <p class="note">實測（v0.2）：首頁 42px 在 Retina（2 倍密度）螢幕上，弧縫、尖波、細針都清楚；一般 1 倍螢幕上弧縫偏細但看得出來。18px 以下記號縮到看不見，字會退回乾淨的 Cinzel 樣子（刻意的：小字要好讀）。</p>
 
   <h2>6.「蝕脈」字標</h2>
-  <p class="note">以 Noto Serif TC Black 為骨架，一道橫跨兩字的大日蝕弧（同樣是新月形、兩端收尖），呼應徽章的日蝕。單色向量，顏色跟著主題走。</p>
+  <p class="note">以 Noto Serif TC Black 為骨架，一道橫跨兩字的大日蝕弧（同樣是新月形、兩端收尖），呼應徽章的日蝕。單色向量，顏色跟著主題走。<br>兩個版本：<b>標準版</b>給大字（64px 以上），<b>小尺寸版</b>弧縫更寬，給首頁和片頭（約 26～44px）。15px 的浮水印太小，任何版本的弧都看不出來。</p>
   <div class="zh">
     <figure><span class="mark" style="height:150px"></span><figcaption>150px</figcaption></figure>
     <figure><span class="mark" style="height:64px"></span><figcaption>64px</figcaption></figure>
-    <figure><span class="mark" style="height:26px"></span><figcaption>26px（片頭）</figcaption></figure>
-    <figure><span class="mark" style="height:15px"></span><figcaption>15px（浮水印）</figcaption></figure>
+    <figure><span class="mark sm" style="height:44px"></span><figcaption>小尺寸版 44px</figcaption></figure>
+    <figure><span class="mark sm" style="height:26px"></span><figcaption>小尺寸版 26px（首頁、片頭）</figcaption></figure>
+    <figure><span class="mark sm" style="height:15px"></span><figcaption>15px（浮水印）</figcaption></figure>
     <figure><span class="txt" style="font-size:64px">蝕脈</span><figcaption>現在：Noto Serif TC</figcaption></figure>
   </div>
 

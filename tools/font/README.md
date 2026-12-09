@@ -5,7 +5,7 @@
 | 產物 | 腳本 | 底稿 |
 | --- | --- | --- |
 | `assets/fonts/UmbraPulse-Display.woff2`（英文展示字體） | `build_umbra_pulse.py` | Cinzel（OFL），wght 900 |
-| `assets/art/brand/umbra-zh-mark.svg`（「蝕脈」字標） | `build_zh_mark.py` | Noto Serif TC（OFL），wght 900 |
+| `assets/art/brand/umbra-zh-mark.svg`（「蝕脈」字標，64px 以上）＋ `umbra-zh-mark-sm.svg`（小尺寸版，約 26～44px，`--gap 130`） | `build_zh_mark.py` | Noto Serif TC（OFL），wght 900 |
 
 底稿字型不進版控，要重建時從 Google 官方字型庫下載：
 
@@ -17,6 +17,7 @@ python3 -m venv .venv-font
 .venv-font/bin/pip install fonttools brotli skia-pathops
 .venv-font/bin/python -I tools/font/build_umbra_pulse.py --src <Cinzel[wght].ttf> --out assets/fonts/UmbraPulse-Display.woff2
 .venv-font/bin/python -I tools/font/build_zh_mark.py --src <NotoSerifTC[wght].ttf> --out assets/art/brand/umbra-zh-mark.svg
+.venv-font/bin/python -I tools/font/build_zh_mark.py --src <NotoSerifTC[wght].ttf> --out assets/art/brand/umbra-zh-mark-sm.svg --gap 130
 ```
 
 試樣頁：`npm run dev` 後開 `http://localhost:8000/prototypes/umbra-pulse-font-specimen.html`。

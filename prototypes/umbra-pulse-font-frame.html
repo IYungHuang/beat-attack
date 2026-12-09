@@ -39,6 +39,11 @@
     aspect-ratio: 2085 / 1013;
     vertical-align: middle;
   }
+  /* 小尺寸（≤44px）改用弧縫加寬的 -sm 版，大字仍用標準版 */
+  .zh-mark.sm {
+    -webkit-mask-image: url("../assets/art/brand/umbra-zh-mark-sm.svg");
+    mask-image: url("../assets/art/brand/umbra-zh-mark-sm.svg");
+  }
   html.new .brand-zh .zh-mark { height: 1.05em; }
   html.new .cbg-zh .zh-mark { height: 26px; }
   html.new .cbt-zh .zh-mark { height: 15px; }
@@ -63,7 +68,7 @@
   root.dataset.theme = theme;
   root.classList.add(font);
   const isNew = font === 'new';
-  const zh = (cls) => isNew ? `<span class="zh-mark" role="img" aria-label="蝕脈"></span>` : (cls === 'cbg-zh' ? '蝕 脈' : '蝕脈');
+  const zh = (cls) => isNew ? `<span class="zh-mark sm" role="img" aria-label="蝕脈"></span>` : (cls === 'cbg-zh' ? '蝕 脈' : '蝕脈');
   const emblem = '<img class="brand-mark-3d" src="../assets/art/brand/umbra-emblem.webp" alt="">';
   const host = document.getElementById('menu');
   if (part === 'menu') {

@@ -99,7 +99,7 @@ def needle(tip, base_l, base_r):
 
 # ---------- 品牌語彙 ----------
 
-def pulse_bar(path, xp, y_lo, y_hi, up, down, base=74):
+def pulse_bar(path, xp, y_lo, y_hi, up, down, base=88):
     """在橫筆上長出一組心電圖尖波：一根往上的主峰（R 波）＋緊鄰一根往下的小谷（S 波）。
     xp 為主峰位置；up/down 為尖端離橫筆上緣／下緣的高度。"""
     r_wave = needle((xp, y_hi + up), (xp - base / 2, y_lo + 2), (xp + base / 2, y_lo + 2))
@@ -135,7 +135,7 @@ def eclipse(path, theta, d_frac=0.16, span=88, gap=None, center=None):
     if not e:
         return path
     ri, ro = e
-    rm = ri + (ro - ri) * 0.62          # 偏外側：外緣留細日冕
+    rm = ri + (ro - ri) * 0.58          # 偏外側：外緣留細日冕
     d = rm * d_frac
     ccx, ccy = cx + math.cos(ang) * d, cy + math.sin(ang) * d
     # 新月形：兩個同半徑圓錯開 gap → 中段最寬、兩端收成尖角（真正的蝕相幾何）
@@ -155,15 +155,15 @@ def box(x0, y0, x1, y1):
     return poly([(x0, y0), (x1, y0), (x1, y1), (x0, y1)])
 
 
-GAP = 30  # 弧縫寬（font units；cap height 700）
+GAP = 46  # 弧縫寬（font units；cap height 700）
 
 MODS = {
     # 脈衝橫筆
-    "A": lambda p: union(pulse_bar(p, 290, 166, 216, up=100, down=46, base=56),
-                         needle((351, 812), (339, 700), (363, 700))),
-    "E": lambda p: pulse_bar(p, 410, 320, 370, up=120, down=60),
-    "F": lambda p: pulse_bar(p, 410, 320, 370, up=120, down=60),
-    "H": lambda p: pulse_bar(p, 425, 325, 375, up=140, down=70),
+    "A": lambda p: union(pulse_bar(p, 290, 166, 216, up=122, down=56, base=66),
+                         needle((351, 856), (335, 700), (367, 700))),
+    "E": lambda p: pulse_bar(p, 410, 320, 370, up=152, down=76),
+    "F": lambda p: pulse_bar(p, 410, 320, 370, up=152, down=76),
+    "H": lambda p: pulse_bar(p, 425, 325, 375, up=172, down=86),
     # 日蝕弧縫（角度：弧縫所在方位）
     "O": lambda p: eclipse(p, 40),
     "Q": lambda p: eclipse(p, 40, center=(453, 350)),
@@ -177,10 +177,10 @@ MODS = {
     "P": lambda p: eclipse(p, 30, center=(400, 490)),
     "R": lambda p: eclipse(p, 30, center=(400, 510)),
     # 針狀出鋒
-    "V": lambda p: union(p, needle((369, -110), (352, 0), (386, 0))),
-    "W": lambda p: union(union(p, needle((291, -105), (276, 0), (306, 0))),
-                         needle((716, -105), (701, 0), (731, 0))),
-    "M": lambda p: union(p, needle((435, -110), (419, 0), (451, 0))),
+    "V": lambda p: union(p, needle((369, -150), (348, 0), (390, 0))),
+    "W": lambda p: union(union(p, needle((291, -145), (271, 0), (311, 0))),
+                         needle((716, -145), (696, 0), (736, 0))),
+    "M": lambda p: union(p, needle((435, -150), (414, 0), (456, 0))),
 }
 
 
