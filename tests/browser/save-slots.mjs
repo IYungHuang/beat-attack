@@ -142,4 +142,58 @@ const seedOnce = (data) => async (page) => page.addInitScript((data) => {
     assert.equal(await g.page.evaluate(() => { const el = document.querySelector('#playerPick'); return !!el && !el.hidden; }), false, '2 single player no picker');
   } finally { await g.close(); }
 }
+// ---- 第三段：💾 已存檔與第一次說明（Task 4）----
+{
+  const g = await launchGame(DESKTOP, { beforeGoto: seedOnce({ [L]: JSON.stringify({ coins: 5, tut1: true, tut2: true, starter: true, latencyPrompted: true }) }) });
+  const { page } = g;
+  const vis = (sel) => page.evaluate((sel) => { const el = document.querySelector(sel); return !!el && !el.hidden && el.getClientRects().length > 0; }, sel);
+  const shows = () => page.evaluate(() => window.__badgeShows);
+  try {
+    await page.evaluate(() => {
+      window.__badgeShows = 0;
+      new MutationObserver(() => { const b = document.querySelector('#saveBadge'); if (b && !b.hidden && !b.dataset.counted) { b.dataset.counted = '1'; window.__badgeShows++; } if (b && b.hidden) delete b.dataset.counted; })
+        .observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['hidden'] });
+    });
+    // 主選單 save() → 顯示「已存檔」，1.5 秒後收掉
+    await page.evaluate(() => save());
+    await page.waitForSelector('#saveBadge', { state: 'visible', timeout: T(2000) });
+    assert.ok((await page.textContent('#saveBadge')).includes('已存檔'), '3 badge text');
+    await page.waitForSelector('#saveBadge', { state: 'hidden', timeout: T(3000) });
+    // 3 秒內連 save() 3 次 → 只出現 1 次
+    await page.waitForTimeout(T(3200));
+    const before = await shows();
+    await page.evaluate(() => { save(); setTimeout(save, 400); setTimeout(save, 900); });
+    await page.waitForTimeout(T(2600));
+    assert.equal((await shows()) - before, 1, '3 throttled to one show');
+
+    // 一曲中 save() → 不顯示；結算 → 顯示 1 次；新格第一次結算 → 說明便條
+    await page.waitForTimeout(T(3200));
+    await page.evaluate(() => { profile.lastSong = 'night'; profile.owned = { FOG: 1, ABSORB: 1, OVERDRIVE: 1 }; profile.loadout = ['FOG', 'ABSORB', 'OVERDRIVE']; startMatch(); });
+    await page.waitForFunction(() => state.running, null, { timeout: T(15000) });
+    const mid = await shows();
+    await page.evaluate(() => save());
+    await page.waitForTimeout(T(500));
+    assert.equal(await vis('#saveBadge'), false, '3 no badge mid-song');
+    assert.equal(await shows(), mid, '3 no badge count mid-song');
+    await page.evaluate(() => { ME().score = 99999; ME().hits = 100; finish(); });
+    await page.waitForSelector('#results', { state: 'visible' });
+    await page.waitForTimeout(T(600));
+    assert.equal((await shows()) - mid, 1, '3 one badge at results');
+    await page.waitForSelector('#saveTold', { state: 'visible', timeout: T(3000) });
+    const told = await page.textContent('#saveTold');
+    assert.ok(told.includes('自動存檔') && told.includes('這台裝置'), '3 explainer text ' + told);
+    await page.click('#saveToldOk');
+    await page.waitForSelector('#saveTold', { state: 'hidden' });
+    assert.equal(await page.evaluate(() => profile.toldSave), true, '3 toldSave set');
+    assert.equal(await page.evaluate((k) => JSON.parse(localStorage.getItem(k)).toldSave, L), true, '3 toldSave saved');
+
+    // 再打一曲 → 不再出現
+    await page.evaluate(() => startMatch());
+    await page.waitForFunction(() => state.running, null, { timeout: T(15000) });
+    await page.evaluate(() => finish());
+    await page.waitForSelector('#results', { state: 'visible' });
+    await page.waitForTimeout(T(1500));
+    assert.equal(await vis('#saveTold'), false, '3 explainer only once');
+  } finally { await g.close(); }
+}
 console.log('save-slots: ok');

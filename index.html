@@ -1877,6 +1877,21 @@ body.reduced-motion #mechTip { animation: none; }
 .mech-ring { outline: 3px solid var(--link); outline-offset: 4px; box-shadow: 0 0 0 0 var(--link); animation: mechRing 1s ease-out infinite; }
 @keyframes mechRing { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--link) 70%, transparent); } 100% { box-shadow: 0 0 0 14px transparent; } }
 body.reduced-motion .mech-ring { animation: none; }
+/* 💾 已存檔：上方中間一張紙膠帶；第一次結算的說明是一張舊紙便條（左下） */
+#saveBadge { position: fixed; left: 50%; top: 12px; z-index: 160000; padding: 6px 16px 7px; pointer-events: none; font: 700 16px/1.1 'HanziPen TC', 'Yuppy TC', 'Wawati TC', var(--f-body); letter-spacing: .05em; color: #1c1309; background: rgba(222, 206, 160, .95);
+  clip-path: polygon(0 8%, 3% 0, 6% 10%, 9% 2%, 12% 0, 88% 0, 91% 8%, 94% 0, 97% 6%, 100% 0, 100% 92%, 97% 100%, 94% 90%, 91% 100%, 88% 94%, 12% 100%, 9% 92%, 6% 100%, 3% 90%, 0 100%); transform: translateX(-50%) rotate(-2deg); }
+#saveBadge[hidden] { display: none; }
+#saveBadge.is-on { animation: save-badge 1.2s ease-out both; }
+@keyframes save-badge { 0% { opacity: 0; translate: 0 -8px; } 15%, 75% { opacity: 1; translate: 0 0; } 100% { opacity: 0; } }
+body.reduced-motion #saveBadge.is-on { animation: none; }
+#saveTold { position: fixed; left: 24px; bottom: 24px; z-index: 140000; width: min(380px, calc(100% - 48px)); box-sizing: border-box; padding: 26px 24px 18px; color: #2a1d10; font-family: 'HanziPen TC', 'Yuppy TC', 'Wawati TC', var(--f-body);
+  background: #e4d3ab url(assets/art/earth-desk/tex-paper.webp) center / cover; box-shadow: 10px 14px 18px rgba(0, 0, 0, .6); transform: rotate(-1.5deg); }
+#saveTold[hidden] { display: none; }
+#saveTold::before { content: ''; position: absolute; left: 50%; top: -12px; width: 110px; height: 26px; margin-left: -55px; background: rgba(222, 206, 160, .9); transform: rotate(3deg); box-shadow: 1px 2px 3px rgba(0, 0, 0, .3); }
+#saveTold h3 { margin: 0 0 8px; font: 700 21px/1.25 inherit; font-family: inherit; }
+#saveTold p { margin: 0 0 14px; font-size: 15px; line-height: 1.6; }
+#saveTold button { float: right; min-height: 40px; padding: 6px 18px; border: 0; cursor: pointer; font: 700 16px/1 inherit; font-family: inherit; color: #fff; background: #c8382c; box-shadow: 2px 3px 4px rgba(0, 0, 0, .35); transform: rotate(1.5deg); }
+@media (max-height: 520px) { #saveTold { left: 12px; bottom: 12px; width: 300px; padding: 18px 16px 12px; } #saveTold h3 { font-size: 17px; } #saveTold p { font-size: 13px; margin-bottom: 8px; } }
 /* 本機玩家與存檔位：誰在值班（地球桌面實物風：人事卡、紅色任務卷宗、紙膠帶標籤、木頭印章；素材 assets/art/earth-desk/） */
 #playerPick { --hand: 'HanziPen TC', 'Yuppy TC', 'Wawati TC', var(--f-body); position: fixed; inset: 0; z-index: 150000; overflow: auto; color: #efe4c8; font-family: var(--f-body);
   background: linear-gradient(rgba(10, 7, 4, .45), rgba(10, 7, 4, .62)), #1a130c url(assets/art/earth-desk/desk-top.webp) center / cover no-repeat; }
@@ -4384,6 +4399,8 @@ document.documentElement.dataset.theme = window.__theme;
 
 <!-- 獨立系統設定彈窗 (Settings Modal) -->
 <!-- 本機玩家與存檔位：誰在值班（內容由 renderPlayerPick 畫） -->
+<div id="saveBadge" role="status" aria-live="polite" hidden>💾 <span data-i18n="save.saved">已存檔</span></div>
+<div id="saveTold" role="dialog" aria-labelledby="saveToldTitle" hidden><h3 id="saveToldTitle" data-i18n="save.toldTitle">進度會自動存檔</h3><p data-i18n="save.toldBody">每次結算領獎、故事往前、改設定都會自動存。一曲打到一半離開，那一曲不會留下。存檔只在這台裝置、這個瀏覽器；換玩家或存檔位在主選單右上角。</p><button type="button" id="saveToldOk" data-i18n="save.toldOk">知道了</button></div>
 <div id="playerPick" role="dialog" aria-modal="true" aria-labelledby="ppTitle" hidden></div>
 <!-- B6：存檔異常說明（Q-S1 方案 B；文字在 src/punish.js BA.punish.INFO） -->
 <section class="modal-overlay" id="tamperInfo" hidden>
@@ -5404,6 +5421,7 @@ const CAMS = {
 // 本機玩家與存檔位（src/players.js）：SAVE_KEY＝目前這一格；p1 第 1 格沿用舊鍵 'beat-attack-proto-v03'。
 // 第一次開遊戲建立名冊（玩家 1／第 1 格），並把舊的卡牌提示紀錄（ba.cardHints，原本跟著裝置）併進那一格。
 let SAVE_KEY = 'beat-attack-proto-v03';
+let saveBadgePending = false, saveBadgeAt = -1e9, saveBadgeTimer = 0; // 💾 已存檔：一曲中存的等結算才閃；3 秒內只閃一次
 let saveBlocked = false; // 正在玩的存檔位或玩家被刪掉：在選好新存檔（重新載入）前 save() 不再寫入，免得把空存檔寫回去
 try {
   const roster = BA.players.loadRoster(localStorage);
@@ -5645,7 +5663,8 @@ function save() {
   const out = BA.saveguard.toSaved(profile); // 不寫 `tampered`；篡改中帶 `_tf: 1`；v2 簽章
   profile._ck = out._ck; profile._ckv = out._ckv;
   if (out._tf) profile._tf = out._tf;
-  try { localStorage.setItem(SAVE_KEY, JSON.stringify(out)); } catch (e) { /* 無痕或封鎖時略過 */ }
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify(out)); } catch (e) { return; /* 無痕或封鎖時略過 */ }
+  try { saveBadge(); } catch (e) { /* 開機時畫面還沒好 */ }
 }
 const ownedIds = () => Object.keys(ABIL).filter((id) => profile.owned[id] > 0);
 const ownedCount = () => Object.values(profile.owned).reduce((a, b) => a + b, 0);
@@ -8378,7 +8397,7 @@ function show(sel) {
   closeSettings();
   closeTraining();
   SCREENS.forEach((s) => { $(s).hidden = s !== sel; });
-  if (sel === '#results') requestAnimationFrame(() => requestAnimationFrame(updateResultsScrollHint));
+  if (sel === '#results') { requestAnimationFrame(() => requestAnimationFrame(updateResultsScrollHint)); saveToldMaybe(); } else saveToldHide();
   // 焦點在被藏起來的畫面時立刻放掉；瀏覽器要等下一幀才清，馬上回首頁的話牌組會以為鍵盤還在用而不收合
   const act = document.activeElement;
   if (act && act !== document.body && act.closest('.screen') && act.closest('.screen').hidden) act.blur();
@@ -8391,6 +8410,7 @@ function show(sel) {
   setHomeThemeMenu(false);
   if (sel !== '#pause') {
     document.body.classList.remove('in-game');
+    saveBadgeFlush(); // 一曲中存過檔：離開一曲（結算）時補閃 💾
   }
   if (sel === '#menu') {
     scheduleMenuBgm(2000);
@@ -8403,6 +8423,7 @@ function show(sel) {
 }
 function hideScreens() {
   stopListen();
+  saveToldHide(); saveBadgeHide();
   closeDemo();
   mechTipReset();
   $('#codexModal').hidden = true;
@@ -8583,6 +8604,25 @@ window.addEventListener('keydown', (e) => {
   else if (e.key === 'Enter' && !PP.dialog && !(e.target.closest && e.target.closest('#playerPick button'))) { e.preventDefault(); closePlayerPick(); }
 }, true);
 $('#btnPlayers').addEventListener('click', () => openPlayerPick());
+// 💾 已存檔：存檔成功時在畫面上方閃一張紙膠帶（1.2 秒；3 秒內只閃一次；一曲中不閃，結算時補）
+function saveBadge(force) {
+  if (state.running || document.body.classList.contains('in-game')) { saveBadgePending = true; return; } // 一曲中（含開場倒數）
+  const now = performance.now();
+  if (!force && now - saveBadgeAt < 3000) return;
+  const b = document.getElementById('saveBadge'); if (!b) return;
+  saveBadgeAt = now;
+  b.classList.remove('is-on'); b.hidden = false; void b.offsetWidth; b.classList.add('is-on');
+  clearTimeout(saveBadgeTimer); saveBadgeTimer = setTimeout(() => { b.hidden = true; }, 1200);
+}
+function saveBadgeHide() { clearTimeout(saveBadgeTimer); const b = document.getElementById('saveBadge'); if (b) b.hidden = true; }
+function saveBadgeFlush() { if (!saveBadgePending) return; saveBadgePending = false; saveBadge(true); }
+// 第一次結算：說明進度會自動存（每個存檔位一次，profile.toldSave）
+function saveToldMaybe() {
+  if (profile.toldSave || playback || online.on) return;
+  setTimeout(() => { if (!$('#results').hidden && !profile.toldSave) $('#saveTold').hidden = false; }, 700);
+}
+function saveToldHide() { const n = document.getElementById('saveTold'); if (n) n.hidden = true; }
+$('#saveToldOk').addEventListener('click', () => { profile.toldSave = true; save(); saveToldHide(); });
 function resetSave() {
   if (!confirm(BA.t('save.deleteThisConfirm'))) return;
   try { localStorage.removeItem(SAVE_KEY); } catch (e) { /* 無痕或封鎖時略過 */ }
