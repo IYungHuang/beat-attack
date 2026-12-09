@@ -154,7 +154,8 @@ const seedOnce = (data) => async (page) => page.addInitScript((data) => {
       new MutationObserver(() => { const b = document.querySelector('#saveBadge'); if (b && !b.hidden && !b.dataset.counted) { b.dataset.counted = '1'; window.__badgeShows++; } if (b && b.hidden) delete b.dataset.counted; })
         .observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['hidden'] });
     });
-    // 主選單 save() → 顯示「已存檔」，1.5 秒後收掉
+    // 主選單 save() → 顯示「已存檔」，1.5 秒後收掉（先等開機時自己存檔的節流時間過去）
+    await page.waitForTimeout(T(3200));
     await page.evaluate(() => save());
     await page.waitForSelector('#saveBadge', { state: 'visible', timeout: T(2000) });
     assert.ok((await page.textContent('#saveBadge')).includes('已存檔'), '3 badge text');
