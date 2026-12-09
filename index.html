@@ -56,6 +56,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700&family=Space+Mono:wght@400;700&family=Noto+Sans+TC:wght@400;700;900&family=Cinzel:wght@700;900&family=Noto+Serif+TC:wght@700;900&display=swap">
 <link rel="preload" href="vendor/rapier3d-compat.min.js" as="script">
+<link rel="preload" href="assets/art/brand/umbra-emblem.webp" as="image">
 <style>
 /* 版面概念：上方 HUD（法則與樂曲結構）＋中央 3D 空間舞台（軌道會隨段落移動、交錯、分岔）＋下方能力與共鳴操作列 */
 :root {
@@ -3971,10 +3972,10 @@ html:lang(en), html:lang(fr) { --f-body: system-ui, -apple-system, 'Segoe UI', R
 <link rel="stylesheet" href="src/storyUi.css?v=5">
 <link rel="stylesheet" href="src/ringStoryUi.css?v=5">
 <link rel="stylesheet" href="src/moonStoryUi.css?v=3">
-<link rel="stylesheet" href="src/ringMenu.css?v=3">
-<link rel="stylesheet" href="src/moonMenu.css?v=3">
-<link rel="stylesheet" href="src/menuHub.css?v=6">
-<link rel="stylesheet" href="src/brandLogo.css?v=2">
+<link rel="stylesheet" href="src/ringMenu.css?v=6">
+<link rel="stylesheet" href="src/moonMenu.css?v=7">
+<link rel="stylesheet" href="src/menuHub.css?v=7">
+<link rel="stylesheet" href="src/brandLogo.css?v=3">
 <script>
 /* 介面主題：在畫面繪製前套用，避免閃爍。neon＝霓虹（原版）、dystopia＝躁動（預設）、white＝靜謐（原型） */
 try { var __p = JSON.parse(localStorage.getItem('beat-attack-proto-v03') || '{}'); window.__theme = (__p.theme === 'neon' || __p.theme === 'white') ? __p.theme : 'dystopia'; } catch (e) { window.__theme = 'dystopia'; }
@@ -4120,23 +4121,9 @@ document.documentElement.dataset.theme = window.__theme;
   <!-- 頂部 HUD (全域常駐駕駛員資訊與系統設定快捷) -->
   <header class="menu-top-hud">
     <button class="btn-hud-gear" id="btnFull" type="button" hidden>全螢幕</button><!-- W43b 只在手機、還不是全螢幕時出現 -->
-    <button class="btn-hud-gear" id="btnCosmos" type="button" aria-label="回到遠景">遠景</button>
-    <div class="home-theme" id="homeTheme">
-      <button class="btn-hud-gear home-theme-btn" id="btnHomeTheme" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="homeThemeMenu" aria-label="介面風格：躁動（按 C 循環切換）" title="介面風格 (C 循環)">
-        <span class="ht-dot" aria-hidden="true"></span><span class="ht-name" id="homeThemeName">躁動</span><span class="ht-caret" aria-hidden="true">▾</span> <kbd>C</kbd>
-      </button>
-      <div class="home-theme-menu" id="homeThemeMenu" role="menu" aria-label="選擇介面風格" hidden>
-        <button type="button" role="menuitemradio" data-theme="dystopia" aria-checked="true" tabindex="-1"><span class="ht-dot" aria-hidden="true"></span>躁動</button>
-        <button type="button" role="menuitemradio" data-theme="neon" aria-checked="false" tabindex="-1"><span class="ht-dot" aria-hidden="true"></span>霓虹</button>
-        <button type="button" role="menuitemradio" data-theme="white" aria-checked="false" tabindex="-1"><span class="ht-dot" aria-hidden="true"></span>靜謐</button>
-      </div>
-    </div>
+    <button class="btn-hud-gear" id="btnCosmos" type="button" aria-label="星圖（切換勢力）">星圖</button>
     <!-- B6：存檔被判篡改時才顯示；點開看說明（Q-S1 方案 B） -->
     <button class="btn-hud-gear tamper-mask" id="punish-mask" type="button" aria-haspopup="dialog" aria-controls="tamperInfo" aria-label="存檔異常：點此查看說明" title="存檔異常" hidden>🎭</button>
-    <!-- 開啟下載的 .bareplay 回放檔（回放畫面原本只能從 #r= 網址或每日挑戰進入） -->
-    <button class="btn-hud-gear" id="btnOpenReplay" type="button" aria-label="開啟回放檔" title="開啟回放檔（.bareplay）">
-      <span class="w-def">▶ 回放檔</span><span class="w-earth">監視帶</span>
-    </button>
     <input type="file" id="mReplayFile" accept=".bareplay,application/json" hidden>
     <button class="btn-hud-gear" id="btnOpenSettings" type="button" aria-label="系統設定" title="設定 (ESC / O)">
       <span>⚙️ 設定</span> <kbd>ESC</kbd>
@@ -4452,6 +4439,7 @@ document.documentElement.dataset.theme = window.__theme;
           <div class="data-actions">
             <button class="btn-ghost" id="btnExportSave" type="button">導出存檔字串 (JSON)</button>
             <button class="btn-ghost" id="btnImportSave" type="button">匯入存檔代碼</button>
+            <button class="btn-ghost" id="btnOpenReplay" type="button" aria-label="開啟回放檔" title="開啟回放檔（.bareplay）">▶ 開啟回放檔（.bareplay）</button>
             <button class="btn-ghost dev-only" id="btnQuickUnlockStg" type="button" style="color:var(--cyan);border-color:var(--cyan);">⚡ 一鍵解鎖全部模式與初始卡庫</button>
           </div>
           <div class="danger-zone">
@@ -5142,7 +5130,7 @@ document.documentElement.dataset.theme = window.__theme;
 <script src="src/novaUltGl.js"></script>
 <script src="src/skimHand.js"></script>
 <script src="assets/models/cosmos-structures.js"></script>
-<script src="src/cosmos.js?v=3"></script>
+<script src="src/cosmos.js?v=4"></script>
 <script src="src/posterWall.js?v=2"></script>
 <script src="charts/manifest.js"></script>
 <script src="charts/lyrics/manifest.js"></script>
@@ -12668,8 +12656,8 @@ async function openReplayFile(e) {
   const f = e.target.files && e.target.files[0];
   e.target.value = '';
   if (!f) return;
-  try { const rep = JSON.parse(await f.text()); if (!rep || rep.v !== 1 || !Array.isArray(rep.inputs)) throw new Error('格式不符'); openReplay(rep); }
-  catch (err) { openReplay(null, '無法開啟回放檔：' + err.message); }
+  try { const rep = JSON.parse(await f.text()); if (!rep || rep.v !== 1 || !Array.isArray(rep.inputs)) throw new Error('格式不符'); closeSettings(); openReplay(rep); }
+  catch (err) { closeSettings(); openReplay(null, '無法開啟回放檔：' + err.message); }
 }
 $('#rpFile').addEventListener('change', openReplayFile);
 $('#mReplayFile').addEventListener('change', openReplayFile); // 主選單右上「▶ 回放檔」
@@ -13943,22 +13931,24 @@ setColorblind(profile.cbSafe);
 document.querySelectorAll('#mNova [data-level]').forEach((b) => b.addEventListener('click', () => setNovaLevel(b.dataset.level)));
 setNovaLevel(profile.novaLevel);
 document.querySelectorAll('#mTheme [data-theme]').forEach((b) => b.addEventListener('click', () => { switchTheme(b.dataset.theme); renderMenu(); }));
-$('#btnHomeTheme').addEventListener('click', (e) => { setHomeThemeMenu(!homeThemeOpen(), e.detail === 0); });
-$('#btnHomeTheme').addEventListener('keydown', (e) => {
-  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); e.stopPropagation(); setHomeThemeMenu(true, true); }
-  else if (e.key === 'Enter' || e.key === ' ') { e.stopPropagation(); } // 不要讓首頁 Enter（對戰）接手；交給按鈕原生 click
-});
-document.querySelectorAll('#homeThemeMenu [data-theme]').forEach((b) => b.addEventListener('click', () => {
-  switchTheme(b.dataset.theme); renderMenu(); setHomeThemeMenu(false); $('#btnHomeTheme').focus();
-}));
-$('#homeThemeMenu').addEventListener('keydown', (e) => {
-  const items = [...document.querySelectorAll('#homeThemeMenu [data-theme]')], i = items.indexOf(document.activeElement);
-  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); e.stopPropagation(); items[(i + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length].focus(); }
-  else if (e.key === 'Home' || e.key === 'End') { e.preventDefault(); e.stopPropagation(); items[e.key === 'Home' ? 0 : items.length - 1].focus(); }
-  else if (e.key === 'Escape' || e.key === 'Tab') { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); } setHomeThemeMenu(false); if (e.key === 'Escape') $('#btnHomeTheme').focus(); }
-  else if (e.key === 'Enter' || e.key === ' ') { e.stopPropagation(); }
-});
-document.addEventListener('pointerdown', (e) => { if (homeThemeOpen() && !$('#homeTheme').contains(e.target)) setHomeThemeMenu(false); });
+if ($('#btnHomeTheme') && $('#homeThemeMenu')) {
+  $('#btnHomeTheme').addEventListener('click', (e) => { setHomeThemeMenu(!homeThemeOpen(), e.detail === 0); });
+  $('#btnHomeTheme').addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); e.stopPropagation(); setHomeThemeMenu(true, true); }
+    else if (e.key === 'Enter' || e.key === ' ') { e.stopPropagation(); } // 不要讓首頁 Enter（對戰）接手；交給按鈕原生 click
+  });
+  document.querySelectorAll('#homeThemeMenu [data-theme]').forEach((b) => b.addEventListener('click', () => {
+    switchTheme(b.dataset.theme); renderMenu(); setHomeThemeMenu(false); $('#btnHomeTheme').focus();
+  }));
+  $('#homeThemeMenu').addEventListener('keydown', (e) => {
+    const items = [...document.querySelectorAll('#homeThemeMenu [data-theme]')], i = items.indexOf(document.activeElement);
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); e.stopPropagation(); items[(i + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length].focus(); }
+    else if (e.key === 'Home' || e.key === 'End') { e.preventDefault(); e.stopPropagation(); items[e.key === 'Home' ? 0 : items.length - 1].focus(); }
+    else if (e.key === 'Escape' || e.key === 'Tab') { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); } setHomeThemeMenu(false); if (e.key === 'Escape') $('#btnHomeTheme').focus(); }
+    else if (e.key === 'Enter' || e.key === ' ') { e.stopPropagation(); }
+  });
+  document.addEventListener('pointerdown', (e) => { if (homeThemeOpen() && !$('#homeTheme').contains(e.target)) setHomeThemeMenu(false); });
+}
 setTheme(profile.theme);
 document.querySelectorAll('#mQuality [data-quality]').forEach((b) => b.addEventListener('click', () => { profile.gqChosen = true; setGraphicsQuality(b.dataset.quality); }));
 setGraphicsQuality(profile.graphicsQuality || 'high');

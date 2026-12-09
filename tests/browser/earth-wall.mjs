@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { launchGame, DESKTOP, OUT_DIR, T } from './helpers.mjs';
 
-const WORDS = { mStory: '線索', mMatch: '翻舊單', m2P: '單挑', mLan: '串線', mDaily: '今日單', mBuild: '牌組', mShop: '黑市', mTrain: '練手', btnOpenReplay: '監視帶' };
+const WORDS = { mStory: '線索', mMatch: '翻舊單', m2P: '單挑', mLan: '串線', mDaily: '今日單', mBuild: '牌組', mShop: '黑市', mTrain: '練手' };
 const BANNED = /TACTICAL|DEPLOY|戰術|機庫|出擊|新兵|特訓|NET:|SYNC:|NODE:|主線|VERSUS|接單/;
 const g = await launchGame(DESKTOP);
 const p = g.page;
@@ -37,7 +37,7 @@ try {
   }
 
   // 右上角的按鈕不能被海報牆蓋住
-  for (const id of ['btnCosmos', 'btnHomeTheme', 'btnOpenReplay', 'btnOpenSettings']) {
+  for (const id of ['btnCosmos', 'btnOpenSettings']) {
     assert.ok(await p.evaluate((id) => { const b = document.getElementById(id), q = b.getBoundingClientRect(); return b.contains(document.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2)); }, id), `${id} is clickable`);
   }
 

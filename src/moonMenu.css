@@ -1,5 +1,5 @@
 /* ---------- 月球（靜謐／白金）首頁：白金大理石穹頂陳列廊 ---------- */
-html[data-theme="white"] .w-def { display: none; }
+html[data-theme="white"] :has(> .w-moon) > .w-def { display: none; }
 html[data-theme="white"] .w-moon { display: inline; font: inherit !important; letter-spacing: inherit !important; color: inherit !important; }
 
 @media (min-width: 681px) {
@@ -57,8 +57,8 @@ html[data-theme="white"] .w-moon { display: inline; font: inherit !important; le
     outline: none;
     border-radius: 50% 50% 10px 10px / 13% 13% 10px 10px;
     filter: drop-shadow(0 12px 24px rgba(18, 42, 74, .18)) drop-shadow(0 2px 6px rgba(18, 42, 74, .1));
-    animation: moonIdleFloat 5.2s ease-in-out infinite;
-    transition: transform .42s cubic-bezier(.22, .61, .36, 1), filter .42s ease;
+    animation: moonIdleFloat var(--float-dur, 5.6s) ease-in-out var(--float-delay, 0s) infinite;
+    transition: transform .55s cubic-bezier(.22, .61, .36, 1), filter .45s ease;
   }
   html[data-theme="white"] #menu .btn-hero-match::before {
     content: "";
@@ -115,7 +115,9 @@ html[data-theme="white"] .w-moon { display: inline; font: inherit !important; le
     top: 11vh;
     width: 25vw;
     height: 60vh;
-    animation-delay: 0s;
+    --float-dur: 6.4s;
+    --float-delay: 0s;
+    --float-amp: -5px;
   }
   html[data-theme="white"] #mMatch {
     --panel: url(../assets/art/moon-wall/wall-replay.webp);
@@ -124,7 +126,9 @@ html[data-theme="white"] .w-moon { display: inline; font: inherit !important; le
     top: 9vh;
     width: 16.5vw;
     height: 34vh;
-    animation-delay: -1.1s;
+    --float-dur: 5.1s;
+    --float-delay: -2.6s;
+    --float-amp: -7px;
   }
   html[data-theme="white"] #mDaily {
     --panel: url(../assets/art/moon-wall/wall-daily.webp);
@@ -133,7 +137,9 @@ html[data-theme="white"] .w-moon { display: inline; font: inherit !important; le
     top: 13vh;
     width: 12.5vw;
     height: 26vh;
-    animation-delay: -2.3s;
+    --float-dur: 4.7s;
+    --float-delay: -1.1s;
+    --float-amp: -6px;
   }
   html[data-theme="white"] #m2P {
     --panel: url(../assets/art/moon-wall/wall-duel.webp);
@@ -142,7 +148,9 @@ html[data-theme="white"] .w-moon { display: inline; font: inherit !important; le
     top: 45vh;
     width: 13.5vw;
     height: 27vh;
-    animation-delay: -3.4s;
+    --float-dur: 5.8s;
+    --float-delay: -4.1s;
+    --float-amp: -6.5px;
   }
   html[data-theme="white"] #mLan {
     --panel: url(../assets/art/moon-wall/wall-link.webp);
@@ -151,15 +159,16 @@ html[data-theme="white"] .w-moon { display: inline; font: inherit !important; le
     top: 42vh;
     width: 12.5vw;
     height: 26vh;
-    animation-delay: -4.5s;
+    --float-dur: 4.9s;
+    --float-delay: -3.2s;
+    --float-amp: -5.5px;
   }
 
   html[data-theme="white"] #menu .btn-hero-match:hover,
   html[data-theme="white"] #menu .btn-hero-match:focus-visible {
-    transform: translateY(-9px) scale(1.028);
+    transform: translateY(-7px) scale(1.022);
     z-index: 4;
-    animation: moonHoverFloat 3.8s ease-in-out infinite;
-    animation-delay: 0s;
+    filter: drop-shadow(0 20px 34px rgba(35, 90, 150, .20)) drop-shadow(0 0 14px rgba(199, 162, 82, .30));
   }
   html[data-theme="white"] #menu .btn-hero-match:hover::before {
     filter: brightness(1.03) saturate(1.06);
@@ -222,25 +231,8 @@ html[data-theme="white"] .w-moon { display: inline; font: inherit !important; le
 }
 
 @keyframes moonIdleFloat {
-  0%, 100% {
-    transform: translateY(0px);
-    filter: drop-shadow(0 12px 24px rgba(18, 42, 74, .18)) drop-shadow(0 2px 6px rgba(18, 42, 74, .1));
-  }
-  50% {
-    transform: translateY(-6px);
-    filter: drop-shadow(0 18px 30px rgba(18, 42, 74, .13)) drop-shadow(0 0 10px rgba(199, 162, 82, .20));
-  }
-}
-
-@keyframes moonHoverFloat {
-  0%, 100% {
-    transform: translateY(-9px) scale(1.028);
-    filter: drop-shadow(0 20px 34px rgba(35, 90, 150, .20)) drop-shadow(0 0 14px rgba(199, 162, 82, .30));
-  }
-  50% {
-    transform: translateY(-15px) scale(1.034);
-    filter: drop-shadow(0 26px 42px rgba(35, 90, 150, .14)) drop-shadow(0 0 18px rgba(90, 155, 213, .36));
-  }
+  0%, 100% { translate: 0 0px; }
+  50% { translate: 0 var(--float-amp, -6px); }
 }
 
 @keyframes moonEdgeRipple {

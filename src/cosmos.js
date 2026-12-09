@@ -346,13 +346,13 @@
       if (skyCube.value) return;
       const moonBake = new THREE.ShaderMaterial({ side: THREE.DoubleSide, depthWrite: false, depthTest: false, vertexShader: SKY_V, fragmentShader: `varying vec3 vP; ${MOON_BAKE_F}` });
       const moonBox = new THREE.Mesh(new THREE.BoxGeometry(100, 100, 100), moonBake), moonScene = new THREE.Scene(); moonScene.add(moonBox);
-      const rtMoon = new THREE.WebGLCubeRenderTarget(low ? 512 : 1024, { type: THREE.UnsignedByteType, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: true });
+      const rtMoon = new THREE.WebGLCubeRenderTarget(low ? 384 : 768, { type: THREE.UnsignedByteType, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: true });
       new THREE.CubeCamera(1, 200, rtMoon).update(renderer, moonScene);
       moonBake.dispose(); moonBox.geometry.dispose(); moonCube.value = rtMoon.texture;
       const opt = { type: THREE.UnsignedByteType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false };
       const mat = new THREE.ShaderMaterial({ side: THREE.DoubleSide, depthWrite: false, depthTest: false, vertexShader: SKY_V, fragmentShader: `varying vec3 vP; ${SKY_F}` });
       const box = new THREE.Mesh(new THREE.BoxGeometry(100, 100, 100), mat), bake = new THREE.Scene(); bake.add(box);
-      const rtCube = new THREE.WebGLCubeRenderTarget(low ? 512 : 1024, opt);
+      const rtCube = new THREE.WebGLCubeRenderTarget(low ? 384 : 768, opt);
       new THREE.CubeCamera(1, 200, rtCube).update(renderer, bake);
       // 正前方：平面上每點的方向直接餵給著色器
       const planeG = new THREE.BufferGeometry();
@@ -361,7 +361,7 @@
       const planeM = new THREE.Mesh(planeG, mat); planeM.frustumCulled = false;
       const flat = new THREE.Scene(); flat.add(planeM);
       const cam = new THREE.OrthographicCamera(-SKY_PLANE, SKY_PLANE, SKY_PLANE, -SKY_PLANE, 0, 2);
-      const rtPlane = new THREE.WebGLRenderTarget(low ? 2048 : 4096, low ? 2048 : 4096, opt), prev = renderer.getRenderTarget();
+      const rtPlane = new THREE.WebGLRenderTarget(low ? 1024 : 2048, low ? 1024 : 2048, opt), prev = renderer.getRenderTarget();
       renderer.setRenderTarget(rtPlane); renderer.render(flat, cam); renderer.setRenderTarget(prev);
       mat.dispose(); box.geometry.dispose(); planeG.dispose();
       skyCube.value = rtCube.texture; skyPlane.value = rtPlane.texture;
@@ -714,7 +714,7 @@
     const low = !!opts.low();
     const W = buildScene(THREE, low);
     const camera = new THREE.PerspectiveCamera(40, 1.6, 0.4, 12000);
-    const composer = new THREE.EffectComposer(renderer, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: low ? 0 : 4 }));
+    const composer = new THREE.EffectComposer(renderer, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: low ? 0 : (devicePixelRatio >= 1.5 ? 0 : 2) }));
     composer.addPass(new THREE.RenderPass(W.scene, camera));
     const bloom = new THREE.UnrealBloomPass(new THREE.Vector2(1, 1), low ? 0.28 : 0.42, 0.55, 0.92);
     composer.addPass(bloom);
@@ -760,7 +760,7 @@
     const startDays = daysSinceJ2000(Date.now()) + 200 * 365.25; // 故事在兩個世紀後，行星位置照那天算
     const sway = new THREE.Vector3(), spinQ = new THREE.Quaternion(), spinAxis = new THREE.Vector3(0, 1, 0), earthTilt = W.earth.quaternion.clone();
     const camFrom = new THREE.Vector3(), lookFrom = new THREE.Vector3(), curLook = new THREE.Vector3(), tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3();
-    let prepDone = true, chargeAt = 0, beatAnim = null, beatPrev = 0, holdDone = false, holdSnap = null;
+    let prepDone = true, skyReady = false, chargeAt = 0, beatAnim = null, beatPrev = 0, holdDone = false, holdSnap = null;
     let burstAt = 0, warmed = false, raf = 0, sel = 0, phase = 'closed', phaseAt = 0, picked = null, shot = null, closable = false, onClose = null, onPickBody = null, storyMode = false, curUnlocked = ['earth'], storyHudEl = null, storyMsgTimer = 0, introS = INTRO_S, w0 = 0, h0 = 0, pr = 1, t0 = performance.now();
 
     function syncStoryHud() {
@@ -866,14 +866,14 @@
       music.tick(now);
       if (phase === 'gate') {
         // 黑幕後先把場景與爆發畫一次：著色器編譯完，按下那一刻才不會卡
-        if (!warmed) { warmed = true; try { renderer.compile(quadScene, quadCam); } catch (e) { /* 只是第一次揭開時多編譯一次 */ } camera.position.copy(INTRO_FROM.pos); camera.lookAt(INTRO_FROM.look); camera.updateMatrixWorld(); burst.enabled = true; burst.uniforms.uP.value = .3; renderWorld(1, t); burst.enabled = false; }
+        if (!warmed && skyReady) { warmed = true; try { renderer.compile(quadScene, quadCam); } catch (e) { /* 只是第一次揭開時多編譯一次 */ } camera.position.copy(INTRO_FROM.pos); camera.lookAt(INTRO_FROM.look); camera.updateMatrixWorld(); burst.enabled = true; burst.uniforms.uP.value = .3; renderWorld(1, t); burst.enabled = false; }
         if (chargeAt) {
           // 蓄力：心跳越來越快（CSS 動畫在合成執行緒上跑，背景在準備時也不會卡）；備好後在下一拍的最高點爆開
           const dt = now - chargeAt;
           if (beatAnim) { const r = 1 + 2.2 * clamp01(dt / 2200); if (Math.abs(beatAnim.playbackRate - r) > .05) beatAnim.updatePlaybackRate(r); }
           const ph = beatPhase(), peak = (beatPrev < BEAT_PEAK && ph >= BEAT_PEAK) || (ph < beatPrev && (beatPrev < BEAT_PEAK || ph >= BEAT_PEAK));
           beatPrev = ph;
-          if ((prepDone || dt > CHARGE_MAX) && (peak || !beatAnim || reduced)) burstNow();
+          if (((skyReady && prepDone) || dt > CHARGE_MAX) && (peak || !beatAnim || reduced)) burstNow();
         }
         return;
       }
@@ -965,7 +965,7 @@
       if (phase !== 'gate' || chargeAt) return;
       swallowClick = true; setTimeout(() => { swallowClick = false; }, 400);
       music.start();
-      if (prepDone) { burstNow(); return; }
+      if (skyReady && prepDone) { burstNow(); return; }
       // 背景還在準備：心跳加快蓄力，音樂先靜音（不和加快的心跳打架）
       chargeAt = performance.now(); music.hold(true); el.classList.add('is-charge');
       beatAnim = document.getAnimations ? document.getAnimations().find((a) => a.animationName === 'cosmos-beat') || null : null;
@@ -1023,7 +1023,6 @@
       picked = null;
       syncUnlockAttrs();
       syncStoryHud();
-      W.bakeSky(renderer);
       // 三個主題的背景先備好（奇點等待時做）；按下時還沒好就蓄力等
       prepDone = true;
       if (opts.prepare) { prepDone = false; Promise.resolve().then(() => opts.prepare()).then(() => { prepDone = true; }, () => { prepDone = true; }); }
@@ -1036,8 +1035,13 @@
       fadeEl.style.opacity = '1';
       w0 = h0 = 0;
       if (opts.pauseBg) opts.pauseBg(true);
-      if (canClose) { fadeEl.style.opacity = '0'; music.start(); begin(); } // 從首頁回來：已經操作過，不用再等
-      else { fadeEl.style.opacity = '1'; phase = 'gate'; phaseAt = performance.now(); el.dataset.phase = 'gate'; el.classList.add('is-gate'); }
+      if (canClose) {
+        W.bakeSky(renderer); skyReady = true;
+        fadeEl.style.opacity = '0'; music.start(); begin(); // 從首頁回來：已經操作過，不用再等
+      } else {
+        fadeEl.style.opacity = '1'; phase = 'gate'; phaseAt = performance.now(); el.dataset.phase = 'gate'; el.classList.add('is-gate');
+        if (!skyReady) setTimeout(() => { if (phase === 'closed') return; W.bakeSky(renderer); skyReady = true; }, 120);
+      }
       window.addEventListener('keydown', onKey, true);
       raf = requestAnimationFrame(frame);
     }

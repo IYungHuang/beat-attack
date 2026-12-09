@@ -72,6 +72,7 @@ html[data-theme="dystopia"] .menu-hub-btn:not(.is-open):hover .hub-label {
 html[data-theme="neon"] .menu-hub-btn .hub-art-ring {
   display: block;
   width: 156px;
+  filter: drop-shadow(0 0 14px rgba(55, 232, 255, .48)) drop-shadow(0 0 24px rgba(255, 63, 216, .24)) drop-shadow(0 14px 22px rgba(0, 0, 0, .82));
   animation: ringHubGlow 6.6s ease-in-out infinite;
 }
 html[data-theme="neon"] .menu-hub-btn:not(.is-open) .hub-label {
@@ -82,6 +83,7 @@ html[data-theme="neon"] .menu-hub-btn:not(.is-open) .hub-label {
 }
 html[data-theme="neon"] .menu-hub-btn:not(.is-open):hover .hub-art-ring {
   transform: translateY(4px) scale(1.03);
+  filter: drop-shadow(0 0 22px rgba(255, 212, 102, .56)) drop-shadow(0 0 32px rgba(55, 232, 255, .68)) drop-shadow(0 8px 14px rgba(0, 0, 0, .88));
   animation: ringHubGlowHover 5.6s ease-in-out infinite;
 }
 html[data-theme="neon"] .menu-hub-btn:not(.is-open):hover .hub-label {
@@ -197,20 +199,12 @@ html[data-theme="white"] .menu-hub-btn.is-open .hub-close-label {
 }
 
 @keyframes ringHubGlow {
-  0%, 100% {
-    filter: drop-shadow(0 0 12px rgba(55, 232, 255, .42)) drop-shadow(0 0 22px rgba(255, 63, 216, .22)) drop-shadow(0 14px 22px rgba(0, 0, 0, .82));
-  }
-  50% {
-    filter: drop-shadow(0 0 22px rgba(255, 212, 102, .48)) drop-shadow(0 0 28px rgba(55, 232, 255, .58)) drop-shadow(0 14px 22px rgba(0, 0, 0, .82));
-  }
+  0%, 100% { opacity: .94; }
+  50% { opacity: 1; }
 }
 @keyframes ringHubGlowHover {
-  0%, 100% {
-    filter: drop-shadow(0 0 18px rgba(55, 232, 255, .64)) drop-shadow(0 0 28px rgba(255, 63, 216, .34)) drop-shadow(0 8px 14px rgba(0, 0, 0, .88));
-  }
-  50% {
-    filter: drop-shadow(0 0 28px rgba(255, 212, 102, .62)) drop-shadow(0 0 36px rgba(55, 232, 255, .74)) drop-shadow(0 8px 14px rgba(0, 0, 0, .88));
-  }
+  0%, 100% { opacity: .96; }
+  50% { opacity: 1; }
 }
 @keyframes moonHubFloat {
   0%, 100% { transform: translateX(-50%) translateY(0px); }

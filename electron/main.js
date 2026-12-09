@@ -42,9 +42,12 @@ function startServer() {
   });
 }
 
-// 遊戲對拍：不要因視窗被遮住就降低計時器／音訊頻率；允許自動播放音訊
+// 遊戲對拍：不要因視窗被遮住就降低計時器／音訊頻率；允許自動播放音訊並啟用 GPU 合成
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 app.commandLine.appendSwitch('disable-renderer-backgrounding');
+app.commandLine.appendSwitch('enable-gpu-rasterization');
+app.commandLine.appendSwitch('enable-zero-copy');
+app.commandLine.appendSwitch('ignore-gpu-blocklist');
 
 async function createWindow() {
   const srv = await startServer();
@@ -52,9 +55,10 @@ async function createWindow() {
   console.log(`[electron] serving on http://127.0.0.1:${port}`);
   const win = new BrowserWindow({
     width: 1280, height: 800, minWidth: 800, minHeight: 500, backgroundColor: '#000',
-    title: 'UMBRA PULSE｜蝕脈', autoHideMenuBar: true,
+    title: 'UMBRA PULSE｜蝕脈', autoHideMenuBar: true, show: false,
     webPreferences: { contextIsolation: true, sandbox: true, backgroundThrottling: false },
   });
+  win.once('ready-to-show', () => win.show());
   const openSafeExternal = (url) => { if (/^https?:/i.test(url)) shell.openExternal(url); };
   win.webContents.setWindowOpenHandler(({ url }) => { openSafeExternal(url); return { action: 'deny' }; });
   win.webContents.on('will-navigate', (e, url) => { if (!url.startsWith(`http://127.0.0.1:${port}/`)) { e.preventDefault(); openSafeExternal(url); } });
