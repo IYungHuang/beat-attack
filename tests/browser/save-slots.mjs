@@ -66,6 +66,10 @@ const seedOnce = (data) => async (page) => page.addInitScript((data) => {
     await page.keyboard.press('Enter');
     await page.waitForSelector('#playerPick', { state: 'hidden' });
     assert.equal(await page.evaluate(() => profile.coins), 120, '2 continued p1/1');
+    // 選完人員後第一次進據點：先報到（人事卡細節在 who-card.mjs）
+    await page.waitForSelector('#whoCard', { state: 'visible', timeout: T(3000) });
+    await page.click('#whoCardOk');
+    await page.waitForSelector('#whoCard', { state: 'hidden', timeout: T(3000) });
 
     // 主選單按鈕可以再打開
     assert.ok(await vis('#btnPlayers'), '2 menu button');
@@ -92,6 +96,10 @@ const seedOnce = (data) => async (page) => page.addInitScript((data) => {
     assert.deepEqual((await rosterNow()).last, { player: 'p2', slot: 1 }, '2 roster last p2/1');
     assert.equal(await page.evaluate(() => profile.coins), 0, '2 fresh save');
     assert.equal(await page.evaluate(() => sessionStorage.getItem('ba.switched')), null, '2 switch flag cleared');
+    // 新存檔位第一次進據點：出人事卡（who-card.mjs 測細節），先報到
+    await page.waitForSelector('#whoCard', { state: 'visible', timeout: T(3000) });
+    await page.click('#whoCardOk');
+    await page.waitForSelector('#whoCard', { state: 'hidden', timeout: T(3000) });
     await page.evaluate(() => { profile.coins = 9; save(); });
 
     // 刪 p1 第 2 格（不是正在玩的）：確認寫「無法復原」
