@@ -14155,7 +14155,7 @@ $('#sBack').addEventListener('click', toMenu);
 $('#buyBasic').addEventListener('click', () => buyPack('basic'));
 $('#buyAdv').addEventListener('click', () => buyPack('adv'));
 $('#btnResume').addEventListener('click', resumeGame);
-$('#btnQuit').addEventListener('click', toMenu);
+$('#btnQuit').addEventListener('click', () => (tut.active && tut.onExit ? coachExit() : toMenu())); // 教學／練習有指定回程（阿哲便條→辦案桌、圖鑑→結算）時，暫停退出也照回程走
 $('#btnPause').addEventListener('click', pauseGame);
 $('#cNext').addEventListener('click', coachNext);
 $('#cExit').addEventListener('click', () => (tut.onExit ? coachExit() : toMenu())); // W24：示範／練習從結算進來就回結算

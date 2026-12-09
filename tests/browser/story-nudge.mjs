@@ -65,6 +65,16 @@ try {
   await page.waitForSelector('#storyDesk:not([hidden])', { timeout: T(5000) });
   assert.equal(await page.evaluate(() => $('#menu').hidden), true, '離開教學應回辦案桌而非主選單');
 
+  // 3b) 暫停（Esc）→「退出」也回辦案桌
+  await toLaunch(page, { setup: false });
+  await page.waitForSelector('#storyNudge');
+  await page.click('#storyNudgeGo');
+  await page.waitForFunction(() => tut.active && state.kind === 'tut1', null, { timeout: T(8000) });
+  await page.evaluate(() => pauseGame());
+  await page.click('#btnQuit');
+  await page.waitForSelector('#storyDesk:not([hidden])', { timeout: T(5000) });
+  assert.equal(await page.evaluate(() => $('#menu').hidden), true, '暫停退出也應回辦案桌');
+
   // 4) 再去練手並打完教學 1 → 結果頁「回辦案桌」是主要按鈕
   await toLaunch(page, { setup: false });
   await page.waitForSelector('#storyNudge');
