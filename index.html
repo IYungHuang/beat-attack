@@ -1877,6 +1877,108 @@ body.reduced-motion #mechTip { animation: none; }
 .mech-ring { outline: 3px solid var(--link); outline-offset: 4px; box-shadow: 0 0 0 0 var(--link); animation: mechRing 1s ease-out infinite; }
 @keyframes mechRing { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--link) 70%, transparent); } 100% { box-shadow: 0 0 0 14px transparent; } }
 body.reduced-motion .mech-ring { animation: none; }
+/* 💾 已存檔：上方中間一張紙膠帶；第一次結算的說明是一張舊紙便條（左下） */
+#saveBadge { position: fixed; left: 50%; top: 12px; z-index: 160000; padding: 6px 16px 7px; pointer-events: none; font: 700 16px/1.1 'HanziPen TC', 'Yuppy TC', 'Wawati TC', var(--f-body); letter-spacing: .05em; color: #1c1309; background: rgba(222, 206, 160, .95);
+  clip-path: polygon(0 8%, 3% 0, 6% 10%, 9% 2%, 12% 0, 88% 0, 91% 8%, 94% 0, 97% 6%, 100% 0, 100% 92%, 97% 100%, 94% 90%, 91% 100%, 88% 94%, 12% 100%, 9% 92%, 6% 100%, 3% 90%, 0 100%); transform: translateX(-50%) rotate(-2deg); }
+#saveBadge[hidden] { display: none; }
+#saveBadge.is-on { animation: save-badge 1.2s ease-out both; }
+@keyframes save-badge { 0% { opacity: 0; translate: 0 -8px; } 15%, 75% { opacity: 1; translate: 0 0; } 100% { opacity: 0; } }
+body.reduced-motion #saveBadge.is-on { animation: none; }
+#saveTold { position: fixed; left: 24px; bottom: 24px; z-index: 140000; width: min(380px, calc(100% - 48px)); box-sizing: border-box; padding: 26px 24px 18px; color: #2a1d10; font-family: 'HanziPen TC', 'Yuppy TC', 'Wawati TC', var(--f-body);
+  background: #e4d3ab url(assets/art/earth-desk/tex-paper.webp) center / cover; box-shadow: 10px 14px 18px rgba(0, 0, 0, .6); transform: rotate(-1.5deg); }
+#saveTold[hidden] { display: none; }
+#saveTold::before { content: ''; position: absolute; left: 50%; top: -12px; width: 110px; height: 26px; margin-left: -55px; background: rgba(222, 206, 160, .9); transform: rotate(3deg); box-shadow: 1px 2px 3px rgba(0, 0, 0, .3); }
+#saveTold h3 { margin: 0 0 8px; font: 700 21px/1.25 inherit; font-family: inherit; }
+#saveTold p { margin: 0 0 14px; font-size: 15px; line-height: 1.6; }
+#saveTold button { float: right; min-height: 40px; padding: 6px 18px; border: 0; cursor: pointer; font: 700 16px/1 inherit; font-family: inherit; color: #fff; background: #c8382c; box-shadow: 2px 3px 4px rgba(0, 0, 0, .35); transform: rotate(1.5deg); }
+@media (max-height: 520px) { #saveTold { left: 12px; bottom: 12px; width: 300px; padding: 18px 16px 12px; } #saveTold h3 { font-size: 17px; } #saveTold p { font-size: 13px; margin-bottom: 8px; } }
+/* 本機玩家與存檔位：誰在值班（地球桌面實物風：人事卡、紅色任務卷宗、紙膠帶標籤、木頭印章；素材 assets/art/earth-desk/） */
+#playerPick { --hand: 'HanziPen TC', 'Yuppy TC', 'Wawati TC', var(--f-body); position: fixed; inset: 0; z-index: 150000; overflow: auto; color: #efe4c8; font-family: var(--f-body);
+  background: linear-gradient(rgba(10, 7, 4, .45), rgba(10, 7, 4, .62)), #1a130c url(assets/art/earth-desk/desk-top.webp) center / cover no-repeat; }
+#playerPick[hidden] { display: none; }
+#playerPick .pp-wrap { max-width: 1180px; margin: 0 auto; padding: 34px 48px 28px; display: flex; flex-direction: column; gap: 22px; box-sizing: border-box; min-height: 100%; }
+#playerPick .pp-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; }
+#playerPick .pp-tag { font-size: 12px; letter-spacing: 3px; color: #cdbb94; text-shadow: 0 1px 2px #000; }
+#playerPick h1 { margin: 6px 0 0; font-family: 'Noto Serif TC', serif; font-weight: 900; font-size: clamp(32px, 5vw, 54px); color: #f3e8cf; text-shadow: 0 3px 0 rgba(0, 0, 0, .55), 0 0 24px rgba(0, 0, 0, .6); }
+/* 紙膠帶標籤（同結算頁桌上物件的標籤） */
+#playerPick .pp-tape, #playerPick .pp-go:not(.pp-open), #playerPick .pp-burn, #playerPick .pp-link, #playerPick .pp-note {
+  display: inline-block; white-space: nowrap; padding: 6px 14px 7px; border: 0; cursor: pointer; font: 700 16px/1.1 var(--hand); letter-spacing: .05em; color: #1c1309; background: rgba(222, 206, 160, .95);
+  clip-path: polygon(0 8%, 3% 0, 6% 10%, 9% 2%, 12% 0, 88% 0, 91% 8%, 94% 0, 97% 6%, 100% 0, 100% 92%, 97% 100%, 94% 90%, 91% 100%, 88% 94%, 12% 100%, 9% 92%, 6% 100%, 3% 90%, 0 100%);
+  filter: drop-shadow(2px 3px 3px rgba(0, 0, 0, .5)); transform: rotate(-2deg); transition: transform .15s ease; min-height: 0; }
+#playerPick .pp-note { cursor: default; font-size: 14px; transform: rotate(1.5deg); }
+#playerPick .pp-burn { color: #f3e6c4; background: #8e2216; transform: rotate(3deg); font-size: 14px; }
+#playerPick .pp-go:not(.pp-open):hover, #playerPick .pp-go:not(.pp-open):focus-visible, #playerPick .pp-burn:hover, #playerPick .pp-burn:focus-visible, #playerPick .pp-link:hover, #playerPick .pp-link:focus-visible { transform: translateY(-3px) rotate(0); outline: none; }
+#playerPick .is-last .pp-go:not(.pp-open) { color: #fff; background: #c8382c; font-size: 18px; }
+/* 人事卡（personnel-card.webp，700×884）：照片框放名字第一個字，橫線上寫名字 */
+#playerPick .pp-players { display: flex; gap: 26px; flex-wrap: wrap; align-items: flex-end; padding-top: 10px; }
+#playerPick .pp-player, #playerPick .pp-add { position: relative; isolation: isolate; width: 168px; aspect-ratio: 700 / 884; padding: 0; border: 0; background: none; cursor: pointer; color: #2a1d10; font-family: var(--hand); text-align: left;
+  transform: rotate(var(--r, -2deg)); transition: transform .18s ease; }
+#playerPick .pp-player::after, #playerPick .pp-add::after { content: ''; position: absolute; inset: 0; z-index: -1; background: url(assets/art/earth-desk/personnel-card.webp) center / 100% 100% no-repeat; filter: drop-shadow(8px 10px 7px rgba(0, 0, 0, .6)); transition: filter .18s ease; }
+#playerPick .pp-player:nth-child(even) { --r: 2.5deg; }
+#playerPick .pp-player:hover, #playerPick .pp-player:focus-visible { transform: translateY(-6px) rotate(calc(var(--r, -2deg) * .5)); outline: none; }
+#playerPick .pp-player.is-sel { transform: translateY(-12px) rotate(0deg); }
+#playerPick .pp-player.is-sel::after { filter: drop-shadow(16px 20px 10px rgba(0, 0, 0, .55)) brightness(1.08); }
+#playerPick .pp-player.is-sel::before { content: ''; position: absolute; left: 50%; top: -14px; width: 30px; height: 30px; margin-left: -15px; background: url(assets/art/earth-desk/pin-red.webp) center / contain no-repeat; filter: drop-shadow(2px 3px 2px rgba(0, 0, 0, .6)); }
+#playerPick .pp-photo { position: absolute; left: 8%; top: 6.5%; width: 22%; height: 24%; display: flex; align-items: center; justify-content: center; font: 900 34px/1 'Noto Serif TC', serif; color: rgba(60, 40, 22, .75); }
+#playerPick .pp-no { position: absolute; left: 35%; top: 5.5%; font-size: 11px; letter-spacing: 1px; }
+#playerPick .pp-player b { position: absolute; left: 35%; right: 7%; top: 16%; font: 700 24px/1.2 var(--hand); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#playerPick .pp-meta { position: absolute; left: 9%; right: 8%; top: 38%; font-size: 14px; line-height: 1.6; }
+#playerPick .pp-meta i { display: block; font-style: normal; color: #8e2216; }
+#playerPick .pp-add { opacity: .55; --r: 3deg; }
+#playerPick .pp-add::after { filter: sepia(.4) brightness(.8) drop-shadow(6px 8px 6px rgba(0, 0, 0, .5)); }
+#playerPick .pp-add span { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%) rotate(-4deg); white-space: nowrap; font: 700 18px/1 var(--hand); }
+#playerPick .pp-add:hover, #playerPick .pp-add:focus-visible { opacity: .9; outline: none; }
+/* 紅色任務卷宗（mission-folder.webp，422×480）：標籤紙上寫進度 */
+#playerPick .pp-slots-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+#playerPick .pp-label { font: 700 20px/1.2 var(--hand); color: #efe4c8; text-shadow: 0 2px 3px #000; }
+#playerPick .pp-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; justify-items: center; }
+#playerPick .pp-slot { position: relative; display: flex; flex-direction: column; align-items: center; gap: 12px; width: 100%; max-width: 250px; }
+#playerPick .pp-open { position: relative; isolation: isolate; width: 100%; aspect-ratio: 422 / 480; padding: 0; border: 0; background: none; cursor: pointer; color: #2a1d10; font-family: var(--hand);
+  transform: rotate(var(--r, 1.5deg)); transition: transform .18s ease; }
+#playerPick .pp-open::after { content: ''; position: absolute; inset: 0; z-index: -1; background: url(assets/art/earth-desk/mission-folder.webp) center / 100% 100% no-repeat; filter: drop-shadow(10px 12px 8px rgba(0, 0, 0, .6)); transition: filter .18s ease, opacity .18s ease; }
+#playerPick .pp-slot:nth-child(2) .pp-open { --r: -2deg; }
+#playerPick .pp-open:hover, #playerPick .pp-open:focus-visible { transform: translateY(-8px) rotate(0); outline: none; }
+#playerPick .pp-open:hover::after, #playerPick .pp-open:focus-visible::after { filter: drop-shadow(18px 22px 11px rgba(0, 0, 0, .5)) brightness(1.06); }
+#playerPick .pp-slot.is-last .pp-open::after { filter: drop-shadow(10px 12px 8px rgba(0, 0, 0, .6)) drop-shadow(0 0 14px rgba(255, 196, 92, .55)); }
+#playerPick .pp-open .pp-num { position: absolute; left: 10%; top: 8%; font: 700 15px/1 var(--hand); color: rgba(240, 222, 190, .8); transform: rotate(-3deg); }
+#playerPick .pp-open .pp-title { position: absolute; left: 10%; right: 14%; top: 45%; padding: 5px 8px 6px; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font: 700 clamp(13px, 1.6vw, 20px)/1.1 var(--hand); color: #1c1309; background: rgba(226, 212, 170, .96); box-shadow: 2px 3px 4px rgba(0, 0, 0, .45); transform: rotate(-2deg); }
+#playerPick .pp-open .pp-info { position: absolute; left: 8%; right: 14%; top: 60%; font: 700 15px/1.5 var(--hand); color: #f3e6c4; text-shadow: 0 1px 2px rgba(0, 0, 0, .8); }
+#playerPick .pp-open .pp-here { position: absolute; left: 6%; bottom: 10%; padding: 3px 9px; font: 700 13px/1.1 var(--hand); color: #1c1309; background: #e2b44a; transform: rotate(-4deg); }
+#playerPick .pp-slot.is-empty .pp-open::after { opacity: .4; filter: grayscale(.85) brightness(.7) drop-shadow(8px 10px 6px rgba(0, 0, 0, .5)); }
+#playerPick .pp-slot.is-empty .pp-open:hover::after, #playerPick .pp-slot.is-empty .pp-open:focus-visible::after { opacity: .7; }
+#playerPick .pp-slot.is-empty .pp-num { color: rgba(240, 222, 190, .55); }
+#playerPick .pp-acts { display: flex; gap: 14px; align-items: center; justify-content: center; }
+#playerPick .pp-foot { margin-top: auto; display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; font-size: 13px; color: #d8c8a4; text-shadow: 0 1px 2px #000; }
+#playerPick .pp-forced { align-self: flex-start; padding: 8px 16px; font: 700 16px/1.3 var(--hand); color: #fff; background: #8e2216; transform: rotate(-1deg); box-shadow: 3px 4px 6px rgba(0, 0, 0, .5); }
+/* 確認紙條：一張舊紙；銷毀時旁邊放木頭印章 */
+#ppDialog { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(10, 7, 4, .66); z-index: 1; }
+#ppDialog[hidden] { display: none; }
+#ppDialog .pp-card { position: relative; width: min(420px, calc(100% - 32px)); padding: 30px 30px 24px; display: flex; flex-direction: column; gap: 12px; box-sizing: border-box; color: #2a1d10; font-family: var(--hand);
+  background: #e4d3ab url(assets/art/earth-desk/tex-paper.webp) center / cover; box-shadow: 10px 14px 18px rgba(0, 0, 0, .6); transform: rotate(-1deg); }
+#ppDialog .pp-card.is-burn::after { content: ''; position: absolute; right: -54px; top: -40px; width: 96px; height: 138px; background: url(assets/art/earth-desk/stamp.webp) center / contain no-repeat; transform: rotate(14deg); filter: drop-shadow(6px 8px 5px rgba(0, 0, 0, .6)); pointer-events: none; }
+#ppDialog h2 { margin: 0; font: 700 24px/1.25 var(--hand); }
+#ppDialog input { min-height: 44px; padding: 0 6px; border: 0; border-bottom: 2px solid #2a1d10; background: transparent; color: #2a1d10; font: 700 22px var(--hand); letter-spacing: 4px; box-sizing: border-box; outline: none; }
+#ppDialog input:focus { border-bottom-color: #c8382c; }
+#ppDialog label { font-size: 15px; }
+#ppDialog .pp-err { color: #8f2219; font-size: 14px; }
+#ppDialog .pp-warn { color: #8f2219; font-weight: 700; font-size: 16px; }
+#ppDialog .pp-fine { color: #5c4a30; font-size: 13px; }
+#ppDialog .pp-acts { justify-content: flex-end; margin-top: 6px; }
+#ppDialog .pp-acts button { min-height: 40px; padding: 6px 16px; border: 0; cursor: pointer; font: 700 16px/1 var(--hand); color: #1c1309; background: rgba(205, 188, 140, .95); box-shadow: 2px 3px 4px rgba(0, 0, 0, .35); transform: rotate(-1.5deg); }
+#ppDialog #ppOk { color: #fff; background: #c8382c; transform: rotate(1.5deg); }
+#ppDialog #ppOk:disabled { color: #4a3a24; background: #b9a98a; cursor: default; }
+#playerPick button { min-height: 0; }
+@media (max-width: 900px), (max-height: 520px) {
+  #playerPick .pp-wrap { padding: 14px 20px; gap: 12px; }
+  #playerPick .pp-players { gap: 16px; }
+  #playerPick .pp-player, #playerPick .pp-add { width: 104px; }
+  #playerPick .pp-photo { font-size: 22px; } #playerPick .pp-player b { font-size: 16px; } #playerPick .pp-no, #playerPick .pp-meta { font-size: 10px; } #playerPick .pp-add span { font-size: 13px; }
+  #playerPick .pp-slot { max-width: 170px; gap: 8px; }
+  #playerPick .pp-open .pp-info { font-size: 12px; } #playerPick .pp-open .pp-title { font-size: 13px; padding: 3px 5px; } #playerPick .pp-open .pp-num { font-size: 12px; } #playerPick .pp-open .pp-here { font-size: 11px; }
+  #playerPick .pp-go:not(.pp-open), #playerPick .pp-burn, #playerPick .pp-link { font-size: 14px; padding: 5px 10px 6px; }
+}
+@media (max-width: 600px) { #playerPick .pp-grid { gap: 14px; } #playerPick .pp-slot { max-width: 112px; } #playerPick .pp-open .pp-info { font-size: 10px; right: 8%; } #playerPick .pp-open .pp-title { font-size: 11px; } #playerPick .pp-acts { flex-direction: column; gap: 8px; } }
+@media (max-height: 520px) { #playerPick .pp-wrap { padding: 8px 20px; gap: 8px; } #playerPick .pp-tag { display: none; } #playerPick h1 { font-size: 26px; margin: 0; } #playerPick .pp-players { padding-top: 6px; gap: 14px; } #playerPick .pp-player, #playerPick .pp-add { width: 82px; } #playerPick .pp-photo { font-size: 17px; } #playerPick .pp-player b { font-size: 13px; } #playerPick .pp-no, #playerPick .pp-meta { font-size: 8px; } #playerPick .pp-label { font-size: 15px; } #playerPick .pp-slot { max-width: 124px; gap: 6px; } #playerPick .pp-open .pp-info { font-size: 10px; } #playerPick .pp-open .pp-title { font-size: 11px; } #playerPick .pp-open .pp-num, #playerPick .pp-open .pp-here { font-size: 9px; } #playerPick .pp-go:not(.pp-open), #playerPick .pp-burn, #playerPick .pp-link, #playerPick .pp-note { font-size: 12px; padding: 4px 8px 5px; } #playerPick .pp-foot { font-size: 11px; } }
 #coach .ctop { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
 #coach .cstep { font-family: var(--f-display); font-size: 11px; letter-spacing: .14em; color: var(--link); }
 #coach .ctext { font-size: 15px; line-height: 1.6; }
@@ -3974,7 +4076,7 @@ html:lang(en), html:lang(fr) { --f-body: system-ui, -apple-system, 'Segoe UI', R
 #matchBriefing .mb-stat { margin-top: 9px; font: 12px/1.3 var(--f-mono, monospace); color: var(--dim, #8d97ad); letter-spacing: .04em; }
 @keyframes mbSlide { from { transform: translateX(-20%); } to { transform: translateX(160%); } }
 </style>
-<script>if (!window.__BA_TEST_NO_COSMOS && !location.search && !location.hash) { document.documentElement.classList.add('cosmos-boot'); addEventListener('load', () => setTimeout(() => document.documentElement.classList.remove('cosmos-boot'), 3000)); } // 保險：程式出錯時不會永遠黑屏</script>
+<script>if (!window.__BA_TEST_NO_COSMOS && !location.search && !location.hash && !sessionStorage.getItem('ba.switched')) { document.documentElement.classList.add('cosmos-boot'); addEventListener('load', () => setTimeout(() => document.documentElement.classList.remove('cosmos-boot'), 3000)); } // 保險：程式出錯時不會永遠黑屏</script>
 <link rel="stylesheet" href="src/theme.css?v=2" id="themeCss">
 <link rel="stylesheet" href="src/theme-white.css" id="themeWhiteCss">
 <link rel="stylesheet" href="src/mobile.css"><!-- 手機對局版面（直向壓縮、橫向三欄）；放在主題檔之後 -->
@@ -3986,9 +4088,10 @@ html:lang(en), html:lang(fr) { --f-body: system-ui, -apple-system, 'Segoe UI', R
 <link rel="stylesheet" href="src/menuHub.css?v=9">
 <link rel="stylesheet" href="src/brandFont.css?v=1"><!-- 片名專屬字體＋蝕脈字標（內嵌，離線可用） -->
 <link rel="stylesheet" href="src/brandLogo.css?v=4">
+<script src="src/players.js"></script><!-- 本機玩家與存檔位：主題腳本要先知道目前是哪一格 -->
 <script>
 /* 介面主題：在畫面繪製前套用，避免閃爍。neon＝霓虹（原版）、dystopia＝躁動（預設）、white＝靜謐（原型） */
-try { var __p = JSON.parse(localStorage.getItem('beat-attack-proto-v03') || '{}'); window.__theme = (__p.theme === 'neon' || __p.theme === 'white') ? __p.theme : 'dystopia'; } catch (e) { window.__theme = 'dystopia'; }
+try { var __k = 'beat-attack-proto-v03'; try { __k = BA.players.currentKey(localStorage); } catch (e2) { /* 名冊讀不到就用舊鍵 */ } var __p = JSON.parse(localStorage.getItem(__k) || '{}'); window.__theme = (__p.theme === 'neon' || __p.theme === 'white') ? __p.theme : 'dystopia'; } catch (e) { window.__theme = 'dystopia'; }
 document.getElementById('themeCss').disabled = window.__theme !== 'dystopia';
 document.getElementById('themeWhiteCss').disabled = window.__theme !== 'white';
 document.documentElement.dataset.theme = window.__theme;
@@ -4135,6 +4238,7 @@ document.documentElement.dataset.theme = window.__theme;
     <!-- B6：存檔被判篡改時才顯示；點開看說明（Q-S1 方案 B） -->
     <button class="btn-hud-gear tamper-mask" id="punish-mask" type="button" aria-haspopup="dialog" aria-controls="tamperInfo" aria-label="存檔異常：點此查看說明" title="存檔異常" hidden>🎭</button>
     <input type="file" id="mReplayFile" accept=".bareplay,application/json" hidden>
+    <button class="btn-hud-gear" id="btnPlayers" type="button" data-i18n="save.switch">切換人員</button>
     <button class="btn-hud-gear" id="btnOpenSettings" type="button" aria-label="系統設定" title="設定 (ESC / O)">
       <span>⚙️ 設定</span> <kbd>ESC</kbd>
     </button>
@@ -4294,6 +4398,10 @@ document.documentElement.dataset.theme = window.__theme;
 </section>
 
 <!-- 獨立系統設定彈窗 (Settings Modal) -->
+<!-- 本機玩家與存檔位：誰在值班（內容由 renderPlayerPick 畫） -->
+<div id="saveBadge" role="status" aria-live="polite" hidden>💾 <span data-i18n="save.saved">已存檔</span></div>
+<div id="saveTold" role="dialog" aria-labelledby="saveToldTitle" hidden><h3 id="saveToldTitle" data-i18n="save.toldTitle">進度會自動存檔</h3><p data-i18n="save.toldBody">每次結算領獎、故事往前、改設定都會自動存。一曲打到一半離開，那一曲不會留下。存檔只在這台裝置、這個瀏覽器；換玩家或存檔位在主選單右上角。</p><button type="button" id="saveToldOk" data-i18n="save.toldOk">知道了</button></div>
+<div id="playerPick" role="dialog" aria-modal="true" aria-labelledby="ppTitle" hidden></div>
 <!-- B6：存檔異常說明（Q-S1 方案 B；文字在 src/punish.js BA.punish.INFO） -->
 <section class="modal-overlay" id="tamperInfo" hidden>
   <div class="tamper-dialog" role="dialog" aria-modal="true" aria-labelledby="tamperTitle">
@@ -4470,8 +4578,8 @@ document.documentElement.dataset.theme = window.__theme;
           </div>
           <div class="danger-zone">
             <h4>危險區域</h4>
-            <p>重置進度將清除所有已獲得的金幣、卡牌及對戰最佳紀錄。</p>
-            <button class="linkbtn" id="mReset" type="button">重置原型進度</button>
+            <p data-i18n="save.deleteThisHint">只刪除目前這個存檔位：金幣、卡牌、故事、教學與最佳紀錄都會清空，無法復原。其他存檔位不受影響。</p>
+            <button class="linkbtn" id="mReset" type="button" data-i18n="save.deleteThis">刪除這個存檔</button>
           </div>
         </div>
 
@@ -5310,7 +5418,17 @@ const CAMS = {
 // ======================================================================
 // 存檔（只存在這台裝置的瀏覽器裡）
 // ======================================================================
-const SAVE_KEY = 'beat-attack-proto-v03';
+// 本機玩家與存檔位（src/players.js）：SAVE_KEY＝目前這一格；p1 第 1 格沿用舊鍵 'beat-attack-proto-v03'。
+// 第一次開遊戲建立名冊（玩家 1／第 1 格），並把舊的卡牌提示紀錄（ba.cardHints，原本跟著裝置）併進那一格。
+let SAVE_KEY = 'beat-attack-proto-v03';
+let saveBadgePending = false, saveBadgeAt = -1e9, saveBadgeTimer = 0; // 💾 已存檔：一曲中存的等結算才閃；3 秒內只閃一次
+let saveBlocked = false; // 正在玩的存檔位或玩家被刪掉：在選好新存檔（重新載入）前 save() 不再寫入，免得把空存檔寫回去
+try {
+  const roster = BA.players.loadRoster(localStorage);
+  BA.players.saveRoster(localStorage, roster);
+  BA.players.migrateCardHints(localStorage, roster);
+  SAVE_KEY = BA.players.currentKey(localStorage);
+} catch (e) { /* 無痕或封鎖時用舊鍵 */ }
 
 // B6：存檔完整性檢查（src/saveguard.js；v1 相容、v2 `_ckv: 2`、篡改標記 `_tf` 黏著）。以下兩個名稱保留給測試與舊程式碼。
 function computeChecksum(p) { return BA.saveguard.v2Checksum(p); }
@@ -5540,10 +5658,13 @@ function recordBest(chartId, score, level) {
   return true;
 }
 function save() {
+  if (saveBlocked) return;
+  profile.savedAt = Date.now(); // 存檔位摘要顯示「上次遊玩」
   const out = BA.saveguard.toSaved(profile); // 不寫 `tampered`；篡改中帶 `_tf: 1`；v2 簽章
   profile._ck = out._ck; profile._ckv = out._ckv;
   if (out._tf) profile._tf = out._tf;
-  try { localStorage.setItem(SAVE_KEY, JSON.stringify(out)); } catch (e) { /* 無痕或封鎖時略過 */ }
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify(out)); } catch (e) { return; /* 無痕或封鎖時略過 */ }
+  try { saveBadge(); } catch (e) { /* 開機時畫面還沒好 */ }
 }
 const ownedIds = () => Object.keys(ABIL).filter((id) => profile.owned[id] > 0);
 const ownedCount = () => Object.values(profile.owned).reduce((a, b) => a + b, 0);
@@ -6690,15 +6811,13 @@ function rivalFeed(text, cls) {
   clearTimeout(feedTimer);
   if (text) feedTimer = setTimeout(() => { f.textContent = ''; }, 2200);
 }
-// W10a：新卡第一次用／第一次中招的提示（每台裝置一次，localStorage ba.cardHints）
+// W10a：新卡第一次用／第一次中招的提示（每個存檔位一次，profile.cardHints）
 const CARD_HINTS = { CLEANSE: 1, DECOY: 1, REVERSE: 1, SKIM: 1, REVERSE_IN: 1, SKIM_IN: 1 }; // 規則全文在 ABIL[*].desc（構築卡面），戰鬥中只閃卡名
 function cardHint(id) {
   if (!CARD_HINTS[id]) return;
-  let seen = {};
-  try { seen = JSON.parse(localStorage.getItem('ba.cardHints') || '{}'); } catch (_) { seen = {}; }
+  const seen = profile.cardHints || (profile.cardHints = {}); // 跟著存檔位（原本 ba.cardHints 跟著裝置，第一次載入時已併進玩家 1／第 1 格）
   if (seen[id]) return;
-  seen[id] = 1;
-  try { localStorage.setItem('ba.cardHints', JSON.stringify(seen)); } catch (_) { /* file:// 無 storage 時每局提示 */ }
+  seen[id] = 1; // 只記在記憶體，下次正常存檔（結算）時一起寫：一曲中不寫存檔，雙人、回放也不會動到存檔
   popAbility(ABIL[id.replace(/_IN$/, '')].name, 'info'); // 戰鬥中只顯示卡名；完整規則在構築卡面 desc
 }
 function renderRival() {
@@ -8277,7 +8396,7 @@ function show(sel) {
   closeSettings();
   closeTraining();
   SCREENS.forEach((s) => { $(s).hidden = s !== sel; });
-  if (sel === '#results') requestAnimationFrame(() => requestAnimationFrame(updateResultsScrollHint));
+  if (sel === '#results') { requestAnimationFrame(() => requestAnimationFrame(updateResultsScrollHint)); saveToldMaybe(); } else saveToldHide();
   // 焦點在被藏起來的畫面時立刻放掉；瀏覽器要等下一幀才清，馬上回首頁的話牌組會以為鍵盤還在用而不收合
   const act = document.activeElement;
   if (act && act !== document.body && act.closest('.screen') && act.closest('.screen').hidden) act.blur();
@@ -8290,6 +8409,8 @@ function show(sel) {
   setHomeThemeMenu(false);
   if (sel !== '#pause') {
     document.body.classList.remove('in-game');
+    if (sel === '#results') saveBadgeFlush(); // 一曲中存過檔：結算時補閃 💾
+    else saveBadgePending = false; // 一曲打一半離開：那一曲不會留下，不閃
   }
   if (sel === '#menu') {
     scheduleMenuBgm(2000);
@@ -8302,6 +8423,7 @@ function show(sel) {
 }
 function hideScreens() {
   stopListen();
+  saveToldHide(); saveBadgeHide();
   closeDemo();
   mechTipReset();
   $('#codexModal').hidden = true;
@@ -8350,8 +8472,159 @@ function closeTamperInfo() {
   $('#tamperInfo').hidden = true;
   if (!$('#punish-mask').hidden) $('#punish-mask').focus();
 }
+// ---- 本機玩家與存檔位：誰在值班（設計 docs/superpowers/specs/2026-12-09-players-and-save-slots-design.md）----
+// 名冊與存檔鍵的規則在 src/players.js；換玩家／換格＝寫名冊 last 後重新載入（sessionStorage ba.switched：不重播開場、不再跳選擇畫面）。
+const PP = { open: false, forced: false, sel: null, unlocked: new Set(), dialog: null };
+const ppEsc = (x) => String(x).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+function ppWhen(ts) {
+  if (!ts) return '';
+  const d = new Date(ts), z = (n) => String(n).padStart(2, '0');
+  return `${z(d.getMonth() + 1)}/${z(d.getDate())} ${z(d.getHours())}:${z(d.getMinutes())}`;
+}
+function ppRoster() { return BA.players.loadRoster(localStorage); }
+function openPlayerPick() {
+  const r = ppRoster();
+  PP.open = true; PP.sel = r.last.player; PP.unlocked.add(r.last.player);
+  renderPlayerPick();
+  $('#playerPick').hidden = false;
+  const go = $('#playerPick .pp-slot.is-last .pp-open') || $('#playerPick .pp-open');
+  if (go) go.focus();
+}
+function closePlayerPick() {
+  if (PP.forced) return;
+  PP.open = false; ppDialogClose(); $('#playerPick').hidden = true;
+  const b = $('#btnPlayers'); if (b && !$('#menu').hidden) b.focus();
+}
+function switchToSlot(playerId, slot) {
+  const r = ppRoster(); r.last = { player: playerId, slot };
+  BA.players.saveRoster(localStorage, r);
+  try { sessionStorage.setItem('ba.switched', '1'); } catch (e) { /* 略過 */ }
+  location.reload();
+}
+function renderPlayerPick() {
+  const r = ppRoster(), P = BA.players, t = BA.t;
+  if (!r.players.some((p) => p.id === PP.sel)) PP.sel = r.last.player;
+  const sel = r.players.find((p) => p.id === PP.sel);
+  const players = r.players.map((p, i) => {
+    const n = P.filledSlots(localStorage, p.id);
+    const sub = p.id === r.last.player ? t('save.lastTag') : (p.pinHash ? t('save.hasPin') : '');
+    return `<button type="button" class="pp-player${p.id === PP.sel ? ' is-sel' : ''}" data-id="${ppEsc(p.id)}"><span class="pp-photo" aria-hidden="true">${ppEsc([...p.name][0] || '')}</span><span class="pp-no">${ppEsc(t('save.cardNo', { n: String(i + 1).padStart(2, '0') }))}</span><b>${ppEsc(p.name)}</b><span class="pp-meta">${ppEsc(t('save.dossierCount', { n }))}${sub ? `<i>${ppEsc(sub)}</i>` : ''}</span></button>`;
+  }).join('');
+  const add = r.players.length < P.MAX_PLAYERS ? `<button type="button" class="pp-add"><span>＋ ${ppEsc(t('save.addPlayer'))}</span></button>` : '';
+  const slots = [1, 2, 3].map((n) => {
+    const sm = P.slotSummary(localStorage, PP.sel, n);
+    const isLast = !PP.forced && PP.sel === r.last.player && n === r.last.slot;
+    if (!sm) return `<div class="pp-slot is-empty" data-slot="${n}"><button type="button" class="pp-open" aria-label="${ppEsc(t('save.emptyDossier', { n }) + ' · ' + t('save.newDossier'))}"><span class="pp-num">${ppEsc(t('save.emptyDossier', { n }))}</span></button><div class="pp-acts"><button type="button" class="pp-go">${ppEsc(t('save.newDossier'))}</button></div></div>`;
+    const title = sm.day ? t('save.earthDay', { n: sm.day }) : t('save.freeMode');
+    const info = t('save.coinsAt', { coins: sm.coins.toLocaleString(), when: ppWhen(sm.savedAt) });
+    return `<div class="pp-slot${isLast ? ' is-last' : ''}" data-slot="${n}"><button type="button" class="pp-open" aria-label="${ppEsc(t('save.dossierNo', { n }) + ' · ' + title + ' · ' + info)}"><span class="pp-num">${ppEsc(t('save.dossierNo', { n }))}</span><span class="pp-title">${ppEsc(title)}</span><span class="pp-info">${ppEsc(info).replace(' · ', '<br>')}</span>${isLast ? `<span class="pp-here">${ppEsc(t('save.lastPlace'))}</span>` : ''}</button><div class="pp-acts"><button type="button" class="pp-go">${ppEsc(t('save.continue'))}${isLast ? ' ⏎' : ''}</button><button type="button" class="pp-burn">${ppEsc(t('save.burn'))}</button></div></div>`;
+  }).join('');
+  $('#playerPick').innerHTML = `<div class="pp-wrap">
+    <div class="pp-head"><div><div class="pp-tag">${ppEsc(t('save.pickTag'))}</div><h1 id="ppTitle">${ppEsc(t('save.pickTitle'))}</h1></div><span class="pp-note">${ppEsc(t('save.deviceNote'))}</span></div>
+    ${PP.forced ? `<div class="pp-forced" role="alert">${ppEsc(t('save.mustChoose'))}</div>` : ''}
+    <div class="pp-players">${players}${add}</div>
+    <div class="pp-slots"><div class="pp-slots-head"><span class="pp-label">${ppEsc(t('save.folderOf', { name: sel ? sel.name : '' }))}</span><button type="button" class="pp-link" id="ppDelPlayer">${ppEsc(t('save.delPlayer'))}</button></div><div class="pp-grid">${slots}</div></div>
+    <div class="pp-foot"><span>💾 ${ppEsc(t('save.footer'))}</span><span>${ppEsc(t(PP.forced ? 'save.footerForced' : 'save.footerKeys'))}</span></div>
+  </div><div id="ppDialog" hidden></div>`;
+}
+function ppDialog(mode, data) {
+  const t = BA.t, d = $('#ppDialog');
+  PP.dialog = { mode, ...data };
+  let body = '';
+  if (mode === 'pin') body = `<span class="pp-fine">${ppEsc(t('save.pinFor', { name: data.player.name }))}</span><h2>${ppEsc(t('save.pinTitle'))}</h2><input id="ppPin" type="password" inputmode="numeric" maxlength="4" autocomplete="off" aria-label="${ppEsc(t('save.pinTitle'))}"><span class="pp-err" id="ppPinErr" hidden>${ppEsc(t('save.pinWrong'))}</span><span class="pp-fine">${ppEsc(t('save.pinNote'))}</span>`;
+  else if (mode === 'burn') body = `<span class="pp-fine">${ppEsc(t('save.burnTag', { n: data.slot }))}</span><h2>${ppEsc(t('save.burnTitle'))}</h2><span>${ppEsc(data.desc)}</span><span class="pp-warn">${ppEsc(t('save.cannotUndo'))}</span>`;
+  else if (mode === 'delPlayer') body = `<span class="pp-fine">${ppEsc(t('save.delPlayerTag', { name: data.player.name }))}</span><h2>${ppEsc(t('save.delPlayerTitle'))}</h2><label for="ppName">${ppEsc(t('save.delPlayerType', { name: data.player.name }))}</label><input id="ppName" autocomplete="off"><span class="pp-warn">${ppEsc(t('save.cannotUndo'))}</span>`;
+  else if (mode === 'add') body = `<h2>${ppEsc(t('save.newTitle'))}</h2><label for="ppNewName">${ppEsc(t('save.newName'))}</label><input id="ppNewName" maxlength="16" autocomplete="off"><label for="ppNewPin">${ppEsc(t('save.newPin'))}</label><input id="ppNewPin" type="password" inputmode="numeric" maxlength="4" autocomplete="off"><span class="pp-err" id="ppNewErr" hidden></span>`;
+  const okLabel = mode === 'burn' || mode === 'delPlayer' ? t('save.delete') : t('save.ok');
+  d.innerHTML = `<div class="pp-card${mode === 'burn' ? ' is-burn' : ''}" role="alertdialog" aria-modal="true">${body}<div class="pp-acts"><button type="button" id="ppCancel">${ppEsc(t('save.cancel'))} Esc</button><button type="button" id="ppOk"${mode === 'delPlayer' ? ' disabled' : ''}>${ppEsc(okLabel)}</button></div></div>`;
+  d.hidden = false;
+  const f = d.querySelector('input') || $('#ppCancel'); if (f) f.focus();
+}
+function ppDialogClose() { const d = $('#ppDialog'); if (d) { d.hidden = true; d.innerHTML = ''; } PP.dialog = null; }
+function ppDialogOk() {
+  const D = PP.dialog; if (!D) return;
+  const P = BA.players;
+  if (D.mode === 'pin') {
+    if (!P.checkPin(D.player, $('#ppPin').value)) { $('#ppPinErr').hidden = false; $('#ppPin').select(); return; }
+    PP.unlocked.add(D.player.id); PP.sel = D.player.id;
+  } else if (D.mode === 'burn') {
+    const r = ppRoster();
+    P.removeSlot(localStorage, PP.sel, D.slot);
+    if (PP.sel === r.last.player && D.slot === r.last.slot) { saveBlocked = true; PP.forced = true; }
+  } else if (D.mode === 'delPlayer') {
+    if ($('#ppName').value.trim() !== D.player.name) return;
+    const r = ppRoster(), wasCurrent = r.last.player === D.player.id;
+    BA.players.saveRoster(localStorage, P.removePlayer(localStorage, r, D.player.id));
+    PP.unlocked.delete(D.player.id);
+    if (wasCurrent) { saveBlocked = true; PP.forced = true; }
+    PP.sel = ppRoster().last.player; PP.unlocked.add(PP.sel);
+  } else if (D.mode === 'add') {
+    const pin = $('#ppNewPin').value.trim(), err = $('#ppNewErr');
+    if (pin && !/^\d{4}$/.test(pin)) { err.textContent = BA.t('save.pinFormat'); err.hidden = false; return; }
+    let res;
+    try { res = P.addPlayer(ppRoster(), $('#ppNewName').value, pin || undefined, localStorage); } catch (e) { err.textContent = BA.t('save.nameRequired'); err.hidden = false; return; }
+    P.saveRoster(localStorage, res.roster); PP.unlocked.add(res.id); PP.sel = res.id;
+  }
+  ppDialogClose(); renderPlayerPick();
+}
+$('#playerPick').addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.id === 'ppOk') return ppDialogOk();
+  if (b.id === 'ppCancel') { ppDialogClose(); return; }
+  if (PP.dialog) return;
+  const r = ppRoster();
+  if (b.classList.contains('pp-player')) {
+    const p = r.players.find((x) => x.id === b.dataset.id); if (!p || p.id === PP.sel) return;
+    if (p.pinHash && !PP.unlocked.has(p.id)) return ppDialog('pin', { player: p });
+    PP.sel = p.id; renderPlayerPick(); return;
+  }
+  if (b.classList.contains('pp-add')) return ppDialog('add', {});
+  if (b.id === 'ppDelPlayer') { const p = r.players.find((x) => x.id === PP.sel); if (p) ppDialog('delPlayer', { player: p }); return; }
+  const slotEl = b.closest('.pp-slot'); if (!slotEl) return;
+  const slot = +slotEl.dataset.slot;
+  if (b.classList.contains('pp-go') || b.classList.contains('pp-open')) {
+    if (!PP.forced && PP.sel === r.last.player && slot === r.last.slot && BA.players.slotSummary(localStorage, PP.sel, slot)) return closePlayerPick();
+    return switchToSlot(PP.sel, slot);
+  }
+  if (b.classList.contains('pp-burn')) {
+    const sm = BA.players.slotSummary(localStorage, PP.sel, slot); if (!sm) return;
+    const title = sm.day ? BA.t('save.earthDay', { n: sm.day }) : BA.t('save.freeMode');
+    return ppDialog('burn', { slot, desc: `${title} · ${BA.t('save.coinsAt', { coins: sm.coins.toLocaleString(), when: ppWhen(sm.savedAt) })}` });
+  }
+});
+$('#playerPick').addEventListener('input', (e) => {
+  if (e.target.id === 'ppName' && PP.dialog) $('#ppOk').disabled = e.target.value.trim() !== PP.dialog.player.name;
+});
+// 選擇畫面開著時鍵盤只給它（開場遠鏡頭還蓋在上面時不攔）
+window.addEventListener('keydown', (e) => {
+  if (!PP.open || ($('#cosmos') && !$('#cosmos').hidden)) return;
+  e.stopImmediatePropagation();
+  if (e.key === 'Escape') { e.preventDefault(); if (PP.dialog) ppDialogClose(); else closePlayerPick(); }
+  else if (e.key === 'Enter' && PP.dialog && e.target.tagName === 'INPUT') { e.preventDefault(); if (!$('#ppOk').disabled) ppDialogOk(); }
+  else if (e.key === 'Enter' && !PP.dialog && !(e.target.closest && e.target.closest('#playerPick button'))) { e.preventDefault(); closePlayerPick(); }
+}, true);
+$('#btnPlayers').addEventListener('click', () => openPlayerPick());
+// 💾 已存檔：存檔成功時在畫面上方閃一張紙膠帶（1.2 秒；3 秒內只閃一次；一曲中不閃，結算時補）
+function saveBadge(force) {
+  if (state.running || document.body.classList.contains('in-game')) { saveBadgePending = true; return; } // 一曲中（含開場倒數）
+  const now = performance.now();
+  if (!force && now - saveBadgeAt < 3000) return;
+  const b = document.getElementById('saveBadge'); if (!b) return;
+  saveBadgeAt = now;
+  b.classList.remove('is-on'); b.hidden = false; void b.offsetWidth; b.classList.add('is-on');
+  clearTimeout(saveBadgeTimer); saveBadgeTimer = setTimeout(() => { b.hidden = true; }, 1200);
+}
+function saveBadgeHide() { clearTimeout(saveBadgeTimer); const b = document.getElementById('saveBadge'); if (b) b.hidden = true; }
+function saveBadgeFlush() { if (!saveBadgePending) return; saveBadgePending = false; saveBadge(true); }
+// 第一次結算：說明進度會自動存（每個存檔位一次，profile.toldSave）
+function saveToldMaybe() {
+  if (profile.toldSave || playback || online.on) return;
+  setTimeout(() => { if (!$('#results').hidden && !profile.toldSave) $('#saveTold').hidden = false; }, 700);
+}
+function saveToldHide() { const n = document.getElementById('saveTold'); if (n) n.hidden = true; }
+$('#saveToldOk').addEventListener('click', () => { profile.toldSave = true; save(); saveToldHide(); });
 function resetSave() {
-  if (!confirm('確定要重置存檔嗎？\n所有金幣、卡牌、寵物、天賦與紀錄都會清空，無法復原。')) return;
+  if (!confirm(BA.t('save.deleteThisConfirm'))) return;
   try { localStorage.removeItem(SAVE_KEY); } catch (e) { /* 無痕或封鎖時略過 */ }
   location.reload();
 }
@@ -14056,12 +14329,12 @@ if (/[?&]perf=1(&|$)/.test(location.search)) (() => {
 if (profile.reducedMotion) document.body.classList.add('reduced-motion');
 let resetArmed = false;
 $('#mReset').addEventListener('click', () => {
-  if (!resetArmed) { resetArmed = true; $('#mReset').textContent = '再按一次確認重置（金幣、卡庫、教學進度都會清空）'; return; }
+  if (!resetArmed) { resetArmed = true; $('#mReset').textContent = BA.t('save.deleteThisConfirm'); return; }
   resetArmed = false;
   profile = freshProfile(); save();
   applySavedLang();
   setColorblind(profile.cbSafe); setNovaLevel(profile.novaLevel); setPreviewMute(profile.previewMute); setTheme(profile.theme); setGraphicsQuality(profile.graphicsQuality);
-  $('#mReset').textContent = '重置原型進度';
+  $('#mReset').textContent = BA.t('save.deleteThis');
   renderMenu();
 });
 const BRIEFING_LORE = [
@@ -14509,7 +14782,9 @@ function openStoryCosmos() {
 $('#btnCosmos').onclick = () => openCosmos(true);
 show('#menu');
 openReplayFromHash();
-if (!window.__BA_TEST_NO_COSMOS && !location.search && !location.hash) openCosmos(false); // W10c2：網址帶 #r= 時直接開回放畫面
+const bootSwitched = (() => { try { const v = sessionStorage.getItem('ba.switched'); sessionStorage.removeItem('ba.switched'); return !!v; } catch (e) { return false; } })();
+if (!window.__BA_TEST_NO_COSMOS && !location.search && !location.hash && !bootSwitched) openCosmos(false); // W10c2：網址帶 #r= 時直接開回放畫面
+if (!bootSwitched && !location.search && !location.hash && BA.players.shouldPick(localStorage, BA.players.loadRoster(localStorage))) openPlayerPick(); // 誰在值班：開場（z-index 較高）蓋在上面，關掉後就看到
 wallReady = true;
 setMenuExpanded(!!(window.__BA_TEST_NO_COSMOS && !window.__BA_TEST_MENU_STOWED), { silent: true });
 checkPetUnlock(); // W12：舊存檔已達條件但還沒領取時補揭示（一般情況不會觸發）
