@@ -107,7 +107,7 @@
 - Consumes: Task 1、2。
 - Produces（index.html）：`openPlayerPick({ boot })`、`switchTo(playerId, slot)`（寫 `last`、`sessionStorage['ba.skipBootPick']='1'`、`location.reload()`）。
 
-視覺：施工前把草圖（Task 0 的 artifact）給製作人看過；照製作人選的版本做。
+視覺：製作人 2026-12-09 選 **A 地球卷宗風**（草圖 https://claude.ai/artifact/CYxupHSz2ngAdmPShrTiGk 的 Main、States 兩張）：玩家＝人員卡（上次那位紅色上緣）、存檔位＝三份卷宗（上次那份金框、Enter 繼續）、刪除叫「銷毀」、標題「誰在值班？」、底部說明「進度會自動存檔…」；密碼 4 格、刪人員要打名字。
 
 - [ ] **Step 1: 寫失敗的測試（第二段）**：
   - 名冊 2 位玩家（p1、p2 有 `pinHash` of `'1234'`），開機（測試旗標 `__BA_TEST_NO_COSMOS` 時直接檢查）→ `#playerPick` 顯示，預選 p1 第 1 格；按 Enter → 選擇畫面關閉，`profile` 是 p1/1。
@@ -148,4 +148,4 @@
 
 ### Task 0（先做、不寫程式）：選擇畫面草圖
 
-- [ ] 用 artifact 畫 2 個版本的「誰在玩／存檔位」畫面（A：沿用地球據點紙本／檔案夾風；B：乾淨的一般遊戲介面），含新增玩家、密碼輸入、刪除確認三個狀態，給製作人選。選定前不做 Task 3 的畫面。
+- [x] 已完成，製作人選 A。用 artifact 畫 2 個版本的「誰在玩／存檔位」畫面（A：沿用地球據點紙本／檔案夾風；B：乾淨的一般遊戲介面），含新增玩家、密碼輸入、刪除確認三個狀態，給製作人選。選定前不做 Task 3 的畫面。
