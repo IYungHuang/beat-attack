@@ -1877,6 +1877,36 @@ body.reduced-motion #mechTip { animation: none; }
 .mech-ring { outline: 3px solid var(--link); outline-offset: 4px; box-shadow: 0 0 0 0 var(--link); animation: mechRing 1s ease-out infinite; }
 @keyframes mechRing { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--link) 70%, transparent); } 100% { box-shadow: 0 0 0 14px transparent; } }
 body.reduced-motion .mech-ring { animation: none; }
+/* 報到人事卡＋阿哲的信：每個存檔位第一次進據點（設計 docs/superpowers/specs/2026-12-09-who-card-design.md） */
+#whoCard { --hand: 'HanziPen TC', 'Yuppy TC', 'Wawati TC', var(--f-body); position: fixed; inset: 0; z-index: 145000; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 26px; overflow: auto; color: #2a1d10; font-family: var(--hand);
+  background: linear-gradient(rgba(10, 7, 4, .5), rgba(10, 7, 4, .68)), #1a130c url(assets/art/earth-desk/desk-top.webp) center / cover no-repeat; }
+#whoCard[hidden] { display: none; }
+#whoCard .wc-desk { display: flex; align-items: center; justify-content: center; gap: 0; }
+#whoCard .wc-card { position: relative; isolation: isolate; width: 300px; aspect-ratio: 700 / 884; flex: none; transform: rotate(-3deg); z-index: 1; }
+#whoCard .wc-card::after { content: ''; position: absolute; inset: 0; z-index: -1; background: url(assets/art/earth-desk/personnel-card.webp) center / 100% 100% no-repeat; filter: drop-shadow(12px 14px 10px rgba(0, 0, 0, .6)); }
+#whoCard .wc-photo { position: absolute; left: 8%; top: 6.5%; width: 22%; height: 24%; display: flex; align-items: center; justify-content: center; }
+#whoCard .wc-photo span { padding: 2px 4px; font: 700 13px/1.1 var(--hand); color: rgba(142, 34, 22, .8); border: 2px solid rgba(142, 34, 22, .7); transform: rotate(-12deg); text-align: center; }
+#whoCard .wc-no { position: absolute; left: 35%; right: 6%; top: 6%; font-size: 13px; letter-spacing: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#whoCard .wc-name { position: absolute; left: 35%; right: 7%; top: 13.5%; font: 700 30px/1.2 var(--hand); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#whoCard .wc-rows { position: absolute; left: 9%; right: 8%; top: 37%; margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; font-size: 17px; line-height: 1.5; }
+#whoCard .wc-rows dt { color: #6b5638; }
+#whoCard .wc-rows dd { margin: 0; font-weight: 700; }
+#whoCard .wc-stamp { position: absolute; right: 8%; bottom: 14%; padding: 4px 12px; font: 900 34px/1 'Noto Serif TC', serif; color: rgba(190, 36, 26, .85); border: 4px solid rgba(190, 36, 26, .8); border-radius: 4px; transform: rotate(-14deg) scale(1.8); opacity: 0; transition: transform .18s cubic-bezier(.3, 1.6, .5, 1), opacity .12s; pointer-events: none; }
+#whoCard.is-stamped .wc-stamp { opacity: 1; transform: rotate(-14deg) scale(1); }
+#whoCard .wc-letter { position: relative; width: 360px; flex: none; margin-left: -26px; padding: 34px 30px 26px 40px; box-sizing: border-box; font-size: 17px; line-height: 1.75;
+  background: #e4d3ab url(assets/art/earth-desk/tex-paper.webp) center / cover; box-shadow: 10px 14px 18px rgba(0, 0, 0, .6); transform: rotate(2.5deg); }
+#whoCard .wc-letter::before { content: ''; position: absolute; left: 14px; top: -14px; width: 16px; height: 52px; border: 3px solid #8c8f93; border-radius: 9px; box-shadow: 1px 2px 2px rgba(0, 0, 0, .4); transform: rotate(-8deg); } /* 迴紋針 */
+#whoCard .wc-letter p { margin: 0 0 10px; }
+#whoCard .wc-sign { text-align: right; font-weight: 700; }
+#whoCard #whoCardOk { min-height: 46px; padding: 8px 28px 9px; border: 0; cursor: pointer; font: 700 22px/1.1 var(--hand); letter-spacing: .1em; color: #fff; background: #c8382c;
+  clip-path: polygon(0 8%, 3% 0, 6% 10%, 9% 2%, 12% 0, 88% 0, 91% 8%, 94% 0, 97% 6%, 100% 0, 100% 92%, 97% 100%, 94% 90%, 91% 100%, 88% 94%, 12% 100%, 9% 92%, 6% 100%, 3% 90%, 0 100%); filter: drop-shadow(2px 3px 3px rgba(0, 0, 0, .5)); transform: rotate(-2deg); transition: transform .15s ease; }
+#whoCard #whoCardOk:hover, #whoCard #whoCardOk:focus-visible { transform: translateY(-3px) rotate(0); outline: none; }
+@media (max-width: 760px), (max-height: 560px) {
+  #whoCard { gap: 10px; justify-content: flex-start; padding: 10px 0; }
+  #whoCard .wc-card { width: 170px; } #whoCard .wc-name { font-size: 18px; } #whoCard .wc-no { font-size: 9px; } #whoCard .wc-rows { font-size: 11px; gap: 2px 8px; } #whoCard .wc-photo span { font-size: 9px; } #whoCard .wc-stamp { font-size: 20px; border-width: 3px; }
+  #whoCard .wc-letter { width: 330px; margin-left: -12px; padding: 18px 18px 12px 34px; font-size: 12px; line-height: 1.6; } #whoCard .wc-letter p { margin-bottom: 4px; }
+  #whoCard #whoCardOk { min-height: 36px; font-size: 17px; padding: 6px 22px 7px; }
+}
 /* 💾 已存檔：上方中間一張紙膠帶；第一次結算的說明是一張舊紙便條（左下） */
 #saveBadge { position: fixed; left: 50%; top: 12px; z-index: 160000; padding: 6px 16px 7px; pointer-events: none; font: 700 16px/1.1 'HanziPen TC', 'Yuppy TC', 'Wawati TC', var(--f-body); letter-spacing: .05em; color: #1c1309; background: rgba(222, 206, 160, .95);
   clip-path: polygon(0 8%, 3% 0, 6% 10%, 9% 2%, 12% 0, 88% 0, 91% 8%, 94% 0, 97% 6%, 100% 0, 100% 92%, 97% 100%, 94% 90%, 91% 100%, 88% 94%, 12% 100%, 9% 92%, 6% 100%, 3% 90%, 0 100%); transform: translateX(-50%) rotate(-2deg); }
@@ -4399,6 +4429,7 @@ document.documentElement.dataset.theme = window.__theme;
 
 <!-- 獨立系統設定彈窗 (Settings Modal) -->
 <!-- 本機玩家與存檔位：誰在值班（內容由 renderPlayerPick 畫） -->
+<div id="whoCard" role="dialog" aria-modal="true" aria-labelledby="whoName" hidden></div>
 <div id="saveBadge" role="status" aria-live="polite" hidden>💾 <span data-i18n="save.saved">已存檔</span></div>
 <div id="saveTold" role="dialog" aria-labelledby="saveToldTitle" hidden><h3 id="saveToldTitle" data-i18n="save.toldTitle">進度會自動存檔</h3><p data-i18n="save.toldBody">每次結算領獎、故事往前、改設定都會自動存。一曲打到一半離開，那一曲不會留下。存檔只在這台裝置、這個瀏覽器；換玩家或存檔位在主選單右上角。</p><button type="button" id="saveToldOk" data-i18n="save.toldOk">知道了</button></div>
 <div id="playerPick" role="dialog" aria-modal="true" aria-labelledby="ppTitle" hidden></div>
@@ -8494,6 +8525,7 @@ function closePlayerPick() {
   if (PP.forced) return;
   PP.open = false; ppDialogClose(); $('#playerPick').hidden = true;
   const b = $('#btnPlayers'); if (b && !$('#menu').hidden) b.focus();
+  whoCardMaybe(); // 第一次進據點：誰在值班關掉後才出現人事卡
 }
 function switchToSlot(playerId, slot) {
   const r = ppRoster(); r.last = { player: playerId, slot };
@@ -8623,6 +8655,37 @@ function saveToldMaybe() {
 }
 function saveToldHide() { const n = document.getElementById('saveTold'); if (n) n.hidden = true; }
 $('#saveToldOk').addEventListener('click', () => { profile.toldSave = true; save(); saveToldHide(); });
+// 報到人事卡＋阿哲的信：每個存檔位第一次進據點（開場關掉後、換存檔位重新載入後、或「誰在值班」關掉後）出現一次
+function whoCardMaybe() {
+  const el = document.getElementById('whoCard');
+  if (!el || !el.hidden || profile.toldWho || PP.open || $('#menu').hidden || (cosmos && cosmos.isOpen())) return;
+  const r = BA.players.loadRoster(localStorage), i = Math.max(0, r.players.findIndex((x) => x.id === r.last.player)), me = r.players[i] || { name: '' }, t = BA.t;
+  const d = new Date(), z = (n) => String(n).padStart(2, '0');
+  el.innerHTML = `<div class="wc-desk">
+    <div class="wc-card"><div class="wc-photo"><span>${ppEsc(t('who.photo'))}</span></div>
+      <div class="wc-no">${ppEsc(t('who.no', { n: String(i + 1).padStart(2, '0') }))}</div><b class="wc-name" id="whoName">${ppEsc(me.name)}</b>
+      <dl class="wc-rows"><dt>${ppEsc(t('who.roleK'))}</dt><dd>${ppEsc(t('who.role'))}</dd><dt>${ppEsc(t('who.unitK'))}</dt><dd>${ppEsc(t('who.unit'))}</dd><dt>${ppEsc(t('who.dateK'))}</dt><dd>${d.getFullYear()}.${z(d.getMonth() + 1)}.${z(d.getDate())}</dd></dl>
+      <span class="wc-stamp" aria-hidden="true">${ppEsc(t('who.ok'))}</span></div>
+    <div class="wc-letter"><p>${ppEsc(t('who.letter'))}</p><p class="wc-sign">${ppEsc(t('who.sign'))}</p></div>
+  </div><button type="button" id="whoCardOk">${ppEsc(t('who.ok'))}</button>`;
+  el.classList.remove('is-stamped');
+  el.hidden = false;
+  $('#whoCardOk').focus();
+}
+function whoCardOk() {
+  const el = document.getElementById('whoCard');
+  if (!el || el.hidden || el.classList.contains('is-stamped')) return;
+  profile.toldWho = true; save();
+  el.classList.add('is-stamped');
+  setTimeout(() => { el.hidden = true; el.classList.remove('is-stamped'); el.innerHTML = ''; }, isReducedMotion() ? 0 : 650);
+}
+$('#whoCard').addEventListener('click', (e) => { if (e.target.closest('#whoCardOk')) whoCardOk(); });
+window.addEventListener('keydown', (e) => {
+  const el = document.getElementById('whoCard');
+  if (!el || el.hidden || PP.open) return;
+  e.stopImmediatePropagation();
+  if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); whoCardOk(); }
+}, true);
 function resetSave() {
   if (!confirm(BA.t('save.deleteThisConfirm'))) return;
   try { localStorage.removeItem(SAVE_KEY); } catch (e) { /* 無痕或封鎖時略過 */ }
@@ -14745,7 +14808,7 @@ function cosmosFx() {
     host: document.body, THREE: window.THREE,
     musicUrl: 'assets/bgm/cosmos-heartbeat.mp3', muted: () => !!profile.previewMute,
     storyUnlocked: () => (profile.story && Array.isArray(profile.story.unlockedFactions)) ? profile.story.unlockedFactions : ['earth'],
-    onClosed: () => { scheduleMenuBgm(600); syncPosterWall(); },
+    onClosed: () => { scheduleMenuBgm(600); syncPosterWall(); whoCardMaybe(); },
     reduced: () => isReducedMotion(), low: () => profile.graphicsQuality === 'low',
     cut: (t) => { if (themeFx) themeFx.cancel(); setTheme(t); renderMenu(); return bgSnapshotAsync(t); },
     prepare: () => prepareCosmos(),
@@ -14785,6 +14848,7 @@ openReplayFromHash();
 const bootSwitched = (() => { try { const v = sessionStorage.getItem('ba.switched'); sessionStorage.removeItem('ba.switched'); return !!v; } catch (e) { return false; } })();
 if (!window.__BA_TEST_NO_COSMOS && !location.search && !location.hash && !bootSwitched) openCosmos(false); // W10c2：網址帶 #r= 時直接開回放畫面
 if (!bootSwitched && !location.search && !location.hash && BA.players.shouldPick(localStorage, BA.players.loadRoster(localStorage))) openPlayerPick(); // 誰在值班：開場（z-index 較高）蓋在上面，關掉後就看到
+if (bootSwitched) whoCardMaybe(); // 換存檔位重新載入（沒有開場）：新的存檔位第一次進據點
 wallReady = true;
 setMenuExpanded(!!(window.__BA_TEST_NO_COSMOS && !window.__BA_TEST_MENU_STOWED), { silent: true });
 checkPetUnlock(); // W12：舊存檔已達條件但還沒領取時補揭示（一般情況不會觸發）
