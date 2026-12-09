@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>Umbra Pulse 字體試樣</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@900&family=Noto+Sans+TC:wght@400;700&display=swap">
+<style>
+  @font-face {
+    font-family: "Umbra Pulse";
+    src: url("../assets/fonts/UmbraPulse-Display.woff2") format("woff2");
+    font-weight: 400 900;
+    font-display: swap;
+  }
+  :root { --ink: #ece6d8; --mute: #9b9486; --gold: #f0cf8c; --line: #2b2722; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #0e0c0a; color: var(--ink); font-family: "Noto Sans TC", system-ui, sans-serif; line-height: 1.6; }
+  main { max-width: 1640px; margin: 0 auto; padding: 40px 28px 80px; }
+  h1 { font: 900 44px/1.1 "Umbra Pulse", serif; letter-spacing: .14em; margin: 0 0 6px; color: var(--gold); }
+  h2 { font-size: 20px; margin: 56px 0 6px; }
+  p.lead { color: var(--mute); margin: 0 0 4px; max-width: 760px; }
+  .note { color: var(--mute); font-size: 14px; }
+  .pair { display: grid; grid-template-columns: 90px 1fr 1fr; gap: 10px; align-items: center; margin-top: 10px; }
+  .pair .lab { color: var(--mute); font-size: 13px; }
+  .colhead { color: var(--mute); font-size: 13px; text-align: center; }
+  iframe { width: 100%; border: 1px solid var(--line); border-radius: 6px; display: block; background: #000; }
+  .menu iframe { height: 120px; }
+  .gate iframe { height: 230px; }
+  .top iframe { height: 70px; }
+  .sheet { background: #f5efe2; color: #111; border-radius: 8px; padding: 18px 26px; margin-top: 14px; }
+  .sheet .row { font: 900 92px/1.18 "Umbra Pulse"; letter-spacing: .04em; }
+  .sheet .cmp { font-family: "Cinzel"; color: #9a9389; }
+  .ladder div { font-family: "Umbra Pulse"; font-weight: 900; letter-spacing: .18em; white-space: nowrap; }
+  .ladder span.px { display: inline-block; width: 52px; font: 12px "Noto Sans TC"; color: var(--mute); letter-spacing: 0; }
+  .judge { display: flex; gap: 46px; flex-wrap: wrap; margin-top: 12px; }
+  .judge b { font: 900 54px "Umbra Pulse"; letter-spacing: .12em; }
+  .judge .p { color: #ffe08a; text-shadow: 0 0 18px rgba(255, 200, 90, .55); }
+  .judge .g { color: #7fe7ff; text-shadow: 0 0 16px rgba(55, 232, 255, .5); }
+  .judge .c { color: #e8e2d6; }
+  .zh { display: flex; gap: 40px; align-items: flex-end; flex-wrap: wrap; margin-top: 14px; }
+  .zh figure { margin: 0; text-align: center; }
+  .zh figcaption { color: var(--mute); font-size: 12px; margin-top: 6px; }
+  .zh .mark { display: inline-block; background: var(--gold); aspect-ratio: 2085 / 1013;
+    -webkit-mask: url("../assets/art/brand/umbra-zh-mark.svg") center / contain no-repeat;
+    mask: url("../assets/art/brand/umbra-zh-mark.svg") center / contain no-repeat; }
+  .zh .txt { font: 900 1em "Noto Serif TC", serif; color: #9a9389; }
+  ul.dna { margin: 10px 0 0; padding-left: 20px; }
+  ul.dna li { margin: 4px 0; }
+  .flag { border-left: 3px solid #d98c2b; padding: 10px 14px; background: #1a150f; margin-top: 14px; border-radius: 0 6px 6px 0; }
+</style>
+</head>
+<body>
+<main>
+  <h1>UMBRA PULSE</h1>
+  <p class="lead">專屬字體試樣 v0.1：以 Cinzel 為骨架（風格 A：銳利日蝕襯線），加三種品牌記號；「蝕脈」做成獨立的向量字標。下面每一組都是「左：現在／右：新版」，套的是遊戲正式的 <code>brandLogo.css</code>。</p>
+  <ul class="dna note">
+    <li><b>日蝕弧縫</b>：O Q C G D U S B P R 0 的圓弧筆畫裡切一道新月形細縫，中間最寬、兩端收尖，像月影掠過日面。</li>
+    <li><b>脈衝橫筆</b>：A E F H 的橫筆上長出心電圖尖波（往上的主峰＋往下的小谷）。</li>
+    <li><b>針狀出鋒</b>：A 的頂點、M V W 的尖角延長成細針。</li>
+    <li>字寬與字距沿用 Cinzel，不會推擠現有版面；檔案 5.5 KB，離線可用。</li>
+  </ul>
+
+  <h2>1. 首頁左上字標（三種主題）</h2>
+  <div class="pair"><span></span><span class="colhead">現在（Cinzel＋Noto Serif TC）</span><span class="colhead">新版（Umbra Pulse＋蝕脈字標）</span></div>
+  <div class="pair menu"><span class="lab">地球・躁動</span><iframe src="umbra-pulse-font-frame.html?theme=dystopia&font=old"></iframe><iframe src="umbra-pulse-font-frame.html?theme=dystopia&font=new"></iframe></div>
+  <div class="pair menu"><span class="lab">戴森環・霓虹</span><iframe src="umbra-pulse-font-frame.html?theme=neon&font=old"></iframe><iframe src="umbra-pulse-font-frame.html?theme=neon&font=new"></iframe></div>
+  <div class="pair menu"><span class="lab">月球・靜謐</span><iframe src="umbra-pulse-font-frame.html?theme=white&font=old"></iframe><iframe src="umbra-pulse-font-frame.html?theme=white&font=new"></iframe></div>
+
+  <h2>2. 開場片頭</h2>
+  <div class="pair gate"><span class="lab">奇點待機<br>30px</span><iframe src="umbra-pulse-font-frame.html?part=gate&font=old"></iframe><iframe src="umbra-pulse-font-frame.html?part=gate&font=new"></iframe></div>
+  <div class="pair top"><span class="lab">上方浮水印<br>13.5px</span><iframe src="umbra-pulse-font-frame.html?part=top&font=old"></iframe><iframe src="umbra-pulse-font-frame.html?part=top&font=new"></iframe></div>
+
+  <h2>3. 對局大字（範圍 2）</h2>
+  <div class="judge"><b class="p">PERFECT</b><b class="g">GREAT</b><b class="c">CLEAR</b></div>
+
+  <h2>4. 全字表</h2>
+  <p class="note">灰色那行是原本的 Cinzel，用來對照改了哪裡。</p>
+  <div class="sheet">
+    <div class="row cmp">ABCDEFGHI</div>
+    <div class="row">ABCDEFGHI</div>
+    <div class="row">JKLMNOPQR</div>
+    <div class="row">STUVWXYZ</div>
+    <div class="row">0123456789</div>
+    <div class="row" style="font-size:64px">!?.,:·—+-/&amp;|</div>
+  </div>
+
+  <h2>5. 字級階梯</h2>
+  <div class="ladder">
+    <div style="font-size:64px"><span class="px">64px</span>UMBRA PULSE</div>
+    <div style="font-size:32px"><span class="px">32px</span>UMBRA PULSE · SYNCHRONIZE</div>
+    <div style="font-size:18px"><span class="px">18px</span>UMBRA PULSE · SYNCHRONIZE · 0123456789</div>
+    <div style="font-size:13px"><span class="px">13px</span>UMBRA PULSE · SYNCHRONIZE · 0123456789</div>
+    <div style="font-size:12px"><span class="px">12px</span>UMBRA PULSE · SYNCHRONIZE · 0123456789</div>
+  </div>
+  <p class="note">小於約 18px 時，弧縫與尖波會縮到看不見，字會退回乾淨的 Cinzel 樣子（這是刻意的：小字要好讀）。記號在 30px 以上才明顯。</p>
+
+  <h2>6.「蝕脈」字標</h2>
+  <p class="note">以 Noto Serif TC Black 為骨架，一道橫跨兩字的大日蝕弧（同樣是新月形、兩端收尖），呼應徽章的日蝕。單色向量，顏色跟著主題走。</p>
+  <div class="zh">
+    <figure><span class="mark" style="height:150px"></span><figcaption>150px</figcaption></figure>
+    <figure><span class="mark" style="height:64px"></span><figcaption>64px</figcaption></figure>
+    <figure><span class="mark" style="height:26px"></span><figcaption>26px（片頭）</figcaption></figure>
+    <figure><span class="mark" style="height:15px"></span><figcaption>15px（浮水印）</figcaption></figure>
+    <figure><span class="txt" style="font-size:64px">蝕脈</span><figcaption>現在：Noto Serif TC</figcaption></figure>
+  </div>
+
+  <div class="flag">
+    <b>授權要先知道</b>：Cinzel 與 Noto Serif TC 都是 OFL 開源授權（兩者都沒有保留字型名稱，所以改名 Umbra Pulse 沒問題）。但 OFL 衍生字體也必須是 OFL：遊戲內嵌使用、商業販售遊戲都可以；字體檔要附授權文字，不能單獨賣，別人也能合法取用這個字型檔。如果要「只屬於我們、別人不能用」的字體，就要請設計師從零畫。
+  </div>
+</main>
+</body>
+</html>

@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>Umbra Pulse 字標框（試樣用）</title>
+<!-- 舊版對照用：與 index.html 相同的 Google Fonts -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&family=Noto+Serif+TC:wght@700;900&display=swap">
+<!-- 直接套用遊戲正式的字標樣式，不另做模仿 -->
+<link rel="stylesheet" href="../src/brandLogo.css">
+<style>
+  @font-face {
+    font-family: "Umbra Pulse";
+    src: url("../assets/fonts/UmbraPulse-Display.woff2") format("woff2");
+    font-weight: 400 900;
+    font-style: normal;
+    font-display: swap;
+  }
+  html, body { margin: 0; height: 100%; overflow: hidden; }
+  body { display: flex; align-items: center; justify-content: center; font-family: "Noto Sans TC", sans-serif; }
+  html[data-theme="dystopia"] body { background: radial-gradient(circle at 30% 40%, #2a1e15, #110c08 70%); }
+  html[data-theme="neon"] body { background: radial-gradient(circle at 30% 40%, #10203a, #05070f 70%); }
+  html[data-theme="white"] body { background: radial-gradient(circle at 30% 40%, #ffffff, #e4e9ef 70%); }
+  html.cosmos body { background: radial-gradient(circle at 50% 30%, #1a1426, #030308 70%); }
+  .title-brand .title { font-size: 42px; line-height: 1; }
+  .title-brand small { font-size: 13px; letter-spacing: .24em; opacity: .7; }
+  html[data-theme="white"] .title-brand small { color: #24364c; }
+  html:not([data-theme="white"]) .title-brand small { color: #d8d2c4; }
+
+  /* ---- 新版：專屬字體 ---- */
+  html.new .brand-en, html.new .cbg-en, html.new .cbt-en {
+    font-family: "Umbra Pulse", "Cinzel", Georgia, serif;
+  }
+  /* 「蝕脈」SVG 字標：用遮罩吃 currentColor，三勢力顏色沿用 .brand-zh 的設定 */
+  .zh-mark {
+    display: inline-block;
+    background: currentColor;
+    -webkit-mask: url("../assets/art/brand/umbra-zh-mark.svg") center / contain no-repeat;
+    mask: url("../assets/art/brand/umbra-zh-mark.svg") center / contain no-repeat;
+    aspect-ratio: 2085 / 1013;
+    vertical-align: middle;
+  }
+  html.new .brand-zh .zh-mark { height: 1.05em; }
+  html.new .cbg-zh .zh-mark { height: 26px; }
+  html.new .cbt-zh .zh-mark { height: 15px; }
+  html.new .brand-zh, html.new .cbg-zh, html.new .cbt-zh { letter-spacing: 0; text-indent: 0; }
+  /* 片頭動畫在試樣裡直接停在完成狀態 */
+  .cosmos-brand-gate, .cosmos-brand-top { position: static; transform: none; opacity: 1 !important; animation: none !important; }
+  .cosmos-brand-gate * { animation: none !important; }
+</style>
+</head>
+<body>
+<div id="menu"></div>
+<script>
+  const q = new URLSearchParams(location.search);
+  const theme = q.get('theme') || 'dystopia';
+  const font = q.get('font') || 'new';
+  const part = q.get('part') || 'menu';
+  const root = document.documentElement;
+  root.dataset.theme = theme;
+  root.classList.add(font);
+  const isNew = font === 'new';
+  const zh = (cls) => isNew ? `<span class="zh-mark" role="img" aria-label="蝕脈"></span>` : (cls === 'cbg-zh' ? '蝕 脈' : '蝕脈');
+  const emblem = '<img class="brand-mark-3d" src="../assets/art/brand/umbra-emblem.webp" alt="">';
+  const host = document.getElementById('menu');
+  if (part === 'menu') {
+    host.innerHTML = `<div class="title-brand"><div class="title brand-lockup">${emblem}<div class="brand-copy">`
+      + `<span class="brand-en-row"><span class="brand-en">UMBRA PULSE</span><span class="brand-zh">${zh('brand-zh')}</span></span>`
+      + `<small>蝕脈 · THREE ORBITS v0.5</small></div></div></div>`;
+  } else {
+    root.classList.add('cosmos');
+    host.id = 'cosmos';
+    host.dataset.phase = part === 'gate' ? 'gate' : 'idle';
+    host.innerHTML = part === 'gate'
+      ? `<div class="cosmos-brand-gate">${emblem}<div class="cbg-en">UMBRA PULSE</div><div class="cbg-rule"></div><div class="cbg-zh">${zh('cbg-zh')}</div><div class="cbg-cue">點擊奇點・啟動脈動</div></div>`
+      : `<div class="cosmos-brand-top">${emblem}<span class="cbt-en">UMBRA PULSE</span><span class="cbt-zh">${zh('cbt-zh')}</span></div>`;
+  }
+</script>
+</body>
+</html>
