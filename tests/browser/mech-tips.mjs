@@ -22,7 +22,8 @@ try {
   await page.evaluate(() => {
     const orig = mechTipShow;
     // 攔一行提示（mechTipShow 是全域函式；mechHook 用名字呼叫），記下畫面上的文字
-    window.mechTipShow = (id) => { orig(id); window.__tips.push($('#mechTip').textContent); };
+    // 曲中提示改成排隊顯示（排隊另由 in-song-tips.mjs 測）；這裡先清佇列，讓每條都立刻上畫面
+    window.mechTipShow = (...a) => { mechTipReset(); orig(...a); window.__tips.push($('#mechTip').textContent); };
   });
   await startMatch();
   await fire();
