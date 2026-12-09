@@ -71,7 +71,7 @@
       case 'deal': { // 一張牌只回一個機制：鬼牌 > 陷阱 > 長按 > 甩牌 > 能量（其餘留給之後的牌）
         var c = e.side === me && e.card;
         if (!c) return null;
-        return c.joker ? 'joker' : c.trap ? 'trap' : c.hold ? 'hold' : c.flick ? 'flick' : c.fx === 'RES' ? 'energy' : null;
+        return c.joker ? 'joker' : c.trap ? 'trap' : c.hold ? 'hold' : c.flick != null ? 'flick' : c.fx === 'RES' ? 'energy' : null;
       }
       case 'link': return e.on && (e.side === me || e.side === -1) ? 'harmony' : null;
       case 'castQueued': return e.to === me && e.from !== me && BA.MECHS['nova-' + e.id] ? 'nova-' + e.id : null;

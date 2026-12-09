@@ -21,8 +21,9 @@ test('mechFromEvent：曲中提示新來源（教學教過的機制、NOVA 干�
   assert.equal(f({ type: 'link', side: -1, on: true }, 0), 'harmony');
   assert.equal(f({ type: 'link', side: -1, on: false }, 0), null);
   assert.equal(f({ type: 'deal', side: 0, card: { trap: true } }, 0), 'trap');
-  assert.equal(f({ type: 'deal', side: 0, card: { hold: true, flick: 'L' } }, 0), 'hold', '長按優先於甩牌');
-  assert.equal(f({ type: 'deal', side: 0, card: { flick: 'L' } }, 0), 'flick');
+  assert.equal(f({ type: 'deal', side: 0, card: { hold: true, flick: 0 } }, 0), 'hold', '長按優先於甩牌');
+  assert.equal(f({ type: 'deal', side: 0, card: { flick: 0 } }, 0), 'flick', '方向 0（引擎存數字 0～3）也算');
+  assert.equal(f({ type: 'deal', side: 0, card: { flick: 2 } }, 0), 'flick');
   assert.equal(f({ type: 'deal', side: 0, card: { fx: 'RES' } }, 0), 'energy');
   assert.equal(f({ type: 'deal', side: 1, card: { trap: true } }, 0), null);
   assert.equal(f({ type: 'deal', side: 0, card: { joker: true, trap: true } }, 0), 'joker', '鬼牌優先');

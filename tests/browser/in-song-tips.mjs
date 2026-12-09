@@ -69,6 +69,45 @@ try {
   assert.ok(s.shown && s.text.includes('獄卒'), '7 text without anchor ' + JSON.stringify(s));
   assert.equal(s.text.split('NOVA').length - 1, 1, '7 NOVA said once, not 「NOVA 獄卒：NOVA 放獄卒」 ' + s.text);
   assert.deepEqual(errs, [], '7 no page errors');
+  await page.evaluate(() => { $('#rival').hidden = false; });
+
+  // 8. 排隊中的提示：還沒上畫面就不算看過；暫停時清掉，下一曲還會再提示
+  await page.evaluate(() => { profile.tut1 = false; profile.tut2 = false; profile.mechSeen = {}; mechTipReset(); RUN_NEW.length = 0; state.playing = true; });
+  await feed({ type: 'link', side: -1, on: true });
+  await feed({ type: 'castQueued', from: 1, to: 0, id: 'FOG' });
+  let q = await page.evaluate(() => ({ h: !!profile.mechSeen.harmony, fog: !!profile.mechSeen['nova-FOG'], run: RUN_NEW.slice() }));
+  assert.deepEqual(q, { h: true, fog: false, run: ['harmony'] }, '8 queued tip not marked seen yet');
+  await page.evaluate(() => { pauseGame(); });
+  s = await tip();
+  assert.ok(!s.shown && s.rings.length === 0, '8 pause clears tip ' + JSON.stringify(s));
+  await page.waitForTimeout(3700);
+  assert.equal((await tip()).shown, false, '8 queue does not drain behind pause');
+  assert.equal(await page.evaluate(() => !!profile.mechSeen['nova-FOG']), false, '8 dropped tip comes back next song');
+  await page.evaluate(() => { $('#pause').hidden = true; });
+
+  // 9. 同一曲同一機制排了兩次只算一次
+  await page.evaluate(() => { profile.mechSeen = {}; mechTipReset(); });
+  await feed({ type: 'castQueued', from: 1, to: 0, id: 'LOCK' });
+  await feed({ type: 'castQueued', from: 1, to: 0, id: 'FAKE' });
+  await feed({ type: 'castQueued', from: 1, to: 0, id: 'FAKE' });
+  assert.equal(await page.evaluate(() => MECH_TIP_Q.length), 1, '9 duplicate not queued twice');
+
+  // 10. 排太久（> 4 秒才輪到）就丟掉、不算看過：第三條在第 7 秒才輪到
+  await page.evaluate(() => { profile.mechSeen = {}; mechTipReset(); });
+  await feed({ type: 'castQueued', from: 1, to: 0, id: 'LOCK' });
+  await feed({ type: 'castQueued', from: 1, to: 0, id: 'FAKE' });
+  await feed({ type: 'castQueued', from: 1, to: 0, id: 'STEAL' });
+  await page.waitForTimeout(7300);
+  q = await page.evaluate(() => ({ stealSeen: !!profile.mechSeen['nova-STEAL'], text: $('#mechTip').hidden ? '' : $('#mechTip').textContent }));
+  assert.ok(!q.stealSeen && !q.text.includes('奪心'), '10 stale tip dropped ' + JSON.stringify(q));
+
+  // 11. 一曲結束（結算）清掉提示
+  await page.evaluate(() => { profile.mechSeen = {}; mechTipReset(); });
+  await feed({ type: 'castQueued', from: 1, to: 0, id: 'SKIM' });
+  await page.evaluate(() => finish());
+  await page.waitForSelector('#results', { state: 'visible' });
+  s = await tip();
+  assert.ok(!s.shown && s.rings.length === 0, '11 results clears tip ' + JSON.stringify(s));
   console.log('in-song-tips: ok');
 } finally {
   await g.close();
