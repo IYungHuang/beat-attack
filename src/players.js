@@ -25,6 +25,18 @@
     if (!ok) out.last = { player: players[0].id, slot: 1 };
     return out;
   }
+  // 名冊原文壞掉（不是 JSON、不是名冊、沒有一位有效玩家）：在被修好的版本蓋掉之前，留一份到 ROSTER_KEY + '.broken'（已有就不覆蓋）
+  function backupIfBroken(store) {
+    try {
+      var raw = store.getItem(ROSTER_KEY);
+      if (!raw || store.getItem(ROSTER_KEY + '.broken')) return false;
+      var r = parse(raw);
+      var good = r && typeof r === 'object' && Array.isArray(r.players) && r.players.some(function (p) { return p && typeof p.id === 'string' && typeof p.name === 'string'; });
+      if (good) return false;
+      store.setItem(ROSTER_KEY + '.broken', raw);
+      return true;
+    } catch (e) { return false; }
+  }
   function saveRoster(store, roster) { try { store.setItem(ROSTER_KEY, JSON.stringify(roster)); } catch (e) { /* 無痕或封鎖時略過 */ } }
   function currentKey(store) { var r = loadRoster(store); return keyFor(r.last.player, r.last.slot); }
 
@@ -88,7 +100,7 @@
 
   BA.players = {
     LEGACY_KEY: LEGACY_KEY, ROSTER_KEY: ROSTER_KEY, SLOTS: SLOTS, MAX_PLAYERS: MAX_PLAYERS,
-    keyFor: keyFor, loadRoster: loadRoster, saveRoster: saveRoster, currentKey: currentKey,
+    keyFor: keyFor, loadRoster: loadRoster, backupIfBroken: backupIfBroken, saveRoster: saveRoster, currentKey: currentKey,
     addPlayer: addPlayer, removePlayer: removePlayer, removeSlot: removeSlot, slotSummary: slotSummary, filledSlots: filledSlots,
     shouldPick: shouldPick, hashPin: hashPin, checkPin: checkPin, migrateCardHints: migrateCardHints,
   };

@@ -124,3 +124,16 @@ test('addPlayer：名冊壞掉後，新人員不會接手別人留下的存檔�
   assert.equal(P.filledSlots(s, a.id), 0);
   assert.equal(P.addPlayer(r, '沒給 store').id, 'p2', '不給 store 時照舊');
 });
+
+test('backupIfBroken：壞掉的名冊原文留一份，好的名冊與已有備份都不動', () => {
+  const s = mem({ 'ba.players': '{oops' });
+  assert.equal(P.backupIfBroken(s), true);
+  assert.equal(s.getItem('ba.players.broken'), '{oops');
+  s.setItem('ba.players', '[1,2');
+  assert.equal(P.backupIfBroken(s), false, '已有備份不覆蓋');
+  assert.equal(s.getItem('ba.players.broken'), '{oops');
+  const good = mem({ 'ba.players': JSON.stringify({ v: 1, players: [{ id: 'p1', name: '阿明' }], last: { player: 'p1', slot: 1 } }) });
+  assert.equal(P.backupIfBroken(good), false);
+  assert.equal(good.getItem('ba.players.broken'), null);
+  assert.equal(P.backupIfBroken(mem()), false, '沒有名冊不用備份');
+});

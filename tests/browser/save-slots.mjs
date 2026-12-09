@@ -59,6 +59,12 @@ const seedOnce = (data) => async (page) => page.addInitScript((data) => {
     await page.waitForSelector('#playerPick', { state: 'visible', timeout: T(10000) });
     let t = await page.textContent('#playerPick');
     assert.ok(t.includes('誰在值班') && t.includes('阿明') && t.includes('小華'), '2 picker lists players');
+    // Tab 不會跑到後方的選單
+    for (let i = 0; i < 15; i++) {
+      await page.keyboard.press('Tab');
+      assert.ok(await page.evaluate(() => document.activeElement === document.body || !!document.activeElement.closest('#playerPick')), `tab ${i} stays inside the pick screen`);
+    }
+    await page.focus('#playerPick .pp-slot.is-last .pp-open'); // Tab 走完後回到預設鍵，再按 Enter 繼續
     const s1 = await page.textContent('#playerPick .pp-slot[data-slot="1"]');
     assert.ok(s1.includes('第 3 天') && s1.includes('120'), '2 slot summary ' + s1);
     assert.ok(await page.evaluate(() => document.querySelector('#playerPick .pp-slot[data-slot="1"]').classList.contains('is-last')), '2 last slot marked');
