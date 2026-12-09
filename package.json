@@ -1,7 +1,7 @@
 {
   "name": "beat-attack",
   "version": "1.0.0",
-  "description": "單檔 HTML 音樂節奏 × 心臟病搶拍原型（目前 v0.4）。",
+  "description": "UMBRA PULSE｜蝕脈 — 音樂節奏 × 心臟病搶拍對決（v0.5）",
   "scripts": {
     "test": "node --experimental-websocket --test tests/*.test.mjs",
     "test:browser": "for f in tests/browser/*.mjs; do [ \"$(basename $f)\" = helpers.mjs ] || node $f || exit 1; done",
@@ -30,7 +30,7 @@
   "main": "electron/main.js",
   "build": {
     "appId": "tw.beatattack.game",
-    "productName": "Beat Attack",
+    "productName": "UMBRA PULSE",
     "directories": {
       "output": "dist/electron",
       "buildResources": "electron"

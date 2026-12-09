@@ -52,7 +52,7 @@ async function createWindow() {
   console.log(`[electron] serving on http://127.0.0.1:${port}`);
   const win = new BrowserWindow({
     width: 1280, height: 800, minWidth: 800, minHeight: 500, backgroundColor: '#000',
-    title: 'Beat Attack!', autoHideMenuBar: true,
+    title: 'UMBRA PULSE｜蝕脈', autoHideMenuBar: true,
     webPreferences: { contextIsolation: true, sandbox: true, backgroundThrottling: false },
   });
   const openSafeExternal = (url) => { if (/^https?:/i.test(url)) shell.openExternal(url); };
@@ -63,7 +63,7 @@ async function createWindow() {
 }
 
 Menu.setApplicationMenu(Menu.buildFromTemplate([
-  { label: 'Beat Attack!', submenu: [{ role: 'togglefullscreen', accelerator: 'F11' }, { role: 'reload' }, { role: 'quit' }] },
+  { label: 'UMBRA PULSE｜蝕脈', submenu: [{ role: 'togglefullscreen', accelerator: 'F11' }, { role: 'reload' }, { role: 'quit' }] },
 ]));
 app.whenReady().then(createWindow);
 app.on('window-all-closed', () => app.quit());
