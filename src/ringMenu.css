@@ -1,5 +1,5 @@
 /* ---------- 戴森環（霓虹）首頁：賽博哥德彩繪玻璃監控牆 ---------- */
-html[data-theme="neon"] .w-def { display: none; }
+html[data-theme="neon"] :has(> .w-ring) > .w-def { display: none; }
 html[data-theme="neon"] .w-ring { display: inline; font: inherit !important; letter-spacing: inherit !important; color: inherit !important; }
 
 @media (min-width: 681px) {
@@ -57,7 +57,7 @@ html[data-theme="neon"] .w-ring { display: inline; font: inherit !important; let
     outline: none;
     --arch: polygon(50% 0%, 92% 7%, 100% 16%, 100% 96%, 94% 100%, 6% 100%, 0% 96%, 0% 16%, 8% 7%);
     filter: drop-shadow(0 0 12px rgba(55, 232, 255, .42)) drop-shadow(0 12px 22px rgba(0, 0, 0, .78));
-    animation: ringGlassAuraIdle 6.6s ease-in-out infinite;
+    animation: ringGlassAuraIdle 6.6s ease-in-out var(--aura-delay, 0s) infinite;
     transition: transform .38s cubic-bezier(.22, .61, .36, 1), filter .45s ease;
   }
   html[data-theme="neon"] #menu .btn-hero-match::before {
@@ -84,7 +84,7 @@ html[data-theme="neon"] .w-ring { display: inline; font: inherit !important; let
     background-size: 200% 200%;
     opacity: .34;
     mix-blend-mode: screen;
-    animation: ringGlassScatter 6.4s ease-in-out infinite;
+    animation: ringGlassScatter 6.4s ease-in-out var(--aura-delay, 0s) infinite;
     transition: opacity .42s ease;
   }
   html[data-theme="neon"] #menu .btn-hero-match .hero-left {
@@ -118,7 +118,7 @@ html[data-theme="neon"] .w-ring { display: inline; font: inherit !important; let
     top: 11vh;
     width: 25vw;
     height: 60vh;
-    animation-delay: 0s;
+    --aura-delay: 0s;
   }
   html[data-theme="neon"] #mMatch {
     --panel: url(../assets/art/ring-wall/wall-replay.webp);
@@ -127,7 +127,7 @@ html[data-theme="neon"] .w-ring { display: inline; font: inherit !important; let
     top: 9vh;
     width: 16.5vw;
     height: 34vh;
-    animation-delay: -1.4s;
+    --aura-delay: -1.4s;
   }
   html[data-theme="neon"] #mDaily {
     --panel: url(../assets/art/ring-wall/wall-daily.webp);
@@ -136,7 +136,7 @@ html[data-theme="neon"] .w-ring { display: inline; font: inherit !important; let
     top: 13vh;
     width: 12.5vw;
     height: 26vh;
-    animation-delay: -2.8s;
+    --aura-delay: -2.8s;
   }
   html[data-theme="neon"] #m2P {
     --panel: url(../assets/art/ring-wall/wall-duel.webp);
@@ -145,7 +145,7 @@ html[data-theme="neon"] .w-ring { display: inline; font: inherit !important; let
     top: 45vh;
     width: 13.5vw;
     height: 27vh;
-    animation-delay: -4.1s;
+    --aura-delay: -4.1s;
   }
   html[data-theme="neon"] #mLan {
     --panel: url(../assets/art/ring-wall/wall-link.webp);
@@ -154,17 +154,14 @@ html[data-theme="neon"] .w-ring { display: inline; font: inherit !important; let
     top: 42vh;
     width: 12.5vw;
     height: 26vh;
-    animation-delay: -5.3s;
+    --aura-delay: -5.3s;
   }
-  html[data-theme="neon"] #mMatch::after { animation-delay: -1.4s; }
-  html[data-theme="neon"] #mDaily::after { animation-delay: -2.8s; }
-  html[data-theme="neon"] #m2P::after { animation-delay: -4.1s; }
-  html[data-theme="neon"] #mLan::after { animation-delay: -5.3s; }
 
   html[data-theme="neon"] #menu .btn-hero-match:hover,
   html[data-theme="neon"] #menu .btn-hero-match:focus-visible {
     transform: translateY(3px) scale(1.016);
     z-index: 4;
+    filter: drop-shadow(0 0 22px rgba(255, 212, 102, .48)) drop-shadow(0 0 28px rgba(55, 232, 255, .58)) drop-shadow(0 6px 12px rgba(0, 0, 0, .86));
     animation: ringGlassAura 5.8s ease-in-out infinite;
     animation-delay: 0s;
   }
@@ -225,26 +222,18 @@ html[data-theme="neon"] .w-ring { display: inline; font: inherit !important; let
 }
 
 @keyframes ringGlassScatter {
-  0%, 100% { background-position: 0% 35%; }
-  50% { background-position: 100% 65%; }
+  0%, 100% { opacity: .24; }
+  50% { opacity: .44; }
 }
 
 @keyframes ringGlassAuraIdle {
-  0%, 100% {
-    filter: drop-shadow(0 0 11px rgba(55, 232, 255, .36)) drop-shadow(0 0 18px rgba(255, 63, 216, .18)) drop-shadow(0 12px 22px rgba(0, 0, 0, .78));
-  }
-  50% {
-    filter: drop-shadow(0 0 20px rgba(255, 212, 102, .42)) drop-shadow(0 0 26px rgba(55, 232, 255, .50)) drop-shadow(0 12px 22px rgba(0, 0, 0, .78));
-  }
+  0%, 100% { opacity: .94; }
+  50% { opacity: 1; }
 }
 
 @keyframes ringGlassAura {
-  0%, 100% {
-    filter: drop-shadow(0 0 14px rgba(55, 232, 255, .52)) drop-shadow(0 0 24px rgba(255, 63, 216, .28)) drop-shadow(0 6px 12px rgba(0, 0, 0, .86));
-  }
-  50% {
-    filter: drop-shadow(0 0 26px rgba(255, 212, 102, .52)) drop-shadow(0 0 32px rgba(55, 232, 255, .64)) drop-shadow(0 6px 12px rgba(0, 0, 0, .88));
-  }
+  0%, 100% { opacity: .96; }
+  50% { opacity: 1; }
 }
 
 @media (prefers-reduced-motion: reduce) {

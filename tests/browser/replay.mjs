@@ -62,8 +62,11 @@ try {
   await page.waitForSelector('#replayView', { state: 'visible', timeout: T(60000) });
   const status = await page.textContent('#rpStatus');
   assert.match(status, /與原場完全相同/, status);
-  // 主選單右上「▶ 回放檔」：選 .bareplay 檔直接進回放畫面
+  // 設定 → 存檔管理「▶ 開啟回放檔」：選 .bareplay 檔直接進回放畫面
   await page.goto(base);
+  await page.waitForSelector('#btnOpenSettings', { state: 'visible', timeout: T(10000) });
+  await page.click('#btnOpenSettings');
+  await page.click('#tabData');
   await page.waitForSelector('#btnOpenReplay', { state: 'visible', timeout: T(10000) });
   const [chooser] = await Promise.all([page.waitForEvent('filechooser', { timeout: T(10000) }), page.click('#btnOpenReplay')]);
   await chooser.setFiles({ name: `beat-attack-${rep.chart}-${rep.seed}.bareplay`, mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(rep)) });
