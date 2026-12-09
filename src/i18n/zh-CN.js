@@ -1,5 +1,6 @@
 // 简体中文：机器翻译，待校对
 globalThis.BA.i18n.register('zh-CN', {
+  'menu.lockTut': '完成教学 1·2 解锁',
   'settings.title': '⚙️ 系统设置 // SETTINGS',
   'settings.close': '关闭设置 (ESC)',
   'settings.tab.difficulty': '⚡ 游戏难度',

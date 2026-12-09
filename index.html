@@ -1861,6 +1861,9 @@ body.two-p #hud .hud-l::before { content: 'P1'; font-family: var(--f-display); f
   display: flex; flex-direction: column; gap: 8px;
   z-index: 4;
 }
+/* 對局中底部正中央有心臟（#btnHarmony／.heart-cv，在 #docks，z-index 5）；#viewport 有 perspective 自成一層，教學框疊不過它。
+   單人教學改把教學框放在心臟左側的地板空處（右下是能力卡），字不被蓋、牌與上緣的殘影數字也不被擋 */
+body.in-game:not(.two-p) #coach { left: auto; right: calc(50% + var(--heart, 0px) * .42); transform: none; width: min(560px, calc(50% - var(--heart, 0px) * .42 - 16px)); }
 /* W24 對戰中第一次碰到的機制：一行提示（不暫停，約 3.5 秒） */
 #mechTip { position: absolute; left: 50%; bottom: 64px; /* 在法則標籤（#lawRibbon）上方 */ transform: translateX(-50%); max-width: min(560px, calc(100% - 32px));
   padding: 8px 16px; border-radius: 10px; border: 1px solid var(--link); background: var(--panel); color: inherit;
@@ -4210,6 +4213,7 @@ document.documentElement.dataset.theme = window.__theme;
         </div>
         <span class="sub-desc">配置 Q / W / E 三張能力卡</span>
         <div class="loadout-dots" id="mLoadoutDots" aria-hidden="true"></div>
+        <span class="lock-tag" data-i18n="menu.lockTut">完成教學 1·2 解鎖</span>
       </button>
 
       <button class="mbtn sub-btn" id="mShop">
@@ -4219,6 +4223,7 @@ document.documentElement.dataset.theme = window.__theme;
         </div>
         <span class="sub-desc">金幣抽取基本包與進階包</span>
         <span class="sub-badge" id="mShopBadge" hidden>可抽包</span>
+        <span class="lock-tag" data-i18n="menu.lockTut">完成教學 1·2 解鎖</span>
       </button>
 
       <button class="mbtn sub-btn train-btn" id="mTrain">
@@ -12371,7 +12376,9 @@ function renderResultSheet({ grade, verdict, goals, acc, loot, newRecord }) {
   $('#rSheetGoals').innerHTML = '';
   goals.forEach(([g, ok]) => { const li = document.createElement('li'); li.className = ok ? 'ok' : ''; li.textContent = g; $('#rSheetGoals').appendChild(li); });
   sheet.classList.toggle('no-goals', !goals.length);
-  $('#rSheetLine').textContent = `得分 ${ME().score}　準確 ${Math.round(acc * 100)}%　連擊 ${ME().maxCombo}`;
+  // 對 NOVA 的局：卷宗上直接寫 NOVA 總分與勝負（「結案／退件」不夠白話）
+  const vsNova = NV().on ? `　｜　NOVA ${NV().score}　${{ win: '勝', lose: '敗', draw: '平手' }[verdict]}` : '';
+  $('#rSheetLine').textContent = `得分 ${ME().score}　準確 ${Math.round(acc * 100)}%　連擊 ${ME().maxCombo}${vsNova}`;
   $('#rSheetLoot').textContent = loot;
   $('#rSheetCards').innerHTML = ME().loadout.slice(0, 4).map((id) => `<span class="rs-card">${arcanaFace(id)}</span>`).join('');
   $('#rSheetGrade').textContent = grade;

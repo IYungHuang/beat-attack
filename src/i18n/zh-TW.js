@@ -1,5 +1,6 @@
 // 繁體中文（原文）
 globalThis.BA.i18n.register('zh-TW', {
+  'menu.lockTut': '完成教學 1·2 解鎖',
   'settings.title': '⚙️ 系統設定 // SETTINGS',
   'settings.close': '關閉設定 (ESC)',
   'settings.tab.difficulty': '⚡ 遊戲難度',
