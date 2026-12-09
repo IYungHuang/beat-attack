@@ -1873,6 +1873,10 @@ body.in-game:not(.two-p) #coach { left: auto; right: calc(50% + var(--heart, 0px
 #mechTip b { color: var(--link); }
 @keyframes mechTipIn { from { opacity: 0; transform: translate(-50%, 8px); } to { opacity: 1; transform: translate(-50%, 0); } }
 body.reduced-motion #mechTip { animation: none; }
+/* 曲中提示：圈出提示指的東西（心臟、NOVA 面板、那一軌的牌堆），跟提示一起消失 */
+.mech-ring { outline: 3px solid var(--link); outline-offset: 4px; box-shadow: 0 0 0 0 var(--link); animation: mechRing 1s ease-out infinite; }
+@keyframes mechRing { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--link) 70%, transparent); } 100% { box-shadow: 0 0 0 14px transparent; } }
+body.reduced-motion .mech-ring { animation: none; }
 #coach .ctop { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
 #coach .cstep { font-family: var(--f-display); font-size: 11px; letter-spacing: .14em; color: var(--link); }
 #coach .ctext { font-size: 15px; line-height: 1.6; }
@@ -8299,7 +8303,7 @@ function show(sel) {
 function hideScreens() {
   stopListen();
   closeDemo();
-  $('#mechTip').hidden = true;
+  mechTipReset();
   $('#codexModal').hidden = true;
   closeSettings();
   closeTraining();
@@ -10282,9 +10286,11 @@ function mechHook(e) {
   const me = online.on ? online.seat : 0;
   mechErr(e, me);
   const id = BA.mechFromEvent(e, me);
-  if (!id || !BA.MECHS[id] || BA.MECHS[id].taughtIn || !mechSeen(id)) return;
+  if (!id || !BA.mechTipWanted(id, profile)) return;
+  if (online.on && BA.MECHS[id].nova) return; // 線上對手是真人，不說「NOVA 放…」
+  if (!mechSeen(id)) return;
   RUN_NEW.push(id);
-  mechTipShow(id);
+  mechTipShow(id, e);
 }
 // 看狀況重提（設計 §6.4）：按太久、LATE、被蓋住後在那一軌拍錯，這局累計到 BA.ONBOARD_CFG.struggleAt 次就再提示一次
 function mechErr(e, me) {
@@ -10298,12 +10304,35 @@ function mechErr(e, me) {
   R[id] = (R[id] || 0) + 1;
   for (const k of BA.mechStruggle(R)) { (R.re || (R.re = {}))[k] = true; RUN_RE.push(k); mechTipShow(k); }
 }
-let mechTipTimer = null;
-function mechTipShow(id) {
-  const el = $('#mechTip'), m = BA.MECHS[id];
-  el.innerHTML = `💡 <b>${m.name}</b>：${m.tip}`;
+// 曲中提示（docs/superpowers/specs/2026-12-09-in-song-tips-design.md）：同時多條依序顯示，每條 3.5 秒；提示時圈出指的東西。
+let mechTipTimer = null, mechTipRing = null;
+const MECH_TIP_Q = [];
+function mechAnchor(id, e) {
+  let el = null;
+  if (id === 'harmony') el = $('#btnHarmony');
+  else if (BA.MECHS[id] && BA.MECHS[id].nova) el = $('#rival');
+  else if (e && e.track) { const t = trackById(e.track); el = t && t.pileEl; }
+  return el && !el.hidden && el.getClientRects().length ? el : null; // 不在畫面上就只顯示文字
+}
+function mechTipUnring() { if (mechTipRing) mechTipRing.classList.remove('mech-ring'); mechTipRing = null; }
+function mechTipReset() {
+  MECH_TIP_Q.length = 0; clearTimeout(mechTipTimer); mechTipTimer = null; mechTipUnring();
+  const el = $('#mechTip'); if (el) el.hidden = true;
+}
+function mechTipShow(id, e) {
+  MECH_TIP_Q.push({ id, e });
+  if (!mechTipTimer) mechTipNext();
+}
+function mechTipNext() {
+  mechTipUnring();
+  const el = $('#mechTip'), q = MECH_TIP_Q.shift();
+  if (!q) { el.hidden = true; mechTipTimer = null; return; }
+  const m = BA.MECHS[q.id];
+  const i = m.nova ? m.tip.indexOf('：') : -1; // NOVA 干擾的提示本身就以「NOVA 放…：」開頭，不再加名稱
+  el.innerHTML = i > 0 ? `💡 <b>${m.tip.slice(0, i)}</b>：${m.tip.slice(i + 1)}` : `💡 <b>${m.name}</b>：${m.tip}`;
   el.hidden = false; el.style.animation = 'none'; void el.offsetWidth; el.style.animation = '';
-  clearTimeout(mechTipTimer); mechTipTimer = setTimeout(() => { el.hidden = true; }, 3500);
+  const a = mechAnchor(q.id, q.e); if (a) { a.classList.add('mech-ring'); mechTipRing = a; }
+  mechTipTimer = setTimeout(mechTipNext, 3500);
 }
 function mechItemHtml(id, opts = {}) {
   const m = BA.MECHS[id], seen = opts.seen !== false, d = MECH_DRILLS[id], acts = opts.acts !== false && d;
@@ -10445,7 +10474,7 @@ window.addEventListener('keyup', (e) => {
 });
 function startSong(def, opts) {
   if (!chartUsable(def)) return;
-  RB_UI.bonus = 0; RB_UI.st = []; RUN_NEW.length = 0; RUN_RE.length = 0; RUN_ERR = {}; document.body.classList.remove('rb-fever'); if ($('#rival')) $('#rival').classList.remove('rb-fever');
+  RB_UI.bonus = 0; RB_UI.st = []; RUN_NEW.length = 0; RUN_RE.length = 0; RUN_ERR = {}; mechTipReset(); document.body.classList.remove('rb-fever'); if ($('#rival')) $('#rival').classList.remove('rb-fever');
   // W23 節奏模式：教學以外預設開（設計 §3：教學腳本另在教學分支重寫）；回放沿用原場（舊回放沒有＝舊玩法）；W46 故事局使用桌面轉譯出的 opts.rhythm
   const rhythmEv = opts.replay ? (opts.replay.rhythm ? opts.replay.rhythm.every : 0)
     : (opts.rhythm ? (opts.rhythm.every || BA.RHYTHM_CFG.every) : rhythmEvery());
@@ -13548,7 +13577,7 @@ function lanStart(m) {
   resetRun(online.replica.sim.sides[online.seat].loadout, { on: false }, null, online.replica.sim.match);
   dealSeed = online.prepare.seed; deck = online.replica.sim.deck;
   // W23d：線上開局不經 startSong——律動統計、FEVER 光框、溫度計狀態要在這裡重設（否則沿用上一局）。線上效能精簡模式，溫度計用預渲染圖
-  RB_UI.bonus = 0; RB_UI.st = []; RUN_NEW.length = 0; RUN_RE.length = 0; RUN_ERR = {}; document.body.classList.remove('rb-fever'); if ($('#rival')) $('#rival').classList.remove('rb-fever');
+  RB_UI.bonus = 0; RB_UI.st = []; RUN_NEW.length = 0; RUN_RE.length = 0; RUN_ERR = {}; mechTipReset(); document.body.classList.remove('rb-fever'); if ($('#rival')) $('#rival').classList.remove('rb-fever');
   thermoReset(false); rhythmHud(); rivalRhythm();
   setSong(def);
   // 影子世界：只給 scheduleStep 判斷「哪一步要出聲」用，不進引擎
