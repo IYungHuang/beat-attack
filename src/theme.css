@@ -545,7 +545,21 @@ body.reduced-motion .home-deck.is-open > .sub-btn::before { animation: none; }
 #menu.wall-gl .btn-hero-match, #menu.wall-gl .btn-hero-match:hover { filter: none !important; }
 #menu.wall-gl .btn-hero-match::before, #menu.wall-gl .btn-hero-match::after, #menu.wall-gl .btn-hero-match .hero-left::before { display: none; }
 #menu.wall-gl .btn-hero-match .hero-title { opacity: 0; }
-#menu.wall-gl .home-deck > .sub-btn { background: transparent !important; box-shadow: none !important; }
+#menu.wall-gl .home-deck > .sub-btn,
+#menu.menu-extracting .home-deck > .sub-btn {
+  background: transparent !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+  transition: transform .35s cubic-bezier(.34, 1.56, .64, 1) !important;
+  animation: none !important;
+}
+#menu.wall-gl .home-deck > .sub-btn::before,
+#menu.wall-gl .home-deck > .sub-btn::after,
+#menu.menu-extracting .home-deck > .sub-btn::before,
+#menu.menu-extracting .home-deck > .sub-btn::after {
+  display: none !important;
+  animation: none !important;
+}
 #menu.wall-gl .home-deck .sub-head b { opacity: 0; }
 #menu.wall-gl .btn-hero-match:focus-visible { outline: none; }
 
