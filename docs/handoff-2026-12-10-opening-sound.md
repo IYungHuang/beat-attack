@@ -6,7 +6,7 @@
 ## 現況
 
 - 開場鏡頭節奏已定案，腳本已合併主線（#256）；阿哲頭像已合併（#257）。
-- 試作在本機分支 **`spike/opening-camera`**（**未推送**，只在這台機器上；工作樹 `.claude/worktrees/umbra-pulse-font-specimen`）。檔案在 `prototypes/opening-camera/`：
+- 試作在分支 **`spike/opening-camera`**（已推送 origin；本機工作樹 `.claude/worktrees/umbra-pulse-font-specimen`）。檔案在 `prototypes/opening-camera/`：
   - `index.html`：整段時間表與鏡頭（`run()` 裡用 `later(秒, fn)` 排事件；`?from=秒數` 可跳到該處，已過去的事件會依時間順序補放）
   - `rec.mjs`：錄影腳本（只錄畫面、不錄聲音），用法寫在檔頭
   - 圖與短片：`room.jpg`／`room-empty.jpg`／`paper-cut.webp`／`clip-*.mp4`（短片都已去掉音軌）
