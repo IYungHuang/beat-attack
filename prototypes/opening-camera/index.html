@@ -214,12 +214,13 @@
     if (hold != null) later(at + hold, () => { v.classList.remove('on'); timers.push(setTimeout(() => v.pause(), 900)); });
   }
 
+  const rEmpty = document.querySelector('#room img.empty');
   function run(from) {
     offset = from || 0;
     timers.forEach(clearTimeout); timers = []; pending = []; cancelAnimationFrame(raf); clearTimeout(autoT); li = -1;
-    document.querySelectorAll('video').forEach(v => { v.classList.remove('on'); v.pause(); v.currentTime = 0; });
+    document.querySelectorAll('video').forEach(v => { v.classList.remove('on'); v.pause(); v.currentTime = 0; v.style.transition = ''; v.onended = null; });
     ['dim', 'vn'].forEach(id => $(id).classList.remove('on')); hideSub();
-    room.classList.remove('blur', 'taken'); paper.classList.remove('on');
+    room.classList.remove('blur', 'taken'); paper.classList.remove('on'); paper.style.transition = rEmpty.style.transition = '';
 
     // ── 時間表
     const T_PICK = 1.6, PICK = 1.6;                 // 低頭看桌上的報紙 → 拿起來
@@ -243,7 +244,7 @@
     later(tCall + 1.9, hideSub);
     const T_LOWER = t, LOWER = 1.5;
     later(T_LOWER, () => { shotEl.textContent = '8 放下報紙'; room.classList.remove('blur'); });
-    later(T_LOWER + LOWER + 0.1, () => { paper.classList.remove('on'); room.classList.remove('taken'); });   // 報紙與桌面都已出畫才交接   // 落到桌上前淡出，接上照片裡平放的那份
+    later(T_LOWER + LOWER + 0.1, () => { paper.style.transition = 'none'; paper.classList.remove('on'); rEmpty.style.transition = 'none'; room.classList.remove('taken'); });   // 報紙與桌面都已出畫才交接   // 落到桌上前淡出，接上照片裡平放的那份
 
     // 現場鏡頭：低頭 → 拿起時抬到中間（霧化）→ 放下時跟著往下 → 抬眼找聲源 → 修正 → 飄到杯子
     const g = T_LOWER;
@@ -259,9 +260,17 @@
     const tMug = g + 3.9 + 1.6;
     const BENCH_FROM = 3.5, BENCH_LEN = 10.0;                   // 動作一：轉螺絲起子
     const tPhones = g + (BENCH_LEN - BENCH_FROM);               // 動作一播完，接動作二（首格＝動作一末格）
-    playClip('clipBench', g, tPhones - g + 1.0, BENCH_FROM);   // 動作二淡入完才撤，避免透出靜態圖
     const PHONES_HOLD = 8.0;                                    // 右手單手勾著耳機頭帶遞出、還沒放手的那一格
-    playClip('clipPhones', tPhones, null, 0, PHONES_HOLD);      // 動作二：丟下起子、單手拎耳機遞過來，停在那一格
+    const vB = $('clipBench'), vP = $('clipPhones');
+    // 先跳到起播點並停著，起播時只需按播放（現場跳轉解碼會卡一下）
+    if (offset < g) { vB.currentTime = BENCH_FROM; vP.currentTime = 0; }
+    later(g, () => { if (offset > g) vB.currentTime = BENCH_FROM + (offset - g); vB.play().catch(() => {}); vB.classList.add('on'); });
+    // 動作一真的播完才接動作二：兩者首末格相同，直接切、不交叉淡化（否則兩種手勢疊在一起）
+    vB.onended = () => {
+      vP.style.transition = 'none'; vP.classList.add('on'); vP.play().catch(() => {});
+      const chk = (_, m) => { if (m.mediaTime >= PHONES_HOLD) vP.pause(); else vP.requestVideoFrameCallback(chk); };
+      vP.requestVideoFrameCallback((n, m) => { vB.style.transition = 'none'; vB.classList.remove('on'); chk(n, m); });
+    };
     later(tPhones + PHONES_HOLD, () => { shotEl.textContent = '10 對話模式'; $('dim').classList.add('on'); $('vn').classList.add('on'); showLine(0); });
 
     // 報紙：一開始平放在桌上 → 拿起 → 閱讀 → 放下
