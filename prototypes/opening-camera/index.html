@@ -21,12 +21,12 @@
     letter-spacing: 6px; pointer-events: none; }
   #clipBench, #clipPhones { position: absolute; left: 300px; top: 600px; width: 3600px; height: 2025px; object-fit: fill;
     opacity: 0; transition: opacity .8s ease;
-    /* 只在四邊各留一窄條羽化（短片與靜態圖逐點對齊）；橢圓羽化會讓靜態圖裡的手透出來 */
+    /* 左、右、下邊留窄羽化與靜態背景融合；上邊不羽化，避免阿哲轉身／伸手時肩膀在頂端透出靜態圖重影 */
     -webkit-mask-image: linear-gradient(to right, transparent, #000 4%, #000 96%, transparent),
-                        linear-gradient(to bottom, transparent, #000 5%, #000 95%, transparent);
+                        linear-gradient(to bottom, #000 0%, #000 95%, transparent);
     -webkit-mask-composite: source-in;
             mask-image: linear-gradient(to right, transparent, #000 4%, #000 96%, transparent),
-                        linear-gradient(to bottom, transparent, #000 5%, #000 95%, transparent);
+                        linear-gradient(to bottom, #000 0%, #000 95%, transparent);
             mask-composite: intersect; }
 
   /* ── 報紙 */
@@ -45,10 +45,10 @@
     mix-blend-mode: multiply; opacity: .88; white-space: nowrap; }
   #poem { left: 300px; top: 505px; width: 2984px; padding: 6px 0; text-align: center; font-size: 58px; letter-spacing: 4px;
     background: rgb(249,220,190); box-shadow: 0 0 18px 10px rgb(249,220,190); mix-blend-mode: normal; color: #3a2722; }
-  .cap { font-size: 54px; font-weight: 700; }
-  #capWheat { left: 985px; top: 3850px; }
-  #capDoc { left: 1515px; top: 4168px; font-size: 52px; color: #b8352a; }
-  #capZhou { left: 1470px; top: 4320px; }
+  .cap { font-size: 48px; font-weight: 700; }
+  #capWheat { left: 1405px; top: 3204px; width: 325px; text-align: right; }
+  #capDoc { left: 1995px; top: 3392px; width: 232px; text-align: center; font-size: 44px; color: #b8352a; letter-spacing: 2px; transform: rotate(3.2deg); }
+  #capZhou { left: 1490px; top: 4136px; width: 492px; text-align: center; font-size: 46px; }
 
   /* ── 對話模式：實物風紙卡＋人物照 */
   #dim { position: absolute; inset: 0; z-index: 2; background: linear-gradient(transparent 40%, rgba(10,6,4,.7));
@@ -114,7 +114,7 @@
 <div id="stage">
   <div class="layer" id="room"><img src="room.jpg" alt=""><img class="empty" src="room-empty.jpg" alt="">
     <video id="clipBench" src="clip-bench.mp4" muted playsinline preload="auto"></video>
-    <video id="clipPhones" src="clip-phones.mp4" muted playsinline preload="auto"></video>
+    <video id="clipPhones" src="clip-phones.mp4?v=2" muted playsinline preload="auto"></video>
     <div id="mugName">阿哲</div></div>
   <div class="layer" id="paper">
     <img class="page" src="paper-cut.webp" alt="">
@@ -178,13 +178,13 @@
   function showSub(who, text) { sub.innerHTML = who ? `<span class="who">${who}</span>${text}` : text; sub.classList.add('on'); }
   const hideSub = () => sub.classList.remove('on');
 
-  // 鏡頭：cx, cy＝看的中心（圖層像素）；w＝可見寬度；r＝傾斜（度）。lift＝報紙「放在桌上」的程度（1＝平放在下方）
-  function place(el, c, now, lift = 0, drop = 0) {
+  // 鏡頭：cx, cy＝看的中心（圖層像素）；w＝可見寬度；r＝傾斜（度）。cover＝保證縱向視野不超過 16:9（避免 16:10／較高視窗露出短片頂邊接縫）
+  function place(el, c, now, lift = 0, drop = 0, cover = false) {
     const vw = innerWidth, vh = innerHeight, s = now / 1000;
     // 手持般的微小漂移＋呼吸
     const dx = Math.sin(s * 0.53) * c.w * 0.0028 + Math.sin(s * 1.31) * c.w * 0.0011;
     const dy = Math.cos(s * 0.41) * c.w * 0.0022 + Math.sin(s * 0.27) * c.w * 0.0012;
-    const scale = vw / c.w;
+    const scale = cover ? Math.max(vw / c.w, vh / (c.w * 9 / 16)) : vw / c.w;
     el.style.transform =
       `translate(${vw / 2}px, ${vh / 2 + lift * vh * 0.62 + drop * vh * 1.25}px)` +
       ` rotateX(${lift * 62 + drop * 28}deg) rotate(${c.r + lift * 4 - drop * 3}deg)` +
@@ -208,7 +208,12 @@
   // ── 報紙：視線像人在讀（全版 → 刊頭 → 頭條 → 停電 → 麥田 → 外流文件 → 拉遠）
   const FULL = { cx: PW / 2, cy: PH / 2, w: PH * (16 / 9) * 1.12, r: -1.2 };
   const READ = [
-    { name: '1 刊頭＋詩', cam: { cx: 1790, cy: 900, w: 3300, r: -0.6 }, move: 2.2, hold: 4.2 },
+    { name: '1 刊頭＋詩', cam: { cx: 1790, cy: 900, w: 3300, r: -0.6 }, move: 2.2, hold: 6.6,
+      subs: [
+        [0.1, '', '月亮不必祈禱，它只被仰望；'],
+        [2.2, '', '環上的人跪著，把太陽一寸寸圍起；'],
+        [4.4, '', '地上的我們，連天光都按區配給。'],
+      ] },
     { name: '2 頭條：環', cam: { cx: 1340, cy: 1500, w: 2700, r: 0.4 }, move: 2.0, hold: 6.0, clip: 'clipRing' },
     { name: '3 停電', cam: { cx: 2600, cy: 1380, w: 1900, r: 0.6 }, move: 1.8, hold: 5.5, clip: 'clipBlackout',
       sub: ['林微', '這裡是 87.4，北港夜班。北區九點起限電，南區十一點，蠟燭省著點用。'],
@@ -229,10 +234,10 @@
   const R_DESK = { cx: 2350, cy: 3150, w: 3000, r: -1.4 };   // 低頭：自己桌上的報紙與收音機
   const R_MID = { cx: 2150, cy: 2300, w: 3500, r: -0.4 };    // 拿起報紙時的視線高度（背景霧化）
   const R_UP = { cx: 2250, cy: 1720, w: 3350, r: -0.6 };     // 放下報紙：報紙往下滑走，眼睛往上抬向聲源（桌上那份在畫面外）
-  const R_HANDS = { cx: 2250, cy: 1520, w: 3050, r: 0.5 };   // 聽到叫聲：抬眼找聲源，先落在他的手
-  const R_HANDS2 = { cx: 2180, cy: 1600, w: 3100, r: 0.2 };  // 小小修正（眼睛不會一次就對準）
+  const R_HANDS = { cx: 2250, cy: 1580, w: 3050, r: 0.5 };   // 聽到叫聲：抬眼找聲源，先落在他的手（上緣留在短片內避免露出接縫）
+  const R_HANDS2 = { cx: 2180, cy: 1640, w: 3100, r: 0.2 };  // 小小修正（眼睛不會一次就對準）
   const R_MUG = { cx: 1720, cy: 1830, w: 3250, r: -0.1 };
-  const R_OFFER = { cx: 2150, cy: 1650, w: 3800, r: 0.2 };   // 他遞耳機過來：視線跟著手回到正中，稍退一點，手和耳機都在對話卡上方    // 視線飄到桌角的杯子，停住
+  const R_OFFER = { cx: 2150, cy: 1720, w: 3580, r: 0.2 };   // 他遞耳機過來：視線跟著手回到正中，上緣不超出短片頂邊
 
   const LINES = [
     { who: '阿哲', dir: '（他把一副舊耳機推過桌面。）', line: '「戴上。林微的台，我們的暗號都在裡面。」', img: 'azhe-warm.webp',
@@ -388,7 +393,7 @@
     const dbgEl = $('audioDbg');
     const tick = now => {
       const tt = (now - t0) / 1000;
-      place(room, roomTrack(tt), now);
+      place(room, roomTrack(tt), now, 0, 0, true);
       place(paper, paperTrack(tt), now, liftAt(tt), dropAt(tt));
       if (snd.ctx) dbgEl.textContent = `[${snd.ctx.state} · t=${tt.toFixed(1)}s]`;
       if (li < LINES.length) raf = requestAnimationFrame(tick);
