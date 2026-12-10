@@ -73,6 +73,25 @@
   #vnLine.radio { color: #24525a; letter-spacing: .5px; }
   #vnNext { position: absolute; right: 14px; bottom: 8px; font: 12px "Noto Sans TC", sans-serif; color: #7a6a52; }
 
+  /* ── 空白人事卡：第 3 句阿哲隨手丟／滑過桌面 */
+  #blankCard { position: absolute; z-index: 3; left: 50%; top: 34%; width: min(360px, 68vw);
+    padding: 20px 24px 18px; box-sizing: border-box; pointer-events: none;
+    background: linear-gradient(rgba(238,228,204,.55), rgba(232,220,192,.62)), url("tex-paper.webp") center/cover, #e6d9bb;
+    color: #261e17; border: 1px solid rgba(110,88,58,.55); border-radius: 2px;
+    box-shadow: 0 22px 46px rgba(0,0,0,.68), inset 0 0 20px rgba(120,92,48,.18);
+    font-family: "Noto Serif TC", "Songti TC", serif;
+    opacity: 0;
+    transform: translate(-50%, -50%) translate(190px, -210px) scale(.56) rotate(19deg);
+    transition: transform .68s cubic-bezier(.16, 1, .3, 1), opacity .28s ease; }
+  #blankCard.on { opacity: 1; transform: translate(-50%, -50%) translate(0, 0) scale(1) rotate(-3.5deg); }
+  #blankCard.focus { opacity: 1; transform: translate(-50%, -42%) scale(1.08) rotate(-0.8deg); transition: transform .55s ease, opacity .4s ease; }
+  #blankCard .hdr { display: flex; justify-content: space-between; align-items: baseline; border-bottom: 1.5px solid #4a3a28; padding-bottom: 6px; margin-bottom: 14px; }
+  #blankCard .title { font: 700 17px/1.2 "Noto Serif TC", serif; letter-spacing: 3px; color: #241b14; }
+  #blankCard .stamp { font: 700 11px/1 "Noto Sans TC", sans-serif; color: #a82820; border: 1.5px solid rgba(168,40,32,.75); padding: 2px 6px; transform: rotate(-4deg); letter-spacing: 1px; }
+  #blankCard .field { display: flex; align-items: flex-end; gap: 8px; margin: 11px 0; font-size: 13px; color: #4d3e2e; }
+  #blankCard .line { flex: 1; border-bottom: 1px dashed rgba(77,62,46,.6); height: 18px; }
+  #blankCard .foot { margin-top: 14px; display: flex; justify-content: space-between; font: 11px/1.3 ui-monospace, monospace; color: #7a6852; letter-spacing: .5px; }
+
   #sub { position: absolute; z-index: 4; left: 50%; bottom: 7vh; transform: translateX(-50%); max-width: 78vw;
     color: #f2e6cf; font: 500 clamp(16px, 2.1vw, 28px)/1.5 "Noto Sans TC", "PingFang TC", sans-serif;
     text-align: center; text-shadow: 0 1px 3px rgba(0,0,0,.8); opacity: 0; transition: opacity .4s ease;
@@ -80,8 +99,15 @@
     -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px); }
   #sub.on { opacity: 1; }
   #sub .who { color: #e8a25a; margin-right: .6em; font-size: .85em; }
-  #hud { position: fixed; left: 10px; top: 8px; color: #8d7b68; font: 12px/1.4 ui-monospace, monospace; z-index: 5; }
+  #hud { position: fixed; left: 10px; top: 8px; color: #8d7b68; font: 12px/1.4 ui-monospace, monospace; z-index: 5; display: flex; gap: 6px; align-items: center; }
   #hud button { font: inherit; background: #2b1f19; color: #e8dcc0; border: 1px solid #5a4638; padding: 2px 8px; cursor: pointer; }
+  #startGate { position: fixed; inset: 0; z-index: 20; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+    background: radial-gradient(circle at 50% 48%, rgba(28,20,16,.88), rgba(12,8,6,.96)); color: #e8dcc0;
+    font-family: "Noto Serif TC", "Songti TC", serif; cursor: pointer; transition: opacity .45s ease; }
+  #startGate.gone { opacity: 0; pointer-events: none; }
+  #startGate .btn { padding: 12px 28px; border: 1px solid rgba(232,162,90,.55); border-radius: 4px; background: rgba(43,31,25,.85);
+    color: #f2e6cf; font: 600 18px/1.4 "Noto Sans TC", "PingFang TC", sans-serif; letter-spacing: 2px; }
+  #startGate .hint { font: 13px/1.5 "Noto Sans TC", sans-serif; color: #a9957d; }
 </style>
 </head>
 <body>
@@ -102,17 +128,29 @@
     <div class="ink cap" id="capZhou">周 · 風控精算</div>
   </div>
   <div id="dim"></div>
+  <div id="blankCard">
+    <div class="hdr"><span class="title">夜班人事登記卡</span><span class="stamp">待填</span></div>
+    <div class="field"><span>代號／姓名</span><span class="line"></span></div>
+    <div class="field"><span>所屬據點</span><span class="line"></span></div>
+    <div class="field"><span>報到夜次</span><span class="line"></span></div>
+    <div class="foot"><span>NO. 0874-＿＿</span><span>FORM M1-B</span></div>
+  </div>
   <div id="vn"><img id="vnPortrait" src="azhe-warm.webp" alt="阿哲">
     <div><div id="vnWho"></div><div id="vnDir"></div><div id="vnLine"></div></div>
     <div id="vnNext">點一下繼續 ▸</div></div>
   <div id="sub"></div>
 </div>
-<div id="hud"><span id="shot">—</span> <button id="replay">重播</button></div>
+<div id="hud"><span id="shot">—</span> <button id="replay">重播</button> <button id="muteBtn">🔊 聲音</button> <span id="audioDbg" style="opacity:.65"></span></div>
+<div id="startGate"><div class="btn">▶ 點一下開始（含聲音）</div><div class="hint">建議戴耳機試聽 · 可用 ?from=秒數 跳轉</div></div>
+<script src="sound.js?v=7"></script>
 <script>
 (() => {
   const $ = id => document.getElementById(id);
   const paper = $('paper'), room = $('room'), sub = $('sub'), shotEl = $('shot');
   const PW = 3584, PH = 4800;
+  const snd = new window.OpeningSound();
+  const QS = new URLSearchParams(location.search);
+  const AUTOPLAY = QS.get('autoplay') === '1';
 
   // ── 小工具
   const ease = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;   // 慢起慢停
@@ -122,15 +160,17 @@
     w: Math.exp(lerp(Math.log(A.w), Math.log(B.w), k)), r: lerp(A.r, B.r, k) });
   let timers = [], raf = 0;
   // 測試用：?from=秒數 從中途開始（之前的事件立即觸發）
-  const FROM = +(new URLSearchParams(location.search).get('from') || 0);
+  const FROM = +(QS.get('from') || 0);
   let offset = 0;
   // 時間表事件：先收集，run() 末尾依時間排序；已過去的（?from= 跳轉）照順序立刻補放
   let pending = [];
-  const later = (sec, fn) => pending.push({ sec, fn });
+  const later = (sec, fn) => pending.push({ sec, fn, sfx: false });
+  // 音效事件：?from= 跳轉時已過去的音效不補放，避免全部疊在一起爆出
+  const laterSfx = (sec, fn) => pending.push({ sec, fn, sfx: true });
   function flush() {
     pending.sort((x, y) => x.sec - y.sec);
     for (const e of pending) {
-      if (e.sec <= offset) e.fn();
+      if (e.sec <= offset) { if (!e.sfx) e.fn(); }
       else timers.push(setTimeout(e.fn, (e.sec - offset) * 1000));
     }
     pending = [];
@@ -171,11 +211,16 @@
     { name: '1 刊頭＋詩', cam: { cx: 1790, cy: 900, w: 3300, r: -0.6 }, move: 2.2, hold: 4.2 },
     { name: '2 頭條：環', cam: { cx: 1340, cy: 1500, w: 2700, r: 0.4 }, move: 2.0, hold: 6.0, clip: 'clipRing' },
     { name: '3 停電', cam: { cx: 2600, cy: 1380, w: 1900, r: 0.6 }, move: 1.8, hold: 5.5, clip: 'clipBlackout',
-      sub: ['林微', '這裡是 87.4，北港夜班。北區九點起限電，南區十一點，蠟燭省著點用。'] },
-    { name: '4 麥田', cam: { cx: 1480, cy: 3050, w: 2400, r: -0.5 }, move: 2.2, hold: 6.0, clip: 'clipWheat',
-      subs: [[0.3, '小滿', '今年的麥長得好高，卻站不住。'], [2.8, '林微', '麵粉又漲了。']] },
+      sub: ['林微', '這裡是 87.4，北港夜班。北區九點起限電，南區十一點，蠟燭省著點用。'],
+      voice: { key: 'linweiBlackout', style: 'radio', lead: -0.55 } },
+    { name: '4 麥田', cam: { cx: 1480, cy: 3050, w: 2400, r: -0.5 }, move: 2.2, hold: 9.2, clip: 'clipWheat',
+      subs: [
+        [0.0, '小滿', '今年的麥長得好高，卻站不住。', { key: 'xiaomanWheat', style: 'memory' }],
+        [6.8, '林微', '麵粉又漲了。', { key: 'linweiFlour', style: 'radio' }],
+      ] },
     { name: '5 外流文件', cam: { cx: 1900, cy: 3700, w: 2400, r: 0.3 }, move: 1.6, hold: 6.0, clip: 'clipDoc',
-      sub: ['老周', '曲線不會說謊，但寫曲線的人會。'] },
+      sub: ['老周', '曲線不會說謊，但寫曲線的人會。'],
+      voice: { key: 'laozhouCurve', style: 'memory', lead: 0.15 } },
     { name: '6 拉遠', cam: FULL, move: 2.2, hold: 2.6 },
   ];
   const CLIP_DELAY = 1.0;   // 停穩 1 秒後才動
@@ -190,19 +235,49 @@
   const R_OFFER = { cx: 2150, cy: 1650, w: 3800, r: 0.2 };   // 他遞耳機過來：視線跟著手回到正中，稍退一點，手和耳機都在對話卡上方    // 視線飄到桌角的杯子，停住
 
   const LINES = [
-    { who: '阿哲', dir: '（他把一副舊耳機推過桌面。）', line: '「戴上。林微的台，我們的暗號都在裡面。」', img: 'azhe-warm.webp' },
-    { who: '林微（耳機裡）', dir: '（你戴上耳機。房間的聲音悶了下去，她的聲音貼到耳邊。）', line: '「……新來的夜班，歡迎上線。」', img: 'azhe.webp', radio: true, away: true },
-    { who: '阿哲', dir: '（他從背心口袋抽出一張空白人事卡，推到你面前。）', line: '「名字先填上，今晚就上工。」', img: 'azhe-warm.webp' },
+    { who: '阿哲', dir: '（他把一副舊耳機推過桌面。）', line: '「戴上。林微的台，我們的暗號都在裡面。」', img: 'azhe-warm.webp',
+      voice: 'azheHeadphones', vStyle: 'room', phonesDesk: true, delay: 0.45, holdAfter: 0.9 },
+    { who: '林微（耳機裡）', dir: '（你戴上耳機。房間的聲音悶了下去，她的聲音貼到耳邊。）', line: '「……新來的夜班，歡迎上線。」', img: 'azhe.webp', radio: true, away: true,
+      voice: 'linweiWelcome', vStyle: 'headphones', headphonesOn: true, delay: 1.35, holdAfter: 1.1 },
+    { who: '阿哲', dir: '（他從背心口袋抽出一張空白人事卡，推到你面前。）', line: '「名字先填上，今晚就上工。」', img: 'azhe-warm.webp',
+      voice: 'azheCard', vStyle: 'room-muffled', cardSlide: true, delay: 0.25, holdAfter: 1.2 },
   ];
-  let li = -1, autoT = 0;
+  let li = -1, autoT = 0, voiceDelayT = 0;
   function showLine(i) {
-    li = i; clearTimeout(autoT);
-    if (i >= LINES.length) { $('vn').classList.remove('on'); shotEl.textContent = '→ 接人事卡（#whoCard）· 試作結束'; showSub('', '→ 人事卡'); return; }
+    li = i; clearTimeout(autoT); clearTimeout(voiceDelayT);
+    snd.stopVoices();
+    if (i >= LINES.length) {
+      $('vn').classList.remove('on');
+      $('blankCard').classList.add('focus');
+      shotEl.textContent = '→ 接人事卡（#whoCard）· 試作結束';
+      showSub('', '→ 人事卡');
+      snd.fadeOutAmbience(1.6);
+      return;
+    }
     const L = LINES[i];
     $('vnPortrait').src = L.img; $('vnPortrait').classList.toggle('away', !!L.away);
     $('vnWho').textContent = L.who; $('vnDir').textContent = L.dir; $('vnLine').textContent = L.line;
     $('vnLine').classList.toggle('radio', !!L.radio);
-    autoT = setTimeout(() => showLine(li + 1), 4200);
+
+    if (L.phonesDesk) { snd.playHeadphonesDesk(); }
+    if (L.headphonesOn) { snd.playHeadphonesOn(); snd.setRoomMuffle(1.0, 0.95); }
+    if (L.cardSlide) {
+      snd.setRoomMuffle(0.45, 0.4);
+      $('blankCard').classList.remove('focus');
+      $('blankCard').classList.add('on');
+      snd.playCardSlide();
+    }
+
+    const advance = () => { autoT = setTimeout(() => { if (li === i) showLine(i + 1); }, (L.holdAfter || 1.0) * 1000); };
+    if (L.voice) {
+      voiceDelayT = setTimeout(() => {
+        if (li !== i) return;
+        const dur = snd.playVoice(L.voice, L.vStyle || 'room', advance);
+        if (!dur) autoT = setTimeout(() => { if (li === i) showLine(i + 1); }, 4200);
+      }, (L.delay || 0) * 1000);
+    } else {
+      autoT = setTimeout(() => showLine(li + 1), 4200);
+    }
   }
   $('vn').onclick = () => { if (li >= 0) showLine(li + 1); };
 
@@ -219,9 +294,11 @@
   const rEmpty = document.querySelector('#room img.empty');
   function run(from) {
     offset = from || 0;
-    timers.forEach(clearTimeout); timers = []; pending = []; cancelAnimationFrame(raf); clearTimeout(autoT); li = -1;
+    timers.forEach(clearTimeout); timers = []; pending = []; cancelAnimationFrame(raf); clearTimeout(autoT); clearTimeout(voiceDelayT); li = -1;
+    snd.stopAll();
+    if (snd.ctx) snd.startAmbience(offset);
     document.querySelectorAll('video').forEach(v => { v.classList.remove('on'); v.pause(); v.currentTime = 0; v.style.transition = ''; v.onended = null; });
-    ['dim', 'vn'].forEach(id => $(id).classList.remove('on')); hideSub();
+    ['dim', 'vn', 'blankCard'].forEach(id => $(id).classList.remove('on', 'focus')); hideSub();
     room.classList.remove('blur', 'taken'); paper.classList.remove('on'); paper.style.transition = rEmpty.style.transition = '';
 
     // ── 時間表
@@ -233,9 +310,18 @@
       paperKeys.push({ at: start, cam: sh.cam, dur: sh.move });
       later(start, () => { shotEl.textContent = sh.name; });
       if (sh.clip) playClip(sh.clip, settled + CLIP_DELAY, sh.hold - CLIP_DELAY + 0.6);
-      if (sh.sub) { later(settled + 0.2, () => showSub(sh.sub[0], sh.sub[1])); later(settled + sh.hold - 0.3, hideSub); }
-      if (sh.subs) sh.subs.forEach(([o, w, tx], i) => {
+      if (sh.voice) {
+        laterSfx(settled + (sh.voice.lead || 0), () => snd.playVoice(sh.voice.key, sh.voice.style));
+      }
+      if (sh.sub) {
+        const subAt = sh.voice ? settled + Math.min(0.2, (sh.voice.lead || 0) + 0.25) : settled + 0.2;
+        const subEnd = sh.voice ? settled + sh.hold + 0.15 : settled + sh.hold - 0.3;
+        later(subAt, () => showSub(sh.sub[0], sh.sub[1]));
+        later(subEnd, hideSub);
+      }
+      if (sh.subs) sh.subs.forEach(([o, w, tx, v], i) => {
         later(settled + o, () => showSub(w, tx));
+        if (v) laterSfx(settled + o, () => snd.playVoice(v.key, v.style));
         later(sh.subs[i + 1] ? settled + sh.subs[i + 1][0] - 0.15 : settled + sh.hold - 0.3, hideSub);
       });
       t = settled + sh.hold;
@@ -243,9 +329,11 @@
     // 拉遠回全版時，畫面外有人叫 → 再放下報紙
     const tCall = t - READ.at(-1).hold + 0.6;
     later(tCall, () => { shotEl.textContent = '7 畫面外：ㄟ，新來的'; showSub('阿哲（畫面外）', '「ㄟ，新來的。」'); });
-    later(tCall + 1.9, hideSub);
+    laterSfx(tCall, () => snd.playVoice('azheHey', 'offscreen'));
+    later(tCall + 2.6, hideSub);
     const T_LOWER = t, LOWER = 1.5;
     later(T_LOWER, () => { shotEl.textContent = '8 放下報紙'; room.classList.remove('blur'); });
+    laterSfx(T_LOWER + 0.05, () => snd.playPaper('lower'));
     later(T_LOWER + LOWER + 0.1, () => { paper.style.transition = 'none'; paper.classList.remove('on'); rEmpty.style.transition = 'none'; room.classList.remove('taken'); });   // 報紙與桌面都已出畫才交接   // 落到桌上前淡出，接上照片裡平放的那份
 
     // 現場鏡頭：低頭 → 拿起時抬到中間（霧化）→ 放下時跟著往下 → 抬眼找聲源 → 修正 → 飄到杯子
@@ -267,17 +355,28 @@
     // 先跳到起播點並停著，起播時只需按播放（現場跳轉解碼會卡一下）
     if (offset < g) { vB.currentTime = BENCH_FROM; vP.currentTime = 0; }
     later(g, () => { if (offset > g) vB.currentTime = BENCH_FROM + (offset - g); vB.play().catch(() => {}); vB.classList.add('on'); });
+    laterSfx(g, () => snd.playScrewdriverSequence());
     // 動作一真的播完才接動作二：兩者首末格相同，直接切、不交叉淡化（否則兩種手勢疊在一起）
+    // 動作二音效改由影片實際時間軸（mediaTime）精準觸發：1.30s 放起子落桌、2.85s 拿起耳機與捲線
     vB.onended = () => {
+      let dropDone = false, cableDone = false;
       vP.style.transition = 'none'; vP.classList.add('on'); vP.play().catch(() => {});
-      const chk = (_, m) => { if (m.mediaTime >= PHONES_HOLD) vP.pause(); else vP.requestVideoFrameCallback(chk); };
+      const chk = (_, m) => {
+        if (!dropDone && m.mediaTime >= 1.30) { dropDone = true; snd.playToolDrop(); }
+        if (!cableDone && m.mediaTime >= 2.85) { cableDone = true; snd.playCableRustle(); }
+        if (m.mediaTime >= PHONES_HOLD) vP.pause();
+        else vP.requestVideoFrameCallback(chk);
+      };
       vP.requestVideoFrameCallback((n, m) => { vB.style.transition = 'none'; vB.classList.remove('on'); chk(n, m); });
     };
     later(tPhones + PHONES_HOLD, () => { shotEl.textContent = '10 對話模式'; $('dim').classList.add('on'); $('vn').classList.add('on'); showLine(0); });
 
+    // 周遭環境事件已預混進單一立體聲軌 audio/env-bed.mp3（由 startAmbience(offset) 同步播出）
+
     // 報紙：一開始平放在桌上 → 拿起 → 閱讀 → 放下
     const paperTrack = track(FULL, paperKeys);
     later(T_PICK, () => { room.classList.add('blur'); shotEl.textContent = '0 拿起報紙'; });
+    laterSfx(T_PICK + 0.08, () => snd.playPaper('pick'));
     later(T_PICK + PICK * 0.4, () => { paper.classList.add('on'); room.classList.add('taken'); });   // 拿到一半才交接，避免桌上那份先消失
     const liftAt = tt => tt < T_PICK ? 1 : tt < T_PICK + PICK ? 1 - ease((tt - T_PICK) / PICK)
       : 0;
@@ -286,19 +385,37 @@
     shotEl.dataset.lower = T_LOWER.toFixed(1);
     flush();
     const t0 = performance.now() - offset * 1000;
+    const dbgEl = $('audioDbg');
     const tick = now => {
       const tt = (now - t0) / 1000;
       place(room, roomTrack(tt), now);
       place(paper, paperTrack(tt), now, liftAt(tt), dropAt(tt));
+      if (snd.ctx) dbgEl.textContent = `[${snd.ctx.state} · t=${tt.toFixed(1)}s]`;
       if (li < LINES.length) raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
   }
 
-  $('replay').onclick = () => run(0);
+  $('replay').onclick = async () => { await snd.init(); run(0); };
+  $('muteBtn').onclick = () => {
+    snd.setMuted(!snd.muted);
+    $('muteBtn').textContent = snd.muted ? '🔇 靜音' : '🔊 聲音';
+  };
   const img = paper.querySelector('img'), rimg = room.querySelector('img');
   const ready = im => im.complete ? Promise.resolve() : new Promise(r => im.onload = r);
-  Promise.all([ready(img), ready(rimg)]).then(() => run(FROM));
+  const imagesReady = Promise.all([ready(img), ready(rimg)]);
+
+  const gate = $('startGate');
+  async function startWithAudio() {
+    gate.classList.add('gone');
+    await Promise.all([imagesReady, snd.init()]);
+    run(FROM);
+  }
+  gate.onclick = startWithAudio;
+  if (AUTOPLAY) {
+    gate.classList.add('gone');
+    imagesReady.then(() => run(FROM));
+  }
 })();
 </script>
 </body>

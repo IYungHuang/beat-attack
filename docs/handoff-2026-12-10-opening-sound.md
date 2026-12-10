@@ -41,9 +41,37 @@
 
 ## 待製作人決定（接手第一件事就問）
 
-**語音要不要配？** 我的建議：只配「聽得到聲音」的兩句——林微的電台播報、阿哲畫面外「ㄟ，新來的」；對話卡的台詞維持文字。改動最小，也能先試聽聲線。製作人還沒回答。
+- **語音定案（2026-12-10 製作人）**：開場 8 句全配（林微 3 句、阿哲 3 句、小滿 1 句、老周 1 句），由製作人以 Google AI Studio Generate Speech 生成乾淨人聲，濾波與空間效果由 Web Audio 處理（收音機／記憶回音／對面桌／耳機貼耳）。
 
-（其他可以自己決定、做完再給他看：合成音效的音色、音量、有沒有音床。）
+## 角色聲線設定（Google AI Studio Generate Speech）
+
+### 林微（Lin Wei）
+- **Speaker**：`Despina`
+- **Style instructions**：`Energetic, natural, witty Taiwanese Radio speaker speaking Mandarin at a brisk, clear, engaging pace.`
+- **音檔**（`prototypes/opening-camera/audio/`）：
+  - `linwei-01-blackout.wav`（6.29s）
+  - `linwei-02-flour.wav`（2.16s）
+  - `linwei-03-welcome.wav`（2.79s）
+
+### 阿哲（Azhe）
+- **Speaker**：`Gero`
+- **Style instructions**：`natural Taiwanese worker speaking Mandarin at a engaging pace`
+- **音檔**（`prototypes/opening-camera/audio/`）：
+  - `azhe-01-hey.wav`（2.63s）
+  - `azhe-02-headphones.wav`（5.28s）
+  - `azhe-03-card.wav`（3.20s）
+
+### 小滿（Xiaoman）
+- **Speaker**：`Sulafat`
+- **Style instructions**：`Warm, earnest, down-to-earth young Taiwanese woman speaking Mandarin softly with quiet concern and natural rural sincerity, at a gentle, unhurried pace.`
+- **音檔**（`prototypes/opening-camera/audio/`）：
+  - `xiaoman-01-wheat.wav`（6.73s）
+
+### 老周（Old Zhou）
+- **Speaker**：`Koda`
+- **Style instructions**：`Calm, weathered, low-voiced middle-old-aged Taiwanese man speaking Mandarin with dry, understated irony and weary authority, at a measured, deliberate pace.`
+- **音檔**（`prototypes/opening-camera/audio/`）：
+  - `laozhou-01-curve.wav`（5.31s）
 
 ## 建議做法
 
