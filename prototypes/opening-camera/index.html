@@ -2,49 +2,55 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
-<title>開場報紙 · 鏡頭試作</title>
+<title>開場報紙 · 鏡頭試作 v2</title>
 <style>
-  html, body { margin: 0; height: 100%; background: #1a1210; overflow: hidden; }
-  #stage { position: fixed; inset: 0; overflow: hidden; perspective: 1400px;
-    background: radial-gradient(ellipse at 50% 40%, #3a2820 0%, #1a1210 70%); }
-  #paper { position: absolute; left: 0; top: 0; width: 3584px; height: 4800px;
-    transform-origin: 0 0; will-change: transform; }
+  html, body { margin: 0; height: 100%; background: #120c0a; overflow: hidden; }
+  #stage { position: fixed; inset: 0; overflow: hidden; perspective: 1400px; }
+  .layer { position: absolute; left: 0; top: 0; transform-origin: 0 0; will-change: transform; }
+
+  /* ── 現場（地下室）：開頭清楚 → 拿起報紙後霧化 → 放下報紙後回清楚 */
+  #room { width: 4096px; height: 4096px; z-index: 0; transition: filter 1.2s ease; }
+  #room.blur { filter: blur(14px) brightness(.72) saturate(.9); }
+  #room img { display: block; width: 4096px; height: 4096px; }
+  #room img.empty { position: absolute; left: 0; top: 0; opacity: 0; transition: opacity .5s ease; }
+  #room.taken img.empty { opacity: 1; }   /* 報紙拿在手上時，桌上換成空桌 */
+  /* 杯上紙膠帶名牌：生成時留白，名字用文字疊（之後走 BA.t，英法文 Azhe） */
+  #mugName { position: absolute; left: 885px; top: 1738px; width: 380px; height: 200px; display: flex;
+    align-items: center; justify-content: center; font: 700 118px/1 "Kaiti TC", "BiauKai", "STKaiti", "Klee", serif;
+    color: #1d1a15; opacity: .8; mix-blend-mode: multiply; transform: rotate(-1.2deg);
+    letter-spacing: 6px; pointer-events: none; }
+  #clipBench { position: absolute; left: 300px; top: 600px; width: 3600px; height: 2025px; object-fit: fill;
+    opacity: 0; transition: opacity .8s ease;
+    -webkit-mask-image: radial-gradient(ellipse 50% 50% at 50% 50%, #000 72%, transparent 100%);
+            mask-image: radial-gradient(ellipse 50% 50% at 50% 50%, #000 72%, transparent 100%); }
+
+  /* ── 報紙 */
+  #paper { width: 3584px; height: 4800px; z-index: 1; opacity: 0; transition: opacity .5s ease;
+    filter: drop-shadow(0 40px 60px rgba(0,0,0,.55)); }
+  #paper.on { opacity: 1; }
   #paper img.page { display: block; width: 3584px; height: 4800px; }
-  /* 短片取自報紙 (8,930) 起 2000×1125 的 16:9 區塊；只露出插圖內部 (258..1758) */
-  #ringClip { position: absolute; left: 8px; top: 930px; width: 2000px; height: 1125px;
-    object-fit: fill; opacity: 0; transition: opacity .8s ease;
-    clip-path: inset(10px 250px 10px 260px); }
+  /* 短片取自報紙的 16:9 區塊；clip-path 只露出插圖內部 */
   .secClip { position: absolute; object-fit: fill; opacity: 0; transition: opacity .8s ease; }
-  #ringClip.on, .secClip.on { opacity: 1; }
+  .secClip.on, #clipBench.on { opacity: 1; }
+  #clipRing { left: 8px; top: 930px; width: 2000px; height: 1125px; clip-path: inset(10px 250px 10px 260px); }
   #clipBlackout { left: 2256px; top: 890px; width: 1216px; height: 684px; clip-path: inset(8px 130px 8px 130px); }
   #clipWheat { left: 739px; top: 2489px; width: 1240px; height: 698px; clip-path: inset(8px 249px 8px 248px); }
   #clipDoc { left: 1114px; top: 3277px; width: 1552px; height: 873px; clip-path: inset(16px 360px 16px 360px); }
   .ink { position: absolute; color: #2a1d1a; font-family: "Noto Serif TC", "Songti TC", serif;
     mix-blend-mode: multiply; opacity: .88; white-space: nowrap; }
-  #poem { left: 300px; top: 505px; width: 2984px; padding: 6px 0; text-align: center; font-size: 58px; letter-spacing: 4px; background: rgb(249,220,190); box-shadow: 0 0 18px 10px rgb(249,220,190); mix-blend-mode: normal; color: #3a2722; }
+  #poem { left: 300px; top: 505px; width: 2984px; padding: 6px 0; text-align: center; font-size: 58px; letter-spacing: 4px;
+    background: rgb(249,220,190); box-shadow: 0 0 18px 10px rgb(249,220,190); mix-blend-mode: normal; color: #3a2722; }
   .cap { font-size: 54px; font-weight: 700; }
   #capWheat { left: 985px; top: 3850px; }
   #capDoc { left: 1515px; top: 4168px; font-size: 52px; color: #b8352a; }
   #capZhou { left: 1470px; top: 4320px; }
-  #room { position: absolute; left: 0; top: 0; width: 3584px; height: 4800px; transform-origin: 0 0;
-    will-change: transform; opacity: 0; transition: opacity 1.4s ease; }
-  #room.on { opacity: 1; }
-  #room img { display: block; width: 3584px; height: 4800px; }
-  /* 杯上紙膠帶名牌：生成時留白，名字用文字疊（之後走 BA.t，英法文 Azhe） */
-  #mugName { position: absolute; left: 1500px; top: 2548px; width: 566px; height: 182px; display: flex;
-    align-items: center; justify-content: center; font: 700 128px/1 "Kaiti TC", "BiauKai", "STKaiti", "Klee", serif;
-    color: #1d1a15; opacity: .82; mix-blend-mode: multiply; transform: rotate(-2deg) skewY(-1deg);
-    letter-spacing: 10px; pointer-events: none; }
-  #clipMug { position: absolute; left: 543px; top: 1215px; width: 3038px; height: 1709px; object-fit: fill;
-    opacity: 0; transition: opacity .8s ease;
-    -webkit-mask-image: radial-gradient(ellipse 50% 50% at 50% 50%, #000 70%, transparent 100%);
-            mask-image: radial-gradient(ellipse 50% 50% at 50% 50%, #000 70%, transparent 100%); }
-  #clipMug.on { opacity: 1; }
-  #dim { position: absolute; inset: 0; background: linear-gradient(transparent 35%, rgba(10,6,4,.75)); opacity: 0;
-    transition: opacity .8s ease; pointer-events: none; }
+
+  /* ── 對話模式：實物風紙卡＋人物照 */
+  #dim { position: absolute; inset: 0; z-index: 2; background: linear-gradient(transparent 40%, rgba(10,6,4,.7));
+    opacity: 0; transition: opacity .8s ease; pointer-events: none; }
   #dim.on { opacity: 1; }
-  /* 對話模式：實物風紙卡＋人物照 */
-  #vn { position: absolute; left: 50%; bottom: 4vh; width: min(980px, 88vw); transform: translate(-50%, 30px) rotate(-0.6deg);
+  #vn { position: absolute; z-index: 3; left: 50%; bottom: 4vh; width: min(980px, 88vw);
+    transform: translate(-50%, 30px) rotate(-0.6deg);
     display: grid; grid-template-columns: 150px 1fr; gap: 18px; align-items: start; padding: 18px 22px 16px;
     background: linear-gradient(rgba(236,226,200,.38), rgba(236,226,200,.38)), url("tex-paper.webp") center/cover, #e8dcc0;
     color: #1d1a15; border: 1px solid rgba(125,102,66,.45);
@@ -61,8 +67,8 @@
   #vnLine { font: 600 clamp(17px, 1.9vw, 23px)/1.55 "Noto Serif TC", "Songti TC", serif; margin-top: 6px; }
   #vnLine.radio { color: #24525a; letter-spacing: .5px; }
   #vnNext { position: absolute; right: 14px; bottom: 8px; font: 12px "Noto Sans TC", sans-serif; color: #7a6a52; }
-  #shade { position: absolute; inset: 0; background: #0d0907; opacity: 0; pointer-events: none; transition: opacity 1.2s ease; }
-  #sub { position: absolute; left: 50%; bottom: 7vh; transform: translateX(-50%); max-width: 78vw;
+
+  #sub { position: absolute; z-index: 4; left: 50%; bottom: 7vh; transform: translateX(-50%); max-width: 78vw;
     color: #f2e6cf; font: 500 clamp(16px, 2.1vw, 28px)/1.5 "Noto Sans TC", "PingFang TC", sans-serif;
     text-align: center; text-shadow: 0 2px 6px #000, 0 0 2px #000; opacity: 0; transition: opacity .4s ease; }
   #sub.on { opacity: 1; }
@@ -73,9 +79,12 @@
 </head>
 <body>
 <div id="stage">
-  <div id="paper">
-    <img class="page" src="paper-flat.jpg" alt="">
-    <video id="ringClip" src="clip-ring.mp4" muted playsinline preload="auto"></video>
+  <div class="layer" id="room"><img src="room.jpg" alt=""><img class="empty" src="room-empty.jpg" alt="">
+    <video id="clipBench" src="clip-bench.mp4" muted playsinline preload="auto"></video>
+    <div id="mugName">阿哲</div></div>
+  <div class="layer" id="paper">
+    <img class="page" src="paper-cut.webp" alt="">
+    <video class="secClip" id="clipRing" src="clip-ring.mp4" muted playsinline preload="auto"></video>
     <video class="secClip" id="clipBlackout" src="clip-blackout.mp4" muted playsinline preload="auto"></video>
     <video class="secClip" id="clipWheat" src="clip-wheat2.mp4" muted playsinline preload="auto"></video>
     <video class="secClip" id="clipDoc" src="clip-doc.mp4" muted playsinline preload="auto"></video>
@@ -84,11 +93,7 @@
     <div class="ink cap" id="capDoc">外流文件</div>
     <div class="ink cap" id="capZhou">周 · 風控精算</div>
   </div>
-  <div id="room"><img src="desk-pov.jpg" alt="">
-    <video id="clipMug" src="clip-mug2.mp4" muted playsinline preload="auto"></video>
-    <div id="mugName">阿哲</div></div>
   <div id="dim"></div>
-  <div id="shade"></div>
   <div id="vn"><img id="vnPortrait" src="azhe-warm.webp" alt="阿哲">
     <div><div id="vnWho"></div><div id="vnDir"></div><div id="vnLine"></div></div>
     <div id="vnNext">點一下繼續 ▸</div></div>
@@ -97,125 +102,84 @@
 <div id="hud"><span id="shot">—</span> <button id="replay">重播</button></div>
 <script>
 (() => {
+  const $ = id => document.getElementById(id);
+  const paper = $('paper'), room = $('room'), sub = $('sub'), shotEl = $('shot');
   const PW = 3584, PH = 4800;
-  const paper = document.getElementById('paper');
-  const clip = document.getElementById('ringClip');
-  const sub = document.getElementById('sub');
-  const shade = document.getElementById('shade');
-  const shotEl = document.getElementById('shot');
 
-  // 鏡頭：cx, cy＝看的中心（報紙像素）；w＝可見寬度（報紙像素）；r＝傾斜（度）
-  const FULL = { cx: PW / 2, cy: PH / 2, w: PH * (16 / 9) * 1.04, r: -1.2 };
-  // 每一段：move＝移過去的秒數，hold＝停留秒數，曲線像視線（慢起、略快、慢停）
-  const SHOTS = [
-    { name: '0 全版', cam: FULL, move: 0, hold: 1.8 },
-    { name: '1 刊頭＋詩', cam: { cx: 1790, cy: 900, w: 3300, r: -0.6 }, move: 2.2, hold: 4.2,
-      sub: null },
-    { name: '2 頭條：環', cam: { cx: 1340, cy: 1500, w: 2700, r: 0.4 }, move: 2.0, hold: 6.5,
-      clip: 'ringClip', clipAfter: 1.0 },
-    { name: '3 停電', cam: { cx: 2600, cy: 1380, w: 1900, r: 0.6 }, move: 1.8, hold: 5.5, clip: 'clipBlackout', clipAfter: 1.0,
-      sub: ['林微', '這裡是 87.4，北港夜班。北區九點起限電，南區十一點，蠟燭省著點用。'] },
-    { name: '4 麥田', cam: { cx: 1480, cy: 3050, w: 2400, r: -0.5 }, move: 2.2, hold: 6.0, clip: 'clipWheat', clipAfter: 1.0,
-      subs: [[0.3, '小滿', '今年的麥長得好高，卻站不住。'], [2.8, '林微', '麵粉又漲了。']] },
-    { name: '5 外流文件', cam: { cx: 1900, cy: 3700, w: 2400, r: 0.3 }, move: 1.6, hold: 6.0, clip: 'clipDoc', clipAfter: 1.0,
-      sub: ['老周', '曲線不會說謊，但寫曲線的人會。'] },
-    { name: '6 拉遠', cam: FULL, move: 2.4, hold: 1.0 },
-    { name: '7 摺起放下', fold: true, move: 0, hold: 3.2 },
-  ];
-
-  const ease = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+  // ── 小工具
+  const ease = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;   // 慢起慢停
+  const easeOut = t => 1 - Math.pow(1 - t, 3);                                     // 掃視：快出、慢停
   const lerp = (a, b, t) => a + (b - a) * t;
-  let cur = { ...FULL };
-  let foldK = 0;
-  let t0 = 0, raf = 0, timers = [];
-
-  function apply(c, now, el = paper) {
-    const vw = innerWidth, vh = innerHeight;
-    // 手持般的微小漂移（只在可見寬度的 0.3% 內）
-    const s = now / 1000;
-    const dx = Math.sin(s * 0.53) * c.w * 0.0028 + Math.sin(s * 1.31) * c.w * 0.0012;
-    const dy = Math.cos(s * 0.41) * c.w * 0.0024;
-    const scale = vw / c.w;
-    const fold = el === paper ? foldK : 0;
-    el.style.transform =
-      `translate(${vw / 2}px, ${vh / 2 + fold * vh * 0.55}px)` +
-      ` rotateX(${fold * 58}deg) rotate(${c.r + fold * 3}deg)` +
-      ` scale(${scale * (1 - fold * 0.18)}) translate(${-(c.cx + dx)}px, ${-(c.cy + dy)}px)`;
-  }
-
-  function showSub(who, text) {
-    sub.innerHTML = who ? `<span class="who">${who}</span>${text}` : text;
-    sub.classList.add('on');
-  }
-  function hideSub() { sub.classList.remove('on'); }
-  const later = (sec, fn) => timers.push(setTimeout(fn, sec * 1000));
-
-  function run() {
-    timers.forEach(clearTimeout); timers = []; cancelAnimationFrame(raf);
-    cur = { ...FULL }; foldK = 0; shade.style.opacity = 0; hideSub();
-    document.querySelectorAll('video').forEach(v => { v.classList.remove('on'); v.pause(); v.currentTime = 0; });
-    // 排出時間表
-    let at = 0; const plan = [];
-    for (const sh of SHOTS) { plan.push({ sh, start: at }); at += sh.move + sh.hold; }
-    const total = at;
-    for (const { sh, start } of plan) {
-      later(start, () => { shotEl.textContent = sh.name; });
-      const settled = start + sh.move;
-      if (sh.sub) { later(settled + 0.2, () => showSub(sh.sub[0], sh.sub[1])); later(settled + sh.hold - 0.3, hideSub); }
-      if (sh.subs) {
-        sh.subs.forEach(([o, w, tx], i) => {
-          later(settled + o, () => showSub(w, tx));
-          const end = sh.subs[i + 1] ? settled + sh.subs[i + 1][0] - 0.15 : settled + sh.hold - 0.3;
-          later(end, hideSub);
-        });
-      }
-      if (sh.clipAfter != null) {
-        const v = document.getElementById(sh.clip);
-        later(settled + sh.clipAfter, () => { v.currentTime = 0; v.play().catch(() => {}); v.classList.add('on'); });
-        // 離開時淡回靜態印刷
-        later(settled + sh.hold + 0.6, () => { v.classList.remove('on'); later(0.9, () => v.pause()); });
-      }
-      if (sh.fold) {
-        later(start + 1.6, () => { shade.style.opacity = 1; });
-      }
+  const mix = (A, B, k) => ({ cx: lerp(A.cx, B.cx, k), cy: lerp(A.cy, B.cy, k),
+    w: Math.exp(lerp(Math.log(A.w), Math.log(B.w), k)), r: lerp(A.r, B.r, k) });
+  let timers = [], raf = 0;
+  // 測試用：?from=秒數 從中途開始（之前的事件立即觸發）
+  const FROM = +(new URLSearchParams(location.search).get('from') || 0);
+  let offset = 0;
+  // 時間表事件：先收集，run() 末尾依時間排序；已過去的（?from= 跳轉）照順序立刻補放
+  let pending = [];
+  const later = (sec, fn) => pending.push({ sec, fn });
+  function flush() {
+    pending.sort((x, y) => x.sec - y.sec);
+    for (const e of pending) {
+      if (e.sec <= offset) e.fn();
+      else timers.push(setTimeout(e.fn, (e.sec - offset) * 1000));
     }
-    later(total, runRoom);
+    pending = [];
+  }
+  function showSub(who, text) { sub.innerHTML = who ? `<span class="who">${who}</span>${text}` : text; sub.classList.add('on'); }
+  const hideSub = () => sub.classList.remove('on');
 
-    t0 = performance.now();
-    const tick = now => {
-      const t = (now - t0) / 1000;
-      // 找目前所在段
-      let from = { ...FULL };
-      for (const { sh, start } of plan) {
-        if (sh.fold) {
-          const k = Math.min(1, Math.max(0, (t - start) / 1.8));
-          foldK = ease(k); cur = { ...from }; break;
-        }
-        const end = start + sh.move;
-        if (t < start) break;
-        if (t < end && sh.move > 0) {
-          const k = ease((t - start) / sh.move);
-          cur = { cx: lerp(from.cx, sh.cam.cx, k), cy: lerp(from.cy, sh.cam.cy, k),
-                  w: Math.exp(lerp(Math.log(from.w), Math.log(sh.cam.w), k)), r: lerp(from.r, sh.cam.r, k) };
-          break;
-        }
-        from = { ...sh.cam }; cur = { ...from };
-      }
-      apply(cur, now);
-      if (t < total + 1) raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
+  // 鏡頭：cx, cy＝看的中心（圖層像素）；w＝可見寬度；r＝傾斜（度）。lift＝報紙「放在桌上」的程度（1＝平放在下方）
+  function place(el, c, now, lift = 0) {
+    const vw = innerWidth, vh = innerHeight, s = now / 1000;
+    // 手持般的微小漂移＋呼吸
+    const dx = Math.sin(s * 0.53) * c.w * 0.0028 + Math.sin(s * 1.31) * c.w * 0.0011;
+    const dy = Math.cos(s * 0.41) * c.w * 0.0022 + Math.sin(s * 0.27) * c.w * 0.0012;
+    const scale = vw / c.w;
+    el.style.transform =
+      `translate(${vw / 2}px, ${vh / 2 + lift * vh * 0.62}px)` +
+      ` rotateX(${lift * 62}deg) rotate(${c.r + lift * 4}deg)` +
+      ` scale(${scale * (1 - lift * 0.22)}) translate(${-(c.cx + dx)}px, ${-(c.cy + dy)}px)`;
   }
 
-  // ── 現場：低頭看桌上的報紙 → 「ㄟ，新來的」 → 視線緩緩抬高到對面桌面與馬克杯 → 對話模式
-  const room = document.getElementById('room');
-  const mug = document.getElementById('clipMug');
-  const dim = document.getElementById('dim');
-  const vn = document.getElementById('vn');
-  const vnWho = document.getElementById('vnWho'), vnDir = document.getElementById('vnDir'),
-        vnLine = document.getElementById('vnLine'), vnPortrait = document.getElementById('vnPortrait');
-  const DOWN = { cx: 1792, cy: 3780, w: 3584, r: -1.0 };
-  const UP = { cx: 1792, cy: 2790, w: 3584, r: 0.2 };
+  // 一條軌跡＝[{at, cam, dur, fn}]：在 at 秒開始，用 dur 秒、fn 曲線移到 cam
+  function track(start, keys) {
+    return t => {
+      let cur = start;
+      for (const k of keys) {
+        if (t < k.at) break;
+        const p = Math.min(1, (t - k.at) / k.dur);
+        if (p < 1) return mix(cur, k.cam, (k.fn || ease)(p));
+        cur = k.cam;
+      }
+      return cur;
+    };
+  }
+
+  // ── 報紙：視線像人在讀（全版 → 刊頭 → 頭條 → 停電 → 麥田 → 外流文件 → 拉遠）
+  const FULL = { cx: PW / 2, cy: PH / 2, w: PH * (16 / 9) * 1.12, r: -1.2 };
+  const READ = [
+    { name: '1 刊頭＋詩', cam: { cx: 1790, cy: 900, w: 3300, r: -0.6 }, move: 2.2, hold: 4.2 },
+    { name: '2 頭條：環', cam: { cx: 1340, cy: 1500, w: 2700, r: 0.4 }, move: 2.0, hold: 6.0, clip: 'clipRing' },
+    { name: '3 停電', cam: { cx: 2600, cy: 1380, w: 1900, r: 0.6 }, move: 1.8, hold: 5.5, clip: 'clipBlackout',
+      sub: ['林微', '這裡是 87.4，北港夜班。北區九點起限電，南區十一點，蠟燭省著點用。'] },
+    { name: '4 麥田', cam: { cx: 1480, cy: 3050, w: 2400, r: -0.5 }, move: 2.2, hold: 6.0, clip: 'clipWheat',
+      subs: [[0.3, '小滿', '今年的麥長得好高，卻站不住。'], [2.8, '林微', '麵粉又漲了。']] },
+    { name: '5 外流文件', cam: { cx: 1900, cy: 3700, w: 2400, r: 0.3 }, move: 1.6, hold: 6.0, clip: 'clipDoc',
+      sub: ['老周', '曲線不會說謊，但寫曲線的人會。'] },
+    { name: '6 拉遠', cam: FULL, move: 2.2, hold: 2.6 },
+  ];
+  const CLIP_DELAY = 1.0;   // 停穩 1 秒後才動
+
+  // ── 現場的鏡頭位置（room.jpg 4096×4096）
+  const R_DESK = { cx: 2350, cy: 3150, w: 3000, r: -1.4 };   // 低頭：自己桌上的報紙與收音機
+  const R_MID = { cx: 2150, cy: 2300, w: 3500, r: -0.4 };    // 拿起報紙時的視線高度（背景霧化）
+  const R_DIP = { cx: 2250, cy: 2750, w: 3350, r: -0.9 };    // 放下報紙：眼睛跟著報紙往下一點
+  const R_HANDS = { cx: 2250, cy: 1520, w: 3050, r: 0.5 };   // 聽到叫聲：抬眼找聲源，先落在他的手
+  const R_HANDS2 = { cx: 2180, cy: 1600, w: 3100, r: 0.2 };  // 小小修正（眼睛不會一次就對準）
+  const R_MUG = { cx: 1720, cy: 1830, w: 3250, r: -0.1 };    // 視線飄到桌角的杯子，停住
+
   const LINES = [
     { who: '阿哲', dir: '（他把一副舊耳機推過桌面。）', line: '「戴上。林微的台，我們的暗號都在裡面。」', img: 'azhe-warm.webp' },
     { who: '林微（耳機裡）', dir: '（你戴上耳機。房間的聲音悶了下去，她的聲音貼到耳邊。）', line: '「……新來的夜班，歡迎上線。」', img: 'azhe.webp', radio: true, away: true },
@@ -224,49 +188,89 @@
   let li = -1, autoT = 0;
   function showLine(i) {
     li = i; clearTimeout(autoT);
-    if (i >= LINES.length) {
-      vn.classList.remove('on'); shotEl.textContent = '→ 接人事卡（#whoCard）· 試作結束';
-      showSub('', '→ 人事卡'); return;
-    }
+    if (i >= LINES.length) { $('vn').classList.remove('on'); shotEl.textContent = '→ 接人事卡（#whoCard）· 試作結束'; showSub('', '→ 人事卡'); return; }
     const L = LINES[i];
-    vnPortrait.src = L.img; vnPortrait.classList.toggle('away', !!L.away);
-    vnWho.textContent = L.who; vnDir.textContent = L.dir; vnLine.textContent = L.line;
-    vnLine.classList.toggle('radio', !!L.radio);
+    $('vnPortrait').src = L.img; $('vnPortrait').classList.toggle('away', !!L.away);
+    $('vnWho').textContent = L.who; $('vnDir').textContent = L.dir; $('vnLine').textContent = L.line;
+    $('vnLine').classList.toggle('radio', !!L.radio);
     autoT = setTimeout(() => showLine(li + 1), 4200);
   }
-  vn.onclick = () => { if (li >= 0) showLine(li + 1); };
+  $('vn').onclick = () => { if (li >= 0) showLine(li + 1); };
 
-  function runRoom() {
-    shotEl.textContent = '8 放下報紙 → 現場';
-    let rc = { ...DOWN };
-    apply(rc, performance.now(), room);
-    room.classList.add('on'); shade.style.opacity = 0; paper.style.visibility = 'hidden';
-    later(1.6, () => showSub('阿哲（畫面外）', '「ㄟ，新來的。」'));
-    later(3.4, hideSub);
-    const tUp = 3.6, dur = 3.8;
-    later(tUp, () => { shotEl.textContent = '9 視線抬高 → 對面桌面與馬克杯'; });
-    later(tUp + dur + 1.0, () => { mug.currentTime = 0; mug.play().catch(() => {}); mug.classList.add('on'); });
-    later(tUp + dur + 2.6, () => { shotEl.textContent = '10 對話模式'; dim.classList.add('on'); vn.classList.add('on'); showLine(0); });
-    const r0 = performance.now();
+  function playClip(id, at, hold) {
+    const v = $(id);
+    later(at, () => { v.currentTime = 0; v.play().catch(() => {}); v.classList.add('on'); });
+    if (hold != null) later(at + hold, () => { v.classList.remove('on'); timers.push(setTimeout(() => v.pause(), 900)); });
+  }
+
+  function run(from) {
+    offset = from || 0;
+    timers.forEach(clearTimeout); timers = []; pending = []; cancelAnimationFrame(raf); clearTimeout(autoT); li = -1;
+    document.querySelectorAll('video').forEach(v => { v.classList.remove('on'); v.pause(); v.currentTime = 0; });
+    ['dim', 'vn'].forEach(id => $(id).classList.remove('on')); hideSub();
+    room.classList.remove('blur', 'taken'); paper.classList.remove('on');
+
+    // ── 時間表
+    const T_PICK = 1.6, PICK = 1.6;                 // 低頭看桌上的報紙 → 拿起來
+    let t = T_PICK + PICK + 1.4;                    // 拿起後先看全版
+    const paperKeys = [];
+    for (const sh of READ) {
+      const start = t, settled = t + sh.move;
+      paperKeys.push({ at: start, cam: sh.cam, dur: sh.move });
+      later(start, () => { shotEl.textContent = sh.name; });
+      if (sh.clip) playClip(sh.clip, settled + CLIP_DELAY, sh.hold - CLIP_DELAY + 0.6);
+      if (sh.sub) { later(settled + 0.2, () => showSub(sh.sub[0], sh.sub[1])); later(settled + sh.hold - 0.3, hideSub); }
+      if (sh.subs) sh.subs.forEach(([o, w, tx], i) => {
+        later(settled + o, () => showSub(w, tx));
+        later(sh.subs[i + 1] ? settled + sh.subs[i + 1][0] - 0.15 : settled + sh.hold - 0.3, hideSub);
+      });
+      t = settled + sh.hold;
+    }
+    // 拉遠回全版時，畫面外有人叫 → 再放下報紙
+    const tCall = t - READ.at(-1).hold + 0.6;
+    later(tCall, () => { shotEl.textContent = '7 畫面外：ㄟ，新來的'; showSub('阿哲（畫面外）', '「ㄟ，新來的。」'); });
+    later(tCall + 1.9, hideSub);
+    const T_LOWER = t, LOWER = 1.5;
+    later(T_LOWER, () => { shotEl.textContent = '8 放下報紙'; room.classList.remove('blur'); });
+    later(T_LOWER + LOWER * 0.45, () => { paper.classList.remove('on'); room.classList.remove('taken'); });   // 落到桌上前淡出，接上照片裡平放的那份
+
+    // 現場鏡頭：低頭 → 拿起時抬到中間（霧化）→ 放下時跟著往下 → 抬眼找聲源 → 修正 → 飄到杯子
+    const g = T_LOWER;
+    const roomTrack = track(R_DESK, [
+      { at: T_PICK, cam: R_MID, dur: PICK },
+      { at: g + 0.1, cam: R_DIP, dur: 1.2 },
+      { at: g + 1.7, cam: R_HANDS, dur: 0.9, fn: easeOut },
+      { at: g + 2.6, cam: R_HANDS2, dur: 0.6 },
+      { at: g + 3.9, cam: R_MUG, dur: 1.6 },
+    ]);
+    later(g + 1.7, () => { shotEl.textContent = '9 抬眼 → 他的手 → 桌角的杯子'; });
+    const tMug = g + 3.9 + 1.6;
+    playClip('clipBench', g + 2.6 + 0.6 + CLIP_DELAY);         // 視線第一次停在他手上 1 秒後開始動
+    later(tMug + 1.4, () => { shotEl.textContent = '10 對話模式'; $('dim').classList.add('on'); $('vn').classList.add('on'); showLine(0); });
+
+    // 報紙：一開始平放在桌上 → 拿起 → 閱讀 → 放下
+    const paperTrack = track(FULL, paperKeys);
+    later(T_PICK, () => { room.classList.add('blur'); shotEl.textContent = '0 拿起報紙'; });
+    later(T_PICK + PICK * 0.4, () => { paper.classList.add('on'); room.classList.add('taken'); });   // 拿到一半才交接，避免桌上那份先消失
+    const liftAt = tt => tt < T_PICK ? 1 : tt < T_PICK + PICK ? 1 - ease((tt - T_PICK) / PICK)
+      : tt < T_LOWER ? 0 : Math.min(1, ease((tt - T_LOWER) / LOWER));
+
+    shotEl.dataset.lower = T_LOWER.toFixed(1);
+    flush();
+    const t0 = performance.now() - offset * 1000;
     const tick = now => {
-      const t = (now - r0) / 1000;
-      const k = ease(Math.min(1, Math.max(0, (t - tUp) / dur)));
-      rc = { cx: lerp(DOWN.cx, UP.cx, k), cy: lerp(DOWN.cy, UP.cy, k),
-             w: Math.exp(lerp(Math.log(DOWN.w), Math.log(UP.w), k)), r: lerp(DOWN.r, UP.r, k) };
-      apply(rc, now, room);
+      const tt = (now - t0) / 1000;
+      place(room, roomTrack(tt), now);
+      place(paper, paperTrack(tt), now, liftAt(tt));
       if (li < LINES.length) raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
   }
 
-  document.getElementById('replay').onclick = () => {
-    room.classList.remove('on'); dim.classList.remove('on'); vn.classList.remove('on');
-    mug.classList.remove('on'); mug.pause(); paper.style.visibility = ''; li = -1; clearTimeout(autoT);
-    run();
-  };
-  addEventListener('resize', () => apply(cur, performance.now()));
-  const img = paper.querySelector('img');
-  (img.complete ? Promise.resolve() : new Promise(r => img.onload = r)).then(/room/.test(location.search) ? runRoom : run);
+  $('replay').onclick = () => run(0);
+  const img = paper.querySelector('img'), rimg = room.querySelector('img');
+  const ready = im => im.complete ? Promise.resolve() : new Promise(r => im.onload = r);
+  Promise.all([ready(img), ready(rimg)]).then(() => run(FROM));
 })();
 </script>
 </body>
