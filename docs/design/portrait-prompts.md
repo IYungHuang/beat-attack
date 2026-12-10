@@ -125,3 +125,14 @@ for r, cols in enumerate(rows):
         sheet.paste(tile, (pad + c * (cw + pad), pad + r * (ch + pad)))
 sheet.save("all-6-illustrated-sheet.png")
 ```
+
+---
+
+## 六、阿哲（azhe）補檔紀錄（2026-12-10）
+
+- 兩套各三張：`azhe.webp`、`azhe-warm.webp`（迎新、放鬆的笑）、`azhe-tense.webp`（警戒，留給執法搜查劇情）。
+- 手繪版：`-i portraits-illustrated/laozhou.webp -i portraits-illustrated/suhe.webp` 純文描述生成；第一張顯老（約 40 歲），以 suhe 當年輕臉型參考、鎖構圖只改年齡修正。
+- 寫實版：圖生圖，`-i` 手繪版 `azhe` ＋ `portraits/linwei.webp`（攝影風格錨點）。
+- 表情差分：各以同風格 `azhe` 單圖鎖臉。
+- 轉檔：本機 ffmpeg 沒有 libwebp，改用 `cwebp -q 86 -resize 480 640`。
+- 已知：背景與老周同一間地下室（同據點，製作人接受）。
