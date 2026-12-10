@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>開場報紙 · 鏡頭試作</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #1a1210; overflow: hidden; }
+  #stage { position: fixed; inset: 0; overflow: hidden; perspective: 1400px;
+    background: radial-gradient(ellipse at 50% 40%, #3a2820 0%, #1a1210 70%); }
+  #paper { position: absolute; left: 0; top: 0; width: 3584px; height: 4800px;
+    transform-origin: 0 0; will-change: transform; }
+  #paper img.page { display: block; width: 3584px; height: 4800px; }
+  /* 短片取自報紙 (8,930) 起 2000×1125 的 16:9 區塊；只露出插圖內部 (258..1758) */
+  #ringClip { position: absolute; left: 8px; top: 930px; width: 2000px; height: 1125px;
+    object-fit: fill; opacity: 0; transition: opacity .8s ease;
+    clip-path: inset(10px 250px 10px 260px); }
+  .secClip { position: absolute; object-fit: fill; opacity: 0; transition: opacity .8s ease; }
+  #ringClip.on, .secClip.on { opacity: 1; }
+  #clipBlackout { left: 2256px; top: 890px; width: 1216px; height: 684px; clip-path: inset(8px 130px 8px 130px); }
+  #clipWheat { left: 739px; top: 2489px; width: 1240px; height: 698px; clip-path: inset(8px 249px 8px 248px); }
+  #clipDoc { left: 1114px; top: 3277px; width: 1552px; height: 873px; clip-path: inset(16px 360px 16px 360px); }
+  .ink { position: absolute; color: #2a1d1a; font-family: "Noto Serif TC", "Songti TC", serif;
+    mix-blend-mode: multiply; opacity: .88; white-space: nowrap; }
+  #poem { left: 300px; top: 505px; width: 2984px; padding: 6px 0; text-align: center; font-size: 58px; letter-spacing: 4px; background: rgb(249,220,190); box-shadow: 0 0 18px 10px rgb(249,220,190); mix-blend-mode: normal; color: #3a2722; }
+  .cap { font-size: 54px; font-weight: 700; }
+  #capWheat { left: 985px; top: 3850px; }
+  #capDoc { left: 1515px; top: 4168px; font-size: 52px; color: #b8352a; }
+  #capZhou { left: 1470px; top: 4320px; }
+  #room { position: absolute; left: 0; top: 0; width: 3584px; height: 4800px; transform-origin: 0 0;
+    will-change: transform; opacity: 0; transition: opacity 1.4s ease; }
+  #room.on { opacity: 1; }
+  #room img { display: block; width: 3584px; height: 4800px; }
+  /* 杯上紙膠帶名牌：生成時留白，名字用文字疊（之後走 BA.t，英法文 Azhe） */
+  #mugName { position: absolute; left: 1500px; top: 2548px; width: 566px; height: 182px; display: flex;
+    align-items: center; justify-content: center; font: 700 128px/1 "Kaiti TC", "BiauKai", "STKaiti", "Klee", serif;
+    color: #1d1a15; opacity: .82; mix-blend-mode: multiply; transform: rotate(-2deg) skewY(-1deg);
+    letter-spacing: 10px; pointer-events: none; }
+  #clipMug { position: absolute; left: 543px; top: 1215px; width: 3038px; height: 1709px; object-fit: fill;
+    opacity: 0; transition: opacity .8s ease;
+    -webkit-mask-image: radial-gradient(ellipse 50% 50% at 50% 50%, #000 70%, transparent 100%);
+            mask-image: radial-gradient(ellipse 50% 50% at 50% 50%, #000 70%, transparent 100%); }
+  #clipMug.on { opacity: 1; }
+  #dim { position: absolute; inset: 0; background: linear-gradient(transparent 35%, rgba(10,6,4,.75)); opacity: 0;
+    transition: opacity .8s ease; pointer-events: none; }
+  #dim.on { opacity: 1; }
+  /* 對話模式：實物風紙卡＋人物照 */
+  #vn { position: absolute; left: 50%; bottom: 4vh; width: min(980px, 88vw); transform: translate(-50%, 30px) rotate(-0.6deg);
+    display: grid; grid-template-columns: 150px 1fr; gap: 18px; align-items: start; padding: 18px 22px 16px;
+    background: linear-gradient(rgba(236,226,200,.38), rgba(236,226,200,.38)), url("tex-paper.webp") center/cover, #e8dcc0;
+    color: #1d1a15; border: 1px solid rgba(125,102,66,.45);
+    box-shadow: 0 18px 40px rgba(0,0,0,.78), inset 0 0 24px rgba(120,92,48,.16);
+    opacity: 0; transition: opacity .5s ease, transform .5s ease; cursor: pointer; }
+  #vn.on { opacity: 1; transform: translate(-50%, 0) rotate(-0.6deg); }
+  #vn::before { content: ""; position: absolute; top: -12px; left: 46%; width: 90px; height: 24px;
+    background: rgba(214,196,150,.75); transform: rotate(2deg); box-shadow: 0 1px 2px rgba(0,0,0,.25); }
+  #vnPortrait { width: 150px; aspect-ratio: 3/4; object-fit: cover; border: 2px solid #8a7554; border-radius: 3px;
+    box-shadow: 0 10px 22px rgba(0,0,0,.38); transition: filter .4s ease; }
+  #vnPortrait.away { filter: grayscale(.7) brightness(.7); }
+  #vnWho { font: 700 15px/1.3 "Noto Sans TC", "PingFang TC", sans-serif; color: #a82820; margin-bottom: 4px; }
+  #vnDir { font: italic 14px/1.5 "Noto Serif TC", "Songti TC", serif; color: #5a4c38; min-height: 1.5em; }
+  #vnLine { font: 600 clamp(17px, 1.9vw, 23px)/1.55 "Noto Serif TC", "Songti TC", serif; margin-top: 6px; }
+  #vnLine.radio { color: #24525a; letter-spacing: .5px; }
+  #vnNext { position: absolute; right: 14px; bottom: 8px; font: 12px "Noto Sans TC", sans-serif; color: #7a6a52; }
+  #shade { position: absolute; inset: 0; background: #0d0907; opacity: 0; pointer-events: none; transition: opacity 1.2s ease; }
+  #sub { position: absolute; left: 50%; bottom: 7vh; transform: translateX(-50%); max-width: 78vw;
+    color: #f2e6cf; font: 500 clamp(16px, 2.1vw, 28px)/1.5 "Noto Sans TC", "PingFang TC", sans-serif;
+    text-align: center; text-shadow: 0 2px 6px #000, 0 0 2px #000; opacity: 0; transition: opacity .4s ease; }
+  #sub.on { opacity: 1; }
+  #sub .who { color: #e8a25a; margin-right: .6em; font-size: .85em; }
+  #hud { position: fixed; left: 10px; top: 8px; color: #8d7b68; font: 12px/1.4 ui-monospace, monospace; z-index: 5; }
+  #hud button { font: inherit; background: #2b1f19; color: #e8dcc0; border: 1px solid #5a4638; padding: 2px 8px; cursor: pointer; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="paper">
+    <img class="page" src="paper-flat.jpg" alt="">
+    <video id="ringClip" src="clip-ring.mp4" muted playsinline preload="auto"></video>
+    <video class="secClip" id="clipBlackout" src="clip-blackout.mp4" muted playsinline preload="auto"></video>
+    <video class="secClip" id="clipWheat" src="clip-wheat2.mp4" muted playsinline preload="auto"></video>
+    <video class="secClip" id="clipDoc" src="clip-doc.mp4" muted playsinline preload="auto"></video>
+    <div class="ink" id="poem">月亮不必祈禱，它只被仰望；環上的人跪著，把太陽一寸寸圍起；地上的我們，連天光都按區配給。</div>
+    <div class="ink cap" id="capWheat">小滿，北區</div>
+    <div class="ink cap" id="capDoc">外流文件</div>
+    <div class="ink cap" id="capZhou">周 · 風控精算</div>
+  </div>
+  <div id="room"><img src="desk-pov.jpg" alt="">
+    <video id="clipMug" src="clip-mug2.mp4" muted playsinline preload="auto"></video>
+    <div id="mugName">阿哲</div></div>
+  <div id="dim"></div>
+  <div id="shade"></div>
+  <div id="vn"><img id="vnPortrait" src="azhe-warm.webp" alt="阿哲">
+    <div><div id="vnWho"></div><div id="vnDir"></div><div id="vnLine"></div></div>
+    <div id="vnNext">點一下繼續 ▸</div></div>
+  <div id="sub"></div>
+</div>
+<div id="hud"><span id="shot">—</span> <button id="replay">重播</button></div>
+<script>
+(() => {
+  const PW = 3584, PH = 4800;
+  const paper = document.getElementById('paper');
+  const clip = document.getElementById('ringClip');
+  const sub = document.getElementById('sub');
+  const shade = document.getElementById('shade');
+  const shotEl = document.getElementById('shot');
+
+  // 鏡頭：cx, cy＝看的中心（報紙像素）；w＝可見寬度（報紙像素）；r＝傾斜（度）
+  const FULL = { cx: PW / 2, cy: PH / 2, w: PH * (16 / 9) * 1.04, r: -1.2 };
+  // 每一段：move＝移過去的秒數，hold＝停留秒數，曲線像視線（慢起、略快、慢停）
+  const SHOTS = [
+    { name: '0 全版', cam: FULL, move: 0, hold: 1.8 },
+    { name: '1 刊頭＋詩', cam: { cx: 1790, cy: 900, w: 3300, r: -0.6 }, move: 2.2, hold: 4.2,
+      sub: null },
+    { name: '2 頭條：環', cam: { cx: 1340, cy: 1500, w: 2700, r: 0.4 }, move: 2.0, hold: 6.5,
+      clip: 'ringClip', clipAfter: 1.0 },
+    { name: '3 停電', cam: { cx: 2600, cy: 1380, w: 1900, r: 0.6 }, move: 1.8, hold: 5.5, clip: 'clipBlackout', clipAfter: 1.0,
+      sub: ['林微', '這裡是 87.4，北港夜班。北區九點起限電，南區十一點，蠟燭省著點用。'] },
+    { name: '4 麥田', cam: { cx: 1480, cy: 3050, w: 2400, r: -0.5 }, move: 2.2, hold: 6.0, clip: 'clipWheat', clipAfter: 1.0,
+      subs: [[0.3, '小滿', '今年的麥長得好高，卻站不住。'], [2.8, '林微', '麵粉又漲了。']] },
+    { name: '5 外流文件', cam: { cx: 1900, cy: 3700, w: 2400, r: 0.3 }, move: 1.6, hold: 6.0, clip: 'clipDoc', clipAfter: 1.0,
+      sub: ['老周', '曲線不會說謊，但寫曲線的人會。'] },
+    { name: '6 拉遠', cam: FULL, move: 2.4, hold: 1.0 },
+    { name: '7 摺起放下', fold: true, move: 0, hold: 3.2 },
+  ];
+
+  const ease = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+  const lerp = (a, b, t) => a + (b - a) * t;
+  let cur = { ...FULL };
+  let foldK = 0;
+  let t0 = 0, raf = 0, timers = [];
+
+  function apply(c, now, el = paper) {
+    const vw = innerWidth, vh = innerHeight;
+    // 手持般的微小漂移（只在可見寬度的 0.3% 內）
+    const s = now / 1000;
+    const dx = Math.sin(s * 0.53) * c.w * 0.0028 + Math.sin(s * 1.31) * c.w * 0.0012;
+    const dy = Math.cos(s * 0.41) * c.w * 0.0024;
+    const scale = vw / c.w;
+    const fold = el === paper ? foldK : 0;
+    el.style.transform =
+      `translate(${vw / 2}px, ${vh / 2 + fold * vh * 0.55}px)` +
+      ` rotateX(${fold * 58}deg) rotate(${c.r + fold * 3}deg)` +
+      ` scale(${scale * (1 - fold * 0.18)}) translate(${-(c.cx + dx)}px, ${-(c.cy + dy)}px)`;
+  }
+
+  function showSub(who, text) {
+    sub.innerHTML = who ? `<span class="who">${who}</span>${text}` : text;
+    sub.classList.add('on');
+  }
+  function hideSub() { sub.classList.remove('on'); }
+  const later = (sec, fn) => timers.push(setTimeout(fn, sec * 1000));
+
+  function run() {
+    timers.forEach(clearTimeout); timers = []; cancelAnimationFrame(raf);
+    cur = { ...FULL }; foldK = 0; shade.style.opacity = 0; hideSub();
+    document.querySelectorAll('video').forEach(v => { v.classList.remove('on'); v.pause(); v.currentTime = 0; });
+    // 排出時間表
+    let at = 0; const plan = [];
+    for (const sh of SHOTS) { plan.push({ sh, start: at }); at += sh.move + sh.hold; }
+    const total = at;
+    for (const { sh, start } of plan) {
+      later(start, () => { shotEl.textContent = sh.name; });
+      const settled = start + sh.move;
+      if (sh.sub) { later(settled + 0.2, () => showSub(sh.sub[0], sh.sub[1])); later(settled + sh.hold - 0.3, hideSub); }
+      if (sh.subs) {
+        sh.subs.forEach(([o, w, tx], i) => {
+          later(settled + o, () => showSub(w, tx));
+          const end = sh.subs[i + 1] ? settled + sh.subs[i + 1][0] - 0.15 : settled + sh.hold - 0.3;
+          later(end, hideSub);
+        });
+      }
+      if (sh.clipAfter != null) {
+        const v = document.getElementById(sh.clip);
+        later(settled + sh.clipAfter, () => { v.currentTime = 0; v.play().catch(() => {}); v.classList.add('on'); });
+        // 離開時淡回靜態印刷
+        later(settled + sh.hold + 0.6, () => { v.classList.remove('on'); later(0.9, () => v.pause()); });
+      }
+      if (sh.fold) {
+        later(start + 1.6, () => { shade.style.opacity = 1; });
+      }
+    }
+    later(total, runRoom);
+
+    t0 = performance.now();
+    const tick = now => {
+      const t = (now - t0) / 1000;
+      // 找目前所在段
+      let from = { ...FULL };
+      for (const { sh, start } of plan) {
+        if (sh.fold) {
+          const k = Math.min(1, Math.max(0, (t - start) / 1.8));
+          foldK = ease(k); cur = { ...from }; break;
+        }
+        const end = start + sh.move;
+        if (t < start) break;
+        if (t < end && sh.move > 0) {
+          const k = ease((t - start) / sh.move);
+          cur = { cx: lerp(from.cx, sh.cam.cx, k), cy: lerp(from.cy, sh.cam.cy, k),
+                  w: Math.exp(lerp(Math.log(from.w), Math.log(sh.cam.w), k)), r: lerp(from.r, sh.cam.r, k) };
+          break;
+        }
+        from = { ...sh.cam }; cur = { ...from };
+      }
+      apply(cur, now);
+      if (t < total + 1) raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+  }
+
+  // ── 現場：低頭看桌上的報紙 → 「ㄟ，新來的」 → 視線緩緩抬高到對面桌面與馬克杯 → 對話模式
+  const room = document.getElementById('room');
+  const mug = document.getElementById('clipMug');
+  const dim = document.getElementById('dim');
+  const vn = document.getElementById('vn');
+  const vnWho = document.getElementById('vnWho'), vnDir = document.getElementById('vnDir'),
+        vnLine = document.getElementById('vnLine'), vnPortrait = document.getElementById('vnPortrait');
+  const DOWN = { cx: 1792, cy: 3780, w: 3584, r: -1.0 };
+  const UP = { cx: 1792, cy: 2790, w: 3584, r: 0.2 };
+  const LINES = [
+    { who: '阿哲', dir: '（他把一副舊耳機推過桌面。）', line: '「戴上。林微的台，我們的暗號都在裡面。」', img: 'azhe-warm.webp' },
+    { who: '林微（耳機裡）', dir: '（你戴上耳機。房間的聲音悶了下去，她的聲音貼到耳邊。）', line: '「……新來的夜班，歡迎上線。」', img: 'azhe.webp', radio: true, away: true },
+    { who: '阿哲', dir: '（他從背心口袋抽出一張空白人事卡，推到你面前。）', line: '「名字先填上，今晚就上工。」', img: 'azhe-warm.webp' },
+  ];
+  let li = -1, autoT = 0;
+  function showLine(i) {
+    li = i; clearTimeout(autoT);
+    if (i >= LINES.length) {
+      vn.classList.remove('on'); shotEl.textContent = '→ 接人事卡（#whoCard）· 試作結束';
+      showSub('', '→ 人事卡'); return;
+    }
+    const L = LINES[i];
+    vnPortrait.src = L.img; vnPortrait.classList.toggle('away', !!L.away);
+    vnWho.textContent = L.who; vnDir.textContent = L.dir; vnLine.textContent = L.line;
+    vnLine.classList.toggle('radio', !!L.radio);
+    autoT = setTimeout(() => showLine(li + 1), 4200);
+  }
+  vn.onclick = () => { if (li >= 0) showLine(li + 1); };
+
+  function runRoom() {
+    shotEl.textContent = '8 放下報紙 → 現場';
+    let rc = { ...DOWN };
+    apply(rc, performance.now(), room);
+    room.classList.add('on'); shade.style.opacity = 0; paper.style.visibility = 'hidden';
+    later(1.6, () => showSub('阿哲（畫面外）', '「ㄟ，新來的。」'));
+    later(3.4, hideSub);
+    const tUp = 3.6, dur = 3.8;
+    later(tUp, () => { shotEl.textContent = '9 視線抬高 → 對面桌面與馬克杯'; });
+    later(tUp + dur + 1.0, () => { mug.currentTime = 0; mug.play().catch(() => {}); mug.classList.add('on'); });
+    later(tUp + dur + 2.6, () => { shotEl.textContent = '10 對話模式'; dim.classList.add('on'); vn.classList.add('on'); showLine(0); });
+    const r0 = performance.now();
+    const tick = now => {
+      const t = (now - r0) / 1000;
+      const k = ease(Math.min(1, Math.max(0, (t - tUp) / dur)));
+      rc = { cx: lerp(DOWN.cx, UP.cx, k), cy: lerp(DOWN.cy, UP.cy, k),
+             w: Math.exp(lerp(Math.log(DOWN.w), Math.log(UP.w), k)), r: lerp(DOWN.r, UP.r, k) };
+      apply(rc, now, room);
+      if (li < LINES.length) raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+  }
+
+  document.getElementById('replay').onclick = () => {
+    room.classList.remove('on'); dim.classList.remove('on'); vn.classList.remove('on');
+    mug.classList.remove('on'); mug.pause(); paper.style.visibility = ''; li = -1; clearTimeout(autoT);
+    run();
+  };
+  addEventListener('resize', () => apply(cur, performance.now()));
+  const img = paper.querySelector('img');
+  (img.complete ? Promise.resolve() : new Promise(r => img.onload = r)).then(/room/.test(location.search) ? runRoom : run);
+})();
+</script>
+</body>
+</html>
