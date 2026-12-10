@@ -952,7 +952,7 @@
       if (raf) { cancelAnimationFrame(raf); raf = 0; }
       if (opts.pauseBg) opts.pauseBg(false);
       if (music.playing() || music.blocked()) music.cut();
-      if (opts.onClosed) opts.onClosed();
+      if (opts.onClosed) opts.onClosed(bodyPicked);
       if (pickCb && bodyPicked) pickCb(bodyPicked);
       if (cb) cb();
     }
