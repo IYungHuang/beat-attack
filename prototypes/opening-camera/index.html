@@ -19,10 +19,15 @@
     align-items: center; justify-content: center; font: 700 118px/1 "Kaiti TC", "BiauKai", "STKaiti", "Klee", serif;
     color: #1d1a15; opacity: .8; mix-blend-mode: multiply; transform: rotate(-1.2deg);
     letter-spacing: 6px; pointer-events: none; }
-  #clipBench { position: absolute; left: 300px; top: 600px; width: 3600px; height: 2025px; object-fit: fill;
+  #clipBench, #clipPhones { position: absolute; left: 300px; top: 600px; width: 3600px; height: 2025px; object-fit: fill;
     opacity: 0; transition: opacity .8s ease;
-    -webkit-mask-image: radial-gradient(ellipse 50% 50% at 50% 50%, #000 72%, transparent 100%);
-            mask-image: radial-gradient(ellipse 50% 50% at 50% 50%, #000 72%, transparent 100%); }
+    /* 只在四邊各留一窄條羽化（短片與靜態圖逐點對齊）；橢圓羽化會讓靜態圖裡的手透出來 */
+    -webkit-mask-image: linear-gradient(to right, transparent, #000 4%, #000 96%, transparent),
+                        linear-gradient(to bottom, transparent, #000 5%, #000 95%, transparent);
+    -webkit-mask-composite: source-in;
+            mask-image: linear-gradient(to right, transparent, #000 4%, #000 96%, transparent),
+                        linear-gradient(to bottom, transparent, #000 5%, #000 95%, transparent);
+            mask-composite: intersect; }
 
   /* ── 報紙 */
   #paper { width: 3584px; height: 4800px; z-index: 1; opacity: 0; transition: opacity .5s ease;
@@ -31,7 +36,7 @@
   #paper img.page { display: block; width: 3584px; height: 4800px; }
   /* 短片取自報紙的 16:9 區塊；clip-path 只露出插圖內部 */
   .secClip { position: absolute; object-fit: fill; opacity: 0; transition: opacity .8s ease; }
-  .secClip.on, #clipBench.on { opacity: 1; }
+  .secClip.on, #clipBench.on, #clipPhones.on { opacity: 1; }
   #clipRing { left: 8px; top: 930px; width: 2000px; height: 1125px; clip-path: inset(10px 250px 10px 260px); }
   #clipBlackout { left: 2256px; top: 890px; width: 1216px; height: 684px; clip-path: inset(8px 130px 8px 130px); }
   #clipWheat { left: 739px; top: 2489px; width: 1240px; height: 698px; clip-path: inset(8px 249px 8px 248px); }
@@ -81,6 +86,7 @@
 <div id="stage">
   <div class="layer" id="room"><img src="room.jpg" alt=""><img class="empty" src="room-empty.jpg" alt="">
     <video id="clipBench" src="clip-bench.mp4" muted playsinline preload="auto"></video>
+    <video id="clipPhones" src="clip-phones.mp4" muted playsinline preload="auto"></video>
     <div id="mugName">阿哲</div></div>
   <div class="layer" id="paper">
     <img class="page" src="paper-cut.webp" alt="">
@@ -131,15 +137,15 @@
   const hideSub = () => sub.classList.remove('on');
 
   // 鏡頭：cx, cy＝看的中心（圖層像素）；w＝可見寬度；r＝傾斜（度）。lift＝報紙「放在桌上」的程度（1＝平放在下方）
-  function place(el, c, now, lift = 0) {
+  function place(el, c, now, lift = 0, drop = 0) {
     const vw = innerWidth, vh = innerHeight, s = now / 1000;
     // 手持般的微小漂移＋呼吸
     const dx = Math.sin(s * 0.53) * c.w * 0.0028 + Math.sin(s * 1.31) * c.w * 0.0011;
     const dy = Math.cos(s * 0.41) * c.w * 0.0022 + Math.sin(s * 0.27) * c.w * 0.0012;
     const scale = vw / c.w;
     el.style.transform =
-      `translate(${vw / 2}px, ${vh / 2 + lift * vh * 0.62}px)` +
-      ` rotateX(${lift * 62}deg) rotate(${c.r + lift * 4}deg)` +
+      `translate(${vw / 2}px, ${vh / 2 + lift * vh * 0.62 + drop * vh * 1.25}px)` +
+      ` rotateX(${lift * 62 + drop * 28}deg) rotate(${c.r + lift * 4 - drop * 3}deg)` +
       ` scale(${scale * (1 - lift * 0.22)}) translate(${-(c.cx + dx)}px, ${-(c.cy + dy)}px)`;
   }
 
@@ -175,10 +181,11 @@
   // ── 現場的鏡頭位置（room.jpg 4096×4096）
   const R_DESK = { cx: 2350, cy: 3150, w: 3000, r: -1.4 };   // 低頭：自己桌上的報紙與收音機
   const R_MID = { cx: 2150, cy: 2300, w: 3500, r: -0.4 };    // 拿起報紙時的視線高度（背景霧化）
-  const R_DIP = { cx: 2250, cy: 2750, w: 3350, r: -0.9 };    // 放下報紙：眼睛跟著報紙往下一點
+  const R_UP = { cx: 2250, cy: 1720, w: 3350, r: -0.6 };     // 放下報紙：報紙往下滑走，眼睛往上抬向聲源（桌上那份在畫面外）
   const R_HANDS = { cx: 2250, cy: 1520, w: 3050, r: 0.5 };   // 聽到叫聲：抬眼找聲源，先落在他的手
   const R_HANDS2 = { cx: 2180, cy: 1600, w: 3100, r: 0.2 };  // 小小修正（眼睛不會一次就對準）
-  const R_MUG = { cx: 1720, cy: 1830, w: 3250, r: -0.1 };    // 視線飄到桌角的杯子，停住
+  const R_MUG = { cx: 1720, cy: 1830, w: 3250, r: -0.1 };
+  const R_OFFER = { cx: 2150, cy: 1650, w: 3800, r: 0.2 };   // 他遞耳機過來：視線跟著手回到正中，稍退一點，手和耳機都在對話卡上方    // 視線飄到桌角的杯子，停住
 
   const LINES = [
     { who: '阿哲', dir: '（他把一副舊耳機推過桌面。）', line: '「戴上。林微的台，我們的暗號都在裡面。」', img: 'azhe-warm.webp' },
@@ -197,9 +204,13 @@
   }
   $('vn').onclick = () => { if (li >= 0) showLine(li + 1); };
 
-  function playClip(id, at, hold) {
+  function playClip(id, at, hold, from0 = 0, freezeAt = null) {
     const v = $(id);
-    later(at, () => { v.currentTime = 0; v.play().catch(() => {}); v.classList.add('on'); });
+    if (freezeAt != null) {   // 播到 freezeAt 秒停在那一格
+      const chk = (_, m) => { if (m.mediaTime >= freezeAt) v.pause(); else v.requestVideoFrameCallback(chk); };
+      later(at, () => v.requestVideoFrameCallback(chk));
+    }
+    later(at, () => { v.currentTime = from0; v.play().catch(() => {}); v.classList.add('on'); });
     if (hold != null) later(at + hold, () => { v.classList.remove('on'); timers.push(setTimeout(() => v.pause(), 900)); });
   }
 
@@ -232,28 +243,34 @@
     later(tCall + 1.9, hideSub);
     const T_LOWER = t, LOWER = 1.5;
     later(T_LOWER, () => { shotEl.textContent = '8 放下報紙'; room.classList.remove('blur'); });
-    later(T_LOWER + LOWER * 0.45, () => { paper.classList.remove('on'); room.classList.remove('taken'); });   // 落到桌上前淡出，接上照片裡平放的那份
+    later(T_LOWER + LOWER + 0.1, () => { paper.classList.remove('on'); room.classList.remove('taken'); });   // 報紙與桌面都已出畫才交接   // 落到桌上前淡出，接上照片裡平放的那份
 
     // 現場鏡頭：低頭 → 拿起時抬到中間（霧化）→ 放下時跟著往下 → 抬眼找聲源 → 修正 → 飄到杯子
     const g = T_LOWER;
     const roomTrack = track(R_DESK, [
       { at: T_PICK, cam: R_MID, dur: PICK },
-      { at: g + 0.1, cam: R_DIP, dur: 1.2 },
+      { at: g, cam: R_UP, dur: LOWER, fn: easeOut },
       { at: g + 1.7, cam: R_HANDS, dur: 0.9, fn: easeOut },
       { at: g + 2.6, cam: R_HANDS2, dur: 0.6 },
       { at: g + 3.9, cam: R_MUG, dur: 1.6 },
+      { at: g + 6.5 + 4.0, cam: R_OFFER, dur: 1.6 },   // 動作二開始後，他伸手拿耳機，視線被手帶回來
     ]);
     later(g + 1.7, () => { shotEl.textContent = '9 抬眼 → 他的手 → 桌角的杯子'; });
     const tMug = g + 3.9 + 1.6;
-    playClip('clipBench', g + 2.6 + 0.6 + CLIP_DELAY);         // 視線第一次停在他手上 1 秒後開始動
-    later(tMug + 1.4, () => { shotEl.textContent = '10 對話模式'; $('dim').classList.add('on'); $('vn').classList.add('on'); showLine(0); });
+    const BENCH_FROM = 3.5, BENCH_LEN = 10.0;                   // 動作一：轉螺絲起子
+    const tPhones = g + (BENCH_LEN - BENCH_FROM);               // 動作一播完，接動作二（首格＝動作一末格）
+    playClip('clipBench', g, tPhones - g + 1.0, BENCH_FROM);   // 動作二淡入完才撤，避免透出靜態圖
+    const PHONES_HOLD = 8.0;                                    // 右手單手勾著耳機頭帶遞出、還沒放手的那一格
+    playClip('clipPhones', tPhones, null, 0, PHONES_HOLD);      // 動作二：丟下起子、單手拎耳機遞過來，停在那一格
+    later(tPhones + PHONES_HOLD, () => { shotEl.textContent = '10 對話模式'; $('dim').classList.add('on'); $('vn').classList.add('on'); showLine(0); });
 
     // 報紙：一開始平放在桌上 → 拿起 → 閱讀 → 放下
     const paperTrack = track(FULL, paperKeys);
     later(T_PICK, () => { room.classList.add('blur'); shotEl.textContent = '0 拿起報紙'; });
     later(T_PICK + PICK * 0.4, () => { paper.classList.add('on'); room.classList.add('taken'); });   // 拿到一半才交接，避免桌上那份先消失
     const liftAt = tt => tt < T_PICK ? 1 : tt < T_PICK + PICK ? 1 - ease((tt - T_PICK) / PICK)
-      : tt < T_LOWER ? 0 : Math.min(1, ease((tt - T_LOWER) / LOWER));
+      : 0;
+    const dropAt = tt => tt < T_LOWER ? 0 : Math.min(1, ease((tt - T_LOWER) / LOWER));
 
     shotEl.dataset.lower = T_LOWER.toFixed(1);
     flush();
@@ -261,7 +278,7 @@
     const tick = now => {
       const tt = (now - t0) / 1000;
       place(room, roomTrack(tt), now);
-      place(paper, paperTrack(tt), now, liftAt(tt));
+      place(paper, paperTrack(tt), now, liftAt(tt), dropAt(tt));
       if (li < LINES.length) raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
