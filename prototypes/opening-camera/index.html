@@ -75,7 +75,9 @@
 
   #sub { position: absolute; z-index: 4; left: 50%; bottom: 7vh; transform: translateX(-50%); max-width: 78vw;
     color: #f2e6cf; font: 500 clamp(16px, 2.1vw, 28px)/1.5 "Noto Sans TC", "PingFang TC", sans-serif;
-    text-align: center; text-shadow: 0 2px 6px #000, 0 0 2px #000; opacity: 0; transition: opacity .4s ease; }
+    text-align: center; text-shadow: 0 1px 3px rgba(0,0,0,.8); opacity: 0; transition: opacity .4s ease;
+    background: rgba(24, 22, 20, .58); padding: .35em 1.1em; border-radius: 4px;   /* 半透明灰底：淺色報紙上也讀得清楚 */
+    -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px); }
   #sub.on { opacity: 1; }
   #sub .who { color: #e8a25a; margin-right: .6em; font-size: .85em; }
   #hud { position: fixed; left: 10px; top: 8px; color: #8d7b68; font: 12px/1.4 ui-monospace, monospace; z-index: 5; }
