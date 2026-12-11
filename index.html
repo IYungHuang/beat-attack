@@ -5091,7 +5091,7 @@ document.documentElement.dataset.theme = window.__theme;
     <div class="tp-row" id="lanConn">
       <label>伺服器 <input id="lanAddr" type="text" autocomplete="off" spellcheck="false"></label>
       <label>名字 <input id="lanName" type="text" maxlength="12" autocomplete="off"></label>
-      <label>房號 <input id="lanCode" type="text" inputmode="numeric" maxlength="4" placeholder="留空＝開新房" autocomplete="off"></label>
+      <label>房號 <input id="lanCode" type="text" inputmode="numeric" maxlength="8" placeholder="留空＝開新房" autocomplete="off"></label>
       <button class="btn-main" id="lanGo" type="button">連線</button>
     </div>
     <div id="lanRoom" hidden>
@@ -14007,7 +14007,9 @@ function lanConnect() {
       if (online.net !== net) return;
       const wasOn = online.on;
       if (wasOn) { state.running = false; state.playing = false; stopTrackAudio(0.2); leaveOnline(); show('#lan'); } // 對局中斷線：結束對局，回大廳（尚無重連）
-      lanStatus(wasOn ? '連線中斷，對局已結束（伺服器看不到你的連線了：網路、螢幕休眠或瀏覽器把頁面砍掉都有可能）' : '連線中斷');
+      // 伺服器主動關閉的原因（抗濫用，2026-12）：1013＝連線數已滿、1008＝訊息太頻繁；其餘照舊
+      const why = ev && ev.code === 1013 ? '伺服器忙碌或連線數已滿，請稍後再試' : ev && ev.code === 1008 ? '訊息太頻繁，已被伺服器中斷' : '';
+      lanStatus(why || (wasOn ? '連線中斷，對局已結束（伺服器看不到你的連線了：網路、螢幕休眠或瀏覽器把頁面砍掉都有可能）' : '連線中斷'));
       $('#lanConn').hidden = false; $('#lanRoom').hidden = true;
     },
   } });
@@ -14021,7 +14023,7 @@ function lanMessage(m) {
   switch (m.type) {
     case 'welcome': online.net.join(online.pendingJoin); lanStatus('已連線，加入房間…'); break;
     case 'room': renderLanRoom(m); break;
-    case 'error': lanStatus(({ 'cfg-mismatch': '遊戲規則版本與伺服器不同，請重新整理頁面', 'no-such-room': '沒有這個房號', 'room-full': '房間已滿', 'in-progress': '這個房間已經開打', 'bad-n': '人數不能少於真人數' })[m.code] || '錯誤：' + m.code); break;
+    case 'error': lanStatus(({ 'cfg-mismatch': '遊戲規則版本與伺服器不同，請重新整理頁面', 'no-such-room': '沒有這個房號', 'room-full': '房間已滿', 'too-many': '猜房號太多次了，請稍後再試', 'no-room': '伺服器房間已滿，請稍後再試', 'in-progress': '這個房間已經開打', 'bad-n': '人數不能少於真人數' })[m.code] || '錯誤：' + m.code); break;
     case 'seat': renderLanPanels(); break;
     case 'ranking': if (!state.running) lanShowResult(); break;
     default:

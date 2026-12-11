@@ -35,6 +35,25 @@ curl https://<app 名稱>.fly.dev/healthz                   # 應回 "ok <cfgHas
 - 伺服器日誌：`fly logs`。試玩紀錄（`server/logs/*.json`）寫在機器的暫存空間，重新部署或停機就會消失；要長期保存需要掛 Fly Volume（之後再加）。
 - 模擬落後緩衝 D 在 `fly.toml` 的 `BA_SIM_DELAY_MS`（預設 250 ms，會依曲速自動限制上限）。
 
+### 伺服器的安全相關環境變數
+
+正式環境（Dockerfile 已設 `NODE_ENV=production`）預設已收緊，通常不用設；要調整才設（`fly secrets set` 或 `fly.toml` 的 `[env]`；都不是機密）。細節與理由見 [`design/backend-security-checklist.md`](design/backend-security-checklist.md)。
+
+| 變數 | 預設（正式／區網） | 說明 |
+| --- | --- | --- |
+| `BA_ALLOWED_ORIGINS` | 不檢查 | 逗號分隔的網頁來源，例如 `https://beat-attack.pages.dev`。**網域決定後務必設**；沒有 Origin 的機器人與測試客戶端放行 |
+| `BA_MAX_CONN` | 500／1000 | 同時連線總數；超過回 close 1013 |
+| `BA_MAX_PER_IP` | 20／100 | 每個真實 IP 的連線數；活動場地、學校共用 IP 時要放寬 |
+| `BA_MSG_BURST`、`BA_MSG_PER_SEC` | 200、100 | 每連線訊息速率（令牌桶）；超過 close 1008 |
+| `BA_HEARTBEAT_MS` | 30000 | 心跳間隔；連續兩輪沒回 pong 就清掉 |
+| `BA_MAX_BUFFERED` | 1048576 | 對方讀得太慢、送出緩衝積壓超過這個位元組數就斷線 |
+| `BA_ROOM_CODE_LEN` | 6／4 | 房號位數（4～8）；客戶端欄位最多收 8 位 |
+| `BA_HIDE_ROOM_STATE` | 1／0 | 1＝找不到、已開打、已滿都回「沒有這個房號」，不洩漏房間狀態 |
+| `BA_MAX_ROOMS` | 200 | 同時存在的房間數 |
+| `BA_LOG_DIR` | 正式環境不寫 | 試玩紀錄資料夾（空字串＝不寫）；路徑必須在靜態檔案白名單之外 |
+
+取真實 IP：機器在 Fly 上時（Fly 會自動設 `FLY_APP_NAME`）用 `Fly-Client-IP`；不在 Fly 上一律用連線位址，標頭會被忽略（否則任何人都能偽造）。**前面再加 Cloudflare 代理時要改讀 `CF-Connecting-IP`**，尚未實作。
+
 ## 3. 部署遊戲網頁（Cloudflare Pages）
 
 ```
