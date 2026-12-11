@@ -448,6 +448,8 @@ W2／W3 與 W4 互不衝突，可並行；W6 開工前 W1 與 W4 必須已合併
 
 ## 6. 待辦池（施工中發現、不屬於當前工作包的事）
 
+- **資安與部署待辦（未完成、未審查、未驗證、測試債）**：[`docs/design/security-backlog.md`](design/security-backlog.md)，整理於 2026-12-11。
+
 - W8 遺留：引擎只支援 2 個 side（`init.p2`、干擾目標 `1 - me`）；W9 四人前要一般化目標選擇與 `humanIdx`。上下分割「面對面」旋轉未做（P2 飄字在共用圖層）。手把輸入時刻用輪詢（Q-J7），尚未量測偏差。（W8）HUD 已改為左右對稱（`#hudP2`、`#dock2`、各自疊層燈 `#pips2`）；上下分割時共用區（法則、暫停）仍在頂部，未移到中線。雙人局暫時關閉雜訊類渲染（顆粒、掃描線、雨絲、閃爍、10 秒一次的全螢幕故障；`bg3d.setCalm`），待找到不傷眼的做法再打開（指引 §9）。
 - ~~`tests/browser/songselect.mjs` 的 `card transform did not settle` 在本環境（軟體 GL）時序不穩~~ 2026-10-23 在雲端 session 連跑 5 次都通過，記載已不成立。
 - 邊界情況：http 下解碼失敗、且玩家正好在等待解碼時暫停，HTMLAudio 退路的 setTimeout 被 `!state.playing` 擋下，繼續後 `resumeGame` 從 0 秒開始播、不會對齊。機率極低。（W1）
