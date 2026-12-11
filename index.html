@@ -1908,6 +1908,28 @@ body.reduced-motion .mech-ring { animation: none; }
   #whoCard .wc-letter { width: 330px; margin-left: -12px; padding: 18px 18px 12px 34px; font-size: 12px; line-height: 1.6; } #whoCard .wc-letter p { margin-bottom: 4px; }
   #whoCard #whoCardOk { min-height: 36px; font-size: 17px; padding: 6px 22px 7px; }
 }
+/* 地球 Day 1 引導通話（#mentorCall）：非阻斷浮卡；桌機左下、橫屏手機上方精簡。台詞見 docs/design/day1-mentor-guide-script.md */
+#mentorCall { position: fixed; left: 22px; bottom: 22px; z-index: 147000; width: min(520px, calc(100vw - 44px)); pointer-events: none; opacity: 0; transform: translateY(16px); transition: opacity .26s ease, transform .34s cubic-bezier(.2, .8, .2, 1); }
+#mentorCall[hidden] { display: none; }
+#mentorCall.is-in { opacity: 1; transform: none; }
+#mentorCall .mc-card { position: relative; display: flex; align-items: flex-start; gap: 14px; padding: 14px 42px 14px 14px; color: #f2e6cf; border: 1px solid rgba(226, 186, 120, .45); border-radius: 14px; box-shadow: 0 18px 48px rgba(0, 0, 0, .58), inset 0 1px 0 rgba(255, 255, 255, .06); background: linear-gradient(180deg, rgba(30, 23, 16, .97), rgba(16, 12, 9, .97)); }
+#mentorCall .mc-card::before { content: ''; position: absolute; left: 0; top: 12px; bottom: 12px; width: 3px; border-radius: 3px; background: linear-gradient(#e2ba78, rgba(226, 186, 120, 0)); }
+#mentorCall .mc-face { flex: none; width: 58px; height: 58px; border-radius: 10px; overflow: hidden; border: 1px solid rgba(226, 186, 120, .38); background: #0d0a07; }
+#mentorCall .mc-face img { display: block; width: 100%; height: 100%; object-fit: cover; filter: saturate(.92) contrast(1.02); }
+#mentorCall .mc-copy { min-width: 0; padding-top: 1px; }
+#mentorCall .mc-who { font: 700 12px/1.3 var(--f-body); letter-spacing: .14em; color: #e2ba78; }
+#mentorCall .mc-line { margin: 4px 0 0; font: 400 15px/1.68 var(--f-body); letter-spacing: .01em; }
+#mentorCall .mc-close { position: absolute; top: 7px; right: 7px; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 8px; pointer-events: auto; cursor: pointer; color: rgba(242, 230, 207, .72); background: rgba(255, 255, 255, .06); font: 400 20px/1 var(--f-body); }
+#mentorCall .mc-close:hover, #mentorCall .mc-close:focus-visible { color: #fff; background: rgba(226, 186, 120, .22); outline: 2px solid rgba(226, 186, 120, .5); }
+body.reduced-motion #mentorCall { transition: none; }
+@media (max-width: 760px), (max-height: 560px) {
+  #mentorCall { left: 8px; right: 8px; top: 8px; bottom: auto; width: auto; }
+  #mentorCall .mc-card { padding: 8px 38px 8px 8px; gap: 10px; border-radius: 10px; }
+  #mentorCall .mc-face { width: 40px; height: 40px; border-radius: 7px; }
+  #mentorCall .mc-who { font-size: 10px; }
+  #mentorCall .mc-line { margin-top: 2px; font-size: 12.5px; line-height: 1.52; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  #mentorCall .mc-close { width: 26px; height: 26px; font-size: 17px; }
+}
 /* ── 開場地下報與阿哲進場演出（#introComic） */
 #introComic { position: fixed; inset: 0; z-index: 148000; background: #120c0a; overflow: hidden; }
 #introComic[hidden] { display: none; }
@@ -5391,6 +5413,7 @@ document.documentElement.dataset.theme = window.__theme;
 <script src="assets/models/cosmos-structures.js"></script>
 <script src="src/cosmos.js?v=4"></script>
 <script src="src/opening-intro.js"></script>
+<script src="src/mentorGuide.js"></script>
 <script src="src/posterWall.js?v=2"></script>
 <script src="charts/manifest.js"></script>
 <script src="charts/lyrics/manifest.js"></script>
@@ -8314,6 +8337,7 @@ const menuBgm = {
 };
 window.menuBgm = menuBgm;
 window.MENU_BGM_TRACKS = MENU_BGM_TRACKS;
+let mentorDucked = false; // 引導通話中：主選單 BGM 以 22% 音量播放，播完回彈
 
 function isMenuScreenActive() {
   const menuEl = $('#menu');
@@ -8411,7 +8435,7 @@ function setupUserGestureBgmUnlock() {
     if (isMenuScreenActive()) {
       if (menuBgm.audioEl && menuBgm.audioEl.paused) {
         menuBgm.audioEl.play().then(() => {
-          const baseVol = profile.previewMute ? 0 : menuBgm.targetVolume;
+          const baseVol = profile.previewMute ? 0 : (mentorDucked ? menuBgm.targetVolume * 0.22 : menuBgm.targetVolume);
           fadeAudioVolume(menuBgm.audioEl, 0, baseVol, 350);
           updateBgmHud();
         }).catch(() => {});
@@ -8437,7 +8461,7 @@ function playNextMenuBgm() {
   menuBgm.lastTrackId = track.id;
   menuBgm.audioEl = a;
 
-  const baseVol = profile.previewMute ? 0 : menuBgm.targetVolume;
+  const baseVol = profile.previewMute ? 0 : (mentorDucked ? menuBgm.targetVolume * 0.22 : menuBgm.targetVolume);
   a.volume = 0;
 
   a.onended = () => {
@@ -8555,6 +8579,7 @@ function show(sel) {
 }
 function hideScreens() {
   stopListen();
+  mentorStop(); // 進對局：引導通話若還沒播完就淡出，不擋操作
   saveToldHide(); saveBadgeHide();
   closeDemo();
   mechTipReset();
@@ -8793,7 +8818,11 @@ function whoCardOk() {
   if (!el || el.hidden || el.classList.contains('is-stamped')) return;
   profile.toldWho = true; save();
   el.classList.add('is-stamped');
-  setTimeout(() => { el.hidden = true; el.classList.remove('is-stamped'); el.innerHTML = ''; if (whoRestore) { whoRestore(); whoRestore = null; } }, isReducedMotion() ? 0 : 650);
+  setTimeout(() => {
+    el.hidden = true; el.classList.remove('is-stamped'); el.innerHTML = '';
+    if (whoRestore) { whoRestore(); whoRestore = null; }
+    mentorShow('menu'); // 報到收完回主選單：阿哲交代老周的券商案子＋練手／上桌
+  }, isReducedMotion() ? 0 : 650);
 }
 $('#whoCard').addEventListener('click', (e) => { if (e.target.closest('#whoCardOk')) whoCardOk(); });
 window.addEventListener('keydown', (e) => {
@@ -8836,6 +8865,30 @@ if (btnReplayIntro) btnReplayIntro.addEventListener('click', () => {
   closeSettings();
   openIntroComic({ replay: true, onDone: () => { scheduleMenuBgm(600); syncPosterWall(); } });
 });
+// 地球 Day 1 引導通話（src/mentorGuide.js）：非阻斷浮卡，每個節點只播一次（profile.mentorSeen）
+let mentorCall = null;
+function mentorFx() {
+  if (!mentorCall && window.BA && BA.mentorGuide) {
+    mentorCall = BA.mentorGuide.create({
+      t: (k, v) => BA.t(k, v),
+      muted: () => !!profile.previewMute,
+      reduced: () => isReducedMotion(),
+      hasSeen: (id) => !!(profile.mentorSeen && profile.mentorSeen[id]),
+      markSeen: (id) => { (profile.mentorSeen || (profile.mentorSeen = {}))[id] = 1; save(); },
+      // 有人在講話：主選單 BGM 壓低，播完回彈；BGM 還沒開始播時也記住，開播就用壓低的音量
+      duck: (on) => {
+        mentorDucked = !!on;
+        const a = menuBgm.audioEl;
+        const base = profile.previewMute ? 0 : menuBgm.targetVolume;
+        if (!a || a.paused) return;
+        fadeAudioVolume(a, a.volume, on ? base * 0.22 : base, on ? 220 : 560);
+      },
+    });
+  }
+  return mentorCall;
+}
+function mentorShow(id) { const m = mentorFx(); if (m) m.show(id); }
+function mentorStop() { if (mentorCall) mentorCall.stop(); }
 function resetSave() {
   if (!confirm(BA.t('save.deleteThisConfirm'))) return;
   try { localStorage.removeItem(SAVE_KEY); } catch (e) { /* 無痕或封鎖時略過 */ }
@@ -13343,6 +13396,9 @@ function openStoryDesk(deskOpts) {
         onGoTutorial: () => { tutFromStory = true; startTutorial(1, { onExit: backToEarthDesk }); },
         // 卷宗寫「實際會播的歌」：故事關卡還沒指定曲目時，startStoryMatch 會用 defaultSongId()
         songTitleFor: (mp) => { const c = chartById((mp && mp.chartId) || window.__BA_STORY_CHART || defaultSongId()); return c ? c.title : ''; },
+        // 地球 Day 1 引導（每個節點只播一次；只在地球篇第一天才觸發）
+        onCompared: (st) => { if (st && st.day === 1) mentorShow('compared'); },
+        onStrikePrep: (st) => { if (st && st.day === 1) mentorShow('prep'); },
       });
     }
   }
@@ -13353,6 +13409,11 @@ function openStoryDesk(deskOpts) {
   }
   show('#storyDesk');
   storyUi.render(deskOpts);
+  // 首次坐上地球 Day 1 辦案桌：翻紙本免費、限電前只夠做三件事、留最後一個時段潛入
+  if (faction === 'earth') {
+    const day1 = storyStateOf('earth');
+    if (day1 && day1.day === 1) mentorShow('desk');
+  }
 }
 function syncStoryEntry() {
   const btn = $('#mStory');
@@ -13527,6 +13588,11 @@ function finishStory() {
       profile.storyFactions[f] = res.state;
     }
     save();
+  }
+  // Day 1 結算：S／B 阿哲收尾（底檔撈回來），C 林微收尾（安全撤離、反追蹤切斷）
+  if ((run.meta.faction || 'earth') === 'earth' && run.meta.day === 1) {
+    if (outcome === 'S' || outcome === 'B') mentorShow('pass');
+    else if (outcome === 'C') mentorShow('evade');
   }
   lastStoryResult = { outcome, res, score, nova: novaScore, meta: run.meta, replay: lastReplay };
   if (run.onFinish) run.onFinish(lastStoryResult);
@@ -13844,7 +13910,11 @@ function tutLoadout() { ME().loadout = ['FOG', 'FAKE', 'ABSORB']; renderDockAbil
 const tut = { active: false, id: 0, steps: [], i: 0, timer: null, busy: false };
 // W24：教學用慢速譜（練習曲放慢成 BA.ONBOARD_CFG.tutBpm；不進選曲）
 const tutChart = () => ({ ...JSON.parse(JSON.stringify(PRACTICE_CHART)), id: 'tutorial', bpm: BA.ONBOARD_CFG.tutBpm });
-function startTutorial(id, extra = {}) { if (!extra.onExit) tutFromStory = false; startCoachRun(id === 1 ? TUT1 : TUT2, { id, kind: id === 1 ? 'tut1' : 'tut2', title: id === 1 ? '教學 1' : '教學 2', onExit: extra.onExit }); }
+function startTutorial(id, extra = {}) {
+  if (!extra.onExit) tutFromStory = false;
+  if (id === 1) mentorShow('train'); // 首次進練手：這是離線沙盒，先把破防跟反制跑順
+  startCoachRun(id === 1 ? TUT1 : TUT2, { id, kind: id === 1 ? 'tut1' : 'tut2', title: id === 1 ? '教學 1' : '教學 2', onExit: extra.onExit });
+}
 // 故事出擊前的阿哲便條（docs/superpowers/specs/2026-12-09-story-tutorial-nudge-design.md）
 let storyNudgeSkipped = false; // 本次開遊戲按過「直接上」
 let tutFromStory = false;      // 這輪教學 1 是從便條進來的：結束／離開都回辦案桌

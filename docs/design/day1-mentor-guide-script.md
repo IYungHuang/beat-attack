@@ -62,4 +62,11 @@
 - **音訊處理**：阿哲走室內房間感；林微走耳機濾波（與開場耳機聲一致）；主選單播放時壓低 BGM 並在播畢後回彈。
 - **防重播狀態**：記錄於 `profile.mentorSeen`，每個節點只觸發一次。
 - **多國語言**：四語文案收於 `mentor.*`（走 `BA.t()`），英／法譯名沿用 `Azhe`、`Lin Wei`、`Old Zhou`、`HX-09`，同樣避免音樂／節拍／燈泡等系統用語。
-- **版面適配**：橫屏手機改用上方精簡版面，不遮擋辦案桌或操作區。
+- **版面適配**：橫屏手機改用上方精簡版面，不擋辦案桌或操作區。
+
+## 實作對照（2026-12-11）
+
+- 模組：`src/mentorGuide.js`（`BA.mentorGuide.create`），音檔實際路徑 `assets/audio/mentor/`。
+- 接線：`index.html` 的 `whoCardOk()`（#1）、`startTutorial(1)`（#2）、`openStoryDesk()`（#3）、`finishStory()`（#6a／#6b）；`src/storyUi.js` 的 `onCompared`（#4）、`onStrikePrep`（#5）。
+- 進對局時 `hideScreens()` 會淡出未播完的通話；主選單 BGM 以 22% 音量壓低，播完回彈。
+- 驗收：`tests/browser/mentor-guide.mjs`（非阻斷、防重播、四語、橫屏、四個觸發點）。

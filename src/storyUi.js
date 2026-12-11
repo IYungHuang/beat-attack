@@ -655,6 +655,7 @@
             document.getElementById('storyPaperRight').insertAdjacentHTML('afterbegin', '<div class="stamp-match">吻合</div>');
           }
           const updated = getSt();
+          if (opts.onCompared) opts.onCompared(updated);
           const curDd = BA.story.getDayDef(updated);
           const clueText = (curDd && curDd.clue && curDd.clue.text) || '';
           fb.innerHTML = `
@@ -1459,6 +1460,7 @@
 
     function openStrikePrep() {
       const st = getSt();
+      if (opts.onStrikePrep) opts.onStrikePrep(st);
       const dd = BA.story.getDayDef(st);
       const dui = DAY_UI[dd.day];
       const tacticKey = st.tacticId || 'A';
