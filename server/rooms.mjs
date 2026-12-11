@@ -2,6 +2,7 @@
 // 流程：hello → join → （房主 setup）→ 房主 start → 各座 prepare → 全員 ready → start{startAt}。
 // 規格：docs/construction/w9b-guidance.md §2.3、§2.5、§2.5b。
 import { createRequire } from 'node:module';
+import { secureRand, createFailBudget } from './guard.mjs';
 const require = createRequire(import.meta.url);
 const BA = require('../src/config.js');
 require('../charts/manifest.js');
@@ -22,7 +23,11 @@ const cleanName = (s) => String(s == null ? '' : s).replace(/[\u0000-\u001f]/g, 
 
 export function createLobby(opts = {}) {
   const now = opts.now || Date.now;
-  const rand = opts.rand || Math.random;
+  const rand = opts.rand || secureRand; // 房間碼與種子：密碼學安全亂數（Math.random 可預測；測試可注入固定值）
+  const codeLength = opts.codeLength || 4;          // 房號位數：區網 4（手打方便）；正式環境 6（見 guard.lobbyDefaults）
+  const hideRoomState = !!opts.hideRoomState;        // 正式環境：找不到／已開打／已滿都回同一個錯誤，不讓人用錯誤碼探測哪些房間存在
+  const maxRooms = opts.maxRooms || 200;             // 同時存在的房間上限，避免有人開滿記憶體
+  const failBudget = opts.failBudget || createFailBudget(); // 每 IP 猜房號的失敗預算
   const onStart = opts.onStart || (() => {});
   const hash = cfgHash();
   const clients = new Map(); // id → { id, name, send, room }
@@ -47,7 +52,8 @@ export function createLobby(opts = {}) {
 
   function newCode() {
     for (let k = 0; k < 50; k++) {
-      const c = String(1000 + Math.floor(rand() * 9000));
+      const lo = 10 ** (codeLength - 1); // 4 位時＝1000＋floor(rand×9000)，與舊版逐位元相同
+      const c = String(lo + Math.floor(rand() * 9 * lo));
       if (!rooms.has(c)) return c;
     }
     return null;
@@ -97,15 +103,18 @@ export function createLobby(opts = {}) {
       if (c.room) return err(c, 'already-joined');
       let r;
       if (m.room == null || m.room === '') {
+        if (rooms.size >= maxRooms) return err(c, 'no-room');
         const code = newCode();
         if (!code) return err(c, 'no-room');
         r = { code, state: 'lobby', members: [], n: MIN_SEATS, chartId: 'full', loadout: DEFAULT_LOADOUT.slice(), seed: 0, startAt: 0 };
         rooms.set(code, r);
       } else {
         r = rooms.get(String(m.room));
-        if (!r) return err(c, 'no-such-room');
-        if (r.state !== 'lobby') return err(c, 'in-progress');
-        if (r.members.length >= MAX_SEATS) return err(c, 'room-full');
+        const miss = !r ? 'no-such-room' : r.state !== 'lobby' ? 'in-progress' : r.members.length >= MAX_SEATS ? 'room-full' : null;
+        if (miss) {
+          if (c.ip && failBudget.fail(c.ip)) { err(c, 'too-many'); return 'close'; } // 猜房號猜太多次：斷線
+          return err(c, hideRoomState ? 'no-such-room' : miss);
+        }
       }
       r.members.push({ client: c, ready: false, connected: true });
       c.room = r;
@@ -164,8 +173,8 @@ export function createLobby(opts = {}) {
   return {
     rooms, clients, cfgHash: hash,
     /** 新連線；回傳 { message(raw), close() } 給傳輸層呼叫。 */
-    connect(sendFn) {
-      const c = { id: nextId++, name: '', send: sendFn, room: null };
+    connect(sendFn, meta = {}) {
+      const c = { id: nextId++, name: '', send: sendFn, room: null, ip: meta.ip || '' };
       clients.set(c.id, c);
       return {
         client: c,
