@@ -1460,7 +1460,6 @@
 
     function openStrikePrep() {
       const st = getSt();
-      if (opts.onStrikePrep) opts.onStrikePrep(st);
       const dd = BA.story.getDayDef(st);
       const dui = DAY_UI[dd.day];
       const tacticKey = st.tacticId || 'A';
@@ -1503,6 +1502,8 @@
           </div>
         </div>
       `);
+      // 通話卡要等 dialog 開著才播：原生 modal 在 top layer，卡片要掛進 dialog 才不會被遮罩蓋住（#5）
+      if (opts.onStrikePrep) opts.onStrikePrep(getSt());
       bindBeliefPicker('storyPrepBeliefWrap', 'storyPrepBeliefFeedback', (nextSt) => {
         const updatedMp = BA.story.buildMatchParams(nextSt, { seed: 100 + dd.day });
         const lbl = document.getElementById('storyPrepPetsLabel');

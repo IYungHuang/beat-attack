@@ -1921,6 +1921,10 @@ body.reduced-motion .mech-ring { animation: none; }
 #mentorCall .mc-line { margin: 4px 0 0; font: 400 15px/1.68 var(--f-body); letter-spacing: .01em; }
 #mentorCall .mc-close { position: absolute; top: 7px; right: 7px; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 8px; pointer-events: auto; cursor: pointer; color: rgba(242, 230, 207, .72); background: rgba(255, 255, 255, .06); font: 400 20px/1 var(--f-body); }
 #mentorCall .mc-close:hover, #mentorCall .mc-close:focus-visible { color: #fff; background: rgba(226, 186, 120, .22); outline: 2px solid rgba(226, 186, 120, .5); }
+/* 教學畫面：左下是步驟說明面板，通話卡改靠右下（僅桌機；橫屏手機仍走上方精簡版） */
+@media (min-width: 761px) and (min-height: 561px) {
+  #mentorCall.is-right { left: auto; right: 22px; }
+}
 body.reduced-motion #mentorCall { transition: none; }
 @media (max-width: 760px), (max-height: 560px) {
   #mentorCall { left: 8px; right: 8px; top: 8px; bottom: auto; width: auto; }
@@ -8790,7 +8794,11 @@ function saveBadgeFlush() { if (!saveBadgePending) return; saveBadgePending = fa
 // 第一次結算：說明進度會自動存（每個存檔位一次，profile.toldSave）
 function saveToldMaybe() {
   if (profile.toldSave || playback || online.on) return;
-  setTimeout(() => { if (!$('#results').hidden && !profile.toldSave) $('#saveTold').hidden = false; }, 700);
+  if (mentorCall && mentorCall.isOpen()) return; // 引導通話優先；通話結束後由 onDismiss 再排一次
+  setTimeout(() => {
+    if (mentorCall && mentorCall.isOpen()) return; // 700ms 內通話才開始：交給 onDismiss
+    if (!$('#results').hidden && !profile.toldSave) $('#saveTold').hidden = false;
+  }, 700);
 }
 function saveToldHide() { const n = document.getElementById('saveTold'); if (n) n.hidden = true; }
 $('#saveToldOk').addEventListener('click', () => { profile.toldSave = true; save(); saveToldHide(); });
@@ -8875,6 +8883,8 @@ function mentorFx() {
       reduced: () => isReducedMotion(),
       hasSeen: (id) => !!(profile.mentorSeen && profile.mentorSeen[id]),
       markSeen: (id) => { (profile.mentorSeen || (profile.mentorSeen = {}))[id] = 1; save(); },
+      // 通話收掉後才輪到結算畫面的第一次「進度會自動存檔」便條（兩張都在左下，不能同時出現）
+      onDismiss: () => { if (!$('#results').hidden) saveToldMaybe(); },
       // 有人在講話：主選單 BGM 壓低，播完回彈；BGM 還沒開始播時也記住，開播就用壓低的音量
       duck: (on) => {
         mentorDucked = !!on;
@@ -8887,7 +8897,7 @@ function mentorFx() {
   }
   return mentorCall;
 }
-function mentorShow(id) { const m = mentorFx(); if (m) m.show(id); }
+function mentorShow(id, corner) { const m = mentorFx(); if (m) m.show(id, corner ? { corner } : undefined); }
 function mentorStop() { if (mentorCall) mentorCall.stop(); }
 function resetSave() {
   if (!confirm(BA.t('save.deleteThisConfirm'))) return;
@@ -13912,8 +13922,10 @@ const tut = { active: false, id: 0, steps: [], i: 0, timer: null, busy: false };
 const tutChart = () => ({ ...JSON.parse(JSON.stringify(PRACTICE_CHART)), id: 'tutorial', bpm: BA.ONBOARD_CFG.tutBpm });
 function startTutorial(id, extra = {}) {
   if (!extra.onExit) tutFromStory = false;
-  if (id === 1) mentorShow('train'); // 首次進練手：這是離線沙盒，先把破防跟反制跑順
   startCoachRun(id === 1 ? TUT1 : TUT2, { id, kind: id === 1 ? 'tut1' : 'tut2', title: id === 1 ? '教學 1' : '教學 2', onExit: extra.onExit });
+  // 首次進練手：要等 startCoachRun() 裡的 hideScreens() 收完畫面再播，否則會被 mentorStop() 立刻關掉且已記成看過。
+  // 教學步驟面板在左下，通話卡改靠右下，不擋說明文字。
+  if (id === 1 && tut.active) mentorShow('train', 'right');
 }
 // 故事出擊前的阿哲便條（docs/superpowers/specs/2026-12-09-story-tutorial-nudge-design.md）
 let storyNudgeSkipped = false; // 本次開遊戲按過「直接上」

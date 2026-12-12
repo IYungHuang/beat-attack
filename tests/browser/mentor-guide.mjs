@@ -115,7 +115,20 @@ const vis = (page, sel) => page.evaluate((sel) => {
     await page.click('.ledger-row[data-side="R"][data-key="hx09"]');
     await page.waitForSelector('#mentorCall', { state: 'visible', timeout: T(3000) });
     assert.ok((await page.textContent('#mentorCall')).includes('抓到進場時間'), 'compared line');
-    await page.evaluate(() => mentorStop());
+    // 原生 modal dialog 在 top layer：卡片要掛進 dialog 才看得到、× 才點得到
+    const stack4 = await page.evaluate(() => {
+      const host = document.getElementById('mentorCall');
+      const b = host.querySelector('.mc-close');
+      const r = b.getBoundingClientRect();
+      const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+      return { parent: host.parentElement.id, closeTop: top && top.className, dialogOpen: !!document.querySelector('#storyPropDialog[open]') };
+    });
+    assert.equal(stack4.parent, 'storyPropDialog', 'card mounts inside the open modal');
+    assert.equal(stack4.closeTop, 'mc-close', 'close button is hit-testable above the backdrop');
+    assert.equal(stack4.dialogOpen, true, 'papers dialog still open');
+    await page.click('#mentorCall .mc-close');
+    await page.waitForSelector('#mentorCall', { state: 'hidden', timeout: T(3000) });
+    assert.equal(await page.evaluate(() => document.getElementById('mentorCall').parentElement === document.body), true, 'card returns to body after close');
 
     await page.click('#storyGoCorkFlow');
     await page.waitForTimeout(T(300));
@@ -131,8 +144,66 @@ const vis = (page, sel) => page.evaluate((sel) => {
     await page.click('#storyForceStrike');
     await page.waitForSelector('#mentorCall', { state: 'visible', timeout: T(3000) });
     assert.ok((await page.textContent('#mentorCall')).includes('跳板接通了'), 'prep line');
+    const stack5 = await page.evaluate(() => {
+      const host = document.getElementById('mentorCall');
+      const b = host.querySelector('.mc-close');
+      const r = b.getBoundingClientRect();
+      const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+      return { parent: host.parentElement.id, closeTop: top && top.className, dialogOpen: !!document.querySelector('#storyPropDialog[open]') };
+    });
+    assert.equal(stack5.parent, 'storyPropDialog', 'prep card mounts inside the open modal');
+    assert.equal(stack5.closeTop, 'mc-close', 'prep close button is hit-testable above the backdrop');
+    assert.equal(stack5.dialogOpen, true, 'prep dialog still open');
+    await page.click('#mentorCall .mc-close');
+    await page.waitForSelector('#mentorCall', { state: 'hidden', timeout: T(3000) });
+    assert.equal(await page.evaluate(() => document.getElementById('mentorCall').parentElement === document.body), true, 'prep card returns to body after close');
     const seen = await page.evaluate(() => profile.mentorSeen);
     assert.deepEqual(seen, { desk: 1, compared: 1, prep: 1 }, 'node order recorded');
+  } finally { await g.close(); }
+}
+
+// 6. #2 練手語音（真實 startTutorial(1) 路徑）：hideScreens() 之後才播，且桌機靠右下不擋教學面板
+{
+  const g = await launchGame(DESKTOP);
+  const { page } = g;
+  try {
+    await page.evaluate(() => { profile.mentorSeen = {}; save(); startTutorial(1); });
+    await page.waitForSelector('#mentorCall', { state: 'visible', timeout: T(3000) });
+    assert.ok((await page.textContent('#mentorCall')).includes('離線沙盒'), 'train line via startTutorial(1)');
+    const layout = await page.evaluate(() => {
+      const host = document.getElementById('mentorCall');
+      const r = host.querySelector('.mc-card').getBoundingClientRect();
+      return { isRight: host.classList.contains('is-right'), l: r.left, r: r.right, w: innerWidth, seen: profile.mentorSeen.train };
+    });
+    assert.equal(layout.isRight, true, 'train card docks right on desktop');
+    assert.ok(layout.l > layout.w * 0.5 && layout.r <= layout.w, 'card positioned on right half ' + JSON.stringify(layout));
+    assert.equal(layout.seen, 1, 'train marked seen');
+    await page.click('#mentorCall .mc-close');
+    await page.waitForSelector('#mentorCall', { state: 'hidden', timeout: T(3000) });
+  } finally { await g.close(); }
+}
+
+// 7. #6 結算語音與首次自動存檔便條（#saveTold）互斥：通話中不顯示便條，通話結束後才出現
+{
+  const g = await launchGame(DESKTOP);
+  const { page } = g;
+  try {
+    await page.evaluate(() => {
+      profile.toldSave = false;
+      profile.mentorSeen = {};
+      save();
+      show('#results');
+      mentorShow('pass');
+    });
+    await page.waitForSelector('#mentorCall', { state: 'visible', timeout: T(3000) });
+    assert.ok((await page.textContent('#mentorCall')).includes('開戶底檔'), 'pass line shown');
+    await page.waitForTimeout(T(950));
+    assert.equal(await vis(page, '#saveTold'), false, 'saveTold stays hidden while mentorCall is open');
+
+    await page.click('#mentorCall .mc-close');
+    await page.waitForSelector('#mentorCall', { state: 'hidden', timeout: T(3000) });
+    await page.waitForSelector('#saveTold', { state: 'visible', timeout: T(3000) });
+    assert.equal(await vis(page, '#saveTold'), true, 'saveTold appears after mentorCall dismisses');
   } finally { await g.close(); }
 }
 
