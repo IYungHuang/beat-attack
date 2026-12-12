@@ -69,6 +69,7 @@
 ## 實作對照（2026-12-11）
 
 - 模組：`src/mentorGuide.js`（`BA.mentorGuide.create`），音檔實際路徑 `assets/audio/mentor/`。
-- 接線：`index.html` 的 `whoCardOk()`（#1）、`startTutorial(1)`（#2）、`openStoryDesk()`（#3）、`finishStory()`（#6a／#6b）；`src/storyUi.js` 的 `onCompared`（#4）、`onStrikePrep`（#5）。
+- 接線：`index.html` 的 `whoCardOk()`（#1）、`startTutorial(1)`（#2，於 `startCoachRun()`／`hideScreens()` 之後播，桌機靠右下 `.is-right` 不擋左下教學步驟面板）、`openStoryDesk()`（#3）、`finishStory()`（#6a／#6b）；`src/storyUi.js` 的 `onCompared`（#4）、`onStrikePrep`（#5，於開完 `#storyPropDialog` 後觸發）。
+- 層疊與互斥：有原生 modal `<dialog[open]>` 開著時，通話卡暫時掛進該 dialog（top layer），關閉後搬回 `document.body`；結算畫面首次「進度會自動存檔」便條（`#saveTold`）在通話進行中不顯示，通話結束後再排 700ms 顯示。
 - 進對局時 `hideScreens()` 會淡出未播完的通話；主選單 BGM 以 22% 音量壓低，播完回彈。
-- 驗收：`tests/browser/mentor-guide.mjs`（非阻斷、防重播、四語、橫屏、四個觸發點）。
+- 驗收：`tests/browser/mentor-guide.mjs`（非阻斷、防重播、四語、橫屏、觸發點、#2 練手右下定位、#4／#5 modal top-layer 掛載與回搬、#6 與 `#saveTold` 互斥接力）。

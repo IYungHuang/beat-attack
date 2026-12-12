@@ -131,7 +131,35 @@
     const pending = [];
     let host = null, face = null, who = null, line = null, closeBtn = null;
     let busy = false, current = null, autoTimer = 0, hideTimer = 0, escBound = false;
+    let hostDialog = null; // 卡片目前借掛在哪個原生 modal dialog（top layer）
     const reduced = () => !!(opts.reduced && opts.reduced());
+
+    // 原生 <dialog>.showModal() 在 top layer，z-index 再高也壓不過它的遮罩；
+    // 卡片要看得見、× 按得到，只能暫時掛進那個 dialog（成為它的子節點就不會被 backdrop 蓋住）。
+    function topDialog() {
+      const list = document.querySelectorAll('dialog[open]');
+      return list.length ? list[list.length - 1] : null;
+    }
+    function onDialogClose() {
+      hostDialog = null;
+      if (host && host.parentElement !== document.body) document.body.appendChild(host);
+    }
+    function placeHost() {
+      if (!host) return;
+      if (hostDialog) { hostDialog.removeEventListener('close', onDialogClose); hostDialog = null; }
+      const dlg = topDialog();
+      if (dlg) {
+        hostDialog = dlg;
+        dlg.addEventListener('close', onDialogClose, { once: true });
+        if (host.parentElement !== dlg) dlg.appendChild(host);
+      } else if (host.parentElement !== document.body) {
+        document.body.appendChild(host);
+      }
+    }
+    function detachHost() {
+      if (hostDialog) { hostDialog.removeEventListener('close', onDialogClose); hostDialog = null; }
+      if (host && host.parentElement && host.parentElement !== document.body) document.body.appendChild(host);
+    }
 
     function mount() {
       if (host) return;
@@ -172,7 +200,7 @@
       dismiss('esc');
     }
 
-    function begin(id) {
+    function begin(id, corner) {
       const node = NODES[id];
       if (!node) return false;
       mount();
@@ -181,6 +209,8 @@
       busy = true;
       current = id;
       snd.setMuted();
+      host.classList.toggle('is-right', corner === 'right');
+      placeHost(); // 有 modal dialog 開著就先借掛進去，不然卡片會被 backdrop 蓋住
 
       face.src = PORTRAITS[node.speaker] || '';
       who.textContent = t(node.speaker === 'linwei' ? 'mentor.linwei' : 'mentor.azhe');
@@ -217,7 +247,7 @@
       return true;
     }
 
-    function show(id) {
+    function show(id, o) {
       if (!NODES[id]) return false;
       if (opts.hasSeen && opts.hasSeen(id)) return false;
       if (busy) {
@@ -225,7 +255,7 @@
         return true;
       }
       if (hideTimer) { clearTimeout(hideTimer); hideTimer = 0; }
-      return begin(id);
+      return begin(id, o && o.corner);
     }
 
     function dismiss(reason) {
@@ -240,10 +270,12 @@
       const finish = () => {
         host.hidden = true;
         hideTimer = 0;
+        detachHost();
         if (pending.length) {
           const next = pending.shift();
           setTimeout(() => show(next), 180);
         }
+        if (opts.onDismiss) { try { opts.onDismiss(reason); } catch (_) {} }
       };
       if (reduced() || reason === 'stop') { finish(); return; }
       hideTimer = setTimeout(finish, 300);
@@ -254,7 +286,7 @@
       duck(false);
       dismiss('stop');
       if (hideTimer) { clearTimeout(hideTimer); hideTimer = 0; }
-      if (host) { host.classList.remove('is-in'); host.hidden = true; }
+      if (host) { host.classList.remove('is-in'); host.hidden = true; detachHost(); }
       busy = false; current = null;
     }
 
