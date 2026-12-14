@@ -13406,9 +13406,10 @@ function openStoryDesk(deskOpts) {
         onGoTutorial: () => { tutFromStory = true; startTutorial(1, { onExit: backToEarthDesk }); },
         // 卷宗寫「實際會播的歌」：故事關卡還沒指定曲目時，startStoryMatch 會用 defaultSongId()
         songTitleFor: (mp) => { const c = chartById((mp && mp.chartId) || window.__BA_STORY_CHART || defaultSongId()); return c ? c.title : ''; },
-        // 地球 Day 1 引導（每個節點只播一次；只在地球篇第一天才觸發）
+        // 地球篇引導：Day 1 比對／整備；Day 1–6 開桌簡報（每個節點只播一次）
         onCompared: (st) => { if (st && st.day === 1) mentorShow('compared'); },
         onStrikePrep: (st) => { if (st && st.day === 1) mentorShow('prep'); },
+        onDayDesk: (st) => { mentorEarthDesk(st); },
       });
     }
   }
@@ -13419,11 +13420,16 @@ function openStoryDesk(deskOpts) {
   }
   show('#storyDesk');
   storyUi.render(deskOpts);
-  // 首次坐上地球 Day 1 辦案桌：翻紙本免費、限電前只夠做三件事、留最後一個時段潛入
-  if (faction === 'earth') {
-    const day1 = storyStateOf('earth');
-    if (day1 && day1.day === 1) mentorShow('desk');
+  // 首次坐上地球 Day 1–6 辦案桌（清晨承接彈窗或下班空檔中先不播，等真的進桌面才播）
+  if (faction === 'earth' && !document.querySelector('#storyPropDialog[open]')) {
+    mentorEarthDesk(storyStateOf('earth'));
   }
+}
+function mentorEarthDesk(st) {
+  if (!st || (st.faction && st.faction !== 'earth')) return;
+  if (st.completed || st.phase === 'offduty') return;
+  if (st.day === 1) mentorShow('desk');
+  else if (st.day >= 2 && st.day <= 6) mentorShow(`d${st.day}_desk`);
 }
 function syncStoryEntry() {
   const btn = $('#mStory');
@@ -13599,10 +13605,13 @@ function finishStory() {
     }
     save();
   }
-  // Day 1 結算：S／B 阿哲收尾（底檔撈回來），C 林微收尾（安全撤離、反追蹤切斷）
-  if ((run.meta.faction || 'earth') === 'earth' && run.meta.day === 1) {
-    if (outcome === 'S' || outcome === 'B') mentorShow('pass');
-    else if (outcome === 'C') mentorShow('evade');
+  // 地球 Day 1–6 結算通話（S／B 過關、C 撤離；Day 4 起阿哲斷後失聯改由林微接手）
+  if ((run.meta.faction || 'earth') === 'earth') {
+    const d = run.meta.day;
+    const passId = d === 1 ? 'pass' : (d >= 2 && d <= 6 ? `d${d}_pass` : '');
+    const evadeId = d === 1 ? 'evade' : (d >= 2 && d <= 6 ? `d${d}_evade` : '');
+    if ((outcome === 'S' || outcome === 'B') && passId) mentorShow(passId);
+    else if (outcome === 'C' && evadeId) mentorShow(evadeId);
   }
   lastStoryResult = { outcome, res, score, nova: novaScore, meta: run.meta, replay: lastReplay };
   if (run.onFinish) run.onFinish(lastStoryResult);

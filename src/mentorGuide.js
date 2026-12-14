@@ -1,6 +1,7 @@
-// 地球 Day 1 引導通話：非阻斷浮卡＋阿哲（室內房間感）／林微（耳機濾波）＋主選單 BGM 壓低
-// 接點：主選單、教學 1、Day 1 辦案桌、比對吻合、任務卷宗整備、Day 1 結算（S／B 過關、C 撤離）。
-// 台詞與配音規格見 docs/design/day1-mentor-guide-script.md。音檔放 assets/audio/mentor/。
+// 地球 Day 1–6 引導通話：非阻斷浮卡＋阿哲（室內房間感）／林微（耳機濾波）＋主選單 BGM 壓低
+// Day 1 接點：主選單、教學 1、Day 1 辦案桌、比對吻合、任務卷宗整備、Day 1 結算（S／B 過關、C 撤離）。
+// Day 2–6 接點：每日開桌簡報＋結算（S／B、C）；Day 4 結算起阿哲斷後失聯，改由林微透過耳機獨撐通訊。
+// 台詞與配音規格見 docs/design/day1-mentor-guide-script.md、docs/design/day2-6-mentor-guide-script.md。音檔放 assets/audio/mentor/。
 (function (root) {
   const BA = (root.BA = root.BA || {});
   const BASE = 'assets/audio/mentor/';
@@ -17,6 +18,22 @@
     prep:     { speaker: 'linwei', file: 'mentor-05-prep.wav',     key: 'mentor.05.line' },
     pass:     { speaker: 'azhe',   file: 'mentor-06a-pass.wav',    key: 'mentor.06a.line' },
     evade:    { speaker: 'linwei', file: 'mentor-06b-evade.wav',   key: 'mentor.06b.line' },
+    // Day 2–6（地球篇）
+    d2_desk:  { speaker: 'azhe',   file: 'mentor-d2-desk.wav',     key: 'mentor.d2.desk' },
+    d2_pass:  { speaker: 'azhe',   file: 'mentor-d2-pass.wav',     key: 'mentor.d2.pass' },
+    d2_evade: { speaker: 'linwei', file: 'mentor-d2-evade.wav',    key: 'mentor.d2.evade' },
+    d3_desk:  { speaker: 'azhe',   file: 'mentor-d3-desk.wav',     key: 'mentor.d3.desk' },
+    d3_pass:  { speaker: 'linwei', file: 'mentor-d3-pass.wav',     key: 'mentor.d3.pass' },
+    d3_evade: { speaker: 'azhe',   file: 'mentor-d3-evade.wav',    key: 'mentor.d3.evade' },
+    d4_desk:  { speaker: 'azhe',   file: 'mentor-d4-desk.wav',     key: 'mentor.d4.desk' },
+    d4_pass:  { speaker: 'linwei', file: 'mentor-d4-pass.wav',     key: 'mentor.d4.pass' },
+    d4_evade: { speaker: 'linwei', file: 'mentor-d4-evade.wav',    key: 'mentor.d4.evade' },
+    d5_desk:  { speaker: 'linwei', file: 'mentor-d5-desk.wav',     key: 'mentor.d5.desk' },
+    d5_pass:  { speaker: 'linwei', file: 'mentor-d5-pass.wav',     key: 'mentor.d5.pass' },
+    d5_evade: { speaker: 'linwei', file: 'mentor-d5-evade.wav',    key: 'mentor.d5.evade' },
+    d6_desk:  { speaker: 'linwei', file: 'mentor-d6-desk.wav',     key: 'mentor.d6.desk' },
+    d6_pass:  { speaker: 'linwei', file: 'mentor-d6-pass.wav',     key: 'mentor.d6.pass' },
+    d6_evade: { speaker: 'linwei', file: 'mentor-d6-evade.wav',    key: 'mentor.d6.evade' },
   };
   // 沒有音檔（還沒配音、或載入失敗）時，字幕至少留得住人：依字數估一個合理的停留時間。
   const fallbackMs = (text) => Math.min(14000, Math.max(3200, String(text || '').length * 220 + 600));
