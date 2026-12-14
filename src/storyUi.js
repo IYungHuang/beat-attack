@@ -1847,6 +1847,7 @@
               <button type="button" class="paper-btn-red" id="storyStartNextDay">進入 Day ${endRes.nextDay} 桌面</button>
             </div>
           `);
+          dlg.addEventListener('close', () => { if (opts.onDayDesk) opts.onDayDesk(getSt()); }, { once: true });
           document.getElementById('storyStartNextDay').onclick = closeProp;
         }
       };
@@ -1883,9 +1884,12 @@
             <button type="button" class="paper-btn-red" id="storyStartNextDay">進入 Day ${res.nextDay} 桌面</button>
           </div>
         `);
+        let goingCosmos = false;
+        dlg.addEventListener('close', () => { if (!goingCosmos && opts.onDayDesk) opts.onDayDesk(getSt()); }, { once: true });
         const morningCosmosBtn = document.getElementById('storyMorningCosmos');
         if (morningCosmosBtn) {
           morningCosmosBtn.onclick = () => {
+            goingCosmos = true;
             closeProp();
             if (opts.onOpenCosmos) opts.onOpenCosmos();
           };

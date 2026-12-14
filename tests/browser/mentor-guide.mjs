@@ -207,4 +207,105 @@ const vis = (page, sel) => page.evaluate((sel) => {
   } finally { await g.close(); }
 }
 
+// 8. Day 2–6：15 個節點四語文案齊全、Day 4 結算起全面交由林微（耳機）接手
+{
+  const g = await launchGame(DESKTOP);
+  const { page } = g;
+  try {
+    const check = await page.evaluate(() => {
+      const ids = [
+        'd2_desk', 'd2_pass', 'd2_evade',
+        'd3_desk', 'd3_pass', 'd3_evade',
+        'd4_desk', 'd4_pass', 'd4_evade',
+        'd5_desk', 'd5_pass', 'd5_evade',
+        'd6_desk', 'd6_pass', 'd6_evade',
+      ];
+      const langs = ['zh-TW', 'zh-CN', 'en', 'fr'];
+      const missing = [];
+      const speakers = {};
+      for (const id of ids) {
+        const node = BA.mentorGuide.NODES[id];
+        if (!node) { missing.push('node:' + id); continue; }
+        speakers[id] = node.speaker;
+        for (const lang of langs) {
+          BA.i18n.setLang(lang);
+          const v = BA.t(node.key);
+          if (!v || v === node.key) missing.push(`${lang}:${node.key}`);
+        }
+      }
+      BA.i18n.setLang('zh-TW');
+      return { missing, speakers };
+    });
+    assert.deepEqual(check.missing, [], 'all 15 Day 2-6 nodes translated in 4 languages');
+    assert.equal(check.speakers.d4_desk, 'azhe', 'Day 4 desk is still Azhe');
+    for (const id of ['d4_pass', 'd4_evade', 'd5_desk', 'd5_pass', 'd5_evade', 'd6_desk', 'd6_pass', 'd6_evade']) {
+      assert.equal(check.speakers[id], 'linwei', `${id} handed off to Lin Wei after Day 4`);
+    }
+  } finally { await g.close(); }
+}
+
+// 9. Day 2–6 開桌簡報、下班／完結不誤播、清晨承接彈窗關閉觸發、戴森環／月球篇不誤播
+{
+  const g = await launchGame(DESKTOP);
+  const { page } = g;
+  try {
+    // Day 2 正常開桌 → 播 d2_desk（阿哲）
+    await page.evaluate(() => {
+      profile.mentorSeen = {};
+      profile.story = { ...BA.story.normalize(null, 'earth'), day: 2, phase: 'duty' };
+      save();
+      openStoryDesk({ faction: 'earth' });
+    });
+    await page.waitForSelector('#mentorCall', { state: 'visible', timeout: T(3000) });
+    const d2Txt = await page.textContent('#mentorCall');
+    assert.ok(d2Txt.includes('阿哲') && d2Txt.includes('L.C.'), 'Day 2 desk Azhe line');
+    await page.click('#mentorCall .mc-close');
+    await page.waitForSelector('#mentorCall', { state: 'hidden', timeout: T(3000) });
+
+    // Day 5 下班空檔（offduty）不播 d5_desk
+    await page.evaluate(() => {
+      profile.story = { ...BA.story.normalize(null, 'earth'), day: 5, phase: 'offduty' };
+      save();
+      openStoryDesk({ faction: 'earth' });
+    });
+    await page.waitForTimeout(T(350));
+    assert.equal(await vis(page, '#mentorCall'), false, 'offduty does not trigger desk call');
+
+    // Day 5 清晨承接彈窗關閉（點 #storyStartNextDay）→ 才播 d5_desk（林微）
+    await page.evaluate(() => {
+      const st5 = { ...BA.story.normalize(null, 'earth'), day: 5, phase: 'duty' };
+      profile.story = st5;
+      save();
+      openStoryDesk({
+        faction: 'earth',
+        afterResult: { outcome: 'S', meta: { day: 4 }, res: { ok: true, state: st5, nextDay: 5, outcome: 'S', hook: '測試承接' } },
+      });
+    });
+    await page.waitForSelector('#storyStartNextDay', { state: 'visible', timeout: T(3000) });
+    assert.equal(await vis(page, '#mentorCall'), false, 'd5_desk waits while morning hook modal is open');
+    await page.click('#storyStartNextDay');
+    await page.waitForSelector('#mentorCall', { state: 'visible', timeout: T(3000) });
+    const d5Txt = await page.textContent('#mentorCall');
+    assert.ok(d5Txt.includes('林微') && d5Txt.includes('M-FRAG-04'), 'Day 5 desk Lin Wei line after morning hook');
+    await page.click('#mentorCall .mc-close');
+    await page.waitForSelector('#mentorCall', { state: 'hidden', timeout: T(3000) });
+
+    // 戴森環／月球篇開桌不誤播地球引導通話
+    await page.evaluate(() => {
+      profile.mentorSeen = {};
+      profile.storyFactions = {
+        ring: { ...BA.story.normalize(null, 'ring'), day: 2, phase: 'duty' },
+        moon: { ...BA.story.normalize(null, 'moon'), day: 2, phase: 'duty' },
+      };
+      save();
+      openStoryDesk({ faction: 'ring' });
+    });
+    await page.waitForTimeout(T(350));
+    assert.equal(await vis(page, '#mentorCall'), false, 'ring desk never plays earth mentor call');
+    await page.evaluate(() => openStoryDesk({ faction: 'moon' }));
+    await page.waitForTimeout(T(350));
+    assert.equal(await vis(page, '#mentorCall'), false, 'moon desk never plays earth mentor call');
+  } finally { await g.close(); }
+}
+
 console.log('mentor-guide: ok');
